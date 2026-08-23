@@ -67,12 +67,23 @@ workflow AL_AWGS {
     //    that feeds it. Nextflow has no "after publish" dependency, so the
     //    completion signals of the producing processes are collected and
     //    handed in as an ordering input.
+    //
+    //    IGV_SNAPSHOTS was absent from that set, so the bundle had no
+    //    dependency on it at all and could start while snapshots were still
+    //    being written. Observed as a failure on a page the snapshot process
+    //    had named in its manifest but not yet finished writing; a re-run
+    //    succeeded because by then it had.
+    ch_igv_ready = (params.skip_igv || params.skip_t2t_track || params.skip_hg38_track)
+        ? Channel.value([])
+        : IGV_SNAPSHOTS.out.igv.collect(flat: false).ifEmpty([])
+
     if (!params.skip_report && !params.skip_t2t_track && !params.skip_hg38_track) {
         ch_ready = T2T_TRACK.out.qc_summary.collect(flat: false).ifEmpty([])
             .mix(T2T_TRACK.out.translocations.collect(flat: false).ifEmpty([]))
             .mix(T2T_TRACK.out.gene_cnv.collect(flat: false).ifEmpty([]))
             .mix(HG38_TRACK.out.al_report.collect(flat: false).ifEmpty([]))
             .mix(HG38_TRACK.out.focal_dup.collect(flat: false).ifEmpty([]))
+            .mix(ch_igv_ready)
             .collect()
 
         REPORT_BUNDLE(
