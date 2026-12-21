@@ -80,6 +80,11 @@ Fusion tables, rows in the panel's disease scope (--disease-scope)
   dictionary_duplicate_pair   the same pair is listed twice in scope; which
                               row names a junction is then an accident of
                               file order                   item: A::B
+  dictionary_no_name          the row has no name. The annotator writes the
+                              name into known_pair, so a junction the row
+                              matches would be reported as unnamed and lose
+                              its protection from the exclusion list
+                                                           item: A::B (disease)
   anchor_duplicate            an anchor is listed twice in scope
   anchor_off_panel            an anchor names nothing on the panel
   lesion_gene_unknown         a lesion target is neither a feature of the
@@ -127,7 +132,7 @@ from pathlib import Path
 # Shared reading of panel labels; lives beside this script in bin/.
 import panel_labels
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 # Label components that are not gene symbols. Compound labels arise where
 # regions merged during panel construction ('TAL1/STIL' on the legacy
@@ -367,6 +372,11 @@ def check_fusion_tables(found, merged, gene_names, scope, dictionary,
         b = (row.get("partner_b") or "").strip()
         if not a or not b:
             continue
+        if not (row.get("name") or "").strip():
+            found.add("dictionary_no_name", pair_item(row),
+                      "the row has no name: a junction it matches is "
+                      "written with an empty known_pair, counted as "
+                      "unnamed and not protected from the exclusion list")
         a_on = bool(tokens(a) & panel_tok)
         b_on = bool(tokens(b) & panel_tok)
         band = (row.get("partner_b_band") or "").strip()

@@ -32,6 +32,7 @@ Fusion tables
      partner_a off panel, with band                  dictionary_not_callable
  13. both partners in one interval, no min_span_bp   dictionary_no_min_span
  14. a pair listed twice, once reversed              dictionary_duplicate_pair
+     a row with an empty name                        dictionary_no_name
  15. anchor listed twice; anchor off panel           anchor_duplicate,
                                                      anchor_off_panel
  16. lesion target not on the panel                  lesion_gene_unknown
@@ -121,6 +122,11 @@ def write_bed(path, rows, rename=None):
             fh.write(f"{(rename or {}).get(c, c)}\t{s}\t{e}\t{n}\n")
 
 
+def named(rows):
+    """Made-up dictionary rows get a name unless a case sets one itself."""
+    return [r if "name" in r else dict(r, name="t(1;2)(made;up)") for r in rows]
+
+
 def write_table(path, header, rows, comment=""):
     with open(path, "w") as fh:
         fh.write(comment)
@@ -147,7 +153,7 @@ class Fixture:
         write_bed(d / "genes_t2t.bed", self.genes)
         write_bed(d / "genes_hg38.bed", self.genes_h)
         write_table(d / "dictionary.tsv", DICT_HEADER,
-                    over.get("dictionary", DICTIONARY))
+                    named(over.get("dictionary", DICTIONARY)))
         write_table(d / "anchors.tsv",
                     ["anchor", "anchor_class", "disease", "partner_policy",
                      "notes"],
@@ -283,6 +289,9 @@ def main() -> int:
            dictionary=DICTIONARY + [
                {"partner_a": "GENEB", "partner_b": "GENEA",
                 "disease": "ALL", "tier": "risk"}])
+    expect(root, "dict_no_name",
+           [("dictionary_no_name", "GENEA::GENEB (BOTH)")],
+           dictionary=[dict(DICTIONARY[0], name=" ")] + DICTIONARY[1:])
     expect(root, "anchors",
            [("anchor_duplicate", "GENEA"), ("anchor_off_panel", "NOWHERE")],
            anchors=ANCHORS + [
@@ -359,7 +368,7 @@ def main() -> int:
     write_bed(legacy / "ALL_panel_t2t_NC.bed", MERGED_T2T, rename=NC)
     write_bed(legacy / "ALL_panel_hg38.bed", MERGED_HG38)
     write_table(legacy / "al_fusion_dictionary.tsv", DICT_HEADER,
-                DICTIONARY + [off])
+                named(DICTIONARY + [off]))
     p = subprocess.run(
         [sys.executable, str(SCRIPT), "--panel", "ALL", "--assets",
          str(legacy), "--dictionary", "--strict"],
