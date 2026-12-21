@@ -228,6 +228,20 @@ def test_span_guard(ann):
           f"labels {row['gene_a']} x {row['gene_b']}; known_pair={row['known_pair']!r} "
           f"match_quality={row['match_quality']!r} reportable={row['reportable']!r}")
 
+    # The 4q12 deletion is named only when it runs from FIP1L1 to PDGFRA.
+    row = p.annotate("DEL", p.inside("FIP1L1"), p.inside("PDGFRA"))
+    check("a deletion from FIP1L1 to PDGFRA is named and reportable",
+          row["known_pair"] != "" and row["match_quality"] == "full"
+          and row["reportable"] == "yes",
+          f"known_pair={row['known_pair']!r} match_quality={row['match_quality']!r} "
+          f"reportable={row['reportable']!r}")
+    b = p.outside("PDGFRA", 30000)
+    row = p.annotate("DEL", (b[0], b[1] - 2000), b, support="2")
+    check("a 2 kb deletion in the flank of PDGFRA takes no name",
+          row["known_pair"] == "" and row["reportable"] == "no",
+          f"labels {row['gene_a']} x {row['gene_b']}; known_pair={row['known_pair']!r} "
+          f"match_quality={row['match_quality']!r} reportable={row['reportable']!r}")
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
