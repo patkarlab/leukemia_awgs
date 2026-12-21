@@ -16,6 +16,7 @@ include { SEVERUS              } from '../../modules/local/severus.nf'
 include { SURVIVOR_MERGE       } from '../../modules/local/survivor_merge.nf'
 include { ANNOTATE_AL_FUSIONS  } from '../../modules/local/annotate_al_fusions.nf'
 include { AUGMENT_SV_SUPPORT   } from '../../modules/local/augment_sv_support.nf'
+include { JUNCTION_EVIDENCE    } from '../../modules/local/junction_evidence.nf'
 include { MERGE_TRANSLOCATIONS } from '../../modules/local/merge_translocations.nf'
 include { QC_ONTARGET          } from '../../modules/local/qc_ontarget.nf'
 include { FOCAL_INTRAGENIC_DUP } from '../../modules/local/focal_intragenic_dup.nf'
@@ -112,6 +113,10 @@ workflow T2T_TRACK {
                           file(panelPath(meta, 't2t_chr'), checkIfExists: true),
                           file(panelPath(meta, 'gene_model_t2t'), checkIfExists: true),
                           file(params.panels[meta.panel].excluded_junctions_derived
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                          file(params.panels[meta.panel].anchor_windows
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                          file(params.panels[meta.panel].evidence_rules
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                 },
                 file(params.cytoband_bed_t2t,   checkIfExists: true),
@@ -135,7 +140,20 @@ workflow T2T_TRACK {
                 }
 
             AUGMENT_SV_SUPPORT(ch_augment_in)
-            MERGE_TRANSLOCATIONS(AUGMENT_SV_SUPPORT.out.annotated)
+
+            // Count the molecules behind each reportable junction from the
+            // alignments and apply the panel's support floor. A panel
+            // without evidence_rules is passed through unchanged.
+            JUNCTION_EVIDENCE(
+                AUGMENT_SV_SUPPORT.out.annotated
+                    .join(t2t_bam_bai, by: 0)
+                    .map { meta, table, bam, bai ->
+                        tuple(meta, table, bam, bai,
+                              file(params.panels[meta.panel].evidence_rules
+                                       ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
+                    }
+            )
+            MERGE_TRANSLOCATIONS(JUNCTION_EVIDENCE.out.annotated)
         }
     }
 
@@ -149,6 +167,6 @@ workflow T2T_TRACK {
     cutesv_vcf    = params.skip_sv_calling ? Channel.empty() : CUTESV.out.vcf
     severus_outdir= params.skip_sv_calling ? Channel.empty() : SEVERUS.out.outdir
     merged_vcf    = params.skip_sv_calling ? Channel.empty() : SURVIVOR_MERGE.out.merged_vcf
-    fusions       = (params.skip_sv_calling || params.skip_fusion_annotation) ? Channel.empty() : AUGMENT_SV_SUPPORT.out.annotated
+    fusions       = (params.skip_sv_calling || params.skip_fusion_annotation) ? Channel.empty() : JUNCTION_EVIDENCE.out.annotated
     translocations= (params.skip_sv_calling || params.skip_fusion_annotation) ? Channel.empty() : MERGE_TRANSLOCATIONS.out.translocations
 }

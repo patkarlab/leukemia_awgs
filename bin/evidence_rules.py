@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""
+evidence_rules.py
+
+Reads assets/al_evidence_rules.tsv for every script that uses it, so that
+the table is parsed and checked in one place. A rule that is missing, not a
+whole number, or below zero stops the caller: a floor read wrongly is worse
+than no run.
+"""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+REQUIRED = ("min_molecules", "min_callers", "named_gene_distance_bp",
+            "molecule_window_bp", "molecule_min_mapq",
+            "junction_tolerance_bp")
+
+
+class RulesError(Exception):
+    pass
+
+
+def load(path) -> dict:
+    """rule -> whole number. Raises RulesError on anything unexpected."""
+    path = Path(path)
+    if not path.is_file():
+        raise RulesError(f"evidence rules not found: {path}")
+    rules = {}
+    with open(path) as fh:
+        for row in csv.DictReader((l for l in fh if not l.startswith("#")),
+                                  delimiter="\t"):
+            name = (row.get("rule") or "").strip()
+            if not name:
+                continue
+            if name in rules:
+                raise RulesError(f"{path}: rule '{name}' is given twice")
+            try:
+                value = int((row.get("value") or "").strip())
+            except ValueError:
+                raise RulesError(f"{path}: rule '{name}' is not a whole "
+                                 f"number") from None
+            if value < 0:
+                raise RulesError(f"{path}: rule '{name}' is below zero")
+            rules[name] = value
+    missing = [r for r in REQUIRED if r not in rules]
+    if missing:
+        raise RulesError(f"{path}: missing rule(s) {', '.join(missing)}")
+    unknown = sorted(set(rules) - set(REQUIRED))
+    if unknown:
+        raise RulesError(f"{path}: unknown rule(s) {', '.join(unknown)}")
+    return rules

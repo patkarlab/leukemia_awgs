@@ -97,6 +97,9 @@ TRANSLOCATION_INFO_COLUMNS = [
     "sv_id",
     "sv_type",
     "strands",         # breakend orientation, from which the call type is read
+    "support_molecules",  # distinct molecules at the junction, from the BAM
+    "junction_callers",   # callers of every row of this junction
+    "evidence",        # the support floor: exempt, at it, or below it
     "filter",
     "breakpoint",
     "partner_locus",

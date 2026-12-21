@@ -1,0 +1,75 @@
+/*
+ * JUNCTION_EVIDENCE
+ *
+ * Counts, from the T2T alignments, the distinct molecules behind each
+ * reportable junction of the annotated fusion table, and applies the
+ * panel's support floor (assets/al_evidence_rules.tsv, the panel block's
+ * evidence_rules). A junction below the floor stays in the table with
+ * reportable "no" and its figures in the column "evidence".
+ *
+ * Which rows the floor applies to was decided by ANNOTATE_AL_FUSIONS, which
+ * has the gene model and the anchor windows; this process counts and
+ * applies.
+ *
+ * A panel without the key sends the NO_FILE placeholder. Its table is
+ * passed through byte for byte, so the legacy panels' output is what
+ * AUGMENT_SV_SUPPORT wrote. This process publishes the table for every
+ * panel; AUGMENT_SV_SUPPORT's output is an intermediate.
+ *
+ *   <id>.leukemia_annotated.tsv   the table, with junction_callers,
+ *                                 support_molecules and evidence where the
+ *                                 panel has rules
+ */
+process JUNCTION_EVIDENCE {
+    tag   "${meta.id} [${meta.panel}]"
+    label 'process_low'
+
+    input:
+    // The table is staged under another name: the output has the name the
+    // input was published under before this process existed.
+    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(rules, stageAs: 'evidence_rules/*')
+
+    output:
+    tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
+    path "versions.yml",                                        emit: versions
+
+    script:
+    def no_rules = rules.toString().tokenize('/').last() == 'NO_FILE'
+    if (no_rules)
+        """
+        set -euo pipefail
+        cp evidence_in.tsv ${meta.id}.leukemia_annotated.tsv
+
+        cat <<-END_VERSIONS > versions.yml
+        "${task.process}":
+            junction_evidence: not applied (panel ${meta.panel} has no evidence_rules)
+        END_VERSIONS
+        """
+    else
+        """
+        set -euo pipefail
+
+        count_junction_molecules.py \\
+            --table  evidence_in.tsv \\
+            --bam    ${bam} \\
+            --rules  ${rules} \\
+            --output counted.tsv
+
+        apply_evidence_floor.py \\
+            --table  counted.tsv \\
+            --rules  ${rules} \\
+            --output ${meta.id}.leukemia_annotated.tsv
+
+        cat <<-END_VERSIONS > versions.yml
+        "${task.process}":
+            count_junction_molecules.py: \$(count_junction_molecules.py --version 2>&1 | awk '{print \$NF}')
+            apply_evidence_floor.py: \$(apply_evidence_floor.py --version 2>&1 | awk '{print \$NF}')
+        END_VERSIONS
+        """
+
+    stub:
+    """
+    touch ${meta.id}.leukemia_annotated.tsv
+    echo '"${task.process}": stub' > versions.yml
+    """
+}

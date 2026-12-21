@@ -1,0 +1,39 @@
+# al_evidence_rules.tsv
+#
+# The support a junction needs before aWGS_AL_v2 reports it, and the
+# distances that decide which junctions the floor applies to. Read by
+# bin/annotate_al_fusions.py (--evidence-rules), which decides per row
+# whether the floor applies, and by bin/count_junction_molecules.py and
+# bin/apply_evidence_floor.py, which count and apply it. A panel whose block
+# in conf/panels.config has no evidence_rules key has no floor.
+#
+# The floor applies to
+#   - a junction reported only because a breakend touches an anchor, by
+#     gene body or by anchor window;
+#   - a junction the dictionary names, when a breakend lies further than
+#     named_gene_distance_bp from the gene the name rests on and outside
+#     that gene's anchor window;
+#   - a junction the dictionary names through the band of an off-panel
+#     partner.
+# It never applies to a named junction with each breakend in the named gene,
+# within named_gene_distance_bp of it or in its anchor window, nor to a
+# lesion-table deletion. A junction below the floor stays in the table with
+# reportable "no" and the figures in the column "evidence".
+#
+# A molecule is one read name with an alignment ending within
+# molecule_window_bp of each breakend (two alignments of the read, or one
+# alignment with a gap between the two), mapping quality molecule_min_mapq
+# or more at the first breakend. The callers of a junction are those of all
+# rows of the sample within junction_tolerance_bp on both breakends.
+#
+# Every value was set by the laboratory on 21 Dec 2026 from the three
+# December aWGS_AL_v2 samples and six stored patients; none has been
+# validated against orthogonal results.
+#
+rule	value	unit	meaning
+min_molecules	3	molecules	distinct molecules a junction under the floor needs
+min_callers	2	callers	callers, of Sniffles, cuteSV and Severus, a junction under the floor needs
+named_gene_distance_bp	100000	bp	a named junction is exempt when each breakend lies in the named gene or this close to it
+molecule_window_bp	500	bp	an alignment end this close to a breakend supports it
+molecule_min_mapq	1	MAPQ	alignments below this are not counted
+junction_tolerance_bp	200	bp	rows this close on both breakends are one junction
