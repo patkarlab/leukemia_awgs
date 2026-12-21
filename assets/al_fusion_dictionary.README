@@ -57,6 +57,9 @@ One row per recurrent gene pair. Columns:
                          risk       ELN 2022 risk-assigning
                          actionable drives a specific drug
                          emerging   described but not classification-defining
+                         review     name not settled: a row the laboratory
+                                    holds, or a call whose type contradicts
+                                    the name (set by the annotator)
   frequency              Approximate, for context in the report
   entity                 WHO-5 / ICC entity name
   partner_b_band         Expected cytoband of partner_b. Only needed when

@@ -658,8 +658,8 @@ def test_rows_groups_ab(ann):
 
     # PAN3 enhancer to CDX2: the CDX2-side end may carry the FLT3 label.
     row = p.annotate("DEL", p.outside("FLT3", 1000, towards="PAN3"), p.inside("PAN3"))
-    check("a deletion from PAN3 to the PAN3 side of FLT3 is named, defining",
-          row["known_pair"] == "del(13)(q12.2q12.2)" and row["tier"] == "defining"
+    check("a deletion from PAN3 to the PAN3 side of FLT3 is named, held at review",
+          row["known_pair"] == "del(13)(q12.2q12.2)" and row["tier"] == "review"
           and row["reportable"] == "yes",
           f"labels {row['gene_a']} x {row['gene_b']}; known_pair={row['known_pair']!r} "
           f"match_quality={row['match_quality']!r}")
