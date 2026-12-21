@@ -476,4 +476,6 @@ du -sh "$BUNDLE"
 echo "Archive it with: bin/make_report_zip.sh $BUNDLE"
 echo ""
 echo "Per-sample contents:"
-find "$BUNDLE" -mindepth 2 -maxdepth 2 -type d | sed "s|^$BUNDLE/||" | sort | uniq -c | sort -rn | head -20
+# awk reads all its input; head would exit early and, under pipefail, could
+# kill sort with SIGPIPE (see make_report_zip.sh).
+find "$BUNDLE" -mindepth 2 -maxdepth 2 -type d | sed "s|^$BUNDLE/||" | sort | uniq -c | sort -rn | awk 'NR <= 20'
