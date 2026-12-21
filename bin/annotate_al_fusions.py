@@ -69,7 +69,7 @@ from typing import Dict, List, Optional, Tuple
 import panel_labels
 import evidence_rules
 
-__version__ = "0.9.1"
+__version__ = "0.9.2"
 
 
 # -----------------------------------------------------------------------------
@@ -1053,7 +1053,8 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "chrom_b":         r.mate_chrom or "",
             "pos_b":           str(r.mate_pos) if r.mate_pos is not None else "",
             "gene_b":          gene_b,
-            "lesion":          (f"{les['label']} ({les_frac:.0%} of gene)"
+            "lesion":          (f"{les['label']} (fraction of gene deleted "
+                                f"{les_frac:.0%})"
                                 if les else ""),
             "gene_a_dist":     "" if dist_a is None else str(dist_a),
             "gene_b_dist":      "" if dist_b is None else str(dist_b),

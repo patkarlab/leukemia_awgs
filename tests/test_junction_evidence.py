@@ -498,6 +498,10 @@ def main() -> int:
     g = p.genes["CDKN2A"]
     r = annotate("DEL", (g.chrom, g.start - 5000), (g.chrom, g.end + 5000),
                  strands="+-")
+    check("a lesion-table deletion: the label says 'fraction of gene "
+          "deleted', not a bare percentage",
+          "(fraction of gene deleted " in r["lesion"]
+          and "of gene)" not in r["lesion"], r["lesion"])
     check("a lesion-table deletion: exempt",
           r["lesion"] != "" and r["floor"] == "exempt"
           and r["floor_basis"] == "lesion-table deletion",
