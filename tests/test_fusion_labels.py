@@ -19,6 +19,11 @@ What it pins down
    a merged interval does not fire for a breakend in that interval's flank.
 3. The span guard still demotes a small event inside one merged interval.
 4. The label tokeniser itself, including the legacy forms.
+5. On the legacy ALL panel, where the interval is labelled 'TLX3/NPM1', a
+   junction between the BCL11B flank and the TLX3 flank still takes the
+   name of the BCL11B, TLX3 row. A second row for the same junction,
+   BCL11B with TLX3_enhancer, was removed on 21 Dec 2026; this check is
+   the evidence that nothing depended on it.
 
 Run
 ---
@@ -68,10 +73,12 @@ def load_annotator(path: Path):
 class Panel:
     """aWGS_AL_v2 as the annotator sees it, with helpers to place breakends."""
 
-    def __init__(self, ann, scope):
+    def __init__(self, ann, scope, bed="aWGS_AL_v2_t2t_chr.bed",
+                 genes="aWGS_AL_v2_t2t_genes_chr.bed", name="AL_v2"):
         self.ann = ann
-        self.panel = ann.load_panel(ASSETS / "aWGS_AL_v2_t2t_chr.bed")
-        self.model = ann.load_gene_model(ASSETS / "aWGS_AL_v2_t2t_genes_chr.bed")
+        self.name = name
+        self.panel = ann.load_panel(ASSETS / bed)
+        self.model = ann.load_gene_model(ASSETS / genes)
         self.cyto = ann.load_cytobands(ASSETS / "chm13v2.0_cytobands_allchrs.bed")
         self.dic = ann.load_dictionary(ASSETS / "al_fusion_dictionary.tsv", scope)
         self.anchors = ann.load_anchors(ASSETS / "al_fusion_anchors.tsv", scope)
@@ -109,7 +116,7 @@ class Panel:
                                 mate_chrom=b[0], mate_pos=b[1], filt="PASS", info={},
                                 callers=["Severus"], support=support)
         rows = self.ann.annotate([rec], self.panel, self.dic, self.anchors,
-                                 "synthetic", self.cyto, "AL_v2",
+                                 "synthetic", self.cyto, self.name,
                                  gene_model=self.model)
         if len(rows) != 1:
             raise SystemExit(f"test setup: expected one annotated row, got {len(rows)}")
@@ -178,6 +185,41 @@ def test_named_pairs(ann):
         check(f"{what} is named and reportable",
               row["known_pair"] != "" and row["reportable"] == "yes",
               f"labels {row['gene_a']} x {row['gene_b']}; known_pair={row['known_pair']!r} "
+              f"reportable={row['reportable']!r}")
+
+
+def test_legacy_all_panel(ann):
+    print("the legacy ALL panel: BCL11B with TLX3, one row since 21 Dec 2026")
+    params = list(inspect.signature(ann.load_dictionary).parameters)
+    if not any("scope" in p for p in params[1:]):
+        print("  skipped: this annotator has no disease scope")
+        return
+    p = Panel(ann, "ALL", bed="ALL_panel_t2t_chr.bed",
+              genes="ALL_gene_model_t2t.bed", name="ALL")
+    names = {(e.row.get("partner_a"), e.row.get("partner_b")): e.row.get("name")
+             for e in p.dic}
+    want = names.get(("BCL11B", "TLX3"))
+    check("setup: the dictionary has one BCL11B, TLX3 row and no "
+          "TLX3_enhancer row",
+          bool(want) and ("BCL11B", "TLX3_enhancer") not in names, f"{want!r}")
+    b = p.genes["BCL11B"]
+    for what, a, c in [
+        ("400 kb beyond BCL11B with 30 kb outside TLX3",
+         (b.chrom, b.end + 400_000), p.outside("TLX3", 30000)),
+        ("400 kb before BCL11B with 30 kb outside TLX3",
+         (b.chrom, b.start - 400_000), p.outside("TLX3", 30000)),
+        ("inside BCL11B with inside TLX3",
+         p.inside("BCL11B"), p.inside("TLX3")),
+    ]:
+        check(f"setup: {what}: both ends are on the legacy panel",
+              ann.region_for(*a, p.panel) is not None
+              and ann.region_for(*c, p.panel) is not None)
+        row = p.annotate("TRA", a, c)
+        check(f"{what} takes the row's name, defining and reportable",
+              row["known_pair"] == want and row["tier"] == "defining"
+              and row["match_quality"] == "full" and row["reportable"] == "yes",
+              f"labels {row['gene_a']} x {row['gene_b']}; "
+              f"known_pair={row['known_pair']!r} tier={row['tier']!r} "
               f"reportable={row['reportable']!r}")
 
 
@@ -257,6 +299,7 @@ def main() -> int:
     test_named_pairs(ann)
     test_anchor_rule(ann)
     test_span_guard(ann)
+    test_legacy_all_panel(ann)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f in FAILURES:

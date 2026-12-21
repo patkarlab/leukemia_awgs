@@ -50,13 +50,15 @@ Legacy form
  24. --panel X --assets DIR --dictionary             files found by name
 Names against positions (--cytobands)
  25. every name fits where its partners lie          no finding; one band,
-                                                     two bands, either order
-                                                     of the chromosomes
+                                                     two bands
  26. a name on the wrong chromosome or arm           dictionary_name_position
  27. one alternative of a '/' name does not fit      dictionary_name_position
  28. an off-panel partner_b, placed by its band      dictionary_name_position
  29. a name that states no chromosome                no finding, counted
  30. without --cytobands                             not checked, and said so
+ 31. chromosomes of a name out of ISCN order         dictionary_name_order,
+                                                     with and without
+                                                     --cytobands
 
 Usage
 -----
@@ -433,7 +435,28 @@ def main() -> int:
           p.stdout[-400:] + p.stderr[-300:])
     right("name_one_band", 1, "del(1)(q11)")
     right("name_no_band", 0, "inv(1)")
-    right("name_reversed", 2, "t(9;2)(q34;p11)")
+    # The chromosomes the other way round still fit the positions, and are
+    # refused for their order alone.
+    row = DICTIONARY[2]
+    item = f"{row['partner_a']}::{row['partner_b']} ({row['disease']})"
+    names = list(FITTING)
+    names[2] = "t(9;2)(q34;p11)"
+    expect(root, "name_reversed", [("dictionary_name_order", item)],
+           dictionary=with_names(*names), cyto=True)
+    expect(root, "name_reversed_no_cytobands",
+           [("dictionary_name_order", item)],
+           dictionary=with_names(*names))
+    sys.path.insert(0, str(SCRIPT.parent))
+    import check_panel_consistency as cpc
+    check("ISCN order: a sex chromosome first, X before Y, then the "
+          "autosomes by number",
+          all(cpc.iscn_order(c) for c in (["X", "11"], ["Y", "14"],
+                                          ["X", "Y"], ["9", "22"],
+                                          ["14", "14"], ["3"]))
+          and not any(cpc.iscn_order(c) for c in (["11", "X"],
+                                                  ["13", "6"],
+                                                  ["Y", "X"],
+                                                  ["22", "9"])))
     right("name_same_chromosome_t", 0, "t(1;1)(p11;q11)")
     wrong("name_chromosome", 0, "t(1;2)(p11;q11)")
     wrong("name_arm", 1, "del(1)(p11p11)")

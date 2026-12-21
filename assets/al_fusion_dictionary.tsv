@@ -53,7 +53,7 @@ FIP1L1	PDGFRA	del(4)(q12q12)	AML	actionable	common in MLN-eo	MLN with FIP1L1::PD
 PDGFRA	CHIC2	del(4)(q12)	AML	actionable		MLN with PDGFRA rearrangement		WHO-5	CHIC2 loss marks the FIP1L1::PDGFRA deletion	
 PDGFRB	ETV6	t(5;12)(q32;p13.2)	AML	actionable		MLN with PDGFRB rearrangement		WHO-5	imatinib-responsive	
 PDGFRB	CCDC88C	t(5;14)(q32;q32)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
-PDGFRB	GOLGA4	t(5;3)(q32;p21)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
+PDGFRB	GOLGA4	t(3;5)(p21;q32)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
 PDGFRB	HIP1	t(5;7)(q32;q11.2)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
 PDGFRB	RABEP1	t(5;17)(q32;p13)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
 PDGFRB	SPTBN1	t(2;5)(p16;q32)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
@@ -159,7 +159,7 @@ JAK2	ATF7IP	t(9;12)(p24;p13)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5
 JAK2	TPR	t(1;9)(q31;p24)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	EBF1	t(5;9)(q33;p24)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	RFX3	inv(9)(p24.1p24.2)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5	Name inferred from gene orientation: RFX3 (9p24.2, minus strand) and JAK2 (9p24.1, plus strand) are on opposite strands, 1.77 Mb apart, an inversion whichever gene is 5'. The paper that reports the fusion was not identified. Until 21 Dec 2026 the name was t(9;9)(p24;p24)	
-JAK2	PPFIBP1	t(9;12)(p24;p12)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
+JAK2	PPFIBP1	t(9;12)(p24;p11.2)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5	PPFIBP1 is written with its T2T band, 12p11.2, since 21 Dec 2026 (it was 12p12); no publication was read for this name, and a published karyotype would take its place	
 JAK2	USP25	t(9;21)(p24;q11)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	ZC3HAV1	t(7;9)(q34;p24)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	GOLGA4	t(3;9)(p22;p24)	ALL	actionable		Ph-like B-ALL, JAK-class	3p22.2	WHO-5	GOLGA4 was trimmed from the ALL panel with the other MPN/eosinophilia partners; this side now resolves to cytoband	
@@ -167,20 +167,20 @@ EPOR	LAIR1	inv(19)(p13.2q13.42)	ALL	actionable		Ph-like B-ALL, JAK-class	19q13.4
 TYK2	MYB	t(6;19)(q23;p13)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 TYK2	SMU1	t(9;19)(p21;p13)	ALL	actionable		Ph-like B-ALL, JAK-class	9p21.1	WHO-5	SMU1 off-panel; resolves to cytoband	
 NTRK3	ETV6	t(12;15)(p13;q25)	ALL	actionable		Ph-like B-ALL, other kinase		WHO-5	TRK-inhibitor sensitive; tumour-agnostic approval	
-DGKH	ZFAND3	t(13;6)	ALL	emerging		Ph-like B-ALL, other kinase	6p21.2	PMID:25207766	ZFAND3 off-panel	
+DGKH	ZFAND3	t(6;13)	ALL	emerging		Ph-like B-ALL, other kinase	6p21.2	PMID:25207766	ZFAND3 off-panel	
 IL2RB	MYH9	dup(22)(q12.3q12.3)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766	Name inferred from gene orientation: both genes on the minus strand, the 5' partner MYH9 downstream of IL2RB, 844 kb apart in one band, a duplication-type junction. MYH9 is the 5' gene (Roberts 2014, Table 1, author manuscript read), which gives no mechanism. Until 21 Dec 2026 the name was t(22;22)(q12;q12)	
 FLT3	OFD1	t(X;13)	ALL	actionable		Ph-like B-ALL, other kinase		PMID:25207766		
 HDAC9	GATAD2A	t(7;19)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766		
-PTK2B	STAG2	t(8;X)	ALL	emerging		Ph-like B-ALL, other kinase	Xq25	PMID:25207766		
-KANK1	PDGFRB	t(9;5)(p24;q32)	ALL	actionable		Ph-like B-ALL, ABL-class		PMID:25207766		
-ELMO1	STRN	t(7;2)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766		
+PTK2B	STAG2	t(X;8)	ALL	emerging		Ph-like B-ALL, other kinase	Xq25	PMID:25207766		
+KANK1	PDGFRB	t(5;9)(q32;p24)	ALL	actionable		Ph-like B-ALL, ABL-class		PMID:25207766		
+ELMO1	STRN	t(2;7)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766		
 STIL	TAL1	del(1)(p33p33)	ALL	defining	10-25% T-ALL	T-ALL with TAL1 rearrangement		WHO-5	SIL-TAL1; cryptic interstitial deletion	30000
 TRB_locus	TAL1	t(1;7)(p33;q34)	ALL	defining	<3% T-ALL	T-ALL with TAL1 rearrangement		WHO-5; doi:10.1182/blood.v78.10.2686.2686 (Fitzgerald 1991)	Named with the bands this table uses for TAL1 (1p33) and TRB (7q34). The paper that described the translocation writes t(1;7)(p32;q35) (Fitzgerald 1991, title; text not read). Until 21 Dec 2026 the row carried the name of the TRA/TRD translocation, t(1;14)(p33;q11.2)	
 TRA_TRD_locus	TAL1	t(1;14)(p33;q11.2)	ALL	defining	<3% T-ALL	T-ALL with TAL1 rearrangement		WHO-5		
 TRB_locus	TAL2	t(7;9)(q34;q32)	ALL	defining	<1% T-ALL	T-ALL with TAL2 rearrangement		WHO-5; doi:10.1073/pnas.88.24.11416 (Xia 1991)	Name as published (Xia 1991, title). T2T places TAL2 at 9q31.2; the published band stands. Until 21 Dec 2026 the name put TAL2 at 9p32, a band chromosome 9 does not have	
 TRA_TRD_locus	TLX1	t(10;14)(q24;q11.2)	ALL	defining	5-10% T-ALL	T-ALL with TLX1 rearrangement		WHO-5	HOX11; favourable in adults	
 TRB_locus	TLX1	t(7;10)(q34;q24)	ALL	defining	<1% T-ALL	T-ALL with TLX1 rearrangement		WHO-5		
-TRB_locus	LMO1	t(11;14)(p15;q11.2)	ALL	defining	<2% T-ALL	T-ALL with LMO1 rearrangement		WHO-5		
+TRB_locus	LMO1	t(7;11)(q34;p15)	ALL	emerging	<2% T-ALL	T-ALL with LMO1 rearrangement		WHO-5	no primary report found; kept by analogy with TRB/LMO2. Until 21 Dec 2026 this row carried t(11;14)(p15;q11.2), the name of the TRA/TRD translocation, at tier defining; that translocation now has its own row (TRA_TRD_locus, LMO1). The frequency and the reference of this row were written under the old name and were not looked up again	
 TRB_locus	LMO2	t(7;11)(q34;p13)	ALL	defining	3-8% T-ALL	T-ALL with LMO2 rearrangement		WHO-5; Sanchez-Garcia 1991, Oncogene 6:577 (openalex.org/W2418167729)	also non-coding LMO2 enhancer deletion. Named with the bands this table uses for TRB (7q34) and LMO2 (11p13); the paper was found by its title and the bands it prints were not read. Until 21 Dec 2026 the row carried the name of the TRA/TRD translocation, t(11;14)(p13;q11.2)	
 TRB_locus	LMO3	t(7;12)(q34;p12)	ALL	emerging	<1% T-ALL	T-ALL with LMO3 rearrangement		PMID:28671688		
 TRB_locus	LYL1	t(7;19)(q34;p13)	ALL	defining	<2% T-ALL	T-ALL with LYL1 rearrangement		WHO-5	immature/ETP phenotype	
@@ -190,7 +190,7 @@ BCL11B	NKX2-5	t(5;14)(q35;q32)	ALL	defining	<1% T-ALL	T-ALL with NKX2-5 rearrang
 TRB_locus	MYB	t(6;7)(q23;q34)	ALL	defining	<2% T-ALL	T-ALL with MYB rearrangement		WHO-5	also MYB tandem duplication at 6q23	
 TRB_locus	HOXA_cluster	inv(7)(p15q34)/t(7;7)	ALL	defining	<5% T-ALL	T-ALL with HOXA activation		WHO-5		
 STMN1	SPI1	t(1;11)(p36.11;p11.2)	ALL	defining	4% paed T-ALL	T-ALL with SPI1 fusion		WHO-5; PMID:28671688; doi:10.1038/ng.3900 (Seki 2017)	very poor outcome. Name from the T2T bands of the two genes (laboratory, 21 Dec 2026). The abstract of Seki 2017 names STMN1-SPI1 and gives no karyotype; its full text was not opened. Until then the row was named del(1)(p36) with a span guard; the partners are on different chromosomes, so the guard is gone	
-TCF7	SPI1	t(5;11)(q31;p11)	ALL	defining	<1% T-ALL	T-ALL with SPI1 fusion		WHO-5; PMID:28671688	very poor outcome	
+TCF7	SPI1	t(5;11)(q31;p11.2)	ALL	defining	<1% T-ALL	T-ALL with SPI1 fusion		WHO-5; PMID:28671688	very poor outcome. SPI1 is written 11p11.2 in both SPI1 rows since 21 Dec 2026; this row had 11p11	
 MEF2C	BCL11B	t(5;14)(q14;q32)	ALL	emerging	<2% T-ALL	immature/ETP T-ALL, MEF2C-dysregulated		PMID:28671688		
 BCL11B	ARID1B	t(6;14)(q25;q32)	ALL	defining	<1%	ALAL with BCL11B rearrangement	6q25.3	WHO-5	ARID1B off-panel; BCL11B enhancer amplification (BETA) also occurs	
 TRG_locus	TLX3	t(5;7)(q35;p14)	ALL	emerging	<1% T-ALL	T-ALL with TLX3 rearrangement		PMID:28671688		

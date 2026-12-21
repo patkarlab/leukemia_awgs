@@ -95,6 +95,11 @@ Fusion tables, rows in the panel's disease scope (--disease-scope)
                               published karyotype may give a band that
                               differs from the T2T band, and it stands.
                                                            item: A::B (disease)
+  dictionary_name_order       the chromosomes of a name are not in ISCN
+                              order: a sex chromosome first, X before Y,
+                              then the autosomes by number. 't(5;3)' is
+                              written 't(3;5)'. Needs no cytoband file.
+                                                           item: A::B (disease)
   anchor_duplicate            an anchor is listed twice in scope
   anchor_off_panel            an anchor names nothing on the panel
   lesion_gene_unknown         a lesion target is neither a feature of the
@@ -144,7 +149,7 @@ from pathlib import Path
 # Shared reading of panel labels; lives beside this script in bin/.
 import panel_labels
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 # Label components that are not gene symbols. Compound labels arise where
 # regions merged during panel construction ('TAL1/STIL' on the legacy
@@ -315,6 +320,22 @@ def parse_name(name):
                 arms = [g.group(0)[0] for g in got]
         out.append((chroms, arms, part.strip()))
     return out
+
+
+def iscn_order(chroms) -> bool:
+    """Whether the chromosomes of a name are written in ISCN order.
+
+    A sex chromosome comes first, X before Y, then the autosomes by
+    number: t(X;11), t(9;22). One chromosome, or the same one twice, is
+    in order.
+    """
+    def rank(c):
+        return (0, "XY".index(c)) if c in ("X", "Y") else (1, int(c))
+    try:
+        ranks = [rank(c) for c in chroms]
+    except ValueError:
+        return True
+    return ranks == sorted(ranks)
 
 
 def name_fits(chroms, arms, places_a, places_b):
@@ -510,6 +531,14 @@ def check_fusion_tables(found, merged, gene_names, scope, dictionary,
                       "written with an empty known_pair, counted as "
                       "unnamed and not protected from the exclusion list")
         tally["rows"] += 1
+        disorder = [text for chroms, _arms, text
+                    in parse_name((row.get("name") or "").strip())
+                    if not iscn_order(chroms)]
+        if disorder:
+            found.add("dictionary_name_order", pair_item(row),
+                      f"'{' and '.join(disorder)}' does not write its "
+                      "chromosomes in ISCN order (a sex chromosome "
+                      "first, then the autosomes by number)")
         if bands is not None:
             alternatives = parse_name((row.get("name") or "").strip())
             where_a, _how = places(a)

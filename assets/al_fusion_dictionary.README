@@ -45,6 +45,10 @@ One row per recurrent gene pair. Columns:
                          the two partners lie (finding
                          dictionary_name_position). It does not compare
                          bands, and it cannot check a name in words.
+                         It also refuses a name whose chromosomes are
+                         not in ISCN order, a sex chromosome first and
+                         then the autosomes by number (finding
+                         dictionary_name_order): t(3;5), not t(5;3).
   disease                AML, ALL, or BOTH. Rows are filtered by the disease
                          scope of the sample's panel. On AL_v2 the scope is
                          ANY and every row applies; on the legacy ALL panel
