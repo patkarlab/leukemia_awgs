@@ -56,8 +56,9 @@ Which rows the floor applies to (aWGS_AL_v2, the repository's assets)
      from a different partner                          order of the breakends
  27. a named junction, both breakends in the genes,    exempt, reported
      2 molecules
- 28. GATA2 with a breakend 118 kb outside the EVI1     named, exempt by the
-     span, inside the MECOM window                     anchor window
+ 28. GATA2 with a breakend 118 kb outside the EVI1     named, floor applies;
+     span, inside the MECOM window                     reported at 43
+                                                       molecules, listed at 2
  29. the same breakend with the window file withheld   floor applies
  30. an anchor only, 2 molecules from 1 caller         listed, not reportable
  31. the same at 3 molecules from 2 callers            reportable
@@ -430,11 +431,21 @@ def main() -> int:
 
     mecom_far = p.outside("MECOM", 118000)
     r = annotate("INV", p.inside("GATA2"), mecom_far, strands="++")
-    check("GATA2 with a breakend 118 kb outside the EVI1 span: named, "
-          "exempt by the MECOM window",
+    check("GATA2 with a breakend 118 kb outside the EVI1 span, in the "
+          "MECOM window: named, the floor applies",
           r["known_pair"].startswith("inv(3)(q21.3q26.2)")
-          and r["floor"] == "exempt",
+          and r["floor"] == "applies"
+          and "MECOM 118000 bp from the breakend" in r["floor_basis"],
           f"{r['known_pair']} | {r['floor']} | {r['floor_basis']}")
+    f = floored(r, 43, "Sniffles,Severus")
+    check("that junction with 43 molecules from 2 callers: reported",
+          f["reportable"] == "yes" and f["evidence"].startswith("at floor"),
+          f"{f['reportable']} | {f['evidence']}")
+    f = floored(r, 2, "Sniffles,CuteSV,Severus")
+    check("that junction with 2 molecules from 3 callers: listed, not "
+          "reportable",
+          f["reportable"] == "no" and f["evidence"].startswith("below floor"),
+          f"{f['reportable']} | {f['evidence']}")
     r = annotate("INV", p.inside("GATA2"), mecom_far, strands="++",
                  use_windows=False)
     check("the same breakend without the windows file: the floor applies",

@@ -69,7 +69,7 @@ from typing import Dict, List, Optional, Tuple
 import panel_labels
 import evidence_rules
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
 
 
 # -----------------------------------------------------------------------------
@@ -842,8 +842,11 @@ def _named_side(chrom, pos, label, partner_tok, model, windows, limit):
 
     The breakend is measured against the gene the name rests on: the
     gene-model features that carry a token shared by this side's label and
-    the dictionary partner. It is exempt inside that gene, within `limit`
-    of it, or inside that gene's anchor window."""
+    the dictionary partner. It is exempt inside that gene or within
+    `limit` of it. An anchor window does not exempt: a breakend that
+    reaches the gene only through its window is subject to the floor.
+    (Laboratory, 21 Dec 2026, after a 2-molecule junction 455 kb from
+    BCL11B was reported through the window.)"""
     matched = norm_tokens(label) & partner_tok
     dists = []
     for g in model or ():
@@ -854,9 +857,6 @@ def _named_side(chrom, pos, label, partner_tok, model, windows, limit):
     dist, name = min(dists)
     if dist <= limit:
         return True, ""
-    for tok, _anchor, w_chrom, w_start, w_end, _gs, _ge in windows or ():
-        if w_chrom == chrom and w_start <= pos <= w_end and tok & matched:
-            return True, ""
     return False, f"{name} {dist} bp from the breakend"
 
 
@@ -899,9 +899,8 @@ def floor_decision(record, row, quality, lesion, dictionary, label_a,
             if not ok:
                 far.append(why)
         if not far:
-            return "exempt", (f"named; each breakend in the named gene, "
-                              f"within {limit} bp of it or in its anchor "
-                              f"window")
+            return "exempt", (f"named; each breakend in the named gene "
+                              f"or within {limit} bp of it")
         tried.append(far)
     if not tried:
         return "applies", "named; partners not placed on the breakends"

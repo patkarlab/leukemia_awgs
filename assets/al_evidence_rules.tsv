@@ -11,13 +11,14 @@
 #   - a junction reported only because a breakend touches an anchor, by
 #     gene body or by anchor window;
 #   - a junction the dictionary names, when a breakend lies further than
-#     named_gene_distance_bp from the gene the name rests on and outside
-#     that gene's anchor window;
+#     named_gene_distance_bp from the gene the name rests on, whether or
+#     not it lies in that gene's anchor window;
 #   - a junction the dictionary names through the band of an off-panel
 #     partner.
-# It never applies to a named junction with each breakend in the named gene,
-# within named_gene_distance_bp of it or in its anchor window, nor to a
-# lesion-table deletion. A junction below the floor stays in the table with
+# It never applies to a named junction with each breakend in the named gene
+# or within named_gene_distance_bp of it, nor to a lesion-table deletion.
+# An anchor window fires the anchor; it exempts nothing.
+# A junction below the floor stays in the table with
 # reportable "no" and the figures in the column "evidence".
 #
 # A molecule is one read name with an alignment ending within
