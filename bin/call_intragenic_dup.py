@@ -109,15 +109,27 @@ def parse_region(region: str) -> Tuple[str, int, int]:
 
 def gene_region_from_bed(bed: Path, gene: str) -> Optional[str]:
     """Look the gene interval up in the panel BED, so the caller does not
-    carry its own coordinates and cannot drift from the panel."""
+    carry its own coordinates and cannot drift from the panel.
+
+    Supports gene names separated by '/', ',' or '_'.
+    """
     with open(bed) as fh:
         for line in fh:
             parts = line.rstrip("\n").split("\t")
-            if len(parts) >= 4 and gene.upper() in \
-                    {t for t in parts[3].upper().replace("_", "/").split("/")}:
-                return f"{parts[0]}:{int(parts[1]) + 1}-{parts[2]}"
-    return None
 
+            if len(parts) < 4:
+                continue
+
+            genes = {
+                t.strip().upper()
+                for t in parts[3].replace("_", "/").replace(",", "/").split("/")
+                if t.strip()
+            }
+
+            if gene.strip().upper() in genes:
+                return f"{parts[0]}:{int(parts[1]) + 1}-{parts[2]}"
+
+    return None
 
 # -----------------------------------------------------------------------------
 # Signal 1: split-read junctions from supplementary alignments

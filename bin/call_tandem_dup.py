@@ -100,23 +100,32 @@ _SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 def gene_region_from_bed(bed: Path, gene: str) -> Optional[str]:
     """Resolve a gene symbol to chrom:start-end using the panel BED col-4 label.
 
-    Labels may be compound where regions merged during panel construction
-    ('TAL1/STIL'), so the label is tokenised rather than compared as a string.
-    Keeping the lookup here means no genomic coordinate is written into code.
+    Supports compound labels separated by '/', '+', '_' or ','.
     """
     want = gene.strip().upper()
+
     for line in bed.read_text().splitlines():
         if not line.strip() or line.startswith(("#", "track")):
             continue
+
         f = line.split("\t")
         if len(f) < 4:
             continue
-        toks = {x for x in f[3].upper().replace("+", "/").replace("_", "/").split("/")
-                if x and x not in _SUFFIX}
+
+        label = (f[3].upper()
+                 .replace("+", "/")
+                 .replace("_", "/")
+                 .replace(",", "/"))
+
+        toks = {
+            x.strip() for x in label.split("/")
+            if x.strip() and x.strip() not in _SUFFIX
+        }
+
         if want in toks:
             return f"{f[0]}:{int(f[1]) + 1}-{f[2]}"
-    return None
 
+    return None
 
 def load_hotspots(bed: Optional[Path]) -> List[Tuple[str, int, int, str]]:
     """Named annotation windows: (chrom, start, end, label). Optional."""
