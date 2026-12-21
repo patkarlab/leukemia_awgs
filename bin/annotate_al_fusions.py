@@ -315,7 +315,10 @@ def anchor_hits(anchors: Dict[str, dict], label_a: str, label_b: str) -> List[di
         return []
     hits, seen = [], set()
     for label in (label_a, label_b):
-        for tok in norm_tokens(label):
+        # Sorted, because the tokens are a set of strings and Python salts
+        # string hashing per process: unsorted, two anchors on one row came
+        # out in a different order from one run to the next.
+        for tok in sorted(norm_tokens(label)):
             row = anchors.get(tok)
             if row and row["anchor"] not in seen:
                 seen.add(row["anchor"])
