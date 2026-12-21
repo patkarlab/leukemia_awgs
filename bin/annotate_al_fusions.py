@@ -68,7 +68,7 @@ from typing import Dict, List, Optional, Tuple
 # on sys.path whenever the script is run.
 import panel_labels
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 
 # -----------------------------------------------------------------------------
@@ -934,7 +934,7 @@ COLUMNS = [
 ]
 
 
-def load_excluded_junctions(path):
+def load_excluded_junctions(paths):
     """Junctions to drop, keyed by chromosome pair, both orientations stored.
 
     Each entry was observed at base-identical coordinates in unrelated
@@ -945,38 +945,66 @@ def load_excluded_junctions(path):
     Recurrence alone is not the criterion. Acute leukaemia's defining events
     are recurrent by definition, and a KMT2A or MECOM rearrangement in several
     patients is a finding. Coordinate identity is a different claim.
+
+    Several lists may be given. A derived list
+    (bin/derive_excluded_junctions.py) has the columns NAMED and MARK after
+    NOTE. A row with a name and no "exclude" mark is inactive and not
+    loaded; so is a row marked "keep". A row marked "exclude" carries the
+    override flag, which excluded_reason() needs before it drops a junction
+    the dictionary names.
     """
     out = {}
-    if not path or not Path(str(path)).is_file():
+    if not paths:
         return out
-    with open(path) as fh:
-        for line in fh:
-            if not line.strip() or line.startswith("#"):
-                continue
-            f = line.rstrip("\n").split("\t")
-            if len(f) < 5:
-                continue
-            ca, pa, cb, pb, tol = f[0], int(f[1]), f[2], int(f[3]), int(f[4])
-            note = f[6] if len(f) > 6 else ""
-            out.setdefault((ca, cb), []).append((pa, pb, tol, note))
-            out.setdefault((cb, ca), []).append((pb, pa, tol, note))
+    if isinstance(paths, (str, Path)):
+        paths = [paths]
+    for path in paths:
+        if not path or not Path(str(path)).is_file():
+            continue
+        with open(path) as fh:
+            for line in fh:
+                if not line.strip() or line.startswith("#"):
+                    continue
+                f = line.rstrip("\n").split("\t")
+                if len(f) < 5:
+                    continue
+                ca, pa, cb, pb, tol = (f[0], int(f[1]), f[2], int(f[3]),
+                                       int(f[4]))
+                note = f[6] if len(f) > 6 else ""
+                named = f[7].strip() if len(f) > 7 else ""
+                mark = f[8].strip() if len(f) > 8 else ""
+                override = mark.startswith("exclude")
+                if mark.startswith("keep") or (named and not override):
+                    continue
+                if len(f) > 7:
+                    note = f"same coordinates in {f[5]}: {note}"
+                    if override:
+                        note += f"; marked {mark}"
+                out.setdefault((ca, cb), []).append((pa, pb, tol, note, override))
+                out.setdefault((cb, ca), []).append((pb, pa, tol, note, override))
     return out
 
 
 def excluded_reason(excl, row):
     """Why this junction is excluded, or None.
 
-    A dictionary-named pair or a defining-tier entity is never excluded: the
-    list is a noise filter, and an entity the dictionary recognises has cleared
-    a higher bar than coordinate recurrence can overturn.
+    A dictionary-named pair, a defining-tier entity or a lesion-table
+    deletion is not excluded by coordinates alone: the list is a noise
+    filter, RAG-mediated breakpoints do recur to the base between patients,
+    and an entity the dictionary recognises has cleared a higher bar than
+    coordinate recurrence can overturn. The one way round is a row of a
+    derived list that the laboratory has marked "exclude".
     """
     if not excl:
         return None
-    if str(row.get("known_pair") or "").strip():
-        return None
-    if str(row.get("tier") or "").strip().lower() == "defining":
-        return None
-    for pa, pb, tol, note in excl.get((row.get("chrom_a"), row.get("chrom_b")), []):
+    protected = bool(
+        str(row.get("known_pair") or "").strip()
+        or str(row.get("tier") or "").strip().lower() == "defining"
+        or str(row.get("lesion") or "").strip())
+    for pa, pb, tol, note, override in excl.get(
+            (row.get("chrom_a"), row.get("chrom_b")), []):
+        if protected and not override:
+            continue
         try:
             if abs(int(row["pos_a"]) - pa) <= tol and abs(int(row["pos_b"]) - pb) <= tol:
                 return note or "base-identical junction seen in unrelated patients"
@@ -1022,11 +1050,12 @@ def main() -> int:
     ap.add_argument("--cytoband-bed", required=True, type=Path)
     ap.add_argument("--dictionary", required=True, type=Path)
     ap.add_argument("--anchors", required=True, type=Path)
-    ap.add_argument("--excluded-junctions", default=None,
-                    help="TSV of recurrent artefact junctions to drop. Matched "
-                         "on both breakpoints within --excluded-tol, in either "
-                         "orientation. A dictionary-named pair is never "
-                         "dropped.")
+    ap.add_argument("--excluded-junctions", default=None, nargs="+",
+                    help="One or more TSVs of artefact junctions to drop, "
+                         "each matched on both breakpoints within the "
+                         "tolerance of its row, in either orientation. A "
+                         "dictionary-named pair is dropped only by a row of "
+                         "a derived list marked 'exclude'.")
     ap.add_argument("--excluded-tol", type=int, default=50,
                     help="Bases either breakpoint may differ from a listed "
                          "artefact and still match [50].")
@@ -1069,7 +1098,7 @@ def main() -> int:
     if excl:
         sys.stderr.write(
             f"excluded junctions: {len(set(k[0] for k in excl))} chromosome "
-            f"pair(s) from {args.excluded_junctions}\n")
+            f"pair(s) from {', '.join(map(str, args.excluded_junctions))}\n")
 
     lesion_targets = load_lesion_targets(args.lesion_targets, scope)
     if lesion_targets:

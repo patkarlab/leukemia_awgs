@@ -1,0 +1,18 @@
+# excluded_junctions.marks.tsv
+#
+# The laboratory's decisions on rows of excluded_junctions.derived.tsv.
+# Kept by hand; bin/derive_excluded_junctions.py reads it (--marks) and
+# writes each decision into the MARK column of the derived list.
+#
+#   exclude   activates a junction the dictionary names or the lesion table
+#             reports, which the derived list otherwise leaves inactive
+#   keep      deactivates a junction, named or not
+#
+# A mark that matches no derived junction stops the derivation, so this
+# table cannot outlive what it decides. Positions are 1-based on
+# T2T-CHM13v2.0 and are matched within the tolerance of the derivation, in
+# either orientation. DECIDED says who decided and when.
+#
+# CHROM_A	POS_A	CHROM_B	POS_B	MARK	DECIDED	NOTE
+chr9	3559632	chr9	4381277	exclude	laboratory, 21 Dec 2026	inversion between RFX3 and the JAK2 interval, named inv(9)(p24.1p24.2) by the dictionary; at the same coordinates in 4 of 9 patients
+chrX	977976	chrX	1218834	keep	laboratory, 21 Dec 2026	2-read junction inside PAR1, named "PAR1 deletion" by the dictionary; in 2 of 9 patients; not to be excluded

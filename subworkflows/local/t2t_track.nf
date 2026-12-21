@@ -110,7 +110,9 @@ workflow T2T_TRACK {
                 SURVIVOR_MERGE.out.merged_vcf.map { meta, vcf, tbi ->
                     tuple(meta, vcf, tbi,
                           file(panelPath(meta, 't2t_chr'), checkIfExists: true),
-                          file(panelPath(meta, 'gene_model_t2t'), checkIfExists: true))
+                          file(panelPath(meta, 'gene_model_t2t'), checkIfExists: true),
+                          file(params.panels[meta.panel].excluded_junctions_derived
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                 },
                 file(params.cytoband_bed_t2t,   checkIfExists: true),
                 file(params.al_fusion_dict,     checkIfExists: true),

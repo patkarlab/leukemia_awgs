@@ -167,6 +167,12 @@ def main() -> int:
     ap.add_argument("--lesion-targets", action="store_true",
                     help="also load assets/al_lesion_targets.tsv, as the "
                          "pipeline does once --lesion-targets is wired")
+    ap.add_argument("--excluded", action="store_true",
+                    help="apply the exclusion lists as the pipeline does: "
+                         "assets/excluded_junctions.tsv on every "
+                         "configuration and the derived list on AL_v2. What "
+                         "they remove is written to "
+                         "replay.<label>.<config>.excluded.tsv.")
     ap.add_argument("--label", required=True,
                     help="name of this replay, e.g. before / after")
     ap.add_argument("--outdir", type=Path, default=Path(DEFAULT_OUT))
@@ -203,8 +209,19 @@ def main() -> int:
                            ann.load_gene_model(args.assets / model), dic, anc, les)
         return cache[name]
 
+    excl_cache = {}
+
+    def exclusions_for(name):
+        if name not in excl_cache:
+            lists = [args.assets / "excluded_junctions.tsv"]
+            if name == "AL_v2":
+                lists.append(args.assets / "excluded_junctions.derived.tsv")
+            excl_cache[name] = ann.load_excluded_junctions(lists)
+        return excl_cache[name]
+
     args.outdir.mkdir(parents=True, exist_ok=True)
     out_path = args.outdir / f"replay.{args.label}.{args.config}.tsv"
+    dropped_rows = []
     n_tables = n_rows = n_no_suffix = 0
     patients = set()
     with open(out_path, "w", newline="") as fh:
@@ -236,9 +253,22 @@ def main() -> int:
             for r in rows:
                 r.update(result_set=result_set, case=case, patient=patient,
                          config=name)
+                why = ann.excluded_reason(exclusions_for(name), r) \
+                    if args.excluded else None
+                if why:
+                    dropped_rows.append(dict(r, reason=why))
+                    continue
                 w.writerow(r)
             n_tables += 1
             n_rows += len(rows)
+    if args.excluded:
+        ex_path = args.outdir / f"replay.{args.label}.{args.config}.excluded.tsv"
+        with open(ex_path, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=OUT_COLUMNS + ["reason"],
+                               delimiter="\t", extrasaction="ignore")
+            w.writeheader()
+            w.writerows(dropped_rows)
+        print(f"{len(dropped_rows)} of them on an exclusion list -> {ex_path}")
     print(f"{n_tables} tables ({len(patients)} patients), {n_rows} junctions "
           f"-> {out_path}")
     if n_no_suffix:

@@ -3,7 +3,7 @@ process ANNOTATE_AL_FUSIONS {
     label 'process_low'
 
     input:
-    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model)
+    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*')
     path cytoband_bed
     path dictionary
     path anchors
@@ -21,6 +21,9 @@ process ANNOTATE_AL_FUSIONS {
     // The input is staged inside a folder, so compare the last path element.
     def lesion_off = lesion_targets.toString().tokenize('/').last() == 'NO_FILE'
     def lesion_arg = lesion_off ? '' : "--lesion-targets ${lesion_targets}"
+    // The panel's derived exclusion list, read after the hand-kept one. A
+    // panel without one sends the placeholder.
+    def derived_arg = excluded_derived.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${excluded_derived}"
     """
     annotate_al_fusions.py \\
         --vcf          ${merged_vcf} \\
@@ -32,7 +35,7 @@ process ANNOTATE_AL_FUSIONS {
         --panel        ${meta.panel} \\
         --disease-scope ${meta.disease_scope} \\
         --sample       ${meta.id} \\
-        --excluded-junctions ${excluded_junctions} \\
+        --excluded-junctions ${excluded_junctions} ${derived_arg} \\
         ${lesion_arg} \\
         --output       ${meta.id}.al_fusions.tsv
 
