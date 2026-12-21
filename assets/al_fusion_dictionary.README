@@ -10,21 +10,41 @@ One row per recurrent gene pair. Columns:
 
   partner_a, partner_b   Gene symbols. Order is irrelevant.
   name                   Cytogenetic notation, e.g. t(8;21)(q22;q22.1).
-                         Where a publication gives a karyotype, the row
-                         carries the published one, even where its bands
-                         differ from the T2T cytoband file. Otherwise the
-                         bands are those of the two genes on T2T. Two
-                         genes on one chromosome, with no published
-                         karyotype, are named from gene order and strand:
-                         opposite strands, inv; same strand with the 5'
-                         partner upstream, del; same strand with the 5'
-                         partner downstream, dup (a duplication-type
-                         junction). Say in the notes when a name is
-                         inferred in this way. The panel-consistency
-                         gate compares the chromosomes and arms of every
-                         name with where the two partners lie (finding
-                         dictionary_name_position); it does not compare
-                         bands.
+                         The laboratory's rules for a name (21 Dec 2026):
+                         1. Where a publication gives a karyotype, the
+                            row carries the published form, even where
+                            its bands differ from the T2T cytoband file.
+                            Otherwise the bands are those of the two
+                            genes on T2T.
+                         2. A locus keeps the band the dictionary already
+                            uses for it. An older band assignment from
+                            the original paper goes in the notes. So
+                            TRB_locus, TAL1 is t(1;7)(p33;q34), and the
+                            1991 karyotype, t(1;7)(p32;q35), is in its
+                            notes.
+                         3. A chimeric transcript of two genes on one
+                            chromosome, with no published form, is named
+                            from gene order and strand: opposite strands,
+                            inv; same strand with the 5' partner
+                            upstream, del; same strand with the 5'
+                            partner downstream, dup (a duplication-type
+                            junction). Its bands are the T2T ones. Say
+                            in the notes that the name is inferred from
+                            gene orientation.
+                         4. Rule 3 applies only to chimeric transcripts.
+                            An enhancer juxtaposition or a truncation
+                            (IGH with CEBPE, EPOR) takes the published
+                            form.
+                         5. Where the laboratory decides against a
+                            cytogenetic name, the name is in words and
+                            the expected junction type goes in the notes
+                            (SSBP2 with PDGFRB or with CSF1R:
+                            intrachromosomal 5q rearrangement).
+                         The panel-consistency gate compares the
+                         chromosomes and arms of every name with where
+                         the two partners lie (finding
+                         dictionary_name_position). It does not compare
+                         bands, and it cannot check a name in words.
   disease                AML, ALL, or BOTH. Rows are filtered by the disease
                          scope of the sample's panel. On AL_v2 the scope is
                          ANY and every row applies; on the legacy ALL panel
