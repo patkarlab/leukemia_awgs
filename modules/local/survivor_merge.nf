@@ -12,6 +12,9 @@ process SURVIVOR_MERGE {
     path "versions.yml",                                                                       emit: versions
 
     script:
+    // collapse_bnd_mates_v1: only for a panel whose block sets
+    // collapse_bnd_mates = true; every other panel merges as before.
+    def collapse = params.panels[meta.panel]?.collapse_bnd_mates ? 'yes' : 'no'
     """
     set -euo pipefail
 
@@ -22,6 +25,18 @@ process SURVIVOR_MERGE {
         zcat ${severus_vcf} > severus.vcf
     else
         cp ${severus_vcf} severus.vcf
+    fi
+
+    # Severus writes both mates of each breakend; Sniffles and cuteSV write
+    # one record per junction. Keep one record per junction, the mate that
+    # sorts first, so a junction enters the merge once per caller and its
+    # callers are not split over two rows. No-op on a file without MATEIDs.
+    # The published caller VCFs are not changed.
+    if [[ "${collapse}" == yes ]]; then
+        for c in sniffles cutesv severus; do
+            collapse_bnd_mates.py \${c}.vcf --output \${c}.collapsed.vcf
+            mv \${c}.collapsed.vcf \${c}.vcf
+        done
     fi
 
     # The caller order written to vcflist.txt is the order SURVIVOR uses for

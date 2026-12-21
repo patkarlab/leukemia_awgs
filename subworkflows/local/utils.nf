@@ -57,7 +57,8 @@ def md5Prefix(path) {
  * All failures are collected and reported together.
  */
 def verifyPanelFiles() {
-    def notFiles = ['disease_scope', 'md5', 'enrichment_beds', 'enrichment_check']
+    def notFiles = ['disease_scope', 'md5', 'enrichment_beds', 'enrichment_check',
+                    'collapse_bnd_mates']
     def problems = []
     def nFiles = 0
     def nSums = 0
