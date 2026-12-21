@@ -20,7 +20,6 @@ LYN	kinase_ABL_class	ALL	any	ABL-class Ph-like.
 JAK2	kinase_JAK_class	BOTH	any	JAK-class; ruxolitinib rationale.
 EPOR	kinase_JAK_class	ALL	any	JAK-class Ph-like.
 TYK2	kinase_JAK_class	ALL	any	JAK-class Ph-like.
-CRLF2	kinase_JAK_class	ALL	any	IGH::CRLF2 or P2RY8::CRLF2.
 FGFR1	kinase_other	AML	any	8p11 MPN; pemigatinib.
 FLT3	kinase_other	BOTH	any	Rearranged FLT3 is distinct from FLT3-ITD; both are actionable.
 NTRK1	kinase_other	BOTH	any	TRK inhibitor.
