@@ -8,12 +8,19 @@ process ANNOTATE_AL_FUSIONS {
     path dictionary
     path anchors
     path excluded_junctions
+    // Staged in its own folder: when both this table and the excluded
+    // junctions are switched off, both inputs are the NO_FILE placeholder,
+    // and two inputs may not share a name in one task directory.
+    path lesion_targets, stageAs: 'lesion_targets/*'
 
     output:
     tuple val(meta), path("${meta.id}.al_fusions.tsv"), emit: tsv
     path "versions.yml",                                emit: versions
 
     script:
+    // The input is staged inside a folder, so compare the last path element.
+    def lesion_off = lesion_targets.toString().tokenize('/').last() == 'NO_FILE'
+    def lesion_arg = lesion_off ? '' : "--lesion-targets ${lesion_targets}"
     """
     annotate_al_fusions.py \\
         --vcf          ${merged_vcf} \\
@@ -26,6 +33,7 @@ process ANNOTATE_AL_FUSIONS {
         --disease-scope ${meta.disease_scope} \\
         --sample       ${meta.id} \\
         --excluded-junctions ${excluded_junctions} \\
+        ${lesion_arg} \\
         --output       ${meta.id}.al_fusions.tsv
 
     cat <<-END_VERSIONS > versions.yml
