@@ -85,6 +85,16 @@ Fusion tables, rows in the panel's disease scope (--disease-scope)
                               matches would be reported as unnamed and lose
                               its protection from the exclusion list
                                                            item: A::B (disease)
+  dictionary_name_position    the chromosomes or arms in the row's name do
+                              not fit where its two partners lie
+                              (--cytobands). A partner is placed by the
+                              panel's features that name it, an off-panel
+                              partner_b by its partner_b_band. Every
+                              alternative of a name written with '/' must
+                              fit. Bands are not compared below the arm: a
+                              published karyotype may give a band that
+                              differs from the T2T band, and it stands.
+                                                           item: A::B (disease)
   anchor_duplicate            an anchor is listed twice in scope
   anchor_off_panel            an anchor names nothing on the panel
   lesion_gene_unknown         a lesion target is neither a feature of the
@@ -115,6 +125,7 @@ Usage:
         --dictionary-table assets/al_fusion_dictionary.tsv \\
         --anchors assets/al_fusion_anchors.tsv \\
         --lesion-targets assets/al_lesion_targets.tsv \\
+        --cytobands assets/chm13v2.0_cytobands_allchrs.bed \\
         --exceptions assets/panel_consistency_exceptions.tsv \\
         --strict --out AL_v2.panel_consistency.tsv
 
@@ -126,13 +137,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 
 # Shared reading of panel labels; lives beside this script in bin/.
 import panel_labels
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 # Label components that are not gene symbols. Compound labels arise where
 # regions merged during panel construction ('TAL1/STIL' on the legacy
@@ -249,6 +261,94 @@ def pair_item(row) -> str:
             f"({(row.get('disease') or 'BOTH').strip()})")
 
 
+# A cytogenetic name, or one alternative of a name written with '/':
+# kind(chromosomes)(bands), the bands optional. 't(9;22)(q34;q11)',
+# 'inv(16)(p13.1q22)', 'der(17)'.
+NAME_PART = re.compile(r"^\s*([a-z]+)\(([0-9XY;]+)\)(?:\(([^)]*)\))?\s*$")
+BAND = re.compile(r"[pq][0-9.]*")
+# The start of a partner_b_band: chromosome and arm.
+BAND_PLACE = re.compile(r"^(?:chr)?([0-9]{1,2}|[XY])([pq])")
+
+
+def read_cytobands(path):
+    """Bands of a cytoband BED as contig -> [(start, end, band)]."""
+    bands = {}
+    for line in Path(path).read_text().splitlines():
+        f = line.split("\t")
+        if len(f) >= 4 and f[3][:1] in ("p", "q"):
+            bands.setdefault(f[0], []).append((int(f[1]), int(f[2]), f[3]))
+    return bands
+
+
+def arm_at(bands, chrom, pos):
+    """'p' or 'q' at a position, None where the file has no band there."""
+    for start, end, band in bands.get(chrom, ()):
+        if start <= pos < end:
+            return band[0]
+    return None
+
+
+def parse_name(name):
+    """The alternatives of a name that state one or two chromosomes.
+
+    Each is (chromosomes, arms, text). The arms are those of the bands in
+    the order written, or None where the alternative gives no band or
+    gives something that is not a band.
+
+      'inv(16)(p13.1q22)/t(16;16)' -> (['16'], ['p', 'q'], 'inv(16)(p13.1q22)')
+                                      (['16', '16'], None, 't(16;16)')
+      'episomal amplification'     -> nothing: it states no chromosome
+    """
+    out = []
+    for part in name.split("/"):
+        m = NAME_PART.match(part)
+        if not m:
+            continue
+        chroms = m.group(2).split(";")
+        if len(chroms) > 2:
+            continue
+        text, arms = m.group(3), None
+        if text:
+            pieces = text.split(";") if ";" in text else BAND.findall(text)
+            got = [BAND.match(piece.strip()) for piece in pieces]
+            if pieces and all(got):
+                arms = [g.group(0)[0] for g in got]
+        out.append((chroms, arms, part.strip()))
+    return out
+
+
+def name_fits(chroms, arms, places_a, places_b):
+    """Whether one alternative of a name fits some placing of the partners.
+
+    places_a, places_b: sets of (chromosome, arm), one element for each
+    place the panel puts the partner. A gene of PAR1 can be on X and on Y.
+    """
+    for ca, aa in places_a:
+        for cb, ab in places_b:
+            if len(chroms) == 1:
+                # One chromosome: both partners on it. One band names the
+                # arm of both; two bands name the two arms in either order.
+                if ca != chroms[0] or cb != chroms[0]:
+                    continue
+                if not arms:
+                    return True
+                if len(arms) == 1:
+                    if aa == ab == arms[0]:
+                        return True
+                elif sorted(arms[:2]) == sorted((aa, ab)):
+                    return True
+            else:
+                # Two chromosomes, the bands in the same order. Either
+                # partner may be the one written first.
+                for (c1, a1), (c2, a2) in (((ca, aa), (cb, ab)),
+                                           ((cb, ab), (ca, aa))):
+                    if (c1, c2) != (chroms[0], chroms[1]):
+                        continue
+                    if not arms or len(arms) != 2 or (a1, a2) == tuple(arms):
+                        return True
+    return False
+
+
 class Findings:
     """Collects findings and settles each against the accepted exceptions."""
 
@@ -353,7 +453,13 @@ def check_gene_model(found, merged, genes, prefix=""):
 
 
 def check_fusion_tables(found, merged, gene_names, scope, dictionary,
-                        anchors, lesions):
+                        anchors, lesions, genes=(), bands=None):
+    """The fusion tables against the panel.
+
+    Returns the tally of the name check: rows in scope, rows whose name was
+    checked against the positions of the partners, rows whose name states
+    no chromosome, and rows with a partner the panel does not place.
+    """
     panel_tok = set()
     interval_tok = []
     for m in merged:
@@ -365,7 +471,33 @@ def check_fusion_tables(found, merged, gene_names, scope, dictionary,
         t = tokens(name)
         return {i for i, it in enumerate(interval_tok) if it & t}
 
+    # Every feature that can place a partner: per-gene entries first, then
+    # the merged intervals, whose labels name loci the gene BED may not.
+    features = [(tokens(f[3]), f[0], (f[1] + f[2]) // 2)
+                for f in list(genes) + list(merged)]
+
+    def places(name, band=""):
+        """Where a partner lies: ({(chromosome, arm)}, how it was placed)."""
+        t = tokens(name)
+        out = set()
+        for ftok, chrom, mid in features:
+            if ftok & t:
+                arm = arm_at(bands, chrom, mid)
+                if arm:
+                    out.add((chrom[3:] if chrom.startswith("chr") else chrom,
+                             arm))
+        if out:
+            return out, ""
+        m = BAND_PLACE.match(band)
+        if m:
+            return {(m.group(1), m.group(2))}, " (from partner_b_band)"
+        return out, ""
+
+    def placed(where):
+        return " or ".join(sorted(f"{c}{arm}" for c, arm in where))
+
     rows = scoped(dictionary, scope)
+    tally = {"rows": 0, "checked": 0, "no_chromosome": 0, "no_position": 0}
     pairs = {}
     for row in rows:
         a = (row.get("partner_a") or "").strip()
@@ -377,6 +509,25 @@ def check_fusion_tables(found, merged, gene_names, scope, dictionary,
                       "the row has no name: a junction it matches is "
                       "written with an empty known_pair, counted as "
                       "unnamed and not protected from the exclusion list")
+        tally["rows"] += 1
+        if bands is not None:
+            alternatives = parse_name((row.get("name") or "").strip())
+            where_a, _how = places(a)
+            where_b, how_b = places(
+                b, (row.get("partner_b_band") or "").strip())
+            if not alternatives:
+                tally["no_chromosome"] += 1
+            elif not where_a or not where_b:
+                tally["no_position"] += 1
+            else:
+                tally["checked"] += 1
+                wrong = [text for chroms, arms, text in alternatives
+                         if not name_fits(chroms, arms, where_a, where_b)]
+                if wrong:
+                    found.add("dictionary_name_position", pair_item(row),
+                              f"'{' and '.join(wrong)}' does not fit where "
+                              f"the partners lie: {a} on {placed(where_a)}, "
+                              f"{b} on {placed(where_b)}{how_b}")
         a_on = bool(tokens(a) & panel_tok)
         b_on = bool(tokens(b) & panel_tok)
         band = (row.get("partner_b_band") or "").strip()
@@ -428,6 +579,7 @@ def check_fusion_tables(found, merged, gene_names, scope, dictionary,
             found.add("lesion_gene_unknown", gene,
                       "neither a feature of the per-gene BED nor named on "
                       "the panel: this lesion is never reported")
+    return tally
 
 
 def main() -> int:
@@ -459,6 +611,10 @@ def main() -> int:
                     help="Fusion dictionary to check against the panel.")
     ap.add_argument("--anchors", type=Path, help="Anchor table.")
     ap.add_argument("--lesion-targets", type=Path, help="Lesion target table.")
+    ap.add_argument("--cytobands", type=Path,
+                    help="T2T cytoband BED (contig, start, end, band). With "
+                         "it, each dictionary name is checked against the "
+                         "chromosomes and arms where its two partners lie.")
     ap.add_argument("--exceptions", type=Path,
                     help="Accepted exceptions: panel, check, item, reason.")
     ap.add_argument("--coverage-tolerance", type=float, default=0.30,
@@ -593,14 +749,31 @@ def main() -> int:
         check_gene_model(found, merged_h, genes_h, prefix="hg38:")
 
     if merged and (dictionary_path or args.anchors or args.lesion_targets):
-        for path in (dictionary_path, args.anchors, args.lesion_targets):
+        for path in (dictionary_path, args.anchors, args.lesion_targets,
+                     args.cytobands):
             if path is not None and not Path(path).exists():
                 sys.stderr.write(f"ERROR: table not found: {path}\n")
                 return 1
-        check_fusion_tables(found, merged, {g[3] for g in genes}, scope,
-                            read_table(dictionary_path),
-                            read_table(args.anchors),
-                            read_table(args.lesion_targets))
+        bands = None
+        if args.cytobands is not None:
+            bands = read_cytobands(args.cytobands)
+            if not bands:
+                sys.stderr.write(f"ERROR: no p or q band in "
+                                 f"{args.cytobands}\n")
+                return 1
+        tally = check_fusion_tables(found, merged, {g[3] for g in genes},
+                                    scope, read_table(dictionary_path),
+                                    read_table(args.anchors),
+                                    read_table(args.lesion_targets),
+                                    genes=genes, bands=bands)
+        if dictionary_path and bands is None:
+            print("  names against positions: not checked (no --cytobands)")
+        elif dictionary_path:
+            print(f"  names against positions: {tally['checked']} of "
+                  f"{tally['rows']} dictionary rows checked; "
+                  f"{tally['no_chromosome']} state no chromosome, "
+                  f"{tally['no_position']} have a partner this panel does "
+                  f"not place")
 
     found.close()
 

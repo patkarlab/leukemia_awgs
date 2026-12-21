@@ -51,6 +51,9 @@
 # the proposal: the published karyotype where I could read one, else the rule above or the T2T bands. 'source_check'
 # says how far each paper was read: two in full or as passages, five as author manuscripts, the rest by title or
 # abstract only, because six publishers' sites asked for a login.
+# The gate now checks the chromosomes and arms of every name (finding dictionary_name_position). The rows it finds
+# today are G01 to G04, G06, G07 and G24; they are listed in assets/panel_consistency_exceptions.tsv as decision
+# pending, and G23 as accepted, so the gate passes until they are marked. Applying a mark removes its exception.
 #
 # min_span_bp is set only where both partners lie in one panel interval; distances are from the T2T gene model in assets/.
 id	group	action	table	partner_a_or_anchor	partner_b	name	disease	tier_or_class	min_span_bp	entity	source	source_check	state_now	note	decision

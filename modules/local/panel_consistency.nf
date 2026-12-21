@@ -21,6 +21,9 @@
  *
  * Each optional input arrives in its own folder because several of them can
  * be the NO_FILE placeholder at once.
+ *
+ * The cytoband BED places each dictionary partner on a chromosome arm, so
+ * that the name of every row can be checked against where its partners lie.
  */
 process PANEL_CONSISTENCY {
     tag   "${panel}"
@@ -32,6 +35,7 @@ process PANEL_CONSISTENCY {
     path anchors
     path lesion_targets, stageAs: 'lesion_targets/*'
     path exceptions,     stageAs: 'exceptions/*'
+    path cytobands
 
     output:
     tuple val(panel), path("${panel}.panel_consistency.tsv"), emit: report
@@ -59,6 +63,7 @@ process PANEL_CONSISTENCY {
         --dictionary-table ${dictionary} \\
         --anchors ${anchors} \\
         ${lesion_arg} ${except_arg} \\
+        --cytobands ${cytobands} \\
         --strict \\
         --out ${panel}.panel_consistency.tsv \\
         | tee ${panel}.panel_consistency.txt
@@ -88,6 +93,7 @@ process PANEL_CONSISTENCY {
         --dictionary-table ${dictionary} \\
         --anchors ${anchors} \\
         ${lesion_arg} ${except_arg} \\
+        --cytobands ${cytobands} \\
         --strict \\
         --out ${panel}.panel_consistency.tsv \\
         | tee ${panel}.panel_consistency.txt

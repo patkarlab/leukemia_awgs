@@ -20,7 +20,11 @@ One row per recurrent gene pair. Columns:
                          partner upstream, del; same strand with the 5'
                          partner downstream, dup (a duplication-type
                          junction). Say in the notes when a name is
-                         inferred in this way.
+                         inferred in this way. The panel-consistency
+                         gate compares the chromosomes and arms of every
+                         name with where the two partners lie (finding
+                         dictionary_name_position); it does not compare
+                         bands.
   disease                AML, ALL, or BOTH. Rows are filtered by the disease
                          scope of the sample's panel. On AL_v2 the scope is
                          ANY and every row applies; on the legacy ALL panel

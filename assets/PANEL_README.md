@@ -186,6 +186,10 @@ starts until every panel has passed. It checks that
 - every pair in the fusion dictionary can be named on this panel: both
   partners on it, or the absent one given a band;
 - two dictionary partners that share an interval have `min_span_bp`;
+- the chromosomes and arms in the name of each dictionary row fit where its
+  two partners lie on T2T. Bands are not compared below the arm: where a
+  publication gives a karyotype, the row carries the published bands, and
+  these can differ from the T2T cytoband file;
 - no pair and no anchor is listed twice, and every anchor and every lesion
   target names something on the panel.
 
@@ -205,6 +209,7 @@ To run it by hand for the default panel:
         --dictionary-table assets/al_fusion_dictionary.tsv \
         --anchors          assets/al_fusion_anchors.tsv \
         --lesion-targets   assets/al_lesion_targets.tsv \
+        --cytobands        assets/chm13v2.0_cytobands_allchrs.bed \
         --exceptions       assets/panel_consistency_exceptions.tsv --strict
 
 ## Lesions that are not a junction between two genes

@@ -48,6 +48,15 @@ Exceptions and exit status
  23. --out                                           one row per finding
 Legacy form
  24. --panel X --assets DIR --dictionary             files found by name
+Names against positions (--cytobands)
+ 25. every name fits where its partners lie          no finding; one band,
+                                                     two bands, either order
+                                                     of the chromosomes
+ 26. a name on the wrong chromosome or arm           dictionary_name_position
+ 27. one alternative of a '/' name does not fit      dictionary_name_position
+ 28. an off-panel partner_b, placed by its band      dictionary_name_position
+ 29. a name that states no chromosome                no finding, counted
+ 30. without --cytobands                             not checked, and said so
 
 Usage
 -----
@@ -105,6 +114,12 @@ ANCHORS = [{"anchor": "GENEA", "anchor_class": "x", "disease": "BOTH",
 LESIONS = [{"gene": "GENEC", "disease": "ALL", "reference": "t2t",
             "mode": "deletion"}]
 
+# Arms for the made-up panel: GENEA on 1p, GENEB and GENEC on 1q, LOC_LOCUS
+# on 2p. OFFGENE is off the panel and placed by its band, 9q34.
+CYTOBANDS = [("chr1", 0, 8000, "p11"), ("chr1", 8000, 40000, "q11"),
+             ("chr2", 0, 10000, "p11"), ("chr2", 10000, 20000, "q11")]
+FITTING = ["inv(1)(p11q11)", "del(1)(q11q11)", "t(2;9)(p11;q34)"]
+
 
 def check(name, condition, detail=""):
     global PASSES
@@ -152,6 +167,9 @@ class Fixture:
         write_bed(d / "hg38.bed", self.merged_h)
         write_bed(d / "genes_t2t.bed", self.genes)
         write_bed(d / "genes_hg38.bed", self.genes_h)
+        with open(d / "cytobands.bed", "w") as fh:
+            for c, s, e, band in CYTOBANDS:
+                fh.write(f"{c}\t{s}\t{e}\t{band}\tgneg\n")
         write_table(d / "dictionary.tsv", DICT_HEADER,
                     named(over.get("dictionary", DICTIONARY)))
         write_table(d / "anchors.tsv",
@@ -163,7 +181,7 @@ class Fixture:
                     over.get("lesions", LESIONS), comment="# made up\n")
 
     def run(self, *extra, scope="ANY", strict=True, panel="TOY",
-            exceptions=None, out=True, tables=True):
+            exceptions=None, out=True, tables=True, cyto=False):
         d = self.dir
         cmd = [sys.executable, str(SCRIPT), "--panel", panel,
                "--t2t-chr", str(d / "t2t_chr.bed"),
@@ -176,6 +194,8 @@ class Fixture:
                     "--dictionary-table", str(d / "dictionary.tsv"),
                     "--anchors", str(d / "anchors.tsv"),
                     "--lesion-targets", str(d / "lesions.tsv")]
+            if cyto:
+                cmd += ["--cytobands", str(d / "cytobands.bed")]
         if strict:
             cmd.append("--strict")
         if exceptions is not None:
@@ -203,7 +223,7 @@ def findings(rows, status="open"):
 
 def expect(root, tag, wanted, **over):
     """A variant of the fixture must raise exactly `wanted`, and exit 1."""
-    run_args = {k: over.pop(k) for k in ("scope",) if k in over}
+    run_args = {k: over.pop(k) for k in ("scope", "cyto") if k in over}
     p, rows = Fixture(root, tag, **over).run(**run_args)
     got = findings(rows)
     check(f"{tag}: {', '.join(c for c, _ in wanted) or 'no finding'}",
@@ -384,6 +404,59 @@ def main() -> int:
           p.returncode == 0
           and "All descriptions of this panel agree." in p.stdout,
           p.stdout[-300:])
+
+    print("Names against positions")
+
+    def with_names(*names):
+        return [dict(row, name=name) for row, name in zip(DICTIONARY, names)]
+
+    def wrong(tag, index, name):
+        names = list(FITTING)
+        names[index] = name
+        row = DICTIONARY[index]
+        expect(root, tag,
+               [("dictionary_name_position",
+                 f"{row['partner_a']}::{row['partner_b']} ({row['disease']})")],
+               dictionary=with_names(*names), cyto=True)
+
+    def right(tag, index, name):
+        names = list(FITTING)
+        names[index] = name
+        expect(root, tag, [], dictionary=with_names(*names), cyto=True)
+
+    f = Fixture(root, "name_fits", dictionary=with_names(*FITTING))
+    p, rows = f.run(cyto=True)
+    check("every name fits where its partners lie: no finding, and the "
+          "report counts the rows checked",
+          p.returncode == 0 and rows == []
+          and "3 of 3 dictionary rows checked" in p.stdout,
+          p.stdout[-400:] + p.stderr[-300:])
+    right("name_one_band", 1, "del(1)(q11)")
+    right("name_no_band", 0, "inv(1)")
+    right("name_reversed", 2, "t(9;2)(q34;p11)")
+    right("name_same_chromosome_t", 0, "t(1;1)(p11;q11)")
+    wrong("name_chromosome", 0, "t(1;2)(p11;q11)")
+    wrong("name_arm", 1, "del(1)(p11p11)")
+    wrong("name_one_band_arm", 0, "del(1)(p11)")
+    wrong("name_arms_swapped", 2, "t(2;9)(q11;q34)")
+    wrong("name_alternative", 0, "inv(1)(p11q11)/t(1;3)")
+    wrong("name_band_place", 2, "t(2;8)(p11;q34)")
+
+    f = Fixture(root, "name_no_chromosome",
+                dictionary=with_names("episomal amplification", *FITTING[1:]))
+    p, rows = f.run(cyto=True)
+    check("a name that states no chromosome: no finding, counted",
+          p.returncode == 0 and rows == []
+          and "2 of 3 dictionary rows checked; 1 state no chromosome"
+          in p.stdout, p.stdout[-400:])
+    f = Fixture(root, "name_not_checked",
+                dictionary=with_names("t(1;2)(p11;q11)", *FITTING[1:]))
+    p, rows = f.run()
+    check("without --cytobands the names are not checked, and the report "
+          "says so",
+          p.returncode == 0 and rows == []
+          and "names against positions: not checked" in p.stdout,
+          p.stdout[-400:])
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f_ in FAILURES:

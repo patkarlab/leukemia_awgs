@@ -57,7 +57,8 @@ workflow PANEL_GATE {
                 : no_file,
             params.panel_consistency_exceptions
                 ? file(params.panel_consistency_exceptions, checkIfExists: true)
-                : no_file
+                : no_file,
+            file(params.cytoband_bed_t2t, checkIfExists: true)
         )
 
         // The combine is the gate. collect() emits once, when the check of
