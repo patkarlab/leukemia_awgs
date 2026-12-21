@@ -27,6 +27,12 @@ changes that acute leukaemia requires and myeloma did not:
      other disease's entities, and a panel serving both (scope ANY) keeps
      every row. Rows marked BOTH always apply.
 
+  4. CALL TYPE AGAINST THE NAME. A dictionary row is matched on its two
+     genes. Many names state a type of rearrangement (inv, del, dup, t),
+     and a call of another type between the same two genes is not that
+     rearrangement. Such a junction keeps the pair, loses the karyotype,
+     entity and tier, and says so (match_quality type_mismatch).
+
 The script holds no biological priors of its own. Everything reportable
 comes from --dictionary and --anchors.
 
@@ -48,6 +54,7 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,7 +64,7 @@ from typing import Dict, List, Optional, Tuple
 # on sys.path whenever the script is run.
 import panel_labels
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 # -----------------------------------------------------------------------------
@@ -639,6 +646,94 @@ def characterize_side(chrom, pos, region, cytobands, gene_model=None):
     return "OFF_PANEL", "coordinate", None
 
 
+# -----------------------------------------------------------------------------
+# Call type against the type a name states
+# -----------------------------------------------------------------------------
+# One alternative of a cytogenetic name: kind(chromosomes), bands optional.
+_NAME_KIND = re.compile(r"^\s*([a-z]+)\(([0-9XY;]+)\)")
+TYPE_NOTE = "call type differs from the named rearrangement"
+_KIND_WORDS = {"INTER": "a junction between two chromosomes",
+               "INS": "an insertion", "DEL": "a deletion",
+               "DUP": "a duplication", "INV": "an inversion"}
+
+
+def name_call_kinds(name: str) -> Optional[frozenset]:
+    """The kinds of call a name is compatible with; None when it states none.
+
+    Kinds: DEL, DUP, INV (calls within one chromosome) and INTER (a junction
+    between two chromosomes).
+
+      't(9;22)(q34.1;q11.2)'        {INTER}
+      'dic(9;12)(p13;p13)'          {INTER}
+      'inv(9)(p13.2p13.2)'          {INV}
+      'del(1)(p33p33)'              {DEL}
+      'dup(22)(q12.3q12.3)'         {DUP}
+      'inv(16)(p13.1q22)/t(16;16)'  {INV, DEL, DUP}
+      'der(17)'                     None
+      'PAR1 deletion'               None
+      'episomal amplification'      None
+
+    A translocation between the two homologues, t(N;N), is seen on one
+    reference chromosome as a junction that keeps the orientation of both
+    sides, which a caller writes as a deletion or a duplication and never
+    as an inversion. Every alternative of a name written with '/' counts.
+    A name with an alternative that states no type states none: 'der(17)'
+    does not say what the junction looks like.
+
+    A name in words states no type, whatever its words. By the laboratory's
+    naming rule 5 such a name was chosen instead of a cytogenetic one and
+    the expected junction type is in the row's notes, not in the name. That
+    keeps 'PAR1 deletion' out of the comparison, deliberately: see the
+    dictionary README.
+    """
+    kinds = set()
+    for part in (name or "").split("/"):
+        part = part.strip()
+        if not part:
+            continue
+        m = _NAME_KIND.match(part)
+        if not m:
+            return None
+        kind, chroms = m.group(1), m.group(2).split(";")
+        if kind in ("t", "dic") and len(chroms) == 2:
+            if chroms[0] != chroms[1]:
+                kinds.add("INTER")
+            elif kind == "t":
+                kinds.update(("DEL", "DUP"))
+            else:
+                return None
+        elif kind in ("inv", "del", "dup") and len(chroms) == 1:
+            kinds.add(kind.upper())
+        else:
+            return None
+    return frozenset(kinds) if kinds else None
+
+
+def call_kind(record) -> Optional[str]:
+    """The kind of a call, in the vocabulary of name_call_kinds.
+
+    None where the call does not say: a breakend pair within one chromosome
+    (BND, TRA) can be any of the three, and a record without a mate cannot
+    be compared. An insertion is its own kind, which no name states.
+    """
+    if record.mate_chrom is None:
+        return None
+    if record.mate_chrom != record.chrom:
+        return "INTER"
+    t = (record.sv_type or "").upper()
+    return t if t in ("DEL", "DUP", "INV", "INS") else None
+
+
+def type_contradiction(record, name) -> Optional[str]:
+    """Why the call cannot be the rearrangement the name states, or None."""
+    stated = name_call_kinds(name)
+    kind = call_kind(record)
+    if stated is None or kind is None or kind in stated:
+        return None
+    return (f"{TYPE_NOTE}: the call is {_KIND_WORDS[kind]}, "
+            f"the row is named {name}")
+
+
 def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
              gene_model=None, lesion_targets=None):
     out = []
@@ -676,6 +771,24 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
                     span_note = (f"span {_span}bp < min {_ms}bp for "
                                  f"{hit.get('name','pair')}; entity removed")
                     hit, quality = None, "below_span"
+
+        # Call type against the name. A row is matched on its two genes,
+        # whatever the caller made of the junction, so a deletion between
+        # PAX5 and ZCCHC7 took the row's name, inv(9)(p13.2p13.2), and its
+        # tier. Where the type of the call contradicts the type the name
+        # states, the pair is still printed, without the karyotype and
+        # without the entity, tier and frequency that belong to the named
+        # rearrangement, and the note says why. The junction stays
+        # reportable and keeps a non-empty known_pair: it joins the two
+        # genes of a known pair and a reader should see it, but it is not
+        # reported as the named entity. (Laboratory, 21 Dec 2026.)
+        if hit:
+            _why = type_contradiction(r, hit.get("name", ""))
+            if _why:
+                hit = {"name": f"{(hit.get('partner_a') or '').strip()}::"
+                               f"{(hit.get('partner_b') or '').strip()}",
+                       "notes": _why}
+                quality = "type_mismatch"
 
         # An anchor names a gene, so the breakend should be in that gene,
         # not merely inside the panel interval surrounding it. 22.8 Mb of the

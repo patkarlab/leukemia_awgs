@@ -24,6 +24,11 @@ What it pins down
    name of the BCL11B, TLX3 row. A second row for the same junction,
    BCL11B with TLX3_enhancer, was removed on 21 Dec 2026; this check is
    the evidence that nothing depended on it.
+6. The type of the call against the type the name states. A deletion
+   call between PAX5 and ZCCHC7, a pair named as an inversion, keeps
+   the pair and loses the karyotype, entity and tier; the inversion
+   call keeps them. A name that states no type, which includes every
+   name in words, is never contradicted.
 
 Run
 ---
@@ -223,6 +228,111 @@ def test_legacy_all_panel(ann):
               f"reportable={row['reportable']!r}")
 
 
+def test_call_type(ann):
+    print("the type of the call against the type the name states")
+    kinds = getattr(ann, "name_call_kinds", None)
+    check("the annotator reads the type a name states",
+          kinds is not None, "this annotator has no name_call_kinds")
+    if kinds is None:
+        return
+    f = frozenset
+    for name, want in [
+        ("t(9;22)(q34.1;q11.2)", f({"INTER"})),
+        ("t(X;14)/t(Y;14)(p22;q32)", f({"INTER"})),
+        ("dic(9;12)(p13;p13)", f({"INTER"})),
+        ("inv(9)(p13.2p13.2)", f({"INV"})),
+        ("del(1)(p33p33)", f({"DEL"})),
+        ("dup(22)(q12.3q12.3)", f({"DUP"})),
+        ("inv(16)(p13.1q22)/t(16;16)", f({"INV", "DEL", "DUP"})),
+        ("PAR1 deletion", None),
+        ("der(17)", None),
+        ("episomal amplification", None),
+        ("intrachromosomal 5q rearrangement", None),
+        ("", None),
+    ]:
+        got = kinds(name)
+        check(f"{name or '(empty)'!r} states "
+              f"{', '.join(sorted(want)) if want else 'no type'}",
+              got == want, f"got {got!r}")
+
+    p = Panel(ann, scope_arg(ann, "ALL"))
+    row_of = {(e.row["partner_a"], e.row["partner_b"]): e.row for e in p.dic}
+    untyped = [r["name"] for r in row_of.values() if kinds(r["name"]) is None]
+    print(f"  {len(row_of) - len(untyped)} of {len(row_of)} dictionary names "
+          f"state a type; the others: {', '.join(sorted(set(untyped)))}")
+
+    def case(what, sv_type, a, b, pair, named):
+        """named=True: the row's own name and tier. False: the pair alone."""
+        dic_row = row_of[pair]
+        row = p.annotate(sv_type, a, b)
+        if named:
+            check(f"{what}: named {dic_row['name']}, tier {dic_row['tier']}",
+                  row["known_pair"] == dic_row["name"]
+                  and row["tier"] == dic_row["tier"]
+                  and row["match_quality"] == "full"
+                  and row["reportable"] == "yes",
+                  f"known_pair={row['known_pair']!r} tier={row['tier']!r} "
+                  f"match_quality={row['match_quality']!r}")
+        else:
+            check(f"{what}: the pair without the karyotype",
+                  row["known_pair"] == f"{pair[0]}::{pair[1]}",
+                  f"known_pair={row['known_pair']!r}")
+            check("... no entity, tier or frequency of the named "
+                  "rearrangement",
+                  row["entity"] == "" and row["tier"] == ""
+                  and row["known_freq"] == ""
+                  and row["match_quality"] == "type_mismatch",
+                  f"entity={row['entity']!r} tier={row['tier']!r} "
+                  f"match_quality={row['match_quality']!r}")
+            check("... the note says the call type differs, and the junction "
+                  "is still listed as reportable",
+                  row["dict_notes"].startswith(
+                      "call type differs from the named rearrangement")
+                  and row["reportable"] == "yes",
+                  f"dict_notes={row['dict_notes']!r} "
+                  f"reportable={row['reportable']!r}")
+
+    pax5, zcc = p.inside("PAX5"), p.inside("ZCCHC7")
+    check("setup: PAX5 and ZCCHC7 are named as an inversion, further apart "
+          "than the row's span guard",
+          row_of[("PAX5", "ZCCHC7")]["name"].startswith("inv(")
+          and abs(pax5[1] - zcc[1])
+          > int(row_of[("PAX5", "ZCCHC7")]["min_span_bp"]))
+    case("a deletion call between PAX5 and ZCCHC7", "DEL", pax5, zcc,
+         ("PAX5", "ZCCHC7"), named=False)
+    case("an inversion call between PAX5 and ZCCHC7", "INV", pax5, zcc,
+         ("PAX5", "ZCCHC7"), named=True)
+    case("a duplication call between PAX5 and ZCCHC7", "DUP", pax5, zcc,
+         ("PAX5", "ZCCHC7"), named=False)
+
+    # A name in words states no type: 'PAR1 deletion' is not compared.
+    par = (p.inside("P2RY8"), p.outside("CRLF2", 3500, towards="P2RY8"))
+    case("an inversion call across PAR1 (the name is in words)",
+         "INV", *par, ("P2RY8", "CRLF2"), named=True)
+    case("a deletion call across PAR1", "DEL", *par, ("P2RY8", "CRLF2"),
+         named=True)
+
+    # inv(16)(p13.1q22)/t(16;16): the t(16;16) alternative is seen as a
+    # deletion or a duplication on one reference chromosome.
+    cbf = (p.inside("CBFB"), p.inside("MYH11"))
+    for sv_type in ("INV", "DEL", "DUP"):
+        case(f"CBFB with MYH11 as {sv_type}", sv_type, *cbf,
+             ("CBFB", "MYH11"), named=True)
+    case("an insertion call between CBFB and MYH11", "INS", *cbf,
+         ("CBFB", "MYH11"), named=False)
+
+    case("BCR with ABL1, a junction between two chromosomes", "TRA",
+         p.inside("BCR"), p.inside("ABL1"), ("BCR", "ABL1"), named=True)
+    # 'episomal amplification' states no type: any call keeps the name.
+    case("NUP214 with ABL1 as a duplication (name states no type)", "DUP",
+         p.inside("NUP214"), p.inside("ABL1"), ("NUP214", "ABL1"), named=True)
+    case("NUP214 with ABL1 as a deletion (name states no type)", "DEL",
+         p.inside("NUP214"), p.inside("ABL1"), ("NUP214", "ABL1"), named=True)
+    # A breakend pair within one chromosome does not say which type it is.
+    case("PAX5 with ZCCHC7 as a breakend pair (type not stated by the call)",
+         "BND", pax5, zcc, ("PAX5", "ZCCHC7"), named=True)
+
+
 def test_anchor_rule(ann):
     print("anchor rule is not loosened by reading the comma")
     p = Panel(ann, scope_arg(ann, "ALL"))
@@ -300,6 +410,7 @@ def main() -> int:
     test_anchor_rule(ann)
     test_span_guard(ann)
     test_legacy_all_panel(ann)
+    test_call_type(ann)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f in FAILURES:

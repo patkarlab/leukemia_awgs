@@ -82,6 +82,27 @@ and exact-string matching would lose a defining entity to a one-band shift.
 An arm-level agreement is recorded as partial_arm and should be read as a
 lead, not a call.
 
+CALL TYPE AGAINST THE NAME. A row is matched on its two genes. Where the name
+states a type of rearrangement and the caller's type contradicts it, the
+junction is not the named rearrangement: known_pair then holds the pair alone
+(PAX5::ZCCHC7), entity, tier and frequency are empty, match_quality is
+type_mismatch and the note begins "call type differs from the named
+rearrangement". The junction stays in the table as reportable, so that it is
+seen, and stays protected from the exclusion list.
+  What a name states: t(a;b) and dic(a;b), a junction between two
+  chromosomes; inv, del, dup, that call type; t(N;N), a deletion or a
+  duplication call (a translocation between homologues keeps the orientation
+  of both sides). Every alternative of a name written with '/' counts.
+  der(...) states nothing, and neither does a name in words (PAR1 deletion,
+  episomal amplification, intrachromosomal 5q rearrangement): by naming rule
+  5 the expected junction type of such a row is in its notes, not in its
+  name. No call contradicts them.
+  What a call states: DEL, DUP, INV, INS, or a junction between two
+  chromosomes. An insertion fits no name. A breakend pair within one
+  chromosome (BND) does not say its type and contradicts nothing.
+Implemented in bin/annotate_al_fusions.py (name_call_kinds, call_kind,
+type_contradiction).
+
 2. al_fusion_anchors.tsv - PROMISCUOUS ANCHORS
 ----------------------------------------------
 A named-pair dictionary cannot work for KMT2A, which has over a hundred
