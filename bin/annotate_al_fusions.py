@@ -20,9 +20,12 @@ changes that acute leukaemia requires and myeloma did not:
      to a cytoband, a dictionary row carrying a partner_b_band that equals
      that cytoband still names the event, flagged as a partial match.
 
-  3. DISEASE SCOPE. The dictionary is shared between the AML and ALL panels;
-     rows are filtered to the panel in use so an ALL run does not report AML
-     entities and vice versa. Rows marked BOTH always apply.
+  3. DISEASE SCOPE. The dictionary, anchor and lesion tables are shared
+     between diseases; each row is marked AML, ALL or BOTH. Rows are
+     filtered to --disease-scope, which the pipeline reads from the panel's
+     block in conf/panels.config: a single-disease panel does not report the
+     other disease's entities, and a panel serving both (scope ANY) keeps
+     every row. Rows marked BOTH always apply.
 
 The script holds no biological priors of its own. Everything reportable
 comes from --dictionary and --anchors.
@@ -35,6 +38,7 @@ Usage:
       --dictionary al_fusion_dictionary.tsv \
       --anchors al_fusion_anchors.tsv \
       --panel AML \
+      --disease-scope AML \
       --sample SAMPLE_ID \
       --output SAMPLE_ID.al_annotated.tsv
 """
@@ -53,7 +57,7 @@ from typing import Dict, List, Optional, Tuple
 # on sys.path whenever the script is run.
 import panel_labels
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 # -----------------------------------------------------------------------------
@@ -163,8 +167,23 @@ class DictEntry:
     row: dict
 
 
-def load_dictionary(path: Path, panel: str) -> List[DictEntry]:
-    """Load named fusion pairs, keeping rows whose disease matches the panel.
+DISEASE_SCOPES = ("AML", "ALL", "ANY")
+
+
+def in_scope(disease: str, scope: str) -> bool:
+    """Whether a table row marked `disease` applies under `scope`.
+
+    The scope is a property of the panel, declared in conf/panels.config,
+    not of its name. A panel built for one disease has scope AML or ALL and
+    keeps that disease's rows plus the BOTH rows. A panel that serves both
+    has scope ANY and keeps every row.
+    """
+    scope = scope.upper()
+    return scope == "ANY" or disease in ("BOTH", scope)
+
+
+def load_dictionary(path: Path, scope: str) -> List[DictEntry]:
+    """Load named fusion pairs, keeping rows in the panel's disease scope.
 
     A missing dictionary is fatal here (unlike the MM version): running an
     acute-leukaemia panel with no priors would silently report every junction
@@ -177,7 +196,7 @@ def load_dictionary(path: Path, panel: str) -> List[DictEntry]:
     with open(path) as fh:
         for row in csv.DictReader(fh, delimiter="\t"):
             disease = (row.get("disease") or "BOTH").strip().upper()
-            if disease not in ("BOTH", panel.upper()):
+            if not in_scope(disease, scope):
                 continue
             a = (row.get("partner_a") or "").strip()
             b = (row.get("partner_b") or "").strip()
@@ -188,8 +207,8 @@ def load_dictionary(path: Path, panel: str) -> List[DictEntry]:
     return out
 
 
-def load_anchors(path: Path, panel: str) -> Dict[str, dict]:
-    """Map gene token -> anchor row, for anchors in scope for this panel."""
+def load_anchors(path: Path, scope: str) -> Dict[str, dict]:
+    """Map gene token -> anchor row, for anchors in the disease scope."""
     out: Dict[str, dict] = {}
     if not path.exists():
         sys.stderr.write(f"WARNING: anchor table not found: {path}\n")
@@ -197,7 +216,7 @@ def load_anchors(path: Path, panel: str) -> Dict[str, dict]:
     with open(path) as fh:
         for row in csv.DictReader(fh, delimiter="\t"):
             disease = (row.get("disease") or "BOTH").strip().upper()
-            if disease not in ("BOTH", panel.upper()):
+            if not in_scope(disease, scope):
                 continue
             for tok in norm_tokens(row.get("anchor") or ""):
                 out[tok] = row
@@ -519,11 +538,13 @@ def anchor_side(chrom, pos, label, model):
             (panel_labels.COMPOUND_SEPARATOR.join(keep) if keep else None))
 
 
-def load_lesion_targets(path, panel_name):
-    """Single-gene deletion targets for this panel, or [] when not supplied.
+def load_lesion_targets(path, scope):
+    """Single-gene deletion targets in the disease scope, or [] when not
+    supplied.
 
-    Rows scoped to another panel are dropped here rather than at match time,
-    so a mixed AML/ALL batch never tests an ALL lesion against an AML sample.
+    Rows scoped to another disease are dropped here rather than at match
+    time, so a mixed batch never tests an ALL lesion against a sample run on
+    an AML-only panel.
     """
     if path is None:
         return []
@@ -536,7 +557,7 @@ def load_lesion_targets(path, panel_name):
             f = line.split("\t")
             if len(f) < 10 or f[0] == "gene":
                 continue
-            if f[1] not in (panel_name, "BOTH"):
+            if not in_scope(f[1], scope):
                 continue
             try:
                 out.append({
@@ -840,20 +861,39 @@ def main() -> int:
     ap.add_argument("--excluded-tol", type=int, default=50,
                     help="Bases either breakpoint may differ from a listed "
                          "artefact and still match [50].")
-    ap.add_argument("--panel", required=True, choices=["AML", "ALL"])
+    ap.add_argument("--panel", required=True,
+                    help="Panel name, written to the 'panel' column. A "
+                         "label only: it does not select any table row.")
+    ap.add_argument("--disease-scope", choices=list(DISEASE_SCOPES),
+                    help="Which rows of the dictionary, anchor and lesion "
+                         "tables apply: AML or ALL keep that disease's rows "
+                         "and the BOTH rows; ANY keeps every row. Read by "
+                         "the pipeline from the panel's block in "
+                         "conf/panels.config. May be omitted only when "
+                         "--panel is itself AML or ALL.")
     ap.add_argument("--sample", required=True)
     ap.add_argument("--output", required=True, type=Path)
     ap.add_argument("--version", action="version",
                     version=f"%(prog)s {__version__}")
     args = ap.parse_args()
 
+    scope = args.disease_scope
+    if scope is None:
+        if args.panel.upper() in ("AML", "ALL"):
+            scope = args.panel.upper()
+        else:
+            ap.error(f"--disease-scope is required for panel '{args.panel}': "
+                     f"its name does not say which disease rows apply")
+
     panel = load_panel(args.panel_bed)
     gene_model = load_gene_model(args.gene_model)
     if gene_model:
         sys.stderr.write(f"gene model: {len(gene_model)} genes from "
                          f"{args.gene_model}\n")
-    dictionary = load_dictionary(args.dictionary, args.panel)
-    anchors = load_anchors(args.anchors, args.panel)
+    dictionary = load_dictionary(args.dictionary, scope)
+    anchors = load_anchors(args.anchors, scope)
+    sys.stderr.write(f"disease scope {scope}: {len(dictionary)} dictionary "
+                     f"row(s), {len(anchors)} anchor token(s)\n")
     cytobands = load_cytobands(args.cytoband_bed)
     records = parse_vcf(args.vcf)
     excl = load_excluded_junctions(args.excluded_junctions)
@@ -862,7 +902,7 @@ def main() -> int:
             f"excluded junctions: {len(set(k[0] for k in excl))} chromosome "
             f"pair(s) from {args.excluded_junctions}\n")
 
-    lesion_targets = load_lesion_targets(args.lesion_targets, args.panel)
+    lesion_targets = load_lesion_targets(args.lesion_targets, scope)
     if lesion_targets:
         sys.stderr.write(f"lesion targets: {len(lesion_targets)} gene(s) from "
                          f"{args.lesion_targets}\n")

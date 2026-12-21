@@ -41,9 +41,19 @@ workflow PREPARE_INPUT {
                       "Known panels: ${known.join(', ')}"
             }
 
+            // The disease scope belongs to the panel, not to its name: it
+            // decides which rows of the dictionary, anchor, lesion and
+            // focal-duplication tables apply to this sample.
+            def scope = (params.panels[panel].disease_scope ?: '').toString().toUpperCase()
+            if (!(scope in ['AML', 'ALL', 'ANY'])) {
+                error "Panel '${panel}' has disease_scope '${scope}' in " +
+                      "conf/panels.config; it must be AML, ALL or ANY."
+            }
+
             def meta = [
                 id        : row.sample_id.trim(),
                 panel     : panel,
+                disease_scope : scope,
                 timepoint : (row.timepoint ?: '').trim() ?: null,
                 notes     : (row.notes ?: '').trim() ?: null,
             ]

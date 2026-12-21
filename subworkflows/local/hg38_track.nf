@@ -41,7 +41,8 @@ workflow HG38_TRACK {
         tandem_in = with_bed
             .combine(focalTargets('hg38', 'insertion'))
             .filter { meta, bam, bai, bed, target ->
-                target.disease == 'BOTH' || target.disease == meta.panel
+                target.disease == 'BOTH' || meta.disease_scope == 'ANY' ||
+                    target.disease == meta.disease_scope
             }
         FOCAL_TANDEM_DUP(
             tandem_in,

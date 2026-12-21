@@ -23,6 +23,7 @@ process ANNOTATE_AL_FUSIONS {
         --dictionary   ${dictionary} \\
         --anchors      ${anchors} \\
         --panel        ${meta.panel} \\
+        --disease-scope ${meta.disease_scope} \\
         --sample       ${meta.id} \\
         --excluded-junctions ${excluded_junctions} \\
         --output       ${meta.id}.al_fusions.tsv
