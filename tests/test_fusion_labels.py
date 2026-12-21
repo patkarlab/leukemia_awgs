@@ -641,6 +641,40 @@ def test_mecom_partner_rows(ann):
           f"known_pair={row['known_pair']!r} quality={row['match_quality']!r}")
 
 
+def test_mecom_ccdc26(ann):
+    print("MECOM with a mate in the CCDC26 entry (MYC super-enhancer)")
+    p = Panel(ann, scope_arg(ann, "ANY"))
+    entry = [r for r in p.panel if r.name == "CCDC26"]
+    if len(entry) != 1:
+        raise SystemExit("test setup: the panel has no single CCDC26 entry")
+    entry = entry[0]
+    mecom = p.genes["MECOM"]
+    sides = {"inside MECOM": p.inside("MECOM"),
+             "100 kb upstream of the EVI1 promoter": (mecom.chrom,
+                                                      mecom.end + 100000)}
+    points = {"first base": entry.start, "middle": (entry.start + entry.end) // 2,
+              "last base": entry.end - 1}
+    for where, pos in points.items():
+        band = p.cyto.band_for(entry.chrom, pos)
+        if entry.chrom[3:] + band != "8q24.21":
+            raise SystemExit(f"test setup: CCDC26 {where} lies in {band}")
+        for side, mecom_end in sides.items():
+            for a, b in ((mecom_end, (entry.chrom, pos)),
+                         ((entry.chrom, pos), mecom_end)):
+                row = p.annotate("TRA", a, b)
+                check(f"{side} joined to the {where} of the CCDC26 entry"
+                      f"{' (breakends swapped)' if a[0] == entry.chrom else ''}: "
+                      "t(3;8)(q26.2;q24) by band, flagged, reported",
+                      row["known_pair"] == "t(3;8)(q26.2;q24)"
+                      and row["match_quality"] == "partial_band"
+                      and row["match_flag"] == ann.BAND_FLAG
+                      and row["tier"] == "defining?"
+                      and row["reportable"] == "yes",
+                      f"known_pair={row['known_pair']!r} "
+                      f"quality={row['match_quality']!r} "
+                      f"flag={row['match_flag']!r} tier={row['tier']!r}")
+
+
 def test_rows_groups_ab(ann):
     print("rows of review groups A and B")
     p = Panel(ann, scope_arg(ann, "ANY"))
@@ -712,6 +746,7 @@ def main() -> int:
     test_band_flag(ann)
     test_rows_groups_ab(ann)
     test_mecom_partner_rows(ann)
+    test_mecom_ccdc26(ann)
     test_anchor_windows(ann)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
