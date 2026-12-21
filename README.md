@@ -209,7 +209,7 @@ classification.
    ratio from fragment-analysis PCR is a different measurement. They are not
    interchangeable without local validation.
 
-6. **Four `emerging`-tier dictionary rows carry `panel:` references** rather
+6. **Three `emerging`-tier dictionary rows carry `panel:` references** rather
    than citations, meaning they reflect the panel design's own designation and
    have not been independently verified. Curate them before clinical use.
 

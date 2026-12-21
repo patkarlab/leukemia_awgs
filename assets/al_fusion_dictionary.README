@@ -9,7 +9,18 @@ needed one.
 One row per recurrent gene pair. Columns:
 
   partner_a, partner_b   Gene symbols. Order is irrelevant.
-  name                   Cytogenetic notation, e.g. t(8;21)(q22;q22.1)
+  name                   Cytogenetic notation, e.g. t(8;21)(q22;q22.1).
+                         Where a publication gives a karyotype, the row
+                         carries the published one, even where its bands
+                         differ from the T2T cytoband file. Otherwise the
+                         bands are those of the two genes on T2T. Two
+                         genes on one chromosome, with no published
+                         karyotype, are named from gene order and strand:
+                         opposite strands, inv; same strand with the 5'
+                         partner upstream, del; same strand with the 5'
+                         partner downstream, dup (a duplication-type
+                         junction). Say in the notes when a name is
+                         inferred in this way.
   disease                AML, ALL, or BOTH. Rows are filtered by the disease
                          scope of the sample's panel. On AL_v2 the scope is
                          ANY and every row applies; on the legacy ALL panel
