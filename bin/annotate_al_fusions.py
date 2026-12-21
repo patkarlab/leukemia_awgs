@@ -49,7 +49,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-__version__ = "0.1.0"
+# Shared reading of panel labels. Lives beside this script in bin/, which is
+# on sys.path whenever the script is run.
+import panel_labels
+
+__version__ = "0.2.0"
 
 
 # -----------------------------------------------------------------------------
@@ -123,23 +127,25 @@ def load_cytobands(bed_path: Path) -> CytobandTable:
 # -----------------------------------------------------------------------------
 # Words that appear in region or partner labels but are not gene symbols.
 # Dropped so that IGH_locus matches IGH, and HOXA_cluster matches HOXA.
-_SUFFIX_TOKENS = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
+_SUFFIX_TOKENS = panel_labels.SUFFIX_TOKENS
 
 
 def norm_tokens(name: str) -> frozenset:
     """Reduce a partner or region label to a set of gene tokens.
 
-    Splits on '/', '_' and '+', uppercases, and drops region-suffix words.
+    Splits on '/', '_', '+' and ',', uppercases, and drops region-suffix
+    words.
     'IGH_locus'      -> {IGH}
     'TAL1/STIL'      -> {TAL1, STIL}
     'PAR1_CRLF2_P2RY8' -> {PAR1, CRLF2, P2RY8}
+    'CRLF2,P2RY8,CSF2RA' -> {CRLF2, P2RY8, CSF2RA}
     Two labels refer to the same locus when their token sets intersect.
 
-    NKX2-1 and NKX2-5 keep their hyphen deliberately: splitting on '-' would
-    collapse both to {NKX2, 1} / {NKX2, 5} and make them cross-match.
+    The implementation is bin/panel_labels.py, shared with every other
+    script that reads a panel label, so that the comma the aWGS_AL_v2 build
+    writes between merged entries is read the same way everywhere.
     """
-    raw = str(name).strip().upper().replace("+", "/").replace("_", "/")
-    return frozenset(t for t in raw.split("/") if t and t not in _SUFFIX_TOKENS)
+    return panel_labels.norm_tokens(name)
 
 
 def strip_chr(chrom: str) -> str:
@@ -480,6 +486,36 @@ def dist_to_gene(chrom, pos, name, model):
     return best
 
 
+def anchor_side(chrom, pos, label, model):
+    """Return (dist, anchor_label) for one breakpoint side.
+
+    dist is what goes in the gene_*_dist column; anchor_label is what the
+    anchor table is allowed to see for this side, or None.
+
+    A plain label follows the gene-body rule as it stood: the anchor may
+    fire when the breakend is inside the gene (dist 0) or when the label is
+    not a gene in the model (dist None: a named locus, or no model at all).
+
+    A comma-joined label is a merged aWGS_AL_v2 interval, and each of its
+    constituents is the name of one gene-model feature. The rule is applied
+    to each constituent on its own, and only those that pass are handed to
+    the anchor table. Without this, a compound label is "not a gene in the
+    model", the whole label is exempt, and every anchor gene inside a
+    merged interval fires anywhere in that interval - flank included.
+
+    The reported distance for a compound label is to its nearest
+    constituent."""
+    parts = panel_labels.split_compound(label)
+    if len(parts) <= 1:
+        dist = dist_to_gene(chrom, pos, label, model)
+        return dist, (label if dist in (0, None) else None)
+    dists = [(dist_to_gene(chrom, pos, p, model), p) for p in parts]
+    keep = [p for d, p in dists if d in (0, None)]
+    known = [d for d, _ in dists if d is not None]
+    return ((min(known) if known else None),
+            (panel_labels.COMPOUND_SEPARATOR.join(keep) if keep else None))
+
+
 def load_lesion_targets(path, panel_name):
     """Single-gene deletion targets for this panel, or [] when not supplied.
 
@@ -593,8 +629,9 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         gene_b, src_b, band_b = characterize_side(
             r.mate_chrom, r.mate_pos, side_b, cytobands, gene_model)
 
-        dist_a = dist_to_gene(r.chrom, r.pos, gene_a, gene_model)
-        dist_b = dist_to_gene(r.mate_chrom, r.mate_pos, gene_b, gene_model)
+        dist_a, anchor_a = anchor_side(r.chrom, r.pos, gene_a, gene_model)
+        dist_b, anchor_b = anchor_side(r.mate_chrom, r.mate_pos, gene_b,
+                                       gene_model)
 
         hit, quality = dictionary_lookup(dictionary, gene_a, gene_b, band_a, band_b)
 
@@ -629,8 +666,10 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         # gene body to measure from, so dist is None and it is exempt: those
         # labels describe the whole interval accurately, and IGH must still be
         # able to fire an anchor for IGH::CRLF2.
-        anchor_a = gene_a if dist_a in (0, None) else None
-        anchor_b = gene_b if dist_b in (0, None) else None
+        #
+        # A comma-joined label (a merged aWGS_AL_v2 interval) is not exempt:
+        # anchor_side has already applied this rule to each of its
+        # constituent genes.
         hits = anchor_hits(anchors, anchor_a, anchor_b)
 
         # Single-gene lesion. A deletion covering enough of a target gene is
