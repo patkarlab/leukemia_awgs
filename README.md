@@ -183,7 +183,7 @@ classification.
    tells a sample enriched with the rev 5.2 BED from one enriched with rev 5.1
    uses two ratios (`enrichment_ratio_enriched_min`,
    `enrichment_ratio_not_enriched_max` in `nextflow.config`). They were set
-   from three rev 5.2 samples. No sample enriched with the rev 5.1 BED has
+   from three rev 5.2 samples and confirmed by the laboratory. No sample enriched with the rev 5.1 BED has
    been measured.
 
 3. **QC and caller thresholds are inherited, not re-derived.**

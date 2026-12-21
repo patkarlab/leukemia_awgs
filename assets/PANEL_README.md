@@ -158,7 +158,8 @@ stop.
 
 The two thresholds are `enrichment_ratio_enriched_min` (0.5) and
 `enrichment_ratio_not_enriched_max` (0.25) in `nextflow.config`. They were
-proposed from three rev 5.2 samples, in which the ratio of the added
+derived from three rev 5.2 samples and confirmed by the laboratory on 21 Dec
+2026. In those samples the ratio of the added
 intervals to the rest of the panel was 0.98 to 1.02 and the ratio of
 off-panel depth to panel depth 0.10 to 0.11. No sample enriched with the rev
 5.1 BED has been measured, so the lower threshold rests on the off-panel
