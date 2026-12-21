@@ -78,6 +78,7 @@ COLUMN_LABELS = {
     "gene_a_source": "A source",
     "gene_b_source": "B source",
     "known_mm_pair": "Known pair",
+    "match_flag": "Match flag",
     "known_freq": "Reported freq",
     "callers": "Callers",
     "n_callers": "N callers",

@@ -81,6 +81,11 @@ major band, then arm - because T2T-CHM13 band boundaries differ from GRCh38's
 and exact-string matching would lose a defining entity to a one-band shift.
 An arm-level agreement is recorded as partial_arm and should be read as a
 lead, not a call.
+  Every name given through a band is flagged where it is printed: the column
+  match_flag, beside known_pair, reads "partner matched by band, not by gene"
+  (with "(chromosome arm only)" for partial_arm), and the tier carries a
+  question mark. Such a name rests on one gene and a stretch of chromosome,
+  not on two genes.
 
 CALL TYPE AGAINST THE NAME. A row is matched on its two genes. Where the name
 states a type of rearrangement and the caller's type contradicts it, the

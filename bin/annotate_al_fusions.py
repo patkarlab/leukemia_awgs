@@ -18,7 +18,9 @@ changes that acute leukaemia requires and myeloma did not:
      panel by design: PBX1 (TCF3::PBX1) and DUX4 (IGH::DUX4) are the two
      that matter most. When one side is on-panel and the other resolves only
      to a cytoband, a dictionary row carrying a partner_b_band that equals
-     that cytoband still names the event, flagged as a partial match.
+     that cytoband still names the event, flagged as a partial match: the
+     column match_flag, beside the name, then reads "partner matched by
+     band, not by gene".
 
   3. DISEASE SCOPE. The dictionary, anchor and lesion tables are shared
      between diseases; each row is marked AML, ALL or BOTH. Rows are
@@ -64,7 +66,7 @@ from typing import Dict, List, Optional, Tuple
 # on sys.path whenever the script is run.
 import panel_labels
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 # -----------------------------------------------------------------------------
@@ -652,6 +654,8 @@ def characterize_side(chrom, pos, region, cytobands, gene_model=None):
 # One alternative of a cytogenetic name: kind(chromosomes), bands optional.
 _NAME_KIND = re.compile(r"^\s*([a-z]+)\(([0-9XY;]+)\)")
 TYPE_NOTE = "call type differs from the named rearrangement"
+# What match_flag says of a name given through partner_b_band.
+BAND_FLAG = "partner matched by band, not by gene"
 _KIND_WORDS = {"INTER": "a junction between two chromosomes",
                "INS": "an insertion", "DEL": "a deletion",
                "DUP": "a duplication", "INV": "an inversion"}
@@ -790,6 +794,20 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
                        "notes": _why}
                 quality = "type_mismatch"
 
+        # The flag beside the name. A name given through a band rests on
+        # one gene and a stretch of chromosome several megabases long, not
+        # on two genes, and a reader has to see that where the name is
+        # printed, not only in match_quality. (Laboratory, 21 Dec 2026:
+        # every match made by band must carry a visible flag.) A type
+        # mismatch is flagged in the same column.
+        match_flag = ""
+        if hit and quality == "partial_band":
+            match_flag = BAND_FLAG
+        elif hit and quality == "partial_arm":
+            match_flag = BAND_FLAG + " (chromosome arm only)"
+        elif quality == "type_mismatch":
+            match_flag = TYPE_NOTE
+
         # An anchor names a gene, so the breakend should be in that gene,
         # not merely inside the panel interval surrounding it. 22.8 Mb of the
         # 41.6 Mb panel is flank rather than gene body, and on one sample 326
@@ -848,6 +866,7 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "band_a":          band_a or "",
             "band_b":          band_b or "",
             "known_pair":      hit.get("name", "") if hit else "",
+            "match_flag":      match_flag,
             "entity":          hit.get("entity", "") if hit else "",
             "tier":            ((hit.get("tier", "") if quality == "full"
                                  else (hit.get("tier", "") + "?" if hit.get("tier") else ""))
@@ -872,7 +891,7 @@ COLUMNS = [
     "lesion",
     "gene_a_source", "gene_b_source", "gene_a_dist", "gene_b_dist",
     "band_a", "band_b",
-    "known_pair", "entity", "tier", "known_freq", "match_quality",
+    "known_pair", "match_flag", "entity", "tier", "known_freq", "match_quality",
     "anchor", "anchor_class", "reportable", "dict_notes",
     "callers", "n_callers", "supp_vec", "support_reads",
 ]

@@ -29,6 +29,8 @@ What it pins down
    the pair and loses the karyotype, entity and tier; the inversion
    call keeps them. A name that states no type, which includes every
    name in words, is never contradicted.
+7. A name given through partner_b_band carries the flag "partner matched
+   by band, not by gene" in the column match_flag, beside the name.
 
 Run
 ---
@@ -333,6 +335,66 @@ def test_call_type(ann):
          "BND", pax5, zcc, ("PAX5", "ZCCHC7"), named=True)
 
 
+def test_band_flag(ann):
+    print("a name given through a band is flagged beside the name")
+    flag = getattr(ann, "BAND_FLAG", None)
+    check("the annotator has the flag text",
+          flag == "partner matched by band, not by gene", f"{flag!r}")
+    if flag is None:
+        return
+    p = Panel(ann, scope_arg(ann, "ALL"))
+    row_of = {(e.row["partner_a"], e.row["partner_b"]): e.row for e in p.dic}
+
+    def off_panel_point(band):
+        """A point inside a band (written like 1q23.1) that is off the panel."""
+        chrom = "chr" + band[:band.index("p") if "p" in band else band.index("q")]
+        name = band[len(chrom) - 3:]
+        for start, end, n in p.cyto.bands[chrom]:
+            if n != name:
+                continue
+            step = max((end - start) // 50, 1)
+            for pos in range(start + step, end, step):
+                if ann.region_for(chrom, pos, p.panel) is None:
+                    return chrom, pos
+        raise SystemExit(f"test setup: no off-panel point in band {band}")
+
+    for a, b in [("ETV6", "NTRK1"), ("GATAD2A", "HDAC9"), ("PDGFRB", "KANK1"),
+                 ("IGH", "ID4"), ("JAK2", "USP25")]:
+        dic_row = row_of.get((a, b))
+        check(f"setup: the row {a}, {b} exists and gives a band for {b}",
+              dic_row is not None and bool(dic_row["partner_b_band"]))
+        if dic_row is None or not dic_row["partner_b_band"]:
+            continue
+        gene = "IGH_locus" if a == "IGH" else a
+        if gene not in p.genes:
+            # A locus has no gene feature: take the middle of its interval.
+            region = [r for r in p.panel if "IGH" in r.name][0]
+            side = (region.chrom, (region.start + region.end) // 2)
+        else:
+            side = p.inside(gene)
+        row = p.annotate("TRA", side, off_panel_point(dic_row["partner_b_band"]))
+        check(f"{a} with a point in {dic_row['partner_b_band']} takes the name "
+              f"of the row {a}, {b}, and the flag",
+              row["known_pair"] == dic_row["name"]
+              and row["match_quality"] == "partial_band"
+              and row["match_flag"] == flag
+              and row["tier"] == dic_row["tier"] + "?",
+              f"known_pair={row['known_pair']!r} "
+              f"match_quality={row['match_quality']!r} "
+              f"match_flag={row.get('match_flag')!r} tier={row['tier']!r}")
+
+    row = p.annotate("TRA", p.inside("BCR"), p.inside("ABL1"))
+    check("a name given by two genes carries no flag",
+          row["match_quality"] == "full" and row["match_flag"] == "",
+          f"match_flag={row.get('match_flag')!r}")
+    row = p.annotate("DEL", p.inside("PAX5"), p.inside("ZCCHC7"))
+    check("a type mismatch is flagged in the same column",
+          row["match_flag"] == "call type differs from the named rearrangement",
+          f"match_flag={row.get('match_flag')!r}")
+    check("match_flag is a column of the output, beside known_pair",
+          ann.COLUMNS.index("match_flag") == ann.COLUMNS.index("known_pair") + 1)
+
+
 def test_anchor_rule(ann):
     print("anchor rule is not loosened by reading the comma")
     p = Panel(ann, scope_arg(ann, "ALL"))
@@ -411,6 +473,7 @@ def main() -> int:
     test_span_guard(ann)
     test_legacy_all_panel(ann)
     test_call_type(ann)
+    test_band_flag(ann)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f in FAILURES:

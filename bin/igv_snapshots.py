@@ -104,6 +104,7 @@ TRANSLOCATION_INFO_COLUMNS = [
     "gene_b",
     "known_mm_pair",
     "known_pair",      # the acute-leukaemia annotator's name for the same field
+    "match_flag",      # 'partner matched by band, not by gene', or a type mismatch
     "entity",
     "tier",
     "match_quality",
