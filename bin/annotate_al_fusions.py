@@ -32,8 +32,10 @@ changes that acute leukaemia requires and myeloma did not:
   4. CALL TYPE AGAINST THE NAME. A dictionary row is matched on its two
      genes. Many names state a type of rearrangement (inv, del, dup, t),
      and a call of another type between the same two genes is not that
-     rearrangement. Such a junction keeps the pair, loses the karyotype,
-     entity and tier, and says so (match_quality type_mismatch).
+     rearrangement. The type of a call is read from the orientation of
+     its breakends, not from a caller's label. Such a junction keeps the
+     name, takes the tier 'review' and says so (match_quality
+     type_mismatch).
 
 The script holds no biological priors of its own. Everything reportable
 comes from --dictionary and --anchors.
@@ -66,7 +68,7 @@ from typing import Dict, List, Optional, Tuple
 # on sys.path whenever the script is run.
 import panel_labels
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 
 # -----------------------------------------------------------------------------
@@ -713,28 +715,63 @@ def name_call_kinds(name: str) -> Optional[frozenset]:
     return frozenset(kinds) if kinds else None
 
 
-def call_kind(record) -> Optional[str]:
-    """The kind of a call, in the vocabulary of name_call_kinds.
+# Breakend orientation of a junction within one chromosome, as the merged
+# call file writes it in STRANDS, lower coordinate first.
+_STRAND_KIND = {"+-": "DEL", "-+": "DUP", "++": "INV", "--": "INV"}
+# Tier of a named junction whose call type contradicts the name.
+REVIEW_TIER = "review"
 
-    None where the call does not say: a breakend pair within one chromosome
-    (BND, TRA) can be any of the three, and a record without a mate cannot
-    be compared. An insertion is its own kind, which no name states.
+
+def record_strands(record) -> str:
+    """Breakend orientation from the call file, or '' when it gives none."""
+    s = str((record.info or {}).get("STRANDS") or "").strip()
+    return s if s in _STRAND_KIND else ""
+
+
+def call_kind(record) -> Tuple[Optional[str], str]:
+    """(kind, basis): the kind of a call, in the vocabulary of
+    name_call_kinds, and what it was read from.
+
+    Within one chromosome the kind is read from the orientation of the two
+    breakends, not from the type a caller wrote: +- is a deletion-type
+    junction, -+ a duplication-type junction, ++ and -- an inversion. A
+    caller's label can disagree with its own breakends: one caller writes
+    INV on junctions whose orientation is +- or -+. (Laboratory,
+    21 Dec 2026.)
+
+    basis is 'orientation' then. It is 'label' where the input carries no
+    orientation (a table rebuilt from an older run), and the caller's DEL,
+    DUP or INV is all there is; a breakend pair without orientation states
+    nothing. An insertion has one position and no orientation of its own,
+    so it is always read from its label; no name states it. A junction
+    between two chromosomes is 'chromosomes'. A record without a mate
+    cannot be compared.
     """
     if record.mate_chrom is None:
-        return None
+        return None, ""
     if record.mate_chrom != record.chrom:
-        return "INTER"
+        return "INTER", "chromosomes"
     t = (record.sv_type or "").upper()
-    return t if t in ("DEL", "DUP", "INV", "INS") else None
+    if t == "INS":
+        return "INS", "label"
+    strands = record_strands(record)
+    if strands:
+        return _STRAND_KIND[strands], "orientation"
+    return (t, "label") if t in ("DEL", "DUP", "INV") else (None, "")
 
 
 def type_contradiction(record, name) -> Optional[str]:
     """Why the call cannot be the rearrangement the name states, or None."""
     stated = name_call_kinds(name)
-    kind = call_kind(record)
+    kind, basis = call_kind(record)
     if stated is None or kind is None or kind in stated:
         return None
-    return (f"{TYPE_NOTE}: the call is {_KIND_WORDS[kind]}, "
+    how = ""
+    if basis == "orientation":
+        how = f" by breakend orientation ({record_strands(record)})"
+    elif basis == "label" and kind != "INS":
+        how = " by the caller's label (the input holds no breakend orientation)"
+    return (f"{TYPE_NOTE}: the call is {_KIND_WORDS[kind]}{how}, "
             f"the row is named {name}")
 
 
@@ -777,21 +814,19 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
                     hit, quality = None, "below_span"
 
         # Call type against the name. A row is matched on its two genes,
-        # whatever the caller made of the junction, so a deletion between
-        # PAX5 and ZCCHC7 took the row's name, inv(9)(p13.2p13.2), and its
-        # tier. Where the type of the call contradicts the type the name
-        # states, the pair is still printed, without the karyotype and
-        # without the entity, tier and frequency that belong to the named
-        # rearrangement, and the note says why. The junction stays
-        # reportable and keeps a non-empty known_pair: it joins the two
-        # genes of a known pair and a reader should see it, but it is not
-        # reported as the named entity. (Laboratory, 21 Dec 2026.)
+        # whatever the junction looks like, so a deletion between PAX5 and
+        # ZCCHC7 took the row's name, inv(9)(p13.2p13.2), and its tier.
+        # Where the type of the call contradicts the type the name states,
+        # the name is kept, so that the reader sees which known pair the
+        # junction joins, the tier becomes 'review', and the note says why.
+        # The type of the call is read from the orientation of its
+        # breakends, not from a caller's label. (Laboratory, 21 Dec 2026.)
         if hit:
             _why = type_contradiction(r, hit.get("name", ""))
             if _why:
-                hit = {"name": f"{(hit.get('partner_a') or '').strip()}::"
-                               f"{(hit.get('partner_b') or '').strip()}",
-                       "notes": _why}
+                hit = dict(hit)
+                hit["tier"] = REVIEW_TIER
+                hit["notes"] = _why
                 quality = "type_mismatch"
 
         # The flag beside the name. A name given through a band rests on
@@ -850,6 +885,7 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "panel":           panel_name,
             "sv_id":           r.sv_id,
             "sv_type":         r.sv_type,
+            "strands":         record_strands(r),
             "filter":          r.filt,
             "chrom_a":         r.chrom,
             "pos_a":           str(r.pos),
@@ -868,7 +904,8 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "known_pair":      hit.get("name", "") if hit else "",
             "match_flag":      match_flag,
             "entity":          hit.get("entity", "") if hit else "",
-            "tier":            ((hit.get("tier", "") if quality == "full"
+            "tier":            ((hit.get("tier", "")
+                                 if quality in ("full", "type_mismatch")
                                  else (hit.get("tier", "") + "?" if hit.get("tier") else ""))
                                 if hit else ""),
             "known_freq":      hit.get("frequency", "") if hit else "",
@@ -886,7 +923,7 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
 
 
 COLUMNS = [
-    "sample", "panel", "sv_id", "sv_type", "filter",
+    "sample", "panel", "sv_id", "sv_type", "strands", "filter",
     "chrom_a", "pos_a", "gene_a", "chrom_b", "pos_b", "gene_b",
     "lesion",
     "gene_a_source", "gene_b_source", "gene_a_dist", "gene_b_dist",

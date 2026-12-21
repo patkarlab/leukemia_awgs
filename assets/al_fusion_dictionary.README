@@ -88,12 +88,12 @@ lead, not a call.
   not on two genes.
 
 CALL TYPE AGAINST THE NAME. A row is matched on its two genes. Where the name
-states a type of rearrangement and the caller's type contradicts it, the
-junction is not the named rearrangement: known_pair then holds the pair alone
-(PAX5::ZCCHC7), entity, tier and frequency are empty, match_quality is
-type_mismatch and the note begins "call type differs from the named
-rearrangement". The junction stays in the table as reportable, so that it is
-seen, and stays protected from the exclusion list.
+states a type of rearrangement and the type of the call contradicts it, the
+junction may not be the named rearrangement: the name is kept, the tier
+becomes "review", match_quality is type_mismatch, and match_flag and the note
+read "call type differs from the named rearrangement". The junction stays in
+the table as reportable, so that it is seen, and stays protected from the
+exclusion list.
   What a name states: t(a;b) and dic(a;b), a junction between two
   chromosomes; inv, del, dup, that call type; t(N;N), a deletion or a
   duplication call (a translocation between homologues keeps the orientation
@@ -102,9 +102,14 @@ seen, and stays protected from the exclusion list.
   episomal amplification, intrachromosomal 5q rearrangement): by naming rule
   5 the expected junction type of such a row is in its notes, not in its
   name. No call contradicts them.
-  What a call states: DEL, DUP, INV, INS, or a junction between two
-  chromosomes. An insertion fits no name. A breakend pair within one
-  chromosome (BND) does not say its type and contradicts nothing.
+  What a call states. Within one chromosome the type is read from the
+  orientation of the two breakends (STRANDS in the merged call file, column
+  strands of the table), not from the type a caller wrote: +- a deletion-type
+  junction, -+ a duplication-type junction, ++ or -- an inversion. A caller's
+  label can disagree with its own breakends. An insertion is read from its
+  label and fits no name. Where the input holds no orientation (a table of a
+  run before annotator 0.6.0) the caller's DEL, DUP or INV is used and the
+  note says so; a breakend pair without orientation contradicts nothing.
 Implemented in bin/annotate_al_fusions.py (name_call_kinds, call_kind,
 type_contradiction).
 

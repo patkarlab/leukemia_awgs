@@ -146,7 +146,10 @@ def records_from_table(ann, table: Path):
                 sv_id=row.get("sv_id", ""), sv_type=row.get("sv_type", ""),
                 mate_chrom=(row.get("chrom_b") or None), mate_pos=pos_b,
                 filt=row.get("filter", ""),
-                info={"SUPP_VEC": row.get("supp_vec", "")},
+                # 'strands' is in tables written by annotator 0.6.0 and later;
+                # older tables have none and their calls are typed by label.
+                info={"SUPP_VEC": row.get("supp_vec", ""),
+                      "STRANDS": row.get("strands", "")},
                 callers=callers, support=row.get("support_reads", "")))
     return recs, panel_name
 

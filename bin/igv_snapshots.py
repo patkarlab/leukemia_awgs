@@ -96,6 +96,7 @@ SOMATIC_INFO_COLUMNS = [
 TRANSLOCATION_INFO_COLUMNS = [
     "sv_id",
     "sv_type",
+    "strands",         # breakend orientation, from which the call type is read
     "filter",
     "breakpoint",
     "partner_locus",

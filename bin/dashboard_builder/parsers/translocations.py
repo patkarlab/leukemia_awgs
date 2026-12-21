@@ -68,6 +68,7 @@ COLUMN_LABELS = {
     "sample": "Sample",
     "sv_id": "SV ID",
     "sv_type": "Type",
+    "strands": "Orientation",
     "filter": "Filter",
     "chrom_a": "Chr A",
     "pos_a": "Pos A",

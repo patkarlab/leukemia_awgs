@@ -118,9 +118,10 @@ class Panel:
         region = self.ann.region_for(chrom, pos, self.panel)
         return self.ann.characterize_side(chrom, pos, region, self.cyto, self.model)[0]
 
-    def annotate(self, sv_type, a, b, support="9"):
+    def annotate(self, sv_type, a, b, support="9", strands=None):
         rec = self.ann.SvRecord(chrom=a[0], pos=a[1], sv_id="synthetic", sv_type=sv_type,
-                                mate_chrom=b[0], mate_pos=b[1], filt="PASS", info={},
+                                mate_chrom=b[0], mate_pos=b[1], filt="PASS",
+                                info={"STRANDS": strands} if strands else {},
                                 callers=["Severus"], support=support)
         rows = self.ann.annotate([rec], self.panel, self.dic, self.anchors,
                                  "synthetic", self.cyto, self.name,
@@ -263,10 +264,11 @@ def test_call_type(ann):
     print(f"  {len(row_of) - len(untyped)} of {len(row_of)} dictionary names "
           f"state a type; the others: {', '.join(sorted(set(untyped)))}")
 
-    def case(what, sv_type, a, b, pair, named):
-        """named=True: the row's own name and tier. False: the pair alone."""
+    def case(what, sv_type, a, b, pair, named, strands=None):
+        """named=True: the row's own name and tier. False: the name kept,
+        tier 'review' and the note."""
         dic_row = row_of[pair]
-        row = p.annotate(sv_type, a, b)
+        row = p.annotate(sv_type, a, b, strands=strands)
         if named:
             check(f"{what}: named {dic_row['name']}, tier {dic_row['tier']}",
                   row["known_pair"] == dic_row["name"]
@@ -276,23 +278,21 @@ def test_call_type(ann):
                   f"known_pair={row['known_pair']!r} tier={row['tier']!r} "
                   f"match_quality={row['match_quality']!r}")
         else:
-            check(f"{what}: the pair without the karyotype",
-                  row["known_pair"] == f"{pair[0]}::{pair[1]}",
-                  f"known_pair={row['known_pair']!r}")
-            check("... no entity, tier or frequency of the named "
-                  "rearrangement",
-                  row["entity"] == "" and row["tier"] == ""
-                  and row["known_freq"] == ""
+            check(f"{what}: the name is kept, the tier is 'review'",
+                  row["known_pair"] == dic_row["name"]
+                  and row["tier"] == "review"
                   and row["match_quality"] == "type_mismatch",
-                  f"entity={row['entity']!r} tier={row['tier']!r} "
+                  f"known_pair={row['known_pair']!r} tier={row['tier']!r} "
                   f"match_quality={row['match_quality']!r}")
-            check("... the note says the call type differs, and the junction "
-                  "is still listed as reportable",
+            check("... the note and the flag say the call type differs, and "
+                  "the junction is still listed as reportable",
                   row["dict_notes"].startswith(
                       "call type differs from the named rearrangement")
+                  and row["match_flag"].startswith("call type differs")
                   and row["reportable"] == "yes",
                   f"dict_notes={row['dict_notes']!r} "
                   f"reportable={row['reportable']!r}")
+        return row
 
     pax5, zcc = p.inside("PAX5"), p.inside("ZCCHC7")
     check("setup: PAX5 and ZCCHC7 are named as an inversion, further apart "
@@ -306,6 +306,26 @@ def test_call_type(ann):
          ("PAX5", "ZCCHC7"), named=True)
     case("a duplication call between PAX5 and ZCCHC7", "DUP", pax5, zcc,
          ("PAX5", "ZCCHC7"), named=False)
+    # The type is read from the orientation of the breakends (STRANDS in
+    # the merged call file), not from the label a caller wrote.
+    case("a deletion-type junction (+-) between PAX5 and ZCCHC7", "DEL",
+         pax5, zcc, ("PAX5", "ZCCHC7"), named=False, strands="+-")
+    case("a junction labelled INV whose orientation is +-", "INV",
+         pax5, zcc, ("PAX5", "ZCCHC7"), named=False, strands="+-")
+    case("a junction labelled DEL whose orientation is ++", "DEL",
+         pax5, zcc, ("PAX5", "ZCCHC7"), named=True, strands="++")
+    case("an inversion (--) between PAX5 and ZCCHC7", "INV",
+         pax5, zcc, ("PAX5", "ZCCHC7"), named=True, strands="--")
+    row = case("a breakend pair of duplication type (-+)", "BND",
+               pax5, zcc, ("PAX5", "ZCCHC7"), named=False, strands="-+")
+    check("... the note names the orientation it was read from",
+          "by breakend orientation (-+)" in row["dict_notes"]
+          and row["strands"] == "-+", row["dict_notes"])
+    # Without orientation (a table of an older run) the label is all there is.
+    row = case("a deletion call without orientation", "DEL", pax5, zcc,
+               ("PAX5", "ZCCHC7"), named=False)
+    check("... and the note says the type is the caller's label",
+          "by the caller's label" in row["dict_notes"], row["dict_notes"])
 
     # A name in words states no type: 'PAR1 deletion' is not compared.
     par = (p.inside("P2RY8"), p.outside("CRLF2", 3500, towards="P2RY8"))
@@ -496,9 +516,9 @@ def test_rows_groups_ab(ann):
           row["known_pair"] == "dup(9)(q34.3q34.3)" and row["tier"] == "emerging",
           f"known_pair={row['known_pair']!r} match_quality={row['match_quality']!r}")
     row = p.annotate("DEL", p.inside("SEC16A"), p.inside("NOTCH1"))
-    check("a deletion between SEC16A and NOTCH1 prints the pair without the name",
-          row["match_quality"] == "type_mismatch" and row["tier"] == ""
-          and "::" in row["known_pair"],
+    check("a deletion between SEC16A and NOTCH1 keeps the name at tier 'review'",
+          row["match_quality"] == "type_mismatch" and row["tier"] == "review"
+          and row["known_pair"] == "dup(9)(q34.3q34.3)",
           f"known_pair={row['known_pair']!r} match_quality={row['match_quality']!r}")
     row = p.annotate("INV", p.inside("RARG"), p.inside("CPSF6"))
     check("an inversion joining CPSF6 and RARG is named",
