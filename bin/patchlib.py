@@ -53,21 +53,45 @@ class PatchError(Exception):
     pass
 
 
+def _edit_state(text: str, old: str, new: str) -> str:
+    """State of one edit: 'pristine', 'applied' or 'neither'.
+
+    An edit that only adds lines keeps its anchor, so its old text is still
+    present, once, inside the new text. Counting the old text alone cannot
+    tell that file from an unpatched one; the new text has to be looked for
+    first.
+    """
+    n_old, n_new = text.count(old), (text.count(new) if new else 0)
+    if new and old in new:
+        if n_old == 1 and n_new == 0:
+            return "pristine"
+        if n_new >= 1 and n_old == n_new * new.count(old):
+            return "applied"
+        return "neither"
+    if n_old == 1:
+        return "pristine"
+    if n_old == 0 and (not new or n_new >= 1):
+        return "applied"
+    return "neither"
+
+
 def _state(text: str, edits) -> str:
     """'pristine', 'applied' or a description of why it is neither."""
-    old_hits = [text.count(old) for old, _ in edits]
-    new_hits = [text.count(new) for _, new in edits]
-    if all(n == 1 for n in old_hits):
+    states = [_edit_state(text, old, new) for old, new in edits]
+    if all(s == "pristine" for s in states):
         return "pristine"
-    if all(n >= 1 for n in new_hits) and all(
-            o == 0 or old in new for o, (old, new) in zip(old_hits, edits)):
+    if all(s == "applied" for s in states):
         return "applied"
     problems = []
-    for i, ((old, _), n) in enumerate(zip(edits, old_hits), 1):
-        if n != 1:
-            first = old.strip().splitlines()[0][:70] if old.strip() else "(blank)"
-            problems.append(f"edit {i}: expected text found {n} times, need "
-                            f"exactly 1: {first!r}")
+    for i, ((old, new), s) in enumerate(zip(edits, states), 1):
+        first = old.strip().splitlines()[0][:70] if old.strip() else "(blank)"
+        if s == "neither":
+            problems.append(
+                f"edit {i}: expected text found {text.count(old)} times "
+                f"(need exactly 1) and its replacement "
+                f"{text.count(new) if new else 0} times: {first!r}")
+        elif "pristine" in states and "applied" in states:
+            problems.append(f"edit {i} is {s}, others are not: {first!r}")
     return "; ".join(problems)
 
 
