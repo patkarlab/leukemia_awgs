@@ -15,6 +15,12 @@ be used as a gate: a change that was not meant to alter a call must exit 0.
 Pass --expect-changes when differences are the point and only the listing is
 wanted.
 
+The summary says for each kind of difference in how many analyses and in how
+many patients it lies. One stored table is one analysis; the analyses of one
+patient are the same sequencing run cut at different run times, so a
+junction in three analyses of one patient has been seen once, not three
+times. Count recurrence by patient.
+
 The listing is patient-derived (coordinates). It goes to stdout; do not paste
 it into a tracked file. Sample names are already hashed by the replay.
 
@@ -53,8 +59,13 @@ def load(path):
     return out
 
 
+def analysis(row):
+    return (row["result_set"], row["case"])
+
+
 def show(row):
-    return (f"{row['result_set']} {row['case']} {row['sv_type']} "
+    return (f"{row['result_set']} {row.get('patient') or 'pt_unknown'} "
+            f"{row['case']} {row['sv_type']} "
             f"{row['chrom_a']}:{row['pos_a']}-{row['chrom_b']}:{row['pos_b']} "
             f"reads={row.get('support_reads', '')} callers={row.get('callers', '')}")
 
@@ -71,17 +82,28 @@ def main() -> int:
 
     a, b = load(args.before), load(args.after)
     counts, lines = Counter(), []
+    where = {}                      # kind -> (analyses, patients)
+    every = list(a.values()) + list(b.values())
+    all_analyses = {analysis(r) for r in every}
+    all_patients = {r["patient"] for r in every if r.get("patient")}
+    patients_known = bool(every) and all(r.get("patient") for r in every)
+
+    def count(kind, row):
+        counts[kind] += 1
+        analyses, patients = where.setdefault(kind, (set(), set()))
+        analyses.add(analysis(row))
+        patients.add(row.get("patient", ""))
 
     for k in sorted(set(a) | set(b)):
         ra, rb = a.get(k), b.get(k)
         if ra is None:
-            counts["added (junction only in after)"] += 1
+            count("added (junction only in after)", rb)
             lines.append(f"ADDED    {show(rb)} | {rb['gene_a']} x {rb['gene_b']} "
                          f"name={rb['known_pair'] or '-'} anchor={rb['anchor'] or '-'} "
                          f"reportable={rb['reportable']}")
             continue
         if rb is None:
-            counts["dropped (junction only in before)"] += 1
+            count("dropped (junction only in before)", ra)
             lines.append(f"DROPPED  {show(ra)} | {ra['gene_a']} x {ra['gene_b']} "
                          f"name={ra['known_pair'] or '-'} anchor={ra['anchor'] or '-'} "
                          f"reportable={ra['reportable']}")
@@ -91,20 +113,29 @@ def main() -> int:
             continue
         if ra["reportable"] != rb["reportable"]:
             kind = "GAINED " if rb["reportable"] == "yes" else "LOST   "
-            counts["gained (reportable no -> yes)" if rb["reportable"] == "yes"
-                   else "lost (reportable yes -> no)"] += 1
+            count("gained (reportable no -> yes)" if rb["reportable"] == "yes"
+                  else "lost (reportable yes -> no)", rb)
         else:
             kind = "CHANGED"
-            counts["changed (reportable unchanged)"] += 1
+            count("changed (reportable unchanged)", rb)
         detail = "; ".join(f"{c}: '{ra.get(c, '')}' -> '{rb.get(c, '')}'" for c in changed)
         lines.append(f"{kind}  {show(rb)} | {detail}")
 
     print(f"before: {len(a)} junctions   after: {len(b)} junctions")
+    replayed = (f"{len(all_analyses)} analyses of {len(all_patients)} patients"
+                if patients_known else
+                f"{len(all_analyses)} analyses; patients not known (a replay "
+                f"file without the patient column)")
+    print(f"replayed: {replayed}")
     if not counts:
         print("identical: no junction differs in " + ", ".join(WATCH))
         return 0
     for k, v in sorted(counts.items()):
-        print(f"  {v:6d}  {k}")
+        analyses, patients = where[k]
+        spread = f"in {len(analyses)} of {len(all_analyses)} analyses"
+        if patients_known:
+            spread += f", {len(patients)} of {len(all_patients)} patients"
+        print(f"  {v:6d}  {k:36s} {spread}")
     if not args.summary_only:
         print()
         for ln in lines:

@@ -33,6 +33,17 @@ The tables are patient-derived. Output therefore goes outside the repository
 (default /goast/leukemia_awgs_regression), sample names are replaced by a
 hash, and nothing this script writes should be committed.
 
+Analyses and patients
+---------------------
+One stored table is one analysis, not one patient. The same sample was
+analysed at several run times, and each analysis is stored in a result set
+of its own; those analyses are one sequencing run cut at different times
+and are not independent. 'case' identifies the table (a hash of its file
+name). 'patient' is a hash of the sample name with the run-time suffix
+(_<n>hr) removed, so it is the same for every analysis of one sample.
+diff_replay.py counts both. A table whose name has no such suffix gets a
+patient key of its own.
+
 Usage
 -----
     replay_annotations.py --label before --config as_run
@@ -55,6 +66,7 @@ import glob
 import hashlib
 import importlib.util
 import inspect
+import re
 import sys
 from pathlib import Path
 
@@ -72,8 +84,12 @@ PANEL_FILES = {
     "AL_v2_as_ALL": ("aWGS_AL_v2_t2t_chr.bed", "aWGS_AL_v2_t2t_genes_chr.bed", "ALL"),
 }
 
+# Stored tables are named <sample>_<n>hr.leukemia_annotated.tsv.
+TABLE_SUFFIX = ".leukemia_annotated.tsv"
+RUN_TIME_SUFFIX = re.compile(r"_[0-9]+hr$")
+
 OUT_COLUMNS = [
-    "result_set", "case", "config", "sv_id", "sv_type",
+    "result_set", "case", "patient", "config", "sv_id", "sv_type",
     "chrom_a", "pos_a", "chrom_b", "pos_b",
     "gene_a", "gene_b", "known_pair", "tier", "match_quality",
     "anchor", "lesion", "reportable", "callers", "support_reads",
@@ -186,7 +202,8 @@ def main() -> int:
 
     args.outdir.mkdir(parents=True, exist_ok=True)
     out_path = args.outdir / f"replay.{args.label}.{args.config}.tsv"
-    n_tables = n_rows = 0
+    n_tables = n_rows = n_no_suffix = 0
+    patients = set()
     with open(out_path, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=OUT_COLUMNS, delimiter="\t",
                            extrasaction="ignore")
@@ -195,6 +212,13 @@ def main() -> int:
             tp = Path(t)
             result_set = tp.parents[3].name
             case = "case_" + hashlib.md5(tp.name.encode()).hexdigest()[:6]
+            sample = tp.name[:-len(TABLE_SUFFIX)] \
+                if tp.name.endswith(TABLE_SUFFIX) else tp.name
+            if not RUN_TIME_SUFFIX.search(sample):
+                n_no_suffix += 1
+            sample = RUN_TIME_SUFFIX.sub("", sample)
+            patient = "pt_" + hashlib.md5(sample.encode()).hexdigest()[:6]
+            patients.add(patient)
             recs, table_panel = records_from_table(ann, tp)
             name = table_panel if args.config == "as_run" else args.config
             if name not in PANEL_FILES:
@@ -207,11 +231,16 @@ def main() -> int:
                 kwargs["lesion_targets"] = les
             rows = ann.annotate(recs, panel, dic, anc, case, cyto, name, **kwargs)
             for r in rows:
-                r.update(result_set=result_set, case=case, config=name)
+                r.update(result_set=result_set, case=case, patient=patient,
+                         config=name)
                 w.writerow(r)
             n_tables += 1
             n_rows += len(rows)
-    print(f"{n_tables} tables, {n_rows} junctions -> {out_path}")
+    print(f"{n_tables} tables ({len(patients)} patients), {n_rows} junctions "
+          f"-> {out_path}")
+    if n_no_suffix:
+        print(f"note: {n_no_suffix} table(s) had no run-time suffix in the "
+              f"name; each counts as a patient of its own")
     return 0
 
 
