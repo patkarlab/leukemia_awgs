@@ -675,6 +675,52 @@ def test_mecom_ccdc26(ann):
                       f"flag={row['match_flag']!r} tier={row['tier']!r}")
 
 
+def test_with_row(ann):
+    print("a row that depends on another call in the same sample")
+    p = Panel(ann, scope_arg(ann, "ANY"))
+    name, other = "del(13)(q12.2q12.2), FLT3 to PAN3", "del(17)(q21.31q21.31)"
+
+    def rec(sv_id, a, b):
+        return ann.SvRecord(chrom=a[0], pos=a[1], sv_id=sv_id, sv_type="DEL",
+                            mate_chrom=b[0], mate_pos=b[1], filt="PASS",
+                            info={"STRANDS": "+-"}, callers=["Severus"],
+                            support="9")
+
+    def run(records):
+        rows = ann.annotate(records, p.panel, p.dic, p.anchors, "synthetic",
+                            p.cyto, p.name, gene_model=p.model)
+        return {r["sv_id"]: r for r in rows}
+
+    d13 = rec("d13", p.outside("FLT3", 1216, towards="PAN3"), p.inside("PAN3"))
+    d17 = rec("d17", p.inside("ATXN7L3"), p.inside("UBTF"))
+    alone = run([d13])["d13"]
+    check("the FLT3 to PAN3 deletion alone: named, tier emerging, not the "
+          "CDX2/UBTF entity",
+          alone["known_pair"] == name and alone["tier"] == "emerging"
+          and "CDX2/UBTF" not in alone["entity"] and alone["reportable"] == "yes"
+          and alone["dict_notes"].startswith(f"{other} is not called"),
+          f"{alone['known_pair']!r} {alone['tier']!r} {alone['entity']!r}")
+    both = run([d13, d17])
+    check("setup: the UBTF deletion is named and reportable",
+          both["d17"]["known_pair"] == other and both["d17"]["reportable"] == "yes"
+          and both["d17"]["match_quality"] == "full",
+          f"{both['d17']['known_pair']!r} {both['d17']['match_quality']!r}")
+    check("with the UBTF deletion called in the same sample: tier defining, "
+          "entity B-ALL, CDX2/UBTF",
+          both["d13"]["known_pair"] == name and both["d13"]["tier"] == "defining"
+          and both["d13"]["entity"] == "B-ALL, CDX2/UBTF"
+          and both["d13"]["dict_notes"].startswith(f"{other} is called"),
+          f"{both['d13']['tier']!r} {both['d13']['entity']!r}")
+    check("the UBTF deletion's own row is unchanged by the rule",
+          both["d17"]["tier"] == "defining", both["d17"]["tier"])
+    g = p.genes["UBTF"]
+    small = rec("d17s", (g.chrom, g.start + 100), (g.chrom, g.start + 600))
+    low = run([d13, small])
+    check("a small event inside UBTF does not count as the UBTF deletion",
+          low["d13"]["tier"] == "emerging",
+          f"{low['d13']['tier']!r} | {low.get('d17s', {}).get('known_pair')!r}")
+
+
 def test_rows_groups_ab(ann):
     print("rows of review groups A and B")
     p = Panel(ann, scope_arg(ann, "ANY"))
@@ -692,8 +738,9 @@ def test_rows_groups_ab(ann):
 
     # PAN3 enhancer to CDX2: the CDX2-side end may carry the FLT3 label.
     row = p.annotate("DEL", p.outside("FLT3", 1000, towards="PAN3"), p.inside("PAN3"))
-    check("a deletion from PAN3 to the PAN3 side of FLT3 is named, held at review",
-          row["known_pair"] == "del(13)(q12.2q12.2)" and row["tier"] == "review"
+    check("a deletion from PAN3 to the PAN3 side of FLT3 is named, emerging",
+          row["known_pair"] == "del(13)(q12.2q12.2), FLT3 to PAN3"
+          and row["tier"] == "emerging"
           and row["reportable"] == "yes",
           f"labels {row['gene_a']} x {row['gene_b']}; known_pair={row['known_pair']!r} "
           f"match_quality={row['match_quality']!r}")
@@ -747,6 +794,7 @@ def main() -> int:
     test_rows_groups_ab(ann)
     test_mecom_partner_rows(ann)
     test_mecom_ccdc26(ann)
+    test_with_row(ann)
     test_anchor_windows(ann)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")

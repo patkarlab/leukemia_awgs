@@ -419,7 +419,8 @@ def main() -> int:
     r = annotate("DEL", p.inside("PAN3"), p.outside("FLT3", 1216, towards="PAN3"),
                  strands="+-")
     check("PAN3 to 1,216 bp outside FLT3, a deletion: named, exempt",
-          r["known_pair"] == "del(13)(q12.2q12.2)" and r["floor"] == "exempt",
+          r["known_pair"] == "del(13)(q12.2q12.2), FLT3 to PAN3"
+          and r["floor"] == "exempt",
           f"{r['known_pair']} | {r['floor']} | {r['floor_basis']}")
 
     r = annotate("TRA", p.inside("RUNX1"), p.inside("RUNX1T1"))

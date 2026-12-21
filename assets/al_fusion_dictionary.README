@@ -66,6 +66,15 @@ One row per recurrent gene pair. Columns:
                          partner_b is off-panel. See "partial matching" below.
   references             WHO-5, ICC 2022, ELN 2022, or a PMID
   notes                  Free text
+  min_span_bp            Smallest span of a same-chromosome call that takes
+                         the name (see the span guard below). Optional.
+  with_row               The name of another row. When that row is called
+  tier_with              in the same sample (named in full and reportable),
+  entity_with            this row prints tier_with and entity_with in place
+                         of its own tier and entity; otherwise it keeps its
+                         own, and the notes column says which applied.
+                         Optional; all three or none. The annotator stops
+                         when with_row names no row of this file.
 
 MATCHING. Partner names are not compared to BED labels as strings. Each name
 is reduced to a set of gene tokens (split on / and _, uppercased, with

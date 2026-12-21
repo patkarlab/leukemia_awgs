@@ -69,7 +69,7 @@ from typing import Dict, List, Optional, Tuple
 import panel_labels
 import evidence_rules
 
-__version__ = "0.9.2"
+__version__ = "0.10.0"
 
 
 # -----------------------------------------------------------------------------
@@ -216,7 +216,69 @@ def load_dictionary(path: Path, scope: str) -> List[DictEntry]:
                 continue
             out.append(DictEntry(norm_tokens(a), norm_tokens(b),
                                  (row.get("partner_b_band") or "").strip(), row))
+    check_with_rows(path)
     return out
+
+
+WITH_COLUMNS = ("with_row", "tier_with", "entity_with")
+
+
+def check_with_rows(path: Path) -> None:
+    """Stop when a row's with_row names no row of the dictionary, or when
+    the three columns are not filled together. Read without the disease
+    scope: the rule is a property of the file."""
+    with open(path) as fh:
+        rows = list(csv.DictReader(fh, delimiter="\t"))
+    names = {(r.get("name") or "").strip() for r in rows}
+    for r in rows:
+        vals = [(r.get(c) or "").strip() for c in WITH_COLUMNS]
+        if not any(vals):
+            continue
+        label = f"{r.get('partner_a')}, {r.get('partner_b')}"
+        if not all(vals):
+            sys.stderr.write(f"ERROR: dictionary row {label}: with_row, "
+                             "tier_with and entity_with go together\n")
+            sys.exit(1)
+        if vals[0] not in names or vals[0] == (r.get("name") or "").strip():
+            sys.stderr.write(f"ERROR: dictionary row {label}: with_row "
+                             f"{vals[0]!r} names no other row\n")
+            sys.exit(1)
+
+
+def apply_with_rows(rows, dictionary):
+    """A row whose meaning depends on another call in the same sample.
+
+    The 13q12.2 deletion between FLT3 and PAN3 defines B-ALL, CDX2/UBTF
+    only together with the UBTF deletion; alone it is a cooperating lesion
+    of other subtypes. Such a row carries with_row, tier_with and
+    entity_with: when the row named by with_row is called in this sample,
+    named in full and reportable, the junction prints tier_with and
+    entity_with; otherwise it keeps its own. The notes say which applied.
+    (Laboratory, 21 Dec 2026.)"""
+    cond = {}
+    for e in dictionary:
+        if (e.row.get("with_row") or "").strip():
+            cond[(e.row.get("name") or "").strip()] = e.row
+    if not cond:
+        return rows
+    called = {r["known_pair"] for r in rows
+              if r["known_pair"] and r["reportable"] == "yes"
+              and r["match_quality"] == "full"}
+    for r in rows:
+        d = cond.get(r["known_pair"])
+        if d is None or r["match_quality"] != "full":
+            continue
+        other = d["with_row"].strip()
+        if other in called:
+            r["tier"] = d["tier_with"].strip()
+            r["entity"] = d["entity_with"].strip()
+            said = (f"{other} is called in this sample: tier {r['tier']}, "
+                    f"{r['entity']}.")
+        else:
+            said = (f"{other} is not called in this sample: tier stays "
+                    f"{r['tier']}.")
+        r["dict_notes"] = f"{said} {r['dict_notes']}".strip()
+    return rows
 
 
 def load_anchors(path: Path, scope: str) -> Dict[str, dict]:
@@ -1084,7 +1146,7 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "supp_vec":        r.info.get("SUPP_VEC", ""),
             "support_reads":   r.support,
         })
-    return out
+    return apply_with_rows(out, dictionary)
 
 
 COLUMNS = [
