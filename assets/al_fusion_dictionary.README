@@ -146,6 +146,22 @@ only to a cytoband. Columns:
                   intragenic events (UBTF-TD, MYB duplication)
   notes           Free text
 
+NAMES AND THE SUPPORT FLOOR (aWGS_AL_v2)
+---------------------------------------
+A name does not by itself make a junction reportable on a panel that has a
+support floor (assets/al_evidence_rules.tsv; see assets/PANEL_README.md).
+  - Both breakends in the named genes, or within 100 kb of them: exempt.
+  - A breakend further away, also inside an anchor window: the floor
+    applies and the column floor_basis gives the distance.
+  - A partner matched by band (partner_b_band, flagged in match_flag): the
+    floor applies.
+The tier 'review' is printed in two cases: the laboratory holds a row, or
+the orientation of the call contradicts the type the name states (a
+deletion-type junction between two genes whose row is an inversion). The
+name is kept so that the reader sees which pair the junction joins.
+A row with with_row, tier_with and entity_with changes its tier and entity
+when the other row is called in the same sample; see the columns above.
+
 EDITING
 -------
 Adding a pair or an anchor needs no code change. Keep partner names as real
