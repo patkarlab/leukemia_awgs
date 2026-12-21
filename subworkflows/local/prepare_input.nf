@@ -10,13 +10,18 @@
  *                MERGE_MINKNOW concatenates a folder; a single file passes
  *                through. Point a folder column at the directory that
  *                directly contains the pass BAMs, e.g. .../bam_pass.
- *   panel        Optional. AML or ALL. Defaults to --panel. This is what
- *                allows one run to cover a mixed batch: adaptive sampling
- *                bakes the panel into the flowcell, so samples sequenced on
- *                different flowcells legitimately carry different panels.
+ *   panel        Optional. The name of a block in conf/panels.config,
+ *                matched without regard to case; defaults to --panel
+ *                (AL_v2). AML and ALL are the legacy panels, for
+ *                reanalysis. This is what allows one run to cover a mixed
+ *                batch: adaptive sampling bakes the panel into the
+ *                flowcell, so samples sequenced on different flowcells
+ *                legitimately carry different panels.
  *   timepoint    Optional. Free text; '18h' marks an early snapshot.
  *   notes        Optional. Free text, ignored by the pipeline.
  */
+
+include { panelName; verifyPanelFiles } from './utils.nf'
 
 workflow PREPARE_INPUT {
 
@@ -25,7 +30,9 @@ workflow PREPARE_INPUT {
         error "sample_sheet not set; provide --sample_sheet path/to/samples.csv"
     }
 
-    def known = params.panels?.keySet()?.collect { it.toString().toUpperCase() } ?: []
+    // Every panel block's files exist and carry their declared checksums,
+    // or the run stops here.
+    verifyPanelFiles()
 
     minknow_bams = Channel
         .fromPath(params.sample_sheet, checkIfExists: true)
@@ -34,12 +41,7 @@ workflow PREPARE_INPUT {
             if (!row.sample_id)   { error "sample sheet row missing sample_id: ${row}" }
             if (!row.minknow_bam) { error "sample sheet row missing minknow_bam for ${row.sample_id}" }
 
-            def panel = ((row.panel ?: '').trim() ?: params.panel).toUpperCase()
-            if (!(panel in known)) {
-                error "Sample '${row.sample_id}' requests panel '${panel}', " +
-                      "which is not defined in conf/panels.config. " +
-                      "Known panels: ${known.join(', ')}"
-            }
+            def panel = panelName((row.panel ?: '').trim() ?: params.panel, row.sample_id)
 
             // The disease scope belongs to the panel, not to its name: it
             // decides which rows of the dictionary, anchor, lesion and

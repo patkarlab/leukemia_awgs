@@ -1,3 +1,4 @@
 sample_id,minknow_bam,panel,timepoint,notes
 STUB_AML,tests/refs/stub.bam,AML,full,stub
 STUB_ALL,tests/refs/stub.bam,ALL,full,stub
+STUB_AL_V2,tests/refs/stub.bam,AL_v2,full,stub

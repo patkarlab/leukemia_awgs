@@ -10,6 +10,7 @@
  */
 
 include { PREPARE_INPUT } from '../subworkflows/local/prepare_input.nf'
+include { panelName     } from '../subworkflows/local/utils.nf'
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
 include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
@@ -89,8 +90,8 @@ workflow AL_AWGS {
         REPORT_BUNDLE(
             ch_ready,
             file("${projectDir}/bin/build_report_bundle.sh", checkIfExists: true),
-            file(params.panels[params.panel.toUpperCase()].t2t_chr, checkIfExists: true),
-            file(params.panels[params.panel.toUpperCase()].hg38,    checkIfExists: true),
+            file(params.panels[panelName(params.panel, null)].t2t_chr, checkIfExists: true),
+            file(params.panels[panelName(params.panel, null)].hg38,    checkIfExists: true),
             params.outdir,
             params.report_bundle_name
         )
