@@ -28,6 +28,12 @@ Outputs (all under assets/)
   aWGS_AL_v2_rev52_added_intervals_NC.bed
       The rev 5.2 merged intervals that overlap no rev 5.1 interval, with
       chr and NC contig names.
+  chm13v2.0_censat.bed
+  chm13v2.0_chr2nc.tsv
+      Copies of the bundle's scripts/censat.bed (centromeric satellite
+      annotation of T2T-CHM13v2.0) and reference/chr2nc.tsv (chr name to
+      NC accession). Read by bin/check_enrichment_depth.py. Checked against
+      the MD5s in the bundle's MANIFEST.md.
   aWGS_AL_v2_rev52_added_pgx.tsv
       The entries of PGX_ADD in the bundle's pgx_definitions_rev52.py, each
       with its gene coordinates, the rev 5.2 interval that carries it, and
@@ -72,6 +78,8 @@ RELEASED = {
     "bed/aWGS_AL_v2_t2t_genes_chr.bed": "58ef19d4",
     "legacy_rev51/aWGS_AL_v2_t2t_chr.bed": "cb0e5ff6",
     "legacy_rev51/aWGS_AL_v2_t2t_NC_forMaskedY.bed": "4297f09f",
+    "scripts/censat.bed": "23b2084d",
+    "reference/chr2nc.tsv": "f5bfa36c",
 }
 EXPECT_ADDED_INTERVALS = 22
 EXPECT_ADDED_BP = 2_857_927
@@ -157,7 +165,9 @@ def derive(bundle: Path) -> dict:
 
     # The NC derivation must describe the same intervals.
     chr2nc = {}
-    for line in (bundle / "reference" / "chr2nc.tsv").read_text().splitlines():
+    chr2nc_bytes = read_released(bundle, "reference/chr2nc.tsv")
+    censat_bytes = read_released(bundle, "scripts/censat.bed")
+    for line in chr2nc_bytes.decode().splitlines():
         if line.strip():
             c, nc = line.split()[:2]
             chr2nc[c] = nc
@@ -214,6 +224,8 @@ def derive(bundle: Path) -> dict:
         "aWGS_AL_v2_rev52_added_intervals_chr.bed": bed_text(added_chr).encode(),
         "aWGS_AL_v2_rev52_added_intervals_NC.bed": bed_text(added_nc).encode(),
         "aWGS_AL_v2_rev52_added_pgx.tsv": "".join(lines).encode(),
+        "chm13v2.0_censat.bed": censat_bytes,
+        "chm13v2.0_chr2nc.tsv": chr2nc_bytes,
     }
 
 
