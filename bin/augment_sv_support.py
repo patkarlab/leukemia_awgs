@@ -141,6 +141,31 @@ def load_caller(path, value_kind):
     return out
 
 
+def load_nanomonsv(path):
+    """(canonical ends, supporting reads, Is_Filter) for every row of a
+    nanomonsv result.txt. Columns are read by header name. Dir_1 and Dir_2
+    are not used: the match is on position, whatever the orientation.
+    Filtered rows are kept, so a junction nanomonsv saw and filtered can be
+    told from one it never reported."""
+    out = []
+    if not path or not os.path.isfile(path):
+        return out
+    with open_any(path) as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            try:
+                c1, p1 = row["Chr_1"], int(row["Pos_1"])
+                c2, p2 = row["Chr_2"], int(row["Pos_2"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            sup = row.get("Supporting_Read_Num_Tumor", "")
+            if not str(sup).isdigit():
+                continue
+            filt = (row.get("Is_Filter") or "").strip() or "PASS"
+            ca, pa, cb, pb = canon(c1, p1, c2, p2)
+            out.append((ca, pa, cb, pb, int(sup), filt))
+    return out
+
+
 def best_match(ca, pa, cb, pb, records, tol):
     """Support of the NEAREST caller record whose BOTH ends fall within tol bp
     (sum of per-end distances minimised). Nearest, not max, so that in dense
@@ -167,7 +192,20 @@ def main():
     ap.add_argument("--severus", default=None)
     ap.add_argument("--output", required=True)
     ap.add_argument("--tol", type=int, default=25, help="bp tolerance per breakpoint (default 25).")
+    ap.add_argument("--nanomonsv", default=None,
+                    help="nanomonsv result.txt. Adds support_nanomonsv, "
+                         "filter_nanomonsv and nanomonsv_confirmed. A "
+                         "confirmation beside the callers: it changes neither "
+                         "support_reads nor filter_worst. Without this "
+                         "argument the three columns are not written.")
+    ap.add_argument("--nanomonsv-tol", type=int, default=100,
+                    help="bp tolerance per breakend for the confirmation "
+                         "(default 100: SURVIVOR shifts positions, nanomonsv "
+                         "does not).")
     args = ap.parse_args()
+    nano = load_nanomonsv(args.nanomonsv)
+    nano_cols = (["support_nanomonsv", "filter_nanomonsv", "nanomonsv_confirmed"]
+                 if args.nanomonsv else [])
 
     snf = load_caller(args.sniffles, "SUPPORT")
     cut = load_caller(args.cutesv, "RE")
@@ -182,14 +220,14 @@ def main():
     new_cols = ["support_sniffles", "support_cutesv", "support_severus",
                 "filter_sniffles", "filter_cutesv", "filter_severus",
                 "filter_worst"]
-    out_cols = in_cols + [c for c in new_cols if c not in in_cols]
+    out_cols = in_cols + [c for c in new_cols + nano_cols if c not in in_cols]
 
     n_pop = 0
     for r in rows:
         ca_, pa_ = r.get("chrom_a", ""), r.get("pos_a", "")
         cb_, pb_ = r.get("chrom_b", ""), r.get("pos_b", "")
         if not (ca_ and pa_ and cb_ and pb_ and pa_.lstrip("-").isdigit() and pb_.lstrip("-").isdigit()):
-            for c in new_cols:
+            for c in new_cols + nano_cols:
                 r[c] = ""
             continue
         ca, pa, cb, pb = canon(ca_, int(pa_), cb_, int(pb_))
@@ -221,6 +259,17 @@ def main():
         seen = [f for f in (sf, cf, vf) if f]
         nonpass = sorted({f for f in seen if f != "PASS"})
         r["filter_worst"] = ";".join(nonpass) if nonpass else ("PASS" if seen else "")
+        # nanomonsv. Not gated on the callers column: it is an independent
+        # method. "yes" needs a PASS nanomonsv junction within the tolerance
+        # on both ends; a filtered one is "no" with its filter recorded; no
+        # match is "no" with both other columns blank. "no" means not
+        # confirmed, never rejected.
+        if nano_cols:
+            ns, nf = best_match(ca, pa, cb, pb, nano, args.nanomonsv_tol)
+            r["support_nanomonsv"] = str(ns) if ns is not None else ""
+            r["filter_nanomonsv"] = nf or ""
+            r["nanomonsv_confirmed"] = ("yes" if ns is not None and nf == "PASS"
+                                        else "no")
 
     with open(args.output, "w", newline="") as out:
         w = csv.DictWriter(out, fieldnames=out_cols, delimiter="\t",

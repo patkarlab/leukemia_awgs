@@ -184,7 +184,7 @@ def merge_cluster(members):
     filt = "PASS" if any((m.get("filter") or "").strip() == "PASS" for m in members) \
         else (rep.get("filter") or "")
 
-    return {
+    merged = {
         "sample": rep.get("sample", ""),
         "sv_id": rep.get("sv_id", ""),
         "sv_type": "TRA",
@@ -207,6 +207,18 @@ def merge_cluster(members):
         "n_merged": str(len(members)),
         "merged_sv_ids": ",".join(m.get("sv_id", "") for m in members),
     }
+    # nanomonsv, where the table has it: confirmed if any member is, and
+    # the cluster maximum for its support, as for the callers.
+    if any("nanomonsv_confirmed" in m for m in members):
+        values = [(m.get("nanomonsv_confirmed") or "").strip() for m in members]
+        merged["nanomonsv_confirmed"] = ("yes" if "yes" in values
+                                         else ("no" if "no" in values else ""))
+        merged["support_nanomonsv"] = _max_col("support_nanomonsv")
+        merged["filter_nanomonsv"] = next(
+            ((m.get("filter_nanomonsv") or "") for m in members
+             if (m.get("nanomonsv_confirmed") or "") == merged["nanomonsv_confirmed"]),
+            "")
+    return merged
 
 
 def cluster_tra(tra_rows, max_dist):

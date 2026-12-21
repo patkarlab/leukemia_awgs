@@ -11,7 +11,8 @@ process AUGMENT_SV_SUPPORT {
           path(annotated, stageAs: 'annotated_in.tsv'),
           path(sniffles_vcf),
           path(cutesv_vcf),
-          path(severus_vcf)
+          path(severus_vcf),
+          path(nanomonsv, stageAs: 'nanomonsv_in/*')
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
@@ -21,6 +22,10 @@ process AUGMENT_SV_SUPPORT {
     task.ext.when == null || task.ext.when
 
     script:
+    // nanomonsv is a confirmation beside the callers. NO_FILE: it did not
+    // run for this sample, and the table gets no nanomonsv column.
+    def nano_arg = nanomonsv.toString().tokenize('/').last() == 'NO_FILE' ? '' :
+        "--nanomonsv ${nanomonsv} --nanomonsv-tol ${params.nanomonsv_tol}"
     """
     augment_sv_support.py \\
         --annotated annotated_in.tsv \\
@@ -28,7 +33,8 @@ process AUGMENT_SV_SUPPORT {
         --cutesv    ${cutesv_vcf} \\
         --severus   ${severus_vcf} \\
         --output    ${meta.id}.leukemia_annotated.tsv \\
-        --tol       ${params.support_tol}
+        --tol       ${params.support_tol} \\
+        ${nano_arg}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

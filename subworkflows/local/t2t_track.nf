@@ -14,6 +14,7 @@ include { SNIFFLES             } from '../../modules/local/sniffles.nf'
 include { CUTESV               } from '../../modules/local/cutesv.nf'
 include { SEVERUS              } from '../../modules/local/severus.nf'
 include { SURVIVOR_MERGE       } from '../../modules/local/survivor_merge.nf'
+include { NANOMONSV            } from '../../modules/local/nanomonsv.nf'
 include { ANNOTATE_AL_FUSIONS  } from '../../modules/local/annotate_al_fusions.nf'
 include { AUGMENT_SV_SUPPORT   } from '../../modules/local/augment_sv_support.nf'
 include { JUNCTION_EVIDENCE    } from '../../modules/local/junction_evidence.nf'
@@ -97,6 +98,19 @@ workflow T2T_TRACK {
         CUTESV(t2t_bam_bai)
         SEVERUS(t2t_bam_bai)
 
+        // nanomonsv: a confirmation layer for panels whose block sets
+        // nanomonsv = true. It never enters the SURVIVOR merge.
+        ch_nanomonsv = Channel.empty()
+        if (!params.skip_nanomonsv) {
+            if (!workflow.stubRun) {
+                file("${params.nanomonsv_control_panel}.rearrangement.sorted.bedpe.gz", checkIfExists: true)
+                file(params.nanomonsv_simple_repeat_bed, checkIfExists: true)
+            }
+            NANOMONSV(t2t_bam_bai.filter { meta, _bam, _bai ->
+                params.panels[meta.panel]?.nanomonsv })
+            ch_nanomonsv = NANOMONSV.out.result
+        }
+
         per_sample_for_merge = SNIFFLES.out.vcf
             .join(CUTESV.out.vcf,  by: 0)
             .join(SEVERUS.out.vcf, by: 0)
@@ -137,6 +151,15 @@ workflow T2T_TRACK {
                 .join(SEVERUS.out.vcf,  by: 0)
                 .map { meta, annotated, sn_vcf, sn_tbi, cu_vcf, cu_tbi, sv_vcf ->
                     tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf)
+                }
+                // remainder: a sample without a nanomonsv result keeps its
+                // table; the filter drops a nanomonsv result that has no
+                // annotated table to join.
+                .join(ch_nanomonsv, by: 0, remainder: true)
+                .filter { row -> row[1] != null }
+                .map { meta, annotated, sn_vcf, cu_vcf, sv_vcf, nano ->
+                    tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf,
+                          nano ?: file("${projectDir}/assets/NO_FILE", checkIfExists: true))
                 }
 
             AUGMENT_SV_SUPPORT(ch_augment_in)
