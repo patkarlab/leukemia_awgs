@@ -69,7 +69,7 @@ from typing import Dict, List, Optional, Tuple
 import panel_labels
 import evidence_rules
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 
 # -----------------------------------------------------------------------------
@@ -780,8 +780,9 @@ def type_contradiction(record, name) -> Optional[str]:
 # The support floor: which rows it applies to
 # -----------------------------------------------------------------------------
 def load_anchor_windows(path):
-    """[(tokens, anchor, chrom, window_start, window_end)] from the panel's
-    anchor windows file (bin/derive_anchor_windows.py)."""
+    """[(tokens, anchor, chrom, window_start, window_end, gene_start,
+    gene_end)] from the panel's anchor windows file
+    (bin/derive_anchor_windows.py)."""
     out = []
     if path is None:
         return out
@@ -791,8 +792,49 @@ def load_anchor_windows(path):
             start, end = int(row["gene_start"]), int(row["gene_end"])
             out.append((norm_tokens(row["anchor"]), row["anchor"],
                         row["chrom"], start - int(row["window_left_bp"]),
-                        end + int(row["window_right_bp"])))
+                        end + int(row["window_right_bp"]), start, end))
     return out
+
+
+def windows_at(windows, chrom, pos):
+    """The window rows whose window, gene body included, holds this
+    breakend."""
+    if chrom is None or pos is None:
+        return []
+    return [w for w in windows or () if w[2] == chrom and w[3] <= pos <= w[4]]
+
+
+def window_anchor_hits(anchors, windows, hits, ends):
+    """Apply the per-anchor window to the gene-body hits of one junction.
+
+    Returns (hits, rules, dists), aligned. A window anchor with both
+    breakends in its window is dropped, however it fired. A breakend in a
+    window and outside the gene body adds the anchor."""
+    at = [windows_at(windows, chrom, pos) for chrom, pos in ends]
+    both = {w[1] for w in at[0]} & {w[1] for w in at[1]}
+    both_tok = set()
+    for w in at[0]:
+        if w[1] in both:
+            both_tok |= w[0]
+    kept = [h for h in hits if not (norm_tokens(h["anchor"]) & both_tok)]
+    rules = ["gene body"] * len(kept)
+    dists = ["0"] * len(kept)
+    seen = {h["anchor"] for h in kept}
+    for (chrom, pos), side in zip(ends, at):
+        for tok, name, _c, _ws, _we, g_start, g_end in side:
+            if name in both:
+                continue
+            dist = max(g_start - pos, pos - g_end, 0)
+            if dist == 0:
+                continue
+            row = next((anchors[t] for t in sorted(tok) if t in anchors), None)
+            if row is None or row["anchor"] in seen:
+                continue
+            seen.add(row["anchor"])
+            kept.append(row)
+            rules.append("window")
+            dists.append(str(dist))
+    return kept, rules, dists
 
 
 def _named_side(chrom, pos, label, partner_tok, model, windows, limit):
@@ -812,7 +854,7 @@ def _named_side(chrom, pos, label, partner_tok, model, windows, limit):
     dist, name = min(dists)
     if dist <= limit:
         return True, ""
-    for tok, _anchor, w_chrom, w_start, w_end in windows or ():
+    for tok, _anchor, w_chrom, w_start, w_end, _gs, _ge in windows or ():
         if w_chrom == chrom and w_start <= pos <= w_end and tok & matched:
             return True, ""
     return False, f"{name} {dist} bp from the breakend"
@@ -960,6 +1002,17 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         # constituent genes.
         hits = anchor_hits(anchors, anchor_a, anchor_b)
 
+        # The per-anchor window (aWGS_AL_v2): for an enhancer-class anchor
+        # and MECOM, a breakend in the entry's design flank fires the
+        # anchor, unless both breakends lie in that one window. Every
+        # other anchor keeps the gene-body rule above.
+        anchor_rules = ["gene body"] * len(hits)
+        anchor_dists = ["0"] * len(hits)
+        if windows:
+            hits, anchor_rules, anchor_dists = window_anchor_hits(
+                anchors, windows, hits,
+                ((r.chrom, r.pos), (r.mate_chrom, r.mate_pos)))
+
         # Single-gene lesion. A deletion covering enough of a target gene is
         # a finding whatever its breakends were named: the CDKN2A/B deletion
         # on one validation sample has both ends outside either gene body, so
@@ -1020,6 +1073,8 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "match_quality":   quality,
             "anchor":          ",".join(h["anchor"] for h in hits),
             "anchor_class":    ",".join(h["anchor_class"] for h in hits),
+            "anchor_rule":     ",".join(anchor_rules),
+            "anchor_dist":     ",".join(anchor_dists),
             "reportable":      reportable,
             "floor":           floor,
             "floor_basis":     floor_basis,
@@ -1039,7 +1094,8 @@ COLUMNS = [
     "gene_a_source", "gene_b_source", "gene_a_dist", "gene_b_dist",
     "band_a", "band_b",
     "known_pair", "match_flag", "entity", "tier", "known_freq", "match_quality",
-    "anchor", "anchor_class", "reportable", "floor", "floor_basis",
+    "anchor", "anchor_class", "anchor_rule", "anchor_dist",
+    "reportable", "floor", "floor_basis",
     "dict_notes",
     "callers", "n_callers", "supp_vec", "support_reads",
 ]
@@ -1172,9 +1228,12 @@ def main() -> int:
                          "With it, each reportable row says whether the "
                          "floor applies to it. Without it there is no floor.")
     ap.add_argument("--anchor-windows", type=Path, default=None,
-                    help="The panel's anchor windows. A named junction with "
-                         "a breakend in the window of its named gene is "
-                         "exempt from the floor.")
+                    help="The panel's anchor windows. A breakend inside "
+                         "an anchor's window fires that anchor, unless both "
+                         "breakends lie in it; and a named junction with a "
+                         "breakend in the window of its named gene is "
+                         "exempt from the floor. Without it every anchor "
+                         "follows the gene-body rule.")
     ap.add_argument("--excluded-tol", type=int, default=50,
                     help="Bases either breakpoint may differ from a listed "
                          "artefact and still match [50].")

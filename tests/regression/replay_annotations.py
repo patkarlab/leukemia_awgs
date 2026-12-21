@@ -95,6 +95,7 @@ OUT_COLUMNS = [
     "anchor", "lesion", "reportable", "callers", "support_reads",
     "gene_a_source", "gene_b_source", "gene_a_dist", "gene_b_dist",
     "floor", "floor_basis", "junction_callers", "evidence",
+    "anchor_rule", "anchor_dist",
 ]
 
 
