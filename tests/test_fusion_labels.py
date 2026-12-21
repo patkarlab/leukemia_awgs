@@ -510,7 +510,7 @@ def test_anchor_windows(ann):
         i = names.index(anchor)
         return row["anchor_rule"].split(",")[i], row["anchor_dist"].split(",")[i]
 
-    check("setup: 14 window rows", len(table) == 14, str(len(table)))
+    check("setup: 16 window rows", len(table) == 16, str(len(table)))
     for w in table:
         name, chrom = w["anchor"], w["chrom"]
         start, end = int(w["gene_start"]), int(w["gene_end"])

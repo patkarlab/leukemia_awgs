@@ -31,3 +31,5 @@ MYC	enhancer_hijack	chr8	128862887	128870405	500000	500000	500000	genes_t2t.tsv 
 TLX1	enhancer_target	chr10	102014684	102021174	100000	100000	100000	genes_t2t.tsv adopted flank 100000	panel_definitions.py resolves to 500000 bp; the BED was built with 100000 bp
 LMO2	enhancer_target	chr11	33995615	34029225	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
 MEF2C	enhancer_target	chr5	89198249	89385215	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+NKX2-1	enhancer_target	chr14	30705670	30709516	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+NKX2-5	enhancer_target	chr5	173772180	173775278	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
