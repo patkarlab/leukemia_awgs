@@ -402,6 +402,28 @@ fi
 #
 # BUNDLE_NO_BAMS=1 to skip. BUNDLE_BAM_REGIONS to narrow further, e.g.
 #   BUNDLE_BAM_REGIONS="chr13:28030000-28040000 chr17:44200000-44220000"
+#
+# Each sample is sliced to its own panel. The pipeline hands over
+# PANEL_TABLE, a tab-separated table with a header line and the columns
+#   sample  panel  t2t_bed  hg38_bed
+# where a BED is an absolute path or a name inside PANEL_BED_DIR. For a run
+# by hand on a result set of one panel, PANEL_BED_T2T and PANEL_BED_HG38 name
+# the two BEDs for every sample and take precedence over the table. There is
+# no default panel: a sample with an alignment and no BED stops the script.
+
+# panel_bed_for <sample> <t2t|hg38>
+# Prints the BED for this sample and reference, or nothing when none is known.
+panel_bed_for() {
+  local sample="$1" which="$2" col=3 name=""
+  if [[ "$which" == t2t  && -n "${PANEL_BED_T2T:-}"  ]]; then echo "$PANEL_BED_T2T";  return 0; fi
+  if [[ "$which" == hg38 && -n "${PANEL_BED_HG38:-}" ]]; then echo "$PANEL_BED_HG38"; return 0; fi
+  if [[ -z "${PANEL_TABLE:-}" || ! -f "${PANEL_TABLE:-}" ]]; then return 0; fi
+  if [[ "$which" == hg38 ]]; then col=4; fi
+  name=$(awk -F'\t' -v s="$sample" -v c="$col" 'NR > 1 && $1 == s { print $c; exit }' "$PANEL_TABLE")
+  if [[ -z "$name" ]]; then return 0; fi
+  if [[ "$name" == /* ]]; then echo "$name"; else echo "${PANEL_BED_DIR:-.}/$name"; fi
+}
+
 if [[ -z "${BUNDLE_NO_BAMS:-}" ]]; then
   if ! command -v samtools > /dev/null 2>&1; then
     echo "WARNING: samtools not on PATH; alignments omitted from the bundle." >&2
@@ -410,8 +432,8 @@ if [[ -z "${BUNDLE_NO_BAMS:-}" ]]; then
       for bam in $(find "$RESULTS" -type f -name "${s}.t2t.bam" -o -type f -name "${s}.hg38.bam" 2>/dev/null); do
         base="$(basename "$bam")"
         case "$base" in
-          *.t2t.bam)  ref_bed="${PANEL_BED_T2T:-${SCRIPT_DIR}/../assets/AML_panel_t2t_chr.bed}" ;;
-          *.hg38.bam) ref_bed="${PANEL_BED_HG38:-${SCRIPT_DIR}/../assets/AML_panel_hg38.bed}" ;;
+          *.t2t.bam)  ref_bed="$(panel_bed_for "$s" t2t)" ;;
+          *.hg38.bam) ref_bed="$(panel_bed_for "$s" hg38)" ;;
           *) continue ;;
         esac
         mkdir -p "$BUNDLE/$s/bam"
@@ -422,11 +444,15 @@ if [[ -z "${BUNDLE_NO_BAMS:-}" ]]; then
           # sliced at hg38 coordinates.
           # shellcheck disable=SC2086
           samtools view -b -o "$dest" "$bam" ${BUNDLE_BAM_REGIONS}
-        elif [[ -f "$ref_bed" ]]; then
+        elif [[ -n "$ref_bed" && -f "$ref_bed" ]]; then
           samtools view -b -L "$ref_bed" -o "$dest" "$bam"
         else
-          echo "  - (missing) panel BED for $base: $ref_bed" >&2
-          continue
+          # Going on would ship a bundle without the reads its calls were
+          # made from, or with reads cut to another panel's intervals.
+          echo "ERROR: no panel BED for $base (sample $s): '${ref_bed:-none found}'." >&2
+          echo "  The pipeline passes PANEL_TABLE and PANEL_BED_DIR. By hand, set PANEL_BED_T2T and" >&2
+          echo "  PANEL_BED_HG38 to the sample's panel BEDs, or BUNDLE_NO_BAMS=1 to leave alignments out." >&2
+          exit 1
         fi
         samtools index "$dest"
         echo "  + $s/bam/$base ($(du -h "$dest" | cut -f1), sliced)"

@@ -10,7 +10,7 @@
  */
 
 include { PREPARE_INPUT } from '../subworkflows/local/prepare_input.nf'
-include { panelName     } from '../subworkflows/local/utils.nf'
+include { panelPath     } from '../subworkflows/local/utils.nf'
 include { ENRICHMENT_GATE; ENRICHMENT_RECORD } from '../subworkflows/local/enrichment.nf'
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
@@ -105,11 +105,26 @@ workflow AL_AWGS {
             .mix(ch_igv_ready)
             .collect()
 
+        // Each sample's own panel BEDs, by the lookup every other step
+        // uses. The bundle slices a sample's alignments to them.
+        ch_sample_panels = PREPARE_INPUT.out.minknow_bams
+            .map { meta, _inp ->
+                [meta.id, meta.panel,
+                 file(panelPath(meta, 't2t_chr')).name,
+                 file(panelPath(meta, 'hg38')).name].join('\t')
+            }
+            .toSortedList()
+        ch_panel_beds = PREPARE_INPUT.out.minknow_bams
+            .flatMap { meta, _inp -> [panelPath(meta, 't2t_chr'), panelPath(meta, 'hg38')] }
+            .unique()
+            .map { bed -> file(bed, checkIfExists: true) }
+            .collect()
+
         REPORT_BUNDLE(
             ch_ready,
             file("${projectDir}/bin/build_report_bundle.sh", checkIfExists: true),
-            file(params.panels[panelName(params.panel, null)].t2t_chr, checkIfExists: true),
-            file(params.panels[panelName(params.panel, null)].hg38,    checkIfExists: true),
+            ch_sample_panels,
+            ch_panel_beds,
             params.outdir,
             params.report_bundle_name
         )
