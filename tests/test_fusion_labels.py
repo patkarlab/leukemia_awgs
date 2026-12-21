@@ -457,6 +457,58 @@ def test_span_guard(ann):
           f"match_quality={row['match_quality']!r} reportable={row['reportable']!r}")
 
 
+def test_rows_groups_ab(ann):
+    print("rows of review groups A and B")
+    p = Panel(ann, scope_arg(ann, "ANY"))
+
+    # One junction, one name: the 3q21 end may carry either label.
+    names = set()
+    for partner in ("GATA2", "RPN1"):
+        row = p.annotate("INV", p.inside("MECOM"), p.inside(partner))
+        names.add(row["known_pair"])
+        check(f"MECOM joined to {partner} is the MECOM rearrangement, defining",
+              row["tier"] == "defining" and row["reportable"] == "yes"
+              and row["known_pair"].startswith("inv(3)"),
+              f"known_pair={row['known_pair']!r} tier={row['tier']!r}")
+    check("both labels give the same name", len(names) == 1, str(names))
+
+    # PAN3 enhancer to CDX2: the CDX2-side end may carry the FLT3 label.
+    row = p.annotate("DEL", p.outside("FLT3", 1000, towards="PAN3"), p.inside("PAN3"))
+    check("a deletion from PAN3 to the PAN3 side of FLT3 is named, defining",
+          row["known_pair"] == "del(13)(q12.2q12.2)" and row["tier"] == "defining"
+          and row["reportable"] == "yes",
+          f"labels {row['gene_a']} x {row['gene_b']}; known_pair={row['known_pair']!r} "
+          f"match_quality={row['match_quality']!r}")
+    a = p.inside("PAN3")
+    row = p.annotate("DEL", a, (a[0], a[1] + 2000), support="2")
+    check("a 2 kb deletion inside PAN3 takes no name",
+          row["known_pair"] == "" and row["reportable"] == "no",
+          f"known_pair={row['known_pair']!r} match_quality={row['match_quality']!r}")
+
+    row = p.annotate("DEL", p.inside("ATXN7L3"), p.inside("UBTF"))
+    check("a deletion from UBTF to ATXN7L3 is named, defining",
+          row["known_pair"] == "del(17)(q21.31q21.31)" and row["tier"] == "defining",
+          f"known_pair={row['known_pair']!r} match_quality={row['match_quality']!r}")
+
+    # Names inferred from gene orientation state a call type.
+    row = p.annotate("DUP", p.inside("SEC16A"), p.inside("NOTCH1"))
+    check("a duplication-type junction of SEC16A and NOTCH1 is named",
+          row["known_pair"] == "dup(9)(q34.3q34.3)" and row["tier"] == "emerging",
+          f"known_pair={row['known_pair']!r} match_quality={row['match_quality']!r}")
+    row = p.annotate("DEL", p.inside("SEC16A"), p.inside("NOTCH1"))
+    check("a deletion between SEC16A and NOTCH1 prints the pair without the name",
+          row["match_quality"] == "type_mismatch" and row["tier"] == ""
+          and "::" in row["known_pair"],
+          f"known_pair={row['known_pair']!r} match_quality={row['match_quality']!r}")
+    row = p.annotate("INV", p.inside("RARG"), p.inside("CPSF6"))
+    check("an inversion joining CPSF6 and RARG is named",
+          row["known_pair"] == "inv(12)(q13.13q15)" and row["tier"] == "emerging",
+          f"known_pair={row['known_pair']!r}")
+    row = p.annotate("TRA", p.inside("BCL11B"), p.inside("FOXF1"))
+    check("BCL11B joined to FOXF1 is t(14;16)(q32;q24)",
+          row["known_pair"] == "t(14;16)(q32;q24)", f"known_pair={row['known_pair']!r}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -474,6 +526,7 @@ def main() -> int:
     test_legacy_all_panel(ann)
     test_call_type(ann)
     test_band_flag(ann)
+    test_rows_groups_ab(ann)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f in FAILURES:
