@@ -10,8 +10,10 @@ One row per recurrent gene pair. Columns:
 
   partner_a, partner_b   Gene symbols. Order is irrelevant.
   name                   Cytogenetic notation, e.g. t(8;21)(q22;q22.1)
-  disease                AML, ALL, or BOTH. Rows are filtered to the panel in
-                         use, so an ALL run does not report AML entities.
+  disease                AML, ALL, or BOTH. Rows are filtered by the disease
+                         scope of the sample's panel. On AL_v2 the scope is
+                         ANY and every row applies; on the legacy ALL panel
+                         an AML row is not reported, and the reverse.
   tier                   defining   WHO-5 / ICC disease-defining
                          risk       ELN 2022 risk-assigning
                          actionable drives a specific drug

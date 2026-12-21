@@ -4,7 +4,7 @@
 a dual-reference, multi-caller pipeline covering AML and B/T-ALL, ported from
 [patkarlab/mm-awgs-nextflow](https://github.com/patkarlab/mm-awgs-nextflow).**
 
-Status: `v0.1.0-dev`. See [Scope](#v01-scope) and [Known limitations](#known-limitations).
+Status: `v0.1.0-dev`. See [Scope](#scope) and [Known limitations](#known-limitations).
 
 ## Why dual reference
 
@@ -26,33 +26,50 @@ was never enriched, so downstream callers run over it and find close to
 nothing, and no reanalysis recovers it. `bin/check_panel_consistency.py`
 reports both, worst first.
 
-## One pipeline, two panels
+## One panel, and two legacy panels
 
-Lineage is assigned before this reflex assay fires, so an AML and an ALL panel
-never share a flow cell. They do share a pipeline. Panel selection is per
-sample, via an optional `panel` column in the sample sheet falling back to
-`--panel`, so a batch spanning several flow cells runs in a single invocation
-and each sample resolves its own BEDs.
+New runs use `AL_v2`: aWGS_AL_v2, the laboratory's unified acute-leukaemia
+panel, with the BEDs as released at rev 5.2. One panel serves AML and ALL, so
+every row of the fusion dictionary, every anchor and every focal duplication
+target applies to every sample. The first AML and ALL panels are kept as the
+blocks `AML` and `ALL`, so that runs sequenced on them can be reanalysed with
+the same result. They are not for new runs.
 
-| | AML | ALL |
-|---|---|---|
-| Design targets | 120 | 133 |
-| T2T regions / bases | 117 / 29.94 Mb | 126 / 40.74 Mb |
-| hg38 regions / bases | 117 / 29.43 Mb | 126 / 38.00 Mb |
-| Fraction of T2T-CHM13v2.0 | 0.960% | 1.307% |
-| Shared region labels | 54 | 54 |
+Panel selection is per sample, by the `panel` column of the sample sheet,
+falling back to `--panel` (default `AL_v2`). A batch spanning several flow
+cells runs in one invocation and each sample resolves its own files.
 
-Adding a third panel means adding a block to `conf/panels.config` and dropping
-its BEDs in `assets/`. No workflow code changes.
+| | AL_v2 | AML (legacy) | ALL (legacy) |
+|---|---|---|---|
+| T2T intervals / bases | 472 / 177.77 Mb | 117 / 31.83 Mb | 129 / 41.60 Mb |
+| hg38 intervals / bases | 455 / 176.27 Mb | 117 / 31.32 Mb | 128 / 40.59 Mb |
+| Fraction of T2T-CHM13v2.0 | 5.70% | 1.02% | 1.33% |
+| Rows of the disease-scoped tables that apply | all | AML and BOTH | ALL and BOTH |
+
+Two gates run before any sample is processed. The panel-consistency gate
+checks that the BEDs, the dictionary, the anchors and the lesion targets of
+each panel in the sheet agree. The enrichment gate asks, for every `AL_v2`
+sample, which target BED MinKNOW was loaded with: the sheet gives the first
+eight characters of that file's MD5 (`enrichment_bed_md5`), a value that is
+not one of the accepted three stops the run, and the depth over the intervals
+that only the current release enriches must agree with the declared value.
+Both are described in [`assets/PANEL_README.md`](assets/PANEL_README.md).
+
+Adding a panel means adding a block to `conf/panels.config` and dropping its
+BEDs in `assets/`. No workflow code changes.
 
 ## What this pipeline does
 
 ```
-sample sheet (sample_id, minknow_bam, panel, ...)
+sample sheet (sample_id, minknow_bam, panel, enrichment_bed_md5, ...)
+    │
+    ├── gates ──────┬─► panel consistency, once per panel in the sheet
+    │               └─► enrichment BED: declared checksum against measured depth
     │
     ├── T2T track ──┬─► Sniffles2 + CuteSV + Severus ─► SURVIVOR merge
     │               │        └─► AL fusion annotation ─► support enrichment ─► junction merge
     │               ├─► on-target QC (per-region coverage, read length, Q)
+    │               ├─► gene-level copy number from panel depth
     │               └─► intragenic duplication (split reads + insertions + exon coverage)
     │
     └── hg38 track ─┬─► ClairS-TO (somatic SNV/indel, panel-restricted)
@@ -60,6 +77,9 @@ sample sheet (sample_id, minknow_bam, panel, ...)
                     ├─► Clair3 phased germline ─► VEP ─► AL panel filter
                     └─► tandem duplication (CIGAR insertions + tandem verification)
 ```
+
+The results of both tracks go into a report bundle per run, with an HTML
+dashboard and IGV snapshots.
 
 ## Nothing biological is hardcoded
 
@@ -69,17 +89,21 @@ in any `.py`, `.nf` or `.config` file.
 
 | Asset | What it drives | Extend by |
 |---|---|---|
-| `al_fusion_dictionary.tsv` | 200 named recurrent pairs | adding a row |
-| `al_fusion_anchors.tsv` | 54 promiscuous anchors reported partner-agnostically | adding a row |
+| `al_fusion_dictionary.tsv` | the named recurrent pairs | adding a row |
+| `al_fusion_anchors.tsv` | the promiscuous anchors, reported whatever the partner | adding a row |
+| `al_lesion_targets.tsv` | single-gene deletions that are findings in their own right | adding a row |
 | `focal_duplication_targets.tsv` | which genes are scanned for ITD/PTD, on which reference, with which thresholds | adding a row |
 | `gene_aliases.tsv` | synonyms VEP emits that no BED label carries | adding a row |
 | `excluded_loci.tsv` | loci excluded from the SNV report (Ig, TR) | adding a row |
-| `<PANEL>_panel_*.bed` | panel membership, calling regions, gene intervals | rebuilding with `bin/build_panel.py` |
+| `panel_consistency_exceptions.tsv` | findings of the panel-consistency gate that are accepted, each with its reason | adding a row |
+| `aWGS_AL_v2_*.bed` | panel membership, calling regions, gene intervals of `AL_v2` | copying a release from the panel bundle and updating the checksums in `conf/panels.config` |
+| `<PANEL>_panel_*.bed` | the same for the legacy panels | rebuilding with `bin/build_panel.py` |
 
 The focal-duplication callers take a gene symbol and resolve its interval from
 the panel BED at runtime, so they cannot drift out of step with the panel.
-`build_panel.py` builds the hg38 BEDs from a target table plus RefSeq, so the
-panel itself is reproducible from its design table.
+The aWGS_AL_v2 BEDs are copied from the panel bundle, not built here, and are
+checked against their checksums at launch. For the legacy panels,
+`build_panel.py` builds the hg38 BEDs from a target table plus RefSeq.
 
 ## Two priors acute leukaemia needs that myeloma did not
 
@@ -90,9 +114,10 @@ its partner was novel would be a clinically material false negative. Anchors
 are reported whenever they appear on either side of a junction, whatever the
 partner is, including when the partner is off-panel.
 
-**Single-sided cytoband matching.** Two defining B-ALL entities have an
-off-panel partner by design: PBX1 in TCF3::PBX1, and DUX4 in IGH::DUX4, which
-is unmappable anyway inside the D4Z4 macrosatellite. When one side is on-panel
+**Single-sided cytoband matching.** On the legacy ALL panel two defining
+B-ALL entities have an off-panel partner by design: PBX1 in TCF3::PBX1, and
+DUX4 in IGH::DUX4. aWGS_AL_v2 carries both, and the band remains the fallback
+for any partner a panel does not carry. When one side is on-panel
 and the other resolves only to a cytoband, a dictionary row carrying the
 expected band for its partner still names the event. Band comparison is
 tiered — exact sub-band, then major band, then arm — because T2T-CHM13 band
@@ -106,15 +131,15 @@ defining entity to a one-band shift. Arm-level agreement is recorded as
 git clone https://github.com/patkarlab/leukemia_awgs
 cd leukemia_awgs
 
-# Confirm all four descriptions of each panel agree before anything else.
-# Exits non-zero on a missing or empty BED; --strict also fails on warnings.
-python3 bin/check_panel_consistency.py --panel AML --dictionary
-python3 bin/check_panel_consistency.py --panel ALL --dictionary
+# Tests of the scripts: plain Python, no data needed
+for t in tests/test_*.py; do python3 "$t" || break; done
 
 # Smoke test, no real data needed
 nextflow run main.nf -profile stub -stub-run --sample_sheet tests/sample_sheet_stub.csv
 
 # Real run
+# Every AL_v2 row needs enrichment_bed_md5: the first eight characters of
+# the MD5 of the target BED that was loaded in MinKNOW for that sample.
 cp assets/sample_sheet_template.csv my_samples.csv
 $EDITOR my_samples.csv
 nextflow run main.nf -profile conda,docker,gandalf \
@@ -124,76 +149,54 @@ nextflow run main.nf -profile conda,docker,gandalf \
 Reference paths default to the gandalf locations; override any with
 `--<name> <value>`. See `--help`.
 
-## v0.1 scope
+The pipeline runs the panel-consistency check itself, before any sample. The
+command to run it by hand is in
+[`assets/PANEL_README.md`](assets/PANEL_README.md).
 
-**In:** dual-reference realignment; three-caller SV ensemble with SURVIVOR
-merge; AL fusion annotation with promiscuous anchors and cytoband fallback;
-ClairS-TO, ichorCNA, Clair3 phased germline and VEP; AL panel variant filter;
-tandem-duplication and intragenic-duplication callers; on-target QC; per-sample
-panel resolution.
+## Scope
 
-**Deferred to v0.2:** report bundle and HTML dashboard (the myeloma versions
-have MM-specific parsers); IGV snapshot generation; BAF/LOH screen; ELN 2022
-risk assignment; cohort summary assembly.
+**In:** dual-reference realignment; the panel-consistency gate and the
+enrichment gate; three-caller SV ensemble with SURVIVOR merge; AL fusion
+annotation with named pairs, promiscuous anchors, single-gene lesion targets
+and cytoband fallback; ClairS-TO, ichorCNA, Clair3 phased germline and VEP; AL
+panel variant filter; tandem-duplication and intragenic-duplication callers;
+gene-level copy number from panel depth; on-target QC; per-sample panel
+resolution; report bundle, HTML dashboard and IGV snapshots.
 
-**Deferred to v0.3:** the SPARSH methylation classifier hook; iAMP21 detection
-from on-target depth; ploidy classification.
+**Not yet:** the pharmacogenomic entries of aWGS_AL_v2, which are sequenced
+and not analysed; focal copy number against a panel of normals; enhancer
+rearrangements with a partner the dictionary does not name (limitation 1);
+BAF/LOH screen; ELN 2022 risk assignment; cohort summary assembly; the SPARSH
+methylation classifier hook; iAMP21 detection from on-target depth; ploidy
+classification.
 
 ## Known limitations
 
-1. **The ALL T2T BEDs carry liftover drift the hg38 BEDs do not.** The panel
-   is designed in hg38 (`bin/build_panel.py` reads RefSeq hg38), and the T2T
-   BEDs are downstream of it. Three ALL regions are materially larger on T2T,
-   totalling 2.33 Mb, which is 5.7% of the T2T panel:
+1. **On aWGS_AL_v2 an enhancer rearrangement with a partner the dictionary
+   does not name is not reported.** An anchor fires only for a breakend
+   inside the gene body, and the breakpoints of an enhancer rearrangement lie
+   outside it. A negative result at TLX3, LMO2, TLX1, MYC or MEF2C is
+   therefore not yet reliable. A pair the dictionary names is reported
+   wherever in the interval the breakend lies.
 
-   | Region | hg38 | T2T | Ratio |
-   |---|---|---|---|
-   | `RANBP2` | 166,328 bp | 1,223,906 bp | 7.4x |
-   | `IGK_locus` | 1,450,000 bp | 2,324,577 bp | 1.6x |
-   | `IGL_locus` | 910,000 bp | 1,306,194 bp | 1.4x |
-
-   The Ig loci are defensible: they are genuinely larger and fully assembled
-   in T2T, where the hg38 `NAMED_REGIONS` windows are fixed intervals that may
-   under-cover. `RANBP2` is not. It sits at 2q13 inside a segmental
-   duplication block, and a 7.4x expansion of a gene-body-plus-flank window is
-   the signature of a chain mapping across an SD rather than a real coverage
-   requirement.
-
-   This costs sequencing, not just tidiness: the NC_-named T2T BED is the
-   MinKNOW adaptive-sampling configuration, so 1.06 Mb of flowcell capacity
-   (2.6% of the ALL panel) is being spent on that expansion. `HOXB_cluster` on
-   the AML panel shows the same pattern at smaller scale (110 kb to 310 kb,
-   0.7% of that panel). Worth re-deriving the T2T BEDs from the current hg38
-   design and checking `RANBP2` specifically.
-
-2. **The ALL T2T chrY window is a sequencing gap, not an annotation gap.** The
-   design specifies `PAR1_CRLF2_P2RY8_Y` as a fixed 500 kb window at
-   chrY:1,150,000 to 1,650,000, and the hg38 BED has it. The T2T BEDs instead
-   carry a 175 kb `P2RY8` gene-body region at chrY:1,275,950 to 1,451,516.
-
-   Because adaptive sampling runs against T2T, the missing 325 kb was never
-   enriched on any sample sequenced with the current NC_ BED. P2RY8::CRLF2
-   arises from an interstitial PAR1 deletion whose breakpoints are distributed
-   across PAR1, so breakpoints falling outside the P2RY8 gene body are absent
-   from the data rather than merely unreported. Re-sequencing is the only
-   remedy for samples already run.
-
-   Two further consequences follow from PAR1 being real sequence on both X and
-   Y in T2T-CHM13v2.0 rather than N-masked as in the hg38 analysis set. PAR1
-   reads become multi-mapping, so anything filtering on MAPQ sees depleted
-   coverage there, which includes on-target QC and the intragenic-duplication
-   caller at its default `min_mapq = 20`. Sniffles and CuteSV run at
-   `mapq = 0` and are unaffected. Worth confirming how your T2T reference
-   handles the Y PARs before reading PAR1 coverage numbers.
+2. **The enrichment thresholds rest on three samples.** The depth check that
+   tells a sample enriched with the rev 5.2 BED from one enriched with rev 5.1
+   uses two ratios (`enrichment_ratio_enriched_min`,
+   `enrichment_ratio_not_enriched_max` in `nextflow.config`). They were set
+   from three rev 5.2 samples. No sample enriched with the rev 5.1 BED has
+   been measured.
 
 3. **QC and caller thresholds are inherited, not re-derived.**
    `qc_depth_threshold = 15` and the SV callers' `min_support = 2` come from
-   the myeloma pipeline, where the panel was 0.776% of the genome. These
-   panels are 0.96% and 1.31%, so adaptive-sampling enrichment per region is
-   lower and per-region depth should be roughly proportionally lower at equal
-   flowcell output. Lower depth at `min_support = 2` pushes toward false
-   negatives, so it is sensitivity that needs rechecking against a real AL run,
-   not specificity.
+   the myeloma pipeline, where the panel was 0.776% of the genome. They have
+   not been derived again for aWGS_AL_v2 (5.7% of the genome) or for the
+   legacy panels (1.0% and 1.3%). Where depth is low, `min_support = 2` pushes
+   toward false negatives, so it is sensitivity that needs rechecking against
+   real AL runs, not specificity.
+
+   The history and the limitations of the legacy panels, among them the
+   regions whose T2T span exceeds the hg38 one, are in
+   [`assets/PANEL_README.md`](assets/PANEL_README.md).
 
 4. **The duplication callers are untested against real data.** The
    tandem-duplication caller recovers a synthetic 45 bp duplication at the
@@ -212,8 +215,9 @@ from on-target depth; ploidy classification.
 
 ## Panel and dictionary documentation
 
-- [`assets/PANEL_README.md`](assets/PANEL_README.md) — panel composition,
-  enrichment expectations, dictionary coverage, and gaps worth confirming
+- [`assets/PANEL_README.md`](assets/PANEL_README.md) — the three panel
+  blocks, the aWGS_AL_v2 files and their checksums, which step reads which
+  file, the two gates, what is not analysed yet, and the legacy panels
 - [`assets/al_fusion_dictionary.README`](assets/al_fusion_dictionary.README) —
   dictionary and anchor schema, matching semantics, curation status
 
@@ -244,7 +248,7 @@ must capture the metadata reference at registration time.
 ## Roadmap
 
 - [x] v0.1 — dual-reference tracks, AL fusion annotation, duplication callers, panel switch
-- [ ] v0.2 — report bundle, dashboard, IGV snapshots, BAF/LOH, ELN 2022 risk
+- [ ] v0.2 — in: the unified panel aWGS_AL_v2 with its two gates, report bundle, dashboard, IGV snapshots; not yet: BAF/LOH, ELN 2022 risk
 - [ ] v0.3 — SPARSH methylation hook, iAMP21, ploidy classification
 - [ ] v1.0 — validation cohort, peer-reviewed publication
 

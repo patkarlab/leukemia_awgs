@@ -23,17 +23,23 @@ def printHelp() {
         nextflow run main.nf \\
             -profile conda,docker,gandalf \\
             --sample_sheet samples.csv \\
-            --panel        AML \\
+            --panel        AL_v2 \\
             --outdir       results/
 
     REQUIRED
-        --sample_sheet   CSV: sample_id,minknow_bam,panel,timepoint,notes
-                         (see assets/sample_sheet_template.csv)
+        --sample_sheet   CSV: sample_id,minknow_bam,panel,timepoint,notes,
+                         enrichment_bed_md5,enrichment_bed,minknow_report
+                         (see assets/sample_sheet_template.csv).
+                         enrichment_bed_md5 is required for every AL_v2
+                         sample: the first eight characters of the MD5 of
+                         the target BED loaded in MinKNOW.
 
     PANEL
-        --panel          AML | ALL. Default panel for sample-sheet rows with
-                         no `panel` column [${params.panel}]. A sheet may mix
-                         both; each sample resolves its own BEDs.
+        --panel          AL_v2 | AML | ALL. Default panel for sample-sheet
+                         rows with no `panel` column [${params.panel}].
+                         AML and ALL are the legacy panels, kept for
+                         reanalysis. A sheet may mix panels; each sample
+                         resolves its own BEDs.
 
     REFERENCES (defaults point at gandalf paths; override elsewhere)
         --t2t_fasta      T2T-CHM13v2.0 chr-named FASTA
@@ -49,9 +55,17 @@ def printHelp() {
     TRACK TOGGLES
         --skip_t2t_track --skip_hg38_track
         --skip_sv_calling --skip_fusion_annotation --skip_qc
-        --skip_focal_dup
+        --skip_focal_dup --skip_gene_cnv
         --skip_clairs_to --skip_ichorcna --skip_clair3_phased
         --skip_vep_annotate --skip_al_filter
+        --skip_report --skip_igv
+
+    GATES (on by default; skipping one removes a safeguard)
+        --skip_panel_consistency  Do not check each panel's BEDs and the
+                                  fusion tables against it before the run
+        --skip_enrichment_check   Do not check the declared enrichment BED
+                                  against measured depth. The sheet column
+                                  is still required.
 
     PROFILES
         -profile conda,docker,gandalf   recommended on the project server
