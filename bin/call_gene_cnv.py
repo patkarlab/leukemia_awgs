@@ -52,6 +52,20 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+# Shared reading of panel labels; lives beside this script in bin/.
+import panel_labels
+
+
+def exon_tokens(name: str) -> List[str]:
+    """Gene tokens under which a region's exons are looked up.
+
+    A comma-joined label is a merged aWGS_AL_v2 interval and is read with
+    the shared tokeniser. Any other label keeps the split it has always
+    had, so output on the legacy panels does not move."""
+    if panel_labels.is_compound(name):
+        return sorted(panel_labels.norm_tokens(name))
+    return name.upper().replace("_", "/").split("/")
+
 try:
     import pysam
 except ImportError:
@@ -562,7 +576,14 @@ def main() -> int:
             "used_as_baseline": "yes" if c in chrom_base else "no",
         })
 
-    plot_exons = load_exons(args.gff, {n.upper() for n in by_region})
+    # Whole labels, as before, plus the genes inside each comma-joined
+    # label. A legacy slash-joined label is still looked up whole and so
+    # still finds no exons; see bin/apply_shared_tokeniser.py.
+    exon_genes = {n.upper() for n in by_region}
+    for n in by_region:
+        if panel_labels.is_compound(n):
+            exon_genes.update(panel_labels.norm_tokens(n))
+    plot_exons = load_exons(args.gff, exon_genes)
 
     gene_rows, seg_rows = [], []
     uninformative = []
@@ -644,7 +665,7 @@ def main() -> int:
         # Segment threshold is the larger of the global floor and this
         # gene's own scatter, so a noisy region has to clear a higher bar.
         seg_exons = []
-        for tok in name.upper().replace("_", "/").split("/"):
+        for tok in exon_tokens(name):
             seg_exons.extend(plot_exons.get(tok, []))
         for s, e, sl2, nb in segment(l2r, pos, args.seg_z, args.threshold,
                                      args.min_bins, args.binsize):
@@ -765,7 +786,7 @@ def main() -> int:
             # on a whole-gene axis, so horizontal text would overlap and be
             # dropped exactly where the exons are densest.
             ex = []
-            for tok in name.upper().replace("_", "/").split("/"):
+            for tok in exon_tokens(name):
                 ex.extend(exons.get(tok, []))
             if ex:
                 for s_, e_, num in ex:

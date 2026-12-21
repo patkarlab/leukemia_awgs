@@ -67,6 +67,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+# Shared reading of panel labels; lives beside this script in bin/.
+import panel_labels
+
 try:
     import pysam
 except ImportError:
@@ -120,11 +123,7 @@ def gene_region_from_bed(bed: Path, gene: str) -> Optional[str]:
             if len(parts) < 4:
                 continue
 
-            genes = {
-                t.strip().upper()
-                for t in parts[3].replace("_", "/").replace(",", "/").split("/")
-                if t.strip()
-            }
+            genes = panel_labels.norm_tokens(parts[3])
 
             if gene.strip().upper() in genes:
                 return f"{parts[0]}:{int(parts[1]) + 1}-{parts[2]}"

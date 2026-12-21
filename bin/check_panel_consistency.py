@@ -53,15 +53,18 @@ import csv
 import sys
 from pathlib import Path
 
+# Shared reading of panel labels; lives beside this script in bin/.
+import panel_labels
+
 # Label components that are not gene symbols. Compound labels arise where
-# regions merged during panel construction ('TAL1/STIL'), so labels are
-# tokenised rather than compared as strings.
-SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
+# regions merged during panel construction ('TAL1/STIL' on the legacy
+# panels, 'TAL1,STIL' on aWGS_AL_v2), so labels are tokenised rather than
+# compared as strings.
+SUFFIX = set(panel_labels.SUFFIX_TOKENS)
 
 
 def tokens(label: str) -> set:
-    up = label.upper().replace("+", "/").replace("_", "/")
-    return {t for t in up.split("/") if t and t not in SUFFIX}
+    return set(panel_labels.norm_tokens(label))
 
 
 def read_bed(path: Path):
