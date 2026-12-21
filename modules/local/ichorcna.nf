@@ -63,6 +63,8 @@ process ICHORCNA {
         --normalPanel ${params.ichorcna_pon_rds} \\
         --centromere exclude.txt \\
         --includeHOMD False \\
+        --genomeBuild hg38 \\
+        --genomeStyle UCSC \\
         --chrs "c(1:22)" \\
         --chrTrain "${params.ichorcna_chrtrain}" \\
         --estimateNormal TRUE \\
