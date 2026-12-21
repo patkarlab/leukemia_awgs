@@ -24,13 +24,16 @@
  *
  * The cytoband BED places each dictionary partner on a chromosome arm, so
  * that the name of every row can be checked against where its partners lie.
+ *
+ * The anchor windows file is the panel block's anchor_windows; a panel
+ * without that key sends the placeholder and the check is not made.
  */
 process PANEL_CONSISTENCY {
     tag   "${panel}"
     label 'process_low'
 
     input:
-    tuple val(panel), val(scope), path(t2t_chr), path(t2t_nc), path(hg38), path(gene_model, stageAs: 'gene_model/*'), path(hg38_gene_model, stageAs: 'hg38_gene_model/*'), path(targets, stageAs: 'targets/*')
+    tuple val(panel), val(scope), path(t2t_chr), path(t2t_nc), path(hg38), path(gene_model, stageAs: 'gene_model/*'), path(hg38_gene_model, stageAs: 'hg38_gene_model/*'), path(targets, stageAs: 'targets/*'), path(windows, stageAs: 'anchor_windows/*')
     path dictionary
     path anchors
     path lesion_targets, stageAs: 'lesion_targets/*'
@@ -45,6 +48,7 @@ process PANEL_CONSISTENCY {
     script:
     // An optional input that was not supplied arrives as the NO_FILE
     // placeholder inside its folder; compare the last path element.
+    def window_arg  = windows.toString().tokenize('/').last()         != 'NO_FILE' ? "--anchor-windows ${windows}"          : ''
     def gene_arg    = gene_model.toString().tokenize('/').last()      != 'NO_FILE' ? "--gene-model ${gene_model}"           : ''
     def hgene_arg   = hg38_gene_model.toString().tokenize('/').last() != 'NO_FILE' ? "--hg38-gene-model ${hg38_gene_model}" : ''
     def targets_arg = targets.toString().tokenize('/').last()         != 'NO_FILE' ? "--targets ${targets}"                 : ''
@@ -63,7 +67,7 @@ process PANEL_CONSISTENCY {
         --dictionary-table ${dictionary} \\
         --anchors ${anchors} \\
         ${lesion_arg} ${except_arg} \\
-        --cytobands ${cytobands} \\
+        --cytobands ${cytobands} ${window_arg} \\
         --strict \\
         --out ${panel}.panel_consistency.tsv \\
         | tee ${panel}.panel_consistency.txt
@@ -75,6 +79,7 @@ process PANEL_CONSISTENCY {
     """
 
     stub:
+    def window_arg  = windows.toString().tokenize('/').last()         != 'NO_FILE' ? "--anchor-windows ${windows}"          : ''
     def gene_arg    = gene_model.toString().tokenize('/').last()      != 'NO_FILE' ? "--gene-model ${gene_model}"           : ''
     def hgene_arg   = hg38_gene_model.toString().tokenize('/').last() != 'NO_FILE' ? "--hg38-gene-model ${hg38_gene_model}" : ''
     def targets_arg = targets.toString().tokenize('/').last()         != 'NO_FILE' ? "--targets ${targets}"                 : ''
@@ -93,7 +98,7 @@ process PANEL_CONSISTENCY {
         --dictionary-table ${dictionary} \\
         --anchors ${anchors} \\
         ${lesion_arg} ${except_arg} \\
-        --cytobands ${cytobands} \\
+        --cytobands ${cytobands} ${window_arg} \\
         --strict \\
         --out ${panel}.panel_consistency.tsv \\
         | tee ${panel}.panel_consistency.txt

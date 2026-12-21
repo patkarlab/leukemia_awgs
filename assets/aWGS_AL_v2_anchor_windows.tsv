@@ -1,0 +1,33 @@
+# aWGS_AL_v2_anchor_windows.tsv
+#
+# The window around each enhancer-class anchor of aWGS_AL_v2: a
+# breakend inside the window fires the anchor, where every other
+# anchor needs the breakend inside the gene body. GENERATED, do not
+# edit by hand:
+#
+#   bin/derive_anchor_windows.py --bundle <AL_aWGS_panel_rev5.3> --classes enhancer_target,enhancer_hijack --also MECOM
+#
+# Each window is the flank the released BED was built with for that
+# entry, cut where the merged interval ends first. Read from:
+#   b31b7b8499134a8427048a60d056e6bf  scripts/genes_t2t.tsv
+#   76efa9f60d33f2f1fac556e60faaa82b  scripts/panel_definitions.py
+#   10dee4a28e1f426902c82ffd3933f15e  scripts/build_rev52_beds.py
+#   ba9a12d2eea9c6015ae0a062df4656f1  bed/aWGS_AL_v2_t2t_chr.bed
+#
+# gene_start is 0-based, as in the gene BED. The window runs from
+# gene_start - window_left_bp to gene_end + window_right_bp.
+anchor	anchor_class	chrom	gene_start	gene_end	window_left_bp	window_right_bp	design_flank_bp	source	note
+IGH_locus	enhancer_hijack	chr14	99836762	101155104	500000	6388	500000	genes_t2t.tsv adopted flank 500000	right side cut to 6388 bp by the interval edge
+IGK_locus	enhancer_hijack	chr2	88866169	90790949	500000	200553	500000	genes_t2t.tsv adopted flank 500000	right side cut to 200553 bp by the interval edge
+IGL_locus	enhancer_hijack	chr22	22439628	23345944	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+TRB_locus	enhancer_hijack	chr7	143614245	144169117	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+TRA_TRD_locus	enhancer_hijack	chr14	15819431	16749908	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+TRG_locus	enhancer_hijack	chr7	38380497	38525050	500000	500000	500000	build_rev52_beds.py FLANK_OVERRIDE 500000 (adopted column 100000)	
+BCL11B	enhancer_hijack	chr14	93400843	93503767	1500000	1500000	1500000	genes_t2t.tsv adopted flank 1500000	
+MECOM	promiscuous_3prime	chr3	171867471	172165459	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+TLX3	enhancer_target	chr5	171849587	171852477	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+TAL1	enhancer_target	chr1	47094698	47110742	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+MYC	enhancer_hijack	chr8	128862887	128870405	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+TLX1	enhancer_target	chr10	102014684	102021174	100000	100000	100000	genes_t2t.tsv adopted flank 100000	panel_definitions.py resolves to 500000 bp; the BED was built with 100000 bp
+LMO2	enhancer_target	chr11	33995615	34029225	500000	500000	500000	genes_t2t.tsv adopted flank 500000	
+MEF2C	enhancer_target	chr5	89198249	89385215	500000	500000	500000	genes_t2t.tsv adopted flank 500000	

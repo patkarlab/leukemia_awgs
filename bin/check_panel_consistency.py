@@ -105,6 +105,23 @@ Fusion tables, rows in the panel's disease scope (--disease-scope)
   lesion_gene_unknown         a lesion target is neither a feature of the
                               per-gene BED nor named on the panel
 
+ANCHOR WINDOWS (--anchor-windows)
+---------------------------------
+The windows file gives, for some anchors, a window around the gene inside
+which a breakend fires the anchor. --window-classes names the anchor classes
+of which every anchor must have a row; an anchor of another class may have
+one.
+
+  anchor_window_unknown       a row names no anchor in scope
+  anchor_window_duplicate     an anchor has more than one row
+  anchor_window_class         the row's class is not the anchor table's
+  anchor_window_missing       an anchor of a window class has no row
+  anchor_window_gene          the row's chromosome, start or end is not
+                              that of the feature in the per-gene BED
+  anchor_window_off_panel     gene and window do not lie inside exactly
+                              one merged interval, or the window is not two
+                              whole numbers of which one is above zero
+
 ACCEPTED EXCEPTIONS
 -------------------
 --exceptions names a table with the columns panel, check, item, reason. A
@@ -131,6 +148,7 @@ Usage:
         --anchors assets/al_fusion_anchors.tsv \\
         --lesion-targets assets/al_lesion_targets.tsv \\
         --cytobands assets/chm13v2.0_cytobands_allchrs.bed \\
+        --anchor-windows assets/aWGS_AL_v2_anchor_windows.tsv \\
         --exceptions assets/panel_consistency_exceptions.tsv \\
         --strict --out AL_v2.panel_consistency.tsv
 
@@ -149,7 +167,7 @@ from pathlib import Path
 # Shared reading of panel labels; lives beside this script in bin/.
 import panel_labels
 
-__version__ = "0.3.1"
+__version__ = "0.4.0"
 
 # Label components that are not gene symbols. Compound labels arise where
 # regions merged during panel construction ('TAL1/STIL' on the legacy
@@ -158,6 +176,11 @@ __version__ = "0.3.1"
 SUFFIX = set(panel_labels.SUFFIX_TOKENS)
 
 DISEASE_SCOPES = ("AML", "ALL", "ANY")
+
+# Anchor classes of which every anchor needs a window row, unless
+# --window-classes says otherwise. The same default as
+# bin/derive_anchor_windows.py --classes.
+WINDOW_CLASSES = "enhancer_target,enhancer_hijack"
 
 # Findings no exception can excuse: without the BED there is no panel.
 NEVER_ACCEPTED = ("bed_missing", "bed_empty")
@@ -611,6 +634,68 @@ def check_fusion_tables(found, merged, gene_names, scope, dictionary,
     return tally
 
 
+def check_anchor_windows(found, merged, genes, anchors, windows, classes):
+    """The windows file against the anchor table, the gene model and the
+    merged BED. Returns the number of window rows read."""
+    klass = {}
+    for row in anchors:
+        name = (row.get("anchor") or "").strip()
+        if name:
+            klass.setdefault(name, (row.get("anchor_class") or "").strip())
+    feature = {g[3].upper(): g[:3] for g in genes}
+    rows = {}
+    for row in windows:
+        name = (row.get("anchor") or "").strip()
+        if not name:
+            continue
+        if name in rows:
+            found.add("anchor_window_duplicate", name,
+                      "more than one window row")
+            continue
+        rows[name] = row
+    for name, row in sorted(rows.items()):
+        if name not in klass:
+            found.add("anchor_window_unknown", name,
+                      "has a window but is no anchor in scope")
+            continue
+        stated = (row.get("anchor_class") or "").strip()
+        if stated != klass[name]:
+            found.add("anchor_window_class", name,
+                      f"the windows file says '{stated}', the anchor table "
+                      f"'{klass[name]}'")
+        try:
+            chrom = (row.get("chrom") or "").strip()
+            start, end = int(row["gene_start"]), int(row["gene_end"])
+            left = int(row["window_left_bp"])
+            right = int(row["window_right_bp"])
+        except (KeyError, TypeError, ValueError):
+            found.add("anchor_window_off_panel", name,
+                      "coordinates or window are not whole numbers")
+            continue
+        if genes and feature.get(name.upper()) != (chrom, start, end):
+            found.add("anchor_window_gene", name,
+                      f"the windows file says {chrom}:{start}-{end}, the "
+                      f"per-gene BED {feature.get(name.upper())}")
+            continue
+        if left < 0 or right < 0 or (left == 0 and right == 0):
+            found.add("anchor_window_off_panel", name,
+                      f"window of {left} and {right} bp")
+            continue
+        holders = [m for m in merged if m[0] == chrom
+                   and m[1] <= start - left and end + right <= m[2]]
+        if len(holders) != 1:
+            found.add("anchor_window_off_panel", name,
+                      f"{chrom}:{start - left}-{end + right} (gene with its "
+                      f"window) lies inside {len(holders)} merged "
+                      f"interval(s), not exactly one")
+    for name in sorted(klass):
+        if klass[name] in classes and name not in rows:
+            found.add("anchor_window_missing", name,
+                      f"anchor of class '{klass[name]}' without a window "
+                      f"row")
+    return len(rows)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -644,6 +729,13 @@ def main() -> int:
                     help="T2T cytoband BED (contig, start, end, band). With "
                          "it, each dictionary name is checked against the "
                          "chromosomes and arms where its two partners lie.")
+    ap.add_argument("--anchor-windows", type=Path,
+                    help="Per-anchor windows file; checked against the "
+                         "anchor table, the gene model and the merged BED.")
+    ap.add_argument("--window-classes", default=WINDOW_CLASSES,
+                    help="Anchor classes of which every anchor needs a "
+                         "window row, comma separated (default: "
+                         "%(default)s).")
     ap.add_argument("--exceptions", type=Path,
                     help="Accepted exceptions: panel, check, item, reason.")
     ap.add_argument("--coverage-tolerance", type=float, default=0.30,
@@ -803,6 +895,19 @@ def main() -> int:
                   f"{tally['no_chromosome']} state no chromosome, "
                   f"{tally['no_position']} have a partner this panel does "
                   f"not place")
+
+    if args.anchor_windows is not None:
+        for path in (args.anchor_windows, args.anchors):
+            if path is None or not Path(path).exists():
+                sys.stderr.write(f"ERROR: --anchor-windows needs the "
+                                 f"windows file and --anchors; not found: "
+                                 f"{path}\n")
+                return 1
+        n_win = check_anchor_windows(
+            found, merged, genes, scoped(read_table(args.anchors), scope),
+            read_table(args.anchor_windows),
+            {c for c in args.window_classes.split(",") if c})
+        print(f"  anchor windows: {n_win} rows checked")
 
     found.close()
 

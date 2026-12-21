@@ -45,7 +45,8 @@ workflow PANEL_GATE {
                       file(block.hg38,    checkIfExists: true),
                       block.gene_model_t2t ? file(block.gene_model_t2t, checkIfExists: true) : no_file,
                       block.hg38_genes     ? file(block.hg38_genes,     checkIfExists: true) : no_file,
-                      block.targets        ? file(block.targets,        checkIfExists: true) : no_file)
+                      block.targets        ? file(block.targets,        checkIfExists: true) : no_file,
+                      block.anchor_windows ? file(block.anchor_windows, checkIfExists: true) : no_file)
             }
 
         PANEL_CONSISTENCY(

@@ -59,6 +59,14 @@ Names against positions (--cytobands)
  31. chromosomes of a name out of ISCN order         dictionary_name_order,
                                                      with and without
                                                      --cytobands
+Anchor windows (--anchor-windows)
+ 32. every anchor of the class has a fitting window  no finding, rows counted
+ 33. a window that leaves the merged interval        anchor_window_off_panel
+ 34. an anchor of the class without a row            anchor_window_missing
+ 35. a row for something that is no anchor           anchor_window_unknown
+ 36. gene coordinates not those of the gene BED      anchor_window_gene
+ 37. class not that of the anchor table              anchor_window_class
+ 38. a row for an anchor of another class            no finding
 
 Usage
 -----
@@ -480,6 +488,43 @@ def main() -> int:
           p.returncode == 0 and rows == []
           and "names against positions: not checked" in p.stdout,
           p.stdout[-400:])
+
+    print("Anchor windows")
+    win_header = ["anchor", "anchor_class", "chrom", "gene_start", "gene_end",
+                  "window_left_bp", "window_right_bp"]
+    good = [{"anchor": "GENEA", "anchor_class": "x", "chrom": "chr1",
+             "gene_start": 2000, "gene_end": 4000,
+             "window_left_bp": 1000, "window_right_bp": 1000},
+            {"anchor": "LOC_locus", "anchor_class": "x", "chrom": "chr2",
+             "gene_start": 2000, "gene_end": 8000,
+             "window_left_bp": 1000, "window_right_bp": 500}]
+
+    def windows(tag, rows, wanted, classes="x", counted=None):
+        f = Fixture(root, tag)
+        write_table(f.dir / "windows.tsv", win_header, rows,
+                    comment="# made up\n")
+        p, out = f.run("--anchor-windows", str(f.dir / "windows.tsv"),
+                       "--window-classes", classes)
+        got = findings(out)
+        ok = got == sorted(wanted) and p.returncode == (1 if wanted else 0)
+        if counted is not None:
+            ok = ok and f"anchor windows: {counted} rows checked" in p.stdout
+        check(f"{tag}: {', '.join(c for c, _ in wanted) or 'no finding'}",
+              ok, f"exit {p.returncode}; got {got}; {p.stdout[-200:]}")
+
+    windows("windows_fit", good, [], counted=2)
+    windows("windows_too_wide",
+            [dict(good[0], window_left_bp=1001), good[1]],
+            [("anchor_window_off_panel", "GENEA")])
+    windows("windows_row_missing", good[:1],
+            [("anchor_window_missing", "LOC_locus")])
+    windows("windows_no_anchor", good + [dict(good[0], anchor="NOPE")],
+            [("anchor_window_unknown", "NOPE")])
+    windows("windows_gene_moved", [dict(good[0], gene_start=2001), good[1]],
+            [("anchor_window_gene", "GENEA")])
+    windows("windows_class", [dict(good[0], anchor_class="y"), good[1]],
+            [("anchor_window_class", "GENEA")])
+    windows("windows_other_class", good[:1], [], classes="y", counted=1)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f_ in FAILURES:
