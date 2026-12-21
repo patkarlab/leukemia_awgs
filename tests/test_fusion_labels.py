@@ -203,6 +203,18 @@ def test_anchor_rule(ann):
               gene in row["anchor"].split(",") and row["reportable"] == "yes",
               f"anchor={row['anchor']!r} reportable={row['reportable']!r}")
 
+    # KAT6A and NPM1: anchors since the marks of 21 Dec 2026. NPM1 shares a
+    # merged interval with TLX3, so its flank must not fire the anchor.
+    for gene in ("KAT6A", "NPM1"):
+        row = p.annotate("TRA", off_panel, p.inside(gene), support="2")
+        check(f"off-panel partner with a breakend inside {gene}: anchor fires",
+              gene in row["anchor"].split(",") and row["reportable"] == "yes",
+              f"anchor={row['anchor']!r} reportable={row['reportable']!r}")
+    row = p.annotate("TRA", off_panel, p.outside("NPM1", 20000), support="2")
+    check("off-panel partner with 20 kb outside NPM1: no anchor",
+          row["anchor"] == "" and row["reportable"] == "no",
+          f"anchor={row['anchor']!r} reportable={row['reportable']!r}")
+
 
 def test_span_guard(ann):
     print("span guard inside one merged interval")

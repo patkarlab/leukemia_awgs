@@ -53,3 +53,5 @@ MEF2C	enhancer_target	ALL	any	5q14.3; dysregulation marks immature/ETP T-ALL.
 CRLF2	kinase_JAK_class	ALL	any	Xp22.33/Yp11.32; IGH::CRLF2 or P2RY8::CRLF2 PAR1 deletion.
 UBTF	tandem_duplication	AML	self	17q21.31; UBTF-TD is an exon-13 tandem duplication, not a fusion. Detect as an intragenic DUP/INS, not a junction to a partner.
 MYB	tandem_duplication	ALL	self	6q23.3; MYB duplication as well as TRB::MYB.
+KAT6A	promiscuous_5prime	AML	any	8p11.21 (T2T band). Partners described: CREBBP, EP300, NCOA2, NCOA3. Sources: doi:10.1182/blood.v91.9.3127 (Carapeti 1998); doi:10.1038/sj.leu.2404930 (Esteyries 2008); WHO-5 for KAT6A::CREBBP.
+NPM1	promiscuous_5prime	AML	any	5q35.1 (T2T band). NPM1 rearrangement, which is not the exon 11 mutation. Sources: doi:10.1182/blood.2021012732 (Martelli 2021); doi:10.3324/haematol.2015.137364 (Campregher 2016).
