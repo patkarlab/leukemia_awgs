@@ -11,6 +11,11 @@ The QC that does apply is what QC_ONTARGET already emits per sample:
     <effective_dir>/qc/<sample>.qscore_hist.png
     <effective_dir>/qc/<sample>.readlen_qscore.tsv
 
+and what ENRICHMENT_STATUS writes beside them:
+
+    <effective_dir>/qc/<sample>.enrichment_status.tsv
+    <effective_dir>/qc/<sample>.not_assessed.tsv
+
 The three PNGs are inlined as base64 so the report survives being moved or
 mailed. The region coverage TSV is parsed into a sortable table with its own
 header preserved, so a panel change that adds or renames a column shows up in
@@ -368,6 +373,74 @@ def _normalise_reads(reads):
     return reads
 
 
+def _enrichment(qc_dir, sample):
+    """The sample's enrichment record, or None when the run wrote none.
+
+    <sample>.enrichment_status.tsv is a single row saying which MinKNOW
+    target BED the sample was enriched with. It is passed on as written,
+    column by column, so a column added upstream shows in the report without
+    a change here.
+
+    <sample>.not_assessed.tsv lists what must be reported as not assessed
+    for this sample. Its rows are grouped by their own 'category' column;
+    the categories, names and reasons are the table's. Nothing is decided
+    here: whether the report warns depends only on the table having rows.
+    """
+    status_path = os.path.join(qc_dir, "%s.enrichment_status.tsv" % sample)
+    if not os.path.isfile(status_path):
+        return None
+    with open(status_path, newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    if not rows:
+        return None
+    status = {k: (v or "").strip() for k, v in rows[0].items() if k}
+    pairs = [
+        {"key": key, "label": key.replace("_", " "), "value": value}
+        for key, value in status.items()
+    ]
+
+    groups = []
+    order = []
+    by_category = {}
+    listed_path = os.path.join(qc_dir, "%s.not_assessed.tsv" % sample)
+    listed_found = os.path.isfile(listed_path)
+    if listed_found:
+        with open(listed_path, newline="") as handle:
+            for row in csv.DictReader(handle, delimiter="\t"):
+                category = (row.get("category") or "").strip() or "not assessed"
+                if category not in by_category:
+                    by_category[category] = []
+                    order.append(category)
+                by_category[category].append(row)
+    for category in order:
+        members = by_category[category]
+        reasons = []
+        for row in members:
+            reason = (row.get("reason") or "").strip()
+            if reason and reason not in reasons:
+                reasons.append(reason)
+        groups.append(
+            {
+                "category": category,
+                "n": len(members),
+                "names": [(row.get("name") or "").strip() for row in members],
+                "reasons": reasons,
+            }
+        )
+
+    return {
+        "status": status,
+        "pairs": pairs,
+        "not_assessed": groups,
+        "n_not_assessed": sum(group["n"] for group in groups),
+        # False when the status table is there and its companion is not: the
+        # report then says so instead of implying that nothing is listed.
+        "not_assessed_table_found": listed_found,
+        "filename": os.path.basename(status_path),
+        "not_assessed_filename": os.path.basename(listed_path),
+    }
+
+
 def parse(effective_dir, sample):
     """Collect QC plots, the coverage table and per-read summary statistics."""
     def not_found(reason):
@@ -378,6 +451,7 @@ def parse(effective_dir, sample):
             "plots": [],
             "coverage": None,
             "reads": None,
+            "enrichment": None,
             "files": [],
         }
 
@@ -421,7 +495,9 @@ def parse(effective_dir, sample):
         if os.path.isfile(os.path.join(qc_dir, name))
     )
 
-    if not plots and not coverage and not reads:
+    enrichment = _enrichment(qc_dir, sample)
+
+    if not plots and not coverage and not reads and not enrichment:
         return not_found("qc/ exists but holds no recognised products: %s" % qc_dir)
 
     reads = _normalise_reads(reads)
@@ -434,5 +510,6 @@ def parse(effective_dir, sample):
         "plots": plots,
         "coverage": coverage,
         "reads": reads,
+        "enrichment": enrichment,
         "files": files,
     }

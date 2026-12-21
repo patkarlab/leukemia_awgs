@@ -290,6 +290,15 @@ PYALIAS
   copy_first "$d/qc" "${s}.qscore_hist.png"     "$s" -name '*.qscore_hist.png'
   copy_first "$d/qc" "${s}.readlen_qscore.tsv"  "$s" -name '*.readlen_qscore.tsv'
 
+  # Enrichment: which MinKNOW target BED the sample was enriched with, what
+  # must be reported as not assessed because of it, and the checks behind
+  # that. Matched on the exact file name, so that a sample whose name begins
+  # with another's cannot be given the other's record.
+  copy_first "$d/qc" "${s}.enrichment_status.tsv" "$s" -name "${s}.enrichment_status.tsv"
+  copy_first "$d/qc" "${s}.not_assessed.tsv"      "$s" -name "${s}.not_assessed.tsv"
+  copy_all   "$d/qc" "$s" -name "${s}.enrichment_depth*.tsv"
+  copy_all   "$d/qc" "$s" -name "${s}.minknow_report_bed.tsv"
+
   # BAF / LOH: per-sample figures. The cohort tables are copied once below.
   copy_all "$d/baf_loh" "$s" -path '*baf_loh*' -name '*.png'
 

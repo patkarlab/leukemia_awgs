@@ -23,6 +23,17 @@
     <span class="badge bg-secondary">Technical review</span>
   </div>
 
+  {# Shown only when the sample's not-assessed table has rows. #}
+  {% if qc and qc.found and qc.enrichment and qc.enrichment.n_not_assessed %}
+    <div class="alert alert-warning py-2 small" id="overview-not-assessed">
+      <strong>Not assessed in this sample</strong> &mdash;
+      {% for group in qc.enrichment.not_assessed %}
+        {{ group.category | e }}: {{ group.n }}{{ ";" if not loop.last else "." }}
+      {% endfor %}
+      No finding there is not a negative result. Details on the QC tab.
+    </div>
+  {% endif %}
+
   <div class="row g-3">
 
     <div class="col-6 col-lg-3">
