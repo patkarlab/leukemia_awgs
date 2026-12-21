@@ -477,6 +477,65 @@ def test_span_guard(ann):
           f"match_quality={row['match_quality']!r} reportable={row['reportable']!r}")
 
 
+def test_mecom_partner_rows(ann):
+    print("MECOM with MYC, THADA, CDK6 and ARID1B (review group H)")
+    p = Panel(ann, scope_arg(ann, "ANY"))
+    wanted = {"MYC": ("t(3;8)(q26.2;q24)", "8q24.21"),
+              "THADA": ("t(2;3)(p21;q26)", "2p21"),
+              "CDK6": ("t(3;7)(q26;q21)", "7q21.2"),
+              "ARID1B": ("t(3;6)(q26.2;q25)", "6q25.3")}
+    mecom = p.genes["MECOM"]
+    # 100 kb upstream of the EVI1 promoter: MECOM is on the minus strand,
+    # so upstream is beyond the end of the span.
+    upstream = (mecom.chrom, mecom.end + 100000)
+    if ann.gene_for(*upstream, p.model) is not None \
+            or ann.region_for(*upstream, p.panel) is None:
+        raise SystemExit("test setup: the point 100 kb upstream of EVI1 is "
+                         "in a gene or off the panel")
+    for partner, (name, band) in wanted.items():
+        row = p.annotate("TRA", p.inside("MECOM"), p.inside(partner))
+        check(f"MECOM joined to {partner}: {name}, defining, no band flag",
+              row["known_pair"] == name and row["tier"] == "defining"
+              and row["reportable"] == "yes" and row["match_flag"] == "",
+              f"known_pair={row['known_pair']!r} tier={row['tier']!r} "
+              f"flag={row['match_flag']!r}")
+        g = p.genes[partner]
+        point = None
+        for pos in list(range(g.end + 600000, g.end + 3000000, 100000)) \
+                + list(range(g.start - 600000, g.start - 3000000, -100000)):
+            b = p.cyto.band_for(g.chrom, pos)
+            if b and g.chrom[3:] + b == band \
+                    and ann.region_for(g.chrom, pos, p.panel) is None:
+                point = (g.chrom, pos)
+                break
+        if point is None:
+            raise SystemExit(f"test setup: no off-panel point in {band}")
+        row = p.annotate("TRA", upstream, point)
+        check(f"MECOM 100 kb upstream of EVI1 with a mate in {band} outside "
+              f"the {partner} interval: {name}, flagged as a band match",
+              row["known_pair"] == name and row["reportable"] == "yes"
+              and row["match_flag"] == ann.BAND_FLAG
+              and row["match_quality"] == "partial_band",
+              f"known_pair={row['known_pair']!r} flag={row['match_flag']!r} "
+              f"quality={row['match_quality']!r}")
+    myc = p.genes["MYC"]
+    enhancer = (myc.chrom, myc.end + 1700000)
+    # The point lies in the panel's CCDC26 entry, which covers the MYC
+    # super-enhancer. No row pairs MECOM with CCDC26, so the name comes
+    # through the band of the MYC row, flagged.
+    row = p.annotate("TRA", upstream, enhancer)
+    check("MECOM 100 kb upstream of the EVI1 promoter with the mate 1.7 Mb "
+          "from MYC: reported and named t(3;8)(q26.2;q24)",
+          row["known_pair"] == "t(3;8)(q26.2;q24)" and row["reportable"] == "yes"
+          and row["match_flag"] == ann.BAND_FLAG,
+          f"known_pair={row['known_pair']!r} reportable={row['reportable']!r}")
+    row = p.annotate("TRA", upstream, ("chr8", myc.end + 3000000))
+    check("the mate 3 Mb from MYC, in the next band: not named t(3;8)",
+          row["known_pair"] != "t(3;8)(q26.2;q24)"
+          or row["match_quality"] == "partial_arm",
+          f"known_pair={row['known_pair']!r} quality={row['match_quality']!r}")
+
+
 def test_rows_groups_ab(ann):
     print("rows of review groups A and B")
     p = Panel(ann, scope_arg(ann, "ANY"))
@@ -547,6 +606,7 @@ def main() -> int:
     test_call_type(ann)
     test_band_flag(ann)
     test_rows_groups_ab(ann)
+    test_mecom_partner_rows(ann)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f in FAILURES:
