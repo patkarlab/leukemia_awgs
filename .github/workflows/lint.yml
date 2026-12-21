@@ -1,0 +1,32 @@
+name: lint
+
+# `nextflow lint` is binding: an error fails the job. Warnings (deprecated
+# `Channel`, unused closure parameters) are reported and do not fail it.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    env:
+      # The version the pipeline is developed and run with. `nextflow lint`
+      # changes between releases; pin it so a finding means the code changed.
+      NXF_VER: "25.10.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Nextflow
+        run: |
+          curl -fsSL https://get.nextflow.io | bash
+          sudo mv nextflow /usr/local/bin/
+
+      - name: nextflow lint
+        run: nextflow lint .
