@@ -37,8 +37,18 @@ workflow T2T_TRACK {
         tuple(meta, bam, bai, file(panelPath(meta, 't2t_chr'), checkIfExists: true))
     }
 
+    // What was enriched for this sample. For a sample whose MinKNOW target
+    // BED is the current release this is the panel BED itself. For one
+    // enriched with an older release it is that release's intervals: depth
+    // over an interval that was never enriched is not a QC failure, and a
+    // copy-number call there would be a call on background reads.
+    with_targets = t2t_bam_bai.map { meta, bam, bai ->
+        tuple(meta, bam, bai,
+              file(panelPath(meta, meta.enrichment.targets), checkIfExists: true))
+    }
+
     if (!params.skip_qc) {
-        QC_ONTARGET(with_bed)
+        QC_ONTARGET(with_targets)
     }
 
     // Intragenic duplications. Each sample is paired with every target in
@@ -57,12 +67,19 @@ workflow T2T_TRACK {
         )
     }
 
-    // Gene-level CNV. Every other sample on the same panel is handed in as a
-    // reference; cross() then drops the sample from its own reference set.
+    // Gene-level CNV. Every other sample on the same panel and enriched for
+    // the same intervals is handed in as a reference; the sample itself is
+    // dropped from its own reference set. A sample enriched with another
+    // release of the target BED is no reference: where it was not enriched
+    // it would read as a deletion, or make the tested sample read as a gain.
     if (!params.skip_gene_cnv) {
-        ch_pool = t2t_bam_bai.map { meta, bam, bai -> tuple(meta.panel, meta.id, bam, bai) }
-        ch_gene_cnv = with_bed
-            .map { meta, bam, bai, bed -> tuple(meta.panel, [meta, bam, bai, bed]) }
+        ch_pool = t2t_bam_bai.map { meta, bam, bai ->
+            tuple("${meta.panel}|${meta.enrichment.targets}".toString(), meta.id, bam, bai)
+        }
+        ch_gene_cnv = with_targets
+            .map { meta, bam, bai, bed ->
+                tuple("${meta.panel}|${meta.enrichment.targets}".toString(), [meta, bam, bai, bed])
+            }
             .combine(ch_pool.map { p, id, b, i -> tuple(p, [id, b, i]) }, by: 0)
             .map { _p, self, other -> tuple(self[0], self[1], self[2], self[3],
                                             other[0], other[1], other[2]) }

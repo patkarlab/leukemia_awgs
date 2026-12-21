@@ -33,10 +33,14 @@ def panelName(name, sampleId) {
  * First eight characters of a file's MD5, the form in which the panel
  * bundle's manifest and the sequencing SOP quote every checksum.
  */
-def md5Prefix(path) {
+def md5Hex(path) {
     def digest = java.security.MessageDigest.getInstance('MD5')
     digest.update(file(path).bytes)
-    return digest.digest().encodeHex().toString().substring(0, 8)
+    return digest.digest().encodeHex().toString()
+}
+
+def md5Prefix(path) {
+    return md5Hex(path).substring(0, 8)
 }
 
 /*
@@ -53,7 +57,7 @@ def md5Prefix(path) {
  * All failures are collected and reported together.
  */
 def verifyPanelFiles() {
-    def notFiles = ['disease_scope', 'md5', 'enrichment_beds']
+    def notFiles = ['disease_scope', 'md5', 'enrichment_beds', 'enrichment_check']
     def problems = []
     def nFiles = 0
     def nSums = 0
@@ -90,6 +94,15 @@ def verifyPanelFiles() {
                 problems << "panel ${name}, enrichment BED ${prefix}: its file '${bed.bed}' is declared with MD5 ${declared[bed.bed]}"
             if( !(bed.mode in ['full', 'restricted']) )
                 problems << "panel ${name}, enrichment BED ${prefix}: mode '${bed.mode}' is neither 'full' nor 'restricted'"
+            if( !bed.file_name )
+                problems << "panel ${name}, enrichment BED ${prefix}: no file_name (the name of the file as MinKNOW holds it)"
+        }
+        if( entry.enrichment_beds ) {
+            def check = entry.enrichment_check ?: [:]
+            ['probe_intervals', 'added_targets'].each { field ->
+                if( !(check[field] in fileKeys) )
+                    problems << "panel ${name}, enrichment_check: '${field}' names '${check[field]}', which the block does not list"
+            }
         }
     }
     if( problems ) {

@@ -87,7 +87,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 EXIT_CONTRADICTION = 3
 
@@ -124,17 +124,22 @@ def read_bed(path: Path):
 
 
 def list_bams(inputs):
-    """Each input is a BAM or a folder of BAMs. Every BAM must be indexed."""
+    """Each input is a BAM or a folder of BAMs. Every BAM must be indexed.
+
+    A folder may hold the BAMs directly or one level down: Nextflow stages a
+    MinKNOW folder as a link inside the task's input folder. Links are
+    resolved, so an index beside the real file is found.
+    """
     bams = []
     for p in inputs:
         p = Path(p)
         if p.is_dir():
-            found = sorted(p.glob("*.bam"))
+            found = sorted(p.glob("*.bam")) or sorted(p.glob("*/*.bam"))
             if not found:
                 raise Unusable(f"no *.bam in folder {p.name}")
-            bams.extend(found)
+            bams.extend(b.resolve() for b in found)
         elif p.is_file():
-            bams.append(p)
+            bams.append(p.resolve())
         else:
             die(f"not a BAM or a folder: {p}")  # a wrong path, not a property of the data
     missing = [b for b in bams

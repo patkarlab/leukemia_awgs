@@ -25,9 +25,10 @@ Outputs (all under assets/)
       Copies of the bundle's legacy_rev51/ files, renamed so they cannot be
       mistaken for the current release. Checked against the released MD5s.
   aWGS_AL_v2_rev52_added_intervals_chr.bed
-  aWGS_AL_v2_rev52_added_intervals_NC.bed
-      The rev 5.2 merged intervals that overlap no rev 5.1 interval, with
-      chr and NC contig names.
+      The rev 5.2 merged intervals that overlap no rev 5.1 interval,
+      chr-named. (The same derivation from the NC-named BEDs is made and
+      must agree, but is not written: readers translate contig names with
+      chm13v2.0_chr2nc.tsv.)
   chm13v2.0_censat.bed
   chm13v2.0_chr2nc.tsv
       Copies of the bundle's scripts/censat.bed (centromeric satellite
@@ -222,7 +223,6 @@ def derive(bundle: Path) -> dict:
         "aWGS_AL_v2_rev51_t2t_chr.bed": r51_chr,
         "aWGS_AL_v2_rev51_t2t_NC_forMaskedY.bed": r51_nc,
         "aWGS_AL_v2_rev52_added_intervals_chr.bed": bed_text(added_chr).encode(),
-        "aWGS_AL_v2_rev52_added_intervals_NC.bed": bed_text(added_nc).encode(),
         "aWGS_AL_v2_rev52_added_pgx.tsv": "".join(lines).encode(),
         "chm13v2.0_censat.bed": censat_bytes,
         "chm13v2.0_chr2nc.tsv": chr2nc_bytes,

@@ -1,0 +1,9 @@
+{
+  "_comment": "MADE-UP FIXTURE, NOT A MinKNOW REPORT. It exists so that the stub run and tests/test_enrichment_status.py can exercise bin/read_minknow_bed.py. Its layout is invented; do not take it as documentation of the real report_*.json.",
+  "protocol_run_info": {
+    "args": [
+      "--adaptive_sampling=on",
+      "--bed_file=/data/beds/aWGS_AL_v2_t2t_NC_forMaskedY.bed"
+    ]
+  }
+}

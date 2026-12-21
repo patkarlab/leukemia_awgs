@@ -11,6 +11,7 @@
 
 include { PREPARE_INPUT } from '../subworkflows/local/prepare_input.nf'
 include { panelName     } from '../subworkflows/local/utils.nf'
+include { ENRICHMENT_GATE; ENRICHMENT_RECORD } from '../subworkflows/local/enrichment.nf'
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
 include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
@@ -25,14 +26,30 @@ workflow AL_AWGS {
     // 1. Sample sheet -> [meta, minknow_input]
     PREPARE_INPUT()
 
-    // 2. Concatenate each sample's chunk BAMs once, so both tracks share it.
-    MERGE_MINKNOW(PREPARE_INPUT.out.minknow_bams)
+    // 2. Enrichment gate. A sample whose reads contradict the target BED
+    //    its sheet row declares stops the run here, before any merge or
+    //    realignment. Samples on a panel that declares no enrichment BEDs
+    //    pass straight through.
+    ENRICHMENT_GATE(PREPARE_INPUT.out.minknow_bams, PREPARE_INPUT.out.minknow_reports)
+
+    // 3. Concatenate each sample's chunk BAMs once, so both tracks share it.
+    MERGE_MINKNOW(ENRICHMENT_GATE.out.minknow_bams)
     minknow_bams = MERGE_MINKNOW.out.merged_bam
 
     if (!params.skip_t2t_track)  { T2T_TRACK(minknow_bams)  }
     if (!params.skip_hg38_track) { HG38_TRACK(minknow_bams) }
 
-    // 3. IGV pages. Needs both alignments plus the tables that name the loci,
+    // Each sample's enrichment record, published beside its on-target QC.
+    // Repeats the depth check on the T2T alignment where MinKNOW's own
+    // alignments could not be measured.
+    ENRICHMENT_RECORD(
+        PREPARE_INPUT.out.minknow_bams,
+        ENRICHMENT_GATE.out.depth,
+        ENRICHMENT_GATE.out.report,
+        params.skip_t2t_track ? Channel.empty() : T2T_TRACK.out.t2t_bam_bai
+    )
+
+    // 4. IGV pages. Needs both alignments plus the tables that name the loci,
     //    so it can only run once both tracks have produced their calls.
     if (!params.skip_igv && !params.skip_t2t_track && !params.skip_hg38_track) {
         // FOCAL_TANDEM_DUP emits one tuple per (sample, gene), so a plain
@@ -63,7 +80,7 @@ workflow AL_AWGS {
         )
     }
 
-    // 4. Report. The bundle is assembled by scanning the published output
+    // 5. Report. The bundle is assembled by scanning the published output
     //    tree, so it must not start until publishDir has run for everything
     //    that feeds it. Nextflow has no "after publish" dependency, so the
     //    completion signals of the producing processes are collected and
@@ -84,6 +101,7 @@ workflow AL_AWGS {
             .mix(T2T_TRACK.out.gene_cnv.collect(flat: false).ifEmpty([]))
             .mix(HG38_TRACK.out.al_report.collect(flat: false).ifEmpty([]))
             .mix(HG38_TRACK.out.focal_dup.collect(flat: false).ifEmpty([]))
+            .mix(ENRICHMENT_RECORD.out.status.collect(flat: false).ifEmpty([]))
             .mix(ch_igv_ready)
             .collect()
 
