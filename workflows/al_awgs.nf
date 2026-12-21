@@ -11,6 +11,7 @@
 
 include { PREPARE_INPUT } from '../subworkflows/local/prepare_input.nf'
 include { panelPath     } from '../subworkflows/local/utils.nf'
+include { PANEL_GATE } from '../subworkflows/local/panel_gate.nf'
 include { ENRICHMENT_GATE; ENRICHMENT_RECORD } from '../subworkflows/local/enrichment.nf'
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
@@ -26,11 +27,16 @@ workflow AL_AWGS {
     // 1. Sample sheet -> [meta, minknow_input]
     PREPARE_INPUT()
 
-    // 2. Enrichment gate. A sample whose reads contradict the target BED
+    // 2. Panel gate. Each panel in use is checked once: its BEDs against
+    //    each other, and the fusion tables against the panel. A finding
+    //    that is not an accepted exception stops the run here.
+    PANEL_GATE(PREPARE_INPUT.out.minknow_bams)
+
+    // 2b. Enrichment gate. A sample whose reads contradict the target BED
     //    its sheet row declares stops the run here, before any merge or
     //    realignment. Samples on a panel that declares no enrichment BEDs
     //    pass straight through.
-    ENRICHMENT_GATE(PREPARE_INPUT.out.minknow_bams, PREPARE_INPUT.out.minknow_reports)
+    ENRICHMENT_GATE(PANEL_GATE.out.samples, PREPARE_INPUT.out.minknow_reports)
 
     // 3. Concatenate each sample's chunk BAMs once, so both tracks share it.
     MERGE_MINKNOW(ENRICHMENT_GATE.out.minknow_bams)

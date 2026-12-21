@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""
+test_panel_consistency.py
+
+Tests bin/check_panel_consistency.py, the first gate of a run.
+
+No patient data and no real gene: a made-up panel of four entries on two
+contigs, with its two T2T BEDs, its hg38 BED, its per-gene BEDs and small
+fusion tables. The untouched fixture has no finding. Each case then breaks
+one thing and expects the one finding that names it.
+
+Cases
+-----
+Files
+  1. untouched fixture                               no finding, exit 0
+  2. NC_ BED with a changed label                    chr_nc_differ
+  3. NC_ BED shifted, same base count                chr_nc_differ
+  4. entry on hg38 only / on T2T only                not_sequenced /
+                                                     not_analysed
+  5. a contig covered on one reference only          coverage_drift
+  6. missing BED, empty BED                          exit 1 even without
+                                                     --strict; not acceptable
+Per-gene BED
+  7. a name on two features                          gene_model_duplicate
+  8. a feature outside every interval                gene_outside_interval
+  9. a feature in an interval that does not name it  gene_not_named_by_interval
+ 10. a label constituent with no feature             label_constituent_unknown
+ 11. the same four on the hg38 pair                  items prefixed hg38:
+Fusion tables
+ 12. partner_b off panel, no band                    dictionary_not_callable
+     partner_b off panel, with band                  no finding
+     partner_a off panel, with band                  dictionary_not_callable
+ 13. both partners in one interval, no min_span_bp   dictionary_no_min_span
+ 14. a pair listed twice, once reversed              dictionary_duplicate_pair
+ 15. anchor listed twice; anchor off panel           anchor_duplicate,
+                                                     anchor_off_panel
+ 16. lesion target not on the panel                  lesion_gene_unknown
+ 17. disease scope: a faulty AML row                 found under AML and ANY,
+                                                     not under ALL
+Exceptions and exit status
+ 18. an accepted finding                             exit 0 under --strict,
+                                                     reason printed
+ 19. an exception that matches nothing               exception_unused
+ 20. an exception without a reason                   error
+ 21. an exception for another panel                  ignored
+ 22. without --strict                                findings, exit 0
+ 23. --out                                           one row per finding
+Legacy form
+ 24. --panel X --assets DIR --dictionary             files found by name
+
+Usage
+-----
+    python3 tests/test_panel_consistency.py
+Exit status 0 when every check passes, 1 otherwise.
+"""
+
+from __future__ import annotations
+
+import csv
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+SCRIPT = REPO / "bin" / "check_panel_consistency.py"
+
+FAILURES = []
+PASSES = 0
+
+# The made-up panel. Labels follow the two conventions the checker must
+# read: a comma-joined merged interval and a *_LOCUS entry.
+MERGED_T2T = [("chr1", 1000, 5000, "GENEA"),
+              ("chr1", 10000, 30000, "GENEB,GENEC"),
+              ("chr2", 1000, 9000, "LOC_LOCUS")]
+GENES_T2T = [("chr1", 2000, 4000, "GENEA"),
+             ("chr1", 12000, 15000, "GENEB"),
+             ("chr1", 20000, 25000, "GENEC"),
+             ("chr2", 2000, 8000, "LOC_LOCUS")]
+MERGED_HG38 = [("chr1", 1100, 5100, "GENEA"),
+               ("chr1", 10100, 30100, "GENEB,GENEC"),
+               ("chr2", 1100, 9100, "LOC_LOCUS")]
+GENES_HG38 = [("chr1", 2100, 4100, "GENEA"),
+              ("chr1", 12100, 15100, "GENEB"),
+              ("chr1", 20100, 25100, "GENEC"),
+              ("chr2", 2100, 8100, "LOC_LOCUS")]
+NC = {"chr1": "NC_000001.1", "chr2": "NC_000002.1", "chr3": "NC_000003.1"}
+
+DICT_HEADER = ["partner_a", "partner_b", "name", "disease", "tier",
+               "frequency", "entity", "partner_b_band", "references", "notes",
+               "min_span_bp"]
+DICTIONARY = [
+    {"partner_a": "GENEA", "partner_b": "GENEB", "disease": "BOTH",
+     "tier": "defining"},
+    {"partner_a": "GENEB", "partner_b": "GENEC", "disease": "ALL",
+     "tier": "risk", "min_span_bp": "1000"},
+    {"partner_a": "LOC_locus", "partner_b": "OFFGENE", "disease": "ALL",
+     "tier": "defining", "partner_b_band": "9q34"},
+]
+ANCHORS = [{"anchor": "GENEA", "anchor_class": "x", "disease": "BOTH",
+            "partner_policy": "any", "notes": ""},
+           {"anchor": "LOC_locus", "anchor_class": "x", "disease": "ALL",
+            "partner_policy": "any", "notes": ""}]
+LESIONS = [{"gene": "GENEC", "disease": "ALL", "reference": "t2t",
+            "mode": "deletion"}]
+
+
+def check(name, condition, detail=""):
+    global PASSES
+    if condition:
+        PASSES += 1
+        print(f"  ok    {name}")
+    else:
+        FAILURES.append(name)
+        print(f"  FAIL  {name}" + (f"\n        {detail}" if detail else ""))
+
+
+def write_bed(path, rows, rename=None):
+    with open(path, "w") as fh:
+        for c, s, e, n in rows:
+            fh.write(f"{(rename or {}).get(c, c)}\t{s}\t{e}\t{n}\n")
+
+
+def write_table(path, header, rows, comment=""):
+    with open(path, "w") as fh:
+        fh.write(comment)
+        fh.write("\t".join(header) + "\n")
+        for r in rows:
+            fh.write("\t".join(str(r.get(h, "")) for h in header) + "\n")
+
+
+class Fixture:
+    """One directory holding one variant of the made-up panel."""
+
+    def __init__(self, root, tag, **over):
+        self.dir = root / tag
+        self.dir.mkdir()
+        self.merged = over.get("merged", MERGED_T2T)
+        self.nc = over.get("nc", self.merged)
+        self.genes = over.get("genes", GENES_T2T)
+        self.merged_h = over.get("merged_h", MERGED_HG38)
+        self.genes_h = over.get("genes_h", GENES_HG38)
+        d = self.dir
+        write_bed(d / "t2t_chr.bed", self.merged)
+        write_bed(d / "t2t_nc.bed", self.nc, rename=NC)
+        write_bed(d / "hg38.bed", self.merged_h)
+        write_bed(d / "genes_t2t.bed", self.genes)
+        write_bed(d / "genes_hg38.bed", self.genes_h)
+        write_table(d / "dictionary.tsv", DICT_HEADER,
+                    over.get("dictionary", DICTIONARY))
+        write_table(d / "anchors.tsv",
+                    ["anchor", "anchor_class", "disease", "partner_policy",
+                     "notes"],
+                    over.get("anchors", ANCHORS), comment="# made up\n")
+        write_table(d / "lesions.tsv",
+                    ["gene", "disease", "reference", "mode"],
+                    over.get("lesions", LESIONS), comment="# made up\n")
+
+    def run(self, *extra, scope="ANY", strict=True, panel="TOY",
+            exceptions=None, out=True, tables=True):
+        d = self.dir
+        cmd = [sys.executable, str(SCRIPT), "--panel", panel,
+               "--t2t-chr", str(d / "t2t_chr.bed"),
+               "--t2t-nc", str(d / "t2t_nc.bed"),
+               "--hg38", str(d / "hg38.bed"),
+               "--gene-model", str(d / "genes_t2t.bed"),
+               "--hg38-gene-model", str(d / "genes_hg38.bed")]
+        if tables:
+            cmd += ["--disease-scope", scope,
+                    "--dictionary-table", str(d / "dictionary.tsv"),
+                    "--anchors", str(d / "anchors.tsv"),
+                    "--lesion-targets", str(d / "lesions.tsv")]
+        if strict:
+            cmd.append("--strict")
+        if exceptions is not None:
+            path = d / "exceptions.tsv"
+            write_table(path, ["panel", "check", "item", "reason"],
+                        exceptions, comment="# made up\n")
+            cmd += ["--exceptions", str(path)]
+        report = d / "report.tsv"
+        if out:
+            cmd += ["--out", str(report)]
+        cmd += list(extra)
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        rows = []
+        if out and report.exists():
+            with open(report) as fh:
+                rows = list(csv.DictReader(fh, delimiter="\t"))
+            report.unlink()
+        return p, rows
+
+
+def findings(rows, status="open"):
+    return sorted((r["check"], r["item"]) for r in rows
+                  if r["status"] == status)
+
+
+def expect(root, tag, wanted, **over):
+    """A variant of the fixture must raise exactly `wanted`, and exit 1."""
+    run_args = {k: over.pop(k) for k in ("scope",) if k in over}
+    p, rows = Fixture(root, tag, **over).run(**run_args)
+    got = findings(rows)
+    check(f"{tag}: {', '.join(c for c, _ in wanted) or 'no finding'}",
+          got == sorted(wanted) and p.returncode == (1 if wanted else 0),
+          f"exit {p.returncode}; got {got}")
+
+
+def main() -> int:
+    root = Path(tempfile.mkdtemp(prefix="panel_consistency_"))
+
+    print("Files")
+    p, rows = Fixture(root, "untouched").run()
+    check("untouched fixture: no finding, exit 0",
+          p.returncode == 0 and rows == []
+          and "All descriptions of this panel agree." in p.stdout,
+          p.stdout[-400:] + p.stderr[-400:])
+
+    nc = [MERGED_T2T[0], ("chr1", 10000, 30000, "GENEB,OTHER"), MERGED_T2T[2]]
+    expect(root, "nc_label", [("chr_nc_differ", "t2t_nc.bed")], nc=nc)
+    nc = [MERGED_T2T[0], ("chr1", 10500, 30500, "GENEB,GENEC"), MERGED_T2T[2]]
+    expect(root, "nc_shift", [("chr_nc_differ", "t2t_nc.bed")], nc=nc)
+
+    expect(root, "hg38_only",
+           [("not_sequenced", "LOC_LOCUS"), ("coverage_drift", "chr2"),
+            ("dictionary_not_callable", "LOC_locus::OFFGENE (ALL)"),
+            ("anchor_off_panel", "LOC_locus")],
+           merged=MERGED_T2T[:2], genes=GENES_T2T[:3])
+    expect(root, "t2t_only",
+           [("not_analysed", "LOC_LOCUS"), ("coverage_drift", "chr2")],
+           merged_h=MERGED_HG38[:2], genes_h=GENES_HG38[:3])
+
+    f = Fixture(root, "missing")
+    (f.dir / "hg38.bed").unlink()
+    p, rows = f.run(strict=False, exceptions=[
+        {"panel": "TOY", "check": "bed_missing", "item": "hg38.bed",
+         "reason": "an attempt to accept it"}])
+    check("missing BED: exit 1 without --strict, and it cannot be accepted",
+          p.returncode == 1 and ("bed_missing", "hg38.bed") in findings(rows),
+          f"exit {p.returncode}; {findings(rows)}")
+    f = Fixture(root, "empty")
+    (f.dir / "t2t_chr.bed").write_text("")
+    p, rows = f.run(strict=False)
+    check("empty BED: exit 1 without --strict",
+          p.returncode == 1 and ("bed_empty", "t2t_chr.bed") in findings(rows),
+          f"exit {p.returncode}; {findings(rows)}")
+
+    print("Per-gene BED")
+    expect(root, "gene_dup", [("gene_model_duplicate", "GENEA")],
+           genes=GENES_T2T + [("chr1", 2500, 3500, "GENEA")])
+    expect(root, "gene_outside", [("gene_outside_interval", "GENEA")],
+           genes=[("chr1", 4000, 6000, "GENEA")] + GENES_T2T[1:])
+    expect(root, "gene_unnamed",
+           [("gene_not_named_by_interval", "GENEA"),
+            ("gene_not_named_by_interval", "GENEB")],
+           genes=[("chr1", 12000, 13000, "GENEA"),
+                  ("chr1", 2000, 4000, "GENEB")] + GENES_T2T[2:])
+    merged = [MERGED_T2T[0], ("chr1", 10000, 30000, "GENEB,GENEC,GENEX"),
+              MERGED_T2T[2]]
+    expect(root, "constituent",
+           [("label_constituent_unknown", "GENEX")], merged=merged)
+    expect(root, "hg38_gene_dup",
+           [("gene_model_duplicate", "hg38:GENEA")],
+           genes_h=GENES_HG38 + [("chr1", 2600, 3600, "GENEA")])
+
+    print("Fusion tables")
+    off = {"partner_a": "GENEA", "partner_b": "NOWHERE", "disease": "ALL"}
+    expect(root, "dict_off_b",
+           [("dictionary_not_callable", "GENEA::NOWHERE (ALL)")],
+           dictionary=DICTIONARY + [off])
+    expect(root, "dict_off_b_band", [],
+           dictionary=DICTIONARY + [dict(off, partner_b_band="1p36")])
+    expect(root, "dict_off_a_band",
+           [("dictionary_not_callable", "NOWHERE::GENEA (ALL)")],
+           dictionary=DICTIONARY + [
+               {"partner_a": "NOWHERE", "partner_b": "GENEA",
+                "disease": "ALL", "partner_b_band": "1p36"}])
+    expect(root, "dict_no_span",
+           [("dictionary_no_min_span", "GENEB::GENEC (ALL)")],
+           dictionary=[DICTIONARY[0],
+                       dict(DICTIONARY[1], min_span_bp=""), DICTIONARY[2]])
+    expect(root, "dict_dup",
+           [("dictionary_duplicate_pair", "GENEA::GENEB")],
+           dictionary=DICTIONARY + [
+               {"partner_a": "GENEB", "partner_b": "GENEA",
+                "disease": "ALL", "tier": "risk"}])
+    expect(root, "anchors",
+           [("anchor_duplicate", "GENEA"), ("anchor_off_panel", "NOWHERE")],
+           anchors=ANCHORS + [
+               {"anchor": "GENEA", "disease": "ALL"},
+               {"anchor": "NOWHERE", "disease": "BOTH"}])
+    expect(root, "lesion", [("lesion_gene_unknown", "NOWHERE")],
+           lesions=LESIONS + [{"gene": "NOWHERE", "disease": "ALL"}])
+
+    aml_row = {"partner_a": "GENEA", "partner_b": "NOWHERE", "disease": "AML"}
+    bad = [("dictionary_not_callable", "GENEA::NOWHERE (AML)")]
+    expect(root, "scope_any", bad, dictionary=DICTIONARY + [aml_row],
+           scope="ANY")
+    expect(root, "scope_aml", bad, dictionary=DICTIONARY + [aml_row],
+           scope="AML")
+    expect(root, "scope_all", [], dictionary=DICTIONARY + [aml_row],
+           scope="ALL")
+
+    print("Exceptions and exit status")
+    f = Fixture(root, "accepted", dictionary=DICTIONARY + [off])
+    accept = {"panel": "TOY", "check": "dictionary_not_callable",
+              "item": "GENEA::NOWHERE (ALL)", "reason": "made-up reason 17"}
+    p, rows = f.run(exceptions=[accept])
+    check("an accepted finding passes --strict",
+          p.returncode == 0 and findings(rows) == []
+          and findings(rows, "accepted")
+          == [("dictionary_not_callable", "GENEA::NOWHERE (ALL)")],
+          f"exit {p.returncode}; {rows}")
+    check("its reason is printed and written",
+          "made-up reason 17" in p.stdout
+          and rows and rows[0]["reason"] == "made-up reason 17")
+
+    p, rows = Fixture(root, "unused").run(exceptions=[accept])
+    check("an exception that matches nothing is a finding",
+          p.returncode == 1 and findings(rows) == [
+              ("exception_unused",
+               "dictionary_not_callable: GENEA::NOWHERE (ALL)")],
+          f"exit {p.returncode}; {findings(rows)}")
+
+    p, rows = f.run(exceptions=[dict(accept, reason="")])
+    check("an exception without a reason is refused",
+          p.returncode != 0 and "gives no reason" in p.stderr, p.stderr)
+
+    p, rows = f.run(exceptions=[dict(accept, panel="OTHER")])
+    check("an exception for another panel excuses nothing here",
+          p.returncode == 1 and findings(rows)
+          == [("dictionary_not_callable", "GENEA::NOWHERE (ALL)")],
+          f"exit {p.returncode}; {findings(rows)}")
+
+    p, rows = f.run(strict=False)
+    check("without --strict: finding reported, exit 0",
+          p.returncode == 0 and len(findings(rows)) == 1
+          and "FINDINGS (1)" in p.stdout)
+    check("--out has one row per finding, with the documented columns",
+          len(rows) == 1 and list(rows[0]) == ["panel", "check", "item",
+                                               "status", "detail", "reason"])
+
+    p, _ = f.run("--disease-scope", "ANY", tables=False, out=False)
+    p2 = subprocess.run(
+        [sys.executable, str(SCRIPT), "--panel", "TOY",
+         "--t2t-chr", str(f.dir / "t2t_chr.bed"),
+         "--t2t-nc", str(f.dir / "t2t_nc.bed"),
+         "--hg38", str(f.dir / "hg38.bed"),
+         "--dictionary-table", str(f.dir / "dictionary.tsv")],
+        capture_output=True, text=True)
+    check("a fusion table without a disease scope is refused for a panel "
+          "not named AML or ALL",
+          p.returncode == 0 and p2.returncode != 0
+          and "--disease-scope is required" in p2.stderr, p2.stderr[-300:])
+
+    print("Legacy form")
+    legacy = root / "legacy_assets"
+    legacy.mkdir()
+    write_bed(legacy / "ALL_panel_t2t_chr.bed", MERGED_T2T)
+    write_bed(legacy / "ALL_panel_t2t_NC.bed", MERGED_T2T, rename=NC)
+    write_bed(legacy / "ALL_panel_hg38.bed", MERGED_HG38)
+    write_table(legacy / "al_fusion_dictionary.tsv", DICT_HEADER,
+                DICTIONARY + [off])
+    p = subprocess.run(
+        [sys.executable, str(SCRIPT), "--panel", "ALL", "--assets",
+         str(legacy), "--dictionary", "--strict"],
+        capture_output=True, text=True)
+    check("files found by the <PANEL>_panel_* naming, scope from the name",
+          p.returncode == 1 and "GENEA::NOWHERE (ALL)" in p.stdout
+          and "ALL panel (disease scope ALL)" in p.stdout,
+          p.stdout[-500:] + p.stderr[-300:])
+    p = subprocess.run(
+        [sys.executable, str(SCRIPT), "--panel", "ALL", "--assets",
+         str(legacy)], capture_output=True, text=True)
+    check("and without --dictionary the tables are not read",
+          p.returncode == 0
+          and "All descriptions of this panel agree." in p.stdout,
+          p.stdout[-300:])
+
+    print(f"\n{PASSES} passed, {len(FAILURES)} failed")
+    for f_ in FAILURES:
+        print(f"  FAILED: {f_}")
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
