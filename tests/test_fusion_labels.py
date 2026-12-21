@@ -171,6 +171,8 @@ def test_named_pairs(ann):
          p.inside("EBF1"), p.outside("PDGFRB", 10000)),
         ("BCL11B enhancer (1 Mb from the gene) with 30 kb outside TLX3",
          p.outside("BCL11B", 1_000_000), p.outside("TLX3", 30000)),
+        ("NABP1 with RARA", p.inside("NABP1"), p.inside("RARA")),
+        ("IKZF2 with NOTCH1", p.inside("IKZF2"), p.inside("NOTCH1")),
     ]:
         row = p.annotate("DEL" if a[0] == b[0] else "TRA", a, b)
         check(f"{what} is named and reportable",

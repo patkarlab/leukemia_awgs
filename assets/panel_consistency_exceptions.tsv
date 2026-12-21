@@ -80,3 +80,5 @@ ALL	anchor_off_panel	ROS1	The anchor table is shared with aWGS_AL_v2 and this ge
 ALL	anchor_off_panel	RET	The anchor table is shared with aWGS_AL_v2 and this gene is not on the legacy ALL panel, so the anchor cannot fire there. Legacy panel, kept for reanalysis only.
 ALL	anchor_off_panel	RAF1	The anchor table is shared with aWGS_AL_v2 and this gene is not on the legacy ALL panel, so the anchor cannot fire there. Legacy panel, kept for reanalysis only.
 ALL	anchor_duplicate	CRLF2	Known when this gate was introduced (phase 1). Decision pending in docs/PHASE1_PROPOSED_FUSION_ROWS.tsv: which of the two rows to keep.
+AML	dictionary_not_callable	RARA::NABP1 (AML)	Row added for aWGS_AL_v2 (review table, marks of 21 Dec 2026). NABP1 is not on the legacy AML panel, so the pair cannot be named there. Legacy panel, kept for reanalysis only; its output stays as it was.
+ALL	dictionary_not_callable	IKZF2::NOTCH1 (ALL)	Row added for aWGS_AL_v2 (review table, marks of 21 Dec 2026). Neither gene is on the legacy ALL panel, so the pair cannot be named there. Legacy panel, kept for reanalysis only; its output stays as it was.
