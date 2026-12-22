@@ -77,3 +77,69 @@ output, allele-fraction script).
 No panel of normals exists. The run-mate route stays; every output is to be
 labelled "run-mate reference, no panel of normals" and the reference becomes a
 parameter.
+
+## Small variants (part B), built on the design of the targeted pipeline
+
+Limit of everything below: regression and scratch runs only. Which calls are
+true is the laboratory's to judge against its own results.
+
+### What runs now on aWGS_AL_v2 (legacy panels unchanged)
+
+| step | process | commit |
+|---|---|---|
+| every record of Clair3, ClairS-TO and DeepSomatic, one row per variant | DEEPSOMATIC, UNION_SMALL_VARIANTS | 7fcf79e |
+| gnomAD v4.1 and ClinVar by exact allele (self-tested), VEP 113, all-rows table, selection label | ANNOTATE_SMALL_VARIANTS | 8da3014 |
+| OncoVI on the selection | SCORE_ONCOVI | 21cd08f |
+| VariantValidator, GeneBe, MobiDetails, OncoKB on the selection, shared cache | QUERY_VARIANT_SERVICES | 24acc03 |
+| Filter label, all-rows and PASS tables | LABEL_SMALL_VARIANTS | 2728309 |
+| optional expected-variant check | CHECK_EXPECTED_VARIANTS | 3b21294 |
+
+No step removes a row. Rows per sample in the scratch runs: 287,248
+(B-lymphoblastic), 290,436 (acute myeloid), 287,156 (mixed phenotype), in and
+out of every step. Selection: 199 / 289 / 215 rows.
+
+Reference data, outside the repository, each with a VERSION.tsv:
+`/goast/leukemia_awgs_refs/gnomad/v4.1_panel_AL_v2_2026-12-22` (3.6 GB),
+`/goast/leukemia_awgs_refs/clinvar/2026-12-22` (file date 15 Dec 2026),
+`/goast/leukemia_awgs_refs/service_cache` (26 MB),
+`/goast/leukemia_awgs_refs/envs/oncovi` (OncoVI's own environment).
+
+To have the service credentials in the run, start it as
+`bin/with_service_credentials.py -- nextflow run ...`; without them GeneBe and
+OncoKB read "not assessed" and nothing fails.
+
+### Not yet run for real
+
+The six processes have run under Nextflow as stubs only. Their scripts ran by
+hand, in order, on the three samples. The first real run is the closing run of
+this phase.
+
+### Findings
+
+1. ClairS-TO published nothing on any panel (directory output declared beside
+   its files). Fixed in 7fcf79e.
+2. VEP's cache missed 457 of 4,357 gnomAD v4.1 records sampled (all rare);
+   the extract returns all of them. VEP's clinical-significance field is not
+   specific to the allele and is no longer carried.
+3. Clair3 and ClairS-TO report 43 to 46 rows per sample up to 34 bp past
+   interval ends. The gnomAD extract is padded by 1 kb, and a row outside the
+   regions of an extract reads "not assessed", never "absent".
+4. OncoVI stops on a protein notation it cannot read; the step isolates such a
+   row and scores the rest.
+5. OncoKB calls two intronic indels of the acute myeloid sample "Likely
+   Oncogenic" through its genomic-change lookup; shown as OncoKB gives it.
+
+### Open, for the laboratory
+
+- The two proposed rules (NO_CALLER_PASS; LOW_ALT_READS below 5) are in the
+  filters table, not active.
+- Whether a ClinVar oncogenicity or somatic-impact entry should also keep a
+  common variant in the selection (today only the germline terms do).
+- OncoVI's three value columns are empty on rows that were not scored (the
+  status column carries the reason); the service columns carry the words in
+  every cell. Say if OncoVI's should match.
+- The earlier Clair3-only path (VEP_ANNOTATE_CLAIR3, FILTER_AL_REPORT) still
+  runs beside the new one on aWGS_AL_v2 and still feeds the report. Retiring
+  it on this panel belongs to the reporting phase.
+- The all-rows table is about 460 MB per sample (141 columns).
+- OncoVI's clone differs from its pinned commit in two files (not ours).
