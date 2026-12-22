@@ -1,0 +1,301 @@
+{#
+  rearrangements_tab.html.j2
+
+  Rearrangements tab (ported from mm-awgs-nextflow, rebuilt for the
+  acute-leukaemia tables). One row per junction; the caller records and the
+  detail fields open beneath a row. Built only for a table that has the
+  pipeline's evidence columns; the Translocations tab is kept beside it.
+
+  The filters are data: ctx.rearrangements.spec, written into the page as
+  JSON and applied by the small interpreter at the foot of this file. No
+  filter is written in the markup or the script, so
+  bin/check_report_interactive.py evaluates what the page evaluates. A
+  filter hides rows; it removes none.
+
+  Context: ctx.rearrangements from parsers/rearrangements.py.
+#}
+{% set rx = ctx.rearrangements %}
+<div class="tab-pane fade" id="tab-rearrangements" role="tabpanel">
+  {% if not rx or not rx.found %}
+    <div class="alert alert-secondary mt-3">
+      <strong>No rearrangement table for this tab.</strong>
+      {{ rx.reason if rx else '' }}
+    </div>
+  {% else %}
+  {% set s = rx.summary %}
+  <div class="mt-3 mb-2">
+    <h5 class="mb-0">Rearrangements</h5>
+    <small class="text-muted">
+      {{ s.n_junctions }} junctions from {{ s.n_rows }} caller records
+      &middot; T2T-CHM13v2.0 &middot; Sniffles, cuteSV, Severus, SAVANA{% if s.has_nanomonsv %} + nanomonsv confirmation{% endif %}
+      &middot; source <code>{{ rx.filename }}</code>
+    </small>
+  </div>
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-2"><div class="tspipe-card"><div class="label">Default view</div><div class="value">{{ s.n_default }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="tspipe-card"><div class="label">Reportable, all support</div><div class="value">{{ s.n_reportable }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="tspipe-card"><div class="label">Named or lesion</div><div class="value">{{ s.n_named }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="tspipe-card"><div class="label">nanomonsv confirmed</div><div class="value">{{ s.n_confirmed }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="tspipe-card"><div class="label">All junctions</div><div class="value">{{ s.n_junctions }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="tspipe-card"><div class="label">Excluded (hidden)</div><div class="value">{{ s.n_excluded }}</div></div></div>
+  </div>
+
+  <div class="alert alert-light border small py-2 mb-2">
+    {% if s.has_rules %}
+      The tab opens on the <strong>default view</strong>: reportable junctions with at least
+      {{ s.min_molecules }} molecules and more than {{ s.min_callers - 1 }} of
+      {{ s.callers_counted | join(', ') }} (values of <code>{{ rx.rules_filename }}</code>).
+    {% else %}
+      The rules file of this sample was not found in the bundle, so the tab opens with no threshold.
+    {% endif %}
+    These are browsing aids. Reportable status is the pipeline's and does not depend on them; every junction stays in this page and in the file.
+  </div>
+
+  <details class="mb-2">
+    <summary class="small">How to read this table</summary>
+    <div class="small text-muted mt-2" style="max-width:1100px">
+      {% for head, text in rx.reading_key %}<p class="mb-1"><strong>{{ head }}.</strong> {{ text }}</p>{% endfor %}
+    </div>
+  </details>
+  <details class="mb-3">
+    <summary class="small">Detail field key &mdash; the fields shown when a row is opened</summary>
+    <table class="table table-sm table-borderless small mb-0" style="max-width:1100px"><tbody>
+      {% for head, text in rx.detail_key %}<tr><td class="text-nowrap"><code>{{ head }}</code></td><td>{{ text }}</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+
+  {# ---- filters, generated from the specification ---- #}
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2 small" id="rx-filters">
+    {% for f in rx.spec.filters %}
+      <span class="d-inline-flex align-items-center gap-1" data-rx-filter="{{ f.id }}">
+        {% if f.kind == 'choice' %}
+          <label class="text-muted mb-0" for="rx-f-{{ f.id }}">{{ f.label }}</label>
+          <select class="form-select form-select-sm w-auto" id="rx-f-{{ f.id }}">
+            {% for o in f.options %}<option value="{{ o.value }}"{% if o.value == f.default %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+          </select>
+        {% elif f.kind == 'threshold' %}
+          <label class="text-muted mb-0" for="rx-f-{{ f.id }}">{{ f.label }}</label>
+          <select class="form-select form-select-sm w-auto" id="rx-f-{{ f.id }}">
+            {% for v in f.presets %}<option value="{{ v }}"{% if v == f.default %} selected{% endif %}>{{ 'all' if v == 0 else v }}{% if v == f.default and v != 0 %} (default){% endif %}</option>{% endfor %}
+            <option value="free">other&hellip;</option>
+          </select>
+          <input type="number" min="0" step="1" class="form-control form-control-sm d-none" style="width:5.5em" id="rx-free-{{ f.id }}" aria-label="{{ f.label }}, any number">
+        {% elif f.kind == 'switch' %}
+          <span class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="rx-f-{{ f.id }}">
+            <label class="form-check-label" for="rx-f-{{ f.id }}">{{ f.label }} ({{ s.n_excluded }})</label>
+          </span>
+        {% endif %}
+      </span>
+    {% endfor %}
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="rx-reset">Default view</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="rx-all">All</button>
+    <span class="text-muted ms-auto" id="rx-count"></span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle" id="rx-table" data-rx-total="{{ rx.junctions | length }}">
+      <thead>
+        <tr>
+          <th title="caller records in this junction">#</th><th></th>
+          <th>Breakend A</th><th>Breakend B</th><th>Type</th><th>Name / tier</th><th>Anchor</th>
+          <th class="text-end">Reads</th><th class="text-end" title="distinct molecules at the junction, counted by the pipeline for reportable junctions">Molecules</th>
+          <th>Callers</th><th>nanomonsv</th><th>SAVANA class</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for j in rx.junctions %}
+        <tr class="rx-row{% if j.excluded %} table-warning{% endif %}" id="{{ j.id }}" data-rx="{{ j.data_json | e }}" style="cursor:pointer">
+          <td class="text-muted small">{{ j.n_records }}</td>
+          <td>
+            {% if rx.has_igv and (j.igv.html_a or j.igv.html_b) %}
+              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 tx-igv-btn"
+                      data-event-id="{{ j.igv.event_id }}" data-point-a="{{ j.igv.point_a }}" data-point-b="{{ j.igv.point_b }}"
+                      data-label-a="{{ j.igv.label_a }}" data-label-b="{{ j.igv.label_b }}"
+                      data-html-a="{{ j.igv.html_a or '' }}" data-html-b="{{ j.igv.html_b or '' }}">IGV</button>
+            {% endif %}
+          </td>
+          <td><strong>{{ j.gene_a }}</strong> <span class="text-muted small">{{ j.band_a }}</span><div class="small text-muted">{{ j.chrom_a }}:{{ '{:,}'.format(j.pos_a) if j.pos_a is not none else '' }}</div></td>
+          <td><strong>{{ j.gene_b }}</strong> <span class="text-muted small">{{ j.band_b }}</span><div class="small text-muted">{{ j.chrom_b }}:{{ '{:,}'.format(j.pos_b) if j.pos_b is not none else '' }}</div></td>
+          <td class="small">{{ j.sv_type }} <span class="text-muted">{{ j.strands }}</span></td>
+          <td>
+            {% if j.known_pair %}<strong>{{ j.known_pair }}</strong>{% endif %}
+            {% if j.lesion %}<div><strong>{{ j.lesion }}</strong></div>{% endif %}
+            {% if j.tier %}<span class="badge {{ 'bg-danger' if j.tier.startswith('defining') else ('bg-warning text-dark' if j.tier == 'review' else 'bg-secondary') }} ms-1">{{ j.tier }}</span>{% endif %}
+            {% if j.data.band %}<span class="badge border text-dark bg-transparent ms-1" title="{{ j.match_flag }}">by band</span>{% endif %}
+            {% if j.data.typediff %}<span class="badge border border-warning text-dark bg-transparent ms-1" title="{{ j.match_flag }}">type differs</span>{% endif %}
+            {% if j.entity %}<div class="small text-muted">{{ j.entity }}{% if j.known_freq %} &middot; {{ j.known_freq }}{% endif %}</div>{% endif %}
+          </td>
+          <td class="small">{{ j.anchor }}{% if j.anchor_rule %} <span class="text-muted">{{ j.anchor_rule }}{% if j.data.rule == 'window' and j.anchor_dist %}, {{ j.anchor_dist }} bp{% endif %}</span>{% endif %}</td>
+          <td class="text-end">{{ j.reads }}</td>
+          <td class="text-end">{{ j.molecules if j.molecules is not none else '' }}</td>
+          <td>{{ j.n_callers }} <span class="small text-muted">{{ j.callers | join(', ') }}</span></td>
+          <td>
+            {% if j.nano == 'yes' %}<span class="badge bg-success">confirmed</span>{% if j.nano_reads %} <span class="small text-muted">{{ j.nano_reads }} reads</span>{% endif %}
+            {% elif j.nano == 'no' %}<span class="small text-muted">not reported</span>{% endif %}
+          </td>
+          <td><code class="small">{{ j.savana_class }}</code></td>
+          <td class="small">
+            {% if j.excluded %}<span class="badge bg-warning text-dark" title="{{ j.excluded_reason }}">excluded{% if j.excluded_patients %}: {{ j.excluded_patients }}{% endif %}</span>
+            {% elif j.default_view %}<span class="badge bg-primary">default view</span>
+            {% elif j.reportable %}<span class="badge bg-light text-dark border">reportable</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not rx.junctions %}<tr><td colspan="13" class="text-muted small">none</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <script type="application/json" id="rx-filter-spec">{{ rx.spec_json | safe }}</script>
+  <script type="application/json" id="rx-details">{{ rx.details_json | replace('</', '<\\/') | safe }}</script>
+  <script type="application/json" id="rx-detail-key">{{ rx.detail_key_map | tojson }}</script>
+
+  {% if not ctx.translocations or not ctx.translocations.found %}
+  {# The paired-breakpoint viewer belongs to the Translocations tab; it is
+     repeated here only when that tab did not render it. #}
+  <div class="modal fade" id="tx-igv-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-fullscreen"><div class="modal-content">
+    <div class="modal-header py-2"><h6 class="modal-title mb-0" id="tx-igv-title">Breakpoint view</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body p-0"><div class="alert alert-warning m-3">The paired view needs the Translocations tab of this report.</div></div>
+  </div></div></div>
+  {% endif %}
+
+  <script>
+  (function () {
+    var spec = JSON.parse(document.getElementById('rx-filter-spec').textContent);
+    var details = JSON.parse(document.getElementById('rx-details').textContent);
+    var detailKey = JSON.parse(document.getElementById('rx-detail-key').textContent);
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#rx-table tr.rx-row'));
+    rows.forEach(function (tr) { tr.rxData = JSON.parse(tr.getAttribute('data-rx')); });
+
+    // rx-interpreter-begin
+    function rxCond(d, c) {
+      var v = d[c[0]];
+      if (c[1] === 'eq') { return v === c[2]; }
+      if (c[1] === 'ne') { return v !== c[2]; }
+      if (v === null || v === undefined) { return false; }
+      if (c[1] === 'ge') { return v >= c[2]; }
+      if (c[1] === 'gt') { return v > c[2]; }
+      return false;
+    }
+    function rxEvery(d, conds) {
+      for (var i = 0; i < conds.length; i++) { if (!rxCond(d, conds[i])) { return false; } }
+      return true;
+    }
+    function rxPass(d, spec, state) {
+      for (var i = 0; i < spec.filters.length; i++) {
+        var f = spec.filters[i], chosen = state[f.id];
+        if (f.kind === 'choice') {
+          var opt = null;
+          for (var k = 0; k < f.options.length; k++) { if (f.options[k].value === chosen) { opt = f.options[k]; } }
+          if (opt && !rxEvery(d, opt.all)) { return false; }
+        } else if (f.kind === 'threshold') {
+          if (chosen > 0 && !(f.exempt.length && rxEvery(d, f.exempt))) {
+            if (!rxCond(d, [f.field, 'ge', chosen])) { return false; }
+          }
+        } else if (f.kind === 'switch') {
+          if (!chosen && rxEvery(d, f.hide_when_off)) { return false; }
+        }
+      }
+      return true;
+    }
+    // rx-interpreter-end
+
+    function defaults() { var s = {}; spec.filters.forEach(function (f) { s[f.id] = f['default']; }); return s; }
+    function everything() {
+      var s = {};
+      spec.filters.forEach(function (f) {
+        s[f.id] = f.kind === 'choice' ? f.all_value : (f.kind === 'threshold' ? 0 : f['default']);
+      });
+      return s;
+    }
+    var state = defaults();
+
+    function closeDetail(tr) {
+      var n = tr.nextElementSibling;
+      if (n && n.classList.contains('rx-detail')) { n.parentNode.removeChild(n); }
+    }
+    function apply() {
+      var shown = 0, total = 0;
+      rows.forEach(function (tr) {
+        var ok = rxPass(tr.rxData, spec, state);
+        tr.style.display = ok ? '' : 'none';
+        if (!ok) { closeDetail(tr); }
+        if (ok) { shown += 1; }
+        total += 1;
+      });
+      document.getElementById('rx-count').textContent = shown + ' of ' + total + ' junctions shown';
+    }
+    function showState() {
+      spec.filters.forEach(function (f) {
+        var el = document.getElementById('rx-f-' + f.id);
+        if (f.kind === 'choice') { el.value = state[f.id]; }
+        else if (f.kind === 'switch') { el.checked = !!state[f.id]; }
+        else {
+          var free = document.getElementById('rx-free-' + f.id);
+          var preset = f.presets.indexOf(state[f.id]) !== -1;
+          el.value = preset ? String(state[f.id]) : 'free';
+          free.classList.toggle('d-none', preset);
+          if (!preset) { free.value = state[f.id]; }
+        }
+      });
+    }
+    spec.filters.forEach(function (f) {
+      var el = document.getElementById('rx-f-' + f.id);
+      el.addEventListener('change', function () {
+        if (f.kind === 'choice') { state[f.id] = el.value; }
+        else if (f.kind === 'switch') { state[f.id] = el.checked ? 1 : 0; }
+        else if (el.value === 'free') {
+          var free = document.getElementById('rx-free-' + f.id);
+          free.classList.remove('d-none'); free.value = state[f.id]; free.focus();
+        } else {
+          state[f.id] = parseInt(el.value, 10) || 0;
+          document.getElementById('rx-free-' + f.id).classList.add('d-none');
+        }
+        apply();
+      });
+      if (f.kind === 'threshold') {
+        var free = document.getElementById('rx-free-' + f.id);
+        free.addEventListener('input', function () {
+          var n = parseInt(free.value, 10);
+          state[f.id] = (isNaN(n) || n < 0) ? 0 : n;
+          apply();
+        });
+      }
+    });
+    document.getElementById('rx-reset').addEventListener('click', function () { state = defaults(); showState(); apply(); });
+    document.getElementById('rx-all').addEventListener('click', function () { state = everything(); showState(); apply(); });
+
+    function esc(s) { var d = document.createElement('div'); d.textContent = s === null || s === undefined ? '' : String(s); return d.innerHTML; }
+    document.getElementById('rx-table').addEventListener('click', function (e) {
+      if (e.target.closest('button') || e.target.closest('a')) { return; }
+      var tr = e.target.closest('tr.rx-row');
+      if (!tr) { return; }
+      var next = tr.nextElementSibling;
+      if (next && next.classList.contains('rx-detail')) { next.parentNode.removeChild(next); return; }
+      var d = details[tr.id];
+      if (!d) { return; }
+      var html = '<td></td><td colspan="12" class="bg-white small"><div class="row g-2"><div class="col-md-7"><table class="table table-sm table-borderless mb-0 small">';
+      d.detail.forEach(function (kv) {
+        var tip = detailKey[kv[0]] ? ' title="' + esc(detailKey[kv[0]]) + '" style="cursor:help;text-decoration:underline dotted"' : '';
+        html += '<tr><td class="text-muted text-nowrap pe-3"' + tip + '>' + esc(kv[0]) + '</td><td style="overflow-wrap:anywhere">' + esc(kv[1]) + '</td></tr>';
+      });
+      html += '</table></div><div class="col-md-5 text-muted"><p class="mb-1"><strong>Caller records in this junction</strong></p><table class="table table-sm table-borderless mb-0 small">';
+      d.members.forEach(function (m) {
+        html += '<tr><td>' + esc(m.sv_id) + '</td><td>' + esc(m.callers) + '</td><td class="text-end">' + esc(m.reads) + ' reads</td><td>' + esc(m.point_a) + ' / ' + esc(m.point_b) + '</td></tr>';
+      });
+      html += '</table><p class="mb-0 mt-2">The fields on the left belong to the record with the most supporting reads. Hover a field name for its meaning.</p></div></div></td>';
+      var row = document.createElement('tr');
+      row.className = 'rx-detail';
+      row.innerHTML = html;
+      tr.parentNode.insertBefore(row, tr.nextSibling);
+    });
+
+    showState();
+    apply();
+  })();
+  </script>
+  {% endif %}
+</div>

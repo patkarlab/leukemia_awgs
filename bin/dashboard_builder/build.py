@@ -51,6 +51,7 @@ from parsers import oncokb as p_oncokb
 from parsers import cancervar as p_cancervar
 from parsers import baf_loh as p_baf_loh
 from parsers import translocations as p_translocations
+from parsers import rearrangements as p_rearrangements
 from parsers import ichor as p_ichor
 from parsers import qc as p_qc
 
@@ -467,6 +468,9 @@ def collect_sample_context(sample_dir, build_time, subdir="",
     # Each parser returns None when its inputs are absent, and the
     # matching template renders an empty state rather than failing.
     ctx["translocations"] = p_translocations.parse(effective_dir, sample)
+    # Built only for a table with the pipeline's evidence columns; on a
+    # legacy panel it reports found=False and the tab is left out.
+    ctx["rearrangements"] = p_rearrangements.parse(effective_dir, sample)
     ctx["ichor"] = p_ichor.parse(effective_dir, sample)
     ctx["qc"] = p_qc.parse(effective_dir, sample)
     return ctx

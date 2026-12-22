@@ -276,6 +276,8 @@ def parse(effective_dir, sample, igv_flank=5000):
             "has_igv": False,
             "default_sort_index": None,
             "support_index": None,
+            "default_view_only": False,
+            "n_not_default": 0,
         }
 
     path = _find_table(effective_dir, sample)
@@ -304,6 +306,19 @@ def parse(effective_dir, sample, igv_flank=5000):
     ]
 
     index = {key: i for i, key in enumerate(header)}
+
+    # A table with the pipeline's default_view column (a panel with evidence
+    # rules) is shown here by that column alone: the rows of the default
+    # view. Every row is in the Rearrangements tab, where the reader sets
+    # the filters. Nothing is decided here. (Laboratory, 22 Dec 2026.)
+    default_view_only = "default_view" in index
+    n_not_default = 0
+    if default_view_only:
+        dv = index["default_view"]
+        kept = [row for row in raw_rows
+                if dv < len(row) and (row[dv] or "").strip() == "yes"]
+        n_not_default = len(raw_rows) - len(kept)
+        raw_rows = kept
     igv_lookup = _load_igv_manifest(effective_dir, sample)
 
     def field(row, key):
@@ -413,4 +428,6 @@ def parse(effective_dir, sample, igv_flank=5000):
         "default_sort_index": default_sort_index,
         "support_index": support_index,
         "igv_flank": igv_flank,
+        "default_view_only": default_view_only,
+        "n_not_default": n_not_default,
     }

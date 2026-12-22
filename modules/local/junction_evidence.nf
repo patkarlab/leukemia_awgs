@@ -29,6 +29,10 @@ process JUNCTION_EVIDENCE {
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
+    // The rules this table was described with, for the dashboard, which
+    // opens the Rearrangements tab at their values. Not written for a
+    // panel without rules.
+    tuple val(meta), path("${meta.id}.evidence_rules.tsv"), emit: rules, optional: true
     path "versions.yml",                                        emit: versions
 
     script:
@@ -57,6 +61,8 @@ process JUNCTION_EVIDENCE {
             --table  counted.tsv \\
             --rules  ${rules} \\
             --output ${meta.id}.leukemia_annotated.tsv
+
+        cp ${rules} ${meta.id}.evidence_rules.tsv
 
         cat <<-END_VERSIONS > versions.yml
         "${task.process}":

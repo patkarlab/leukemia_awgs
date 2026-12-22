@@ -260,6 +260,11 @@ if rows and "known_pair" in rows[0] and "known_mm_pair" not in rows[0]:
 PYALIAS
   fi
   copy_first "$d/translocations" "${s}.translocations.tsv" "$s" -name '*.translocations.tsv'
+  # For the Rearrangements tab, where the pipeline wrote them (a panel with
+  # evidence rules): the rules the table was described with, and the
+  # junctions the exclusion list dropped. Their absence is not an error.
+  copy_first "$d/translocations" "${s}.evidence_rules.tsv" "$s" -name '*.evidence_rules.tsv' 2>/dev/null
+  copy_first "$d/translocations" "${s}.excluded_junctions.tsv" "$s" -name '*.excluded_junctions.tsv' 2>/dev/null
 
   # CNV: the all-solutions figure and the fit parameters only.
   copy_first "$d/cnv" "${s}.ichor_all_sols.pdf" "$s" -path '*ichor*' -name '*all_sols*.pdf'
