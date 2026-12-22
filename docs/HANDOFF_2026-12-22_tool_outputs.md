@@ -1,7 +1,9 @@
-# Handoff: tool outputs on aWGS_AL_v2 (in progress)
+# Handoff: tool outputs on aWGS_AL_v2
 
-Branch `overhaul/v0.2`. Nothing pushed. This note is written as the phase goes;
-sections are added as each part closes.
+Branch `overhaul/v0.2`, tip 04b7e53 before this note's last commit. Nothing
+pushed, no history rewritten. The note was written as the phase went, part by
+part; the closing run and the list of what is open are at the end. Order of
+work: A, F, B, C, E, G, H. Part D (copy number) is parked.
 
 Limit of every statement below: regression only. Calls are reported; which are
 true is for the laboratory to judge against its orthogonal results.
@@ -110,9 +112,9 @@ OncoKB read "not assessed" and nothing fails.
 
 ### Not yet run for real
 
-The six processes have run under Nextflow as stubs only. Their scripts ran by
-hand, in order, on the three samples. The first real run is the closing run of
-this phase.
+At the time this part was written the six processes had run under Nextflow as
+stubs only, and their scripts by hand. They have since run for real in the
+closing run (last section), which found one defect in the OncoVI step.
 
 ### Findings
 
@@ -291,8 +293,420 @@ p.Ile289Phe, FLT3 p.Ala352Pro, KDM6B p.Ser271Gly, SETBP1 p.Glu1403Asp (all
 three callers); in the mixed phenotype case FLT3 p.Asp835Glu (three callers)
 and WT1 p.Thr382ArgfsTer9 (Clair3 alone).
 
-Open: PASS now includes rows of genes outside the panel (calls come from the
-whole genome; on_panel is a column). Synonymous variants are in the kept set
-as in the targeted pipeline (about a third of the PASS rows). The old
-Clair3-only path still feeds the report; retired in the reporting phase.
-`germline_disclosure` defaults to true; not yet confirmed.
+Open: synonymous variants are in the kept set as in the targeted pipeline
+(about a third of the PASS rows). The old Clair3-only path still feeds the
+report; retired in the reporting phase. `germline_disclosure` defaults to
+true; not yet confirmed.
+
+Corrected on 22 Dec 2026: an earlier version of this paragraph said that the
+calls come from the whole genome and that most PASS rows lie outside the
+panel. That was wrong. All three callers are restricted to the panel BED, so
+every row lies inside a panel interval. The rows with `on_panel` = no lie
+inside a panel interval but in a gene that is not in the panel's gene list
+(a neighbouring gene inside the padding or inside a tiled region).
+
+## Off-panel label (decision 1 of 22 Dec 2026, commit 5992c17)
+
+Filter has four values, tried in this order: off panel, common, non-exonic,
+PASS. "off panel" is a row outside the panel intervals padded as the gnomAD
+extract is (the padding is a value of `assets/small_variant_filters.tsv`).
+Rows stay in the all-rows table. The summary columns stay; synonymous stays.
+
+Result on the three samples: no row reads "off panel" (0 / 0 / 0), because
+the callers run on the panel BED. PASS rows are unchanged: 171 / 282 / 178
+(B-lymphoblastic / acute myeloid / mixed phenotype); common and non-exonic
+unchanged; every known variant PASS; germline candidates 6 / 6 / 7. The label
+takes effect only if a caller is ever run beyond the panel.
+
+For the laboratory to decide: the count that the label was perhaps meant to
+give is the PASS rows in genes of the panel's list, `on_panel` = yes:
+32 / 119 / 48. That is a column today, not a Filter value.
+
+## Pharmacogenomics (part E): decisions 2 to 8 of 22 Dec 2026 as built
+
+Commits 27329be (entries table, rule tables, scripts, tests) and c825552
+(wiring). aWGS_AL_v2 only: a panel block that names `pgx_entries`. Own
+switch `pharmacogenomics`, default true, apart from `germline_disclosure`.
+
+Limit: regression only. No sample of known pharmacogenomic genotype has
+been run, and every row says so. The results below are what the assay
+calls, not what is true.
+
+### What runs
+
+| process | once per | what it does |
+|---|---|---|
+| PGX_ENGINE_FACTS | panel | reads from the pinned PharmCAT image its version (must equal `pharmcat_version`), its positions file and the dates of its allele definition tables; writes the regions of the reference-call run |
+| CLAIR3_REFERENCE_CALLS | sample | Clair3 with its gVCF output over those regions only (same image and model as the main run, no phasing) |
+| PHARMACOGENOMICS | sample | depth, the engine's call file, PharmCAT, the table, and two tests on the table (no empty cell; no retired allele name) |
+
+Output under `hg38/calls/pharmacogenomics/<sample>/`:
+
+- `<id>.pharmacogenomics.tsv`: 48 rows (42 entries of the panel and 6 pending
+  allele classes), 38 columns: reporting class and the class of the design,
+  diplotype, phenotype, activity score, allele function, the reason when not
+  assessed, the engine's phase flags, the phase statement, depths and their
+  gates, counts of defining positions by state, the no-call positions, the
+  status, the origin note, the copy number note, engine version, data
+  version and allele definition date, engine notes.
+- `<id>.pgx_positions.tsv`: one row per allele-defining position (471 in 8
+  entries): state (variant, reference, no call), reason, depth, gate,
+  genotype quality, genotype, phase set.
+- `<id>.pgx_phase_pairs.tsv`, the three depth tables, the engine's input call
+  file, the engine's folder (report, version, definition dates), and the
+  reference-call gVCF.
+
+### The decisions as applied
+
+2. PharmCAT is the engine for single-nucleotide star alleles. The status
+   column of every row reads "pending validation: no sample of known genotype
+   has been run on this assay".
+3. Reference calls come from a Clair3 gVCF (see the first finding below for
+   how). PharmCAT's option that reads missing positions as reference is not
+   used anywhere. A defining position below the depth gate is a no call; an
+   entry with a no call reads "not assessed" and lists the positions.
+4. PharmCAT 3.4.0 by image digest; the version is a parameter and the run
+   stops if the image reports another. The allele definition dates are read
+   from the image and written on every row (TPMT 2026-02-04, NUDT15
+   2026-06-06, G6PD 2023-09-26, CYP2C19 2026-02-05, CYP3A5 2026-06-05,
+   SLCO1B1 2025-10-14; data version 2026-07-13). Open: 3.5.1 (18 Dec 2026) is
+   the current release and has not been evaluated.
+5. Section 9 and the module review: prescriptive and informational classes,
+   CEP72 and CYP3A5 in the research tier; depth gates 30x over the sub-panel,
+   25x per prescriptive gene and per prescriptive position, nothing below
+   20x; the phase of the TPMT pair (rs1800460 with rs1142345) and of the
+   NUDT15 pair (rs116855232 with the exon 1 repeat) stated per sample, with
+   the ambiguity written out when the two are heterozygous and not in one
+   phase set; SLCO1B1 as a star allele; a gate against four retired allele
+   names. Every gene-specific value is in an asset table:
+   `aWGS_AL_v2_pgx_entries.tsv` (derived from the bundle's workbook by
+   `derive_pgx_entries.py`), `pgx_rules.tsv`, `pgx_reporting_overrides.tsv`,
+   `pgx_phase_pairs.tsv`, `pgx_pending_alleles.tsv`,
+   `pgx_retired_nomenclature.tsv`.
+6. No caller in this phase for CYP2D6, HLA and the repeat and structural
+   alleles. Six rows read "pending validation: no caller in this phase. A
+   positive control is needed before this allele class is reported. Not a
+   negative result.": NUDT15 *6 and *9 (exon 1 repeat), CYP2D6 *5, the
+   duplications and the hybrid alleles, TYMS 28-bp repeat, DHFR 19-bp
+   deletion, ABO c.261delG, HLA typing for asparaginase. CYP2D6 and CYP2D7
+   are prescriptive in the design and informational in force (overrides
+   table) until the copy number validation passes. Candidate tools are listed
+   below.
+7. Every row carries the origin note of section 9.3 (a germline result
+   produced from a tumour sample). The copy number note reads "not assessed:
+   the copy number section is not built yet" on every row; the column is
+   there for the copy number call once that section exists. Test case: below.
+8. Switch `pharmacogenomics`, default true.
+
+### Findings
+
+1. **The gVCF option changes the Clair3 call files.** The comparison asked
+   for before wiring, on the B-lymphoblastic sample over the whole panel,
+   option on against the stored run with it off: the variant call file and
+   the phased call file are not byte-identical. Both keep the same 274,151
+   records and columns 1 to 8 are identical in every record, but with the
+   option every record gains a PL value in its sample column. With PL removed
+   the records are identical. The header differs in the command line only.
+   A run without the option reproduces the stored file to the byte. The
+   option also costs 94 minutes at 96 threads (about 25 at 48 without it),
+   20 GB of temporary files and a 3.1 GB gVCF per sample.
+   **What was built instead:** the main Clair3 run is untouched, and the
+   reference calls come from a second, short Clair3 run with the gVCF option
+   over windows of 100 bases on each side of the engine's positions of the
+   panel's entries (17 kb in all; 2 to 3 minutes per sample). At all 471
+   positions the window run gives the same state as the whole-panel run.
+   With and without the phasing options the window gVCF has the same
+   reference blocks, positions, alleles and genotypes; ten variant records
+   differ in their quality value only. If the laboratory prefers the option
+   on the main run and accepts the PL field, it is one edit.
+2. **Clair3 drops a reference block.** Its merged gVCF loses the first
+   reference block of a chromosome on which the run calls no variant (the
+   block is in the caller's temporary files and absent from the merged file;
+   seen on all three samples). On the whole panel this does no harm; over
+   small windows it removed NUDT15 exon 1. A lead-in window of 100 bases,
+   1 kb before the first window of every chromosome, takes the loss (three
+   values of the rules table). With it NUDT15 is called in all three samples.
+3. **Depth gates are measured on the T2T alignment**, over the panel's T2T
+   intervals, as section 8 of the sequencing procedure has it. The calls are
+   made on hg38, and the hg38 gene depth is written beside
+   (`gene_mean_depth_calls`) and gates nothing. Reason: hg38 holds alternate
+   contigs for the HLA region and for CYP2D6, and reads go there. Sub-panel
+   depth T2T / hg38: 81.1 / 48.2, 45.2 / 25.6, 67.0 / 43.3. CYP2D6 gene
+   depth T2T / hg38: 78.2 / 0.0, 23.6 / 19.5, 74.6 / 0.3. TPMT, NUDT15, G6PD
+   and CYP2C19 have the same depth on both. On hg38 alone the acute myeloid
+   sample would have failed the sub-panel gate. A CYP2D6 caller will have to
+   deal with the alternate contigs.
+4. **G6PD lies on a single X chromosome in a male**, so its depth is half
+   that of the autosomes and the 25x gate fails where the others pass (17.7
+   and 28.5 in two of the three samples). Open: whether the gate for a
+   hemizygous gene should differ, and how a hemizygous genotype is written
+   (the engine's own note: it reads a hemizygous call as homozygous).
+5. **Phase sets.** Checked on constructed input: the engine honours the
+   caller's phase sets. Two heterozygous TPMT variants in trans in one phase
+   set give *3B/*3C; in two phase sets, or unphased, the engine returns
+   *1/*3A alone and does not list the alternative. The table's phase
+   statement writes the alternative out in that case (pairs table).
+6. **Reference calls are gated on depth only.** The genotype quality of the
+   caller is shown per position and gates nothing. In the three samples all
+   but two reference calls have a quality of 20 or more (two G6PD positions
+   in the mixed phenotype sample: 9 and 4). The depth of a reference position
+   is the lowest depth of its gVCF block, so it is a lower bound.
+7. A variant record with a caller verdict other than PASS at a defining
+   position is a no call (rules table). A variant in the gVCF that the main
+   run's call file does not have is a no call with that reason.
+8. The engine's dates for TPMT and NUDT15 (2026-02-04, 2026-06-06, UTC) are
+   one day later than the dates section 9 cites (2026-02-03, 2026-06-05).
+   Probably the same tables; for the laboratory to confirm.
+9. 35 informational entries have no caller in this phase and read "not
+   assessed: no caller for this entry in this phase": the engine covers
+   TPMT, NUDT15, G6PD, CYP2C19, SLCO1B1, ABCG2 and CYP3A5 of the panel's
+   entries (and CYP2D6, held back by decision 6).
+
+### Results on the three samples (scratch run of the real scripts)
+
+Sub-panel depth on T2T: 81.1 / 45.2 / 67.0 (gate 30). Defining positions,
+variant / reference / no call: 6 / 307 / 158, 6 / 140 / 325, 4 / 275 / 192
+(157 of the no calls are the CYP2D6 positions on hg38). Depth is the T2T
+gene depth.
+
+| entry | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| TPMT | *1/*1, normal metaboliser, 85.5x | *1/*1, normal metaboliser, 42.6x | *1/*1, normal metaboliser, 67.9x |
+| NUDT15 | *1/*1, normal metaboliser, 96.8x | *1/*1, normal metaboliser, 47.9x | *1/*1, normal metaboliser, 74.5x |
+| G6PD | not assessed: 1 of 171 positions without a call (a reference block the caller did not genotype as reference), 71.4x | not assessed: gene depth 17.7x below 25; 167 of 171 positions below the gate | not assessed: 34 of 171 positions below the gate, 28.5x |
+| CYP2C19 | *1/*17, rapid metaboliser, 81.3x | *2/*17, intermediate metaboliser, 50.1x | *2/*38, intermediate metaboliser, 70.5x |
+| CYP2D6, CYP2D7 | no caller (78.2x, 81.9x) | no caller (23.6x, 30.0x) | no caller (74.6x, 73.8x) |
+| SLCO1B1 (informational) | not assessed: the engine returned no diplotype (three heterozygous variants on one phased haplotype match no allele of its table) | *1/*37, normal function | not assessed: 1 of 35 positions without a call |
+| ABCG2 (informational) | reference, normal function | reference, normal function | reference, normal function |
+| CYP3A5 (research tier) | *1/*3, intermediate metaboliser | not assessed: 1 of 7 positions at depth 17, below 20 | *1/*3, intermediate metaboliser |
+
+Phase: in all three samples both variants of the TPMT pair and of the NUDT15
+pair are reference, so the statement reads "phase not at issue". The
+unphased wording is covered by the tests, not by these samples.
+
+Every "not assessed" per sample: the rows above, and the 35 entries without
+a caller. The six pending allele classes read "pending validation" in every
+sample.
+
+### Test case for section 9.3: chromosome 7 in the acute myeloid sample
+
+That sample has monosomy 7 in 95% of cells by FISH. The panel's
+pharmacogenomic entries on chromosome 7 are ABCB1, CYP3A5, PRSS1 and PRSS2.
+Their depth is about half that of the other chromosomes (CYP3A5 24.0x
+against 42.6x for TPMT), and the CYP3A5 variant rs776746 is called
+heterozygous at an allele fraction of 0.86 (3 reference reads, 19 variant
+reads); in the other two samples it is 0.52 and 0.53. This is the case the
+origin note describes: the genotype of the tumour is not the germline
+genotype. In this run the entry reads "not assessed" because one position is
+below the depth gate, not because of the copy number. Once the copy number
+section exists, the copy number note of the four entries should name the
+loss, and the test is that it does.
+
+### Candidate tools for the alleles without a caller (survey, none evaluated)
+
+- CYP2D6: PyPGx 0.28 has a long-read mode but no structural variant
+  detection; Aldy 4.8.3 has no nanopore profile; Chinook (the nanopore
+  vendor's workflow) is not public; StellarPGx, Cyrius and Stargazer are for
+  short reads; pangu and StarPhase are for PacBio.
+- HLA: HLA*LA (long-read mode marked experimental, T2T supported, GPL-3);
+  SpecImmune (nanopore, MIT); HLA-Resolve (R10.4.1 sup basecalls only,
+  pre-release, non-commercial licence). T1K, hifihla and FuFiHLA do not take
+  nanopore reads.
+- Repeats (TYMS, NUDT15 exon 1): LongTR, NanoRepeat, Straglr. TRGT is for
+  PacBio.
+
+### Open (pharmacogenomics)
+
+- Samples of known genotype, from the laboratory; until then every row is
+  "pending validation".
+- PharmCAT 3.5.1.
+- G6PD in males (finding 4); the single no call in the B-lymphoblastic
+  sample (a reference block Clair3 left ungenotyped at depth 69).
+- SLCO1B1 in the B-lymphoblastic sample: a haplotype the engine's table
+  does not name.
+- A sample enriched with the rev 5.1 BED: the entries added at rev 5.2 fail
+  the depth gates and read "not assessed"; the table does not yet repeat the
+  enrichment note of the run.
+- The table is not in the report (reporting phase).
+
+## Methylation add-ons (part G)
+
+Commit 5024960. Wiring only, as planned.
+
+- `--sparsh_multiome` (default false) runs SPARSH_MULTIOME on the hg38
+  alignment of every sample. The tool is called from a checkout made for
+  this pipeline (`/goast/leukemia_awgs_refs/sparsh_multiome/v0.5.9`, tag
+  v0.5.9) that must match `assets/sparsh_multiome_pin.tsv`, with a copy of
+  the weights that must match `assets/sparsh_multiome_weights.tsv` (72
+  files, 2.56 GB). The maintainer's working clone is neither used nor
+  touched, and nothing in either SPARSH repository was edited.
+- Input gate: an alignment whose reads carry no modified-base tags gives
+  "not assessed: no methylation calls" and the run goes on. All three
+  December hg38 alignments carry the tags (5-methylcytosine and
+  5-hydroxymethylcytosine), so the basecalling step of the SOP needs no
+  change for this.
+- One status row per sample (`<id>.sparsh_multiome.status.tsv`): assessed or
+  not assessed with the reason, tool version, state of the pin and of the
+  weights, and "research use only: this result does not feed the
+  classification". The tool's own output folder is published beside it under
+  `addons/sparsh_multiome/<sample>/`.
+- Trial by hand on the acute myeloid sample from the pinned checkout: exit
+  0, the tool's methylation check passed (98.3% of the model's CpGs after
+  its rescue step), 49 minutes at 16 threads on a busy server, 26 MB of
+  output, nothing written into the checkout.
+- The environment is the maintainer's installed one. Its editable install
+  points at the working clone; checked: when the tool is started from the
+  pinned checkout its packages are loaded from the pinned checkout. An
+  environment built from the pinned commit's own file needs internet access,
+  which the pipeline's account on gandalf does not have.
+- `--sparsh` (the classifier) stops the run at its start with the reason:
+  no checkout of `patkarlab/sparsh` is on the server and the repository
+  cannot be read from this account.
+- `docs/SPARSH_INTERFACE_REQUESTS.md`: what the pipeline relies on, eight
+  requests to the maintainer, and what is needed to wire the classifier.
+
+Open (phase 8 of the brief, not done here): the comparison of inputs for the
+applicability domain (off-target reads only; on-target CpGs brought down to
+the genome-wide depth; all reads), on cases with a gold-standard diagnosis;
+the add-on tab; the concordance check against the genomic findings.
+
+## Closing run (part H)
+
+Limit: regression only. The run shows what the pipeline calls and what
+changed against the Part B run; which calls are true is the laboratory's to
+judge.
+
+### The run
+
+`/goast/leukemia_awgs_runs/2026-12_tool_outputs`, the three December samples,
+resumed on the work directory of the phase 1 rerun. Guards of the run: it
+stops if an alignment or a read merge is submitted instead of taken from the
+cache, or if /goast falls below 200 GB free. Because a background task of
+this session may last two hours, the run was made in three resumed slices:
+
+| slice | pipeline | what ran | result |
+|---|---|---|---|
+| 1 | 5024960 | everything but the report bundle and the methylation add-on | exit 0, 39 min, 93 tasks run, 24 from the cache (alignments, read merges, Sniffles, cuteSV, Severus, SAVANA, nanomonsv) |
+| 2 | 5024960 | `--sparsh_multiome` added | exit 0, 78 min, the three add-on tasks |
+| 3 | 04b7e53 | after the OncoVI fix | exit 0, 2 min: OncoVI, the outside services, the labels and the germline table for the three samples; 107 tasks from the cache |
+
+Not run: the report bundle and the dashboard (`--skip_report`). Nothing in
+this phase changes them, and in the Part B run the bundle took 84 minutes
+and about 215 GB. One command builds them from this run if wanted.
+
+New disk: 148 GB in the work directory, of which 143 GB are temporary files
+ClairS-TO leaves in its own output folder (61, 51 and 32 GB for the three
+samples). Open: remove them at the end of that step.
+
+### Defect found by the run, and fixed (commit 04b7e53)
+
+In the pipeline the OncoVI step scored no row: every selected row read "not
+scored: OncoVI could not score this row (FileNotFoundError ...)", the step
+ended with exit 0 and the run went on. The process passes a relative working
+folder, and the script gave OncoVI a relative path while starting it from
+another folder. The scratch runs had always used an absolute folder. Fixed in
+`score_oncovi.py` 0.3.1, with a test that fails on the old version, and with
+a gate: the step now fails when the tool stops with an error on every
+selected row. After the fix the PASS tables of the run equal the scratch
+tables cell for cell in all three samples.
+
+### Against the Part B run (`bin/compare.sh`), per sample
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| structural variant table rows | 5746, gained 0, lost 0 | 4244, gained 0, lost 0 | 4983, gained 0, lost 0 |
+| reportable rows | 153, gained 0, lost 0 | 53, gained 0, lost 0 | 69, gained 0, lost 0 |
+| default-view rows | 5, gained 0, lost 0 | 1, gained 0, lost 0 | 2, gained 0, lost 0 |
+| breakend pages | 24 (24) | 14 (14) | 8 (8) |
+| Clair3 call file and phased file | identical | identical | identical |
+| old Clair3-only tables (clinical / filtered) | 14 / 16 rows, gained 2, lost 0 | 16 / 68, gained 5, lost 0 | 22 / 22, gained 9, lost 0 |
+| ichorCNA | tumour fraction 0, ploidy 2, segments as in Part B; values differ below 1e-9 | the same | the same |
+
+- The structural variant tables differ from Part B only by the columns added
+  in part F: `start_a`, `end_a`, `start_b`, `end_b`, `sv_len`, `orientation`,
+  `igv_page_a`, `igv_page_b`.
+- The rows gained in the old Clair3-only tables are the ones announced in the
+  plan of this phase for the panel-label commit (a comma-joined panel label
+  hid its genes from that filter): 2, 5 and 9 calls, among them NRAS
+  p.Gln61His in the acute myeloid sample and FLT3 p.Asp835Glu in the mixed
+  phenotype sample. No call is lost.
+- ClairS-TO files are published now; Part B published none.
+- The Clair3 files are identical to Part B, so the pharmacogenomics wiring
+  left the main run of the caller as it was.
+
+### Known results, by lesion
+
+- **Acute myeloid, MECOM rearrangement (FISH 50%):** reported and named,
+  inv(3)(q21.3q26.2)/t(3;3), tier defining, the only row at the default
+  view; Sniffles, Severus and SAVANA, 43 reads, 43 molecules, confirmed by
+  nanomonsv. **Monosomy 7 (FISH 95%):** the ichorCNA segment table calls the
+  whole of chromosome 7 as a one-copy loss (log ratio -0.85), as in Part B,
+  while its tumour fraction still reads 0 for the reason given in the copy
+  number section; no karyotype is written (part D, parked). The loss is also
+  visible in the pharmacogenomic entries of chromosome 7 (above). **NRAS
+  p.Gln61His (43.9%):** PASS, three callers, 18 of 46 reads.
+- **Mixed phenotype, BCL11B rearrangement expected:** t(6;14)(q25;q32), tier
+  "defining?", two rows of one event at the default view; four callers, 16
+  reads, 26 molecules, confirmed by nanomonsv. **Eleven FISH negatives:** no
+  row at the default view, as in Part B. FLT3 p.Asp835Glu: PASS, three
+  callers, 14 of 41 reads.
+- **B-lymphoblastic, IKZF1 deletion:** called (50.7 kb, four callers, 22
+  reads, 25 molecules, nanomonsv). **ZNF384 rearrangement expected:** the
+  table holds t(1;9)(p35.1;p24.3), ZNF362 with SMARCA2, tier emerging, as in
+  Part B; no ZNF384 junction at the default view. For the laboratory to
+  judge.
+
+### New outputs of this phase in the run (first real run of each step)
+
+| step | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| all-rows table, rows | 287,248 | 290,436 | 287,156 |
+| Filter: off panel / common / non-exonic / PASS | 0 / 268,191 / 18,886 / 171 | 0 / 269,578 / 20,576 / 282 | 0 / 266,030 / 20,948 / 178 |
+| PASS rows in genes of the panel list | 32 | 119 | 48 |
+| OncoVI on the PASS rows | 171 scored | 282 scored | 178 scored |
+| outside services | answered from the cache | answered from the cache | answered from the cache |
+| germline candidates | 6 | 6 | 7 |
+| pharmacogenomics | 48 rows, as in part E | 48 rows | 48 rows |
+| methylation add-on | assessed, tool check passed | assessed, tool check passed | assessed, tool check passed |
+
+Every table equals its scratch result (PASS rows cell for cell, germline
+rows, the pharmacogenomics table byte for byte). No empty cell in any
+all-rows table. No answer of an outside service needed the network.
+
+### Output files against the inputs of the myeloma report (table 4.1 of the plan)
+
+| report input | state after this phase |
+|---|---|
+| on-target QC tables and plots | present, unchanged |
+| pipeline checks file | absent (reporting phase) |
+| rearrangement tables | present; start and end per breakend, size, orientation and breakend page names added |
+| clinical and filtered variant tables with per-caller support | new tables `<id>.small_variants.pass.tsv` and `<id>.small_variants.all.tsv.gz` carry each caller's verdict, reads, depth and fraction; their names and columns are not the ones the myeloma builder looks for, and the old Clair3-only tables still feed the report |
+| ichorCNA karyotype, plots, allelic state | absent (part D parked) |
+| fingerprint, cohort screen | absent (reporting phase) |
+| germline candidates, pharmacogenomics, methylation add-on | present as tables; no tab yet |
+
+## Open at the end of the phase
+
+For the laboratory to decide:
+1. Clair3 gVCF: the separate reference-call run as built, or the option on
+   the main run with the PL field accepted.
+2. Off-panel label: a row outside the panel intervals (0 rows today), or a
+   row in a gene outside the panel's list (the `on_panel` column).
+3. G6PD on a single X chromosome: the gate and the way a hemizygous genotype
+   is written.
+4. `germline_disclosure` default true: not yet confirmed.
+5. Review marks still open from Part B: I02, F02, F03, F04, C12.
+
+Not done, by decision or by lack of access:
+- Part D (ichorCNA tumour fraction 0, karyotype, allelic state): parked.
+- Samples of known pharmacogenomic genotype; PharmCAT 3.5.1; callers for
+  CYP2D6, HLA and the repeat alleles.
+- SPARSH classifier (`--sparsh`); an environment for the multiome tool built
+  from the pinned commit; the applicability-domain comparison. The first two
+  need internet access or a clone on the server.
+- VariantValidator still runs against the public service; the local
+  container is the laboratory's to restart, and the endpoint is a parameter.
+- ClairS-TO temporary files (143 GB per three samples) are left in the work
+  directory.
+- The report: the new tables are not shown anywhere, the old Clair3-only
+  path still feeds it, and M2 is held for the reporting phase.
