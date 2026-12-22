@@ -8,6 +8,8 @@ four columns added to every row; no row is removed.
 
   oncovi_points, oncovi_classification, oncovi_criteria
   oncovi_status   "scored", or "not scored: <reason>"
+On a row that was not scored the three value columns read "not scored"; no
+cell is left empty.
 
 Rows outside the selection read "not scored: not in the selection (...)".
 The selected rows are scored in chunks, several at a time. OncoVI stops on
@@ -33,8 +35,9 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 OUT_COLS = ["oncovi_points", "oncovi_classification", "oncovi_criteria", "oncovi_status"]
+NOT_SCORED = "not scored"
 
 
 def key_of(row):
@@ -96,7 +99,7 @@ class Scorer:
             if len(rows) == 1:
                 lines = [ln.strip() for ln in (p.stderr or p.stdout).splitlines() if ln.strip()]
                 why = lines[-1][:160].replace("\t", " ") if lines else f"exit {p.returncode}"
-                return {key_of(rows[0]): ("", "", "",
+                return {key_of(rows[0]): (NOT_SCORED, NOT_SCORED, NOT_SCORED,
                                           f"not scored: OncoVI could not score this row ({why})")}
             half = len(rows) // 2
             out = self.run(rows[:half])
@@ -109,7 +112,8 @@ class Scorer:
         out = {}
         for r in rows:
             out[key_of(r)] = scored.get(identifier(r, self.columns)) or \
-                ("", "", "", "not scored: OncoVI returned no result for this row")
+                (NOT_SCORED, NOT_SCORED, NOT_SCORED,
+                 "not scored: OncoVI returned no result for this row")
         return out
 
 
@@ -182,9 +186,9 @@ def main(argv=None) -> int:
         w.writeheader()
         for r in reader:
             if r["in_selection"] == "yes":
-                v = results.get(key_of(r)) or ("", "", "", "not scored: no result")
+                v = results.get(key_of(r)) or (NOT_SCORED,) * 3 + ("not scored: no result",)
             else:
-                v = ("", "", "", f"not scored: not in the selection ({r['selection_reason']})")
+                v = (NOT_SCORED,) * 3 + (f"not scored: not in the selection ({r['selection_reason']})",)
             r.update(dict(zip(OUT_COLS, v)))
             w.writerow(r)
     sys.stderr.write(f"score_oncovi: {len(selected)} selected rows, {n_scored} scored, "

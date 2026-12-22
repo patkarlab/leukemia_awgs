@@ -6,7 +6,8 @@
 #   (its consequence is listed under select_consequence, or the column named
 #    under select_present has a value)
 #   and (its highest population frequency is not above max_frequency, or a
-#    column named under always holds one of the listed terms).
+#    column named under always holds one of the listed terms, or a column
+#    named under always_present has any value).
 # Terms of a classification are compared whole, after splitting at / | and ,
 #
 # rule	column	value
@@ -36,3 +37,6 @@ max_frequency	max_population_frequency	0.01
 always	clinvar_CLNSIG	Pathogenic
 always	clinvar_CLNSIG	Likely_pathogenic
 always	clinvar_CLNSIG	Conflicting_classifications_of_pathogenicity
+always	clinvar_ONC	Oncogenic
+always	clinvar_ONC	Likely_oncogenic
+always_present	clinvar_SCI	

@@ -221,6 +221,19 @@ with tempfile.TemporaryDirectory() as d:
           and o["pg_COVERED"] == "no" and o["max_population_frequency"] == "", o["population_status"])
     check("a reason on every row", all(x["selection_reason"] for x in t.values()))
 
+    # a column named under always_present keeps a common variant whatever its value
+    (tmp / "sel3.tsv").write_text((tmp / "sel.tsv").read_text() + "always_present\tcl_REV\t\n")
+    subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v.vcf"), "--sources-table",
+                    str(tmp / "sources.tsv"), "--selection-table", str(tmp / "sel3.tsv"),
+                    "--sample", "S", "--out", str(tmp / "t3.tsv")], check=True, capture_output=True)
+    body3 = [l.split("\t") for l in (tmp / "t3.tsv").read_text().splitlines() if not l.startswith("#")]
+    t3 = {(int(x[2]), x[3], x[4]): dict(zip(body3[0], x)) for x in body3[1:]}
+    check("always_present keeps a common variant", t3[(500, "C", "G")]["in_selection"] == "yes" and
+          t3[(500, "C", "G")]["selection_reason"] == "selected whatever the frequency: entry in cl_REV",
+          t3[(500, "C", "G")]["selection_reason"])
+    check("always_present changes nothing else", all(
+        t3[k]["in_selection"] == t[k]["in_selection"] for k in t if k != (500, "C", "G")))
+
     # an "always" term keeps a common variant in the selection
     recs_c2 = recs_c + [(100, "80", "A", "G", ".", "SIG=Pathogenic;REV=one_star")]
     (tmp / "c2").mkdir()

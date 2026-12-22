@@ -126,7 +126,12 @@ with tempfile.TemporaryDirectory() as d:
     check("values of the tool carried", out[0]["oncovi_points"] == "2" and out[1]["oncovi_points"] == "1" and
           out[0]["oncovi_classification"] == "VUS" and out[0]["oncovi_criteria"] == "OP4", out[0])
     check("row the tool stops on", out[7]["oncovi_status"].startswith("not scored: OncoVI could not score this row (")
-          and "STOP" in out[7]["oncovi_status"] and out[7]["oncovi_classification"] == "", out[7]["oncovi_status"])
+          and "STOP" in out[7]["oncovi_status"] and out[7]["oncovi_classification"] == "not scored", out[7]["oncovi_status"])
+    check("no empty cell in the tool's columns", all(
+        r[c] != "" for r in out for c in ("oncovi_points", "oncovi_classification", "oncovi_criteria", "oncovi_status")))
+    check("unscored rows say so in every value cell", all(
+        r["oncovi_points"] == r["oncovi_classification"] == r["oncovi_criteria"] == "not scored"
+        for r in out if r["oncovi_status"] != "scored"))
     check("its neighbours are scored", all(out[i]["oncovi_status"] == "scored" for i in (0, 1, 2, 4, 5, 6, 8, 9)))
     check("row the tool leaves out", out[19]["oncovi_status"] == "not scored: OncoVI returned no result for this row")
     check("outside the selection, with the reason",

@@ -40,7 +40,7 @@ import sys
 from collections import OrderedDict
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 VEP_FIELDS = ["SYMBOL", "Gene", "Feature", "BIOTYPE", "Consequence", "IMPACT", "EXON", "INTRON",
               "HGVSc", "HGVSp", "HGVSg", "Protein_position", "Amino_acids", "MANE_SELECT",
@@ -63,7 +63,7 @@ def read_tsv(path, need):
 
 
 def load_selection(path):
-    sel = {"consequence": set(), "present": [], "max": None, "always": []}
+    sel = {"consequence": set(), "present": [], "max": None, "always": [], "always_present": []}
     for r in read_tsv(path, ("rule", "column", "value")):
         rule, col, val = r["rule"].strip(), r["column"].strip(), r["value"].strip()
         if rule == "select_consequence":
@@ -75,6 +75,8 @@ def load_selection(path):
             sel["max"] = (col, float(val))
         elif rule == "always":
             sel["always"].append((col, val))
+        elif rule == "always_present":
+            sel["always_present"].append(col)
         else:
             raise TableError(f"{path}: unknown rule '{rule}'")
     if sel["max"] is None or not sel["consequence"]:
@@ -141,6 +143,9 @@ def select(row, sel):
         for acol, term in sel["always"]:
             if term in SPLIT_TERMS.split(row.get(acol, "")):
                 return "yes", f"selected whatever the frequency: {acol} {term}"
+        for acol in sel["always_present"]:
+            if row.get(acol, "") not in ("", "."):
+                return "yes", f"selected whatever the frequency: entry in {acol}"
         return "no", f"not selected: {col} {freq:.4g} above {limit:g}"
     why = "consequence" if by_consequence else f"entry in {by_presence[0]}"
     return "yes", f"selected: {why}"
