@@ -1,7 +1,11 @@
 # Handoff: tool outputs on aWGS_AL_v2
 
-Branch `overhaul/v0.2`, tip 04b7e53 before this note's last commit. Nothing
-pushed, no history rewritten. The note was written as the phase went, part by
+Branch `overhaul/v0.2`, tip 82e17c9 before this note's last commit. Nothing
+pushed, no history rewritten. The decisions that followed the closing run
+(reference-call run, off-panel label, sex-aware gate, ClairS-TO temporary
+files, what the methylation add-on returned, backup) are in the section
+"Decisions after the closing run" near the end; where it differs from an
+earlier section, it is the later one that holds. The note was written as the phase went, part by
 part; the closing run and the list of what is open are at the end. Order of
 work: A, F, B, C, E, G, H. Part D (copy number) is parked.
 
@@ -307,6 +311,10 @@ inside a panel interval but in a gene that is not in the panel's gene list
 
 ## Off-panel label (decision 1 of 22 Dec 2026, commit 5992c17)
 
+**Withdrawn by the later decision of 22 Dec 2026 (commit fdfcad2): Filter
+values are PASS, common and non-exonic; `on_panel` stays a column.** The text
+below records what was built first.
+
 Filter has four values, tried in this order: off panel, common, non-exonic,
 PASS. "off panel" is a row outside the panel intervals padded as the gnomAD
 extract is (the padding is a value of `assets/small_variant_filters.tsv`).
@@ -441,6 +449,9 @@ Output under `hg38/calls/pharmacogenomics/<sample>/`:
    and 28.5 in two of the three samples). Open: whether the gate for a
    hemizygous gene should differ, and how a hemizygous genotype is written
    (the engine's own note: it reads a hemizygous call as homozygous).
+   **Decided later on 22 Dec 2026 and built (commit 82e17c9): see "Sex-aware
+   gate" in the section "Decisions after the closing run". The G6PD row of
+   the results table below is superseded by the table there.**
 5. **Phase sets.** Checked on constructed input: the engine honours the
    caller's phase sets. Two heterozygous TPMT variants in trans in one phase
    set give *3B/*3C; in two phase sets, or unphased, the engine returns
@@ -520,8 +531,10 @@ loss, and the test is that it does.
 - Samples of known genotype, from the laboratory; until then every row is
   "pending validation".
 - PharmCAT 3.5.1.
-- G6PD in males (finding 4); the single no call in the B-lymphoblastic
-  sample (a reference block Clair3 left ungenotyped at depth 69).
+- G6PD: the gate and the wording are decided and built (sex-aware gate,
+  below). Still open: the single-base reference blocks Clair3 leaves
+  ungenotyped on the X chromosome of a male sample, and the provisional
+  thresholds for sex from depth.
 - SLCO1B1 in the B-lymphoblastic sample: a haplotype the engine's table
   does not name.
 - A sample enriched with the rev 5.1 BED: the entries added at rev 5.2 fail
@@ -685,16 +698,247 @@ all-rows table. No answer of an outside service needed the network.
 | fingerprint, cohort screen | absent (reporting phase) |
 | germline candidates, pharmacogenomics, methylation add-on | present as tables; no tab yet |
 
+## Decisions after the closing run (second message of 22 Dec 2026), as applied
+
+Commits ecc8523 (ClairS-TO temporary files), fdfcad2 (off-panel label
+withdrawn) and 82e17c9 (sex-aware gate). Each passed the gates (0 open,
+ceiling 6), every test file (31 now), lint, the stub run (129 tasks) and the
+stored replays (identical). The changed steps then ran once for real: slice
+s4 of the closing run, same run folder, pipeline copy brought to 82e17c9 by
+replacing the changed files only. Exit 0, 25 minutes, 29 tasks submitted, 91
+from the cache (alignments and structural-variant callers among them).
+
+### 1. Reference calls: the separate run stays
+
+The main Clair3 run is untouched. The reference calls for pharmacogenomics
+come from the short second run over the engine's positions, as built.
+Nothing changed.
+
+### 2. Filter value "off panel" withdrawn
+
+Filter values are PASS, common, non-exonic. `on_panel` (with `panel_label`)
+stays a column. The row `off_panel_padding` is gone from
+`assets/small_variant_filters.tsv`; a table that still carries it is refused
+as an unknown rule, and a table whose Filter reads "off panel" is refused by
+the labelling step. The line above the header of the all-rows table states
+the order: common, then non-exonic, else PASS.
+
+In the run, against the tables of the closing run before the change:
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| all rows | 287,248 | 290,436 | 287,156 |
+| common | 268,191 | 269,578 | 266,030 |
+| non-exonic | 18,886 | 20,576 | 20,948 |
+| PASS | 171 | 282 | 178 |
+| rows of the all-rows, PASS, scored and services tables | identical | identical | identical |
+| germline candidates table | identical | identical | identical |
+
+No row carried the withdrawn value, so nothing but the counts table (one
+line fewer) and the notes above the headers changed.
+
+### 3. Sex-aware gate for the entries on the X chromosome
+
+**The rule, as built.** An entry of the panel's pharmacogenomic table that
+lies on the X chromosome outside the pseudo-autosomal regions is present once
+in a sample with one X. For such an entry:
+- the gate of the gene interval and of every allele-defining position is
+  `single_x_min_depth` of `assets/pgx_rules.tsv` (13) in place of the gates
+  of its class (25 for the prescriptive class);
+- the genotype is written as one allele: the engine's call file carries
+  haploid genotypes, and the table reads "<allele> (hemizygous)";
+- a heterozygous genotype of the caller at one of its positions is a no call,
+  with that reason and the allele fraction.
+No gene is named: which entries are concerned follows from their interval.
+G6PD is the only such entry of this panel. An entry in a sample with two X,
+or in a sample whose sex is not determined, keeps the gates of its class and
+two alleles.
+
+**Sex.** Optional column `sex` in the sample sheet (male or female, M or F;
+any other value stops the run at launch). It is no part of `meta`, so adding
+it invalidates no cached task. Where the sheet gives none, `bin/sample_sex.py`
+reads sex from depth on the T2T alignment: mapped reads per base of X and of
+Y, each against the autosomes. Male at a Y figure of 0.15 or more; female at
+a Y figure of 0.08 or less with an X figure of 0.75 or more; anything else
+"not determined", and the X chromosome is then read as present twice (the
+stricter gates). Chromosome names, thresholds and the two-copy regions are in
+`assets/sample_sex_rules.tsv`. The source is written on every row of the
+pharmacogenomics table (columns `sex`, `sex_source`, `copies`), in its notes,
+and in `<id>.sample_sex.tsv`, which also keeps the reading from depth beside a
+sex given in the sheet and says when the two disagree.
+
+**Limits.**
+- The thresholds are provisional: three male samples of this assay (Y 0.36 to
+  0.40) and one female T2T alignment found on the server (Y 0.02, X 0.87). No
+  sample of recorded sex was supplied.
+- Depth reads the tumour. A male sample whose cells lost the Y chromosome and
+  a female sample whose cells lost one X both read "not determined"; the sex
+  then belongs in the sample sheet. A female sample is never read as one X
+  from depth alone.
+- PharmCAT 3.4.0 was tried on constructed input before the change: haploid
+  genotypes give one allele and its phenotype; haploid and diploid genotypes
+  mixed within the gene give no result. Hence one allele at every position.
+
+**The three samples under this rule** (run = scratch run of the committed
+scripts, byte for byte; no sex in the sheet, so all three are from depth):
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| sex, source | male, depth | male, depth | male, depth |
+| Y / X to autosome | 0.398 / 0.705 | 0.361 / 0.538 | 0.389 / 0.527 |
+| G6PD gene depth (gate 13) | 71.4 | 17.7 | 28.5 |
+| positions: reference / variant / no call (of 171) | 170 / 0 / 1 | 136 / 0 / 35 | 171 / 0 / 0 |
+| lowest depth of a called position | 54 | 13 | 22 |
+| G6PD | not assessed: 1 position without a call | not assessed: 35 positions without a call | B (reference) (hemizygous), phenotype Normal |
+
+- B-lymphoblastic: the one position (chrX:154533004, depth 69) lies in a
+  single-base reference block that Clair3 left ungenotyped (see the finding
+  below).
+- Acute myeloid: 34 positions have a depth of 11 or 12, below 13; one more
+  lies in an ungenotyped block at depth 18. The gene's mean depth (17.7)
+  passes the gate; one stretch of the gene does not.
+- Every other row of the three tables is unchanged apart from the three new
+  columns.
+
+**Correction.** An earlier report said that G6PD sits on a single X in these
+samples and that its depth is therefore half the autosomal one. All three
+samples are male by Y reads, but that holds for two of them only. In the
+B-lymphoblastic sample the X figure is 0.705 and the methylation add-on's
+copy number reads 44% of the X chromosome at two copies: a gain over part of
+X in the tumour. Its G6PD depth (71.4) is close to that of the autosomal
+entries, which fits the gene lying in the gained part. The germline still has
+one X, and a duplicated X carries the same alleles, so the hemizygous reading
+stands; the sample shows why sex is read from the Y figure and not from the
+depth of X.
+
+**Finding: reference blocks left ungenotyped on a single X.** At a few
+single bases of a GC-rich stretch of the gene (chrX:154533002 to 154533014)
+the reference-call run writes a block with no genotype and quality 0, its
+likelihoods favouring a heterozygous site (for instance 32 / 0 / 1622 for
+reference / heterozygous / alternative at depth 69). The caller's model has
+two copies; on one X a heterozygous site cannot be germline, and between the
+two genotypes one X allows the reference is far more likely. It happens in
+all three samples at neighbouring bases; where the base is an engine position
+the gene reads "not assessed" (B-lymphoblastic, acute myeloid). Not changed:
+turning such a block into a reference call is a rule, and a missing or
+ungenotyped position is never read as reference without a decision. For the
+laboratory: for an entry present once, read such a block as reference when
+its likelihood for the reference genotype beats the one for the alternative
+genotype by a margin kept in the rules table, or leave it a no call.
+
+### 4. `germline_disclosure`
+
+Default left as it is (true), until the laboratory decides.
+
+### 5. ClairS-TO temporary files
+
+The tool keeps its working files in `tmp_<sample>` inside its output folder.
+The step now removes every such folder when it ends, whether the tool
+finished or failed, and writes the size of the output folder to the task log.
+The tool is called exactly as before; the SNV and indel records of the run
+after the fix are identical to those before it in all three samples.
+
+Disk written to the work directory, measured by task folder:
+
+| | closing run before the fix | after the fix |
+|---|---|---|
+| ClairS-TO, B-lymphoblastic | 61.1 GB | 9.4 MB |
+| ClairS-TO, acute myeloid | 31.8 GB | 9.0 MB |
+| ClairS-TO, mixed phenotype | 50.6 GB | 9.2 MB |
+| ClairS-TO, three samples | 143.5 GB | 28 MB |
+| every task of the run from the cached alignments (110 tasks) | 150.1 GB | 6.6 GB |
+| slice s4 alone (29 tasks: the changed steps and what follows them) | | 2.8 GB |
+
+After the fix the largest steps are the outside-services step (1.3 GB for the
+three samples), the annotation step (0.65 GB), the OncoVI step (0.62 GB),
+the IGV pages (0.70 GB) and the phased Clair3 run (0.58 GB). The peak during
+the run is unchanged: while the three ClairS-TO tasks run side by side their
+temporary files take about 143 GB (free space on /goast went from 592 to
+450 GB and back to 591).
+
+Leftovers: the three temporary folders that the closing run had left were
+removed (144 GB freed; the call files and logs beside them are kept). Nine
+more, from the three earlier runs of this branch on the same work directory
+(21 Dec 17:22 to 18:10, 21 Dec 22:02 to 22:08, 22 Dec 07:24 to 07:29), hold
+435 GB and are untouched: removing them is the laboratory's word to give.
+
+Not changed, noted: the ClairS-TO image is referenced by a moving tag
+(`hkubal/clairs-to:latest`); the image on the server is
+`sha256:4587ee63...` of 11 May 2026.
+
+### 6. What the methylation add-on returned
+
+From `addons/sparsh_multiome/<sample>/<sample>.sparsh_multiome/` of the
+closing run (`<sample>.summary.json`, `.class_call.tsv`,
+`.ichorcna_ploidy.json`), tool at its pinned tag v0.5.9. Research use only: none of it
+feeds the classification, and none of it was compared with a gold standard
+here. The tool's lineage gate reads "not assigned" in all three, because the
+SPARSH classifier is not wired and hands it no prediction; the readings that
+depend on that gate are "not applicable".
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| methylation check | passed, 99.4% of the model's CpGs | passed, 98.3% | passed, 99.7% |
+| class | BALL-ZNF384-r | none at class level; family AML | ALAL-BCL11B |
+| probability | 0.998 (class) | 0.969 (family); best class candidates AML-CEBPA 0.40, AML-HOXdys 0.35, AML-KMT2A-r 0.17 | 0.999 (class) |
+| lineage probability | B-ALL 0.9996 | AML 0.969, T-ALL 0.023 | mixed or ambiguous lineage 0.99998 |
+| the tool's own verdict | primary call, one modality | unplaced: low confidence at class level | primary call, one modality |
+| runner-up | BALL-BCR_ABL1_PAX5alt 0.0013 | AML-HOXdys | ALAL-MLLT10-r 0.0012 |
+| copy number summary | 46 chromosomes, 1 abnormality: del(4q) | 45 chromosomes, 1 abnormality: -7 | 46 chromosomes, no large abnormality |
+| focal changes listed | deletions at 8p23 (2 Mb), 14q31 (3 Mb), 15q11 (3 Mb), 19q13 (1 Mb) | deletions at 8p23 (2 Mb), 15q11 (3 Mb) | deletions at 8p23 (2 Mb), 14q31 (3 Mb) |
+| ploidy, tumour fraction | 1.98, 0.83 | 1.94, 0.90 | 2.00, 0.77 |
+| allele balance | balanced on two-copy chromosomes; one parent on 4q | balanced on two-copy chromosomes; one parent on chromosome 7 | balanced on two-copy chromosomes |
+| its junction scan (catalogue pairs) | none | GATA2::MECOM, 3q21.3 to 3q26.2, 20 reads, "requires confirmation" | none |
+| sex (Y reads) | male | male | male |
+
+Against the known results, by lesion, as facts only:
+- Acute myeloid: the add-on's copy number calls the loss of chromosome 7 (the
+  pipeline's own ichorCNA reports tumour fraction 0; part D is parked) and
+  reads MECOM at 3q26 as two copies with no gain; its junction scan sees the
+  inv(3) junction between GATA2 and MECOM. Its class list has no class for
+  that lesion, and the sample stays at family level.
+- B-lymphoblastic: the class is the ZNF384-rearranged one; its junction scan
+  finds no junction of its catalogue pairs. It lists no IKZF1 deletion (its
+  copy number works on 2,546 bins for the genome, each about 1 Mb; the
+  pipeline's structural table has the 50.7 kb deletion).
+  Its copy number also has 44% of the X chromosome at two copies, which is
+  not in its list of abnormalities.
+- Mixed phenotype: the class is the BCL11B one; no loss of 5 or 5q, 7 or 7q,
+  no gain of 8, in line with the FISH negatives. The fit with the lowest
+  penalty was a near-tetraploid one (3.99n, tumour fraction 0.97); the tool
+  set it aside for the near-diploid one and says that a doubled genome cannot
+  be excluded on copy number alone.
+- The focal deletions at 8p23 and 15q11 are listed in all three samples and
+  the one at 14q31 in two. The same focal changes in unrelated samples point
+  to the assay or the reference rather than to three tumours; not looked into
+  (copy number is parked).
+
+### 7. Backup
+
+A git bundle of `overhaul/v0.2` on the system disk (`/home`, a different
+physical disk from `/goast`), in `/home/hemat/backups/leukemia_awgs/`, each
+with a `.sha256` file beside it: one of tip 298056e, written before these
+changes, and one of the tip that holds this note (its name carries the short
+commit). Each was verified (`git bundle verify`, checksum) and the first was
+restored once as a test (same tip, 153 commits, 356 files). Nothing was
+pushed. The bundles hold the branch only: the untracked `docs/OVERHAUL_BRIEF.md`
+and `docs/design/` are not in them, and `/home` has about 23 GB free.
+
 ## Open at the end of the phase
 
+Decided on 22 Dec 2026 after the closing run, and applied (section above):
+the separate reference-call run stays; the Filter value "off panel" is
+withdrawn; the sex-aware gate for entries on the X chromosome.
+
 For the laboratory to decide:
-1. Clair3 gVCF: the separate reference-call run as built, or the option on
-   the main run with the PL field accepted.
-2. Off-panel label: a row outside the panel intervals (0 rows today), or a
-   row in a gene outside the panel's list (the `on_panel` column).
-3. G6PD on a single X chromosome: the gate and the way a hemizygous genotype
-   is written.
-4. `germline_disclosure` default true: not yet confirmed.
+1. `germline_disclosure` default true: left as it is until decided.
+2. Reference blocks that Clair3 leaves ungenotyped on a single X: a no call
+   as now, or read as reference by a margin of likelihoods kept in the rules
+   table.
+3. The thresholds for sex from depth: provisional until samples of recorded
+   sex are run; the sample sheet column overrides them today.
+4. The 435 GB of ClairS-TO temporary files left by the three earlier runs in
+   the shared work directory: remove or keep.
 5. Review marks still open from Part B: I02, F02, F03, F04, C12.
 
 Not done, by decision or by lack of access:
@@ -706,7 +950,7 @@ Not done, by decision or by lack of access:
   need internet access or a clone on the server.
 - VariantValidator still runs against the public service; the local
   container is the laboratory's to restart, and the endpoint is a parameter.
-- ClairS-TO temporary files (143 GB per three samples) are left in the work
-  directory.
+- The ClairS-TO image is referenced by a moving tag, not by a digest.
+- The report bundle was not built in the closing run (as before).
 - The report: the new tables are not shown anywhere, the old Clair3-only
   path still feeds it, and M2 is held for the reporting phase.
