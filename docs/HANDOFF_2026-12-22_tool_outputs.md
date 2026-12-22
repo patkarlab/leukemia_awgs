@@ -859,8 +859,11 @@ temporary files take about 143 GB (free space on /goast went from 592 to
 Leftovers: the three temporary folders that the closing run had left were
 removed (144 GB freed; the call files and logs beside them are kept). Nine
 more, from the three earlier runs of this branch on the same work directory
-(21 Dec 17:22 to 18:10, 21 Dec 22:02 to 22:08, 22 Dec 07:24 to 07:29), hold
-435 GB and are untouched: removing them is the laboratory's word to give.
+(21 Dec 17:22 to 18:10, 21 Dec 22:02 to 22:08, 22 Dec 07:24 to 07:29), held
+435 GB. They were removed later on 22 Dec 2026 on the laboratory's word, the
+nine listed folders and nothing else: free space on /goast went from 589 to
+1020 GB, and the call files and task logs beside each of them are kept. No
+ClairS-TO temporary folder is left in that work directory.
 
 Not changed, noted: the ClairS-TO image is referenced by a moving tag
 (`hkubal/clairs-to:latest`); the image on the server is
@@ -918,8 +921,8 @@ Against the known results, by lesion, as facts only:
 A git bundle of `overhaul/v0.2` on the system disk (`/home`, a different
 physical disk from `/goast`), in `/home/hemat/backups/leukemia_awgs/`, each
 with a `.sha256` file beside it: one of tip 298056e, written before these
-changes, and one of the tip that holds this note (its name carries the short
-commit). Each was verified (`git bundle verify`, checksum) and the first was
+changes, and one of each later tip up to the one that holds this note (each
+name carries its short commit). Each was verified (`git bundle verify`, checksum) and the first was
 restored once as a test (same tip, 153 commits, 356 files). Nothing was
 pushed. The bundles hold the branch only: the untracked `docs/OVERHAUL_BRIEF.md`
 and `docs/design/` are not in them, and `/home` has about 23 GB free.
@@ -937,9 +940,7 @@ For the laboratory to decide:
    table.
 3. The thresholds for sex from depth: provisional until samples of recorded
    sex are run; the sample sheet column overrides them today.
-4. The 435 GB of ClairS-TO temporary files left by the three earlier runs in
-   the shared work directory: remove or keep.
-5. Review marks still open from Part B: I02, F02, F03, F04, C12.
+4. Review marks still open from Part B: I02, F02, F03, F04, C12.
 
 Not done, by decision or by lack of access:
 - Part D (ichorCNA tumour fraction 0, karyotype, allelic state): parked.
