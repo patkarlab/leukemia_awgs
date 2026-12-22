@@ -21,6 +21,7 @@ include { FOCAL_TANDEM_DUP    } from '../../modules/local/focal_tandem_dup.nf'
 include { DEEPSOMATIC         } from '../../modules/local/deepsomatic.nf'
 include { UNION_SMALL_VARIANTS } from '../../modules/local/union_small_variants.nf'
 include { ANNOTATE_SMALL_VARIANTS } from '../../modules/local/annotate_small_variants.nf'
+include { SCORE_ONCOVI        } from '../../modules/local/score_oncovi.nf'
 include { panelPath           } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 
@@ -117,6 +118,14 @@ workflow HG38_TRACK {
                 file(params.small_variant_selection, checkIfExists: true)
             )
             ch_small_variants = ANNOTATE_SMALL_VARIANTS.out.table
+
+            // Oncogenicity scoring of the selected rows; the others read
+            // "not scored" with the reason.
+            if (!params.skip_oncovi) {
+                SCORE_ONCOVI(ch_small_variants,
+                             file(params.oncovi_input_columns, checkIfExists: true))
+                ch_small_variants = SCORE_ONCOVI.out.table
+            }
         }
     }
 
