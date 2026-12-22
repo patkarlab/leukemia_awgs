@@ -5,8 +5,8 @@ label_small_variants.py
 Adds plain facts to every row of the small-variant table and writes two
 tables: all rows (none removed), and the rows whose Filter reads PASS.
 
-The Filter column is not made here. It comes with the table (PASS, common or
-non-exonic, written by bin/small_variant_table.py from the two rules of the
+The Filter column is not made here. It comes with the table (off panel, common,
+non-exonic or PASS, written by bin/small_variant_table.py from the rules of the
 filters table) and is carried unchanged. This step applies no rule, no
 threshold and no evidence gate, and adds no column that interprets a row:
 whether a variant is germline or somatic, pathogenic or benign, is the
@@ -43,7 +43,7 @@ __version__ = "0.4.0"
 EMPTY = "."
 ADDED = ["panel_label", "on_panel", "excluded_locus", "n_callers_pass", "best_alt_reads",
          "best_depth", "best_allele_fraction"]
-FILTER_VALUES = ("PASS", "common", "non-exonic")
+FILTER_VALUES = ("off panel", "common", "non-exonic", "PASS")
 
 
 def read_tsv(path):

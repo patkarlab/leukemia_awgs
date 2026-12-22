@@ -1,12 +1,18 @@
-# The two rules of the small-variant tables (bin/small_variant_table.py),
-# taken from the targeted pipeline (nf-core-tspipe, bin/variant_filter.py).
-# They give every row its Filter label: PASS, common or non-exonic. No row is
+# The rules of the small-variant tables (bin/small_variant_table.py). The
+# frequency and the exonic rule are taken from the targeted pipeline
+# (nf-core-tspipe, bin/variant_filter.py). They give every row its Filter
+# label, tried in this order: off panel, common, non-exonic, PASS. No row is
 # removed: the all-rows table holds every row with its label, the PASS table
 # holds the PASS rows, and the PASS rows are what goes to OncoVI and to the
 # outside services. There is no other rule: no caller, read or depth
 # threshold, no benign label, no germline flag. Whether a variant is germline
 # or somatic, pathogenic or benign, is the reader's to decide.
 #
+# 0. off_panel_padding: a row no base of which lies inside a panel interval
+#    (the hg38 panel BED of the run) padded by this number of bases on each
+#    side reads "off panel". The value is the padding of the gnomAD extract
+#    (its VERSION.tsv: panel intervals padded by 1 kb), so that a row inside
+#    is a row whose population frequency was looked up.
 # 1. common_above: a row whose highest population frequency (gnomAD v4.1
 #    genomes and exomes, every population, South Asian included) is above the
 #    value reads "common". A row with no frequency is never common.
@@ -18,6 +24,7 @@
 #    pipeline.
 # The frequency rule is tried first, as there.
 rule	column	value
+off_panel_padding	panel_bed	1000
 common_above	max_population_frequency	0.01
 exonic	Consequence	missense_variant
 exonic	Consequence	stop_gained

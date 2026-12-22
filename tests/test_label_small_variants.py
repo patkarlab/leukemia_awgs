@@ -8,7 +8,7 @@ tables (made-up genes, callers and coordinates).
 label_small_variants.py
   1. no row removed; the PASS table holds exactly the rows whose Filter
      reads PASS; Filter is carried unchanged and no rule is applied
-  2. a Filter value other than PASS, common, non-exonic is refused, and so
+  2. a Filter value other than off panel, common, non-exonic, PASS is refused, and so
      is a table without the column
   3. panel membership is a column, read from the BED through the shared
      reader, a comma-joined BED label included; aliases resolve
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as d:
         row(50, "One", ("PASS", "9", "30", "0.3"), None, "GENEB", "missense_variant", "PASS", "0.001", "Benign/Likely_benign"),
         row(60, "One", ("LowQual", "9", "30", "0.3"), ("RefCall", "30", "60", "0.5"), "OLDA", "missense_variant", "PASS"),
         row(70, "Two", None, ("PASS", "3", "30", "0.1"), "GENEA", "splice_region_variant&intron_variant", "non-exonic"),
-        row(80, "One", ("PASS", "9", "30", "0.3"), None, "IGQ1", "missense_variant", "PASS"),
+        row(80, "One", ("PASS", "9", "30", "0.3"), None, "IGQ1", "missense_variant", "off panel"),
         row(90, "One", ("PASS", ".", ".", "."), None, "GENEA", "missense_variant", "PASS", ".", "Uncertain_significance"),
         row(100, "Two", None, ("PASS", "1", "30", "0.03"), "GENEA", "missense_variant", "PASS"),
     ]
@@ -106,11 +106,11 @@ with tempfile.TemporaryDirectory() as d:
           a["60"]["n_callers_pass"] == "0" and a["60"]["best_alt_reads"] == "9", a["60"])
     check("no caller verdict, few reads, benign entry, excluded locus: label unchanged",
           a["60"]["Filter"] == "PASS" and a["100"]["Filter"] == "PASS" and a["100"]["best_alt_reads"] == "1" and
-          a["50"]["Filter"] == "PASS" and a["80"]["Filter"] == "PASS" and a["80"]["excluded_locus"] == "yes")
+          a["50"]["Filter"] == "PASS" and a["80"]["Filter"] == "off panel" and a["80"]["excluded_locus"] == "yes")
     check("a cell without a number stays as given", a["90"]["best_alt_reads"] == ".")
     counts = dict(l.split("\t") for l in (tmp / "counts.tsv").read_text().splitlines()[1:])
     check("counts: the three labels and all rows", int(counts.pop("all rows")) == 10 == sum(int(v) for v in counts.values())
-          and counts == {"PASS": "7", "common": "2", "non-exonic": "1"}, counts)
+          and list(counts.items()) == [("off panel", "1"), ("common", "2"), ("non-exonic", "1"), ("PASS", "6")], counts)
     notes = [l for l in (tmp / "all.tsv").read_text().splitlines() if l.startswith("#")]
     body = [l.split("\t") for l in (tmp / "all.tsv").read_text().splitlines() if not l.startswith("#")]
     check("no empty cell in the all-rows table", all(c.strip() for r in body for c in r) and

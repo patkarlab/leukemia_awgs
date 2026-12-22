@@ -181,12 +181,17 @@ with tempfile.TemporaryDirectory() as d:
             fh.write(line + "\n")
     (tmp / "sel.tsv").write_text(
         "rule\tcolumn\tvalue\n"
+        "off_panel_padding\tpanel_bed\t50\n"
         "common_above\tmax_population_frequency\t0.01\n"
         "exonic\tConsequence\tmissense_variant\n"
         "exonic\tConsequence\tframeshift_variant\n"
         "exonic\tConsequence\tstop_gained\n"
         "exonic_unless\tcl_SIG\tPathogenic\n")
-    p = subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v.vcf"), "--sources-table",
+    # panel: one interval whose padded start is the base of the first row, and a second that
+    # the padding joins to it
+    (tmp / "panel.bed").write_text("chrT\t149\t450\nchrT\t500\t850\n")
+    TABLE_ARGS = [sys.executable, str(TABLE), "--panel-bed", str(tmp / "panel.bed")]
+    p = subprocess.run(TABLE_ARGS + ["--in-vcf", str(tmp / "v.vcf"), "--sources-table",
                         str(tmp / "sources.tsv"), "--filters-table", str(tmp / "sel.tsv"),
                         "--sample", "S", "--out", str(tmp / "t.tsv")], capture_output=True, text=True)
     check("table exits 0", p.returncode == 0, p.stderr[-400:])
@@ -219,18 +224,38 @@ with tempfile.TemporaryDirectory() as d:
     check("no kept consequence: non-exonic", t[(400, "TCA", "T")]["Filter"] == "non-exonic" and
           t[(400, "TCA", "T")]["in_selection"] == "no")
     check("a classification that is not listed does not keep the row", t[(700, "T", "C")]["Filter"] == "non-exonic")
-    check("only the three labels", {x["Filter"] for x in t.values()} == {"PASS", "common", "non-exonic"})
+    check("only the four labels", {x["Filter"] for x in t.values()} == {"off panel", "PASS", "common", "non-exonic"})
+    check("the order of the labels is stated above the header",
+          any("tried in this order: off panel" in n and "padded by 50 bases" in n for n in notes), notes[-1])
     check("in_selection is yes exactly on the PASS rows", all(
         (x["in_selection"] == "yes") == (x["Filter"] == "PASS") for x in t.values()))
     o = t[(9000, "C", "A")]
     check("outside the regions: not assessed", o["population_status"] == "not assessed: outside the regions of the PopA v9 extract"
           and o["pg_COVERED"] == "no" and o["max_population_frequency"] == "", o["population_status"])
-    check("a row with no frequency is never common", o["Filter"] == "PASS")
+    check("outside the padded panel intervals: off panel, whatever its consequence", o["Filter"] == "off panel" and
+          o["in_selection"] == "no" and "padded by 50 bases" in o["selection_reason"], o["selection_reason"])
+    check("a row with no frequency is never common", b["max_population_frequency"] == "" and b["Filter"] == "PASS")
+    # without padding the first row lies one base before the interval; a deletion that
+    # reaches into an interval is inside
+    (tmp / "sel0.tsv").write_text((tmp / "sel.tsv").read_text().replace("panel_bed\t50", "panel_bed\t0"))
+    (tmp / "panel0.bed").write_text("chrT\t149\t250\nchrT\t401\t850\n")
+    subprocess.run([sys.executable, str(TABLE), "--panel-bed", str(tmp / "panel0.bed"), "--in-vcf", str(tmp / "v.vcf"),
+                    "--sources-table", str(tmp / "sources.tsv"), "--filters-table", str(tmp / "sel0.tsv"),
+                    "--sample", "S", "--out", str(tmp / "t0.tsv")], check=True, capture_output=True)
+    body0 = [l.split("\t") for l in (tmp / "t0.tsv").read_text().splitlines() if not l.startswith("#")]
+    t0 = {(int(x[2]), x[3], x[4]): dict(zip(body0[0], x)) for x in body0[1:]}
+    check("off panel is tried first: a common row outside reads off panel", t0[(100, "A", "G")]["Filter"] == "off panel")
+    check("a row inside an interval, and a row between two intervals",
+          t0[(200, "C", "T")]["Filter"] != "off panel" and t0[(300, "G", "GA")]["Filter"] == "off panel")
+    check("a deletion whose last base lies in an interval is inside", t0[(400, "TCA", "T")]["Filter"] == "non-exonic",
+          t0[(400, "TCA", "T")]["Filter"])
+    check("rows inside keep their label", all(t0[k]["Filter"] == t[k]["Filter"] for k in t
+                                              if t0[k]["Filter"] != "off panel"))
     check("a reason on every row", all(x["selection_reason"] for x in t.values()))
 
     # a kept consequence joined with another term by &
     (tmp / "sel3.tsv").write_text((tmp / "sel.tsv").read_text() + "exonic\tConsequence\tsplice_region_variant\n")
-    subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v.vcf"), "--sources-table",
+    subprocess.run(TABLE_ARGS + ["--in-vcf", str(tmp / "v.vcf"), "--sources-table",
                     str(tmp / "sources.tsv"), "--filters-table", str(tmp / "sel3.tsv"),
                     "--sample", "S", "--out", str(tmp / "t3.tsv")], check=True, capture_output=True)
     body3 = [l.split("\t") for l in (tmp / "t3.tsv").read_text().splitlines() if not l.startswith("#")]
@@ -241,7 +266,7 @@ with tempfile.TemporaryDirectory() as d:
     for bad, word in (("rule\tcolumn\tvalue\nexonic\tConsequence\tmissense_variant\n", "required"),
                       ((tmp / "sel.tsv").read_text() + "keep_if\tx\ty\n", "unknown rule")):
         (tmp / "bad.tsv").write_text(bad)
-        q = subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v.vcf"), "--sources-table",
+        q = subprocess.run(TABLE_ARGS + ["--in-vcf", str(tmp / "v.vcf"), "--sources-table",
                             str(tmp / "sources.tsv"), "--filters-table", str(tmp / "bad.tsv"),
                             "--sample", "S", "--out", str(tmp / "tb.tsv")], capture_output=True, text=True)
         check(f"a rules table that is wrong is refused ({word})", q.returncode != 0 and word in q.stderr, q.stderr[-200:])
@@ -266,7 +291,7 @@ with tempfile.TemporaryDirectory() as d:
                 f[7] += ";CSQ=" + "|".join(ann[x] for x in fields)
                 line = "\t".join(f)
             fh.write(line + "\n")
-    subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v2.vcf"), "--sources-table",
+    subprocess.run(TABLE_ARGS + ["--in-vcf", str(tmp / "v2.vcf"), "--sources-table",
                     str(tmp / "sources.tsv"), "--filters-table", str(tmp / "sel.tsv"),
                     "--sample", "S", "--out", str(tmp / "t2.tsv")], check=True, capture_output=True)
     body = [l.split("\t") for l in (tmp / "t2.tsv").read_text().splitlines() if not l.startswith("#")]
@@ -279,8 +304,9 @@ with tempfile.TemporaryDirectory() as d:
 
 real = [l.rstrip("\n").split("\t") for l in open(REPO / "assets" / "small_variant_filters.tsv")
         if l.strip() and not l.startswith("#")][1:]
-check("the pipeline's table: two rules and the exception, nothing else",
-      {r[0] for r in real} == {"common_above", "exonic", "exonic_unless"} and
+check("the pipeline's table: the padding, two rules and the exception, nothing else",
+      {r[0] for r in real} == {"off_panel_padding", "common_above", "exonic", "exonic_unless"} and
+      [r[2] for r in real if r[0] == "off_panel_padding"] == ["1000"] and
       [r[2] for r in real if r[0] == "common_above"] == ["0.01"] and
       len([r for r in real if r[0] == "exonic"]) == 14 and
       sorted(r[2] for r in real if r[0] == "exonic_unless") == ["Likely_pathogenic", "Pathogenic"], real)
