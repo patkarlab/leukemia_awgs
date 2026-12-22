@@ -148,6 +148,56 @@ with tempfile.TemporaryDirectory() as d:
           table(tmp / "egz.tsv")[0]["Filter"] == "PASS", q.stderr)
     check("notes kept, rules stated", notes[0] == "# note" and "active rules in order" in notes[1] and "LOW_CALLERS" not in notes[1])
 
+    # gene list column and flags: columns beside the label, which they do not change
+    (tmp / "genes.tsv").write_text("# note\nsymbol\ttier\nGENEA\t1\nGENEC\t2\n")
+    (tmp / "flags.tsv").write_text(
+        "# note\nflag\tevidence\tactive\tcolumn\ttest\tvalue\tnote\n"
+        "maybe\thalf\tyes\tbest_allele_fraction\tbetween\t0.30,0.70\t\n"
+        "maybe\tfull\tyes\tbest_allele_fraction\tge\t0.85\t\n"
+        "maybe\tverdict\tyes\ttwo_FILTER\thas_part\tRefCall\t\n"
+        "maybe\tverdict\tyes\tone_FILTER\thas_part\tLowQual\t\n"
+        "maybe\toff\tno\tN_CALLED\tge\t1\t\n"
+        "other\tnever\tno\tN_CALLED\tge\t1\t\n")
+    base = [sys.executable, str(LABEL), "--table", str(tmp / "t.tsv"), "--filters-table", str(tmp / "filters.tsv"),
+            "--selection-table", str(tmp / "sel.tsv"), "--callers-table", str(tmp / "callers.tsv"),
+            "--panel-bed", str(tmp / "panel.bed"), "--aliases", str(tmp / "aliases.tsv"),
+            "--excluded-loci", str(tmp / "excluded.tsv"), "--out-pass", str(tmp / "fpass.tsv"),
+            "--out-counts", str(tmp / "fcounts.tsv")]
+    p = subprocess.run(base + ["--out-all", str(tmp / "fall.tsv"), "--flags-table", str(tmp / "flags.tsv"),
+                               "--gene-list", f"listed={tmp / 'genes.tsv'}"], capture_output=True, text=True, env=env)
+    check("flags and gene list: exit 0", p.returncode == 0, p.stderr[-400:])
+    fl = {r["pos"]: r for r in table(tmp / "fall.tsv")}
+    check("flags change no label and remove no row", len(fl) == len(a) and
+          all(fl[k]["Filter"] == a[k]["Filter"] and fl[k]["Filter_all"] == a[k]["Filter_all"] for k in a))
+    check("every earlier column unchanged", all(fl[k][c] == a[k][c] for k in a for c in a[k]))
+    check("gene list column: member, alias, comma-joined label, not a member",
+          (fl["10"]["listed"], fl["60"]["listed"], fl["30"]["listed"], fl["40"]["listed"], fl["20"]["listed"]) ==
+          ("yes", "yes", "yes", "no", "no"), [fl[k]["listed"] for k in ("10", "60", "30", "40", "20")])
+    check("flag by a band, both ends included", fl["10"]["maybe"] == "yes" and fl["10"]["maybe_evidence"] == "half"
+          and fl["20"]["maybe_evidence"] == "half", fl["10"]["maybe_evidence"])
+    check("flag: no rule holds", fl["70"]["maybe"] == "no" and fl["70"]["maybe_evidence"] == "none", fl["70"])
+    check("flag: two rules, one evidence named once", fl["60"]["maybe"] == "yes" and
+          fl["60"]["maybe_evidence"] == "half;verdict", fl["60"]["maybe_evidence"])
+    check("flag: no number never triggers", fl["90"]["maybe"] == "no")
+    check("inactive rule not applied; a flag without an active rule reads no",
+          all("off" not in r["maybe_evidence"] and r["other"] == "no" and r["other_evidence"] == "none" for r in fl.values()))
+    fnotes = [l for l in (tmp / "fall.tsv").read_text().splitlines() if l.startswith("# flag")]
+    check("flag rules stated in a note", len(fnotes) == 2 and "half (best_allele_fraction between 0.3 to 0.7)" in fnotes[0]
+          and "no active rule" in fnotes[1], fnotes)
+    fc = dict(l.split("\t") for l in (tmp / "fcounts.tsv").read_text().splitlines()[1:])
+    check("flag counted", fc.get("flag maybe") == str(sum(r["maybe"] == "yes" for r in fl.values())), fc)
+    fbody = [l.split("\t") for l in (tmp / "fall.tsv").read_text().splitlines() if not l.startswith("#")]
+    check("no empty cell with flags", all(c.strip() for r in fbody for c in r))
+    (tmp / "badflags.tsv").write_text("flag\tevidence\tactive\tcolumn\ttest\tvalue\tnote\nmaybe\tx\tyes\tN_CALLED\tbetween\t5\t\n")
+    p = subprocess.run(base + ["--out-all", str(tmp / "bad.tsv"), "--flags-table", str(tmp / "badflags.tsv")],
+                       capture_output=True, text=True, env=env)
+    check("a malformed flag value is refused", p.returncode != 0 and "does not suit" in p.stderr, p.stderr[-200:])
+    (tmp / "badflags.tsv").write_text("flag\tevidence\tactive\tcolumn\ttest\tvalue\tnote\nFilter\tx\tyes\tN_CALLED\tge\t1\t\n")
+    p = subprocess.run(base + ["--out-all", str(tmp / "bad.tsv"), "--flags-table", str(tmp / "badflags.tsv")],
+                       capture_output=True, text=True, env=env)
+    check("a flag may not take the name of a column of the step", p.returncode != 0 and "repeats a column name" in p.stderr,
+          p.stderr[-200:])
+
     (tmp / "exp.tsv").write_text("sample\tgene\tprotein\tchrom\tpos\tref\talt\n"
                                  "S\tGENEA\tp.Xaa1Yaa\t\t\t\t\nS\tGENEB\t\t\t\t\t\nS\t\t\tchrT\t20\tA\tG\n"
                                  "OTHER\tGENEQ\tp.Aaa1Bbb\t\t\t\t\n")

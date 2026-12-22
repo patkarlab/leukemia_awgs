@@ -2,6 +2,8 @@
 // rows (none removed; compressed and indexed by position) and the PASS rows
 // (plain). The rules are rows of
 // params.small_variant_filters; panel membership is one of the labels.
+// Flags (params.small_variant_flags, for example possible_germline) are
+// columns beside the label: they move no row and do not change it.
 
 process LABEL_SMALL_VARIANTS {
     tag      "${meta.id} [${meta.panel}]"
@@ -9,12 +11,13 @@ process LABEL_SMALL_VARIANTS {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(table), path(panel_bed)
+    tuple val(meta), path(table), path(panel_bed), path(germline_genes)
     path  filters_table
     path  selection_table
     path  callers_table
     path  aliases
     path  excluded_loci
+    path  flags_table
 
     output:
     tuple val(meta), path("${meta.id}.small_variants.all.tsv.gz"),        emit: all
@@ -24,6 +27,9 @@ process LABEL_SMALL_VARIANTS {
     path "versions.yml",                                                  emit: versions
 
     script:
+    // Genes with the germline role of the panel design, when the panel block
+    // names the table: a yes/no column, nothing else.
+    def gene_list = germline_genes.name != 'NO_FILE' ? "--gene-list germline_role_gene=${germline_genes}" : ''
     """
     set -euo pipefail
 
@@ -35,6 +41,7 @@ process LABEL_SMALL_VARIANTS {
         --panel-bed       ${panel_bed} \\
         --aliases         ${aliases} \\
         --excluded-loci   ${excluded_loci} \\
+        --flags-table     ${flags_table} ${gene_list} \\
         --out-all         ${meta.id}.small_variants.all.tsv \\
         --out-pass        ${meta.id}.small_variants.pass.tsv \\
         --out-counts      ${meta.id}.small_variants.filter_counts.tsv

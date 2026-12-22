@@ -143,12 +143,15 @@ workflow HG38_TRACK {
             // Filter label on every row; all-rows table and PASS table.
             LABEL_SMALL_VARIANTS(
                 ch_small_variants.map { meta, tsv ->
-                    tuple(meta, tsv, file(panelPath(meta, 'hg38'), checkIfExists: true)) },
+                    tuple(meta, tsv, file(panelPath(meta, 'hg38'), checkIfExists: true),
+                          file(params.panels[meta.panel]?.germline_genes ?: "${projectDir}/assets/NO_FILE",
+                               checkIfExists: true)) },
                 file(params.small_variant_filters,   checkIfExists: true),
                 file(params.small_variant_selection, checkIfExists: true),
                 file(params.small_variant_callers,   checkIfExists: true),
                 file(params.gene_aliases,            checkIfExists: true),
-                file(params.excluded_loci,           checkIfExists: true)
+                file(params.excluded_loci,           checkIfExists: true),
+                file(params.small_variant_flags,     checkIfExists: true)
             )
             ch_small_variants = LABEL_SMALL_VARIANTS.out.all
             ch_small_variants_pass = LABEL_SMALL_VARIANTS.out.pass
