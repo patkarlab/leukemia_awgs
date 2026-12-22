@@ -24,6 +24,7 @@ include { ANNOTATE_SMALL_VARIANTS } from '../../modules/local/annotate_small_var
 include { SCORE_ONCOVI        } from '../../modules/local/score_oncovi.nf'
 include { QUERY_VARIANT_SERVICES } from '../../modules/local/query_variant_services.nf'
 include { LABEL_SMALL_VARIANTS } from '../../modules/local/label_small_variants.nf'
+include { CHECK_EXPECTED_VARIANTS } from '../../modules/local/check_expected_variants.nf'
 include { panelPath           } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 
@@ -150,6 +151,13 @@ workflow HG38_TRACK {
             )
             ch_small_variants = LABEL_SMALL_VARIANTS.out.all
             ch_small_variants_pass = LABEL_SMALL_VARIANTS.out.pass
+
+            // Optional, for any sample: variants the laboratory expects must
+            // each be a row of the all-rows table; their labels are reported.
+            if (params.expected_variants) {
+                CHECK_EXPECTED_VARIANTS(ch_small_variants,
+                                        file(params.expected_variants, checkIfExists: true))
+            }
         }
     }
 
