@@ -19,6 +19,10 @@ local machine (the endpoints are parameters). Made-up gene and coordinates.
  10. a service that needs a column of an earlier one says so when it is
      missing
  11. no row is removed; no cell of a service column is empty
+ 12. what each service assumed (transcript, consequence) is a column, and one
+     rule flags a difference from the VEP row: a term VEP does not have, or a
+     differently written change on the same transcript; another transcript
+     alone is named, not flagged; nothing to compare reads "not compared"
 """
 
 import csv
@@ -71,18 +75,26 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"flag": "gene_variant", "metadata": {},
                                f"NM_1.1:c.{p}{r}>{a}": {
                                    "hgvs_transcript_variant": f"NM_1.1:c.{p}{r}>{a}",
-                                   "hgvs_predicted_protein_consequence": {"tlr": "NP_1.1:p.(Xaa1Yaa)"},
+                                   "hgvs_predicted_protein_consequence": {"tlr": "NP_1.1:p.(Xaa1Yaa)" if p != "103" else "NP_1.1:p.(Xaa1Zaa)"},
                                    "primary_assembly_loci": {"grch38": {"hgvs_genomic_description": f"NC_T.1:g.{p}{r}>{a}"}},
                                    "gene_symbol": "GENEQ", "variant_exon_number": None,
                                    "validation_warnings": ["w1", "w2"]}})
         if path.startswith("/mobi/api/variant/exists/"):
             g = path.rsplit("/", 1)[1]
             return self.reply({"mobidetails_id": 5, "url": "u"} if "101" in g else {"mobidetails_warning": "absent"})
+        if path.startswith("/mobi/api/variant/5/cli"):
+            return self.reply({"gene": {"RefSeqTranscript": "NM_1.1"},
+                               "nomenclatures": {"cName": "c.101A>G", "pName": "p.Xaa1Yaa"},
+                               "positions": {"proteinType": "missense", "proteinTypeSoAccession": "0001583"}})
         if path.startswith("/okb/info"):
             return self.reply({"dataVersion": {"version": "v0.1"}})
         if path.startswith("/okb/annotate/mutations/byGenomicChange"):
             return self.reply({"oncogenic": "Likely Oncogenic", "mutationEffect": {"knownEffect": "Gain-of-function"},
                                "geneExist": True, "variantExist": False, "highestSensitiveLevel": None,
+                               "query": ({"consequence": "missense_variant", "canonicalTranscript": "ENST9", "alteration": "X1Y"}
+                                         if ",100," in path else
+                                         {"consequence": "intron_variant", "canonicalTranscript": "ENST7", "alteration": ""}
+                                         if ",101," in path else {"consequence": None, "canonicalTranscript": None}),
                                "dataVersion": "v0.1"})
         self.reply({"error": "no such path"}, 404)
 
@@ -93,7 +105,10 @@ class Handler(BaseHTTPRequestHandler):
         # answer in reverse order, and leave out position 102
         out = [{"chr": v["chr"], "pos": v["pos"], "ref": v["ref"], "alt": v["alt"],
                 "acmg_classification": f"class_{v['pos']}", "acmg_score": v["pos"] - 100,
-                "acmg_criteria": "PM2", "gene_symbol": "GENEQ", "transcript": "NM_1.1"}
+                "acmg_criteria": "PM2", "gene_symbol": "GENEQ", "transcript": "NM_1.1",
+                "effect": "missense_variant" if v["pos"] != 101 else "missense_variant,splice_region_variant",
+                "consequences": [{"transcript": "NM_2.1", "hgvs_c": "c.9A>G"},
+                                 {"transcript": "NM_1.1", "hgvs_c": f"c.{v['pos']}A>G", "hgvs_p": "p.Xaa1Yaa"}]}
                for v in reversed(asked) if v["pos"] != 102]
         self.reply({"variants": out})
 
@@ -111,9 +126,12 @@ with tempfile.TemporaryDirectory() as d:
         f"2\tGeneBe\tgenebe\tgenebe\t{base}/gb\t0\t100\tGENEBE_USER,GENEBE_KEY\t\n"
         f"3\tMobiDetails\tmobidetails\tmobidetails\t{base}/mobi\t0\t1\t\tvv_hgvs_g\n"
         f"4\tOncoKB\toncokb\toncokb\t{base}/okb\t0\t1\tONCOKB_TOKEN\t\n")
-    head = ["sample", "chrom", "pos", "ref", "alt", "in_selection", "selection_reason"]
-    rows = [["PATIENT_LABEL_XYZ", "chrT", str(100 + i), "A", "G", "yes", "selected: consequence"] for i in range(4)]
-    rows.append(["PATIENT_LABEL_XYZ", "chrT", "200", "C", "T", "no", "not selected: consequence outside the selection"])
+    head = ["sample", "chrom", "pos", "ref", "alt", "in_selection", "selection_reason",
+            "Feature", "MANE_SELECT", "Consequence", "HGVSc", "HGVSp"]
+    rows = [["PATIENT_LABEL_XYZ", "chrT", str(100 + i), "A", "G", "yes", "selected: consequence",
+             "ENST9", "NM_1.4", "missense_variant", f"ENST9.2:c.{100 + i}A>G", "ENSP9.1:p.Xaa1Yaa"] for i in range(4)]
+    rows.append(["PATIENT_LABEL_XYZ", "chrT", "200", "C", "T", "no", "not selected: consequence outside the selection",
+                 "ENST9", "NM_1.4", "intron_variant", "", ""])
     (tmp / "t.tsv").write_text("# a note\n" + "\t".join(head) + "\n" + "\n".join("\t".join(r) for r in rows) + "\n")
 
     def run(out, cache, extra=(), env_extra=None, endpoint=True):
@@ -149,6 +167,26 @@ with tempfile.TemporaryDirectory() as d:
         (t[4][c] == "not queried") != c.endswith("_status") for c in svc_cols) and
         t[4]["vv_status"] == "not queried: not in the selection (not selected: consequence outside the selection)", t[4])
     check("no empty cell", all(r[c] != "" for r in t for c in svc_cols))
+    check("assumed transcript and consequence shown as given", t[0]["vv_assumed_transcript"] == "NM_1.1" and
+          t[0]["vv_assumed_consequence"] == "c.100A>G p.(Xaa1Yaa)" and t[0]["genebe_assumed_consequence"] == "missense_variant"
+          and t[0]["oncokb_assumed_transcript"] == "ENST9" and t[0]["oncokb_assumed_consequence"] == "missense_variant (X1Y)"
+          and t[1]["mobidetails_assumed_consequence"] == "c.101A>G p.Xaa1Yaa [missense SO:0001583]", t[0])
+    check("agreement: no flag, version of the transcript ignored", all(
+        t[0][f"{s}_differs_from_vep"] == "no" and t[0][f"{s}_difference"] == "none" for s in ("vv", "genebe", "oncokb")),
+        [t[0][f"{s}_difference"] for s in ("vv", "genebe", "oncokb")])
+    check("protein change written differently on the same transcript: flag", t[3]["vv_differs_from_vep"] == "yes" and
+          "protein change (service p.Xaa1Zaa; VEP p.Xaa1Yaa)" in t[3]["vv_difference"], t[3]["vv_difference"])
+    check("a term VEP does not have: flag", t[1]["genebe_differs_from_vep"] == "yes" and
+          "consequence (service missense_variant,splice_region_variant; VEP missense_variant)" in t[1]["genebe_difference"],
+          t[1]["genebe_difference"])
+    check("other transcript and other term: flag names both", t[1]["oncokb_differs_from_vep"] == "yes" and
+          "other transcript (service ENST7, VEP ENST9)" in t[1]["oncokb_difference"] and
+          "consequence (service intron_variant; VEP missense_variant)" in t[1]["oncokb_difference"], t[1]["oncokb_difference"])
+    check("record of the third service compared", t[1]["mobidetails_differs_from_vep"] == "no" and
+          t[1]["mobidetails_assumed_transcript"] == "NM_1.1", t[1]["mobidetails_difference"])
+    check("nothing stated: not compared, with the reason", t[2]["oncokb_differs_from_vep"] == "not compared" and
+          "states no consequence" in t[2]["oncokb_difference"] and t[0]["mobidetails_differs_from_vep"] == "not compared",
+          t[2]["oncokb_difference"])
     sent = " ".join(f"{m} {path} {body}" for m, path, h, body in seen)
     check("sample label never sent", "PATIENT_LABEL_XYZ" not in sent and
           not any("PATIENT_LABEL_XYZ" in str(h) for _, _, h, _ in seen))

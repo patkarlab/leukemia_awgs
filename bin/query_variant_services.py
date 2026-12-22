@@ -18,6 +18,19 @@ Every cell of a service's columns has a value:
                   the reason (could not be reached, no credential in the
                   environment, offline and not in the cache, ...).
 
+What each service assumed: for every service four columns say on which
+transcript and with which consequence the service read the variant, and
+whether that differs from the VEP row of the table (one rule for all
+services, function compare):
+  <prefix>_assumed_transcript, <prefix>_assumed_consequence   as the service gives them
+  <prefix>_differs_from_vep   yes, no, or "not compared"
+  <prefix>_difference         what differs, or why nothing was compared
+"yes" when, of what the service states, a consequence term is not among the
+VEP terms of the row, or (same transcript only) the coding or the protein
+change is written differently. Another transcript alone is named in
+<prefix>_difference and is not a "yes". The answer of a service is shown as
+given; nothing is corrected.
+
 Cache: <cache>/<service>/<service version>/<variant>.json, shared by all
 samples and runs; holds the answer only. A rerun finds every answer there and
 needs no network; --offline forbids the network altogether.
@@ -46,10 +59,15 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 AGENT = "variant-annotation-client/0.1"
 NOT_QUERIED = "not queried"
 NOT_ASSESSED = "not assessed"
+NOT_COMPARED = "not compared"
+COMPARE_COLUMNS = ["assumed_transcript", "assumed_consequence", "differs_from_vep", "difference"]
+# columns of the VEP row the services are compared with
+VEP = {"ensembl": "Feature", "refseq": "MANE_SELECT", "terms": "Consequence",
+       "coding": "HGVSc", "protein": "HGVSp"}
 
 
 class Unreachable(Exception):
@@ -75,6 +93,82 @@ def bare(chrom):
     return chrom[3:] if chrom.startswith("chr") else chrom
 
 
+def given(x):
+    """A cell or an answer field with a value; '', '.', None and 'p.?' are none."""
+    x = "" if x is None else str(x).strip()
+    return "" if x in (".", "-", "None", "p.?", "p.(?)") else x
+
+
+def accession(x):
+    return given(x).split(".")[0]
+
+
+def change(x):
+    """The c. or p. part of a description, written one way."""
+    x = given(x).split(":")[-1].replace("%3D", "=").replace("(", "").replace(")", "")
+    return "" if x == "p.?" else x
+
+
+def split_terms(x):
+    return [t for t in re.split(r"[&,]", given(x)) if t]
+
+
+def compare(row, assumed):
+    """One rule for every service. assumed: transcript, terms (list), coding,
+    protein, text, as the service states them. Returns the four cells."""
+    transcript = given(assumed.get("transcript"))
+    text = given(assumed.get("text"))
+    out = {"assumed_transcript": transcript or "none given",
+           "assumed_consequence": text or "none given"}
+    terms = [t for t in assumed.get("terms") or [] if given(t)]
+    coding, protein = change(assumed.get("coding")), change(assumed.get("protein"))
+    if not (terms or coding or protein):
+        out["differs_from_vep"] = NOT_COMPARED
+        out["difference"] = "not compared: the service states no consequence for this variant"
+        return out
+    missing = [c for c in VEP.values() if c not in row]
+    if missing:
+        out["differs_from_vep"] = NOT_COMPARED
+        out["difference"] = f"not compared: the table has no column {', '.join(missing)}"
+        return out
+    vep_terms = split_terms(row[VEP["terms"]])
+    if not vep_terms:
+        out["differs_from_vep"] = NOT_COMPARED
+        out["difference"] = "not compared: the row has no VEP consequence"
+        return out
+    notes, differs, compared = [], False, []
+    mine = [a for a in (accession(row[VEP["ensembl"]]), accession(row[VEP["refseq"]])) if a]
+    same_transcript = bool(transcript) and accession(transcript) in mine
+    if transcript and not same_transcript:
+        # the VEP accession of the same kind as the one the service names
+        same_kind = VEP["ensembl"] if transcript.startswith("ENS") else VEP["refseq"]
+        shown = given(row[same_kind]) or given(row[VEP["ensembl"]]) or "none"
+        notes.append(f"other transcript (service {transcript}, VEP {shown})")
+    if not given(row[VEP["refseq"]]):
+        notes.append("the VEP row is not on a MANE Select transcript")
+    if terms:
+        compared.append("terms")
+        extra = [t for t in terms if t not in vep_terms]
+        if extra:
+            differs = True
+            notes.append(f"consequence (service {','.join(terms)}; VEP {'&'.join(vep_terms)})")
+    if same_transcript:
+        for name, mine_value, theirs in (("coding change", change(row[VEP["coding"]]), coding),
+                                         ("protein change", change(row[VEP["protein"]]), protein)):
+            if theirs and mine_value:
+                compared.append(name)
+                if theirs != mine_value:
+                    differs = True
+                    notes.append(f"{name} (service {theirs}; VEP {mine_value})")
+    if not compared:
+        out["differs_from_vep"] = NOT_COMPARED
+        out["difference"] = "not compared: " + ("; ".join(notes) or "nothing in common to compare")
+        return out
+    out["differs_from_vep"] = "yes" if differs else "no"
+    out["difference"] = "; ".join(notes) or "none"
+    return out
+
+
 class Adapter:
     columns: list = []
 
@@ -97,6 +191,9 @@ class Adapter:
 
     def parse(self, answer, version):
         raise NotImplementedError
+
+    def assumed(self, answer):   # -> transcript, terms, coding, protein, text
+        return {}
 
 
 class VariantValidator(Adapter):
@@ -135,6 +232,13 @@ class VariantValidator(Adapter):
                 break
         return out
 
+    def assumed(self, answer):
+        p = self.parse(answer, "")
+        c = given(p["hgvs_c"])
+        return {"transcript": c.split(":")[0] if ":" in c else "", "terms": [],
+                "coding": c, "protein": p["hgvs_p"],
+                "text": " ".join(x for x in (change(c), given(p["hgvs_p"]).split(":")[-1]) if x)}
+
 
 class GeneBe(Adapter):
     columns = ["acmg_classification", "acmg_score", "acmg_criteria", "gene", "transcript"]
@@ -166,12 +270,21 @@ class GeneBe(Adapter):
                 "gene": str(answer.get("gene_symbol") or ""),
                 "transcript": str(answer.get("transcript") or "")}
 
+    def assumed(self, answer):
+        transcript = given(answer.get("transcript"))
+        entry = next((c for c in answer.get("consequences") or []
+                      if isinstance(c, dict) and c.get("transcript") == transcript), {})
+        effect = answer.get("effect")
+        terms = effect if isinstance(effect, list) else split_terms(effect)
+        return {"transcript": transcript, "terms": terms, "coding": entry.get("hgvs_c"),
+                "protein": entry.get("hgvs_p"), "text": ",".join(terms)}
+
 
 class MobiDetails(Adapter):
     columns = ["id", "url"]
 
     def version(self):
-        return "api_" + datetime.date.today().strftime("%Y-%m")
+        return "api_cli_" + datetime.date.today().strftime("%Y-%m")
 
     def can_ask(self, row):
         g = row.get(self.spec["needs_column"], "")
@@ -182,12 +295,27 @@ class MobiDetails(Adapter):
     def ask(self, rows):
         r = rows[0]
         g = r[self.spec["needs_column"]]
-        return {key_of(r): http(f"{self.base}/api/variant/exists/{urllib.parse.quote(g)}")}
+        answer = http(f"{self.base}/api/variant/exists/{urllib.parse.quote(g)}")
+        if answer.get("mobidetails_id"):
+            # the record itself, for the transcript and the names the service uses
+            time.sleep(float(self.spec["min_interval_s"] or 0))
+            answer["record"] = http(f"{self.base}/api/variant/{int(answer['mobidetails_id'])}/cli/")
+        return {key_of(r): answer}
 
     def parse(self, answer, version):
         if answer.get("mobidetails_id"):
             return {"id": str(answer["mobidetails_id"]), "url": str(answer.get("url") or "")}
         return {"id": "not in MobiDetails", "url": "not in MobiDetails"}
+
+    def assumed(self, answer):
+        rec = answer.get("record") or {}
+        names, pos = rec.get("nomenclatures") or {}, rec.get("positions") or {}
+        kind = given(pos.get("proteinType"))
+        so = given(pos.get("proteinTypeSoAccession"))
+        text = " ".join(x for x in (given(names.get("cName")), given(names.get("pName")),
+                                    f"[{kind}{' SO:' + so if so else ''}]" if kind else "") if x)
+        return {"transcript": (rec.get("gene") or {}).get("RefSeqTranscript"), "terms": [],
+                "coding": names.get("cName"), "protein": names.get("pName"), "text": text}
 
 
 class OncoKB(Adapter):
@@ -221,6 +349,13 @@ class OncoKB(Adapter):
                 "highest_prognostic_level": lvl("highestPrognosticImplicationLevel"),
                 "data_version": str(answer.get("dataVersion") or version)}
 
+    def assumed(self, answer):
+        q = answer.get("query") or {}
+        terms = split_terms(q.get("consequence"))
+        alteration = given(q.get("alteration"))
+        return {"transcript": q.get("canonicalTranscript"), "terms": terms, "coding": "", "protein": "",
+                "text": ",".join(terms) + (f" ({alteration})" if alteration and terms else "")}
+
 
 ADAPTERS = {"variantvalidator": VariantValidator, "genebe": GeneBe,
             "mobidetails": MobiDetails, "oncokb": OncoKB}
@@ -249,8 +384,15 @@ def load_services(path):
 def run_service(spec, adapter, selected, cache, offline, max_failures, log):
     """Fills the service's columns on every selected row; returns a summary."""
     p = spec["prefix"]
-    cols = [f"{p}_{c}" for c in adapter.columns]
+    cols = [f"{p}_{c}" for c in adapter.columns + COMPARE_COLUMNS]
     counts = {"asked": 0, "from_cache": 0, "not_assessed": 0, "not_queried": 0}
+    flags = {"yes": 0, "no": 0, NOT_COMPARED: 0}
+
+    def put(row, answer):
+        row.update({f"{p}_{k}": v for k, v in adapter.parse(answer, version).items()})
+        cells = compare(row, adapter.assumed(answer))
+        row.update({f"{p}_{k}": v for k, v in cells.items()})
+        flags[cells["differs_from_vep"]] += 1
 
     def fill(row, word, status):
         for c in cols:
@@ -281,7 +423,7 @@ def run_service(spec, adapter, selected, cache, offline, max_failures, log):
             continue
         f = cache_file(cache, spec["service"], version, key_of(row)) if version else None
         if f and f.is_file():
-            row.update({f"{p}_{k}": v for k, v in adapter.parse(json.loads(f.read_text())["answer"], version).items()})
+            put(row, json.loads(f.read_text())["answer"])
             row[f"{p}_status"] = "answered (from the cache)"
             counts["from_cache"] += 1
         elif offline:
@@ -331,7 +473,7 @@ def run_service(spec, adapter, selected, cache, offline, max_failures, log):
                                        "variant": list(k), "retrieved": datetime.date.today().isoformat(),
                                        "answer": answers[k]}))
             tmp.replace(f)
-            row.update({f"{p}_{c}": v for c, v in adapter.parse(answers[k], version).items()})
+            put(row, answers[k])
             row[f"{p}_status"] = "answered"
             counts["asked"] += 1
     for row in selected:
@@ -340,7 +482,8 @@ def run_service(spec, adapter, selected, cache, offline, max_failures, log):
                 row[c] = "none given"
     log(f"{spec['service']}: version {version or 'unknown'}; {counts['asked']} asked, "
         f"{counts['from_cache']} from the cache, {counts['not_assessed']} not assessed, "
-        f"{counts['not_queried']} not queried")
+        f"{counts['not_queried']} not queried; against VEP: {flags['yes']} differ, {flags['no']} agree, "
+        f"{flags[NOT_COMPARED]} not compared")
     return cols + [f"{p}_status"], version
 
 
