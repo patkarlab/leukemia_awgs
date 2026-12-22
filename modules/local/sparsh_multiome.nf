@@ -1,0 +1,102 @@
+// SPARSH multiome as an optional add-on (params.sparsh_multiome, off by
+// default): methylation-based virtual expression, signatures and subtype of
+// the hg38 alignment, which keeps the modified-base tags of the reads.
+//
+// The tool is a pinned external dependency and nothing of it is edited:
+//   - the checkout (params.sparsh_multiome_dir) must be the commit of the pin
+//     table with no tracked file changed (check_pinned_clone.py);
+//   - the weights folder (params.sparsh_multiome_weights) must hold exactly
+//     the files of the checksum table (check_resource_files.py);
+//   - it runs in its own environment (params.conda_sparsh_multiome).
+//
+// Input gate: an alignment without modified-base tags (a run basecalled
+// without a methylation model) gives the status "not assessed: no
+// methylation calls" and the step ends without an error. The tool's own
+// quality check (too few CpGs covered) is written to the status the same way.
+//
+// Research use: the result is published beside the other results and feeds
+// no classification.
+
+process SPARSH_MULTIOME {
+    tag      "${meta.id}"
+    label    'process_medium'
+    conda    params.conda_sparsh_multiome
+
+    input:
+    tuple val(meta), path(bam), path(bai)
+    path  pin_table
+    path  weights_table
+
+    output:
+    tuple val(meta), path("${meta.id}.sparsh_multiome.status.tsv"), emit: status
+    tuple val(meta), path("${meta.id}.sparsh_multiome"),            emit: results
+    path "versions.yml",                                            emit: versions
+
+    script:
+    """
+    set -euo pipefail
+    export PYTHONDONTWRITEBYTECODE=1          # nothing is written into the checkout
+    export MPLCONFIGDIR=\$PWD/.mpl
+    mkdir -p ${meta.id}.sparsh_multiome
+
+    tool_state=\$(check_pinned_clone.py --clone ${params.sparsh_multiome_dir} --pin ${pin_table})
+    tool_version=\$(head -1 ${params.sparsh_multiome_dir}/VERSION)
+    resources_state=\$(check_resource_files.py --folder ${params.sparsh_multiome_weights} --table ${weights_table})
+    echo "SPARSH multiome: \$tool_state; weights: \$resources_state" >&2
+
+    modified_base_gate.py --bam ${bam} --sample ${meta.id} \\
+        --reads ${params.methylation_gate_reads} --out methylation_gate.tsv
+
+    summary_args=""
+    if ! grep -q "not assessed" methylation_gate.tsv; then
+        python ${params.sparsh_multiome_dir}/run_bam.py \\
+            --sample       ${meta.id} \\
+            --bam          ${bam} \\
+            --bam_build    hg38 \\
+            --reference    ${params.hg38_fasta} \\
+            --weights_root ${params.sparsh_multiome_weights} \\
+            --modkit_bin   ${params.sparsh_multiome_modkit} \\
+            --samtools_bin ${params.conda_awgs_sv}/bin/samtools \\
+            --threads      ${task.cpus} \\
+            --device       cpu \\
+            --out_dir      ${meta.id}.sparsh_multiome \\
+            > sparsh_multiome.log 2>&1 || { tail -30 sparsh_multiome.log >&2; exit 1; }
+        cp sparsh_multiome.log ${meta.id}.sparsh_multiome/
+        rmdir ${meta.id}.sparsh_multiome/bam_staging 2>/dev/null || true      # the tool's empty staging folder
+        summary=\$(find ${meta.id}.sparsh_multiome -name '${meta.id}.summary.json' | head -1)
+        if [ -z "\$summary" ]; then
+            echo "ERROR: the tool wrote no summary for ${meta.id}" >&2
+            exit 1
+        fi
+        summary_args="--summary \$summary --passed-field qc.qc_gate.passed --message-field qc.qc_gate.message"
+    fi
+
+    addon_status.py \\
+        --sample          ${meta.id} \\
+        --addon           sparsh_multiome \\
+        --gate            methylation_gate.tsv \\
+        \$summary_args \\
+        --tool-version    "\$tool_version" \\
+        --tool-state      "\$tool_state" \\
+        --resources-state "\$resources_state" \\
+        --use-note        "${params.addon_use_note}" \\
+        --out             ${meta.id}.sparsh_multiome.status.tsv
+    check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
+
+    cat <<-END_VERSIONS > versions.yml
+    "${task.process}":
+        sparsh_multiome: \$(GIT_OPTIONAL_LOCKS=0 git -C ${params.sparsh_multiome_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
+        modified_base_gate.py: \$(modified_base_gate.py --version | awk '{print \$NF}')
+        addon_status.py: \$(addon_status.py --version | awk '{print \$NF}')
+        check_pinned_clone.py: \$(check_pinned_clone.py --version | awk '{print \$NF}')
+        check_resource_files.py: \$(check_resource_files.py --version | awk '{print \$NF}')
+    END_VERSIONS
+    """
+
+    stub:
+    """
+    mkdir -p ${meta.id}.sparsh_multiome
+    touch ${meta.id}.sparsh_multiome.status.tsv
+    echo '"${task.process}": stub' > versions.yml
+    """
+}

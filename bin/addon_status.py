@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""
+addon_status.py
+
+One-row status table of an optional add-on step that calls a pinned external
+tool. The row says whether the add-on assessed the sample and, when it did
+not, why; it never repeats the tool's result (that stays in the tool's own
+files, named in the row).
+
+  status   the text of the input gate when the gate did not pass
+           ("not assessed: ..."), otherwise
+           "not assessed: <the tool's own message>" when the tool's summary
+           says its quality check failed, otherwise "assessed".
+
+The tool's summary is a JSON file; which of its fields hold the verdict of
+its quality check and the message is given on the command line as dotted
+paths (for example qc.gate.passed), so nothing about a tool is written in
+this script. The version is given as a value (--tool-version) or as a dotted
+path of the summary (--version-field).
+
+No cell is empty: a value that is not there reads ".".
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+__version__ = "0.1.0"
+
+COLUMNS = ["sample", "addon", "status", "input_gate", "reads_examined", "reads_with_modified_bases",
+           "modifications", "tool_quality_check", "tool_message", "tool_version", "tool_state",
+           "resources_state", "tool_summary", "use_note"]
+
+
+def dotted(obj, path):
+    for key in path.split("."):
+        if not isinstance(obj, dict) or key not in obj:
+            return None
+        obj = obj[key]
+    return obj
+
+
+def clean(value):
+    text = " ".join(str(value).split()) if value is not None else ""
+    return text if text else "."
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sample", required=True)
+    ap.add_argument("--addon", required=True, help="name of the add-on as the pipeline calls it")
+    ap.add_argument("--gate", required=True, type=Path, help="table of the input gate (one row)")
+    ap.add_argument("--summary", type=Path, help="the tool's summary JSON (absent when the tool was not run)")
+    ap.add_argument("--passed-field", help="dotted path of the tool's own quality verdict (true or false)")
+    ap.add_argument("--message-field", help="dotted path of the tool's message for that verdict")
+    ap.add_argument("--version-field", help="dotted path of the tool's version in its summary")
+    ap.add_argument("--tool-version", help="the tool's version, when its summary does not hold it")
+    ap.add_argument("--tool-state", default=".", help="result of the pin check of the tool")
+    ap.add_argument("--resources-state", default=".", help="result of the checksum check of its resources")
+    ap.add_argument("--use-note", required=True, help="statement of use written on the row")
+    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    args = ap.parse_args(argv)
+
+    lines = [ln.rstrip("\n").split("\t") for ln in open(args.gate) if ln.strip() and not ln.startswith("#")]
+    if len(lines) != 2:
+        sys.exit(f"addon_status: {args.gate}: one header line and one row are expected")
+    gate = dict(zip(lines[0], lines[1]))
+    for col in ("status", "reads_examined", "reads_with_modified_bases", "modifications"):
+        if col not in gate:
+            sys.exit(f"addon_status: {args.gate}: no column {col}")
+
+    quality = message = summary_name = "."
+    version = clean(args.tool_version)
+    status = gate["status"]
+    if not status.startswith("not assessed"):
+        if args.summary is None:
+            sys.exit("addon_status: the input gate passed but no summary of the tool was given")
+        try:
+            summary = json.loads(args.summary.read_text())
+        except (OSError, ValueError) as exc:
+            sys.exit(f"addon_status: {args.summary} cannot be read: {exc}")
+        summary_name = args.summary.name
+        if args.version_field:
+            version = clean(dotted(summary, args.version_field))
+        if args.message_field:
+            message = clean(dotted(summary, args.message_field))
+        if args.passed_field:
+            verdict = dotted(summary, args.passed_field)
+            if not isinstance(verdict, bool):
+                sys.exit(f"addon_status: {args.summary.name}: {args.passed_field} is not true or false")
+            quality = "passed" if verdict else "failed"
+            if not verdict:
+                status = "not assessed: " + (message if message != "." else "the tool's quality check failed")
+            else:
+                status = "assessed"
+    elif args.summary is not None:
+        sys.exit("addon_status: the input gate did not pass, so no summary of the tool is expected")
+
+    row = {
+        "sample": args.sample, "addon": args.addon, "status": status, "input_gate": gate["status"],
+        "reads_examined": gate["reads_examined"], "reads_with_modified_bases": gate["reads_with_modified_bases"],
+        "modifications": gate["modifications"], "tool_quality_check": quality, "tool_message": message,
+        "tool_version": version, "tool_state": clean(args.tool_state),
+        "resources_state": clean(args.resources_state), "tool_summary": summary_name,
+        "use_note": clean(args.use_note),
+    }
+    with open(args.out, "w") as out:
+        out.write("\t".join(COLUMNS) + "\n")
+        out.write("\t".join(clean(row[c]) for c in COLUMNS) + "\n")
+    sys.stderr.write(f"addon_status: {args.addon}: {status}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

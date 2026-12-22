@@ -17,6 +17,7 @@ include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
 include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
 include { PGX           } from '../subworkflows/local/pharmacogenomics.nf'
+include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
 include { DASHBOARD            } from '../modules/local/dashboard.nf'
@@ -54,6 +55,29 @@ workflow AL_AWGS {
             !params.skip_clair3_phased) {
         PGX(HG38_TRACK.out.hg38_bam_bai, T2T_TRACK.out.t2t_bam_bai,
             HG38_TRACK.out.clair3_calls, HG38_TRACK.out.clair3_phased)
+    }
+
+    // Methylation add-ons. Optional, off by default, research use: neither
+    // feeds any other step. Both read the modified-base tags of the reads,
+    // which the hg38 alignment keeps and the T2T alignment does not.
+    //
+    // The classifier (--sparsh) has no pinned checkout this pipeline can
+    // call yet: the switch stops the run at its start and says why, so that
+    // nobody takes a run without the classifier for a run with it
+    // (docs/SPARSH_INTERFACE_REQUESTS.md).
+    if (params.sparsh) {
+        error "--sparsh: the classifier is not wired. No pinned checkout of it is available to this " +
+              "pipeline (docs/SPARSH_INTERFACE_REQUESTS.md). Run without --sparsh; --sparsh_multiome is available."
+    }
+    if (params.sparsh_multiome) {
+        if (params.skip_hg38_track) {
+            error "--sparsh_multiome reads the hg38 alignment: it cannot run with --skip_hg38_track."
+        }
+        SPARSH_MULTIOME(
+            HG38_TRACK.out.hg38_bam_bai,
+            file(params.sparsh_multiome_pin,           checkIfExists: true),
+            file(params.sparsh_multiome_weights_table, checkIfExists: true)
+        )
     }
 
     // Each sample's enrichment record, published beside its on-target QC.

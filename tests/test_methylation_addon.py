@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""
+test_methylation_addon.py
+
+bin/modified_base_gate.py, bin/check_resource_files.py and
+bin/addon_status.py on constructed files (made-up reads, resource files and
+tool summaries).
+
+modified_base_gate.py
+  1. reads with MM and ML naming a modification of C: assessed; the codes
+     are listed without their flag
+  2. no read with the tags: "not assessed: no methylation calls", exit 0
+  3. tags that name another base only: not assessed
+  4. the older tag names (Mm, Ml) count; a secondary alignment is not
+     counted; --reads limits the reads examined
+  5. a file that cannot be read is an error
+check_resource_files.py
+  6. --write-table, then the check passes on the same folder
+  7. a changed file, a missing file and a file the table does not list each
+     fail and are named
+  8. a table without the header, or with a file listed twice, is refused
+addon_status.py
+  9. gate passed and the tool's quality check passed: "assessed", with the
+     tool's version; the fields are named on the command line
+ 10. gate not passed: the text of the gate is the status; a summary given
+     with it is refused
+ 11. the tool's quality check failed: "not assessed: <its message>"
+ 12. gate passed without a summary, or a verdict that is not true or false:
+     refused
+ 13. no empty cell in any of these rows
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+GATE = REPO / "bin" / "modified_base_gate.py"
+FILES = REPO / "bin" / "check_resource_files.py"
+STATUS = REPO / "bin" / "addon_status.py"
+CELLS = REPO / "bin" / "check_table_cells.py"
+PY = os.environ.get("PYTHON", sys.executable)
+passed = failed = 0
+
+
+def check(name, condition, detail=""):
+    global passed, failed
+    if condition:
+        passed += 1
+    else:
+        failed += 1
+        print(f"FAIL: {name} {detail}")
+
+
+def run(script, *args):
+    p = subprocess.run([PY, str(script), *map(str, args)], capture_output=True, text=True)
+    return p.returncode, p.stdout, p.stderr
+
+
+def write_bam(path, reads):
+    """reads: list of (name, flag, tags) with tags a list of (tag, value)."""
+    import pysam
+    header = {"HD": {"VN": "1.6"}, "SQ": [{"SN": "chrT", "LN": 10000}]}
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for i, (name, flag, tags) in enumerate(reads):
+            a = pysam.AlignedSegment()
+            a.query_name = name
+            a.flag = flag
+            a.reference_id = 0
+            a.reference_start = 100 + i
+            a.mapping_quality = 60
+            a.cigar = [(0, 8)]
+            a.query_sequence = "ACGTCGCG"
+            a.query_qualities = pysam.qualitystring_to_array("IIIIIIII")
+            for tag, value in tags:
+                if tag in ("ML", "Ml"):
+                    import array
+                    a.set_tag(tag, array.array("B", value))
+                else:
+                    a.set_tag(tag, value, "Z")
+            out.write(a)
+
+
+def gate_row(path):
+    lines = Path(path).read_text().splitlines()
+    return dict(zip(lines[0].split("\t"), lines[1].split("\t")))
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+
+    # 1. tags present
+    bam = tmp / "tagged.bam"
+    write_bam(bam, [("r1", 0, [("MM", "C+h?,1;C+m?,1;"), ("ML", [10, 200])]),
+                    ("r2", 16, [("MM", "C+m.,0;"), ("ML", [250])]),
+                    ("r3", 0, [])])
+    rc, _, err = run(GATE, "--bam", bam, "--sample", "S1", "--out", tmp / "g1.tsv")
+    row = gate_row(tmp / "g1.tsv")
+    check("1 tags present: exit 0", rc == 0, err)
+    check("1 tags present: assessed", row["status"] == "assessed", row)
+    check("1 counts", (row["reads_examined"], row["reads_with_modified_bases"]) == ("3", "2"), row)
+    check("1 codes without the flag", row["modifications"] == "C+h,C+m", row)
+    check("1 fraction", row["fraction"] == "0.6667", row)
+
+    # 2. no tags
+    bam = tmp / "plain.bam"
+    write_bam(bam, [("r1", 0, []), ("r2", 0, [])])
+    rc, _, err = run(GATE, "--bam", bam, "--sample", "S2", "--out", tmp / "g2.tsv")
+    row = gate_row(tmp / "g2.tsv")
+    check("2 no tags: exit 0", rc == 0, err)
+    check("2 no tags: the text of the gate", row["status"] == "not assessed: no methylation calls", row)
+    check("2 no tags: no empty cell", all(v != "" for v in row.values()) and row["modifications"] == ".", row)
+
+    # 3. another base only
+    bam = tmp / "other.bam"
+    write_bam(bam, [("r1", 0, [("MM", "A+a?,0;"), ("ML", [200])])])
+    rc, _, _ = run(GATE, "--bam", bam, "--sample", "S3", "--out", tmp / "g3.tsv")
+    row = gate_row(tmp / "g3.tsv")
+    check("3 another base: not assessed", rc == 0 and row["status"].startswith("not assessed"), row)
+    check("3 another base: the code is still listed", row["modifications"] == "A+a", row)
+    rc, _, _ = run(GATE, "--bam", bam, "--sample", "S3", "--required-base", "A", "--out", tmp / "g3a.tsv")
+    check("3 required base A: assessed", gate_row(tmp / "g3a.tsv")["status"] == "assessed")
+
+    # 4. older names, secondary alignments, the limit
+    bam = tmp / "old.bam"
+    write_bam(bam, [("r1", 256, [("MM", "C+m?,0;"), ("ML", [200])]),
+                    ("r2", 0, [("Mm", "C+m?,0;"), ("Ml", [200])]),
+                    ("r3", 0, [("MM", "C+h?,0;"), ("ML", [200])])])
+    run(GATE, "--bam", bam, "--sample", "S4", "--out", tmp / "g4.tsv")
+    row = gate_row(tmp / "g4.tsv")
+    check("4 secondary not counted, older names count",
+          (row["reads_examined"], row["reads_with_modified_bases"], row["modifications"]) == ("2", "2", "C+h,C+m"), row)
+    run(GATE, "--bam", bam, "--sample", "S4", "--reads", "1", "--out", tmp / "g4b.tsv")
+    row = gate_row(tmp / "g4b.tsv")
+    check("4 --reads limits the reads examined", (row["reads_examined"], row["modifications"]) == ("1", "C+m"), row)
+
+    # 5. unreadable file
+    (tmp / "broken.bam").write_text("not a bam\n")
+    rc, _, err = run(GATE, "--bam", tmp / "broken.bam", "--sample", "S5", "--out", tmp / "g5.tsv")
+    check("5 unreadable file: error", rc != 0 and "cannot be read" in err, err)
+
+    # 6. write the table, check the folder
+    folder = tmp / "weights"
+    (folder / "sub").mkdir(parents=True)
+    (folder / "a.bin").write_bytes(b"alpha")
+    (folder / "sub" / "b.json").write_text('{"k": 1}\n')
+    table = tmp / "weights.tsv"
+    rc, out, err = run(FILES, "--folder", folder, "--write-table", table, "--note", "made-up files")
+    check("6 table written", rc == 0 and "2 file(s)" in out, err)
+    text = table.read_text().splitlines()
+    check("6 note, header and a row per file", text[0] == "# made-up files" and text[1] == "path\tsha256\tbytes"
+          and [ln.split("\t")[0] for ln in text[2:]] == ["a.bin", "sub/b.json"], text)
+    rc, out, err = run(FILES, "--folder", folder, "--table", table)
+    check("6 the folder matches its table", rc == 0 and "checksums verified" in out, err)
+
+    # 7. changed, missing, added
+    (folder / "a.bin").write_bytes(b"alphb")
+    rc, _, err = run(FILES, "--folder", folder, "--table", table)
+    check("7 changed file (same size): checksum", rc == 1 and "a.bin: checksum differs" in err, err)
+    (folder / "a.bin").write_bytes(b"alpha plus")
+    rc, _, err = run(FILES, "--folder", folder, "--table", table)
+    check("7 changed file (size)", rc == 1 and "a.bin: 10 bytes" in err, err)
+    (folder / "a.bin").write_bytes(b"alpha")
+    (folder / "sub" / "b.json").unlink()
+    rc, _, err = run(FILES, "--folder", folder, "--table", table)
+    check("7 missing file", rc == 1 and "missing: sub/b.json" in err, err)
+    (folder / "sub" / "b.json").write_text('{"k": 1}\n')
+    (folder / "new_v2.bin").write_bytes(b"x")
+    rc, _, err = run(FILES, "--folder", folder, "--table", table)
+    check("7 a file the table does not list", rc == 1 and "does not list: new_v2.bin" in err, err)
+    (folder / "new_v2.bin").unlink()
+    rc, _, _ = run(FILES, "--folder", folder, "--table", table)
+    check("7 back to the table: passes", rc == 0)
+
+    # 8. bad tables
+    bad = tmp / "bad.tsv"
+    bad.write_text("file\tsum\n")
+    rc, _, err = run(FILES, "--folder", folder, "--table", bad)
+    check("8 no header: refused", rc != 0 and "header" in err, err)
+    bad.write_text("\n".join(text[1:] + [text[2]]) + "\n")
+    rc, _, err = run(FILES, "--folder", folder, "--table", bad)
+    check("8 listed twice: refused", rc != 0 and "listed twice" in err, err)
+
+    # 9 to 13. the status row of an add-on
+    def gate_file(name, status, examined="10", tagged="9", mods="C+m"):
+        path = tmp / name
+        path.write_text("sample\tstatus\treads_examined\treads_with_modified_bases\tfraction\tmodifications\trequired_base\n"
+                        f"S\t{status}\t{examined}\t{tagged}\t0.9\t{mods}\tC\n")
+        return path
+
+    def status_row(*extra):
+        out = tmp / "status.tsv"
+        if out.exists():
+            out.unlink()
+        rc, _, err = run(STATUS, "--sample", "S", "--addon", "made_up_addon", "--use-note", "research use only",
+                         "--tool-state", "commit abc; the pin", "--resources-state", "2 file(s) verified",
+                         "--out", out, *extra)
+        row = gate_row(out) if out.exists() else {}
+        return rc, err, row, out
+
+    fields = ["--passed-field", "check.gate.ok", "--message-field", "check.gate.text", "--version-field", "tool.release"]
+    good = tmp / "good.summary.json"
+    good.write_text(json.dumps({"tool": {"release": "9.9"}, "check": {"gate": {"ok": True, "text": "enough   sites"}}}))
+    bad = tmp / "bad.summary.json"
+    bad.write_text(json.dumps({"tool": {"release": "9.9"}, "check": {"gate": {"ok": False, "text": "too few sites covered"}}}))
+    odd = tmp / "odd.summary.json"
+    odd.write_text(json.dumps({"check": {"gate": {"ok": "yes"}}}))
+
+    rc, err, row, out = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", good, *fields)
+    check("9 assessed", rc == 0 and row.get("status") == "assessed", err)
+    check("9 the tool's verdict, message and version", (row.get("tool_quality_check"), row.get("tool_message"),
+          row.get("tool_version"), row.get("tool_summary")) == ("passed", "enough sites", "9.9", "good.summary.json"), row)
+    check("9 gate facts and states carried", (row.get("reads_examined"), row.get("modifications"), row.get("tool_state"),
+          row.get("use_note")) == ("10", "C+m", "commit abc; the pin", "research use only"), row)
+    check("13 no empty cell (assessed)", run(CELLS, "--table", out)[0] == 0)
+
+    none = gate_file("gn.tsv", "not assessed: no methylation calls", "10", "0", ".")
+    rc, err, row, out = status_row("--gate", none)
+    check("10 the gate's text is the status", rc == 0 and row.get("status") == "not assessed: no methylation calls"
+          and row.get("tool_quality_check") == "." and row.get("tool_summary") == ".", (err, row))
+    check("13 no empty cell (gate not passed)", run(CELLS, "--table", out)[0] == 0)
+    rc, err, row, _ = status_row("--gate", none, "--summary", good, *fields)
+    check("10 a summary with a gate that did not pass: refused", rc != 0 and "no summary of the tool is expected" in err, err)
+
+    rc, err, row, out = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", bad, *fields)
+    check("11 the tool's quality check failed", rc == 0 and row.get("status") == "not assessed: too few sites covered"
+          and row.get("tool_quality_check") == "failed" and row.get("input_gate") == "assessed", (err, row))
+    check("13 no empty cell (tool check failed)", run(CELLS, "--table", out)[0] == 0)
+
+    rc, err, row, out = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", good, "--passed-field",
+                                   "check.gate.ok", "--tool-version", "1.2.3")
+    check("9 the version as a value, no message field", rc == 0 and row.get("tool_version") == "1.2.3"
+          and row.get("tool_message") == "." and row.get("status") == "assessed", (err, row))
+    rc, err, row, out = status_row("--gate", none, "--tool-version", "1.2.3")
+    check("10 the version is written also when the gate did not pass", rc == 0 and row.get("tool_version") == "1.2.3", (err, row))
+
+    rc, err, row, _ = status_row("--gate", gate_file("gp.tsv", "assessed"))
+    check("12 gate passed without a summary: refused", rc != 0 and "no summary" in err, err)
+    rc, err, row, _ = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", odd, *fields)
+    check("12 a verdict that is not true or false: refused", rc != 0 and "not true or false" in err, err)
+
+# the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
+real = REPO / "assets"
+for pin in sorted(real.glob("*_pin.tsv")):
+    rows = [ln.rstrip("\n").split("\t") for ln in open(pin) if ln.strip() and not ln.startswith("#")]
+    commits = [r for r in rows[1:] if r[0] == "commit"]
+    check(f"the pipeline's {pin.name}: one full commit id", len(commits) == 1 and len(commits[0][2]) == 40, commits)
+for tab in sorted(real.glob("*_weights.tsv")):
+    rows = [ln.rstrip("\n").split("\t") for ln in open(tab) if ln.strip() and not ln.startswith("#")]
+    check(f"the pipeline's {tab.name}: header and well-formed rows",
+          rows[0] == ["path", "sha256", "bytes"] and len(rows) > 1
+          and all(len(r) == 3 and len(r[1]) == 64 and r[2].isdigit() for r in rows[1:]))
+
+print(f"{passed} passed, {failed} failed")
+sys.exit(1 if failed else 0)

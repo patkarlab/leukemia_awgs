@@ -60,6 +60,15 @@ def printHelp() {
         --skip_vep_annotate --skip_al_filter
         --skip_report --skip_igv
 
+    OPTIONAL TABLES AND ADD-ONS
+        --pharmacogenomics false  No pharmacogenomics table (on by default
+                                  for a panel that names pgx_entries)
+        --germline_disclosure false  No germline candidates table
+        --sparsh_multiome         SPARSH multiome on the hg38 alignment
+                                  (off by default; research use)
+        --sparsh                  The SPARSH classifier: not wired, stops
+                                  the run with the reason
+
     GATES (on by default; skipping one removes a safeguard)
         --skip_panel_consistency  Do not check each panel's BEDs and the
                                   fusion tables against it before the run

@@ -1,0 +1,15 @@
+# Pin of the SPARSH multiome checkout used by SPARSH_MULTIOME
+# (params.sparsh_multiome_dir), checked at the start of the step by
+# bin/check_pinned_clone.py. The step fails unless the checkout is the commit
+# below with no tracked file changed and no file added.
+#
+# The commit is the repository's tag v0.5.9 (20 Dec 2026). The checkout is a
+# separate clone made for this pipeline under the reference folder; the
+# maintainer's working clone on the same server changes by the hour and is
+# neither used nor touched. The model weights are not part of the repository:
+# they are checked against assets/sparsh_multiome_weights.tsv.
+#
+# To move the pin: change the commit row through a patch script, with the
+# reason, and write the weights table again if the weights changed.
+kind	path	sha256	bytes	note
+commit	.	785c7d7e869034434199af582bc117e977107a2f	.	tag v0.5.9, 20 Dec 2026
