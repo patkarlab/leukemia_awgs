@@ -15,6 +15,9 @@ process ANNOTATE_AL_FUSIONS {
 
     output:
     tuple val(meta), path("${meta.id}.al_fusions.tsv"), emit: tsv
+    // The junctions the exclusion list dropped, for the dashboard's
+    // switch. Written only for a panel with a derived exclusion list.
+    tuple val(meta), path("${meta.id}.excluded_junctions.tsv"), emit: excluded, optional: true
     path "versions.yml",                                emit: versions
 
     script:
@@ -24,6 +27,7 @@ process ANNOTATE_AL_FUSIONS {
     // The panel's derived exclusion list, read after the hand-kept one. A
     // panel without one sends the placeholder.
     def derived_arg = excluded_derived.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${excluded_derived}"
+    def excluded_out = derived_arg ? "--excluded-output ${meta.id}.excluded_junctions.tsv" : ''
     // The panel's anchor windows; a panel without them sends the
     // placeholder and every anchor follows the gene-body rule.
     def windows_arg = anchor_windows.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--anchor-windows ${anchor_windows}"
@@ -39,7 +43,7 @@ process ANNOTATE_AL_FUSIONS {
         --disease-scope ${meta.disease_scope} \\
         --sample       ${meta.id} \\
         --excluded-junctions ${excluded_junctions} ${derived_arg} \\
-        ${lesion_arg} ${windows_arg} \\
+        ${lesion_arg} ${windows_arg} ${excluded_out} \\
         --output       ${meta.id}.al_fusions.tsv
 
     cat <<-END_VERSIONS > versions.yml

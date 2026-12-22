@@ -68,7 +68,7 @@ from typing import Dict, List, Optional, Tuple
 # on sys.path whenever the script is run.
 import panel_labels
 
-__version__ = "0.12.0"
+__version__ = "0.13.0"
 
 
 # -----------------------------------------------------------------------------
@@ -1123,19 +1123,30 @@ def load_excluded_junctions(paths):
                 named = f[7].strip() if len(f) > 7 else ""
                 mark = f[8].strip() if len(f) > 8 else ""
                 override = mark.startswith("exclude")
+                patients = f[5].strip() if len(f) > 7 else ""
                 if mark.startswith("keep") or (named and not override):
                     continue
                 if len(f) > 7:
                     note = f"same coordinates in {f[5]}: {note}"
                     if override:
                         note += f"; marked {mark}"
-                out.setdefault((ca, cb), []).append((pa, pb, tol, note, override))
-                out.setdefault((cb, ca), []).append((pb, pa, tol, note, override))
+                out.setdefault((ca, cb), []).append(
+                    (pa, pb, tol, note, override, patients))
+                out.setdefault((cb, ca), []).append(
+                    (pb, pa, tol, note, override, patients))
     return out
 
 
 def excluded_reason(excl, row):
-    """Why this junction is excluded, or None.
+    """Why this junction is excluded, or None. See excluded_detail()."""
+    detail = excluded_detail(excl, row)
+    return detail[0] if detail else None
+
+
+def excluded_detail(excl, row):
+    """(why, patients) for a junction that is excluded, or None. `patients`
+    is the count a derived list gives ("3 of 9 patients"), empty for a row
+    of the hand-kept list.
 
     A dictionary-named pair, a defining-tier entity or a lesion-table
     deletion is not excluded by coordinates alone: the list is a noise
@@ -1150,13 +1161,14 @@ def excluded_reason(excl, row):
         str(row.get("known_pair") or "").strip()
         or str(row.get("tier") or "").strip().lower() == "defining"
         or str(row.get("lesion") or "").strip())
-    for pa, pb, tol, note, override in excl.get(
+    for pa, pb, tol, note, override, patients in excl.get(
             (row.get("chrom_a"), row.get("chrom_b")), []):
         if protected and not override:
             continue
         try:
             if abs(int(row["pos_a"]) - pa) <= tol and abs(int(row["pos_b"]) - pb) <= tol:
-                return note or "base-identical junction seen in unrelated patients"
+                return (note or "base-identical junction seen in unrelated "
+                        "patients"), patients
         except (TypeError, ValueError, KeyError):
             continue
     return None
@@ -1210,6 +1222,12 @@ def main() -> int:
                          "an anchor's window fires that anchor, unless both "
                          "breakends lie in it. Without it every anchor "
                          "follows the gene-body rule.")
+    ap.add_argument("--excluded-output", type=Path, default=None,
+                    help="Write the junctions the exclusion list drops to "
+                         "this TSV: the columns of the table, then "
+                         "excluded_reason and excluded_patients. For "
+                         "display only; the main table is the same with or "
+                         "without it.")
     ap.add_argument("--excluded-tol", type=int, default=50,
                     help="Bases either breakpoint may differ from a listed "
                          "artefact and still match [50].")
@@ -1273,10 +1291,23 @@ def main() -> int:
         dropped = []
         keep = []
         for r in rows:
-            why = excluded_reason(excl, r)
-            (dropped if why else keep).append((r, why))
+            detail = excluded_detail(excl, r)
+            if detail:
+                r = dict(r, excluded_reason=detail[0],
+                         excluded_patients=detail[1])
+            (dropped if detail else keep).append(
+                (r, detail[0] if detail else None))
         w.writeheader()
         w.writerows([r for r, _ in keep])
+
+    if args.excluded_output is not None:
+        with open(args.excluded_output, "w", newline="") as fh:
+            w = csv.DictWriter(
+                fh, fieldnames=COLUMNS + ["excluded_reason",
+                                          "excluded_patients"],
+                delimiter="\t", lineterminator="\n", extrasaction="ignore")
+            w.writeheader()
+            w.writerows([r for r, _ in dropped])
 
     if dropped:
         sys.stderr.write(f"dropped {len(dropped)} junction(s) on the exclusion list:\n")

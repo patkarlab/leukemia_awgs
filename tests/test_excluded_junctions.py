@@ -37,6 +37,9 @@ Annotating
                                                        named kept
  22. either orientation of a listed junction           dropped
  23. outside the tolerance                             kept
+ 24. the patient count of a dropped junction           given for a derived
+                                                       row, empty for a row
+                                                       of the hand list
 
 Usage
 -----
@@ -269,6 +272,16 @@ def main() -> int:
           and bool(ann.excluded_reason(both, j("chr9", 500000, "chr9", 1000))))
     check("outside the tolerance: kept",
           ann.excluded_reason(both, j("chr1", 1201, "chr5", 9000)) is None)
+    detail = ann.excluded_detail(both, j("chr1", 1100, "chr5", 8900))
+    check("the patient count of a derived row is given beside the reason",
+          detail is not None and detail[1] == "3 of 9 patients"
+          and detail[0] == ann.excluded_reason(both, j("chr1", 1100, "chr5",
+                                                       8900)), str(detail))
+    detail = ann.excluded_detail(legacy, j("chr10", 1000, "chr11", 9000))
+    check("a row of the hand list has a reason and no patient count",
+          detail == ("by hand", ""), str(detail))
+    check("a junction that is kept has no detail",
+          ann.excluded_detail(both, j("chr1", 1201, "chr5", 9000)) is None)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f_ in FAILURES:
