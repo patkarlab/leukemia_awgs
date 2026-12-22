@@ -120,6 +120,7 @@ ZNF384	CREBBP	t(12;16)(p13;p13)	ALL	defining	<1%	B-ALL with ZNF384 rearrangement
 ZNF384	EWSR1	t(12;22)(p13;q12)	ALL	defining	<1%	B-ALL with ZNF384 rearrangement	22q12.2	WHO-5	EWSR1 is on the AML panel only; on the ALL panel this side resolves to cytoband	
 ZNF384	SYNRG	t(12;17)(p13;q12)	ALL	defining	<1%	B-ALL with ZNF384 rearrangement		WHO-5		
 ZNF362	TAF15	t(1;17)	ALL	emerging	<1%	B-ALL, ZNF362-rearranged		PMID:33450002	ZNF384 paralogue; same expression subtype	
+ZNF362	SMARCA2	t(1;9)(p35.1;p24.3)	ALL	emerging	<1%	B-ALL, ZNF384 rearranged-like (ICC 2022, provisional)	9p24.3	doi:10.1073/pnas.1814397115 (Li 2018); doi:10.1182/blood.2022015850 (Arber 2022, ICC); doi:10.1007/s00428-022-03448-8 (ICC, B-ALL paper)	Name inferred from the genes' positions (ZNF362 1p35.1, SMARCA2 9p24.3), not from a published karyotype. Published as SMARCA2::ZNF362: 3 of 1,223 B-ALL in Li 2018, in the expression group of the ZNF384 fusions. The two ICC texts differ on whether ZNF362 belongs under 'ZNF384(362) rearrangement' or under the provisional ZNF384 rearranged-like category; WHO-5 does not name ZNF362. Accepted by the laboratory, 22 Dec 2026 (review table I01)	
 NUTM1	ACIN1	t(14;15)(q11;q14)	ALL	defining	1-2% infant	B-ALL with NUTM1 rearrangement		WHO-5; ICC 2022	infant KMT2A-germline B-ALL; favourable	
 NUTM1	IKZF1	t(7;15)(p12;q14)	ALL	defining	<1%	B-ALL with NUTM1 rearrangement		WHO-5		
 NUTM1	CUX1	t(7;15)(q22;q14)	ALL	defining	<1%	B-ALL with NUTM1 rearrangement	7q22.1	WHO-5	CUX1 off-panel; resolves to cytoband	
