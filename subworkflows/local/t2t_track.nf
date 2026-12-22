@@ -20,6 +20,7 @@ include { ANNOTATE_AL_FUSIONS  } from '../../modules/local/annotate_al_fusions.n
 include { AUGMENT_SV_SUPPORT   } from '../../modules/local/augment_sv_support.nf'
 include { JUNCTION_EVIDENCE    } from '../../modules/local/junction_evidence.nf'
 include { MERGE_TRANSLOCATIONS } from '../../modules/local/merge_translocations.nf'
+include { GERMLINE_GENE_SV     } from '../../modules/local/germline_gene_sv.nf'
 include { QC_ONTARGET          } from '../../modules/local/qc_ontarget.nf'
 include { FOCAL_INTRAGENIC_DUP } from '../../modules/local/focal_intragenic_dup.nf'
 include { GENE_CNV             } from '../../modules/local/gene_cnv.nf'
@@ -198,6 +199,21 @@ workflow T2T_TRACK {
             )
             MERGE_TRANSLOCATIONS(JUNCTION_EVIDENCE.out.annotated,
                                  file(params.dispersed_anchors, checkIfExists: true))
+
+            // Structural variants that touch a gene with the germline role
+            // of the panel design, for a panel whose block names
+            // germline_genes and while params.germline_disclosure is true.
+            // Rows of the annotated table, none dropped for its support.
+            if (params.germline_disclosure) {
+                GERMLINE_GENE_SV(
+                    JUNCTION_EVIDENCE.out.annotated
+                        .filter { meta, table -> params.panels[meta.panel]?.germline_genes }
+                        .map    { meta, table ->
+                            tuple(meta, table,
+                                  file(params.panels[meta.panel].germline_genes, checkIfExists: true)) },
+                    file(params.germline_candidate_rules, checkIfExists: true)
+                )
+            }
         }
     }
 

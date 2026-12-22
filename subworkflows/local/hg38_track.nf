@@ -25,6 +25,7 @@ include { SCORE_ONCOVI        } from '../../modules/local/score_oncovi.nf'
 include { QUERY_VARIANT_SERVICES } from '../../modules/local/query_variant_services.nf'
 include { LABEL_SMALL_VARIANTS } from '../../modules/local/label_small_variants.nf'
 include { CHECK_EXPECTED_VARIANTS } from '../../modules/local/check_expected_variants.nf'
+include { GERMLINE_CANDIDATES } from '../../modules/local/germline_candidates.nf'
 include { panelPath           } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 
@@ -161,6 +162,32 @@ workflow HG38_TRACK {
             if (params.expected_variants) {
                 CHECK_EXPECTED_VARIANTS(ch_small_variants,
                                         file(params.expected_variants, checkIfExists: true))
+            }
+
+            // Germline candidates, for a panel whose block names
+            // germline_genes: the rows of the all-rows table in those genes
+            // that the germline caller calls, with zygosity and phase. A
+            // tumour sample with no matched normal: the table proves no
+            // origin and says so on every row. Written only while
+            // params.germline_disclosure is true. A sample without a phased
+            // call file keeps its table; the phase cells say why.
+            if (params.germline_disclosure) {
+                GERMLINE_CANDIDATES(
+                    ch_small_variants
+                        .join(CLAIR3_PHASED.out.phased, by: 0, remainder: true)
+                        .filter { row -> row[1] != null && params.panels[row[0].panel]?.germline_genes }
+                        .map { row ->
+                            def phased = row.size() > 3 && row[2]
+                                ? [row[2], row[3]]
+                                : [file("${projectDir}/assets/NO_FILE", checkIfExists: true)]
+                            tuple(row[0], row[1], phased,
+                                  file(params.panels[row[0].panel].germline_genes, checkIfExists: true))
+                        },
+                    file(params.germline_candidate_rules, checkIfExists: true),
+                    file(params.small_variant_callers,    checkIfExists: true),
+                    file(params.hg38_fasta, checkIfExists: true),
+                    file(params.hg38_fai,   checkIfExists: true)
+                )
             }
         }
     }

@@ -1,0 +1,18 @@
+# Settings of the germline candidates tables (bin/germline_candidates.py and
+# bin/select_sv_by_genes.py). The sample is a tumour with no matched normal:
+# these tables list what could be germline in the genes that carry the
+# germline role of the panel design. They prove no origin.
+#
+# gene_column   column of the all-rows small-variant table that marks those
+#               genes (written by the label step from the panel's gene table)
+# caller        the caller whose genotype and phase are read; a row enters
+#               the table when this caller calls it
+# origin_note   written on every row, word for word
+# sv_span_types structural-variant types that enter the structural table
+#               when they span a gene without a breakend inside it; every
+#               type enters when a breakend lies inside the gene
+key	value
+gene_column	germline_role_gene
+caller	Clair3
+origin_note	Found in a tumour sample with no matched normal: germline origin is not proven. Needs confirmation on germline tissue (cultured skin fibroblasts preferred, hair follicles as an alternative).
+sv_span_types	DEL,DUP
