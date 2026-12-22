@@ -77,7 +77,7 @@ def main():
         tmp = Path(tmp)
         table = tmp / "in.tsv"
         write(table, COLS, [("s", i, "TRA", ca, pa, cb, pb, "Severus", "9",
-                             "yes", "at floor: 9 molecules, 2 callers")
+                             "yes", "9 molecules; 2 callers (Sniffles, Severus); 2 counted for the default view")
                             for i, ca, pa, cb, pb in ROWS])
         nano = tmp / "s.nanomonsv.result.txt"
         write(nano, NANO_HEADER, NANO)

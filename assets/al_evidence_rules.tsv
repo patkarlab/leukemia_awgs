@@ -1,25 +1,21 @@
 # al_evidence_rules.tsv
 #
-# The support a junction needs before aWGS_AL_v2 reports it, and the
-# distances that decide which junctions the floor applies to. Read by
-# bin/annotate_al_fusions.py (--evidence-rules), which decides per row
-# whether the floor applies, and by bin/count_junction_molecules.py and
-# bin/apply_evidence_floor.py, which count and apply it. A panel whose block
-# in conf/panels.config has no evidence_rules key has no floor.
+# How the support of a junction is counted on aWGS_AL_v2, and the default
+# view of the dashboard. Nothing here gates a call: "reportable" depends on
+# the name, the anchor, the tier and the exclusion list only, and every
+# junction stays in the table and in the file. Evidence is filtered by the
+# reader in the dashboard. (Laboratory, 22 Dec 2026; until then min_molecules
+# and min_callers were a floor below which a junction was not reportable.)
 #
-# The floor applies to
-#   - a junction reported only because a breakend touches an anchor, by
-#     gene body or by anchor window;
-#   - a junction the dictionary names, when a breakend lies further than
-#     named_gene_distance_bp from the gene the name rests on, whether or
-#     not it lies in that gene's anchor window;
-#   - a junction the dictionary names through the band of an off-panel
-#     partner.
-# It never applies to a named junction with each breakend in the named gene
-# or within named_gene_distance_bp of it, nor to a lesion-table deletion.
-# An anchor window fires the anchor; it exempts nothing.
-# A junction below the floor stays in the table with
-# reportable "no" and the figures in the column "evidence".
+# Read by bin/count_junction_molecules.py and bin/apply_evidence_floor.py,
+# which count the molecules and write the columns "evidence" and
+# "default_view", and by the dashboard builder, which opens the
+# Rearrangements tab at min_molecules and min_callers. A panel whose block
+# in conf/panels.config has no evidence_rules key gets none of these columns.
+#
+# The default view shows a reportable junction with min_molecules molecules
+# or more and min_callers or more of the callers named in callers_counted.
+# The reader's own caller filter counts every caller, SAVANA included.
 #
 # A molecule is one read name with an alignment ending within
 # molecule_window_bp of each breakend (two alignments of the read, or one
@@ -27,15 +23,14 @@
 # or more at the first breakend. The callers of a junction are those of all
 # rows of the sample within junction_tolerance_bp on both breakends.
 #
-# Every value was set by the laboratory on 21 Dec 2026 from the three
-# December aWGS_AL_v2 samples and six stored patients; none has been
-# validated against orthogonal results.
+# Every value was set by the laboratory from the three December aWGS_AL_v2
+# samples and six stored patients; none has been validated against
+# orthogonal results.
 #
 rule	value	unit	meaning
-min_molecules	3	molecules	distinct molecules a junction under the floor needs
-min_callers	2	callers	callers, of those named in callers_counted, a junction under the floor needs
-callers_counted	Sniffles,CuteSV,Severus	names	the callers that count towards min_callers; SAVANA is run and shown but not counted, and nanomonsv is a confirmation, not a caller (laboratory, 21 Dec 2026: not yet)
-named_gene_distance_bp	100000	bp	a named junction is exempt when each breakend lies in the named gene or this close to it
+min_molecules	3	molecules	default view only: distinct molecules a junction needs to be shown before the reader changes the filter
+min_callers	2	callers	default view only: callers, of those named in callers_counted, a junction needs to be shown (more than 1)
+callers_counted	Sniffles,CuteSV,Severus	names	the callers the default view counts; SAVANA is counted by the reader's caller filter, and nanomonsv is a confirmation, not a caller
 molecule_window_bp	500	bp	an alignment end this close to a breakend supports it
 molecule_min_mapq	1	MAPQ	alignments below this are not counted
 junction_tolerance_bp	200	bp	rows this close on both breakends are one junction

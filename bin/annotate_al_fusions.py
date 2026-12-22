@@ -67,9 +67,8 @@ from typing import Dict, List, Optional, Tuple
 # Shared reading of panel labels. Lives beside this script in bin/, which is
 # on sys.path whenever the script is run.
 import panel_labels
-import evidence_rules
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 
 # -----------------------------------------------------------------------------
@@ -841,7 +840,7 @@ def type_contradiction(record, name) -> Optional[str]:
 
 
 # -----------------------------------------------------------------------------
-# The support floor: which rows it applies to
+# Anchor windows
 # -----------------------------------------------------------------------------
 def load_anchor_windows(path):
     """[(tokens, anchor, chrom, window_start, window_end, gene_start,
@@ -901,84 +900,8 @@ def window_anchor_hits(anchors, windows, hits, ends):
     return kept, rules, dists
 
 
-def _named_side(chrom, pos, label, partner_tok, model, windows, limit):
-    """(exempt, why not) for one breakend of a named junction.
-
-    The breakend is measured against the gene the name rests on: the
-    gene-model features that carry a token shared by this side's label and
-    the dictionary partner. It is exempt inside that gene or within
-    `limit` of it. An anchor window does not exempt: a breakend that
-    reaches the gene only through its window is subject to the floor.
-    (Laboratory, 21 Dec 2026, after a 2-molecule junction 455 kb from
-    BCL11B was reported through the window.)"""
-    matched = norm_tokens(label) & partner_tok
-    dists = []
-    for g in model or ():
-        if g.chrom == chrom and norm_tokens(g.name) & matched:
-            dists.append((max(g.start - pos, pos - g.end, 0), g.name))
-    if not dists:
-        return False, "distance to the named gene not measured"
-    dist, name = min(dists)
-    if dist <= limit:
-        return True, ""
-    return False, f"{name} {dist} bp from the breakend"
-
-
-def floor_decision(record, row, quality, lesion, dictionary, label_a,
-                   label_b, model, windows, rules):
-    """("applies" | "exempt", basis) for a reportable row.
-
-    `row` and `quality` are what the dictionary lookup returned, before
-    the type check renamed the quality: a name given through a band is a
-    band match whatever the type of the call. (Laboratory, 21 Dec 2026.)"""
-    if lesion:
-        return "exempt", "lesion-table deletion"
-    if row is None:
-        return "applies", "anchor only"
-    if quality != "full":
-        return "applies", "named; " + BAND_FLAG
-    entry = next((e for e in dictionary if e.row is row), None)
-    if entry is None:
-        return "applies", "named; dictionary row not found"
-    ta, tb = norm_tokens(label_a), norm_tokens(label_b)
-    limit = rules["named_gene_distance_bp"]
-    # Which breakend belongs to which partner. Two breakends in the flank
-    # of one merged interval both carry both names (PAR1: the label is
-    # "CRLF2,P2RY8,CSF2RA" on either side), so both assignments are tried
-    # and the junction is exempt when either fits.
-    tried = []
-    for tok_a, tok_b in ((entry.tok_a, entry.tok_b),
-                         (entry.tok_b, entry.tok_a)):
-        if not (ta & tok_a and tb & tok_b):
-            continue
-        far = []
-        for chrom, pos, label, tok in (
-                (record.chrom, record.pos, label_a, tok_a),
-                (record.mate_chrom, record.mate_pos, label_b, tok_b)):
-            if chrom is None or pos is None:
-                far.append("breakend without a position")
-                continue
-            ok, why = _named_side(chrom, pos, label, tok, model, windows,
-                                  limit)
-            if not ok:
-                far.append(why)
-        if not far:
-            return "exempt", (f"named; each breakend in the named gene "
-                              f"or within {limit} bp of it")
-        tried.append(far)
-    if not tried:
-        return "applies", "named; partners not placed on the breakends"
-
-    def worst(far):
-        found = [int(m) for m in re.findall(r" (\d+) bp from", " ".join(far))]
-        return (len(far), max(found) if found else 0)
-
-    far = min(tried, key=worst)
-    return "applies", f"named; {'; '.join(far)} (limit {limit} bp)"
-
-
 def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
-             gene_model=None, lesion_targets=None, windows=None, rules=None):
+             gene_model=None, lesion_targets=None, windows=None):
     out = []
     for r in records:
         side_a = region_for(r.chrom, r.pos, panel)
@@ -1094,15 +1017,9 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         # on-panel callset stays auditable.
         reportable = "yes" if (hit or hits or les) else "no"
 
-        # The support floor is a rule of the panel (its evidence_rules).
-        # Whether it applies to this row is decided here, where the gene
-        # model and the anchor windows are; counting and applying is
-        # JUNCTION_EVIDENCE's.
-        floor, floor_basis = "", ""
-        if rules is not None and reportable == "yes":
-            floor, floor_basis = floor_decision(
-                r, lookup_row, lookup_quality, les, dictionary, gene_a,
-                gene_b, gene_model, windows, rules)
+        # Support does not enter here. Molecules, callers and the default
+        # view are described by JUNCTION_EVIDENCE; the reader filters on
+        # them in the dashboard. (Laboratory, 22 Dec 2026.)
 
         out.append({
             "sample":          sample,
@@ -1140,8 +1057,6 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "anchor_rule":     ",".join(anchor_rules),
             "anchor_dist":     ",".join(anchor_dists),
             "reportable":      reportable,
-            "floor":           floor,
-            "floor_basis":     floor_basis,
             "dict_notes":      (hit.get("notes", "") if hit else span_note),
             "callers":         ",".join(r.callers) or "unknown",
             "n_callers":       str(len(r.callers)),
@@ -1159,7 +1074,7 @@ COLUMNS = [
     "band_a", "band_b",
     "known_pair", "match_flag", "entity", "tier", "known_freq", "match_quality",
     "anchor", "anchor_class", "anchor_rule", "anchor_dist",
-    "reportable", "floor", "floor_basis",
+    "reportable",
     "dict_notes",
     "callers", "n_callers", "supp_vec", "support_reads",
 ]
@@ -1287,16 +1202,10 @@ def main() -> int:
                          "tolerance of its row, in either orientation. A "
                          "dictionary-named pair is dropped only by a row of "
                          "a derived list marked 'exclude'.")
-    ap.add_argument("--evidence-rules", type=Path, default=None,
-                    help="The panel's support floor (al_evidence_rules.tsv). "
-                         "With it, each reportable row says whether the "
-                         "floor applies to it. Without it there is no floor.")
     ap.add_argument("--anchor-windows", type=Path, default=None,
                     help="The panel's anchor windows. A breakend inside "
                          "an anchor's window fires that anchor, unless both "
-                         "breakends lie in it; and a named junction with a "
-                         "breakend in the window of its named gene is "
-                         "exempt from the floor. Without it every anchor "
+                         "breakends lie in it. Without it every anchor "
                          "follows the gene-body rule.")
     ap.add_argument("--excluded-tol", type=int, default=50,
                     help="Bases either breakpoint may differ from a listed "
@@ -1347,24 +1256,13 @@ def main() -> int:
         sys.stderr.write(f"lesion targets: {len(lesion_targets)} gene(s) from "
                          f"{args.lesion_targets}\n")
 
-    rules = None
-    if args.evidence_rules is not None:
-        try:
-            rules = evidence_rules.load(args.evidence_rules)
-        except evidence_rules.RulesError as exc:
-            sys.stderr.write(f"ERROR: {exc}\n")
-            return 1
     windows = load_anchor_windows(args.anchor_windows)
-    if rules is not None:
-        sys.stderr.write(
-            f"support floor: {rules['min_molecules']} molecules and "
-            f"{rules['min_callers']} callers; a named junction is exempt "
-            f"within {rules['named_gene_distance_bp']} bp of its genes; "
-            f"{len(windows)} anchor window(s)\n")
+    if windows:
+        sys.stderr.write(f"{len(windows)} anchor window(s)\n")
 
     rows = annotate(records, panel, dictionary, anchors, args.sample,
                     cytobands, args.panel, gene_model, lesion_targets,
-                    windows=windows, rules=rules)
+                    windows=windows)
 
     with open(args.output, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLUMNS, delimiter="\t",

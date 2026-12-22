@@ -144,8 +144,6 @@ workflow T2T_TRACK {
                           file(params.panels[meta.panel].excluded_junctions_derived
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                           file(params.panels[meta.panel].anchor_windows
-                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
-                          file(params.panels[meta.panel].evidence_rules
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                 },
                 file(params.cytoband_bed_t2t,   checkIfExists: true),
@@ -186,8 +184,9 @@ workflow T2T_TRACK {
             AUGMENT_SV_SUPPORT(ch_augment_in)
 
             // Count the molecules behind each reportable junction from the
-            // alignments and apply the panel's support floor. A panel
-            // without evidence_rules is passed through unchanged.
+            // alignments and describe the support. Nothing is gated: the
+            // reader filters in the dashboard. A panel without
+            // evidence_rules is passed through unchanged.
             JUNCTION_EVIDENCE(
                 AUGMENT_SV_SUPPORT.out.annotated
                     .join(t2t_bam_bai, by: 0)

@@ -3,7 +3,7 @@ process ANNOTATE_AL_FUSIONS {
     label 'process_low'
 
     input:
-    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*'), path(evidence_rules, stageAs: 'evidence_rules/*')
+    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*')
     path cytoband_bed
     path dictionary
     path anchors
@@ -24,10 +24,9 @@ process ANNOTATE_AL_FUSIONS {
     // The panel's derived exclusion list, read after the hand-kept one. A
     // panel without one sends the placeholder.
     def derived_arg = excluded_derived.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${excluded_derived}"
-    // The panel's support floor and anchor windows; a panel without them
-    // sends the placeholder and the annotator leaves the floor columns empty.
+    // The panel's anchor windows; a panel without them sends the
+    // placeholder and every anchor follows the gene-body rule.
     def windows_arg = anchor_windows.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--anchor-windows ${anchor_windows}"
-    def rules_arg   = evidence_rules.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--evidence-rules ${evidence_rules}"
     """
     annotate_al_fusions.py \\
         --vcf          ${merged_vcf} \\
@@ -40,7 +39,7 @@ process ANNOTATE_AL_FUSIONS {
         --disease-scope ${meta.disease_scope} \\
         --sample       ${meta.id} \\
         --excluded-junctions ${excluded_junctions} ${derived_arg} \\
-        ${lesion_arg} ${windows_arg} ${rules_arg} \\
+        ${lesion_arg} ${windows_arg} \\
         --output       ${meta.id}.al_fusions.tsv
 
     cat <<-END_VERSIONS > versions.yml

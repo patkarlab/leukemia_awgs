@@ -101,7 +101,8 @@ TRANSLOCATION_INFO_COLUMNS = [
     "anchor_dist",     # distance of the breakend from the anchor gene
     "support_molecules",  # distinct molecules at the junction, from the BAM
     "junction_callers",   # callers of every row of this junction
-    "evidence",        # the support floor: exempt, at it, or below it
+    "evidence",        # molecules and callers of the junction, described
+    "default_view",    # yes when the junction is in the default view
     "filter",
     "breakpoint",
     "partner_locus",
@@ -370,8 +371,15 @@ def select_events(rows, sv_types, interchromosomal_only, min_callers, max_events
     this assay; they are the calls this panel exists to recover. Raising this
     is a decision to be made per run, not a default.
 
+    A table with the column default_view (a panel with evidence rules) is
+    selected differently, and only by what the pipeline wrote: a row gets
+    pages when it is in the default view, or when the dictionary names it,
+    whatever its support. Type, chromosome, caller count and the cap are
+    not applied to such a table. (Laboratory, 22 Dec 2026.)
+
     Returns (selected_rows, summary_dict).
     """
+    by_view = any("default_view" in row for row in rows)
     wanted = {t.strip().upper() for t in sv_types.split(",") if t.strip()}
     counts = {
         "total": len(rows),
@@ -381,6 +389,9 @@ def select_events(rows, sv_types, interchromosomal_only, min_callers, max_events
         "excluded_callers": 0,
         "excluded_cap": 0,
         "kept_graded": 0,
+        "kept_default_view": 0,
+        "kept_named": 0,
+        "excluded_view": 0,
     }
 
     selected = []
@@ -390,6 +401,17 @@ def select_events(rows, sv_types, interchromosomal_only, min_callers, max_events
         counts["by_type"][sv_type or "(blank)"] = (
             counts["by_type"].get(sv_type or "(blank)", 0) + 1
         )
+
+        if by_view:
+            if (row.get("default_view") or "").strip() == "yes":
+                counts["kept_default_view"] += 1
+                graded.append(row)
+            elif (row.get("known_pair") or "").strip():
+                counts["kept_named"] += 1
+                graded.append(row)
+            else:
+                counts["excluded_view"] += 1
+            continue
 
         if (row.get("tier") or "").strip():
             counts["kept_graded"] += 1
@@ -452,6 +474,12 @@ def report_selection(counts, sv_types, interchromosomal_only, min_callers):
     eprint("  dropped, below caller min: %d" % counts["excluded_callers"])
     if counts["excluded_cap"]:
         eprint("  dropped, over cap        : %d" % counts["excluded_cap"])
+    if counts.get("kept_default_view") or counts.get("kept_named") \
+            or counts.get("excluded_view"):
+        eprint("  table has default_view; the lines above do not apply")
+        eprint("  kept, default view       : %d" % counts["kept_default_view"])
+        eprint("  kept, named, any support : %d" % counts["kept_named"])
+        eprint("  not in either            : %d" % counts["excluded_view"])
     eprint(
         "  SELECTED                 : %d events -> %d pages"
         % (counts["selected"], counts["selected"] * 2)

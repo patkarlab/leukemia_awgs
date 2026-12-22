@@ -125,20 +125,24 @@ the gene body, and nothing is filtered on support.
 |---|---|---|
 | `anchor_windows` | `aWGS_AL_v2_anchor_windows.tsv` | For each anchor of class `enhancer_target` or `enhancer_hijack`, and for MECOM, the design flank of its entry. A breakend inside the window and outside the gene fires the anchor, unless the other breakend lies in the same window. Written by `bin/derive_anchor_windows.py` from the bundle and checked by the panel gate against the released BED. |
 | `excluded_junctions_derived` | `excluded_junctions.derived.tsv` | Junctions whose two breakends agree within 200 bp in two or more unrelated patients: artefacts of mapping, not somatic events. Written by `bin/derive_excluded_junctions.py`. A junction the dictionary names is listed but not excluded unless the laboratory marks it in `excluded_junctions.marks.tsv`. |
-| `evidence_rules` | `al_evidence_rules.tsv` | The support floor: 3 distinct molecules and 2 callers, counted from the alignments by `bin/count_junction_molecules.py`. |
+| `evidence_rules` | `al_evidence_rules.tsv` | How support is counted, and the default view of the dashboard: 3 distinct molecules, counted from the alignments by `bin/count_junction_molecules.py`, and more than 1 of Sniffles, cuteSV and Severus. It gates nothing. |
 
-The floor applies to a junction that is reported only through an anchor
-(gene body or window), to a name given through the band of an off-panel
-partner, and to a named junction with a breakend further than 100 kb from
-the gene it is named for. It does not apply to a named junction with both
-breakends in or within 100 kb of the named genes, nor to a lesion-table
-deletion. A window fires an anchor; it exempts nothing. A junction below
-the floor stays in the table with `reportable` no and its figures in the
-column `evidence`.
+Support does not decide what is reportable (laboratory, 22 Dec 2026).
+`reportable` depends on the name, the anchor, the tier and the exclusion
+list only. Every junction stays in the table and in the file, with its
+reads, molecules, callers, nanomonsv confirmation and SAVANA class, and the
+reader filters on them in the Rearrangements tab of the dashboard. The
+values of `al_evidence_rules.tsv` are where that tab opens: a junction with
+fewer than 3 molecules, or with fewer than 2 of the three counted callers,
+is not shown at the default view and is shown when the filter is lowered.
+The column `default_view` says which rows those are. The reader's caller
+filter counts all four callers, SAVANA included. IGV pages are made for
+the rows of the default view and for every junction the dictionary names,
+whatever its support.
 
 Columns to read: `anchor_rule` (gene body or window) and `anchor_dist`;
-`floor` and `floor_basis`; `support_molecules`, `junction_callers` and
-`evidence`; `match_flag` for a name given by band.
+`support_molecules`, `junction_callers`, `evidence` and `default_view`;
+`match_flag` for a name given by band.
 
 **What a negative result means.** An enhancer rearrangement at TLX3, TAL1,
 TLX1, LMO2, MEF2C, MYC, BCL11B, MECOM, NKX2-1, NKX2-5 or an IG or TCR

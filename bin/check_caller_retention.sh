@@ -3,7 +3,7 @@
 # check_caller_retention.sh
 #
 # Per sample, count the junctions of <id>.leukemia_annotated.tsv that carry
-# each caller, and the reportable ones. Run it on the results before a
+# each caller, the reportable ones and those in the default view. Run it on the results before a
 # change to the merge (the collapse of breakend mates, a new caller) and on
 # the results after it, and compare:
 #
@@ -22,7 +22,7 @@
 set -euo pipefail
 RESULTS="${1:?Usage: check_caller_retention.sh <results_dir>}"
 
-printf 'sample\trows\tjunctions\tsniffles\tcutesv\tseverus\tsavana\tnanomonsv_yes\treportable\n'
+printf 'sample\trows\tjunctions\tsniffles\tcutesv\tseverus\tsavana\tnanomonsv_yes\treportable\tdefault_view\n'
 find "$RESULTS" -name '*.leukemia_annotated.tsv' | sort | while read -r f; do
   s=$(basename "$f" .leukemia_annotated.tsv)
   awk -F'\t' -v s="$s" '
@@ -32,6 +32,7 @@ find "$RESULTS" -name '*.leukemia_annotated.tsv' | sort | while read -r f; do
       b = $h["chrom_b"] ":" int($h["pos_b"]/1000)
       k = (a < b) ? a "|" b : b "|" a
       if ($h["reportable"]=="yes") rep[k]=1
+      if (("default_view" in h) && $h["default_view"]=="yes") dv[k]=1
       d = $h["pos_a"] - $h["pos_b"]; if (d < 0) d = -d
       if ($h["chrom_a"]==$h["chrom_b"] && d < 100000) next
       seen[k]=1
@@ -42,6 +43,6 @@ find "$RESULTS" -name '*.leukemia_annotated.tsv' | sort | while read -r f; do
       if (c ~ /savana/)   sa[k]=1
       if (("nanomonsv_confirmed" in h) && $h["nanomonsv_confirmed"]=="yes") na[k]=1
     }
-    END { printf "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", s, rows, length(seen),
-          length(sn), length(cu), length(se), length(sa), length(na), length(rep) }' "$f"
+    END { printf "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", s, rows, length(seen),
+          length(sn), length(cu), length(se), length(sa), length(na), length(rep), length(dv) }' "$f"
 done

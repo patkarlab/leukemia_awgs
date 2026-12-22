@@ -94,7 +94,7 @@ OUT_COLUMNS = [
     "gene_a", "gene_b", "known_pair", "tier", "match_quality",
     "anchor", "lesion", "reportable", "callers", "support_reads",
     "gene_a_source", "gene_b_source", "gene_a_dist", "gene_b_dist",
-    "floor", "floor_basis", "junction_callers", "evidence",
+    "junction_callers", "evidence", "default_view",
     "anchor_rule", "anchor_dist",
 ]
 
@@ -170,7 +170,7 @@ def main() -> int:
                     help="also load assets/al_lesion_targets.tsv, as the "
                          "pipeline does once --lesion-targets is wired")
     ap.add_argument("--evidence", action="store_true",
-                    help="apply the support floor on AL_v2, as the pipeline "
+                    help="describe the support on AL_v2, as the pipeline "
                          "does. A stored analysis has no alignments: the "
                          "callers' largest read count stands in for "
                          "molecules and the evidence column says so.")
@@ -216,15 +216,15 @@ def main() -> int:
                            ann.load_gene_model(args.assets / model), dic, anc, les)
         return cache[name]
 
-    floor_rules = floor_windows = None
+    floor_rules = None
+    floor_windows = ann.load_anchor_windows(
+        args.assets / "aWGS_AL_v2_anchor_windows.tsv")
     if args.evidence:
         sys.path.insert(0, str(REPO / "bin"))
         import apply_evidence_floor
         import count_junction_molecules
         import evidence_rules
         floor_rules = evidence_rules.load(args.assets / "al_evidence_rules.tsv")
-        floor_windows = ann.load_anchor_windows(
-            args.assets / "aWGS_AL_v2_anchor_windows.tsv")
 
     excl_cache = {}
 
@@ -268,7 +268,7 @@ def main() -> int:
                 kwargs["lesion_targets"] = les
             floored = args.evidence and name == "AL_v2"
             if floored:
-                kwargs.update(windows=floor_windows, rules=floor_rules)
+                kwargs.update(windows=floor_windows)
             rows = ann.annotate(recs, panel, dic, anc, case, cyto, name, **kwargs)
             if floored:
                 tol = floor_rules["junction_tolerance_bp"]
@@ -278,7 +278,7 @@ def main() -> int:
                     r["junction_callers"] = callers
                     r["junction_reads"] = str(n)
                     r["support_molecules"] = ""
-                    r["evidence"], r["reportable"] = apply_evidence_floor.decide(
+                    r["evidence"], r["default_view"] = apply_evidence_floor.decide(
                         r, floor_rules, reads_as_molecules=True)
             for r in rows:
                 r.update(result_set=result_set, case=case, patient=patient,

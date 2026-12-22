@@ -2,10 +2,12 @@
 """
 test_junction_evidence.py
 
-Tests the support floor of aWGS_AL_v2: bin/count_junction_molecules.py,
-bin/apply_evidence_floor.py, bin/evidence_rules.py and the decision
-bin/annotate_al_fusions.py makes on which rows the floor applies to.
-
+Tests how the support of a junction is counted and described on
+aWGS_AL_v2: bin/count_junction_molecules.py, bin/apply_evidence_floor.py
+and bin/evidence_rules.py. Support gates nothing (laboratory, 22 Dec 2026):
+a junction is reportable by its name, anchor, tier and the exclusion list,
+and one with little support is not shown at the default view and is shown
+when the filter is lowered.
 Every junction is constructed from gene-model coordinates or made up, and
 every alignment is written by this test. None is a patient's.
 
@@ -26,45 +28,52 @@ Callers of a junction
  11. rows within the tolerance on both breakends       callers united
  12. a row further away                                its own callers
  13. "unknown" is no caller
-Applying the floor
-------------------
- 14. below on molecules; below on callers              listed, reportable no
- 15. at the floor                                      reportable yes
- 16. exempt                                            reportable yes, basis
- 17. a row that was not reportable                     untouched
- 18. a reportable row without a floor decision         error
- 19. under the floor, not counted, no stand-in         error
- 20. reads standing in for molecules                   said in the text
+Describing the support
+----------------------
+ 14. few molecules, or few counted callers             described, reportable
+                                                       left as it was,
+                                                       default_view no
+ 15. 3 molecules and 2 counted callers                 default_view yes
+ 16. SAVANA                                            named among the
+                                                       callers, not counted
+                                                       for the default view
+ 17. a row that was not reportable                     both columns empty
+ 18. a reportable row, not counted, no stand-in        error
+ 19. reads standing in for molecules                   said in the text
 The rules table
 ---------------
  21. the repository's table                            loads
- 22. a rule missing, repeated, unknown, not a number   error
+ 22. a rule missing, repeated, unknown, not a number,  error
+     or the retired named_gene_distance_bp
 The two scripts on a table
 --------------------------
- 23. count, then floor                                 columns added, no row
-                                                       lost
-Which rows the floor applies to (aWGS_AL_v2, the repository's assets)
+ 23. count, then describe                              columns added, no row
+                                                       lost, reportable as
+                                                       given
+What the annotator leaves alone (aWGS_AL_v2, the repository's assets)
 ---------------------------------------------------------------------
- 24. P2RY8 with a breakend 3,524 bp outside CRLF2      named, exempt; 9 reads
-     (the P2RY8::CRLF2 case's geometry)                from 1 caller reported
- 25. PRDM16 with the ETV6 interval, 643,308 bp from    named, floor applies,
-     ETV6 (row B07's geometry)                         distance shown; 2
-                                                       molecules: listed, not
-                                                       reportable
- 26. PAN3 to 1,216 bp outside FLT3, a deletion         named, exempt
- 26b. both breakends in the PAR1 flank, each 40 kb     exempt, in either
-     from a different partner                          order of the breakends
- 27. a named junction, both breakends in the genes,    exempt, reported
-     2 molecules
- 28. GATA2 with a breakend 118 kb outside the EVI1     named, floor applies;
-     span, inside the MECOM window                     reported at 43
-                                                       molecules, listed at 2
- 29. the same breakend with the window file withheld   floor applies
- 30. an anchor only, 2 molecules from 1 caller         listed, not reportable
- 31. the same at 3 molecules from 2 callers            reportable
- 32. a partner matched by band                         floor applies
- 33. a lesion-table deletion                           exempt
- 34. without the rules (the legacy panels)             both columns empty
+ 24. P2RY8 with a breakend 3,524 bp outside CRLF2      named, reportable; 9
+                                                       molecules from 1
+                                                       caller: not in the
+                                                       default view
+ 25. PRDM16 with the ETV6 interval, 643,308 bp from    named, reportable; 2
+     ETV6                                              molecules: not in the
+                                                       default view
+ 26. PAN3 to 1,216 bp outside FLT3, a deletion         named, reportable
+ 27. a named junction, both breakends in the genes,    reportable, not in
+     2 molecules from 1 caller                         the default view
+ 28. GATA2 with a breakend 118 kb outside the EVI1     named; in the default
+     span, inside the MECOM window                     view at 43 molecules,
+                                                       not at 2, reportable
+                                                       both times
+ 29. an anchor only, 2 molecules from 1 caller         reportable, not in
+                                                       the default view
+ 30. the same at 3 molecules from 2 callers            in the default view
+ 31. a named junction called by SAVANA alone           reportable, not in
+                                                       the default view
+ 32. a partner matched by band                         named, reportable
+ 33. a lesion-table deletion                           reportable
+ 34. no row of the annotator carries "floor"           on any panel
 
 Usage
 -----
@@ -95,7 +104,7 @@ FAILURES = []
 RULES_HEADER = "rule\tvalue\tunit\tmeaning\n"
 RULES = {"min_molecules": 3, "min_callers": 2,
          "callers_counted": ("sniffles", "cutesv", "severus"),
-         "named_gene_distance_bp": 100000, "molecule_window_bp": 500,
+         "molecule_window_bp": 500,
          "molecule_min_mapq": 1, "junction_tolerance_bp": 200}
 
 
@@ -172,8 +181,7 @@ def write_bam(path):
 def row(**kw):
     r = {"sv_id": "x", "chrom_a": "chr1", "pos_a": "10500", "chrom_b": "chr2",
          "pos_b": "50000", "callers": "Severus", "reportable": "yes",
-         "support_reads": "2", "floor": "applies",
-         "floor_basis": "anchor only"}
+         "support_reads": "2"}
     r.update({k: str(v) for k, v in kw.items()})
     return r
 
@@ -231,47 +239,58 @@ def main() -> int:
     check("a row further away keeps its own callers; 'unknown' is no caller",
           united[2] == "CuteSV", str(united))
 
-    print("Applying the floor")
-    ev, rep = floor.decide(row(junction_callers="Sniffles,Severus",
-                               support_molecules=2), RULES)
-    check("2 molecules, 2 callers: below floor, reportable no",
-          (ev, rep) == ("below floor: 2 molecules, 2 callers", "no"), ev)
-    ev, rep = floor.decide(row(junction_callers="Severus",
-                               support_molecules=9), RULES)
-    check("9 molecules, 1 caller: below floor, reportable no",
-          (ev, rep) == ("below floor: 9 molecules, 1 caller", "no"), ev)
-    ev, rep = floor.decide(row(junction_callers="Sniffles,Severus",
-                               support_molecules=3), RULES)
-    check("3 molecules, 2 callers: at floor, reportable yes",
-          (ev, rep) == ("at floor: 3 molecules, 2 callers", "yes"), ev)
-    ev, rep = floor.decide(row(floor="exempt", floor_basis="named; near",
-                               junction_callers="Severus",
-                               support_molecules=1), RULES)
-    check("exempt: reportable yes whatever the support, basis shown",
-          (ev, rep) == ("exempt: named; near", "yes"), ev)
-    ev, rep = floor.decide(row(reportable="no", floor="", floor_basis=""),
-                           RULES)
-    check("a row that was not reportable: untouched",
-          (ev, rep) == ("", "no"), ev)
-    try:
-        floor.decide(row(floor=""), RULES)
-        ok = False
-    except floor.FloorError:
-        ok = True
-    check("a reportable row without a floor decision: error", ok)
+    print("Describing the support (nothing is gated)")
+
+    def text(n, callers, counted, unit="molecule", tail=""):
+        names = callers.split(",")
+        return (f"{n} {unit}{'' if n == 1 else 's'}{tail}; {len(names)} "
+                f"caller{'' if len(names) == 1 else 's'} "
+                f"({', '.join(names)}); {counted} counted for the default "
+                f"view")
+
+    r = row(junction_callers="Sniffles,Severus", support_molecules=2)
+    ev, dv = floor.decide(r, RULES)
+    check("2 molecules, 2 callers: described, not in the default view",
+          (ev, dv) == (text(2, "Sniffles,Severus", 2), "no"), ev)
+    check("... and the row's reportable is not touched",
+          r["reportable"] == "yes" and "default_view" not in r, str(r))
+    ev, dv = floor.decide(row(junction_callers="Severus",
+                              support_molecules=9), RULES)
+    check("9 molecules, 1 caller: not in the default view",
+          (ev, dv) == (text(9, "Severus", 1), "no"), ev)
+    ev, dv = floor.decide(row(junction_callers="Sniffles,Severus",
+                              support_molecules=3), RULES)
+    check("3 molecules, 2 callers: in the default view",
+          (ev, dv) == (text(3, "Sniffles,Severus", 2), "yes"), ev)
+    ev, dv = floor.decide(row(junction_callers="Severus",
+                              support_molecules=1), RULES)
+    check("1 molecule: singular, not in the default view",
+          (ev, dv) == ("1 molecule; 1 caller (Severus); 1 counted for the "
+                       "default view", "no"), ev)
+    ev, dv = floor.decide(row(junction_callers="Sniffles,SAVANA",
+                              support_molecules=9), RULES)
+    check("Sniffles and SAVANA: both named, 1 counted, not in the default "
+          "view", (ev, dv) == (text(9, "Sniffles,SAVANA", 1), "no"), ev)
+    ev, dv = floor.decide(row(junction_callers="Sniffles,Severus,SAVANA",
+                              support_molecules=9), RULES)
+    check("with Severus as well: 2 counted, in the default view",
+          (ev, dv) == (text(9, "Sniffles,Severus,SAVANA", 2), "yes"), ev)
+    ev, dv = floor.decide(row(reportable="no"), RULES)
+    check("a row that was not reportable: both columns empty",
+          (ev, dv) == ("", ""), ev)
     try:
         floor.decide(row(junction_callers="Severus", support_molecules=""),
                      RULES)
         ok = False
     except floor.FloorError:
         ok = True
-    check("under the floor, not counted, no stand-in: error", ok)
-    ev, rep = floor.decide(row(junction_callers="Sniffles,Severus",
-                               support_molecules="", junction_reads=4),
-                           RULES, reads_as_molecules=True)
+    check("a reportable row, not counted, no stand-in: error", ok)
+    ev, dv = floor.decide(row(junction_callers="Sniffles,Severus",
+                              support_molecules="", junction_reads=4),
+                          RULES, reads_as_molecules=True)
     check("reads standing in for molecules: the text says so",
-          (ev, rep) == ("at floor: 4 reads, 2 callers (no alignments)",
-                        "yes"), ev)
+          (ev, dv) == (text(4, "Sniffles,Severus", 2, "read",
+                            " (no alignments)"), "yes"), ev)
     reads = floor.junction_reads(
         [row(support_reads=2), row(pos_a=10510, support_reads=5),
          row(pos_b=50300, support_reads=9)], 200)
@@ -291,6 +310,7 @@ def main() -> int:
         "unknown": (RULES, "min_reads\t3\t\t\n"),
         "not a number": (dict(RULES, min_molecules="three"), ""),
         "below zero": (dict(RULES, min_molecules=-1), ""),
+        "retired": (RULES, "named_gene_distance_bp\t100000\t\t\n"),
     }
     for what, (rules, extra) in bad.items():
         path = root / f"rules_{what.replace(' ', '_')}.tsv"
@@ -309,10 +329,8 @@ def main() -> int:
              row(sv_id="b", pos_a=10510, callers="Sniffles"),
              row(sv_id="c", chrom_a="chr1", pos_a=200000, chrom_b="chr1",
                  pos_b=205000, callers="Sniffles,CuteSV"),
-             row(sv_id="d", pos_a=700000, pos_b=700000, reportable="no",
-                 floor="", floor_basis=""),
-             row(sv_id="e", floor="exempt", floor_basis="lesion-table "
-                 "deletion", pos_a=600000, pos_b=600000)]
+             row(sv_id="d", pos_a=700000, pos_b=700000, reportable="no"),
+             row(sv_id="e", pos_a=600000, pos_b=600000)]
     write_table(root / "in.tsv", table)
     p1 = subprocess.run([sys.executable, str(REPO / "bin" / "count_junction_molecules.py"),
                          "--table", str(root / "in.tsv"), "--bam", str(bam_path),
@@ -326,26 +344,38 @@ def main() -> int:
                         capture_output=True, text=True)
     out = {r["sv_id"]: r for r in read_table(root / "out.tsv")} \
         if p1.returncode == 0 and p2.returncode == 0 else {}
-    check("count, then floor: every row kept, columns added",
+    check("count, then describe: every row kept, columns added",
           len(out) == 5 and all(c in out["a"] for c in
                                 ("junction_callers", "support_molecules",
-                                 "evidence")),
+                                 "evidence", "default_view")),
           p1.stderr + p2.stderr)
     if out:
-        check("2 molecules from 2 united callers: listed, not reportable",
-              out["a"]["evidence"] == "below floor: 2 molecules, 2 callers"
-              and out["a"]["reportable"] == "no"
+        check("2 molecules from 2 united callers: reportable, described, "
+              "not in the default view",
+              out["a"]["evidence"].startswith("2 molecules; 2 callers (")
+              and out["a"]["evidence"].endswith("2 counted for the default "
+                                                "view")
+              and out["a"]["reportable"] == "yes"
+              and out["a"]["default_view"] == "no"
               and out["b"]["evidence"] == out["a"]["evidence"],
               str(out["a"]))
-        check("the deletion row, 2 molecules: below floor",
+        check("the deletion row, 2 molecules: reportable, not in the "
+              "default view",
               out["c"]["support_molecules"] == "2"
-              and out["c"]["reportable"] == "no", str(out["c"]))
-        check("a row that was not reportable is not counted; an exempt row "
-              "stays reportable",
+              and out["c"]["reportable"] == "yes"
+              and out["c"]["default_view"] == "no", str(out["c"]))
+        check("a row that was not reportable is not counted and not "
+              "described; a reportable row with no molecule stays "
+              "reportable",
               out["d"]["support_molecules"] == "" and out["d"]["evidence"] == ""
+              and out["d"]["default_view"] == ""
+              and out["d"]["reportable"] == "no"
               and out["e"]["reportable"] == "yes"
-              and out["e"]["evidence"] == "exempt: lesion-table deletion",
+              and out["e"]["default_view"] == "no",
               f"{out['d']} {out['e']}")
+        check("reportable is what the table came in with, row for row",
+              [out[r["sv_id"]]["reportable"] for r in table]
+              == [r["reportable"] for r in table])
     p = subprocess.run([sys.executable, str(REPO / "bin" / "count_junction_molecules.py"),
                         "--table", str(root / "in.tsv"),
                         "--rules", str(rules_path),
@@ -356,18 +386,17 @@ def main() -> int:
                          "--rules", str(rules_path),
                          "--output", str(root / "nobam_out.tsv")],
                         capture_output=True, text=True)
-    check("without a BAM nothing is counted, and the floor refuses the "
-          "table", p.returncode == 0 and p2.returncode == 1
+    check("without a BAM nothing is counted, and the description is "
+          "refused", p.returncode == 0 and p2.returncode == 1
           and not (root / "nobam_out.tsv").exists(), p2.stderr)
 
-    print("Which rows the floor applies to")
+    print("What the annotator leaves alone")
     p = Panel(ann, "ANY")
     rules = evidence_rules.load(ASSETS / "al_evidence_rules.tsv")
     windows = ann.load_anchor_windows(ASSETS / "aWGS_AL_v2_anchor_windows.tsv")
     lesions = ann.load_lesion_targets(ASSETS / "al_lesion_targets.tsv", "ANY")
 
-    def annotate(sv_type, a, b, strands=None, use_rules=True,
-                 use_windows=True, panel=p):
+    def annotate(sv_type, a, b, strands=None, use_windows=True, panel=p):
         rec = ann.SvRecord(chrom=a[0], pos=a[1], sv_id="synthetic",
                            sv_type=sv_type, mate_chrom=b[0], mate_pos=b[1],
                            filt="PASS",
@@ -376,143 +405,103 @@ def main() -> int:
         rows = ann.annotate([rec], panel.panel, panel.dic, panel.anchors,
                             "synthetic", panel.cyto, panel.name,
                             gene_model=panel.model, lesion_targets=lesions,
-                            windows=windows if use_windows else None,
-                            rules=rules if use_rules else None)
+                            windows=windows if use_windows else None)
         if len(rows) != 1:
             raise SystemExit(f"test setup: expected one row, got {len(rows)}")
         return rows[0]
 
-    def floored(r, molecules, callers):
+    def described(r, molecules, callers):
         r = dict(r, junction_callers=callers, support_molecules=str(molecules))
-        r["evidence"], r["reportable"] = floor.decide(r, rules)
+        r["evidence"], r["default_view"] = floor.decide(r, rules)
         return r
 
+    def shown(f):
+        return f"{f['reportable']} | {f['default_view']} | {f['evidence']}"
+
     r = annotate("INV", p.inside("P2RY8"), p.outside("CRLF2", 3524))
-    f = floored(r, 9, "Severus")
+    f = described(r, 9, "Severus")
     check("P2RY8 with a breakend 3,524 bp outside CRLF2: named 'PAR1 "
-          "deletion', exempt, reported on 9 molecules from 1 caller",
-          r["known_pair"] == "PAR1 deletion" and r["floor"] == "exempt"
-          and f["reportable"] == "yes" and f["evidence"].startswith("exempt"),
-          f"{r['known_pair']} | {r['floor']} | {r['floor_basis']}")
+          "deletion', reportable; 9 molecules from 1 caller are not in the "
+          "default view",
+          r["known_pair"] == "PAR1 deletion" and f["reportable"] == "yes"
+          and f["default_view"] == "no", f"{r['known_pair']} | {shown(f)}")
 
-    r = annotate("INV", p.outside("P2RY8", 40000), p.outside("CRLF2", 40000))
-    r_flip = annotate("INV", p.outside("CRLF2", 40000), p.outside("P2RY8", 40000))
-    check("both breakends in the PAR1 flank, 40 kb from P2RY8 and from "
-          "CRLF2, in either order: each is measured against the nearer "
-          "partner, exempt",
-          r["known_pair"] == "PAR1 deletion" and r["floor"] == "exempt"
-          and r_flip["floor"] == "exempt",
-          f"{r['gene_a']} | {r['gene_b']} | {r['floor']} | {r['floor_basis']}"
-          f" || {r_flip['floor_basis']}")
-
-    far = p.outside("ETV6", 643308)
-    r = annotate("TRA", p.inside("PRDM16"), far)
-    f = floored(r, 2, "Sniffles,CuteSV,Severus")
-    check("PRDM16 with the ETV6 interval 643,308 bp from ETV6: named, the "
-          "floor applies, the distance is shown",
-          r["known_pair"] == "t(1;12)(p36;p13)" and r["floor"] == "applies"
-          and "ETV6 643308 bp from the breakend" in r["floor_basis"]
-          and "limit 100000 bp" in r["floor_basis"],
-          f"{r['known_pair']} | {r['floor']} | {r['floor_basis']}")
-    check("... and at 2 molecules it is listed, not reportable",
-          f["reportable"] == "no"
-          and f["evidence"] == "below floor: 2 molecules, 3 callers",
-          f["evidence"])
+    r = annotate("TRA", p.inside("PRDM16"), p.outside("ETV6", 643308))
+    f = described(r, 2, "Sniffles,CuteSV,Severus")
+    check("PRDM16 with the ETV6 interval 643,308 bp from ETV6: named, "
+          "reportable; at 2 molecules not shown at the default view, shown "
+          "when the filter is lowered",
+          r["known_pair"] == "t(1;12)(p36;p13)" and f["reportable"] == "yes"
+          and f["default_view"] == "no"
+          and f["evidence"].startswith("2 molecules; 3 callers"),
+          f"{r['known_pair']} | {shown(f)}")
 
     r = annotate("DEL", p.inside("PAN3"), p.outside("FLT3", 1216, towards="PAN3"),
                  strands="+-")
-    check("PAN3 to 1,216 bp outside FLT3, a deletion: named, exempt",
+    check("PAN3 to 1,216 bp outside FLT3, a deletion: named, reportable",
           r["known_pair"] == "del(13)(q12.2q12.2), FLT3 to PAN3"
-          and r["floor"] == "exempt",
-          f"{r['known_pair']} | {r['floor']} | {r['floor_basis']}")
+          and r["reportable"] == "yes", f"{r['known_pair']}")
 
-    r = annotate("TRA", p.inside("RUNX1"), p.inside("RUNX1T1"))
-    f = floored(r, 2, "Severus")
-    check("a named junction with both breakends in the genes, 2 molecules: "
-          "exempt, reported",
-          r["known_pair"] != "" and r["floor"] == "exempt"
-          and f["reportable"] == "yes", f"{r['known_pair']} | {r['floor']}")
+    named = annotate("TRA", p.inside("RUNX1"), p.inside("RUNX1T1"))
+    f = described(named, 2, "Severus")
+    check("a named junction with both breakends in the genes, 2 molecules "
+          "from 1 caller: reportable, and no longer exempt from the default "
+          "view",
+          named["known_pair"] != "" and f["reportable"] == "yes"
+          and f["default_view"] == "no", f"{named['known_pair']} | {shown(f)}")
 
-    mecom_far = p.outside("MECOM", 118000)
-    r = annotate("INV", p.inside("GATA2"), mecom_far, strands="++")
+    r = annotate("INV", p.inside("GATA2"), p.outside("MECOM", 118000),
+                 strands="++")
     check("GATA2 with a breakend 118 kb outside the EVI1 span, in the "
-          "MECOM window: named, the floor applies",
+          "MECOM window: named, reportable",
           r["known_pair"].startswith("inv(3)(q21.3q26.2)")
-          and r["floor"] == "applies"
-          and "MECOM 118000 bp from the breakend" in r["floor_basis"],
-          f"{r['known_pair']} | {r['floor']} | {r['floor_basis']}")
-    f = floored(r, 43, "Sniffles,Severus")
-    check("that junction with 43 molecules from 2 callers: reported",
-          f["reportable"] == "yes" and f["evidence"].startswith("at floor"),
-          f"{f['reportable']} | {f['evidence']}")
-    f = floored(r, 2, "Sniffles,CuteSV,Severus")
-    check("that junction with 2 molecules from 3 callers: listed, not "
-          "reportable",
-          f["reportable"] == "no" and f["evidence"].startswith("below floor"),
-          f"{f['reportable']} | {f['evidence']}")
-    r = annotate("TRA", p.inside("KMT2A"), ("chr4", 120000000))
-    f = floored(r, 9, "Sniffles,SAVANA")
-    check("an anchor-only junction of 9 molecules from Sniffles and SAVANA: "
-          "SAVANA is not counted, 1 caller, listed",
-          f["reportable"] == "no"
-          and f["evidence"] == "below floor: 9 molecules, 1 caller",
-          f"{f['reportable']} | {f['evidence']}")
-    f = floored(r, 9, "Sniffles,Severus,SAVANA")
-    check("the same with Severus as well: 2 callers, reported",
-          f["reportable"] == "yes"
-          and f["evidence"] == "at floor: 9 molecules, 2 callers",
-          f"{f['reportable']} | {f['evidence']}")
-    r2 = annotate("TRA", p.inside("RUNX1"), p.inside("RUNX1T1"))
-    f = floored(r2, 2, "SAVANA")
-    check("a named, exempt junction called by SAVANA alone: listed, not "
-          "reportable",
-          r2["floor"] == "exempt" and f["reportable"] == "no"
-          and "called only by SAVANA" in f["evidence"],
-          f"{r2['floor']} | {f['reportable']} | {f['evidence']}")
-    f = floored(r2, 2, "Severus,SAVANA")
-    check("the same junction with Severus as well: exempt, reported",
-          f["reportable"] == "yes" and f["evidence"].startswith("exempt"),
-          f"{f['reportable']} | {f['evidence']}")
-    check("SURVIVOR's vector: 1011 is Sniffles, Severus, SAVANA; 101 is "
-          "Sniffles, Severus",
-          ann.infer_callers({"SUPP_VEC": "1011"}) == ["Sniffles", "Severus", "SAVANA"]
-          and ann.infer_callers({"SUPP_VEC": "101"}) == ["Sniffles", "Severus"])
-
-    r = annotate("INV", p.inside("GATA2"), mecom_far, strands="++",
-                 use_windows=False)
-    check("the same breakend without the windows file: the floor applies",
-          r["floor"] == "applies"
-          and "MECOM 118000 bp from the breakend" in r["floor_basis"],
-          f"{r['floor']} | {r['floor_basis']}")
+          and r["reportable"] == "yes", r["known_pair"])
+    f = described(r, 43, "Sniffles,Severus")
+    check("that junction with 43 molecules from 2 callers: in the default "
+          "view", f["reportable"] == "yes" and f["default_view"] == "yes",
+          shown(f))
+    f = described(r, 2, "Sniffles,CuteSV,Severus")
+    check("that junction with 2 molecules from 3 callers: reportable, not "
+          "in the default view",
+          f["reportable"] == "yes" and f["default_view"] == "no", shown(f))
 
     off_panel = ("chr4", 120000000)
     if ann.region_for(*off_panel, p.panel) is not None:
         raise SystemExit("test setup: chr4:120,000,000 is on the panel now")
     r = annotate("TRA", p.inside("MYC"), off_panel)
-    check("an anchor only: the floor applies, 'anchor only'",
+    check("an anchor only: reportable",
           r["known_pair"] == "" and r["anchor"] == "MYC"
-          and r["floor"] == "applies" and r["floor_basis"] == "anchor only",
-          f"{r['known_pair']} | {r['anchor']} | {r['floor']}")
-    f = floored(r, 2, "Severus")
-    check("... 2 molecules from 1 caller: listed, not reportable, reason "
-          "shown",
-          f["reportable"] == "no"
-          and f["evidence"] == "below floor: 2 molecules, 1 caller",
-          f["evidence"])
-    f = floored(r, 3, "Sniffles,Severus")
-    check("... 3 molecules from 2 callers: reportable",
-          f["reportable"] == "yes"
-          and f["evidence"] == "at floor: 3 molecules, 2 callers",
-          f["evidence"])
+          and r["reportable"] == "yes", f"{r['known_pair']} | {r['anchor']}")
+    f = described(r, 2, "Severus")
+    check("... 2 molecules from 1 caller: reportable, not in the default "
+          "view", f["reportable"] == "yes" and f["default_view"] == "no",
+          shown(f))
+    f = described(r, 3, "Sniffles,Severus")
+    check("... 3 molecules from 2 callers: in the default view",
+          f["default_view"] == "yes", shown(f))
+    f = described(r, 9, "Sniffles,SAVANA")
+    check("... 9 molecules from Sniffles and SAVANA: SAVANA is not counted "
+          "for the default view", f["default_view"] == "no"
+          and "1 counted" in f["evidence"], shown(f))
+
+    f = described(named, 2, "SAVANA")
+    check("a named junction called by SAVANA alone: reportable, not in the "
+          "default view, 0 counted",
+          f["reportable"] == "yes" and f["default_view"] == "no"
+          and "0 counted" in f["evidence"], shown(f))
+    check("SURVIVOR's vector: 1011 is Sniffles, Severus, SAVANA; 101 is "
+          "Sniffles, Severus",
+          ann.infer_callers({"SUPP_VEC": "1011"}) == ["Sniffles", "Severus", "SAVANA"]
+          and ann.infer_callers({"SUPP_VEC": "101"}) == ["Sniffles", "Severus"])
 
     band_row = next((e.row for e in p.dic if e.band_b
                      and e.row["partner_a"] == "BCL11B"), None)
     if band_row is None:
         raise SystemExit("test setup: no BCL11B row with a partner band")
     band_point = None
+    chrom = "chr" + band_row["partner_b_band"].split("q")[0].split("p")[0]
     for pos in range(1000000, 180000000, 250000):
-        b = p.cyto.band_for("chr" + band_row["partner_b_band"].split("q")[0].split("p")[0], pos)
-        chrom = "chr" + band_row["partner_b_band"].split("q")[0].split("p")[0]
+        b = p.cyto.band_for(chrom, pos)
         if b and (chrom[3:] + b) == band_row["partner_b_band"] \
                 and ann.region_for(chrom, pos, p.panel) is None:
             band_point = (chrom, pos)
@@ -521,11 +510,9 @@ def main() -> int:
         raise SystemExit("test setup: no off-panel point in "
                          + band_row["partner_b_band"])
     r = annotate("TRA", p.inside("BCL11B"), band_point)
-    check("a partner matched by band: named with the flag, the floor "
-          "applies",
-          r["known_pair"] == band_row["name"] and r["floor"] == "applies"
-          and ann.BAND_FLAG in r["floor_basis"],
-          f"{r['known_pair']} | {r['floor']} | {r['floor_basis']}")
+    check("a partner matched by band: named, reportable",
+          r["known_pair"] == band_row["name"] and r["reportable"] == "yes",
+          f"{r['known_pair']} | {r['reportable']}")
 
     g = p.genes["CDKN2A"]
     r = annotate("DEL", (g.chrom, g.start - 5000), (g.chrom, g.end + 5000),
@@ -534,20 +521,18 @@ def main() -> int:
           "deleted', not a bare percentage",
           "(fraction of gene deleted " in r["lesion"]
           and "of gene)" not in r["lesion"], r["lesion"])
-    check("a lesion-table deletion: exempt",
-          r["lesion"] != "" and r["floor"] == "exempt"
-          and r["floor_basis"] == "lesion-table deletion",
-          f"{r['lesion']} | {r['floor']} | {r['floor_basis']}")
+    check("a lesion-table deletion: reportable",
+          r["lesion"] != "" and r["reportable"] == "yes", r["lesion"])
 
-    r = annotate("TRA", p.inside("MYC"), off_panel, use_rules=False)
     legacy = Panel(ann, "ALL", bed="ALL_panel_t2t_chr.bed",
                    genes="ALL_gene_model_t2t.bed", name="ALL")
-    r2 = annotate("TRA", legacy.inside("MYC"), off_panel, use_rules=False,
-                  use_windows=False, panel=legacy)
-    check("without the rules, as on the legacy panels: reportable, both "
-          "columns empty",
-          r["reportable"] == "yes" and r["floor"] == "" == r["floor_basis"]
-          and r2["reportable"] == "yes" and r2["floor"] == "", f"{r} {r2}")
+    r2 = annotate("TRA", legacy.inside("MYC"), off_panel, use_windows=False,
+                  panel=legacy)
+    check("no row of the annotator carries a floor column, on either "
+          "panel, and the table has none",
+          "floor" not in r and "floor" not in r2
+          and r2["reportable"] == "yes"
+          and not [c for c in ann.COLUMNS if "floor" in c], f"{r2}")
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f_ in FAILURES:

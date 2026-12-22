@@ -2,33 +2,34 @@
 """
 apply_evidence_floor.py
 
-Applies the support floor of assets/al_evidence_rules.tsv to an annotated
-fusion table that bin/count_junction_molecules.py has counted. Adds the
-column "evidence" and sets "reportable" to "no" on a row below the floor.
-No row is removed: a junction below the floor stays in the table, listed
-and not reportable, with its figures.
+Describes the support of each reportable junction of an annotated fusion
+table that bin/count_junction_molecules.py has counted. It gates nothing:
+"reportable" is left as the annotator wrote it (name, anchor, tier and
+exclusion list), and no row is removed. Evidence is filtered by the reader
+in the dashboard. (Laboratory, 22 Dec 2026. The script keeps its name; up
+to version 0.1.0 it set "reportable" to "no" below a support floor.)
 
-Which rows the floor applies to is not decided here. The annotator has the
-gene model and the anchor windows and writes the decision into the column
-"floor" ("applies" or "exempt") with its ground in "floor_basis"; see the
-header of the rules table.
+Two columns are added:
 
-  evidence
-    ""                                       the row was not reportable
-    "exempt: <floor_basis>"                  reportable, floor does not apply
-    "at floor: 14 molecules, 2 callers"      reportable, floor met
-    "below floor: 2 molecules, 1 caller"     reportable set to "no"
-
-A reportable row whose "floor" is empty stops the script: it would mean a
-table annotated without the rules being given a floor.
+  evidence      "" on a row that is not reportable; otherwise the figures,
+                for example
+                "3 molecules; 2 callers (CuteSV, SAVANA); 1 counted for the
+                default view"
+  default_view  "" on a row that is not reportable; otherwise "yes" when
+                the junction has min_molecules molecules or more and
+                min_callers or more of the callers named in
+                callers_counted, else "no". The values are those of
+                assets/al_evidence_rules.tsv and are the default view of the
+                dashboard, nothing more: a reader can set any value,
+                including all.
 
 Without alignments (--reads-as-molecules)
 -----------------------------------------
 A stored analysis has no BAM, so no molecule can be counted. With this
 option the largest read count any caller reported for the junction stands
 in, and the evidence text says "reads" where it would say "molecules" and
-ends in "(no alignments)". Without the option an uncounted row under the
-floor stops the script.
+adds "(no alignments)". Without the option an uncounted reportable row
+stops the script.
 
 Usage
 -----
@@ -46,7 +47,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 class FloorError(Exception):
@@ -58,35 +59,22 @@ def plural(n, word):
 
 
 def decide(row, rules, reads_as_molecules=False):
-    """(evidence, reportable) for one counted row."""
+    """(evidence, default_view) for one counted row. Describes; the row's
+    "reportable" is not read for anything but whether to describe it."""
     if row.get("reportable") != "yes":
-        return "", row.get("reportable", "")
-    floor = (row.get("floor") or "").strip()
-    basis = (row.get("floor_basis") or "").strip()
-    # Only the callers the rules name count. A junction that no counted
-    # caller reports is listed and not reportable, whatever its name: a
-    # caller that is run to be looked at cannot make a call by itself.
-    # The callers that are not counted stay visible in junction_callers.
+        return "", ""
     seen = [c.strip() for c in (row.get("junction_callers") or "").split(",")
             if c.strip()]
-    callers = [c for c in seen if c.lower() in rules["callers_counted"]]
-    if seen and not callers:
-        return (f"below floor: called only by {', '.join(seen)}, which the "
-                f"rules do not count"), "no"
-    if floor == "exempt":
-        return f"exempt: {basis}", "yes"
-    if floor != "applies":
-        raise FloorError(
-            f"reportable row {row.get('sv_id', '?')} has floor '{floor}'; "
-            f"the table was not annotated with the evidence rules")
+    counted_callers = [c for c in seen
+                       if c.lower() in rules["callers_counted"]]
     counted = (row.get("support_molecules") or "").strip()
     unit, tail = "molecule", ""
     if counted == "":
         if not reads_as_molecules:
             raise FloorError(
-                f"row {row.get('sv_id', '?')} is under the floor and has no "
-                f"molecule count; give a BAM to count_junction_molecules.py "
-                f"or use --reads-as-molecules")
+                f"reportable row {row.get('sv_id', '?')} has no molecule "
+                f"count; give a BAM to count_junction_molecules.py or use "
+                f"--reads-as-molecules")
         counted = (row.get("junction_reads") or row.get("support_reads")
                    or "0").strip() or "0"
         unit, tail = "read", " (no alignments)"
@@ -94,10 +82,13 @@ def decide(row, rules, reads_as_molecules=False):
         n = int(counted)
     except ValueError:
         n = 0
-    figures = f"{plural(n, unit)}, {plural(len(callers), 'caller')}{tail}"
-    if n >= rules["min_molecules"] and len(callers) >= rules["min_callers"]:
-        return f"at floor: {figures}", "yes"
-    return f"below floor: {figures}", "no"
+    names = f" ({', '.join(seen)})" if seen else ""
+    evidence = (f"{plural(n, unit)}{tail}; {plural(len(seen), 'caller')}"
+                f"{names}; {len(counted_callers)} counted for the default "
+                f"view")
+    shown = (n >= rules["min_molecules"]
+             and len(counted_callers) >= rules["min_callers"])
+    return evidence, "yes" if shown else "no"
 
 
 def junction_reads(rows, tolerance):
@@ -152,27 +143,29 @@ def main(argv=None) -> int:
             for row, n in zip(rows, junction_reads(
                     rows, rules["junction_tolerance_bp"])):
                 row["junction_reads"] = str(n)
-        n_below = n_at = n_exempt = 0
+        n_described = n_default = 0
         for row in rows:
-            row["evidence"], row["reportable"] = decide(
+            row["evidence"], row["default_view"] = decide(
                 row, rules, args.reads_as_molecules)
-            n_below += row["evidence"].startswith("below floor")
-            n_at += row["evidence"].startswith("at floor")
-            n_exempt += row["evidence"].startswith("exempt")
+            n_described += row["evidence"] != ""
+            n_default += row["default_view"] == "yes"
     except (evidence_rules.RulesError, FloorError) as exc:
         sys.stderr.write(f"apply_evidence_floor: {exc}\n")
         return 1
 
-    out_cols = columns + (["evidence"] if "evidence" not in columns else [])
+    out_cols = columns + [c for c in ("evidence", "default_view")
+                          if c not in columns]
     with open(args.output, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=out_cols, delimiter="\t",
                            lineterminator="\n", extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
     sys.stderr.write(
-        f"apply_evidence_floor: {len(rows)} rows; exempt {n_exempt}, at the "
-        f"floor {n_at}, below it {n_below} (floor {rules['min_molecules']} "
-        f"molecules and {rules['min_callers']} callers) -> {args.output}\n")
+        f"apply_evidence_floor: {len(rows)} rows; {n_described} reportable "
+        f"and described, {n_default} of them in the default view "
+        f"({rules['min_molecules']} molecules and {rules['min_callers']} of "
+        f"{', '.join(rules['callers_counted'])}); nothing gated -> "
+        f"{args.output}\n")
     return 0
 
 

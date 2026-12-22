@@ -4,8 +4,9 @@ evidence_rules.py
 
 Reads assets/al_evidence_rules.tsv for every script that uses it, so that
 the table is parsed and checked in one place. A rule that is missing, not a
-whole number, or below zero stops the caller: a floor read wrongly is worse
-than no run.
+whole number, or below zero stops the caller: a value read wrongly is worse
+than no run. The support values are the dashboard's default view; they gate
+nothing.
 """
 
 from __future__ import annotations
@@ -13,9 +14,8 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-REQUIRED = ("min_molecules", "min_callers", "named_gene_distance_bp",
-            "molecule_window_bp", "molecule_min_mapq",
-            "junction_tolerance_bp", "callers_counted")
+REQUIRED = ("min_molecules", "min_callers", "molecule_window_bp",
+            "molecule_min_mapq", "junction_tolerance_bp", "callers_counted")
 # Rules whose value is a comma-separated list of names, not a number.
 LISTS = ("callers_counted",)
 

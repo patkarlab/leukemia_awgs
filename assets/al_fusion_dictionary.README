@@ -146,15 +146,14 @@ only to a cytoband. Columns:
                   intragenic events (UBTF-TD, MYB duplication)
   notes           Free text
 
-NAMES AND THE SUPPORT FLOOR (aWGS_AL_v2)
----------------------------------------
-A name does not by itself make a junction reportable on a panel that has a
-support floor (assets/al_evidence_rules.tsv; see assets/PANEL_README.md).
-  - Both breakends in the named genes, or within 100 kb of them: exempt.
-  - A breakend further away, also inside an anchor window: the floor
-    applies and the column floor_basis gives the distance.
-  - A partner matched by band (partner_b_band, flagged in match_flag): the
-    floor applies.
+NAMES AND SUPPORT (aWGS_AL_v2)
+------------------------------
+A name makes a junction reportable whatever its support. Support is
+described, not gated: the columns support_molecules, junction_callers,
+evidence and default_view carry it, and the reader filters in the
+dashboard (assets/al_evidence_rules.tsv; see assets/PANEL_README.md). A
+named junction of two molecules is reportable, is not shown at the default
+view, and has its IGV pages.
 The tier 'review' is printed in two cases: the laboratory holds a row, or
 the orientation of the call contradicts the type the name states (a
 deletion-type junction between two genes whose row is an inversion). The

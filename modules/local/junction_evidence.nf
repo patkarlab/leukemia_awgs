@@ -2,14 +2,12 @@
  * JUNCTION_EVIDENCE
  *
  * Counts, from the T2T alignments, the distinct molecules behind each
- * reportable junction of the annotated fusion table, and applies the
- * panel's support floor (assets/al_evidence_rules.tsv, the panel block's
- * evidence_rules). A junction below the floor stays in the table with
- * reportable "no" and its figures in the column "evidence".
- *
- * Which rows the floor applies to was decided by ANNOTATE_AL_FUSIONS, which
- * has the gene model and the anchor windows; this process counts and
- * applies.
+ * reportable junction of the annotated fusion table, and describes its
+ * support in the columns "evidence" and "default_view". Nothing is gated:
+ * "reportable" is what ANNOTATE_AL_FUSIONS wrote from the name, the
+ * anchor, the tier and the exclusion list. The values of the panel's
+ * rules (assets/al_evidence_rules.tsv, the panel block's evidence_rules)
+ * are the dashboard's default view, which the reader can change.
  *
  * A panel without the key sends the NO_FILE placeholder. Its table is
  * passed through byte for byte, so the legacy panels' output is what
@@ -17,8 +15,8 @@
  * panel; AUGMENT_SV_SUPPORT's output is an intermediate.
  *
  *   <id>.leukemia_annotated.tsv   the table, with junction_callers,
- *                                 support_molecules and evidence where the
- *                                 panel has rules
+ *                                 support_molecules, evidence and
+ *                                 default_view where the panel has rules
  */
 process JUNCTION_EVIDENCE {
     tag   "${meta.id} [${meta.panel}]"
