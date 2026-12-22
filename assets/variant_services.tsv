@@ -1,0 +1,18 @@
+# Outside services asked about the selected rows of the small-variant table
+# (bin/query_variant_services.py). Only chromosome, position and alleles (or
+# the genomic description built from them) are sent; never a sample label.
+# Every answer is kept in the shared cache, by service version and variant.
+#
+# order: services are asked in this order (a later one may read a column an
+#   earlier one wrote: needs_column).
+# endpoint: default address; replaced without a code change by
+#   --endpoint <service>=<address> (params.variant_service_endpoints).
+# min_interval_s: pause between two requests to the service.
+# batch: variants per request, for a service that takes a list.
+# credentials: names of environment variables the service needs; empty when
+#   it needs none. Values are read from the environment only.
+order	service	prefix	adapter	endpoint	min_interval_s	batch	credentials	needs_column
+1	VariantValidator	vv	variantvalidator	https://rest.variantvalidator.org	1.0	1		
+2	GeneBe	genebe	genebe	https://api.genebe.net/cloud/api-public/v1	0.5	100	GENEBE_USER,GENEBE_KEY	
+3	MobiDetails	mobidetails	mobidetails	https://mobidetails.chu-montpellier.fr	0.5	1		vv_hgvs_g
+4	OncoKB	oncokb	oncokb	https://www.oncokb.org/api/v1	0.3	1	ONCOKB_TOKEN	

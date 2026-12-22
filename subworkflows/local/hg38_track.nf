@@ -22,6 +22,7 @@ include { DEEPSOMATIC         } from '../../modules/local/deepsomatic.nf'
 include { UNION_SMALL_VARIANTS } from '../../modules/local/union_small_variants.nf'
 include { ANNOTATE_SMALL_VARIANTS } from '../../modules/local/annotate_small_variants.nf'
 include { SCORE_ONCOVI        } from '../../modules/local/score_oncovi.nf'
+include { QUERY_VARIANT_SERVICES } from '../../modules/local/query_variant_services.nf'
 include { panelPath           } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 
@@ -125,6 +126,14 @@ workflow HG38_TRACK {
                 SCORE_ONCOVI(ch_small_variants,
                              file(params.oncovi_input_columns, checkIfExists: true))
                 ch_small_variants = SCORE_ONCOVI.out.table
+            }
+
+            // Outside services for the selected rows: position and alleles
+            // only, through the shared cache.
+            if (!params.skip_variant_services) {
+                QUERY_VARIANT_SERVICES(ch_small_variants,
+                                       file(params.variant_services, checkIfExists: true))
+                ch_small_variants = QUERY_VARIANT_SERVICES.out.table
             }
         }
     }
