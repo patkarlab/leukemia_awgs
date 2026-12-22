@@ -23,9 +23,9 @@ import gzip
 import sys
 from pathlib import Path
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 SHOW = ["chrom", "pos", "ref", "alt", "SYMBOL", "HGVSp", "Consequence", "CALLED_BY",
-        "best_alt_reads", "best_depth", "best_allele_fraction", "Filter", "Filter_all"]
+        "best_alt_reads", "best_depth", "best_allele_fraction", "Filter"]
 
 
 def main(argv=None) -> int:

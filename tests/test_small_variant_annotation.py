@@ -21,8 +21,10 @@ small_variant_table.py
      populations and over both sources
   9. status wording: absent from both; listed; fails its filter; not
      assessed outside the regions (never "absent")
- 10. selection: by consequence; by a classification entry; refused above the
-     frequency limit; kept above it by an "always" term; reason on every row
+ 10. Filter by the two rules: common above the frequency value, a row with
+     no frequency never common; non-exonic without a kept consequence unless
+     a listed classification keeps it; the frequency rule first; PASS
+     otherwise; in_selection is yes exactly on the PASS rows
  11. VEP's own clinical significance is not a column
 """
 
@@ -179,15 +181,13 @@ with tempfile.TemporaryDirectory() as d:
             fh.write(line + "\n")
     (tmp / "sel.tsv").write_text(
         "rule\tcolumn\tvalue\n"
-        "select_consequence\tConsequence\tmissense_variant\n"
-        "select_consequence\tConsequence\tframeshift_variant\n"
-        "select_consequence\tConsequence\tstop_gained\n"
-        "select_consequence\tConsequence\tsplice_region_variant\n"
-        "select_present\tcl_ID\t\n"
-        "max_frequency\tmax_population_frequency\t0.01\n"
-        "always\tcl_SIG\tPathogenic\n")
+        "common_above\tmax_population_frequency\t0.01\n"
+        "exonic\tConsequence\tmissense_variant\n"
+        "exonic\tConsequence\tframeshift_variant\n"
+        "exonic\tConsequence\tstop_gained\n"
+        "exonic_unless\tcl_SIG\tPathogenic\n")
     p = subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v.vcf"), "--sources-table",
-                        str(tmp / "sources.tsv"), "--selection-table", str(tmp / "sel.tsv"),
+                        str(tmp / "sources.tsv"), "--filters-table", str(tmp / "sel.tsv"),
                         "--sample", "S", "--out", str(tmp / "t.tsv")], capture_output=True, text=True)
     check("table exits 0", p.returncode == 0, p.stderr[-400:])
     lines = (tmp / "t.tsv").read_text().splitlines()
@@ -201,40 +201,52 @@ with tempfile.TemporaryDirectory() as d:
     check("highest population over both sources", float(a["max_population_frequency"]) == 0.5 and
           a["pg_highest_population"] == "AF_y" and float(a["pg_highest_population_AF"]) == 0.3 and
           a["pe_highest_population"] == "AF_x", a)
-    check("refused above the limit", a["in_selection"] == "no" and "above 0.01" in a["selection_reason"], a["selection_reason"])
+    check("common above the value", a["Filter"] == "common" and a["in_selection"] == "no" and
+          "above 0.01" in a["selection_reason"], a["selection_reason"])
     b = t[(100, "A", "C")]
     check("absent from both, in words", b["population_status"] == "absent from PopA v9 genomes and exomes", b["population_status"])
-    check("selected by consequence", b["in_selection"] == "yes" and b["selection_reason"] == "selected: consequence")
+    check("kept consequence, absent from the population sources: PASS", b["Filter"] == "PASS" and
+          b["in_selection"] == "yes", b["selection_reason"])
     c = t[(200, "C", "T")]
     check("failing its filter is not absent", "genomes fails its filter (f1,f2)" in c["population_status"] and
           not c["population_status"].startswith("absent"), c["population_status"])
     e = t[(500, "C", "G")]
     check("listed in one, absent in the other", e["population_status"] == "PopA v9: genomes absent; exomes listed", e["population_status"])
-    check("classification entry above the limit, no always term: refused", e["in_selection"] == "no", e["selection_reason"])
+    check("the frequency rule comes first", e["Filter"] == "common", e["selection_reason"])
     g = t[(600, "G", "A")]
-    check("selected by classification entry", g["in_selection"] == "yes" and "cl_ID" in g["selection_reason"], g["selection_reason"])
-    check("not selected: reason given", t[(400, "TCA", "T")]["in_selection"] == "no" and
-          t[(400, "TCA", "T")]["selection_reason"].startswith("not selected: consequence outside"))
-    check("consequence joined with &", t[(700, "T", "C")]["in_selection"] == "yes")
+    check("no kept consequence, kept by a listed classification (a term of a joined one)", g["Filter"] == "PASS" and
+          "kept by cl_SIG Pathogenic" in g["selection_reason"], g["selection_reason"])
+    check("no kept consequence: non-exonic", t[(400, "TCA", "T")]["Filter"] == "non-exonic" and
+          t[(400, "TCA", "T")]["in_selection"] == "no")
+    check("a classification that is not listed does not keep the row", t[(700, "T", "C")]["Filter"] == "non-exonic")
+    check("only the three labels", {x["Filter"] for x in t.values()} == {"PASS", "common", "non-exonic"})
+    check("in_selection is yes exactly on the PASS rows", all(
+        (x["in_selection"] == "yes") == (x["Filter"] == "PASS") for x in t.values()))
     o = t[(9000, "C", "A")]
     check("outside the regions: not assessed", o["population_status"] == "not assessed: outside the regions of the PopA v9 extract"
           and o["pg_COVERED"] == "no" and o["max_population_frequency"] == "", o["population_status"])
+    check("a row with no frequency is never common", o["Filter"] == "PASS")
     check("a reason on every row", all(x["selection_reason"] for x in t.values()))
 
-    # a column named under always_present keeps a common variant whatever its value
-    (tmp / "sel3.tsv").write_text((tmp / "sel.tsv").read_text() + "always_present\tcl_REV\t\n")
+    # a kept consequence joined with another term by &
+    (tmp / "sel3.tsv").write_text((tmp / "sel.tsv").read_text() + "exonic\tConsequence\tsplice_region_variant\n")
     subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v.vcf"), "--sources-table",
-                    str(tmp / "sources.tsv"), "--selection-table", str(tmp / "sel3.tsv"),
+                    str(tmp / "sources.tsv"), "--filters-table", str(tmp / "sel3.tsv"),
                     "--sample", "S", "--out", str(tmp / "t3.tsv")], check=True, capture_output=True)
     body3 = [l.split("\t") for l in (tmp / "t3.tsv").read_text().splitlines() if not l.startswith("#")]
     t3 = {(int(x[2]), x[3], x[4]): dict(zip(body3[0], x)) for x in body3[1:]}
-    check("always_present keeps a common variant", t3[(500, "C", "G")]["in_selection"] == "yes" and
-          t3[(500, "C", "G")]["selection_reason"] == "selected whatever the frequency: entry in cl_REV",
-          t3[(500, "C", "G")]["selection_reason"])
-    check("always_present changes nothing else", all(
-        t3[k]["in_selection"] == t[k]["in_selection"] for k in t if k != (500, "C", "G")))
+    check("consequence joined with &", t3[(700, "T", "C")]["Filter"] == "PASS")
+    check("a further kept consequence changes nothing else", all(
+        t3[k]["Filter"] == t[k]["Filter"] for k in t if k != (700, "T", "C")))
+    for bad, word in (("rule\tcolumn\tvalue\nexonic\tConsequence\tmissense_variant\n", "required"),
+                      ((tmp / "sel.tsv").read_text() + "keep_if\tx\ty\n", "unknown rule")):
+        (tmp / "bad.tsv").write_text(bad)
+        q = subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v.vcf"), "--sources-table",
+                            str(tmp / "sources.tsv"), "--filters-table", str(tmp / "bad.tsv"),
+                            "--sample", "S", "--out", str(tmp / "tb.tsv")], capture_output=True, text=True)
+        check(f"a rules table that is wrong is refused ({word})", q.returncode != 0 and word in q.stderr, q.stderr[-200:])
 
-    # an "always" term keeps a common variant in the selection
+    # a listed classification does not rescue a common variant: the frequency rule comes first
     recs_c2 = recs_c + [(100, "80", "A", "G", ".", "SIG=Pathogenic;REV=one_star")]
     (tmp / "c2").mkdir()
     (tmp / "c2" / "VERSION.tsv").write_text("version\tv\ndownloaded\t2026-01-04\n")
@@ -255,15 +267,23 @@ with tempfile.TemporaryDirectory() as d:
                 line = "\t".join(f)
             fh.write(line + "\n")
     subprocess.run([sys.executable, str(TABLE), "--in-vcf", str(tmp / "v2.vcf"), "--sources-table",
-                    str(tmp / "sources.tsv"), "--selection-table", str(tmp / "sel.tsv"),
+                    str(tmp / "sources.tsv"), "--filters-table", str(tmp / "sel.tsv"),
                     "--sample", "S", "--out", str(tmp / "t2.tsv")], check=True, capture_output=True)
     body = [l.split("\t") for l in (tmp / "t2.tsv").read_text().splitlines() if not l.startswith("#")]
     t2 = {(int(x[2]), x[3], x[4]): dict(zip(body[0], x)) for x in body[1:]}
     a = t2[(100, "A", "G")]
-    check("always term keeps a common variant", a["in_selection"] == "yes" and
-          a["selection_reason"] == "selected whatever the frequency: cl_SIG Pathogenic", a["selection_reason"])
+    check("a common variant stays common whatever its classification", a["Filter"] == "common" and
+          a["cl_SIG"] == "Pathogenic", a["selection_reason"])
     check("header says self-test not run when it was not",
           any('selftest="not run"' in l for l in (tmp / "t2.tsv").read_text().splitlines() if l.startswith("#")))
+
+real = [l.rstrip("\n").split("\t") for l in open(REPO / "assets" / "small_variant_filters.tsv")
+        if l.strip() and not l.startswith("#")][1:]
+check("the pipeline's table: two rules and the exception, nothing else",
+      {r[0] for r in real} == {"common_above", "exonic", "exonic_unless"} and
+      [r[2] for r in real if r[0] == "common_above"] == ["0.01"] and
+      len([r for r in real if r[0] == "exonic"]) == 14 and
+      sorted(r[2] for r in real if r[0] == "exonic_unless") == ["Likely_pathogenic", "Pathogenic"], real)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

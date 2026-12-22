@@ -1,9 +1,9 @@
-// Filter label for every row of the small-variant table, and two tables: all
-// rows (none removed; compressed and indexed by position) and the PASS rows
-// (plain). The rules are rows of
-// params.small_variant_filters; panel membership is one of the labels.
-// Flags (params.small_variant_flags, for example possible_germline) are
-// columns beside the label: they move no row and do not change it.
+// Plain facts on every row of the small-variant table (panel membership,
+// excluded locus, the highest figures among the callers, the germline-role
+// gene list of the panel) and two tables: all rows (none removed; compressed
+// and indexed by position) and the rows whose Filter reads PASS (plain).
+// The Filter column (PASS, common, non-exonic) comes with the table and is
+// carried unchanged; this step applies no rule and interprets nothing.
 
 process LABEL_SMALL_VARIANTS {
     tag      "${meta.id} [${meta.panel}]"
@@ -12,12 +12,9 @@ process LABEL_SMALL_VARIANTS {
 
     input:
     tuple val(meta), path(table), path(panel_bed), path(germline_genes)
-    path  filters_table
-    path  selection_table
     path  callers_table
     path  aliases
     path  excluded_loci
-    path  flags_table
 
     output:
     tuple val(meta), path("${meta.id}.small_variants.all.tsv.gz"),        emit: all
@@ -35,13 +32,11 @@ process LABEL_SMALL_VARIANTS {
 
     label_small_variants.py \\
         --table           ${table} \\
-        --filters-table   ${filters_table} \\
-        --selection-table ${selection_table} \\
         --callers-table   ${callers_table} \\
         --panel-bed       ${panel_bed} \\
         --aliases         ${aliases} \\
         --excluded-loci   ${excluded_loci} \\
-        --flags-table     ${flags_table} ${gene_list} \\
+        ${gene_list} \\
         --out-all         ${meta.id}.small_variants.all.tsv \\
         --out-pass        ${meta.id}.small_variants.pass.tsv \\
         --out-counts      ${meta.id}.small_variants.filter_counts.tsv

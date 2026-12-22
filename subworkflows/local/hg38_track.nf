@@ -120,7 +120,7 @@ workflow HG38_TRACK {
                 ch_union.map { meta, vcf, tbi ->
                     tuple(meta, vcf, tbi, file(panelPath(meta, 'hg38'), checkIfExists: true)) },
                 file(params.variant_sources,         checkIfExists: true),
-                file(params.small_variant_selection, checkIfExists: true)
+                file(params.small_variant_filters,   checkIfExists: true)
             )
             ch_small_variants = ANNOTATE_SMALL_VARIANTS.out.table
 
@@ -147,12 +147,9 @@ workflow HG38_TRACK {
                     tuple(meta, tsv, file(panelPath(meta, 'hg38'), checkIfExists: true),
                           file(params.panels[meta.panel]?.germline_genes ?: "${projectDir}/assets/NO_FILE",
                                checkIfExists: true)) },
-                file(params.small_variant_filters,   checkIfExists: true),
-                file(params.small_variant_selection, checkIfExists: true),
                 file(params.small_variant_callers,   checkIfExists: true),
                 file(params.gene_aliases,            checkIfExists: true),
-                file(params.excluded_loci,           checkIfExists: true),
-                file(params.small_variant_flags,     checkIfExists: true)
+                file(params.excluded_loci,           checkIfExists: true)
             )
             ch_small_variants = LABEL_SMALL_VARIANTS.out.all
             ch_small_variants_pass = LABEL_SMALL_VARIANTS.out.pass

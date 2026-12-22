@@ -19,7 +19,7 @@ process ANNOTATE_SMALL_VARIANTS {
     input:
     tuple val(meta), path(union_vcf), path(union_tbi), path(panel_bed)
     path  sources_table
-    path  selection_table
+    path  filters_table
 
     output:
     tuple val(meta), path("${meta.id}.small_variants.all_rows.tsv"),          emit: table
@@ -68,7 +68,7 @@ process ANNOTATE_SMALL_VARIANTS {
     small_variant_table.py \\
         --in-vcf          ${meta.id}.small_variants.annotated.vcf.gz \\
         --sources-table   ${sources_table} \\
-        --selection-table ${selection_table} \\
+        --filters-table   ${filters_table} \\
         --sample          ${meta.id} \\
         --out             ${meta.id}.small_variants.all_rows.tsv
 

@@ -6,11 +6,12 @@ bin/germline_candidates.py and bin/select_sv_by_genes.py on constructed
 tables with made-up symbols.
 
 Small variants
-  1. a row enters when its gene is marked and the caller of the rules table
-     calls it; a marked gene called only by another caller does not enter;
-     an unmarked gene does not enter
-  2. no row is dropped for its Filter label, frequency or consequence
-  3. zygosity from the caller's genotype
+  1. a row enters when its gene is marked and its Filter reads PASS,
+     whichever caller calls it; an unmarked gene does not enter
+  2. the same two rules as the PASS table: a marked gene's row labelled
+     common or non-exonic does not enter; nothing else decides
+  3. zygosity from the genotype of the caller of the rules table;
+     "not genotyped" when that caller does not call the row
   4. phase set and haplotype from the phased call file, matched by exact
      allele after normalisation; an unphased or absent record says so
   5. without a phased file the cells say why; none is empty
@@ -79,13 +80,15 @@ with tempfile.TemporaryDirectory() as d:
             "max_population_frequency"]
     rows = [
         ["S", "chrT", "10", base(10), other(10), "One,Two", "0/1", "0/1", "GENEA", "yes", "PASS", "."],
-        ["S", "chrT", "20", base(20), other(20), "One", "1/1", ".", "GENEA", "yes", "COMMON", "0.4"],
-        ["S", "chrT", "30", base(30), other(30), "One", "1/0", ".", "genea", "yes", "NON_REPORTABLE", "."],
+        ["S", "chrT", "20", base(20), other(20), "One", "1/1", ".", "GENEA", "yes", "PASS", "0.004"],
+        ["S", "chrT", "30", base(30), other(30), "One", "1/0", ".", "genea", "yes", "PASS", "."],
         ["S", "chrT", "40", base(40), other(40), "Two", ".", "0/1", "GENEA", "yes", "PASS", "."],
         ["S", "chrT", "50", base(50), other(50), "One", "0/1", ".", "GENEZ", "no", "PASS", "."],
         ["S", "chrT", "120", base(120), other(120), "One", "0/1", ".", "GENEB", "yes", "PASS", "."],
         ["S", "chrT", "130", base(130), other(130), "One", "0/1", ".", "GENEB", "yes", "PASS", "."],
         ["S", "chrT", "140", base(140), other(140), "One", ".", ".", "GENEB", "yes", "PASS", "."],
+        ["S", "chrT", "150", base(150), other(150), "One", "0/1", ".", "GENEB", "yes", "common", "0.4"],
+        ["S", "chrT", "160", base(160), other(160), "One", "0/1", ".", "GENEB", "yes", "non-exonic", "."],
     ]
     text = "# first note\n" + "\t".join(head) + "\n" + "\n".join("\t".join(r) for r in rows) + "\n"
     with gzip.open(tmp / "all.tsv.gz", "wt") as fh:
@@ -114,10 +117,15 @@ with tempfile.TemporaryDirectory() as d:
 
     p, g = run("g.tsv", "--phased-vcf", str(tmp / "p.vcf.gz"), "--fasta", str(tmp / "ref.fa"))
     check("exit 0", p.returncode == 0, p.stderr[-400:])
-    check("rows of marked genes called by the caller", sorted(g, key=int) == ["10", "20", "30", "120", "130", "140"], sorted(g))
+    check("the PASS rows of marked genes, whichever caller", sorted(g, key=int) ==
+          ["10", "20", "30", "40", "120", "130", "140"], sorted(g))
+    check("common and non-exonic rows of a marked gene do not enter", "150" not in g and "160" not in g)
+    check("a row the genotyping caller does not call says so", g["40"]["zygosity"] == "not genotyped" and
+          g["40"]["phase_set"] == "not phased", g["40"])
     check("a call without a genotype says so; another allele at its position is not its phase",
           g["140"]["zygosity"] == "not genotyped" and g["140"]["phase_set"] == "not phased", g["140"])
-    check("no row dropped for its label or frequency", g["20"]["Filter"] == "COMMON" and g["30"]["Filter"] == "NON_REPORTABLE")
+    check("every row reads PASS; no interpreting column added", all(r["Filter"] == "PASS" for r in g.values()) and
+          not [c for c in g["10"] if "possible" in c], sorted(g["10"]))
     check("zygosity", (g["10"]["zygosity"], g["20"]["zygosity"], g["30"]["zygosity"]) ==
           ("heterozygous", "homozygous", "heterozygous"), [g[k]["zygosity"] for k in ("10", "20", "30")])
     check("phase set and haplotype", (g["10"]["phase_set"], g["10"]["haplotype"]) == ("10", "2") and
@@ -131,8 +139,8 @@ with tempfile.TemporaryDirectory() as d:
           and g["120"]["gene_purpose"] == "why b" and g["120"]["gene_disease_context"] == "ctx b", g["30"])
     check("every earlier column kept", all(g["10"][c] == v for c, v in zip(head, rows[0])))
     counts = dict(l.split("\t") for l in (tmp / "g.tsv.counts").read_text().splitlines()[1:])
-    check("counts", counts["rows"] == "6" and counts["zygosity: homozygous"] == "1" and counts["phased"] == "3"
-          and counts["Filter: PASS"] == "4", counts)
+    check("counts", counts["rows"] == "7" and counts["zygosity: homozygous"] == "1" and counts["phased"] == "3"
+          and counts["zygosity: not genotyped"] == "2" and not [k for k in counts if k.startswith("Filter")], counts)
     q = subprocess.run([sys.executable, str(CELLS), "--table", str(tmp / "g.tsv")], capture_output=True, text=True)
     check("no empty cell", q.returncode == 0, q.stderr)
 

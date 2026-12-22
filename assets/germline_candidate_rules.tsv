@@ -1,12 +1,14 @@
 # Settings of the germline candidates tables (bin/germline_candidates.py and
 # bin/select_sv_by_genes.py). The sample is a tumour with no matched normal:
-# these tables list what could be germline in the genes that carry the
-# germline role of the panel design. They prove no origin.
+# these tables list the calls in the genes that carry the germline role of
+# the panel design. They prove no origin and interpret nothing.
 #
 # gene_column   column of the all-rows small-variant table that marks those
 #               genes (written by the label step from the panel's gene table)
-# caller        the caller whose genotype and phase are read; a row enters
-#               the table when this caller calls it
+# caller        the caller whose genotype and phase are read (zygosity,
+#               phase set, haplotype); it decides nothing about which rows
+#               enter: those are the PASS rows of the two rules in the
+#               genes of gene_column
 # origin_note   written on every row, word for word
 # sv_span_types structural-variant types that enter the structural table
 #               when they span a gene without a breakend inside it; every

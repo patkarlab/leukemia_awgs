@@ -1,24 +1,37 @@
-# Labels of the all-rows small-variant table (bin/label_small_variants.py).
-# No rule removes a row. Rules are tried in the order given; the first active
-# rule that holds gives the row its Filter label, every active rule that holds
-# is listed in Filter_all, and a row on which none holds reads PASS. The PASS
-# table holds the PASS rows; the all-rows table holds everything, so a reader
-# can lower any rule.
+# The two rules of the small-variant tables (bin/small_variant_table.py),
+# taken from the targeted pipeline (nf-core-tspipe, bin/variant_filter.py).
+# They give every row its Filter label: PASS, common or non-exonic. No row is
+# removed: the all-rows table holds every row with its label, the PASS table
+# holds the PASS rows, and the PASS rows are what goes to OncoVI and to the
+# outside services. There is no other rule: no caller, read or depth
+# threshold, no benign label, no germline flag. Whether a variant is germline
+# or somatic, pathogenic or benign, is the reader's to decide.
 #
-# active: yes or no. A rule with "no" is written here with its proposed value
-#   and is not applied until the laboratory decides. The values are defaults:
-#   the all-rows table carries every column a rule reads.
-# test: gt, lt (numbers; a cell without a number never triggers), eq, ne,
-#   has_term (the cell split at / | and , holds the value),
-#   no_term_of (the cell split at & holds none of the listed terms;
-#   @select_consequence means the consequence list of the selection table).
-order	label	active	column	test	value	note
-1	OFF_PANEL	yes	on_panel	eq	no	gene of the row is not a gene of the panel BED (label, never a removal)
-2	EXCLUDED_LOCUS	yes	excluded_locus	eq	yes	immunoglobulin and T-cell receptor loci (assets/excluded_loci.tsv)
-3	NON_REPORTABLE_CONSEQUENCE	yes	Consequence	no_term_of	@select_consequence	neither coding nor splice
-4	COMMON_POLYMORPHISM	yes	max_population_frequency	gt	0.01	highest population frequency, gnomAD genomes and exomes
-5	CLINVAR_BENIGN	yes	clinvar_CLNSIG	has_term	Benign	allele-specific ClinVar germline classification
-5	CLINVAR_BENIGN	yes	clinvar_CLNSIG	has_term	Likely_benign	allele-specific ClinVar germline classification
-6	NO_CALLER_PASS	yes	n_callers_pass	lt	1	switched on by the laboratory, 22 Dec 2026: no caller gives the call its PASS verdict
-7	LOW_ALT_READS	yes	best_alt_reads	lt	5	switched on by the laboratory, 22 Dec 2026: fewer than 5 reads with the allele in every caller
-8	LOW_CALLERS	no	N_CALLED	lt	2	not proposed: would hide single-caller calls; listed so that it can be switched on
+# 1. common_above: a row whose highest population frequency (gnomAD v4.1
+#    genomes and exomes, every population, South Asian included) is above the
+#    value reads "common". A row with no frequency is never common.
+# 2. exonic: the kept consequences (REPORTABLE_CONSEQUENCES of the targeted
+#    pipeline). A row with none of them reads "non-exonic", unless
+#    exonic_unless keeps it: an allele-specific ClinVar germline
+#    classification of pathogenic or likely pathogenic (terms compared whole,
+#    so a conflicting classification does not count), as in the targeted
+#    pipeline.
+# The frequency rule is tried first, as there.
+rule	column	value
+common_above	max_population_frequency	0.01
+exonic	Consequence	missense_variant
+exonic	Consequence	stop_gained
+exonic	Consequence	stop_lost
+exonic	Consequence	start_lost
+exonic	Consequence	frameshift_variant
+exonic	Consequence	inframe_insertion
+exonic	Consequence	inframe_deletion
+exonic	Consequence	protein_altering_variant
+exonic	Consequence	coding_sequence_variant
+exonic	Consequence	incomplete_terminal_codon_variant
+exonic	Consequence	transcript_ablation
+exonic	Consequence	synonymous_variant
+exonic	Consequence	splice_acceptor_variant
+exonic	Consequence	splice_donor_variant
+exonic_unless	clinvar_CLNSIG	Pathogenic
+exonic_unless	clinvar_CLNSIG	Likely_pathogenic

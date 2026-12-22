@@ -23,7 +23,16 @@ Columns
                              outside the regions of an extract reads
                              "not assessed: outside the regions of ...",
                              never "absent"
-  in_selection, selection_reason   label only; see the selection table
+  Filter                     PASS, common or non-exonic: the two rules of the
+                             filters table, in that order; a label, no row is
+                             removed. common: highest population frequency
+                             above the value of the table (a row with no
+                             frequency is never common). non-exonic: no kept
+                             consequence, unless a classification listed in
+                             the table keeps the row
+  in_selection, selection_reason   in_selection is yes exactly on the PASS
+                             rows: these go to the scoring step and to the
+                             outside services
 
 Versions (sources with download dates, VEP and its cache, this script) are
 written as '#' lines above the header.
@@ -40,7 +49,8 @@ import sys
 from collections import OrderedDict
 from pathlib import Path
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
+PASS, COMMON, NON_EXONIC = "PASS", "common", "non-exonic"
 
 VEP_FIELDS = ["SYMBOL", "Gene", "Feature", "BIOTYPE", "Consequence", "IMPACT", "EXON", "INTRON",
               "HGVSc", "HGVSp", "HGVSg", "Protein_position", "Amino_acids", "MANE_SELECT",
@@ -62,26 +72,26 @@ def read_tsv(path, need):
     return [dict(zip(header, (ln.split("\t") + [""] * len(header))[:len(header)])) for ln in rows[1:]]
 
 
-def load_selection(path):
-    sel = {"consequence": set(), "present": [], "max": None, "always": [], "always_present": []}
+def load_filters(path):
+    """The two rules: common_above (column, value); exonic (column, kept
+    consequences) with exonic_unless (column, term) as its exception."""
+    rules = {"exonic": set(), "unless": [], "common": None}
     for r in read_tsv(path, ("rule", "column", "value")):
         rule, col, val = r["rule"].strip(), r["column"].strip(), r["value"].strip()
-        if rule == "select_consequence":
-            sel["consequence"].add(val)
-            sel["consequence_column"] = col
-        elif rule == "select_present":
-            sel["present"].append(col)
-        elif rule == "max_frequency":
-            sel["max"] = (col, float(val))
-        elif rule == "always":
-            sel["always"].append((col, val))
-        elif rule == "always_present":
-            sel["always_present"].append(col)
+        if rule == "common_above":
+            if rules["common"] is not None:
+                raise TableError(f"{path}: common_above is given twice")
+            rules["common"] = (col, float(val))
+        elif rule == "exonic":
+            rules["exonic"].add(val)
+            rules["exonic_column"] = col
+        elif rule == "exonic_unless":
+            rules["unless"].append((col, val))
         else:
             raise TableError(f"{path}: unknown rule '{rule}'")
-    if sel["max"] is None or not sel["consequence"]:
-        raise TableError(f"{path}: select_consequence and max_frequency are required")
-    return sel
+    if rules["common"] is None or not rules["exonic"]:
+        raise TableError(f"{path}: common_above and exonic are required")
+    return rules
 
 
 def number(x):
@@ -130,25 +140,19 @@ def population_columns(row, sources):
     row["population_status"] = " | ".join(texts)
 
 
-def select(row, sel):
-    terms = set(row.get(sel["consequence_column"], "").split("&"))
-    by_consequence = bool(terms & sel["consequence"])
-    by_presence = [c for c in sel["present"] if row.get(c, "") not in ("", ".")]
-    if not by_consequence and not by_presence:
-        return "no", "not selected: consequence outside the selection and no entry in " + \
-               ", ".join(sel["present"])
-    col, limit = sel["max"]
+def label(row, rules):
+    """(Filter, reason). The frequency rule first, as in the targeted pipeline."""
+    col, limit = rules["common"]
     freq = number(row.get(col))
     if freq is not None and freq > limit:
-        for acol, term in sel["always"]:
-            if term in SPLIT_TERMS.split(row.get(acol, "")):
-                return "yes", f"selected whatever the frequency: {acol} {term}"
-        for acol in sel["always_present"]:
-            if row.get(acol, "") not in ("", "."):
-                return "yes", f"selected whatever the frequency: entry in {acol}"
-        return "no", f"not selected: {col} {freq:.4g} above {limit:g}"
-    why = "consequence" if by_consequence else f"entry in {by_presence[0]}"
-    return "yes", f"selected: {why}"
+        return COMMON, f"{col} {freq:.4g} above {limit:g}"
+    terms = set(row.get(rules["exonic_column"], "").split("&"))
+    if terms & rules["exonic"]:
+        return PASS, "kept consequence"
+    for ucol, term in rules["unless"]:
+        if term in SPLIT_TERMS.split(row.get(ucol, "")):
+            return PASS, f"no kept consequence, kept by {ucol} {term}"
+    return NON_EXONIC, "no kept consequence"
 
 
 def main(argv=None) -> int:
@@ -156,7 +160,7 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--in-vcf", required=True, type=Path)
     ap.add_argument("--sources-table", required=True, type=Path)
-    ap.add_argument("--selection-table", required=True, type=Path)
+    ap.add_argument("--filters-table", required=True, type=Path)
     ap.add_argument("--sample", required=True)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -164,7 +168,7 @@ def main(argv=None) -> int:
     try:
         sources = read_tsv(args.sources_table, ("source", "prefix", "present_by",
                                                 "population_fields", "group", "member"))
-        sel = load_selection(args.selection_table)
+        rules = load_filters(args.filters_table)
         info_ids, csq, notes = [], None, []
         opener = gzip.open if str(args.in_vcf).endswith(".gz") else open
         n = n_sel = 0
@@ -199,7 +203,7 @@ def main(argv=None) -> int:
                     cols = ["sample", "chrom", "pos", "ref", "alt"] + info_ids + \
                            [RENAME.get(f, f) for f in VEP_FIELDS] + extra + \
                            ["max_population_frequency", "population_status",
-                            "in_selection", "selection_reason"]
+                            "Filter", "in_selection", "selection_reason"]
                     for note in notes:
                         out.write(f"# {note}\n")
                     out.write(f"# small_variant_table.py {__version__}; one consequence per "
@@ -220,14 +224,16 @@ def main(argv=None) -> int:
                         row[k] = v if _ else "yes"
                 row["_defined"] = defined
                 population_columns(row, sources)
-                row["in_selection"], row["selection_reason"] = select(row, sel)
+                row["Filter"], why = label(row, rules)
+                row["in_selection"] = "yes" if row["Filter"] == PASS else "no"
+                row["selection_reason"] = f"Filter {row['Filter']}: {why}"
                 n += 1
                 n_sel += row["in_selection"] == "yes"
                 w.writerow(row)
     except TableError as exc:
         sys.stderr.write(f"small_variant_table: {exc}\n")
         return 1
-    sys.stderr.write(f"small_variant_table: {n} rows, {n_sel} in the selection -> {args.out}\n")
+    sys.stderr.write(f"small_variant_table: {n} rows, {n_sel} PASS -> {args.out}\n")
     return 0
 
 
