@@ -35,7 +35,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 OUT_COLS = ["oncovi_points", "oncovi_classification", "oncovi_criteria", "oncovi_status"]
 NOT_SCORED = "not scored"
 
@@ -117,16 +117,24 @@ class Scorer:
         return out
 
 
-def provenance(oncovi_dir):
+def provenance(oncovi_dir, clone_state=None):
+    """clone_state: the line of bin/check_pinned_clone.py, when the step ran it."""
     d = Path(oncovi_dir)
-    commit = subprocess.run(["git", "-C", str(d), "log", "-1", "--format=%h %cs"],
-                            capture_output=True, text=True).stdout.strip() or "unknown"
     import datetime
+    import os
+    quiet = dict(os.environ, GIT_OPTIONAL_LOCKS="0")     # never write to the clone
+    if clone_state:
+        res = d / "resources"
+        newest = max((f.stat().st_mtime for f in res.iterdir() if f.is_file()), default=0)
+        date = datetime.date.fromtimestamp(newest).isoformat() if newest else "unknown"
+        return f"OncoVI {clone_state}; resources last prepared {date}"
+    commit = subprocess.run(["git", "-C", str(d), "log", "-1", "--format=%h %cs"],
+                            capture_output=True, text=True, env=quiet).stdout.strip() or "unknown"
     res = d / "resources"
     newest = max((f.stat().st_mtime for f in res.iterdir() if f.is_file()), default=0)
     date = datetime.date.fromtimestamp(newest).isoformat() if newest else "unknown"
     changed = subprocess.run(["git", "-C", str(d), "status", "--short"],
-                             capture_output=True, text=True).stdout.strip().splitlines()
+                             capture_output=True, text=True, env=quiet).stdout.strip().splitlines()
     local = f" ({len(changed)} file(s) of the clone differ from that commit)" if changed else ""
     return f"OncoVI commit {commit}{local}; resources last prepared {date}"
 
@@ -142,6 +150,7 @@ def main(argv=None) -> int:
     ap.add_argument("--chunk-rows", type=int, default=40)
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--workdir", type=Path)
+    ap.add_argument("--clone-state", help="result line of check_pinned_clone.py, written into the table's note")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args(argv)
     if not (args.oncovi_dir / "src" / "03_OncoVI_SOP.py").is_file():
@@ -177,7 +186,7 @@ def main(argv=None) -> int:
     with open(args.table, newline="") as fh, open(args.out, "w", newline="") as out:
         for c in comments:
             out.write(c)
-        out.write(f"# score_oncovi.py {__version__}; {provenance(args.oncovi_dir)}; "
+        out.write(f"# score_oncovi.py {__version__}; {provenance(args.oncovi_dir, args.clone_state)}; "
                   f"scored on the selection only\n")
         for _ in comments:
             fh.readline()

@@ -2,6 +2,10 @@
 // all-rows small-variant table; every other row reads "not scored" with the
 // reason. No row is removed. OncoVI is a pinned external dependency
 // (params.oncovi_dir) and runs in its own environment (params.conda_oncovi).
+// Before anything is scored the installed copy is checked against the pin
+// table (params.oncovi_pin): the step fails unless it is the pinned commit,
+// or that commit plus the recorded added files with their checksums. The
+// clone is read, never written.
 
 process SCORE_ONCOVI {
     tag      "${meta.id}"
@@ -11,6 +15,7 @@ process SCORE_ONCOVI {
     input:
     tuple val(meta), path(table)
     path  columns_table
+    path  pin_table
 
     output:
     tuple val(meta), path("${meta.id}.small_variants.scored.tsv"), emit: table
@@ -20,6 +25,9 @@ process SCORE_ONCOVI {
     """
     set -euo pipefail
 
+    clone_state=\$(check_pinned_clone.py --clone ${params.oncovi_dir} --pin ${pin_table})
+    echo "OncoVI: \$clone_state" >&2
+
     score_oncovi.py \\
         --table         ${table} \\
         --out           ${meta.id}.small_variants.scored.tsv \\
@@ -27,6 +35,7 @@ process SCORE_ONCOVI {
         --oncovi-dir    ${params.oncovi_dir} \\
         --chunk-rows    ${params.oncovi_chunk_rows} \\
         --jobs          ${task.cpus} \\
+        --clone-state   "\$clone_state" \\
         --workdir       .
 
     if [ "\$(grep -vc '^#' ${table})" -ne "\$(grep -vc '^#' ${meta.id}.small_variants.scored.tsv)" ]; then
@@ -37,7 +46,8 @@ process SCORE_ONCOVI {
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         score_oncovi.py: \$(score_oncovi.py --version | awk '{print \$NF}')
-        oncovi: \$(git -C ${params.oncovi_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
+        oncovi: \$(GIT_OPTIONAL_LOCKS=0 git -C ${params.oncovi_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
+        check_pinned_clone.py: \$(check_pinned_clone.py --version | awk '{print \$NF}')
     END_VERSIONS
     """
 

@@ -1,0 +1,17 @@
+# Pin of the OncoVI clone used by SCORE_ONCOVI (params.oncovi_dir), checked at
+# the start of the step by bin/check_pinned_clone.py. The step fails unless
+# the installed copy is the commit below with nothing changed, or that commit
+# plus exactly the added files below with these checksums.
+#
+# The installed copy on gandalf differs from the commit by two added files
+# and by no change to any tracked file. Each added file is the decompressed
+# copy of a tracked file of the same commit (the tool reads the decompressed
+# form; "gunzip -k" of the tracked file gives it, byte for byte). They are
+# recorded here by checksum instead of as a text patch: together they are
+# 229 MB of data that the commit already holds in compressed form.
+#
+# To move the pin: change these rows through a patch script, with the reason.
+kind	path	sha256	bytes	note
+commit	.	4363bdb062d9cbbed98b3ace508d36a5a98206a3	.	commit of 4 Jun 2025
+added	resources/cosmic_all_dictionary.txt	e83768ea94e536424e6a7a2644e00b94c9f564003e61d1f67cd321417d95dee7	185230862	decompressed copy of the tracked resources/cosmic_all_dictionary.txt.gz
+added	resources/cosmic_hgvsg_dictionary.txt	a86b8187217e81bef2a3b02310e8f8a63e97d84c004d5b9c561eed2a255d07d3	43563156	decompressed copy of the tracked resources/cosmic_hgvsg_dictionary.txt.gz

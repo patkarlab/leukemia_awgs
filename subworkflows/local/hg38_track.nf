@@ -127,7 +127,8 @@ workflow HG38_TRACK {
             // "not scored" with the reason.
             if (!params.skip_oncovi) {
                 SCORE_ONCOVI(ch_small_variants,
-                             file(params.oncovi_input_columns, checkIfExists: true))
+                             file(params.oncovi_input_columns, checkIfExists: true),
+                             file(params.oncovi_pin, checkIfExists: true))
                 ch_small_variants = SCORE_ONCOVI.out.table
             }
 
