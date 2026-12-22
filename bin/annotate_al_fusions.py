@@ -69,7 +69,7 @@ from typing import Dict, List, Optional, Tuple
 import panel_labels
 import evidence_rules
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 
 # -----------------------------------------------------------------------------
@@ -462,8 +462,10 @@ def parse_bnd_alt(alt: str) -> Tuple[Optional[str], Optional[int]]:
 
 def infer_callers(info: Dict[str, str]) -> List[str]:
     """Decode SURVIVOR's SUPP_VEC. Bit order is the order of input VCFs,
-    which in this pipeline is [Sniffles, CuteSV, Severus]."""
-    order = ["Sniffles", "CuteSV", "Severus"]
+    which in this pipeline is [Sniffles, CuteSV, Severus] and, on a panel
+    that runs it, SAVANA as the fourth and last. A three-bit vector decodes
+    as before."""
+    order = ["Sniffles", "CuteSV", "Severus", "SAVANA"]
     return [n for bit, n in zip(info.get("SUPP_VEC", ""), order) if bit == "1"]
 
 

@@ -15,7 +15,9 @@ from pathlib import Path
 
 REQUIRED = ("min_molecules", "min_callers", "named_gene_distance_bp",
             "molecule_window_bp", "molecule_min_mapq",
-            "junction_tolerance_bp")
+            "junction_tolerance_bp", "callers_counted")
+# Rules whose value is a comma-separated list of names, not a number.
+LISTS = ("callers_counted",)
 
 
 class RulesError(Exception):
@@ -23,7 +25,8 @@ class RulesError(Exception):
 
 
 def load(path) -> dict:
-    """rule -> whole number. Raises RulesError on anything unexpected."""
+    """rule -> whole number, or a tuple of lower-case names for a rule in
+    LISTS. Raises RulesError on anything unexpected."""
     path = Path(path)
     if not path.is_file():
         raise RulesError(f"evidence rules not found: {path}")
@@ -36,6 +39,13 @@ def load(path) -> dict:
                 continue
             if name in rules:
                 raise RulesError(f"{path}: rule '{name}' is given twice")
+            if name in LISTS:
+                names = tuple(x.strip().lower() for x in
+                              (row.get("value") or "").split(",") if x.strip())
+                if not names:
+                    raise RulesError(f"{path}: rule '{name}' names nothing")
+                rules[name] = names
+                continue
             try:
                 value = int((row.get("value") or "").strip())
             except ValueError:

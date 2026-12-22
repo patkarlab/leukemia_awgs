@@ -15,6 +15,7 @@ include { CUTESV               } from '../../modules/local/cutesv.nf'
 include { SEVERUS              } from '../../modules/local/severus.nf'
 include { SURVIVOR_MERGE       } from '../../modules/local/survivor_merge.nf'
 include { NANOMONSV            } from '../../modules/local/nanomonsv.nf'
+include { SAVANA               } from '../../modules/local/savana.nf'
 include { ANNOTATE_AL_FUSIONS  } from '../../modules/local/annotate_al_fusions.nf'
 include { AUGMENT_SV_SUPPORT   } from '../../modules/local/augment_sv_support.nf'
 include { JUNCTION_EVIDENCE    } from '../../modules/local/junction_evidence.nf'
@@ -111,11 +112,25 @@ workflow T2T_TRACK {
             ch_nanomonsv = NANOMONSV.out.result
         }
 
+        // SAVANA: fourth caller for panels whose block sets savana = true.
+        ch_savana = Channel.empty()
+        if (!params.skip_savana) {
+            SAVANA(t2t_bam_bai.filter { meta, _bam, _bai ->
+                params.panels[meta.panel]?.savana })
+            ch_savana = SAVANA.out.vcf
+        }
+
         per_sample_for_merge = SNIFFLES.out.vcf
             .join(CUTESV.out.vcf,  by: 0)
             .join(SEVERUS.out.vcf, by: 0)
             .map { meta, sn_vcf, sn_tbi, cu_vcf, cu_tbi, sv_vcf ->
                 tuple(meta, sn_vcf, cu_vcf, sv_vcf)
+            }
+            .join(ch_savana, by: 0, remainder: true)
+            .filter { row -> row[1] != null }
+            .map { meta, sn_vcf, cu_vcf, sv_vcf, sa_vcf ->
+                tuple(meta, sn_vcf, cu_vcf, sv_vcf,
+                      sa_vcf ?: file("${projectDir}/assets/NO_FILE", checkIfExists: true))
             }
 
         SURVIVOR_MERGE(per_sample_for_merge)
@@ -152,13 +167,19 @@ workflow T2T_TRACK {
                 .map { meta, annotated, sn_vcf, sn_tbi, cu_vcf, cu_tbi, sv_vcf ->
                     tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf)
                 }
+                .join(ch_savana, by: 0, remainder: true)
+                .filter { row -> row[1] != null }
+                .map { meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf ->
+                    tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf,
+                          sa_vcf ?: file("${projectDir}/assets/NO_FILE", checkIfExists: true))
+                }
                 // remainder: a sample without a nanomonsv result keeps its
                 // table; the filter drops a nanomonsv result that has no
                 // annotated table to join.
                 .join(ch_nanomonsv, by: 0, remainder: true)
                 .filter { row -> row[1] != null }
-                .map { meta, annotated, sn_vcf, cu_vcf, sv_vcf, nano ->
-                    tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf,
+                .map { meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf, nano ->
+                    tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf,
                           nano ?: file("${projectDir}/assets/NO_FILE", checkIfExists: true))
                 }
 

@@ -33,7 +33,8 @@
 #
 rule	value	unit	meaning
 min_molecules	3	molecules	distinct molecules a junction under the floor needs
-min_callers	2	callers	callers, of Sniffles, cuteSV and Severus, a junction under the floor needs
+min_callers	2	callers	callers, of those named in callers_counted, a junction under the floor needs
+callers_counted	Sniffles,CuteSV,Severus	names	the callers that count towards min_callers; SAVANA is run and shown but not counted, and nanomonsv is a confirmation, not a caller (laboratory, 21 Dec 2026: not yet)
 named_gene_distance_bp	100000	bp	a named junction is exempt when each breakend lies in the named gene or this close to it
 molecule_window_bp	500	bp	an alignment end this close to a breakend supports it
 molecule_min_mapq	1	MAPQ	alignments below this are not counted

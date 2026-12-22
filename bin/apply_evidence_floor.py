@@ -63,14 +63,22 @@ def decide(row, rules, reads_as_molecules=False):
         return "", row.get("reportable", "")
     floor = (row.get("floor") or "").strip()
     basis = (row.get("floor_basis") or "").strip()
+    # Only the callers the rules name count. A junction that no counted
+    # caller reports is listed and not reportable, whatever its name: a
+    # caller that is run to be looked at cannot make a call by itself.
+    # The callers that are not counted stay visible in junction_callers.
+    seen = [c.strip() for c in (row.get("junction_callers") or "").split(",")
+            if c.strip()]
+    callers = [c for c in seen if c.lower() in rules["callers_counted"]]
+    if seen and not callers:
+        return (f"below floor: called only by {', '.join(seen)}, which the "
+                f"rules do not count"), "no"
     if floor == "exempt":
         return f"exempt: {basis}", "yes"
     if floor != "applies":
         raise FloorError(
             f"reportable row {row.get('sv_id', '?')} has floor '{floor}'; "
             f"the table was not annotated with the evidence rules")
-    callers = [c for c in (row.get("junction_callers") or "").split(",")
-               if c.strip()]
     counted = (row.get("support_molecules") or "").strip()
     unit, tail = "molecule", ""
     if counted == "":

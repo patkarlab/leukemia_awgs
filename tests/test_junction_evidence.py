@@ -94,6 +94,7 @@ PASSES = 0
 FAILURES = []
 RULES_HEADER = "rule\tvalue\tunit\tmeaning\n"
 RULES = {"min_molecules": 3, "min_callers": 2,
+         "callers_counted": ("sniffles", "cutesv", "severus"),
          "named_gene_distance_bp": 100000, "molecule_window_bp": 500,
          "molecule_min_mapq": 1, "junction_tolerance_bp": 200}
 
@@ -112,6 +113,8 @@ def write_rules(path, rules=RULES, extra=""):
     with open(path, "w") as fh:
         fh.write("# made up\n" + RULES_HEADER)
         for k, v in rules.items():
+            if isinstance(v, tuple):
+                v = ",".join(v)
             fh.write(f"{k}\t{v}\t\t\n")
         fh.write(extra)
 
@@ -447,6 +450,34 @@ def main() -> int:
           "reportable",
           f["reportable"] == "no" and f["evidence"].startswith("below floor"),
           f"{f['reportable']} | {f['evidence']}")
+    r = annotate("TRA", p.inside("KMT2A"), ("chr4", 120000000))
+    f = floored(r, 9, "Sniffles,SAVANA")
+    check("an anchor-only junction of 9 molecules from Sniffles and SAVANA: "
+          "SAVANA is not counted, 1 caller, listed",
+          f["reportable"] == "no"
+          and f["evidence"] == "below floor: 9 molecules, 1 caller",
+          f"{f['reportable']} | {f['evidence']}")
+    f = floored(r, 9, "Sniffles,Severus,SAVANA")
+    check("the same with Severus as well: 2 callers, reported",
+          f["reportable"] == "yes"
+          and f["evidence"] == "at floor: 9 molecules, 2 callers",
+          f"{f['reportable']} | {f['evidence']}")
+    r2 = annotate("TRA", p.inside("RUNX1"), p.inside("RUNX1T1"))
+    f = floored(r2, 2, "SAVANA")
+    check("a named, exempt junction called by SAVANA alone: listed, not "
+          "reportable",
+          r2["floor"] == "exempt" and f["reportable"] == "no"
+          and "called only by SAVANA" in f["evidence"],
+          f"{r2['floor']} | {f['reportable']} | {f['evidence']}")
+    f = floored(r2, 2, "Severus,SAVANA")
+    check("the same junction with Severus as well: exempt, reported",
+          f["reportable"] == "yes" and f["evidence"].startswith("exempt"),
+          f"{f['reportable']} | {f['evidence']}")
+    check("SURVIVOR's vector: 1011 is Sniffles, Severus, SAVANA; 101 is "
+          "Sniffles, Severus",
+          ann.infer_callers({"SUPP_VEC": "1011"}) == ["Sniffles", "Severus", "SAVANA"]
+          and ann.infer_callers({"SUPP_VEC": "101"}) == ["Sniffles", "Severus"])
+
     r = annotate("INV", p.inside("GATA2"), mecom_far, strands="++",
                  use_windows=False)
     check("the same breakend without the windows file: the floor applies",

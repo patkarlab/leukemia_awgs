@@ -99,6 +99,10 @@ def caller_support(value_kind, info, fmt, sample):
         sr = info.get("SUPP_READS", "")
         first = sr.split(":")[0] if sr else ""
         return int(first) if first.isdigit() else None
+    if value_kind == "TUMOUR_READ_SUPPORT":
+        # SAVANA: an INFO field, like RE and SUPPORT.
+        v = info.get("TUMOUR_READ_SUPPORT", "")
+        return int(v) if str(v).isdigit() else None
     return None
 
 
@@ -192,6 +196,13 @@ def main():
     ap.add_argument("--severus", default=None)
     ap.add_argument("--output", required=True)
     ap.add_argument("--tol", type=int, default=25, help="bp tolerance per breakpoint (default 25).")
+    ap.add_argument("--savana", default=None,
+                    help="SAVANA classified VCF (the unfiltered one). Adds "
+                         "support_savana and filter_savana; the latter is "
+                         "SAVANA's class (PASS or PREDICTED_NOISE), an "
+                         "annotation that filters nothing and does not "
+                         "enter filter_worst. Without this argument the two "
+                         "columns are not written.")
     ap.add_argument("--nanomonsv", default=None,
                     help="nanomonsv result.txt. Adds support_nanomonsv, "
                          "filter_nanomonsv and nanomonsv_confirmed. A "
@@ -204,6 +215,8 @@ def main():
                          "does not).")
     args = ap.parse_args()
     nano = load_nanomonsv(args.nanomonsv)
+    sav = load_caller(args.savana, "TUMOUR_READ_SUPPORT")
+    sav_cols = ["support_savana", "filter_savana"] if args.savana else []
     nano_cols = (["support_nanomonsv", "filter_nanomonsv", "nanomonsv_confirmed"]
                  if args.nanomonsv else [])
 
@@ -220,14 +233,15 @@ def main():
     new_cols = ["support_sniffles", "support_cutesv", "support_severus",
                 "filter_sniffles", "filter_cutesv", "filter_severus",
                 "filter_worst"]
-    out_cols = in_cols + [c for c in new_cols + nano_cols if c not in in_cols]
+    out_cols = in_cols + [c for c in new_cols + sav_cols + nano_cols
+                          if c not in in_cols]
 
     n_pop = 0
     for r in rows:
         ca_, pa_ = r.get("chrom_a", ""), r.get("pos_a", "")
         cb_, pb_ = r.get("chrom_b", ""), r.get("pos_b", "")
         if not (ca_ and pa_ and cb_ and pb_ and pa_.lstrip("-").isdigit() and pb_.lstrip("-").isdigit()):
-            for c in new_cols + nano_cols:
+            for c in new_cols + sav_cols + nano_cols:
                 r[c] = ""
             continue
         ca, pa, cb, pb = canon(ca_, int(pa_), cb_, int(pb_))
@@ -249,7 +263,12 @@ def main():
         r["filter_sniffles"]  = sf or ""
         r["filter_cutesv"]    = cf or ""
         r["filter_severus"]   = vf or ""
-        present = [x for x in (s, c, v) if x is not None]
+        a = None
+        if sav_cols:
+            a, af = gated("savana", sav)
+            r["support_savana"] = str(a) if a is not None else ""
+            r["filter_savana"] = af or ""
+        present = [x for x in (s, c, v, a) if x is not None]
         if present:
             r["support_reads"] = str(max(present))
             n_pop += 1

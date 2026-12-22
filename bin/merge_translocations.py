@@ -49,7 +49,8 @@ import os
 import re
 import sys
 
-CALLER_ORDER = {"Sniffles": 0, "CuteSV": 1, "Severus": 2, "nanomonsv": 3}
+CALLER_ORDER = {"Sniffles": 0, "CuteSV": 1, "Severus": 2, "SAVANA": 3,
+                "nanomonsv": 4}
 
 
 def chrom_sort_key(chrom):
@@ -207,6 +208,8 @@ def merge_cluster(members):
         "n_merged": str(len(members)),
         "merged_sv_ids": ",".join(m.get("sv_id", "") for m in members),
     }
+    if any("support_savana" in m for m in members):
+        merged["support_savana"] = _max_col("support_savana")
     # nanomonsv, where the table has it: confirmed if any member is, and
     # the cluster maximum for its support, as for the callers.
     if any("nanomonsv_confirmed" in m for m in members):
