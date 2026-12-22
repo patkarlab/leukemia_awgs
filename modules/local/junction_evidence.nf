@@ -57,7 +57,7 @@ process JUNCTION_EVIDENCE {
             --rules  ${rules} \\
             --output counted.tsv
 
-        apply_evidence_floor.py \\
+        describe_junction_evidence.py \\
             --table  counted.tsv \\
             --rules  ${rules} \\
             --output ${meta.id}.leukemia_annotated.tsv
@@ -67,7 +67,7 @@ process JUNCTION_EVIDENCE {
         cat <<-END_VERSIONS > versions.yml
         "${task.process}":
             count_junction_molecules.py: \$(count_junction_molecules.py --version 2>&1 | awk '{print \$NF}')
-            apply_evidence_floor.py: \$(apply_evidence_floor.py --version 2>&1 | awk '{print \$NF}')
+            describe_junction_evidence.py: \$(describe_junction_evidence.py --version 2>&1 | awk '{print \$NF}')
         END_VERSIONS
         """
 

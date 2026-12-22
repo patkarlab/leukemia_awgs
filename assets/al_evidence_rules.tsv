@@ -7,7 +7,7 @@
 # reader in the dashboard. (Laboratory, 22 Dec 2026; until then min_molecules
 # and min_callers were a floor below which a junction was not reportable.)
 #
-# Read by bin/count_junction_molecules.py and bin/apply_evidence_floor.py,
+# Read by bin/count_junction_molecules.py and bin/describe_junction_evidence.py,
 # which count the molecules and write the columns "evidence" and
 # "default_view", and by the dashboard builder, which opens the
 # Rearrangements tab at min_molecules and min_callers. A panel whose block

@@ -578,7 +578,7 @@ def main() -> int:
 
     # Whole labels, as before, plus the genes inside each comma-joined
     # label. A legacy slash-joined label is still looked up whole and so
-    # still finds no exons; see bin/apply_shared_tokeniser.py.
+    # still finds no exons; see tools/patches/apply_shared_tokeniser.py.
     exon_genes = {n.upper() for n in by_region}
     for n in by_region:
         if panel_labels.is_compound(n):

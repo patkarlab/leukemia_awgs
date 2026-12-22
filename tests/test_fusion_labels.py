@@ -14,7 +14,7 @@ What it pins down
 1. A dictionary pair is named when one breakend is in the flank of a merged
    interval. The case that prompted the test: a P2RY8 breakend joined to a
    point 3.5 kb outside CRLF2, which on aWGS_AL_v2 is labelled
-   'CRLF2,P2RY8,CSF2RA'. Before bin/apply_comma_labels.py this got no name.
+   'CRLF2,P2RY8,CSF2RA'. Before tools/patches/apply_comma_labels.py this got no name.
 2. Reading the comma does not loosen the anchor rule: an anchor gene inside
    a merged interval does not fire for a breakend in that interval's flank.
 3. The span guard still demotes a small event inside one merged interval.

@@ -3,7 +3,7 @@
 test_junction_evidence.py
 
 Tests how the support of a junction is counted and described on
-aWGS_AL_v2: bin/count_junction_molecules.py, bin/apply_evidence_floor.py
+aWGS_AL_v2: bin/count_junction_molecules.py, bin/describe_junction_evidence.py
 and bin/evidence_rules.py. Support gates nothing (laboratory, 22 Dec 2026):
 a junction is reportable by its name, anchor, tier and the exclusion list,
 and one with little support is not shown at the default view and is shown
@@ -94,7 +94,7 @@ ASSETS = REPO / "assets"
 sys.path.insert(0, str(REPO / "bin"))
 sys.path.insert(0, str(REPO / "tests"))
 import annotate_al_fusions as ann  # noqa: E402
-import apply_evidence_floor as floor  # noqa: E402
+import describe_junction_evidence as floor  # noqa: E402
 import count_junction_molecules as cjm  # noqa: E402
 import evidence_rules  # noqa: E402
 from test_fusion_labels import Panel  # noqa: E402
@@ -337,7 +337,7 @@ def main() -> int:
                          "--rules", str(rules_path),
                          "--output", str(root / "counted.tsv")],
                         capture_output=True, text=True)
-    p2 = subprocess.run([sys.executable, str(REPO / "bin" / "apply_evidence_floor.py"),
+    p2 = subprocess.run([sys.executable, str(REPO / "bin" / "describe_junction_evidence.py"),
                          "--table", str(root / "counted.tsv"),
                          "--rules", str(rules_path),
                          "--output", str(root / "out.tsv")],
@@ -381,7 +381,7 @@ def main() -> int:
                         "--rules", str(rules_path),
                         "--output", str(root / "nobam.tsv")],
                        capture_output=True, text=True)
-    p2 = subprocess.run([sys.executable, str(REPO / "bin" / "apply_evidence_floor.py"),
+    p2 = subprocess.run([sys.executable, str(REPO / "bin" / "describe_junction_evidence.py"),
                          "--table", str(root / "nobam.tsv"),
                          "--rules", str(rules_path),
                          "--output", str(root / "nobam_out.tsv")],

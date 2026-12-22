@@ -221,7 +221,7 @@ def main() -> int:
         args.assets / "aWGS_AL_v2_anchor_windows.tsv")
     if args.evidence:
         sys.path.insert(0, str(REPO / "bin"))
-        import apply_evidence_floor
+        import describe_junction_evidence
         import count_junction_molecules
         import evidence_rules
         floor_rules = evidence_rules.load(args.assets / "al_evidence_rules.tsv")
@@ -273,12 +273,12 @@ def main() -> int:
             if floored:
                 tol = floor_rules["junction_tolerance_bp"]
                 united = count_junction_molecules.unite_callers(rows, tol)
-                reads = apply_evidence_floor.junction_reads(rows, tol)
+                reads = describe_junction_evidence.junction_reads(rows, tol)
                 for r, callers, n in zip(rows, united, reads):
                     r["junction_callers"] = callers
                     r["junction_reads"] = str(n)
                     r["support_molecules"] = ""
-                    r["evidence"], r["default_view"] = apply_evidence_floor.decide(
+                    r["evidence"], r["default_view"] = describe_junction_evidence.decide(
                         r, floor_rules, reads_as_molecules=True)
             for r in rows:
                 r.update(result_set=result_set, case=case, patient=patient,
