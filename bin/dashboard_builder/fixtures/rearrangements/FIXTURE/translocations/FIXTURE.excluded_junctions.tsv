@@ -1,0 +1,2 @@
+sample	panel	sv_id	sv_type	strands	filter	chrom_a	pos_a	gene_a	chrom_b	pos_b	gene_b	lesion	band_a	band_b	known_pair	match_flag	entity	tier	known_freq	match_quality	anchor	anchor_class	anchor_rule	anchor_dist	reportable	callers	support_reads	excluded_reason	excluded_patients
+FIXTURE	FIXTURE_PANEL	f8	TRA	+-	PASS	chrA	8000000	GENEA8	chrB	16000000	GENEB8		Ap1	Bq2							GENEA8	enhancer_hijack	window	9000	yes	CuteSV,Severus	2	same coordinates in 3 of 9 patients: made-up junction	3 of 9 patients

@@ -36,6 +36,32 @@ Checks per sample report
 Reports with no translocation table are skipped, which is a legitimate
 outcome and not a failure.
 
+The Rearrangements tab
+----------------------
+The filters of the Rearrangements tab are data: the page carries their
+specification as JSON and applies it with a small interpreter. This script
+reads the same specification and the data of every row from the built page
+and evaluates it, so it checks what the page does without a browser (none
+is installed where the pipeline runs). When node is on the PATH, the
+interpreter is also cut out of the page and run on the same rows, and the
+two must agree on every state tried; without node that cross-check is
+skipped and the output says so.
+
+On every report that has the tab:
+  8. every junction the page declares carries its data, so no row has been
+     removed from the page
+  9. the default state shows exactly the rows the pipeline marked
+     default_view
+ 10. with every filter at "all" and the excluded switch on, every row shows
+
+On the fixture (bin/dashboard_builder/fixtures/rearrangements, made-up
+rows with at least one on each side of every filter), which is built here
+through the tab's own parser and template on every run:
+ 11. every option of every filter, every preset of every threshold, a free
+     number, and the excluded switch each change the number of visible
+     rows, and none empties the table. A filter that stops acting fails
+     the build.
+
 Accepts a build directory, a distributed .zip bundle, or a single report
 file, so the artefact that actually reaches a reader can be validated without
 being unpacked first.
@@ -48,7 +74,11 @@ Exit status
 """
 
 import argparse
+import html
+import json
 import re
+import shutil
+import subprocess
 import sys
 import zipfile
 from html.parser import HTMLParser
@@ -301,6 +331,189 @@ def check_report(text, sample_rows=200):
     return failures
 
 
+RX_SPEC = re.compile(r'id="rx-filter-spec">(.*?)</script>', re.S)
+RX_ROW = re.compile(r'<tr class="rx-row[^"]*" id="(rx\d+)" data-rx="([^"]*)"')
+RX_TOTAL = re.compile(r'id="rx-table" data-rx-total="(\d+)"')
+RX_CODE = re.compile(r"// rx-interpreter-begin(.*?)// rx-interpreter-end",
+                     re.S)
+RX_NODE = """
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const rxPass = new Function(input.code + '; return rxPass;')();
+console.log(JSON.stringify(input.states.map(
+  s => input.rows.filter(d => rxPass(d, input.spec, s)).length)));
+"""
+
+
+def rx_cond(data, cond):
+    """One condition [field, op, value] on a row's data; mirrors rxCond."""
+    value, op = data.get(cond[0]), cond[1]
+    if op == "eq":
+        return value == cond[2]
+    if op == "ne":
+        return value != cond[2]
+    if value is None:
+        return False
+    if op == "ge":
+        return value >= cond[2]
+    if op == "gt":
+        return value > cond[2]
+    return False
+
+
+def rx_pass(data, spec, state):
+    """Whether a row shows under a state; mirrors rxPass in the template."""
+    for f in spec["filters"]:
+        chosen = state[f["id"]]
+        if f["kind"] == "choice":
+            option = next((o for o in f["options"] if o["value"] == chosen),
+                          None)
+            if option and not all(rx_cond(data, c) for c in option["all"]):
+                return False
+        elif f["kind"] == "threshold":
+            exempt = f["exempt"] and all(rx_cond(data, c)
+                                         for c in f["exempt"])
+            if chosen > 0 and not exempt \
+                    and not rx_cond(data, [f["field"], "ge", chosen]):
+                return False
+        elif f["kind"] == "switch":
+            if not chosen and all(rx_cond(data, c)
+                                  for c in f["hide_when_off"]):
+                return False
+    return True
+
+
+def rx_states(spec):
+    """(default, everything with the switches on) for a specification."""
+    default = {f["id"]: f["default"] for f in spec["filters"]}
+    everything = {f["id"]: (f["all_value"] if f["kind"] == "choice"
+                            else 0 if f["kind"] == "threshold" else 1)
+                  for f in spec["filters"]}
+    return default, everything
+
+
+def rx_node_counts(code, spec, rows, states):
+    """Row counts per state from the page's own interpreter, or None when
+    node is not installed."""
+    node = shutil.which("node")
+    if not node:
+        return None
+    run = subprocess.run(
+        [node, "-e", RX_NODE], capture_output=True, text=True,
+        input=json.dumps({"code": code, "spec": spec, "rows": rows,
+                          "states": states}))
+    if run.returncode != 0:
+        raise RuntimeError(run.stderr.strip()[:300])
+    return json.loads(run.stdout)
+
+
+def check_rearrangements(text, every_filter=False):
+    """(failures, note) for the Rearrangements tab of one page, or None
+    when the page has no such tab. With every_filter, each filter must
+    change the number of visible rows: that is asked of the fixture, not of
+    a patient's report, where a filter may have nothing to act on."""
+    spec_match = RX_SPEC.search(text)
+    if not spec_match:
+        return None
+    failures = []
+    try:
+        spec = json.loads(spec_match.group(1))
+        rows = [(m.group(1), json.loads(html.unescape(m.group(2))))
+                for m in RX_ROW.finditer(text)]
+    except ValueError as exc:
+        return [f"the tab's specification or row data does not parse: "
+                f"{exc}"], ""
+    data = [d for _, d in rows]
+    total = RX_TOTAL.search(text)
+    if not total or int(total.group(1)) != len(rows):
+        failures.append(
+            f"the page declares {total.group(1) if total else 'no'} "
+            f"junctions and {len(rows)} rows carry data: a row is missing "
+            f"from the page")
+    code = RX_CODE.search(text)
+    if not code:
+        failures.append("the filter interpreter is not marked in the page")
+    for f in spec["filters"]:
+        if f'id="rx-f-{f["id"]}"' not in text:
+            failures.append(f"filter '{f['id']}' has no control in the page")
+        if f["kind"] == "threshold" and f'id="rx-free-{f["id"]}"' not in text:
+            failures.append(f"filter '{f['id']}' has no free entry")
+
+    default, everything = rx_states(spec)
+    tried = [("default", default), ("all", everything)]
+    shown = {i for i, d in rows if rx_pass(d, spec, default)}
+    marked = {i for i, d in rows if d.get("dv") == 1}
+    if shown != marked:
+        failures.append(
+            f"the default state shows {len(shown)} rows and the pipeline "
+            f"marks {len(marked)} as default_view; {len(shown ^ marked)} "
+            f"differ")
+    n_all = sum(rx_pass(d, spec, everything) for d in data)
+    if n_all != len(rows):
+        failures.append(f"with every filter at 'all' and the switches on, "
+                        f"{n_all} of {len(rows)} rows show")
+
+    if every_filter:
+        def acts(label, state):
+            tried.append((label, state))
+            n = sum(rx_pass(d, spec, state) for d in data)
+            if n == len(rows):
+                failures.append(f"{label}: does not change the visible row "
+                                f"count ({n} of {len(rows)})")
+            elif n == 0:
+                failures.append(f"{label}: shows no row of the fixture")
+        for f in spec["filters"]:
+            if f["kind"] == "choice":
+                for o in f["options"]:
+                    if o["value"] != f["all_value"]:
+                        acts(f"{f['id']} = {o['value']}",
+                             dict(everything, **{f["id"]: o["value"]}))
+            elif f["kind"] == "threshold":
+                # every preset, and 4 for the free entry
+                values = sorted({v for v in f["presets"] if v > 0} | {4})
+                for v in values:
+                    acts(f"{f['id']} at least {v}",
+                         dict(everything, **{f["id"]: v}))
+            elif f["kind"] == "switch":
+                acts(f"{f['id']} off", dict(everything, **{f["id"]: 0}))
+
+    note = "interpreter checked by this script only (node not installed)"
+    if code:
+        states = [s for _, s in tried]
+        try:
+            counts = rx_node_counts(code.group(1), spec, data, states)
+        except (RuntimeError, ValueError, OSError) as exc:
+            counts = None
+            failures.append(f"the page's interpreter did not run: {exc}")
+        if counts is not None:
+            note = f"page interpreter agrees on {len(states)} states (node)"
+            for (label, state), n in zip(tried, counts):
+                mine = sum(rx_pass(d, spec, state) for d in data)
+                if n != mine:
+                    failures.append(
+                        f"{label}: the page's interpreter shows {n} rows, "
+                        f"this script {mine}")
+    return failures, note
+
+
+def build_fixture_tab():
+    """The Rearrangements tab built from the fixture through the tab's own
+    parser and template."""
+    builder = Path(__file__).resolve().parent / "dashboard_builder"
+    fixture = builder / "fixtures" / "rearrangements" / "FIXTURE"
+    if not fixture.is_dir():
+        raise RuntimeError(f"fixture not found: {fixture}")
+    sys.path.insert(0, str(builder))
+    from jinja2 import Environment, FileSystemLoader
+    from parsers import rearrangements
+    parsed = rearrangements.parse(str(fixture), "FIXTURE")
+    if not parsed.get("found"):
+        raise RuntimeError(f"fixture not parsed: {parsed.get('reason')}")
+    env = Environment(loader=FileSystemLoader(str(builder / "templates")),
+                      trim_blocks=True, lstrip_blocks=True)
+    return env.get_template("rearrangements_tab.html.j2").render(
+        ctx={"rearrangements": parsed, "translocations": None})
+
+
 def is_sample_report(name):
     """Sample reports only. The IGV pages are a different artefact."""
     base = name.rsplit("/", 1)[-1]
@@ -368,8 +581,29 @@ def main():
     skipped = 0
     passed = 0
 
+    # The fixture first: a filter of the Rearrangements tab that does not
+    # act is a defect of the builder, whatever the reports hold.
+    try:
+        fixture = check_rearrangements(build_fixture_tab(), every_filter=True)
+        fixture_failures, fixture_note = fixture if fixture else (
+            ["the fixture page has no Rearrangements tab"], "")
+    except Exception as exc:                       # noqa: BLE001
+        fixture_failures, fixture_note = [f"fixture not built: {exc}"], ""
+    if fixture_failures:
+        failed += 1
+        print("FAIL    Rearrangements tab, fixture")
+        for line in fixture_failures:
+            print(f"          {line}")
+    elif not args.quiet:
+        print(f"ok      Rearrangements tab, fixture: every filter acts; "
+              f"{fixture_note}")
+
     for name, text in reports:
         result = check_report(text)
+        rx = check_rearrangements(text)
+        if rx is not None:
+            result = (result or []) + [f"Rearrangements tab: {line}"
+                                       for line in rx[0]]
         if result is None:
             skipped += 1
             if not args.quiet:
@@ -389,10 +623,12 @@ def main():
           f"{passed} passed, {failed} failed, {skipped} without a table")
 
     if failed:
-        print("\nThe supporting-read threshold is misconfigured in the reports "
-              "above. A threshold applied to the wrong column returns a "
-              "plausible table rather than an error, so this is a blocking "
-              "failure rather than a warning.", file=sys.stderr)
+        print("\nA control of the reports above is misconfigured: the "
+              "supporting-read threshold, or a filter of the Rearrangements "
+              "tab. A control applied to the wrong column, or one that does "
+              "nothing, returns a plausible table rather than an error, so "
+              "this is a blocking failure rather than a warning.",
+              file=sys.stderr)
         return 1
     return 0
 
