@@ -1,5 +1,5 @@
-sample_id,minknow_bam,panel,timepoint,notes,enrichment_bed_md5,enrichment_bed,minknow_report
-STUB_AML,tests/refs/stub.bam,AML,full,stub,,,
-STUB_ALL,tests/refs/stub.bam,ALL,full,stub,,,
-STUB_AL_V2,tests/refs/stub.bam,AL_v2,full,stub,07636853,aWGS_AL_v2_t2t_NC_forMaskedY.bed,tests/refs/minknow_report_stub.json
-STUB_AL_V2_REV51,tests/refs,AL_v2,full,stub enriched with the rev 5.1 BED; input given as a folder,4297f09f,,
+sample_id,minknow_bam,panel,timepoint,notes,enrichment_bed_md5,enrichment_bed,minknow_report,sex
+STUB_AML,tests/refs/stub.bam,AML,full,stub,,,,
+STUB_ALL,tests/refs/stub.bam,ALL,full,stub,,,,F
+STUB_AL_V2,tests/refs/stub.bam,AL_v2,full,stub,07636853,aWGS_AL_v2_t2t_NC_forMaskedY.bed,tests/refs/minknow_report_stub.json,male
+STUB_AL_V2_REV51,tests/refs,AL_v2,full,stub enriched with the rev 5.1 BED; input given as a folder,4297f09f,,,

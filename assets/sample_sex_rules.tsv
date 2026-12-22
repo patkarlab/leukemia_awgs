@@ -1,0 +1,42 @@
+# How the sex of a sample is read (bin/sample_sex.py), and which part of the X
+# chromosome is present twice in either sex.
+#
+# The sex of the sample sheet is followed where the sheet gives one. Otherwise
+# sex is read from depth on the alignment the step names: mapped reads per
+# base of the X and of the Y chromosome, each divided by the same figure over
+# the autosomes (samtools idxstats; with adaptive sampling the number of reads
+# follows the copies of a chromosome, enriched or not).
+#
+#   male            Y to autosome at or above male_min_y_to_autosome
+#   female          Y to autosome at or below female_max_y_to_autosome, and
+#                   X to autosome at or above female_min_x_to_autosome
+#   not determined  anything else: for instance a male sample whose cells lost
+#                   the Y chromosome, or a female sample whose cells lost one X
+#
+# Depth reads the tumour, not the person. A sample that is not determined is
+# read as having two copies of the X chromosome (the stricter gates), and its
+# sex belongs in the sample sheet.
+#
+# The thresholds are for the T2T alignment of this pipeline (complete Y
+# chromosome, pseudo-autosomal regions of Y masked). They were set on the
+# alignments at hand on 22 Dec 2026 and are provisional: three male samples of
+# this assay read 0.36 to 0.40 for Y and 0.53 to 0.71 for X (the highest in a
+# sample with a gain over part of X); one female T2T alignment read 0.02 for Y
+# and 0.87 for X. No sample of recorded sex has been supplied.
+#
+# min_autosomal_reads     below this number of mapped autosomal reads depth
+#                         decides nothing
+# x_two_copy_regions      regions of the X chromosome that are present twice
+#                         in either sex (the pseudo-autosomal regions, GRCh38
+#                         coordinates, 1-based, inclusive). An entry of a
+#                         panel table that lies on the X chromosome outside
+#                         them is present once in a male sample.
+key	value
+x_chromosome	chrX
+y_chromosome	chrY
+autosomes	chr1,chr2,chr3,chr4,chr5,chr6,chr7,chr8,chr9,chr10,chr11,chr12,chr13,chr14,chr15,chr16,chr17,chr18,chr19,chr20,chr21,chr22
+male_min_y_to_autosome	0.15
+female_max_y_to_autosome	0.08
+female_min_x_to_autosome	0.75
+min_autosomal_reads	1000000
+x_two_copy_regions	chrX:10001-2781479,chrX:155701383-156030895

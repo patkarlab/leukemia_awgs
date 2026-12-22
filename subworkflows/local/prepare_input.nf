@@ -33,9 +33,14 @@
  *   minknow_report
  *                Optional. Path to MinKNOW's report_*.json for the run. The
  *                BED it names is compared with the declared checksum.
+ *   sex          Optional. male or female (M or F), in either case. Where
+ *                it is empty, the steps that need the sex read it from
+ *                depth and say so. It is no part of meta: it reaches only
+ *                the step that reads it (the pharmacogenomics table, for
+ *                the entries on the X chromosome).
  *
  * Emits also [meta, minknow_report], with the NO_FILE placeholder where the
- * sheet gives none.
+ * sheet gives none, and [meta, sex] with '' where the sheet gives none.
  */
 
 include { panelName; verifyPanelFiles; md5Hex } from './utils.nf'
@@ -134,15 +139,25 @@ workflow PREPARE_INPUT {
                 timepoint : (row.timepoint ?: '').trim() ?: null,
                 notes     : (row.notes ?: '').trim() ?: null,
             ]
+            def sex = (row.sex ?: '').trim().toLowerCase()
+            if (sex in ['m', 'f']) {
+                sex = (sex == 'm') ? 'male' : 'female'
+            }
+            if (!(sex in ['', 'male', 'female'])) {
+                error "Sample '${row.sample_id}': sex is '${row.sex}'. Give male or female (M or F), or leave " +
+                      "the cell empty to have the sex read from depth."
+            }
             def report = (row.minknow_report ?: '').trim()
             // checkIfExists so a bad path fails legibly at launch rather than
             // deep inside MERGE_MINKNOW.
             tuple(meta,
                   file(row.minknow_bam.trim(), checkIfExists: true),
-                  report ? file(report, checkIfExists: true) : file("${projectDir}/assets/NO_FILE"))
+                  report ? file(report, checkIfExists: true) : file("${projectDir}/assets/NO_FILE"),
+                  sex)
         }
 
     emit:
-    minknow_bams    = rows.map { meta, input, _report -> tuple(meta, input) }
-    minknow_reports = rows.map { meta, _input, report -> tuple(meta, report) }
+    minknow_bams    = rows.map { meta, input, _report, _sex -> tuple(meta, input) }
+    minknow_reports = rows.map { meta, _input, report, _sex -> tuple(meta, report) }
+    sample_sex      = rows.map { meta, _input, _report, sex -> tuple(meta, sex) }
 }

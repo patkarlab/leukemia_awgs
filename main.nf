@@ -28,8 +28,10 @@ def printHelp() {
 
     REQUIRED
         --sample_sheet   CSV: sample_id,minknow_bam,panel,timepoint,notes,
-                         enrichment_bed_md5,enrichment_bed,minknow_report
+                         enrichment_bed_md5,enrichment_bed,minknow_report,sex
                          (see assets/sample_sheet_template.csv).
+                         sex is optional (male or female); where it is
+                         empty, sex is read from depth and the tables say so.
                          enrichment_bed_md5 is required for every AL_v2
                          sample: the first eight characters of the MD5 of
                          the target BED loaded in MinKNOW.

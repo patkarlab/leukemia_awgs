@@ -54,7 +54,8 @@ workflow AL_AWGS {
     if (params.pharmacogenomics && !params.skip_t2t_track && !params.skip_hg38_track &&
             !params.skip_clair3_phased) {
         PGX(HG38_TRACK.out.hg38_bam_bai, T2T_TRACK.out.t2t_bam_bai,
-            HG38_TRACK.out.clair3_calls, HG38_TRACK.out.clair3_phased)
+            HG38_TRACK.out.clair3_calls, HG38_TRACK.out.clair3_phased,
+            PREPARE_INPUT.out.sample_sex)
     }
 
     // Methylation add-ons. Optional, off by default, research use: neither

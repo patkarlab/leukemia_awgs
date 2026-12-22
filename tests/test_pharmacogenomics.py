@@ -26,6 +26,12 @@ pgx_prepare_calls.py
      call with that reason
   8. pairs: phased together (cis or trans, calls between counted), not phased
      together (the text of the table), not at issue, no call
+ 19. an entry on the X chromosome of the sex table, outside its two-copy
+     regions, in a sample with one X: the gate is single_x_min_depth, the
+     reference state and a homozygous variant are written as one allele, a
+     heterozygous genotype is a no call; an entry inside a two-copy region,
+     an entry on another chromosome, and every entry of a sample with two X
+     or of undetermined sex keep the gates of their class and two alleles
 pgx_reference_regions.py
  16. a window around every position of an entry of the panel, widened by the
      padding of the rules table, merged where they touch, entries named; a
@@ -42,6 +48,10 @@ pgx_table.py
  14. status, origin and copy number text on every row; no empty cell
  18. the gene depth on the alignment of the calls is shown beside the depth
      that gates, when given; the two sources are named in the notes
+ 20. sex and its source on every row; an entry present once: gene gate
+     single_x_min_depth, result written as hemizygous; the engine returning
+     two alleles for it, or a positions table that disagrees, is refused;
+     undetermined sex is read as two copies and the row says so
 check_retired_names.py
  15. a retired name as a whole allele name fails; a longer name, a sub-allele
      and the same name under another entry do not
@@ -155,20 +165,33 @@ with tempfile.TemporaryDirectory() as d:
     check("derive: unknown sheet refused", p.returncode == 1 and "Absent" in p.stderr, p.stderr)
 
     # ---- pgx_prepare_calls.py
-    cols = "symbol\ttier\tadded\tdrug_class\treporting_class\treporting_class_text\tkey_variants\tevidence\tvariant_type"
+    cols = ("symbol\ttier\tadded\tdrug_class\treporting_class\treporting_class_text\tkey_variants\tevidence\tvariant_type"
+            "\thg38_chrom\thg38_start\thg38_end")
     (tmp / "entries.tsv").write_text(
         "# note\n" + cols + "\n"
-        "GENEA\t1\tr\tdrug a\tinformational\tI - x\tkv a\tev a\tSNP\n"
-        "GENEB\t1\tr\tdrug b\tprescriptive\tP - x\tkv b\tev b\tSNP\n"
-        "GENEC\t2\tr\tdrug c\tresearch tier\tR - x\tkv c\tev c\tSNP\n"
-        "GENED\t2\tr\tdrug d\tinformational\tI - x\tkv d\tev d\tSNP\n"
-        "GENEE\t1\tr\tdrug e\tprescriptive\tP - x\tkv e\tev e\tSNP\n"
-        "GENEF\t1\tr\tdrug f\tinformational\tI - x\tkv f\tev f\tSNP\n")
+        "GENEA\t1\tr\tdrug a\tinformational\tI - x\tkv a\tev a\tSNP\tchrT\t0\t1000\n"
+        "GENEB\t1\tr\tdrug b\tprescriptive\tP - x\tkv b\tev b\tSNP\tchrT\t1000\t2000\n"
+        "GENEC\t2\tr\tdrug c\tresearch tier\tR - x\tkv c\tev c\tSNP\tchrT\t2000\t3000\n"
+        "GENED\t2\tr\tdrug d\tinformational\tI - x\tkv d\tev d\tSNP\tchrT\t3000\t4000\n"
+        "GENEE\t1\tr\tdrug e\tprescriptive\tP - x\tkv e\tev e\tSNP\tchrT\t4000\t5000\n"
+        "GENEF\t1\tr\tdrug f\tinformational\tI - x\tkv f\tev f\tSNP\tchrT\t5000\t6000\n")
+
+    # The table of sample_sex.py, constructed: the X chromosome is chrU here, present twice in either sex over chrU:1-150.
+    def sex_file(name, sex, source="depth"):
+        copies = {"male": "1", "female": "2"}.get(sex, "not determined")
+        (tmp / name).write_text(
+            "# note\nsample\tsex\tsex_source\tx_copies\tx_chromosome\tx_two_copy_regions\tsex_from_depth\tx_to_autosome\t"
+            "y_to_autosome\tautosomal_reads\tmeasured_on\tstatement\n"
+            f"S\t{sex}\t{source}\t{copies}\tchrU\tchrU:1-150\t{sex}\t0.5\t0.4\t5000000\ttest alignment\t"
+            f"STATEMENT OF SEX {sex}\n")
+        return tmp / name
+    SEX_M, SEX_F, SEX_N = sex_file("sex_m.tsv", "male"), sex_file("sex_f.tsv", "female", "sample sheet"), \
+        sex_file("sex_n.tsv", "not determined")
     STATUS, ORIGIN, CN = "status text of every row", "origin text of every row", "copy number text"
     (tmp / "rules.tsv").write_text(
         "# note\nkey\tvalue\nengine\tEngineX\nsubpanel_min_depth_any\t20\nsubpanel_min_depth:prescriptive\t30\n"
         "gene_min_depth:prescriptive\t25\ngene_min_depth:other\t20\nposition_min_depth:prescriptive\t25\n"
-        "position_min_depth:other\t20\nposition_caller_verdict\tPASS\nclass_note:prescriptive\tnote P\n"
+        "position_min_depth:other\t20\nsingle_x_min_depth\t13\nposition_caller_verdict\tPASS\nclass_note:prescriptive\tnote P\n"
         "class_note:informational\tnote I\nclass_note:research tier\tnote R\n"
         f"status\t{STATUS}\norigin_note\t{ORIGIN}\ncopy_number_note\t{CN}\nno_caller\tno caller text\n"
         "pending\tpending text\n")
@@ -219,12 +242,14 @@ with tempfile.TemporaryDirectory() as d:
         subprocess.run([BGZIP, "-f", str(tmp / f)], check=True)
         subprocess.run([BCFTOOLS, "index", "-t", str(tmp / (f + ".gz"))], check=True)
     p = run(PREP, "--positions-vcf", tmp / "positions.vcf", "--phased-vcf", tmp / "ph.vcf.gz", "--gvcf", tmp / "g.vcf.gz",
-            "--entries-table", tmp / "entries.tsv", "--rules-table", tmp / "rules.tsv", "--pairs-table", tmp / "pairs.tsv",
+            "--entries-table", tmp / "entries.tsv", "--rules-table", tmp / "rules.tsv", "--pairs-table", tmp / "pairs.tsv", "--sex-table", SEX_M,
             "--sample", "S", "--bcftools", BCFTOOLS, "--out-vcf", tmp / "in.vcf", "--out-positions", tmp / "pos.tsv",
             "--out-pairs", tmp / "pr.tsv")
     check("prepare: exit 0", p.returncode == 0, p.stderr[-400:])
     st = {r["id"]: r for r in table(tmp / "pos.tsv")}
     check("prepare: positions of the panel's entries only", "rsZ1" not in st and len(st) == 13, sorted(st))
+    check("a sample with one X: entries on other chromosomes are read as two copies",
+          {r["copies"] for r in st.values()} == {"2"}, {r["copies"] for r in st.values()})
     check("variant: record with verdict and depth", st["rsA1"]["state"] == "variant" and st["rsA1"]["genotype"] == "0|1"
           and st["rsA1"]["phase_set"] == "90" and st["rsA1"]["depth"] == "40", st["rsA1"])
     check("no call: another verdict of the caller", st["rsB1"]["state"] == "no call" and "LowQual" in st["rsB1"]["reason"], st["rsB1"])
@@ -268,7 +293,7 @@ with tempfile.TemporaryDirectory() as d:
     subprocess.run([BGZIP, "-f", str(tmp / "g3.vcf")], check=True)
     subprocess.run([BCFTOOLS, "index", "-t", str(tmp / "g3.vcf.gz")], check=True)
     p = run(PREP, "--positions-vcf", tmp / "positions.vcf", "--phased-vcf", tmp / "ph.vcf.gz", "--gvcf", tmp / "g3.vcf.gz",
-            "--entries-table", tmp / "entries.tsv", "--rules-table", tmp / "rules.tsv", "--pairs-table", tmp / "pairs.tsv",
+            "--entries-table", tmp / "entries.tsv", "--rules-table", tmp / "rules.tsv", "--pairs-table", tmp / "pairs.tsv", "--sex-table", SEX_M,
             "--sample", "S", "--bcftools", BCFTOOLS, "--out-vcf", tmp / "in3.vcf", "--out-positions", tmp / "pos3.tsv",
             "--out-pairs", tmp / "pr3.tsv")
     st3 = {r["id"]: r for r in table(tmp / "pos3.tsv")} if p.returncode == 0 else {}
@@ -285,11 +310,86 @@ with tempfile.TemporaryDirectory() as d:
     subprocess.run([BGZIP, "-f", str(tmp / "ph2.vcf")], check=True)
     subprocess.run([BCFTOOLS, "index", "-t", str(tmp / "ph2.vcf.gz")], check=True)
     p = run(PREP, "--positions-vcf", tmp / "positions.vcf", "--phased-vcf", tmp / "ph2.vcf.gz", "--gvcf", tmp / "g.vcf.gz",
-            "--entries-table", tmp / "entries.tsv", "--rules-table", tmp / "rules.tsv", "--pairs-table", tmp / "pairs.tsv",
+            "--entries-table", tmp / "entries.tsv", "--rules-table", tmp / "rules.tsv", "--pairs-table", tmp / "pairs.tsv", "--sex-table", SEX_M,
             "--sample", "S", "--bcftools", BCFTOOLS, "--out-vcf", tmp / "in2.vcf", "--out-positions", tmp / "pos2.tsv",
             "--out-pairs", tmp / "pr2.tsv")
     check("pair phased together: cis", p.returncode == 0 and "same chromosome (cis)" in table(tmp / "pr2.tsv")[0]["statement"],
           p.stderr)
+
+    # ---- one copy: GENEX on the X chromosome of the sex table outside its two-copy region, GENEY inside it
+    (tmp / "entries_x.tsv").write_text(
+        "# note\n" + cols + "\n"
+        "GENEA\t1\tr\tdrug a\tinformational\tI - x\tkv a\tev a\tSNP\tchrT\t0\t1000\n"
+        "GENEX\t1\tr\tdrug x\tprescriptive\tP - x\tkv x\tev x\tSNP\tchrU\t500\t900\n"
+        "GENEY\t1\tr\tdrug y\tprescriptive\tP - x\tkv y\tev y\tSNP\tchrU\t100\t140\n")
+    posx = pos[:5] + ["chrT\t100\trsA1\tA\tG\t.\tPASS\tPX=GENEA\tGT\t0/0"] + [
+        f"chrU\t{p_}\t{i}\tA\tG\t.\tPASS\tPX={g_}\tGT\t0/0" for p_, i, g_ in (
+            (120, "rsY1", "GENEY"), (600, "rsX1", "GENEX"), (650, "rsX2", "GENEX"), (700, "rsX3", "GENEX"),
+            (750, "rsX4", "GENEX"), (800, "rsX5", "GENEX"))]
+    (tmp / "positions_x.vcf").write_text("\n".join(posx) + "\n")
+    vhx = vh[:2] + ["##contig=<ID=chrU,length=100000>", '##FORMAT=<ID=AF,Number=1,Type=Float,Description="x">'] + vh[2:]
+    varx = [("chrT", 100, "GT:GQ:DP:PS", "0|1:30:40:90"), ("chrU", 650, "GT:GQ:DP:AF", "1/1:30:15:0.98"),
+            ("chrU", 700, "GT:GQ:DP:AF", "0/1:30:40:0.31")]
+    (tmp / "phx.vcf").write_text("\n".join(vhx + [f"{c}\t{p_}\t.\tA\tG\t30\tPASS\tF\t{fmt}\t{s}"
+                                                 for c, p_, fmt, s in varx]) + "\n")
+    blocksx = [("chrT", 1, 99, "0/0", 35), ("chrU", 100, 140, "0/0", 14), ("chrU", 590, 649, "0/0", 14),
+               ("chrU", 651, 699, "0/0", 40), ("chrU", 701, 760, "0/0", 12), ("chrU", 790, 810, "./.", 30)]
+    gx = [f"{c}\t{s}\t.\tN\t<NON_REF>\t0\t.\tEND={e_}\tGT:GQ:MIN_DP\t{gt}:50:{dp}" for c, s, e_, gt, dp in blocksx]
+    gx += [f"{c}\t{p_}\t.\tA\tG,<NON_REF>\t30\tPASS\t.\t{fmt.replace(':PS', '')}\t{s.rsplit(':', 1)[0] if 'PS' in fmt else s}"
+           for c, p_, fmt, s in varx]
+    gx.sort(key=lambda l: (l.split("\t")[0], int(l.split("\t")[1])))
+    (tmp / "gx.vcf").write_text("\n".join(vhx + gx) + "\n")
+    for f_ in ("phx.vcf", "gx.vcf"):
+        subprocess.run([BGZIP, "-f", str(tmp / f_)], check=True)
+        subprocess.run([BCFTOOLS, "index", "-t", str(tmp / (f_ + ".gz"))], check=True)
+    (tmp / "pairs_x.tsv").write_text("entry\tvariant_a\tvariant_b\tname_a\tname_b\tdistance\tif_unphased\n"
+                                     "GENEX\trsX1\trsX2\trsX1\trsX2\t50 b\tUNPHASED TEXT X.\n")
+
+    def prep_x(sex, tag, rules_file="rules.tsv"):
+        q = run(PREP, "--positions-vcf", tmp / "positions_x.vcf", "--phased-vcf", tmp / "phx.vcf.gz", "--gvcf", tmp / "gx.vcf.gz",
+                "--entries-table", tmp / "entries_x.tsv", "--rules-table", tmp / rules_file, "--pairs-table", tmp / "pairs_x.tsv",
+                "--sex-table", sex, "--sample", "S", "--bcftools", BCFTOOLS, "--out-vcf", tmp / f"in_{tag}.vcf",
+                "--out-positions", tmp / f"pos_{tag}.tsv", "--out-pairs", tmp / f"pr_{tag}.tsv")
+        return q, ({r["id"]: r for r in table(tmp / f"pos_{tag}.tsv")} if q.returncode == 0 else {})
+    q, xm = prep_x(SEX_M, "xm")
+    check("one X: exit 0", q.returncode == 0, q.stderr[-400:])
+    check("one X: reference at the single-copy gate, written as one allele", xm["rsX1"]["state"] == "reference" and
+          xm["rsX1"]["genotype"] == "0" and xm["rsX1"]["copies"] == "1" and xm["rsX1"]["min_depth"] == "13" and
+          "one copy" in xm["rsX1"]["reason"], xm.get("rsX1"))
+    check("one X: a homozygous variant is written as one allele, without a phase set", xm["rsX2"]["state"] == "variant" and
+          xm["rsX2"]["genotype"] == "1" and xm["rsX2"]["phase_set"] == "." and xm["rsX2"]["depth"] == "15", xm.get("rsX2"))
+    check("one X: a heterozygous genotype is a no call, with the allele fraction", xm["rsX3"]["state"] == "no call" and
+          "heterozygous genotype 0/1 at chrU:700 where the sample has one copy, allele fraction 0.31" in xm["rsX3"]["reason"],
+          xm.get("rsX3"))
+    check("one X: below the single-copy gate, and a block not genotyped as reference: no call",
+          "depth 12 below 13" in xm["rsX4"]["reason"] and "not genotyped as reference" in xm["rsX5"]["reason"]
+          and xm["rsX4"]["state"] == xm["rsX5"]["state"] == "no call", (xm.get("rsX4"), xm.get("rsX5")))
+    check("one X: an entry inside a two-copy region, and one on another chromosome, keep class gate and two alleles",
+          xm["rsY1"]["copies"] == "2" and "depth 14 below 25" in xm["rsY1"]["reason"] and
+          xm["rsA1"]["copies"] == "2" and xm["rsA1"]["genotype"] == "0|1", (xm.get("rsY1"), xm.get("rsA1")))
+    bodyx = {(x[0], int(x[1])): x for x in (l.split("\t") for l in (tmp / "in_xm.vcf").read_text().splitlines()
+                                            if not l.startswith("#"))}
+    check("one X: call file holds one allele at every position of the entry, nothing for a no call",
+          sorted(bodyx) == [("chrT", 100), ("chrU", 600), ("chrU", 650)] and bodyx[("chrU", 600)][8:] == ["GT:DP", "0:14"]
+          and bodyx[("chrU", 650)][8:] == ["GT:DP", "1:15"] and bodyx[("chrT", 100)][9] == "0|1:90:40", sorted(bodyx))
+    notes_x = [l for l in (tmp / "pos_xm.tsv").read_text().splitlines() if l.startswith("#")]
+    check("one X: the positions table names sex, source and the entries read as present once",
+          any("sex: male (depth)" in l and "present once: GENEX;" in l and "single_x_min_depth 13" in l for l in notes_x), notes_x)
+    check("one X: a pair of the entry is not at issue", table(tmp / "pr_xm.tsv")[0]["statement"].startswith("phase not at issue"),
+          table(tmp / "pr_xm.tsv")[0]["statement"])
+    for sex_, tag_ in ((SEX_F, "xf"), (SEX_N, "xn")):
+        q, xo = prep_x(sex_, tag_)
+        check(f"two X or sex not determined ({tag_}): class gate, two alleles, heterozygous call kept",
+              q.returncode == 0 and {r["copies"] for r in xo.values()} == {"2"} and "depth 14 below 25" in xo["rsX1"]["reason"]
+              and "depth 15 below 25" in xo["rsX2"]["reason"] and xo["rsX3"]["state"] == "variant"
+              and xo["rsX3"]["genotype"] == "0/1" and "present once: none;" in (tmp / f"pos_{tag_}.tsv").read_text(),
+              (q.stderr[-200:], xo.get("rsX1")))
+    (tmp / "rules_nox.tsv").write_text((tmp / "rules.tsv").read_text().replace("single_x_min_depth\t13\n", ""))
+    q, _ = prep_x(SEX_M, "xbad", "rules_nox.tsv")
+    check("a rules table without single_x_min_depth is refused", q.returncode == 1 and "single_x_min_depth" in q.stderr, q.stderr)
+    (tmp / "sex_bad.tsv").write_text((tmp / "sex_m.tsv").read_text().replace("chrU:1-150", "chrU:1_150"))
+    q, _ = prep_x(tmp / "sex_bad.tsv", "xbad2")
+    check("a sex table with an unreadable region is refused", q.returncode == 1 and "chromosome:first-last" in q.stderr, q.stderr)
 
     # ---- pgx_reference_regions.py
     p = run(REGIONS, "--positions-vcf", tmp / "positions.vcf", "--entries-table", tmp / "entries.tsv",
@@ -331,10 +431,10 @@ with tempfile.TemporaryDirectory() as d:
 
     # ---- pgx_table.py
     ph = ["sample", "entry", "chrom", "pos", "id", "ref", "alt", "role", "state", "reason", "depth", "min_depth",
-          "genotype", "phase_set"]
+          "genotype", "phase_set", "copies"]
 
-    def prow(entry, pos_, vid, state, reason="r", role="allele-defining"):
-        return ["S", entry, "chrT", str(pos_), vid, "A", "G", role, state, reason, "30", "20", "0/0", "."]
+    def prow(entry, pos_, vid, state, reason="r", role="allele-defining", copies="2"):
+        return ["S", entry, "chrT", str(pos_), vid, "A", "G", role, state, reason, "30", "20", "0/0", ".", copies]
     prow_all = [prow("GENEA", 100, "rsA1", "variant"), prow("GENEA", 200, "rsA2", "reference"),
                 prow("GENEA", 400, "rsA4", "no call", "why poi", "position of interest"),
                 prow("GENEB", 500, "rsB1", "no call", "caller verdict LowQual at chrT:500"),
@@ -374,7 +474,7 @@ with tempfile.TemporaryDirectory() as d:
         (tmp / "sd.tsv").write_text(f"chrT\t0\t1000\tGENEA,GENEB\t{sub_sum}\nchrT\t5000\t6000\tGENEF\t{sub_sum}\n")
         p = run(TABLE, "--sample", "S", "--entries-table", tmp / "entries.tsv", "--overrides-table", tmp / "ov.tsv",
                 "--rules-table", tmp / "rules.tsv", "--pending-table", tmp / "pend.tsv", "--positions", tmp / "p.tsv",
-                "--pairs", tmp / "pp.tsv", "--gene-depth", tmp / "gd.tsv", "--subpanel-depth", tmp / "sd.tsv",
+                "--pairs", tmp / "pp.tsv", "--sex-table", SEX_M, "--gene-depth", tmp / "gd.tsv", "--subpanel-depth", tmp / "sd.tsv",
                 "--engine-report", tmp / "report.json", "--engine-version", "EngineX 9.9", "--definitions", tmp / "defs.tsv",
                 "--out", tmp / out)
         return p, ({(r["entry"], r["allele_class"]): r for r in table(tmp / out)} if p.returncode == 0 else {})
@@ -413,6 +513,8 @@ with tempfile.TemporaryDirectory() as d:
           "repeat class: pending validation, a result without it is not a negative one" and b["pending_allele_classes"] == ".")
     check("status, origin and copy number text on every row", all(
         r["status"] == STATUS and r["origin_note"] == ORIGIN and r["copy_number_note"] == CN for r in t.values()))
+    check("sex and its source on every row; entries on other chromosomes read as two copies", all(
+        r["sex"] == "male" and r["sex_source"] == "depth" and r["copies"] == "2" for r in t.values()))
     q = run(CELLS, "--table", tmp / "t.tsv")
     check("no empty cell", q.returncode == 0, q.stderr)
     notes = [l for l in (tmp / "t.tsv").read_text().splitlines() if l.startswith("#")]
@@ -423,7 +525,7 @@ with tempfile.TemporaryDirectory() as d:
     (tmp / "sd.tsv").write_text("chrT\t0\t1000\tGENEA,GENEB\t35000\nchrT\t5000\t6000\tGENEF\t35000\n")
     p = run(TABLE, "--sample", "S", "--entries-table", tmp / "entries.tsv", "--overrides-table", tmp / "ov.tsv",
             "--rules-table", tmp / "rules.tsv", "--pending-table", tmp / "pend.tsv", "--positions", tmp / "p.tsv",
-            "--pairs", tmp / "pp.tsv", "--gene-depth", tmp / "gd.tsv", "--subpanel-depth", tmp / "sd.tsv",
+            "--pairs", tmp / "pp.tsv", "--sex-table", SEX_M, "--gene-depth", tmp / "gd.tsv", "--subpanel-depth", tmp / "sd.tsv",
             "--call-gene-depth", tmp / "gdc.tsv", "--depth-source", "SOURCE ONE", "--call-depth-source", "SOURCE TWO",
             "--engine-report", tmp / "report.json", "--engine-version", "EngineX 9.9", "--definitions", tmp / "defs.tsv",
             "--out", tmp / "tc.tsv")
@@ -446,9 +548,67 @@ with tempfile.TemporaryDirectory() as d:
     (tmp / "ovbad.tsv").write_text("entry\treporting_class\treason\nGENEQ\tinformational\tx\n")
     p = run(TABLE, "--sample", "S", "--entries-table", tmp / "entries.tsv", "--overrides-table", tmp / "ovbad.tsv",
             "--rules-table", tmp / "rules.tsv", "--pending-table", tmp / "pend.tsv", "--positions", tmp / "p.tsv",
-            "--pairs", tmp / "pp.tsv", "--gene-depth", tmp / "gd.tsv", "--subpanel-depth", tmp / "sd.tsv",
+            "--pairs", tmp / "pp.tsv", "--sex-table", SEX_M, "--gene-depth", tmp / "gd.tsv", "--subpanel-depth", tmp / "sd.tsv",
             "--engine-report", tmp / "report.json", "--engine-version", "v", "--out", tmp / "bad.tsv")
     check("an override for an entry the panel does not have is refused", p.returncode == 1 and "GENEQ" in p.stderr, p.stderr)
+
+    # ---- pgx_table.py, an entry present once (GENEX) beside one inside a two-copy region (GENEY)
+    def px_rows(copies_x):
+        return "# n\n" + "\t".join(ph) + "\n" + "\n".join("\t".join(r) for r in (
+            prow("GENEA", 100, "rsA1", "variant"), prow("GENEX", 600, "rsX1", "reference", copies=copies_x),
+            prow("GENEX", 650, "rsX2", "variant", copies=copies_x), prow("GENEY", 120, "rsY1", "reference"))) + "\n"
+    (tmp / "px1.tsv").write_text(px_rows("1"))
+    (tmp / "px2.tsv").write_text(px_rows("2"))
+    (tmp / "ppx.tsv").write_text("sample\tentry\tvariant_a\tvariant_b\tstatement\n")
+    (tmp / "ovx.tsv").write_text("entry\treporting_class\treason\n")
+    (tmp / "pendx.tsv").write_text("entry\tallele_class\n")
+    (tmp / "gdx.tsv").write_text("chrT\t0\t1000\tGENEA\t40000\nchrU\t500\t900\tGENEX\t5600\nchrU\t100\t140\tGENEY\t1200\n")
+    (tmp / "sdx.tsv").write_text("chrT\t0\t1000\tGENEA\t35000\n")
+    one = {"label": "*1", "phenotypes": ["Normal"], "activityScore": None,
+           "allele1": {"name": "*1", "function": "Normal function"}, "allele2": None}
+
+    def table_x(sex, positions_file, x_dips, out):
+        rep = {"dataVersion": "data-9", "genes": {
+            "GENEA": report["genes"]["GENEA"],
+            "GENEX": {"callSource": "MATCHER", "phased": True, "effectivelyPhased": True, "sourceDiplotypes": x_dips,
+                      "messages": []},
+            "GENEY": {"callSource": "MATCHER", "phased": True, "effectivelyPhased": True,
+                      "sourceDiplotypes": [dip("*1/*1", ["Normal"])], "messages": []}}}
+        (tmp / "report_x.json").write_text(json.dumps(rep))
+        q = run(TABLE, "--sample", "S", "--entries-table", tmp / "entries_x.tsv", "--overrides-table", tmp / "ovx.tsv",
+                "--rules-table", tmp / "rules.tsv", "--pending-table", tmp / "pendx.tsv", "--positions", tmp / positions_file,
+                "--pairs", tmp / "ppx.tsv", "--sex-table", sex, "--gene-depth", tmp / "gdx.tsv",
+                "--subpanel-depth", tmp / "sdx.tsv", "--engine-report", tmp / "report_x.json", "--engine-version", "EngineX 9.9",
+                "--out", tmp / out)
+        return q, ({r["entry"]: r for r in table(tmp / out)} if q.returncode == 0 else {})
+    q, tx = table_x(SEX_M, "px1.tsv", [one], "tx.tsv")
+    check("one X: table exits 0", q.returncode == 0, q.stderr[-400:])
+    gx_ = tx.get("GENEX", {})
+    check("one X: the result is one allele, written as hemizygous", gx_.get("diplotype") == "*1 (hemizygous)" and
+          gx_.get("phenotype") == "Normal" and gx_.get("allele_function") == "*1: Normal function", gx_)
+    check("one X: gene gate is single_x_min_depth (14.0 passes 13, would fail 25)", gx_.get("gene_mean_depth") == "14.0" and
+          gx_.get("gene_min_depth") == "13" and gx_.get("not_assessed_reason") == ".", gx_)
+    check("one X: column copies says what the entry was read as", gx_.get("copies", "").startswith("1: one chrU in this sample")
+          and "hemizygous" in gx_["copies"] and tx["GENEY"]["copies"] == "2" and tx["GENEA"]["copies"] == "2" and
+          tx["GENEY"]["gene_min_depth"] == "25" and tx["GENEY"]["diplotype"] == "*1/*1", (gx_.get("copies"), tx.get("GENEY")))
+    notes_tx = [l for l in (tmp / "tx.tsv").read_text().splitlines() if l.startswith("#")]
+    check("one X: the notes carry the statement on sex and the single-copy rule",
+          any(l == "# sex: STATEMENT OF SEX male" for l in notes_tx) and
+          any("outside chrU:1-150" in l and "gate 13" in l and "hemizygous" in l for l in notes_tx), notes_tx)
+    check("one X: no empty cell", run(CELLS, "--table", tmp / "tx.tsv").returncode == 0)
+    q, _ = table_x(SEX_M, "px1.tsv", [dip("*1/*1", ["Normal"])], "tx_bad.tsv")
+    check("one X: an engine result of two alleles is refused", q.returncode == 1 and "two alleles" in q.stderr, q.stderr)
+    q, _ = table_x(SEX_M, "px2.tsv", [one], "tx_bad2.tsv")
+    check("a positions table that reads the entry differently from the sex table is refused",
+          q.returncode == 1 and "positions table" in q.stderr, q.stderr)
+    q, tf = table_x(SEX_F, "px2.tsv", [dip("*1/*1", ["Normal"])], "tf.tsv")
+    check("two X: class gate (14.0 below 25), sex from the sample sheet on every row", q.returncode == 0 and
+          "gene interval 14.0 below 25" in tf["GENEX"]["not_assessed_reason"] and tf["GENEX"]["copies"] == "2" and
+          all(r["sex"] == "female" and r["sex_source"] == "sample sheet" for r in tf.values()), (q.stderr[-200:], tf.get("GENEX")))
+    q, tn = table_x(SEX_N, "px2.tsv", [dip("*1/*1", ["Normal"])], "tn.tsv")
+    check("sex not determined: read as two copies, and the row says so", q.returncode == 0 and
+          tn["GENEX"]["copies"].startswith("not determined: read as 2") and tn["GENEX"]["gene_min_depth"] == "25" and
+          tn["GENEY"]["copies"] == "2" and tn["GENEX"]["sex"] == "not determined", (q.stderr[-200:], tn.get("GENEX")))
 
     # ---- check_retired_names.py
     (tmp / "ret.tsv").write_text("# n\nentry\tretired\tcurrent\nGENEA\t*1A\t*1\nGENEA\t*2\t*3.002\nGENEB\t*17\tnone\n")
@@ -479,6 +639,9 @@ classes = {r["reporting_class"] for r in ents.values()}
 check("the pipeline's rules: a note for every class of the panel", all(f"class_note:{c}" in rl for c in classes), classes)
 check("the pipeline's rules: the depth gates of the sequencing procedure",
       (rl["subpanel_min_depth_any"], rl["subpanel_min_depth:prescriptive"], rl["gene_min_depth:prescriptive"]) == ("20", "30", "25"))
+check("the pipeline's rules: the gate of an entry present once", rl.get("single_x_min_depth") == "13", rl.get("single_x_min_depth"))
+check("the pipeline's entries: every entry has an interval", all(
+    r["hg38_chrom"] and r["hg38_start"].isdigit() and r["hg38_end"].isdigit() for r in ents.values()))
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

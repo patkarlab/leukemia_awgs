@@ -23,6 +23,15 @@ A row of an entry reads, in this order of precedence:
   a result         the diplotype(s) and phenotype(s) as the engine gives
                    them, its phase flags, the function of each allele
 
+An entry the sample is read as having one copy of (bin/sex_table.py: on the X
+chromosome outside the regions present twice in either sex, sample with one
+X) has single_x_min_depth of the rules table as its gene gate, as
+pgx_prepare_calls.py has it for its positions, and its result is one allele,
+written with the word hemizygous. Sex and where it was read from (the sample
+sheet, otherwise depth) are on every row; column copies says what the entry
+was read as. An entry on the X chromosome in a sample whose sex is not
+determined is read as present twice, and the column says so.
+
 The class that sets the gates is the class of the panel design. The class in
 force (column reporting_class) differs from it only for the entries of the
 overrides table, whose reason is then shown.
@@ -49,12 +58,15 @@ import json
 import sys
 from pathlib import Path
 
-__version__ = "0.2.0"
+import sex_table
+
+__version__ = "0.3.0"
 EMPTY = "."
 COLUMNS = ["sample", "entry", "row_type", "allele_class", "drug_class", "reporting_class", "reporting_class_design",
            "class_note", "class_reason", "diplotype", "phenotype", "activity_score", "allele_function",
            "not_assessed_reason", "engine_phased", "engine_effectively_phased", "phase_statement",
            "gene_mean_depth", "gene_min_depth", "gene_mean_depth_calls", "subpanel_mean_depth", "subpanel_min_depth",
+           "copies", "sex", "sex_source",
            "positions_defining", "positions_variant", "positions_reference", "positions_no_call",
            "no_call_positions", "pending_allele_classes", "status", "origin_note", "copy_number_note",
            "engine", "engine_version", "engine_data_version", "allele_definition_date", "engine_notes",
@@ -108,6 +120,7 @@ def main(argv=None) -> int:
     ap.add_argument("--pending-table", required=True, type=Path)
     ap.add_argument("--positions", required=True, type=Path, help="positions table of pgx_prepare_calls.py")
     ap.add_argument("--pairs", required=True, type=Path, help="pairs table of pgx_prepare_calls.py")
+    ap.add_argument("--sex-table", required=True, type=Path, help="the one-line table of sample_sex.py")
     ap.add_argument("--gene-depth", required=True, type=Path, help="bedcov table over the entries' gene intervals")
     ap.add_argument("--subpanel-depth", required=True, type=Path, help="bedcov table over the sub-panel")
     ap.add_argument("--call-gene-depth", type=Path,
@@ -122,11 +135,17 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     try:
         rules = {r["key"]: r["value"] for r in read_tsv(args.rules_table, ("key", "value"))}
-        for need in ("engine", "subpanel_min_depth_any", "status", "origin_note", "copy_number_note",
-                     "no_caller", "pending"):
+        for need in ("engine", "subpanel_min_depth_any", "single_x_min_depth", "status", "origin_note",
+                     "copy_number_note", "no_caller", "pending"):
             if not rules.get(need):
                 raise TableError(f"{args.rules_table}: '{need}' missing")
-        entries = read_tsv(args.entries_table, ("symbol", "drug_class", "reporting_class", "key_variants", "evidence"))
+        entries = read_tsv(args.entries_table, ("symbol", "drug_class", "reporting_class", "key_variants", "evidence",
+                                                "hg38_chrom", "hg38_start", "hg38_end"))
+        try:
+            sex = sex_table.read(args.sex_table)
+        except sex_table.SexTableError as exc:
+            raise TableError(str(exc))
+        single_gate = float(rules["single_x_min_depth"])
         overrides = {r["entry"]: r for r in read_tsv(args.overrides_table, ("entry", "reporting_class", "reason"))}
         pending = {}
         for r in read_tsv(args.pending_table, ("entry", "allele_class")):
@@ -137,7 +156,8 @@ def main(argv=None) -> int:
             if stray:
                 raise TableError(f"{name} table: not an entry of the panel: {', '.join(stray)}")
         positions = {}
-        for r in read_tsv(args.positions, ("entry", "chrom", "pos", "id", "role", "state", "reason", "depth")):
+        for r in read_tsv(args.positions, ("entry", "chrom", "pos", "id", "role", "state", "reason", "depth",
+                                           "copies")):
             positions.setdefault(r["entry"], []).append(r)
         pairs = {}
         for r in read_tsv(args.pairs, ("entry", "variant_a", "variant_b", "statement")):
@@ -164,6 +184,21 @@ def main(argv=None) -> int:
             depth = gene_depth.get(name)
             g_gate, s_gate = gate(rules, "gene_min_depth", design), gate(rules, "subpanel_min_depth", design)
             s_need = max(x for x in (any_floor, s_gate) if x is not None)
+            # Copies of the entry in this sample; not determined is read as two.
+            read_as = sex_table.copies(sex, e["hg38_chrom"], e["hg38_start"], e["hg38_end"])
+            single = read_as == "1"
+            if single:
+                g_gate = single_gate
+                copies_text = (f"1: one {sex['x_chromosome']} in this sample; gate {single_gate:g}, "
+                               f"genotype written as hemizygous")
+            elif read_as == "2":
+                copies_text = "2"
+            else:
+                copies_text = "not determined: read as 2, the sex of the sample is not determined"
+            stray = sorted({p["copies"] for p in positions.get(name, [])} - {"1" if single else "2"})
+            if stray:
+                raise TableError(f"{name}: the positions table reads its positions as {', '.join(stray)} "
+                                 f"cop(ies), the sex table as {'1' if single else '2'}")
             base = {
                 "sample": args.sample, "entry": name, "drug_class": e["drug_class"], "reporting_class": cls,
                 "reporting_class_design": design, "class_note": rules.get(f"class_note:{cls}", ""),
@@ -172,6 +207,7 @@ def main(argv=None) -> int:
                 "gene_min_depth": "" if g_gate is None else f"{g_gate:g}",
                 "gene_mean_depth_calls": f"{call_depth[name]:.1f}" if name in call_depth else "",
                 "subpanel_mean_depth": f"{sub_depth:.1f}", "subpanel_min_depth": f"{s_need:g}",
+                "copies": copies_text, "sex": sex["sex"], "sex_source": sex["sex_source"],
                 "status": rules["status"], "origin_note": rules["origin_note"],
                 "copy_number_note": rules["copy_number_note"],
                 "engine": rules["engine"], "engine_version": args.engine_version,
@@ -200,6 +236,9 @@ def main(argv=None) -> int:
                                                    for m in g.get("messages", [])))
                 dips = g.get("sourceDiplotypes", [])
                 labels = [d.get("label", "") for d in dips]
+                if single and any(d.get("allele2") for d in dips):
+                    raise TableError(f"{name}: the engine returned two alleles for an entry the sample has one "
+                                     f"copy of; its call file must give one allele at every position")
                 if sub_depth < any_floor:
                     reason = (f"mean depth over the sub-panel {sub_depth:.1f} below {any_floor:g}: "
                               f"no pharmacogenomic result")
@@ -219,7 +258,7 @@ def main(argv=None) -> int:
                     row["diplotype"] = row["phenotype"] = "not assessed"
                     row["not_assessed_reason"] = reason
                 else:
-                    row["diplotype"] = " OR ".join(labels)
+                    row["diplotype"] = " OR ".join(f"{x} (hemizygous)" if single else x for x in labels)
                     phen = ["/".join(d.get("phenotypes") or []) for d in dips]
                     row["phenotype"] = " OR ".join(phen) if all(phen) else \
                         "not assigned by the engine"
@@ -248,6 +287,10 @@ def main(argv=None) -> int:
                 out.write(f"# gene_mean_depth_calls (no gate): {args.call_depth_source}\n")
             out.write(f"# every row: {rules['status']}\n")
             out.write(f"# {rules['origin_note']}\n")
+            out.write(f"# sex: {sex['statement']}\n")
+            out.write(f"# an entry on {sex['x_chromosome']} outside {sex['x_two_copy_regions']} is present once in "
+                      f"a sample with one {sex['x_chromosome']}: gate {single_gate:g} for its gene interval and its "
+                      f"positions (single_x_min_depth), genotype written as hemizygous\n")
             out.write(f"# a missing position is never read as reference; a cell without a value is "
                       f"'{EMPTY}', no cell is empty\n")
             w = csv.DictWriter(out, fieldnames=COLUMNS, delimiter="\t", lineterminator="\n")

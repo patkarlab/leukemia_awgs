@@ -34,6 +34,14 @@ value of its own). Positions come from the engine's own positions file (VCF;
 INFO PX names the entry, flag POI marks a position of interest that defines
 no allele). Only positions of entries of the panel's entries table are used.
 
+An entry that the sample is read as having one copy of (bin/sex_table.py: an
+entry on the X chromosome outside the regions present twice in either sex, in
+a sample with one X) differs in three ways: its gate is single_x_min_depth of
+the rules table; its genotype is written as one allele, for the reference
+state and for a variant the caller gives as homozygous; and a heterozygous
+genotype of the caller there is a no call with that reason. An entry whose
+copies are not determined is read as present twice.
+
 Phase of the pairs of the pairs table is stated here, from the genotypes just
 described: both heterozygous and in one phase set of the caller (then: same
 or opposite chromosome, and how many other phased heterozygous calls of that
@@ -43,7 +51,7 @@ phased together, or that phase is not at issue.
 Outputs
   --out-vcf        call file for the engine (uncompressed VCF)
   --out-positions  one line per position: state, reason, depth, gate,
-                   genotype quality, genotype, phase set
+                   copies, genotype quality, genotype, phase set
   --out-pairs      one line per pair of the pairs table with its statement
 
 No gene, variant or caller is named in this script.
@@ -57,7 +65,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "0.2.0"
+import sex_table
+
+__version__ = "0.3.0"
 
 
 class PrepError(Exception):
@@ -138,8 +148,10 @@ def alleles(gt):
     return gt.replace("|", "/").split("/")
 
 
-def state_of(p, variants, blocks, gate, verdict):
-    """(state, reason, depth, genotype, phase set, record or None)."""
+def state_of(p, variants, blocks, gate, verdict, one_copy=False):
+    """(state, reason, depth, genotype, phase set, record or None). one_copy:
+    the sample has one copy of the position; the genotype is one allele."""
+    ref_gt = "0" if one_copy else "0/0"
     first, last = p["pos"], p["pos"] + len(p["ref"]) - 1
     here = [r for r in variants if r[0] == p["chrom"] and r[1] <= last and r[2] >= first]
     if here:
@@ -154,11 +166,18 @@ def state_of(p, variants, blocks, gate, verdict):
                 bad.append(f"depth {s.get('DP', 'not given')} below {gate:g} at {r[0]}:{r[1]}")
             elif any(a == "." for a in alleles(s.get("GT", "."))):
                 bad.append(f"no genotype at {r[0]}:{r[1]}")
+            elif one_copy and len(set(alleles(s["GT"]))) > 1:
+                fraction = f", allele fraction {s['AF']}" if s.get("AF", ".") not in (".", "") else ""
+                bad.append(f"heterozygous genotype {s['GT']} at {r[0]}:{r[1]} where the sample has one copy"
+                           f"{fraction}")
         s = sample_fields(here[0][3])
         known = [d for d in depths if d is not None]
         depth = f"{min(known):g}" if known else "not given"
         if bad:
             return "no call", "; ".join(bad), depth, s.get("GT", "."), s.get("PS", "."), None
+        if one_copy:
+            return "variant", "record of the phased call file; one copy, written as one allele", depth, \
+                alleles(s["GT"])[0], ".", here
         return "variant", "record of the phased call file", depth, s.get("GT", "."), s.get("PS", "."), here
     over = [r for r in blocks if r[0] == p["chrom"] and r[1] <= last and r[2] >= first]
     other = [r for r in over if r[3][4] != "<NON_REF>"]
@@ -184,11 +203,14 @@ def state_of(p, variants, blocks, gate, verdict):
         return "no call", "no record in the phased call file and no reference block over the position", \
             "not given", ".", ".", None
     if any(d is None for d in depths):
-        return "no call", "reference block without a depth", "not given", "0/0", ".", None
+        return "no call", "reference block without a depth", "not given", ref_gt, ".", None
     depth = min(depths)
     if depth < gate:
-        return "no call", f"depth {depth:g} below {gate:g}", f"{depth:g}", "0/0", ".", None
-    return "reference", "reference block of the gVCF", f"{depth:g}", "0/0", ".", None
+        return "no call", f"depth {depth:g} below {gate:g}", f"{depth:g}", ref_gt, ".", None
+    if one_copy:
+        return "reference", "reference block of the gVCF; one copy, written as one allele", f"{depth:g}", \
+            ref_gt, ".", None
+    return "reference", "reference block of the gVCF", f"{depth:g}", ref_gt, ".", None
 
 
 def quality_of(p, variants, blocks):
@@ -240,6 +262,7 @@ def main(argv=None) -> int:
     ap.add_argument("--entries-table", required=True, type=Path)
     ap.add_argument("--rules-table", required=True, type=Path)
     ap.add_argument("--pairs-table", required=True, type=Path)
+    ap.add_argument("--sex-table", required=True, type=Path, help="the one-line table of sample_sex.py")
     ap.add_argument("--sample", required=True)
     ap.add_argument("--bcftools", default="bcftools")
     ap.add_argument("--out-vcf", required=True, type=Path)
@@ -252,8 +275,20 @@ def main(argv=None) -> int:
         verdict = rules.get("position_caller_verdict")
         if not verdict:
             raise PrepError("rules table: position_caller_verdict missing")
-        entries = {r["symbol"]: r["reporting_class"]
-                   for r in read_tsv(args.entries_table, ("symbol", "reporting_class"))}
+        entry_rows = read_tsv(args.entries_table, ("symbol", "reporting_class", "hg38_chrom", "hg38_start",
+                                                   "hg38_end"))
+        entries = {r["symbol"]: r["reporting_class"] for r in entry_rows}
+        # Entries the sample has one copy of; one whose copies are not
+        # determined is read as present twice.
+        try:
+            sex = sex_table.read(args.sex_table)
+        except sex_table.SexTableError as exc:
+            raise PrepError(str(exc))
+        one_copy = {r["symbol"] for r in entry_rows
+                    if sex_table.copies(sex, r["hg38_chrom"], r["hg38_start"], r["hg38_end"]) == "1"}
+        single_gate = number(rules.get("single_x_min_depth"))
+        if single_gate is None:
+            raise PrepError("rules table: single_x_min_depth missing or not a number")
         pairs = read_tsv(args.pairs_table, ("entry", "variant_a", "variant_b", "name_a", "name_b",
                                             "distance", "if_unphased"))
         positions = read_positions(args.positions_vcf, entries)
@@ -277,10 +312,11 @@ def main(argv=None) -> int:
         regions.unlink()
         out_records, written = [], set()
         for p in positions:
-            gate = class_value(rules, "position_min_depth", entries[p["entry"]])
-            p["gate"] = gate
+            single = p["entry"] in one_copy
+            gate = single_gate if single else class_value(rules, "position_min_depth", entries[p["entry"]])
+            p["gate"], p["copies"] = gate, "1" if single else "2"
             (p["state"], p["reason"], p["depth"], p["genotype"], p["phase_set"], recs) = \
-                state_of(p, variants, blocks, gate, verdict)
+                state_of(p, variants, blocks, gate, verdict, single)
             p["genotype_quality"] = quality_of(p, variants, blocks)
             if p["state"] == "variant":
                 for r in recs:
@@ -288,6 +324,8 @@ def main(argv=None) -> int:
                     if key not in written:
                         written.add(key)
                         s = sample_fields(r[3])
+                        if single:
+                            s = dict(s, GT=alleles(s["GT"])[0], PS=".")
                         fmt = ["GT"] + [k for k in ("PS", "DP") if s.get(k, ".") not in (".", "")]
                         out_records.append((chroms.index(r[0]), r[1],
                                             [r[0], str(r[1]), ".", r[3][3], r[3][4], ".", "PASS", ".",
@@ -298,11 +336,12 @@ def main(argv=None) -> int:
                     written.add(key)
                     out_records.append((chroms.index(p["chrom"]), p["pos"],
                                         [p["chrom"], str(p["pos"]), p["id"], p["ref"], p["alt"], ".", "PASS", ".",
-                                         "GT:DP", f"0/0:{p['depth']}"]))
+                                         "GT:DP", f"{p['genotype']}:{p['depth']}"]))
         with open(args.out_vcf, "w") as out:
             out.write("##fileformat=VCFv4.2\n")
             out.write(f"##source=pgx_prepare_calls.py {__version__}: variant records of the phased call file and "
-                      f"reference genotypes from the gVCF at the engine's positions; a position not written is a no call\n")
+                      f"reference genotypes from the gVCF at the engine's positions; a position not written is a no call; "
+                      f"one allele where the sample has one copy\n")
             for c in chroms:
                 out.write(f"##contig=<ID={c}>\n")
             out.write('##FILTER=<ID=PASS,Description="All filters passed">\n'
@@ -313,10 +352,13 @@ def main(argv=None) -> int:
             for _, _, rec in sorted(out_records, key=lambda x: (x[0], x[1])):
                 out.write("\t".join(rec) + "\n")
         cols = ["sample", "entry", "chrom", "pos", "id", "ref", "alt", "role", "state", "reason", "depth",
-                "min_depth", "genotype_quality", "genotype", "phase_set"]
+                "min_depth", "copies", "genotype_quality", "genotype", "phase_set"]
         with open(args.out_positions, "w", newline="") as fh:
             fh.write(f"# pgx_prepare_calls.py {__version__}; one line per position of the engine's positions file "
                      f"that belongs to an entry of the panel; caller verdict required: {verdict}\n")
+            fh.write(f"# sex: {sex['sex']} ({sex['sex_source']}); entries read as present once: "
+                     f"{', '.join(sorted(one_copy)) or 'none'}; their gate is single_x_min_depth "
+                     f"{single_gate:g} and their genotype is one allele\n")
             w = csv.DictWriter(fh, fieldnames=cols, delimiter="\t", lineterminator="\n", extrasaction="ignore")
             w.writeheader()
             for p in positions:

@@ -20,6 +20,15 @@
 # position_caller_verdict      a variant record at a defining position counts
 #                              only with this verdict of the caller; any
 #                              other verdict is a no call
+# single_x_min_depth           an entry on the X chromosome, outside the
+#                              regions present twice in either sex, is
+#                              present once in a sample with one X (the sex
+#                              table of bin/sample_sex.py: the sample sheet,
+#                              otherwise depth). For such an entry this value
+#                              replaces gene_min_depth and position_min_depth
+#                              of its class, and its genotype is written as
+#                              one allele (hemizygous). A sample whose sex is
+#                              not determined keeps the gates of the class.
 # class_note:<class>           written on every row of the class
 # status                       written on every row, word for word
 # origin_note                  written on every row, word for word
@@ -47,6 +56,7 @@ gene_min_depth:prescriptive	25
 gene_min_depth:other	20
 position_min_depth:prescriptive	25
 position_min_depth:other	20
+single_x_min_depth	13
 position_caller_verdict	PASS
 class_note:prescriptive	Prescriptive class: supports a dosing decision once the assay is validated for it.
 class_note:informational	Informational class: context only, never a dosing instruction (no CPIC guideline, no DPWG guideline, no FDA table entry).
