@@ -1,0 +1,52 @@
+# Pharmacogenomic entries of the panel with their reporting class, as the panel bundle
+# gives them (workbook sheet PGx).
+# GENERATED, do not edit by hand:
+#   bin/derive_pgx_entries.py --bundle <AL_aWGS_panel_rev5.3> --sheet PGx --genes-bed bed/aWGS_AL_v2_pgx_genes_hg38.bed
+# Read from:
+#   f3d4aedfa266ab2a5870a3af352c1045  docs/AL_aWGS_panel_T2T.xlsx
+#   e9c889ae2c10bb9731ff8356c4d503e2  bed/aWGS_AL_v2_pgx_genes_hg38.bed
+# 42 entries; classes: informational, prescriptive, research tier. What a pipeline step does with a
+# class is written in that step and its rules table, not here.
+symbol	tier	added	drug_class	reporting_class	reporting_class_text	key_variants	evidence	variant_type	hg38_chrom	hg38_start	hg38_end
+TPMT	1	rev 3/4	thiopurines	prescriptive	PRESCRIPTIVE - guideline dosing	*2 rs1800462, *3B rs1800460, *3C rs1142345, *16 rs72552736, *34 rs281874771; promoter VNTR	CPIC A / PharmGKB 1A / FDA §1 / DPWG essential	SNP + VNTR	chr6	18128310	18155169
+NUDT15	1	rev 3/4	thiopurines	prescriptive	PRESCRIPTIVE - guideline dosing	*3 rs116855232, *4 rs147390019, *5 rs186364861, *6/*9 GAGTCG repeat rs746071566	CPIC A / PharmGKB 1A / FDA §1 / DPWG essential	SNP + VNTR	chr13	48037725	48052755
+G6PD	1	rev 3/4	rasburicase	prescriptive	PRESCRIPTIVE - guideline dosing	class I-III deficiency alleles	CPIC A / FDA §1	SNP	chrX	154531389	154547569
+CYP2C19	1	rev 3/4	voriconazole	prescriptive	PRESCRIPTIVE - guideline dosing	*2 rs4244285, *3 rs4986893, *17 rs12248560	CPIC A / FDA §1	SNP	chr10	94762680	94855547
+CYP2D6	1	rev 5.2 (new entry)	ondansetron; tramadol; codeine	prescriptive	PRESCRIPTIVE - guideline dosing	*4 rs3892097, *10 rs1065852, *5 whole-gene deletion, duplications, CYP2D6-CYP2D7 hybrids	CPIC A / FDA §1	SNP + CNV + hybrid	chr22	42126498	42130810
+CYP2D7	1	rev 5.2 (new entry)	ondansetron; tramadol; codeine	prescriptive	PRESCRIPTIVE - guideline dosing	hybrid-allele and *5 breakpoint resolution	CPIC A (as part of CYP2D6)	structural	chr22	42139575	42144483
+CD33	2	rev 3/4	gemtuzumab ozogamicin	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs12459419 (A14V) exon 2 splicing	PharmGKB 2A (COG AAML0531)	SNP	chr19	51225079	51240016
+SLCO1B1	2	rev 3/4	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	*5 rs4149056, *37 rs2306283, *15 = both, *14 rs11045819	PharmGKB 3 (MTX); CPIC A for statins	SNP (phase-dependent)	chr12	21131193	21239796
+MTHFR	2	rev 3/4	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1801133 (677C>T), rs1801131 (1298A>C)	PharmGKB 2A - highest MTX level, but null for myelosuppression in the 2026 Indian meta-analysis	SNP	chr1	11785722	11805964
+TYMS	1	rev 5.2 (new entry)	methotrexate; glucocorticoids	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	TSER 28-bp repeat rs45445694 (2R/3R); 3'UTR 6-bp indel rs11280056	PharmGKB 3; osteonecrosis OR 6.66 (3.67-12.11) in the 2026 meta-analysis	VNTR + indel	chr18	657652	673578
+DHFR	2	rev 5.2 (new entry)	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	promoter 19-bp deletion rs70991108	PharmGKB 3	complex multi-allelic indel	chr5	80626225	80654983
+SLC19A1	1	rev 5.2 (new entry)	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1051266 (R27H)	PharmGKB 2A	SNP	chr21	45512546	45563025
+ATIC	2	rev 5.2 (new entry)	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs4673993	PharmGKB 2B	SNP	chr2	215312058	215349764
+GGH	2	rev 5.2 (new entry)	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs3758149 (-401C>T promoter)	PharmGKB 3	SNP	chr8	63015078	63038806
+FPGS	2	rev 5.2 (new entry)	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1544105	PharmGKB 3	SNP	chr9	127802857	127814081
+SHMT1	2	rev 5.2 (new entry)	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1979277 (L474F)	PharmGKB 3	SNP	chr17	18327872	18363550
+MTR	2	rev 5.2 (new entry)	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1805087 (D919G) - CNS toxicity	PharmGKB 3	SNP	chr1	236795280	236903981
+MTRR	2	rev 5.2 (new entry)	methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1801394 (I22M)	PharmGKB 3	SNP	chr5	7869147	7901113
+ITPA	1	rev 5.2 (new entry)	6-mercaptopurine; methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1127354 (P32T), rs7270101 (IVS2+21A>C)	PharmGKB 3	SNP	chr20	3204064	3227449
+PACSIN2	2	rev 5.2 (new entry)	6-mercaptopurine	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs2413739	PharmGKB 3	SNP	chr22	42869765	43015149
+ABCC4	1	rev 5.2 (new entry)	6-mercaptopurine; methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs3765534 (E757K, Asian-specific), rs7317112	PharmGKB 3	SNP	chr13	95019834	95301451
+ABCB1	1	rev 5.2 (new entry)	vincristine; anthracyclines; methotrexate	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1045642, rs1128503, rs2032582 (tri-allelic)	PharmGKB 3	SNP (haplotype)	chr7	87503016	87713295
+ABCG2	1	rev 5.2 (new entry)	methotrexate; anthracyclines	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs2231142 (Q141K)	PharmGKB 3/4	SNP	chr4	88090263	88231626
+CEP72	2	rev 3/4	vincristine	research tier	RESEARCH-TIER - do not report as actionable	rs924607 promoter	PharmGKB 3, conflicting - RESEARCH-TIER from rev 5.2	SNP	chr5	612339	668744
+CYP3A5	2	rev 3/4	vincristine	research tier	RESEARCH-TIER - do not report as actionable	rs776746 (*3)	no PharmGKB clinical annotation for vincristine - RESEARCH-TIER from rev 5.2	SNP	chr7	99648193	99679996
+NFATC2	1	rev 5.2 (new entry)	asparaginase	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs6021191	PharmGKB 3 (OR 3.11, p=4.1e-8)	SNP	chr20	51386962	51562839
+GRIA1	2	rev 5.2 (new entry)	asparaginase	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs4958351 + intronic block (NOT rs4958381)	PharmGKB 3 (HR 1.75)	SNP	chr5	153490669	153813869
+PRSS1	1	rev 5.2 (new entry)	asparaginase	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs10273639 - pancreatitis, protective	replicated: Ponte di Legno OR 0.62 + AALL0232 HR 0.69	SNP	chr7	142749471	142753072
+PRSS2	1	rev 5.2 (new entry)	asparaginase	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	PRSS1-PRSS2 locus partner	as PRSS1	SNP	chr7	142770969	142774560
+ABO	1	rev 5.2 (new entry)	asparaginase	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs8176719 (c.261delG), rs687289 - non-O = thrombosis risk	2026 meta-analysis, 58 studies / 23,655 patients	indel + SNP	chr9	133250400	133275201
+CNOT3	2	rev 5.2 (PGx role only - no BED change)	pegaspargase	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs73062673 - hypersensitivity, OR 3.73	genome-wide significant (NOPHO)	SNP	chr19	54137761	54155681
+HLA_REGION	2	rev 5.2 (PGx role only - no BED change)	asparaginase / pegaspargase	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	HLA-DRB1*07:01, DQA1*02:01, DQB1*02:02	PharmGKB 3	classical HLA alleles	chr6	29942531	33089696
+NWD2	1	rev 5.2 (new entry)	glucocorticoids	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs2973215 - osteonecrosis	triple-replicated, meta p=3.05e-8	SNP	chr4	37244742	37449463
+ACP1	2	rev 5.2 (new entry)	glucocorticoids	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs11553746 (fractures HR 2.2), rs12714403	2025 bone-toxicity study	SNP	chr2	264946	278283
+SH3YL1	2	rev 5.2 (new entry)	glucocorticoids	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs4241316, ACP1-SH3YL1 locus	2025 bone-toxicity study	SNP	chr2	218135	264824
+NR3C1	2	rev 5.2 (PGx role only - no BED change)	glucocorticoids	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs41423247 (BclI), rs6198, rs6190, rs56149945	PharmGKB 3	SNP	chr5	143277930	143435512
+BCL2L11	2	rev 5.2 (PGx role only - no BED change)	glucocorticoids	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs724710, rs2241843 - fractures HR 2.0	2025 bone-toxicity study	SNP	chr2	111120913	111168445
+UGT1A6	2	rev 3/4	anthracyclines	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	*4 rs17863783	CPNDS B; survived meta-analysis OR 2.24 (1.17-4.29)	SNP	chr2	233691701	233773300
+SLC28A3	2	rev 3/4	anthracyclines	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs7853758, rs885004	PharmGKB 2B; CPNDS B	SNP	chr9	84275456	84368727
+RARG	1	rev 3/4	anthracyclines	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs2229774 (S427L)	CPNDS B; PharmGKB 3 conflicting	SNP	chr12	53210568	53232209
+CBR3	1	rev 5.2 (new entry)	anthracyclines	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1056892 (V244M)	PharmGKB 3	SNP	chr21	36135078	36146562
+HFE	1	rev 5.2 (new entry)	anthracyclines	informational	INFORMATIONAL - no CPIC/DPWG/FDA guideline	rs1799945 (H63D) - protective OR 0.63	2025 meta-analysis	SNP	chr6	26087428	26098343

@@ -1,0 +1,12 @@
+# Repeat and structural allele classes that lie inside the target but are not
+# validated on this assay (section 9.2, points 5 and 6 of the sequencing
+# procedure). No caller runs for them in this phase: each gets a row reading
+# "pending validation", and the row of its entry names it, so that a result
+# without it is not read as a negative one.
+entry	allele_class
+NUDT15	*6 and *9 (exon 1 GAGTCG repeat)
+TYMS	5' untranslated region 28-bp repeat (TSER 2R/3R)
+DHFR	promoter 19-bp deletion
+CYP2D6	*5 whole-gene deletion, duplications and CYP2D6-CYP2D7 hybrid alleles (copy number)
+ABO	c.261delG
+HLA_REGION	HLA typing for asparaginase: DRB1*07:01, DQA1*02:01, DQB1*02:02
