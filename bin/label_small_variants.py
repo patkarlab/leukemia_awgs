@@ -19,6 +19,10 @@ Columns added
 
 The rules are rows of the filters table (assets/small_variant_filters.tsv);
 no threshold is written in this script, and no gene or caller is named.
+
+No cell of either table is left empty: a cell without a value is written as
+'.', which is stated in a note line of the table. The rules read the cells
+before that, and '.' is not a number, so it never triggers a numeric rule.
 """
 from __future__ import annotations
 
@@ -30,7 +34,8 @@ from pathlib import Path
 
 import filter_al_somatic_candidates as panel_reader
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
+EMPTY = "."
 ADDED = ["panel_label", "on_panel", "excluded_locus", "n_callers_pass", "best_alt_reads",
          "best_depth", "best_allele_fraction", "Filter", "Filter_all"]
 SPLIT_TERMS = re.compile(r"[/|,]")
@@ -141,7 +146,8 @@ def main(argv=None) -> int:
             pos = fh.tell()
             line = fh.readline()
         fh.seek(pos)
-        note = f"# label_small_variants.py {__version__}; active rules in order: {active}\n"
+        note = (f"# label_small_variants.py {__version__}; active rules in order: {active}\n"
+                f"# a cell without a value is written as '{EMPTY}'; no cell is empty\n")
         fa.write(note)
         fp.write(note)
         reader = csv.DictReader(fh, delimiter="\t")
@@ -160,6 +166,9 @@ def main(argv=None) -> int:
             row["Filter_all"] = ";".join(hit) if hit else "PASS"
             counts[row["Filter"]] = counts.get(row["Filter"], 0) + 1
             n += 1
+            for k in fields:
+                if not (row.get(k) or "").strip():
+                    row[k] = EMPTY
             wa.writerow(row)
             if not hit:
                 n_pass += 1

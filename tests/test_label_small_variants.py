@@ -118,11 +118,34 @@ with tempfile.TemporaryDirectory() as d:
           a["60"]["n_callers_pass"] == "0" and a["60"]["best_alt_reads"] == "9" and a["60"]["Filter"] == "NO_CALLER_PASS", a["60"])
     check("consequence joined with &; low reads", a["70"]["Filter"] == "LOW_ALT_READS")
     check("excluded locus", a["80"]["Filter"] == "EXCLUDED_LOCUS" and a["80"]["excluded_locus"] == "yes")
-    check("no number never triggers", a["90"]["Filter"] == "PASS" and a["90"]["best_alt_reads"] == "")
+    check("no number never triggers", a["90"]["Filter"] == "PASS" and a["90"]["best_alt_reads"] == ".")
     check("inactive rule not applied", all("LOW_CALLERS" not in r["Filter_all"] for r in a.values()))
     counts = dict(l.split("\t") for l in (tmp / "counts.tsv").read_text().splitlines()[1:])
     check("counts add up", int(counts.pop("all rows")) == 10 == sum(int(v) for v in counts.values()), counts)
     notes = [l for l in (tmp / "all.tsv").read_text().splitlines() if l.startswith("#")]
+    body = [l.split("\t") for l in (tmp / "all.tsv").read_text().splitlines() if not l.startswith("#")]
+    check("no empty cell in the all-rows table", all(c.strip() for r in body for c in r) and
+          len({len(r) for r in body}) == 1)
+    check("empty cells of the input read '.'", a["20"]["two_FILTER"] == "." and a["10"]["cl_SIG"] == ".")
+    check("the empty-cell word is stated in a note", any("no cell is empty" in l for l in notes))
+    cells = REPO / "bin" / "check_table_cells.py"
+    q = subprocess.run([sys.executable, str(cells), "--table", str(tmp / "all.tsv")], capture_output=True, text=True)
+    check("output test passes on the all-rows table", q.returncode == 0, q.stderr)
+    q = subprocess.run([sys.executable, str(cells), "--table", str(tmp / "pass.tsv")], capture_output=True, text=True)
+    check("output test passes on the PASS table", q.returncode == 0, q.stderr)
+    q = subprocess.run([sys.executable, str(cells), "--table", str(tmp / "t.tsv")], capture_output=True, text=True)
+    check("output test fails on a table with empty cells and names the columns",
+          q.returncode == 1 and "cl_SIG" in q.stderr, q.stderr[-300:])
+    import gzip
+    with gzip.open(tmp / "all.tsv.gz", "wt") as gz:
+        gz.write((tmp / "all.tsv").read_text())
+    q = subprocess.run([sys.executable, str(cells), "--table", str(tmp / "all.tsv.gz")], capture_output=True, text=True)
+    check("output test reads a compressed table", q.returncode == 0, q.stderr)
+    q = subprocess.run([sys.executable, str(CHECK), "--table", str(tmp / "all.tsv.gz"), "--expected", str(tmp / "expgz.tsv"),
+                        "--sample", "S", "--out", str(tmp / "egz.tsv")], capture_output=True, text=True) if (
+        (tmp / "expgz.tsv").write_text("sample\tgene\tprotein\nS\tGENEA\tp.Xaa1Yaa\n")) else None
+    check("expected-variant check reads the compressed table", q.returncode == 0 and
+          table(tmp / "egz.tsv")[0]["Filter"] == "PASS", q.stderr)
     check("notes kept, rules stated", notes[0] == "# note" and "active rules in order" in notes[1] and "LOW_CALLERS" not in notes[1])
 
     (tmp / "exp.tsv").write_text("sample\tgene\tprotein\tchrom\tpos\tref\talt\n"

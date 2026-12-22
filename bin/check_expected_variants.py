@@ -3,7 +3,7 @@
 check_expected_variants.py
 
 Optional check for any sample: every variant expected in the sample must be a
-row of the all-rows small-variant table. For each, the Filter label of its
+row of the all-rows small-variant table (plain or compressed). For each, the Filter label of its
 row is reported. The check fails (exit 1) when an expected variant has no row
 at all; a row with a label other than PASS is reported, not failed.
 
@@ -19,10 +19,11 @@ No gene or sample is named in this script.
 """
 import argparse
 import csv
+import gzip
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 SHOW = ["chrom", "pos", "ref", "alt", "SYMBOL", "HGVSp", "Consequence", "CALLED_BY",
         "best_alt_reads", "best_depth", "best_allele_fraction", "Filter", "Filter_all"]
 
@@ -39,7 +40,8 @@ def main(argv=None) -> int:
     with open(args.expected, newline="") as fh:
         expected = [r for r in csv.DictReader((l for l in fh if not l.startswith("#")), delimiter="\t")
                     if (r.get("sample") or "").strip() == args.sample]
-    with open(args.table, newline="") as fh:
+    opener = gzip.open if str(args.table).endswith(".gz") else open
+    with opener(args.table, "rt", newline="") as fh:
         rows = list(csv.DictReader((l for l in fh if not l.startswith("#")), delimiter="\t"))
     missing = 0
     with open(args.out, "w", newline="") as out:
