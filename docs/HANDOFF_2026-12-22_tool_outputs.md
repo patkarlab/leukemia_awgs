@@ -246,3 +246,53 @@ switched by it.
   repository, so the pipeline's own gate checks the table's checksum only.
 - The two processes have run under Nextflow as stubs only; their scripts ran
   by hand on the three samples. First real run: the closing run of the phase.
+
+## Correction of 22 Dec 2026: two rules only (supersedes the rule and flag text of parts B and C above)
+
+Decision: no hard filtering and no evidence rules; the reader decides germline
+or somatic, pathogenic or benign. Wherever the sections above describe
+NO_CALLER_PASS, LOW_ALT_READS, LOW_CALLERS, the ClinVar benign label,
+OFF_PANEL or EXCLUDED_LOCUS as labels, the column Filter_all, the selection
+table or the flag possible_germline, that text is history: all of it is
+removed from code, assets, parameters and tests (commit "Small variants: two
+rules only").
+
+As built:
+
+- `assets/small_variant_filters.tsv` holds the two rules, taken from the
+  targeted pipeline's variant filter. (1) common: highest population frequency
+  above 0.01 (gnomAD v4.1 genomes and exomes, every population); no frequency
+  is never common; tried first. (2) non-exonic: no consequence of the kept set
+  of 14 terms, unless ClinVar reads Pathogenic or Likely_pathogenic.
+- Filter has three values: PASS, common, non-exonic. The all-rows table is
+  otherwise as before (compressed, indexed, no empty cell).
+- The PASS table is the PASS rows with every column: each caller's verdict,
+  reads, depth and fraction; panel membership and excluded locus are columns.
+- OncoVI and the outside services receive exactly the PASS rows.
+- The germline candidates table is the PASS rows of the genes with the
+  germline role, whichever caller calls them, with the tumour-sample statement
+  on each row. No column interprets origin.
+- Columns that are arithmetic over the callers and stay: n_callers_pass,
+  best_alt_reads, best_depth, best_allele_fraction. The per-service
+  differs-from-VEP columns stay (decision 4 of the earlier message).
+
+Regression on the three December samples (scratch run of the real scripts,
+services live; limit: regression only, truth is the laboratory's to judge):
+
+| sample | PASS before | PASS now | of these on panel genes | common | non-exonic | germline candidates |
+|---|---|---|---|---|---|---|
+| B-lymphoblastic | 15 | 171 | 32 | 268,191 | 18,886 | 6 |
+| acute myeloid | 17 | 282 | 119 | 269,578 | 20,576 | 6 |
+| mixed phenotype | 28 | 178 | 48 | 266,030 | 20,948 | 7 |
+
+No row is PASS through the ClinVar exception in these samples. Every known
+variant reads PASS: in the acute myeloid case NRAS p.Gln61His, PAX5
+p.Ile289Phe, FLT3 p.Ala352Pro, KDM6B p.Ser271Gly, SETBP1 p.Glu1403Asp (all
+three callers); in the mixed phenotype case FLT3 p.Asp835Glu (three callers)
+and WT1 p.Thr382ArgfsTer9 (Clair3 alone).
+
+Open: PASS now includes rows of genes outside the panel (calls come from the
+whole genome; on_panel is a column). Synonymous variants are in the kept set
+as in the targeted pipeline (about a third of the PASS rows). The old
+Clair3-only path still feeds the report; retired in the reporting phase.
+`germline_disclosure` defaults to true; not yet confirmed.
