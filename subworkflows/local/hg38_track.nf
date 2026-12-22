@@ -20,6 +20,7 @@ include { FILTER_AL_REPORT    } from '../../modules/local/filter_al_report.nf'
 include { FOCAL_TANDEM_DUP    } from '../../modules/local/focal_tandem_dup.nf'
 include { DEEPSOMATIC         } from '../../modules/local/deepsomatic.nf'
 include { UNION_SMALL_VARIANTS } from '../../modules/local/union_small_variants.nf'
+include { ANNOTATE_SMALL_VARIANTS } from '../../modules/local/annotate_small_variants.nf'
 include { panelPath           } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 
@@ -75,6 +76,7 @@ workflow HG38_TRACK {
     // filtered. A block without the key runs neither DeepSomatic nor the
     // union. The caller names are rows of params.small_variant_callers.
     ch_union = Channel.empty()
+    ch_small_variants = Channel.empty()
     if (!params.skip_small_variant_union && !params.skip_clair3_phased) {
         ch_calls = CLAIR3_PHASED.out.merge_output
             .filter { meta, vcf, tbi -> params.panels[meta.panel]?.small_variant_union }
@@ -104,11 +106,24 @@ workflow HG38_TRACK {
             file(params.hg38_fai,   checkIfExists: true)
         )
         ch_union = UNION_SMALL_VARIANTS.out.vcf
+
+        // Every row annotated; none removed. Frequencies and ClinVar are
+        // joined by exact allele and self-tested inside the step.
+        if (!params.skip_small_variant_annotation) {
+            ANNOTATE_SMALL_VARIANTS(
+                ch_union.map { meta, vcf, tbi ->
+                    tuple(meta, vcf, tbi, file(panelPath(meta, 'hg38'), checkIfExists: true)) },
+                file(params.variant_sources,         checkIfExists: true),
+                file(params.small_variant_selection, checkIfExists: true)
+            )
+            ch_small_variants = ANNOTATE_SMALL_VARIANTS.out.table
+        }
     }
 
     emit:
     hg38_bam_bai         = hg38_bam_bai
     small_variant_union  = ch_union
+    small_variants       = ch_small_variants
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
     focal_dup            = params.skip_focal_dup     ? Channel.empty() : FOCAL_TANDEM_DUP.out.tsv
     clair3_phased_outdir = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.outdir
