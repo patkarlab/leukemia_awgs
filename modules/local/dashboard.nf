@@ -10,6 +10,8 @@ process DASHBOARD {
     // included.
     path bundle
     path builder_dir
+    // Table of the copy-number plots shown first (params.cnv_priority_regions).
+    path cnv_priority
 
     output:
     path "${bundle}",    emit: bundle
@@ -24,7 +26,7 @@ process DASHBOARD {
     # report HTML and patching the IGV report's hash router, both of which are
     # idempotent. It is pointed at the staged bundle so that the per-sample
     # layout it expects is the one the bundle already provides.
-    python3 ${builder_dir}/build.py "${bundle}" ${subdir_arg}
+    python3 ${builder_dir}/build.py "${bundle}" ${subdir_arg} --cnv-priority ${cnv_priority}
 
     # Gate publication on the report's interactive controls being correctly
     # wired. A control bound to the wrong column does not raise an error; it

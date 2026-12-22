@@ -75,7 +75,7 @@ FILE_DESCRIPTIONS = [
     (".somaticseq.clinical.final.tsv",       "Curated clinical variants"),
     ("_somaticseq_filtered.tsv",             "Full annotated variants"),
     (".somaticseq.filtered.tsv",             "Full annotated variants"),
-    ("_flt3_consensus.tsv",                  "FLT3-ITD consensus calls"),
+    ("_flt3_consensus.tsv",                  "Focal duplication consensus calls"),
     ("_exon_coverage.tsv",                   "Per-exon coverage (duplicates included)"),
     ("_igv_report.html",                     "IGV visualization (clinical variants)"),
     ("_focal_dup_igv.html",                  "IGV visualization (focal duplications)"),
@@ -653,6 +653,11 @@ def main():
              "CancerVar tier for newly-selected variants."
     )
     parser.add_argument(
+        "--cnv-priority", default=None,
+        help="Table (order, label, note) of the copy-number plots shown first "
+             "in the per-gene plot grid. Optional; without it no plot is "
+             "given priority.")
+    parser.add_argument(
         "--panel-bed", default=None,
         help="Panel BED whose column-4 labels carry exon names (e.g. "
              "GNB1_Ex_11). Used as the fallback exon source for the Reporting "
@@ -661,6 +666,8 @@ def main():
              "to VEP's EXON column."
     )
     args = parser.parse_args()
+    if args.cnv_priority:
+        p_cnv.load_priority(args.cnv_priority)
 
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,

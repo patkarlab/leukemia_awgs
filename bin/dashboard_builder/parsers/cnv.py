@@ -50,19 +50,43 @@ import pandas as pd
 # top of the per-gene plot grid in the dashboard's CNV tab. Order here is
 # preserved in the rendered grid.
 #
-# Naming notes:
-#   - "PTPN" is the BED-file label used by this panel for the PTPN11 locus
-#     (per myeloid_driver_genes.tsv row 87, "BED label likely means PTPN11").
-#     Plot filenames follow the BED label.
-#   - IKZF interpreted as IKZF1 (IKZF2/IKZF3 are not on the myeloid panel).
-#   - ATM is not currently on this panel; included here so it surfaces
-#     automatically if the pipeline starts emitting a plot for it. Until
-#     then, the gallery footer notes it as a missing priority gene.
-PRIORITY_GENES = [
-    "KMT2A", "IKZF1", "CDKN2A", "CDKN2B",
-    "PTPN", "ETV6", "TET2", "TP53",
-    "NF1", "ATM", "RUNX1",
-]
+# The list is read from a table (assets/cnv_priority_regions.tsv, handed to
+# build.py as --cnv-priority); none is written here. Without a table no plot
+# is given priority and all are listed alphabetically.
+PRIORITY_GENES = []
+
+
+def load_priority(path):
+    """Fill PRIORITY_GENES from a table with the columns order, label, note.
+
+    label is the plot label as the panel BED writes it. Rows are taken in
+    the order of the 'order' column. Fails loudly on a malformed table.
+    """
+    rows = []
+    header = None
+    with open(path) as fh:
+        for n, line in enumerate(fh, 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            f = [x.strip() for x in line.rstrip("\n").split("	")]
+            if header is None:
+                header = f
+                for col in ("order", "label"):
+                    if col not in header:
+                        raise SystemExit(f"{path}: column '{col}' missing")
+                continue
+            row = dict(zip(header, f))
+            try:
+                rows.append((int(row["order"]), row["label"]))
+            except ValueError:
+                raise SystemExit(f"{path}:{n}: order '{row['order']}' is not a number")
+            if not row["label"]:
+                raise SystemExit(f"{path}:{n}: empty label")
+    labels = [lab for _, lab in sorted(rows)]
+    if len(set(labels)) != len(labels):
+        raise SystemExit(f"{path}: a label is listed twice")
+    PRIORITY_GENES[:] = labels
+    return labels
 
 
 # Regex extractors for the per-chrom and per-gene plot filenames.

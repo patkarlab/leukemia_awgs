@@ -431,10 +431,10 @@ def main() -> int:
                          "median is used as the baseline for its genes [3]. "
                          "Below this the panel baseline is used.")
     ap.add_argument("--min-bins", type=int, default=4,
-                    help="Shortest reportable segment, in bins [4]. A KMT2A "
-                         "partial tandem duplication spans about 5 kb, so a "
-                         "longer floor makes the commonest intragenic event in "
-                         "AML structurally undetectable.")
+                    help="Shortest reportable segment, in bins [4]. A "
+                         "partial tandem duplication can span about 5 kb, so a "
+                         "longer floor makes short intragenic events "
+                         "structurally undetectable.")
     ap.add_argument("--seg-z", type=float, default=5.0,
                     help="Standard errors a window mean must depart from the "
                          "gene baseline [5.0]. Scored against the gene's own "

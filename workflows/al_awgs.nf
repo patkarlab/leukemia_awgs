@@ -135,7 +135,8 @@ workflow AL_AWGS {
             params.report_bundle_name
         )
         DASHBOARD(REPORT_BUNDLE.out.bundle,
-                  file("${projectDir}/bin/dashboard_builder", checkIfExists: true))
+                  file("${projectDir}/bin/dashboard_builder", checkIfExists: true),
+                  file(params.cnv_priority_regions, checkIfExists: true))
         EMBED_REPORT_ASSETS(DASHBOARD.out.bundle)
         REPORT_ZIP(EMBED_REPORT_ASSETS.out.bundle)
     }

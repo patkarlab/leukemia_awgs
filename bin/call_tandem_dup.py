@@ -393,7 +393,7 @@ def main() -> int:
                          "Annotation only; never filters, so a missing or "
                          "stale hotspot BED cannot cause a false negative.")
     ap.add_argument("--label", default="",
-                    help="Reporting label for this target, e.g. FLT3-ITD.")
+                    help="Reporting label for this target, from the targets table.")
     ap.add_argument("--sample", required=True)
     ap.add_argument("--output", required=True, type=Path)
     ap.add_argument("--min-len", type=int, default=15,

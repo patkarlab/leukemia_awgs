@@ -373,7 +373,7 @@ def parse_args():
                     help="TSV of label prefixes excluded from the SNV report "
                          "(prefix, reason). Optional.")
     ap.add_argument("--include-ig", action="store_true",
-                    help="Include IGH/IGK/IGL-locus genes (off by default: "
+                    help="Include immunoglobulin-locus genes (off by default: "
                          "IG-locus SNVs are dominated by somatic hypermutation).")
     ap.add_argument("--keep-off-panel", action="store_true",
                     help="Retain reportable variants that are off-panel, labeled "

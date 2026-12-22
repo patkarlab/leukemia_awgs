@@ -283,7 +283,7 @@ def main() -> int:
                     help="Gene symbol. Its interval is resolved from "
                          "--panel-bed; no coordinates live in this script.")
     ap.add_argument("--label", default="",
-                    help="Reporting label for this target, e.g. KMT2A-PTD.")
+                    help="Reporting label for this target, from the targets table.")
     ap.add_argument("--region", default=None,
                     help="Gene interval chrom:start-end. If omitted, resolved "
                          "from --panel-bed.")

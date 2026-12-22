@@ -15,29 +15,9 @@
 # so when they are fewer. An entry that matches no hit fails the gate until
 # it is removed.
 #
-# ceiling: 26
+# ceiling: 6
 #
 file	symbol	class	phase	reason
-bin/build_panel.py	TP53	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	per-gene window half-widths of the legacy panel builder, written in code; belong in a table
-bin/build_panel.py	MECOM	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	per-gene window half-widths of the legacy panel builder, written in code; belong in a table
-bin/build_panel.py	BCL11B	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	per-gene window half-widths of the legacy panel builder, written in code; belong in a table
-bin/build_panel.py	MYC	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	per-gene window half-widths of the legacy panel builder, written in code; belong in a table
-bin/dashboard_builder/parsers/cnv.py	KMT2A	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	IKZF1	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	CDKN2A	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	CDKN2B	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	ETV6	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	TET2	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	TP53	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	NF1	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	ATM	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/parsers/cnv.py	RUNX1	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	priority gene list of the copy-number gallery, written in code; belongs in a table
-bin/dashboard_builder/build.py	FLT3	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	file suffix and label of one gene's tandem-duplication caller; should come from the focal duplication table
-bin/dashboard_builder/assets/js/variant-browser.js	FLT3	asset_biology	tool outputs (copy number, small variants, pharmacogenomics)	verdict label tied to one gene's caller; should come from the data
-bin/call_gene_cnv.py	KMT2A	display_text	tool outputs (copy number, small variants, pharmacogenomics)	help text gives a gene as an example
-bin/call_intragenic_dup.py	KMT2A	display_text	tool outputs (copy number, small variants, pharmacogenomics)	help text gives a gene as an example
-bin/call_tandem_dup.py	FLT3	display_text	tool outputs (copy number, small variants, pharmacogenomics)	help text gives a gene as an example
-bin/filter_al_somatic_candidates.py	IGH	display_text	tool outputs (copy number, small variants, pharmacogenomics)	help text names the loci an option includes
 bin/dashboard_builder/templates/macros.html.j2	TP53	display_text	reporting	template comment gives a gene as an example of a key
 bin/dashboard_builder/templates/overview_tab.html.j2	FLT3	display_text	reporting	help text of the report
 bin/dashboard_builder/templates/sample_report.html.j2	FLT3	display_text	reporting	help text and a placeholder example of the report
