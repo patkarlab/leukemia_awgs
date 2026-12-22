@@ -35,7 +35,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 OUT_COLS = ["oncovi_points", "oncovi_classification", "oncovi_criteria", "oncovi_status"]
 NOT_SCORED = "not scored"
 
@@ -75,7 +75,10 @@ class Scorer:
         self.dir = Path(oncovi_dir).resolve()
         self.python = python
         self.columns = columns
-        self.work = Path(workdir)
+        # Absolute: OncoVI is started from inside the chunk's folder, so a
+        # relative working folder (the pipeline passes ".") would give it a
+        # sheet path that does not exist from there.
+        self.work = Path(workdir).resolve()
         self.n = 0
         self.runs = 0
 
@@ -202,6 +205,14 @@ def main(argv=None) -> int:
             w.writerow(r)
     sys.stderr.write(f"score_oncovi: {len(selected)} selected rows, {n_scored} scored, "
                      f"{len(selected) - n_scored} not scored; {scorer.runs} OncoVI runs\n")
+    # Gate: the tool stopping with an error on every selected row is a
+    # failure of the tool or of the way it is called, not a property of the
+    # rows. The step fails instead of delivering a table without a score.
+    errors = [v[3] for v in results.values() if v[3].startswith("not scored: OncoVI could not score this row")]
+    if selected and n_scored == 0 and len(errors) == len(results):
+        sys.stderr.write(f"score_oncovi: ERROR: OncoVI stopped with an error on every one of the "
+                         f"{len(selected)} selected rows. First: {errors[0] if errors else 'no result'}\n")
+        return 1
     return 0
 
 

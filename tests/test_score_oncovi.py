@@ -138,10 +138,35 @@ with tempfile.TemporaryDirectory() as d:
           out[3]["oncovi_status"] == "not scored: not in the selection (not selected: consequence outside the selection)"
           and "above 0.01" in out[11]["oncovi_status"], out[3]["oncovi_status"])
     check("a status on every row", all(r["oncovi_status"] for r in out))
+    # A relative working folder, as the pipeline passes it ("."), run from
+    # another current folder than the tool's.
+    p = subprocess.run([py, str(SCRIPT), "--table", "t.tsv", "--out", "o_rel.tsv",
+                        "--columns-table", str(REPO / "assets" / "oncovi_input_columns.tsv"),
+                        "--oncovi-dir", str(tmp / "tool"), "--chunk-rows", "10", "--jobs", "3",
+                        "--workdir", "."], capture_output=True, text=True, cwd=tmp)
+    rel = list(csv.DictReader([l for l in (tmp / "o_rel.tsv").read_text().splitlines() if not l.startswith("#")],
+                              delimiter="\t")) if p.returncode == 0 else []
+    check("relative working folder: exit 0", p.returncode == 0, p.stderr[-300:])
+    check("relative working folder: the same rows scored",
+          [r["oncovi_status"] for r in rel] == [r["oncovi_status"] for r in out],
+          sorted({r["oncovi_status"][:90] for r in rel if r["oncovi_status"] != "scored"})[:2])
     p = subprocess.run([py, str(SCRIPT), "--table", str(tmp / "t.tsv"), "--out", str(tmp / "o2.tsv"),
                         "--columns-table", str(REPO / "assets" / "oncovi_input_columns.tsv"),
                         "--oncovi-dir", str(tmp / "absent")], capture_output=True, text=True)
     check("missing tool fails loudly", p.returncode == 1 and "no OncoVI" in p.stderr)
+    # Gate: the tool stops on every selected row.
+    for r in rows:
+        r["HGVSp"] = "P1:p.STOP"
+    with open(tmp / "t3.tsv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=head, delimiter="\t", lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    p = subprocess.run([py, str(SCRIPT), "--table", str(tmp / "t3.tsv"), "--out", str(tmp / "o3.tsv"),
+                        "--columns-table", str(REPO / "assets" / "oncovi_input_columns.tsv"),
+                        "--oncovi-dir", str(tmp / "tool"), "--chunk-rows", "10", "--jobs", "3",
+                        "--workdir", str(tmp)], capture_output=True, text=True)
+    check("the tool stopping on every selected row fails the step",
+          p.returncode == 1 and "on every one of the" in p.stderr, p.stderr[-300:])
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
