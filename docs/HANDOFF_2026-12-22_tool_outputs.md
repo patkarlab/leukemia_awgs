@@ -190,3 +190,59 @@ phenotype), regression only:
 - The services, DeepSomatic and OncoVI steps have not yet run under Nextflow
   (previous section "Not yet run for real").
 
+
+## Germline (part C)
+
+Limit: regression and scratch runs only. Every sample is a tumour with no
+matched normal, so nothing below proves a germline origin; the tables say so
+on every row. The wording of the flag is "possible germline", nothing
+stronger.
+
+### What runs now on aWGS_AL_v2 (legacy panels unchanged)
+
+| step | where | commit |
+|---|---|---|
+| the panel's 91 germline-role genes as a table derived from the bundle's gene table (MD5 of the source in its header, `--check` reproduces it) | `bin/derive_gene_roles.py`, `assets/aWGS_AL_v2_germline_genes.tsv`, panel key `germline_genes` | 0f271d9, ca8cab5 |
+| column `germline_role_gene` and flag `possible_germline` (with `possible_germline_evidence`) on every row of the all-rows and PASS tables; no row moved or dropped, Filter unchanged | LABEL_SMALL_VARIANTS, `assets/small_variant_flags.tsv` | 0f271d9 |
+| germline candidates table: every Clair3 call in those genes, with zygosity, phase set and haplotype from the phased call file, and all annotation columns | GERMLINE_CANDIDATES, `assets/germline_candidate_rules.tsv` | 81f6d07 |
+| structural variants with a breakend inside such a gene, or a deletion or duplication spanning one | GERMLINE_GENE_SV | 81f6d07 |
+
+`params.germline_disclosure` (default true) writes neither table when false.
+The flag in the small-variant tables is a caution on a somatic row and is not
+switched by it.
+
+### For the laboratory to decide
+
+- The two allele-fraction values of the flag: 0.30 to 0.70, and 0.85 or
+  above. Measured on the three samples: of the common autosomal sites Clair3
+  genotypes heterozygous at 20 reads or more, 96 to 99% lie between 0.30 and
+  0.70 (5th to 95th percentile 0.34 to 0.63; widest in the acute myeloid
+  sample); of those it genotypes homozygous, 96 to 97% lie at 0.85 or above.
+- Three further rules are in the flags table, not active: the germline
+  verdict of DeepSomatic, the non-somatic verdict of ClairS-TO, and presence
+  in gnomAD.
+- Whether `germline_disclosure` should default to true.
+
+### Scratch results (B-lymphoblastic / acute myeloid / mixed phenotype)
+
+- PASS rows carrying the flag: 12 of 15, 17 of 17, 23 of 28. The known
+  somatic NRAS p.Gln61His carries it: at 49 to 90% blasts a clonal
+  heterozygous somatic variant has the allele fraction of a germline one.
+  The flag is a caution on the row, not a finding.
+- Germline candidates: 9,396 / 9,354 / 9,342 rows; 17 / 29 / 19 in the
+  selection; 4 / 2 / 3 with Filter PASS; none with a ClinVar pathogenic or
+  likely pathogenic classification. About 53 to 55% of the rows are phased.
+- Structural rows in these genes: 117 / 114 / 106; reportable 12 / 2 / 2.
+
+### Open (phase 6 of the brief, not done here)
+
+- Intragenic deletions and duplications and loss of heterozygosity in these
+  genes: copy number is parked (first section of this note).
+- Read-level handling of pseudogene and gene-conversion alleles.
+- Genetic rescue in bone marrow failure and the clonal haematopoiesis
+  markers of aplastic anaemia; both need copy number and allelic state.
+- The reproduction of the gene table from the bundle is checked by
+  `bin/derive_gene_roles.py --check`, by hand: the bundle is not in the
+  repository, so the pipeline's own gate checks the table's checksum only.
+- The two processes have run under Nextflow as stubs only; their scripts ran
+  by hand on the three samples. First real run: the closing run of the phase.
