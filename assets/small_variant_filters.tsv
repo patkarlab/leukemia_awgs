@@ -1,0 +1,23 @@
+# Labels of the all-rows small-variant table (bin/label_small_variants.py).
+# No rule removes a row. Rules are tried in the order given; the first active
+# rule that holds gives the row its Filter label, every active rule that holds
+# is listed in Filter_all, and a row on which none holds reads PASS. The PASS
+# table holds the PASS rows; the all-rows table holds everything, so a reader
+# can lower any rule.
+#
+# active: yes or no. A rule with "no" is written here with its proposed value
+#   and is not applied until the laboratory decides.
+# test: gt, lt (numbers; a cell without a number never triggers), eq, ne,
+#   has_term (the cell split at / | and , holds the value),
+#   no_term_of (the cell split at & holds none of the listed terms;
+#   @select_consequence means the consequence list of the selection table).
+order	label	active	column	test	value	note
+1	OFF_PANEL	yes	on_panel	eq	no	gene of the row is not a gene of the panel BED (label, never a removal)
+2	EXCLUDED_LOCUS	yes	excluded_locus	eq	yes	immunoglobulin and T-cell receptor loci (assets/excluded_loci.tsv)
+3	NON_REPORTABLE_CONSEQUENCE	yes	Consequence	no_term_of	@select_consequence	neither coding nor splice
+4	COMMON_POLYMORPHISM	yes	max_population_frequency	gt	0.01	highest population frequency, gnomAD genomes and exomes
+5	CLINVAR_BENIGN	yes	clinvar_CLNSIG	has_term	Benign	allele-specific ClinVar germline classification
+5	CLINVAR_BENIGN	yes	clinvar_CLNSIG	has_term	Likely_benign	allele-specific ClinVar germline classification
+6	NO_CALLER_PASS	no	n_callers_pass	lt	1	proposed 22 Dec 2026: no caller gives the call its PASS verdict
+7	LOW_ALT_READS	no	best_alt_reads	lt	5	proposed 22 Dec 2026: fewer than 5 reads with the allele in every caller
+8	LOW_CALLERS	no	N_CALLED	lt	2	not proposed: would hide single-caller calls; listed so that it can be switched on

@@ -23,6 +23,7 @@ include { UNION_SMALL_VARIANTS } from '../../modules/local/union_small_variants.
 include { ANNOTATE_SMALL_VARIANTS } from '../../modules/local/annotate_small_variants.nf'
 include { SCORE_ONCOVI        } from '../../modules/local/score_oncovi.nf'
 include { QUERY_VARIANT_SERVICES } from '../../modules/local/query_variant_services.nf'
+include { LABEL_SMALL_VARIANTS } from '../../modules/local/label_small_variants.nf'
 include { panelPath           } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 
@@ -79,6 +80,7 @@ workflow HG38_TRACK {
     // union. The caller names are rows of params.small_variant_callers.
     ch_union = Channel.empty()
     ch_small_variants = Channel.empty()
+    ch_small_variants_pass = Channel.empty()
     if (!params.skip_small_variant_union && !params.skip_clair3_phased) {
         ch_calls = CLAIR3_PHASED.out.merge_output
             .filter { meta, vcf, tbi -> params.panels[meta.panel]?.small_variant_union }
@@ -135,6 +137,19 @@ workflow HG38_TRACK {
                                        file(params.variant_services, checkIfExists: true))
                 ch_small_variants = QUERY_VARIANT_SERVICES.out.table
             }
+
+            // Filter label on every row; all-rows table and PASS table.
+            LABEL_SMALL_VARIANTS(
+                ch_small_variants.map { meta, tsv ->
+                    tuple(meta, tsv, file(panelPath(meta, 'hg38'), checkIfExists: true)) },
+                file(params.small_variant_filters,   checkIfExists: true),
+                file(params.small_variant_selection, checkIfExists: true),
+                file(params.small_variant_callers,   checkIfExists: true),
+                file(params.gene_aliases,            checkIfExists: true),
+                file(params.excluded_loci,           checkIfExists: true)
+            )
+            ch_small_variants = LABEL_SMALL_VARIANTS.out.all
+            ch_small_variants_pass = LABEL_SMALL_VARIANTS.out.pass
         }
     }
 
@@ -142,6 +157,7 @@ workflow HG38_TRACK {
     hg38_bam_bai         = hg38_bam_bai
     small_variant_union  = ch_union
     small_variants       = ch_small_variants
+    small_variants_pass  = ch_small_variants_pass
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
     focal_dup            = params.skip_focal_dup     ? Channel.empty() : FOCAL_TANDEM_DUP.out.tsv
     clair3_phased_outdir = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.outdir
