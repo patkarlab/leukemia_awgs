@@ -380,6 +380,7 @@ def select_events(rows, sv_types, interchromosomal_only, min_callers, max_events
     Returns (selected_rows, summary_dict).
     """
     by_view = any("default_view" in row for row in rows)
+    by_pages = any("igv_page_a" in row for row in rows)
     wanted = {t.strip().upper() for t in sv_types.split(",") if t.strip()}
     counts = {
         "total": len(rows),
@@ -401,6 +402,19 @@ def select_events(rows, sv_types, interchromosomal_only, min_callers, max_events
         counts["by_type"][sv_type or "(blank)"] = (
             counts["by_type"].get(sv_type or "(blank)", 0) + 1
         )
+
+        if by_pages:
+            # The table names its own pages: exactly those rows get them.
+            if not ((row.get("igv_page_a") or "").strip()
+                    or (row.get("igv_page_b") or "").strip()):
+                counts["excluded_view"] += 1
+            elif (row.get("default_view") or "").strip() == "yes":
+                counts["kept_default_view"] += 1
+                graded.append(row)
+            else:
+                counts["kept_named"] += 1
+                graded.append(row)
+            continue
 
         if by_view:
             if (row.get("default_view") or "").strip() == "yes":
@@ -604,7 +618,8 @@ def run_translocations(args):
                 )
                 site["partner_gene"] = row.get(other_gene_key, "")
 
-                page_name = "%s.%s.html" % (stem, side.upper())
+                page_name = ((row.get("igv_page_" + side) or "").strip()
+                             or "%s.%s.html" % (stem, side.upper()))
                 page_path = os.path.join(outdir, page_name)
                 sites_path = os.path.join(
                     workdir, "%s_%s.tsv" % (stem, side)

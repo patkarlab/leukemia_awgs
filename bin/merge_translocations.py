@@ -236,6 +236,21 @@ def merge_cluster(members):
         "n_merged": str(len(members)),
         "merged_sv_ids": ",".join(m.get("sv_id", "") for m in members),
     }
+    # Breakend intervals, where the table has them: the span of the cluster
+    # at each end, each member's two ends taken in the cluster's order.
+    if any("start_a" in m for m in members):
+        spans = {0: [], 1: []}
+        for m in members:
+            own = (m.get("chrom_a"), to_int(m.get("pos_a"), 0))
+            swapped = (m["_ends"][0][0], m["_ends"][0][1]) != own
+            for k, side in ((0, "b" if swapped else "a"), (1, "a" if swapped else "b")):
+                for col in (f"start_{side}", f"end_{side}"):
+                    v = to_int(m.get(col))
+                    if v is not None:
+                        spans[k].append(v)
+        for k, side in ((0, "a"), (1, "b")):
+            merged[f"start_{side}"] = str(min(spans[k])) if spans[k] else ""
+            merged[f"end_{side}"] = str(max(spans[k])) if spans[k] else ""
     if any("support_savana" in m for m in members):
         merged["support_savana"] = _max_col("support_savana")
     # nanomonsv, where the table has it: confirmed if any member is, and

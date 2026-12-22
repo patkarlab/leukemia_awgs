@@ -142,7 +142,14 @@ whatever its support.
 
 Columns to read: `anchor_rule` (gene body or window) and `anchor_dist`;
 `support_molecules`, `junction_callers`, `evidence` and `default_view`;
-`match_flag` for a name given by band.
+`match_flag` for a name given by band. Every row carries one position per
+breakend (`pos_a`, `pos_b`) and the interval the callers give around it
+(`start_a`, `end_a`, `start_b`, `end_b`; the position twice when they give
+none), the size `sv_len` (the distance between the breakends on one
+chromosome, the inserted length of an insertion, blank between two
+chromosomes), the orientation as a code (`strands`) and in words
+(`orientation`), and, where the row has alignment pages, their file names
+(`igv_page_a`, `igv_page_b`).
 
 **What a negative result means.** An enhancer rearrangement at TLX3, TAL1,
 TLX1, LMO2, MEF2C, MYC, BCL11B, MECOM, NKX2-1, NKX2-5 or an IG or TCR

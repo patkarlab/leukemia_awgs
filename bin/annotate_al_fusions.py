@@ -68,7 +68,7 @@ from typing import Dict, List, Optional, Tuple
 # on sys.path whenever the script is run.
 import panel_labels
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 
 # -----------------------------------------------------------------------------
@@ -789,6 +789,49 @@ _STRAND_KIND = {"+-": "DEL", "-+": "DUP", "++": "INV", "--": "INV"}
 REVIEW_TIER = "review"
 
 
+# Orientation of a junction in words, beside the two-character code the call
+# file gives. A convention of the call format, not biology.
+ORIENTATION_WORDS = {
+    "+-": "tail-to-head (deletion-like)",
+    "-+": "head-to-tail (duplication-like)",
+    "++": "tail-to-tail (inversion-like)",
+    "--": "head-to-head (inversion-like)",
+}
+
+
+def breakend_interval(pos, ci) -> Tuple[str, str]:
+    """(start, end) of one breakend: the position widened by the interval
+    the call file gives for it ("lo,hi", offsets from the position), or the
+    position twice when it gives none. '' twice when there is no position."""
+    if pos is None:
+        return "", ""
+    lo = hi = 0
+    parts = str(ci or "").split(",")
+    if len(parts) == 2:
+        try:
+            lo, hi = sorted((int(float(parts[0])), int(float(parts[1]))))
+        except ValueError:
+            lo = hi = 0
+    return str(max(1, pos + min(lo, 0))), str(max(1, pos + max(hi, 0)))
+
+
+def record_length(record) -> str:
+    """Size of the event in bp, or '' when it has none (a junction between
+    two chromosomes). An insertion has no span on the reference, so its
+    size is the inserted length the call file gives; otherwise the distance
+    between the two breakends."""
+    info = record.info or {}
+    if record.sv_type == "INS":
+        try:
+            n = abs(int(float(info.get("SVLEN", ""))))
+        except ValueError:
+            return ""
+        return str(n) if n else ""
+    if record.mate_pos is None or record.mate_chrom != record.chrom:
+        return ""
+    return str(abs(record.mate_pos - record.pos))
+
+
 def record_strands(record) -> str:
     """Breakend orientation from the call file, or '' when it gives none."""
     s = str((record.info or {}).get("STRANDS") or "").strip()
@@ -1030,12 +1073,18 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "sv_id":           r.sv_id,
             "sv_type":         r.sv_type,
             "strands":         record_strands(r),
+            "orientation":     ORIENTATION_WORDS.get(record_strands(r), ""),
+            "sv_len":          record_length(r),
             "filter":          r.filt,
             "chrom_a":         r.chrom,
             "pos_a":           str(r.pos),
+            "start_a":         breakend_interval(r.pos, (r.info or {}).get("CIPOS"))[0],
+            "end_a":           breakend_interval(r.pos, (r.info or {}).get("CIPOS"))[1],
             "gene_a":          gene_a,
             "chrom_b":         r.mate_chrom or "",
             "pos_b":           str(r.mate_pos) if r.mate_pos is not None else "",
+            "start_b":         breakend_interval(r.mate_pos, (r.info or {}).get("CIEND"))[0],
+            "end_b":           breakend_interval(r.mate_pos, (r.info or {}).get("CIEND"))[1],
             "gene_b":          gene_b,
             "lesion":          (f"{les['label']} (fraction of gene deleted "
                                 f"{les_frac:.0%})"
@@ -1070,8 +1119,10 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
 
 
 COLUMNS = [
-    "sample", "panel", "sv_id", "sv_type", "strands", "filter",
-    "chrom_a", "pos_a", "gene_a", "chrom_b", "pos_b", "gene_b",
+    "sample", "panel", "sv_id", "sv_type", "strands", "orientation", "sv_len",
+    "filter",
+    "chrom_a", "pos_a", "start_a", "end_a", "gene_a",
+    "chrom_b", "pos_b", "start_b", "end_b", "gene_b",
     "lesion",
     "gene_a_source", "gene_b_source", "gene_a_dist", "gene_b_dist",
     "band_a", "band_b",

@@ -9,7 +9,10 @@ exclusion list), and no row is removed. Evidence is filtered by the reader
 in the dashboard. (Laboratory, 22 Dec 2026. The script keeps its name; up
 to version 0.1.0 it set "reportable" to "no" below a support floor.)
 
-Two columns are added:
+Four columns are added (the last two, igv_page_a and igv_page_b, name the
+alignment page of each breakend of a row that has pages: a row of the
+default view or one the dictionary names; the snapshot step writes exactly
+those pages):
 
   evidence      "" on a row that is not reportable; otherwise the figures,
                 for example
@@ -41,13 +44,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 class FloorError(Exception):
@@ -56,6 +60,29 @@ class FloorError(Exception):
 
 def plural(n, word):
     return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def page_stem(value):
+    """An identifier reduced to characters that are safe in a file name."""
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", str(value)).strip("._-")
+    return cleaned or "event"
+
+
+def igv_pages(row):
+    """(igv_page_a, igv_page_b): the names of the two alignment pages of a
+    row, one per breakend. A row has pages when it is in the default view
+    or the dictionary names it, whatever its support; the snapshot step
+    writes exactly the pages named here. '' for a row without pages and
+    for a breakend without a position."""
+    if not ((row.get("default_view") or "") == "yes"
+            or (row.get("known_pair") or "").strip()):
+        return "", ""
+    stem = page_stem(row.get("sv_id") or "")
+    pages = []
+    for side in ("a", "b"):
+        has = (row.get(f"chrom_{side}") or "").strip() and (row.get(f"pos_{side}") or "").strip()
+        pages.append(f"{stem}.{side.upper()}.html" if has else "")
+    return pages[0], pages[1]
 
 
 def decide(row, rules, reads_as_molecules=False):
@@ -147,13 +174,15 @@ def main(argv=None) -> int:
         for row in rows:
             row["evidence"], row["default_view"] = decide(
                 row, rules, args.reads_as_molecules)
+            row["igv_page_a"], row["igv_page_b"] = igv_pages(row)
             n_described += row["evidence"] != ""
             n_default += row["default_view"] == "yes"
     except (evidence_rules.RulesError, FloorError) as exc:
         sys.stderr.write(f"describe_junction_evidence: {exc}\n")
         return 1
 
-    out_cols = columns + [c for c in ("evidence", "default_view")
+    out_cols = columns + [c for c in ("evidence", "default_view",
+                                      "igv_page_a", "igv_page_b")
                           if c not in columns]
     with open(args.output, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=out_cols, delimiter="\t",
