@@ -68,6 +68,42 @@ def norm_tokens(name) -> frozenset:
                      if t.strip() and t.strip() not in SUFFIX_TOKENS)
 
 
+def token_list(name) -> List[str]:
+    """The tokens of norm_tokens, in the order the label gives them."""
+    raw = (str(name).strip().upper()
+           .replace("+", "/").replace("_", "/").replace(COMPOUND_SEPARATOR, "/"))
+    out: List[str] = []
+    for t in raw.split("/"):
+        t = t.strip()
+        if t and t not in SUFFIX_TOKENS and t not in out:
+            out.append(t)
+    return out
+
+
+def components(label) -> List[str]:
+    """The entries a label joins, upper-cased, each left whole.
+
+    A label joins entries with ',', '/' or '+'. Unlike norm_tokens, an
+    entry is not split at '_' and keeps its suffix, so it is the name a
+    table or an annotation would use for that entry.
+
+        'GENEA,GENEB'      -> ['GENEA', 'GENEB']
+        'GENEA/GENEB'      -> ['GENEA', 'GENEB']
+        'GENEA+GENEB'      -> ['GENEA', 'GENEB']
+        'GENEA_LOCUS'      -> ['GENEA_LOCUS']
+    """
+    if label is None:
+        return []
+    raw = str(label).upper().replace("+", "/").replace(COMPOUND_SEPARATOR, "/")
+    return [p.strip() for p in raw.split("/") if p.strip()]
+
+
+def flat_label(label) -> str:
+    """A label as one word for a table cell or a file name: the joiners
+    '/' and '+' become '_'. A comma-joined label keeps its commas."""
+    return str(label).strip().replace("/", "_").replace("+", "_")
+
+
 def split_compound(label) -> List[str]:
     """Constituent entries of a comma-joined interval label, names untouched.
 

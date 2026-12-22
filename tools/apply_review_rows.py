@@ -14,7 +14,8 @@ A tab-separated file with comment lines (#) above one header line. Besides
 its free-text columns it carries five machine columns:
 
   apply_table   which asset table the row acts on; a name from --table
-                (by default: dictionary, anchors, lesion, exceptions)
+                (by default: dictionary, anchors, lesion, exceptions,
+                code_patterns, code_exceptions)
   apply_action  add, change or delete
   apply_key     column=value pairs, separated by " | ", that pick one row
   apply_set     column=value pairs, separated by " | ", to write
@@ -60,6 +61,8 @@ DEFAULT_TABLES = {
     "anchors":    "assets/al_fusion_anchors.tsv",
     "lesion":     "assets/al_lesion_targets.tsv",
     "exceptions": "assets/panel_consistency_exceptions.tsv",
+    "code_patterns":   "assets/code_scan_patterns.tsv",
+    "code_exceptions": "assets/code_symbol_exceptions.tsv",
 }
 PAIR_SEP = " | "
 

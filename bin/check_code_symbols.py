@@ -29,6 +29,12 @@ Where the symbols come from
   --gene-bed FILE ...          column 4 of a BED, labels split at commas
   --gene-table FILE:COLUMN ... a named column of a tab-separated table
 
+A pattern row may carry two more columns: where ("code": looked for in
+lines of code only, as written; anything else: code and comments) and
+except_files (files the pattern does not apply to, comma separated).
+This is how the rule "a panel label is split only by the shared reader"
+is checked.
+
 Exceptions
 ----------
   --exceptions FILE   tab-separated: file, symbol, class, phase, reason.
@@ -52,7 +58,7 @@ import tokenize
 from collections import defaultdict
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 SKIP_SUFFIXES = (".bak", ".pyc", ".png", ".jpg", ".gif", ".ico", ".woff",
                  ".woff2", ".ttf", ".gz", ".zip", ".pdf")
@@ -105,7 +111,11 @@ def read_patterns(path):
             if kind == "not_a_symbol":
                 words.add(text)
             else:
-                patterns.append((kind, re.compile(text)))
+                where = (row.get("where") or "").strip().lower()
+                skip = frozenset(x.strip() for x in
+                                 (row.get("except_files") or "").split(",")
+                                 if x.strip())
+                patterns.append((kind, re.compile(text), where, skip))
     return patterns, words
 
 
@@ -207,11 +217,21 @@ def scan(roots, labels_only_roots, symbols, patterns, base):
                     for m in rx.finditer(code[n]):
                         hits.append((rel, n, "gene_symbol", m.group(1),
                                      code[n].strip()))
-            for part in (code, comment):
-                for n in sorted(part):
-                    for kind, prx in patterns:
-                        m = prx.search(part[n])
-                        if m:
+            lines = text.split("\n")
+            for kind, prx, where, skip in patterns:
+                if rel in skip:
+                    continue
+                if where == "code":
+                    if only_labels:
+                        continue
+                    for n in sorted(code):
+                        line = lines[n - 1] if n <= len(lines) else ""
+                        if prx.search(line):
+                            hits.append((rel, n, kind, kind, line.strip()))
+                    continue
+                for part in (code, comment):
+                    for n in sorted(part):
+                        if prx.search(part[n]):
                             hits.append((rel, n, kind, kind, part[n].strip()))
     return hits, skipped
 

@@ -38,6 +38,8 @@ import csv
 import os
 import sys
 
+import panel_labels
+
 MISSING = "-1"
 
 # ----------------------------------------------------------------------------
@@ -142,13 +144,15 @@ def _label_from_bed_name(raw_name):
     compound separators '/' and '+' become '_'. E.g. 'FGFR3/NSD2' ->
     'FGFR3_NSD2', 'TP53+TNFSF12' -> 'TP53_TNFSF12'. This preserves the
     label convention the dashboard already consumes."""
-    return raw_name.strip().replace("/", "_").replace("+", "_")
+    return panel_labels.flat_label(raw_name)
 
 
 def load_panel(bed_path):
     """Build {gene_symbol_upper: panel_label} from the hg38 panel BED.
 
-    Each BED col-4 label may be compound ('FCRL5/FCRL4', 'TP53+TNFSF12').
+    Each BED col-4 label may be compound: entries joined with '/', '+' or,
+    in a merged interval, ','. The label is read with the shared reader
+    (bin/panel_labels.py), never split here.
     Every component symbol is indexed to the same normalized panel_label, so a
     VEP call on any single component (e.g. TNFSF12, or FCRL4) resolves to the
     region's label.
@@ -166,11 +170,8 @@ def load_panel(bed_path):
             if not raw_name:
                 continue
             label = _label_from_bed_name(raw_name)
-            # Split compound region names into their component symbols.
-            for component in raw_name.replace("+", "/").split("/"):
-                component = component.strip().upper()
-                if component:
-                    symbol_to_label[component] = label
+            for component in panel_labels.components(raw_name):
+                symbol_to_label[component] = label
     if not symbol_to_label:
         sys.stderr.write(
             f"ERROR: no panel regions parsed from BED: {bed_path}\n")

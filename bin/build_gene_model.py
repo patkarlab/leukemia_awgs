@@ -33,6 +33,8 @@ import re
 import sys
 from pathlib import Path
 
+import panel_labels
+
 __version__ = "0.1.0"
 
 NAME_RE = re.compile(r"(?:^|;)Name=([^;]+)")
@@ -120,7 +122,7 @@ def load_extra(path, wanted):
             if len(f) < 4:
                 continue
             name = f[3].strip()
-            if "/" in name or name.upper() not in wanted:
+            if len(panel_labels.components(name)) > 1 or name.upper() not in wanted:
                 continue
             out[name] = (f[0], int(f[1]), int(f[2]))
     return out

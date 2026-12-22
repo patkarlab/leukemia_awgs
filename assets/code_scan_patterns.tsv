@@ -10,8 +10,11 @@
 #
 # kind not_a_symbol: a token of a panel table that is not a gene symbol
 # (a disease scope, a placeholder) and is not looked for.
+# kind label_split: a panel label split or re-joined outside the shared
+# reader, bin/panel_labels.py. Looked for in lines of code only (where =
+# code), not in the files named in except_files.
 #
-kind	pattern	meaning
+kind	pattern	meaning	where	except_files
 sample_label	\bBC[0-9]{2}\b	a barcode run label
 sample_label	\bbarcode[0-9]{2}\b	a barcode directory of a run
 sample_label	\b[A-Z]+_BC[0-9]+\b	a run label with a prefix
@@ -25,3 +28,6 @@ not_a_symbol	ALL	disease scope
 not_a_symbol	AML	disease scope
 not_a_symbol	BOTH	disease scope
 not_a_symbol	ANY	disease scope
+label_split	\.replace\(\s*["']\+["']\s*,\s*["'][/_]["']\s*\)	a '+' joiner of a label rewritten outside the shared reader	code	bin/panel_labels.py
+label_split	\.replace\(\s*["']_["']\s*,\s*["']/["']\s*\)	a label split at '_' outside the shared reader	code	bin/panel_labels.py
+label_split	\b(label|raw_name|bed_name|region_name)\w*(\.strip\(\))?(\.upper\(\))?\.split\(\s*["'][,/+]["']\s*\)	a panel label split at a joiner outside the shared reader (a variable called name is not matched: rearrangement names are split at '/' by design)	code	bin/panel_labels.py

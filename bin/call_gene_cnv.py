@@ -59,12 +59,12 @@ import panel_labels
 def exon_tokens(name: str) -> List[str]:
     """Gene tokens under which a region's exons are looked up.
 
-    A comma-joined label is a merged aWGS_AL_v2 interval and is read with
-    the shared tokeniser. Any other label keeps the split it has always
-    had, so output on the legacy panels does not move."""
+    Read with the shared reader. A comma-joined label, a merged interval,
+    gives its tokens sorted, as it always has; any other label gives them
+    in the order it names them."""
     if panel_labels.is_compound(name):
         return sorted(panel_labels.norm_tokens(name))
-    return name.upper().replace("_", "/").split("/")
+    return panel_labels.token_list(name)
 
 try:
     import pysam
