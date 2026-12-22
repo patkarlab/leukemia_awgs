@@ -69,7 +69,6 @@ process ANNOTATE_SMALL_VARIANTS {
         --in-vcf          ${meta.id}.small_variants.annotated.vcf.gz \\
         --sources-table   ${sources_table} \\
         --filters-table   ${filters_table} \\
-        --panel-bed       ${panel_bed} \\
         --sample          ${meta.id} \\
         --out             ${meta.id}.small_variants.all_rows.tsv
 

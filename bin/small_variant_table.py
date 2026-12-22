@@ -23,11 +23,9 @@ Columns
                              outside the regions of an extract reads
                              "not assessed: outside the regions of ...",
                              never "absent"
-  Filter                     off panel, common, non-exonic or PASS: the rules
-                             of the filters table, in that order; a label, no
-                             row is removed. off panel: the row lies outside
-                             the panel intervals padded by the value of the
-                             table. common: highest population frequency
+  Filter                     PASS, common or non-exonic: the two rules of the
+                             filters table, in that order; a label, no row is
+                             removed. common: highest population frequency
                              above the value of the table (a row with no
                              frequency is never common). non-exonic: no kept
                              consequence, unless a classification listed in
@@ -44,7 +42,6 @@ No gene, caller, source or sample is named in this script.
 from __future__ import annotations
 
 import argparse
-import bisect
 import csv
 import gzip
 import re
@@ -52,8 +49,8 @@ import sys
 from collections import OrderedDict
 from pathlib import Path
 
-__version__ = "0.4.0"
-OFF_PANEL, PASS, COMMON, NON_EXONIC = "off panel", "PASS", "common", "non-exonic"
+__version__ = "0.5.0"
+PASS, COMMON, NON_EXONIC = "PASS", "common", "non-exonic"
 
 VEP_FIELDS = ["SYMBOL", "Gene", "Feature", "BIOTYPE", "Consequence", "IMPACT", "EXON", "INTRON",
               "HGVSc", "HGVSp", "HGVSg", "Protein_position", "Amino_acids", "MANE_SELECT",
@@ -76,20 +73,15 @@ def read_tsv(path, need):
 
 
 def load_filters(path):
-    """The rules: off_panel_padding (bases added to each side of a panel
-    interval); common_above (column, value); exonic (column, kept
+    """The two rules: common_above (column, value); exonic (column, kept
     consequences) with exonic_unless (column, term) as its exception."""
-    rules = {"exonic": set(), "unless": [], "common": None, "padding": None}
+    rules = {"exonic": set(), "unless": [], "common": None}
     for r in read_tsv(path, ("rule", "column", "value")):
         rule, col, val = r["rule"].strip(), r["column"].strip(), r["value"].strip()
         if rule == "common_above":
             if rules["common"] is not None:
                 raise TableError(f"{path}: common_above is given twice")
             rules["common"] = (col, float(val))
-        elif rule == "off_panel_padding":
-            if rules["padding"] is not None or not val.isdigit():
-                raise TableError(f"{path}: off_panel_padding is given once, as a whole number of bases")
-            rules["padding"] = int(val)
         elif rule == "exonic":
             rules["exonic"].add(val)
             rules["exonic_column"] = col
@@ -97,42 +89,9 @@ def load_filters(path):
             rules["unless"].append((col, val))
         else:
             raise TableError(f"{path}: unknown rule '{rule}'")
-    if rules["common"] is None or not rules["exonic"] or rules["padding"] is None:
-        raise TableError(f"{path}: off_panel_padding, common_above and exonic are required")
+    if rules["common"] is None or not rules["exonic"]:
+        raise TableError(f"{path}: common_above and exonic are required")
     return rules
-
-
-def load_panel_intervals(path, padding):
-    """chrom -> (starts, ends) of the panel intervals, each padded and the
-    overlapping ones merged (0-based, half-open)."""
-    raw = {}
-    for ln in open(path):
-        if not ln.strip() or ln.startswith(("#", "track", "browser")):
-            continue
-        c = ln.rstrip("\n").split("\t")
-        raw.setdefault(c[0], []).append((max(0, int(c[1]) - padding), int(c[2]) + padding))
-    if not raw:
-        raise TableError(f"{path}: no interval")
-    panel = {}
-    for chrom, spans in raw.items():
-        merged = []
-        for s, e in sorted(spans):
-            if merged and s <= merged[-1][1]:
-                merged[-1][1] = max(merged[-1][1], e)
-            else:
-                merged.append([s, e])
-        panel[chrom] = ([m[0] for m in merged], [m[1] for m in merged])
-    return panel
-
-
-def inside_panel(panel, chrom, pos, ref):
-    """True when any base of the reference allele lies in a padded interval."""
-    if chrom not in panel:
-        return False
-    starts, ends = panel[chrom]
-    first, last = int(pos) - 1, int(pos) - 1 + max(1, len(ref))
-    i = bisect.bisect_left(starts, last) - 1
-    return i >= 0 and ends[i] > first
 
 
 def number(x):
@@ -181,11 +140,8 @@ def population_columns(row, sources):
     row["population_status"] = " | ".join(texts)
 
 
-def label(row, rules, panel):
-    """(Filter, reason). Off panel first; then the frequency rule before the
-    consequence rule, as in the targeted pipeline."""
-    if not inside_panel(panel, row["chrom"], row["pos"], row["ref"]):
-        return OFF_PANEL, f"outside the panel intervals padded by {rules['padding']} bases"
+def label(row, rules):
+    """(Filter, reason). The frequency rule first, as in the targeted pipeline."""
     col, limit = rules["common"]
     freq = number(row.get(col))
     if freq is not None and freq > limit:
@@ -205,8 +161,6 @@ def main(argv=None) -> int:
     ap.add_argument("--in-vcf", required=True, type=Path)
     ap.add_argument("--sources-table", required=True, type=Path)
     ap.add_argument("--filters-table", required=True, type=Path)
-    ap.add_argument("--panel-bed", required=True, type=Path,
-                    help="panel intervals; a row outside them, padded as the filters table says, reads 'off panel'")
     ap.add_argument("--sample", required=True)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -215,7 +169,6 @@ def main(argv=None) -> int:
         sources = read_tsv(args.sources_table, ("source", "prefix", "present_by",
                                                 "population_fields", "group", "member"))
         rules = load_filters(args.filters_table)
-        panel = load_panel_intervals(args.panel_bed, rules["padding"])
         info_ids, csq, notes = [], None, []
         opener = gzip.open if str(args.in_vcf).endswith(".gz") else open
         n = n_sel = 0
@@ -255,8 +208,7 @@ def main(argv=None) -> int:
                         out.write(f"# {note}\n")
                     out.write(f"# small_variant_table.py {__version__}; one consequence per "
                               f"variant, MANE Select first; no row removed\n")
-                    out.write(f"# Filter, tried in this order: {OFF_PANEL} (outside the panel intervals "
-                              f"padded by {rules['padding']} bases), {COMMON} ({rules['common'][0]} above "
+                    out.write(f"# Filter, tried in this order: {COMMON} ({rules['common'][0]} above "
                               f"{rules['common'][1]:g}), {NON_EXONIC}, {PASS}\n")
                     w = csv.DictWriter(out, fieldnames=cols, delimiter="\t",
                                        lineterminator="\n", extrasaction="ignore")
@@ -274,7 +226,7 @@ def main(argv=None) -> int:
                         row[k] = v if _ else "yes"
                 row["_defined"] = defined
                 population_columns(row, sources)
-                row["Filter"], why = label(row, rules, panel)
+                row["Filter"], why = label(row, rules)
                 row["in_selection"] = "yes" if row["Filter"] == PASS else "no"
                 row["selection_reason"] = f"Filter {row['Filter']}: {why}"
                 n += 1

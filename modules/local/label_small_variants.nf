@@ -2,7 +2,7 @@
 // excluded locus, the highest figures among the callers, the germline-role
 // gene list of the panel) and two tables: all rows (none removed; compressed
 // and indexed by position) and the rows whose Filter reads PASS (plain).
-// The Filter column (off panel, common, non-exonic, PASS) comes with the table and is
+// The Filter column (PASS, common, non-exonic) comes with the table and is
 // carried unchanged; this step applies no rule and interprets nothing.
 
 process LABEL_SMALL_VARIANTS {
