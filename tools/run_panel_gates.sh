@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # run_panel_gates.sh [repository]
 #
-# The panel-consistency gate on every panel, called as the pipeline calls
-# it. Run by tools/apply_review_rows.py after it has written the asset
+# The panel-consistency gate on every panel and the code-symbol gate,
+# called as the pipeline calls them. Run by tools/apply_review_rows.py after it has written the asset
 # tables. Exits non-zero when any panel has an open finding.
 #
 # PYTHON may name the interpreter (default: python3 on the path).
@@ -37,4 +37,13 @@ for p in AML ALL; do
         "${common[@]}" | tail -1
     [ "${PIPESTATUS[0]}" -eq 0 ] || status=1
 done
+
+# The code of the pipeline names no gene, sample or case.
+( cd "$R" && "$PY" bin/check_code_symbols.py --base . \
+    --code bin modules subworkflows workflows --labels-only tests \
+    --gene-bed assets/aWGS_AL_v2_t2t_genes_chr.bed assets/AML_gene_model_t2t.bed assets/ALL_gene_model_t2t.bed \
+    --gene-table assets/al_fusion_dictionary.tsv:partner_a assets/al_fusion_dictionary.tsv:partner_b \
+                 assets/al_fusion_anchors.tsv:anchor assets/al_lesion_targets.tsv:gene \
+    --patterns assets/code_scan_patterns.tsv \
+    --exceptions assets/code_symbol_exceptions.tsv ) || status=1
 exit $status

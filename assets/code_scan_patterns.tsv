@@ -1,0 +1,27 @@
+# code_scan_patterns.tsv
+#
+# Read by bin/check_code_symbols.py, the gate that keeps genes, samples and
+# cases out of the code of the pipeline.
+#
+# kind sample_label and case_description: a regular expression looked for
+# in code and in comments of bin/, modules/, subworkflows/, workflows/ and
+# tests/. A comment may explain a rule in general terms; it may not name a
+# sample or describe a case.
+#
+# kind not_a_symbol: a token of a panel table that is not a gene symbol
+# (a disease scope, a placeholder) and is not looked for.
+#
+kind	pattern	meaning
+sample_label	\bBC[0-9]{2}\b	a barcode run label
+sample_label	\bbarcode[0-9]{2}\b	a barcode directory of a run
+sample_label	\b[A-Z]+_BC[0-9]+\b	a run label with a prefix
+sample_label	\b[0-9]{2}[A-Z]{1,5}[0-9]{3,}	the form of a laboratory accession number
+case_description	(?i)\bvalidation (case|sample)s?\b	a validation case
+case_description	\bDecember\b	a run named by its month
+case_description	(?i)\bFISH[- ](negative|positive|confirmed)\b	an orthogonal result of a case
+case_description	(?i)%\s*(of\s+)?blasts\b	a blast count of a case
+case_description	(?i)\bthe [A-Za-z0-9:;()._-]+ (case|patient)\b	a case named by its lesion
+not_a_symbol	ALL	disease scope
+not_a_symbol	AML	disease scope
+not_a_symbol	BOTH	disease scope
+not_a_symbol	ANY	disease scope

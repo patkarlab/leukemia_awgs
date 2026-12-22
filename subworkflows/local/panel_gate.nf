@@ -19,6 +19,7 @@
  */
 
 include { PANEL_CONSISTENCY } from '../../modules/local/panel_consistency.nf'
+include { CODE_SYMBOLS      } from '../../modules/local/code_symbols.nf'
 
 workflow PANEL_GATE {
 
@@ -69,9 +70,31 @@ workflow PANEL_GATE {
             .map { panel, _tsv -> panel }
             .collect()
             .map { _panels -> true }
+
+        // The code of the pipeline names no gene, sample or case. Checked
+        // once per run; the samples wait for it as they wait for the panels.
+        CODE_SYMBOLS(
+            ['bin', 'modules', 'subworkflows', 'workflows'].collect { dir ->
+                file("${projectDir}/${dir}", type: 'dir', checkIfExists: true) },
+            [file("${projectDir}/tests", type: 'dir', checkIfExists: true)],
+            params.panels.values()
+                .findAll { block -> block.gene_model_t2t }
+                .collect { block -> file(block.gene_model_t2t, checkIfExists: true) }
+                .unique(),
+            file(params.al_fusion_dict,    checkIfExists: true),
+            file(params.al_fusion_anchors, checkIfExists: true),
+            params.al_lesion_targets
+                ? file(params.al_lesion_targets, checkIfExists: true)
+                : no_file,
+            file(params.code_scan_patterns,     checkIfExists: true),
+            file(params.code_symbol_exceptions, checkIfExists: true)
+        )
+        code_passed = CODE_SYMBOLS.out.report.map { _tsv -> true }
+
         released = samples
             .combine(all_passed)
-            .map { meta, inp, _passed -> tuple(meta, inp) }
+            .combine(code_passed)
+            .map { meta, inp, _passed, _code -> tuple(meta, inp) }
         report = PANEL_CONSISTENCY.out.report
     }
 
