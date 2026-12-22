@@ -34,7 +34,12 @@ and the statement on phase of each pair of the pairs table
 (pgx_prepare_calls.py). No cell is empty: a cell without a value is '.'.
 
 Depth files are 'samtools bedcov' tables (BED columns, then the sum of the
-per-base depths); the mean is that sum over the length.
+per-base depths); the mean is that sum over the length. The gates use
+--gene-depth and --subpanel-depth (the alignment and intervals of the run
+acceptance). --call-gene-depth, when given, is the same measure on the
+alignment the calls are made on; it is shown beside the first
+(gene_mean_depth_calls) and gates nothing. The two sources are named in the
+notes at the top of the table.
 """
 from __future__ import annotations
 
@@ -44,12 +49,12 @@ import json
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 EMPTY = "."
 COLUMNS = ["sample", "entry", "row_type", "allele_class", "drug_class", "reporting_class", "reporting_class_design",
            "class_note", "class_reason", "diplotype", "phenotype", "activity_score", "allele_function",
            "not_assessed_reason", "engine_phased", "engine_effectively_phased", "phase_statement",
-           "gene_mean_depth", "gene_min_depth", "subpanel_mean_depth", "subpanel_min_depth",
+           "gene_mean_depth", "gene_min_depth", "gene_mean_depth_calls", "subpanel_mean_depth", "subpanel_min_depth",
            "positions_defining", "positions_variant", "positions_reference", "positions_no_call",
            "no_call_positions", "pending_allele_classes", "status", "origin_note", "copy_number_note",
            "engine", "engine_version", "engine_data_version", "allele_definition_date", "engine_notes",
@@ -105,6 +110,10 @@ def main(argv=None) -> int:
     ap.add_argument("--pairs", required=True, type=Path, help="pairs table of pgx_prepare_calls.py")
     ap.add_argument("--gene-depth", required=True, type=Path, help="bedcov table over the entries' gene intervals")
     ap.add_argument("--subpanel-depth", required=True, type=Path, help="bedcov table over the sub-panel")
+    ap.add_argument("--call-gene-depth", type=Path,
+                    help="bedcov table over the gene intervals on the alignment the calls are made on")
+    ap.add_argument("--depth-source", help="what --gene-depth and --subpanel-depth were measured on (for the notes)")
+    ap.add_argument("--call-depth-source", help="what --call-gene-depth was measured on (for the notes)")
     ap.add_argument("--engine-report", required=True, type=Path, help="the engine's report (JSON)")
     ap.add_argument("--engine-version", required=True, help="version as the engine reports it")
     ap.add_argument("--definitions", type=Path, help="TSV: gene, allele_definition_date (as the engine's data give it)")
@@ -135,6 +144,7 @@ def main(argv=None) -> int:
             pairs.setdefault(r["entry"], []).append(f"{r['variant_a']} with {r['variant_b']}: {r['statement']}")
         gene_depth, _ = mean_depths(args.gene_depth)
         _, sub_depth = mean_depths(args.subpanel_depth)
+        call_depth = mean_depths(args.call_gene_depth)[0] if args.call_gene_depth else {}
         report = json.loads(args.engine_report.read_text())
         genes = report.get("genes", {})
         dates = {}
@@ -160,6 +170,7 @@ def main(argv=None) -> int:
                 "class_reason": ov["reason"] if ov else "",
                 "gene_mean_depth": "" if depth is None else f"{depth:.1f}",
                 "gene_min_depth": "" if g_gate is None else f"{g_gate:g}",
+                "gene_mean_depth_calls": f"{call_depth[name]:.1f}" if name in call_depth else "",
                 "subpanel_mean_depth": f"{sub_depth:.1f}", "subpanel_min_depth": f"{s_need:g}",
                 "status": rules["status"], "origin_note": rules["origin_note"],
                 "copy_number_note": rules["copy_number_note"],
@@ -231,6 +242,10 @@ def main(argv=None) -> int:
             if dates:
                 out.write("# allele definition dates as the engine's data give them: "
                           + "; ".join(f"{k} {v}" for k, v in sorted(dates.items()) if k in known) + "\n")
+            if args.depth_source:
+                out.write(f"# gene_mean_depth and subpanel_mean_depth (the gates): {args.depth_source}\n")
+            if args.call_depth_source:
+                out.write(f"# gene_mean_depth_calls (no gate): {args.call_depth_source}\n")
             out.write(f"# every row: {rules['status']}\n")
             out.write(f"# {rules['origin_note']}\n")
             out.write(f"# a missing position is never read as reference; a cell without a value is "

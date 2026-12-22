@@ -2,7 +2,8 @@
 """
 test_pharmacogenomics.py
 
-bin/derive_pgx_entries.py, bin/pgx_prepare_calls.py, bin/pgx_table.py and
+bin/derive_pgx_entries.py, bin/pgx_prepare_calls.py,
+bin/pgx_reference_regions.py, bin/pgx_table.py and
 bin/check_retired_names.py on constructed files (made-up entries, variants
 and classes).
 
@@ -20,8 +21,17 @@ pgx_prepare_calls.py
      with the reason (depth, no block, block not genotyped as reference)
   7. nothing is written for a no call, a position of another gene, or a call
      that is no position of the engine: a missing position is never reference
+ 17. the genotype quality of the records used is written beside each state;
+     a variant record of the gVCF that the call file does not have is a no
+     call with that reason
   8. pairs: phased together (cis or trans, calls between counted), not phased
      together (the text of the table), not at issue, no call
+pgx_reference_regions.py
+ 16. a window around every position of an entry of the panel, widened by the
+     padding of the rules table, merged where they touch, entries named; a
+     position of another gene gives no window; a lead-in window before the
+     first window of a chromosome, none when its length is 0 or it does not
+     fit; a missing value of the rules table is refused
 pgx_table.py
   9. a result as the engine gives it; alternatives joined by OR
  10. not assessed: no call at a defining position (listed), gene depth,
@@ -30,6 +40,8 @@ pgx_table.py
  12. the override shows both classes; gates follow the class of the design
  13. pending allele classes: a row each, and named in the row of the entry
  14. status, origin and copy number text on every row; no empty cell
+ 18. the gene depth on the alignment of the calls is shown beside the depth
+     that gates, when given; the two sources are named in the notes
 check_retired_names.py
  15. a retired name as a whole allele name fails; a longer name, a sub-allele
      and the same name under another entry do not
@@ -48,6 +60,7 @@ DERIVE = REPO / "bin" / "derive_pgx_entries.py"
 PREP = REPO / "bin" / "pgx_prepare_calls.py"
 TABLE = REPO / "bin" / "pgx_table.py"
 RETIRED = REPO / "bin" / "check_retired_names.py"
+REGIONS = REPO / "bin" / "pgx_reference_regions.py"
 CELLS = REPO / "bin" / "check_table_cells.py"
 ENV_BIN = Path(os.environ.get("PYTHON", sys.executable)).parent
 BCFTOOLS = str(ENV_BIN / "bcftools") if (ENV_BIN / "bcftools").exists() else "bcftools"
@@ -224,6 +237,10 @@ with tempfile.TemporaryDirectory() as d:
     check("no call: no record and no block", st["rsA6"]["state"] == "no call" and "no reference block" in st["rsA6"]["reason"])
     check("no call: block not genotyped as reference", st["rsA7"]["state"] == "no call" and
           "not genotyped as reference" in st["rsA7"]["reason"], st["rsA7"])
+    check("genotype quality: of the call record, of the blocks, not given without a record",
+          (st["rsA1"]["genotype_quality"], st["rsA3"]["genotype_quality"], st["rsA6"]["genotype_quality"],
+           st["rsB1"]["genotype_quality"]) == ("30", "50", "not given", "3"),
+          [st[k]["genotype_quality"] for k in ("rsA1", "rsA3", "rsA6", "rsB1")])
     check("position of interest marked", st["rsA4"]["role"] == "position of interest" and st["rsA4"]["state"] == "reference"
           and st["rsA1"]["role"] == "allele-defining")
     body = [l.split("\t") for l in (tmp / "in.vcf").read_text().splitlines() if not l.startswith("#")]
@@ -244,6 +261,24 @@ with tempfile.TemporaryDirectory() as d:
     check("pair with a no call: not assessed", pr[("rsB1", "rsB2")].startswith("not assessed: no call at rsB1"), pr[("rsB1", "rsB2")])
     check("pair not both heterozygous: not at issue", pr[("rsC1", "rsC2")].startswith("phase not at issue"), pr[("rsC1", "rsC2")])
     check("pair with an unknown variant: not assessed", "rsQ9 is not a position of the engine" in pr[("rsC1", "rsQ9")])
+    # a variant record of the gVCF that the call file does not have
+    g3 = g + ["chrT\t400\t.\tG\tA,<NON_REF>\t30\tPASS\t.\tGT:GQ:DP\t0/1:28:40"]
+    g3.sort(key=lambda l: int(l.split("\t")[1]))
+    (tmp / "g3.vcf").write_text("\n".join(vh + g3) + "\n")
+    subprocess.run([BGZIP, "-f", str(tmp / "g3.vcf")], check=True)
+    subprocess.run([BCFTOOLS, "index", "-t", str(tmp / "g3.vcf.gz")], check=True)
+    p = run(PREP, "--positions-vcf", tmp / "positions.vcf", "--phased-vcf", tmp / "ph.vcf.gz", "--gvcf", tmp / "g3.vcf.gz",
+            "--entries-table", tmp / "entries.tsv", "--rules-table", tmp / "rules.tsv", "--pairs-table", tmp / "pairs.tsv",
+            "--sample", "S", "--bcftools", BCFTOOLS, "--out-vcf", tmp / "in3.vcf", "--out-positions", tmp / "pos3.tsv",
+            "--out-pairs", tmp / "pr3.tsv")
+    st3 = {r["id"]: r for r in table(tmp / "pos3.tsv")} if p.returncode == 0 else {}
+    check("no call: the gVCF has a variant record the call file does not have", st3.get("rsA4", {}).get("state") == "no call"
+          and "variant record at chrT:400 (verdict PASS)" in st3["rsA4"]["reason"] and st3["rsA4"]["genotype_quality"] == "28",
+          st3.get("rsA4"))
+    check("that position is not written to the call file",
+          not any(l.startswith("chrT\t400\t") for l in (tmp / "in3.vcf").read_text().splitlines()))
+    check("every other position is as before",
+          all(st3[k]["state"] == st[k]["state"] for k in st if k != "rsA4"))
     # cis
     (tmp / "ph2.vcf").write_text("\n".join(vh + [f"chrT\t{p_}\t.\t{r}\t{a}\t30\t{f}\tF\t{fmt}\t{s.replace('1|0:30:30', '0|1:30:30')}"
                                                for p_, r, a, f, fmt, s in var]) + "\n")
@@ -255,6 +290,44 @@ with tempfile.TemporaryDirectory() as d:
             "--out-pairs", tmp / "pr2.tsv")
     check("pair phased together: cis", p.returncode == 0 and "same chromosome (cis)" in table(tmp / "pr2.tsv")[0]["statement"],
           p.stderr)
+
+    # ---- pgx_reference_regions.py
+    p = run(REGIONS, "--positions-vcf", tmp / "positions.vcf", "--entries-table", tmp / "entries.tsv",
+            "--rules-table", tmp / "rules.tsv", "--out", tmp / "regions.bed")
+    check("regions: no padding value in the rules table is refused", p.returncode != 0 and "reference_window_padding" in p.stderr, p.stderr)
+    (tmp / "rules_nolead.tsv").write_text((tmp / "rules.tsv").read_text() + "reference_window_padding\t10\n")
+    p = run(REGIONS, "--positions-vcf", tmp / "positions.vcf", "--entries-table", tmp / "entries.tsv",
+            "--rules-table", tmp / "rules_nolead.tsv", "--out", tmp / "regions.bed")
+    check("regions: no lead-in value in the rules table is refused", p.returncode != 0 and "reference_lead_in" in p.stderr, p.stderr)
+    (tmp / "rules_pad.tsv").write_text((tmp / "rules.tsv").read_text() + "reference_window_padding\t10\n"
+                                       "reference_lead_in_distance\t50\nreference_lead_in_length\t0\n")
+    p = run(REGIONS, "--positions-vcf", tmp / "positions.vcf", "--entries-table", tmp / "entries.tsv",
+            "--rules-table", tmp / "rules_pad.tsv", "--out", tmp / "regions.bed")
+    got = [tuple(l.split("\t")) for l in (tmp / "regions.bed").read_text().splitlines()] if p.returncode == 0 else []
+    want = [("chrT", "89", "110", "GENEA"), ("chrT", "189", "210", "GENEA"), ("chrT", "289", "313", "GENEA"),
+            ("chrT", "389", "410", "GENEA"), ("chrT", "439", "510", "GENEA,GENEB"), ("chrT", "589", "610", "GENEB"),
+            ("chrT", "789", "830", "GENEC"), ("chrT", "889", "910", "GENEA"), ("chrT", "939", "960", "GENEA")]
+    check("regions: padded windows, merged where they touch, entries named", got == want, got)
+    check("regions: a position of another gene gives no window", not any(int(a) <= 699 < int(b) for _, a, b, _ in got), got)
+    def regions_with(distance, length):
+        (tmp / "rules_lead.tsv").write_text((tmp / "rules.tsv").read_text() + "reference_window_padding\t10\n"
+                                            f"reference_lead_in_distance\t{distance}\nreference_lead_in_length\t{length}\n")
+        q = run(REGIONS, "--positions-vcf", tmp / "positions.vcf", "--entries-table", tmp / "entries.tsv",
+                "--rules-table", tmp / "rules_lead.tsv", "--out", tmp / "regions_lead.bed")
+        return [tuple(l.split("\t")) for l in (tmp / "regions_lead.bed").read_text().splitlines()] if q.returncode == 0 else []
+    check("regions: a lead-in window before the first window of the chromosome",
+          regions_with(50, 20) == [("chrT", "19", "39", "lead-in")] + want, regions_with(50, 20)[:2])
+    check("regions: no lead-in when it does not fit before the first window", regions_with(80, 20) == want)
+    (tmp / "rules_pad0.tsv").write_text((tmp / "rules.tsv").read_text() + "reference_window_padding\t0\n"
+                                        "reference_lead_in_distance\t0\nreference_lead_in_length\t0\n")
+    p = run(REGIONS, "--positions-vcf", tmp / "positions.vcf", "--entries-table", tmp / "entries.tsv",
+            "--rules-table", tmp / "rules_pad0.tsv", "--out", tmp / "regions0.bed")
+    got0 = [l.split("\t")[:3] for l in (tmp / "regions0.bed").read_text().splitlines()] if p.returncode == 0 else []
+    check("regions: without padding a window is the reference allele", ["chrT", "299", "303"] in got0 and ["chrT", "99", "100"] in got0, got0)
+    (tmp / "entries_none.tsv").write_text("# note\n" + cols + "\nGENEQ\t1\tr\tdrug q\tinformational\tI - x\tkv\tev\tSNP\n")
+    p = run(REGIONS, "--positions-vcf", tmp / "positions.vcf", "--entries-table", tmp / "entries_none.tsv",
+            "--rules-table", tmp / "rules_pad.tsv", "--out", tmp / "regions_none.bed")
+    check("regions: no position of any entry is refused", p.returncode != 0 and "no position" in p.stderr, p.stderr)
 
     # ---- pgx_table.py
     ph = ["sample", "entry", "chrom", "pos", "id", "ref", "alt", "role", "state", "reason", "depth", "min_depth",
@@ -345,6 +418,23 @@ with tempfile.TemporaryDirectory() as d:
     notes = [l for l in (tmp / "t.tsv").read_text().splitlines() if l.startswith("#")]
     check("header: engine, data, dates of the panel's entries only, status", "EngineX 9.9" in notes[0] and "data-9" in notes[0]
           and "GENEA 2026-01-02" in notes[1] and "GENEZ" not in notes[1] and STATUS in notes[2], notes[:3])
+    check("no depth of the call alignment given: the cell reads '.'", a["gene_mean_depth_calls"] == ".", a["gene_mean_depth_calls"])
+    (tmp / "gdc.tsv").write_text("chrT\t0\t1000\tGENEA\t500\nchrT\t1000\t2000\tGENEB\t30000\n")
+    (tmp / "sd.tsv").write_text("chrT\t0\t1000\tGENEA,GENEB\t35000\nchrT\t5000\t6000\tGENEF\t35000\n")
+    p = run(TABLE, "--sample", "S", "--entries-table", tmp / "entries.tsv", "--overrides-table", tmp / "ov.tsv",
+            "--rules-table", tmp / "rules.tsv", "--pending-table", tmp / "pend.tsv", "--positions", tmp / "p.tsv",
+            "--pairs", tmp / "pp.tsv", "--gene-depth", tmp / "gd.tsv", "--subpanel-depth", tmp / "sd.tsv",
+            "--call-gene-depth", tmp / "gdc.tsv", "--depth-source", "SOURCE ONE", "--call-depth-source", "SOURCE TWO",
+            "--engine-report", tmp / "report.json", "--engine-version", "EngineX 9.9", "--definitions", tmp / "defs.tsv",
+            "--out", tmp / "tc.tsv")
+    tc = {(r["entry"], r["allele_class"]): r for r in table(tmp / "tc.tsv")} if p.returncode == 0 else {}
+    check("depth on the alignment of the calls beside the depth that gates",
+          p.returncode == 0 and tc[("GENEA", ".")]["gene_mean_depth_calls"] == "0.5" and tc[("GENEA", ".")]["gene_mean_depth"] == "40.0"
+          and tc[("GENEA", ".")]["diplotype"] == a["diplotype"] and tc[("GENEC", ".")]["gene_mean_depth_calls"] == ".", p.stderr[-300:])
+    notes_c = [l for l in (tmp / "tc.tsv").read_text().splitlines() if l.startswith("#")]
+    check("the two depth sources are named in the notes", any("(the gates): SOURCE ONE" in l for l in notes_c)
+          and any("(no gate): SOURCE TWO" in l for l in notes_c), notes_c)
+    check("no empty cell with the extra depth", run(CELLS, "--table", tmp / "tc.tsv").returncode == 0)
     p, t2 = make("t2.tsv", 28000)
     check("sub-panel below the gate of a class: that class not assessed, others keep their result",
           "sub-panel 28.0 below 30" in t2[("GENEB", ".")]["not_assessed_reason"] and t2[("GENEA", ".")]["diplotype"] == "*1/*3"

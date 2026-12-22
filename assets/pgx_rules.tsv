@@ -27,6 +27,16 @@
 # copy_number_note             written on every row until the copy number
 #                              section exists; then the column names the
 #                              copy number change that covers the gene
+# reference_window_padding     the reference-call run of the germline caller
+#                              covers each allele-defining position of the
+#                              panel's entries with this many bases on each
+#                              side (overlapping windows are merged)
+# reference_lead_in_distance   a lead-in window is placed this many bases
+# reference_lead_in_length     before the first window of every chromosome,
+#                              this many bases long: the caller's merged
+#                              gVCF drops the first reference block of a
+#                              chromosome on which it calls no variant, and
+#                              the lead-in is the block it drops
 # no_caller                    result of an entry no caller covers
 # pending                      result of a row of the pending table
 key	value
@@ -46,3 +56,6 @@ origin_note	Germline result produced from a tumour sample. A skewed allele fract
 copy_number_note	not assessed: the copy number section is not built yet
 no_caller	not assessed: no caller for this entry in this phase
 pending	pending validation: no caller in this phase. A positive control is needed before this allele class is reported. Not a negative result.
+reference_window_padding	100
+reference_lead_in_distance	1000
+reference_lead_in_length	100

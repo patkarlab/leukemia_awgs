@@ -16,6 +16,7 @@ include { ENRICHMENT_GATE; ENRICHMENT_RECORD } from '../subworkflows/local/enric
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
 include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
+include { PGX           } from '../subworkflows/local/pharmacogenomics.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
 include { DASHBOARD            } from '../modules/local/dashboard.nf'
@@ -44,6 +45,16 @@ workflow AL_AWGS {
 
     if (!params.skip_t2t_track)  { T2T_TRACK(minknow_bams)  }
     if (!params.skip_hg38_track) { HG38_TRACK(minknow_bams) }
+
+    // Pharmacogenomics table, for the samples of a panel that names
+    // pharmacogenomic entries. Its own switch. Needs both alignments (depth
+    // for run acceptance on T2T, calls on hg38) and the calls of the
+    // germline caller, whose own run it leaves as it is.
+    if (params.pharmacogenomics && !params.skip_t2t_track && !params.skip_hg38_track &&
+            !params.skip_clair3_phased) {
+        PGX(HG38_TRACK.out.hg38_bam_bai, T2T_TRACK.out.t2t_bam_bai,
+            HG38_TRACK.out.clair3_calls, HG38_TRACK.out.clair3_phased)
+    }
 
     // Each sample's enrichment record, published beside its on-target QC.
     // Repeats the depth check on the T2T alignment where MinKNOW's own

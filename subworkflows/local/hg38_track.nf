@@ -197,5 +197,7 @@ workflow HG38_TRACK {
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
     focal_dup            = params.skip_focal_dup     ? Channel.empty() : FOCAL_TANDEM_DUP.out.tsv
     clair3_phased_outdir = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.outdir
+    clair3_calls         = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.merge_output
+    clair3_phased        = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.phased
     al_report            = (params.skip_clair3_phased || params.skip_vep_annotate || params.skip_al_filter) ? Channel.empty() : FILTER_AL_REPORT.out.clinical
 }

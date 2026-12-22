@@ -13,15 +13,20 @@ position one of three states:
   variant     the phased call file has a record there with the caller verdict
               of the rules table and a depth at or above the gate: the record
               is passed on with its genotype and phase set
-  reference   no such record, and the gVCF of the same caller has reference
+  reference   no such record, and the gVCF of the same caller (its
+              reference-call run over the engine's positions) has reference
               blocks over every base of the position's reference allele, each
               genotyped as reference with a depth at or above the gate: a
               reference genotype is written
   no call     anything else (depth below the gate, another verdict of the
-              caller, no record at all): nothing is written, so the engine
-              sees a no call, and the reason is recorded
+              caller, a reference block the caller did not genotype, a variant
+              record in the gVCF that the call file does not have, no record
+              at all): nothing is written, so the engine sees a no call, and
+              the reason is recorded
 
-A missing position is never read as reference.
+A missing position is never read as reference. The genotype quality the
+caller gives is written beside each state (the lowest one of the records
+used); it is a fact for the reader and no gate.
 
 The gate is the value position_min_depth:<class> of the rules table for the
 class of the position's entry (position_min_depth:other when the class has no
@@ -38,7 +43,7 @@ phased together, or that phase is not at issue.
 Outputs
   --out-vcf        call file for the engine (uncompressed VCF)
   --out-positions  one line per position: state, reason, depth, gate,
-                   genotype, phase set
+                   genotype quality, genotype, phase set
   --out-pairs      one line per pair of the pairs table with its statement
 
 No gene, variant or caller is named in this script.
@@ -52,7 +57,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 class PrepError(Exception):
@@ -155,8 +160,15 @@ def state_of(p, variants, blocks, gate, verdict):
         if bad:
             return "no call", "; ".join(bad), depth, s.get("GT", "."), s.get("PS", "."), None
         return "variant", "record of the phased call file", depth, s.get("GT", "."), s.get("PS", "."), here
-    cover = sorted((r for r in blocks if r[0] == p["chrom"] and r[1] <= last and r[2] >= first
-                    and r[3][4] == "<NON_REF>"), key=lambda r: r[1])
+    over = [r for r in blocks if r[0] == p["chrom"] and r[1] <= last and r[2] >= first]
+    other = [r for r in over if r[3][4] != "<NON_REF>"]
+    if other:
+        r = other[0]
+        s = sample_fields(r[3])
+        return "no call", (f"the gVCF has a variant record at {r[0]}:{r[1]} (verdict {r[3][6]}) "
+                           f"that the phased call file does not have"), \
+            s.get("DP", "not given"), s.get("GT", "."), ".", None
+    cover = sorted((r for r in over if r[3][4] == "<NON_REF>"), key=lambda r: r[1])
     at, depths = first, []
     for r in cover:
         if r[1] > at:
@@ -177,6 +189,18 @@ def state_of(p, variants, blocks, gate, verdict):
     if depth < gate:
         return "no call", f"depth {depth:g} below {gate:g}", f"{depth:g}", "0/0", ".", None
     return "reference", "reference block of the gVCF", f"{depth:g}", "0/0", ".", None
+
+
+def quality_of(p, variants, blocks):
+    """Lowest genotype quality of the records over the position: those of the call file, else of the gVCF."""
+    first, last = p["pos"], p["pos"] + len(p["ref"]) - 1
+    for source in (variants, blocks):
+        values = [number(sample_fields(r[3]).get("GQ")) for r in source
+                  if r[0] == p["chrom"] and r[1] <= last and r[2] >= first]
+        if values:
+            known = [v for v in values if v is not None]
+            return f"{min(known):g}" if known else "not given"
+    return "not given"
 
 
 def pair_statement(pair, by_id, variants):
@@ -257,6 +281,7 @@ def main(argv=None) -> int:
             p["gate"] = gate
             (p["state"], p["reason"], p["depth"], p["genotype"], p["phase_set"], recs) = \
                 state_of(p, variants, blocks, gate, verdict)
+            p["genotype_quality"] = quality_of(p, variants, blocks)
             if p["state"] == "variant":
                 for r in recs:
                     key = (r[0], r[1], r[3][3], r[3][4])
@@ -288,7 +313,7 @@ def main(argv=None) -> int:
             for _, _, rec in sorted(out_records, key=lambda x: (x[0], x[1])):
                 out.write("\t".join(rec) + "\n")
         cols = ["sample", "entry", "chrom", "pos", "id", "ref", "alt", "role", "state", "reason", "depth",
-                "min_depth", "genotype", "phase_set"]
+                "min_depth", "genotype_quality", "genotype", "phase_set"]
         with open(args.out_positions, "w", newline="") as fh:
             fh.write(f"# pgx_prepare_calls.py {__version__}; one line per position of the engine's positions file "
                      f"that belongs to an entry of the panel; caller verdict required: {verdict}\n")
