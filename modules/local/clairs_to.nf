@@ -23,6 +23,15 @@ process CLAIRS_TO {
     set -euo pipefail
     mkdir -p clairs_to_out
 
+    # The tool keeps its working files in a folder tmp_<sample> inside its
+    # output folder: tens of GB per sample, of no use once the two call
+    # files are written. They are removed when the step ends, whether the
+    # tool finished or failed; its logs stay.
+    remove_temporary_files() {
+        find clairs_to_out -mindepth 1 -maxdepth 1 -type d -name 'tmp_*' -exec rm -rf {} +
+    }
+    trap remove_temporary_files EXIT
+
     docker run --rm \\
         --user \$(id -u):\$(id -g) \\
         -v /goast:/goast \\
@@ -51,6 +60,9 @@ process CLAIRS_TO {
             echo "[\${kind}] expected VCF missing: \$vcf" >&2
         fi
     done
+
+    remove_temporary_files
+    echo "[disk] output folder after the temporary files were removed: \$(du -sh clairs_to_out | cut -f1)"
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
