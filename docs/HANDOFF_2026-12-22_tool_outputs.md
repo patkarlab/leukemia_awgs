@@ -129,17 +129,64 @@ this phase.
 5. OncoKB calls two intronic indels of the acute myeloid sample "Likely
    Oncogenic" through its genomic-change lookup; shown as OncoKB gives it.
 
+### Decisions of 22 Dec 2026 on part B, as applied
+
+| decision | what changed | commit |
+|---|---|---|
+| a ClinVar oncogenicity (oncogenic, likely oncogenic) or any somatic clinical impact entry keeps a row in the selection whatever its frequency | `assets/small_variant_selection.tsv`, rule kind `always_present` | 48700e7 |
+| OncoVI's value columns read "not scored" on every unscored row | `bin/score_oncovi.py` | 48700e7 |
+| NO_CALLER_PASS and LOW_ALT_READS (fewer than 5) active by default | `assets/small_variant_filters.tsv` | 0c8d0cf |
+| no empty cell in the all-rows table ('.' where there is no value), with a test on the output | `bin/label_small_variants.py`, new `bin/check_table_cells.py`, run by the module on both tables | 0c8d0cf |
+| all-rows table compressed and indexed by position; PASS table plain | `<id>.small_variants.all.tsv.gz` and `.tbi`, about 46 MB per sample instead of 460 MB | 0c8d0cf |
+| per service: transcript and consequence it assumed, and a flag where that differs from VEP | four columns per service, one rule (`compare` in `bin/query_variant_services.py`) | 6114474 |
+| OncoVI clone checked against the pin at the start of the step | `assets/oncovi_pin.tsv`, `bin/check_pinned_clone.py` | d87100e |
+
+Scratch results on the three samples (B-lymphoblastic / acute myeloid / mixed
+phenotype), regression only:
+
+- Selection 211 / 312 / 224 rows (was 199 / 289 / 215). The 12 / 23 / 9 rows
+  added are all common variants that carry a somatic clinical impact entry
+  in ClinVar; their entries read "Tier IV - Benign/Likely benign" (29),
+  "no classification for the single variant" (12) and "Tier III - Unknown"
+  (3). No row was added through an oncogenicity entry.
+- PASS rows 15 / 17 / 28 (were 19 / 83 / 34). Every known variant keeps PASS:
+  NRAS p.Gln61His, PAX5 p.Ile289Phe, FLT3 p.Ala352Pro, KDM6B p.Ser271Gly and
+  SETBP1 p.Glu1403Asp in the acute myeloid sample; FLT3 p.Asp835Glu and the
+  WT1 frameshift p.Thr382ArgfsTer9 (PASS verdict of one caller, 14 reads of
+  59) in the mixed phenotype sample. Most of the rows that leave PASS in the
+  acute myeloid sample are calls in DUX4 with one or two reads.
+- Two rows that OncoVI scores "Likely Oncogenic" leave PASS and stay in the
+  all-rows table with their label: a DDX10 frameshift in the acute myeloid
+  sample (21 reads of 51; reported by DeepSomatic alone, with its germline
+  verdict; NO_CALLER_PASS) and FLT3 p.Asp835Tyr in the mixed phenotype sample
+  (2 reads of 38, DeepSomatic alone; LOW_ALT_READS; OncoKB "Oncogenic").
+- Selected rows flagged as differing from VEP by at least one service:
+  13 / 23 / 16, none a PASS row. By service: VariantValidator 0 / 0 / 0,
+  GeneBe 11 / 18 / 14, MobiDetails 0 / 0 / 0, OncoKB 3 / 5 / 2. Nearly all
+  come from the service reading the variant on another transcript. Four are
+  on the same transcript: OncoKB reads an intronic variant near a splice site
+  as a splice-region variant where VEP does not; three of these are the rows
+  OncoKB calls "Likely Oncogenic" (finding 5 above), which is why. "Not
+  compared" is frequent and expected: MobiDetails holds about a quarter of
+  the selected variants, and OncoKB states a consequence only for genes it
+  curates.
+- OncoVI clone: at the pinned commit, no tracked file changed. The two files
+  that differ are added files, the decompressed copies of two resource files
+  the commit holds compressed. The check passes as "pin plus the 2 recorded
+  added files".
+
 ### Open, for the laboratory
 
-- The two proposed rules (NO_CALLER_PASS; LOW_ALT_READS below 5) are in the
-  filters table, not active.
-- Whether a ClinVar oncogenicity or somatic-impact entry should also keep a
-  common variant in the selection (today only the germline terms do).
-- OncoVI's three value columns are empty on rows that were not scored (the
-  status column carries the reason); the service columns carry the words in
-  every cell. Say if OncoVI's should match.
-- The earlier Clair3-only path (VEP_ANNOTATE_CLAIR3, FILTER_AL_REPORT) still
-  runs beside the new one on aWGS_AL_v2 and still feeds the report. Retiring
-  it on this panel belongs to the reporting phase.
-- The all-rows table is about 460 MB per sample (141 columns).
-- OncoVI's clone differs from its pinned commit in two files (not ours).
+- **The earlier Clair3-only path (VEP_ANNOTATE_CLAIR3, FILTER_AL_REPORT) still
+  runs beside the new one on aWGS_AL_v2 and still feeds the report on this
+  panel. It is retired in the reporting phase.** Until then the report does
+  not show the union tables.
+- "Any somatic clinical impact entry" brings common polymorphisms into the
+  selection (previous section). If only some tiers should do that, the rule
+  is one row of the selection table.
+- The difference flag ignores the version of a transcript (NM_x.4 against
+  NM_x.5 is the same transcript to the rule); both versions are in the
+  columns.
+- The services, DeepSomatic and OncoVI steps have not yet run under Nextflow
+  (previous section "Not yet run for real").
+
