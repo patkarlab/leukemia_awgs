@@ -37,9 +37,10 @@ give another value, the note says that too.
 Which anchors get a window
 --------------------------
 Every anchor of the classes given with --classes (enhancer_target and
-enhancer_hijack), and every anchor named with --also (MECOM, which is of
-class promiscuous_3prime). The command used is written into the header of
-the output, so the list is on record and not in code.
+enhancer_hijack), and every anchor named with --also (an anchor of another
+class that the design gives a window). The command used is written into the
+header of the output, so the list is on record and not in code; give --also
+as that header has it.
 
 Output columns
 --------------
@@ -303,7 +304,7 @@ def main(argv=None) -> int:
     ap.add_argument("--assets", type=Path, default=REPO / "assets")
     ap.add_argument("--classes", default="enhancer_target,enhancer_hijack",
                     help="Anchor classes that get a window, comma separated.")
-    ap.add_argument("--also", default="MECOM",
+    ap.add_argument("--also", default="",
                     help="Anchors of another class that get one, comma separated.")
     ap.add_argument("--check", action="store_true",
                     help="Derive and compare with the file in assets/; write nothing.")

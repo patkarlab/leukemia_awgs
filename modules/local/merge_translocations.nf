@@ -7,6 +7,7 @@ process MERGE_TRANSLOCATIONS {
 
     input:
     tuple val(meta), path(annotated)
+    path dispersed_anchors
 
     output:
     tuple val(meta), path("*.translocations.tsv"), emit: translocations
@@ -20,7 +21,8 @@ process MERGE_TRANSLOCATIONS {
     merge_translocations.py \\
         --input    ${annotated} \\
         --outdir   . \\
-        --max-dist ${params.tra_max_dist}
+        --max-dist ${params.tra_max_dist} \\
+        --dispersed-anchors ${dispersed_anchors}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

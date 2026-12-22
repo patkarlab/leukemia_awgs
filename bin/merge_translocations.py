@@ -67,17 +67,45 @@ def to_int(value, default=None):
         return default
 
 
-def is_dispersed_anchor(gene):
-    """True if the gene is a dispersed-breakpoint translocation anchor: an
-    immunoglobulin locus (IGH/IGK/IGL, incl. @-suffixed or _locus forms) or MYC.
+def load_dispersed_anchors(path):
+    """(exact symbols, symbol prefixes) from the dispersed-anchor table:
+    tab-separated, columns symbol and match (exact or prefix). No table,
+    no dispersed anchor."""
+    exact, prefixes = set(), []
+    if not path:
+        return exact, tuple(prefixes)
+    with open(path) as fh:
+        rows = csv.DictReader((l for l in fh if not l.startswith("#")),
+                              delimiter="\t")
+        for row in rows:
+            symbol = (row.get("symbol") or "").strip().upper()
+            match = (row.get("match") or "").strip().lower()
+            if not symbol:
+                continue
+            if match == "exact":
+                exact.add(symbol)
+            elif match == "prefix":
+                prefixes.append(symbol)
+            else:
+                sys.stderr.write(f"ERROR: {path}: match of {symbol} is "
+                                 f"{match!r}, not exact or prefix\n")
+                sys.exit(1)
+    return exact, tuple(prefixes)
+
+
+def is_dispersed_anchor(gene, dispersed):
+    """True if the gene is a dispersed-breakpoint translocation anchor, as
+    listed in the dispersed-anchor table (a symbol, or a symbol prefix for a
+    locus whose segments are named separately; an @ suffix is ignored).
     These loci carry the same event's breakpoint at scattered positions across a
     wide region, so redundant calls must be collapsed on the *partner* side
     rather than by requiring both breakpoints to coincide. Reference-agnostic;
     keyed on gene symbol so it is independent of coordinates/assembly."""
+    exact, prefixes = dispersed
     g = (gene or "").strip().upper().rstrip("@")
-    if g == "MYC":
+    if g in exact:
         return True
-    return g.startswith("IGH") or g.startswith("IGK") or g.startswith("IGL")
+    return bool(prefixes) and g.startswith(prefixes)
 
 
 def canonical_ends(row):
@@ -345,12 +373,12 @@ def arm_pair_union(clusters, max_spread):
     return out
 
 
-def ig_aware_union(clusters, ig_partner_tol):
+def ig_aware_union(clusters, ig_partner_tol, dispersed):
     """Second pass over positional clusters: collapse partner::anchor translocations
     whose anchor-side breakpoints are scattered across a dispersed anchor (Ig
     locus or MYC).
 
-    The anchor side is identified by is_dispersed_anchor (IGH/IGK/IGL or MYC).
+    The anchor side is identified by is_dispersed_anchor (the dispersed-anchor table).
     Eligible clusters are those with exactly one anchor end. They are grouped by
     (Ig-side chromosome, partner chromosome) and then single-linkage clustered on
     the *partner* breakpoint position: two clusters merge if their partner
@@ -381,7 +409,8 @@ def ig_aware_union(clusters, ig_partner_tol):
     for ci, members in enumerate(cluster_list):
         rep = max(members, key=_rep_key)
         (ca, pa, ga, _), (cb, pb, gb, _) = rep["_ends"]
-        a_ig, b_ig = is_dispersed_anchor(ga), is_dispersed_anchor(gb)
+        a_ig, b_ig = (is_dispersed_anchor(ga, dispersed),
+                      is_dispersed_anchor(gb, dispersed))
         if a_ig == b_ig:                       # both Ig or neither -> leave alone
             continue
         if a_ig:
@@ -404,7 +433,7 @@ def ig_aware_union(clusters, ig_partner_tol):
 
 
 def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
-                 event_max_spread=100000):
+                 event_max_spread=100000, dispersed=(frozenset(), ())):
     stem = os.path.basename(path)
     # default: translocations-only file; --keep-all-sv: full table w/ TRA merged
     suffix = ".sv_tra_merged.tsv" if keep_all_sv else ".translocations.tsv"
@@ -433,7 +462,7 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
 
     tra_rows = [rows[i] for i in tra_idx]
     clusters = cluster_tra(tra_rows, max_dist)
-    clusters = ig_aware_union(clusters, ig_partner_tol)
+    clusters = ig_aware_union(clusters, ig_partner_tol, dispersed)
     clusters = arm_pair_union(clusters, event_max_spread)
 
     # Map each TRA row's original position -> its cluster's representative output,
@@ -491,13 +520,18 @@ def main():
     ap.add_argument("--ig-partner-tol", type=int, default=2000,
                     help="bp tolerance on the partner side when collapsing partner::Ig "
                          "translocations across the Ig locus (default 1000).")
+    ap.add_argument("--dispersed-anchors", default=None,
+                    help="Table of dispersed-breakpoint anchors (columns symbol, "
+                         "match). Without it no anchor is treated as dispersed.")
     ap.add_argument("--keep-all-sv", action="store_true", help="Keep all SV types in output (TRA merged, others passthrough). Default: translocations only.")
     args = ap.parse_args()
+    dispersed = load_dispersed_anchors(args.dispersed_anchors)
     for path in args.input:
         if not os.path.isfile(path):
             sys.stderr.write(f"ERROR: not found: {path}\n"); sys.exit(1)
         outdir = args.outdir or os.path.dirname(os.path.abspath(path))
-        process_file(path, outdir, args.max_dist, args.keep_all_sv, args.ig_partner_tol)
+        process_file(path, outdir, args.max_dist, args.keep_all_sv, args.ig_partner_tol,
+                     dispersed=dispersed)
 
 
 if __name__ == "__main__":

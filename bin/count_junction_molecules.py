@@ -20,8 +20,8 @@ cuteSV and Severus give a number and no read names, so their counts cannot
 be united across callers: two callers that each saw the same two reads look
 like stronger evidence than one caller that saw them, and are not. The
 count here is made once per junction, from the alignments, independent of
-any caller. On the December aWGS_AL_v2 samples 122 of 133 two-read
-junctions had exactly two molecules, however many callers reported them.
+any caller. A two-read junction usually has exactly two molecules,
+however many callers report it.
 
 What supports a junction
 ------------------------

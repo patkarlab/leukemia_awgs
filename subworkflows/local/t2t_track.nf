@@ -196,7 +196,8 @@ workflow T2T_TRACK {
                                        ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                     }
             )
-            MERGE_TRANSLOCATIONS(JUNCTION_EVIDENCE.out.annotated)
+            MERGE_TRANSLOCATIONS(JUNCTION_EVIDENCE.out.annotated,
+                                 file(params.dispersed_anchors, checkIfExists: true))
         }
     }
 

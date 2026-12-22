@@ -4,7 +4,7 @@ call_intragenic_dup.py
 ======================
 
 Detects large intragenic duplications from long-read alignments, for any gene
-named on the command line. The motivating case is KMT2A-PTD.
+named on the command line. The motivating example is KMT2A-PTD.
 
 NOTHING GENE-SPECIFIC IS HARDCODED
 ----------------------------------

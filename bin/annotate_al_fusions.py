@@ -653,8 +653,8 @@ def lesion_hit(record, targets, gene_model):
     """Return (target, covered_fraction) for a deletion covering a target gene.
 
     Matched by interval overlap with the gene body, not by what the breakends
-    were named. That distinction is the point: on one validation sample the
-    CDKN2A/B deletion has both breakends outside either gene body, so a
+    were named. That distinction is the point: a deletion of a small
+    gene can have both breakends outside the gene body, so a
     label-based rule misses it entirely while an overlap rule does not.
 
     A deletion covering two targets (CDKN2A and CDKN2B lie 7.6 kb apart and
@@ -974,12 +974,12 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
 
         # An anchor names a gene, so the breakend should be in that gene,
         # not merely inside the panel interval surrounding it. 22.8 Mb of the
-        # 41.6 Mb panel is flank rather than gene body, and on one sample 326
-        # of 431 gene-named breakends sat more than 20 kb from the gene they
-        # were named after. The consequence was concrete: an ART1 germline CNV
-        # reported as a NUP98 deletion in all three validation samples,
-        # because the NUP98 panel interval begins 50 kb before the gene and
-        # covers ART1 entirely.
+        # 41.6 Mb panel is flank rather than gene body, so most gene-named
+        # breakends can lie tens of kilobases from the gene they are named
+        # after. The consequence is concrete: a germline copy-number variant
+        # of a neighbouring gene is reported as a deletion of the anchor
+        # when the anchor's panel interval begins before the gene and covers
+        # the neighbour entirely.
         #
         # A named interval (IGH_locus, HOXA_cluster, PAR1_CRLF2_P2RY8) has no
         # gene body to measure from, so dist is None and it is exempt: those
@@ -1003,8 +1003,8 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
                 ((r.chrom, r.pos), (r.mate_chrom, r.mate_pos)))
 
         # Single-gene lesion. A deletion covering enough of a target gene is
-        # a finding whatever its breakends were named: the CDKN2A/B deletion
-        # on one validation sample has both ends outside either gene body, so
+        # a finding whatever its breakends were named: a deletion of a small
+        # gene can have both ends outside the gene body, so
         # a label-based test misses it and an overlap test does not.
         #
         # The dictionary wins where both fire. EBF1::PDGFRB is an 8.5 Mb
@@ -1323,8 +1323,8 @@ def main() -> int:
 
     # Count the table that was written, not the one before exclusion. These
     # were computed over `rows` while `keep` is what reaches the file, so the
-    # summary described a table that did not exist: dropping four junctions
-    # left the reportable figure unchanged on all three validation samples.
+    # summary described a table that did not exist: dropping junctions
+    # left the reportable figure unchanged.
     written = [r for r, _ in keep]
     n_report = sum(1 for r in written if r["reportable"] == "yes")
     n_named = sum(1 for r in written if r["known_pair"])

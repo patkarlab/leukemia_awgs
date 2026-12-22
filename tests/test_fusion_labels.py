@@ -12,7 +12,7 @@ test holds no patient data and follows the panel if coordinates move.
 What it pins down
 -----------------
 1. A dictionary pair is named when one breakend is in the flank of a merged
-   interval. The case that prompted the test: a P2RY8 breakend joined to a
+   interval. The situation tested: a P2RY8 breakend joined to a
    point 3.5 kb outside CRLF2, which on aWGS_AL_v2 is labelled
    'CRLF2,P2RY8,CSF2RA'. Before tools/patches/apply_comma_labels.py this got no name.
 2. Reading the comma does not loosen the anchor rule: an anchor gene inside
