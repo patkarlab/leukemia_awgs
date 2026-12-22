@@ -6,6 +6,7 @@
  *   ichorCNA    large CNV from off-target reads
  *   Clair3      phased germline, feeding VEP and the panel filter
  *   FLT3-ITD    dedicated caller; general-purpose callers under-call these
+ *   DeepSomatic and the small-variant union, on panels that ask for them
  *
  * Input:  [meta, minknow_bam]
  */
@@ -17,6 +18,8 @@ include { CLAIR3_PHASED       } from '../../modules/local/clair3_phased.nf'
 include { VEP_ANNOTATE_CLAIR3 } from '../../modules/local/vep_annotate_clair3.nf'
 include { FILTER_AL_REPORT    } from '../../modules/local/filter_al_report.nf'
 include { FOCAL_TANDEM_DUP    } from '../../modules/local/focal_tandem_dup.nf'
+include { DEEPSOMATIC         } from '../../modules/local/deepsomatic.nf'
+include { UNION_SMALL_VARIANTS } from '../../modules/local/union_small_variants.nf'
 include { panelPath           } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 
@@ -66,9 +69,46 @@ workflow HG38_TRACK {
         }
     }
 
+    // Small-variant union, for panels whose block sets
+    // small_variant_union = true: every record of every caller, one row per
+    // variant, each caller's verdict and figures beside it. Nothing is
+    // filtered. A block without the key runs neither DeepSomatic nor the
+    // union. The caller names are rows of params.small_variant_callers.
+    ch_union = Channel.empty()
+    if (!params.skip_small_variant_union && !params.skip_clair3_phased) {
+        ch_calls = CLAIR3_PHASED.out.merge_output
+            .filter { meta, vcf, tbi -> params.panels[meta.panel]?.small_variant_union }
+            .map    { meta, vcf, tbi -> tuple(meta, [["Clair3=${vcf.name}"], [vcf, tbi]]) }
+        if (!params.skip_clairs_to) {
+            ch_calls = ch_calls.mix(
+                CLAIRS_TO.out.snv_vcf.join(CLAIRS_TO.out.indel_vcf, by: 0)
+                    .filter { meta, snv, snv_tbi, indel, indel_tbi -> params.panels[meta.panel]?.small_variant_union }
+                    .map    { meta, snv, snv_tbi, indel, indel_tbi ->
+                        tuple(meta, [["ClairS-TO=${snv.name}", "ClairS-TO=${indel.name}"],
+                                     [snv, snv_tbi, indel, indel_tbi]]) })
+        }
+        if (!params.skip_deepsomatic) {
+            DEEPSOMATIC(with_bed.filter { meta, bam, bai, bed -> params.panels[meta.panel]?.small_variant_union })
+            ch_calls = ch_calls.mix(
+                DEEPSOMATIC.out.vcf.map { meta, vcf, tbi ->
+                    tuple(meta, [["DeepSomatic=${vcf.name}"], [vcf, tbi]]) })
+        }
+        UNION_SMALL_VARIANTS(
+            ch_calls.groupTuple(by: 0, size: [true, !params.skip_clairs_to, !params.skip_deepsomatic].count { it })
+                .map { meta, sets ->
+                    def ordered = sets.sort { a, b -> a[0][0] <=> b[0][0] }
+                    tuple(meta, ordered.collectMany { it[0] }, ordered.collectMany { it[1] })
+                },
+            file(params.small_variant_callers, checkIfExists: true),
+            file(params.hg38_fasta, checkIfExists: true),
+            file(params.hg38_fai,   checkIfExists: true)
+        )
+        ch_union = UNION_SMALL_VARIANTS.out.vcf
+    }
+
     emit:
     hg38_bam_bai         = hg38_bam_bai
-    clairs_to_outdir     = params.skip_clairs_to     ? Channel.empty() : CLAIRS_TO.out.outdir
+    small_variant_union  = ch_union
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
     focal_dup            = params.skip_focal_dup     ? Channel.empty() : FOCAL_TANDEM_DUP.out.tsv
     clair3_phased_outdir = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.outdir

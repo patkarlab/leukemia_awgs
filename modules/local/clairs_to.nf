@@ -6,7 +6,8 @@ process CLAIRS_TO {
     tuple val(meta), path(bam), path(bai), path(panel_bed)
 
     output:
-    tuple val(meta), path("clairs_to_out"),                                                emit: outdir
+    // No directory output: a process that declares a directory beside the
+    // files inside it publishes none of those files on this Nextflow version.
     tuple val(meta), path("clairs_to_out/snv_${meta.id}.vcf.gz"),
                      path("clairs_to_out/snv_${meta.id}.vcf.gz.tbi"),                     emit: snv_vcf
     tuple val(meta), path("clairs_to_out/indel_${meta.id}.vcf.gz"),

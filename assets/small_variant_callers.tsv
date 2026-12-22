@@ -1,0 +1,11 @@
+# Small-variant callers of the union (bin/union_small_variants.py).
+# prefix: start of the caller's columns in the union and in every table after it.
+# af_tag: the FORMAT tag in which the caller writes the allele fraction.
+# not_a_call: verdicts (FILTER values) by which the caller says the candidate is
+#   not a variant. A record with such a verdict makes no row of its own; it is
+#   carried as this caller's verdict where another caller calls the variant
+#   (laboratory, 22 Dec 2026).
+caller	prefix	af_tag	not_a_call
+Clair3	clair3	AF	RefCall
+ClairS-TO	clairs_to	AF	RefCall
+DeepSomatic	deepsomatic	VAF	RefCall,NoCall
