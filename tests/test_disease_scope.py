@@ -7,7 +7,8 @@ given and not from the panel's name.
 
 Why
 ---
-The dictionary, anchor and lesion tables mark each row AML, ALL or BOTH. The
+The dictionary, anchor and lesion tables mark each row AML, ALL or BOTH (an
+anchor row may be marked ANY: kept on a panel of scope ANY only). The
 annotator used to compare that mark with the panel's name, so the unified
 panel, which serves both diseases, could only be run by calling it ALL and
 losing every AML row. The scope is now a property declared in the panel's
@@ -89,9 +90,22 @@ def test_loader_counts(ann):
 
     anc = {s: ann.load_anchors(ASSETS / "al_fusion_anchors.tsv", s)
            for s in ("AML", "ALL", "ANY")}
-    t.check("anchors: ANY is the union of AML and ALL",
-            set(anc["ANY"]) == set(anc["AML"]) | set(anc["ALL"]),
-            f"{len(anc['ANY'])} vs {len(set(anc['AML']) | set(anc['ALL']))}")
+    # A row marked ANY is kept only under scope ANY: it is how an anchor is
+    # kept off the single-disease panels, whose output is not to change.
+    with open(ASSETS / "al_fusion_anchors.tsv") as fh:
+        only_any = {tok for line in fh
+                    if line.split("\t")[2:3] == ["ANY"]
+                    for tok in ann.norm_tokens(line.split("\t")[0])}
+    t.check("anchors: ANY is the union of AML and ALL, and of the rows "
+            "marked ANY",
+            set(anc["ANY"]) == set(anc["AML"]) | set(anc["ALL"]) | only_any,
+            f"{len(anc['ANY'])} vs "
+            f"{len(set(anc['AML']) | set(anc['ALL']) | only_any)}")
+    t.check("anchors: the rows marked ANY are PTK2B alone, and neither "
+            "disease's panel keeps it",
+            only_any == ann.norm_tokens("PTK2B")
+            and not only_any & (set(anc["AML"]) | set(anc["ALL"])),
+            str(sorted(only_any)))
     t.check("anchors: ANY keeps more than either disease alone",
             len(anc["ANY"]) > max(len(anc["AML"]), len(anc["ALL"])))
 

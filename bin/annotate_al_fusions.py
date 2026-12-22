@@ -188,6 +188,9 @@ def in_scope(disease: str, scope: str) -> bool:
     not of its name. A panel built for one disease has scope AML or ALL and
     keeps that disease's rows plus the BOTH rows. A panel that serves both
     has scope ANY and keeps every row.
+
+    A row marked ANY applies only under scope ANY: it is how a row is kept
+    off the single-disease panels, whose output is not to change.
     """
     scope = scope.upper()
     return scope == "ANY" or disease in ("BOTH", scope)

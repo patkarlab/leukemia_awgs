@@ -30,6 +30,7 @@ ROS1	kinase_other	BOTH	any	ROS1 inhibitor.
 RET	kinase_other	BOTH	any	RET inhibitor.
 SYK	kinase_other	AML	any	Rare myeloid kinase fusion.
 RAF1	kinase_other	BOTH	any	MEK inhibitor rationale.
+PTK2B	kinase_other	ANY	any	8p21.2 (T2T band). Disease ANY: the row applies only on a panel of scope ANY (aWGS_AL_v2), so the legacy ALL panel, which holds PTK2B, is left as it was; the entity is B-ALL. Ph-like B-ALL, other kinase; KDM6A, STAG2 and CEMIP2 have their own rows. Sources: doi:10.1056/nejmoa1403088 (Roberts 2014); doi:10.1200/jco.2016.69.0073 (Roberts 2017). Review table C07, class set by the laboratory on 21 Dec 2026; applied on 22 Dec 2026, when support stopped gating: an anchor-only junction of 2 reads is reportable and is not shown at the default view.
 PAX5	promiscuous	ALL	any	PAX5alt; >20 partners plus PAX5 P80R and PAX5 amplification.
 ZNF384	promiscuous_3prime	ALL	any	Many 5' partners.
 NUTM1	promiscuous_3prime	ALL	any	Many 5' partners; infant B-ALL.
