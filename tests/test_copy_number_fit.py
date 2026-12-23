@@ -205,5 +205,38 @@ check("below the limit every share gets the best likelihood below it",
 cf = fit.cell_fraction_from_depth(np.log2(1.22 / 2.0), 100, 0.03, 1, 2, 0.78)
 check("cell fraction of a loss in all tumour cells is the purity", abs(cf[0] - 0.78) < 0.01, str(cf))
 
+# ------------------------------------------------- the single X of a male, not at one level
+import copy_number_karyotype as karyo  # noqa: E402
+
+kb = sim.synthetic_bins()
+k_sample = SimpleNamespace(chrom=kb["chrom"], start=kb["start"], end=kb["end"], arm=kb["arm"],
+                           x_name=rules.s("sex_x_chromosome"), male=True)
+k_x = np.where(kb["chrom"] == k_sample.x_name)[0]
+k_gained = k_x[int(len(k_x) * 0.6):]                      # the last two fifths of X, all on the long arm
+k_classes, k_lesions = karyo.read_classes(sim.CLASSES), karyo.read_lesions(sim.LESIONS)
+k_out = {}
+k_cases = [(2, 1), (3, 1), (3, 2), (4, 2)]              # copies of the genome, copies of most of X
+for k_base, k_level in k_cases:
+    k_states = np.full(len(kb["chrom"]), k_base, dtype=np.int64)
+    k_states[k_x] = k_level
+    k_states[k_gained] = 2 * k_level
+    k_h = {"states_all": k_states, "minor_all": np.where(kb["chrom"] == k_sample.x_name, -1, k_base // 2),
+           "baseline_state": k_base, "flat": False, "id": k_base, "altered_long_segments": 1}
+    k_out[(k_base, k_level)] = karyo.describe(k_sample, k_h, [], SimpleNamespace(cnv=np.arange(7, dtype=float)),
+                                   k_classes, k_lesions, rules)
+k_x_labels = {b: [(a["label"], a["kind"], a["copies_changed"]) for a in o["abnormalities"] if a["chrom"] == k_sample.x_name]
+              for b, o in k_out.items()}
+check("all of the gained part lies on the long arm in this test", set(kb["arm"][k_gained]) == {"q"})
+check("a single X with a gained part: one gain is written, of the copies added to the count of the sex string",
+      all(len(v) == 1 and v[0][1] == "gain" and v[0][2] == b[1] for b, v in k_x_labels.items()),
+      str(k_x_labels))
+check("the same part has the same label under two, three and four copies of the genome",
+      len({v[0][0] for v in k_x_labels.values() if v}) == 1, str(k_x_labels))
+check("no change is written with no copy changed",
+      all(a["copies_changed"] > 0 for o in k_out.values() for a in o["abnormalities"]))
+check("the sex string shows the most common count of X",
+      [k_out[b]["sex_chromosomes"] for b in k_cases] == ["XY", "XY", "XXY", "XXYY"],
+      str([o["sex_chromosomes"] for o in k_out.values()]))
+
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

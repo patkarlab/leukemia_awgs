@@ -159,6 +159,13 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
             add(f"cnLOH({name})", ch, "whole", "whole", "one parent", t_mode, 0, a0, b0)
             continue
         ref_ch = copies if not whole else ref
+        if single_x:
+            # The single X of a male that is not at one level over its length: its arms and
+            # parts are written against the count that the sex string shows for it, the most
+            # common level of X. Read against the count expected of a male at this ploidy,
+            # the same copies were named twice (in the sex string and as a gain of an arm),
+            # and a part could be called a loss with no copy lost.
+            ref = ref_ch = t_mode
         for arm in ("p", "q"):
             ia = idx[arms == arm]
             if len(ia) == 0:
@@ -184,7 +191,7 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
                     ra, rb, rt = int(ia[run_start]), int(ia[j - 1]), int(ta[run_start])
                     rm = modal(minor[ra: rb + 1])
                     span = f"{int(sample.start[ra]) // 1_000_000}-{int(sample.end[rb]) // 1_000_000} Mb"
-                    if rb - ra + 1 >= min_bins and rt != (ref_ch if not single_x else ref):
+                    if rb - ra + 1 >= min_bins and rt != ref_ch:
                         kind = "gain" if rt > ref_ch else "loss"
                         lab = f"{'gain' if kind == 'gain' else 'del'}({name}{arm}:{span})"
                         labels.append(lab)
