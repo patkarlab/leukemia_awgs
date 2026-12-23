@@ -57,6 +57,10 @@ process PANEL_CONSISTENCY {
     """
     set -euo pipefail
 
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   panel_labels.py
     check_panel_consistency.py \\
         --panel ${panel} \\
         --disease-scope ${scope} \\

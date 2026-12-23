@@ -26,6 +26,10 @@ process GENE_CNV {
                        .collect { "--reference-bam ${it}" }.join(' ')
     def gff_arg = gff.name != 'NO_FILE' ? "--gff ${gff}" : ''
     """
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   panel_labels.py
     call_gene_cnv.py \\
         --bam        ${bam} \\
         --panel-bed  ${panel_bed} \\

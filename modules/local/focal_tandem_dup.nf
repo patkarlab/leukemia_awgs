@@ -20,6 +20,10 @@ process FOCAL_TANDEM_DUP {
     // name is written into the pipeline.
     def hotspot_arg = hotspot_bed.name != 'NO_FILE' ? "--hotspot-bed ${hotspot_bed}" : ''
     """
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   panel_labels.py
     call_tandem_dup.py \\
         --bam       ${bam} \\
         --fasta     ${fasta} \\

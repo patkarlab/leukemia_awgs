@@ -18,9 +18,9 @@ bin/ (directly or through another), and requires each of those
   - to be named in the same task script (a comment is enough), and
   - to be executable.
 
-OPEN lists the processes that do not meet this yet. It may only become
-shorter: a process that is not listed must pass, and a listed process that
-passes must be taken off the list.
+OPEN lists the processes that do not meet this. It is empty since the nine
+processes of earlier phases were corrected, and its ceiling is zero: every
+process must pass.
 """
 
 import ast
@@ -32,15 +32,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 BIN = REPO / "bin"
 
-# Processes whose task script does not yet name every script that its command imports.
-# Found on 23 Dec 2026 when the copy number steps were corrected; these belong to earlier
-# phases and are left as they are until their correction is decided (it runs each of them
-# again once on the next resume).
-OPEN = {
-    "ANNOTATE_AL_FUSIONS", "FILTER_AL_REPORT", "FOCAL_INTRAGENIC_DUP", "FOCAL_TANDEM_DUP", "GENE_CNV",
-    "LABEL_SMALL_VARIANTS", "PANEL_CONSISTENCY", "PGX_ENGINE_FACTS", "PHARMACOGENOMICS",
-}
-OPEN_CEILING = 9
+# Processes whose task script does not name every script that its command imports. Nine
+# processes of earlier phases were found on 23 Dec 2026 when the copy number steps were
+# corrected, and were corrected the same day on the laboratory's decision (each ran again
+# once on the next resume). None is left, and none may be added.
+OPEN = set()
+OPEN_CEILING = 0
 
 passed = failed = 0
 

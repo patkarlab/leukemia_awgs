@@ -17,6 +17,10 @@ process FOCAL_INTRAGENIC_DUP {
     // alt-contigs pull away the supplementary alignments this call depends on.
     def exon_arg = exon_bed.name != 'NO_FILE' ? "--exon-bed ${exon_bed}" : ''
     """
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   panel_labels.py
     call_intragenic_dup.py \\
         --bam       ${bam} \\
         --gene      ${target.gene} \\

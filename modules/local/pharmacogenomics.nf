@@ -66,6 +66,10 @@ process PHARMACOGENOMICS {
     def gvcf_file = (gvcf  instanceof List ? gvcf  : [gvcf]).find  { it.name.endsWith('.gvcf.gz') }
     """
     set -euo pipefail
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   sex_table.py
     mkdir -p ${meta.id}.pgx_engine
     found=\$(awk '{print \$NF}' ${engine_version} | head -1)
 

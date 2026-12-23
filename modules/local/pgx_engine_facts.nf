@@ -30,6 +30,10 @@ process PGX_ENGINE_FACTS {
     """
     set -euo pipefail
 
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   pgx_prepare_calls.py sex_table.py
     cat > engine_facts.sh <<'EOS'
 set -eu
 java -jar /pharmcat/pharmcat.jar --version > /work/engine_version.txt

@@ -32,6 +32,10 @@ process ANNOTATE_AL_FUSIONS {
     // placeholder and every anchor follows the gene-body rule.
     def windows_arg = anchor_windows.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--anchor-windows ${anchor_windows}"
     """
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   panel_labels.py
     annotate_al_fusions.py \\
         --vcf          ${merged_vcf} \\
         --panel-bed    ${panel_bed} \\
