@@ -271,6 +271,7 @@ workflow T2T_TRACK {
     qc_summary    = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.summary
     focal_dup     = params.skip_focal_dup   ? Channel.empty() : FOCAL_INTRAGENIC_DUP.out.tsv
     gene_cnv      = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.genes
+    gene_cnv_bins = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.bins   // written with a rules table only
     sniffles_vcf  = params.skip_sv_calling ? Channel.empty() : SNIFFLES.out.vcf
     cutesv_vcf    = params.skip_sv_calling ? Channel.empty() : CUTESV.out.vcf
     severus_outdir= params.skip_sv_calling ? Channel.empty() : SEVERUS.out.outdir

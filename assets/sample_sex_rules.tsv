@@ -27,6 +27,17 @@
 #
 # min_autosomal_reads     below this number of mapped autosomal reads depth
 #                         decides nothing
+# on_target_two_x_min_x_to_autosome
+#                         no rule of the step above: the limit by which the
+#                         table of readings (bin/sample_sex_readings.py)
+#                         reads the depth of the panel's bins on X against
+#                         the panel's autosomal bins, as the gene-level step
+#                         measures it. At or above it the reading shows two
+#                         copies of X. Provisional, no basis recorded: it is
+#                         the figure in the message of the gene-level script.
+#                         Three male samples of this assay read 0.49 to 0.56
+#                         (the highest in the sample with a gain over part of
+#                         X). The reading decides nothing.
 # x_two_copy_regions_<reference>
 #                         regions of the X chromosome whose reads show two
 #                         copies in either sex in an alignment to that
@@ -79,6 +90,7 @@ male_min_y_to_autosome	0.15
 female_max_y_to_autosome	0.08
 female_min_x_to_autosome	0.75
 min_autosomal_reads	1000000
+on_target_two_x_min_x_to_autosome	0.75
 x_two_copy_regions_hg38	chrX:10001-2781479,chrX:155701383-156030895
 y_masked_regions_hg38	chrY:1-2781479,chrY:56887903-57227415
 x_two_copy_regions_t2t	chrX:1-2394410,chrX:153925835-154259566

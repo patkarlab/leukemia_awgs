@@ -18,6 +18,7 @@ include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
 include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
 include { PGX           } from '../subworkflows/local/pharmacogenomics.nf'
 include { SAMPLE_SEX    } from '../modules/local/sample_sex.nf'
+include { SAMPLE_SEX_READINGS } from '../modules/local/sample_sex_readings.nf'
 include { COPY_NUMBER   } from '../subworkflows/local/copy_number.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
@@ -95,6 +96,26 @@ workflow AL_AWGS {
                     PREPARE_INPUT.out.stated_values,
                     PREPARE_INPUT.out.copy_number_choice,
                     HG38_TRACK.out.ichorcna_seg)
+    }
+
+    // The readings of a sample's sex that the steps make, side by side, for
+    // every sample SAMPLE_SEX read: that step's own, the reading of the
+    // counting step and of the allele step of the copy number fit, and the
+    // reading of the gene-level step. A step that did not run for a sample
+    // leaves its reading "not available". The table decides nothing and no
+    // step reads it.
+    if (!params.skip_t2t_track) {
+        copy_number_ran = params.copy_number && !params.skip_hg38_track
+        SAMPLE_SEX_READINGS(
+            SAMPLE_SEX.out.sex
+                .join(copy_number_ran ? COPY_NUMBER.out.bins_record   : Channel.empty(), by: 0, remainder: true)
+                .join(copy_number_ran ? COPY_NUMBER.out.two_read_bins : Channel.empty(), by: 0, remainder: true)
+                .join(T2T_TRACK.out.gene_cnv_bins,                                       by: 0, remainder: true)
+                .filter { row -> row[1] != null }
+                .map { row -> tuple(row[0], row[1], row[2] ?: [], row[3] ?: [], row[4] ?: []) },
+            file(params.sample_sex_rules,  checkIfExists: true),
+            file(params.copy_number_rules, checkIfExists: true)
+        )
     }
 
     // Methylation add-ons. Optional, off by default, research use: neither

@@ -185,6 +185,9 @@ workflow COPY_NUMBER {
 
     emit:
     bins        = COPY_NUMBER_BINS.out.bins
+    bins_record   = COPY_NUMBER_BINS.out.record                  // meta, the record of the counting step
+    two_read_bins = COPY_NUMBER_ALLELES.out.counts               // meta, the two-read bin table of the allele step
+        .map { meta, two_read, _sites -> tuple(meta, two_read) }
     hypotheses  = COPY_NUMBER_FIT.out.index
     results     = COPY_NUMBER_FIT.out.hypotheses
     record      = COPY_NUMBER_FIT.out.record
