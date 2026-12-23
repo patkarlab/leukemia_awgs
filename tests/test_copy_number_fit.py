@@ -238,5 +238,59 @@ check("the sex string shows the most common count of X",
       [k_out[b]["sex_chromosomes"] for b in k_cases] == ["XY", "XY", "XXY", "XXYY"],
       str([o["sex_chromosomes"] for o in k_out.values()]))
 
+# ------------------------------------------------- a part in another state inside a chromosome changed as a whole
+p_sample = SimpleNamespace(chrom=kb["chrom"], start=kb["start"], end=kb["end"], arm=kb["arm"],
+                           x_name=rules.s("sex_x_chromosome"), male=False)
+p_states = np.full(len(kb["chrom"]), 2, dtype=np.int64)
+p_minor = np.ones(len(kb["chrom"]), dtype=np.int64)
+p_min = rules.i("min_segment_bins")
+
+
+def arm_bins(chrom, arm):
+    return np.where((kb["chrom"] == chrom) & (kb["arm"] == arm))[0]
+
+
+c4 = np.where(kb["chrom"] == "chr4")[0]
+p_minor[c4] = 0                                           # chromosome 4: two copies of one parent ...
+lost4 = arm_bins("chr4", "p")[:20]
+p_states[lost4] = 1                                       # ... with the first 20 Mb at one copy
+c9 = np.where(kb["chrom"] == "chr9")[0]
+p_states[c9] = 3                                          # chromosome 9: gained as a whole ...
+more9 = arm_bins("chr9", "q")[10:22]
+p_states[more9] = 4                                       # ... with 12 Mb at one copy more
+p_minor[more9] = 2
+short9 = arm_bins("chr9", "q")[40:40 + p_min - 2]
+p_states[short9] = 2                                      # ... and a run shorter than a listed segment
+c13 = np.where(kb["chrom"] == "chr13")[0]
+p_states[c13] = 1                                         # chromosome 13: lost as a whole, nothing else
+p_minor[c13] = 0
+part2 = arm_bins("chr2", "q")[30:45]
+p_states[part2] = 1                                       # chromosome 2: unchanged, with a part lost
+p_minor[part2] = 0
+check("the parts of the test leave each chromosome in one state over at least the share of the rule",
+      all(float(np.mean(p_states[c] == m)) >= rules.f("whole_chromosome_min_share")
+          for c, m in ((c4, 2), (c9, 3), (c13, 1))))
+p_h = {"states_all": p_states, "minor_all": p_minor, "baseline_state": 2, "flat": False, "id": 1,
+       "altered_long_segments": 5}
+p_out = karyo.describe(p_sample, p_h, [], SimpleNamespace(cnv=np.arange(7, dtype=float)), k_classes, k_lesions, rules)
+by_chrom = {}
+for a in p_out["abnormalities"]:
+    by_chrom.setdefault(a["chrom"], []).append((a["label"].split(":")[0], a["kind"], a["scope"], a["total_copies"],
+                                                a["copies_changed"], a["bins"]))
+check("a chromosome of one parent with a part at one copy: both are written, the part as a loss of one copy",
+      by_chrom.get("chr4") == [("cnLOH(4)", "one parent", "whole", 2, 1, len(c4)),
+                               ("del(4p", "loss", "part of arm", 1, 1, 20)], str(by_chrom.get("chr4")))
+check("a chromosome gained as a whole with a part gained further: the part is written against the copies of the "
+      "chromosome, the short run is not",
+      by_chrom.get("chr9") == [("+9", "gain", "whole", 3, 1, len(c9)), ("gain(9q", "gain", "part of arm", 4, 1, 12)],
+      str(by_chrom.get("chr9")))
+check("a chromosome lost as a whole with no other state: one change", by_chrom.get("chr13") ==
+      [("-13", "loss", "whole", 1, 1, len(c13))], str(by_chrom.get("chr13")))
+check("a part lost in a chromosome that is not changed as a whole is written as before",
+      by_chrom.get("chr2") == [("del(2q", "loss", "part of arm", 1, 1, 15)], str(by_chrom.get("chr2")))
+check("the line holds the parts behind their chromosome",
+      "cnLOH(4),del(4p:" in p_out["line"] and "+9,gain(9q:" in p_out["line"], p_out["line"])
+check("the count of chromosomes is not changed by the parts", p_out["chromosomes"] == 46, str(p_out["chromosomes"]))
+
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

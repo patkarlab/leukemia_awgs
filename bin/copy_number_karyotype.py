@@ -21,7 +21,9 @@ How the line is built (general rules; the numbers are rows of the rules table):
   arm           the same for an arm of a chromosome that is not whole:
                 "del(Nq)" or "gain(Nq)".
   part of arm   a segment of at least min_segment_bins inside an arm:
-                "del(Nq:a-b Mb)" or "gain(Nq:a-b Mb)".
+                "del(Nq:a-b Mb)" or "gain(Nq:a-b Mb)". Inside a chromosome
+                that is changed as a whole, a part in another state is
+                written after it, against the copies of that chromosome.
   one parent    the baseline number of copies, all from one parent, where the
                 allele evidence was assessed: "cnLOH(Nq)".
   short         segments shorter than min_segment_bins are counted, not listed;
@@ -181,6 +183,26 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
         v = values[values >= 0]
         return int(np.bincount(v).argmax()) if len(v) else None
 
+    def parts(ia, name, ch, arm, against, one_parent):
+        """Long runs of one state inside an arm: a gain or loss where the copies differ from
+        `against`; with `one_parent`, also a run at unchanged copies that are all from one parent."""
+        ta = total[ia]
+        run_start = 0
+        for j in range(1, len(ia) + 1):
+            if j == len(ia) or ta[j] != ta[run_start] or ia[j] != ia[j - 1] + 1:
+                ra, rb, rt = int(ia[run_start]), int(ia[j - 1]), int(ta[run_start])
+                rm = modal(minor[ra: rb + 1])
+                span = f"{int(sample.start[ra]) // 1_000_000}-{int(sample.end[rb]) // 1_000_000} Mb"
+                if rb - ra + 1 >= min_bins and rt != against:
+                    kind = "gain" if rt > against else "loss"
+                    lab = f"{'gain' if kind == 'gain' else 'del'}({name}{arm}:{span})"
+                    labels.append(lab)
+                    add(lab, ch, "part of arm", arm, kind, rt, rm, ra, rb, abs(rt - against))
+                elif rb - ra + 1 >= min_bins and one_parent and rt >= 2 and rm == 0:
+                    labels.append(f"cnLOH({name}{arm}:{span})")
+                    add(f"cnLOH({name}{arm}:{span})", ch, "part of arm", arm, "one parent", rt, 0, ra, rb)
+                run_start = j
+
     labels = []
     for ch in sorted(set(sample.chrom), key=chrom_key):
         idx = np.where(sample.chrom == ch)[0]
@@ -202,10 +224,15 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
             labels += [("+" if kind == "gain" else "-") + name] * n
             add(("+" if kind == "gain" else "-") + name, ch, "whole", "whole", kind, t_mode, modal(minor[idx]),
                 a0, b0, n)
+            # what is left of the chromosome in another state: written against its own copies
+            for arm in ("p", "q"):
+                parts(idx[arms == arm], name, ch, arm, t_mode, False)
             continue
         if whole and not single_x and t_mode >= 2 and modal(minor[idx]) == 0:
             labels.append(f"cnLOH({name})")
             add(f"cnLOH({name})", ch, "whole", "whole", "one parent", t_mode, 0, a0, b0)
+            for arm in ("p", "q"):
+                parts(idx[arms == arm], name, ch, arm, t_mode, False)
             continue
         ref_ch = copies if not whole else ref
         if single_x:
@@ -234,21 +261,7 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
                 add(f"cnLOH({name}{arm})", ch, "arm", arm, "one parent", a_mode, 0, aa, ab)
                 continue
             # parts of the arm: long runs of one state other than the reference of the chromosome
-            run_start = 0
-            for j in range(1, len(ia) + 1):
-                if j == len(ia) or ta[j] != ta[run_start] or ia[j] != ia[j - 1] + 1:
-                    ra, rb, rt = int(ia[run_start]), int(ia[j - 1]), int(ta[run_start])
-                    rm = modal(minor[ra: rb + 1])
-                    span = f"{int(sample.start[ra]) // 1_000_000}-{int(sample.end[rb]) // 1_000_000} Mb"
-                    if rb - ra + 1 >= min_bins and rt != ref_ch:
-                        kind = "gain" if rt > ref_ch else "loss"
-                        lab = f"{'gain' if kind == 'gain' else 'del'}({name}{arm}:{span})"
-                        labels.append(lab)
-                        add(lab, ch, "part of arm", arm, kind, rt, rm, ra, rb, abs(rt - ref_ch))
-                    elif rb - ra + 1 >= min_bins and not single_x and rt >= 2 and rm == 0:
-                        labels.append(f"cnLOH({name}{arm}:{span})")
-                        add(f"cnLOH({name}{arm}:{span})", ch, "part of arm", arm, "one parent", rt, 0, ra, rb)
-                    run_start = j
+            parts(ia, name, ch, arm, ref_ch, not single_x)
     if sample.male:
         y_copies = max(1, base // 2)
         count += y_copies
