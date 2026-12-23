@@ -145,7 +145,8 @@ workflow T2T_TRACK {
             .map { meta, sn_vcf, cu_vcf, sv_vcf, sa_vcf ->
                 tuple(meta, sn_vcf, cu_vcf, sv_vcf,
                       sa_vcf ?: file("${projectDir}/assets/NO_FILE", checkIfExists: true),
-                      params.panels[meta.panel]?.collapse_bnd_mates ? true : false)
+                      params.panels[meta.panel]?.collapse_bnd_mates ? true : false,
+                      params.panels[meta.panel]?.junctions_by_orientation ? true : false)
             }
 
         SURVIVOR_MERGE(per_sample_for_merge)

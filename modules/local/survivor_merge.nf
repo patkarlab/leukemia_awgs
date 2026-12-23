@@ -12,7 +12,9 @@ process SURVIVOR_MERGE {
     // a script that reads the panel block itself makes the whole block part
     // of the cache key of the task, and any new key of the panel then
     // reruns the merge and every table after it.
-    tuple val(meta), path(sniffles_vcf_gz), path(cutesv_vcf_gz), path(severus_vcf), path(savana_vcf, stageAs: 'savana_in/*'), val(collapse_mates)
+    // The value after it says, in the same way, whether a breakend within
+    // one chromosome is written by its orientation before the merge.
+    tuple val(meta), path(sniffles_vcf_gz), path(cutesv_vcf_gz), path(severus_vcf), path(savana_vcf, stageAs: 'savana_in/*'), val(collapse_mates), val(by_orientation)
 
     output:
     tuple val(meta), path("${meta.id}.merged.vcf.gz"), path("${meta.id}.merged.vcf.gz.tbi"), emit: merged_vcf
@@ -22,6 +24,9 @@ process SURVIVOR_MERGE {
     // collapse_bnd_mates_v1: only for a panel whose block sets
     // collapse_bnd_mates = true; every other panel merges as before.
     def collapse = collapse_mates ? 'yes' : 'no'
+    // junctions_by_orientation_v1: only for a panel whose block sets
+    // junctions_by_orientation = true.
+    def typed = by_orientation ? 'yes' : 'no'
     def savana = savana_vcf.toString().tokenize('/').last() == 'NO_FILE' ? '' : savana_vcf.toString()
     """
     set -euo pipefail
@@ -49,6 +54,21 @@ process SURVIVOR_MERGE {
         for c in \$callers; do
             collapse_bnd_mates.py \${c}.vcf --output \${c}.collapsed.vcf
             mv \${c}.collapsed.vcf \${c}.vcf
+        done
+    fi
+
+    # SURVIVOR reads a breakend with both ends on one chromosome as an
+    # inversion, whatever its orientation. A caller that writes a deletion
+    # as a pair of breakends then cannot join the deletion records of the
+    # other callers: the junction is listed a second time, as an inversion.
+    # Such a breakend is written as a deletion or a duplication, by its
+    # orientation, in the copy that enters the merge
+    # (bin/type_breakends_by_orientation.py). The published caller VCFs are
+    # not changed.
+    if [[ "${typed}" == yes ]]; then
+        for c in \$callers; do
+            type_breakends_by_orientation.py \${c}.vcf --output \${c}.typed.vcf
+            mv \${c}.typed.vcf \${c}.vcf
         done
     fi
 
