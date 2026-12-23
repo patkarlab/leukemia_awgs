@@ -37,10 +37,19 @@
  *                it is empty, the steps that need the sex read it from
  *                depth and say so. It is no part of meta: it reaches only
  *                the step that reads it (the pharmacogenomics table, for
- *                the entries on the X chromosome).
+ *                the entries on the X chromosome) and the copy number
+ *                steps.
+ *   blast_percent
+ *                Optional. The stated blast percentage, a number from 0 to
+ *                100. Written beside the copy number result; passed to no
+ *                rule, and it sets or rejects no fit.
+ *   dna_index    Optional. The flow DNA index (1.00 for a normal DNA
+ *                content). Written beside the copy number result with the
+ *                readings it is consistent with; passed to no rule.
  *
  * Emits also [meta, minknow_report], with the NO_FILE placeholder where the
- * sheet gives none, and [meta, sex] with '' where the sheet gives none.
+ * sheet gives none, [meta, sex] with '' where the sheet gives none, and
+ * [meta, [blast_percent, dna_index]] with '' for a value not given.
  */
 
 include { panelName; verifyPanelFiles; md5Hex } from './utils.nf'
@@ -147,17 +156,33 @@ workflow PREPARE_INPUT {
                 error "Sample '${row.sample_id}': sex is '${row.sex}'. Give male or female (M or F), or leave " +
                       "the cell empty to have the sex read from depth."
             }
+            // Stated values: written beside the copy number result, passed
+            // to no rule. A value that is not a number stops the run here.
+            def stated = [blast_percent: (row.blast_percent ?: '').trim(),
+                          dna_index    : (row.dna_index ?: '').trim()]
+            if (stated.blast_percent && !(stated.blast_percent ==~ /\d+(\.\d+)?/ &&
+                                          (stated.blast_percent as BigDecimal) <= 100)) {
+                error "Sample '${row.sample_id}': blast_percent is '${row.blast_percent}'. Give a number from 0 " +
+                      "to 100, or leave the cell empty."
+            }
+            if (stated.dna_index && !(stated.dna_index ==~ /\d+(\.\d+)?/ &&
+                                      (stated.dna_index as BigDecimal) > 0)) {
+                error "Sample '${row.sample_id}': dna_index is '${row.dna_index}'. Give a number above 0 " +
+                      "(1.00 for a normal DNA content), or leave the cell empty."
+            }
             def report = (row.minknow_report ?: '').trim()
             // checkIfExists so a bad path fails legibly at launch rather than
             // deep inside MERGE_MINKNOW.
             tuple(meta,
                   file(row.minknow_bam.trim(), checkIfExists: true),
                   report ? file(report, checkIfExists: true) : file("${projectDir}/assets/NO_FILE"),
-                  sex)
+                  sex,
+                  stated)
         }
 
     emit:
-    minknow_bams    = rows.map { meta, input, _report, _sex -> tuple(meta, input) }
-    minknow_reports = rows.map { meta, _input, report, _sex -> tuple(meta, report) }
-    sample_sex      = rows.map { meta, _input, _report, sex -> tuple(meta, sex) }
+    minknow_bams    = rows.map { meta, input, _report, _sex, _stated -> tuple(meta, input) }
+    minknow_reports = rows.map { meta, _input, report, _sex, _stated -> tuple(meta, report) }
+    sample_sex      = rows.map { meta, _input, _report, sex, _stated -> tuple(meta, sex) }
+    stated_values   = rows.map { meta, _input, _report, _sex, stated -> tuple(meta, stated) }
 }

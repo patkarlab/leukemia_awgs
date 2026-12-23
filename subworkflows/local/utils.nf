@@ -59,7 +59,7 @@ def md5Prefix(path) {
 def verifyPanelFiles() {
     def notFiles = ['disease_scope', 'md5', 'enrichment_beds', 'enrichment_check',
                     'collapse_bnd_mates', 'nanomonsv', 'savana',
-                    'small_variant_union']
+                    'small_variant_union', 'copy_number_fit']
     def problems = []
     def nFiles = 0
     def nSums = 0

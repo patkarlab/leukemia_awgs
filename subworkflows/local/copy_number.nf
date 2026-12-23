@@ -1,0 +1,106 @@
+// Copy number of the whole genome: ploidy, purity and allele state, for the
+// samples of a panel whose block sets copy_number_fit, while
+// params.copy_number is true (its own switch).
+//
+//   COPY_NUMBER_BINS              per sample: reads per 1 Mb bin, corrected
+//   COPY_NUMBER_ALLELES           per sample: two-read counts off target,
+//                                 read counts at population sites on target
+//   COPY_NUMBER_CANDIDATE_BINS    per panel, across the samples of the run:
+//                                 bins equally low in every sample (listed
+//                                 for review, they stay in the fit)
+//   COPY_NUMBER_EXCLUDED_WINDOWS  per panel, across the samples of the run:
+//                                 panel windows with too few heterozygous
+//                                 sites in every sample (left out of the
+//                                 allele readings)
+//   COPY_NUMBER_FIT               per sample: the hypotheses, each a complete
+//                                 result, and the default with what decided
+//
+// The fit of a sample waits for the two lists of its panel, so it starts
+// when every sample of the panel has been counted.
+//
+// The sex of the sample sheet and the stated values (blast percentage, flow
+// DNA index) travel as values of their own, keyed by sample id: they are no
+// part of the sample's meta, so no other step depends on them. The stated
+// values are written beside the result and are passed to no rule.
+//
+// R ichorCNA (ICHORCNA in the hg38 track) keeps running unchanged beside
+// these steps.
+
+include { COPY_NUMBER_BINS             } from '../../modules/local/copy_number_bins.nf'
+include { COPY_NUMBER_CANDIDATE_BINS   } from '../../modules/local/copy_number_bins.nf'
+include { COPY_NUMBER_ALLELES          } from '../../modules/local/copy_number_alleles.nf'
+include { COPY_NUMBER_EXCLUDED_WINDOWS } from '../../modules/local/copy_number_alleles.nf'
+include { COPY_NUMBER_FIT              } from '../../modules/local/copy_number_fit.nf'
+include { panelPath                    } from './utils.nf'
+
+workflow COPY_NUMBER {
+
+    take:
+    hg38_bam_bai    // meta, bam, bai
+    sheet_sex       // meta, sex as the sample sheet gives it: male, female or ''
+    stated_values   // meta, [blast_percent: '..', dna_index: '..'] as the sample sheet gives them
+
+    main:
+    rules       = file(params.copy_number_rules,           checkIfExists: true)
+    exclude     = file(params.copy_number_exclude,         checkIfExists: true)
+    refs_table  = file(params.copy_number_reference_files, checkIfExists: true)
+    classes     = file(params.karyotype_classes,           checkIfExists: true)
+    lesions     = file(params.karyotype_lesions,           checkIfExists: true)
+    port_source = file(params.copy_number_port_source,     checkIfExists: true)
+
+    // sample id -> value of the sample sheet, each as one map
+    sex_of = sheet_sex
+        .map { meta, sex -> [meta.id, sex] }
+        .toList()
+        .map { pairs -> pairs.collectEntries { pair -> [(pair[0]): pair[1]] } }
+    stated_of = stated_values
+        .map { meta, values -> [meta.id, values] }
+        .toList()
+        .map { pairs -> pairs.collectEntries { pair -> [(pair[0]): pair[1]] } }
+
+    samples = hg38_bam_bai
+        .filter { meta, _bam, _bai -> params.panels[meta.panel]?.copy_number_fit }
+        .map { meta, bam, bai -> tuple(meta, bam, bai, file(panelPath(meta, 'hg38'), checkIfExists: true)) }
+
+    COPY_NUMBER_BINS(
+        samples
+            .combine(sex_of)
+            .map { meta, bam, bai, bed, sexes -> tuple(meta, bam, bai, bed, sexes[meta.id] ?: '') },
+        rules, exclude, refs_table
+    )
+    COPY_NUMBER_ALLELES(samples, rules, exclude, refs_table)
+
+    COPY_NUMBER_CANDIDATE_BINS(
+        COPY_NUMBER_BINS.out.bins
+            .map { meta, table -> tuple(meta.panel, table) }
+            .groupTuple(by: 0),
+        rules, exclude
+    )
+    COPY_NUMBER_EXCLUDED_WINDOWS(
+        COPY_NUMBER_ALLELES.out.windows
+            .map { meta, table -> tuple(meta.panel, table) }
+            .groupTuple(by: 0),
+        rules
+    )
+
+    COPY_NUMBER_FIT(
+        COPY_NUMBER_BINS.out.bins
+            .join(COPY_NUMBER_ALLELES.out.counts, by: 0)
+            .map { meta, bins, two_read, sites -> tuple(meta.panel, meta, bins, two_read, sites) }
+            .combine(COPY_NUMBER_CANDIDATE_BINS.out.table, by: 0)
+            .combine(COPY_NUMBER_EXCLUDED_WINDOWS.out.table, by: 0)
+            .combine(stated_of)
+            .map { _panel, meta, bins, two_read, sites, candidates, windows, values ->
+                def stated = values[meta.id] ?: [:]
+                tuple(meta, bins, two_read, sites, candidates, windows,
+                      stated.blast_percent ?: '', stated.dna_index ?: '')
+            },
+        rules, classes, lesions, port_source, refs_table
+    )
+
+    emit:
+    bins        = COPY_NUMBER_BINS.out.bins
+    hypotheses  = COPY_NUMBER_FIT.out.index
+    results     = COPY_NUMBER_FIT.out.hypotheses
+    record      = COPY_NUMBER_FIT.out.record
+}

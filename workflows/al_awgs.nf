@@ -17,6 +17,7 @@ include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
 include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
 include { PGX           } from '../subworkflows/local/pharmacogenomics.nf'
+include { COPY_NUMBER   } from '../subworkflows/local/copy_number.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
@@ -56,6 +57,17 @@ workflow AL_AWGS {
         PGX(HG38_TRACK.out.hg38_bam_bai, T2T_TRACK.out.t2t_bam_bai,
             HG38_TRACK.out.clair3_calls, HG38_TRACK.out.clair3_phased,
             PREPARE_INPUT.out.sample_sex)
+    }
+
+    // Copy number of the whole genome (ploidy, purity, allele state), for
+    // the samples of a panel whose block sets copy_number_fit. Its own
+    // switch. Reads the hg38 alignment; R ichorCNA keeps running beside it.
+    // The stated blast percentage and DNA index of the sample sheet are
+    // written beside the result and are passed to no rule.
+    if (params.copy_number && !params.skip_hg38_track) {
+        COPY_NUMBER(HG38_TRACK.out.hg38_bam_bai,
+                    PREPARE_INPUT.out.sample_sex,
+                    PREPARE_INPUT.out.stated_values)
     }
 
     // Methylation add-ons. Optional, off by default, research use: neither

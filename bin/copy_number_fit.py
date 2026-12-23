@@ -45,6 +45,22 @@ assets/copy_number_port_source.tsv) with a different way of choosing:
 The stated blast percentage and the flow DNA index are written beside the
 result and are passed to no rule.
 
+Known limits
+  - a copy-neutral change of part of an arm is not found: minor copies are read
+    per stretch of one depth state within an arm;
+  - the interval of the purity is statistical only and too narrow: readings that
+    the evidence cannot separate differ by more than it;
+  - a state of a whole chromosome pays no cost beyond that of its run of bins;
+  - the two-read method uses one balanced level per sample; unchanged arms can
+    lie further from it than their sampling error, and are then flagged;
+  - the on-target reading of an arm can rest on few bins with heterozygous sites;
+  - just above the share below which shares are not read, the share reads low;
+  - depth alone cannot tell one copy changed in a share of the cells from two
+    copies changed in half that share, nor a gained genome from its mirror on a
+    base of one copy: such readings are listed as not distinguishable and the
+    convention decides;
+  - a cell fraction from alleles and a detection limit per arm are not written.
+
 Outputs (one set per hypothesis k, and an index):
   <sample>.cn_hypotheses.tsv         the index
   <sample>.cn_h<k>.segments.tsv      <sample>.cn_h<k>.arms.tsv

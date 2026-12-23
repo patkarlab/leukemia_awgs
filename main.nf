@@ -29,7 +29,10 @@ def printHelp() {
     REQUIRED
         --sample_sheet   CSV: sample_id,minknow_bam,panel,timepoint,notes,
                          enrichment_bed_md5,enrichment_bed,minknow_report,sex
+                         and, optional, blast_percent,dna_index
                          (see assets/sample_sheet_template.csv).
+                         blast_percent and dna_index are written beside the
+                         copy number result and are passed to no rule.
                          sex is optional (male or female); where it is
                          empty, sex is read from depth and the tables say so.
                          enrichment_bed_md5 is required for every AL_v2
