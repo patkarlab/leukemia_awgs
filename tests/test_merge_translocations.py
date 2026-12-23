@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""
+test_merge_translocations.py
+
+bin/merge_translocations.py on constructed rows.
+
+  1. Without --complete-rows the table is the one the step always wrote:
+     the columns the merge names are filled, every other column of the
+     input is in the header and empty.
+  2. With --complete-rows a merged row is the representative's own row,
+     turned so that end A is the lower chromosome: every per-end cell moves
+     with its end, the strand code is read from the other end and its words
+     follow.
+  3. The cells of the cluster: callers, caller vector, highest support,
+     the representative's own support beside it, filter, spans.
+  4. Name, anchor, evidence and pages come from one member each: the
+     representative, or the best member that has them.
+  5. --event-max-spread reaches the pass that uses it.
+  6. The module hands the spread on from the configuration and asks for
+     complete rows only where the panel block says so.
+
+No patient data: every gene, coordinate and count is made up.
+"""
+
+import csv
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "bin" / "merge_translocations.py"
+sys.path.insert(0, str(REPO / "bin"))
+from annotate_al_fusions import ORIENTATION_WORDS  # noqa: E402
+
+passed = failed = 0
+
+
+def check(name, condition, detail=""):
+    global passed, failed
+    if condition:
+        passed += 1
+        print(f"  ok    {name}")
+    else:
+        failed += 1
+        print(f"  FAIL  {name}\n        {detail}")
+
+
+COLUMNS = ["sample", "panel", "sv_id", "sv_type", "strands", "orientation", "filter",
+           "chrom_a", "pos_a", "start_a", "end_a", "gene_a",
+           "chrom_b", "pos_b", "start_b", "end_b", "gene_b",
+           "gene_a_source", "gene_b_source", "gene_a_dist", "gene_b_dist",
+           "band_a", "band_b", "known_pair", "match_flag", "entity", "tier",
+           "known_freq", "match_quality", "anchor", "anchor_class", "anchor_rule",
+           "anchor_dist", "reportable", "dict_notes", "callers", "n_callers",
+           "supp_vec", "support_reads", "support_sniffles", "support_cutesv",
+           "support_severus", "filter_sniffles", "filter_cutesv", "filter_severus",
+           "filter_worst", "junction_callers", "support_molecules", "evidence",
+           "default_view", "igv_page_a", "igv_page_b"]
+
+
+def row(sv_id, a, b, strands="+-", **more):
+    """a and b are (chrom, pos, gene, source, dist, band)."""
+    r = {c: "" for c in COLUMNS}
+    r.update(sample="S1", panel="P", sv_id=sv_id, sv_type="TRA", strands=strands,
+             orientation=ORIENTATION_WORDS[strands], filter="PASS",
+             chrom_a=a[0], pos_a=str(a[1]), start_a=str(a[1] - 1), end_a=str(a[1] + 1),
+             gene_a=a[2], gene_a_source=a[3], gene_a_dist=a[4], band_a=a[5],
+             chrom_b=b[0], pos_b=str(b[1]), start_b=str(b[1] - 2), end_b=str(b[1] + 2),
+             gene_b=b[2], gene_b_source=b[3], gene_b_dist=b[4], band_b=b[5],
+             reportable="no", callers="Sniffles", n_callers="1", supp_vec="100",
+             support_reads="2", support_sniffles="2", filter_sniffles="PASS",
+             filter_worst="PASS", junction_callers="Sniffles", default_view="no")
+    r.update(more)
+    return r
+
+
+DISPERSED = "symbol\tmatch\tnotes\nLOCUSX\tprefix\tconstructed\n"
+
+
+def run(rows, *options, columns=COLUMNS):
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "S1.leukemia_annotated.tsv"
+        with open(src, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=columns, delimiter="\t",
+                               extrasaction="ignore", lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+        anchors = Path(tmp) / "dispersed.tsv"
+        anchors.write_text(DISPERSED)
+        res = subprocess.run([sys.executable, str(SCRIPT), "--input", str(src),
+                              "--outdir", tmp, "--max-dist", "5000",
+                              "--dispersed-anchors", str(anchors), *options],
+                             capture_output=True, text=True)
+        if res.returncode != 0:
+            raise SystemExit(f"merge_translocations failed: {res.stderr}")
+        name = "S1.sv_tra_merged.tsv" if "--keep-all-sv" in options else "S1.translocations.tsv"
+        with open(Path(tmp) / name, newline="") as fh:
+            reader = csv.DictReader(fh, delimiter="\t")
+            return list(reader), list(reader.fieldnames)
+
+
+# ---- one cluster of three junctions --------------------------------------
+# j1 is the representative: both ends named, most callers. Its own end A is
+# chr14, so the merged row is turned. j2 has more reads, one caller more of
+# its own, and a wider span. j3 is the mate seen from the other end.
+END_HIGH = ("chr14", 50_000_100, "GENEB", "panel", "0", "14q32.2")
+END_LOW = ("chr4", 1_000_100, "GENEA", "panel", "120", "4p16.3")
+j1 = row("j1", END_HIGH, END_LOW, strands="+-",
+         callers="Sniffles,CuteSV", n_callers="2", supp_vec="110",
+         support_reads="5", support_sniffles="5", support_cutesv="4",
+         filter_cutesv="q5", filter_worst="q5", junction_callers="Sniffles,CuteSV",
+         igv_page_a="j1.A.html", igv_page_b="j1.B.html")
+j2 = row("j2", ("chr4", 1_000_400, "4p16.3", "cytoband", "", "4p16.3"),
+         ("chr14", 50_000_900, "GENEB", "panel", "0", "14q32.2"), strands="-+",
+         callers="Severus", n_callers="1", supp_vec="001", support_reads="9",
+         support_sniffles="", support_severus="9", filter_sniffles="",
+         filter_severus="PASS", junction_callers="Severus", filter="q5")
+j3 = row("j3", ("chr4", 1_000_090, "GENEA", "panel", "130", "4p16.3"),
+         ("chr14", 50_000_110, "GENEB", "panel", "0", "14q32.2"), strands="-+",
+         support_reads="3", support_sniffles="3")
+# A deletion in the same table: not a translocation, not in the output.
+other = row("d1", ("chr2", 5_000, "GENEC", "panel", "0", "2p25.3"),
+            ("chr2", 9_000, "GENEC", "panel", "0", "2p25.3"), sv_type="DEL")
+rows = [j1, j2, j3, other]
+
+print("1. without the option: the table the step always wrote")
+legacy, legacy_cols = run(rows)
+check("one row for the cluster", len(legacy) == 1, str(len(legacy)))
+m = legacy[0]
+check("the header keeps every input column and adds two",
+      legacy_cols == COLUMNS + ["n_merged", "merged_sv_ids"], str(legacy_cols))
+check("end A is the lower chromosome", (m["chrom_a"], m["pos_a"]) == ("chr4", "1000100"))
+check("callers are the union", m["callers"] == "Sniffles,CuteSV,Severus" and m["n_callers"] == "3")
+check("support is the highest of the members", m["support_reads"] == "9")
+check("columns the merge does not name are empty",
+      all(m[c] == "" for c in ("panel", "strands", "orientation", "band_a", "band_b",
+                               "gene_a_dist", "reportable", "filter_cutesv",
+                               "junction_callers", "default_view", "igv_page_a")),
+      str({c: m[c] for c in ("panel", "strands", "band_a", "reportable")}))
+check("no column for the representative's own support",
+      "support_representative" not in legacy_cols)
+
+print("2. complete rows: the representative's row, turned")
+full, full_cols = run(rows, "--complete-rows")
+check("one row for the cluster", len(full) == 1, str(len(full)))
+m = full[0]
+check("the header adds the representative's own support",
+      full_cols == COLUMNS + ["n_merged", "merged_sv_ids", "support_representative"],
+      str(full_cols[-4:]))
+check("it is the representative's row", m["sv_id"] == "j1" and m["panel"] == "P")
+check("end A is the lower chromosome", (m["chrom_a"], m["pos_a"]) == ("chr4", "1000100"))
+check("end B is the higher chromosome", (m["chrom_b"], m["pos_b"]) == ("chr14", "50000100"))
+check("the bands moved with their ends",
+      (m["band_a"], m["band_b"]) == ("4p16.3", "14q32.2"), f"{m['band_a']} {m['band_b']}")
+check("the pages moved with their ends",
+      (m["igv_page_a"], m["igv_page_b"]) == ("j1.B.html", "j1.A.html"))
+check("the strand code is read from the other end", m["strands"] == "-+", m["strands"])
+check("its words follow the code", m["orientation"] == ORIENTATION_WORDS["-+"], m["orientation"])
+check("the per-junction filters are the representative's",
+      (m["filter_cutesv"], m["filter_worst"], m["filter_severus"]) == ("q5", "q5", ""))
+
+print("3. the cells of the cluster")
+check("callers are the union", m["callers"] == "Sniffles,CuteSV,Severus" and m["n_callers"] == "3")
+check("the caller vector is the union", m["supp_vec"] == "111", m["supp_vec"])
+check("support is the highest of the members", m["support_reads"] == "9")
+check("each caller's support is its highest",
+      (m["support_sniffles"], m["support_cutesv"], m["support_severus"]) == ("5", "4", "9"))
+check("the representative's own support stands beside it", m["support_representative"] == "5")
+check("PASS if any member is PASS", m["filter"] == "PASS")
+check("spans cover every member at each end",
+      (m["start_a"], m["end_a"], m["start_b"], m["end_b"])
+      == ("1000089", "1000401", "50000099", "50000902"),
+      str((m["start_a"], m["end_a"], m["start_b"], m["end_b"])))
+check("members are counted and listed",
+      m["n_merged"] == "3" and m["merged_sv_ids"] == "j1,j2,j3")
+check("the label of an end comes with its own source and distance",
+      (m["gene_a"], m["gene_a_source"], m["gene_a_dist"]) == ("GENEA", "panel", "120")
+      and (m["gene_b"], m["gene_b_source"], m["gene_b_dist"]) == ("GENEB", "panel", "0"),
+      str((m["gene_a"], m["gene_a_source"], m["gene_a_dist"])))
+
+print("4. name, anchor, evidence and pages come from one member each")
+# k1 is the representative (two named ends) and has no name of its own.
+# k2 has one named end, the name, the anchor, the default view and pages,
+# and is written from the other end.
+k1 = row("k1", ("chr5", 2_000_000, "GENED", "panel", "0", "5q31.1"),
+         ("chr9", 7_000_000, "GENEE", "panel", "0", "9p24.1"), strands="++",
+         callers="Sniffles,CuteSV", n_callers="2", supp_vec="110", support_reads="4",
+         support_cutesv="4")
+k2 = row("k2", ("chr9", 7_000_300, "GENEE", "panel", "40", "9p24.1"),
+         ("chr5", 2_000_600, "5q31.1", "cytoband", "", "5q31.1"), strands="++",
+         known_pair="t(5;9)(q31;p24)", entity="constructed entity", tier="emerging",
+         match_quality="full", dict_notes="constructed note",
+         anchor="GENEE", anchor_class="constructed_class", anchor_rule="gene body",
+         anchor_dist="40", reportable="yes", default_view="yes",
+         evidence="3 molecules; 1 caller", support_molecules="3",
+         igv_page_a="k2.A.html", igv_page_b="k2.B.html")
+named, _ = run([k1, k2], "--complete-rows")
+check("one row", len(named) == 1, str(len(named)))
+n = named[0]
+check("the representative is the member with two named ends", n["sv_id"] == "k1")
+check("the name is the named member's, whole",
+      (n["known_pair"], n["entity"], n["tier"], n["match_quality"], n["dict_notes"])
+      == ("t(5;9)(q31;p24)", "constructed entity", "emerging", "full", "constructed note"))
+check("the anchor is the anchored member's, whole",
+      (n["anchor"], n["anchor_class"], n["anchor_rule"], n["anchor_dist"])
+      == ("GENEE", "constructed_class", "gene body", "40"))
+check("reportable if any member is", n["reportable"] == "yes")
+check("in the default view if any member is, with that member's evidence",
+      (n["default_view"], n["evidence"], n["support_molecules"], n["junction_callers"])
+      == ("yes", "3 molecules; 1 caller", "3", "Sniffles"))
+check("pages of the member that has them, each with its end",
+      (n["igv_page_a"], n["igv_page_b"]) == ("k2.B.html", "k2.A.html"),
+      f"{n['igv_page_a']} {n['igv_page_b']}")
+check("a code that reads the same from both ends is unchanged",
+      n["strands"] == "++" and n["orientation"] == ORIENTATION_WORDS["++"])
+# With a name of its own the representative keeps it.
+k1_named = dict(k1, known_pair="t(5;9) own", entity="own entity", tier="defining")
+own, _ = run([k1_named, k2], "--complete-rows")
+check("a representative with a name keeps its own",
+      (own[0]["known_pair"], own[0]["entity"], own[0]["tier"])
+      == ("t(5;9) own", "own entity", "defining"))
+check("and still takes the anchor it lacks", own[0]["anchor"] == "GENEE")
+
+print("5. the spread of one event reaches the pass that uses it")
+# Two junctions between the same two arms, 50 kb apart at end B: one event
+# at 100 kb, two at 10 kb.
+e1 = row("e1", ("chr3", 10_000_000, "GENEF", "panel", "0", "3q26.2"),
+         ("chr8", 20_000_000, "8q24.21", "cytoband", "", "8q24.21"))
+e2 = row("e2", ("chr3", 10_000_050, "GENEF", "panel", "0", "3q26.2"),
+         ("chr8", 20_050_000, "8q24.21", "cytoband", "", "8q24.21"))
+for options in ((), ("--complete-rows",)):
+    label = "complete rows" if options else "without the option"
+    check(f"built-in bound, {label}: one event", len(run([e1, e2], *options)[0]) == 1)
+    check(f"100,000 from the command line, {label}: one event",
+          len(run([e1, e2], "--event-max-spread", "100000", *options)[0]) == 1)
+    check(f"10,000 from the command line, {label}: two events",
+          len(run([e1, e2], "--event-max-spread", "10000", *options)[0]) == 2)
+
+print("6. other tables")
+kept, kept_cols = run(rows, "--complete-rows", "--keep-all-sv")
+check("with every type kept, the other row passes through",
+      [r["sv_id"] for r in kept] == ["j1", "d1"], str([r["sv_id"] for r in kept]))
+check("and has its own support in the added column",
+      kept[1]["support_representative"] == "2" and kept[1]["n_merged"] == "1")
+short_cols = [c for c in COLUMNS if c not in ("strands", "orientation", "igv_page_a",
+                                              "igv_page_b", "default_view", "evidence",
+                                              "support_molecules", "junction_callers",
+                                              "gene_a_dist", "gene_b_dist")]
+short, short_out = run(rows, "--complete-rows", columns=short_cols)
+check("a table without the newer columns is merged all the same",
+      len(short) == 1 and short_out == short_cols + ["n_merged", "merged_sv_ids",
+                                                     "support_representative"])
+check("and gets none of them", "strands" not in short_out and "igv_page_a" not in short_out)
+
+print("7. help text, module and configuration")
+text = SCRIPT.read_text()
+help_text = subprocess.run([sys.executable, str(SCRIPT), "--help"],
+                           capture_output=True, text=True).stdout
+check("the partner tolerance is 2000 and its help says so",
+      '"--ig-partner-tol", type=int, default=2000' in text
+      and "(default 2000)" in " ".join(help_text.split())
+      and "default 1000" not in text)
+module = (REPO / "modules" / "local" / "merge_translocations.nf").read_text()
+check("the module hands the spread on from the configuration",
+      "--event-max-spread ${params.tra_event_max_spread}" in module)
+check("the module asks for complete rows by an input value",
+      "val(complete_rows)" in module and "complete_rows ? '--complete-rows' : ''" in module)
+config = (REPO / "nextflow.config").read_text()
+built_in = re.search(r'"--event-max-spread", type=int, default=(\d+)', text)
+configured = re.search(r"^\s*tra_event_max_spread\s*=\s*(\d+)", config, re.M)
+check("the configured spread is the bound the script had built in",
+      bool(built_in and configured) and built_in.group(1) == configured.group(1) == "100000",
+      f"{built_in and built_in.group(1)} {configured and configured.group(1)}")
+panels = (REPO / "conf" / "panels.config").read_text()
+check("one panel block asks for complete rows",
+      len(re.findall(r"^\s*event_merge_complete_rows\s*=\s*true", panels, re.M)) == 1)
+workflow = (REPO / "subworkflows" / "local" / "t2t_track.nf").read_text()
+check("the workflow reads the switch from the panel block of the sample",
+      "params.panels[meta.panel]?.event_merge_complete_rows" in workflow)
+
+print(f"\n{passed} passed, {failed} failed")
+sys.exit(1 if failed else 0)

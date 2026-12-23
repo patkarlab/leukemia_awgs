@@ -211,8 +211,12 @@ workflow T2T_TRACK {
                                        ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                     }
             )
-            MERGE_TRANSLOCATIONS(JUNCTION_EVIDENCE.out.annotated,
-                                 file(params.dispersed_anchors, checkIfExists: true))
+            MERGE_TRANSLOCATIONS(
+                JUNCTION_EVIDENCE.out.annotated.map { meta, annotated ->
+                    tuple(meta, annotated,
+                          (params.panels[meta.panel]?.event_merge_complete_rows ?: false) as boolean)
+                },
+                file(params.dispersed_anchors, checkIfExists: true))
 
             // Junction beside depth, for a panel whose block names a rules
             // table for the gene-level step: every segment gains the

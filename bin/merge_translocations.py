@@ -16,7 +16,7 @@ genuine FGFR3::IGH calls have Ig-side coordinates far more than --max-dist apart
 and never collapse under the positional rule - producing many redundant rows.
 The second pass therefore collapses any partner::Ig translocations that share
 the same unordered gene pair and a partner-side breakpoint within
---ig-partner-tol bp (default 1000), treating the whole Ig locus as one anchor
+--ig-partner-tol bp (default 2000), treating the whole Ig locus as one anchor
 and ignoring the Ig-side coordinate. Non-Ig::non-Ig pairs keep the positional
 rule unchanged. Ig loci are detected by gene-symbol prefix, so this is
 reference-agnostic.
@@ -34,12 +34,60 @@ Merge semantics per cluster:
   - filter = PASS if any member is PASS;
   - two columns added: n_merged, merged_sv_ids.
 
+A row built that way holds only the columns named above: every other column
+of the input table is in the header and empty in every row. That is how the
+step has always written its table, and it is kept as the default so that a
+panel which does not ask for more gets the table it always got.
+
+Complete rows (--complete-rows)
+-------------------------------
+The row of a cluster is the representative's own row of the input table,
+every column of it, turned so that end A is the cluster's first end (the
+lower chromosome). Turning moves every cell that belongs to one end with
+its end (any pair of columns named ..._a... and ..._b...: position, span,
+gene, source, distance, band, page), and writes the strand code and its
+words as read from the other end. These cells then describe the cluster:
+
+  callers, n_callers, supp_vec   every caller that saw a member
+  support_reads, support_<caller>
+                                 the highest among the members (not the sum:
+                                 callers count the same molecules)
+  support_representative (added) the representative's own support_reads,
+                                 beside the cluster's highest
+  filter                         PASS if any member is PASS
+  start_a .. end_b               the span of the members at each end
+  gene, source, distance of an end
+                                 from the member with the strongest source
+                                 at that end, by the ranking the merge has
+                                 always used; all three from that member
+  known_pair, entity, tier and the other cells of the name;
+  anchor and its class, rule and distance
+                                 the representative's; where it has none,
+                                 those of the best member that has one,
+                                 taken together
+  reportable                     yes if any member is
+  default_view with evidence, molecules and junction callers
+                                 the representative's; where it is not in
+                                 the default view and a member is, that
+                                 member's four cells together
+  nanomonsv_confirmed            yes if any member is
+  igv_page_a, igv_page_b         the representative's; where it has none,
+                                 those of the best member that has them
+  n_merged, merged_sv_ids        as above
+
+Every other cell is the representative's own and describes that one junction
+(sv_id names it): band, strands, orientation, the filters of the callers.
+The representative is the best member: named ends first, then a name of the
+dictionary, then callers, then reads.
+
 Single-linkage clustering (transitive) is used; clusters stay small so chaining
 is not a concern.
 
 Usage:
   python3 merge_translocations.py --input <sample>.leukemia_annotated.tsv [...] \
-      [--outdir DIR] [--max-dist 100] [--ig-partner-tol 1000] [--keep-all-sv]
+      [--outdir DIR] [--max-dist 100] [--event-max-spread 100000] \
+      [--ig-partner-tol 2000] [--dispersed-anchors TABLE] [--complete-rows] \
+      [--keep-all-sv]
 """
 
 # [cytoband-partner-annotation applied]
@@ -267,6 +315,145 @@ def merge_cluster(members):
     return merged
 
 
+# Columns of the name a junction carries, of its anchor and of its evidence.
+# Each group is written by one step for one junction, so a merged row takes
+# a group from one member and never cell by cell from several.
+NAME_COLUMNS = ("known_pair", "match_flag", "entity", "tier", "known_freq",
+                "match_quality", "dict_notes")
+ANCHOR_COLUMNS = ("anchor", "anchor_class", "anchor_rule", "anchor_dist")
+EVIDENCE_COLUMNS = ("default_view", "evidence", "support_molecules",
+                    "junction_callers")
+PAGE_COLUMNS = ("igv_page_a", "igv_page_b")
+
+_SIDE = re.compile(r"_a(?=_|$)")
+
+
+def side_columns(columns):
+    """Pairs of columns that describe one end each: a name with the token _a
+    whose twin with _b is in the table too (pos_a and pos_b, gene_a_dist and
+    gene_b_dist). Read from the header, so a new per-end column of the
+    annotated table needs no change here."""
+    have = set(columns)
+    pairs = []
+    for col in columns:
+        if _SIDE.search(col):
+            twin = _SIDE.sub("_b", col, count=1)
+            if twin in have:
+                pairs.append((col, twin))
+    return pairs
+
+
+def is_turned(member):
+    """True where the member's own end A is the cluster's second end."""
+    first = member["_ends"][0]
+    return (first[0], first[1]) != (member.get("chrom_a"),
+                                    to_int(member.get("pos_a"), 0))
+
+
+def turned_strands(value):
+    """The two-character strand code of a junction, read from its other end:
+    the two characters change places. Any other value comes back as it is."""
+    v = (value or "").strip()
+    return v[::-1] if len(v) == 2 and set(v) <= set("+-") else (value or "")
+
+
+def orientation_words(strands):
+    """The words the annotator writes beside a strand code, taken from the
+    annotator itself so that the two tables cannot differ."""
+    from annotate_al_fusions import ORIENTATION_WORDS
+    return ORIENTATION_WORDS.get(strands, "")
+
+
+def best_end_member(ranked, end_index):
+    """best_end, with the member the label came from: (gene, source, member).
+    ranked is the cluster, best member first."""
+    best = None
+    for m in ranked:
+        end = m["_ends"][end_index]
+        gene = end[2].strip()
+        source = (end[3] if len(end) > 3 else "coordinate").strip() or "coordinate"
+        if not gene:
+            continue
+        rank = _SOURCE_RANK.get(source, 3)
+        if best is None or rank < best[0]:
+            best = (rank, gene, source, m)
+    return (best[1], best[2], best[3]) if best else ("", "coordinate", None)
+
+
+def filled(member, columns):
+    return any((member.get(c) or "").strip() for c in columns)
+
+
+def complete_row(members, columns):
+    """The row of a cluster with every column of the input table (see the
+    head of this file, "Complete rows")."""
+    ranked = sorted(members, key=_rep_key, reverse=True)   # stable: first of equals first
+    rep = ranked[0]
+    cluster = merge_cluster(members)
+    row = {c: rep.get(c, "") for c in columns}
+
+    # The representative's row, turned so that end A is the cluster's first end.
+    if is_turned(rep):
+        for a, b in side_columns(columns):
+            row[a], row[b] = rep.get(b, ""), rep.get(a, "")
+        if "strands" in row:
+            row["strands"] = turned_strands(rep.get("strands"))
+            if "orientation" in row and row["strands"] != (rep.get("strands") or ""):
+                row["orientation"] = orientation_words(row["strands"])
+
+    # The cells that describe the cluster, as merge_cluster computes them.
+    # The name and the end labels are set below, each from one member.
+    for col, value in cluster.items():
+        if col not in ("known_mm_pair", "known_freq", "supp_vec", "gene_a",
+                       "gene_a_source", "gene_b", "gene_b_source"):
+            row[col] = value
+    vectors = [(m.get("supp_vec") or "").strip() for m in members]
+    if all(v and set(v) <= set("01") and len(v) == len(vectors[0]) for v in vectors):
+        row["supp_vec"] = "".join("1" if any(v[i] == "1" for v in vectors) else "0"
+                                  for i in range(len(vectors[0])))
+    row["support_representative"] = rep.get("support_reads", "")
+
+    # Each end: label, source and distance from one member.
+    for k, side in ((0, "a"), (1, "b")):
+        gene, source, member = best_end_member(ranked, k)
+        row[f"gene_{side}"], row[f"gene_{side}_source"] = gene, source
+        if member is not None and f"gene_{side}_dist" in row:
+            own = ("ba" if is_turned(member) else "ab")[k]
+            row[f"gene_{side}_dist"] = member.get(f"gene_{own}_dist", "")
+
+    # Name and anchor: the representative's, or those of the best member that
+    # has one where the representative has none.
+    for group, keys in ((NAME_COLUMNS, ("known_pair", "entity")),
+                        (ANCHOR_COLUMNS, ("anchor",))):
+        if not filled(rep, keys):
+            donor = next((m for m in ranked if filled(m, keys)), None)
+            if donor is not None:
+                for c in group:
+                    if c in row:
+                        row[c] = donor.get(c, "")
+    if any((m.get("reportable") or "").strip() == "yes" for m in members) \
+            and "reportable" in row:
+        row["reportable"] = "yes"
+
+    # Default view: a cluster is in it if a member is, and then shows the
+    # evidence of that member.
+    if "default_view" in row and (rep.get("default_view") or "").strip() != "yes":
+        donor = next((m for m in ranked
+                      if (m.get("default_view") or "").strip() == "yes"), None)
+        if donor is not None:
+            for c in EVIDENCE_COLUMNS:
+                if c in row:
+                    row[c] = donor.get(c, "")
+
+    # Pages: those of the best member that has them, each with its end.
+    if all(c in row for c in PAGE_COLUMNS) and not filled(rep, PAGE_COLUMNS):
+        donor = next((m for m in ranked if filled(m, PAGE_COLUMNS)), None)
+        if donor is not None:
+            first, second = (PAGE_COLUMNS[::-1] if is_turned(donor) else PAGE_COLUMNS)
+            row["igv_page_a"], row["igv_page_b"] = donor.get(first, ""), donor.get(second, "")
+    return row
+
+
 def cluster_tra(tra_rows, max_dist):
     """Single-linkage union-find on canonical-pair + both-ends-within-threshold."""
     n = len(tra_rows)
@@ -448,7 +635,8 @@ def ig_aware_union(clusters, ig_partner_tol, dispersed):
 
 
 def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
-                 event_max_spread=100000, dispersed=(frozenset(), ())):
+                 event_max_spread=100000, dispersed=(frozenset(), ()),
+                 complete=False):
     stem = os.path.basename(path)
     # default: translocations-only file; --keep-all-sv: full table w/ TRA merged
     suffix = ".sv_tra_merged.tsv" if keep_all_sv else ".translocations.tsv"
@@ -466,7 +654,8 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
         in_cols = list(reader.fieldnames or [])
         rows = [dict(r) for r in reader]
 
-    out_cols = in_cols + [c for c in ("n_merged", "merged_sv_ids") if c not in in_cols]
+    added = ("n_merged", "merged_sv_ids") + (("support_representative",) if complete else ())
+    out_cols = in_cols + [c for c in added if c not in in_cols]
 
     # Index TRA rows; precompute canonical ends.
     tra_idx = []
@@ -487,7 +676,8 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
     member_first = {}
     for members in clusters.values():
         first_pos = min(pos_of[id(m)] for m in members)
-        merged_by_first[first_pos] = merge_cluster(members)
+        merged_by_first[first_pos] = (complete_row(members, in_cols) if complete
+                                      else merge_cluster(members))
         for m in members:
             member_first[pos_of[id(m)]] = first_pos
 
@@ -502,6 +692,8 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
             rr = {k: r.get(k, "") for k in in_cols}
             rr["n_merged"] = "1"
             rr["merged_sv_ids"] = r.get("sv_id", "")
+            if complete:
+                rr["support_representative"] = r.get("support_reads", "")
             out_rows.append(rr)
         # else: non-TRA rows are dropped (translocations-only output)
 
@@ -533,12 +725,17 @@ def main():
                          "shared-arms rule with the 100 kb bound from Malhotra "
                          "et al., Genome Res 2013. Set to 0 to disable.")
     ap.add_argument("--ig-partner-tol", type=int, default=2000,
-                    help="bp tolerance on the partner side when collapsing partner::Ig "
-                         "translocations across the Ig locus (default 1000).")
+                    help="bp tolerance on the partner side when collapsing partner::anchor "
+                         "translocations across a dispersed anchor (default 2000).")
     ap.add_argument("--dispersed-anchors", default=None,
                     help="Table of dispersed-breakpoint anchors (columns symbol, "
                          "match). Without it no anchor is treated as dispersed.")
     ap.add_argument("--keep-all-sv", action="store_true", help="Keep all SV types in output (TRA merged, others passthrough). Default: translocations only.")
+    ap.add_argument("--complete-rows", action="store_true",
+                    help="Write every column of the input table in the merged rows, "
+                         "and the column support_representative (see the head of "
+                         "this file). Without it the rows hold the named columns "
+                         "only, as they always did.")
     args = ap.parse_args()
     dispersed = load_dispersed_anchors(args.dispersed_anchors)
     for path in args.input:
@@ -546,7 +743,8 @@ def main():
             sys.stderr.write(f"ERROR: not found: {path}\n"); sys.exit(1)
         outdir = args.outdir or os.path.dirname(os.path.abspath(path))
         process_file(path, outdir, args.max_dist, args.keep_all_sv, args.ig_partner_tol,
-                     dispersed=dispersed)
+                     event_max_spread=args.event_max_spread, dispersed=dispersed,
+                     complete=args.complete_rows)
 
 
 if __name__ == "__main__":

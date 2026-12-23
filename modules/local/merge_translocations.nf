@@ -6,7 +6,11 @@ process MERGE_TRANSLOCATIONS {
     publishDir "${params.outdir}/t2t/calls/leukemia_annotated", mode: 'copy', pattern: "*.translocations.tsv"
 
     input:
-    tuple val(meta), path(annotated)
+    // The last value says whether the merged rows keep every column of the
+    // annotated table. The workflow hands it in from the panel block: a
+    // script that reads the panel block itself makes the whole block part
+    // of the cache key of the task.
+    tuple val(meta), path(annotated), val(complete_rows)
     path dispersed_anchors
 
     output:
@@ -17,12 +21,21 @@ process MERGE_TRANSLOCATIONS {
     task.ext.when == null || task.ext.when
 
     script:
+    // Complete rows only for a panel whose block sets
+    // event_merge_complete_rows = true; every other panel gets the rows it
+    // always got (the named columns filled, every other column empty).
+    def complete = complete_rows ? '--complete-rows' : ''
     """
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   annotate_al_fusions.py panel_labels.py
     merge_translocations.py \\
         --input    ${annotated} \\
         --outdir   . \\
         --max-dist ${params.tra_max_dist} \\
-        --dispersed-anchors ${dispersed_anchors}
+        --event-max-spread ${params.tra_event_max_spread} \\
+        --dispersed-anchors ${dispersed_anchors} ${complete}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
