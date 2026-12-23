@@ -104,6 +104,14 @@ def read_bed(path) -> list:
     return out
 
 
+def read_beds(paths) -> list:
+    """The intervals of several interval files, one file after the other; no file: no interval."""
+    out = []
+    for path in (paths or []):
+        out.extend(read_bed(path))
+    return out
+
+
 def wilson_interval(k: int, n: int, z: float = WILSON_Z_95):
     """
     Ported from evaluation/allele_balance.py (_wilson_ci): Wilson score interval of k / n.

@@ -50,7 +50,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from copy_number_tables import (Rules, chrom_key, die, fmt, open_text, read_bed, read_table,  # noqa: E402
+from copy_number_tables import (Rules, chrom_key, die, fmt, open_text, read_bed, read_beds, read_table,  # noqa: E402
                                 write_table)
 from copy_number_bins import load_reference_bins  # noqa: E402
 
@@ -631,7 +631,7 @@ def window_table(sites: dict, counts: dict, arm_of, rules: Rules) -> list:
 def cmd_count(args, rules: Rules) -> int:
     bins = load_reference_bins(args.bins)
     panel = read_bed(args.panel_bed)
-    excluded = read_bed(args.exclude_bed) if args.exclude_bed else []
+    excluded = read_beds(args.exclude_bed)
     two_sites = load_two_read_sites(args.two_read_sites, rules.s("two_read_site_list_build"))
     on_sites = load_on_target_sites(args.on_target_sites, panel, excluded)
     res = scan_alignment(args.bam, bins, two_sites, on_sites, rules, args.threads)
@@ -737,7 +737,7 @@ def main(argv=None) -> int:
     p.add_argument("--two-read-sites", required=True, type=Path)
     p.add_argument("--on-target-sites", required=True, type=Path)
     p.add_argument("--panel-bed", required=True, type=Path)
-    p.add_argument("--exclude-bed", type=Path)
+    p.add_argument("--exclude-bed", type=Path, nargs="+")
     p.add_argument("--rules", required=True, type=Path)
     p.add_argument("--out-two-read", required=True, type=Path)
     p.add_argument("--out-sites", required=True, type=Path)

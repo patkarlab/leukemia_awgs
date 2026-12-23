@@ -42,7 +42,8 @@ workflow COPY_NUMBER {
 
     main:
     rules       = file(params.copy_number_rules,           checkIfExists: true)
-    exclude     = file(params.copy_number_exclude,         checkIfExists: true)
+    exclude     = [file(params.copy_number_exclude,      checkIfExists: true),
+                   file(params.copy_number_exclude_bins, checkIfExists: true)]
     refs_table  = file(params.copy_number_reference_files, checkIfExists: true)
     classes     = file(params.karyotype_classes,           checkIfExists: true)
     lesions     = file(params.karyotype_lesions,           checkIfExists: true)

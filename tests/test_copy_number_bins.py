@@ -16,6 +16,7 @@ bin/copy_number_bins.py and the rules table of the copy number steps.
   6. candidate reference-artefact bins: low against their own arm in every
      sample of the run, equally low or not; one sample is not enough
 """
+import json
 import os
 import re
 import subprocess
@@ -197,6 +198,47 @@ with tempfile.TemporaryDirectory() as tmp:
     check("low and equal in every sample: listed, equally low", k100 in cand and cand[k100]["equally_low"] == "yes",
           str(cand.get(k100)))
     check("its place in the exclusion list is shown", k100 in cand and cand[k100]["in_exclusion_list"] == "yes")
+    other = tmp / "other.bed"
+    other.write_text(f"# a second list\n{bins['chrom'][200]}\t{bins['start'][200]}\t{bins['end'][200]}\tnote\n")
+    out2 = tmp / "cand2.tsv"
+    p = subprocess.run(cmd + ["--bin-tables", *tables, "--exclude-bed", str(other), str(excl), "--out", str(out2)],
+                       capture_output=True, text=True)
+    cand2 = {(r["chrom"], int(r["start"])): r for r in read_table(out2)}
+    check("two exclusion lists are read as one", p.returncode == 0 and cand2[k100]["in_exclusion_list"] == "yes"
+          and cand2[k200]["in_exclusion_list"] == "yes", p.stderr[-300:])
+    ref_bins = tmp / "ref_bins.tsv"
+    write_table(ref_bins, ["chrom", "start", "end", "gc", "map", "reptime", "is_centromere_or_gap", "arm"],
+                [{"chrom": bins["chrom"][i], "start": int(bins["start"][i]), "end": int(bins["end"][i]),
+                  "gc": repr(float(bins["gc"][i])), "map": repr(float(bins["map"][i])),
+                  "reptime": repr(float(bins["reptime"][i])),
+                  "is_centromere_or_gap": str(bool(bins["is_centromere_or_gap"][i])), "arm": bins["arm"][i]}
+                 for i in range(n)])
+    counts_in = tmp / "counts.tsv"
+    counts_in.write_text("chrom\tstart\traw_reads\n" + "".join(
+        f"{r['chrom']}\t{r['start']}\t{r['raw_reads']}\n" for r in read_table(tables[0])))
+    one, both = tmp / "one", tmp / "both"
+    for folder, lists in ((one, [excl]), (both, [excl, other])):
+        folder.mkdir()
+        q = subprocess.run([sim.PYTHON, str(REPO / "bin" / "copy_number_bins.py"), "normalise", "--sample", "s",
+                            "--counts", str(counts_in), "--bins", str(ref_bins), "--rules", str(sim.RULES),
+                            "--exclude-bed", *[str(x) for x in lists],
+                            "--out", str(folder / "b.tsv"), "--json", str(folder / "b.json")],
+                           capture_output=True, text=True)
+        check(f"normalised with {len(lists)} exclusion list(s)", q.returncode == 0, q.stderr[-300:])
+    if (one / "b.json").exists() and (both / "b.json").exists():
+        j1, j2 = json.loads((one / "b.json").read_text()), json.loads((both / "b.json").read_text())
+        used = {(r["chrom"], int(r["start"])): r["used"] for r in read_table(both / "b.tsv")}
+        check("a bin of either list is not used, and the record names the lists",
+              j1["bins_in_exclusion_list"] == 1 and j2["bins_in_exclusion_list"] == 2
+              and used[k100] != "yes" and used[k200] != "yes"
+              and j2["exclusion_lists"] == ["excl.bed", "other.bed"], str((j1.get("exclusion_lists"), j2.get("exclusion_lists"))))
+    own = cnb.read_bed(REPO / "assets" / "copy_number_exclude_bins_hg38.bed")
+    shared_list = cnb.read_bed(REPO / "assets" / "ichorcna_exclude_hg38.bed")
+    size = rules.i("bin_size_bp")
+    check("every row of the fit's own exclusion list is one whole bin and says why it is there",
+          bool(own) and all(s % size == 0 and e - s == size and note.strip() for _, s, e, note in own), str(own[:2]))
+    check("no row of it lies in the list that ichorCNA uses",
+          not any(c == c2 and s < e2 and e > s2 for c, s, e, _ in own for c2, s2, e2, _ in shared_list))
     check("low in every sample but not equally: listed, not equally low",
           k200 in cand and cand[k200]["equally_low"] == "no", str(cand.get(k200)))
     check("low in two of three samples: not listed", k300 not in cand)

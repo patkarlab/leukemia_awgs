@@ -9,8 +9,11 @@ are in assets/copy_number_port_source.tsv), changed for an enriched panel:
 
   * the enrichment term of the bias fit is the bases of THIS panel in the bin,
     read from the panel's interval file, not the engine's own target table;
-  * the exclusion list is applied before the bias fit and the segmentation:
-    a bin that overlaps a listed region is not used at all;
+  * the exclusion lists are applied before the bias fit and the segmentation:
+    a bin that overlaps a listed region is not used at all (more than one
+    list can be given: the list the pipeline's ichorCNA step uses, and the
+    bins that read equally low in every sample of a run and were approved
+    for exclusion after review);
   * every number comes from the rules table.
 
 count        one alignment -> <sample>.cn_bins.tsv and <sample>.cn_bins.json
@@ -46,7 +49,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from copy_number_tables import Rules, chrom_key, die, fmt, read_bed, read_table, write_table  # noqa: E402
+from copy_number_tables import (Rules, chrom_key, die, fmt, read_bed, read_beds, read_table,  # noqa: E402
+                                write_table)
 
 __version__ = "0.1.0"
 
@@ -315,7 +319,7 @@ def cmd_count_or_normalise(args, rules: Rules) -> int:
     bins = load_reference_bins(args.bins)
     panel = read_bed(args.panel_bed) if args.panel_bed else []
     panel_bp = bases_per_bin(bins, panel)
-    excl = read_bed(args.exclude_bed) if args.exclude_bed else []
+    excl = read_beds(args.exclude_bed)
     excluded = bases_per_bin(bins, excl) >= rules.i("exclude_bin_min_overlap_bp")
     autosomal_mb = float(int(((bins["chrom"] != rules.s("sex_x_chromosome"))
                               & (bins["map"] >= rules.f("sex_autosome_min_mappability"))
@@ -348,6 +352,7 @@ def cmd_count_or_normalise(args, rules: Rules) -> int:
         "bins": int(len(raw)), "bins_used": int(norm["valid"].sum()),
         "bins_used_autosomal": int((norm["valid"] & is_auto).sum()),
         "bins_in_exclusion_list": int(excluded.sum()),
+        "exclusion_lists": [Path(p).name for p in (args.exclude_bed or [])],
         "bins_with_panel_bases": int((panel_bp > 0).sum()),
         "panel_bases": int(panel_bp.sum()),
         "bias_terms": ["constant", "gc", "gc^2", "gc^3", "replication timing", "panel", "panel^2"],
@@ -368,7 +373,7 @@ def cmd_candidates(args, rules: Rules) -> int:
     tables = [read_table(p) for p in paths]
     low_limit, spread_limit = rules.f("artefact_bin_max_log2_below_arm"), rules.f("artefact_bin_max_spread")
     min_samples = rules.i("artefact_bin_min_samples")
-    excl = read_bed(args.exclude_bed) if args.exclude_bed else []
+    excl = read_beds(args.exclude_bed)
     rows = []
     if len(tables) < min_samples:
         write_table(args.out, CANDIDATE_COLUMNS, [],
@@ -427,14 +432,14 @@ def main(argv=None) -> int:
             p.add_argument("--counts", required=True, type=Path, help="table with chrom, start, raw_reads")
         p.add_argument("--bins", required=True, type=Path, help="reference bin table of the alignment's build")
         p.add_argument("--panel-bed", type=Path, help="intervals of the panel on the same build")
-        p.add_argument("--exclude-bed", type=Path, help="regions left out before the fit")
+        p.add_argument("--exclude-bed", type=Path, nargs="+", help="regions left out before the fit; one or more files")
         p.add_argument("--sheet-sex", default="", help="male or female as the sample sheet gives it")
         p.add_argument("--rules", required=True, type=Path)
         p.add_argument("--out", required=True, type=Path)
         p.add_argument("--json", required=True, type=Path)
     p = sub.add_parser("candidates")
     p.add_argument("--bin-tables", required=True, nargs="+", type=Path)
-    p.add_argument("--exclude-bed", type=Path)
+    p.add_argument("--exclude-bed", type=Path, nargs="+")
     p.add_argument("--rules", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
     args = ap.parse_args(argv)

@@ -1,0 +1,26 @@
+# Bins left out of the copy number fit (bin/copy_number_bins.py) and of its
+# allele readings (bin/copy_number_alleles.py), in addition to the regions of
+# assets/ichorcna_exclude_hg38.bed, which those steps also read.
+#
+# This list is the fit's own. The ichorCNA step does not read it, so its
+# settings and the output of the other panels are as they were.
+#
+# How a bin gets here: the run list <panel>.cn_candidate_bins.tsv names the
+# 1 Mb bins that read low against the median of their own arm in every sample
+# of a run, and says which of them read equally low. The same low value in
+# every sample is not a copy state of one patient; it is how reads map to
+# that megabase of this reference (hg38 with alternate and HLA contigs). The
+# list is reviewed, and an approved bin is added here with what was seen.
+# A bin that reads low but not equally stays in the fit: a loss in each
+# sample is possible there.
+#
+# Columns: chromosome, start, end (hg38, the bin as the bin table gives it),
+# and the basis: samples, log2 against the arm's median, date of approval.
+#
+# Seen on three samples of one run; no further run has been looked at yet.
+#
+# Chr	Start	End	Basis
+chr8	2000000	3000000	equally low in 3 of 3 samples of one run (log2 against the arm's median -0.61 to -0.63); approved 23 Dec 2026
+chr14	93000000	94000000	equally low in 3 of 3 samples of one run (log2 against the arm's median -1.01 to -1.05); approved 23 Dec 2026
+chr17	37000000	38000000	equally low in 3 of 3 samples of one run (log2 against the arm's median -0.63 to -0.82); approved 23 Dec 2026
+chr19	54000000	55000000	equally low in 3 of 3 samples of one run (log2 against the arm's median -2.33 to -2.47); approved 23 Dec 2026

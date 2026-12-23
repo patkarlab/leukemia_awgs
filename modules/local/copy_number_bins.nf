@@ -4,8 +4,10 @@
 // what was changed is in assets/copy_number_port_source.tsv).
 //
 // Changed for an enriched panel: the enrichment term of the bias fit is the
-// bases of the sample's own panel in the bin, and the regions of
-// params.copy_number_exclude are left out before the fit.
+// bases of the sample's own panel in the bin, and the regions of the
+// exclusion lists (params.copy_number_exclude, the list ichorCNA uses, and
+// params.copy_number_exclude_bins, the bins approved after review of the
+// run lists) are left out before the fit.
 //
 // The reference files (params.copy_number_refs) are part of the pin: the
 // step fails unless the folder holds exactly the files of the checksum
