@@ -3,10 +3,23 @@
 # procedure). No caller runs for them in this phase: each gets a row reading
 # "pending validation", and the row of its entry names it, so that a result
 # without it is not read as a negative one.
-entry	allele_class
-NUDT15	*6 and *9 (exon 1 GAGTCG repeat)
-TYMS	5' untranslated region 28-bp repeat (TSER 2R/3R)
-DHFR	promoter 19-bp deletion
-CYP2D6	*5 whole-gene deletion, duplications and CYP2D6-CYP2D7 hybrid alleles (copy number)
-ABO	c.261delG
-HLA_REGION	HLA typing for asparaginase: DRB1*07:01, DQA1*02:01, DQB1*02:02
+#
+# depth_facts   yes: for this class the step of the depth facts writes what
+#               depth, the gene-level table, the structural table and the
+#               selected hypothesis of the copy number fit hold at the
+#               interval of the entry (<id>.pgx_depth_facts.tsv). Facts only:
+#               no allele and no phenotype is read from them, and the row of
+#               the class stays "pending validation".
+#               no: no such rows for this class.
+# compare_with  the entry whose depth the depth of this entry is set against,
+#               beside the mean depth of the sub-panel; "not applicable"
+#               where depth_facts is no.
+# The table step reads entry and allele_class alone. A row is marked through
+# tools/apply_review_rows.py (docs/COPY_NUMBER_REVIEW_ROWS.tsv).
+entry	allele_class	depth_facts	compare_with
+NUDT15	*6 and *9 (exon 1 GAGTCG repeat)	no	not applicable
+TYMS	5' untranslated region 28-bp repeat (TSER 2R/3R)	no	not applicable
+DHFR	promoter 19-bp deletion	no	not applicable
+CYP2D6	*5 whole-gene deletion, duplications and CYP2D6-CYP2D7 hybrid alleles (copy number)	yes	CYP2D7
+ABO	c.261delG	no	not applicable
+HLA_REGION	HLA typing for asparaginase: DRB1*07:01, DQA1*02:01, DQB1*02:02	no	not applicable

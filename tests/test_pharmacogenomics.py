@@ -44,7 +44,9 @@ pgx_table.py
      sub-panel depth by class and for all, engine without a diplotype
  11. an entry the engine has no call of its own for reads the no-caller text
  12. the override shows both classes; gates follow the class of the design
- 13. pending allele classes: a row each, and named in the row of the entry
+ 13. pending allele classes: a row each, and named in the row of the entry;
+     the two columns of the pending table that drive the depth facts change
+     no cell of the table
  14. status, origin and copy number text on every row; no empty cell
  18. the gene depth on the alignment of the calls is shown beside the depth
      that gates, when given; the two sources are named in the notes
@@ -513,6 +515,15 @@ with tempfile.TemporaryDirectory() as d:
           t[("GENED", "second class")]["row_type"] == "allele class" and t[("GENED", "structural class")]["drug_class"] == "drug d")
     check("pending classes named in the row of the entry", a["pending_allele_classes"] ==
           "repeat class: pending validation, a result without it is not a negative one" and b["pending_allele_classes"] == ".")
+    # The pending table with the two columns that drive the depth facts: the table step reads neither.
+    plain_pending = (tmp / "pend.tsv").read_text()
+    (tmp / "pend.tsv").write_text(
+        "# n\nentry\tallele_class\tdepth_facts\tcompare_with\nGENEA\trepeat class\tno\tnot applicable\n"
+        "GENED\tstructural class\tyes\tGENEA\nGENED\tsecond class\tno\tnot applicable\n")
+    p_marked, _t_marked = make("t_marked.tsv", 35000)
+    (tmp / "pend.tsv").write_text(plain_pending)
+    check("pending: the columns of the depth facts change no cell of the table", p_marked.returncode == 0 and
+          (tmp / "t_marked.tsv").read_bytes() == (tmp / "t.tsv").read_bytes(), p_marked.stderr[-300:])
     check("status, origin and copy number text on every row", all(
         r["status"] == STATUS and r["origin_note"] == ORIGIN and r["copy_number_note"] == CN for r in t.values()))
     check("sex and its source on every row; entries on other chromosomes read as two copies", all(
@@ -636,6 +647,14 @@ for f, col in (("pgx_reporting_overrides.tsv", "entry"), ("pgx_phase_pairs.tsv",
                ("pgx_pending_alleles.tsv", "entry"), ("pgx_retired_nomenclature.tsv", "entry")):
     stray = sorted({r[col] for r in table(real / f)} - set(ents))
     check(f"the pipeline's {f}: every entry is an entry of the panel", not stray, stray)
+pend = table(real / "pgx_pending_alleles.tsv")
+check("the pipeline's pending table: a class is marked for the depth facts or not, and nothing else",
+      all(r.get("depth_facts") in ("yes", "no") for r in pend), [r.get("depth_facts") for r in pend])
+check("the pipeline's pending table: a marked class names the entry to compare with, an entry of the panel that "
+      "is not its own; no other class names one",
+      all((r["compare_with"] in ents and r["compare_with"] != r["entry"]) if r["depth_facts"] == "yes"
+          else r["compare_with"] == "not applicable" for r in pend), [(r["entry"], r.get("compare_with")) for r in pend])
+check("the pipeline's pending table: entry and class name one row", len({(r["entry"], r["allele_class"]) for r in pend}) == len(pend))
 rl = {r["key"]: r["value"] for r in table(real / "pgx_rules.tsv")}
 classes = {r["reporting_class"] for r in ents.values()}
 check("the pipeline's rules: a note for every class of the panel", all(f"class_note:{c}" in rl for c in classes), classes)
