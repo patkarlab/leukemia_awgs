@@ -7,7 +7,12 @@ process SURVIVOR_MERGE {
     // Sniffles and CuteSV are .vcf.gz; Severus is plain .vcf.
     // SAVANA is the optional fourth and last; NO_FILE when the panel does
     // not run it, and the merge is then the three-caller merge as before.
-    tuple val(meta), path(sniffles_vcf_gz), path(cutesv_vcf_gz), path(severus_vcf), path(savana_vcf, stageAs: 'savana_in/*')
+    // The last value says whether one record is kept per breakend pair. It
+    // is handed in by the workflow, which reads it from the panel block:
+    // a script that reads the panel block itself makes the whole block part
+    // of the cache key of the task, and any new key of the panel then
+    // reruns the merge and every table after it.
+    tuple val(meta), path(sniffles_vcf_gz), path(cutesv_vcf_gz), path(severus_vcf), path(savana_vcf, stageAs: 'savana_in/*'), val(collapse_mates)
 
     output:
     tuple val(meta), path("${meta.id}.merged.vcf.gz"), path("${meta.id}.merged.vcf.gz.tbi"), emit: merged_vcf
@@ -16,7 +21,7 @@ process SURVIVOR_MERGE {
     script:
     // collapse_bnd_mates_v1: only for a panel whose block sets
     // collapse_bnd_mates = true; every other panel merges as before.
-    def collapse = params.panels[meta.panel]?.collapse_bnd_mates ? 'yes' : 'no'
+    def collapse = collapse_mates ? 'yes' : 'no'
     def savana = savana_vcf.toString().tokenize('/').last() == 'NO_FILE' ? '' : savana_vcf.toString()
     """
     set -euo pipefail
