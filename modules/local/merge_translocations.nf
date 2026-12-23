@@ -11,7 +11,9 @@ process MERGE_TRANSLOCATIONS {
     // script that reads the panel block itself makes the whole block part
     // of the cache key of the task.
     tuple val(meta), path(annotated), val(complete_rows)
-    path dispersed_anchors
+    // The anchor table: its column dispersed_breakpoints says which anchors
+    // are collapsed on the partner side.
+    path anchors
 
     output:
     tuple val(meta), path("*.translocations.tsv"), emit: translocations
@@ -35,7 +37,7 @@ process MERGE_TRANSLOCATIONS {
         --outdir   . \\
         --max-dist ${params.tra_max_dist} \\
         --event-max-spread ${params.tra_event_max_spread} \\
-        --dispersed-anchors ${dispersed_anchors} ${complete}
+        --anchors ${anchors} ${complete}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

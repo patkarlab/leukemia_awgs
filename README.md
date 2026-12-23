@@ -90,7 +90,7 @@ in any `.py`, `.nf` or `.config` file.
 | Asset | What it drives | Extend by |
 |---|---|---|
 | `al_fusion_dictionary.tsv` | the named recurrent pairs | adding a row |
-| `al_fusion_anchors.tsv` | the promiscuous anchors, reported whatever the partner | adding a row |
+| `al_fusion_anchors.tsv` | the promiscuous anchors, reported whatever the partner; its column `dispersed_breakpoints` says which anchors have breakpoints scattered over a wide locus, so that the table of merged translocations joins their junctions on the partner side | adding a row |
 | `al_lesion_targets.tsv` | single-gene deletions that are findings in their own right | adding a row |
 | `focal_duplication_targets.tsv` | which genes are scanned for ITD/PTD, on which reference, with which thresholds | adding a row |
 | `gene_aliases.tsv` | synonyms VEP emits that no BED label carries | adding a row |

@@ -18,6 +18,8 @@ bin/merge_translocations.py on constructed rows.
   5. --event-max-spread reaches the pass that uses it.
   6. The module hands the spread on from the configuration and asks for
      complete rows only where the panel block says so.
+  7. Which anchors have dispersed breakpoints is a column of the anchor
+     table; an end is on such an anchor by the gene token of its label.
 
 No patient data: every gene, coordinate and count is made up.
 """
@@ -76,10 +78,13 @@ def row(sv_id, a, b, strands="+-", **more):
     return r
 
 
-DISPERSED = "symbol\tmatch\tnotes\nLOCUSX\tprefix\tconstructed\n"
+ANCHOR_HEADER = "anchor\tanchor_class\tdisease\tpartner_policy\tdispersed_breakpoints\tnotes\n"
+ANCHORS = (ANCHOR_HEADER
+           + "LOCUSX_locus\tconstructed_class\tBOTH\tany\tyes\tconstructed\n"
+           + "GENEA\tconstructed_class\tBOTH\tany\tno\tconstructed\n")
 
 
-def run(rows, *options, columns=COLUMNS):
+def run(rows, *options, columns=COLUMNS, anchors=ANCHORS, expect_failure=False):
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "S1.leukemia_annotated.tsv"
         with open(src, "w", newline="") as fh:
@@ -87,12 +92,14 @@ def run(rows, *options, columns=COLUMNS):
                                extrasaction="ignore", lineterminator="\n")
             w.writeheader()
             w.writerows(rows)
-        anchors = Path(tmp) / "dispersed.tsv"
-        anchors.write_text(DISPERSED)
+        table = Path(tmp) / "anchors.tsv"
+        table.write_text(anchors)
         res = subprocess.run([sys.executable, str(SCRIPT), "--input", str(src),
                               "--outdir", tmp, "--max-dist", "5000",
-                              "--dispersed-anchors", str(anchors), *options],
+                              "--anchors", str(table), *options],
                              capture_output=True, text=True)
+        if expect_failure:
+            return res.returncode, res.stderr
         if res.returncode != 0:
             raise SystemExit(f"merge_translocations failed: {res.stderr}")
         name = "S1.sv_tra_merged.tsv" if "--keep-all-sv" in options else "S1.translocations.tsv"
@@ -254,7 +261,45 @@ check("a table without the newer columns is merged all the same",
                                                      "support_representative"])
 check("and gets none of them", "strands" not in short_out and "igv_page_a" not in short_out)
 
-print("7. help text, module and configuration")
+print("7. dispersed anchors: a column of the anchor table")
+# Two junctions of one partner with an anchor: 300 kb apart on the anchor,
+# 800 bp apart on the partner, on different arms of the anchor's chromosome
+# so that no other pass can join them.
+PARTNER = lambda pos: ("chr2", pos, "GENEG", "panel", "0", "2p23.2")
+d1 = row("d1", PARTNER(30_000_000), ("chr12", 34_900_000, "LOCUSX_locus", "panel", "0", "12p11.1"))
+d2 = row("d2", PARTNER(30_000_800), ("chr12", 35_200_000, "LOCUSX_LOCUS,GENEH", "gene_model", "0", "12q11"))
+for options in ((), ("--complete-rows",)):
+    label = "complete rows" if options else "without the option"
+    check(f"an anchor marked yes is joined on the partner side, {label}",
+          len(run([d1, d2], *options)[0]) == 1)
+    check(f"an anchor marked no is not, {label}",
+          len(run([d1, d2], *options, anchors=ANCHORS.replace("\tyes\t", "\tno\t"))[0]) == 2)
+joined = run([d1, d2], "--complete-rows")[0][0]
+check("the label may differ in case and be one of several in a compound",
+      joined["merged_sv_ids"] == "d1,d2", joined["merged_sv_ids"])
+# A gene whose symbol only begins with the letters of the anchor is another gene.
+d3 = row("d3", PARTNER(30_000_800), ("chr12", 35_200_000, "LOCUSXB2", "gene_model", "0", "12q11"))
+check("a symbol that only begins like the anchor is not on it",
+      len(run([d1, d3])[0]) == 2)
+# Both ends on dispersed anchors: left as the position pass made them.
+both = ANCHORS + "GENEG\tconstructed_class\tBOTH\tany\tyes\tconstructed\n"
+check("with both ends on such anchors nothing is joined",
+      len(run([d1, d2], anchors=both)[0]) == 2)
+code, err = run([d1, d2], anchors=ANCHORS.replace("\tyes\t", "\tmaybe\t"), expect_failure=True)
+check("a value other than yes or no stops the step", code != 0 and "not yes or no" in err, err)
+code, err = run([d1, d2], anchors="anchor\tanchor_class\nLOCUSX_locus\tconstructed_class\n",
+                expect_failure=True)
+check("a table without the column stops the step", code != 0 and "no column" in err, err)
+anchor_table = (REPO / "assets" / "al_fusion_anchors.tsv").read_text().split("\n")
+header = anchor_table[0].split("\t")
+values = [l.split("\t")[header.index("dispersed_breakpoints")] for l in anchor_table[1:] if l]
+check("every row of the anchor table says yes or no",
+      "dispersed_breakpoints" in header and set(values) <= {"yes", "no"} and "yes" in values,
+      str(sorted(set(values))))
+check("the list of its own is gone",
+      not (REPO / "assets" / "dispersed_breakpoint_anchors.tsv").exists())
+
+print("8. help text, module and configuration")
 text = SCRIPT.read_text()
 help_text = subprocess.run([sys.executable, str(SCRIPT), "--help"],
                            capture_output=True, text=True).stdout
@@ -279,6 +324,9 @@ check("one panel block asks for complete rows",
 workflow = (REPO / "subworkflows" / "local" / "t2t_track.nf").read_text()
 check("the workflow reads the switch from the panel block of the sample",
       "params.panels[meta.panel]?.event_merge_complete_rows" in workflow)
+check("the merge is handed the anchor table and no list of its own",
+      "--anchors ${anchors}" in module and "params.al_fusion_anchors" in workflow
+      and "dispersed_anchors" not in config and "dispersed_anchors" not in workflow)
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

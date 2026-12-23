@@ -216,7 +216,7 @@ workflow T2T_TRACK {
                     tuple(meta, annotated,
                           (params.panels[meta.panel]?.event_merge_complete_rows ?: false) as boolean)
                 },
-                file(params.dispersed_anchors, checkIfExists: true))
+                file(params.al_fusion_anchors, checkIfExists: true))
 
             // Junction beside depth, for a panel whose block names a rules
             // table for the gene-level step: every segment gains the
