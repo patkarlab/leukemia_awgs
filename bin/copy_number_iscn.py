@@ -9,10 +9,14 @@ its karyotype record (copy_number_karyotype.py) and a cytoband table:
   karyotype style   chromosome count, sex chromosomes and one term per change,
                     with cytogenetic bands and no base coordinates:
                     46,XY,del(4)(q32.2)
-  array style       genome build, then for every change its band range, first
-                    and last base, copies, and the share of cells in square
-                    brackets:
-                    arr[GRCh38] 4q32.2q35.2(163000001_190000000)x1[0.76]
+  sequence based    a prefix with the genome build, then for every change its
+                    band range, first and last base, copies, and the share of
+                    cells in square brackets:
+                    sseq[GRCh38] 4q32.2q35.2(163000001_190000000)x1[0.76]
+                    The prefix is a row of the table of terms. The copy number
+                    is read from sequencing, not from an array; the items are
+                    written as the array notation writes them. (Until version
+                    0.2.0 the line was called "array style".)
 
 Every pattern, every keyword of a rule and every sentence comes from
 assets/karyotype_iscn_terms.tsv. The bands come from the cytoband table of the
@@ -35,28 +39,36 @@ How a record of the karyotype becomes a term (general rules):
                     band_order_karyotype.
   against what      as in the karyotype record: a chromosome against the copies
                     expected, an arm against its chromosome, a part against its
-                    arm or chromosome. The array-style line writes the copies
-                    themselves.
+                    arm or chromosome. The sequence-based line writes the
+                    copies themselves.
   sex chromosomes   those of a cell of the sample's sex at the level of the
-                    hypothesis. A gained X is a term; a lost X is taken out of
-                    the sex chromosomes and written as a term. Y is not fitted.
+                    hypothesis: the copies of X and of Y that the karyotype
+                    record carries (x_copies_expected, y_copies_expected),
+                    which it has from assets/karyotype_sex_complement.tsv. A
+                    gained X is a term; a lost X is taken out of the sex
+                    chromosomes and written as a term. Y is not fitted.
   one parent        the number of copies unchanged and all of them from one
-                    parent: the array-style line marks it (row array_one_parent);
+                    parent: the sequence-based line marks it (row
+                    sequence_one_parent);
                     the karyotype-style line follows the row
                     one_parent_karyotype.
   share of cells    the value the fit read from the depth of the change's bins
                     (keys cell_fraction of the record); where there is none,
-                    the wording of the row array_cell_fraction_not_estimable.
+                    the wording of the row
+                    sequence_cell_fraction_not_estimable.
   order             sex chromosomes first or last (row sex_chromosomes_listed),
                     then by chromosome; in the karyotype-style line whole
                     chromosomes before the other terms of that chromosome, and
                     those in the order of the row structural_terms_order; in
-                    the array-style line from the short arm end to the long
+                    the sequence-based line from the short arm end to the long
                     arm end.
-  no change         the array-style line of a genome without change names the
-                    chromosomes and their copies (rows array_genome_*). Where
-                    most of the genome holds another number of copies than
-                    two, that level is written first, with the purity.
+  no change         the sequence-based line of a genome without change names
+                    the chromosomes and their copies (rows sequence_genome_*).
+                    Where most of the genome holds another number of copies
+                    than two, that level is written first, with the purity. X
+                    and Y of a male are written together where the same number
+                    of each is expected, and apart where it is not (row
+                    sequence_genome_male_unequal).
 
 As a command, the script writes the two lines of a karyotype record again,
 for example with another table of terms:
@@ -75,20 +87,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import chrom_key, die, open_text, read_table  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 TERM_COLUMNS = ["term", "text", "status", "basis", "source"]
 TERMS = [
     "ploidy_level", "whole_gain", "whole_loss", "deletion_terminal", "deletion_interstitial", "gain_one_copy",
     "gain_two_copies", "gain_three_copies", "gain_more_copies", "copies_suffix", "one_parent_karyotype",
-    "band_order_karyotype", "structural_terms_order", "sex_chromosomes_listed", "array_prefix", "array_change",
-    "array_whole_chromosome", "array_one_parent", "array_cell_fraction", "array_cell_fraction_not_estimable",
-    "array_genome_male", "array_genome_female", "array_genome_sex_not_determined", "band_order_array",
+    "band_order_karyotype", "structural_terms_order", "sex_chromosomes_listed", "sequence_prefix",
+    "sequence_change", "sequence_whole_chromosome", "sequence_one_parent", "sequence_cell_fraction",
+    "sequence_cell_fraction_not_estimable", "sequence_genome_male", "sequence_genome_male_unequal",
+    "sequence_genome_female", "sequence_genome_sex_not_determined", "band_order_sequence",
     "note_one_parent", "note_cell_fraction", "note_genome_level", "note_sex", "note_sex_not_determined",
     "not_written"]
 KEYWORDS = {
     "band_order_karyotype": ("centromere first", "pter to qter"),
-    "band_order_array": ("centromere first", "pter to qter"),
+    "band_order_sequence": ("centromere first", "pter to qter"),
     "structural_terms_order": ("symbol then position", "position"),
     "sex_chromosomes_listed": ("first", "last"),
 }
@@ -198,13 +211,13 @@ def fraction_of(value):
 def lines(k: dict, cyto: dict, terms: dict, build: str) -> dict:
     """
     The two lines of one karyotype record. Read from the record: chromosomes, baseline_copies,
-    x_chromosome, sex, sex_source, purity, and of every abnormality chrom, scope, arm, kind,
-    total_copies, copies_changed, start, end, reaches_end_of_arm and cell_fraction.
+    x_chromosome, x_copies_expected, y_copies_expected, sex, sex_source, purity, and of every
+    abnormality chrom, scope, arm, kind, total_copies, copies_changed, start, end,
+    reaches_end_of_arm and cell_fraction.
     """
     base = int(k["baseline_copies"])
     x_name = k["x_chromosome"]
     sex = k["sex"]
-    male = sex == "male"
     sex_first = terms["sex_chromosomes_listed"] == "first"
 
     def chrom_rank(chrom):
@@ -214,11 +227,11 @@ def lines(k: dict, cyto: dict, terms: dict, build: str) -> dict:
     def bracket(value):
         v = fraction_of(value)
         if v is None:
-            return terms["array_cell_fraction_not_estimable"]
-        return terms["array_cell_fraction"].format(fraction=f"{v:.2f}")
+            return terms["sequence_cell_fraction_not_estimable"]
+        return terms["sequence_cell_fraction"].format(fraction=f"{v:.2f}")
 
     def bands_text(chrom, start0, end, arm):
-        first, last = band_pair(cyto, chrom, start0, end, terms["band_order_array"], arm)
+        first, last = band_pair(cyto, chrom, start0, end, terms["band_order_sequence"], arm)
         return first if first == last else first + last
 
     kar, arr, per_change = [], [], []
@@ -231,13 +244,13 @@ def lines(k: dict, cyto: dict, terms: dict, build: str) -> dict:
         arm = "" if scope == "whole" else r["arm"]
         fill = {"chrom": name, "bands": bands_text(chrom, start0, end, arm), "start": start0 + 1, "end": end,
                 "copies": int(r["total_copies"])}
-        # array style: the copies themselves, and the share of cells
+        # sequence based: the copies themselves, and the share of cells
         if kind == "one parent":
-            a_term = terms["array_one_parent"].format(**fill)
+            a_term = terms["sequence_one_parent"].format(**fill)
         elif scope == "whole":
-            a_term = terms["array_whole_chromosome"].format(**fill)
+            a_term = terms["sequence_whole_chromosome"].format(**fill)
         else:
-            a_term = terms["array_change"].format(**fill)
+            a_term = terms["sequence_change"].format(**fill)
         a_term += bracket(r.get("cell_fraction"))
         arr.append(((chrom_rank(chrom), start0, 0 if scope == "whole" else 1, end), a_term))
         # karyotype style
@@ -271,11 +284,11 @@ def lines(k: dict, cyto: dict, terms: dict, build: str) -> dict:
             symbol = t.split("(")[0] if structural and terms["structural_terms_order"] == "symbol then position" else ""
             kar.append(((chrom_rank(chrom), 1 if structural else 0, symbol, start0, end), t))
         per_change.append({"label": r["label"], "karyotype_style": ",".join(k_terms) if k_terms else NOT_WRITTEN,
-                           "array_style": a_term})
+                           "sequence_based": a_term})
 
-    # sex chromosomes of a cell of this sex at the level of the hypothesis; a lost X is taken out
-    half = max(1, base // 2)
-    x_const, y_const = (half, half) if male else (base, 0)
+    # sex chromosomes of a cell of this sex at the level of the hypothesis, as the karyotype record
+    # has them from the table of sex complements; a lost X is taken out
+    x_const, y_const = int(k["x_copies_expected"]), int(k["y_copies_expected"])
     sex_text = "X" * max(0, x_const - x_lost) + "Y" * y_const
     level = "" if base == 2 else terms["ploidy_level"].format(n=base)
     head = [f"{int(k['chromosomes'])}{level}"] + ([sex_text] if sex_text else [])
@@ -283,13 +296,21 @@ def lines(k: dict, cyto: dict, terms: dict, build: str) -> dict:
 
     items = [t for _, t in sorted(arr, key=lambda x: x[0])]
     if base != 2 or not items:
-        key = "array_genome_male" if male else ("array_genome_female" if sex == "female"
-                                                else "array_genome_sex_not_determined")
-        genome = terms[key].format(sex_copies=half, copies=base)
+        if sex == "male" and x_const == y_const:
+            genome = terms["sequence_genome_male"].format(sex_copies=x_const, copies=base)
+        elif sex == "male":
+            genome = terms["sequence_genome_male_unequal"].format(x_copies=x_const, y_copies=y_const, copies=base)
+        elif sex == "female":
+            if x_const != base:
+                die(f"the table of sex complements gives a female cell at {base} copies {x_const} X: the table "
+                    "of terms has no pattern for a female cell whose X differ in number from the autosomes")
+            genome = terms["sequence_genome_female"].format(copies=base)
+        else:
+            genome = terms["sequence_genome_sex_not_determined"].format(copies=base)
         if base != 2:
             genome += bracket(k.get("purity"))
         items.insert(0, genome)
-    array_line = terms["array_prefix"].format(build=build) + " " + ",".join(items)
+    sequence_line = terms["sequence_prefix"].format(build=build) + " " + ",".join(items)
 
     notes = []
     if sex in ("male", "female"):
@@ -302,14 +323,14 @@ def lines(k: dict, cyto: dict, terms: dict, build: str) -> dict:
         notes.append(terms["note_one_parent"].format(n=one_parent_left_out))
     if k["abnormalities"]:
         notes.append(terms["note_cell_fraction"])
-    return {"iscn_karyotype": karyotype_line, "iscn_array": array_line, "iscn_notes": notes,
+    return {"iscn_karyotype": karyotype_line, "iscn_sequence_based": sequence_line, "iscn_notes": notes,
             "iscn_terms_of_changes": per_change, "iscn_genome_build": build, "iscn_version": __version__}
 
 
 def not_written(terms) -> dict:
     """What the record holds where no cytoband table was given: the reason, never an empty cell."""
     text = terms["not_written"] if terms else "not written: no cytoband table and no table of terms were given"
-    return {"iscn_karyotype": text, "iscn_array": text, "iscn_notes": [text], "iscn_terms_of_changes": [],
+    return {"iscn_karyotype": text, "iscn_sequence_based": text, "iscn_notes": [text], "iscn_terms_of_changes": [],
             "iscn_genome_build": "not given", "iscn_version": __version__}
 
 
@@ -323,12 +344,14 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     with open(args.karyotype) as fh:
         k = json.load(fh)
-    for key in ("x_chromosome", "sex", "baseline_copies", "chromosomes", "abnormalities"):
+    for key in ("x_chromosome", "sex", "baseline_copies", "chromosomes", "abnormalities", "x_copies_expected",
+                "y_copies_expected"):
         if key not in k:
-            die(f"{args.karyotype}: the record has no '{key}': it was written before the two ISCN lines were")
+            die(f"{args.karyotype}: the record has no '{key}': it was written before the two ISCN lines, or "
+                "before the table of sex complements")
     out = lines(k, read_cytobands(args.cytobands), read_terms(args.terms), args.genome_build)
     print(out["iscn_karyotype"])
-    print(out["iscn_array"])
+    print(out["iscn_sequence_based"])
     for n in out["iscn_notes"]:
         print(f"# {n}")
     return 0

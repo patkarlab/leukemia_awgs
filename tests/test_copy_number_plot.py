@@ -145,13 +145,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a long segment is read by its copies as a short one is",
           plot.state_of(seg("chr1", 3, 1, "yes"), 2, False) == "gain"
           and plot.state_of(seg("chr1", 2, 1, "yes"), 2, False) == "unchanged")
-    check("the single X of a male is read against one copy for every two of the genome, at least one",
-          plot.state_of(seg("chrX", 2, "not assessed"), 3, True) == "gain"
-          and plot.state_of(seg("chrX", 2, "not assessed"), 4, True) == "unchanged"
-          and plot.state_of(seg("chrX", 1, "not assessed"), 2, True) == "unchanged")
+    check("a row on X is read against the copies of X that the karyotype record carries, another row against the "
+          "copies of most of the genome",
+          plot.state_of(seg("chrX", 2, "not assessed"), plot.expected_of("chrX", 3, "chrX", 2), True) == "unchanged"
+          and plot.state_of(seg("chrX", 2, "not assessed"), plot.expected_of("chrX", 2, "chrX", 1), True) == "gain"
+          and plot.state_of(seg("chrX", 1, "not assessed"), plot.expected_of("chrX", 3, "chrX", 2), True) == "loss"
+          and plot.expected_of("chr1", 3, "chrX", 2) == 3)
     part = dict(seg("chr1", 2, 1, "yes"), end="30000000", log2_predicted="0.0", on_target_predicted="0.5",
                 two_read_predicted="0.1")
-    lost_with_part = {"baseline_copies": 2, "abnormalities": [
+    lost_with_part = {"baseline_copies": 2, "x_copies_expected": 1, "abnormalities": [
         {"chrom": "chr1", "start": 0, "end": 200_000_000, "kind": "loss", "label": "-1"},
         {"chrom": "chr1", "start": 1_000_000, "end": 30_000_000, "kind": "gain", "label": "gain(1p:1-30 Mb)"}]}
     plan1 = plot.plan_hypothesis({"offset": {"chr1": 0.0}}, [part], lost_with_part, False, x_name)
@@ -159,6 +161,21 @@ with tempfile.TemporaryDirectory() as tmp:
           "as unchanged, and both labels are written",
           [k for *_x, k in plan1["lines"]["depth"]] == ["unchanged"]
           and sorted(t for _, t, _ in plan1["labels"]) == ["-1", "gain(1p:1-30 Mb)"], str(plan1))
+    x_row = dict(seg("chrX", 2, "not assessed", "yes"), end="30000000", log2_predicted="0.0",
+                 on_target_predicted="not assessed", two_read_predicted="not assessed")
+    drawn = {}
+    for level, x_copies in ((2, 1), (3, 2)):
+        record = {"baseline_copies": level, "x_copies_expected": x_copies, "abnormalities": []}
+        plan_x = plot.plan_hypothesis({"offset": {"chrX": 0.0}}, [x_row], record, True, "chrX")
+        drawn[(level, x_copies)] = [k for *_x, k in plan_x["lines"]["depth"]]
+    check("two X of a male are drawn as a gain where the record expects one, and as unchanged where it expects two",
+          drawn == {(2, 1): ["gain"], (3, 2): ["unchanged"]}, str(drawn))
+    try:
+        plot.plan_hypothesis({"offset": {"chrX": 0.0}}, [x_row], {"baseline_copies": 3, "abnormalities": []}, True, "chrX")
+        stopped = False
+    except SystemExit as e:
+        stopped = e.code not in (0, None)
+    check("a karyotype record written before the table of sex complements stops the step", stopped)
 
     # ---- 5. the pictures
     out = tmp / "pictures"

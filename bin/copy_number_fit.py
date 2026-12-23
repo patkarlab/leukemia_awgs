@@ -84,13 +84,18 @@ Outputs (one set per hypothesis k, and an index):
 
 The karyotype of every hypothesis is written three times: the line of
 copy_number_karyotype.py (megabases), and two lines in the notation of ISCN
-(copy_number_iscn.py): a karyotype-style line with cytogenetic bands and an
-array-style line with genome build, band range, first and last base, copies
+(copy_number_iscn.py): a karyotype-style line with cytogenetic bands and a
+sequence-based line with genome build, band range, first and last base, copies
 and the share of cells of every change. The share of cells is read here, for
 every change of the karyotype, from the depth of its bins against the copies
 of the chromosome or arm that holds it. The two ISCN lines need the cytoband
 table of the genome build and the table of terms (--cytobands, --iscn-terms,
 --genome-build); without them the cells say that they were not written.
+
+The copies of X and of Y expected at each ploidy level come from the table of
+sex complements (--sex-complement, assets/karyotype_sex_complement.tsv): the
+karyotype, the column altered of the rows on X and the two ISCN lines are
+written against them.
 
 No sample, gene or coordinate is named in this script.
 """
@@ -112,7 +117,7 @@ from copy_number_engine import (N_STATES, assemble_hypotheses, cn_values, expect
 import copy_number_iscn as iscn  # noqa: E402
 import copy_number_karyotype as karyo  # noqa: E402
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 # =========================================================================== data of one sample
@@ -996,13 +1001,15 @@ def cell_fraction_of_change(sample: Sample, scorer: Scorer, h: dict, change: dic
                                       f"against {against}"}
 
 
-def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules):
-    """Segment rows and arm rows of one hypothesis, with measured against predicted values."""
+def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, complement: dict):
+    """Segment rows and arm rows of one hypothesis, with measured against predicted values.
+    `complement` is the table of sex complements: a row on X is altered against its copies."""
     scorer, anchors = scored["scorer"], scored["anchors"]
     cnv = scorer.cnv
     f = h["purity"]
     ploidy = h["implied_ploidy"]
     base, base_level, offset = depth_levels(sample, scorer, h)
+    x_ref = karyo.sex_copies(complement, base, sample.sex)[0]
 
     def minor_of(a, b):
         mn = h["minor_all"][a: b + 1]
@@ -1015,7 +1022,7 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules):
     def row_for(a, b, st, long_seg, minor):
         total = int(round(cnv[st]))
         is_single_x = bool(sample.is_x[a] and sample.male)
-        ref_total = max(1, base // 2) if is_single_x else base
+        ref_total = karyo.expected_of(sample.chrom[a], base, sample.x_name, x_ref)
         ev = measured(sample, scorer, a, b, rules)
         if is_single_x:
             pred_lin = (1.0 * (1.0 - f) + f * cnv[st]) / (0.5 * (2.0 * (1.0 - f) + f * ploidy))
@@ -1129,7 +1136,7 @@ INDEX_COLUMNS = [
     "allele_state_cost", "purity_parameter_cost", "on_target_spread",
     "engine_penalty", "engine_tumour_fraction", "engine_choice",
     "segments_in_choice", "altered_segments", "short_segments", "allele_reading", "karyotype",
-    "iscn_karyotype", "iscn_array", "stated_blast_percent", "flow_dna_index", "dna_index_of_hypothesis", "dna_index_statement"]
+    "iscn_karyotype", "iscn_sequence_based", "stated_blast_percent", "flow_dna_index", "dna_index_of_hypothesis", "dna_index_statement"]
 
 
 def purity_text(p):
@@ -1163,10 +1170,12 @@ def main(argv=None) -> int:
     ap.add_argument("--rules", required=True, type=Path)
     ap.add_argument("--classes", required=True, type=Path)
     ap.add_argument("--lesions", required=True, type=Path)
+    ap.add_argument("--sex-complement", required=True, type=Path,
+                    help="assets/karyotype_sex_complement.tsv: copies of X and Y expected at each ploidy level")
     ap.add_argument("--cytobands", type=Path, help="cytoband table of the genome build of the bins; with "
                                                    "--iscn-terms and --genome-build, the two ISCN lines are written")
     ap.add_argument("--iscn-terms", type=Path, help="assets/karyotype_iscn_terms.tsv")
-    ap.add_argument("--genome-build", default="", help="name of the genome build as the array-style line gives it")
+    ap.add_argument("--genome-build", default="", help="name of the genome build as the sequence-based line gives it")
     ap.add_argument("--blast-percent", default="", help="stated blast percentage; shown beside, passed to no rule")
     ap.add_argument("--dna-index", default="", help="flow DNA index; shown beside, passed to no rule")
     ap.add_argument("--port-source", type=Path, help="assets/copy_number_port_source.tsv: its commit is written "
@@ -1190,6 +1199,7 @@ def main(argv=None) -> int:
     scorer = scored["scorer"]
     classes = karyo.read_classes(args.classes)
     lesions = karyo.read_lesions(args.lesions)
+    complement = karyo.read_sex_complement(args.sex_complement)
     given = [bool(args.cytobands), bool(args.iscn_terms), bool(args.genome_build.strip())]
     if any(given) and not all(given):
         die("the two ISCN lines need --cytobands, --iscn-terms and --genome-build together")
@@ -1199,8 +1209,8 @@ def main(argv=None) -> int:
     dna_index = args.dna_index.strip() or "not given"
     index_rows = []
     for h in hyps:
-        seg_rows, arm_rows = hypothesis_tables(sample, h, scored, rules)
-        k = karyo.describe(sample, h, seg_rows, scorer, classes, lesions, rules)
+        seg_rows, arm_rows = hypothesis_tables(sample, h, scored, rules, complement)
+        k = karyo.describe(sample, h, seg_rows, scorer, classes, lesions, rules, complement)
         notes = [f"copy_number_fit.py {__version__}; hypothesis {h['id']} of {len(hyps)}; "
                  f"{'the default' if h['default'] else 'not the default'}; predicted values are at this "
                  f"hypothesis's purity"]
@@ -1223,7 +1233,7 @@ def main(argv=None) -> int:
         with open(f"{pre}.cn_h{h['id']}.karyotype.txt", "w") as fh:
             fh.write(k["line"] + "\n")
             fh.write(f"iscn_karyotype: {k['iscn_karyotype']}\n")
-            fh.write(f"iscn_array: {k['iscn_array']}\n")
+            fh.write(f"iscn_sequence_based: {k['iscn_sequence_based']}\n")
         dna_h = h["implied_ploidy"] / 2.0
         if dna_index == "not given":
             dna_stmt = "no flow DNA index was given"
@@ -1269,7 +1279,7 @@ def main(argv=None) -> int:
             "engine_choice": "yes" if scored["engine_choice"] == h["id"] else "no",
             "segments_in_choice": len(h["regions"]), "altered_segments": k["altered_segments"],
             "short_segments": k["short_segments"], "allele_reading": allele_reading(h, seg_rows, sample),
-            "karyotype": k["line"], "iscn_karyotype": k["iscn_karyotype"], "iscn_array": k["iscn_array"],
+            "karyotype": k["line"], "iscn_karyotype": k["iscn_karyotype"], "iscn_sequence_based": k["iscn_sequence_based"],
             "stated_blast_percent": blast, "flow_dna_index": dna_index,
             "dna_index_of_hypothesis": fmt(dna_h, 2), "dna_index_statement": dna_stmt,
         })
@@ -1284,11 +1294,13 @@ def main(argv=None) -> int:
         "with no change, on the segments that take part in the choice; a hypothesis with every change below "
         "the detection limit is not preferred over a reading with no change, by convention, and can still be "
         "selected",
-        "iscn_karyotype and iscn_array: the changes of the column karyotype, one for one, in the notation of ISCN: "
+        "iscn_karyotype and iscn_sequence_based: the changes of the column karyotype, one for one, in the notation of ISCN: "
         "with cytogenetic bands and no base coordinates, and with genome build, band range, first and last base, "
         "copies and, in square brackets, the share of all cells read from the depth of the change; "
         + (f"bands from {args.cytobands.name}, notation and wording from {args.iscn_terms.name}" if cytobands
-           else "not written in this run")])
+           else "not written in this run"),
+        f"sex chromosomes: the copies of X and of Y expected at each ploidy level are those of "
+        f"{args.sex_complement.name}; a gain or a loss of a sex chromosome is written against them"])
     cal_rows = calibration_rows(sample, scored, hyps, rules)
     write_table(f"{pre}.cn_calibration.tsv", ["item", "value", "interval", "statement"], cal_rows,
                 notes=[f"copy_number_fit.py {__version__}; calibration of the allele evidence of this sample"])
@@ -1309,6 +1321,7 @@ def main(argv=None) -> int:
         "two_read_evidence_used": bool(sample.has_two_read),
         "two_read_anchors": scored["anchors"], "sex": "male" if sample.male else "female or not determined",
         "sex_as_the_bin_step_wrote_it": sample.sex, "sex_source": sample.sex_source,
+        "sex_complement_table": args.sex_complement.name,
         "iscn_lines": ({"genome_build": args.genome_build.strip(), "cytobands": args.cytobands.name,
                         "terms": args.iscn_terms.name, "version": iscn.__version__} if cytobands
                        else "not written: no cytoband table was given"),

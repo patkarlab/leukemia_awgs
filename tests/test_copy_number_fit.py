@@ -314,12 +314,15 @@ import copy_number_karyotype as karyo  # noqa: E402
 
 kb = sim.synthetic_bins()
 k_sample = SimpleNamespace(chrom=kb["chrom"], start=kb["start"], end=kb["end"], arm=kb["arm"],
-                           x_name=rules.s("sex_x_chromosome"), male=True)
+                           x_name=rules.s("sex_x_chromosome"), male=True, sex="male")
 k_x = np.where(kb["chrom"] == k_sample.x_name)[0]
 k_gained = k_x[int(len(k_x) * 0.6):]                      # the last two fifths of X, all on the long arm
 k_classes, k_lesions = karyo.read_classes(sim.CLASSES), karyo.read_lesions(sim.LESIONS)
+k_complement = karyo.read_sex_complement(sim.COMPLEMENT)
 k_out = {}
-k_cases = [(2, 1), (3, 1), (3, 2), (4, 2)]              # copies of the genome, copies of most of X
+# copies of the genome, copies of most of X. The table of sex complements gives a male cell one X where the
+# genome holds two copies, and two X where it holds three or four.
+k_cases = [(2, 1), (2, 2), (3, 1), (3, 2), (3, 3), (4, 2)]
 for k_base, k_level in k_cases:
     k_states = np.full(len(kb["chrom"]), k_base, dtype=np.int64)
     k_states[k_x] = k_level
@@ -327,31 +330,43 @@ for k_base, k_level in k_cases:
     k_h = {"states_all": k_states, "minor_all": np.where(kb["chrom"] == k_sample.x_name, -1, k_base // 2),
            "baseline_state": k_base, "flat": False, "id": k_base, "altered_long_segments": 1}
     k_out[(k_base, k_level)] = karyo.describe(k_sample, k_h, [], SimpleNamespace(cnv=np.arange(7, dtype=float)),
-                                   k_classes, k_lesions, rules)
+                                   k_classes, k_lesions, rules, k_complement)
 k_x_labels = {b: [(a["label"], a["kind"], a["copies_changed"]) for a in o["abnormalities"] if a["chrom"] == k_sample.x_name]
               for b, o in k_out.items()}
 check("all of the gained part lies on the long arm in this test", set(kb["arm"][k_gained]) == {"q"})
 k_part = {b: [v for v in vs if v[0].startswith("gain(Xq")] for b, vs in k_x_labels.items()}
 k_whole = {b: [v for v in vs if v[0] == "+X"] for b, vs in k_x_labels.items()}
+k_lost = {b: [v for v in vs if v[0] == "-X"] for b, vs in k_x_labels.items()}
 check("a single X with a gained part: the part is written once, as a gain of the copies added to the count of "
       "the sex string",
       all(len(v) == 1 and v[0][1] == "gain" and v[0][2] == b[1] for b, v in k_part.items()), str(k_x_labels))
-check("an X counted above the copies expected of a male is in the list as one whole gain, and only then",
-      {b: len(v) for b, v in k_whole.items()} == {(2, 1): 0, (3, 1): 0, (3, 2): 1, (4, 2): 0}
-      and all(len(k_part[b]) + len(k_whole[b]) == len(v) for b, v in k_x_labels.items()), str(k_x_labels))
-check("the line shows that X in the sex string and does not write it a second time",
-      all("+X" not in o["line"] for o in k_out.values()), str([o["line"] for o in k_out.values()]))
+check("an X counted above the copies that the table of sex complements gives a male cell is in the list as one "
+      "whole gain, an X counted below them as one whole loss, and only then",
+      {b: (len(k_whole[b]), len(k_lost[b])) for b in k_cases}
+      == {(2, 1): (0, 0), (2, 2): (1, 0), (3, 1): (0, 1), (3, 2): (0, 0), (3, 3): (1, 0), (4, 2): (0, 0)}
+      and all(len(k_part[b]) + len(k_whole[b]) + len(k_lost[b]) == len(v) for b, v in k_x_labels.items()),
+      str(k_x_labels))
+check("the line shows the X counted in the sex string and does not write them a second time",
+      all("+X" not in o["line"] and "-X" not in o["line"] for o in k_out.values()),
+      str([o["line"] for o in k_out.values()]))
+check("the count holds the X counted and the Y of the table",
+      [k_out[b]["chromosomes"] for b in k_cases] == [46, 47, 68, 69, 70, 92],
+      str([o["chromosomes"] for o in k_out.values()]))
+check("the record carries the complement expected at its level",
+      [k_out[b]["sex_complement_expected"] for b in k_cases] == ["XY", "XY", "XXY", "XXY", "XXY", "XXYY"]
+      and [(k_out[b]["x_copies_expected"], k_out[b]["y_copies_expected"]) for b in k_cases]
+      == [(1, 1), (1, 1), (2, 1), (2, 1), (2, 1), (2, 2)], str([o["sex_complement_expected"] for o in k_out.values()]))
 check("the same part has the same label under two, three and four copies of the genome",
       len({v[0][0] for v in k_part.values() if v}) == 1, str(k_x_labels))
 check("no change is written with no copy changed",
       all(a["copies_changed"] > 0 for o in k_out.values() for a in o["abnormalities"]))
 check("the sex string shows the X that was counted",
-      [k_out[b]["sex_chromosomes"] for b in k_cases] == ["XY", "XY", "XXY", "XXYY"],
+      [k_out[b]["sex_chromosomes"] for b in k_cases] == ["XY", "XXY", "XY", "XXY", "XXXY", "XXYY"],
       str([o["sex_chromosomes"] for o in k_out.values()]))
 
 # ------------------------------------------------- a part in another state inside a chromosome changed as a whole
 p_sample = SimpleNamespace(chrom=kb["chrom"], start=kb["start"], end=kb["end"], arm=kb["arm"],
-                           x_name=rules.s("sex_x_chromosome"), male=False)
+                           x_name=rules.s("sex_x_chromosome"), male=False, sex="female")
 p_states = np.full(len(kb["chrom"]), 2, dtype=np.int64)
 p_minor = np.ones(len(kb["chrom"]), dtype=np.int64)
 p_min = rules.i("min_segment_bins")
@@ -383,7 +398,8 @@ check("the parts of the test leave each chromosome in one state over at least th
           for c, m in ((c4, 2), (c9, 3), (c13, 1))))
 p_h = {"states_all": p_states, "minor_all": p_minor, "baseline_state": 2, "flat": False, "id": 1,
        "altered_long_segments": 5}
-p_out = karyo.describe(p_sample, p_h, [], SimpleNamespace(cnv=np.arange(7, dtype=float)), k_classes, k_lesions, rules)
+p_out = karyo.describe(p_sample, p_h, [], SimpleNamespace(cnv=np.arange(7, dtype=float)), k_classes, k_lesions, rules,
+                       k_complement)
 by_chrom = {}
 for a in p_out["abnormalities"]:
     by_chrom.setdefault(a["chrom"], []).append((a["label"].split(":")[0], a["kind"], a["scope"], a["total_copies"],
@@ -413,10 +429,12 @@ def described(changes, male=False, base=2):
     for where, copies, minor in changes:
         states[where] = copies
         minors[where] = minor
-    s = SimpleNamespace(chrom=kb["chrom"], start=kb["start"], end=kb["end"], arm=kb["arm"], x_name=x_chrom, male=male)
+    s = SimpleNamespace(chrom=kb["chrom"], start=kb["start"], end=kb["end"], arm=kb["arm"], x_name=x_chrom, male=male,
+                        sex="male" if male else "female")
     h = {"states_all": states, "minor_all": minors, "baseline_state": base, "flat": False, "id": 1,
          "altered_long_segments": len(changes)}
-    return karyo.describe(s, h, [], SimpleNamespace(cnv=np.arange(7, dtype=float)), k_classes, k_lesions, rules)
+    return karyo.describe(s, h, [], SimpleNamespace(cnv=np.arange(7, dtype=float)), k_classes, k_lesions, rules,
+                          k_complement)
 
 
 def written(o):
@@ -426,7 +444,7 @@ def written(o):
 
 def count_from_list(o, male, base):
     # the count expected, plus and minus the whole-chromosome changes of the list
-    n = 22 * base + (2 * karyo.expected_copies(base, True) if male else base)
+    n = 22 * base + sum(karyo.sex_copies(k_complement, base, "male" if male else "female"))
     return n + sum((1 if a["kind"] == "gain" else -1) * a["copies_changed"] for a in o["abnormalities"]
                    if a["scope"] == "whole" and a["kind"] in ("gain", "loss"))
 

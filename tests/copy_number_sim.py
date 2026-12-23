@@ -31,6 +31,7 @@ from copy_number_tables import Rules, read_table, write_table  # noqa: E402
 RULES = REPO / "assets" / "copy_number_rules.tsv"
 CLASSES = REPO / "assets" / "karyotype_classes.tsv"
 LESIONS = REPO / "assets" / "karyotype_lesions.tsv"
+COMPLEMENT = REPO / "assets" / "karyotype_sex_complement.tsv"
 PYTHON = os.environ.get("PYTHON", sys.executable)
 
 # length and centromere of each chromosome in megabases, rounded: the shape of the test genome
@@ -128,7 +129,8 @@ def write_inputs(folder: Path, name: str, bins: dict, counts, male: bool, two_re
 def run_fit(folder: Path, name: str, paths: dict, extra=()) -> list:
     """Runs copy_number_fit.py and returns the rows of the index of hypotheses."""
     cmd = [PYTHON, str(REPO / "bin" / "copy_number_fit.py"), "--sample", name, "--bins", str(paths["bins"]),
-           "--rules", str(RULES), "--classes", str(CLASSES), "--lesions", str(LESIONS), "--out-dir", str(folder)]
+           "--rules", str(RULES), "--classes", str(CLASSES), "--lesions", str(LESIONS),
+           "--sex-complement", str(COMPLEMENT), "--out-dir", str(folder)]
     if "two_read" in paths:
         cmd += ["--two-read", str(paths["two_read"])]
     p = subprocess.run(cmd + list(extra), capture_output=True, text=True)

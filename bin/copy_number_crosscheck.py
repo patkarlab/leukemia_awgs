@@ -16,8 +16,9 @@ table):
               expected under the selected hypothesis: loss, gain, one parent
               (the copies expected, all from one parent) or unchanged. The
               copies expected are written beside it: the baseline of the
-              hypothesis; for the single X of a male one for every two
-              copies of the baseline, at least one. The karyotype line can
+              hypothesis; for X the copies that the table of sex
+              complements gives, as the karyotype record carries them
+              (x_copies_expected). The karyotype line can
               name the same segment otherwise, because it writes a change
               against the copies of the chromosome or arm that holds it.
   R ichorCNA  loss, gain or unchanged against its own baseline: the copy
@@ -56,9 +57,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import Rules, chrom_key, die, number, read_table, write_table  # noqa: E402
-from copy_number_karyotype import expected_copies, state_of  # noqa: E402
+from copy_number_karyotype import expected_of, state_of  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 NOT_READ = "not read"
 NOT_ASSESSED = "not assessed"
@@ -227,8 +228,11 @@ def main(argv=None) -> int:
     baseline = int(karyotype["baseline_copies"])
     bin_rows = sorted(read_table(args.bins), key=lambda r: (chrom_key(r["chrom"]), int(r["start"])))
     male = {r.get("x_normal_copies", "2") for r in bin_rows} == {"1"}
-    fit_states = [state_of(s, baseline, male and s["chrom"] == x_name) for s in fit_segments]
-    fit_refs = [expected_copies(baseline, male and s["chrom"] == x_name) for s in fit_segments]
+    if "x_copies_expected" not in karyotype:
+        die(f"{args.karyotype}: the record has no 'x_copies_expected': it was written before the table of sex "
+            "complements")
+    fit_refs = [expected_of(s["chrom"], baseline, x_name, karyotype["x_copies_expected"]) for s in fit_segments]
+    fit_states = [state_of(s, ref, male and s["chrom"] == x_name) for s, ref in zip(fit_segments, fit_refs)]
 
     assessed = args.ichorcna_seg is not None and args.ichorcna_seg.is_file() and args.ichorcna_seg.stat().st_size > 0
     ich_segments = read_ichorcna(args.ichorcna_seg) if assessed else []

@@ -16,7 +16,10 @@
 //                                        and the two lines in the notation of
 //                                        ISCN (bin/copy_number_iscn.py): with
 //                                        cytogenetic bands, and with genome
-//                                        build, bases, copies, share of cells
+//                                        build, bases, copies, share of cells.
+//                                        Sex chromosomes are written against
+//                                        the copies of the table of sex
+//                                        complements for the ploidy level
 //   <sample>.cn_calibration.tsv          reference bias and spread of the
 //                                        on-target allele counts
 //   <sample>.cn_fit.json                 the record of the fit
@@ -42,6 +45,7 @@ process COPY_NUMBER_FIT {
     path  refs_table
     path  cytobands
     path  iscn_terms
+    path  sex_complement
 
     output:
     tuple val(meta), path("${meta.id}.cn_hypotheses.tsv"),  emit: index
@@ -72,6 +76,7 @@ process COPY_NUMBER_FIT {
         --rules            ${rules} \\
         --classes          ${classes} \\
         --lesions          ${lesions} \\
+        --sex-complement   ${sex_complement} \\
         --cytobands        ${cytobands} \\
         --iscn-terms       ${iscn_terms} \\
         --genome-build     ${params.copy_number_genome_build} \\

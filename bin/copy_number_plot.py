@@ -50,9 +50,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import Rules, chrom_key, die, number, read_table, wilson_interval  # noqa: E402
-from copy_number_karyotype import state_of  # noqa: E402
+from copy_number_karyotype import expected_of, state_of  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # Colours and sizes of the drawing. They carry no result.
 INK, INK_SECOND, GRID, AXIS, DOT = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#8a8a8a"
@@ -172,12 +172,15 @@ def plan_hypothesis(lay: dict, seg_rows: list, karyotype: dict, male: bool, x_na
     off = lay["offset"]
     abnormalities = karyotype.get("abnormalities", [])
     baseline = int(karyotype["baseline_copies"])
+    if "x_copies_expected" not in karyotype:
+        die("a karyotype record has no 'x_copies_expected': it was written before the table of sex complements")
+    x_expected = int(karyotype["x_copies_expected"])
     lines = {"depth": [], "on_target": [], "two_read": []}
     for r in seg_rows:
         if r["chrom"] not in off:
             continue
         x0, x1 = off[r["chrom"]] + int(r["start"]) / 1e6, off[r["chrom"]] + int(r["end"]) / 1e6
-        kind = state_of(r, baseline, male and r["chrom"] == x_name)
+        kind = state_of(r, expected_of(r["chrom"], baseline, x_name, x_expected), male and r["chrom"] == x_name)
         level = number(r["log2_predicted"])
         if level is not None:
             lines["depth"].append((x0, x1, level, kind))

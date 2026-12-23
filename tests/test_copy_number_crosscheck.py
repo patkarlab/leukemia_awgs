@@ -30,7 +30,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import copy_number_sim as sim  # noqa: E402
 import copy_number_crosscheck as cross  # noqa: E402
-from copy_number_karyotype import expected_copies, state_of  # noqa: E402
+from copy_number_karyotype import expected_of, read_sex_complement, sex_copies, state_of  # noqa: E402
 from copy_number_tables import read_table  # noqa: E402
 
 REPO = sim.REPO
@@ -125,14 +125,23 @@ with tempfile.TemporaryDirectory() as tmp:
     # the state of a row by its own copies, and the copies expected
     row = {"chrom": x_name, "start": "3000000", "end": "154000000", "total_copies": "2", "minor_copies": "not assessed",
            "takes_part_in_choice": "yes"}
-    check("the single X of a male at two copies under three: a gain against the one copy expected",
-          expected_copies(3, True) == 1 and state_of(row, 3, True) == "gain")
+    complement = read_sex_complement(sim.COMPLEMENT)
+
+    def x_expected(baseline):
+        return expected_of(x_name, baseline, x_name, sex_copies(complement, baseline, "male")[0])
+
+    check("under three copies two X of a male are the copies that the table of sex complements gives: unchanged",
+          x_expected(3) == 2 and state_of(row, x_expected(3), True) == "unchanged")
     check("under four copies two X of a male are the copies expected",
-          expected_copies(4, True) == 2 and state_of(row, 4, True) == "unchanged")
+          x_expected(4) == 2 and state_of(row, x_expected(4), True) == "unchanged")
+    check("under two copies two X of a male are a gain against the one expected",
+          x_expected(2) == 1 and state_of(row, x_expected(2), True) == "gain")
+    check("under three copies one X of a male is a loss against the two expected",
+          state_of(dict(row, total_copies="1"), x_expected(3), True) == "loss")
     auto = {"chrom": "chr7", "start": "1000000", "end": "159000000", "total_copies": "2", "minor_copies": "0",
             "takes_part_in_choice": "yes"}
     check("two copies at four: a loss against four",
-          expected_copies(4, False) == 4 and state_of(auto, 4, False) == "loss")
+          expected_of(auto["chrom"], 4, x_name, x_expected(4)) == 4 and state_of(auto, 4, False) == "loss")
     check("the copies expected, all from one parent: one parent", state_of(auto, 2, False) == "one parent")
     three = dict(auto, total_copies="3", minor_copies="1")
     check("a row is read by its own copies, whatever the karyotype line calls it",
@@ -159,7 +168,8 @@ with tempfile.TemporaryDirectory() as tmp:
         karyo = json.load(fh)
     state = {}
     for s in segs:
-        k = state_of(s, int(karyo["baseline_copies"]), s["chrom"] == x_name)
+        k = state_of(s, expected_of(s["chrom"], int(karyo["baseline_copies"]), x_name, karyo["x_copies_expected"]),
+                     s["chrom"] == x_name)
         state.setdefault(s["chrom"], set()).add(k)
     check("the fit of the test sample: chromosome 7 lost, chromosome 8 gained, the others unchanged",
           state["chr7"] == {"loss"} and state["chr8"] == {"gain"}
@@ -296,6 +306,12 @@ with tempfile.TemporaryDirectory() as tmp:
         p = run(tmp, name, sel_dir, tmp / "out_mixed2", seg, karyotype=sel2 / f"{name}.cn_selected.karyotype.json")
         check("so does a karyotype record of another hypothesis", p.returncode != 0 and "hypothesis" in p.stderr,
               p.stderr[-200:])
+
+    # ---- 7. a record without the copies of X expected
+    (tmp / "old.karyotype.json").write_text(json.dumps({key: v for key, v in karyo.items() if key != "x_copies_expected"}))
+    p = run(tmp, name, sel_dir, tmp / "out_old", seg, karyotype=tmp / "old.karyotype.json")
+    check("a karyotype record written before the table of sex complements stops the step",
+          p.returncode != 0 and "x_copies_expected" in p.stderr, p.stderr[-200:])
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

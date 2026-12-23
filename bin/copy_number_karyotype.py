@@ -13,9 +13,14 @@ How the line is built (general rules; the numbers are rows of the rules table):
                 describes changes against it and names it when it is not two
                 ("<4n>").
   expected      the copies a chromosome is expected to hold: the baseline; for
-                the single X of a male, and for Y, one for every two copies of
-                the baseline, at least one. Y is not fitted.
-  count         the copies counted for every chromosome, plus Y in a male.
+                X and for Y, the copies that the table of sex complements
+                (assets/karyotype_sex_complement.tsv) gives for a cell of the
+                sample's sex at that baseline. Y is not fitted. The record
+                carries the two numbers (x_copies_expected,
+                y_copies_expected); the ISCN lines and every step that reads
+                a state of X take them from the record.
+  count         the copies counted for every chromosome, plus the Y of that
+                table.
                 A chromosome with at least whole_chromosome_min_share of its
                 bins in one state is counted at that state. Any other
                 chromosome is counted at the level beside its centromere (the
@@ -69,10 +74,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import chrom_key, die, number, read_table  # noqa: E402
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 CLASS_COLUMNS = ["class", "min_chromosomes", "max_chromosomes", "status", "basis", "source"]
 LESION_COLUMNS = ["lesion", "chrom", "arm", "kind", "part_of_arm_counts", "group", "status", "basis", "source"]
+COMPLEMENT_COLUMNS = ["ploidy_level", "sex", "x_copies", "y_copies", "conventional_form", "status", "basis", "source"]
+SEXES = ("male", "female", "not determined")
+AUTOSOMES_PER_COPY = 22
 
 
 def read_classes(path) -> list:
@@ -121,22 +129,60 @@ def lesion_names(chrom: str, scope: str, arm: str, kind: str, lesions: list) -> 
     return out
 
 
-def expected_copies(baseline: int, single_x: bool) -> int:
-    """The copies a chromosome is expected to hold under a hypothesis: its baseline; for the single
-    X of a male, and for Y, one for every two copies of the baseline, at least one."""
-    return max(1, baseline // 2) if single_x else baseline
+def read_sex_complement(path) -> dict:
+    """The table of sex complements: (ploidy level, sex) -> (copies of X, copies of Y). A row
+    without status or basis, a sex the table does not know, a row given twice, or a conventional
+    form that does not follow from the two numbers stops the step."""
+    rows = read_table(path)
+    if not rows or list(rows[0].keys()) != COMPLEMENT_COLUMNS:
+        die(f"{path}: the header must be {' '.join(COMPLEMENT_COLUMNS)}")
+    table = {}
+    for r in rows:
+        where = f"{path}: the row of a {r['sex']} cell at {r['ploidy_level']} copies"
+        if not r["basis"].strip() or not r["status"].strip():
+            die(f"{where} has no status or no basis")
+        if r["sex"] not in SEXES:
+            die(f"{where}: the sex must be one of: {'; '.join(SEXES)}")
+        try:
+            level, x, y = int(r["ploidy_level"]), int(r["x_copies"]), int(r["y_copies"])
+        except ValueError:
+            die(f"{where}: ploidy_level, x_copies and y_copies must be whole numbers")
+        if level < 1 or x < 0 or y < 0:
+            die(f"{where}: a ploidy level under 1, or copies under 0")
+        if (level, r["sex"]) in table:
+            die(f"{where} is given twice")
+        form = f"{AUTOSOMES_PER_COPY * level + x + y},{'X' * x}{'Y' * y}"
+        if r["conventional_form"].strip() != form:
+            die(f"{where}: the conventional form '{r['conventional_form']}' does not follow from its copies ({form})")
+        table[(level, r["sex"])] = (x, y)
+    return table
 
 
-def state_of(seg: dict, baseline: int, single_x: bool) -> str:
+def sex_copies(complement: dict, baseline: int, sex: str) -> tuple:
+    """(copies of X, copies of Y) expected of a cell of this sex where most of the genome holds
+    `baseline` copies, as the table of sex complements gives them."""
+    if (baseline, sex) not in complement:
+        die(f"the table of sex complements has no row for a {sex} cell at {baseline} "
+            f"cop{'y' if baseline == 1 else 'ies'}")
+    return complement[(baseline, sex)]
+
+
+def expected_of(chrom: str, baseline: int, x_name: str, x_expected: int) -> int:
+    """The copies a chromosome is expected to hold under a hypothesis: its baseline; for X, the
+    copies of the table of sex complements (x_copies_expected of the karyotype record)."""
+    return int(x_expected) if chrom == x_name else int(baseline)
+
+
+def state_of(seg: dict, expected: int, single_x: bool) -> str:
     """The state of a row of the segment table by its own copies, against the copies expected of its
-    chromosome: loss, gain, one parent (the copies expected, all from one parent) or unchanged.
-    `single_x` says that the row lies on the single X of a male. This is not how the karyotype line
-    names the row: the line writes a change against the copies of the chromosome or arm that holds
-    it."""
+    chromosome (expected_of): loss, gain, one parent (the copies expected, all from one parent) or
+    unchanged. `single_x` says that the row lies on the X of a male, which has no heterozygous
+    sites at any number of copies. This is not how the karyotype line names the row: the line
+    writes a change against the copies of the chromosome or arm that holds it."""
     total = number(seg["total_copies"])
     if total is None:
         return "unchanged"
-    ref = expected_copies(baseline, single_x)
+    ref = int(expected)
     if total > ref:
         return "gain"
     if total < ref:
@@ -150,12 +196,14 @@ def short_name(chrom: str) -> str:
     return chrom[3:] if chrom.startswith("chr") else chrom
 
 
-def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: list, rules) -> dict:
-    """Chromosome count, line and abnormality list of one hypothesis."""
+def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: list, rules, complement: dict) -> dict:
+    """Chromosome count, line and abnormality list of one hypothesis. `complement` is the table of
+    sex complements (read_sex_complement); `sample.sex` is male, female or not determined."""
     cnv = scorer.cnv
     total = cnv[h["states_all"]].round().astype(int)
     minor = h["minor_all"]
     base = int(round(cnv[h["baseline_state"]]))
+    x_ref, y_ref = sex_copies(complement, base, sample.sex)
     share_min = rules.f("whole_chromosome_min_share")
     flank = rules.i("centromere_flank_bins")
     min_bins = rules.i("min_segment_bins")
@@ -231,7 +279,7 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
         idx = np.where(sample.chrom == ch)[0]
         a0, b0 = int(idx.min()), int(idx.max())
         single_x = ch == sample.x_name and sample.male
-        ref = expected_copies(base, single_x)
+        ref = expected_of(ch, base, sample.x_name, x_ref)
         t = total[idx]
         arms = sample.arm[idx]
         name = short_name(ch)
@@ -242,7 +290,7 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
         # to the copies expected: an arm lost or gained up to the centromere leaves the count as
         # it is. (The median of both sides together, cut to a whole number, took the lower side.
         # A lost arm then cost a chromosome, and the other arm was written as gained against the
-        # copies that were left.) The single X of a male follows the same rule as every other
+        # copies that were left.) The X of a male follows the same rule as every other
         # chromosome, against the copies expected of it.
         cut = int(np.argmax(arms == "q")) if (arms == "q").any() and (arms == "p").any() else 0
         sides = [float(np.median(s)) for s in (t[max(0, cut - flank): cut], t[cut: cut + flank]) if len(s)]
@@ -291,16 +339,16 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
                 parts(ia, name, ch, arm, a_mode, False)
             else:
                 parts(ia, name, ch, arm, copies, loh)
-    if sample.male:
-        y_copies = expected_copies(base, True)
-        count += y_copies
-        sex = "X" * (1 if x_counted is None else x_counted) + "Y" * y_copies
-        cautions.append(f"Y is not fitted: {y_copies} Y counted in a male, half of the {base} copies that most "
-                        "of the genome holds under this hypothesis, at least one")
-    else:
-        sex = "X" * (2 if x_counted is None else x_counted) or "no X"
-        cautions.append(f"sex female or not determined: X is read against the {base} copies that most of the "
-                        "genome holds under this hypothesis")
+    at_level = f"a {sample.sex} cell where most of the genome holds {base} cop{'y' if base == 1 else 'ies'}"
+    if sample.sex == "not determined":
+        at_level = (f"a cell of a sample whose sex is not determined, read as a female cell, where most of the "
+                    f"genome holds {base} cop{'y' if base == 1 else 'ies'}")
+    count += y_ref
+    sex = ("X" * (x_ref if x_counted is None else x_counted) + "Y" * y_ref) or "no X"
+    cautions.append(f"X is read against {x_ref} cop{'y' if x_ref == 1 else 'ies'}: the table of sex complements "
+                    f"for {at_level}")
+    if y_ref:
+        cautions.append(f"Y is not fitted: {y_ref} Y counted, as the table of sex complements gives for {at_level}")
     labels = [lab for lab in labels if not lab.lstrip("+-").startswith("X")] if sample.male else labels
     short = [r for r in seg_rows if r["takes_part_in_choice"] == "no"]
     short_art = sum("candidate reference artefact" in r["flags"] for r in short)
@@ -318,6 +366,8 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
         line += " [" + "; ".join(tail) + "]"
     return {
         "hypothesis": h["id"], "chromosomes": int(count), "baseline_copies": base, "sex_chromosomes": sex,
+        "x_copies_expected": int(x_ref), "y_copies_expected": int(y_ref),
+        "sex_complement_expected": ("X" * x_ref + "Y" * y_ref) or "no sex chromosome",
         "x_chromosome": sample.x_name,
         "line": line, "class": class_of(int(count), classes), "abnormalities": abn,
         "abnormality_count": len(abn), "altered_segments": int(h["altered_long_segments"]),
