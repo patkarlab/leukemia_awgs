@@ -48,6 +48,12 @@ expected is listed with the regions that cannot be read. Where the sex is
 not determined, or no table is given, the sex chromosomes are read as
 before and no copies are stated there.
 
+With a rules table every row of the table of regions also holds what was
+measured over its bins: the median depth, that depth over the autosomal
+median and the share of bins with cover, in the sample and in every run-mate.
+A region that is empty here and has cover in the reference is then written
+with the level, ratio and copies that were measured, not with a fixed value.
+
 RULES TABLE
 -----------
 With --rules-table (assets/gene_cnv_rules.tsv; a panel block names it with the
@@ -106,7 +112,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -714,6 +720,13 @@ def main() -> int:
         depths = np.array([smp["bins"][(chrom, int(pp))] for pp in pos])
         frac_cov = float(np.mean(depths >= auto_med * args.min_covered_fraction))
         place = places.get(name)
+        # With a rules table: what was measured over the bins of the region,
+        # in the sample and in every run-mate. Written on every row.
+        measured = (gene_cnv_describe.measured_cells(
+            rules, depths, auto_med, args.min_covered_fraction, mates, mate_medians, chrom, pos)
+            if rules else {})
+        mate_measured = {c: measured[c] for c in gene_cnv_describe.RUN_MATE_MEASURED_COLUMNS
+                         if c in measured}
         if place is not None and not place.read:
             # No copy is expected here: the region is not read. It is listed
             # with what its depth is, so that depth where none is expected
@@ -726,6 +739,7 @@ def main() -> int:
                 "autosomal_median_depth": f"{auto_med:.1f}",
                 "reason": rules.s("uninformative_none_expected").format(basis=place.basis),
             })
+            uninformative[-1].update(mate_measured)
             continue
         if frac_cov < args.min_covered_bins:
             # A homozygous deletion is also empty, and CDKN2A/B is the case
@@ -758,6 +772,20 @@ def main() -> int:
                 })
                 if place is not None:
                     gene_rows[-1].update(place.cells(rules))
+                if rules:
+                    # With a rules table the row holds what was measured, as
+                    # every other row does: the level of the region's bins
+                    # (a bin without reads is taken at the floor of the
+                    # logarithm), not a value fixed beforehand.
+                    raw = float(np.median(l2))
+                    level = raw - chrom_base.get(chrom, 0.0)
+                    gene_rows[-1].update({
+                        "median_log2": f"{level:.3f}",
+                        "log2_vs_panel": f"{raw:.3f}",
+                        "ratio": f"{2 ** level:.3f}",
+                        "copy_number": place.copy_number(rules, cn_from_log2(level, args.purity)),
+                    })
+                    gene_rows[-1].update(measured)
                 continue
             uninformative.append({
                 "sample": args.sample, "region": name, "chrom": chrom,
@@ -771,6 +799,7 @@ def main() -> int:
                            "Without a reference an unenriched region and a "
                            "homozygous deletion are indistinguishable"),
             })
+            uninformative[-1].update(mate_measured)
             continue
 
         raw_med = float(np.median(l2))
@@ -792,6 +821,7 @@ def main() -> int:
         if place is not None:
             gene_rows[-1].update(place.cells(rules))
             gene_rows[-1]["copy_number"] = place.copy_number(rules, cn_from_log2(med, args.purity))
+            gene_rows[-1].update(measured)
         # Segment threshold is the larger of the global floor and this
         # gene's own scatter, so a noisy region has to clear a higher bar.
         seg_exons = []
@@ -889,7 +919,9 @@ def main() -> int:
             f"autosomal on-target median depth {auto_med:.1f}; depth of chrX against the "
             f"autosomes {xr:.2f}, in the reference {ref_xr:.2f}",
             f"bins of {args.binsize} bp; reads of mapping quality {args.min_mapq} or more; "
-            f"a bin counts as covered at {args.min_covered_fraction} of the autosomal median",
+            f"a bin counts as covered at {args.min_covered_fraction} of the autosomal median; "
+            f"a region is read where at least {args.min_covered_bins} of its bins are covered; "
+            f"a bin without reads is taken at {gene_cnv_describe.DEPTH_FLOOR}x before the logarithm",
             f"call_gene_cnv.py {__version__}; rules table "
             f"{gene_cnv_describe.rules_identity(args.rules_table)}",
             expected.statement(),

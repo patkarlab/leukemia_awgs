@@ -61,6 +61,13 @@ PINNED = {
     "gene_cnv_uninformative": "6f032a0667211e60726209e987700c82",
 }
 NOT_STATED = "not stated: the copies expected here are not determined"
+# What was measured over the bins of a region, written with a rules table:
+# in the sample, and the last two of these in every run-mate.
+RUN_MATE_MEASURED = ["run_mate_depths_over_autosomal_median", "run_mate_covered_shares"]
+MEASURED = ["median_depth", "depth_over_autosomal_median", "covered_share"] + RUN_MATE_MEASURED
+# The cells of a region that is empty here and has cover in the reference:
+# fixed values without a rules table, what was measured with one.
+EMPTY_HERE = ("median_log2", "log2_vs_panel", "ratio", "copy_number")
 STATEMENT = ("# reference: run-mates, the 2 other sample(s) of the same run, panel and enrichment; "
              "no panel of normals. A change in one sample of the run can appear inverted in the others")
 
@@ -156,14 +163,25 @@ with tempfile.TemporaryDirectory() as tmp_name:
         if name != "gene_cnv_segments":
             expected = ([] if name == "gene_cnv_uninformative"
                         else ["copies_expected", "depth_share_expected", "copies_expected_basis"])
-            check(f"{name}: the columns are the old ones, those of what was expected and the two of the reference",
-                  header == header_old + expected + ["reference_kind", "reference_n"], str(header))
+            wanted = (header_old[:-1] + RUN_MATE_MEASURED + header_old[-1:] if name == "gene_cnv_uninformative"
+                      else header_old + expected + (MEASURED if name == "gene_cnv" else []))
+            check(f"{name}: the columns are the old ones, those of what was expected and measured, and the two "
+                  "of the reference", header == wanted + ["reference_kind", "reference_n"], str(header))
             # No table of the sample's sex is given here: on the X chromosome
-            # no copies are stated, and every other cell is as it was.
-            same = [{c: (NOT_STATED if c == "copy_number" and r["chrom"] == "chrX" else (r[c] or "none"))
-                     for c in header_old} for r in rows_old]
-            check(f"{name}: the rows are those written without the rules table, but for the copies on X",
-                  [{c: r[c] for c in header_old} for r in rows] == same)
+            # no copies are stated. The row of a region that is empty here
+            # holds what was measured. Every other cell is as it was.
+
+            def as_before(old_row, new_row, c):
+                if c == "copy_number" and old_row["chrom"] == "chrX":
+                    return NOT_STATED
+                if old_row.get("call") == "HOMOZYGOUS_LOSS" and c in EMPTY_HERE:
+                    return new_row[c]
+                return old_row[c] or "none"
+
+            check(f"{name}: as many rows as without the rules table", len(rows) == len(rows_old))
+            same = [{c: as_before(r, n, c) for c in header_old} for r, n in zip(rows_old, rows)]
+            check(f"{name}: the rows are those written without the rules table, but for the copies on X and "
+                  "the measured cells of an empty region", [{c: r[c] for c in header_old} for r in rows] == same)
             if expected:
                 check(f"{name}: an autosome is expected twice and read against the autosomal depth",
                       all((r["copies_expected"], r["depth_share_expected"], r["copies_expected_basis"]) ==

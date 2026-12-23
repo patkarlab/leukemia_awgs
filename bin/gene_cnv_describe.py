@@ -78,7 +78,7 @@ import copy_number_tables as cnt
 # Reader of the table of SAMPLE_SEX; beside this script in bin/.
 import sex_table
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 # What the sample is expected to hold at a place, the depth that gives on
@@ -86,9 +86,14 @@ REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 EXPECTED_COLUMNS = ["copies_expected", "depth_share_expected", "copies_expected_basis"]
 CHROM_COLUMNS = ["sample", "chrom", "n_regions", "median_log2", "copy_number", "call",
                  "used_as_baseline"] + EXPECTED_COLUMNS
+# What was measured over the bins of a region: in the sample, and in every
+# run-mate in the order of the other run-mate columns (no name is written).
+RUN_MATE_MEASURED_COLUMNS = ["run_mate_depths_over_autosomal_median", "run_mate_covered_shares"]
+MEASURED_COLUMNS = ["median_depth", "depth_over_autosomal_median",
+                    "covered_share"] + RUN_MATE_MEASURED_COLUMNS
 REGION_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "median_log2",
                   "log2_vs_panel", "chrom_baseline", "ratio", "copy_number", "call",
-                  "n_reference_samples"] + EXPECTED_COLUMNS
+                  "n_reference_samples"] + EXPECTED_COLUMNS + MEASURED_COLUMNS
 SEGMENT_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_bp",
                    "median_log2", "copy_number", "call", "exons", "exon_support", "note"]
 # The table of segments when the step is given a rules table.
@@ -111,8 +116,9 @@ SCAN_SCALES = (5, 10, 20, 50, 100, 200)
 SPREAD_WHEN_FLAT = 0.25
 # Depth below which the step takes a bin for this depth before the logarithm.
 DEPTH_FLOOR = 0.01
-UNINFORMATIVE_COLUMNS = ["sample", "region", "chrom", "n_bins", "frac_bins_covered",
-                         "median_depth", "autosomal_median_depth", "reason"]
+UNINFORMATIVE_COLUMNS = (["sample", "region", "chrom", "n_bins", "frac_bins_covered",
+                          "median_depth", "autosomal_median_depth"]
+                         + RUN_MATE_MEASURED_COLUMNS + ["reason"])
 BIN_COLUMNS = ["region", "chrom", "start", "end", "depth", "covered",
                "depth_over_autosomal_median", "log2_own", "reference_value", "reference_used",
                "log2_reference_adjusted"]
@@ -414,6 +420,35 @@ class Region:
         if len(self.mates) != len(self.mates_covered):
             die(f"region {name}: {len(self.mates)} run-mate(s) with values and "
                 f"{len(self.mates_covered)} with cover")
+
+
+def measured_cells(rules: cnt.Rules, depths, autosomal_median: float, covered_fraction: float,
+                   mates: list, medians: list, chrom: str, positions) -> dict:
+    """What was measured over the bins of a region. In the sample: the
+    median depth of its bins, that depth over the sample's autosomal median,
+    and the share of the bins that have cover. In every run-mate: the last
+    two, each against the run-mate's own autosomal median. mates are depths
+    keyed by (chrom, start); a run-mate without a value over these bins, or
+    without an autosomal median, reads as not assessed."""
+    not_assessed = rules.s("depth_not_assessed")
+    mate_depths, mate_shares = [], []
+    for mate, median in zip(mates, medians):
+        depth = np.array([mate.get((chrom, int(p)), np.nan) for p in positions], dtype=float)
+        if not median > 0 or np.all(np.isnan(depth)):
+            mate_depths.append(not_assessed)
+            mate_shares.append(not_assessed)
+            continue
+        mate_depths.append(f"{float(np.nanmedian(depth)) / median:.3f}")
+        with np.errstate(invalid="ignore"):
+            mate_shares.append(f"{float(np.mean(depth >= median * covered_fraction)):.3f}")
+    depths = np.asarray(depths, dtype=float)
+    return {
+        "median_depth": f"{float(np.median(depths)):.1f}",
+        "depth_over_autosomal_median": f"{float(np.median(depths)) / autosomal_median:.3f}",
+        "covered_share": f"{float(np.mean(depths >= autosomal_median * covered_fraction)):.3f}",
+        "run_mate_depths_over_autosomal_median": ";".join(mate_depths) or NOT_APPLICABLE,
+        "run_mate_covered_shares": ";".join(mate_shares) or NOT_APPLICABLE,
+    }
 
 
 def run_mate_values(mates: list, medians: list, chrom: str, positions, covered_fraction: float):
