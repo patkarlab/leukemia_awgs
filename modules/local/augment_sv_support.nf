@@ -3,7 +3,7 @@ process AUGMENT_SV_SUPPORT {
     label 'process_low'
     conda params.conda_awgs_sv
 
-    publishDir "${params.outdir}/t2t/calls/leukemia_annotated", mode: 'copy', pattern: "*.leukemia_annotated.tsv"
+    publishDir "${params.outdir}/t2t/calls/leukemia_annotated", mode: 'copy', overwrite: true, pattern: "*.leukemia_annotated.tsv"
 
     input:
     // annotated staged under a different name to avoid an output-name collision
