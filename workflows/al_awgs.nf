@@ -108,8 +108,9 @@ workflow AL_AWGS {
         params.skip_t2t_track ? Channel.empty() : T2T_TRACK.out.t2t_bam_bai
     )
 
-    // 4. IGV pages. Needs both alignments plus the tables that name the loci,
-    //    so it can only run once both tracks have produced their calls.
+    // 4. IGV pages. Needs both alignments, and draws a page for each table
+    //    that names loci, so it can only run once both tracks have produced
+    //    their calls. Every one of those tables is optional.
     if (!params.skip_igv && !params.skip_t2t_track && !params.skip_hg38_track) {
         // FOCAL_TANDEM_DUP emits one tuple per (sample, gene), so a plain
         // join takes whichever arrived first and the other gene's calls never
@@ -119,14 +120,33 @@ workflow AL_AWGS {
             .mix(T2T_TRACK.out.focal_dup)
             .groupTuple(by: 0)
 
-        ch_igv = T2T_TRACK.out.fusions
+        // The join starts from the two alignments, which every sample has,
+        // and each table joins as a remainder. It used to start from the
+        // structural table: a run without structural calling or without
+        // fusion annotation has none, so the step received a null path and
+        // the run stopped ("Path value cannot be null").
+        //
+        // A table a sample does not have:
+        //   structural table   nothing ([]); the step says it skips the
+        //                      translocation pages
+        //   clinical table     nothing ([]); the step says it skips the
+        //                      small-variant page
+        //   duplication tables the placeholder, which the reshaping script
+        //                      skips by name
+        // Only one input may be the placeholder: two inputs staged under one
+        // file name stop the task. A sample with all three tables reaches
+        // the step with the values it had before, so its task is the same.
+        ch_igv = T2T_TRACK.out.t2t_bam_bai
+            .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
+            .join(T2T_TRACK.out.fusions, by: 0, remainder: true)
             .join(HG38_TRACK.out.al_report, by: 0, remainder: true)
             .join(ch_dups, by: 0, remainder: true)
-            .join(T2T_TRACK.out.t2t_bam_bai, by: 0)
-            .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
-            .map { meta, fus, clin, dup, tbam, tbai, hbam, hbai ->
-                tuple(meta, fus,
-                      clin ?: file("${projectDir}/assets/NO_FILE"),
+            // A table of a sample without both alignments has no page to draw.
+            .filter { row -> row[1] != null }
+            .map { meta, tbam, tbai, hbam, hbai, fus, clin, dup ->
+                tuple(meta,
+                      fus  ?: [],
+                      clin ?: [],
                       dup  ?: [file("${projectDir}/assets/NO_FILE")],
                       tbam, tbai, hbam, hbai)
             }

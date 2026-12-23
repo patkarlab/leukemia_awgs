@@ -12,7 +12,10 @@ name: stub-run
 #              reaches them (tests/test_stub_sheet.py holds the sheet to
 #              that). The launch-time checks are real: panel files and
 #              checksums, the sample-sheet gates, and the panel consistency
-#              check, whose stub block runs the real script.
+#              check, whose stub block runs the real script. The workflow
+#              is then run again with each table of the snapshot step
+#              switched off in turn, and with all three off: a step that
+#              takes a table of another step as required stops such a run.
 #   tests      the Python tests under tests/, on synthetic data.
 
 on:
@@ -41,6 +44,14 @@ jobs:
 
       - name: Run the stub workflow
         run: nextflow run main.nf -profile stub -stub-run
+
+      - name: Run it without structural calling, without the clinical table, without the duplication callers, and without all three
+        run: |
+          nextflow run main.nf -profile stub -stub-run --skip_sv_calling
+          nextflow run main.nf -profile stub -stub-run --skip_fusion_annotation
+          nextflow run main.nf -profile stub -stub-run --skip_al_filter
+          nextflow run main.nf -profile stub -stub-run --skip_focal_dup
+          nextflow run main.nf -profile stub -stub-run --skip_sv_calling --skip_al_filter --skip_focal_dup
 
   tests:
     runs-on: ubuntu-latest
