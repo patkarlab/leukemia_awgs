@@ -48,6 +48,8 @@ the table of columns
 the step in the pipeline
  11. the module, the subworkflow, the panel key, and the pharmacogenomic
      table: completed by the step and published by it alone
+ 12. the table of germline candidates: facts and the predicted allele
+     fractions, no sentence and no verdict
 """
 import json
 import os
@@ -681,6 +683,35 @@ check("the text of a table that was not completed says so",
       pgx_rules["copy_number_note"].startswith("not assessed: this table was not completed"))
 check("the note column of the columns table is the column the table step writes",
       NAME["note"] == "copy_number_note" and '"copy_number_note"' in (REPO / "bin" / "pgx_table.py").read_text())
+
+# ---------------------------------------------------------------------------
+# 12. the table of germline candidates
+# ---------------------------------------------------------------------------
+hg38 = (REPO / "subworkflows" / "local" / "hg38_track.nf").read_text()
+check("the hg38 subworkflow hands on the table of germline candidates, or nothing where it is not written",
+      "ch_germline_candidates = Channel.empty()" in hg38 and
+      "ch_germline_candidates = GERMLINE_CANDIDATES.out.table" in hg38 and
+      "germline_candidates  = ch_germline_candidates" in hg38)
+check("the table of germline candidates: one process of its own name, read by position",
+      "include { COPY_STATE as COPY_STATE_GERMLINE_CANDIDATES }" in sub and
+      "COPY_STATE_GERMLINE_CANDIDATES(with_state(germline_table, null), rules, complement)" in sub and
+      "params.skip_hg38_track ? Channel.empty() : HG38_TRACK.out.germline_candidates" in top)
+germ = block("COPY_STATE_GERMLINE_CANDIDATES")
+check("it takes the state and the predicted allele fractions, by the position of the row; no sentence",
+      "ext.args   = '--parts state,allele_fractions --chrom-column chrom --pos-column pos'" in germ)
+check("it publishes the table where it always was",
+      'path: { "${params.outdir}/hg38/calls/germline/${meta.id}" }' in germ and
+      "pattern: '*.germline_candidates.tsv'" in germ)
+check("the step that wrote the table no longer publishes it for such a panel; its table of counts it still does",
+      re.search(r"saveAs: \{ fn -> \(fn\.endsWith\('\.germline_candidates\.tsv'\)\s+&& "
+                r"params\.panels\[meta\.panel\]\?\.copy_state_columns\) \? null : fn \}",
+                block("GERMLINE_CANDIDATES")) is not None and
+      "pattern: '*.germline_candidates*.tsv'" in block("GERMLINE_CANDIDATES"))
+candidates = (REPO / "bin" / "germline_candidates.py").read_text()
+check("the columns of the position are those the table of germline candidates holds",
+      '"chrom"' in candidates and '"pos"' in candidates)
+check("the step that selects the rows does not read the copy state",
+      "copy_state" not in candidates and "cn_selected" not in candidates)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

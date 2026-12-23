@@ -83,6 +83,8 @@ workflow HG38_TRACK {
     ch_union = Channel.empty()
     ch_small_variants = Channel.empty()
     ch_small_variants_pass = Channel.empty()
+    // The table of germline candidates, where it is written.
+    ch_germline_candidates = Channel.empty()
     if (!params.skip_small_variant_union && !params.skip_clair3_phased) {
         ch_calls = CLAIR3_PHASED.out.merge_output
             .filter { meta, vcf, tbi -> params.panels[meta.panel]?.small_variant_union }
@@ -185,6 +187,7 @@ workflow HG38_TRACK {
                     file(params.hg38_fasta, checkIfExists: true),
                     file(params.hg38_fai,   checkIfExists: true)
                 )
+                ch_germline_candidates = GERMLINE_CANDIDATES.out.table
             }
         }
     }
@@ -194,6 +197,7 @@ workflow HG38_TRACK {
     small_variant_union  = ch_union
     small_variants       = ch_small_variants
     small_variants_pass  = ch_small_variants_pass
+    germline_candidates  = ch_germline_candidates
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
     ichorcna_seg         = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.seg
     focal_dup            = params.skip_focal_dup     ? Channel.empty() : FOCAL_TANDEM_DUP.out.tsv

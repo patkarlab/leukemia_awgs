@@ -95,6 +95,7 @@ workflow AL_AWGS {
     copy_state_ran = params.copy_number && !params.skip_hg38_track
     COPY_STATE_TABLES(
         pgx_ran        ? PGX.out.table                          : Channel.empty(),
+        params.skip_hg38_track ? Channel.empty() : HG38_TRACK.out.germline_candidates,
         copy_state_ran ? COPY_NUMBER.out.selected               : Channel.empty(),
         copy_state_ran ? COPY_NUMBER.out.selected_tables        : Channel.empty(),
         copy_state_ran ? COPY_NUMBER.out.selected_karyotype     : Channel.empty(),

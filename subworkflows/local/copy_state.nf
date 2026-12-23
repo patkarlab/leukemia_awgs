@@ -4,6 +4,11 @@
 //   COPY_STATE_PHARMACOGENOMICS   the pharmacogenomic table, by the interval
 //                                 of each entry on the reference of the
 //                                 copy number section
+//   COPY_STATE_GERMLINE_CANDIDATES
+//                                 the table of germline candidates, by the
+//                                 position of each variant; with the allele
+//                                 fractions that a heterozygous variant is
+//                                 expected to show under the state
 //
 // One process (COPY_STATE), included once per table. Each completes a table
 // that another step wrote and publishes it under the name it has always
@@ -16,12 +21,14 @@
 // the selection and these steps again and leaves that step as it is.
 
 include { COPY_STATE as COPY_STATE_PHARMACOGENOMICS } from '../../modules/local/copy_state.nf'
+include { COPY_STATE as COPY_STATE_GERMLINE_CANDIDATES } from '../../modules/local/copy_state.nf'
 include { panelPath                                 } from './utils.nf'
 
 workflow COPY_STATE_TABLES {
 
     take:
     pgx_table           // meta, the pharmacogenomic table
+    germline_table      // meta, the table of germline candidates
     selected            // meta, the one-row record of the selection
     selected_tables     // meta, segments, arms of the selected hypothesis
     selected_karyotype  // meta, its karyotype record
@@ -59,7 +66,9 @@ workflow COPY_STATE_TABLES {
     }
 
     COPY_STATE_PHARMACOGENOMICS(with_state(pgx_table, 'pgx_genes_hg38'), rules, complement)
+    COPY_STATE_GERMLINE_CANDIDATES(with_state(germline_table, null), rules, complement)
 
     emit:
-    pharmacogenomics = COPY_STATE_PHARMACOGENOMICS.out.table   // meta, the completed pharmacogenomic table
+    pharmacogenomics    = COPY_STATE_PHARMACOGENOMICS.out.table      // meta, the completed pharmacogenomic table
+    germline_candidates = COPY_STATE_GERMLINE_CANDIDATES.out.table   // meta, the completed table of germline candidates
 }
