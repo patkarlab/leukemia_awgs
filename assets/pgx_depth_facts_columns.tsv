@@ -1,0 +1,91 @@
+# The table of depth facts that bin/pgx_depth_facts.py writes for the allele
+# classes of the pending table that are marked for it (column depth_facts of
+# assets/pgx_pending_alleles.tsv), and every wording it writes. The step puts
+# side by side what the pipeline already measured at the interval of the
+# entry: depth, the gene-level table, the structural table and the selected
+# hypothesis of the copy number fit. It calls nothing: no allele and no
+# phenotype is read from these rows, and a row that reads "none" is not a
+# negative result. No panel of normals exists, so a depth ratio has nothing
+# to be read against but the sub-panel of the sample and the run-mates.
+#
+# kind   column   a column of the table of depth facts, in the order of the
+#                 rows; key is the handle the script fills, value the name
+#        cell     the column that the pharmacogenomic table gains
+#        fact     a value of the column fact; key is the handle, value the
+#                 text written
+#        wording  a text of a cell; {names} are filled by the script
+#        quote    columns of another table of the pipeline that a row quotes
+#                 as name=value, in this order, separated by commas
+#        note     a note line at the head of a table
+#
+kind	key	value	description
+column	sample	sample	The sample
+column	entry	entry	The entry of the pharmacogenomic table
+column	allele_class	allele_class	The allele class of the pending table that the row belongs to
+column	fact	fact	Which fact the row holds
+column	of	of	Whose value it is: the sample or one of its run-mates
+column	value	value	The value
+column	detail	detail	What the value was formed from
+column	status	status	The same on every row
+cell	table_cell	pending_allele_depth_facts	The depth facts of a marked allele class in one line, on its row of the pharmacogenomic table
+fact	depth_over_subpanel	depth over the sub-panel	Mean depth of the interval of the entry over the mean depth of the pharmacogenomic sub-panel of the same sample
+fact	depth_over_compared	depth over the compared entry	Mean depth of the interval of the entry over that of the entry named in compare_with
+fact	depth_on_call_alignment	depth on the alignment of the calls	Mean depth of the interval of the entry on the alignment the calls are made on
+fact	gene_level_region	gene-level region	The row of the gene-level table whose region reaches the interval of the entry
+fact	gene_level_segment	gene-level segment	A row of the table of segments in that region
+fact	junction	junction	A row of the structural table with an end in the window
+fact	copy_state	copy state of the selected hypothesis	What the selected hypothesis of the copy number fit holds at the interval of the entry
+wording	status	pending validation: informational	Status of every row
+wording	of_sample	this sample	Column of: the sample
+wording	of_run_mate	run-mate {n}	Column of: a run-mate, numbered in the order of the sample ids
+wording	of_no_run_mate	run-mates	Column of, on the one row that says the run holds no other sample
+wording	list_separator	; 	Between the values of run-mates and between the calls of regions
+wording	quote_separator	 | 	Between the name=value pairs of quoted columns
+wording	detail_depth_over_subpanel	mean depth of the interval of {entry} {depth} over the mean depth of the sub-panel {subpanel}; {source}	Detail of the depth over the sub-panel
+wording	detail_depth_over_compared	mean depth of the interval of {entry} {depth} over that of {compared} {compared_depth}, the entry the pending table sets it against; {source}	Detail of the depth over the compared entry
+wording	detail_depth_on_call_alignment	mean depth of the interval of {entry} on the {source}; {depth} on the alignment of the other depth rows. Where the reference of the calls holds alternate contigs of a region, reads of the region can lie on those and not on the chromosome: a low value here is not a loss	Detail of the depth on the alignment of the calls
+wording	detail_region	region {region} {chrom}:{start}-{end} of the gene-level table, read against the run-mates; {quoted}	Detail of the gene-level region
+wording	detail_segment	in region {region}; covers {covered} of {length} bp of the interval of {entry}; {quoted}	Detail of a segment
+wording	detail_junction	{span}; {covers}; reads {reads}; molecules {molecules}; callers {callers}; default view of the structural table: {default_view}; {depth}; {quoted}	Detail of a junction
+wording	junction_span	span {span} bp	Span of a junction with both ends on one chromosome
+wording	junction_no_span	ends on two chromosomes	A junction with its ends on two chromosomes
+wording	junction_covers	covers {covered} of {length} bp of the interval of {entry}	How much of the interval of the entry lies between the ends of a junction
+wording	junction_covers_not_applicable	cover of the interval of {entry} not applicable	A junction with its ends on two chromosomes
+wording	junction_depth	depth between its ends over the depth beside {own} (run-mates {mates}; segments at both edges: {segments})	The row of the table of depth beside junctions for this junction
+wording	junction_no_depth	no row in the table of depth beside junctions	A junction that table holds no row for
+wording	junction_depth_no_table	no table of depth beside junctions of the sample	The sample has no such table
+wording	value_region	{call}	Value of the gene-level region: its call
+wording	value_segment	{call} {chrom}:{start}-{end}	Value of a segment: its call and interval
+wording	value_junction_one	{sv_id} {sv_type} {chrom}:{start}-{end}	Value of a junction with both ends on one chromosome
+wording	value_junction_two	{sv_id} {sv_type} {chrom_a}:{pos_a} to {chrom_b}:{pos_b}	Value of a junction with its ends on two chromosomes
+wording	window_region	the gene-level region {region} {chrom}:{start}-{end}	The window in which segments and junctions are looked for
+wording	window_interval	the interval of the entry {chrom}:{start}-{end}	The window where no gene-level region reaches the interval
+wording	none	none	No row of that kind in the window
+wording	none_in_window	no row of the table has an end or an interval in {window}	Detail of a fact that reads none
+wording	not_in_table	not in the table	A quoted column that the table does not hold
+wording	no_value	no value in the table	A quoted cell that the table leaves empty
+wording	not_assessed_no_run_mate	not assessed: the run holds no other sample of the panel	No run-mate
+wording	not_assessed_no_compared	not assessed: the pending table names no entry to compare with	compare_with names no entry
+wording	not_assessed_no_depth_of	not assessed: no depth of {entry} in the depth table	An entry that the depth table does not hold
+wording	not_assessed_zero_depth	not assessed: the depth of {what} is 0	A ratio with nothing to divide by
+wording	not_assessed_no_interval	not assessed: no interval of {entry} in {bed}	An entry without an interval
+wording	not_assessed_no_gene_table	not assessed: no gene-level table of the sample	The gene-level step did not run for the sample
+wording	not_assessed_no_segments	not assessed: no table of segments of the sample	No table of segments
+wording	not_assessed_no_junctions	not assessed: no structural table of the sample	Structural calling did not run for the sample
+wording	not_assessed_no_copy_state	not assessed: the pharmacogenomic table holds no column of the copy state	A table that was not completed with the copy state
+wording	sub_panel	the sub-panel	Name of the denominator in a zero-depth text
+wording	no_compared_entry	an entry to compare with (none named)	The one-line form where compare_with names no entry
+wording	cell_other	.	The new cell of the pharmacogenomic table on a row that is not a marked allele class
+wording	cell	depth over the sub-panel {subpanel} (run-mates {mates_subpanel}); over {compared} {over_compared} (run-mates {mates_compared}); on the alignment of the calls {call_depth} (run-mates {mates_call}); gene-level region: {region}; segments in the window: {segments}; junctions in the window: {junctions}; copy state: {copy_state}. Facts only, row by row in {file}; pending validation: informational; no allele and no phenotype is read from them; not a negative result	The new cell on the row of a marked allele class
+wording	cell_after	pending_allele_classes	The column of the pharmacogenomic table after which the new column stands
+quote	region	copy_number,copies_expected,median_log2,log2_vs_panel,depth_over_autosomal_median,run_mate_depths_over_autosomal_median,run_mate_calls,run_mate_copy_numbers,same_reading_in_run,candidate_artefact_in_run,mean_copies_predicted_under_selected_hypothesis,mean_copies_measured_from_depth,mean_copies_measured_minus_predicted	Columns of the gene-level table of regions quoted on the row of the region
+quote	segment	span_bp,copy_number,copies_expected,departure_log2,z,own_departure_log2,own_z,run_mate_departures_log2,own_depth_reading,exons,exon_support,junction_match,junctions,default_view,outside_default_view_because	Columns of the table of segments quoted on the row of a segment
+quote	junction	sv_len,orientation,filter_worst,reportable	Columns of the structural table quoted on the row of a junction, after its support
+quote	copy_state_value	copy_number_change	The column of the pharmacogenomic table that gives the value of the copy state
+quote	copy_state_detail	copy_number_note	The column of the pharmacogenomic table that gives its detail
+note	head_step	{script} {version}; wording table {table}, MD5 {md5}	First note line of both tables
+note	head_what	depth facts of the allele classes that {pending} marks (depth_facts): what depth, the gene-level table, the structural table and the selected hypothesis of the copy number fit hold at the interval of the entry. Every row is a fact and reads "{status}": no allele and no phenotype is read from these rows, and a row that reads "none" is not a negative result	What the table of depth facts is
+note	head_reference	no panel of normals exists: a depth ratio has nothing to be read against but the sub-panel of the same sample and the run-mates. Run-mates are the other samples of the run on the same panel, numbered in the order of the sample ids; they appear as values only. A change in one sample of a run can appear inverted in the gene-level rows of the others	The reference of the depth rows
+note	head_sources	intervals of the entries: {bed}; depth: {source}; depth on the alignment of the calls: {call_source}; window of the segments and junctions: the gene-level region that reaches the interval of the entry	Where the values come from
+note	head_no_class	no allele class of this table is marked for depth facts: the table of depth facts has no row	A panel without a marked class
+note	head_cell	{column}: on the row of an allele class that {pending} marks (depth_facts), the depth facts of {file} in one line; "." on every other row. Facts only, "{status}": no allele and no phenotype is read from them, and they are not a negative result. No other cell of the table is changed	The note line that the pharmacogenomic table gains

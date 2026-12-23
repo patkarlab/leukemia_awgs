@@ -173,6 +173,13 @@ workflow T2T_TRACK {
             .mix(GENE_CNV_RUN.out.genes)
     }
 
+    // The table of segments of each sample as a later step takes it: the
+    // one that GENE_CNV_JUNCTIONS completed where that step ran, the one of
+    // GENE_CNV otherwise. And the table of depth beside junctions, where it
+    // is written.
+    ch_gene_cnv_segments = params.skip_gene_cnv ? Channel.empty() : GENE_CNV.out.segments
+    ch_sv_depth_support  = Channel.empty()
+
     if (!params.skip_sv_calling) {
         SNIFFLES(t2t_bam_bai)
         CUTESV(t2t_bam_bai)
@@ -311,6 +318,10 @@ workflow T2T_TRACK {
                                   file(params.panels[meta.panel].gene_cnv_rules, checkIfExists: true))
                         }
                 )
+                ch_gene_cnv_segments = GENE_CNV.out.segments
+                    .filter { meta, _segments -> !params.panels[meta.panel]?.gene_cnv_rules }
+                    .mix(GENE_CNV_JUNCTIONS.out.segments)
+                ch_sv_depth_support  = GENE_CNV_JUNCTIONS.out.sv_depth
             }
 
             // Structural variants that touch a gene with the germline role
@@ -338,6 +349,8 @@ workflow T2T_TRACK {
     focal_dup     = params.skip_focal_dup   ? Channel.empty() : FOCAL_INTRAGENIC_DUP.out.tsv
     gene_cnv      = ch_gene_cnv_regions                                            // meta, the table of regions
     gene_cnv_bins = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.bins   // written with a rules table only
+    gene_cnv_segments = ch_gene_cnv_segments                                       // meta, the table of segments
+    sv_depth_support  = ch_sv_depth_support                                        // meta, depth beside junctions, where written
     sniffles_vcf  = params.skip_sv_calling ? Channel.empty() : SNIFFLES.out.vcf
     cutesv_vcf    = params.skip_sv_calling ? Channel.empty() : CUTESV.out.vcf
     severus_outdir= params.skip_sv_calling ? Channel.empty() : SEVERUS.out.outdir

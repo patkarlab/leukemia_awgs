@@ -20,6 +20,7 @@ include { PGX           } from '../subworkflows/local/pharmacogenomics.nf'
 include { SAMPLE_SEX_READINGS } from '../modules/local/sample_sex_readings.nf'
 include { COPY_NUMBER   } from '../subworkflows/local/copy_number.nf'
 include { COPY_STATE_TABLES } from '../subworkflows/local/copy_state.nf'
+include { PGX_DEPTH     } from '../subworkflows/local/pgx_depth_facts.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
@@ -102,6 +103,29 @@ workflow AL_AWGS {
         copy_state_ran ? COPY_NUMBER.out.selected_karyotype     : Channel.empty(),
         copy_state_ran ? COPY_NUMBER.out.bins                   : Channel.empty()
     )
+
+    // Depth facts for the allele classes that the table of pending allele
+    // classes marks, for the samples of a panel that names
+    // pgx_depth_facts_columns. The step reads the tables as they stand after
+    // the copy state step: the completed ones for a panel that names
+    // copy_state_columns, those of the steps before for any other. It reads
+    // no alignment, completes the pharmacogenomic table by one column and
+    // publishes it, once. No allele and no phenotype is read from the facts.
+    if (pgx_ran) {
+        PGX_DEPTH(
+            PGX.out.table
+                .filter { meta, _table -> !params.panels[meta.panel]?.copy_state_columns }
+                .mix(COPY_STATE_TABLES.out.pharmacogenomics),
+            PGX.out.depth,
+            T2T_TRACK.out.gene_cnv
+                .filter { meta, _table -> !(params.panels[meta.panel]?.copy_state_columns &&
+                                            params.panels[meta.panel]?.gene_cnv_rules) }
+                .mix(COPY_STATE_TABLES.out.gene_cnv),
+            T2T_TRACK.out.gene_cnv_segments,
+            T2T_TRACK.out.fusions,
+            T2T_TRACK.out.sv_depth_support
+        )
+    }
 
     // The readings of a sample's sex that the steps make, side by side, for
     // every sample SAMPLE_SEX read: that step's own, the reading of the

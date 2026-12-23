@@ -684,7 +684,8 @@ check("it publishes the table where it always was",
       "pattern: '*.pharmacogenomics.tsv'" in pgx)
 check("the step that wrote the table no longer publishes it for such a panel, and still does for any other",
       re.search(r"saveAs: \{ fn -> \(fn\.endsWith\('\.pharmacogenomics\.tsv'\)\s+&& "
-                r"params\.panels\[meta\.panel\]\?\.copy_state_columns\) \? null : fn \}",
+                r"\(params\.panels\[meta\.panel\]\?\.copy_state_columns\s+"
+                r"\|\| params\.panels\[meta\.panel\]\?\.pgx_depth_facts_columns\)\) \? null : fn \}",
                 block("PHARMACOGENOMICS")) is not None)
 with open(REPO / "assets" / "pgx_rules.tsv") as fh:
     pgx_rules = dict(ln.rstrip("\n").split("\t", 1) for ln in fh if not ln.startswith("#") and "\t" in ln)
