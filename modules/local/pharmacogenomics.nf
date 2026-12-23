@@ -5,12 +5,12 @@
 // panel bundle's sequencing procedure and its pharmacogenomics module review;
 // every value that belongs to a gene is in an asset table.
 //
-//   0. sample_sex.py: the sex of the sample, from the sample sheet where it
-//      gives one, otherwise from depth on the T2T alignment (reads per base
-//      of the X and of the Y chromosome against the autosomes). An entry on
-//      the X chromosome outside the pseudo-autosomal regions is present once
-//      in a sample with one X: its gate is single_x_min_depth of the rules
-//      table and its genotype is written as one allele (hemizygous).
+//   0. the sex of the sample, from the table of SAMPLE_SEX, which reads it
+//      once for every step that needs it (the sample sheet where it gives
+//      one, otherwise depth on the T2T alignment). An entry on the X
+//      chromosome outside the pseudo-autosomal regions is present once in a
+//      sample with one X: its gate is single_x_min_depth of the rules table
+//      and its genotype is written as one allele (hemizygous).
 //   1. run-acceptance depth, as section 8 has it: mean depth over the panel's
 //      pharmacogenomic sub-panel and over each entry's gene interval on the
 //      T2T alignment (samtools bedcov). The same gene measure on the hg38
@@ -38,17 +38,15 @@ process PHARMACOGENOMICS {
     input:
     tuple val(meta), path(bam), path(bai), path(t2t_bam), path(t2t_bai), path(calls), path(gvcf),
           path(entries_table), path(genes_t2t_bed), path(subpanel_t2t_bed), path(genes_hg38_bed),
-          path(engine_positions), path(engine_version), path(engine_definitions), val(sheet_sex)
+          path(engine_positions), path(engine_version), path(engine_definitions), path(sex_table)
     path  rules_table
     path  overrides_table
     path  pairs_table
     path  pending_table
     path  retired_table
-    path  sex_rules_table
 
     output:
     tuple val(meta), path("${meta.id}.pharmacogenomics.tsv"),           emit: table
-    tuple val(meta), path("${meta.id}.sample_sex.tsv"),                 emit: sex
     tuple val(meta), path("${meta.id}.pgx_positions.tsv"),              emit: positions
     tuple val(meta), path("${meta.id}.pgx_phase_pairs.tsv"),            emit: pairs
     tuple val(meta), path("${meta.id}.pgx_engine"),                     emit: engine
@@ -73,15 +71,8 @@ process PHARMACOGENOMICS {
     mkdir -p ${meta.id}.pgx_engine
     found=\$(awk '{print \$NF}' ${engine_version} | head -1)
 
-    # 0. Sex: the sample sheet where it gives one, otherwise depth (T2T alignment)
-    samtools idxstats ${t2t_bam} > ${meta.id}.t2t_idxstats.tsv
-    sample_sex.py \\
-        --sample      ${meta.id} \\
-        --sheet-sex   "${sheet_sex}" \\
-        --idxstats    ${meta.id}.t2t_idxstats.tsv \\
-        --measured-on "T2T alignment" \\
-        --rules-table ${sex_rules_table} \\
-        --out         ${meta.id}.sample_sex.tsv
+    # 0. Sex: the table of SAMPLE_SEX (${sex_table}); the call file (2) and
+    #    the table (4) are written by it
 
     # 1. Depth: run acceptance on the T2T alignment; the call alignment beside it
     samtools bedcov ${genes_t2t_bed}    ${t2t_bam} > ${meta.id}.pgx_gene_depth.tsv
@@ -96,7 +87,7 @@ process PHARMACOGENOMICS {
         --entries-table ${entries_table} \\
         --rules-table   ${rules_table} \\
         --pairs-table   ${pairs_table} \\
-        --sex-table     ${meta.id}.sample_sex.tsv \\
+        --sex-table     ${sex_table} \\
         --sample        ${meta.id} \\
         --out-vcf       ${meta.id}.pgx_calls.vcf \\
         --out-positions ${meta.id}.pgx_positions.tsv \\
@@ -126,7 +117,7 @@ process PHARMACOGENOMICS {
         --pending-table   ${pending_table} \\
         --positions       ${meta.id}.pgx_positions.tsv \\
         --pairs           ${meta.id}.pgx_phase_pairs.tsv \\
-        --sex-table       ${meta.id}.sample_sex.tsv \\
+        --sex-table       ${sex_table} \\
         --gene-depth      ${meta.id}.pgx_gene_depth.tsv \\
         --subpanel-depth  ${meta.id}.pgx_subpanel_depth.tsv \\
         --call-gene-depth ${meta.id}.pgx_gene_depth_calls.tsv \\
@@ -139,7 +130,6 @@ process PHARMACOGENOMICS {
 
     # 5. Tests on the output
     check_table_cells.py --table ${meta.id}.pharmacogenomics.tsv
-    check_table_cells.py --table ${meta.id}.sample_sex.tsv
     check_retired_names.py --table ${meta.id}.pharmacogenomics.tsv --retired ${retired_table} \\
         --entry-column entry --columns diplotype,phenotype,allele_function,phase_statement,engine_notes
 
@@ -149,7 +139,6 @@ process PHARMACOGENOMICS {
         pharmcat_image: ${params.pharmcat_image}
         pgx_prepare_calls.py: \$(pgx_prepare_calls.py --version | awk '{print \$NF}')
         pgx_table.py: \$(pgx_table.py --version | awk '{print \$NF}')
-        sample_sex.py: \$(sample_sex.py --version | awk '{print \$NF}')
         samtools: \$(samtools --version | head -1 | awk '{print \$NF}')
     END_VERSIONS
     """
@@ -158,7 +147,6 @@ process PHARMACOGENOMICS {
     """
     mkdir -p ${meta.id}.pgx_engine
     touch ${meta.id}.pharmacogenomics.tsv ${meta.id}.pgx_positions.tsv ${meta.id}.pgx_phase_pairs.tsv
-    touch ${meta.id}.sample_sex.tsv
     touch ${meta.id}.pgx_gene_depth.tsv ${meta.id}.pgx_subpanel_depth.tsv ${meta.id}.pgx_gene_depth_calls.tsv
     touch ${meta.id}.pgx_calls.vcf.gz ${meta.id}.pgx_calls.vcf.gz.tbi
     echo '"${task.process}": stub' > versions.yml

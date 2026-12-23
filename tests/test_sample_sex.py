@@ -23,8 +23,17 @@ sex_table.py
      a region that cannot be read is refused
 the pipeline's rules table
   7. its values are numbers in a sensible order, and its regions can be read
+the step (SAMPLE_SEX)
+  8. the sex is read in one place: one module runs sample_sex.py, on the T2T
+     alignment, with the sex of the sample sheet and the rules table, and
+     tests its table for empty cells; the top workflow runs it for every
+     sample that has a T2T alignment and loses none on the way
+  9. the pharmacogenomic table step takes that table and no longer reads the
+     sex: no depth table, no sheet value, no rules table, no second copy of
+     the sex table among its published files
 """
 import csv
+import re
 import subprocess
 import sys
 import tempfile
@@ -158,6 +167,59 @@ check("the pipeline's table: 22 autosomes, none of them the X or the Y chromosom
 check("the pipeline's table: the two-copy regions lie on the X chromosome and can be read", all(
     r.partition(":")[0] == real["x_chromosome"] and all(x.isdigit() for x in r.partition(":")[2].split("-"))
     for r in real["x_two_copy_regions"].split(",")), real["x_two_copy_regions"])
+
+# ---- the step
+LOCAL = REPO / "modules" / "local"
+module = (LOCAL / "sample_sex.nf").read_text()
+check("the step: sample_sex.py on the idxstats table of the T2T alignment",
+      "samtools idxstats ${t2t_bam} > ${meta.id}.t2t_idxstats.tsv" in module and
+      "--idxstats    ${meta.id}.t2t_idxstats.tsv" in module and '--measured-on "T2T alignment"' in module)
+check("the step: the sex of the sample sheet and the rules table reach the script",
+      '--sheet-sex   "${sheet_sex}"' in module and "--rules-table ${sex_rules_table}" in module and
+      "tuple val(meta), path(t2t_bam), path(t2t_bai), val(sheet_sex)" in module)
+check("the step: its table is tested for empty cells and is its output",
+      "check_table_cells.py --table ${meta.id}.sample_sex.tsv" in module and
+      'tuple val(meta), path("${meta.id}.sample_sex.tsv"), emit: sex' in module)
+check("the step: a stub block that writes the table", re.search(r"stub:.*touch \$\{meta\.id\}\.sample_sex\.tsv", module, re.S))
+runs = sorted(p.name for p in LOCAL.glob("*.nf")
+              if re.search(r"^\s*sample_sex\.py\s", p.read_text(), re.M))
+check("the sex is read in one module", runs == ["sample_sex.nf"], runs)
+
+top = (REPO / "workflows" / "al_awgs.nf").read_text()
+check("the top workflow includes the step and runs it once", top.count("SAMPLE_SEX(") == 1 and
+      "include { SAMPLE_SEX    } from '../modules/local/sample_sex.nf'" in top)
+call = top[top.index("SAMPLE_SEX("):top.index("SAMPLE_SEX(") + 400]
+check("the step runs on every T2T alignment: the sheet's sex is looked up by sample id, not joined",
+      "T2T_TRACK.out.t2t_bam_bai" in call and ".combine(sex_of_sheet)" in call and "sexes[meta.id] ?: ''" in call and
+      ".join(" not in call, call)
+check("the step runs whenever the T2T track runs",
+      re.search(r"if \(!params\.skip_t2t_track\) \{\s+sex_of_sheet = PREPARE_INPUT\.out\.sample_sex", top))
+check("the pharmacogenomic subworkflow is given the table of the step",
+      re.search(r"PGX\(.*?SAMPLE_SEX\.out\.sex\)", top, re.S) and
+      not re.search(r"PGX\([^)]*PREPARE_INPUT\.out\.sample_sex", top, re.S))
+
+pgx = (LOCAL / "pharmacogenomics.nf").read_text()
+check("the table step takes the sex table as an input file",
+      "path(engine_definitions), path(sex_table)" in pgx and "val(sheet_sex)" not in pgx)
+check("the table step passes it to both commands that read the sex",
+      pgx.count("--sex-table") == 2 and len(re.findall(r"--sex-table\s+\$\{sex_table\}", pgx)) == 2)
+check("the table step no longer reads the sex: no depth table, no rules table, no output of its own",
+      "idxstats" not in pgx and "sex_rules_table" not in pgx and "emit: sex" not in pgx and
+      "sample_sex.tsv" not in pgx, [w for w in ("idxstats", "sex_rules_table", "emit: sex", "sample_sex.tsv") if w in pgx])
+flow = (REPO / "subworkflows" / "local" / "pharmacogenomics.nf").read_text()
+check("the pharmacogenomic subworkflow joins the table by sample and hands no rules table on",
+      ".join(sample_sex, by: 0)" in flow and "sample_sex_rules" not in flow and "sheet_sex" not in flow and
+      "sex_of" not in flow)
+chain = flow[flow.index("PHARMACOGENOMICS("):flow.index("rules,", flow.index("PHARMACOGENOMICS("))]
+check("the joined row is read at the places the table moved the others to",
+      "row.size() > 9 && row[8] != null" in chain and "row.size() > 11 && row[10] ? [row[10], row[11]] : [row[8], row[9]]" in chain
+      and "call_files, [row[6], row[7]], row[5])" in chain and "row[9], row[10], row[11], row[8])" in chain)
+
+config = (REPO / "conf" / "modules.config").read_text()
+block = config[config.index("withName: SAMPLE_SEX {"):config.index("}", config.index("withName: SAMPLE_SEX {") + 120) + 1]
+check("the table is published once, beside the sample's on-target figures, and refreshed on a resumed run",
+      "/t2t/qc/${meta.id}" in block and "pattern: '*.sample_sex.tsv'" in block and "overwrite: true" in block and
+      config.count("sample_sex.tsv") == 1, block)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
