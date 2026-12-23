@@ -33,6 +33,10 @@ process COPY_NUMBER_PLOT {
     # matplotlib keeps a cache: in the task folder, not in the home directory
     export MPLCONFIGDIR="\$PWD/.matplotlib"
 
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   copy_number_karyotype.py copy_number_tables.py
     copy_number_plot.py \\
         --sample           ${meta.id} \\
         --index            ${index} \\

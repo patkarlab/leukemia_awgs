@@ -38,6 +38,10 @@ process COPY_NUMBER_BINS {
     refs_state=\$(check_resource_files.py --folder ${params.copy_number_refs} --table ${refs_table})
     echo "copy number reference files: \$refs_state" >&2
 
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   copy_number_tables.py
     copy_number_bins.py count \\
         --sample      ${meta.id} \\
         --bam         ${bam} \\
@@ -88,6 +92,10 @@ process COPY_NUMBER_CANDIDATE_BINS {
     """
     set -euo pipefail
 
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   copy_number_tables.py
     copy_number_bins.py candidates \\
         --bin-tables  ${bin_tables} \\
         --exclude-bed ${exclude_bed} \\

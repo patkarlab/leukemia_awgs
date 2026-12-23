@@ -52,6 +52,10 @@ process COPY_NUMBER_FIT {
 
     refs_state=\$(check_resource_files.py --folder ${params.copy_number_refs} --table ${refs_table})
 
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   copy_number_engine.py copy_number_karyotype.py copy_number_alleles.py copy_number_bins.py copy_number_tables.py
     copy_number_fit.py \\
         --sample           ${meta.id} \\
         --bins             ${bins} \\

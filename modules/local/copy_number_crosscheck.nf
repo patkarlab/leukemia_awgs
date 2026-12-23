@@ -40,6 +40,10 @@ process COPY_NUMBER_CROSSCHECK {
     """
     set -euo pipefail
 
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   copy_number_karyotype.py copy_number_tables.py
     copy_number_crosscheck.py \\
         --sample    ${meta.id} \\
         --selected  ${selected} \\
