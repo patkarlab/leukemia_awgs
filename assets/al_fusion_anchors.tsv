@@ -4,10 +4,10 @@ NUP98	promiscuous_5prime	AML	any	no	>30 described partners. Report any NUP98 jun
 IGH_locus	enhancer_hijack	ALL	any	yes	Report any IGH junction; partner may be off-panel (e.g. DUX4 at 4q35).
 IGK_locus	enhancer_hijack	ALL	any	yes	Light-chain enhancer hijack.
 IGL_locus	enhancer_hijack	ALL	any	yes	Light-chain enhancer hijack.
-TRB_locus	enhancer_hijack	ALL	any	no	TCRB enhancer hijack; the T-ALL TF partner defines the subtype.
-TRA_TRD_locus	enhancer_hijack	ALL	any	no	TCRA/D enhancer hijack.
-TRG_locus	enhancer_hijack	ALL	any	no	TCRG enhancer hijack; also biallelic TRG deletion as a prognostic marker.
-BCL11B	enhancer_hijack	BOTH	any	no	14q32 distal enhancer; ALAL and T-ALL. Also BETA amplification.
+TRB_locus	enhancer_hijack	ALL	any	yes	TCRB enhancer hijack; the T-ALL TF partner defines the subtype.
+TRA_TRD_locus	enhancer_hijack	ALL	any	yes	TCRA/D enhancer hijack.
+TRG_locus	enhancer_hijack	ALL	any	yes	TCRG enhancer hijack; also biallelic TRG deletion as a prognostic marker.
+BCL11B	enhancer_hijack	BOTH	any	yes	14q32 distal enhancer; ALAL and T-ALL. Also BETA amplification.
 MECOM	promiscuous_3prime	AML	any	no	3q26.2; enhancer hijack from many donors, not only RPN1.
 RARA	promiscuous_3prime	AML	any	no	Any RARA junction is APL until proven otherwise. Escalate immediately.
 ETV6	promiscuous	BOTH	any	no	12p13.2; both 5' and 3' partner in many fusions.
