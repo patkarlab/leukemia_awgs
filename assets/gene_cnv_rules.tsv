@@ -1,0 +1,28 @@
+# Rules and wording of the gene-level copy number step (bin/call_gene_cnv.py
+# with --rules-table, and bin/gene_cnv_describe.py). A panel block that names
+# this table (key gene_cnv_rules) gets the behaviour described here; a block
+# without the key runs the step as it was. Nothing here names a gene or a
+# sample.
+#
+# The limits of the scan itself (bin width, mapping quality, the two
+# conditions of a window) stay parameters of the pipeline, gene_cnv_* in
+# nextflow.config, as before.
+#
+# status   provisional  chosen without a calibration on cases with a known
+#                       result
+#          calibrated   set on cases with a known result; the basis says which
+#          definition   not a threshold: a wording, a unit, a name
+# basis    what the value rests on. "No basis recorded" is a valid basis.
+# source   where the value was taken from
+#
+# A row without status or basis stops the step.
+key	value	status	basis	source	note
+statement_run_mates	reference: run-mates, the {n} other sample(s) of the same run, panel and enrichment; no panel of normals. A change in one sample of the run can appear inverted in the others	definition	Laboratory decision of 22 and 23 Dec 2026: the reference of this step is the run-mates, every output says so and says what follows from it	this pipeline	Written at the head of every table of the step when a reference was built
+statement_no_reference	reference: none; {n} run-mate(s) given and a reference value needs two. Every value rests on the sample's own depth alone, where a bin that enriches poorly and a bin that is lost look the same	definition	The step builds a reference value for a bin only from two or more run-mates	bin/call_gene_cnv.py, build_reference	Written at the head of every table of the step when no reference could be built
+note_chromosomes	this table: the sample's own depth, every chromosome against the sample's autosomes; the reference is not used	definition	What the step computes for these rows	bin/call_gene_cnv.py	Head of <sample>.chrom_cnv.tsv
+note_regions	this table: the sample's own depth, every region against its own chromosome; the reference is used only to tell a region that was not enriched from a region that is empty in this sample alone	definition	What the step computes for these rows	bin/call_gene_cnv.py	Head of <sample>.gene_cnv.tsv
+note_segments	this table: segments are found on depth divided by the reference bin by bin, each against the level of its own region	definition	What the step computes for these rows	bin/call_gene_cnv.py	Head of <sample>.gene_cnv_segments.tsv
+note_uninformative	this table: regions with too little depth to be read; with a reference, a region empty here and in the reference is taken as not enriched	definition	What the step computes for these rows	bin/call_gene_cnv.py	Head of <sample>.gene_cnv_uninformative.tsv
+note_bins	this table: one row per bin of every panel region. depth is the mean depth of the bin; log2_own is the depth against the sample's own autosomal median (on the X chromosome against the sample's own median of that chromosome); log2_reference_adjusted is the same after division by reference_value, the median of the run-mates' values; run_mate_1 and onward are the run-mates' depths over their own autosomal medians, in an order that names no sample	definition	What the step computes for these rows	bin/call_gene_cnv.py	Head of <sample>.gene_cnv_bins.tsv.gz
+reference_kind_run_mates	run-mates	definition	Value of the column reference_kind when a reference was built from run-mates; the only kind of reference the pipeline builds today (parameter gene_cnv_reference)	this pipeline	.
+reference_kind_none	none	definition	Value of the column reference_kind when no reference could be built	this pipeline	.

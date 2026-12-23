@@ -54,6 +54,9 @@ def read(path):
     with open(path, newline="") as fh:
         lines = [l.rstrip("\r\n") for l in fh]
     lines = [l for l in lines if l.strip()]
+    # Lines that start with '# ' at the head of a table are notes, not rows.
+    while lines and lines[0].startswith("# "):
+        lines.pop(0)
     if not lines:
         return None
     header = lines[0].split("\t")

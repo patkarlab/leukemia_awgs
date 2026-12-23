@@ -364,7 +364,9 @@ def collect_sample_context(sample_dir, build_time, subdir="",
             if not path.exists():
                 return []
             with open(path, newline="") as fh:
-                return list(csv.DictReader(fh, delimiter="\t"))
+                # Lines that start with '# ' at the head of a table are notes.
+                lines = [ln for ln in fh if not ln.startswith("# ")]
+            return list(csv.DictReader(lines, delimiter="\t"))
         gene_cnv["chrom"] = _rows(gdir / f"{sample}.chrom_cnv.tsv")
         gene_cnv["genes"] = _rows(gdir / f"{sample}.gene_cnv.tsv")
         gene_cnv["segments"] = _rows(gdir / f"{sample}.gene_cnv_segments.tsv")

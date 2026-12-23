@@ -37,6 +37,14 @@ chrX bins are scaled by the observed X:autosome ratio rather than assumed
 diploid, so hemizygous regions in a male sample are not reported as losses.
 The ratio is measured, not declared.
 
+RULES TABLE
+-----------
+With --rules-table (assets/gene_cnv_rules.tsv; a panel block names it with the
+key gene_cnv_rules) the step also does what bin/gene_cnv_describe.py
+describes: every table says what the reference was, in note lines at its head
+and in two columns, and the per-bin table <prefix>.gene_cnv_bins.tsv.gz is
+written. Without the option the tables are byte for byte what they were.
+
 Dependencies: pysam, numpy, matplotlib (all in the awgs_sv env).
 """
 
@@ -54,6 +62,8 @@ import numpy as np
 
 # Shared reading of panel labels; lives beside this script in bin/.
 import panel_labels
+# What the step does with a rules table; beside this script in bin/.
+import gene_cnv_describe
 
 
 def exon_tokens(name: str) -> List[str]:
@@ -72,7 +82,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -466,8 +476,19 @@ def main() -> int:
                          "default: a flat plot is the evidence that a locus "
                          "was examined and found normal, which a report needs "
                          "as much as it needs the abnormal ones.")
+    ap.add_argument("--rules-table", type=Path, default=None,
+                    help="Rules and wording of the step (assets/gene_cnv_rules.tsv). "
+                         "With it every table states the reference and the "
+                         "per-bin table is written; without it the step writes "
+                         "what it always has.")
+    ap.add_argument("--reference-kind", default="run-mates",
+                    help="What the reference is built from [run-mates]. Read "
+                         "only with --rules-table, whose rows name the kinds "
+                         "the pipeline builds; today that is run-mates alone.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args()
+
+    rules = gene_cnv_describe.read_rules(args.rules_table) if args.rules_table else None
 
     panel = load_panel(args.panel_bed)
     if not panel:
@@ -484,7 +505,7 @@ def main() -> int:
     sys.stderr.write(f"autosomal median {auto_med:.1f}x, X:A {xr:.2f} "
                      f"({'one X' if xr < 0.75 else 'two X'})\n")
 
-    ref, ref_xr = {}, 1.0
+    ref, ref_xr, refs = {}, 1.0, []
     if args.reference_bam:
         refs = []
         for rp in args.reference_bam:
@@ -725,6 +746,32 @@ def main() -> int:
                                            "used_as_baseline"],
                            delimiter="\t", lineterminator="\n")
         w.writeheader(); w.writerows(chrom_rows)
+
+    if rules:
+        # The same rows once more, with the statement of the reference at the
+        # head of every table and in two columns, and the per-bin table.
+        reference = gene_cnv_describe.Reference(rules, args.reference_kind,
+                                                len(args.reference_bam), bool(ref))
+        facts = [
+            f"autosomal on-target median depth {auto_med:.1f}; depth of chrX against the "
+            f"autosomes {xr:.2f}, in the reference {ref_xr:.2f}",
+            f"bins of {args.binsize} bp; reads of mapping quality {args.min_mapq} or more; "
+            f"a bin counts as covered at {args.min_covered_fraction} of the autosomal median",
+            f"call_gene_cnv.py {__version__}; rules table "
+            f"{gene_cnv_describe.rules_identity(args.rules_table)}",
+        ]
+        gene_cnv_describe.write_tables(args.out_prefix, rules, reference, facts,
+                                       chrom_rows, gene_rows, seg_rows, uninformative)
+        # Run-mates in the order of their file names, so that the columns do
+        # not depend on the order of the command line; no name is written.
+        order = sorted(range(len(refs)), key=lambda i: args.reference_bam[i].name)
+        mates = [refs[i]["bins"] for i in order]
+        bpath = Path(f"{args.out_prefix}.gene_cnv_bins.tsv.gz")
+        n_bins = gene_cnv_describe.write_bins(
+            bpath, rules, reference, facts, by_region, smp["bins"], auto_med,
+            args.min_covered_fraction, args.binsize, ref, mates,
+            [autosomal_median(m) for m in mates])
+        sys.stderr.write(f"  {reference.statement}\n  {n_bins:,} bins -> {bpath}\n")
     for r in chrom_rows:
         if r["call"] != "NEUTRAL":
             sys.stderr.write(f"    {r['chrom']:<22} {r['call']:<8} "
