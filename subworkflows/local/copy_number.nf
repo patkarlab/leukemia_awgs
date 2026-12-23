@@ -67,6 +67,8 @@ workflow COPY_NUMBER {
     classes     = file(params.karyotype_classes,           checkIfExists: true)
     lesions     = file(params.karyotype_lesions,           checkIfExists: true)
     port_source = file(params.copy_number_port_source,     checkIfExists: true)
+    cytobands   = file(params.copy_number_cytobands,       checkIfExists: true)
+    iscn_terms  = file(params.karyotype_iscn_terms,        checkIfExists: true)
 
     // sample id -> value of the sample sheet, each as one map
     sex_of = sheet_sex
@@ -119,7 +121,7 @@ workflow COPY_NUMBER {
                 tuple(meta, bins, two_read, sites, candidates, windows,
                       stated.blast_percent ?: '', stated.dna_index ?: '')
             },
-        rules, classes, lesions, port_source, refs_table
+        rules, classes, lesions, port_source, refs_table, cytobands, iscn_terms
     )
 
     // One picture per hypothesis: the measured values with what the

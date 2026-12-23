@@ -12,7 +12,11 @@
 //   <sample>.cn_h<k>.segments.tsv        hypothesis k: total and minor copies,
 //   <sample>.cn_h<k>.arms.tsv            cell fraction, measured against
 //                                        predicted allele values
-//   <sample>.cn_h<k>.karyotype.json/.txt chromosome count, line, abnormalities
+//   <sample>.cn_h<k>.karyotype.json/.txt chromosome count, line, abnormalities,
+//                                        and the two lines in the notation of
+//                                        ISCN (bin/copy_number_iscn.py): with
+//                                        cytogenetic bands, and with genome
+//                                        build, bases, copies, share of cells
 //   <sample>.cn_calibration.tsv          reference bias and spread of the
 //                                        on-target allele counts
 //   <sample>.cn_fit.json                 the record of the fit
@@ -36,6 +40,8 @@ process COPY_NUMBER_FIT {
     path  lesions
     path  port_source
     path  refs_table
+    path  cytobands
+    path  iscn_terms
 
     output:
     tuple val(meta), path("${meta.id}.cn_hypotheses.tsv"),  emit: index
@@ -55,7 +61,7 @@ process COPY_NUMBER_FIT {
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   copy_number_engine.py copy_number_karyotype.py copy_number_alleles.py copy_number_bins.py copy_number_tables.py
+    #   copy_number_engine.py copy_number_karyotype.py copy_number_iscn.py copy_number_alleles.py copy_number_bins.py copy_number_tables.py
     copy_number_fit.py \\
         --sample           ${meta.id} \\
         --bins             ${bins} \\
@@ -66,6 +72,9 @@ process COPY_NUMBER_FIT {
         --rules            ${rules} \\
         --classes          ${classes} \\
         --lesions          ${lesions} \\
+        --cytobands        ${cytobands} \\
+        --iscn-terms       ${iscn_terms} \\
+        --genome-build     ${params.copy_number_genome_build} \\
         --port-source      ${port_source} \\
         --reference-files  "\$refs_state" \\
         ${blast_arg} ${index_arg} \\
@@ -74,6 +83,7 @@ process COPY_NUMBER_FIT {
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         copy_number_fit.py: \$(copy_number_fit.py --version | awk '{print \$NF}')
+        copy_number_iscn.py: \$(copy_number_iscn.py --version | awk '{print \$NF}')
         engine_source_commit: \$(grep -v '^#' ${port_source} | awk -F'\\t' 'NR==2 {print \$6}')
     END_VERSIONS
     """

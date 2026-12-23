@@ -51,6 +51,11 @@ part can hold the copies most of the genome holds. The copies themselves are
 in the segment and arm tables; state_of() reads a row of the segment table by
 its own copies against the copies expected.
 
+Every change of the list also says against how many copies it is written
+(copies_against) and whether it reaches the end of its arm, the outermost bin
+that was read (reaches_end_of_arm). copy_number_iscn.py writes the changes of
+this list, one for one, in the notation of ISCN; it decides nothing.
+
 Names of chromosome-count classes and of lesions come from two asset tables.
 Neither this script nor the fit names a gene, a lesion or a class.
 """
@@ -64,7 +69,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import chrom_key, die, number, read_table  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 CLASS_COLUMNS = ["class", "min_chromosomes", "max_chromosomes", "status", "basis", "source"]
 LESION_COLUMNS = ["lesion", "chrom", "arm", "kind", "part_of_arm_counts", "group", "status", "basis", "source"]
@@ -168,11 +173,19 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
 
     def add(label, chrom, scope, arm, kind, tot, mn, a, b, copies=1):
         names = lesion_names(chrom, scope, arm, kind, lesions) if kind in ("loss", "gain") else []
+        # the copies the change is written against: those of what holds it
+        against = int(tot) - int(copies) if kind == "gain" else int(tot) + int(copies) if kind == "loss" else int(tot)
+        if scope == "whole":
+            reaches = "not applicable: a whole chromosome"
+        else:
+            in_arm = np.where((sample.chrom == chrom) & (sample.arm == arm))[0]
+            reaches = "yes" if (a == int(in_arm.min()) if arm == "p" else b == int(in_arm.max())) else "no"
         abn.append({
             "label": label, "chrom": chrom, "scope": scope, "arm": arm, "kind": kind, "total_copies": int(tot),
             "minor_copies": int(mn) if mn is not None and mn >= 0 else "not assessed",
             "start": int(sample.start[a]), "end": int(sample.end[b]), "bins": int(b - a + 1),
-            "copies_changed": int(copies), "evidence": evidence(a, b),
+            "copies_changed": int(copies), "copies_against": against, "reaches_end_of_arm": reaches,
+            "evidence": evidence(a, b),
             "named_lesion": "; ".join(n for n, _ in names) if names else "none",
             "lesion_group": "; ".join(sorted({g for _, g in names})) if names else "none",
         })
@@ -305,6 +318,7 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
         line += " [" + "; ".join(tail) + "]"
     return {
         "hypothesis": h["id"], "chromosomes": int(count), "baseline_copies": base, "sex_chromosomes": sex,
+        "x_chromosome": sample.x_name,
         "line": line, "class": class_of(int(count), classes), "abnormalities": abn,
         "abnormality_count": len(abn), "altered_segments": int(h["altered_long_segments"]),
         "short_segments": len(short), "short_segments_candidate_artefacts": int(short_art), "cautions": cautions,

@@ -1,0 +1,53 @@
+# Notation and wording of the two ISCN lines that bin/copy_number_iscn.py
+# writes for every hypothesis of the copy number fit: a karyotype-style line
+# (bands, no base coordinates) and an array-style line (genome build, band
+# range, base coordinates, copies, share of cells). Nothing here names a gene,
+# a lesion or a sample, and no rule reads a line.
+#
+# text     a pattern, or a keyword of a rule. Names in braces are filled in:
+#          {chrom} chromosome without "chr"; {band} one band with its arm
+#          ("q32.1"); {first}{last} the two bands of a change in the order of
+#          the band_order row; {bands} the band range of the array-style line
+#          (one band where both ends lie in it); {start}_{end} first and last
+#          base of the change, counted from 1; {copies} copies of the region;
+#          {sex_copies} copies of X and of Y in a male; {n} a number;
+#          {fraction} a share of all cells; {build} the genome build.
+# status   definition   notation of ISCN as a public page states it (see basis)
+#          provisional  chosen for this port, or ISCN notation that could not
+#                       be checked against the text of the current edition
+# basis    what the row rests on. ISCN itself (2020, 2024; S. Karger) is not
+#          on the analysis server. "ogm chapter" is the genome mapping chapter
+#          written for ISCN 2024 (Cytogenet Genome Res 2023;163:236-246), read
+#          on 23 Dec 2026: its rules for copy number follow those for arrays.
+# source   "this port" for every row.
+term	text	status	basis	source
+ploidy_level	<{n}n>	provisional	ISCN writes the ploidy level after the count where changes are given against another level than two (92<4n>); not checked against the text of the current edition	this port
+whole_gain	+{chrom}	definition	ISCN: a plus sign before a chromosome is a gained chromosome; one term for every copy (the multiplication sign is for rearranged chromosomes); symbols as the cytogenetics teaching page of the Wisconsin State Laboratory of Hygiene lists them, read on 23 Dec 2026	this port
+whole_loss	-{chrom}	definition	ISCN: a minus sign before a chromosome is a lost chromosome; same page	this port
+deletion_terminal	del({chrom})({band})	provisional	ISCN writes a deletion that reaches the end of an arm with the band of its one break; the band is the one that holds the base of the change nearest the centromere; not checked against the text of the current edition	this port
+deletion_interstitial	del({chrom})({first}{last})	definition	ISCN: del(5)(q13q33) for an interstitial deletion, both bands written, twice the same band where the change lies in one band (ogm chapter, rule on deletions within a band)	this port
+gain_one_copy	dup({chrom})({first}{last})	provisional	ISCN symbol dup with the bands of both ends; a gain read from depth says nothing of where the extra copy lies or how it is turned, so dup is a convention here	this port
+gain_two_copies	trp({chrom})({first}{last})	provisional	ISCN symbol trp (triplication of a part of a chromosome); used here for two copies more than the chromosome or arm that holds the part; a convention as for dup	this port
+gain_three_copies	qdp({chrom})({first}{last})	provisional	ISCN symbol qdp (quadruplication); used here for three copies more; not found on the pages read on 23 Dec 2026	this port
+gain_more_copies	amp({chrom})({first}{last})	provisional	No basis recorded: banded-chromosome notation has no symbol for more than three extra copies of a part; amp is the ISCN symbol of in situ hybridisation for an amplified signal	this port
+copies_suffix	x{n}	provisional	ISCN writes several copies of one rearranged chromosome with a multiplication sign, del(6)(q13q23)x2; used here for a loss of more than one copy; not checked against the text of the current edition	this port
+one_parent_karyotype	not written	provisional	Banded-chromosome notation has no term for copies that are all from one parent with the number unchanged: the keyword 'not written' leaves such a region out of the karyotype-style line and a note says how many were left out; a pattern in this cell would be written instead	this port
+band_order_karyotype	centromere first	provisional	ISCN, two breaks in one arm: the band nearer the centromere is written first (del(5)(q13q33)); written from memory of the rule and not checked against the text of the current edition; the other keyword is 'pter to qter'	this port
+structural_terms_order	symbol then position	provisional	ISCN: for one chromosome numerical changes before structural ones, structural ones in the order of the alphabet of their symbols; within one symbol from the short arm end to the long arm end; not checked against the text of the current edition; the other keyword is 'position'	this port
+sex_chromosomes_listed	first	definition	ISCN: changes of the sex chromosomes are listed first, X before Y, then the autosomes from the lowest number to the highest (ogm chapter, rule on the order of aberrations); the other keyword is 'last'	this port
+array_prefix	arr[{build}]	definition	ISCN array notation as public pages print it: arr[GRCh38] 1q21.1q21.2(147105904_147917509)x1; one space follows the prefix	this port
+array_change	{chrom}{bands}({start}_{end})x{copies}	definition	Same notation; the underscore stands for the stretch between the two bases (ogm chapter); the letter x stands for the multiplication sign; numbers without commas, which the short form allows (ogm chapter)	this port
+array_whole_chromosome	{chrom}{bands}({start}_{end})x{copies}	provisional	Written like any other change, with the bands and the first and last base of the bins that were read, so that every change carries its band range and coordinates; ISCN also allows the short form ({chrom})x{copies}, which can be put in this cell	this port
+array_one_parent	{chrom}{bands}({start}_{end})x{copies} hmz	provisional	ISCN array notation marks a stretch without heterozygous sites at an unchanged number of copies with hmz; not found on the pages read on 23 Dec 2026	this port
+array_cell_fraction	[{fraction}]	definition	ISCN: the share of cells that carry a change follows the copies in square brackets, (X)x1[0.6] (ogm chapter, rule on mosaicism)	this port
+array_cell_fraction_not_estimable	[share of cells not estimable]	provisional	Wording of this port for a change whose share of cells the depth cannot give: copies unchanged (one parent), or a hypothesis without an estimable purity	this port
+array_genome_male	(X,Y)x{sex_copies},(1-22)x{copies}	definition	ISCN normal result of a male, (X,Y)x1,(1-22)x2: the sex chromosomes first, apart from the autosomes (ogm chapter); also used, with the copies of the hypothesis, where most of the genome holds another number than two	this port
+array_genome_female	(X,1-22)x{copies}	definition	ISCN normal result of a female, (X,1-22)x2 (ogm chapter); also used as in the row above	this port
+array_genome_sex_not_determined	(1-22)x{copies}	definition	ISCN normal result where the sex is not given, (1-22)x2 (ogm chapter)	this port
+band_order_array	pter to qter	definition	ISCN: bands and bases of a change are listed from the end of the short arm to the end of the long arm (ogm chapter); the other keyword is 'centromere first'	this port
+note_one_parent	{n} region(s) with every copy from one parent and the number of copies unchanged are not in the karyotype-style line, which has no term for them; the array-style line writes them with hmz	provisional	Wording of this port	this port
+note_cell_fraction	square brackets of the array-style line: the share of all cells of the sample that carry the change, read from the depth of its bins against the copies of the chromosome or arm that holds it; the other tumour cells are taken to hold those copies	provisional	Wording of this port	this port
+note_genome_level	most of the genome holds {n} copies under this hypothesis: the karyotype-style line writes changes against that level, the array-style line writes the level first, with the purity of the hypothesis in square brackets, and every change with its own copies	provisional	Wording of this port	this port
+note_sex	sex chromosomes of the karyotype-style line: those of a {sex} cell at the level of this hypothesis ({source}); a gained X is written as a term, a lost X is taken out of the sex chromosomes and written as a term; Y is not fitted	provisional	Wording of this port; ISCN writes an acquired change of a sex chromosome with a plus or minus sign after the sex chromosomes (45,X,-Y; 47,XX,+X), written from memory of the rule and not checked against the text of the current edition	this port
+note_sex_not_determined	sex not determined ({source}): X is read against the copies that most of the genome holds, as in a female cell, and the array-style line of a genome without change names the autosomes only	provisional	Wording of this port	this port
+not_written	not written: no cytoband table was given	provisional	Wording of this port for a run of the fit without the cytoband table or without this table	this port
