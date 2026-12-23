@@ -43,7 +43,10 @@ With --rules-table (assets/gene_cnv_rules.tsv; a panel block names it with the
 key gene_cnv_rules) the step also does what bin/gene_cnv_describe.py
 describes: every table says what the reference was, in note lines at its head
 and in two columns, and the per-bin table <prefix>.gene_cnv_bins.tsv.gz is
-written. Without the option the tables are byte for byte what they were.
+written. No segment is dropped for where its edges fall: the table of
+segments says what the exons say of each and has a default view, and the
+reader filters. Without the option the tables are byte for byte what they
+were.
 
 Dependencies: pysam, numpy, matplotlib (all in the awgs_sv env).
 """
@@ -82,7 +85,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -688,8 +691,18 @@ def main() -> int:
         seg_exons = []
         for tok in exon_tokens(name):
             seg_exons.extend(plot_exons.get(tok, []))
-        for s, e, sl2, nb in segment(l2r, pos, args.seg_z, args.threshold,
-                                     args.min_bins, args.binsize):
+        if rules:
+            # With a rules table the segments are described, not filtered:
+            # none is dropped for where its edges fall.
+            seg_rows.extend(gene_cnv_describe.region_segments(
+                rules,
+                gene_cnv_describe.Region(args.sample, name, chrom, pos, l2, l2r, seg_exons),
+                gene_cnv_describe.Scan(args.seg_z, args.threshold, args.min_bins,
+                                       args.binsize, args.purity, args.exon_edge_tol),
+                segment, cn_from_log2))
+        for s, e, sl2, nb in ([] if rules else
+                              segment(l2r, pos, args.seg_z, args.threshold,
+                                      args.min_bins, args.binsize)):
             ok, why = exon_supported(seg_exons, s, e + args.binsize,
                                      args.exon_edge_tol)
             if not ok and not args.keep_unsupported_segments:
@@ -722,8 +735,10 @@ def main() -> int:
                            "exons", "exon_support", "note"]),
     ):
         with open(path, "w", newline="") as fh:
+            # With a rules table the rows of the segments hold more than
+            # these columns; the table is then written once more, in full.
             w = csv.DictWriter(fh, fieldnames=cols, delimiter="\t",
-                               lineterminator="\n")
+                               lineterminator="\n", extrasaction="ignore")
             w.writeheader(); w.writerows(rows)
 
     if uninformative:

@@ -12,8 +12,9 @@ run-mates, one of them with a loss of its own.
   2. the fault that the rules table is there to correct, pinned as it is
      today: the loss of 51 bins is found by the scan and is not in the table
      of segments, because neither of its ends lies near an exon boundary
-  3. with a rules table the rows are the same, every table states the
-     reference at its head and in two columns, and no cell is empty
+  3. with a rules table the rows of chromosomes and regions are the same,
+     every table states the reference at its head and in two columns, and
+     no cell is empty (the segments: tests/test_gene_cnv_segments.py)
   4. the per-bin table: one row per bin, the sample's own values, the
      reference-adjusted values and each run-mate as a column of values; the
      same bytes whatever the order of the run-mates on the command line
@@ -144,13 +145,16 @@ with tempfile.TemporaryDirectory() as tmp_name:
               notes[0] if notes else "no note")
         check(f"{name}: the notes name the script and the rules table",
               any("call_gene_cnv.py" in n and "gene_cnv_rules.tsv, MD5 " in n for n in notes), str(notes[-1:]))
-        check(f"{name}: the columns are the old ones and the two of the reference",
-              header == header_old + ["reference_kind", "reference_n"], str(header))
+        check(f"{name}: the last two columns are those of the reference",
+              header[-2:] == ["reference_kind", "reference_n"], str(header))
         check(f"{name}: every row says run-mates, 2",
               rows and all(r["reference_kind"] == "run-mates" and r["reference_n"] == "2" for r in rows))
-        same = [{c: (r[c] or "none") for c in header_old} for r in rows_old]
-        check(f"{name}: the rows are those written without the rules table",
-              [{c: r[c] for c in header_old} for r in rows] == same)
+        if name != "gene_cnv_segments":
+            check(f"{name}: the columns are the old ones and the two of the reference",
+                  header == header_old + ["reference_kind", "reference_n"], str(header))
+            same = [{c: (r[c] or "none") for c in header_old} for r in rows_old]
+            check(f"{name}: the rows are those written without the rules table",
+                  [{c: r[c] for c in header_old} for r in rows] == same)
         q = subprocess.run([PYTHON, str(CELLS), "--table", str(new / f"S.{name}.tsv")],
                            capture_output=True, text=True)
         check(f"{name}: no empty cell", q.returncode == 0, q.stderr[-200:])
@@ -246,7 +250,7 @@ with tempfile.TemporaryDirectory() as tmp_name:
             shutil.copy(source / f"S.{name}.tsv", folder)
         shown = dashboard.collect_sample_context(folder.parent, "now")["gene_cnv"]
         check(f"the dashboard reads the tables written {label} the rules table",
-              [len(shown[k]) for k in ("chrom", "genes", "segments")] == [4, 11, 8]
+              [len(shown[k]) for k in ("chrom", "genes", "segments")] == [4, 11, 9 if label == "with" else 8]
               and shown["genes"][0]["region"] == "SIMA" and shown["segments"][0]["call"] == "LOSS",
               str({k: len(shown[k]) for k in ("chrom", "genes", "segments")}))
 

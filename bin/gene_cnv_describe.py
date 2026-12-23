@@ -17,7 +17,12 @@ With the table:
     sample's own values, the reference-adjusted values and each run-mate's
     value for every bin of every panel region. A run-mate is a column of
     values; no table names it;
-  - no cell of a table is empty.
+  - no cell of a table is empty;
+  - no segment is dropped for where its edges fall. Every window that the
+    scan accepts is a row. The row says what the exons say of it (whether it
+    covers one, and how far each of its edges lies from the nearest exon
+    boundary) and whether it is in the default view. Nothing is gated: a row
+    outside the default view stays in the table with the reason.
 
 Nothing here names a gene, a sample or a coordinate; every wording and every
 limit comes from the rules table (assets/gene_cnv_rules.tsv).
@@ -31,7 +36,7 @@ from pathlib import Path
 
 import copy_number_tables as cnt
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 CHROM_COLUMNS = ["sample", "chrom", "n_regions", "median_log2", "copy_number", "call",
@@ -41,6 +46,12 @@ REGION_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "median
                   "n_reference_samples"]
 SEGMENT_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_bp",
                    "median_log2", "copy_number", "call", "exons", "exon_support", "note"]
+# The table of segments when the step is given a rules table.
+DESCRIBED_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_bp",
+                     "median_log2", "copy_number", "call", "exons", "exon_support",
+                     "edge_start_to_exon_bp", "edge_end_to_exon_bp", "default_view",
+                     "outside_default_view_because", "note"]
+NOT_APPLICABLE = "not applicable"
 UNINFORMATIVE_COLUMNS = ["sample", "region", "chrom", "n_bins", "frac_bins_covered",
                          "median_depth", "autosomal_median_depth", "reason"]
 BIN_COLUMNS = ["region", "chrom", "start", "end", "depth", "covered",
@@ -103,7 +114,7 @@ def write_tables(prefix, rules: cnt.Rules, reference: Reference, facts: list, ch
     plan = [
         (".chrom_cnv.tsv", CHROM_COLUMNS, chrom_rows, "note_chromosomes"),
         (".gene_cnv.tsv", REGION_COLUMNS, region_rows, "note_regions"),
-        (".gene_cnv_segments.tsv", SEGMENT_COLUMNS, segment_rows, "note_segments"),
+        (".gene_cnv_segments.tsv", DESCRIBED_COLUMNS, segment_rows, "note_segments"),
     ]
     if uninformative:
         plan.append((".gene_cnv_uninformative.tsv", UNINFORMATIVE_COLUMNS, uninformative,
@@ -112,6 +123,92 @@ def write_tables(prefix, rules: cnt.Rules, reference: Reference, facts: list, ch
         cnt.write_table(f"{prefix}{suffix}", columns + REFERENCE_COLUMNS,
                         filled(rows, columns, reference),
                         notes=head_notes(rules, reference, note, facts))
+
+
+class Region:
+    """One panel region as the step holds it: the positions of its bins, the
+    sample's own values, the reference-adjusted values and its exons as
+    (start, end, number)."""
+
+    def __init__(self, sample, name, chrom, positions, own, adjusted, exons):
+        self.sample, self.name, self.chrom = sample, name, chrom
+        self.positions, self.own, self.adjusted = positions, own, adjusted
+        self.exons = list(exons)
+
+
+class Scan:
+    """The settings of the scan, which stay parameters of the pipeline."""
+
+    def __init__(self, min_z, min_effect, min_bins, binsize, purity, exon_edge_tol):
+        self.min_z, self.min_effect, self.min_bins = float(min_z), float(min_effect), int(min_bins)
+        self.binsize, self.purity, self.exon_edge_tol = int(binsize), float(purity), int(exon_edge_tol)
+
+
+def exon_numbers(numbers) -> str:
+    """Exon numbers as '4-7' or '2,5,9'; 'none' when there is none."""
+    hit = sorted(numbers)
+    if not hit:
+        return NO_VALUE
+    runs, run = [], [hit[0]]
+    for n in hit[1:]:
+        if n == run[-1] + 1:
+            run.append(n)
+        else:
+            runs.append(run)
+            run = [n]
+    runs.append(run)
+    return ",".join(f"{r[0]}-{r[-1]}" if len(r) > 1 else str(r[0]) for r in runs)
+
+
+def exon_reading(rules: cnt.Rules, exons: list, start: int, end: int, tol: int):
+    """What the exons say of a segment: (wording, distance of the start to the
+    nearest exon boundary, distance of the end, exon numbers, whether an exon
+    is covered or the region has no annotation). Nothing is decided here."""
+    if not exons:
+        return rules.s("exon_support_unannotated"), NOT_APPLICABLE, NOT_APPLICABLE, NO_VALUE, True
+    covered = [n for s, e, n in exons if s < end and start < e]
+    boundaries = [x for s, e, _ in exons for x in (s, e)]
+    d_start = min(abs(start - x) for x in boundaries)
+    d_end = min(abs(end - x) for x in boundaries)
+    if not covered:
+        key = "exon_support_none"
+    elif min(d_start, d_end) <= tol:
+        key = "exon_support_near"
+    else:
+        key = "exon_support_far"
+    return rules.s(key).format(tol=f"{tol:,}"), str(d_start), str(d_end), exon_numbers(covered), bool(covered)
+
+
+def region_segments(rules: cnt.Rules, region: Region, scan: Scan, scanner, copies_of) -> list:
+    """The segments of one region as rows. scanner is the scan of the step
+    (positions of the first and last bin, level, number of bins); copies_of
+    turns a log2 ratio into copies at the purity given."""
+    rows = []
+    n_region = len(region.adjusted)
+    exon_needed = rules.s("default_view_exon_needed") == "yes"
+    for first, last, level, n_bins in scanner(region.adjusted, region.positions, scan.min_z,
+                                              scan.min_effect, scan.min_bins, scan.binsize):
+        if n_bins == n_region:
+            continue        # the whole region: that is its row in the table of regions
+        start, end = int(first), int(last) + scan.binsize
+        wording, d_start, d_end, numbers, exon_or_unannotated = exon_reading(
+            rules, region.exons, start, end, scan.exon_edge_tol)
+        outside = []
+        if exon_needed and not exon_or_unannotated:
+            outside.append(rules.s("outside_no_exon"))
+        rows.append({
+            "sample": region.sample, "region": region.name, "chrom": region.chrom,
+            "start": start, "end": end, "n_bins": n_bins, "span_bp": end - start,
+            "median_log2": f"{level:.3f}",
+            "copy_number": f"{copies_of(level, scan.purity):.2f}",
+            "call": "LOSS" if level < 0 else "GAIN",
+            "exons": numbers, "exon_support": wording,
+            "edge_start_to_exon_bp": d_start, "edge_end_to_exon_bp": d_end,
+            "default_view": "no" if outside else "yes",
+            "outside_default_view_because": "; ".join(outside) if outside else NO_VALUE,
+            "note": rules.s("segment_note"),
+        })
+    return rows
 
 
 def write_gz_table(path, columns: list, rows, notes=()) -> None:
