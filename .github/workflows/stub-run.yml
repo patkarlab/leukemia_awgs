@@ -4,9 +4,13 @@ name: stub-run
 # patient data.
 #
 #   stub-run   the whole workflow with every process replaced by its stub
-#              block, on tests/sample_sheet_stub.csv: one sample on each
-#              legacy panel and two on aWGS_AL_v2 (rev 5.2 and rev 5.1
-#              enrichment). The launch-time checks are real: panel files and
+#              block, on tests/sample_sheet_stub.csv: two samples on each
+#              legacy panel and on aWGS_AL_v2 with the rev 5.2 enrichment,
+#              and one on aWGS_AL_v2 with the rev 5.1 enrichment. Two samples
+#              of one panel and enrichment are what the steps that read a
+#              sample against its run-mates need; with one, the run never
+#              reaches them (tests/test_stub_sheet.py holds the sheet to
+#              that). The launch-time checks are real: panel files and
 #              checksums, the sample-sheet gates, and the panel consistency
 #              check, whose stub block runs the real script.
 #   tests      the Python tests under tests/, on synthetic data.
