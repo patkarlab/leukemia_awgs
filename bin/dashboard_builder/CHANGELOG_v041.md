@@ -81,7 +81,7 @@ GET https://cancervar.wglab.org/api_new.php
 No authentication required. Politeness sleep of 0.5 s between requests --
 the server is on older Apache/PHP 7.2 infrastructure, so don't hammer it.
 
-## Behavior on the test sample (26CGH825-MYCNV)
+## Behavior on the test sample (TEST_SAMPLE-MYCNV)
 
 12 clinical variants queried, 4 classified, 8 not classified, 0 errors:
 
