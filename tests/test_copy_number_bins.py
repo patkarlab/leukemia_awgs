@@ -12,7 +12,13 @@ bin/copy_number_bins.py and the rules table of the copy number steps.
   4. normalisation removes the rise with GC and with the enriched bases; a
      single X of a male reads zero; bins of the exclusion list are left out
      before the fit
-  5. sex from the reads on Y; the sample sheet is followed where it gives a sex
+  5. sex: that of the table of SAMPLE_SEX where the step is given one, with
+     the step's own reading from the reads on Y written beside it and
+     compared, deciding nothing; without the table, the sample sheet where it
+     gives a sex, otherwise the reads on Y. The source holds no bracket (the
+     fit reads it from between brackets). Through the command: the notes of
+     the bin table and the record; the table together with a sheet value,
+     and a table that cannot be read, are refused
   6. candidate reference-artefact bins: low against their own arm in every
      sample of the run, equally low or not; one sample is not enough
 """
@@ -166,12 +172,46 @@ check("many reads on Y: male", male["sex_from_y"] == "male", str(male))
 check("next to none: female", female["sex_from_y"] == "female", str(female))
 check("between the limits: not determined", between["sex_from_y"] == "not determined", str(between))
 check("too few reads: not determined", few_reads["sex_from_y"] == "not determined")
-check("the sheet is followed where it gives a sex",
-      cnb.resolve_sex("F", male) == {"sex": "female", "sex_source": "sample sheet", "x_normal_copies": 2})
-check("otherwise the reads on Y", cnb.resolve_sex("", male)["sex"] == "male"
-      and cnb.resolve_sex("", male)["x_normal_copies"] == 1)
-check("neither: two copies of X are taken and the source says so",
-      cnb.resolve_sex("", between)["x_normal_copies"] == 2 and "neither" in cnb.resolve_sex("", between)["sex_source"])
+# without the table of SAMPLE_SEX (a run in which that step does not run)
+check("no table: the sheet is followed where it gives a sex, and the reading from Y is compared with it",
+      cnb.resolve_sex("F", male) == {"sex": "female", "sex_source": "sample sheet", "x_normal_copies": 2,
+                                     "sex_from_y_against_sex": "disagrees"}
+      and cnb.resolve_sex("M", male)["sex_from_y_against_sex"] == "agrees"
+      and cnb.resolve_sex("M", between)["sex_from_y_against_sex"] == "does not decide")
+own = cnb.resolve_sex("", male)
+check("no table: otherwise the reads on Y, and the record says that this reading is the one followed",
+      (own["sex"], own["sex_source"], own["x_normal_copies"], own["sex_from_y_against_sex"]) ==
+      ("male", "reads on Y", 1, "is the sex followed"), str(own))
+neither = cnb.resolve_sex("", between)
+check("no table, neither: two copies of X are taken and the source says so",
+      neither["x_normal_copies"] == 2 and "neither" in neither["sex_source"]
+      and neither["sex_from_y_against_sex"].startswith("not compared"), str(neither))
+
+
+# with the table
+def said(sex, source="depth", on="test alignment"):
+    return {"sex": sex, "sex_source": source, "measured_on": on}
+
+
+check("table: its sex is followed whatever the reads on Y say",
+      cnb.resolve_sex("", female, said("male")) == {
+          "sex": "male", "sex_source": "SAMPLE_SEX: depth on the test alignment", "x_normal_copies": 1,
+          "sex_from_y_against_sex": "disagrees"})
+check("table: the reading from Y agrees, or does not decide",
+      cnb.resolve_sex("", male, said("male"))["sex_from_y_against_sex"] == "agrees"
+      and cnb.resolve_sex("", between, said("male"))["sex_from_y_against_sex"] == "does not decide"
+      and cnb.resolve_sex("", between, said("male"))["x_normal_copies"] == 1)
+from_sheet = cnb.resolve_sex("", male, said("female", "sample sheet"))
+check("table that follows the sample sheet: the source names the sheet",
+      (from_sheet["sex"], from_sheet["sex_source"], from_sheet["x_normal_copies"], from_sheet["sex_from_y_against_sex"])
+      == ("female", "SAMPLE_SEX: sample sheet", 2, "disagrees"), str(from_sheet))
+undecided = cnb.resolve_sex("", male, said("not determined"))
+check("table, sex not determined: two copies of X; the reading from Y is not followed and not compared",
+      (undecided["sex"], undecided["x_normal_copies"]) == ("not determined", 2)
+      and undecided["sex_from_y_against_sex"].startswith("not compared"), str(undecided))
+check("the source holds no bracket, whatever the table names",
+      all("(" not in r["sex_source"] and ")" not in r["sex_source"] for r in (
+          own, neither, from_sheet, undecided, cnb.resolve_sex("", male, said("male", on="an alignment (masked)")))))
 
 # ---- 6. candidate bins
 with tempfile.TemporaryDirectory() as tmp:
@@ -225,6 +265,61 @@ with tempfile.TemporaryDirectory() as tmp:
                             "--out", str(folder / "b.tsv"), "--json", str(folder / "b.json")],
                            capture_output=True, text=True)
         check(f"normalised with {len(lists)} exclusion list(s)", q.returncode == 0, q.stderr[-300:])
+
+    # ---- 5. the sex of the table of SAMPLE_SEX, through the command
+    def sex_file(name, sex, source="depth"):
+        copies = {"male": ("1", "1"), "female": ("2", "0")}.get(sex, ("not determined", "not determined"))
+        (tmp / name).write_text(
+            "# note\nsample\tsex\tsex_source\tx_copies\ty_copies\tx_chromosome\ty_chromosome\tx_two_copy_regions_ra\t"
+            "y_masked_regions_ra\tsex_from_depth\tx_to_autosome\ty_to_autosome\tautosomal_reads\tmeasured_on\tstatement\n"
+            f"s\t{sex}\t{source}\t{copies[0]}\t{copies[1]}\tchrX\tchrY\tchrX:1-10\tchrY:1-10\t{sex}\t0.5\t0.4\t5000000\t"
+            f"test alignment\tstatement\n")
+        return tmp / name
+
+    def with_sex(tag, *more):
+        folder = tmp / tag
+        folder.mkdir()
+        q = subprocess.run([sim.PYTHON, str(REPO / "bin" / "copy_number_bins.py"), "normalise", "--sample", "s",
+                            "--counts", str(counts_in), "--bins", str(ref_bins), "--rules", str(sim.RULES),
+                            "--exclude-bed", str(excl), "--out", str(folder / "b.tsv"), "--json", str(folder / "b.json"),
+                            *[str(x) for x in more]], capture_output=True, text=True)
+        record = json.loads((folder / "b.json").read_text()) if (folder / "b.json").exists() else {}
+        notes = [ln.rstrip("\n") for ln in open(folder / "b.tsv") if ln.startswith("#")] if (folder / "b.tsv").exists() else []
+        copies = {r["x_normal_copies"] for r in read_table(folder / "b.tsv")} if (folder / "b.tsv").exists() else set()
+        return q, record, notes, copies
+
+    q, rec, notes, copies = with_sex("sex_m", "--sex-table", sex_file("m.tsv", "male"))
+    check("command, table of a male sample: one copy of X in every bin; the record names the sex, its source and the table",
+          q.returncode == 0 and copies == {"1"} and (rec.get("sex"), rec.get("sex_source"), rec.get("sex_table")) ==
+          ("male", "SAMPLE_SEX: depth on the test alignment", "m.tsv") and rec.get("sheet_sex") == "not given",
+          q.stderr[-300:] + str({k: rec.get(k) for k in ("sex", "sex_source", "sex_table", "sheet_sex")}))
+    check("command: the note the fit reads, and the reading from Y beside it",
+          "# sex male (SAMPLE_SEX: depth on the test alignment); status ok" in notes and
+          any(n.startswith("# reads on Y of this alignment: not determined (") and
+              n.endswith("against the sex above: does not decide") for n in notes) and
+          rec.get("sex_from_y_against_sex") == "does not decide", str(notes))
+    q, rec, notes, copies = with_sex("sex_f", "--sex-table", sex_file("f.tsv", "female", "sample sheet"))
+    check("command, table that follows the sample sheet: two copies of X; the record says what the sheet gave",
+          q.returncode == 0 and copies == {"2"} and (rec.get("sex_source"), rec.get("sheet_sex")) ==
+          ("SAMPLE_SEX: sample sheet", "female"), str({k: rec.get(k) for k in ("sex_source", "sheet_sex")}))
+    q, rec, notes, copies = with_sex("sex_n", "--sex-table", sex_file("n.tsv", "not determined"))
+    check("command, table of a sample whose sex is not determined: two copies of X, not compared",
+          q.returncode == 0 and copies == {"2"} and rec.get("sex") == "not determined" and
+          str(rec.get("sex_from_y_against_sex", "")).startswith("not compared"), str(rec.get("sex_from_y_against_sex")))
+    q, rec, notes, copies = with_sex("sex_none")
+    check("command, no table and no sheet value: as before the table existed, and the record says no table was given",
+          q.returncode == 0 and copies == {"2"} and rec.get("sex_table") == "not given" and
+          "neither" in str(rec.get("sex_source")), str({k: rec.get(k) for k in ("sex_source", "sex_table")}))
+    q, rec, notes, copies = with_sex("sex_sheet", "--sheet-sex", "male")
+    check("command, no table and a sheet value: the sheet is followed, as before the table existed",
+          q.returncode == 0 and copies == {"1"} and (rec.get("sex"), rec.get("sex_source"), rec.get("sheet_sex")) ==
+          ("male", "sample sheet", "male"), str({k: rec.get(k) for k in ("sex", "sex_source", "sheet_sex")}))
+    q, rec, notes, copies = with_sex("sex_both", "--sex-table", tmp / "m.tsv", "--sheet-sex", "male")
+    check("command: the table together with a sheet value is refused", q.returncode != 0 and "one of the two" in q.stderr,
+          q.stderr[-300:])
+    (tmp / "old_form.tsv").write_text((tmp / "m.tsv").read_text().replace("\ty_copies\t", "\ty_cop\t"))
+    q, rec, notes, copies = with_sex("sex_old", "--sex-table", tmp / "old_form.tsv")
+    check("command: a sex table that cannot be read is refused", q.returncode != 0 and "y_copies" in q.stderr, q.stderr[-300:])
     if (one / "b.json").exists() and (both / "b.json").exists():
         j1, j2 = json.loads((one / "b.json").read_text()), json.loads((both / "b.json").read_text())
         used = {(r["chrom"], int(r["start"])): r["used"] for r in read_table(both / "b.tsv")}

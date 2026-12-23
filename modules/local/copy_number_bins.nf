@@ -11,8 +11,14 @@
 //
 // The reference files (params.copy_number_refs) are part of the pin: the
 // step fails unless the folder holds exactly the files of the checksum
-// table. The sex of the sample sheet is used where it is given; otherwise
-// the sex is read from the reads on the Y window of the rules table.
+// table.
+//
+// The sex of the sample is that of the table of SAMPLE_SEX, the one source
+// of every step. The step still reads the sex from the reads on the Y window
+// of the rules table, writes that reading beside the sex and says whether
+// the two agree; the reading decides nothing. Only a run without the T2T
+// alignment has no such table: there the sex of the sample sheet is used
+// where it is given, otherwise the reading from Y, and the record says so.
 
 process COPY_NUMBER_BINS {
     tag      "${meta.id} [${meta.panel}]"
@@ -20,7 +26,7 @@ process COPY_NUMBER_BINS {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), val(sheet_sex)
+    tuple val(meta), path(bam), path(bai), path(panel_bed), val(sheet_sex), path(sex_table)
     path  rules
     path  exclude_bed
     path  refs_table
@@ -31,7 +37,9 @@ process COPY_NUMBER_BINS {
     path "versions.yml",                              emit: versions
 
     script:
-    def sex_arg = sheet_sex ? "--sheet-sex ${sheet_sex}" : ''
+    // sex_table: the table of SAMPLE_SEX; nothing ([]) in a run without the
+    // T2T alignment, where the sex of the sheet is handed on instead
+    def sex_arg = sex_table ? "--sex-table ${sex_table}" : (sheet_sex ? "--sheet-sex ${sheet_sex}" : '')
     """
     set -euo pipefail
 

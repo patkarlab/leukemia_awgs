@@ -21,6 +21,13 @@ count        one alignment -> <sample>.cn_bins.tsv and <sample>.cn_bins.json
              unmapped, secondary, supplementary, duplicate or failed are left
              out; no mapping quality limit, as in the engine). Reads on the Y
              window of the rules table are counted for the sex reading.
+             The sex the step works with is that of the table of SAMPLE_SEX
+             where it is given one (--sex-table): the sex every step of the
+             pipeline follows. The step's own reading from Y is then written
+             beside it and compared (agrees, disagrees, does not decide), and
+             decides nothing. Without the table (a run in which that step
+             does not run) the sample sheet is followed where it gives a
+             sex, otherwise the reading from Y.
 normalise    a table of counts per bin -> the same output (for tests, and for
              counts made elsewhere)
 candidates   the bin tables of the samples of one run -> the bins that read
@@ -52,7 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import (Rules, chrom_key, die, fmt, read_bed, read_beds, read_table,  # noqa: E402
                                 write_table)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 BIN_COLUMNS = ["chrom", "start", "end", "arm", "gc", "map", "reptime", "panel_bp", "raw_reads", "used",
                "log2_ratio", "x_normal_copies"]
@@ -215,17 +222,63 @@ def infer_sex_from_y_reads(y_reads: int, autosomal_reads: int, autosomal_mb: flo
     return {"y_to_autosome_density": round(float(ratio), 5), "sex_from_y": sex, "sex_from_y_reason": why}
 
 
-def resolve_sex(sheet_sex: str, from_y: dict) -> dict:
-    """The sheet is followed where it gives a sex; otherwise the reading from Y; both are written."""
-    sheet = (sheet_sex or "").strip().lower()
-    sheet = {"m": "male", "f": "female", "xy": "male", "xx": "female"}.get(sheet, sheet)
-    if sheet in ("male", "female"):
-        sex, source = sheet, "sample sheet"
-    elif from_y["sex_from_y"] in ("male", "female"):
-        sex, source = from_y["sex_from_y"], "reads on Y"
+def read_sex_table(path) -> dict:
+    """
+    The line of the table of SAMPLE_SEX (bin/sample_sex.py): the sex, its source and the alignment
+    it was read on. Read here with the table reader of the copy number steps, not with
+    bin/sex_table.py: this script is imported by other steps, which would then be run again for
+    every change in that reader. What is read is checked here.
+    """
+    rows = read_table(path)
+    if len(rows) != 1:
+        die(f"{path}: one line expected (the table of SAMPLE_SEX)")
+    row = rows[0]
+    for column in ("sex", "sex_source", "x_copies", "y_copies"):
+        if not row.get(column):
+            die(f"{path}: column '{column}' missing or empty")
+    if row["sex"] not in ("male", "female", "not determined"):
+        die(f"{path}: sex '{row['sex']}'")
+    return row
+
+
+def resolve_sex(sheet_sex: str, from_y: dict, table: dict | None = None) -> dict:
+    """
+    The sex the step works with, where it comes from, and how the step's own reading from the
+    reads on Y stands against it.
+
+    With the table of SAMPLE_SEX (table): the sex of that table, which every step of the pipeline
+    follows; the reading from Y decides nothing. Without it: the sheet where it gives a sex,
+    otherwise the reading from Y. A sample whose sex is not determined is counted with two copies
+    of X. The source is written into a note of the bin table between brackets and read from
+    there by the fit, so it holds no bracket itself.
+    """
+    own = from_y["sex_from_y"]
+    if table is not None:
+        sex = table["sex"]
+        if table["sex_source"] == "depth":
+            source = f"SAMPLE_SEX: depth on the {table.get('measured_on') or 'alignment that step read'}"
+        else:
+            source = f"SAMPLE_SEX: {table['sex_source']}"
+        source = source.replace("(", "[").replace(")", "]")
     else:
-        sex, source = "not determined", "neither the sample sheet nor the reads on Y"
-    return {"sex": sex, "sex_source": source, "x_normal_copies": 1 if sex == "male" else 2}
+        sheet = (sheet_sex or "").strip().lower()
+        sheet = {"m": "male", "f": "female", "xy": "male", "xx": "female"}.get(sheet, sheet)
+        if sheet in ("male", "female"):
+            sex, source = sheet, "sample sheet"
+        elif own in ("male", "female"):
+            sex, source = own, "reads on Y"
+        else:
+            sex, source = "not determined", "neither the sample sheet nor the reads on Y"
+    if sex not in ("male", "female"):
+        against = "not compared: the sex of the sample is not determined"
+    elif source == "reads on Y":
+        against = "is the sex followed"
+    elif own not in ("male", "female"):
+        against = "does not decide"
+    else:
+        against = "agrees" if own == sex else "disagrees"
+    return {"sex": sex, "sex_source": source, "x_normal_copies": 1 if sex == "male" else 2,
+            "sex_from_y_against_sex": against}
 
 
 # --------------------------------------------------------------------------- normalisation
@@ -340,15 +393,25 @@ def cmd_count_or_normalise(args, rules: Rules) -> int:
         from_y = {"y_to_autosome_density": None, "sex_from_y": "not determined",
                   "sex_from_y_reason": "counts were given without reads on Y"}
         info = {"counted_reads": int(raw.sum())}
-    sex = resolve_sex(args.sheet_sex, from_y)
+    table = None
+    if args.sex_table:
+        if (args.sheet_sex or "").strip():
+            die("--sex-table and --sheet-sex: give one of the two; the table holds what the sample sheet says")
+        table = read_sex_table(args.sex_table)
+    sex = resolve_sex(args.sheet_sex, from_y, table)
     norm = normalise_bins(bins, raw, panel_bp, excluded, sex["x_normal_copies"], rules)
     notes = [f"copy_number_bins.py {__version__}; rules {Path(args.rules).name}",
-             f"sex {sex['sex']} ({sex['sex_source']}); status {norm['status']}"]
+             f"sex {sex['sex']} ({sex['sex_source']}); status {norm['status']}",
+             f"reads on Y of this alignment: {from_y['sex_from_y']} ({from_y['sex_from_y_reason']}); "
+             f"against the sex above: {sex['sex_from_y_against_sex']}"]
     write_bins(args.out, bins, panel_bp, raw, norm, notes)
     is_auto = bins["chrom"] != rules.s("sex_x_chromosome")
     summary = {
         "sample": args.sample, "version": __version__, "status": norm["status"], **info, **from_y, **sex,
-        "sheet_sex": (args.sheet_sex or "").strip() or "not given",
+        "sheet_sex": ((args.sheet_sex or "").strip()
+                      or (table["sex"] if table is not None and table["sex_source"] == "sample sheet" else "")
+                      or "not given"),
+        "sex_table": Path(args.sex_table).name if args.sex_table else "not given",
         "bins": int(len(raw)), "bins_used": int(norm["valid"].sum()),
         "bins_used_autosomal": int((norm["valid"] & is_auto).sum()),
         "bins_in_exclusion_list": int(excluded.sum()),
@@ -433,7 +496,10 @@ def main(argv=None) -> int:
         p.add_argument("--bins", required=True, type=Path, help="reference bin table of the alignment's build")
         p.add_argument("--panel-bed", type=Path, help="intervals of the panel on the same build")
         p.add_argument("--exclude-bed", type=Path, nargs="+", help="regions left out before the fit; one or more files")
-        p.add_argument("--sheet-sex", default="", help="male or female as the sample sheet gives it")
+        p.add_argument("--sheet-sex", default="", help="male or female as the sample sheet gives it; for a run "
+                                                       "without the table of SAMPLE_SEX")
+        p.add_argument("--sex-table", type=Path, help="the one-line table of SAMPLE_SEX (bin/sample_sex.py): "
+                                                      "its sex is followed; not together with --sheet-sex")
         p.add_argument("--rules", required=True, type=Path)
         p.add_argument("--out", required=True, type=Path)
         p.add_argument("--json", required=True, type=Path)

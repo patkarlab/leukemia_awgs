@@ -86,9 +86,12 @@ workflow AL_AWGS {
     // that the reader names in the sample sheet reaches the selection step
     // alone; with none named, the default of the rule is selected. The
     // segments of R ichorCNA are read for the cross-check table only.
+    // The sex of a sample is that of SAMPLE_SEX; a run without the T2T
+    // alignment has no such table and falls back on the sex of the sheet.
     if (params.copy_number && !params.skip_hg38_track) {
         COPY_NUMBER(HG38_TRACK.out.hg38_bam_bai,
                     PREPARE_INPUT.out.sample_sex,
+                    params.skip_t2t_track ? Channel.empty() : SAMPLE_SEX.out.sex,
                     PREPARE_INPUT.out.stated_values,
                     PREPARE_INPUT.out.copy_number_choice,
                     HG38_TRACK.out.ichorcna_seg)

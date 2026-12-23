@@ -26,6 +26,11 @@
 // The fit of a sample waits for the two lists of its panel, so it starts
 // when every sample of the panel has been counted.
 //
+// The sex of a sample comes from the table of SAMPLE_SEX, which the top
+// workflow runs once per sample; the counting step takes that table. A run
+// without the T2T alignment has no such table: the counting step is then
+// given the sex of the sample sheet, as it was before that step existed.
+//
 // The sex of the sample sheet and the stated values (blast percentage, flow
 // DNA index) travel as values of their own, keyed by sample id: they are no
 // part of the sample's meta, so no other step depends on them. The stated
@@ -55,6 +60,7 @@ workflow COPY_NUMBER {
     take:
     hg38_bam_bai    // meta, bam, bai
     sheet_sex       // meta, sex as the sample sheet gives it: male, female or ''
+    sample_sex      // meta, the one-line table of SAMPLE_SEX; empty in a run without the T2T alignment
     stated_values   // meta, [blast_percent: '..', dna_index: '..'] as the sample sheet gives them
     reader_choice   // meta, the hypothesis the reader names in the sample sheet ('3', 'h3') or ''
     ichorcna_seg    // meta, segment file of R ichorCNA; empty where it was not run
@@ -89,10 +95,15 @@ workflow COPY_NUMBER {
         .filter { meta, _bam, _bai -> params.panels[meta.panel]?.copy_number_fit }
         .map { meta, bam, bai -> tuple(meta, bam, bai, file(panelPath(meta, 'hg38'), checkIfExists: true)) }
 
+    // meta, bam, bai, panel intervals, and the sex table where the sample has
+    // one. The table joins as a remainder so that a sample without one is
+    // still counted; a table of a sample of another panel is dropped.
     COPY_NUMBER_BINS(
         samples
+            .join(sample_sex, by: 0, remainder: true)
+            .filter { row -> row[1] != null }
             .combine(sex_of)
-            .map { meta, bam, bai, bed, sexes -> tuple(meta, bam, bai, bed, sexes[meta.id] ?: '') },
+            .map { row -> tuple(row[0], row[1], row[2], row[3], row[5][row[0].id] ?: '', row[4] ?: []) },
         rules, exclude, refs_table
     )
     COPY_NUMBER_ALLELES(samples, rules, exclude, refs_table)

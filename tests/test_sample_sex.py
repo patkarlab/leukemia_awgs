@@ -42,6 +42,10 @@ the step (SAMPLE_SEX)
   9. the pharmacogenomic table step takes that table and no longer reads the
      sex: no depth table, no sheet value, no rules table, no second copy of
      the sex table among its published files
+ 10. the copy number counting step takes that table: the top workflow hands
+     it on (nothing in a run without the T2T alignment), the subworkflow
+     joins it so that a sample without one is still counted, and the module
+     gives the script the table, or the sheet value where there is none
 """
 import csv
 import re
@@ -308,6 +312,20 @@ chain = flow[flow.index("PHARMACOGENOMICS("):flow.index("rules,", flow.index("PH
 check("the joined row is read at the places the table moved the others to",
       "row.size() > 9 && row[8] != null" in chain and "row.size() > 11 && row[10] ? [row[10], row[11]] : [row[8], row[9]]" in chain
       and "call_files, [row[6], row[7]], row[5])" in chain and "row[9], row[10], row[11], row[8])" in chain)
+
+bins = (LOCAL / "copy_number_bins.nf").read_text()
+check("the counting step takes the sex table beside the sheet value, and gives the script one of the two",
+      "path(panel_bed), val(sheet_sex), path(sex_table)" in bins and
+      'def sex_arg = sex_table ? "--sex-table ${sex_table}" : (sheet_sex ? "--sheet-sex ${sheet_sex}" : \'\')' in bins)
+check("the counting script does not import the reader of the sex table (four other steps import the script)",
+      "import sex_table" not in (REPO / "bin" / "copy_number_bins.py").read_text())
+cn_flow = (REPO / "subworkflows" / "local" / "copy_number.nf").read_text()
+check("the copy number subworkflow joins the table as a remainder: a sample without one is still counted",
+      ".join(sample_sex, by: 0, remainder: true)" in cn_flow and ".filter { row -> row[1] != null }" in cn_flow and
+      "row[5][row[0].id] ?: '', row[4] ?: [])" in cn_flow)
+check("the top workflow hands the table of the step to the copy number steps, and nothing without the T2T alignment",
+      re.search(r"COPY_NUMBER\(HG38_TRACK\.out\.hg38_bam_bai,\s+PREPARE_INPUT\.out\.sample_sex,\s+"
+                r"params\.skip_t2t_track \? Channel\.empty\(\) : SAMPLE_SEX\.out\.sex,", top))
 
 config = (REPO / "conf" / "modules.config").read_text()
 block = config[config.index("withName: SAMPLE_SEX {"):config.index("}", config.index("withName: SAMPLE_SEX {") + 120) + 1]
