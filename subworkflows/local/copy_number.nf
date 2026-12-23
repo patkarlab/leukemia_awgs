@@ -14,6 +14,11 @@
 //                                 allele readings)
 //   COPY_NUMBER_FIT               per sample: the hypotheses, each a complete
 //                                 result, and the default with what decided
+//   COPY_NUMBER_PLOT              per sample: one picture per hypothesis
+//   COPY_NUMBER_SELECT            per sample: the hypothesis that later steps
+//                                 read (the default of the rule, or the one
+//                                 the reader names in the sample sheet), with
+//                                 the record of which it is and who chose it
 //
 // The fit of a sample waits for the two lists of its panel, so it starts
 // when every sample of the panel has been counted.
@@ -22,6 +27,10 @@
 // DNA index) travel as values of their own, keyed by sample id: they are no
 // part of the sample's meta, so no other step depends on them. The stated
 // values are written beside the result and are passed to no rule.
+//
+// The reader's choice of a hypothesis travels the same way and is an input
+// of COPY_NUMBER_SELECT alone: a changed choice runs the selection and the
+// steps that read it again, and neither the counting nor the fit.
 //
 // R ichorCNA (ICHORCNA in the hg38 track) keeps running unchanged beside
 // these steps.
@@ -32,6 +41,7 @@ include { COPY_NUMBER_ALLELES          } from '../../modules/local/copy_number_a
 include { COPY_NUMBER_EXCLUDED_WINDOWS } from '../../modules/local/copy_number_alleles.nf'
 include { COPY_NUMBER_FIT              } from '../../modules/local/copy_number_fit.nf'
 include { COPY_NUMBER_PLOT             } from '../../modules/local/copy_number_plot.nf'
+include { COPY_NUMBER_SELECT           } from '../../modules/local/copy_number_select.nf'
 include { panelPath                    } from './utils.nf'
 
 workflow COPY_NUMBER {
@@ -40,6 +50,7 @@ workflow COPY_NUMBER {
     hg38_bam_bai    // meta, bam, bai
     sheet_sex       // meta, sex as the sample sheet gives it: male, female or ''
     stated_values   // meta, [blast_percent: '..', dna_index: '..'] as the sample sheet gives them
+    reader_choice   // meta, the hypothesis the reader names in the sample sheet ('3', 'h3') or ''
 
     main:
     rules       = file(params.copy_number_rules,           checkIfExists: true)
@@ -57,6 +68,10 @@ workflow COPY_NUMBER {
         .map { pairs -> pairs.collectEntries { pair -> [(pair[0]): pair[1]] } }
     stated_of = stated_values
         .map { meta, values -> [meta.id, values] }
+        .toList()
+        .map { pairs -> pairs.collectEntries { pair -> [(pair[0]): pair[1]] } }
+    choice_of = reader_choice
+        .map { meta, choice -> [meta.id, choice] }
         .toList()
         .map { pairs -> pairs.collectEntries { pair -> [(pair[0]): pair[1]] } }
 
@@ -120,10 +135,23 @@ workflow COPY_NUMBER {
         plots = COPY_NUMBER_PLOT.out.plots
     }
 
+    // The hypothesis that later steps read: the default of the rule, or the
+    // one the reader names. Every step that reads copy state takes these
+    // files and writes the hypothesis into its own table.
+    COPY_NUMBER_SELECT(
+        COPY_NUMBER_FIT.out.index
+            .join(COPY_NUMBER_FIT.out.hypotheses, by: 0)
+            .combine(choice_of)
+            .map { meta, index, files, choices -> tuple(meta, index, files, choices[meta.id] ?: '') }
+    )
+
     emit:
     bins        = COPY_NUMBER_BINS.out.bins
     hypotheses  = COPY_NUMBER_FIT.out.index
     results     = COPY_NUMBER_FIT.out.hypotheses
     record      = COPY_NUMBER_FIT.out.record
     plots       = plots
+    selected           = COPY_NUMBER_SELECT.out.selected     // meta, the one-row record of the selection
+    selected_tables    = COPY_NUMBER_SELECT.out.tables       // meta, segments, arms of the selected hypothesis
+    selected_karyotype = COPY_NUMBER_SELECT.out.karyotype    // meta, its karyotype record
 }

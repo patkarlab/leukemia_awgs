@@ -63,11 +63,14 @@ workflow AL_AWGS {
     // the samples of a panel whose block sets copy_number_fit. Its own
     // switch. Reads the hg38 alignment; R ichorCNA keeps running beside it.
     // The stated blast percentage and DNA index of the sample sheet are
-    // written beside the result and are passed to no rule.
+    // written beside the result and are passed to no rule. The hypothesis
+    // that the reader names in the sample sheet reaches the selection step
+    // alone; with none named, the default of the rule is selected.
     if (params.copy_number && !params.skip_hg38_track) {
         COPY_NUMBER(HG38_TRACK.out.hg38_bam_bai,
                     PREPARE_INPUT.out.sample_sex,
-                    PREPARE_INPUT.out.stated_values)
+                    PREPARE_INPUT.out.stated_values,
+                    PREPARE_INPUT.out.copy_number_choice)
     }
 
     // Methylation add-ons. Optional, off by default, research use: neither

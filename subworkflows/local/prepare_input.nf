@@ -46,10 +46,19 @@
  *   dna_index    Optional. The flow DNA index (1.00 for a normal DNA
  *                content). Written beside the copy number result with the
  *                readings it is consistent with; passed to no rule.
+ *   copy_number_hypothesis
+ *                Optional. The number of the hypothesis of the copy number
+ *                fit that the reader takes in place of the default of the
+ *                rule (3 or h3), from the sample's index of hypotheses.
+ *                Empty: the default of the rule. It is no part of meta and
+ *                reaches the selection step alone, so naming a hypothesis
+ *                and resuming runs that step and its readers again, and no
+ *                other.
  *
  * Emits also [meta, minknow_report], with the NO_FILE placeholder where the
  * sheet gives none, [meta, sex] with '' where the sheet gives none, and
- * [meta, [blast_percent, dna_index]] with '' for a value not given.
+ * [meta, [blast_percent, dna_index]] with '' for a value not given, and
+ * [meta, copy_number_hypothesis] with '' where the sheet names none.
  */
 
 include { panelName; verifyPanelFiles; md5Hex } from './utils.nf'
@@ -170,6 +179,15 @@ workflow PREPARE_INPUT {
                 error "Sample '${row.sample_id}': dna_index is '${row.dna_index}'. Give a number above 0 " +
                       "(1.00 for a normal DNA content), or leave the cell empty."
             }
+            // The reader's choice among the hypotheses of the copy number
+            // fit. Whether the sample has a hypothesis of that number is
+            // known only after the fit: the selection step checks it.
+            def choice = (row.copy_number_hypothesis ?: '').trim()
+            if (choice && !(choice ==~ /[hH]?[1-9][0-9]*/)) {
+                error "Sample '${row.sample_id}': copy_number_hypothesis is '${row.copy_number_hypothesis}'. Give " +
+                      "the number of a hypothesis of the sample's index (3 or h3), or leave the cell empty for " +
+                      "the default of the rule."
+            }
             def report = (row.minknow_report ?: '').trim()
             // checkIfExists so a bad path fails legibly at launch rather than
             // deep inside MERGE_MINKNOW.
@@ -177,12 +195,14 @@ workflow PREPARE_INPUT {
                   file(row.minknow_bam.trim(), checkIfExists: true),
                   report ? file(report, checkIfExists: true) : file("${projectDir}/assets/NO_FILE"),
                   sex,
-                  stated)
+                  stated,
+                  choice)
         }
 
     emit:
-    minknow_bams    = rows.map { meta, input, _report, _sex, _stated -> tuple(meta, input) }
-    minknow_reports = rows.map { meta, _input, report, _sex, _stated -> tuple(meta, report) }
-    sample_sex      = rows.map { meta, _input, _report, sex, _stated -> tuple(meta, sex) }
-    stated_values   = rows.map { meta, _input, _report, _sex, stated -> tuple(meta, stated) }
+    minknow_bams    = rows.map { meta, input, _report, _sex, _stated, _choice -> tuple(meta, input) }
+    minknow_reports = rows.map { meta, _input, report, _sex, _stated, _choice -> tuple(meta, report) }
+    sample_sex      = rows.map { meta, _input, _report, sex, _stated, _choice -> tuple(meta, sex) }
+    stated_values   = rows.map { meta, _input, _report, _sex, stated, _choice -> tuple(meta, stated) }
+    copy_number_choice = rows.map { meta, _input, _report, _sex, _stated, choice -> tuple(meta, choice) }
 }
