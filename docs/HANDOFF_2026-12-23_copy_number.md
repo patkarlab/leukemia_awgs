@@ -10,6 +10,12 @@ earlier phases (section 6), the two ISCN lines of every hypothesis (section
 12). Sections 1, 2, 3, 5, 6, 8, 9 and 10 are revised to match; sections 4 and
 7 stand as written.
 
+**Closed on 24 Dec 2026.** The rest of the phase is built: sections 13 to 19,
+tip 05e38f7 before the commit of this note, 34 commits since the update above
+(2a8fc01 to 05e38f7), 56 since 9677a93. Nothing pushed, no history rewritten.
+Sections 1 to 12 stand as written on 23 Dec, except where a line marked
+"24 Dec" says otherwise. What is open now is in section 18.
+
 Limit of every statement below: regression only. Readings are reported; which
 are true is for the laboratory to judge against its orthogonal results.
 Samples are named by lesion, in this order: B-lymphoblastic / acute myeloid /
@@ -19,11 +25,11 @@ Scope. Sections 1 to 3 of the copy number plan (tumour fraction, karyotype,
 allelic state) were replaced on 23 Dec 2026 by a port of the ploidy and allele
 engine of `patkarlab/sparsh_multiome_dev` (tag v0.5.9, commit 785c7d7),
 improved for this panel. This note covers that port: steps 0 to 4, the stop,
-and the items the plan listed for after the stop. **Not done; a plan for
-them is drawn up next and nothing of it is built:** gene-level fixes (the
-missed IKZF1 deletion first), the SAMPLE_SEX step, feedback of the selected
-hypothesis to the pharmacogenomic, germline and gene-level tables, with the
-CYP2D6 depth facts.
+and the items the plan listed for after the stop. 24 Dec: the work that this
+paragraph listed as not done is built and described from section 13 on:
+gene-level fixes (the missed IKZF1 deletion first), the SAMPLE_SEX step,
+feedback of the selected hypothesis to the pharmacogenomic, germline and
+gene-level tables, and the CYP2D6 depth facts.
 
 ## 1. What runs now on aWGS_AL_v2 (legacy panels unchanged)
 
@@ -331,16 +337,17 @@ Known limits of the port:
   written in the array-style line.
 - A change on X takes no part in the choice of the default, and so none in
   the detection limit.
-- The sex of the two ISCN lines is the one the bin step resolved (sample
-  sheet, else reads on Y). The SAMPLE_SEX step is not built; the karyotype
-  record carries `sex` and `sex_source` and is ready to take its answer.
+- 24 Dec: the sex of the two ISCN lines now comes from the SAMPLE_SEX step
+  (section 13, Part B); the bin step's own reading from Y is written beside
+  it with "agrees" or "disagrees".
 - The purity interval is statistical only and too narrow.
 - One balanced two-read level per sample: 2 to 6 arms per sample are flagged
   "disagree" with no call.
 - Not tested on real data with on-target reads: a hyperdiploid, a gain, a
   near-haploid, a doubled genome, a female sample.
-- No downstream table besides the cross-check reads the selected hypothesis
-  yet; that is the feedback work still to be planned.
+- 24 Dec: the pharmacogenomic, germline and gene-level tables now read the
+  selected hypothesis (section 13, Part D). The table of gene-level segments
+  does not (section 18).
 - The stored cohort runs are on GRCh37; their ISCN lines need the cytoband
   table of that build, which is on gandalf and not in the repository.
 
@@ -417,6 +424,13 @@ provisional sex thresholds; the ClairS-TO image on a moving tag.
 
 ## 12. Two lines in the notation of ISCN for every hypothesis (4e7085f)
 
+24 Dec: changed in three points by 2a8fc01 (section 17). The second line is
+called sequence based, not array style; its prefix is `sseq`, not `arr`; its
+index column is `iscn_sequence_based`. The sex chromosomes of a three-copy or
+four-copy hypothesis come from a table (69,XXY; 92,XXYY). The terms table has
+31 rows. The lines below are those of 23 Dec; the present ones are in
+section 17.
+
 - **What is written.** Beside the line of megabases, every hypothesis has a
   karyotype-style line (count, sex chromosomes, one term per change with
   cytogenetic bands, no base coordinates) and an array-style line (genome
@@ -457,3 +471,446 @@ provisional sex thresholds; the ClairS-TO image on a moving tag.
   and in a female; changes in a minority of the cells; one parent; a level of
   four copies; no change; the keywords of the table; one simulated genome
   through the fit.
+
+## 13. The rest of the phase: what was built (closed 24 Dec 2026)
+
+Plan approved on 23 Dec with six additions; stops after Part A and at the
+end. Every new behaviour is switched on by a key of the aWGS_AL_v2 panel
+block. A panel without the key runs as before: the two stored replays were
+identical after every commit.
+
+| part | what | commits |
+|---|---|---|
+| 0 | ISCN lines: prefix of the second line a row of the terms table (`sseq`); sex chromosomes of every ploidy level from `assets/karyotype_sex_complement.tsv`; X and Y written apart where their copies differ | 2a8fc01 |
+| A | Gene-level step, key `gene_cnv_rules`: rules table, the reference stated in every table, per-bin table; no segment dropped, `default_view`; call from the departure from the region's own baseline; fitted edges; the sample's own depth and each run-mate's, a mirror named; exons on the MANE Select transcript; junctions beside depth, `<id>.sv_depth_support.tsv` | 3422082, 9e5b986, 109d284, f17a8c6, 0c4d6a2, 681c3f8, 73dc3f3, 04fb4ea |
+| after the stop | A mirror with a junction of the sample's own at both edges is in the default view with both labels; the stub sheet has two samples per panel; the snapshot step runs without structural calling | 0e23b8c, 3519803, 5f9b9aa |
+| merge fixes | Event merge as the myeloma pipeline has it (complete rows, spread of one event handed on, name from the best-supported member); dispersed-breakpoint anchors a column of the anchor table; published files refreshed on a resumed run; version probe guarded | 7926553, fcb7810, 7fbb25d, 3ab809f |
+| duplicate row | A breakend within one chromosome is merged by its orientation; reads of each caller from the records the merge put into the row; callers and molecules counted for the row's own type | 01bf0e3, 2b234af, a1cf838 |
+| B | SAMPLE_SEX a step of its own, read once per sample; Y and the regions present twice, for either reference; the copy number section takes the sex from it; `<id>.sample_sex_readings.tsv` | 01ca592, c3ac8ef, bf23d83, 6e65515, 24f6bae |
+| C | Region table: copies expected on X and Y from SAMPLE_SEX; measured cells on every row; the readings of the run side by side (step GENE_CNV_RUN) | c88069d, ac9f68d, f7a3eb6 |
+| D | Copy state of the selected hypothesis (`bin/copy_state.py`, one process used three times) on the pharmacogenomic, germline and gene-level tables; another choice of hypothesis tested | 08ccdc8, 4439ea1, 9779060, 043eb53, 5f253eb |
+| E | The table of pending allele classes drives the depth facts; `<id>.pgx_depth_facts.tsv` and one cell of the pharmacogenomic table | 6b12641, 05e38f7 |
+
+Added beyond the plan, each said at the time:
+
+- **The level split in the fitted-edge step** (f17a8c6). A fitted interval
+  is read for its levels and written as one row per level. The fitted
+  interval of the known deletion, 118 bins, is three rows of 46, 50 and 22
+  bins; the middle one is the deletion.
+- `support_from_merged_records` (2b234af): reads of each caller from the
+  records the merge put into the row. Its own commit and panel key, so it
+  can be withdrawn alone.
+- C3 is a step of its own (GENE_CNV_RUN) that reads the run-mates' tables,
+  not their alignments.
+- D: a row whose interval no bin of the fit covers names the nearest segment
+  and what it holds.
+
+Tables that changed shape, for the reporting phase (no dashboard work was
+done in this phase):
+
+| table | where | now |
+|---|---|---|
+| `<id>.gene_cnv.tsv` | `t2t/gene_cnv/` | 472 rows, 43 columns (was 13); published once, by the copy-state step |
+| `<id>.gene_cnv_segments.tsv` | `t2t/gene_cnv/` | 46 columns, every segment kept, `default_view` |
+| `<id>.gene_cnv_bins.tsv.gz`, `<id>.sv_depth_support.tsv` | `t2t/gene_cnv/` | new |
+| `<id>.sample_sex.tsv`, `<id>.sample_sex_readings.tsv` | `t2t/qc/<id>/` | 17 columns; new |
+| `<id>.pharmacogenomics.tsv` | `hg38/calls/pharmacogenomics/<id>/` | 48 rows, 53 columns (was 41); published once, by the depth facts step |
+| `<id>.pgx_depth_facts.tsv` | same folder | new |
+| `<id>.germline_candidates.tsv` | `hg38/calls/germline/<id>/` | 178 columns (was 165) |
+| `<id>.leukemia_annotated.tsv`, merged table | `t2t/fusions/` | complete rows; rows typed by orientation |
+| `<id>.cn_hypotheses.tsv` | `hg38/calls/copy_number/<id>/` | column `iscn_sequence_based` in place of `iscn_array` |
+
+A table that a later step completes is published once, by that step, under
+the name it always had.
+
+## 14. The known results, by lesion, at the end of the phase
+
+Regression only: the pipeline's readings beside what the laboratory told me
+to expect. Which are true is the laboratory's to judge.
+
+- **The deletion in the B-lymphoblastic sample** (missed by the gene-level
+  table before Part A). One LOSS row of 50 kb, exons 4 to 7 on NM_006060.6
+  (MANE Select), 1.13 copies, z 24.7, in the default view. The sample's own
+  departure is -1.00 (log2), its run-mates' -0.10 and -0.23. A junction of
+  the structural table lies at both edges, 132 bp and 878 bp from them: four
+  callers, 22 reads, 22 molecules. Depth between the junction's ends over
+  the depth beside: 0.531, run-mates 0.961 and 0.871. In the other two
+  samples the same interval reads GAIN (3.37 copies over exon 4; 2.87 over
+  exons 5 to 7) with the label "mirror of a change in a run-mate", outside
+  the default view: their own departures are +0.09 and -0.03.
+  The row of the whole region still reads NEUTRAL (2.06 copies; the copies
+  predicted by the hypothesis 2.00, measured 2.09): the deletion covers part
+  of the gene and is a row of the segments table.
+- **Monosomy 7 in the acute myeloid sample.** Selected hypothesis `45,XY,-7`
+  in 0.89 of cells. 25 gene-level regions on chromosome 7 name `-7`: 1.11
+  copies predicted, 1.13 measured (median), difference -0.22 to +0.28. The
+  call column of those rows stays NEUTRAL, because a region is read against
+  its own chromosome; the new columns carry the loss. Four pharmacogenomic
+  entries on chromosome 7 name the loss. No germline candidate lies on it;
+  probed by hand the predicted fractions there are 0.099 and 0.901.
+- **The mixed phenotype sample.** `46,XY`, no change: no loss of 5 or 5q, 7
+  or 7q, 17p, no gain of 8. Every pharmacogenomic and germline row reads no
+  change. Its default view of gene-level segments holds two rows labelled
+  mirror, both with a junction of the sample's own at both edges, as decided
+  at the acceptance of Part A (section 15).
+- **Structural rows, unchanged by the merge fixes.** The FISH-confirmed
+  MECOM rearrangement of the acute myeloid sample is reported and named
+  (inversion, 43 reads, 43 molecules, default view). The ZNF384
+  rearrangement of the B-lymphoblastic sample (57 reads, 82 molecules) and
+  the BCL11B rearrangement of the mixed phenotype sample (16 reads, 26
+  molecules) likewise. Each has a regenerated snapshot page.
+- Not in this phase: the NRAS variant of the acute myeloid sample (small
+  variants, unchanged).
+
+## 15. Figures of the three samples (final run; B-lymphoblastic / acute myeloid / mixed phenotype)
+
+**Gene-level segments** (`<id>.gene_cnv_segments.tsv`)
+
+| | | | |
+|---|---|---|---|
+| rows | 1,344 | 1,425 | 1,369 |
+| in the default view | 105 | 140 | 81 |
+| of those LOSS, GAIN | 90, 15 | 94, 46 | 62, 19 |
+| shown by the sample's own depth | 456 | 710 | 478 |
+| not shown by the sample's own depth | 614 | 518 | 584 |
+| mirror of a change in a run-mate | 274 | 197 | 307 |
+| mirrors in the default view | 1 | 1 | 2 |
+
+- Default-view rules and the z limit of 5 stand, provisional. A row is in
+  the default view when it covers an exon, every one of its bins has cover
+  in the sample and in the run-mates, and the sample's own depth shows it.
+  A row with one junction of the sample's own at both of its edges, with
+  three reads or more, is in the default view whatever the other rules say.
+  Reads stand in for molecules there, because molecules are counted only for
+  the reportable rows of the structural table. The z limit of 5 is the limit
+  of the scan itself, so no row leaves by it.
+- The four mirrors in the default view, each with a junction of the sample's
+  own at both edges: a 7 kb row in the IGK locus (own departure -0.93,
+  run-mates -5.26 and -5.42; junctions of 5, 4 and 8 reads); a 5 kb row in
+  the HLA region (own -0.70, run-mates -4.47 and -4.33; seven junctions, 2
+  to 15 reads); in the mixed phenotype sample a 7 kb row in BRD9 (own -0.18,
+  run-mates -0.25 and +0.75; one junction, 27 reads, three callers) and a
+  5 kb row in the window of SH3YL1 and ACP1 (own -2.12, run-mates -2.76 and
+  -4.10; one junction, 3 reads). None of the four covers an exon.
+
+**Region table** (`<id>.gene_cnv.tsv`, 472 rows)
+
+| | | | |
+|---|---|---|---|
+| NEUTRAL | 443 | 457 | 464 |
+| GAIN | 12 | 0 | 0 |
+| LOSS | 15 | 14 | 7 |
+| HOMOZYGOUS_LOSS | 2 | 1 | 1 |
+| one copy state over the region | 404 | 406 | 403 |
+| state of the segment around it | 33 | 31 | 34 |
+| not assessed: no bin of the fit | 17 | 17 | 17 |
+| not assessed: no interval on hg38 | 18 | 18 | 18 |
+| measured more than half a copy from predicted | 4 | 3 | 2 |
+
+- The same call in every sample in 443 of 472 regions.
+- The 12 GAIN rows of the B-lymphoblastic sample are all on X, in distal
+  Xq, where its selected hypothesis holds a gain. Eight lie inside the gain
+  of the fit: 1.76 copies predicted, 1.57 to 1.74 measured. For the other
+  four no bin of the fit covers the interval, and the copy state reads "not
+  assessed". A finding, neither confirmed nor an error.
+- Rows beyond half a copy from the prediction, all already called LOSS:
+  CORO1A and RECQL4 in every sample; BTG1 and the IGK locus in the
+  B-lymphoblastic sample; the window of CYP2D6 and CYP2D7 in the acute
+  myeloid sample.
+- The IGH locus of the B-lymphoblastic sample reads 0.42 copies (depth 0.207
+  of the autosomal median, cover in 0.48 of its bins; run-mates 0.98 and
+  0.98). The call name HOMOZYGOUS_LOSS over-reads a row at 0.42 copies; the
+  name is a legacy value and is kept, the figures stand beside it.
+- X and Y in the three males: the chromosome X row 1.08 / 0.99 / 0.98
+  copies of 1 expected, the Y row NEUTRAL where it read LOSS.
+
+**Structural tables** (after the merge fixes and the duplicate-row fix):
+annotated rows 4,852 / 3,596 / 4,265 (were 5,746 / 4,244 / 4,983); rows
+typed as inversion 62 / 34 / 59 (were 1,376 / 1,015 / 1,148); pairs with the
+same ends and two types 15 / 6 / 19 (were 530 / 397 / 449); reportable 152 /
+53 / 69; default view 5 / 1 / 2, the same rows as before; listed callers
+without a read count 0 (were 2,765 / 2,271 / 2,576).
+
+**Sex.** Male in all three, from depth on T2T. Four readings per sample in
+the readings table, all agreeing.
+
+**Copy state on the other tables.** Pharmacogenomic entries: no change 35 /
+31 / 35; a change 0 / 4 / 0; state of the segment around 7 / 7 / 7; not
+assessed 6 / 6 / 6 (five within the first megabase of a chromosome; the
+X-linked entry lies 0.53 Mb beyond the last segment of X, and its row names
+that segment, which holds the gain in the B-lymphoblastic sample). Germline
+candidates: 6 / 6 / 7 rows, all no change, predicted fractions 0.500 and
+0.500.
+
+**Another choice of hypothesis.** With hypothesis 3 of 7 for the acute
+myeloid sample in the sample sheet, 11 published files change, all of that
+sample: the selection (5), the cross-check (2), the three tables, the depth
+facts. Six tasks of that sample belong to it: the selection, the
+cross-check, three copy-state steps and the depth facts. In the run of 24
+Dec two of them ran and four came from the cache of the test of 23 Dec,
+which had run five (the depth facts step did not exist then). With the
+default sheet again, no task runs and every published file is byte for byte
+as before. The choice is not part of a sample's identity in the pipeline, so
+no step of another kind and no other sample runs.
+
+**Depth facts** of the one entry the pending table marks (CYP2D6, set
+against CYP2D7). Every row reads "pending validation: informational"; no
+allele and no phenotype is read; "none" is not a negative result.
+
+| | | | |
+|---|---|---|---|
+| depth over the pharmacogenomic sub-panel | 0.96 | 0.52 | 1.11 |
+| depth over the compared entry | 0.96 | 0.79 | 1.01 |
+| depth on the alignment of the calls (hg38) | 0.0 | 19.5 | 0.3 |
+| gene-level region | NEUTRAL | LOSS | NEUTRAL |
+| segments in the window | 0 | 1 | 0 |
+| junctions in the window | 2 | 3 | 1 |
+| copy state of the selected hypothesis | no change | no change | no change |
+
+- Acute myeloid sample: the segment is a LOSS of 19 kb that covers the whole
+  interval of the entry (1.07 copies, z 5.8; the sample's own depth alone
+  does not show it, own z 3.5). Two junctions are deletions that cover the
+  interval too: 12,154 bp, four callers, 6 reads, depth between its ends
+  0.493 of the depth beside (run-mates 1.112 and 1.196); 9,377 bp, two
+  callers, 2 reads, 0.502. Facts only.
+- The depth on the hg38 alignment is near zero in two samples and 19.5 in
+  the third: on that reference the reads of this interval can lie on
+  alternate contigs. A low value there is not a loss; the table says so on
+  the row.
+- The two junctions of the B-lymphoblastic sample are one junction to
+  another chromosome listed twice, 2 reads each.
+
+## 16. Evidence for sequencing normal samples
+
+Asked for on 23 Dec. No panel of normals exists; every gene-level reading is
+against the run-mates, and every table says so (`reference_kind`,
+`reference_n`, a note line).
+
+1. **The mirror effect.** The reference of a sample is the mean of its two
+   run-mates, so a change in one sample appears inverted in the others. 274
+   / 197 / 307 segment rows carry the label "mirror of a change in a
+   run-mate", of 1,344 / 1,425 / 1,369. A further 614 / 518 / 584 rows are
+   not shown by the sample's own depth. Together that is 66% / 50% / 65% of
+   all segment rows that rest on the reference alone. The known deletion of
+   the B-lymphoblastic sample reads as a gain of 3.37 and 2.87 copies in the
+   two other samples. The label can only name a mirror; it cannot give the
+   reading that a neutral reference would.
+2. **Six regions read a loss in every sample of the run.** Four are
+   candidate artefacts by the rule of the run (levels within 0.35 log2 of
+   each other, or the same call by cover): CORO1A (0.259 apart), a DUX4-like
+   array on 22q (0.235), RECQL4 (0.088), and a DUX4-like array on 10q26
+   called HOMOZYGOUS_LOSS in all three (depth 0.078 / 0.038 / 0.063 of the
+   autosomal median). Two are repeat arrays whose levels lie far apart
+   (0.924 and 0.791) and are not candidates. Three samples cannot tell a
+   region the assay always under-reads from a loss that three patients
+   share; normal samples would.
+3. **The CYP2D6 depth route has no baseline.** The depth facts give 0.96 /
+   0.52 / 1.11 against the sub-panel and 0.96 / 0.79 / 1.01 against CYP2D7.
+   What a person with two copies reads on this assay, and how far that
+   varies, is not known; the only comparison is two run-mates. The ratio
+   to CYP2D7 is no baseline either: the hybrid alleles of the same pending
+   class change the depth of both genes. Until normal samples with known
+   copy number are sequenced the rows stay "pending validation:
+   informational".
+
+Also bearing on it: a 4 kb stretch of the pseudo-autosomal panel window
+reads empty in the sample and in the reference in two of three samples; and
+the panel window in the first region of X present twice reads at half depth
+in all three males (0.497 / 0.498 / 0.500), with about half of its reads
+rejected during sequencing (section 18, item 6).
+
+## 17. The two ISCN lines of the 18 hypotheses, and the provisional rows
+
+Under the rule of 23 Dec: prefix `sseq`, provisional until the laboratory
+confirms it; the sex chromosomes of a three-copy or four-copy hypothesis in
+the conventional form, gains and losses of sex chromosomes written against
+that complement. No score and no default changed.
+
+**B-lymphoblastic** (7 hypotheses)
+
+| h | purity | a. karyotype style | b. sequence based |
+|---|---|---|---|
+| 1 default | 0.76 | `46,XY,dup(X)(q21.31q28),del(4)(q32.2)` | `sseq[GRCh38] Xq21.31q28(88000001_154000000)x2[0.75],4q32.2q35.2(163000001_189000000)x1[0.77]` |
+| 3 | 0.62 | `92<4n>,XXYY,trp(X)(q21.31q28),del(4)(q32.2)x2` | `sseq[GRCh38] (X,Y)x2,(1-22)x4[0.62],Xq21.31q28(88000001_154000000)x4[0.61],4q32.2q35.2(163000001_189000000)x2[0.62]` |
+| 2 | 0.39 | `46,XY,trp(X)(q21.31q28),del(4)(q32.2)x2` | `sseq[GRCh38] Xq21.31q28(88000001_154000000)x3[0.38],4q32.2q35.2(163000001_189000000)x0[0.38]` |
+| 5 | 0.11 | `69<3n>,XXY,trp(X)(q21.31q28),del(4)(q32.2)x3` | `sseq[GRCh38] (X)x2,(Y)x1,(1-22)x3[0.11],Xq21.31q28(88000001_154000000)x4[0.37],4q32.2q35.2(163000001_189000000)x0[0.27]` |
+| 4 | 0.10 | `69<3n>,XXY,trp(X)(q21.31q28),del(4)(q32.2)x2` | `sseq[GRCh38] (X)x2,(Y)x1,(1-22)x3[0.10],Xq21.31q28(88000001_154000000)x4[0.37],4q32.2q35.2(163000001_189000000)x1[0.40]` |
+| 6 | 0.08 | `69<3n>,XXY,dup(X)(q21.31q28),del(4)(q32.2)` | `sseq[GRCh38] (X)x2,(Y)x1,(1-22)x3[0.08],Xq21.31q28(88000001_154000000)x3[0.74],4q32.2q35.2(163000001_189000000)x2[0.80]` |
+| 7 | 0.08 | `24<1n>,XY,dup(X)(q21.31q28),del(4)(q32.2)` | `sseq[GRCh38] (X,Y)x1,(1-22)x1[0.08],Xq21.31q28(88000001_154000000)x2[0.68],4q32.2q35.2(163000001_189000000)x0[0.73]` |
+
+**Acute myeloid** (7 hypotheses)
+
+| h | purity | a. karyotype style | b. sequence based |
+|---|---|---|---|
+| 1 default | 0.89 | `45,XY,-7` | `sseq[GRCh38] 7p22.3q36.3(1000001_159000000)x1[0.89]` |
+| 3 | 0.80 | `90<4n>,XXYY,-7,-7` | `sseq[GRCh38] (X,Y)x2,(1-22)x4[0.80],7p22.3q36.3(1000001_159000000)x2[0.80]` |
+| 5 | 0.42 | `89<4n>,XXYY,-7,-7,-7` | `sseq[GRCh38] (X,Y)x2,(1-22)x4[0.42],7p22.3q36.3(1000001_159000000)x1[0.42]` |
+| 2 | 0.45 | `44,XY,-7,-7` | `sseq[GRCh38] 7p22.3q36.3(1000001_159000000)x0[0.44]` |
+| 4 | 0.56 | `67<3n>,XXY,-7,-7` | `sseq[GRCh38] (X)x2,(Y)x1,(1-22)x3[0.56],7p22.3q36.3(1000001_159000000)x1[0.57]` |
+| 6 | 0.15 | `68<3n>,XXY,-7` | `sseq[GRCh38] (X)x2,(Y)x1,(1-22)x3[0.15],7p22.3q36.3(1000001_159000000)x2[0.95]` |
+| 7 | 0.13 | `23<1n>,XY,-7` | `sseq[GRCh38] (X,Y)x1,(1-22)x1[0.13],7p22.3q36.3(1000001_159000000)x0[0.83]` |
+
+**Mixed phenotype** (4 hypotheses)
+
+| h | purity | a. karyotype style | b. sequence based |
+|---|---|---|---|
+| 1 default | not estimable | `46,XY` | `sseq[GRCh38] (X,Y)x1,(1-22)x2` |
+| 3 | not estimable | `92<4n>,XXYY` | `sseq[GRCh38] (X,Y)x2,(1-22)x4[share of cells not estimable]` |
+| 2 | 0.06 | `69<3n>,XXY` | `sseq[GRCh38] (X)x2,(Y)x1,(1-22)x3[0.06],16p13.3q24.3(1000001_90000000)x3 hmz[share of cells not estimable],17p13.3q25.3(2000001_83000000)x3 hmz[share of cells not estimable]` |
+| 4 | 0.03 | `24<1n>,XY` | `sseq[GRCh38] (X,Y)x1,(1-22)x1[0.03]` |
+
+Against the lines of 23 Dec, the six three-copy hypotheses changed
+(`69<3n>,XY,+X` is now `69<3n>,XXY`, and the X counted twice is no longer a
+term of line b); every other line changed in its prefix alone.
+
+**Provisional rows of `assets/karyotype_iscn_terms.tsv`** (21 of 31). None
+was checked against the text of the current edition, which is not on the
+server.
+
+| term | where it is used | example |
+|---|---|---|
+| `ploidy_level` | line a, after the count, where the level is not two | `92<4n>,XXYY` |
+| `deletion_terminal` | line a, a loss that reaches the end of an arm | `del(4)(q32.2)` |
+| `gain_one_copy` | line a, one copy more of a part | `dup(X)(q21.31q28)` |
+| `gain_two_copies` | line a, two copies more | `trp(X)(q21.31q28)` |
+| `gain_three_copies` | line a, three copies more | `qdp(…)`; in no line of the three samples |
+| `gain_more_copies` | line a, more than three copies more | `amp(…)`; in no line of the three samples; no basis recorded |
+| `copies_suffix` | line a, a loss of more than one copy | `del(4)(q32.2)x2` |
+| `one_parent_karyotype` | line a, a region with every copy from one parent and the number unchanged: left out, with a note | the two regions of hypothesis 2 of the mixed phenotype sample |
+| `band_order_karyotype` | line a, two bands on one arm: centromere first | in no line of the three samples |
+| `structural_terms_order` | line a, order of the terms of one chromosome | in no line of the three samples |
+| `sequence_prefix` | line b, first word | `sseq[GRCh38]` |
+| `sequence_whole_chromosome` | line b, a whole chromosome written with bands and coordinates | `7p22.3q36.3(1000001_159000000)x1[0.89]`; the short form `(7)x1` is one cell away |
+| `sequence_one_parent` | line b, a region of one parent | `16p13.3q24.3(1000001_90000000)x3 hmz` |
+| `sequence_cell_fraction_not_estimable` | line b, in the square brackets | `[share of cells not estimable]` |
+| `sequence_genome_male_unequal` | line b, X and Y apart where their copies differ | `(X)x2,(Y)x1,(1-22)x3` |
+| `note_one_parent`, `note_cell_fraction`, `note_genome_level`, `note_sex`, `note_sex_not_determined`, `not_written` | sentences of the karyotype text file and of the record | wording of this port |
+
+**Provisional rows of `assets/karyotype_sex_complement.tsv`** (14 of 18):
+a male at one copy (`24,XY`; the conventional haploid complement holds one
+sex chromosome, and this row is the cell to change for that); a male at five
+and at six copies (no conventional form known); a female at one, three,
+four, five and six copies (`23,X`, `69,XXX`, `92,XXXX`, and two without a
+known form); and the six rows of a sample whose sex is not determined, read
+as a female cell. Not provisional: male and female at two copies, male at
+three (`69,XXY`) and at four (`92,XXYY`).
+
+## 18. Open after the rest of the phase
+
+**Required before a run of more than six samples.** The gene-level step
+reads each alignment once per run-mate: its own and every run-mate's, in
+every task (6 to 7 minutes per sample at three samples; a run of twelve
+would read 144 alignments). Reading each alignment once per run was not
+built in this phase. The per-bin table of A1 (`<id>.gene_cnv_bins.tsv.gz`)
+is what a single reading would be built on.
+
+**For the reporting phase.**
+
+- The dashboard groups junctions at 200 bp and the merged table at 5,000
+  bp, so event counts can differ between the two.
+- No dashboard or tab shows the new tables and columns of section 13. The
+  report bundle was not built in any run of this phase.
+- M2 stays deferred.
+
+**For the laboratory to decide.**
+
+1. The prefix `sseq` and the provisional rows of section 17, among them the
+   haploid male written `24<1n>,XY`.
+2. The default-view rules of gene-level segments, the z limit of 5 and the
+   three reads of the junction rule: standing, provisional.
+3. Which anchors take dispersed breakpoints: rows L01 to L05 of
+   `docs/PHASE1_PROPOSED_FUSION_ROWS.tsv` await marks. The list is
+   unchanged until then (the three immunoglobulin loci and MYC). My
+   recommendation: every anchor of class enhancer_hijack; effect one cluster
+   of three 2-read junctions in the mixed phenotype sample, nothing in the
+   six stored patients.
+4. Strands of rows between two chromosomes, and of inversion breakends
+   written `- -`: they are the merge tool's default, not the callers'
+   orientation. No rule reads them. Writing them from the callers would
+   change which translocation records merge.
+5. `support_from_merged_records`: keep, or withdraw its key.
+6. The first region of X present twice in either sex: two copies are
+   expected and the depth is read against `two_copy_region_kept_share`, 0.5,
+   provisional. Measured off target, two copies lie there; on target about
+   half of the window's reads are rejected during sequencing (reads shorter
+   than 1.5 kb: 0.58 to 0.60 of the window's reads, 0.12 to 0.14
+   elsewhere). That fits a sequencer reference that holds the same sequence
+   on Y, unmasked, with the target listed on X only. I cannot see the
+   sequencer's settings from gandalf. For the assay it means half the depth,
+   and half the junction reads, in the window of the P2RY8 and CRLF2
+   deletion.
+7. The limits of the run-wide reading (0.35 log2, two samples) and the
+   on-target limit for one X (0.75): provisional.
+8. Three stale files in the run folder,
+   `hg38/calls/pharmacogenomics/<id>/<id>.sample_sex.tsv`, written by one
+   slice and by no step since. Removed only on the laboratory's word.
+9. Without a sex in the sample sheet, SAMPLE_SEX is stricter on a loss of Y
+   than the bin step was (about four cells in ten must keep Y, against two
+   in ten). Such a sample reads "not determined", X is counted against two
+   copies, and the sample sheet settles it.
+
+**Proposed, not built.**
+
+- The copy state on the table of gene-level segments, so that a focal
+  deletion shows in the difference between measured and predicted copies.
+- The rule of cover asking every run-mate for cover, not their mean (the
+  array on 10q26 "has cover" in the reference only because the mean of two
+  run-mates passes the limit).
+- The two run-wide columns on segments as well as regions.
+- A check that no read lies in the masked stretches of Y.
+
+**Found on the way.**
+
+- Several tasks of one step publish `versions.yml` into one folder
+  (gene-level step, snapshots); the contents are identical, so nothing is
+  lost.
+- The version line of the merge tool read "format)" in every run before
+  3ab809f. The myeloma pipeline writes the same; not edited from here.
+- A deletion row of 7.2 kb in the B-lymphoblastic sample: one caller reports
+  a deletion (22 reads) and an inversion (19 reads) at the same ends,
+  another an inversion (30 reads). The confirmation now goes to the
+  inversion row.
+- A changed publish rule of a step can run the step again on a resumed run
+  (seen for the gene-level step).
+- Stale `.bak` files of the patch scripts lie beside the patched files; git
+  ignores them.
+
+**Unchanged from section 9:** the two-read level per arm, the detection
+limits, retiring R ichorCNA, and the items carried over from earlier phases.
+
+**The repository.** `main` moved by one commit on 23 Dec (d819ba6: line 84
+of `bin/dashboard_builder/CHANGELOG_v041.md` reads TEST_SAMPLE). This branch
+changed the same line. At the next update from main, main's wording is
+taken. No fetch and no rebase was done.
+
+## 19. The final run, and where things are
+
+- **Final run** (slice f1, commit 05e38f7, the three samples, exit 0): 161
+  tasks from the cache, 3 submitted, the snapshot step of each sample. Of
+  3,779 published files other than alignments, the snapshot folder changed
+  (54 files rewritten, 2 new, 2 gone) and four run reports; every table is
+  byte for byte as the slice of its own step left it. Every row of the
+  default view of the structural tables has a snapshot page (12 / 7 / 4
+  pages; they were from an older run before). The report bundle was left
+  out, as in every run of this phase.
+- Every new step ran in the pipeline before its figures were reported:
+  slices cn9, ga7, ga8, m1 to m20, d5a, d5b, f1, f2a and f2b, each against
+  its commit in `pipeline_commit.txt` of the run folder
+  `/goast/leukemia_awgs_runs/2026-12_tool_outputs`.
+- **Checks at 05e38f7:** panel gates 0 open findings, 23 accepted
+  exceptions; code symbols 6 of ceiling 6; 59 of 59 test files; lint clean
+  on 73 files; stub run exit 0 with 267 tasks; stored replays as_run and
+  AL_v2 identical.
+- **Asset tables of this part of the phase:** `gene_cnv_rules.tsv`,
+  `aWGS_AL_v2_gene_transcripts.tsv`, `karyotype_sex_complement.tsv`,
+  `copy_state_columns.tsv`, `pgx_depth_facts_columns.tsv`; new columns in
+  `pgx_pending_alleles.tsv` and `al_fusion_anchors.tsv`; rows in
+  `sample_sex_rules.tsv`, `pgx_rules.tsv`, `karyotype_iscn_terms.tsv`. Every
+  limit carries status and basis. Review rows applied through the applier:
+  `docs/COPY_NUMBER_REVIEW_ROWS.tsv`.
+- **Scratch:** `/goast/tmp/claude_phase1/cn/` (`genea/` the patch trees,
+  `sexstep/` the copies before each slice, `state/` and `depthfacts/` the
+  runs by hand, `final/` the checksum lists of the final run).
+
+Limit, once more: regression only. Nothing in this note says that a reading
+is true. That is for the laboratory to judge against its orthogonal results.
