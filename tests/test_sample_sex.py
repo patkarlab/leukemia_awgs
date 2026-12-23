@@ -17,12 +17,23 @@ sample_sex.py
      are not those of the alignment, a rules table without a value, and a
      sheet value other than male or female are refused
   5. no empty cell
+  5b. the copies of X and of Y are those of the sex that is followed; the
+     regions of every reference the rules table names are written, a dot
+     where there are none; a reference with one of its two rows missing, a
+     region on the wrong chromosome and a table in the earlier form (one
+     row of regions, no reference) are refused
 sex_table.py
-  6. copies of an interval: 2 off the X chromosome and where it touches a
-     two-copy region, otherwise what the sample has (1, 2, not determined);
-     a region that cannot be read is refused
+  6. copies of an interval, for the reference asked for: 2 off the sex
+     chromosomes and where it touches a two-copy region of X; on X and on Y
+     otherwise what the sample has; 0 inside the masked part of Y in any
+     sample; a region that cannot be read, a table without the Y columns, a
+     table whose two sets of columns name different references, and a
+     reference the table does not name are refused
 the pipeline's rules table
-  7. its values are numbers in a sensible order, and its regions can be read
+  7. its values are numbers in a sensible order; it names the pipeline's two
+     alignments; for each, two regions of X and two masked stretches of Y,
+     in order, of about the same length pair by pair; at the edges of each
+     region the answer changes where the table says
 the step (SAMPLE_SEX)
   8. the sex is read in one place: one module runs sample_sex.py, on the T2T
      alignment, with the sex of the sample sheet and the rules table, and
@@ -59,7 +70,8 @@ def check(name, condition, detail=""):
 
 RULES = ("# note\nkey\tvalue\nx_chromosome\tcU\ny_chromosome\tcV\nautosomes\tc1,c2\nmale_min_y_to_autosome\t0.15\n"
          "female_max_y_to_autosome\t0.08\nfemale_min_x_to_autosome\t0.75\nmin_autosomal_reads\t1000\n"
-         "x_two_copy_regions\tcU:1-150,cU:9000-9500\n")
+         "x_two_copy_regions_ra\tcU:1-150,cU:9000-9500\ny_masked_regions_ra\tcV:1-100\n"
+         "x_two_copy_regions_rb\t.\ny_masked_regions_rb\t.\n")
 
 with tempfile.TemporaryDirectory() as d:
     tmp = Path(d)
@@ -91,17 +103,21 @@ with tempfile.TemporaryDirectory() as d:
           ("male", "depth", "1", "male"), (p.stderr, m))
     check("the figures, the alignment and the chromosome are written", (m["x_to_autosome"], m["y_to_autosome"]) ==
           ("0.500", "0.400") and m["autosomal_reads"] == "20000" and m["measured_on"] == "test alignment" and
-          m["x_chromosome"] == "cU" and m["x_two_copy_regions"] == "cU:1-150,cU:9000-9500", m)
+          m["x_chromosome"] == "cU" and m["y_chromosome"] == "cV", m)
+    check("the regions of every reference of the rules table are written, a dot where there are none",
+          (m["x_two_copy_regions_ra"], m["y_masked_regions_ra"], m["x_two_copy_regions_rb"], m["y_masked_regions_rb"]) ==
+          ("cU:1-150,cU:9000-9500", "cV:1-100", ".", "."), m)
     check("the statement names the source and the limit", m["statement"].startswith("male from depth (Y to autosome 0.400")
           and "the sample sheet gives no sex" in m["statement"] and "Depth reads the tumour" in m["statement"], m["statement"])
     p, m2 = run(idx("m2.tsv", 0.71, 0.40))
     check("male with a gain on X: still male, the X figure is written", m2["sex"] == "male" and m2["x_to_autosome"] == "0.710", m2)
     p, f = run(idx("f.tsv", 0.90, 0.02))
     check("female from depth", (f["sex"], f["x_copies"], f["sex_source"]) == ("female", "2", "depth"), f)
+    check("copies of Y: one in a male sample, none in a female one", (m["y_copies"], f["y_copies"]) == ("1", "0"), (m, f))
     for name, x, y in (("lost_y", 0.50, 0.02), ("between", 0.90, 0.10), ("low_x", 0.60, 0.00)):
         p, n = run(idx(f"{name}.tsv", x, y))
         check(f"not determined ({name}): no sex, X read as present twice", p.returncode == 0 and n["sex"] == "not determined"
-              and n["x_copies"] == "not determined" and n["sex_source"] == "depth" and
+              and n["x_copies"] == "not determined" and n["y_copies"] == "not determined" and n["sex_source"] == "depth" and
               "read as present twice" in n["statement"], n)
     p, edge = run(idx("edge.tsv", 0.75, 0.08))
     check("the thresholds themselves count as reached", edge["sex"] == "female", edge)
@@ -115,6 +131,8 @@ with tempfile.TemporaryDirectory() as d:
     p, s2 = run(tmp / "m.tsv", sheet="female")
     check("sample sheet followed; depth disagrees and the statement says so", (s2["sex"], s2["x_copies"], s2["sex_from_depth"])
           == ("female", "2", "male") and "the two disagree" in s2["statement"], s2)
+    check("the copies of Y are those of the sex that is followed, not of the reading from depth",
+          s2["y_copies"] == "0" and s1["y_copies"] == "1", (s1, s2))
     p, s3 = run(tmp / "lost_y.tsv", sheet="MALE")
     check("sample sheet followed where depth does not decide; case ignored", (s3["sex"], s3["x_copies"], s3["sex_from_depth"])
           == ("male", "1", "not determined") and "depth does not decide" in s3["statement"], s3)
@@ -132,19 +150,63 @@ with tempfile.TemporaryDirectory() as d:
     check("a rules table without a value is refused", p.returncode == 1 and "female_max_y_to_autosome" in p.stderr, p.stderr)
     p, _ = run(tmp / "m.tsv", sheet="unknown")
     check("a sheet value other than male or female is refused", p.returncode == 1 and "male, female or empty" in p.stderr, p.stderr)
+    (tmp / "nopartner.tsv").write_text(RULES.replace("y_masked_regions_rb\t.\n", ""))
+    p, _ = run(tmp / "m.tsv", rules="nopartner.tsv")
+    check("a reference with regions of X and no row for Y is refused", p.returncode == 1 and "y_masked_regions_rb" in p.stderr, p.stderr)
+    (tmp / "lonely.tsv").write_text(RULES + "y_masked_regions_rq\tcV:1-5\n")
+    p, _ = run(tmp / "m.tsv", rules="lonely.tsv")
+    check("a masked stretch of Y for a reference without regions of X is refused",
+          p.returncode == 1 and "y_masked_regions_rq" in p.stderr, p.stderr)
+    (tmp / "wrongchrom.tsv").write_text(RULES.replace("y_masked_regions_ra\tcV:1-100", "y_masked_regions_ra\tcU:1-100"))
+    p, _ = run(tmp / "m.tsv", rules="wrongchrom.tsv")
+    check("a masked stretch that does not lie on Y is refused", p.returncode == 1 and "does not lie on cV" in p.stderr, p.stderr)
+    (tmp / "unreadable.tsv").write_text(RULES.replace("cU:9000-9500", "cU:9500-9000"))
+    p, _ = run(tmp / "m.tsv", rules="unreadable.tsv")
+    check("a region whose end lies before its start is refused", p.returncode == 1 and "cU:9500-9000" in p.stderr, p.stderr)
+    earlier = "".join(ln + "\n" for ln in RULES.splitlines() if "_regions_" not in ln) + "x_two_copy_regions\tcU:1-150\n"
+    (tmp / "earlier.tsv").write_text(earlier)
+    p, _ = run(tmp / "m.tsv", rules="earlier.tsv")
+    check("a rules table in the earlier form (regions without a reference) is refused",
+          p.returncode == 1 and "x_two_copy_regions_<reference>" in p.stderr, p.stderr)
 
     # ---- sex_table.py
     run(tmp / "m.tsv", out="male.tsv")
     run(tmp / "f.tsv", out="female.tsv")
     run(tmp / "lost_y.tsv", out="nd.tsv")
     sm, sf, sn = (sex_table.read(tmp / x) for x in ("male.tsv", "female.tsv", "nd.tsv"))
-    check("copies: off the X chromosome is 2 in any sample", {sex_table.copies(s, "c1", 500, 900) for s in (sm, sf, sn)} == {"2"})
+    check("copies: off the sex chromosomes is 2 in any sample",
+          {sex_table.copies(s, "c1", 500, 900, "ra") for s in (sm, sf, sn)} == {"2"})
     check("copies: on X outside the two-copy regions: what the sample has",
-          [sex_table.copies(s, "cU", 500, 900) for s in (sm, sf, sn)] == ["1", "2", "not determined"])
+          [sex_table.copies(s, "cU", 500, 900, "ra") for s in (sm, sf, sn)] == ["1", "2", "not determined"])
     check("copies: touching a two-copy region is 2 (BED interval against 1-based regions)",
-          sex_table.copies(sm, "cU", 100, 140) == "2" and sex_table.copies(sm, "cU", 149, 300) == "2" and
-          sex_table.copies(sm, "cU", 150, 300) == "1" and sex_table.copies(sm, "cU", 8000, 9000) == "2" and
-          sex_table.copies(sm, "cU", 9500, 9600) == "1")
+          sex_table.copies(sm, "cU", 100, 140, "ra") == "2" and sex_table.copies(sm, "cU", 149, 300, "ra") == "2" and
+          sex_table.copies(sm, "cU", 150, 300, "ra") == "1" and sex_table.copies(sm, "cU", 8000, 9000, "ra") == "2" and
+          sex_table.copies(sm, "cU", 9500, 9600, "ra") == "1")
+    check("copies: on Y outside its masked part: what the sample has",
+          [sex_table.copies(s, "cV", 500, 900, "ra") for s in (sm, sf, sn)] == ["1", "0", "not determined"])
+    check("copies: inside the masked part of Y no read lies, in any sample",
+          [sex_table.copies(s, "cV", 0, 100, "ra") for s in (sm, sf, sn)] == ["0", "0", "0"] and
+          sex_table.copies(sm, "cV", 10, 60, "ra") == "0")
+    check("copies: an interval that reaches beyond the masked part of Y is read as the rest of Y",
+          sex_table.copies(sm, "cV", 50, 101, "ra") == "1" and sex_table.copies(sm, "cV", 100, 200, "ra") == "1")
+    check("copies: the regions are those of the reference asked for",
+          sex_table.copies(sm, "cU", 100, 140, "rb") == "1" and sex_table.copies(sm, "cV", 0, 100, "rb") == "1" and
+          sex_table.copies(sf, "cU", 100, 140, "rb") == "2")
+    try:
+        sex_table.copies(sm, "cU", 100, 140, "rz")
+        refused = False
+    except sex_table.SexTableError as exc:
+        refused = "ra, rb" in str(exc)
+    check("copies: a reference the table does not name is refused, and the answer names those it has", refused)
+    for name, old, new, word in (("no_y.tsv", "\ty_copies\t", "\ty_cop\t", "y_copies"),
+                                 ("other_ref.tsv", "y_masked_regions_rb", "y_masked_regions_rq", "do not name the same references")):
+        (tmp / name).write_text((tmp / "male.tsv").read_text().replace(old, new))
+        try:
+            sex_table.read(tmp / name)
+            refused = False
+        except sex_table.SexTableError as exc:
+            refused = word in str(exc)
+        check(f"a table that cannot be read for both chromosomes is refused ({word})", refused)
     (tmp / "badregion.tsv").write_text((tmp / "male.tsv").read_text().replace("cU:1-150", "cU:1..150"))
     try:
         sex_table.read(tmp / "badregion.tsv")
@@ -164,9 +226,41 @@ check("the pipeline's table: thresholds in order (female Y limit below the male 
       0 < float(real["female_min_x_to_autosome"]) <= 1 and int(real["min_autosomal_reads"]) > 0, real)
 check("the pipeline's table: 22 autosomes, none of them the X or the Y chromosome",
       len(real["autosomes"].split(",")) == 22 and not {real["x_chromosome"], real["y_chromosome"]} & set(real["autosomes"].split(",")))
-check("the pipeline's table: the two-copy regions lie on the X chromosome and can be read", all(
-    r.partition(":")[0] == real["x_chromosome"] and all(x.isdigit() for x in r.partition(":")[2].split("-"))
-    for r in real["x_two_copy_regions"].split(",")), real["x_two_copy_regions"])
+references = [k[len("x_two_copy_regions_"):] for k in real if k.startswith("x_two_copy_regions_")]
+check("the pipeline's table: regions for the pipeline's two alignments, both rows for each",
+      sorted(references) == ["hg38", "t2t"] and all("y_masked_regions_" + r in real for r in references), references)
+with tempfile.TemporaryDirectory() as d:
+    tmp = Path(d)
+    names = real["autosomes"].split(",")
+    (tmp / "idx.tsv").write_text("".join(f"{c}\t1000000\t100000\t0\n" for c in names) +
+                                 f"{real['x_chromosome']}\t1000000\t50000\t0\n{real['y_chromosome']}\t1000000\t40000\t0\n")
+    p = subprocess.run([sys.executable, str(SCRIPT), "--sample", "S", "--sheet-sex", "", "--idxstats", str(tmp / "idx.tsv"),
+                        "--measured-on", "test alignment", "--rules-table", str(REPO / "assets" / "sample_sex_rules.tsv"),
+                        "--out", str(tmp / "real.tsv")], capture_output=True, text=True)
+    q = subprocess.run([sys.executable, str(CELLS), "--table", str(tmp / "real.tsv")], capture_output=True, text=True)
+    check("the pipeline's table is accepted by the script, and its sex table has no empty cell",
+          p.returncode == 0 and q.returncode == 0, p.stderr + q.stderr)
+    male = sex_table.read(tmp / "real.tsv")
+    check("the pipeline's table: a constructed male sample is read as one X and one Y",
+          (male["sex"], male["x_copies"], male["y_copies"]) == ("male", "1", "1"), male)
+    X, Y = real["x_chromosome"], real["y_chromosome"]
+    for ref in references:
+        x, y = male["two_copy"][ref], male["masked"][ref]
+        check(f"the pipeline's table, {ref}: two regions of X and two masked stretches of Y, in order and apart",
+              len(x) == 2 and len(y) == 2 and x[0][2] < x[1][1] and y[0][2] < y[1][1] and
+              all(a <= b for _, a, b in x + y), (x, y))
+        check(f"the pipeline's table, {ref}: each region of X is about as long as the stretch of Y it stands for",
+              len(x) == len(y) and all(abs((b - a) - (d - c)) <= 0.1 * (d - c) for (_, a, b), (_, c, d) in zip(x, y)), (x, y))
+        check(f"the pipeline's table, {ref}: the first region of X starts within 10 kb of the start of the chromosome "
+              f"and the first stretch of Y at its first base", x and y and x[0][1] <= 10001 and y[0][1] == 1, (x, y))
+        for _, a, b in x:
+            check(f"the pipeline's table, {ref}: two copies up to the last base of {X}:{a}-{b}, one after it",
+                  sex_table.copies(male, X, a - 1, a, ref) == "2" and sex_table.copies(male, X, b - 1, b, ref) == "2" and
+                  sex_table.copies(male, X, b, b + 1, ref) == "1")
+        for _, a, b in y:
+            check(f"the pipeline's table, {ref}: no read inside {Y}:{a}-{b}, one copy just outside it in a male sample",
+                  sex_table.copies(male, Y, a - 1, b, ref) == "0" and
+                  (sex_table.copies(male, Y, b, b + 1, ref) == "1" or sex_table.copies(male, Y, a - 2, a - 1, ref) == "1"))
 
 # ---- the step
 LOCAL = REPO / "modules" / "local"

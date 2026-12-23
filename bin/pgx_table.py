@@ -185,7 +185,7 @@ def main(argv=None) -> int:
             g_gate, s_gate = gate(rules, "gene_min_depth", design), gate(rules, "subpanel_min_depth", design)
             s_need = max(x for x in (any_floor, s_gate) if x is not None)
             # Copies of the entry in this sample; not determined is read as two.
-            read_as = sex_table.copies(sex, e["hg38_chrom"], e["hg38_start"], e["hg38_end"])
+            read_as = sex_table.copies(sex, e["hg38_chrom"], e["hg38_start"], e["hg38_end"], "hg38")
             single = read_as == "1"
             if single:
                 g_gate = single_gate
@@ -288,7 +288,7 @@ def main(argv=None) -> int:
             out.write(f"# every row: {rules['status']}\n")
             out.write(f"# {rules['origin_note']}\n")
             out.write(f"# sex: {sex['statement']}\n")
-            out.write(f"# an entry on {sex['x_chromosome']} outside {sex['x_two_copy_regions']} is present once in "
+            out.write(f"# an entry on {sex['x_chromosome']} outside {sex['x_two_copy_regions_hg38']} is present once in "
                       f"a sample with one {sex['x_chromosome']}: gate {single_gate:g} for its gene interval and its "
                       f"positions (single_x_min_depth), genotype written as hemizygous\n")
             out.write(f"# a missing position is never read as reference; a cell without a value is "

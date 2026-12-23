@@ -285,7 +285,7 @@ def main(argv=None) -> int:
         except sex_table.SexTableError as exc:
             raise PrepError(str(exc))
         one_copy = {r["symbol"] for r in entry_rows
-                    if sex_table.copies(sex, r["hg38_chrom"], r["hg38_start"], r["hg38_end"]) == "1"}
+                    if sex_table.copies(sex, r["hg38_chrom"], r["hg38_start"], r["hg38_end"], "hg38") == "1"}
         single_gate = number(rules.get("single_x_min_depth"))
         if single_gate is None:
             raise PrepError("rules table: single_x_min_depth missing or not a number")

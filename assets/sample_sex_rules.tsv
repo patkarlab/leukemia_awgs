@@ -1,5 +1,6 @@
-# How the sex of a sample is read (bin/sample_sex.py), and which part of the X
-# chromosome is present twice in either sex.
+# How the sex of a sample is read (bin/sample_sex.py), which part of the X
+# chromosome shows two copies in either sex, and which part of the Y
+# chromosome holds no read, in each of the pipeline's two alignments.
 #
 # The sex of the sample sheet is followed where the sheet gives one. Otherwise
 # sex is read from depth on the alignment the step names: mapped reads per
@@ -26,11 +27,50 @@
 #
 # min_autosomal_reads     below this number of mapped autosomal reads depth
 #                         decides nothing
-# x_two_copy_regions      regions of the X chromosome that are present twice
-#                         in either sex (the pseudo-autosomal regions, GRCh38
-#                         coordinates, 1-based, inclusive). An entry of a
-#                         panel table that lies on the X chromosome outside
-#                         them is present once in a male sample.
+# x_two_copy_regions_<reference>
+#                         regions of the X chromosome whose reads show two
+#                         copies in either sex in an alignment to that
+#                         reference: the pseudo-autosomal regions. The Y
+#                         chromosome carries the same sequence; that part of
+#                         Y is masked in both references of this pipeline, so
+#                         the reads of both copies lie on X. 1-based,
+#                         inclusive. An entry of a panel table that lies on
+#                         the X chromosome outside them is present once in a
+#                         male sample.
+# y_masked_regions_<reference>
+#                         the part of the Y chromosome that is masked (N) in
+#                         that reference and whose sequence is read on X: no
+#                         read lies there. A dot where a reference masks
+#                         nothing; the regions of X above are then not read
+#                         twice in a male sample and must not be listed.
+#
+# A reference named by one of the two rows needs the other. The labels (hg38,
+# t2t) are those of the pipeline's two alignments; a step asks by label.
+#
+# Where the values come from
+#   hg38  x: the pseudo-autosomal regions of GRCh38, in this table since
+#            22 Dec 2026.
+#         y: the runs of N at the two ends of the Y chromosome in the
+#            reference file of this pipeline (Homo_sapiens_assembly38.fasta),
+#            read from the file on 23 Dec 2026. They hold the two
+#            pseudo-autosomal regions of Y and its unsequenced ends.
+#   t2t   y: the mask file the masked reference was built with (parY_chr.bed
+#            beside chm13v2.0.ucsc.PARmask_v2.fa, md5 742e024d): two
+#            stretches. They are the two runs of N on Y in that file, and its
+#            only ones, read from the file on 23 Dec 2026. The reference
+#            before it (PARmask) masks the first stretch alone.
+#         x: where those two stretches lie on X, found on 23 Dec 2026 by
+#            aligning their sequence, taken from the unmasked file of the
+#            same assembly, to its X chromosome (minimap2 2.31, -x asm5; the
+#            start of the second stretch by -x map-ont on its first 2 kb).
+#            The first runs from the start of X to 2,394,410: of the 600
+#            bases before that position 597 are the same on X and Y, of the
+#            600 after it 149. The second runs from 153,925,835 to the end
+#            of X.
+#   The same alignment against the X chromosome of the hg38 file ends the
+#   first stretch at 2,781,479, the value of this table, and starts the
+#   second at 155,700,659, 724 bases before the value of this table (the two
+#   files are different assemblies, so that edge is approximate).
 key	value
 x_chromosome	chrX
 y_chromosome	chrY
@@ -39,4 +79,7 @@ male_min_y_to_autosome	0.15
 female_max_y_to_autosome	0.08
 female_min_x_to_autosome	0.75
 min_autosomal_reads	1000000
-x_two_copy_regions	chrX:10001-2781479,chrX:155701383-156030895
+x_two_copy_regions_hg38	chrX:10001-2781479,chrX:155701383-156030895
+y_masked_regions_hg38	chrY:1-2781479,chrY:56887903-57227415
+x_two_copy_regions_t2t	chrX:1-2394410,chrX:153925835-154259566
+y_masked_regions_t2t	chrY:1-2458320,chrY:62122810-62460029

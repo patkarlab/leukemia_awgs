@@ -25,13 +25,22 @@ Columns
   sex                 male, female or not determined
   sex_source          sample sheet, or depth
   x_copies            1 (male), 2 (female) or not determined
-  x_chromosome        name of the X chromosome, from the rules table
-  x_two_copy_regions  regions of it present twice in either sex, from the
-                      rules table
+  y_copies            1 (male), 0 (female) or not determined
+  x_chromosome, y_chromosome
+                      their names, from the rules table
+  x_two_copy_regions_<reference>, y_masked_regions_<reference>
+                      for every reference the rules table names: the regions
+                      of X whose reads show two copies in either sex in an
+                      alignment to that reference, and the part of Y that is
+                      masked in it and holds no read; a dot where there is
+                      none. bin/sex_table.py reads them.
   sex_from_depth, x_to_autosome, y_to_autosome, autosomal_reads, measured_on
   statement           one sentence for the reader
 
-No sample, gene or coordinate is named in this script.
+The copies are those of the sex that is followed. They say nothing about a
+gain or loss of a sex chromosome in the tumour cells.
+
+No sample, gene, coordinate or reference is named in this script.
 """
 from __future__ import annotations
 
@@ -40,12 +49,13 @@ import csv
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
-COLUMNS = ["sample", "sex", "sex_source", "x_copies", "x_chromosome", "x_two_copy_regions", "sex_from_depth",
-           "x_to_autosome", "y_to_autosome", "autosomal_reads", "measured_on", "statement"]
+__version__ = "0.2.0"
+FIRST = ["sample", "sex", "sex_source", "x_copies", "y_copies", "x_chromosome", "y_chromosome"]
+LAST = ["sex_from_depth", "x_to_autosome", "y_to_autosome", "autosomal_reads", "measured_on", "statement"]
+X_REGIONS, Y_REGIONS = "x_two_copy_regions_", "y_masked_regions_"
 NOT = "not determined"
 NEED = ("x_chromosome", "y_chromosome", "autosomes", "male_min_y_to_autosome", "female_max_y_to_autosome",
-        "female_min_x_to_autosome", "min_autosomal_reads", "x_two_copy_regions")
+        "female_min_x_to_autosome", "min_autosomal_reads")
 
 
 class SexError(Exception):
@@ -60,6 +70,28 @@ def read_rules(path):
     for k in NEED:
         if k not in rules:
             raise SexError(f"{path}: '{k}' missing")
+    # the references the table names, in its order; each needs both rows
+    references = [k[len(X_REGIONS):] for k in rules if k.startswith(X_REGIONS)]
+    if not references or not all(references):
+        raise SexError(f"{path}: no row '{X_REGIONS}<reference>'")
+    for k in rules:
+        if k.startswith(Y_REGIONS) and k[len(Y_REGIONS):] not in references:
+            raise SexError(f"{path}: '{k}' without '{X_REGIONS}{k[len(Y_REGIONS):]}'")
+    for ref in references:
+        if Y_REGIONS + ref not in rules:
+            raise SexError(f"{path}: '{Y_REGIONS}{ref}' missing (a dot where that reference masks nothing)")
+        for key, chrom in ((X_REGIONS + ref, rules["x_chromosome"]), (Y_REGIONS + ref, rules["y_chromosome"])):
+            for item in rules[key].split(","):
+                item = item.strip()
+                if item in ("", "."):
+                    continue
+                name, _, span = item.partition(":")
+                first, _, last = span.partition("-")
+                if not (first.isdigit() and last.isdigit() and 1 <= int(first) <= int(last)):
+                    raise SexError(f"{path}: {key}: '{item}' is not chromosome:first-last")
+                if name != chrom:
+                    raise SexError(f"{path}: {key}: '{item}' does not lie on {chrom}")
+    rules["references"] = references
     return rules
 
 
@@ -141,14 +173,21 @@ def main(argv=None) -> int:
                 statement = f"{depth} from depth ({why}); the sample sheet gives no sex. {limit}"
         row = {"sample": args.sample, "sex": sex, "sex_source": source,
                "x_copies": {"male": "1", "female": "2"}.get(sex, NOT),
-               "x_chromosome": rules["x_chromosome"], "x_two_copy_regions": rules["x_two_copy_regions"] or ".",
+               "y_copies": {"male": "1", "female": "0"}.get(sex, NOT),
+               "x_chromosome": rules["x_chromosome"], "y_chromosome": rules["y_chromosome"],
                "sex_from_depth": depth,
                "x_to_autosome": NOT if x is None else f"{x:.3f}", "y_to_autosome": NOT if y is None else f"{y:.3f}",
                "autosomal_reads": str(n), "measured_on": args.measured_on, "statement": statement}
+        columns = list(FIRST)
+        for ref in rules["references"]:
+            for key in (X_REGIONS + ref, Y_REGIONS + ref):
+                row[key] = rules[key].strip() or "."
+                columns.append(key)
+        columns += LAST
         with open(args.out, "w", newline="") as out:
             out.write(f"# sample_sex.py {__version__}; the sample sheet is followed where it gives the sex, "
                       f"otherwise depth; thresholds: {args.rules_table.name}\n")
-            w = csv.DictWriter(out, fieldnames=COLUMNS, delimiter="\t", lineterminator="\n")
+            w = csv.DictWriter(out, fieldnames=columns, delimiter="\t", lineterminator="\n")
             w.writeheader()
             w.writerow(row)
     except SexError as exc:

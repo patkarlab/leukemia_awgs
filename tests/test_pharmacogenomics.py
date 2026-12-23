@@ -180,9 +180,11 @@ with tempfile.TemporaryDirectory() as d:
     def sex_file(name, sex, source="depth"):
         copies = {"male": "1", "female": "2"}.get(sex, "not determined")
         (tmp / name).write_text(
-            "# note\nsample\tsex\tsex_source\tx_copies\tx_chromosome\tx_two_copy_regions\tsex_from_depth\tx_to_autosome\t"
+            "# note\nsample\tsex\tsex_source\tx_copies\ty_copies\tx_chromosome\ty_chromosome\t"
+            "x_two_copy_regions_hg38\ty_masked_regions_hg38\tsex_from_depth\tx_to_autosome\t"
             "y_to_autosome\tautosomal_reads\tmeasured_on\tstatement\n"
-            f"S\t{sex}\t{source}\t{copies}\tchrU\tchrU:1-150\t{sex}\t0.5\t0.4\t5000000\ttest alignment\t"
+            f"S\t{sex}\t{source}\t{copies}\t{ {'male': '1', 'female': '0'}.get(sex, 'not determined') }\tchrU\tchrV\t"
+            f"chrU:1-150\tchrV:1-100\t{sex}\t0.5\t0.4\t5000000\ttest alignment\t"
             f"STATEMENT OF SEX {sex}\n")
         return tmp / name
     SEX_M, SEX_F, SEX_N = sex_file("sex_m.tsv", "male"), sex_file("sex_f.tsv", "female", "sample sheet"), \
