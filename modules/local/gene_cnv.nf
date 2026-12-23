@@ -3,7 +3,7 @@ process GENE_CNV {
     label 'process_medium'
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais), path(rules, stageAs: 'rules/*')
+    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais), path(rules, stageAs: 'rules/*'), path(transcripts, stageAs: 'transcripts/*')
     path gff
 
     output:
@@ -31,6 +31,11 @@ process GENE_CNV {
     // panel without the key runs the step as it was.
     def rules_arg = rules.name != 'NO_FILE'
         ? "--rules-table ${rules} --reference-kind ${params.gene_cnv_reference}" : ''
+    // The reference transcripts of the sample's panel (key gene_transcripts):
+    // the transcript on which the exons of each gene are numbered. Read only
+    // with a rules table.
+    def transcripts_arg = (rules.name != 'NO_FILE' && transcripts.name != 'NO_FILE')
+        ? "--reference-transcripts ${transcripts}" : ''
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
@@ -41,7 +46,7 @@ process GENE_CNV {
         --panel-bed  ${panel_bed} \\
         --sample     ${meta.id} \\
         --out-prefix ${meta.id} \\
-        ${gff_arg} ${refs} ${rules_arg} \\
+        ${gff_arg} ${refs} ${rules_arg} ${transcripts_arg} \\
         --binsize                ${params.gene_cnv_binsize} \\
         --min-mapq               ${params.gene_cnv_min_mapq} \\
         --threshold              ${params.gene_cnv_threshold} \\

@@ -51,7 +51,16 @@ With the table:
     default view. A run-mate is a value in a cell; nothing names it;
   - every segment gives the share of its bins that have cover, in the sample
     and in the run-mate with the least. The value of a bin without cover is
-    a floor, not a measurement.
+    a floor, not a measurement;
+  - exons are numbered on a named transcript. The step without a rules
+    table numbers them on the longest transcript of the annotation, which
+    may be a predicted one with exons that the transcript of a report does
+    not have. Here the transcript is the one that the table of reference
+    transcripts of the panel names for the gene
+    (bin/derive_reference_transcripts.py, --reference-transcripts), when the
+    annotation holds it. Every segment names the gene, the transcript and
+    what made it the choice; a gene without a named transcript keeps the
+    longest and says so.
 
 Nothing here names a gene, a sample or a coordinate; every wording and every
 limit comes from the rules table (assets/gene_cnv_rules.tsv).
@@ -67,7 +76,7 @@ import numpy as np
 
 import copy_number_tables as cnt
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 CHROM_COLUMNS = ["sample", "chrom", "n_regions", "median_log2", "copy_number", "call",
@@ -84,7 +93,8 @@ DESCRIBED_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "spa
                      "run_mate_z", "own_depth_reading", "covered_share",
                      "covered_share_lowest_run_mate",
                      "scan_start", "scan_end", "fitted_start", "fitted_end",
-                     "levels_in_fitted_interval", "exons", "exon_support",
+                     "levels_in_fitted_interval", "transcript_gene", "transcript",
+                     "transcript_basis", "exons", "exon_support",
                      "edge_start_to_exon_bp", "edge_end_to_exon_bp", "default_view",
                      "outside_default_view_because", "note"]
 NOT_APPLICABLE = "not applicable"
@@ -168,10 +178,111 @@ def write_tables(prefix, rules: cnt.Rules, reference: Reference, facts: list, ch
                         notes=head_notes(rules, reference, note, facts))
 
 
+class Transcript:
+    """The exons of one gene as (start, end, number), numbered in the order
+    of the transcript named, and what made that transcript the choice."""
+
+    def __init__(self, gene, accession, basis, exons):
+        self.gene, self.accession, self.basis = str(gene), str(accession), str(basis)
+        self.exons = list(exons)
+
+
+def read_reference_transcripts(path) -> dict:
+    """gene -> (transcript, tag) from the table of reference transcripts of a
+    panel (bin/derive_reference_transcripts.py). A gene whose row names no
+    transcript is left out."""
+    named = {}
+    for row in cnt.read_table(path):
+        for column in ("gene", "transcript", "tag"):
+            if not row.get(column):
+                die(f"{path}: a row without {column}")
+        if row["transcript"] != NO_VALUE:
+            named[row["gene"].upper()] = (row["transcript"], row["tag"])
+    return named
+
+
+def load_transcripts(rules: cnt.Rules, gff, wanted, named) -> dict:
+    """gene -> [Transcript, ...] for the genes wanted: the exons of one
+    transcript of the annotation each. named is what
+    read_reference_transcripts() gives, or None when no table was given.
+
+    The transcript is the one named for the gene, when the annotation holds
+    it; the same accession in another version, when only that is there; and
+    otherwise the longest transcript of the annotation, which is the choice
+    of the step without a rules table. The basis of the entry says which. An
+    annotation may hold a named transcript at more than one place (a gene
+    present twice in the assembly): every place is an entry, and
+    region_transcripts() takes the one that lies in the region."""
+    if not gff or not Path(gff).exists():
+        return {}
+    want = {str(w).upper() for w in wanted}
+    records = {}                 # gene -> {record id: [accession, [(start, end, strand)]]}
+    opener = gzip.open if str(gff).endswith(".gz") else open
+    with opener(gff, "rt") as fh:
+        for line in fh:
+            if not line or line[0] == "#":
+                continue
+            f = line.rstrip("\n").split("\t")
+            if len(f) < 9 or f[2] not in ("mRNA", "exon", "transcript"):
+                continue
+            attrs = dict(kv.split("=", 1) for kv in f[8].rstrip(";").split(";") if "=" in kv)
+            gene = (attrs.get("gene") or attrs.get("Name") or "").upper()
+            if gene not in want:
+                continue
+            if f[2] == "exon":
+                record = records.get(gene, {}).get(attrs.get("Parent", ""))
+                if record is not None:
+                    record[1].append((int(f[3]) - 1, int(f[4]), f[6]))
+            else:
+                rid = attrs.get("ID", "")
+                accession = attrs.get("transcript_id") or (rid[4:] if rid.startswith("rna-") else rid)
+                records.setdefault(gene, {}).setdefault(rid, [accession, []])
+
+    def numbered(exons):
+        ordered = sorted(exons, key=lambda e: e[0], reverse=(exons[0][2] == "-"))
+        return [(s, e, i + 1) for i, (s, e, _) in enumerate(ordered)]
+
+    out = {}
+    for gene, by_id in records.items():
+        usable = [v for v in by_id.values() if v[1]]
+        if not usable:
+            continue
+        name = named.get(gene) if named is not None else None
+        chosen, basis = [], ""
+        if name:
+            chosen, basis = [v for v in usable if v[0] == name[0]], name[1]
+            if not chosen:
+                stem = name[0].split(".")[0]
+                chosen = [v for v in usable if v[0].split(".")[0] == stem]
+                basis = rules.s("transcript_basis_other_version").format(transcript=name[0])
+        if not chosen:
+            # The first of the longest, as the step without a rules table takes it.
+            chosen = [max(usable, key=lambda v: sum(e - s for s, e, _ in v[1]))]
+            basis = rules.s("transcript_basis_no_table" if named is None else
+                            "transcript_basis_absent" if name else
+                            "transcript_basis_not_named").format(transcript=name[0] if name else NO_VALUE)
+        out[gene] = [Transcript(gene, v[0], basis, numbered(v[1])) for v in chosen]
+    return out
+
+
+def region_transcripts(by_gene: dict, tokens, start: int, end: int) -> list:
+    """The transcripts of the genes that a region names, in the order of its
+    tokens. Where the annotation holds a transcript at more than one place,
+    the place with the most exon bases inside the region is taken, and the
+    first of them when none lies in it."""
+    out = []
+    for token in tokens:
+        places = by_gene.get(str(token).upper(), [])
+        if places:
+            out.append(max(places, key=lambda t: sum(max(0, min(e, end) - max(s, start))
+                                                     for s, e, _ in t.exons)))
+    return out
+
+
 class Region:
     """One panel region as the step holds it: the positions of its bins, the
-    sample's own values, the reference-adjusted values and its exons as
-    (start, end, number); which of its bins have cover in the sample; and for
+    sample's own values, the reference-adjusted values and the transcripts of
+    its genes (Transcript); which of its bins have cover in the sample; and for
     every run-mate its own values over the same bins and which of them have
     cover. A run-mate is a list of values: nothing names it. Without the
     last three every bin counts as covered and there is no run-mate."""
@@ -234,14 +345,18 @@ def exon_numbers(numbers) -> str:
     return ",".join(f"{r[0]}-{r[-1]}" if len(r) > 1 else str(r[0]) for r in runs)
 
 
-def exon_reading(rules: cnt.Rules, exons: list, start: int, end: int, tol: int):
+def exon_reading(rules: cnt.Rules, transcripts: list, start: int, end: int, tol: int):
     """What the exons say of a segment: (wording, distance of the start to the
     nearest exon boundary, distance of the end, exon numbers, whether an exon
-    is covered or the region has no annotation). Nothing is decided here."""
-    if not exons:
+    is covered or the region has no annotation). The exon numbers are one
+    entry per transcript with exons, in the order given, joined by ';'.
+    Nothing is decided here."""
+    transcripts = [t for t in transcripts if t.exons]
+    if not transcripts:
         return rules.s("exon_support_unannotated"), NOT_APPLICABLE, NOT_APPLICABLE, NO_VALUE, True
-    covered = [n for s, e, n in exons if s < end and start < e]
-    boundaries = [x for s, e, _ in exons for x in (s, e)]
+    numbers = [exon_numbers([n for s, e, n in t.exons if s < end and start < e]) for t in transcripts]
+    covered = any(n != NO_VALUE for n in numbers)
+    boundaries = [x for t in transcripts for s, e, _ in t.exons for x in (s, e)]
     d_start = min(abs(start - x) for x in boundaries)
     d_end = min(abs(end - x) for x in boundaries)
     if not covered:
@@ -250,7 +365,7 @@ def exon_reading(rules: cnt.Rules, exons: list, start: int, end: int, tol: int):
         key = "exon_support_near"
     else:
         key = "exon_support_far"
-    return rules.s(key).format(tol=f"{tol:,}"), str(d_start), str(d_end), exon_numbers(covered), bool(covered)
+    return rules.s(key).format(tol=f"{tol:,}"), str(d_start), str(d_end), ";".join(numbers), covered
 
 
 def spread(values) -> float:
@@ -435,6 +550,12 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> 
     mate_min, mate_min_z = rules.f("mate_shows_min_log2"), rules.f("mate_shows_min_z")
     min_share, min_z = rules.f("default_view_min_covered_share"), rules.f("default_view_min_z")
     not_assessed = rules.s("depth_not_assessed")
+    annotated = [t for t in region.exons if t.exons]
+    transcript_cells = {
+        "transcript_gene": ";".join(t.gene for t in annotated) or NO_VALUE,
+        "transcript": ";".join(t.accession for t in annotated) or NO_VALUE,
+        "transcript_basis": ";".join(t.basis for t in annotated) or rules.s("exon_support_unannotated"),
+    }
     # The level of the region is what the scan measures every window against.
     found, region_level, _sd = fitted_segments(region.adjusted, scan, rules.i("fit_span_windows"),
                                                rules.i("levels_max_depth"))
@@ -488,6 +609,7 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> 
                                          else "own_reading_not_shown"),
             "covered_share": f"{share:.3f}",
             "covered_share_lowest_run_mate": f"{min(mate_shares):.3f}" if mate_shares else NOT_APPLICABLE,
+            **transcript_cells,
             "exons": numbers, "exon_support": wording,
             "edge_start_to_exon_bp": d_start, "edge_end_to_exon_bp": d_end,
             "default_view": "no" if outside else "yes",

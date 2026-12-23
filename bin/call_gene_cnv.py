@@ -49,8 +49,12 @@ reader filters. A segment is called a loss or a gain, and given its copies,
 from its departure from the level of its own region, and its edges are
 fitted: the scan below only finds windows of fixed sizes. Every segment also
 says what the sample's own depth and each run-mate's own depth read over its
-bins, so that the mirror of a change in a run-mate is named. Without the option
-the tables are byte for byte what they were.
+bins, so that the mirror of a change in a run-mate is named. Exons are
+numbered on the transcript that --reference-transcripts names for the gene
+(a panel block names that table with the key gene_transcripts), and every
+segment says which transcript that was; a gene the table does not name is
+numbered on the longest transcript of the annotation, as before, and says so.
+Without --rules-table the tables are byte for byte what they were.
 
 Dependencies: pysam, numpy, matplotlib (all in the awgs_sv env).
 """
@@ -89,7 +93,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -488,6 +492,12 @@ def main() -> int:
                          "With it every table states the reference and the "
                          "per-bin table is written; without it the step writes "
                          "what it always has.")
+    ap.add_argument("--reference-transcripts", type=Path, default=None,
+                    help="Table of the transcript on which the exons of each "
+                         "gene are numbered (bin/derive_reference_transcripts.py). "
+                         "Read only with --rules-table. Without it, and for a "
+                         "gene it does not name, the longest transcript of the "
+                         "annotation is taken and every row says so.")
     ap.add_argument("--reference-kind", default="run-mates",
                     help="What the reference is built from [run-mates]. Read "
                          "only with --rules-table, whose rows name the kinds "
@@ -611,7 +621,18 @@ def main() -> int:
     for n in by_region:
         if panel_labels.is_compound(n):
             exon_genes.update(panel_labels.norm_tokens(n))
-    plot_exons = load_exons(args.gff, exon_genes)
+    # With a rules table the exons are those of the transcript that the
+    # table of reference transcripts names; the annotation is read once.
+    plot_exons = {} if rules else load_exons(args.gff, exon_genes)
+    transcripts = {}
+    if rules:
+        if args.reference_transcripts and not args.reference_transcripts.exists():
+            sys.stderr.write(f"ERROR: {args.reference_transcripts} not found\n")
+            return 1
+        transcripts = gene_cnv_describe.load_transcripts(
+            rules, args.gff, exon_genes,
+            gene_cnv_describe.read_reference_transcripts(args.reference_transcripts)
+            if args.reference_transcripts else None)
 
     # Run-mates in the order of their file names, so that nothing written
     # depends on the order of the command line; no name is written.
@@ -710,7 +731,10 @@ def main() -> int:
                 mates, mate_medians, chrom, pos, args.min_covered_fraction)
             seg_rows.extend(gene_cnv_describe.region_segments(
                 rules,
-                gene_cnv_describe.Region(args.sample, name, chrom, pos, l2, l2r, seg_exons,
+                gene_cnv_describe.Region(args.sample, name, chrom, pos, l2, l2r,
+                                         gene_cnv_describe.region_transcripts(
+                                             transcripts, exon_tokens(name), int(pos.min()),
+                                             int(pos.max()) + args.binsize),
                                          depths >= auto_med * args.min_covered_fraction,
                                          mate_values, mate_covered),
                 gene_cnv_describe.Scan(args.seg_z, args.threshold, args.min_bins,
@@ -790,6 +814,11 @@ def main() -> int:
             f"a bin counts as covered at {args.min_covered_fraction} of the autosomal median",
             f"call_gene_cnv.py {__version__}; rules table "
             f"{gene_cnv_describe.rules_identity(args.rules_table)}",
+            ("exons numbered on the transcripts of "
+             f"{gene_cnv_describe.rules_identity(args.reference_transcripts)}"
+             if args.reference_transcripts else
+             "no table of reference transcripts: exons numbered on the longest "
+             "transcript of the annotation"),
         ]
         gene_cnv_describe.write_tables(args.out_prefix, rules, reference, facts,
                                        chrom_rows, gene_rows, seg_rows, uninformative)
@@ -862,6 +891,13 @@ def main() -> int:
             ex = []
             for tok in exon_tokens(name):
                 ex.extend(exons.get(tok, []))
+            drawn = []
+            if rules:
+                # The exons that the table of segments numbers, and their transcripts.
+                drawn = [t for t in gene_cnv_describe.region_transcripts(
+                    transcripts, exon_tokens(name), int(vals[0][1]),
+                    int(vals[-1][1]) + args.binsize) if t.exons]
+                ex = [x for t in drawn for x in t.exons]
             if ex:
                 for s_, e_, num in ex:
                     plt.gca().add_patch(plt.Rectangle(
@@ -872,7 +908,8 @@ def main() -> int:
                              color="#556677", clip_on=False)
             plt.ylim(-3.55, 2.2)
             plt.ylabel("log2 ratio")
-            plt.xlabel(f"{chrom} (Mb)")
+            plt.xlabel(f"{chrom} (Mb)" + ("; exons of " + ", ".join(t.accession for t in drawn)
+                                          if drawn else ""))
             sub = "  [uninformative]" if u in uninf else ""
             plt.title(f"{args.sample}  {name}{sub}", fontsize=10)
             plt.tight_layout()

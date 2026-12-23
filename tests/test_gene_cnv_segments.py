@@ -31,6 +31,11 @@ on the constructed alignments of tests/gene_cnv_sim.py.
      change in a run-mate, which stays in the table with that name and is
      outside the default view; a segment that neither shows; the share of
      covered bins; every limit and every wording a row of the rules table
+  8. exons are numbered on a named transcript: the one that the table of
+     reference transcripts names for the gene, and not the longest of the
+     annotation; every segment names gene, transcript and what made it the
+     choice; a gene without a named transcript keeps the longest, which is
+     the choice of the step without a rules table, and says so
 """
 
 import gzip
@@ -207,6 +212,56 @@ with tempfile.TemporaryDirectory() as tmp_name:
     subprocess.run(cmd, capture_output=True, text=True)
     check("the order of the run-mates on the command line changes no byte of the table of segments",
           (swapped / "S.gene_cnv_segments.tsv").read_bytes() == (new / "S.gene_cnv_segments.tsv").read_bytes())
+
+    # ---- 8. exons on a named transcript (on the constructed alignments)
+    LONGEST = "longest transcript of the annotation, no table of reference transcripts was given"
+    if found:
+        f = found[0]
+        check("without a table of reference transcripts the exons are those of the longest transcript, and the row says so",
+              (f["transcript_gene"], f["transcript"], f["transcript_basis"], f["exons"])
+              == ("SIMA", "XM_000001.1", LONGEST, "3-4"), str(f))
+    plain = [r for r in rows if r["region"] not in ("SIMA", "SIMD")]
+    check("a region without annotation names no gene and no transcript",
+          plain and all((r["transcript_gene"], r["transcript"], r["transcript_basis"])
+                        == ("none", "none", "no exon annotation") for r in plain))
+    names = tmp / "transcripts.tsv"
+    names.write_text("# constructed\ngene\ttranscript\ttag\tnote\n"
+                     "SIMA\tNM_000001.2\tMANE Select\tone record\n"
+                     "SIMB\tnone\tnone\tno record\n"
+                     "SIMD\tNM_000009.9\tMANE Select\tone record\n")
+    named = tmp / "named"
+    q = run(paths, named, rules=RULES, extra=["--reference-transcripts", str(names), "--plot-genes", "SIMA"])
+    check("the step runs with a table of reference transcripts", q.returncode == 0, q.stderr[-300:])
+    header_n, rows_n = table(named / "S.gene_cnv_segments.tsv")
+    loss = overlapping(rows_n, "SIMA", loss_start, loss_end)
+    check("with the table the loss is named on the reference transcript: its exons 2 to 3",
+          len(loss) == 1 and (loss[0]["transcript_gene"], loss[0]["transcript"], loss[0]["transcript_basis"],
+                              loss[0]["exons"]) == ("SIMA", "NM_000001.2", "MANE Select", "2-3"), str(loss))
+    if loss:
+        check("the distances are those to the exons of that transcript",
+              loss[0]["edge_start_to_exon_bp"] == str(min(abs(int(loss[0]["start"]) - x)
+                                                          for e in sim.EXONS_SHORT for x in e))
+              and loss[0]["edge_end_to_exon_bp"] == str(min(abs(int(loss[0]["end"]) - x)
+                                                        for e in sim.EXONS_SHORT for x in e)), str(loss[0]))
+    other_gene = [r for r in rows_n if r["region"] == "SIMD"]
+    check("a gene whose named transcript the annotation does not hold keeps the longest and says which was named",
+          other_gene and all(r["transcript"] == "NM_000002.1" and r["transcript_basis"]
+                             == "longest transcript of the annotation, the reference transcript NM_000009.9 is not in it"
+                             for r in other_gene), str(other_gene[:1]))
+    same_but = [c for c in header if c not in ("transcript", "transcript_basis", "exons", "exon_support",
+                                               "edge_start_to_exon_bp", "edge_end_to_exon_bp", "default_view",
+                                               "outside_default_view_because")]
+    check("the table of reference transcripts changes nothing but what the exons say",
+          [[r[c] for c in same_but] for r in rows_n] == [[r[c] for c in same_but] for r in rows])
+    head_n = [ln for ln in open(named / "S.gene_cnv_segments.tsv") if ln.startswith("# ")]
+    head_0 = [ln for ln in open(new / "S.gene_cnv_segments.tsv") if ln.startswith("# ")]
+    check("the head of the table names the table of reference transcripts, or says that there was none",
+          any("exons numbered on the transcripts of transcripts.tsv, MD5 " in ln for ln in head_n)
+          and any("no table of reference transcripts" in ln for ln in head_0), str(head_n[-2:]))
+    plots = list((named / "S.gene_cnv_plots").glob("*.png"))
+    check("the plot of the region is drawn", len(plots) == 1 and plots[0].stat().st_size > 10000, str(plots))
+    q = run(paths, tmp / "missing", rules=RULES, extra=["--reference-transcripts", str(tmp / "absent.tsv")])
+    check("a table of reference transcripts that does not exist stops the step", q.returncode != 0, q.stderr[-200:])
     check("every row: the departure is the level less the level of the region, and the call follows it",
           all(abs(float(r["departure_log2"]) - (float(r["median_log2"]) - float(r["region_level_log2"]))) < 0.0015
               and r["call"] == ("LOSS" if float(r["departure_log2"]) < 0 else "GAIN")
@@ -221,17 +276,28 @@ with tempfile.TemporaryDirectory() as tmp_name:
           and any(r["default_view"] == "yes" for r in unannotated))
 
 # ---- 2. what the exons say of a segment
+def on(exon_list, gene="SIMQ", accession="NM_000009.1"):
+    """These exons as the transcript of a gene."""
+    return [describe.Transcript(gene, accession, "MANE Select", exon_list)] if exon_list else []
+
+
 exons = [(1000, 1200, 1), (5000, 5300, 2), (9000, 9100, 3)]
 check("a segment that covers no exon",
-      describe.exon_reading(rules, exons, 2000, 4000, 500) == ("covers no exon", "800", "1000", "none", False))
+      describe.exon_reading(rules, on(exons), 2000, 4000, 500) == ("covers no exon", "800", "1000", "none", False))
 check("a segment with an edge near an exon boundary",
-      describe.exon_reading(rules, exons, 4800, 7000, 500)
+      describe.exon_reading(rules, on(exons), 4800, 7000, 500)
       == ("covers an exon; an edge within 500 bp of an exon boundary", "200", "1700", "2", True))
 check("a segment with both edges far from any exon boundary",
-      describe.exon_reading(rules, exons, 3000, 7000, 500)
+      describe.exon_reading(rules, on(exons), 3000, 7000, 500)
       == ("covers an exon; neither edge within 500 bp of an exon boundary", "1800", "1700", "2", True))
 check("a segment over several exons names them as a range",
-      describe.exon_reading(rules, exons, 900, 9050, 2000)[3] == "1-3")
+      describe.exon_reading(rules, on(exons), 900, 9050, 2000)[3] == "1-3")
+two = on(exons) + on([(6000, 6500, 1), (8000, 8200, 2)], "SIMR", "NM_000010.2")
+check("a region of two genes: one entry of exon numbers per transcript, in their order",
+      describe.exon_reading(rules, two, 4800, 7000, 500)
+      == ("covers an exon; an edge within 500 bp of an exon boundary", "200", "500", "2;1", True)
+      and describe.exon_reading(rules, two, 8900, 9500, 500)[3] == "3;none"
+      and describe.exon_reading(rules, two, 2000, 4000, 500)[3:] == ("none;none", False))
 check("a region without annotation",
       describe.exon_reading(rules, [], 3000, 7000, 500)
       == ("no exon annotation", "not applicable", "not applicable", "none", True))
@@ -246,7 +312,8 @@ def copies(level, purity):
 def region_of(values, exon_list, name="SIMQ"):
     """A region of 1 kb bins with these reference-adjusted values."""
     values = np.asarray(values, dtype=float)
-    return describe.Region("S", name, "chr1", np.arange(len(values)) * 1000, values.copy(), values, exon_list)
+    return describe.Region("S", name, "chr1", np.arange(len(values)) * 1000, values.copy(), values,
+                           on(exon_list, name))
 
 
 def stepped(n, changes, level=0.0):
@@ -465,6 +532,87 @@ check("a run-mate without an autosomal median has no value and no cover",
 check("the reading of a depth: mean of the bins against the median of the region, and its z",
       describe.depth_reading(lost, 20, 39) == (-1.0, 1.0 * np.sqrt(20) / 0.25)
       and describe.depth_reading(np.full(60, np.nan), 20, 39) is None)
+
+# ---- 8. exons on a named transcript (on a constructed annotation)
+def gff_lines(gene, record, accession, exon_list, strand="+", with_id=True):
+    extra = f";transcript_id={accession}" if with_id else ""
+    out = [("chrN", "sim", "mRNA", exon_list[0][0] + 1, exon_list[-1][1], ".", strand, ".",
+            f"ID={record};gene={gene}{extra}")]
+    out += [("chrN", "sim", "exon", a + 1, b, ".", strand, ".", f"Parent={record};gene={gene}") for a, b in exon_list]
+    return ["\t".join(str(x) for x in row) for row in out]
+
+
+with tempfile.TemporaryDirectory() as tmp_name:
+    gff = Path(tmp_name) / "annotation.gff"
+    lines = ["##gff-version 3"]
+    # GA: a predicted transcript of five exons before the named one of three.
+    lines += gff_lines("GA", "rna-XM_1.1", "XM_1.1", [(100, 300), (1000, 1400), (2000, 2500), (3000, 3600), (4000, 4900)])
+    lines += gff_lines("GA", "rna-NM_1.2", "NM_1.2", [(1000, 1400), (3000, 3600), (4000, 4500)])
+    # GB: on the minus strand; exon 1 is the one with the highest position.
+    lines += gff_lines("GB", "rna-NM_2.1", "NM_2.1", [(6000, 6200), (7000, 7300), (8000, 8100)], strand="-")
+    # GC: the annotation holds another version than the table names.
+    lines += gff_lines("GC", "rna-NM_3.4", "NM_3.4", [(10000, 10500)])
+    # GD: the named transcript is not in the annotation; GE: the table names none.
+    lines += gff_lines("GD", "rna-XM_4.1", "XM_4.1", [(12000, 12400), (13000, 13100)])
+    lines += gff_lines("GE", "rna-NM_5.1", "NM_5.1", [(15000, 15200)], with_id=False)
+    # GF: the named transcript at two places of the assembly.
+    lines += gff_lines("GF", "rna-NM_6.1", "NM_6.1", [(20000, 20300), (21000, 21200)])
+    lines += gff_lines("GF", "rna-NM_6.1-2", "NM_6.1", [(90000, 90300), (91000, 91200)])
+    gff.write_text("\n".join(lines) + "\n")
+    names = Path(tmp_name) / "transcripts.tsv"
+    names.write_text("# constructed\ngene\ttranscript\ttag\tnote\n"
+                     + "".join(f"{g}\t{t}\t{tag}\t.\n" for g, t, tag in (
+                         ("GA", "NM_1.2", "MANE Select"), ("GB", "NM_2.1", "MANE Select"),
+                         ("GC", "NM_3.5", "MANE Select"), ("GD", "NM_4.1", "MANE Select"),
+                         ("GE", "none", "none"), ("GF", "NM_6.1", "MANE Select"), ("GG", "NM_7.1", "MANE Select"))))
+    genes = {"GA", "GB", "GC", "GD", "GE", "GF", "GG"}
+    named = describe.read_reference_transcripts(names)
+    check("the table of reference transcripts is read: a gene whose row names none is left out",
+          named.get("GA") == ("NM_1.2", "MANE Select") and "GE" not in named and len(named) == 6, str(named))
+    got = describe.load_transcripts(rules, gff, genes, named)
+    check("the named transcript is taken, not the longest, with its own exon numbers",
+          [(t.accession, t.basis, t.exons) for t in got["GA"]]
+          == [("NM_1.2", "MANE Select", [(1000, 1400, 1), (3000, 3600, 2), (4000, 4500, 3)])], str(got["GA"][0].exons))
+    check("on the minus strand the exons are numbered from the highest position",
+          got["GB"][0].exons == [(8000, 8100, 1), (7000, 7300, 2), (6000, 6200, 3)])
+    check("another version of the named transcript is taken, and the basis names the version that was asked for",
+          (got["GC"][0].accession, got["GC"][0].basis)
+          == ("NM_3.4", "another version of the reference transcript NM_3.5"), got["GC"][0].basis)
+    check("a named transcript that the annotation does not hold: the longest, and the basis says which was named",
+          (got["GD"][0].accession, got["GD"][0].basis)
+          == ("XM_4.1", "longest transcript of the annotation, the reference transcript NM_4.1 is not in it"))
+    check("a gene that the table does not name: the longest, and the basis says so; the accession from the record",
+          (got["GE"][0].accession, got["GE"][0].basis)
+          == ("NM_5.1", "longest transcript of the annotation, no reference transcript is named for the gene"))
+    check("a gene without a record in the annotation has no entry", "GG" not in got)
+    check("a transcript at two places of the assembly is two entries; the region takes the one that lies in it",
+          len(got["GF"]) == 2
+          and describe.region_transcripts(got, ["GF"], 89000, 95000)[0].exons[0] == (90000, 90300, 1)
+          and describe.region_transcripts(got, ["GF"], 19000, 25000)[0].exons[0] == (20000, 20300, 1)
+          and describe.region_transcripts(got, ["GF"], 500000, 600000)[0].exons[0] == (20000, 20300, 1))
+    check("the transcripts of a region follow the order of its tokens, and a token without exons is left out",
+          [t.gene for t in describe.region_transcripts(got, ["GB", "GG", "GA"], 0, 10000)] == ["GB", "GA"])
+    unnamed = describe.load_transcripts(rules, gff, genes, None)
+    legacy = step.load_exons(gff, genes)
+    check("without a table every gene has the transcript that the step without a rules table takes",
+          set(unnamed) == set(legacy) and all(unnamed[g][0].exons == legacy[g] for g in legacy)
+          and unnamed["GA"][0].accession == "XM_1.1"
+          and unnamed["GA"][0].basis == "longest transcript of the annotation, no table of reference transcripts was given",
+          str(sorted(unnamed)))
+    # A region of two genes with a loss over exons 2 to 3 of the first and exon 3 of the second.
+    region = describe.Region("S", "GA,GB", "chrN", np.arange(40) * 1000, stepped(40, [(3, 6, -0.9)]),
+                             stepped(40, [(3, 6, -0.9)]), describe.region_transcripts(got, ["GA", "GB"], 0, 40000))
+    rows = describe.region_segments(rules, region, scan, copies)
+    check("a segment of a region of two genes: one entry per gene in each of the four cells",
+          len(rows) == 1 and (rows[0]["transcript_gene"], rows[0]["transcript"], rows[0]["transcript_basis"],
+                              rows[0]["exons"]) == ("GA;GB", "NM_1.2;NM_2.1", "MANE Select;MANE Select", "2-3;3"),
+          str(rows))
+    names.write_text("gene\ttranscript\ttag\tnote\nGA\t\tMANE Select\t.\n")
+    p = subprocess.run([PYTHON, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import gene_cnv_describe as d\n"
+                                      "d.read_reference_transcripts(sys.argv[2])", str(REPO / "bin"), str(names)],
+                       capture_output=True, text=True)
+    check("a row of the table without a transcript stops the step", p.returncode != 0 and "transcript" in p.stderr,
+          p.stderr[-200:])
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

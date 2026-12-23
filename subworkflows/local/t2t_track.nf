@@ -79,7 +79,9 @@ workflow T2T_TRACK {
     //
     // A panel block that names a rules table (key gene_cnv_rules) gets the
     // statement of the reference in every table and the per-bin table; a
-    // block without the key runs the step as it was.
+    // block without the key runs the step as it was. With the key
+    // gene_transcripts beside it, exons are numbered on the transcripts of
+    // that table.
     if (!params.skip_gene_cnv) {
         if (params.gene_cnv_reference != 'run-mates')
             error "gene_cnv_reference = '${params.gene_cnv_reference}': the only reference the pipeline builds today is 'run-mates'"
@@ -98,6 +100,8 @@ workflow T2T_TRACK {
             .map { meta, bam, bai, bed, _oids, obams, obais ->
                 tuple(meta, bam, bai, bed, obams, obais,
                       file(params.panels[meta.panel].gene_cnv_rules
+                               ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                      file(params.panels[meta.panel].gene_transcripts
                                ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
             }
         GENE_CNV(ch_gene_cnv, file(params.gene_cnv_gff ?: "${projectDir}/assets/NO_FILE"))
