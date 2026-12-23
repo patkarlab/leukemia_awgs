@@ -50,6 +50,8 @@ the step in the pipeline
      table: completed by the step and published by it alone
  12. the table of germline candidates: facts and the predicted allele
      fractions, no sentence and no verdict
+ 13. the gene-level table of regions: the state by the region's interval on
+     the other reference, and the mean copies predicted and measured
 """
 import json
 import os
@@ -712,6 +714,32 @@ check("the columns of the position are those the table of germline candidates ho
       '"chrom"' in candidates and '"pos"' in candidates)
 check("the step that selects the rows does not read the copy state",
       "copy_state" not in candidates and "cn_selected" not in candidates)
+
+# ---------------------------------------------------------------------------
+# 13. the gene-level table of regions
+# ---------------------------------------------------------------------------
+check("the gene-level table: one process of its own name, by the panel's intervals on the other reference",
+      "include { COPY_STATE as COPY_STATE_GENE_CNV }" in sub and
+      "with_state(gene_table.filter { meta, _table -> params.panels[meta.panel]?.gene_cnv_rules }, 'hg38')" in sub
+      and "params.skip_t2t_track  ? Channel.empty() : T2T_TRACK.out.gene_cnv," in top)
+gene = block("COPY_STATE_GENE_CNV")
+check("it takes the state and the mean copies, by the region of the row, from the level against the autosomes",
+      "ext.args   = '--parts state,mean_copies --label-column region --measured-log2-column log2_vs_panel "
+      "--measured-expected-column copies_expected'" in gene)
+check("it publishes the table where it always was",
+      'path: { "${params.outdir}/t2t/gene_cnv" }' in gene and "pattern: '*.gene_cnv.tsv'" in gene)
+check("the step before it no longer publishes the table for such a panel",
+      "saveAs: { fn -> params.panels[meta.panel]?.copy_state_columns ? null : fn }" in block("GENE_CNV_RUN"))
+check("the report waits for the completed table",
+      ".mix(COPY_STATE_TABLES.out.gene_cnv.collect(flat: false).ifEmpty([]))" in top)
+step = (REPO / "bin" / "call_gene_cnv.py").read_text()
+check("the level the measured copies are formed from is the level of the region against the autosomal median "
+      "of the sample, at the copies expected there, before the level of its chromosome is taken off",
+      '"log2_vs_panel": f"{raw_med:.3f}"' in step and "raw_med = float(np.median(l2))" in step and
+      "med = raw_med - base" in step and "exp_self = auto_med * places[smp[\"region\"][key]].share" in step)
+check("the three steps of the tables each run under a name of their own, from one module",
+      sub.count("include { COPY_STATE as COPY_STATE_") == 3 and
+      sub.count("from '../../modules/local/copy_state.nf'") == 3)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

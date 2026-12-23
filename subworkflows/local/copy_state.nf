@@ -9,6 +9,14 @@
 //                                 position of each variant; with the allele
 //                                 fractions that a heterozygous variant is
 //                                 expected to show under the state
+//   COPY_STATE_GENE_CNV           the gene-level table of regions, by the
+//                                 interval of each region on the reference
+//                                 of the copy number section; with the mean
+//                                 copies the hypothesis expects there, the
+//                                 mean copies the depth of the region gives,
+//                                 and the difference. Only for a panel that
+//                                 also names gene_cnv_rules: the columns of
+//                                 the level come with that key.
 //
 // One process (COPY_STATE), included once per table. Each completes a table
 // that another step wrote and publishes it under the name it has always
@@ -22,6 +30,7 @@
 
 include { COPY_STATE as COPY_STATE_PHARMACOGENOMICS } from '../../modules/local/copy_state.nf'
 include { COPY_STATE as COPY_STATE_GERMLINE_CANDIDATES } from '../../modules/local/copy_state.nf'
+include { COPY_STATE as COPY_STATE_GENE_CNV } from '../../modules/local/copy_state.nf'
 include { panelPath                                 } from './utils.nf'
 
 workflow COPY_STATE_TABLES {
@@ -29,6 +38,7 @@ workflow COPY_STATE_TABLES {
     take:
     pgx_table           // meta, the pharmacogenomic table
     germline_table      // meta, the table of germline candidates
+    gene_table          // meta, the gene-level table of regions
     selected            // meta, the one-row record of the selection
     selected_tables     // meta, segments, arms of the selected hypothesis
     selected_karyotype  // meta, its karyotype record
@@ -67,8 +77,15 @@ workflow COPY_STATE_TABLES {
 
     COPY_STATE_PHARMACOGENOMICS(with_state(pgx_table, 'pgx_genes_hg38'), rules, complement)
     COPY_STATE_GERMLINE_CANDIDATES(with_state(germline_table, null), rules, complement)
+    // The gene-level table is on the other reference: a region is found by
+    // its label in the panel's intervals on the reference of the copy number
+    // section. A region that reference does not hold is not assessed.
+    COPY_STATE_GENE_CNV(
+        with_state(gene_table.filter { meta, _table -> params.panels[meta.panel]?.gene_cnv_rules }, 'hg38'),
+        rules, complement)
 
     emit:
     pharmacogenomics    = COPY_STATE_PHARMACOGENOMICS.out.table      // meta, the completed pharmacogenomic table
     germline_candidates = COPY_STATE_GERMLINE_CANDIDATES.out.table   // meta, the completed table of germline candidates
+    gene_cnv            = COPY_STATE_GENE_CNV.out.table              // meta, the completed gene-level table of regions
 }

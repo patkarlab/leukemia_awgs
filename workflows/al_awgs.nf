@@ -96,6 +96,7 @@ workflow AL_AWGS {
     COPY_STATE_TABLES(
         pgx_ran        ? PGX.out.table                          : Channel.empty(),
         params.skip_hg38_track ? Channel.empty() : HG38_TRACK.out.germline_candidates,
+        params.skip_t2t_track  ? Channel.empty() : T2T_TRACK.out.gene_cnv,
         copy_state_ran ? COPY_NUMBER.out.selected               : Channel.empty(),
         copy_state_ran ? COPY_NUMBER.out.selected_tables        : Channel.empty(),
         copy_state_ran ? COPY_NUMBER.out.selected_karyotype     : Channel.empty(),
@@ -225,6 +226,7 @@ workflow AL_AWGS {
         ch_ready = T2T_TRACK.out.qc_summary.collect(flat: false).ifEmpty([])
             .mix(T2T_TRACK.out.translocations.collect(flat: false).ifEmpty([]))
             .mix(T2T_TRACK.out.gene_cnv.collect(flat: false).ifEmpty([]))
+            .mix(COPY_STATE_TABLES.out.gene_cnv.collect(flat: false).ifEmpty([]))
             .mix(HG38_TRACK.out.al_report.collect(flat: false).ifEmpty([]))
             .mix(HG38_TRACK.out.focal_dup.collect(flat: false).ifEmpty([]))
             .mix(ENRICHMENT_RECORD.out.status.collect(flat: false).ifEmpty([]))

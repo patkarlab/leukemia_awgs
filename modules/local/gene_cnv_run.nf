@@ -14,7 +14,11 @@
  *                       candidate artefact by the rule the bins step of
  *                       the copy number fit uses. Published here, once,
  *                       under the name it has always had; GENE_CNV's own
- *                       copy is then an intermediate.
+ *                       copy is then an intermediate. For a panel that
+ *                       also names copy_state_columns the table is
+ *                       completed once more and published by that step
+ *                       (COPY_STATE_GENE_CNV); this copy is then an
+ *                       intermediate too.
  *
  * The step is handed the tables of every sample of the run and finds the
  * sample's own among them. It reads no alignment. Nothing is gated and no

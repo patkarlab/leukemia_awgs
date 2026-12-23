@@ -354,7 +354,7 @@ check("the completed table is published once, by this step; the gene-level step'
       re.search(r"\|\| \(fn\.endsWith\('\.gene_cnv\.tsv'\)\s+&& params\.panels\[meta\.panel\]\?\.gene_cnv_rules\)\) \? null : fn",
                 publish) and
       re.search(r"withName: GENE_CNV_RUN \{\s+publishDir = \[ path: \{ \"\$\{params\.outdir\}/t2t/gene_cnv\" \}, "
-                r"mode: 'copy', overwrite: true,\s+pattern: '\*\.gene_cnv\.tsv' \]", publish))
+                r"mode: 'copy', overwrite: true,\s+pattern: '\*\.gene_cnv\.tsv'", publish))
 with open(RULES) as fh:
     table_rows = {ln.split("\t")[0]: ln.rstrip("\n").split("\t") for ln in fh if not ln.startswith("#") and "\t" in ln}
 check("the two limits are provisional rows that name the rule of the bins step as their basis",
