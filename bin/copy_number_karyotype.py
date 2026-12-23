@@ -12,22 +12,44 @@ How the line is built (general rules; the numbers are rows of the rules table):
   baseline      the copy state of most scored bins of the hypothesis. The line
                 describes changes against it and names it when it is not two
                 ("<4n>").
-  count         for each autosome the copies at its centromere (the median of
-                the bins on both sides), plus the copies of X, plus one Y in a
-                male. Y is not fitted.
-  whole         a chromosome with at least whole_chromosome_min_share of its
-                bins in one state other than the baseline: "+N" or "-N", once
-                per copy.
-  arm           the same for an arm of a chromosome that is not whole:
-                "del(Nq)" or "gain(Nq)".
-  part of arm   a segment of at least min_segment_bins inside an arm:
-                "del(Nq:a-b Mb)" or "gain(Nq:a-b Mb)". Inside a chromosome
-                that is changed as a whole, a part in another state is
-                written after it, against the copies of that chromosome.
-  one parent    the baseline number of copies, all from one parent, where the
-                allele evidence was assessed: "cnLOH(Nq)".
+  expected      the copies a chromosome is expected to hold: the baseline; for
+                the single X of a male, and for Y, one for every two copies of
+                the baseline, at least one. Y is not fitted.
+  count         the copies counted for every chromosome, plus Y in a male.
+                A chromosome with at least whole_chromosome_min_share of its
+                bins in one state is counted at that state. Any other
+                chromosome is counted at the level beside its centromere (the
+                median of centromere_flank_bins bins on each side); where the
+                two sides differ, at the level between them that is nearest
+                to the copies expected, so that an arm lost or gained up to
+                the centromere does not change the count. The sex string
+                shows the X that was counted ("no X" where none is).
+  whole         a chromosome counted at other than the copies expected: "+N"
+                or "-N", once per copy. The count is the expected count plus
+                and minus these, and nothing else changes it.
+  arm           an arm with at least whole_chromosome_min_share of its bins in
+                one state other than the copies counted for its chromosome,
+                and no segment of at least min_segment_bins left at those
+                copies: "del(Nq)" or "gain(Nq)". Where such a segment is
+                left, the change does not reach over the arm and is written
+                as a part.
+  part of arm   a segment of at least min_segment_bins inside an arm, in
+                another state than its arm where the arm is written, and than
+                the copies counted for its chromosome where it is not:
+                "del(Nq:a-b Mb)" or "gain(Nq:a-b Mb)".
+  one parent    the expected number of copies, all from one parent, where the
+                allele evidence was assessed: "cnLOH(N)", "cnLOH(Nq)" or
+                "cnLOH(Nq:a-b Mb)".
   short         segments shorter than min_segment_bins are counted, not listed;
                 they are in the segment table.
+
+A gain or a loss is always written against the copies of what holds it: a
+chromosome against the copies expected, an arm against the copies counted for
+its chromosome, a part against its arm or its chromosome. "-N,gain(Nq:a-b Mb)"
+is a chromosome counted as lost with a part of it at one copy more, and that
+part can hold the copies most of the genome holds. The copies themselves are
+in the segment and arm tables; state_of() reads a row of the segment table by
+its own copies against the copies expected.
 
 Names of chromosome-count classes and of lesions come from two asset tables.
 Neither this script nor the fit names a gene, a lesion or a class.
@@ -42,7 +64,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import chrom_key, die, number, read_table  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 CLASS_COLUMNS = ["class", "min_chromosomes", "max_chromosomes", "status", "basis", "source"]
 LESION_COLUMNS = ["lesion", "chrom", "arm", "kind", "part_of_arm_counts", "group", "status", "basis", "source"]
@@ -94,46 +116,22 @@ def lesion_names(chrom: str, scope: str, arm: str, kind: str, lesions: list) -> 
     return out
 
 
-def named_change(seg: dict, abnormalities: list):
-    """The change of a karyotype record that covers more than half of a row of the segment table,
-    or None. Of several, the one that covers most."""
-    s, e = int(seg["start"]), int(seg["end"])
-    best, cover = None, 0
-    for a in abnormalities:
-        if a["chrom"] != seg["chrom"]:
-            continue
-        overlap = min(e, int(a["end"])) - max(s, int(a["start"]))
-        if overlap > cover:
-            best, cover = a, overlap
-    return best if best is not None and 2 * cover > e - s else None
+def expected_copies(baseline: int, single_x: bool) -> int:
+    """The copies a chromosome is expected to hold under a hypothesis: its baseline; for the single
+    X of a male, and for Y, one for every two copies of the baseline, at least one."""
+    return max(1, baseline // 2) if single_x else baseline
 
 
-def read_against(seg: dict, abnormalities: list, baseline: int, x_count: int, single_x: bool) -> int:
-    """The copies against which the karyotype reads a row of the segment table. For a row inside a
-    gain or loss of the record: the copies of that change before it (its copies less, or plus, the
-    copies changed). For any other row: the baseline, or on the single X of a male the X of the sex
-    string."""
-    best = named_change(seg, abnormalities)
-    if best is not None and best["kind"] in ("gain", "loss"):
-        changed = int(best["copies_changed"])
-        return int(best["total_copies"]) - changed if best["kind"] == "gain" else int(best["total_copies"]) + changed
-    return x_count if single_x else baseline
-
-
-def kind_of(seg: dict, abnormalities: list, baseline: int, x_count: int, single_x: bool) -> str:
-    """What the karyotype of a hypothesis calls a row of its segment table: loss, gain, one parent or
-    unchanged. `abnormalities` is the list of its karyotype record, `baseline` its baseline copies,
-    `x_count` the X of its sex string; `single_x` says that the row lies on the single X of a male."""
-    best = named_change(seg, abnormalities)
-    if best is not None:
-        return best["kind"]
-    if seg["takes_part_in_choice"] == "yes":
-        return "unchanged"
-    # a short segment, which the karyotype line does not list: by its own copies
+def state_of(seg: dict, baseline: int, single_x: bool) -> str:
+    """The state of a row of the segment table by its own copies, against the copies expected of its
+    chromosome: loss, gain, one parent (the copies expected, all from one parent) or unchanged.
+    `single_x` says that the row lies on the single X of a male. This is not how the karyotype line
+    names the row: the line writes a change against the copies of the chromosome or arm that holds
+    it."""
     total = number(seg["total_copies"])
     if total is None:
         return "unchanged"
-    ref = x_count if single_x else baseline
+    ref = expected_copies(baseline, single_x)
     if total > ref:
         return "gain"
     if total < ref:
@@ -203,78 +201,93 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
                     add(f"cnLOH({name}{arm}:{span})", ch, "part of arm", arm, "one parent", rt, 0, ra, rb)
                 run_start = j
 
-    labels = []
+    def long_run_at(ia, level):
+        """Whether an arm holds at least min_segment_bins neighbouring bins at `level`."""
+        run = 0
+        for j in range(len(ia)):
+            if total[ia[j]] != level:
+                run = 0
+                continue
+            run = run + 1 if run and ia[j] == ia[j - 1] + 1 else 1
+            if run >= min_bins:
+                return True
+        return False
+
+    labels, x_counted = [], None
     for ch in sorted(set(sample.chrom), key=chrom_key):
         idx = np.where(sample.chrom == ch)[0]
         a0, b0 = int(idx.min()), int(idx.max())
         single_x = ch == sample.x_name and sample.male
-        ref = max(1, base // 2) if single_x else base
+        ref = expected_copies(base, single_x)
         t = total[idx]
         arms = sample.arm[idx]
-        cut = int(np.argmax(arms == "q")) if (arms == "q").any() and (arms == "p").any() else 0
-        near = np.r_[t[max(0, cut - flank): cut], t[cut: cut + flank]]
-        copies = int(np.median(near)) if len(near) else int(np.median(t))
-        count += copies
         name = short_name(ch)
         t_mode = int(np.bincount(t).argmax())
         whole = float(np.mean(t == t_mode)) >= share_min
-        if whole and t_mode != ref:
-            kind = "gain" if t_mode > ref else "loss"
-            n = abs(t_mode - ref)
+        # The copies counted for the chromosome. In one state: that state. Otherwise the level
+        # beside the centromere, and where its two sides differ the level between them nearest
+        # to the copies expected: an arm lost or gained up to the centromere leaves the count as
+        # it is. (The median of both sides together, cut to a whole number, took the lower side.
+        # A lost arm then cost a chromosome, and the other arm was written as gained against the
+        # copies that were left.) The single X of a male follows the same rule as every other
+        # chromosome, against the copies expected of it.
+        cut = int(np.argmax(arms == "q")) if (arms == "q").any() and (arms == "p").any() else 0
+        sides = [float(np.median(s)) for s in (t[max(0, cut - flank): cut], t[cut: cut + flank]) if len(s)]
+        if whole or not sides:
+            copies = t_mode
+        else:
+            copies = min(max(ref, int(np.floor(min(sides)))), int(np.ceil(max(sides))))
+        count += copies
+        if ch == sample.x_name:
+            x_counted = copies
+        one_parent_whole = False
+        if copies != ref:
+            kind = "gain" if copies > ref else "loss"
+            n = abs(copies - ref)
             labels += [("+" if kind == "gain" else "-") + name] * n
-            add(("+" if kind == "gain" else "-") + name, ch, "whole", "whole", kind, t_mode, modal(minor[idx]),
-                a0, b0, n)
-            # what is left of the chromosome in another state: written against its own copies
-            for arm in ("p", "q"):
-                parts(idx[arms == arm], name, ch, arm, t_mode, False)
-            continue
-        if whole and not single_x and t_mode >= 2 and modal(minor[idx]) == 0:
+            add(("+" if kind == "gain" else "-") + name, ch, "whole", "whole", kind, copies,
+                modal(minor[idx] if whole else minor[idx][t == copies]), a0, b0, n)
+        elif whole and not single_x and copies >= 2 and modal(minor[idx]) == 0:
+            one_parent_whole = True
             labels.append(f"cnLOH({name})")
-            add(f"cnLOH({name})", ch, "whole", "whole", "one parent", t_mode, 0, a0, b0)
-            for arm in ("p", "q"):
-                parts(idx[arms == arm], name, ch, arm, t_mode, False)
-            continue
-        ref_ch = copies if not whole else ref
-        if single_x:
-            # The single X of a male that is not at one level over its length: its arms and
-            # parts are written against the count that the sex string shows for it, the most
-            # common level of X. Read against the count expected of a male at this ploidy,
-            # the same copies were named twice (in the sex string and as a gain of an arm),
-            # and a part could be called a loss with no copy lost.
-            ref = ref_ch = t_mode
+            add(f"cnLOH({name})", ch, "whole", "whole", "one parent", copies, 0, a0, b0)
+        # one parent is written at the copies expected only, and not a second time inside a
+        # chromosome that is written as from one parent
+        loh = copies == ref and not single_x and not one_parent_whole
+        # Arms and parts, each against the copies of what holds it: an arm against the copies
+        # counted for the chromosome, a part against its arm where the arm is written, and
+        # against the chromosome where it is not. An arm is written only where the change
+        # reaches over it: with a long run left at the copies of the chromosome it is a part.
         for arm in ("p", "q"):
             ia = idx[arms == arm]
             if len(ia) == 0:
                 continue
             ta = total[ia]
             a_mode = int(np.bincount(ta).argmax())
-            arm_whole = float(np.mean(ta == a_mode)) >= share_min
+            arm_whole = len(ia) >= min_bins and float(np.mean(ta == a_mode)) >= share_min
             aa, ab = int(ia.min()), int(ia.max())
-            if arm_whole and a_mode != ref and len(ia) >= min_bins:
-                kind = "gain" if a_mode > ref else "loss"
+            if arm_whole and a_mode != copies and not long_run_at(ia, copies):
+                kind = "gain" if a_mode > copies else "loss"
                 lab = f"{'gain' if kind == 'gain' else 'del'}({name}{arm})"
                 labels.append(lab)
-                add(lab, ch, "arm", arm, kind, a_mode, modal(minor[ia]), aa, ab, abs(a_mode - ref))
-                continue
-            if arm_whole and not single_x and a_mode >= 2 and modal(minor[ia]) == 0 and len(ia) >= min_bins:
+                add(lab, ch, "arm", arm, kind, a_mode, modal(minor[ia]), aa, ab, abs(a_mode - copies))
+                parts(ia, name, ch, arm, a_mode, False)
+            elif arm_whole and a_mode == copies and loh and a_mode >= 2 and modal(minor[ia]) == 0:
                 labels.append(f"cnLOH({name}{arm})")
                 add(f"cnLOH({name}{arm})", ch, "arm", arm, "one parent", a_mode, 0, aa, ab)
-                continue
-            # parts of the arm: long runs of one state other than the reference of the chromosome
-            parts(ia, name, ch, arm, ref_ch, not single_x)
+                parts(ia, name, ch, arm, a_mode, False)
+            else:
+                parts(ia, name, ch, arm, copies, loh)
     if sample.male:
-        y_copies = max(1, base // 2)
+        y_copies = expected_copies(base, True)
         count += y_copies
-        x_idx = np.where(sample.chrom == sample.x_name)[0]
-        x_copies = int(np.bincount(total[x_idx]).argmax()) if len(x_idx) else 1
-        sex = "X" * x_copies + "Y" * y_copies
+        sex = "X" * (1 if x_counted is None else x_counted) + "Y" * y_copies
         cautions.append(f"Y is not fitted: {y_copies} Y counted in a male, half of the {base} copies that most "
                         "of the genome holds under this hypothesis, at least one")
     else:
-        x_idx = np.where(sample.chrom == sample.x_name)[0]
-        x_copies = int(np.bincount(total[x_idx]).argmax()) if len(x_idx) else 2
-        sex = "X" * max(x_copies, 1)
-        cautions.append("sex female or not determined: X is read against two copies")
+        sex = "X" * (2 if x_counted is None else x_counted) or "no X"
+        cautions.append(f"sex female or not determined: X is read against the {base} copies that most of the "
+                        "genome holds under this hypothesis")
     labels = [lab for lab in labels if not lab.lstrip("+-").startswith("X")] if sample.male else labels
     short = [r for r in seg_rows if r["takes_part_in_choice"] == "no"]
     short_art = sum("candidate reference artefact" in r["flags"] for r in short)

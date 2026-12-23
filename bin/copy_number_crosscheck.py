@@ -12,14 +12,14 @@ table):
   grid        the bins of the sample's bin table. A bin belongs to the
               segment of each method whose span holds it; a bin in no
               segment of a method is 'not read' by that method.
-  the fit     what the karyotype of the selected hypothesis calls the
-              segment: loss, gain, one parent (copies unchanged, all from one
-              parent) or unchanged, against the baseline of that hypothesis.
-              The copies it is read against are written beside it: the
-              baseline; inside a gain or loss of the karyotype record the
-              copies before that change (the single X of a male is read
-              against half the baseline when it is changed as a whole, and
-              against the X of the sex string otherwise).
+  the fit     the state of the segment by its own copies against the copies
+              expected under the selected hypothesis: loss, gain, one parent
+              (the copies expected, all from one parent) or unchanged. The
+              copies expected are written beside it: the baseline of the
+              hypothesis; for the single X of a male one for every two
+              copies of the baseline, at least one. The karyotype line can
+              name the same segment otherwise, because it writes a change
+              against the copies of the chromosome or arm that holds it.
   R ichorCNA  loss, gain or unchanged against its own baseline: the copy
               number that holds most of its autosomal bins.
   regions     neighbouring bins with the same pair of segments are one
@@ -56,7 +56,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import Rules, chrom_key, die, number, read_table, write_table  # noqa: E402
-from copy_number_karyotype import kind_of, read_against  # noqa: E402
+from copy_number_karyotype import expected_copies, state_of  # noqa: E402
 
 __version__ = "0.1.0"
 
@@ -225,13 +225,10 @@ def main(argv=None) -> int:
     if int(karyotype["hypothesis"]) != int(sel["hypothesis"]):
         die(f"{args.karyotype}: holds hypothesis {karyotype['hypothesis']}, the selection is {sel['hypothesis']}")
     baseline = int(karyotype["baseline_copies"])
-    x_count = max(1, str(karyotype.get("sex_chromosomes", "")).count("X"))
     bin_rows = sorted(read_table(args.bins), key=lambda r: (chrom_key(r["chrom"]), int(r["start"])))
     male = {r.get("x_normal_copies", "2") for r in bin_rows} == {"1"}
-    fit_states = [kind_of(s, karyotype.get("abnormalities", []), baseline, x_count, male and s["chrom"] == x_name)
-                  for s in fit_segments]
-    fit_refs = [read_against(s, karyotype.get("abnormalities", []), baseline, x_count,
-                             male and s["chrom"] == x_name) for s in fit_segments]
+    fit_states = [state_of(s, baseline, male and s["chrom"] == x_name) for s in fit_segments]
+    fit_refs = [expected_copies(baseline, male and s["chrom"] == x_name) for s in fit_segments]
 
     assessed = args.ichorcna_seg is not None and args.ichorcna_seg.is_file() and args.ichorcna_seg.stat().st_size > 0
     ich_segments = read_ichorcna(args.ichorcna_seg) if assessed else []

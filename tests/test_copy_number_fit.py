@@ -227,14 +227,21 @@ for k_base, k_level in k_cases:
 k_x_labels = {b: [(a["label"], a["kind"], a["copies_changed"]) for a in o["abnormalities"] if a["chrom"] == k_sample.x_name]
               for b, o in k_out.items()}
 check("all of the gained part lies on the long arm in this test", set(kb["arm"][k_gained]) == {"q"})
-check("a single X with a gained part: one gain is written, of the copies added to the count of the sex string",
-      all(len(v) == 1 and v[0][1] == "gain" and v[0][2] == b[1] for b, v in k_x_labels.items()),
-      str(k_x_labels))
+k_part = {b: [v for v in vs if v[0].startswith("gain(Xq")] for b, vs in k_x_labels.items()}
+k_whole = {b: [v for v in vs if v[0] == "+X"] for b, vs in k_x_labels.items()}
+check("a single X with a gained part: the part is written once, as a gain of the copies added to the count of "
+      "the sex string",
+      all(len(v) == 1 and v[0][1] == "gain" and v[0][2] == b[1] for b, v in k_part.items()), str(k_x_labels))
+check("an X counted above the copies expected of a male is in the list as one whole gain, and only then",
+      {b: len(v) for b, v in k_whole.items()} == {(2, 1): 0, (3, 1): 0, (3, 2): 1, (4, 2): 0}
+      and all(len(k_part[b]) + len(k_whole[b]) == len(v) for b, v in k_x_labels.items()), str(k_x_labels))
+check("the line shows that X in the sex string and does not write it a second time",
+      all("+X" not in o["line"] for o in k_out.values()), str([o["line"] for o in k_out.values()]))
 check("the same part has the same label under two, three and four copies of the genome",
-      len({v[0][0] for v in k_x_labels.values() if v}) == 1, str(k_x_labels))
+      len({v[0][0] for v in k_part.values() if v}) == 1, str(k_x_labels))
 check("no change is written with no copy changed",
       all(a["copies_changed"] > 0 for o in k_out.values() for a in o["abnormalities"]))
-check("the sex string shows the most common count of X",
+check("the sex string shows the X that was counted",
       [k_out[b]["sex_chromosomes"] for b in k_cases] == ["XY", "XY", "XXY", "XXYY"],
       str([o["sex_chromosomes"] for o in k_out.values()]))
 
@@ -291,6 +298,88 @@ check("a part lost in a chromosome that is not changed as a whole is written as 
 check("the line holds the parts behind their chromosome",
       "cnLOH(4),del(4p:" in p_out["line"] and "+9,gain(9q:" in p_out["line"], p_out["line"])
 check("the count of chromosomes is not changed by the parts", p_out["chromosomes"] == 46, str(p_out["chromosomes"]))
+
+# ------------------------------------------------- the count, and what each change is written against
+x_chrom = rules.s("sex_x_chromosome")
+
+
+def described(changes, male=False, base=2):
+    states = np.full(len(kb["chrom"]), base, dtype=np.int64)
+    minors = np.full(len(kb["chrom"]), base // 2, dtype=np.int64)
+    for where, copies, minor in changes:
+        states[where] = copies
+        minors[where] = minor
+    s = SimpleNamespace(chrom=kb["chrom"], start=kb["start"], end=kb["end"], arm=kb["arm"], x_name=x_chrom, male=male)
+    h = {"states_all": states, "minor_all": minors, "baseline_state": base, "flat": False, "id": 1,
+         "altered_long_segments": len(changes)}
+    return karyo.describe(s, h, [], SimpleNamespace(cnv=np.arange(7, dtype=float)), k_classes, k_lesions, rules)
+
+
+def written(o):
+    return [(a["label"].split(":")[0], a["scope"], a["kind"], a["total_copies"], a["copies_changed"])
+            for a in o["abnormalities"]]
+
+
+def count_from_list(o, male, base):
+    # the count expected, plus and minus the whole-chromosome changes of the list
+    n = 22 * base + (2 * karyo.expected_copies(base, True) if male else base)
+    return n + sum((1 if a["kind"] == "gain" else -1) * a["copies_changed"] for a in o["abnormalities"]
+                   if a["scope"] == "whole" and a["kind"] in ("gain", "loss"))
+
+
+q7 = arm_bins("chr7", "q")
+all_x = np.where(kb["chrom"] == x_chrom)[0]
+c_cases = [   # what is changed; male; copies of the genome; then the count, the sex string and the list expected
+    ("a short arm lost up to the centromere", [(arm_bins("chr17", "p"), 1, 0)], False, 2,
+     46, "XX", [("del(17p)", "arm", "loss", 1, 1)]),
+    ("a short arm lost up to two bins before the centromere", [(arm_bins("chr17", "p")[:-2], 1, 0)], False, 2,
+     46, "XX", [("del(17p)", "arm", "loss", 1, 1)]),
+    ("a long arm lost up to the centromere", [(arm_bins("chr17", "q"), 1, 0)], False, 2,
+     46, "XX", [("del(17q)", "arm", "loss", 1, 1)]),
+    ("most of an arm lost and a long part of it left at the copies of the chromosome",
+     [(arm_bins("chr1", "p")[:102], 1, 0)], False, 2, 46, "XX", [("del(1p", "part of arm", "loss", 1, 1)]),
+    ("no X left in a sample that is not male", [(all_x, 0, 0)], False, 2,
+     44, "no X", [("-X", "whole", "loss", 0, 2)]),
+    ("a long arm gained", [(arm_bins("chr17", "q"), 3, 1)], False, 2,
+     46, "XX", [("gain(17q)", "arm", "gain", 3, 1)]),
+    ("one arm lost and the other gained", [(arm_bins("chr17", "p"), 1, 0), (arm_bins("chr17", "q"), 3, 1)], False, 2,
+     46, "XX", [("del(17p)", "arm", "loss", 1, 1), ("gain(17q)", "arm", "gain", 3, 1)]),
+    ("both arms gained, one of them by a copy more", [(arm_bins("chr5", "p"), 4, 2), (arm_bins("chr5", "q"), 3, 1)],
+     False, 2, 47, "XX", [("+5", "whole", "gain", 3, 1), ("gain(5p)", "arm", "gain", 4, 1)]),
+    ("a short arm and the near half of the long arm lost",
+     [(arm_bins("chr7", "p"), 1, 0), (q7[:len(q7) // 2], 1, 0)], False, 2,
+     45, "XX", [("-7", "whole", "loss", 1, 1), ("gain(7q", "part of arm", "gain", 2, 1)]),
+    ("at three copies, one arm at one copy and the other at two",
+     [(arm_bins("chr17", "p"), 1, 0), (arm_bins("chr17", "q"), 2, 1)], False, 3,
+     68, "XXX", [("-17", "whole", "loss", 2, 1), ("del(17p)", "arm", "loss", 1, 1)]),
+    ("an arm gained with a part of it at a copy more",
+     [(arm_bins("chr1", "q"), 3, 1), (arm_bins("chr1", "q")[20:32], 4, 2)], False, 2,
+     46, "XX", [("gain(1q)", "arm", "gain", 3, 1), ("gain(1q", "part of arm", "gain", 4, 1)]),
+    ("an arm from one parent and the other arm gained",
+     [(arm_bins("chr9", "p"), 2, 0), (arm_bins("chr9", "q"), 3, 1)], False, 2,
+     46, "XX", [("cnLOH(9p)", "arm", "one parent", 2, 1), ("gain(9q)", "arm", "gain", 3, 1)]),
+    ("the long arm of X lost in a female", [(arm_bins(x_chrom, "q"), 1, 0)], False, 2,
+     46, "XX", [("del(Xq)", "arm", "loss", 1, 1)]),
+    ("the long arm of the single X of a male gained", [(all_x, 1, 0), (arm_bins(x_chrom, "q"), 2, 0)], True, 2,
+     46, "XY", [("gain(Xq)", "arm", "gain", 2, 1)]),
+]
+c_out = []
+for c_name, c_changes, c_male, c_base, c_count, c_sex, c_want in c_cases:
+    c_o = described(c_changes, c_male, c_base)
+    c_out.append((c_o, c_male, c_base))
+    check(f"{c_name}: the count, the sex string and the changes written",
+          (c_o["chromosomes"], c_o["sex_chromosomes"], written(c_o)) == (c_count, c_sex, c_want),
+          f"{c_o['line']} {written(c_o)}")
+c_named = next(o for (o, _m, _b), c in zip(c_out, c_cases) if c[0].startswith("a short arm and the near half"))
+check("a chromosome counted as lost carries the names that the table gives its loss",
+      c_named["abnormalities"][0]["label"] == "-7" and c_named["abnormalities"][0]["named_lesion"] != "none",
+      str(c_named["abnormalities"][0]))
+c_every = c_out + [(k_out[b], True, b[0]) for b in k_cases] + [(p_out, False, 2)]
+check("in every karyotype of this test the count is the count expected plus and minus the whole-chromosome "
+      "changes of its list",
+      all(o["chromosomes"] == count_from_list(o, male, base) for o, male, base in c_every),
+      str([(o["line"], count_from_list(o, male, base)) for o, male, base in c_every
+           if o["chromosomes"] != count_from_list(o, male, base)]))
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -19,9 +19,13 @@ what the hypothesis predicts drawn over it.
 
 The dots are measured values. They are the same in every picture of one
 sample; only the lines and the labels change with the hypothesis. A line is
-coloured by what the karyotype of the hypothesis calls the segment (loss,
-gain, one parent at unchanged copies, or unchanged), and every change of the
-karyotype line is written above the picture at its place.
+coloured by the state of its segment: the copies of the segment against the
+copies expected under the hypothesis (loss, gain, one parent at the copies
+expected, or unchanged). Every change of the karyotype line is written above
+the picture at its place. The line writes a change against the copies of the
+chromosome or arm that holds it, so a label can stand over a line of another
+colour: a part named as gained inside a chromosome counted as lost can hold
+the copies expected.
 
 The picture decides nothing and computes no result. It draws the tables of
 bin/copy_number_fit.py: <sample>.cn_h<k>.segments.tsv and
@@ -46,7 +50,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import Rules, chrom_key, die, number, read_table, wilson_interval  # noqa: E402
-from copy_number_karyotype import kind_of  # noqa: E402
+from copy_number_karyotype import state_of  # noqa: E402
 
 __version__ = "0.1.0"
 
@@ -168,13 +172,12 @@ def plan_hypothesis(lay: dict, seg_rows: list, karyotype: dict, male: bool, x_na
     off = lay["offset"]
     abnormalities = karyotype.get("abnormalities", [])
     baseline = int(karyotype["baseline_copies"])
-    x_count = max(1, str(karyotype.get("sex_chromosomes", "")).count("X"))
     lines = {"depth": [], "on_target": [], "two_read": []}
     for r in seg_rows:
         if r["chrom"] not in off:
             continue
         x0, x1 = off[r["chrom"]] + int(r["start"]) / 1e6, off[r["chrom"]] + int(r["end"]) / 1e6
-        kind = kind_of(r, abnormalities, baseline, x_count, male and r["chrom"] == x_name)
+        kind = state_of(r, baseline, male and r["chrom"] == x_name)
         level = number(r["log2_predicted"])
         if level is not None:
             lines["depth"].append((x0, x1, level, kind))

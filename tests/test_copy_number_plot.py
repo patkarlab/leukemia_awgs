@@ -134,23 +134,31 @@ with tempfile.TemporaryDirectory() as tmp:
             check("the default: its labels are -7 and +8", sorted(t for _, t, _ in plan["labels"]) == ["+8", "-7"],
                   str(plan["labels"]))
 
-    # ---- 4. segments the karyotype does not list
+    # ---- 4. the colour of a line: the copies of its segment against the copies expected
     def seg(chrom, total, minor_copies, listed="no"):
         return {"chrom": chrom, "start": "1000000", "end": "3000000", "total_copies": str(total),
                 "minor_copies": str(minor_copies), "takes_part_in_choice": listed}
 
-    check("a short segment with more copies than most of the genome is a gain",
-          plot.kind_of(seg("chr1", 3, 1), [], 2, 1, False) == "gain")
-    check("with fewer, a loss", plot.kind_of(seg("chr1", 1, 0), [], 2, 1, False) == "loss")
-    check("with the same copies of one parent, one parent", plot.kind_of(seg("chr1", 2, 0), [], 2, 1, False) == "one parent")
-    check("a long segment that the karyotype does not name is unchanged",
-          plot.kind_of(seg("chr1", 3, 1, "yes"), [], 2, 1, False) == "unchanged")
-    check("the single X of a male is read against the count of the sex string",
-          plot.kind_of(seg("chrX", 2, "not assessed"), [], 3, 2, True) == "unchanged"
-          and plot.kind_of(seg("chrX", 4, "not assessed"), [], 3, 2, True) == "gain")
-    named = [{"chrom": "chr1", "start": 0, "end": 2_500_000, "kind": "loss", "label": "x"}]
-    check("a segment mostly inside a change of the karyotype takes its kind",
-          plot.kind_of(seg("chr1", 2, 1, "yes"), named, 2, 1, False) == "loss")
+    check("a segment with more copies than most of the genome is a gain", plot.state_of(seg("chr1", 3, 1), 2, False) == "gain")
+    check("with fewer, a loss", plot.state_of(seg("chr1", 1, 0), 2, False) == "loss")
+    check("with the same copies of one parent, one parent", plot.state_of(seg("chr1", 2, 0), 2, False) == "one parent")
+    check("a long segment is read by its copies as a short one is",
+          plot.state_of(seg("chr1", 3, 1, "yes"), 2, False) == "gain"
+          and plot.state_of(seg("chr1", 2, 1, "yes"), 2, False) == "unchanged")
+    check("the single X of a male is read against one copy for every two of the genome, at least one",
+          plot.state_of(seg("chrX", 2, "not assessed"), 3, True) == "gain"
+          and plot.state_of(seg("chrX", 2, "not assessed"), 4, True) == "unchanged"
+          and plot.state_of(seg("chrX", 1, "not assessed"), 2, True) == "unchanged")
+    part = dict(seg("chr1", 2, 1, "yes"), end="30000000", log2_predicted="0.0", on_target_predicted="0.5",
+                two_read_predicted="0.1")
+    lost_with_part = {"baseline_copies": 2, "abnormalities": [
+        {"chrom": "chr1", "start": 0, "end": 200_000_000, "kind": "loss", "label": "-1"},
+        {"chrom": "chr1", "start": 1_000_000, "end": 30_000_000, "kind": "gain", "label": "gain(1p:1-30 Mb)"}]}
+    plan1 = plot.plan_hypothesis({"offset": {"chr1": 0.0}}, [part], lost_with_part, False, x_name)
+    check("a part named as gained inside a chromosome counted as lost holds the copies expected: its line is drawn "
+          "as unchanged, and both labels are written",
+          [k for *_x, k in plan1["lines"]["depth"]] == ["unchanged"]
+          and sorted(t for _, t, _ in plan1["labels"]) == ["-1", "gain(1p:1-30 Mb)"], str(plan1))
 
     # ---- 5. the pictures
     out = tmp / "pictures"
