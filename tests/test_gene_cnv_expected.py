@@ -457,8 +457,8 @@ publish = (REPO / "conf" / "modules.config").read_text()
 check("the table of regions that are not read is an output of the step, when there is one",
       'path("${meta.id}.gene_cnv_uninformative.tsv"), emit: uninformative, optional: true' in module_text)
 check("it is published for a panel with a rules table, and for no other",
-      re.search(r"\|\| \(fn\.endsWith\('\.gene_cnv_uninformative\.tsv'\)\s+&& !params\.panels\[meta\.panel\]\?\.gene_cnv_rules\)\) \? null : fn",
-                publish))
+      re.search(r"\|\| \(fn\.endsWith\('\.gene_cnv_uninformative\.tsv'\)\s+&& !params\.panels\[meta\.panel\]\?\.gene_cnv_rules\)"
+                r"[^}]*\? null : fn", publish))
 
 # ---- 12. the rules table
 with open(RULES) as fh:

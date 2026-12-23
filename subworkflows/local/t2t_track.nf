@@ -26,6 +26,7 @@ include { FOCAL_INTRAGENIC_DUP } from '../../modules/local/focal_intragenic_dup.
 include { GENE_CNV             } from '../../modules/local/gene_cnv.nf'
 include { SAMPLE_SEX           } from '../../modules/local/sample_sex.nf'
 include { GENE_CNV_JUNCTIONS   } from '../../modules/local/gene_cnv_junctions.nf'
+include { GENE_CNV_RUN         } from '../../modules/local/gene_cnv_run.nf'
 include { panelPath            } from './utils.nf'
 include { focalTargets         } from './utils.nf'
 
@@ -103,6 +104,8 @@ workflow T2T_TRACK {
     // that table. With a rules table the step also takes the table of
     // SAMPLE_SEX, for the copies expected on X and Y; a panel without one is
     // handed a placeholder in its place.
+    // The table of regions of each sample, as the report takes it.
+    ch_gene_cnv_regions = Channel.empty()
     if (!params.skip_gene_cnv) {
         if (params.gene_cnv_reference != 'run-mates')
             error "gene_cnv_reference = '${params.gene_cnv_reference}': the only reference the pipeline builds today is 'run-mates'"
@@ -132,6 +135,42 @@ workflow T2T_TRACK {
                           ? sex : file("${projectDir}/assets/NO_FILE", checkIfExists: true))
             }
         GENE_CNV(ch_gene_cnv, file(params.gene_cnv_gff ?: "${projectDir}/assets/NO_FILE"))
+
+        // The readings of a run, side by side. For a panel with a rules
+        // table every row of a sample's table of regions gains what each
+        // run-mate's own table reads there (GENE_CNV_RUN). The step is
+        // handed the tables of every sample of the pool the reference is
+        // drawn from, the sample's own among them, and reads no alignment.
+        // The lists are put in the order of their file names, so that a
+        // resumed run finds the same task.
+        ch_run_tables = GENE_CNV.out.genes
+            .filter { meta, _regions -> params.panels[meta.panel]?.gene_cnv_rules }
+            .join(GENE_CNV.out.uninformative, by: 0, remainder: true)
+            .filter { row -> row[1] != null }
+            .map { row -> tuple("${row[0].panel}|${row[0].enrichment.targets}".toString(),
+                                row[0], row[1], row[2] ?: 'none') }
+        ch_run_pool = ch_run_tables
+            .map { pool, _meta, regions, not_read -> tuple(pool, regions, not_read) }
+            .groupTuple(by: 0)
+            .map { pool, regions, not_read ->
+                tuple(pool,
+                      regions.toSorted { a, b -> a.name <=> b.name },
+                      not_read.findAll { f -> f != 'none' }.toSorted { a, b -> a.name <=> b.name })
+            }
+        GENE_CNV_RUN(
+            ch_run_tables
+                .map { pool, meta, _regions, _not_read -> tuple(pool, meta) }
+                .combine(ch_run_pool, by: 0)
+                .map { _pool, meta, regions, not_read ->
+                    tuple(meta, regions, not_read,
+                          file(params.panels[meta.panel].gene_cnv_rules, checkIfExists: true))
+                }
+        )
+        // The table of regions of each sample: the completed one for a
+        // panel with a rules table, GENE_CNV's own for every other panel.
+        ch_gene_cnv_regions = GENE_CNV.out.genes
+            .filter { meta, _regions -> !params.panels[meta.panel]?.gene_cnv_rules }
+            .mix(GENE_CNV_RUN.out.genes)
     }
 
     if (!params.skip_sv_calling) {
@@ -297,7 +336,7 @@ workflow T2T_TRACK {
     qc_coverage   = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.coverage
     qc_summary    = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.summary
     focal_dup     = params.skip_focal_dup   ? Channel.empty() : FOCAL_INTRAGENIC_DUP.out.tsv
-    gene_cnv      = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.genes
+    gene_cnv      = ch_gene_cnv_regions                                            // meta, the table of regions
     gene_cnv_bins = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.bins   // written with a rules table only
     sniffles_vcf  = params.skip_sv_calling ? Channel.empty() : SNIFFLES.out.vcf
     cutesv_vcf    = params.skip_sv_calling ? Channel.empty() : CUTESV.out.vcf
