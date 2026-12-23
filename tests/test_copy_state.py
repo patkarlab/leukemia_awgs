@@ -52,6 +52,13 @@ the step in the pipeline
      fractions, no sentence and no verdict
  13. the gene-level table of regions: the state by the region's interval on
      the other reference, and the mean copies predicted and measured
+another choice of hypothesis
+ 14. a table completed for another hypothesis differs in the columns of the
+     copy state and in the note line of the hypothesis, and nowhere else;
+     back at the first choice the table is byte for byte the first one; the
+     choice of the sample sheet reaches the selection step alone, and the
+     selection reaches the comparison of the copy number section and the
+     three tables
 """
 import json
 import os
@@ -740,6 +747,78 @@ check("the level the measured copies are formed from is the level of the region 
 check("the three steps of the tables each run under a name of their own, from one module",
       sub.count("include { COPY_STATE as COPY_STATE_") == 3 and
       sub.count("from '../../modules/local/copy_state.nf'") == 3)
+
+# ---------------------------------------------------------------------------
+# 14. another choice of hypothesis
+# ---------------------------------------------------------------------------
+# The second hypothesis holds no loss on chrA; everything else is as in the
+# first. The reader named it.
+OTHER_SEGMENTS = ([("chrA", 1, 100, 2, "1", "no", "not applicable", "not applicable")] +
+                  [s for s in SEGMENTS if s[0] != "chrA"])
+OTHER = write_state(tmp / "state_other", hypothesis="4", selected_by="the reader (sample sheet)",
+                    segments=OTHER_SEGMENTS, changes=[c for c in CHANGES if c[0] != "chrA"])
+AFTER = ("--insert-after", "copy_number_note")
+first, other, again = tmp / "choice.first.tsv", tmp / "choice.other.tsv", tmp / "choice.again.tsv"
+runs = [run(table, first, "note,state,allele_fractions", more=AFTER),
+        run(table, other, "note,state,allele_fractions", state=OTHER, more=AFTER),
+        run(table, again, "note,state,allele_fractions", more=AFTER)]
+check("the table is completed for the hypothesis of the rule and for the one the reader names",
+      all(r.returncode == 0 for r in runs), " | ".join(r.stderr[-200:] for r in runs))
+notes_1, header_1, rows_1 = read(first)
+notes_2, header_2, rows_2 = read(other)
+written = set(names("note", "state", "allele_fractions"))
+check("another hypothesis: the same columns in the same order, the same rows",
+      header_1 == header_2 and [r["name"] for r in rows_1] == [r["name"] for r in rows_2])
+check("no cell outside the columns of the copy state differs",
+      all(a[c] == b[c] for a, b in zip(rows_1, rows_2) for c in header_1 if c not in written))
+differing = [n for n, (a, b) in enumerate(zip(notes_1, notes_2)) if a != b]
+check("of the note lines only the line of the hypothesis differs: it names the one read and who selected it",
+      len(notes_1) == len(notes_2) and len(differing) == 1 and
+      "hypothesis 2 of 5" in notes_1[differing[0]] and "the rule (default of the fit)" in notes_1[differing[0]] and
+      "hypothesis 4 of 5" in notes_2[differing[0]] and "the reader (sample sheet)" in notes_2[differing[0]],
+      str([notes_2[n] for n in differing]))
+check("every row names the hypothesis that was read and who selected it",
+      all(r[NAME["hypothesis"]] == "2 of 5" and r[NAME["selected_by"]] == "the rule (default of the fit)"
+          for r in rows_1) and
+      all(r[NAME["hypothesis"]] == "4 of 5" and r[NAME["selected_by"]] == "the reader (sample sheet)"
+          for r in rows_2))
+by_1, by_2 = {r["name"]: r for r in rows_1}, {r["name"]: r for r in rows_2}
+check("a position inside a change that the first hypothesis alone holds: the change under the first, none under "
+      "the other",
+      by_1["loss"][NAME["change"]] == "del(Aq:50-80 Mb)" and by_1["loss"][NAME["total_copies"]] == "1" and
+      by_2["loss"][NAME["change"]] == WORD["no_change"] and by_2["loss"][NAME["total_copies"]] == "2")
+same_under_both = written - {NAME["hypothesis"], NAME["selected_by"], NAME["note"]}
+check("a position that both hold alike reads alike, but for the hypothesis and who selected it",
+      all(by_1["gain_inside"][c] == by_2["gain_inside"][c] for c in same_under_both) and
+      by_1["gain_inside"][NAME["note"]] != by_2["gain_inside"][NAME["note"]])
+check("back at the first choice the table is byte for byte the first one",
+      first.read_bytes() == again.read_bytes() and first.read_bytes() != other.read_bytes())
+
+# which steps the choice reaches
+prepare = (REPO / "subworkflows" / "local" / "prepare_input.nf").read_text()
+fit_sub = (REPO / "subworkflows" / "local" / "copy_number.nf").read_text()
+select = (REPO / "modules" / "local" / "copy_number_select.nf").read_text()
+described = re.search(r"def meta = \[(.*?)\n            \]", prepare, re.S)
+check("the choice of the sample sheet stands beside the description of the sample and not in it, so that no step "
+      "is run again for it but the one that is handed it",
+      described is not None and "choice" not in described.group(1) and "hypothesis" not in described.group(1) and
+      "copy_number_choice = rows.map { meta, _input, _report, _sex, _stated, choice -> tuple(meta, choice) }"
+      in prepare and "meta.copy_number_hypothesis" not in prepare)
+check("the choice is handed to the selection step and to no other",
+      fit_sub.count("reader_choice") == 2 and fit_sub.count("choice_of") == 2 and ".combine(choice_of)" in fit_sub
+      and "val(choice)" in select and "--hypothesis '${choice}'" in select and
+      top.count("PREPARE_INPUT.out.copy_number_choice") == 1)
+check("in the copy number section the selection is read by the comparison beside the other caller and by no "
+      "step of the fit",
+      fit_sub.count("COPY_NUMBER_SELECT.out.") == 6 and
+      re.search(r"COPY_NUMBER_CROSSCHECK\(\s+COPY_NUMBER_SELECT\.out\.selected\s+"
+                r"\.join\(COPY_NUMBER_SELECT\.out\.tables,\s+by: 0\)\s+"
+                r"\.join\(COPY_NUMBER_SELECT\.out\.karyotype, by: 0\)", fit_sub) is not None and
+      all(f"= COPY_NUMBER_SELECT.out.{name}" in fit_sub for name in ("selected ", "tables ", "karyotype ")))
+check("outside it the selection is handed to the step of the three tables and to nothing else",
+      top.count("COPY_NUMBER.out.selected") == 3 and
+      all(f"copy_state_ran ? COPY_NUMBER.out.{name} " in top
+          for name in ("selected", "selected_tables", "selected_karyotype")))
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
