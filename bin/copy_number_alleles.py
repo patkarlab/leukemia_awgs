@@ -688,7 +688,8 @@ def cmd_count(args, rules: Rules) -> int:
 
 def cmd_windows(args, rules: Rules) -> int:
     """Windows with too few heterozygous-looking sites in every sample of the run."""
-    tables = [read_table(p) for p in args.window_tables]
+    paths = sorted(args.window_tables, key=lambda p: p.name)     # values per sample are written in this order
+    tables = [read_table(p) for p in paths]
     limit = rules.f("artefact_window_max_seen_to_expected")
     min_samples = rules.i("artefact_window_min_samples")
     if len(tables) < min_samples:
@@ -718,7 +719,8 @@ def cmd_windows(args, rules: Rules) -> int:
     write_table(args.out, EXCLUDED_WINDOW_COLUMNS, rows,
                 notes=[f"copy_number_alleles.py {__version__}; {len(tables)} samples; a window is listed when the "
                        f"sites seen in the heterozygous band are at most {limit} of the number expected, in every "
-                       "sample of the run"])
+                       "sample of the run",
+                       "values per sample are in the order of these tables: " + "; ".join(p.name for p in paths)])
     print(f"excluded windows: {len(rows)} of {len(keys)} listed")
     return 0
 

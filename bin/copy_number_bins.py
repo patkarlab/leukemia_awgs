@@ -364,7 +364,8 @@ def cmd_count_or_normalise(args, rules: Rules) -> int:
 
 def cmd_candidates(args, rules: Rules) -> int:
     """Bins that read low against their own arm in every sample of the run."""
-    tables = [read_table(p) for p in args.bin_tables]
+    paths = sorted(args.bin_tables, key=lambda p: p.name)     # values per sample are written in this order
+    tables = [read_table(p) for p in paths]
     low_limit, spread_limit = rules.f("artefact_bin_max_log2_below_arm"), rules.f("artefact_bin_max_spread")
     min_samples = rules.i("artefact_bin_min_samples")
     excl = read_bed(args.exclude_bed) if args.exclude_bed else []
@@ -406,7 +407,8 @@ def cmd_candidates(args, rules: Rules) -> int:
     write_table(args.out, CANDIDATE_COLUMNS, rows,
                 notes=[f"copy_number_bins.py {__version__}; {len(tables)} samples; low means at or below "
                        f"{low_limit} log2 against the arm's median in every sample; equally low means a spread "
-                       f"of at most {spread_limit}. Listed for review; these bins stay in the fit."])
+                       f"of at most {spread_limit}. Listed for review; these bins stay in the fit.",
+                       "values per sample are in the order of these tables: " + "; ".join(p.name for p in paths)])
     print(f"candidate bins: {len(rows)} listed, {sum(r['equally_low'] == 'yes' for r in rows)} equally low")
     return 0
 

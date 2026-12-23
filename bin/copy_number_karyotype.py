@@ -216,7 +216,7 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
         tail.append(f"{len(short)} segment(s) under {min_bins} Mb not listed"
                     + (f", {short_art} of them candidate reference artefacts" if short_art else ""))
     if base != 2:
-        tail.append(f"changes are written against {base} copies")
+        tail.append(f"changes are written against {base} cop{'y' if base == 1 else 'ies'}")
     if h["flat"]:
         tail.append("no altered segment; purity not estimable from copy number")
     if tail:
