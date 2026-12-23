@@ -58,6 +58,45 @@ on_target_start_het_scale	1.0	provisional	Starting value of the search	this port
 on_target_calibration_rounds	4	provisional	Chosen for this port; the search stops earlier when no arm's share moves	this port	.
 two_groups_min_share	0.05	provisional	Chosen for this port: below this the heterozygous sites cannot be told from homozygous sites with read errors. On a constructed one-parent genome at purity 0.97 a share of 0.029 was read as 0.010 and the missing reads were taken up by the error share; on one at purity 0.93 a share of 0.065 was read as 0.060. No calibration on cases	this port	An arm forms the two groups of heterozygous sites only at or above this minor share. Minor shares below it are not read as a number: every share below it counts as equally likely, the tables write 'below' this value, and the state rests on the deficit of heterozygous sites
 two_groups_min_sites	30	provisional	Chosen for this port	this port	and with at least this many sites read as heterozygous
+fit_start_ploidies	1.25,1.60,2.00,2.50,3.00,4.00	provisional	No basis recorded; described as one start per ploidy class	ichorcna_ploidy.py:755	Starting ploidies of the fit; one result is always shown for each
+fit_start_normal_fractions	0.10,0.26,0.52	provisional	No basis recorded	ichorcna_ploidy.py:756	Starting normal fractions, crossed with the starting ploidies
+fit_max_rounds	8	provisional	No basis recorded	ichorcna_ploidy.py:757	.
+fit_convergence	0.25	provisional	No basis recorded	ichorcna_ploidy.py:818	A round that moves the log-likelihood by less than this ends the fit
+fit_student_t_df	6	provisional	No basis recorded	ichorcna_ploidy.py:570	Degrees of freedom of the noise model
+fit_sigma_floor	0.045	provisional	No basis recorded	ichorcna_ploidy.py:572	Smallest noise width used when a bin is scored
+fit_self_stay	0.9992	provisional	No basis recorded	ichorcna_ploidy.py:636	Chance that the next bin is in the same copy state
+fit_zero_copy_value	0.05	provisional	No basis recorded	ichorcna_ploidy.py:56	Copy value used for the zero-copy state, so that its log is finite
+fit_normal_fraction_clip	0.01,0.96	provisional	No basis recorded	ichorcna_ploidy.py:579	.
+fit_ploidy_clip	1.0,5.0	provisional	No basis recorded	ichorcna_ploidy.py:580	.
+fit_ploidy_window	0.38,0.42	provisional	No basis recorded	ichorcna_ploidy.py:785	How far below and above its start the ploidy of a fit may move
+fit_ploidy_bounds	1.05,4.60	provisional	No basis recorded	ichorcna_ploidy.py:785	.
+fit_normal_fraction_bounds	0.03,0.92	provisional	No basis recorded	ichorcna_ploidy.py:809	.
+fit_ploidy_pull	35.0	provisional	No basis recorded	ichorcna_ploidy.py:804	Weight that holds the ploidy parameter near the mean copy number of the round
+fit_sigma_factor	0.85	provisional	No basis recorded	ichorcna_ploidy.py:816	.
+fit_sigma_min	0.055	provisional	No basis recorded	ichorcna_ploidy.py:816	.
+fit_sigma_min_share_of_start	0.65	provisional	No basis recorded	ichorcna_ploidy.py:816	.
+fit_sigma_max	0.42	provisional	No basis recorded	ichorcna_ploidy.py:816	.
+fit_sigma_start_factor	1.05	provisional	No basis recorded	ichorcna_ploidy.py:780	The starting noise width is this times the median absolute difference of neighbouring bins
+fit_sigma_start_bounds	0.06,0.35	provisional	No basis recorded	ichorcna_ploidy.py:780	.
+fit_sigma_start_default	0.12	provisional	No basis recorded	ichorcna_ploidy.py:779	.
+fit_state_prior_upto_1.45	0.01,0.46,0.44,0.05,0.02,0.01,0.01	provisional	No basis recorded	ichorcna_ploidy.py:739	Chance of 0 to 6 copies at the start of a chromosome, for starting ploidies below 1.45
+fit_state_prior_upto_1.80	0.01,0.36,0.52,0.07,0.02,0.01,0.01	provisional	No basis recorded	ichorcna_ploidy.py:741	.
+fit_state_prior_upto_2.20	0.01,0.07,0.76,0.09,0.04,0.02,0.01	provisional	No basis recorded	ichorcna_ploidy.py:743	.
+fit_state_prior_upto_2.75	0.01,0.04,0.48,0.36,0.08,0.02,0.01	provisional	No basis recorded	ichorcna_ploidy.py:745	.
+fit_state_prior_upto_3.40	0.01,0.04,0.34,0.24,0.32,0.03,0.02	provisional	No basis recorded	ichorcna_ploidy.py:747	.
+fit_state_prior_above	0.01,0.02,0.28,0.14,0.46,0.06,0.03	provisional	No basis recorded	ichorcna_ploidy.py:749	.
+fit_x_prior_male	0.01,0.25,0.75,0.005	provisional	No basis recorded	ichorcna_ploidy.py:617	Male X: floor of the zero-copy chance; share of the one-copy chance moved to zero copies; share moved to one copy; chance of the highest state
+engine_penalty_one_state	120.0	provisional	No basis recorded	ichorcna_ploidy.py:846	Engine's addition when the whole genome is one state other than two copies. Printed as the engine's penalty; not part of the joint penalty
+engine_penalty_doubled_flat	28.0	provisional	No basis recorded	ichorcna_ploidy.py:849	Ploidy above 3.25, under 6% of bins at 1 or 3 copies, 68% or more at 4
+engine_penalty_three_copy_flat	22.0	provisional	No basis recorded	ichorcna_ploidy.py:852	Ploidy above 2.75, 82% or more of bins at 3 copies, under 14% at 2
+engine_penalty_high_two_states	14.0	provisional	No basis recorded	ichorcna_ploidy.py:854	Ploidy above 2.85, under 3% of bins at 1 or 3 copies, at most two states
+engine_penalty_zero_copy_bins	24.0	provisional	No basis recorded	ichorcna_ploidy.py:857	18 or more bins at zero copies
+engine_penalty_low_with_gains	48.0	provisional	No basis recorded	ichorcna_ploidy.py:860	Ploidy below 1.65 with 1.2% or more of bins at 3 copies or above
+engine_penalty_diluted_monosomy	36.0	provisional	No basis recorded	ichorcna_ploidy.py:863	Over 52% of bins at one copy or below, the two largest chromosomes monosomic, tumour fraction under 0.68
+engine_penalty_largest_chromosomes	chr1,chr2	definition	The two largest chromosomes, used by the row above	ichorcna_ploidy.py:774	.
+same_solution_max_ploidy_gap	0.16	provisional	No basis recorded	ichorcna_ploidy.py:893	Two fits are the same solution when their ploidies differ by less than this
+same_solution_max_fraction_gap	0.12	provisional	No basis recorded	ichorcna_ploidy.py:893	and their tumour fractions by less than this
+max_ranked_solutions	6	provisional	No basis recorded	ichorcna_ploidy.py:897	Distinct solutions kept by penalty; the best fit of every starting ploidy is added to them
 design_effect_min_interval_sites	10	provisional	No basis recorded	this port	A panel interval enters the measurement of the design effect with at least this many sites read as heterozygous
 design_effect_min_intervals_per_arm	3	provisional	No basis recorded	this port	and its arm with at least this many such intervals
 design_effect_min_intervals	30	provisional	No basis recorded	this port	Below this many intervals the design effect is not measured and the on-target evidence takes no part in the choice
