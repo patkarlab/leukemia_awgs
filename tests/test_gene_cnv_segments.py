@@ -15,6 +15,9 @@ on the constructed alignments of tests/gene_cnv_sim.py.
   3. the default view: a segment of an annotated region that covers no exon
      is outside it, stays in the table and says why; the rule is a row of the
      rules table
+  4. a segment is called from its departure from the level of its own
+     region: below that level it is a loss, whatever the reference adds to
+     the region as a whole
 """
 
 import os
@@ -102,10 +105,14 @@ with tempfile.TemporaryDirectory() as tmp_name:
               and f["outside_default_view_because"] == "none", str(f))
     run(paths, kept, extra=["--keep-unsupported-segments"])
     _, rows_kept = table(kept / "S.gene_cnv_segments.tsv")
-    same = ["region", "chrom", "start", "end", "n_bins", "span_bp", "median_log2", "copy_number", "call"]
+    same = ["region", "chrom", "start", "end", "n_bins", "span_bp", "median_log2"]
     check("every window that the scan accepts is a row",
           [[r[c] for c in same] for r in rows] == [[r[c] for c in same] for r in rows_kept]
           and len(rows) == 9, f"{len(rows)} rows, {len(rows_kept)} without the filter")
+    check("every row: the departure is the level less the level of the region, and the call follows it",
+          all(abs(float(r["departure_log2"]) - (float(r["median_log2"]) - float(r["region_level_log2"]))) < 0.0015
+              and r["call"] == ("LOSS" if float(r["departure_log2"]) < 0 else "GAIN")
+              and abs(float(r["copy_number"]) - 2 * 2 ** float(r["departure_log2"])) < 0.006 for r in rows))
     unannotated = [r for r in rows if r["region"] not in ("SIMA", "SIMD")]
     check("a region without annotation says so, has no distance, and is in the default view",
           unannotated and all(r["exon_support"] == "no exon annotation" and r["exons"] == "none"
@@ -161,6 +168,20 @@ with tempfile.TemporaryDirectory() as tmp_name:
                                     scanner_of([(2000, 3000, -0.9, 2)]), copies)
     check("the rule is a row of the rules table: with 'no' the same segment is in the default view",
           rows[0]["default_view"] == "yes", str(rows[0]))
+
+# ---- 4. the call comes from the departure from the level of the region
+# A region that reads 0.5 as a whole (a run-mate has lost the chromosome) with a window at 0.2:
+# 0.3 below its region. Without a rules table that window was written "GAIN, 2.30 copies".
+lifted = describe.Region("S", "SIMQ", "chr1", positions, [0.0] * 20, [0.5] * 20, exons)
+rows = describe.region_segments(rules, lifted, scan, scanner_of([(4000, 6000, 0.2, 3)]), copies)
+check("a window below the level of its region is a loss",
+      rows[0]["call"] == "LOSS" and rows[0]["departure_log2"] == "-0.300"
+      and rows[0]["region_level_log2"] == "0.500" and rows[0]["median_log2"] == "0.200"
+      and rows[0]["copy_number"] == "1.62", str(rows[0]))
+rows = describe.region_segments(rules, lifted, scan, scanner_of([(4000, 6000, 0.9, 3)]), copies)
+check("a window above it is a gain, with the copies of its departure",
+      rows[0]["call"] == "GAIN" and rows[0]["departure_log2"] == "0.400" and rows[0]["copy_number"] == "2.64",
+      str(rows[0]))
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

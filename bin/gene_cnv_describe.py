@@ -22,7 +22,14 @@ With the table:
     scan accepts is a row. The row says what the exons say of it (whether it
     covers one, and how far each of its edges lies from the nearest exon
     boundary) and whether it is in the default view. Nothing is gated: a row
-    outside the default view stays in the table with the reason.
+    outside the default view stays in the table with the reason;
+  - a segment is called from its departure from the level of its own region
+    (departure_log2). The level of a region is the median of its
+    reference-adjusted bins (region_level_log2); it holds whatever the
+    reference adds to the whole region, for instance a chromosome that a
+    run-mate has lost. The step without a rules table calls a segment from
+    the sum of the two (median_log2, still written), so that a segment below
+    the level of its region could read as a gain.
 
 Nothing here names a gene, a sample or a coordinate; every wording and every
 limit comes from the rules table (assets/gene_cnv_rules.tsv).
@@ -34,9 +41,11 @@ import hashlib
 import io
 from pathlib import Path
 
+import numpy as np
+
 import copy_number_tables as cnt
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 CHROM_COLUMNS = ["sample", "chrom", "n_regions", "median_log2", "copy_number", "call",
@@ -48,7 +57,8 @@ SEGMENT_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_
                    "median_log2", "copy_number", "call", "exons", "exon_support", "note"]
 # The table of segments when the step is given a rules table.
 DESCRIBED_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_bp",
-                     "median_log2", "copy_number", "call", "exons", "exon_support",
+                     "departure_log2", "region_level_log2", "median_log2", "copy_number",
+                     "call", "exons", "exon_support",
                      "edge_start_to_exon_bp", "edge_end_to_exon_bp", "default_view",
                      "outside_default_view_because", "note"]
 NOT_APPLICABLE = "not applicable"
@@ -185,12 +195,15 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, scanner, copie
     turns a log2 ratio into copies at the purity given."""
     rows = []
     n_region = len(region.adjusted)
+    # The level of the region: what the scan measures every window against.
+    region_level = float(np.nanmedian(region.adjusted)) if n_region else 0.0
     exon_needed = rules.s("default_view_exon_needed") == "yes"
     for first, last, level, n_bins in scanner(region.adjusted, region.positions, scan.min_z,
                                               scan.min_effect, scan.min_bins, scan.binsize):
         if n_bins == n_region:
             continue        # the whole region: that is its row in the table of regions
         start, end = int(first), int(last) + scan.binsize
+        departure = level - region_level
         wording, d_start, d_end, numbers, exon_or_unannotated = exon_reading(
             rules, region.exons, start, end, scan.exon_edge_tol)
         outside = []
@@ -199,9 +212,10 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, scanner, copie
         rows.append({
             "sample": region.sample, "region": region.name, "chrom": region.chrom,
             "start": start, "end": end, "n_bins": n_bins, "span_bp": end - start,
+            "departure_log2": f"{departure:.3f}", "region_level_log2": f"{region_level:.3f}",
             "median_log2": f"{level:.3f}",
-            "copy_number": f"{copies_of(level, scan.purity):.2f}",
-            "call": "LOSS" if level < 0 else "GAIN",
+            "copy_number": f"{copies_of(departure, scan.purity):.2f}",
+            "call": "LOSS" if departure < 0 else "GAIN",
             "exons": numbers, "exon_support": wording,
             "edge_start_to_exon_bp": d_start, "edge_end_to_exon_bp": d_end,
             "default_view": "no" if outside else "yes",
