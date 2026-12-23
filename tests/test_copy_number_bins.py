@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""
+test_copy_number_bins.py
+
+bin/copy_number_bins.py and the rules table of the copy number steps.
+
+  1. the rules table: every row has status and basis; every rule a script reads
+     is a row; every row is read by a script; a row without basis stops the step
+  2. bases of intervals per bin, overlapping intervals counted once
+  3. reads are counted at their leftmost base; duplicate, secondary and
+     supplementary reads are left out; reads of the Y window are counted
+  4. normalisation removes the rise with GC and with the enriched bases; a
+     single X of a male reads zero; bins of the exclusion list are left out
+     before the fit
+  5. sex from the reads on Y; the sample sheet is followed where it gives a sex
+  6. candidate reference-artefact bins: low against their own arm in every
+     sample of the run, equally low or not; one sample is not enough
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import copy_number_sim as sim  # noqa: E402
+import copy_number_bins as cnb  # noqa: E402
+from copy_number_tables import read_table, write_table  # noqa: E402
+
+REPO = sim.REPO
+passed = failed = 0
+
+
+def check(name, condition, detail=""):
+    global passed, failed
+    if condition:
+        passed += 1
+    else:
+        failed += 1
+        print(f"FAIL  {name}  {detail}")
+
+
+rules = sim.rules()
+bins = sim.synthetic_bins()
+
+# ---- 1. the rules table
+rows = [ln.rstrip("\n").split("\t") for ln in open(sim.RULES) if ln.strip() and not ln.startswith("#")]
+keys = [r[0] for r in rows[1:]]
+check("every rule has a status and a basis", all(r[2] in ("provisional", "calibrated", "definition") and r[3].strip()
+                                                  for r in rows[1:]))
+check("a rule without a recorded basis says so in words",
+      all(r[3].strip() != "" for r in rows[1:]) and any(r[3].startswith("No basis recorded") for r in rows[1:]))
+scripts = sorted((REPO / "bin").glob("copy_number_*.py")) + sorted((REPO / "tools").glob("copy_number_*.py"))
+text = "\n".join(p.read_text() for p in scripts)
+read_keys = set(re.findall(r"rules\.(?:f|i|s|floats|has)\(\s*\"([A-Za-z0-9_.]+)\"", text))
+prefixes = set(re.findall(r"rules\.(?:f|i|s|floats)\(f\"([A-Za-z0-9_.]+)\{", text))
+check("every rule that a script reads is a row of the table", read_keys <= set(keys), str(sorted(read_keys - set(keys))))
+unread = [k for k in keys if k not in read_keys and not any(k.startswith(p) for p in prefixes)]
+check("every row of the table is read by a script", not unread, str(unread))
+with tempfile.TemporaryDirectory() as tmp:
+    bad = Path(tmp) / "rules.tsv"
+    lines = open(sim.RULES).read().split("\n")
+    i = next(n for n, ln in enumerate(lines) if ln.startswith("bin_size_bp\t"))
+    cells = lines[i].split("\t")
+    cells[3] = " "
+    lines[i] = "\t".join(cells)
+    bad.write_text("\n".join(lines))
+    p = subprocess.run([sim.PYTHON, "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                        "from copy_number_tables import Rules; Rules(sys.argv[2])", str(REPO / "bin"), str(bad)],
+                       capture_output=True, text=True)
+    check("a rule without basis stops the step", p.returncode != 0 and "has no basis" in p.stderr, p.stderr[-200:])
+
+# ---- 2. bases per bin
+small = {"chrom": np.array(["chr1"] * 3, dtype=object), "start": np.array([0, 1_000_000, 2_000_000]),
+         "end": np.array([1_000_000, 2_000_000, 3_000_000])}
+got = cnb.bases_per_bin(small, [("chr1", 900_000, 1_100_000, "a"), ("chr1", 1_050_000, 1_200_000, "b"),
+                                ("chr2", 0, 500, "c")])
+check("intervals are split at bin edges and overlaps counted once", list(got) == [100_000, 200_000, 0], str(list(got)))
+
+# ---- 3. counting
+with tempfile.TemporaryDirectory() as tmp:
+    import pysam
+
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"},
+              "SQ": [{"SN": ch, "LN": mb * 1_000_000} for ch, (mb, _) in sim.SHAPE_MB.items()]
+              + [{"SN": "chrY", "LN": 57_000_000}]}
+    hdr = pysam.AlignmentHeader.from_dict(header)
+    recs = []
+
+    def add(tid, pos, flag=0, mapq=60):
+        a = pysam.AlignedSegment(hdr)
+        a.query_name = f"r{len(recs)}"
+        a.flag, a.reference_id, a.reference_start, a.mapping_quality = flag, tid, pos, mapq
+        a.query_sequence = "A" * 30
+        a.cigartuples = [(0, 30)]
+        a.query_qualities = pysam.qualitystring_to_array("5" * 30)
+        recs.append((tid, pos, a))
+
+    for k in range(5):
+        add(0, 2_000_100 + k)                # five reads in the third bin of chr1
+    add(0, 2_999_990)                        # starts in the third bin, ends in the fourth
+    add(0, 2_500_000, flag=1024)             # duplicate
+    add(0, 2_500_100, flag=256)              # secondary
+    add(0, 2_500_200, flag=2048)             # supplementary
+    add(0, 2_500_300, mapq=0)                # counted for depth, not for the sex reading
+    for k in range(7):
+        add(23, 15_000_000 + k)              # Y window
+    add(23, 1_000_000)                       # Y outside the window
+    recs.sort(key=lambda r: (r[0], r[1]))
+    bam = Path(tmp) / "t.bam"
+    with pysam.AlignmentFile(str(bam), "wb", header=hdr) as out:
+        for _, _, a in recs:
+            out.write(a)
+    pysam.index(str(bam))
+    c = cnb.count_reads(bam, bins, rules, threads=2)
+    third = int(np.where((bins["chrom"] == "chr1") & (bins["start"] == 2_000_000))[0][0])
+    check("reads counted at their leftmost base; duplicate, secondary, supplementary left out",
+          c["counts"][third] == 7 and c["counts"].sum() == 7, f"{c['counts'][third]} of {c['counts'].sum()}")
+    check("reads of the Y window", c["y_window_reads"] == 7 and c["y_contig_found"], str(c["y_window_reads"]))
+    check("reads for the sex reading are those at or above its mapping quality", c["autosomal_reads_for_sex"] == 6,
+          str(c["autosomal_reads_for_sex"]))
+
+# ---- 4. normalisation
+n = len(bins["chrom"])
+rng = np.random.default_rng(3)
+panel_bp = np.where(rng.random(n) < 0.15, rng.integers(20_000, 900_000, n), 0)
+cn = sim.copies(bins, True, {})
+counts = sim.simulate_counts(bins, cn, True, 0.5, 21, 320.0, panel_bp=panel_bp, gc_slope=2.0)
+excluded = np.zeros(n, dtype=bool)
+excluded[10:14] = True
+norm = cnb.normalise_bins(bins, counts, panel_bp, excluded, 1, rules)
+auto = norm["valid"] & (bins["chrom"] != "chrX")
+ratio = norm["log2_ratio"]
+off = auto & (panel_bp == 0)
+check("normalised", norm["status"] == "ok")
+check("the rise with GC is in the counts", np.corrcoef(bins["gc"][off], np.log2(counts[off]))[0, 1] > 0.5,
+      str(np.corrcoef(bins["gc"][off], np.log2(counts[off]))[0, 1]))
+check("and gone from the ratio", abs(np.corrcoef(bins["gc"][auto], ratio[auto])[0, 1]) < 0.08,
+      str(np.corrcoef(bins["gc"][auto], ratio[auto])[0, 1]))
+with_panel = auto & (panel_bp > 0)
+check("bins with enriched bases read as the others",
+      abs(float(np.median(ratio[with_panel]) - np.median(ratio[auto & (panel_bp == 0)]))) < 0.03,
+      str(float(np.median(ratio[with_panel]) - np.median(ratio[auto & (panel_bp == 0)]))))
+check("a flat genome is flat", float(np.std(ratio[auto])) < 0.12, str(float(np.std(ratio[auto]))))
+x = norm["valid"] & (bins["chrom"] == "chrX")
+check("the single X of a male reads zero", abs(float(np.median(ratio[x]))) < 0.05, str(float(np.median(ratio[x]))))
+norm2 = cnb.normalise_bins(bins, counts, panel_bp, excluded, 2, rules)
+check("read against two copies the same X reads one copy lost",
+      abs(float(np.median(norm2["log2_ratio"][x])) + 1.0) < 0.05, str(float(np.median(norm2["log2_ratio"][x]))))
+check("bins of the exclusion list are left out and say so",
+      not norm["valid"][10:14].any() and set(norm["used"][10:14]) == {"exclusion list"})
+check("centromere bins are left out", not norm["valid"][bins["is_centromere_or_gap"]].any())
+few = cnb.normalise_bins(bins, np.where(np.arange(n) < 40, counts, 0.0), panel_bp, excluded, 1, rules)
+check("too few usable bins is said, not fitted", few["status"] != "ok", few["status"])
+
+# ---- 5. sex
+male = cnb.infer_sex_from_y_reads(900, 200_000, 2800.0, rules)
+female = cnb.infer_sex_from_y_reads(2, 200_000, 2800.0, rules)
+between = cnb.infer_sex_from_y_reads(25, 200_000, 2800.0, rules)
+few_reads = cnb.infer_sex_from_y_reads(900, 100, 2800.0, rules)
+check("many reads on Y: male", male["sex_from_y"] == "male", str(male))
+check("next to none: female", female["sex_from_y"] == "female", str(female))
+check("between the limits: not determined", between["sex_from_y"] == "not determined", str(between))
+check("too few reads: not determined", few_reads["sex_from_y"] == "not determined")
+check("the sheet is followed where it gives a sex",
+      cnb.resolve_sex("F", male) == {"sex": "female", "sex_source": "sample sheet", "x_normal_copies": 2})
+check("otherwise the reads on Y", cnb.resolve_sex("", male)["sex"] == "male"
+      and cnb.resolve_sex("", male)["x_normal_copies"] == 1)
+check("neither: two copies of X are taken and the source says so",
+      cnb.resolve_sex("", between)["x_normal_copies"] == 2 and "neither" in cnb.resolve_sex("", between)["sex_source"])
+
+# ---- 6. candidate bins
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    tables = []
+    lows = {100: (-1.0, -1.0, -1.02), 200: (-0.6, -1.0, -1.5), 300: (-1.0, -1.0, 0.0)}
+    for s in range(3):
+        cts = sim.simulate_counts(bins, sim.copies(bins, False, {}), False, 0.5, 30 + s, 2000.0, gc_slope=0.0)
+        nm = sim.normalise(bins, cts, False)
+        for b, shift in lows.items():
+            nm["log2_ratio"][b] += shift[s]
+        path = tmp / f"s{s}.cn_bins.tsv"
+        cnb.write_bins(path, bins, np.zeros(n, dtype=np.int64), cts, nm, ["simulated"])
+        tables.append(str(path))
+    excl = tmp / "excl.bed"
+    excl.write_text(f"{bins['chrom'][100]}\t{bins['start'][100]}\t{bins['end'][100]}\n")
+    out = tmp / "cand.tsv"
+    cmd = [sim.PYTHON, str(REPO / "bin" / "copy_number_bins.py"), "candidates", "--rules", str(sim.RULES)]
+    p = subprocess.run(cmd + ["--bin-tables", *tables, "--exclude-bed", str(excl), "--out", str(out)],
+                       capture_output=True, text=True)
+    check("the candidate list is written", p.returncode == 0, p.stderr[-300:])
+    cand = {(r["chrom"], int(r["start"])): r for r in read_table(out)}
+    k100, k200, k300 = [(bins["chrom"][b], int(bins["start"][b])) for b in (100, 200, 300)]
+    check("low and equal in every sample: listed, equally low", k100 in cand and cand[k100]["equally_low"] == "yes",
+          str(cand.get(k100)))
+    check("its place in the exclusion list is shown", k100 in cand and cand[k100]["in_exclusion_list"] == "yes")
+    check("low in every sample but not equally: listed, not equally low",
+          k200 in cand and cand[k200]["equally_low"] == "no", str(cand.get(k200)))
+    check("low in two of three samples: not listed", k300 not in cand)
+    check("nothing else is listed", set(cand) == {k100, k200}, str(sorted(cand)))
+    p = subprocess.run(cmd + ["--bin-tables", tables[0], "--out", str(out)], capture_output=True, text=True)
+    check("one sample: the list is not assessed and says so",
+          p.returncode == 0 and read_table(out) == [] and "not assessed" in open(out).read(), p.stderr[-300:])
+
+print(f"{passed} passed, {failed} failed")
+sys.exit(1 if failed else 0)

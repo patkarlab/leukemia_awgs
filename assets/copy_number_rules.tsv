@@ -1,0 +1,39 @@
+# Every number that decides a result of the copy number steps
+# (bin/copy_number_bins.py, copy_number_alleles.py, copy_number_fit.py,
+# copy_number_karyotype.py). Nothing here names a gene or a sample.
+#
+# status   provisional  taken over or chosen without a calibration on cases
+#                       with a known result
+#          calibrated   set on cases with a known result; the basis says which
+#          definition   not a threshold: a unit, a flag mask, a chromosome name
+# basis    what the number rests on. "No basis recorded" is a valid basis: the
+#          source gives the number without saying where it comes from.
+# source   where the number was taken from: a file and line of the SPARSH
+#          multiome ploidy engine at tag v0.5.9 (commit 785c7d7e), or "this port".
+#
+# A row without status or basis stops the step that reads the table.
+key	value	status	basis	source	note
+bin_size_bp	1000000	definition	Size of the bins of the reference bin table	ichorcna_ploidy.py:267	.
+count_exclude_flags	3844	definition	Unmapped, secondary, failed, duplicate and supplementary reads are not counted	data/bam_read_filters.py:31	A read is counted once at its leftmost aligned base; no mapping quality limit
+bin_min_gc	0.20	provisional	No basis recorded	ichorcna_ploidy.py:508	Bins at or below this GC share are not used
+bin_min_mappability	0.85	provisional	No basis recorded; the same limit as ichorCNA's 1 Mb tables	ichorcna_ploidy.py:485	.
+min_valid_autosomal_bins	80	provisional	No basis recorded	ichorcna_ploidy.py:522	Below this the fit is not attempted
+panel_only_zero_fraction	0.80	provisional	No basis recorded	ichorcna_ploidy.py:515	If more than this share of the bins without panel bases hold no read, only bins with panel bases are used
+bias_huber_scale	0.22	provisional	No basis recorded	ichorcna_ploidy.py:549	Scale of the robust loss of the bias fit, in log2
+bias_log2_clip	5.0	provisional	No basis recorded	ichorcna_ploidy.py:556	Largest correction applied to a bin, in log2
+bias_panel_offset_bp	1000	provisional	No basis recorded; the engine uses the same offset for its own targets	ichorcna_ploidy.py:529	The enrichment term is log2(panel bases in the bin + this)
+depth_mean_trim_percentile	99	provisional	No basis recorded	ichorcna_ploidy.py:560	Corrected depth above this percentile is capped when the autosomal mean is taken
+exclude_bin_min_overlap_bp	1	provisional	Chosen for this port: the regions of the exclusion list are whole megabases, so any overlap is the whole bin	this port	A bin with at least this many bases in a region of the exclusion list is not used
+artefact_bin_max_log2_below_arm	-0.5	provisional	Chosen for this port on the three samples of the first run: the bins that the engine printed as focal deletions in every sample read -1.0 or lower	this port	A bin is a candidate when it reads at or below this against its arm's median in every sample of the run
+artefact_bin_max_spread	0.35	provisional	Chosen for this port on the same three samples: the spread of those bins was at most 0.2	this port	Equally low: the highest and lowest reading of the bin differ by at most this
+artefact_bin_min_samples	2	provisional	A bin low in one sample cannot be told from a loss	this port	Fewer samples in the run: the list reads not assessed
+sex_x_chromosome	chrX	definition	Name of the X chromosome in the reference bin table	this port	.
+sex_y_chromosome	chrY	definition	Name of the Y chromosome in the alignment	this port	.
+sex_y_window_start	14000000	provisional	No basis recorded; described as the clean male-specific window of Y, the same on both builds	allele_balance.py:75	.
+sex_y_window_end	26500000	provisional	No basis recorded	allele_balance.py:75	.
+sex_min_mapq	20	provisional	No basis recorded	allele_balance.py:70	Reads below this do not count for the sex reading
+sex_male_min_y_density	0.05	provisional	No basis recorded	allele_balance.py:76	Y density against autosomes at or above this reads male
+sex_female_max_y_density	0.01	provisional	No basis recorded	allele_balance.py:77	At or below this reads female; between the two limits reads not determined
+sex_min_autosomal_reads	15000	provisional	No basis recorded	allele_balance.py:78	.
+sex_autosome_min_mappability	0.60	provisional	No basis recorded	allele_balance.py:561	Bins counted as the autosomal megabases of the Y density
+sex_autosome_min_gc	0.25	provisional	No basis recorded	allele_balance.py:561	.
