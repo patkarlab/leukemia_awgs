@@ -69,6 +69,149 @@ into the checkout.
    a BED of regions to leave out, or to bring down to a stated depth, would
    let the pipeline run all three without preparing three alignments.
 
+## Findings on the ploidy and allele engine (23 Dec 2026)
+
+Written before this pipeline starts its own copy number steps, which are a
+port of `evaluation/ichorcna_ploidy.py` and `evaluation/allele_balance.py`
+at tag v0.5.9 (commit 785c7d7e), changed for the leukaemia panel. The port
+lives in this repository and records the source commit for every function
+it carries; the multiome tool itself is not edited and keeps running for the
+methylation result. The five findings below came from reading the four
+engine files and their five test files at the tag, from the tool's output on
+the three samples of the December run of this pipeline (hg38, adaptive
+sampling, 4.4 to 8.8x off target), and from the 104 stored runs of the
+tool's own cohort on the server (read only; nothing there was changed).
+
+Samples of this pipeline are named by lesion only. Cohort runs are not named
+in this file: the table by cohort label is kept outside the repository at
+`/goast/tmp/claude_phase1/cn/maintainer_cohort_choice.tsv`. Every statement
+about a stored run describes the tool's own stored output; none of them says
+which reading is the true one.
+
+### 1. Tumour fraction on a flat genome and on normal samples
+
+- On the sample of this pipeline with no large copy number change (mixed
+  phenotype, 89% blasts stated) the chosen fit prints tumour fraction
+  0.77; its six hypotheses print 0.97, 0.61, 0.68, 0.77, 0.97 and 0.97.
+- On the four stored runs of the two normal samples of the cohort (each in
+  full and thinned) the chosen fit prints 0.88, 0.91, 0.87 and 0.86, with the
+  call "Euploid / Copy-Neutral (46 chr)".
+- Over the 54 stored runs with that call the printed tumour fraction runs
+  from 0.76 to 0.94, median 0.87.
+- Why this is not a measurement: when every bin sits at the baseline copy
+  number, the expected ratio is 0 for any normal fraction, so the likelihood
+  does not depend on it. The printed value is where the fit happened to stop.
+- Asked: where no segment departs from the baseline, write the tumour
+  fraction as not estimable (an empty value with a reason), not as a number.
+  The port does this.
+
+### 2. The fit with the lowest penalty was set aside by the two-copy rule in 23 of 104 stored runs
+
+- In step 6 of `_apply_ploidy_choice_rule` a fit with more than half of its
+  autosomes at two copies is preferred to any fit without such a majority,
+  whatever the difference in penalty. The 30-point band applies only among
+  the fits that have the majority.
+- Stored field: `ploidy_choice.decision_reason` reads
+  `most_2copy_autosomes_hypothesis_selected` and `primary_hypothesis_changed`
+  is true in 23 of the 104 stored runs. In all 23 the fit with the lowest
+  penalty was above 2.5n (2.9n to 4.3n).
+- The penalty of the chosen fit above the lowest: 2.3 to 1,402, median 201;
+  above 30 in 21 runs and above 100 in 15.
+- The chosen fits have 45 to 56 chromosomes; 15 of them have 46.
+- One of the 23 is a normal sample in full (lowest penalty at 4.00n, the 2n
+  fit 4.7 behind).
+- The same happened on the mixed phenotype sample of this pipeline: lowest
+  penalty at 3.99n, the 2.00n fit chosen 131.6 behind.
+- Not established: why a three- or four-copy fit scores better on these
+  genomes. A higher ploidy offers more copy number levels close to the
+  baseline; whether that explains the gaps has not been tested here.
+- Asked: nothing in the interface. For the record of the port: a genome and
+  its exact doubling predict the same depth and the same allele fractions,
+  so the port reports the two as not distinguishable and writes the lower
+  ploidy first by convention, and says that convention decided.
+
+### 3. Comments against code on allele evidence, and a counter that always reads 0
+
+- `evaluation/allele_balance.py` line 97 (comment): "advisory only; never
+  vetoes or alters choice/label/vote". Line 1758 (docstring): "Informs the
+  reader only; never changes hypothesis choice, labels, calls, or votes."
+- `evaluation/ichorcna_ploidy.py` lines 3704 to 3713 remove from the choice
+  every hypothesis whose allele reading has `argues_against_codes` and whose
+  tumour fraction is at least 0.50
+  (`DOUBLED_HYPODIPLOID_EXCLUSION_MIN_TUMOR_FRACTION`). The docstring of the
+  same function (lines 3652 to 3654) describes this rejection correctly.
+- The stored field `allele_balance.n_hypotheses_vetoed` is the literal 0 at
+  lines 4370, 4880 and 5262. The real count is in
+  `allele_balance.n_hypotheses_rejected_by_allele` (line 5264).
+- `tests/test_allele_balance_karyotype.py`, lines 578 to 651, assert
+  `n_hypotheses_vetoed == 0`, which holds whatever the code does.
+- In the 104 stored runs and in the three samples of this pipeline
+  `n_hypotheses_rejected_by_allele` is 0: the rejection has not acted on any
+  stored result.
+- Asked: bring the comments and the docstring in step with the code, and
+  drop the counter that cannot change or fill it.
+
+### 4. Bins that read low on this pipeline's hg38 reference in every sample
+
+- The tool's ratio (`interactive_karyotype.log2_raw`) in the three samples
+  of the December run, B-lymphoblastic / acute myeloid / mixed phenotype:
+
+  | bin (GRCh38, start in Mb) | log2 ratio |
+  |---|---|
+  | chr6 at 29, 30, 31, 32 | -2.1 to -2.6 / -2.7 to -3.4 / -1.2 to -2.5 |
+  | chr8 at 1 | -1.16 / -1.14 / -1.11 |
+  | chr14 at 93 | -1.00 / -0.98 / -1.04 |
+  | chr15 at 29 | -1.00 / -0.99 / -1.03 |
+  | chr15 at 31 | -0.99 / -1.04 / -1.04 |
+  | chr19 at 54 | -2.44 / -2.28 / -2.32 |
+  | chr7 at 142 | -0.76 / -1.48 / -1.02 |
+
+- The reference of this pipeline (`Homo_sapiens_assembly38.fasta`) carries
+  261 alternate and 525 HLA contigs. Reads that align to them are missing
+  from the primary chromosomes at these places. This is the likely cause for
+  the first six rows; it has not been proven bin by bin. The chr7 bin holds a
+  T-cell receptor locus, its values differ between the samples (the acute
+  myeloid sample has lost one chromosome 7), and a true loss there is
+  possible; it is listed for completeness only.
+- Effect on the output: the karyotype lines of all three samples carry
+  "focal deletion at 8p23, 2 Mb, probably homozygous"; two of them "focal
+  deletion at 14q31, 3 Mb, probably homozygous"; two "focal deletion at
+  15q11, 3 Mb"; one "focal deletion at 19q13, 1 Mb, probably homozygous".
+- The engine hides two windows after the fit
+  (`POST_FIT_HIDDEN_ARTEFACT_WINDOWS_BP`, lines 173 to 182: chr6 at 28 to 34
+  Mb and the last bin of 4q). They stay in the bias fit and the
+  segmentation. This pipeline's exclusion list for ichorCNA
+  (`assets/ichorcna_exclude_hg38.bed`, eight regions, among them chr8 at 0 to
+  2 Mb and chr15 at 28 to 32 Mb) is not read.
+- Asked: an option that takes a BED of regions to leave out before the bias
+  fit and the segmentation. The port applies this pipeline's list before the
+  fit, and lists bins that read equally low in every sample of a run as
+  candidates for that list.
+
+### 5. The enrichment term describes the tool's own targets
+
+- The bias fit includes `log2(sparsh_target_bp + 1000)`, linear and squared
+  (`ichorcna_ploidy.py`, docstring at line 494, code at line 529). The column
+  comes from the tool's bin table and describes its own CpG targets. No
+  option takes another BED, and this panel's enriched intervals are neither
+  left out nor corrected.
+- Measured on the tool's own ratios, autosomal bins grouped by the bases of
+  this panel in the bin (median log2 ratio, B-lymphoblastic / acute myeloid /
+  mixed phenotype):
+
+  | panel bases in the bin | bins | median log2 ratio |
+  |---|---|---|
+  | none | 1,928 | +0.017 / +0.045 / +0.009 |
+  | under 100 kb | 85 | +0.018 / +0.052 / +0.014 |
+  | 100 to 500 kb | 309 | +0.018 / +0.045 / +0.014 |
+  | 500 kb or more | 101 | +0.035 / +0.061 / +0.035 |
+
+- The shift is about +0.02 in the 101 fullest bins. Counting each read once
+  at its start already removes most of the enrichment. For scale, a loss of
+  one copy in 20% of cells is -0.15.
+- Asked: an option that takes a BED of enriched intervals and builds the
+  covariate from it. The port uses this panel's bases per bin.
+
 ## SPARSH (the classifier, `patkarlab/sparsh`): not wired
 
 No clone of `patkarlab/sparsh` is on the server (an environment named
