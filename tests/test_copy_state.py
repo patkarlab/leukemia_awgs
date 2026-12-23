@@ -45,6 +45,9 @@ refusals
 the table of columns
  10. every wording the script writes is a row of the table; the script
      holds no wording and names no chromosome
+the step in the pipeline
+ 11. the module, the subworkflow, the panel key, and the pharmacogenomic
+     table: completed by the step and published by it alone
 """
 import json
 import os
@@ -228,6 +231,10 @@ check("the two predicted columns stand beside the hypothesis and are named as pr
                                                                                "het_fraction_higher")))
 check("the note column the table held is filled in place",
       header.count("copy_number_note") == 1 and all(row["copy_number_note"] != "not built yet" for row in rows))
+out_default = tmp / "positions.default.tsv"
+r_default = run(table, out_default, "note,state,allele_fractions")
+check("with no column named, the new columns stand after the note column that was filled in place",
+      r_default.returncode == 0 and out_default.read_text() == out.read_text(), r_default.stderr[-200:])
 check("every row and every other cell is as it was",
       [(row["sample"], row["name"], row["chrom"], row["pos"], row["last"]) for row in rows] ==
       [("S1", name, chrom, str(pos), f"kept {name}") for name, chrom, pos in POSITIONS])
@@ -562,6 +569,13 @@ check("mean copies without the columns of the level are refused",
       refused(run(regions, junk, "state,mean_copies", how=BY_LABEL), "mean_copies"))
 check("the columns of the level without the part are refused",
       refused(run(regions, junk, "state", how=BY_LABEL, more=MEASURED), "mean_copies"))
+link = tmp / "staged" / "positions.tsv"
+link.parent.mkdir()
+link.symlink_to(table)
+before_bytes = table.read_bytes()
+check("an output that is a link to the table is refused, and the table is left as it is",
+      refused(run(table, link, "state"), "the table itself") and table.read_bytes() == before_bytes and
+      refused(run(link, table, "state"), "the table itself") and table.read_bytes() == before_bytes)
 check("a part the script does not know is refused", refused(run(table, junk, "state,verdict"), "verdict"))
 mixed = tmp / "mixed.tsv"
 mixed.write_text("sample\tchrom\tpos\nS1\tchrA\t5\nS7\tchrA\t6\n")
@@ -598,6 +612,75 @@ check("no column is a verdict", not any(re.search(r"verdict|interpret|classif|ge
                                         for n in NAME.values()))
 check("every row of the table has a description",
       all(len(r) == 5 and r[4].strip() for r in TABLE))
+
+# ---------------------------------------------------------------------------
+# 11. the step in the pipeline
+# ---------------------------------------------------------------------------
+module = (REPO / "modules" / "local" / "copy_state.nf").read_text()
+sub = (REPO / "subworkflows" / "local" / "copy_state.nf").read_text()
+top = (REPO / "workflows" / "al_awgs.nf").read_text()
+config = (REPO / "conf" / "modules.config").read_text()
+panels = (REPO / "conf" / "panels.config").read_text()
+
+
+def block(name):
+    """The withName block of a process in conf/modules.config."""
+    m = re.search(r"withName: '?%s'? \{(.*?)\n    \}" % re.escape(name), config, re.S)
+    return m.group(1) if m else ""
+
+
+check("the module runs the script on the table and tests the cells of its output",
+      "copy_state.py \\\\" in module and "check_table_cells.py --table ${out}" in module and
+      "path(\"${table.toString().tokenize('/').last()}\"), emit: table" in module)
+check("the output is a new file under the name of the table, without the folder the table was staged into",
+      "stageAs: 'table/*'" in module and "def out           = table.toString().tokenize('/').last()" in module
+      and "--out            ${out}" in module and "table.name" not in module)
+check("a sample without a copy number result hands no file, and the module passes none",
+      "def state_arg     = state ? \"--state-files ${state}\" : ''" in module)
+check("the module has a stub that writes a new file too",
+      re.search(r"stub:\s+\"\"\"\s+touch \$\{table\.toString\(\)\.tokenize\('/'\)\.last\(\)\}", module)
+      is not None)
+check("the module names the script it imports", "#   copy_number_tables.py" in module)
+check("parts and columns of the interval come from the configuration, not from the module",
+      "task.ext.args" in module and "--parts" not in module and "--label-column" not in module)
+check("the subworkflow completes a table only for a panel that names the table of columns",
+      "params.panels[meta.panel]?.copy_state_columns" in sub and
+      "file(params.panels[meta.panel].copy_state_columns, checkIfExists: true)" in sub)
+check("a table is completed with or without a copy number result",
+      ".join(state, by: 0, remainder: true)" in sub and ".filter { row -> row[1] != null }" in sub)
+check("the four files of the result are the selection, its segments, its karyotype record and the bins",
+      "tuple(meta.id, [record, segments, karyotype, bin_table])" in sub)
+check("the top workflow hands the tables and the copy number result, or empty channels",
+      "COPY_STATE_TABLES(" in top and "copy_state_ran ? COPY_NUMBER.out.selected " in top and
+      "copy_state_ran ? COPY_NUMBER.out.bins " in top)
+check("the panel of new runs names the table of columns, with its checksum",
+      'copy_state_columns = "${projectDir}/assets/copy_state_columns.tsv"' in panels and
+      re.search(r"copy_state_columns : '([0-9a-f]{8})'", panels) is not None and
+      re.search(r"copy_state_columns : '([0-9a-f]{8})'", panels).group(1) ==
+      __import__("hashlib").md5(COLUMNS.read_bytes()).hexdigest()[:8])
+check("no legacy panel names it", panels.count("copy_state_columns =") == 1)
+
+# the pharmacogenomic table
+check("the pharmacogenomic table: one process of its own name",
+      "include { COPY_STATE as COPY_STATE_PHARMACOGENOMICS }" in sub and
+      "COPY_STATE_PHARMACOGENOMICS(with_state(pgx_table, 'pgx_genes_hg38'), rules, complement)" in sub and
+      "pgx_ran        ? PGX.out.table " in top)
+pgx = block("COPY_STATE_PHARMACOGENOMICS")
+check("it takes the sentence and the state, by the entry of the row",
+      "ext.args   = '--parts note,state --label-column entry'" in pgx)
+check("it publishes the table where it always was",
+      'path: { "${params.outdir}/hg38/calls/pharmacogenomics/${meta.id}" }' in pgx and
+      "pattern: '*.pharmacogenomics.tsv'" in pgx)
+check("the step that wrote the table no longer publishes it for such a panel, and still does for any other",
+      re.search(r"saveAs: \{ fn -> \(fn\.endsWith\('\.pharmacogenomics\.tsv'\)\s+&& "
+                r"params\.panels\[meta\.panel\]\?\.copy_state_columns\) \? null : fn \}",
+                block("PHARMACOGENOMICS")) is not None)
+with open(REPO / "assets" / "pgx_rules.tsv") as fh:
+    pgx_rules = dict(ln.rstrip("\n").split("\t", 1) for ln in fh if not ln.startswith("#") and "\t" in ln)
+check("the text of a table that was not completed says so",
+      pgx_rules["copy_number_note"].startswith("not assessed: this table was not completed"))
+check("the note column of the columns table is the column the table step writes",
+      NAME["note"] == "copy_number_note" and '"copy_number_note"' in (REPO / "bin" / "pgx_table.py").read_text())
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

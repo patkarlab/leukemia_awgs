@@ -32,7 +32,9 @@ the interval of a row
 
 parts (--parts; the columns table says which column belongs to which)
   note              one sentence for the reader. A column of that name that
-                    the table already holds is filled in place.
+                    the table already holds is filled in place, and the
+                    new columns then stand after it unless --insert-after
+                    names another column.
   state             hypothesis, who selected it, total and minor copies,
                     copies expected, the change that covers the interval with
                     its label, its sequence-based item and its share of
@@ -64,7 +66,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import Rules, die, number, read_table  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMN_TABLE = ["kind", "key", "value", "part", "description"]
 PARTS = ("note", "state", "allele_fractions", "mean_copies")
@@ -507,11 +509,15 @@ def main(argv=None) -> int:
     ap.add_argument("--pos-column")
     ap.add_argument("--label-column")
     ap.add_argument("--intervals", type=Path, help="BED file of labelled intervals (label in column 4)")
-    ap.add_argument("--insert-after", help="the column after which the new columns stand; default: at the end")
+    ap.add_argument("--insert-after", help="the column after which the new columns stand; default: after a note "
+                                           "column that is filled in place, otherwise at the end")
     ap.add_argument("--measured-log2-column")
     ap.add_argument("--measured-expected-column")
     args = ap.parse_args(argv)
 
+    if args.out.resolve() == args.table.resolve():
+        die(f"--out {args.out} is the table itself (the same file, or a link to it): the step writes "
+            "a new file and leaves the table it was handed as it is")
     cols = Columns(args.columns)
     parts = tuple(p.strip() for p in args.parts.split(",") if p.strip())
     if not parts or any(p not in PARTS for p in parts):
@@ -572,7 +578,8 @@ def main(argv=None) -> int:
                                                    row[header.index(args.measured_expected_column)]))
         filled.append(cells)
 
-    at = header.index(args.insert_after) + 1 if args.insert_after else len(header)
+    after = args.insert_after or (cols.name(in_place[0]) if in_place else None)
+    at = header.index(after) + 1 if after else len(header)
     out_header = header[:at] + [cols.name(h) for h in new] + header[at:]
     out_notes = list(notes) + ["# " + cols.note("head_step", script=Path(__file__).name, version=__version__,
                                                 table=args.columns.name, md5=cols.md5())]

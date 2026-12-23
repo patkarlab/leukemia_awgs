@@ -19,6 +19,7 @@ include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
 include { PGX           } from '../subworkflows/local/pharmacogenomics.nf'
 include { SAMPLE_SEX_READINGS } from '../modules/local/sample_sex_readings.nf'
 include { COPY_NUMBER   } from '../subworkflows/local/copy_number.nf'
+include { COPY_STATE_TABLES } from '../subworkflows/local/copy_state.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
@@ -81,6 +82,24 @@ workflow AL_AWGS {
                     PREPARE_INPUT.out.copy_number_choice,
                     HG38_TRACK.out.ichorcna_seg)
     }
+
+    // The copy state of the selected hypothesis in the tables that are read
+    // by position, for the samples of a panel that names copy_state_columns.
+    // Each table is completed whether or not the sample has a copy number
+    // result: without one its new columns read "not assessed". The steps
+    // that wrote the tables do not read the selection, so another choice of
+    // hypothesis in the sample sheet runs the selection and these steps
+    // again and nothing before them.
+    pgx_ran = params.pharmacogenomics && !params.skip_t2t_track && !params.skip_hg38_track &&
+              !params.skip_clair3_phased
+    copy_state_ran = params.copy_number && !params.skip_hg38_track
+    COPY_STATE_TABLES(
+        pgx_ran        ? PGX.out.table                          : Channel.empty(),
+        copy_state_ran ? COPY_NUMBER.out.selected               : Channel.empty(),
+        copy_state_ran ? COPY_NUMBER.out.selected_tables        : Channel.empty(),
+        copy_state_ran ? COPY_NUMBER.out.selected_karyotype     : Channel.empty(),
+        copy_state_ran ? COPY_NUMBER.out.bins                   : Channel.empty()
+    )
 
     // The readings of a sample's sex that the steps make, side by side, for
     // every sample SAMPLE_SEX read: that step's own, the reading of the
