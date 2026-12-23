@@ -37,6 +37,16 @@ assets/copy_number_port_source.tsv) with a different way of choosing:
                 against a normal genome (summed over the arms), then the lowest ploidy, is
                 written first by convention. Every output says what decided: depth and
                 alleles, depth alone, or convention.
+  detection     a hypothesis whose changes all lie below the detection limit is not
+  limit         preferred over a reading with no change: where the list holds such a
+                reading, the hypothesis takes no part in the choice of the default. Its
+                changes are the shifts it predicts, at its purity, on the segments that
+                take part in the choice: in depth, a segment against the middle of the
+                scored bins (detection_limit_log2); in alleles, the minor share of a
+                region with allele evidence against one half
+                (detection_limit_minor_share). The index writes the largest shift of
+                every hypothesis and says "by convention" where the rule held one back;
+                the hypothesis stays listed and can be selected.
   one parent    below the share at which heterozygous sites form two groups, the reads of
                 the minor allele cannot be told from reads in error: such a region is read
                 as of one parent from the deficit of heterozygous sites, and its share is
@@ -59,7 +69,10 @@ Known limits
     copies changed in half that share, nor a gained genome from its mirror on a
     base of one copy: such readings are listed as not distinguishable and the
     convention decides;
-  - a cell fraction from alleles and a detection limit per arm are not written.
+  - a cell fraction from alleles and a detection limit per arm are not written;
+    the detection limit of the rules table is one pair of values for every
+    sample, whatever its depth and noise;
+  - a change on X takes no part in the choice, and so none in the detection limit.
 
 Outputs (one set per hypothesis k, and an index):
   <sample>.cn_hypotheses.tsv         the index
@@ -85,7 +98,7 @@ from copy_number_engine import (N_STATES, assemble_hypotheses, cn_values, expect
                                 expected_log2_means_x, fit_grid, segments_of, state_prior_for_x, viterbi)
 import copy_number_karyotype as karyo  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 # =========================================================================== data of one sample
@@ -611,6 +624,53 @@ PARTS = ("joint", "depth_part", "depth_fit", "segment_cost", "allele_part", "on_
          "allele_state_cost", "purity_parameter_cost")
 
 
+def predicted_shifts(sample: Sample, scorer: Scorer, h: dict) -> tuple:
+    """
+    The largest shifts that a hypothesis predicts against a genome with no change, at its purity,
+    on what takes part in the choice. Depth: a long autosomal segment against the middle of the
+    scored bins (log2). Alleles: one half less the minor share of a region with allele evidence.
+    A reading in which no prediction depends on the purity predicts none.
+    """
+    if h["flat"]:
+        return 0.0, 0.0
+    f = h["purity"]
+    t_bins = scorer.cnv[h["states_all"]]
+    den = 2.0 * (1.0 - f) + f * float(np.mean(t_bins[sample.is_auto]))
+    middle = float(np.median(np.log2((2.0 * (1.0 - f) + f * t_bins[scorer.scored]) / den)))
+    depth = 0.0
+    for a, _, st in h["regions"]:
+        if not sample.is_x[a]:
+            level = float(np.log2(max((2.0 * (1.0 - f) + f * scorer.cnv[st]) / den, 1e-4)))
+            depth = max(depth, abs(level - middle))
+    share = max((0.5 - row["share"] for row in h["assignment"] if row["n_on"] or row["n2"]), default=0.0)
+    return depth, float(share)
+
+
+def choose_default(hyps: list, band: float, multiple) -> tuple:
+    """
+    The default, the hypotheses tied with it, and those held back by the detection limit.
+
+    Held back: where the list holds a reading with no change, every hypothesis whose changes all
+    lie below the detection limit; such a hypothesis takes no part in the choice. Among the others
+    the lowest joint penalty leads; hypotheses within the band of it, and exact multiples of those,
+    are tied; of the tied, the one with the fewest copies gained or lost against a normal genome,
+    then the lowest ploidy, is the default.
+    """
+    held = [h for h in hyps if h["below_limit"]] if any(h["flat"] for h in hyps) else []
+    contenders = [h for h in hyps if not any(h is x for x in held)]
+    best = min(contenders, key=lambda h: h["raw"]["joint"])
+    tied = [h for h in contenders if h["raw"]["joint"] - best["raw"]["joint"] <= band]
+    grown = True
+    while grown:
+        grown = False
+        for h in contenders:
+            if not any(h is t for t in tied) and any(multiple(h, t) for t in tied):
+                tied.append(h)
+                grown = True
+    default = min(tied, key=lambda h: (h["changes_from_normal"], h["implied_ploidy"], h["raw"]["joint"]))
+    return default, tied, held
+
+
 def score_hypotheses(sample: Sample, hyps: list, rules: Rules) -> dict:
     """Parts of the penalty, purity, and the default with what decided it. hyps is merged in place."""
     for h in hyps:
@@ -680,34 +740,48 @@ def score_hypotheses(sample: Sample, hyps: list, rules: Rules) -> dict:
         h["implied_ploidy"] = float(np.mean(scorer.cnv[h["states_all"]][sample.is_auto]))
     # the default: lowest joint penalty; hypotheses within the band of it, and exact multiples of
     # those (the same genome doubled or tripled), are not distinguishable; among them the one with
-    # the fewest copies gained or lost against a normal genome, then the lowest ploidy, is written first
+    # the fewest copies gained or lost against a normal genome, then the lowest ploidy, is written
+    # first. A hypothesis whose changes all lie below the detection limit is not preferred over a
+    # reading with no change: where the list holds one, it takes no part in this choice
     band = rules.f("tie_band")
-    best = min(hyps, key=lambda h: h["raw"]["joint"])
-    tied = [h for h in hyps if h["raw"]["joint"] - best["raw"]["joint"] <= band]
+    limit_depth, limit_share = rules.f("detection_limit_log2"), rules.f("detection_limit_minor_share")
+    for h in hyps:
+        h["shift_depth"], h["shift_share"] = predicted_shifts(sample, scorer, h)
+        h["below_limit"] = not h["flat"] and h["shift_depth"] < limit_depth and h["shift_share"] < limit_share
+        if h["flat"]:
+            h["largest_change"] = "none: no prediction of this reading depends on the purity"
+        else:
+            h["largest_change"] = (
+                f"depth {h['shift_depth']:.3f} log2 (limit {limit_depth:g}); minor share "
+                f"{h['shift_share']:.3f} from one half (limit {limit_share:g}): "
+                + ("every change below the detection limit" if h["below_limit"] else "above the detection limit"))
 
     def multiple(g, h):
         lo, hi = (g, h) if g["implied_ploidy"] < h["implied_ploidy"] else (h, g)
         return multiple_of(lo, hi, scorer)
 
-    grown = True
-    while grown:
-        grown = False
-        for h in hyps:
-            if not any(h is t for t in tied) and any(multiple(h, t) for t in tied):
-                tied.append(h)
-                grown = True
-    default = min(tied, key=lambda h: (h["changes_from_normal"], h["implied_ploidy"], h["raw"]["joint"]))
+    default, tied, held = choose_default(hyps, band, multiple)
+    flats = [h for h in hyps if h["flat"]]
     for h in hyps:
         for key in PARTS:
             h[key] = h["raw"][key] - default["raw"][key]
         h["default"] = h is default
         h["tied"] = any(h is t for t in tied)
+        h["held"] = any(h is x for x in held)
     for r, h in enumerate(sorted(hyps, key=lambda h: (h["joint"], h["implied_ploidy"])), start=1):
         h["rank"] = r
-    behind, doubles, others, costly = [], [], [], []
+    flat_ids = ", ".join(str(h["id"]) for h in sorted(flats, key=lambda h: h["id"]))
+    behind, doubles, others, costly, limited = [], [], [], [], []
     for h in hyps:
         if h is default:
             h["relation"] = "the default"
+        elif h["held"] and h["joint"] <= band:
+            # the convention is what keeps it behind: by its penalty it would lead or tie
+            h["relation"] = (f"every change it predicts lies below the detection limit (depth {h['shift_depth']:.3f} "
+                             f"log2, minor share {h['shift_share']:.3f} from one half): not preferred over the "
+                             f"reading with no change (hypothes{'is' if len(flats) == 1 else 'es'} {flat_ids}), by "
+                             f"convention (joint penalty {h['joint']:+.1f} against the default)")
+            limited.append(h)
         elif h["tied"] and multiple(h, default):
             h["multiple"] = MULTIPLE_WORDS[multiple(h, default)]
             h["relation"] = (f"not distinguishable from the default: its exact {h['multiple']}"
@@ -743,7 +817,7 @@ def score_hypotheses(sample: Sample, hyps: list, rules: Rules) -> dict:
         word = ("depth alone" if not have_alleles or all(h["set_by"] == "depth" for h in behind)
                 else "depth and alleles")
         bits.append(f"{word} (against hypothes{'is' if len(behind) == 1 else 'es'} {ids(behind)})")
-    if doubles or others or costly:
+    if doubles or others or costly or limited:
         what = []
         for word in MULTIPLE_WORDS.values():
             hs = [h for h in doubles if h["multiple"] == word]
@@ -755,12 +829,21 @@ def score_hypotheses(sample: Sample, hyps: list, rules: Rules) -> dict:
         if costly:
             what.append(f"hypothes{'is' if len(costly) == 1 else 'es'} {ids(costly)}: the fit does not pay for "
                         "their extra parameters")
+        if limited:
+            what.append(f"hypothes{'is' if len(limited) == 1 else 'es'} {ids(limited)}: every change below the "
+                        "detection limit, not preferred over the reading with no change")
         bits.append("convention (" + "; ".join(what) + ")")
     decided = "; ".join(bits) if bits else ("depth and alleles" if have_alleles else "depth alone")
+    whys = []
     if doubles or others or costly:
-        why = ("among the hypotheses that the evidence does not separate, the one with the fewest copies gained or "
-               "lost against a normal genome, then the lowest ploidy, is written first; a reading that needs a purity or an "
-               "unbalanced state is taken only when it fits better by more than those parameters cost")
+        whys.append("among the hypotheses that the evidence does not separate, the one with the fewest copies gained or "
+                    "lost against a normal genome, then the lowest ploidy, is written first; a reading that needs a purity or an "
+                    "unbalanced state is taken only when it fits better by more than those parameters cost")
+    if limited:
+        whys.append(f"a hypothesis whose changes all lie below the detection limit (depth {limit_depth:g} log2, "
+                    f"minor share {limit_share:g} from one half) is not preferred over a reading with no change")
+    if whys:
+        why = "; ".join(whys)
     elif behind:
         why = f"lowest joint penalty; the next hypothesis is {min(h['joint'] for h in behind):.1f} higher"
     else:
@@ -963,7 +1046,7 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules):
 INDEX_COLUMNS = [
     "hypothesis", "default", "rank_by_joint_penalty", "what_decided_the_default", "why", "relation_to_default",
     "starting_ploidies", "listed_as", "ploidy", "chromosomes", "changes_from_a_normal_genome",
-    "purity", "purity_interval", "purity_rests_on",
+    "largest_predicted_change", "purity", "purity_interval", "purity_rests_on",
     "purity_from_depth", "purity_from_on_target", "purity_from_two_read",
     "joint_penalty", "depth_part", "depth_fit", "segment_cost", "allele_part", "on_target_part", "two_read_part",
     "allele_state_cost", "purity_parameter_cost", "on_target_spread",
@@ -1079,6 +1162,7 @@ def main(argv=None) -> int:
             "starting_ploidies": "; ".join(h["starts"]) if h["starts"] else "none: not the best fit of any start",
             "listed_as": h["listed_as"], "ploidy": fmt(h["implied_ploidy"], 2), "chromosomes": k["chromosomes"],
             "changes_from_a_normal_genome": h["changes_from_normal"],
+            "largest_predicted_change": h["largest_change"],
             "purity": purity_cell,
             "purity_interval": "not estimable" if flat or pj is None else f"{pj[1]:.2f} to {pj[2]:.2f}",
             "purity_rests_on": rests,
@@ -1101,7 +1185,11 @@ def main(argv=None) -> int:
         "joint_penalty = depth_part + allele_part + purity_parameter_cost; depth_part = depth_fit + segment_cost; "
         "allele_part = on_target_part + two_read_part + allele_state_cost",
         "engine_penalty, engine_tumour_fraction and engine_choice are what the engine's own rule by depth "
-        "would give; they are printed for comparison and decide nothing"])
+        "would give; they are printed for comparison and decide nothing",
+        "largest_predicted_change: the largest shift the hypothesis predicts, at its purity, against a genome "
+        "with no change, on the segments that take part in the choice; a hypothesis with every change below "
+        "the detection limit is not preferred over a reading with no change, by convention, and can still be "
+        "selected"])
     cal_rows = calibration_rows(sample, scored, hyps, rules)
     write_table(f"{pre}.cn_calibration.tsv", ["item", "value", "interval", "statement"], cal_rows,
                 notes=[f"copy_number_fit.py {__version__}; calibration of the allele evidence of this sample"])

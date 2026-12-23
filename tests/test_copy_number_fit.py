@@ -20,6 +20,8 @@ of depth and alleles, the default and what decided it.
      files; one default; what decided is never empty
   6. the stated blast percentage and DNA index change nothing
   7. the rule for exact multiples, and the shares that are not read
+  8. the detection limit: a hypothesis whose changes all lie below it is not
+     preferred over a reading with no change, by convention, and stays listed
 """
 import json
 import sys
@@ -173,6 +175,108 @@ with tempfile.TemporaryDirectory() as tmp:
           beside[0]["stated_blast_percent"] + " " + beside[0]["flow_dna_index"])
     summary = json.loads((tmp / "c46_beside.cn_fit.json").read_text())
     check("the summary names what decided", bool(summary.get("what_decided_the_default")), str(list(summary)[:12]))
+
+    # ---- 8. the detection limit, on a simulated sample
+    # three copies of every chromosome in one cell of twenty, one chromosome with four and two with two:
+    # every shift is under 0.04 log2, yet at this depth the fit of that reading beats the reading with no change
+    male, tf = True, 0.05
+    whole = {c: 3 for c in sim.SHAPE_MB if c != "chrX"}
+    whole.update({"chr19": 4, "chr21": 2, "chr22": 2})
+    cn = sim.copies(bins, male, whole)
+    counts = sim.simulate_counts(bins, cn, male, tf, 302, 6000.0)
+    index = sim.run_fit(tmp, "below_limit", sim.write_inputs(tmp, "below_limit", bins, counts, male))
+    d = default_of(index)
+    low = [r for r in index if "every change below the detection limit" in r["largest_predicted_change"]]
+    check("below the limit: the reading with no change is the default",
+          d is not None and sim.line_of(d) == "46,XY" and d["purity"] == "not estimable from copy number",
+          sim.line_of(d) if d else "none")
+    check("below the limit: the reading with the small changes fits better and is listed",
+          any(float(r["joint_penalty"]) < -rules.f("tie_band") for r in low),
+          "; ".join(f"{sim.line_of(r)}: {r['joint_penalty']}" for r in index))
+    check("below the limit: every such reading that would lead or tie says that convention holds it back",
+          len(low) >= 1 and all("not preferred over the reading with no change" in r["relation_to_default"]
+                                and "by convention" in r["relation_to_default"]
+                                for r in low if float(r["joint_penalty"]) <= rules.f("tie_band")),
+          "; ".join(r["relation_to_default"] for r in low))
+    check("below the limit: what decided the default names the convention and those hypotheses",
+          "convention" in d["what_decided_the_default"]
+          and "every change below the detection limit" in d["what_decided_the_default"], d["what_decided_the_default"])
+    check("below the limit: the reason names both limits",
+          f"depth {rules.f('detection_limit_log2'):g} log2" in d["why"]
+          and f"minor share {rules.f('detection_limit_minor_share'):g}" in d["why"], d["why"])
+    check("below the limit: every such reading keeps its own files and can be selected",
+          all((tmp / f"below_limit.cn_h{r['hypothesis']}.{part}").exists() for r in low
+              for part in ("segments.tsv", "arms.tsv", "karyotype.json", "karyotype.txt")))
+    check("the largest predicted change is written for every hypothesis of every sample of this test",
+          all(r["largest_predicted_change"] for r in index)
+          and d["largest_predicted_change"].startswith("none: no prediction"), d["largest_predicted_change"])
+    # the same changes in most of the cells lie above the limit: the rule holds nothing back
+    counts = sim.simulate_counts(bins, sim.copies(bins, male, {"chr19": 3, "chr21": 1}), male, 0.60, 303, 320.0)
+    index = sim.run_fit(tmp, "above_limit", sim.write_inputs(tmp, "above_limit", bins, counts, male))
+    d = default_of(index)
+    check("above the limit: the changed reading is the default", d is not None and sim.line_of(d) == "46,XY,+19,-21",
+          sim.line_of(d) if d else "none")
+    check("above the limit: its largest change says so",
+          d["largest_predicted_change"].endswith("above the detection limit"), d["largest_predicted_change"])
+    check("above the limit: no hypothesis is held back by the detection limit",
+          "detection limit" not in d["what_decided_the_default"]
+          and not any("not preferred over the reading with no change" in r["relation_to_default"] for r in index),
+          d["what_decided_the_default"])
+
+# ---- 8. the detection limit, the rule itself
+def scored_h(joint, flat=False, below=False, changes=0, ploidy=2.0):
+    return {"raw": {"joint": joint}, "flat": flat, "below_limit": below, "changes_from_normal": changes,
+            "implied_ploidy": ploidy}
+
+
+no_multiple = lambda g, h: 0  # noqa: E731
+band = rules.f("tie_band")
+small, none_, doubled_none = scored_h(0.0, below=True, changes=23, ploidy=3.0), scored_h(13.7, flat=True), \
+    scored_h(13.7, flat=True, changes=46, ploidy=4.0)
+default, tied, held = fit.choose_default([small, none_, doubled_none], band, no_multiple)
+check("the rule: a reading below the limit with the lowest penalty is not the default where a reading with no "
+      "change is listed", default is none_ and held == [small] and not any(t is small for t in tied))
+default, tied, held = fit.choose_default([small, scored_h(20.0, changes=3)], band, no_multiple)
+check("the rule: with no reading with no change in the list, nothing is held back", default is small and held == [])
+large = scored_h(0.0, changes=23, ploidy=3.0)
+default, tied, held = fit.choose_default([large, none_], band, no_multiple)
+check("the rule: a reading above the limit is chosen by its penalty as before", default is large and held == [])
+seen = scored_h(3.0, changes=2)
+default, tied, held = fit.choose_default([small, seen, scored_h(20.0, flat=True)], band, no_multiple)
+check("the rule: a reading above the limit that beats the reading with no change is the default; the one below "
+      "the limit is still held back", default is seen and held == [small])
+near, lowest = scored_h(2.0, below=True, changes=5), scored_h(0.0, flat=True)
+default, tied, held = fit.choose_default([near, lowest], band, no_multiple)
+check("the rule: a reading below the limit within the band of the reading with no change is held back too",
+      default is lowest and held == [near])
+
+# the shifts a hypothesis predicts
+s_chrom = np.array(["chr1"] * 60 + ["chr2"] * 30 + ["chrX"] * 10, dtype=object)
+s_sample = SimpleNamespace(is_auto=s_chrom != "chrX", is_x=s_chrom == "chrX", male=True)
+s_scorer = SimpleNamespace(cnv=np.arange(7, dtype=float), scored=s_chrom != "chrX")
+
+
+def shifts(purity, auto_totals, share=0.5, x_total=1, evidence=1):
+    states = np.array([auto_totals[0]] * 60 + [auto_totals[1]] * 30 + [x_total] * 10)
+    h = {"flat": False, "purity": purity, "states_all": states,
+         "regions": [(0, 59, auto_totals[0]), (60, 89, auto_totals[1]), (90, 99, x_total)],
+         "assignment": [{"share": share, "n_on": 0, "n2": evidence}]}
+    return fit.predicted_shifts(s_sample, s_scorer, h)
+
+
+d5, q5 = shifts(0.05, (3, 4), share=1.0 / 2.05)
+check("the shifts: one copy more on a base of three in one cell of twenty is 0.035 log2",
+      abs(d5 - np.log2((1.9 + 0.2) / (1.9 + 0.15))) < 1e-9 and d5 < rules.f("detection_limit_log2"), str(d5))
+check("the shifts: its minor share is 0.012 from one half", abs(q5 - (0.5 - 1.0 / 2.05)) < 1e-9
+      and q5 < rules.f("detection_limit_minor_share"), str(q5))
+d80, q80 = shifts(0.80, (2, 1), share=0.2 / 1.2)
+check("the shifts: one copy lost in four cells of five is 0.74 log2 and a third from one half",
+      abs(d80 - abs(np.log2(1.2 / 2.0))) < 1e-9 and abs(q80 - (0.5 - 0.2 / 1.2)) < 1e-9
+      and d80 > rules.f("detection_limit_log2") and q80 > rules.f("detection_limit_minor_share"), f"{d80} {q80}")
+check("the shifts: a change on X takes no part", shifts(0.05, (2, 2), x_total=2)[0] == 0.0)
+check("the shifts: a share with no allele evidence takes no part", shifts(0.80, (2, 2), share=0.1, evidence=0)[1] == 0.0)
+check("the shifts: a reading whose predictions do not depend on the purity predicts none",
+      fit.predicted_shifts(s_sample, s_scorer, {"flat": True}) == (0.0, 0.0))
 
 # ---- 7. exact multiples; shares that are not read
 chrom = np.array(["chr1"] * 20 + ["chr2"] * 20, dtype=object)
