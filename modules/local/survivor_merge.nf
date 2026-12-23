@@ -93,10 +93,18 @@ process SURVIVOR_MERGE {
     rm -f sniffles.vcf cutesv.vcf severus.vcf savana.vcf ${meta.id}.merged.vcf
     rm -rf bcftools_tmp
 
+    # version_probe_guard_v1. SURVIVOR prints 27 lines for --version. A
+    # reader that stops at the first line closes the pipe on it; with
+    # pipefail the probe then counts as failed and a fallback after the
+    # pipe is written as a second line of the file. The producer of each
+    # probe is guarded, as in mm-awgs-nextflow, so that its exit cannot
+    # reach the probe. SURVIVOR's version is on the line that begins
+    # "Version:", not on the first line; awk reads to the end and prints
+    # that word, or "unknown".
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        SURVIVOR: \$(SURVIVOR --version 2>&1 | head -1 | awk '{print \$NF}' || echo unknown)
-        bcftools: \$(bcftools --version | head -1 | awk '{print \$NF}')
+        SURVIVOR: \$( { SURVIVOR --version 2>&1 || true; } | awk '/^Version:/ {v = \$NF} END {print (v == "" ? "unknown" : v)}')
+        bcftools: \$( { bcftools --version || true; } | head -1 | awk '{print \$NF}')
     END_VERSIONS
     """
 
