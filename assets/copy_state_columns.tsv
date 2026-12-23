@@ -1,0 +1,85 @@
+# The columns that bin/copy_state.py adds to a table, and every wording it
+# writes into them. The step reads the hypothesis of the copy number fit that
+# COPY_NUMBER_SELECT selected for the sample and says, for the interval of
+# each row, what that hypothesis holds there. The same columns, with the same
+# names and the same wording, stand in every table the step completes; a
+# table takes the parts named for it in conf/modules.config.
+#
+# kind         column    a column of the completed table: key is the handle
+#                        the script fills, value the name of the column, part
+#                        the group it belongs to. The order of the rows is
+#                        the order of the columns.
+#              wording   a text of a cell; {names} are filled by the script
+#              note      a note line at the head of the completed table
+# part         note              one sentence for the reader
+#              state             what the hypothesis holds at the interval
+#              allele_fractions  the allele fractions that a heterozygous
+#                                variant is expected to show under that state
+#              mean_copies       mean copies over all cells: what the
+#                                hypothesis expects, what depth measured, and
+#                                the difference
+#              .                 a wording or a note line
+#
+# Nothing here is a verdict on a row. The columns named as predicted hold
+# what the selected hypothesis expects at its purity; they are computed, not
+# measured. Another hypothesis is chosen in the sample sheet, and the columns
+# are then written again.
+kind	key	value	part	description
+column	note	copy_number_note	note	One sentence: the change at the interval of the row under the selected hypothesis, that there is none, or why the state is not assessed
+column	hypothesis	copy_number_hypothesis	state	The hypothesis of the copy number fit that the columns beside were read from, and how many the fit lists
+column	het_fraction_lower	predicted_under_selected_hypothesis_het_allele_fraction_lower	allele_fractions	The lower of the two allele fractions that a heterozygous variant of the normal cells is expected to show at the interval, under the hypothesis of the column before and at its purity: the variant lies on the copy that the state holds less often. Computed, not measured
+column	het_fraction_higher	predicted_under_selected_hypothesis_het_allele_fraction_higher	allele_fractions	The higher of the two: the variant lies on the copy that the state holds more often. Computed, not measured
+column	selected_by	copy_number_selected_by	state	Who selected the hypothesis: the rule of the fit, or the reader in the sample sheet
+column	total_copies	copy_number_total_copies	state	Copies that the cells carrying the state hold at the interval
+column	minor_copies	copy_number_minor_copies	state	Copies of the parental copy held less often, where the fit assessed it
+column	copies_expected	copy_number_copies_expected	state	Copies that the hypothesis expects on this chromosome where nothing is changed
+column	change	copy_number_change	state	The change of the karyotype record that covers the interval, by its label; a chromosome-level change stands before a change inside it
+column	change_sequence_based	copy_number_change_sequence_based	state	The same change as the item of the sequence-based line of the karyotype record
+column	cell_fraction	copy_number_cell_fraction	state	Share of all cells of the sample that carry the change, as the karyotype record gives it
+column	cell_fraction_interval	copy_number_cell_fraction_interval	state	The interval of that share
+column	mean_predicted	mean_copies_predicted_under_selected_hypothesis	mean_copies	Mean copies over all cells that the hypothesis expects at the interval, at its purity: the cells of the state at the copies of the state, the other cells at the copies of a normal cell. Computed, not measured
+column	mean_measured	mean_copies_measured_from_depth	mean_copies	Mean copies over all cells that the depth of the row gives: the level of the row against the autosomal median of the sample, at the mean copies that the hypothesis gives an autosome with no change
+column	mean_difference	mean_copies_measured_minus_predicted	mean_copies	Measured less predicted. A change of a whole chromosome or arm that the hypothesis holds is in the predicted value and leaves no difference; a change the hypothesis does not hold, such as one shorter than a bin, stays in the difference
+column	reading	copy_number_reading	state	How the state was read at the interval: one state or several, the segment of the fit it comes from, and how many bins at the interval took part in the fit
+column	resolution	copy_number_resolution	state	The size of the bins of the fit
+wording	hypothesis	{hypothesis} of {listed}	.	The hypothesis and the number of hypotheses in the index of the fit
+wording	states_separator	|	.	Between the values of two states, where an interval spans more than one; written in order of position
+wording	changes_separator	;	.	Between two changes that cover the same interval; the wider change first
+wording	no_change	no change	.	The hypothesis holds no change at the interval
+wording	not_applicable_no_change	not applicable: no change at the interval	.	A cell that describes a change, where there is none
+wording	change_not_named	altered segment that the karyotype line does not name	.	A segment of the fit that is altered and belongs to no change of the karyotype record
+wording	kind_not_named	altered segment	.	The kind of such a segment, for the sentence
+wording	no_sequence_based_item	not assessed: the karyotype record holds no sequence-based item for this change	.	A change without an item in the sequence-based line
+wording	not_assessed_no_result	not assessed: no copy number result for this sample	.	Every cell of a sample for which the copy number section wrote no selected hypothesis
+wording	not_assessed_no_interval	not assessed: no interval on the reference of the copy number section	.	A row whose position or label gives no interval on the reference that the copy number fit reads
+wording	not_assessed_no_segment	not assessed: no bin of the fit covers the interval	.	An interval that no segment of the fit reaches: chromosome ends, centromeres, short arms without bins, a chromosome that is not fitted
+wording	not_assessed_no_segment_nearest	{not_assessed} ({why}); {nearest}	.	An interval that no segment reaches, on a chromosome that has segments: why its own bins were left out, and what the nearest segment holds. A fact about the neighbour, not a state of the interval; the columns of the state stay not assessed
+wording	nearest_no_change	the nearest segment of the fit ({chrom}:{start}-{end}) lies {distance} bp away and holds no change: total copies {total} where {expected} are expected	.	The nearest segment, where it holds no change
+wording	nearest_change	the nearest segment of the fit ({chrom}:{start}-{end}) lies {distance} bp away and holds {kind}: {change}, total copies {total} where {expected} are expected, in {cell_fraction} of cells (interval: {cell_fraction_interval})	.	The nearest segment, where a change covers it
+wording	no_bin_record	no bin of the bin table at the interval	.	Why, where the bin table holds no bin at the interval
+wording	reading_one_state	one state over the interval: segment {chrom}:{start}-{end} of {segment_bins} bins; {used} of {at} bin(s) at the interval took part in the fit	.	One state covers the interval
+wording	reading_no_bin_used	state of the segment around the interval ({chrom}:{start}-{end}, {segment_bins} bins); no bin at the interval took part in the fit ({why})	.	The interval lies inside a segment but every bin at it was left out of the fit; why is the text of the bin table
+wording	reading_states	the interval spans {n} states, in order of position: {pieces}	.	An interval that reaches more than one state
+wording	reading_piece	{chrom}:{start}-{end} total copies {total}, minor copies {minor}	.	One state of such an interval, with the part of the interval it covers
+wording	reading_partly_outside	{reading}; part of the interval lies outside the segments of the fit	.	Added where a segment covers only part of the interval
+wording	resolution	bins of {bin_mb} Mb: a change shorter than a bin does not show in these columns	.	The size of the bins, from the rules table of the copy number fit
+wording	note_no_change	no change at the interval: total copies {total} where {expected} are expected; hypothesis {hypothesis}, selected by {selected_by}; read in bins of {bin_mb} Mb	.	The sentence where the hypothesis holds no change
+wording	note_change	{kind}: {change}, total copies {total} where {expected} are expected, in {cell_fraction} of cells (interval: {cell_fraction_interval}); hypothesis {hypothesis}, selected by {selected_by}; read in bins of {bin_mb} Mb	.	The sentence where a change covers the interval
+wording	note_states	the interval spans {n} copy states: {pieces}; hypothesis {hypothesis}, selected by {selected_by}; read in bins of {bin_mb} Mb	.	The sentence where the interval reaches more than one state
+wording	note_piece	{chrom}:{start}-{end}: {change}, total copies {total}	.	One state in that sentence
+wording	note_no_bin_used	{note}; no bin at the interval took part in the fit, the state is that of the segment around it	.	Added to the sentence where every bin at the interval was left out of the fit
+wording	note_partly_outside	{note}; part of the interval lies outside the segments of the fit	.	Added to the sentence where a segment covers only part of the interval
+wording	het_not_applicable	not applicable: copies in the normal cells of this sample here: {normal}; a heterozygous variant needs two	.	Predicted allele fractions on a chromosome that the normal cells of the sample do not hold twice
+wording	not_assessed_minor	not assessed: the fit did not assess the minor copies of the segment	.	Predicted allele fractions where the state has no minor copies
+wording	not_assessed_no_purity	not assessed: the hypothesis has no purity estimate and the value depends on it	.	A predicted or measured value that needs the purity, under a hypothesis without one
+wording	not_assessed_no_copies	not assessed: the hypothesis expects no copy in any cell here	.	Predicted allele fractions where no cell holds a copy
+wording	not_assessed_no_level	not assessed: the row holds no level to read ({cells})	.	Measured mean copies of a row whose level or expected copies is not a number
+wording	not_assessed_no_difference	not assessed: one of the two values is not assessed	.	The difference where the predicted or the measured value is missing
+wording	interval_by_position	the position of the row (columns {chrom_column} and {pos_column})	.	How the interval of a row was found, for the note line
+wording	interval_by_label	the interval of {label_column} in {intervals}	.	How the interval of a row was found, for the note line
+note	head_step	{script} {version}; columns table {table}, MD5 {md5}	.	The step and the table of its columns
+note	head_selected	copy state of the selected hypothesis: hypothesis {hypothesis} of the copy number fit, selected by {selected_by}; {karyotype}; purity {purity}. The reader names another hypothesis in the sample sheet; these columns are then written again and no other cell of the table changes	.	Which hypothesis the columns were read from
+note	head_columns	{first} to {last}: what that hypothesis holds at the interval of each row, found by {interval_source}; read in bins of {bin_mb} Mb on the reference of the copy number section, so a change shorter than a bin is not in these columns	.	What the columns hold and at what resolution
+note	head_predicted	the columns named as predicted hold what the selected hypothesis expects at its purity, the cells outside the state taken as normal cells; they are computed, not measured, and are no verdict on a row	.	Written where a table takes predicted columns
+note	head_measured	{measured}: 2 to the power of {log2_column}, times {expected_column} over the copies of an autosome in a normal cell, times the mean copies that the hypothesis gives an autosome with no change ({mean_autosomal})	.	How the measured mean copies were formed, written where a table takes them
+note	head_no_result	copy state: not assessed, the copy number section wrote no selected hypothesis for this sample	.	The note line of a sample without a copy number result
