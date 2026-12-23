@@ -31,6 +31,7 @@ include { COPY_NUMBER_CANDIDATE_BINS   } from '../../modules/local/copy_number_b
 include { COPY_NUMBER_ALLELES          } from '../../modules/local/copy_number_alleles.nf'
 include { COPY_NUMBER_EXCLUDED_WINDOWS } from '../../modules/local/copy_number_alleles.nf'
 include { COPY_NUMBER_FIT              } from '../../modules/local/copy_number_fit.nf'
+include { COPY_NUMBER_PLOT             } from '../../modules/local/copy_number_plot.nf'
 include { panelPath                    } from './utils.nf'
 
 workflow COPY_NUMBER {
@@ -99,9 +100,30 @@ workflow COPY_NUMBER {
         rules, classes, lesions, port_source, refs_table
     )
 
+    // One picture per hypothesis: the measured values with what the
+    // hypothesis predicts drawn over them. Its own switch.
+    plots = Channel.empty()
+    if (params.copy_number_plots) {
+        COPY_NUMBER_PLOT(
+            COPY_NUMBER_FIT.out.index
+                .join(COPY_NUMBER_FIT.out.hypotheses,  by: 0)
+                .join(COPY_NUMBER_FIT.out.calibration, by: 0)
+                .join(COPY_NUMBER_BINS.out.bins,       by: 0)
+                .join(COPY_NUMBER_ALLELES.out.counts,  by: 0)
+                .map { meta, index, files, calibration, bins, two_read, sites ->
+                    tuple(meta.panel, meta, index, files, calibration, bins, two_read, sites) }
+                .combine(COPY_NUMBER_EXCLUDED_WINDOWS.out.table, by: 0)
+                .map { _panel, meta, index, files, calibration, bins, two_read, sites, windows ->
+                    tuple(meta, index, files, calibration, bins, two_read, sites, windows) },
+            rules
+        )
+        plots = COPY_NUMBER_PLOT.out.plots
+    }
+
     emit:
     bins        = COPY_NUMBER_BINS.out.bins
     hypotheses  = COPY_NUMBER_FIT.out.index
     results     = COPY_NUMBER_FIT.out.hypotheses
     record      = COPY_NUMBER_FIT.out.record
+    plots       = plots
 }
