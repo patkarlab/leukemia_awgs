@@ -24,6 +24,7 @@ include { GERMLINE_GENE_SV     } from '../../modules/local/germline_gene_sv.nf'
 include { QC_ONTARGET          } from '../../modules/local/qc_ontarget.nf'
 include { FOCAL_INTRAGENIC_DUP } from '../../modules/local/focal_intragenic_dup.nf'
 include { GENE_CNV             } from '../../modules/local/gene_cnv.nf'
+include { GENE_CNV_JUNCTIONS   } from '../../modules/local/gene_cnv_junctions.nf'
 include { panelPath            } from './utils.nf'
 include { focalTargets         } from './utils.nf'
 
@@ -212,6 +213,26 @@ workflow T2T_TRACK {
             )
             MERGE_TRANSLOCATIONS(JUNCTION_EVIDENCE.out.annotated,
                                  file(params.dispersed_anchors, checkIfExists: true))
+
+            // Junction beside depth, for a panel whose block names a rules
+            // table for the gene-level step: every segment gains the
+            // junctions near its edges, and every deletion-like or
+            // duplication-like junction inside one panel region gains the
+            // depth between its ends. The completed table of segments is
+            // published by this step (conf/modules.config). Nothing is
+            // gated.
+            if (!params.skip_gene_cnv) {
+                GENE_CNV_JUNCTIONS(
+                    GENE_CNV.out.segments
+                        .filter { meta, _segments -> params.panels[meta.panel]?.gene_cnv_rules }
+                        .join(GENE_CNV.out.bins, by: 0)
+                        .join(JUNCTION_EVIDENCE.out.annotated, by: 0)
+                        .map { meta, segments, bins, junctions ->
+                            tuple(meta, segments, bins, junctions,
+                                  file(params.panels[meta.panel].gene_cnv_rules, checkIfExists: true))
+                        }
+                )
+            }
 
             // Structural variants that touch a gene with the germline role
             // of the panel design, for a panel whose block names
