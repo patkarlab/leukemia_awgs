@@ -60,7 +60,8 @@ def verifyPanelFiles() {
     def notFiles = ['disease_scope', 'md5', 'enrichment_beds', 'enrichment_check',
                     'collapse_bnd_mates', 'nanomonsv', 'savana',
                     'small_variant_union', 'copy_number_fit',
-                    'event_merge_complete_rows', 'junctions_by_orientation']
+                    'event_merge_complete_rows', 'junctions_by_orientation',
+                    'support_from_merged_records']
     def problems = []
     def nFiles = 0
     def nSums = 0

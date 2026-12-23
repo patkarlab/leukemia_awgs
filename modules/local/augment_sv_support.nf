@@ -13,7 +13,10 @@ process AUGMENT_SV_SUPPORT {
           path(cutesv_vcf),
           path(severus_vcf),
           path(savana_vcf, stageAs: 'savana_in/*'),
-          path(nanomonsv, stageAs: 'nanomonsv_in/*')
+          path(nanomonsv, stageAs: 'nanomonsv_in/*'),
+          path(merged_vcf, stageAs: 'merged_in/*'),
+          val(by_orientation),
+          val(from_merged)
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
@@ -28,7 +31,16 @@ process AUGMENT_SV_SUPPORT {
     def nano_arg = nanomonsv.toString().tokenize('/').last() == 'NO_FILE' ? '' :
         "--nanomonsv ${nanomonsv} --nanomonsv-tol ${params.nanomonsv_tol}"
     def savana_arg = savana_vcf.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--savana ${savana_vcf}"
+    // junctions_by_orientation_v1 and support_from_merged_records_v1: each
+    // only for a panel whose block sets the key of that name; handed in by
+    // the workflow, as the switches of the merge are. Every other panel
+    // searches by position alone, as before. The order of the callers is
+    // the order the merge step writes its list in.
+    def type_arg = by_orientation ? '--match-type' : ''
+    def order = savana_arg ? 'sniffles,cutesv,severus,savana' : 'sniffles,cutesv,severus'
+    def merged_arg = from_merged ? "--merged ${merged_vcf} --merged-order ${order}" : ''
     """
+    # reads a caller's record with type_breakends_by_orientation.py
     augment_sv_support.py \\
         --annotated annotated_in.tsv \\
         --sniffles  ${sniffles_vcf} \\
@@ -37,7 +49,7 @@ process AUGMENT_SV_SUPPORT {
         --output    ${meta.id}.leukemia_annotated.tsv \\
         --tol       ${params.support_tol} \\
         ${savana_arg} \\
-        ${nano_arg}
+        ${nano_arg} ${type_arg} ${merged_arg}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

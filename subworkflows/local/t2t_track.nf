@@ -196,6 +196,14 @@ workflow T2T_TRACK {
                     tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf,
                           nano ?: file("${projectDir}/assets/NO_FILE", checkIfExists: true))
                 }
+                // The merged calls the table was made from, and the two
+                // switches of the panel block for this step.
+                .join(SURVIVOR_MERGE.out.merged_vcf, by: 0)
+                .map { meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf, nano, merged, _tbi ->
+                    tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf, nano, merged,
+                          params.panels[meta.panel]?.junctions_by_orientation ? true : false,
+                          params.panels[meta.panel]?.support_from_merged_records ? true : false)
+                }
 
             AUGMENT_SV_SUPPORT(ch_augment_in)
 
