@@ -29,12 +29,17 @@ process GENE_CNV {
     // The rules table of the sample's panel (key gene_cnv_rules). With it
     // every table states the reference and the per-bin table is written; a
     // panel without the key runs the step as it was.
-    def rules_arg = rules.name != 'NO_FILE'
+    //
+    // An input that is staged into a folder carries the folder in its name
+    // (rules/NO_FILE), so the placeholder is read by the last part of the
+    // path, as the other modules do (tests/test_placeholder_inputs.py).
+    def with_rules = rules.toString().tokenize('/').last() != 'NO_FILE'
+    def rules_arg = with_rules
         ? "--rules-table ${rules} --reference-kind ${params.gene_cnv_reference}" : ''
     // The reference transcripts of the sample's panel (key gene_transcripts):
     // the transcript on which the exons of each gene are numbered. Read only
     // with a rules table.
-    def transcripts_arg = (rules.name != 'NO_FILE' && transcripts.name != 'NO_FILE')
+    def transcripts_arg = (with_rules && transcripts.toString().tokenize('/').last() != 'NO_FILE')
         ? "--reference-transcripts ${transcripts}" : ''
     """
     # Scripts that the command below imports. Named here so that a change in
@@ -63,7 +68,7 @@ process GENE_CNV {
     """
 
     stub:
-    def with_rules = rules.name != 'NO_FILE'
+    def with_rules = rules.toString().tokenize('/').last() != 'NO_FILE'
     """
     touch ${meta.id}.chrom_cnv.tsv ${meta.id}.gene_cnv.tsv ${meta.id}.gene_cnv_segments.tsv
     ${with_rules ? "touch ${meta.id}.gene_cnv_bins.tsv.gz" : ''}
