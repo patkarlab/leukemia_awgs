@@ -46,8 +46,9 @@ and in two columns, and the per-bin table <prefix>.gene_cnv_bins.tsv.gz is
 written. No segment is dropped for where its edges fall: the table of
 segments says what the exons say of each and has a default view, and the
 reader filters. A segment is called a loss or a gain, and given its copies,
-from its departure from the level of its own region. Without the option the
-tables are byte for byte what they were.
+from its departure from the level of its own region, and its edges are
+fitted: the scan below only finds windows of fixed sizes. Without the option
+the tables are byte for byte what they were.
 
 Dependencies: pysam, numpy, matplotlib (all in the awgs_sv env).
 """
@@ -86,7 +87,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -700,7 +701,7 @@ def main() -> int:
                 gene_cnv_describe.Region(args.sample, name, chrom, pos, l2, l2r, seg_exons),
                 gene_cnv_describe.Scan(args.seg_z, args.threshold, args.min_bins,
                                        args.binsize, args.purity, args.exon_edge_tol),
-                segment, cn_from_log2))
+                cn_from_log2))
         for s, e, sl2, nb in ([] if rules else
                               segment(l2r, pos, args.seg_z, args.threshold,
                                       args.min_bins, args.binsize)):

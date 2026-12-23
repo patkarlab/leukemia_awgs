@@ -8,7 +8,7 @@ on the constructed alignments of tests/gene_cnv_sim.py.
 
   1. no segment is dropped for where its edges fall: the loss of 51 bins,
      which the step without a rules table drops, is a row, in the default
-     view; every window that the scan accepts is a row
+     view
   2. what the exons say of a segment: the wording and both distances, for a
      segment that covers no exon, one with an edge near an exon boundary, one
      with both edges far from any, and a region without annotation
@@ -18,19 +18,31 @@ on the constructed alignments of tests/gene_cnv_sim.py.
   4. a segment is called from its departure from the level of its own
      region: below that level it is a loss, whatever the reference adds to
      the region as a whole
+  5. the edges of a segment are fitted: the scan of the module is the scan
+     of the step, window for window; a loss of 51 bins comes back at its own
+     edges and not as a window of 50 or of 100; a gain of five bins stays as
+     it was; a loss of a run-mate shows inverted inside its own interval
+  6. the levels of a fitted interval: a loss with a deeper loss inside it is
+     three rows, each at its own level; two losses with unchanged bins
+     between them are two rows; a part that is no segment by the conditions
+     of the scan is not a row; the limits are rows of the rules table
 """
 
+import gzip
 import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(REPO / "bin"))
 import gene_cnv_sim as sim  # noqa: E402
 import gene_cnv_describe as describe  # noqa: E402
+import call_gene_cnv as step  # noqa: E402
 
 PYTHON = os.environ.get("PYTHON", sys.executable)
 SCRIPT = REPO / "bin" / "call_gene_cnv.py"
@@ -103,12 +115,61 @@ with tempfile.TemporaryDirectory() as tmp_name:
               f"{f['edge_start_to_exon_bp']} {f['edge_end_to_exon_bp']}")
         check("it is in the default view", f["default_view"] == "yes"
               and f["outside_default_view_because"] == "none", str(f))
-    run(paths, kept, extra=["--keep-unsupported-segments"])
-    _, rows_kept = table(kept / "S.gene_cnv_segments.tsv")
-    same = ["region", "chrom", "start", "end", "n_bins", "span_bp", "median_log2"]
-    check("every window that the scan accepts is a row",
-          [[r[c] for c in same] for r in rows] == [[r[c] for c in same] for r in rows_kept]
-          and len(rows) == 9, f"{len(rows)} rows, {len(rows_kept)} without the filter")
+    check("the constructed sample has nine segments", len(rows) == 9, str(len(rows)))
+
+    # ---- 5. the edges are fitted (on the constructed alignments)
+    if found:
+        f = found[0]
+        check("the loss of 51 bins comes back within two bins at each end",
+              abs(int(f["start"]) - loss_start) <= 2000 and abs(int(f["end"]) - loss_end) <= 2000,
+              f"{f['start']}-{f['end']}")
+        check("the row says which window the scan had found: one of its fixed sizes, not 51 bins",
+              (int(f["scan_end"]) - int(f["scan_start"])) // 1000 in (50, 100)
+              and (int(f["fitted_start"]), int(f["fitted_end"])) == (int(f["start"]), int(f["end"]))
+              and f["levels_in_fitted_interval"] == "1", str(f))
+    for label, (_, g_start, g_end), region_name in (("two copies", sim.GAIN_D, "SIMD"),
+                                                    ("one copy", sim.GAIN_I, "SIMI")):
+        hit = overlapping(rows, region_name, g_start, g_end)
+        check(f"the gain of five bins ({label}) is as the scan found it",
+              len(hit) == 1 and hit[0]["call"] == "GAIN"
+              and (int(hit[0]["start"]), int(hit[0]["end"])) == (g_start, g_end)
+              and (int(hit[0]["scan_start"]), int(hit[0]["scan_end"])) == (g_start, g_end), str(hit))
+    _, m_start, m_end = sim.LOSS_G_MATE
+    mirror = overlapping(rows, "SIMG", m_start, m_end)
+    check("the loss of a run-mate shows inverted, inside its own interval and wider than the window of the scan",
+          len(mirror) == 1 and mirror[0]["call"] == "GAIN"
+          and m_start - 2000 <= int(mirror[0]["start"]) and int(mirror[0]["end"]) <= m_end + 2000
+          and int(mirror[0]["n_bins"]) > (int(mirror[0]["scan_end"]) - int(mirror[0]["scan_start"])) // 1000,
+          str(mirror))
+    check("every row is a segment by the two conditions of the scan, and says so in z and departure_log2",
+          all(float(r["z"]) >= 4.95 and abs(float(r["departure_log2"])) >= 0.2995 for r in rows),
+          str([(r["z"], r["departure_log2"]) for r in rows]))
+    check("every row lies in its fitted interval, which meets the window of the scan",
+          all(int(r["fitted_start"]) <= int(r["start"]) < int(r["end"]) <= int(r["fitted_end"])
+              and int(r["fitted_start"]) < int(r["scan_end"]) and int(r["scan_start"]) < int(r["fitted_end"])
+              and int(r["n_bins"]) * 1000 == int(r["span_bp"]) == int(r["end"]) - int(r["start"]) for r in rows))
+    check("no two rows of a region overlap",
+          all(not (a is not b and a["region"] == b["region"] and int(a["start"]) < int(b["end"])
+                   and int(b["start"]) < int(a["end"])) for a in rows for b in rows))
+    # The scan of the module against the scan of the step, on every region of the constructed sample.
+    by_region = {}
+    with gzip.open(new / "S.gene_cnv_bins.tsv.gz", "rt") as fh:
+        lines = [ln.rstrip("\n").split("\t") for ln in fh if not ln.startswith("# ")]
+    for cells in lines[1:]:
+        r = dict(zip(lines[0], cells))
+        by_region.setdefault(r["region"], []).append((int(r["start"]), float(r["log2_reference_adjusted"])))
+    settings = describe.Scan(5.0, 0.3, 4, 1000, 1.0, 2000)
+    same, n_windows = True, 0
+    for name, values in by_region.items():
+        pos = np.array([v[0] for v in sorted(values)])
+        adj = np.array([v[1] for v in sorted(values)])
+        ours = describe.scanned_windows(adj, pos, settings)
+        theirs = step.segment(adj, pos, 5.0, 0.3, 4, 1000)
+        n_windows += len(theirs)
+        same = same and len(ours) == len(theirs) and all(
+            a[:2] == b[:2] and a[3] == b[3] and abs(a[2] - b[2]) < 1e-9 for a, b in zip(ours, theirs))
+    check("the scan of the module is the scan of the step, window for window, on the constructed sample",
+          same and n_windows >= 9, str(n_windows))
     check("every row: the departure is the level less the level of the region, and the call follows it",
           all(abs(float(r["departure_log2"]) - (float(r["median_log2"]) - float(r["region_level_log2"]))) < 0.0015
               and r["call"] == ("LOSS" if float(r["departure_log2"]) < 0 else "GAIN")
@@ -139,49 +200,132 @@ check("exon numbers that do not follow one another", describe.exon_numbers([2, 5
 
 
 # ---- 3. the default view
-def scanner_of(windows):
-    return lambda adjusted, positions, *settings: windows
-
-
 def copies(level, purity):
     return 2.0 * 2.0 ** level
 
 
-positions = list(range(0, 20000, 1000))
-region = describe.Region("S", "SIMQ", "chr1", positions, [0.0] * 20, [0.0] * 20, exons)
+def region_of(values, exon_list, name="SIMQ"):
+    """A region of 1 kb bins with these reference-adjusted values."""
+    values = np.asarray(values, dtype=float)
+    return describe.Region("S", name, "chr1", np.arange(len(values)) * 1000, values.copy(), values, exon_list)
+
+
+def stepped(n, changes, level=0.0):
+    """n bins at one level, with (first bin, last bin, value) put in. The bins do not vary, so the
+    scan takes its spread for a flat region and every number below can be worked out by hand."""
+    values = np.full(n, level)
+    for first, last, value in changes:
+        values[first:last + 1] = value
+    return values
+
+
+exons = [(1000, 1200, 1), (15000, 15300, 2), (30000, 30100, 3)]
 scan = describe.Scan(5.0, 0.3, 4, 1000, 1.0, 500)
-rows = describe.region_segments(rules, region, scan,
-                                scanner_of([(2000, 3000, -0.9, 2), (4000, 6000, 0.6, 3), (0, 19000, 0.5, 20)]),
-                                copies)
-check("a window over the whole region is not a segment: it is the row of the region", len(rows) == 2,
-      str(len(rows)))
-check("a segment of an annotated region that covers no exon is outside the default view, with the reason",
-      rows[0]["default_view"] == "no" and rows[0]["outside_default_view_because"] == "covers no exon"
-      and rows[0]["call"] == "LOSS", str(rows[0]))
-check("a segment that covers an exon is in it",
-      rows[1]["default_view"] == "yes" and rows[1]["outside_default_view_because"] == "none"
-      and rows[1]["exons"] == "2" and rows[1]["call"] == "GAIN", str(rows[1]))
+# Four bins at -0.9 where no exon is (z 7.2), five bins at 0.6 over exon 2 (z 5.4).
+region = region_of(stepped(40, [(4, 7, -0.9), (13, 17, 0.6)]), exons)
+rows = describe.region_segments(rules, region, scan, copies)
+check("two changes in a region are two segments, at their own edges",
+      [(r["start"], r["end"], r["call"]) for r in rows] == [(4000, 8000, "LOSS"), (13000, 18000, "GAIN")],
+      str([(r["start"], r["end"], r["call"]) for r in rows]))
+if len(rows) == 2:
+    check("a segment of an annotated region that covers no exon is outside the default view, with the reason",
+          rows[0]["default_view"] == "no" and rows[0]["outside_default_view_because"] == "covers no exon"
+          and rows[0]["exons"] == "none", str(rows[0]))
+    check("a segment that covers an exon is in it",
+          rows[1]["default_view"] == "yes" and rows[1]["outside_default_view_because"] == "none"
+          and rows[1]["exons"] == "2", str(rows[1]))
+# A region of four bins whose mean lies away from its median: the window is the whole region.
+whole = describe.region_segments(rules, region_of([1.0, 1.0, 1.0, -3.0], exons), scan, copies)
+check("a window over the whole region is not a segment: it is the row of the region", whole == [], str(whole))
 with tempfile.TemporaryDirectory() as tmp_name:
     other = Path(tmp_name) / "rules.tsv"
     other.write_text(RULES.read_text().replace("default_view_exon_needed\tyes\t", "default_view_exon_needed\tno\t"))
-    rows = describe.region_segments(describe.read_rules(other), region, scan,
-                                    scanner_of([(2000, 3000, -0.9, 2)]), copies)
+    rows = describe.region_segments(describe.read_rules(other), region, scan, copies)
     check("the rule is a row of the rules table: with 'no' the same segment is in the default view",
-          rows[0]["default_view"] == "yes", str(rows[0]))
+          rows[0]["default_view"] == "yes" and rows[0]["exons"] == "none", str(rows[0]))
 
 # ---- 4. the call comes from the departure from the level of the region
-# A region that reads 0.5 as a whole (a run-mate has lost the chromosome) with a window at 0.2:
-# 0.3 below its region. Without a rules table that window was written "GAIN, 2.30 copies".
-lifted = describe.Region("S", "SIMQ", "chr1", positions, [0.0] * 20, [0.5] * 20, exons)
-rows = describe.region_segments(rules, lifted, scan, scanner_of([(4000, 6000, 0.2, 3)]), copies)
+# A region that reads 0.5 as a whole (a run-mate has lost the chromosome) with twenty bins at 0.19:
+# 0.31 below its region. Without a rules table such a window was written "GAIN, 2.28 copies".
+rows = describe.region_segments(rules, region_of(stepped(60, [(20, 39, 0.19)], level=0.5), exons), scan, copies)
 check("a window below the level of its region is a loss",
-      rows[0]["call"] == "LOSS" and rows[0]["departure_log2"] == "-0.300"
-      and rows[0]["region_level_log2"] == "0.500" and rows[0]["median_log2"] == "0.200"
-      and rows[0]["copy_number"] == "1.62", str(rows[0]))
-rows = describe.region_segments(rules, lifted, scan, scanner_of([(4000, 6000, 0.9, 3)]), copies)
+      len(rows) == 1 and rows[0]["call"] == "LOSS" and rows[0]["departure_log2"] == "-0.310"
+      and rows[0]["region_level_log2"] == "0.500" and rows[0]["median_log2"] == "0.190"
+      and rows[0]["copy_number"] == "1.61" and rows[0]["z"] == "5.5", str(rows))
+rows = describe.region_segments(rules, region_of(stepped(60, [(20, 39, 0.9)], level=0.5), exons), scan, copies)
 check("a window above it is a gain, with the copies of its departure",
-      rows[0]["call"] == "GAIN" and rows[0]["departure_log2"] == "0.400" and rows[0]["copy_number"] == "2.64",
-      str(rows[0]))
+      len(rows) == 1 and rows[0]["call"] == "GAIN" and rows[0]["departure_log2"] == "0.400"
+      and rows[0]["copy_number"] == "2.64", str(rows))
+
+# ---- 5. the edges are fitted (on arrays)
+rng = np.random.default_rng(20261223)
+noisy = rng.normal(0.0, 0.2, 400)
+noisy[120:171] -= 0.8                    # 51 bins, 120,000 to 171,000
+region = region_of(noisy, [])
+windows = describe.scanned_windows(region.adjusted, region.positions, scan)
+check("the scan alone gives the loss of 51 bins as a window of one of its fixed sizes",
+      any(w[3] in (50, 100) and w[0] < 171000 and 120000 <= w[1] for w in windows), str(windows))
+rows = [r for r in describe.region_segments(rules, region, scan, copies)
+        if r["start"] < 171000 and 120000 < r["end"]]
+check("the fit gives it back within two bins at each end, as one row",
+      len(rows) == 1 and abs(rows[0]["start"] - 120000) <= 2000 and abs(rows[0]["end"] - 171000) <= 2000
+      and rows[0]["levels_in_fitted_interval"] == 1, str(rows))
+same, n_windows = True, 0
+for seed in range(40):
+    r2 = np.random.default_rng(seed)
+    values = r2.normal(0.0, 0.25, int(r2.integers(3, 500)))
+    for _ in range(int(r2.integers(0, 4))):
+        first = int(r2.integers(0, len(values)))
+        values[first:first + int(r2.integers(2, 120))] += float(r2.choice([-1.0, -0.5, 0.58, 1.0]))
+    pos = np.arange(len(values)) * 1000
+    ours = describe.scanned_windows(values, pos, scan)
+    theirs = step.segment(values, pos, 5.0, 0.3, 4, 1000)
+    n_windows += len(theirs)
+    same = same and len(ours) == len(theirs) and all(
+        a[:2] == b[:2] and a[3] == b[3] and abs(a[2] - b[2]) < 1e-9 for a, b in zip(ours, theirs))
+check("the scan of the module is the scan of the step on forty arrays with changes put in",
+      same and n_windows > 40, str(n_windows))
+
+# ---- 6. the levels of a fitted interval
+# Sixty bins at -0.45 with twenty bins at -1.1 inside them.
+nested = region_of(stepped(300, [(100, 159, -0.45), (120, 139, -1.1)]), [])
+rows = describe.region_segments(rules, nested, scan, copies)
+check("a loss with a deeper loss inside it is three rows, each at its own level",
+      [(r["start"], r["end"], r["departure_log2"]) for r in rows]
+      == [(100000, 120000, "-0.450"), (120000, 140000, "-1.100"), (140000, 160000, "-0.450")],
+      str([(r["start"], r["end"], r["departure_log2"]) for r in rows]))
+check("the three rows name the same fitted interval and say that it holds three levels",
+      all((r["fitted_start"], r["fitted_end"], r["levels_in_fitted_interval"]) == (100000, 160000, 3)
+          for r in rows) and len({(r["scan_start"], r["scan_end"]) for r in rows}) == 1, str(rows))
+# Two losses of twenty bins with six unchanged bins between them: the scan takes them in one window.
+apart = region_of(stepped(300, [(100, 119, -1.0), (126, 145, -1.0)]), [])
+rows = describe.region_segments(rules, apart, scan, copies)
+check("two losses with unchanged bins between them are two rows; the bins between are no row",
+      [(r["start"], r["end"], r["departure_log2"], r["levels_in_fitted_interval"]) for r in rows]
+      == [(100000, 120000, "-1.000", 3), (126000, 146000, "-1.000", 3)], str(rows))
+with tempfile.TemporaryDirectory() as tmp_name:
+    other = Path(tmp_name) / "rules.tsv"
+    other.write_text(RULES.read_text().replace("levels_max_depth\t6\t", "levels_max_depth\t0\t"))
+    rows = describe.region_segments(describe.read_rules(other), nested, scan, copies)
+    check("the depth of the levels is a row of the rules table: with 0 the fitted interval is one row",
+          [(r["start"], r["end"], r["levels_in_fitted_interval"]) for r in rows] == [(100000, 160000, 1)],
+          str(rows))
+    other.write_text(RULES.read_text().replace("fit_span_windows\t1\t", "fit_span_windows\t0\t"))
+    rows = [r for r in describe.region_segments(describe.read_rules(other), region, scan, copies)
+            if r["start"] < 171000 and 120000 < r["end"]]
+    check("the reach of the fit is a row of the rules table: with 0 no edge moves outwards",
+          rows and all(r["scan_start"] <= r["start"] and r["end"] <= r["scan_end"] for r in rows), str(rows))
+    for key in ("fit_span_windows", "levels_max_depth"):
+        other.write_text("".join(ln for ln in RULES.read_text().splitlines(keepends=True)
+                                 if not ln.startswith(key + "\t")))
+        p = subprocess.run([PYTHON, "-c",
+                            "import sys; sys.path.insert(0, sys.argv[1]); import numpy as np\n"
+                            "import gene_cnv_describe as d\n"
+                            "r = d.Region('S', 'SIMQ', 'chr1', np.arange(40) * 1000, np.zeros(40), np.zeros(40), [])\n"
+                            "d.region_segments(d.read_rules(sys.argv[2]), r, d.Scan(5, 0.3, 4, 1000, 1, 500), None)",
+                            str(REPO / "bin"), str(other)], capture_output=True, text=True)
+        check(f"without the row {key} the step stops and names it",
+              p.returncode != 0 and key in p.stderr, p.stderr[-200:])
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

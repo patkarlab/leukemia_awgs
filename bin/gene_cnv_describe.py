@@ -29,7 +29,18 @@ With the table:
     reference adds to the whole region, for instance a chromosome that a
     run-mate has lost. The step without a rules table calls a segment from
     the sum of the two (median_log2, still written), so that a segment below
-    the level of its region could read as a gain.
+    the level of its region could read as a gain;
+  - the edges of a segment are fitted. The scan of the step tries windows of
+    a few fixed sizes, so a change of 51 bins comes back as a window of 50 or
+    of 100. Here every accepted window is followed by a fit: the interval of
+    any length, within one window length either side, with the highest score
+    by the statistic of the scan. That interval is then read for levels: if a
+    stretch inside it (or at one end) differs from the rest of it by the two
+    conditions of the scan, the interval is written as its parts, each with
+    its own level, and so on inside every part. A loss with a deeper loss
+    inside it becomes three rows and not one row at a level that no bin
+    holds. The scanned window and the fitted interval are written beside the
+    edges of every row.
 
 Nothing here names a gene, a sample or a coordinate; every wording and every
 limit comes from the rules table (assets/gene_cnv_rules.tsv).
@@ -45,7 +56,7 @@ import numpy as np
 
 import copy_number_tables as cnt
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 CHROM_COLUMNS = ["sample", "chrom", "n_regions", "median_log2", "copy_number", "call",
@@ -57,11 +68,17 @@ SEGMENT_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_
                    "median_log2", "copy_number", "call", "exons", "exon_support", "note"]
 # The table of segments when the step is given a rules table.
 DESCRIBED_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_bp",
-                     "departure_log2", "region_level_log2", "median_log2", "copy_number",
-                     "call", "exons", "exon_support",
+                     "departure_log2", "z", "region_level_log2", "median_log2", "copy_number",
+                     "call", "scan_start", "scan_end", "fitted_start", "fitted_end",
+                     "levels_in_fitted_interval", "exons", "exon_support",
                      "edge_start_to_exon_bp", "edge_end_to_exon_bp", "default_view",
                      "outside_default_view_because", "note"]
 NOT_APPLICABLE = "not applicable"
+# Window sizes of the scan, in bins, beside the shortest segment and twice
+# that: those of segment() in bin/call_gene_cnv.py.
+SCAN_SCALES = (5, 10, 20, 50, 100, 200)
+# Spread taken for a region whose bins do not vary, as the scan takes it.
+SPREAD_WHEN_FLAT = 0.25
 UNINFORMATIVE_COLUMNS = ["sample", "region", "chrom", "n_bins", "frac_bins_covered",
                          "median_depth", "autosomal_median_depth", "reason"]
 BIN_COLUMNS = ["region", "chrom", "start", "end", "depth", "covered",
@@ -189,21 +206,170 @@ def exon_reading(rules: cnt.Rules, exons: list, start: int, end: int, tol: int):
     return rules.s(key).format(tol=f"{tol:,}"), str(d_start), str(d_end), exon_numbers(covered), bool(covered)
 
 
-def region_segments(rules: cnt.Rules, region: Region, scan: Scan, scanner, copies_of) -> list:
-    """The segments of one region as rows. scanner is the scan of the step
-    (positions of the first and last bin, level, number of bins); copies_of
-    turns a log2 ratio into copies at the purity given."""
+def spread(values) -> float:
+    """Median absolute deviation as a standard deviation, as the scan takes it."""
+    a = np.asarray(values, dtype=float)
+    a = a[~np.isnan(a)]
+    if a.size == 0:
+        return 0.0
+    return 1.4826 * float(np.median(np.abs(a - np.median(a))))
+
+
+def scan_hits(departures, sd: float, scan: Scan):
+    """Every window that meets the two conditions of the scan, strongest
+    first, as (z, first bin, last bin, mean departure, bins), and the running
+    sum of the departures. Statistic and window sizes are those of segment()
+    in bin/call_gene_cnv.py."""
+    n = len(departures)
+    scales = sorted(set(SCAN_SCALES) | {scan.min_bins, scan.min_bins * 2})
+    scales = [s for s in scales if scan.min_bins <= s <= n] or [scan.min_bins]
+    sums = np.concatenate([[0.0], np.nancumsum(departures)])
+    hits = []
+    for w in scales:
+        if w > n:
+            continue
+        means = (sums[w:] - sums[:-w]) / w
+        se = sd / np.sqrt(w)
+        z = means / se if se > 0 else np.zeros_like(means)
+        for i in np.where((np.abs(z) >= scan.min_z) & (np.abs(means) >= scan.min_effect))[0]:
+            hits.append((abs(z[i]), int(i), int(i + w - 1), float(means[i]), w))
+    hits.sort(reverse=True)
+    return hits, sums
+
+
+def scanned_windows(adjusted, positions, scan: Scan) -> list:
+    """The windows of the scan alone, as segment() of the step returns them:
+    (position of the first bin, of the last bin, level, bins). Kept so that a
+    test can hold this module's scan against the scan of the step."""
+    values = np.asarray(adjusted, dtype=float)
+    if len(values) < scan.min_bins:
+        return []
+    level = float(np.nanmedian(values))
+    hits, _ = scan_hits(values - level, spread(values) or SPREAD_WHEN_FLAT, scan)
+    taken, out = [], []
+    for _z, i, j, mean, w in hits:
+        if any(not (j < a or i > b) for a, b in taken):
+            continue
+        taken.append((i, j))
+        out.append((int(positions[i]), int(positions[j]), mean + level, w))
+    out.sort(key=lambda r: r[0])
+    return out
+
+
+def best_interval(sums, i: int, j: int, lo: int, hi: int, sign: int, scan: Scan):
+    """The interval of bins within lo..hi that overlaps the window i..j and has
+    the highest score: its mean departure in the direction of the window times
+    the root of its length, the statistic of the scan without the spread. It
+    holds at least the shortest segment and its mean meets the effect the scan
+    asks for; the window itself is such an interval."""
+    first = np.arange(lo, j + 1)[:, None]
+    last = np.arange(i, hi + 1)[None, :]
+    length = last - first + 1
+    safe = np.maximum(length, 1)
+    total = sign * (sums[last + 1] - sums[first])
+    allowed = (length >= scan.min_bins) & (total / safe >= scan.min_effect)
+    score = np.where(allowed, total / np.sqrt(safe), -np.inf)
+    k = int(np.argmax(score))
+    row, col = divmod(k, score.shape[1])
+    if not np.isfinite(score[row, col]):
+        return i, j
+    return int(first[row, 0]), int(last[0, col])
+
+
+def levels(departures, a: int, b: int, sd: float, scan: Scan, max_depth: int, depth: int = 0) -> list:
+    """The interval a..b as its levels. The stretch inside it, or at one of its
+    ends, whose mean differs most clearly from the mean of the rest is taken
+    out if the difference meets the two conditions of the scan (the effect,
+    and the z of a difference of two means); then the same inside every part.
+    Returns the parts in order; one part when nothing is taken out."""
+    n = b - a + 1
+    if n < 2 * scan.min_bins or depth >= max_depth:
+        return [(a, b)]
+    sums = np.concatenate([[0.0], np.nancumsum(np.asarray(departures[a:b + 1], dtype=float))])
+    first = np.arange(n)[:, None]
+    last = np.arange(n)[None, :]
+    inside = last - first + 1
+    outside = n - inside
+    allowed = ((inside >= scan.min_bins) & (outside >= scan.min_bins)
+               & ((first == 0) | (first >= scan.min_bins))
+               & ((last == n - 1) | (n - 1 - last >= scan.min_bins)))
+    total = sums[1:][None, :] - sums[:-1][:, None]
+    difference = total / np.maximum(inside, 1) - (sums[-1] - total) / np.maximum(outside, 1)
+    z = (np.abs(difference) * np.sqrt(np.maximum(inside, 0) * np.maximum(outside, 0) / n) / sd)
+    z = np.where(allowed & (np.abs(difference) >= scan.min_effect), z, -np.inf)
+    row, col = divmod(int(np.argmax(z)), n)
+    if not np.isfinite(z[row, col]) or z[row, col] < scan.min_z:
+        return [(a, b)]
+    parts = ([(0, row - 1)] if row > 0 else []) + [(row, col)] + ([(col + 1, n - 1)] if col < n - 1 else [])
+    out = []
+    for u, v in parts:
+        out.extend(levels(departures, a + u, a + v, sd, scan, max_depth, depth + 1))
+    return out
+
+
+def fitted_segments(adjusted, scan: Scan, span_windows: int, max_depth: int):
+    """The segments of a region in bins: every accepted window with its fitted
+    interval and the levels of that interval. Returns the list (each a dict
+    with the bins of the part, of the scanned window and of the fitted
+    interval, the number of levels, the mean departure and its z), the level
+    of the region and the spread of its bins."""
+    values = np.asarray(adjusted, dtype=float)
+    n = len(values)
+    level = float(np.nanmedian(values)) if n else 0.0
+    if n < scan.min_bins:
+        return [], level, SPREAD_WHEN_FLAT
+    departures = values - level
+    sd = spread(values) or SPREAD_WHEN_FLAT
+    hits, sums = scan_hits(departures, sd, scan)
+    taken, out = [], []
+
+    def part(pa, pb, i, j, a, b, n_levels):
+        mean = float((sums[pb + 1] - sums[pa]) / (pb - pa + 1))
+        return {"first": pa, "last": pb, "scan_first": i, "scan_last": j, "fitted_first": a,
+                "fitted_last": b, "levels": n_levels, "departure": mean,
+                "z": abs(mean) * float(np.sqrt(pb - pa + 1)) / sd}
+
+    for _z, i, j, mean, w in hits:
+        if any(not (j < a or i > b) for a, b in taken):
+            continue
+        # The edges may move by so many window lengths, and not into a segment already taken.
+        lo, hi = max(0, i - span_windows * w), min(n - 1, j + span_windows * w)
+        for a, b in taken:
+            if b < i:
+                lo = max(lo, b + 1)
+            if a > j:
+                hi = min(hi, a - 1)
+        a, b = best_interval(sums, i, j, lo, hi, 1 if mean > 0 else -1, scan)
+        taken.append((a, b))
+        parts = levels(departures, a, b, sd, scan, max_depth)
+        kept = [part(pa, pb, i, j, a, b, len(parts)) for pa, pb in parts]
+        if len(parts) > 1:
+            # A part is a segment by the conditions of the scan, like any other.
+            kept = [p for p in kept if p["last"] - p["first"] + 1 >= scan.min_bins
+                    and abs(p["departure"]) >= scan.min_effect and p["z"] >= scan.min_z]
+        # No part is a segment by itself: the fitted interval is the row.
+        out.extend(kept or [part(a, b, i, j, a, b, len(parts))])
+    out.sort(key=lambda p: p["first"])
+    return out, level, sd
+
+
+def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> list:
+    """The segments of one region as rows; copies_of turns a log2 ratio into
+    copies at the purity given."""
     rows = []
     n_region = len(region.adjusted)
-    # The level of the region: what the scan measures every window against.
-    region_level = float(np.nanmedian(region.adjusted)) if n_region else 0.0
     exon_needed = rules.s("default_view_exon_needed") == "yes"
-    for first, last, level, n_bins in scanner(region.adjusted, region.positions, scan.min_z,
-                                              scan.min_effect, scan.min_bins, scan.binsize):
+    # The level of the region is what the scan measures every window against.
+    found, region_level, _sd = fitted_segments(region.adjusted, scan, rules.i("fit_span_windows"),
+                                               rules.i("levels_max_depth"))
+    positions = region.positions
+    for seg in found:
+        n_bins = seg["last"] - seg["first"] + 1
         if n_bins == n_region:
             continue        # the whole region: that is its row in the table of regions
-        start, end = int(first), int(last) + scan.binsize
-        departure = level - region_level
+        start, end = int(positions[seg["first"]]), int(positions[seg["last"]]) + scan.binsize
+        departure = seg["departure"]
+        level = departure + region_level
         wording, d_start, d_end, numbers, exon_or_unannotated = exon_reading(
             rules, region.exons, start, end, scan.exon_edge_tol)
         outside = []
@@ -212,8 +378,14 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, scanner, copie
         rows.append({
             "sample": region.sample, "region": region.name, "chrom": region.chrom,
             "start": start, "end": end, "n_bins": n_bins, "span_bp": end - start,
-            "departure_log2": f"{departure:.3f}", "region_level_log2": f"{region_level:.3f}",
+            "departure_log2": f"{departure:.3f}", "z": f"{seg['z']:.1f}",
+            "region_level_log2": f"{region_level:.3f}",
             "median_log2": f"{level:.3f}",
+            "scan_start": int(positions[seg["scan_first"]]),
+            "scan_end": int(positions[seg["scan_last"]]) + scan.binsize,
+            "fitted_start": int(positions[seg["fitted_first"]]),
+            "fitted_end": int(positions[seg["fitted_last"]]) + scan.binsize,
+            "levels_in_fitted_interval": seg["levels"],
             "copy_number": f"{copies_of(departure, scan.purity):.2f}",
             "call": "LOSS" if departure < 0 else "GAIN",
             "exons": numbers, "exon_support": wording,
