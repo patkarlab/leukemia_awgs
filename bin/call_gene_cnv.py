@@ -47,7 +47,9 @@ written. No segment is dropped for where its edges fall: the table of
 segments says what the exons say of each and has a default view, and the
 reader filters. A segment is called a loss or a gain, and given its copies,
 from its departure from the level of its own region, and its edges are
-fitted: the scan below only finds windows of fixed sizes. Without the option
+fitted: the scan below only finds windows of fixed sizes. Every segment also
+says what the sample's own depth and each run-mate's own depth read over its
+bins, so that the mirror of a change in a run-mate is named. Without the option
 the tables are byte for byte what they were.
 
 Dependencies: pysam, numpy, matplotlib (all in the awgs_sv env).
@@ -87,7 +89,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -611,6 +613,14 @@ def main() -> int:
             exon_genes.update(panel_labels.norm_tokens(n))
     plot_exons = load_exons(args.gff, exon_genes)
 
+    # Run-mates in the order of their file names, so that nothing written
+    # depends on the order of the command line; no name is written.
+    mates, mate_medians = [], []
+    if rules:
+        order = sorted(range(len(refs)), key=lambda i: args.reference_bam[i].name)
+        mates = [refs[i]["bins"] for i in order]
+        mate_medians = [autosomal_median(m) for m in mates]
+
     gene_rows, seg_rows = [], []
     uninformative = []
     n_exon_filtered = 0
@@ -696,9 +706,13 @@ def main() -> int:
         if rules:
             # With a rules table the segments are described, not filtered:
             # none is dropped for where its edges fall.
+            mate_values, mate_covered = gene_cnv_describe.run_mate_values(
+                mates, mate_medians, chrom, pos, args.min_covered_fraction)
             seg_rows.extend(gene_cnv_describe.region_segments(
                 rules,
-                gene_cnv_describe.Region(args.sample, name, chrom, pos, l2, l2r, seg_exons),
+                gene_cnv_describe.Region(args.sample, name, chrom, pos, l2, l2r, seg_exons,
+                                         depths >= auto_med * args.min_covered_fraction,
+                                         mate_values, mate_covered),
                 gene_cnv_describe.Scan(args.seg_z, args.threshold, args.min_bins,
                                        args.binsize, args.purity, args.exon_edge_tol),
                 cn_from_log2))
@@ -779,16 +793,12 @@ def main() -> int:
         ]
         gene_cnv_describe.write_tables(args.out_prefix, rules, reference, facts,
                                        chrom_rows, gene_rows, seg_rows, uninformative)
-        # Run-mates in the order of their file names, so that the columns do
-        # not depend on the order of the command line; no name is written.
-        order = sorted(range(len(refs)), key=lambda i: args.reference_bam[i].name)
-        mates = [refs[i]["bins"] for i in order]
         bpath = Path(f"{args.out_prefix}.gene_cnv_bins.tsv.gz")
         n_bins = gene_cnv_describe.write_bins(
             bpath, rules, reference, facts, by_region, smp["bins"], auto_med,
-            args.min_covered_fraction, args.binsize, ref, mates,
-            [autosomal_median(m) for m in mates])
-        sys.stderr.write(f"  {reference.statement}\n  {n_bins:,} bins -> {bpath}\n")
+            args.min_covered_fraction, args.binsize, ref, mates, mate_medians)
+        sys.stderr.write(f"  {reference.statement}\n  {n_bins:,} bins -> {bpath}\n"
+                         f"  {gene_cnv_describe.segment_counts(rules, seg_rows)}\n")
     for r in chrom_rows:
         if r["call"] != "NEUTRAL":
             sys.stderr.write(f"    {r['chrom']:<22} {r['call']:<8} "

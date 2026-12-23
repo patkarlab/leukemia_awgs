@@ -26,6 +26,11 @@ on the constructed alignments of tests/gene_cnv_sim.py.
      three rows, each at its own level; two losses with unchanged bins
      between them are two rows; a part that is no segment by the conditions
      of the scan is not a row; the limits are rows of the rules table
+  7. what the sample's own depth and each run-mate's own depth read over a
+     segment: a change that the sample's own depth shows; the mirror of a
+     change in a run-mate, which stays in the table with that name and is
+     outside the default view; a segment that neither shows; the share of
+     covered bins; every limit and every wording a row of the rules table
 """
 
 import gzip
@@ -170,16 +175,50 @@ with tempfile.TemporaryDirectory() as tmp_name:
             a[:2] == b[:2] and a[3] == b[3] and abs(a[2] - b[2]) < 1e-9 for a, b in zip(ours, theirs))
     check("the scan of the module is the scan of the step, window for window, on the constructed sample",
           same and n_windows >= 9, str(n_windows))
+
+    # ---- 7. own depth and the run-mates (on the constructed alignments)
+    SHOWN, MIRROR, NEITHER = ("shown by the sample's own depth", "mirror of a change in a run-mate",
+                              "not shown by the sample's own depth")
+    real = found + overlapping(rows, "SIMD", *sim.GAIN_D[1:]) + overlapping(rows, "SIMI", *sim.GAIN_I[1:])
+    check("the three changes of the sample are shown by its own depth and are in the default view",
+          len(real) == 3 and all(r["own_depth_reading"] == SHOWN and r["default_view"] == "yes" for r in real),
+          str([(r["region"], r["own_depth_reading"], r["default_view"]) for r in real]))
+    if mirror:
+        m = mirror[0]
+        mates = [float(x) for x in m["run_mate_departures_log2"].split(";")]
+        check("the loss of a run-mate is named the mirror of a change in a run-mate",
+              m["own_depth_reading"] == MIRROR and abs(float(m["own_departure_log2"])) < 0.3
+              and len(mates) == 2 and min(mates) < -0.8 and abs(max(mates)) < 0.3, str(m))
+        check("the mirror row stays in the table, outside the default view, and says why",
+              m["default_view"] == "no" and m["outside_default_view_because"] == MIRROR, str(m))
+    check("no other row of the sample is a mirror, and every row has one of the three readings",
+          sum(r["own_depth_reading"] == MIRROR for r in rows) == 1
+          and all(r["own_depth_reading"] in (SHOWN, MIRROR, NEITHER) for r in rows))
+    check("every bin of every row has cover, in the sample and in both run-mates",
+          all(r["covered_share"] == "1.000" and r["covered_share_lowest_run_mate"] == "1.000" for r in rows))
+    check("the log of the step counts the readings",
+          "9 segment(s); 3 in the default view; 3 shown by the sample's own depth; "
+          "1 mirror of a change in a run-mate; 5 not shown by the sample's own depth" in p.stderr, p.stderr[-400:])
+    swapped = tmp / "swapped"
+    cmd = [PYTHON, str(SCRIPT), "--bam", str(paths["sample"]), "--panel-bed", str(paths["panel"]),
+           "--sample", "S", "--out-prefix", str(swapped / "S"), "--gff", str(paths["gff"]),
+           "--plot-genes", "none", "--reference-bam", str(paths["mate2"]),
+           "--reference-bam", str(paths["mate1"]), "--rules-table", str(RULES)]
+    subprocess.run(cmd, capture_output=True, text=True)
+    check("the order of the run-mates on the command line changes no byte of the table of segments",
+          (swapped / "S.gene_cnv_segments.tsv").read_bytes() == (new / "S.gene_cnv_segments.tsv").read_bytes())
     check("every row: the departure is the level less the level of the region, and the call follows it",
           all(abs(float(r["departure_log2"]) - (float(r["median_log2"]) - float(r["region_level_log2"]))) < 0.0015
               and r["call"] == ("LOSS" if float(r["departure_log2"]) < 0 else "GAIN")
               and abs(float(r["copy_number"]) - 2 * 2 ** float(r["departure_log2"])) < 0.006 for r in rows))
     unannotated = [r for r in rows if r["region"] not in ("SIMA", "SIMD")]
-    check("a region without annotation says so, has no distance, and is in the default view",
+    check("a region without annotation says so, has no distance, and is not held to the rule of the exons",
           unannotated and all(r["exon_support"] == "no exon annotation" and r["exons"] == "none"
                               and r["edge_start_to_exon_bp"] == "not applicable"
                               and r["edge_end_to_exon_bp"] == "not applicable"
-                              and r["default_view"] == "yes" for r in unannotated))
+                              and "covers no exon" not in r["outside_default_view_because"]
+                              for r in unannotated)
+          and any(r["default_view"] == "yes" for r in unannotated))
 
 # ---- 2. what the exons say of a segment
 exons = [(1000, 1200, 1), (5000, 5300, 2), (9000, 9100, 3)]
@@ -326,6 +365,106 @@ with tempfile.TemporaryDirectory() as tmp_name:
                             str(REPO / "bin"), str(other)], capture_output=True, text=True)
         check(f"without the row {key} the step stops and names it",
               p.returncode != 0 and key in p.stderr, p.stderr[-200:])
+
+# ---- 7. own depth and the run-mates (on arrays)
+SHOWN, MIRROR, NEITHER = ("shown by the sample's own depth", "mirror of a change in a run-mate",
+                          "not shown by the sample's own depth")
+flat = np.zeros(60)
+gain = stepped(60, [(20, 39, 0.415)])        # what a loss of one copy in one of two run-mates leaves
+lost = stepped(60, [(20, 39, -1.0)])
+
+
+def read(rule_table, own, mates, covered=None, mates_covered=None, adjusted=gain):
+    region_ = describe.Region("S", "SIMQ", "chr1", np.arange(60) * 1000, own, adjusted, [], covered, mates,
+                              [np.ones(60, dtype=bool)] * len(mates) if mates_covered is None else mates_covered)
+    got = describe.region_segments(rule_table, region_, scan, copies)
+    return got[0] if len(got) == 1 else {"rows": len(got)}
+
+
+r = read(rules, flat, [lost, flat])
+check("own depth flat and a run-mate lower over the same bins: the mirror of a change in a run-mate",
+      r.get("own_depth_reading") == MIRROR and r["own_departure_log2"] == "0.000" and r["own_z"] == "0.0"
+      and r["run_mate_departures_log2"] == "-1.000;0.000" and r["run_mate_z"] == "17.9;0.0"
+      and r["default_view"] == "no" and r["outside_default_view_because"] == MIRROR, str(r))
+r = read(rules, gain, [flat, flat])
+check("own depth shows the gain: shown by the sample's own depth, in the default view",
+      r.get("own_depth_reading") == SHOWN and r["own_departure_log2"] == "0.415" and r["own_z"] == "7.4"
+      and r["default_view"] == "yes" and r["outside_default_view_because"] == "none", str(r))
+r = read(rules, gain, [lost, flat])
+check("own depth shows it and a run-mate shows the other way: the sample's own depth decides",
+      r.get("own_depth_reading") == SHOWN and r["default_view"] == "yes", str(r))
+r = read(rules, flat, [flat, flat])
+check("neither own depth nor a run-mate shows it: not shown by the sample's own depth, outside the default view",
+      r.get("own_depth_reading") == NEITHER and r["default_view"] == "no"
+      and r["outside_default_view_because"] == NEITHER, str(r))
+r = read(rules, flat, [gain, flat])
+check("a run-mate that departs the same way as the segment is no mirror",
+      r.get("own_depth_reading") == NEITHER, str(r))
+r = read(rules, stepped(60, [(20, 39, 0.29)]), [stepped(60, [(20, 39, -0.29)]), flat])
+check("below either limit of the effect it is neither", r.get("own_depth_reading") == NEITHER, str(r))
+r = read(rules, gain, [])
+check("without a run-mate the cells of the run-mates say that they do not apply",
+      r.get("run_mate_departures_log2") == "not applicable" and r["run_mate_z"] == "not applicable"
+      and r["covered_share_lowest_run_mate"] == "not applicable" and r["own_depth_reading"] == SHOWN, str(r))
+r = read(rules, flat, [np.full(60, np.nan), lost])
+check("a run-mate without a value there is not assessed; the other still names the mirror",
+      r.get("run_mate_departures_log2") == "not assessed;-1.000" and r["run_mate_z"] == "not assessed;17.9"
+      and r["own_depth_reading"] == MIRROR, str(r))
+holes = np.ones(60, dtype=bool)
+holes[25] = False
+r = read(rules, gain, [flat, flat], covered=holes)
+check("a bin without cover in the sample: the share says so and the row is outside the default view",
+      r.get("covered_share") == "0.950" and r["covered_share_lowest_run_mate"] == "1.000"
+      and r["default_view"] == "no"
+      and r["outside_default_view_because"] == "a bin without cover in the sample or in a run-mate", str(r))
+r = read(rules, gain, [flat, flat], mates_covered=[np.ones(60, dtype=bool), holes & (np.arange(60) != 30)])
+check("bins without cover in a run-mate: the lowest share among the run-mates, and outside the default view",
+      r.get("covered_share") == "1.000" and r["covered_share_lowest_run_mate"] == "0.900"
+      and r["default_view"] == "no", str(r))
+r = read(rules, flat, [lost, flat], covered=holes)
+check("a row outside the default view for two reasons gives both",
+      r.get("outside_default_view_because")
+      == MIRROR + "; a bin without cover in the sample or in a run-mate", str(r))
+with tempfile.TemporaryDirectory() as tmp_name:
+    other = Path(tmp_name) / "rules.tsv"
+
+    def changed(key, old, value):
+        text = RULES.read_text()
+        assert text.count(f"{key}\t{old}\t") == 1, key
+        other.write_text(text.replace(f"{key}\t{old}\t", f"{key}\t{value}\t"))
+        return describe.read_rules(other)
+
+    r = read(changed("default_view_own_depth_needed", "yes", "no"), flat, [lost, flat])
+    check("whether own depth is needed is a row of the rules table: with 'no' the mirror keeps its name "
+          "and is in the default view",
+          r.get("own_depth_reading") == MIRROR and r["default_view"] == "yes", str(r))
+    r = read(changed("default_view_min_covered_share", "1", "0.9"), gain, [flat, flat], covered=holes)
+    check("the share of covered bins is a row of the rules table", r.get("default_view") == "yes", str(r))
+    r = read(changed("default_view_min_z", "5", "8"), gain, [flat, flat])
+    check("the smallest z of the default view is a row of the rules table, and the row says which limit it missed",
+          r.get("z") == "7.4" and r["default_view"] == "no" and r["outside_default_view_because"] == "z below 8",
+          str(r))
+    r = read(changed("own_shows_min_log2", "0.3", "0.5"), gain, [flat, flat])
+    check("the limits of the reading are rows of the rules table: at 0.5 a gain of 0.415 is not shown",
+          r.get("own_depth_reading") == NEITHER, str(r))
+    r = read(changed("mate_shows_min_z", "5", "20"), flat, [lost, flat])
+    check("at a z of 20 for a run-mate the same row is no mirror", r.get("own_depth_reading") == NEITHER, str(r))
+
+# The values of the run-mates as the step hands them over.
+bins_a = {("chr1", p): d for p, d in zip(range(0, 6000, 1000), (40.0, 40.0, 20.0, 0.0, 9.0, 40.0))}
+bins_b = {("chr1", 0): 30.0}
+values, covered_ = describe.run_mate_values([bins_a, bins_b, bins_a], [40.0, 30.0, 0.0], "chr1",
+                                            np.arange(6) * 1000, 0.25)
+check("a run-mate's values: log2 of depth over its autosomal median, with the floor of the step for no depth",
+      np.allclose(values[0], [0.0, 0.0, -1.0, np.log2(0.01 / 40.0), np.log2(9.0 / 40.0), 0.0])
+      and list(covered_[0]) == [True, True, True, False, False, True], str(values[0]))
+check("a bin that a run-mate does not hold has no value and no cover",
+      values[1][0] == 0.0 and np.all(np.isnan(values[1][1:])) and list(covered_[1]) == [True] + [False] * 5)
+check("a run-mate without an autosomal median has no value and no cover",
+      np.all(np.isnan(values[2])) and not covered_[2].any())
+check("the reading of a depth: mean of the bins against the median of the region, and its z",
+      describe.depth_reading(lost, 20, 39) == (-1.0, 1.0 * np.sqrt(20) / 0.25)
+      and describe.depth_reading(np.full(60, np.nan), 20, 39) is None)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -40,7 +40,18 @@ With the table:
     its own level, and so on inside every part. A loss with a deeper loss
     inside it becomes three rows and not one row at a level that no bin
     holds. The scanned window and the fitted interval are written beside the
-    edges of every row.
+    edges of every row;
+  - every segment says what the sample's own depth reads over its bins,
+    without the reference, and what each run-mate's own depth reads there.
+    The reference is built from the run-mates, so a loss in one of them is
+    a gain in depth divided by the reference for every other sample of the
+    run. A segment that the sample's own depth does not show, and that a
+    run-mate shows the other way, is named the mirror of a change in a
+    run-mate. It stays in the table with that name and is outside the
+    default view. A run-mate is a value in a cell; nothing names it;
+  - every segment gives the share of its bins that have cover, in the sample
+    and in the run-mate with the least. The value of a bin without cover is
+    a floor, not a measurement.
 
 Nothing here names a gene, a sample or a coordinate; every wording and every
 limit comes from the rules table (assets/gene_cnv_rules.tsv).
@@ -56,7 +67,7 @@ import numpy as np
 
 import copy_number_tables as cnt
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 CHROM_COLUMNS = ["sample", "chrom", "n_regions", "median_log2", "copy_number", "call",
@@ -69,7 +80,10 @@ SEGMENT_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_
 # The table of segments when the step is given a rules table.
 DESCRIBED_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_bp",
                      "departure_log2", "z", "region_level_log2", "median_log2", "copy_number",
-                     "call", "scan_start", "scan_end", "fitted_start", "fitted_end",
+                     "call", "own_departure_log2", "own_z", "run_mate_departures_log2",
+                     "run_mate_z", "own_depth_reading", "covered_share",
+                     "covered_share_lowest_run_mate",
+                     "scan_start", "scan_end", "fitted_start", "fitted_end",
                      "levels_in_fitted_interval", "exons", "exon_support",
                      "edge_start_to_exon_bp", "edge_end_to_exon_bp", "default_view",
                      "outside_default_view_because", "note"]
@@ -79,6 +93,8 @@ NOT_APPLICABLE = "not applicable"
 SCAN_SCALES = (5, 10, 20, 50, 100, 200)
 # Spread taken for a region whose bins do not vary, as the scan takes it.
 SPREAD_WHEN_FLAT = 0.25
+# Depth below which the step takes a bin for this depth before the logarithm.
+DEPTH_FLOOR = 0.01
 UNINFORMATIVE_COLUMNS = ["sample", "region", "chrom", "n_bins", "frac_bins_covered",
                          "median_depth", "autosomal_median_depth", "reason"]
 BIN_COLUMNS = ["region", "chrom", "start", "end", "depth", "covered",
@@ -155,12 +171,43 @@ def write_tables(prefix, rules: cnt.Rules, reference: Reference, facts: list, ch
 class Region:
     """One panel region as the step holds it: the positions of its bins, the
     sample's own values, the reference-adjusted values and its exons as
-    (start, end, number)."""
+    (start, end, number); which of its bins have cover in the sample; and for
+    every run-mate its own values over the same bins and which of them have
+    cover. A run-mate is a list of values: nothing names it. Without the
+    last three every bin counts as covered and there is no run-mate."""
 
-    def __init__(self, sample, name, chrom, positions, own, adjusted, exons):
+    def __init__(self, sample, name, chrom, positions, own, adjusted, exons,
+                 covered=None, mates=(), mates_covered=()):
         self.sample, self.name, self.chrom = sample, name, chrom
         self.positions, self.own, self.adjusted = positions, own, adjusted
         self.exons = list(exons)
+        self.covered = (np.ones(len(positions), dtype=bool) if covered is None
+                        else np.asarray(covered, dtype=bool))
+        self.mates = [np.asarray(m, dtype=float) for m in mates]
+        self.mates_covered = [np.asarray(c, dtype=bool) for c in mates_covered]
+        if len(self.mates) != len(self.mates_covered):
+            die(f"region {name}: {len(self.mates)} run-mate(s) with values and "
+                f"{len(self.mates_covered)} with cover")
+
+
+def run_mate_values(mates: list, medians: list, chrom: str, positions, covered_fraction: float):
+    """Every run-mate's own values over the bins of a region, as the step
+    computes the sample's own (log2 of the depth of the bin over the autosomal
+    median, the depth floored), and which of the bins have cover in it. mates
+    are depths keyed by (chrom, start). The dosage of chrX is left in: every
+    reading below is a departure from the level of the region, which does not
+    hold a factor common to its bins. A run-mate without a value, or without
+    an autosomal median, gives no number."""
+    values, covered = [], []
+    for mate, median in zip(mates, medians):
+        depth = np.array([mate.get((chrom, int(p)), np.nan) for p in positions], dtype=float)
+        if not median > 0:
+            depth = np.full(len(depth), np.nan)
+            median = 1.0
+        with np.errstate(invalid="ignore"):
+            values.append(np.log2(np.maximum(depth, DEPTH_FLOOR) / median))
+            covered.append(depth >= median * covered_fraction)
+    return values, covered
 
 
 class Scan:
@@ -353,12 +400,41 @@ def fitted_segments(adjusted, scan: Scan, span_windows: int, max_depth: int):
     return out, level, sd
 
 
+def depth_reading(values, first: int, last: int):
+    """What one sample's own depth reads over the bins first..last of a
+    region: their mean against the level of the region (the median of its
+    bins), and the z of that departure by the statistic of the scan. None
+    where the sample has no value in those bins."""
+    values = np.asarray(values, dtype=float)
+    part = values[first:last + 1]
+    n = int(np.sum(~np.isnan(part)))
+    if n == 0:
+        return None
+    departure = float(np.nanmean(part) - np.nanmedian(values))
+    return departure, abs(departure) * float(np.sqrt(n)) / (spread(values) or SPREAD_WHEN_FLAT)
+
+
+def segment_counts(rules: cnt.Rules, rows: list) -> str:
+    """One line for the log of the step: the segments, those in the default
+    view, and those of each reading of own depth."""
+    readings = [rules.s(k) for k in ("own_reading_shown", "own_reading_mirror", "own_reading_not_shown")]
+    text = [f"{len(rows):,} segment(s)",
+            f"{sum(1 for r in rows if r['default_view'] == 'yes'):,} in the default view"]
+    text += [f"{sum(1 for r in rows if r['own_depth_reading'] == w):,} {w}" for w in readings]
+    return "; ".join(text)
+
+
 def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> list:
     """The segments of one region as rows; copies_of turns a log2 ratio into
     copies at the purity given."""
     rows = []
     n_region = len(region.adjusted)
     exon_needed = rules.s("default_view_exon_needed") == "yes"
+    own_needed = rules.s("default_view_own_depth_needed") == "yes"
+    own_min, own_min_z = rules.f("own_shows_min_log2"), rules.f("own_shows_min_z")
+    mate_min, mate_min_z = rules.f("mate_shows_min_log2"), rules.f("mate_shows_min_z")
+    min_share, min_z = rules.f("default_view_min_covered_share"), rules.f("default_view_min_z")
+    not_assessed = rules.s("depth_not_assessed")
     # The level of the region is what the scan measures every window against.
     found, region_level, _sd = fitted_segments(region.adjusted, scan, rules.i("fit_span_windows"),
                                                rules.i("levels_max_depth"))
@@ -372,9 +448,24 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> 
         level = departure + region_level
         wording, d_start, d_end, numbers, exon_or_unannotated = exon_reading(
             rules, region.exons, start, end, scan.exon_edge_tol)
+        # What the sample's own depth and each run-mate's own depth read over the same bins.
+        direction = 1 if departure > 0 else -1
+        own = depth_reading(region.own, seg["first"], seg["last"])
+        mates = [depth_reading(m, seg["first"], seg["last"]) for m in region.mates]
+        shown = own is not None and own[0] * direction >= own_min and own[1] >= own_min_z
+        mirrored = not shown and any(m is not None and -m[0] * direction >= mate_min and m[1] >= mate_min_z
+                                     for m in mates)
+        share = float(np.mean(region.covered[seg["first"]:seg["last"] + 1]))
+        mate_shares = [float(np.mean(c[seg["first"]:seg["last"] + 1])) for c in region.mates_covered]
         outside = []
         if exon_needed and not exon_or_unannotated:
             outside.append(rules.s("outside_no_exon"))
+        if own_needed and not shown:
+            outside.append(rules.s("outside_mirror" if mirrored else "outside_not_own"))
+        if min(mate_shares + [share]) < min_share:
+            outside.append(rules.s("outside_not_covered"))
+        if seg["z"] < min_z:
+            outside.append(rules.s("outside_low_z").format(z=f"{min_z:g}"))
         rows.append({
             "sample": region.sample, "region": region.name, "chrom": region.chrom,
             "start": start, "end": end, "n_bins": n_bins, "span_bp": end - start,
@@ -388,6 +479,15 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> 
             "levels_in_fitted_interval": seg["levels"],
             "copy_number": f"{copies_of(departure, scan.purity):.2f}",
             "call": "LOSS" if departure < 0 else "GAIN",
+            "own_departure_log2": f"{own[0]:.3f}" if own else not_assessed,
+            "own_z": f"{own[1]:.1f}" if own else not_assessed,
+            "run_mate_departures_log2": ";".join(f"{m[0]:.3f}" if m else not_assessed for m in mates)
+                                        or NOT_APPLICABLE,
+            "run_mate_z": ";".join(f"{m[1]:.1f}" if m else not_assessed for m in mates) or NOT_APPLICABLE,
+            "own_depth_reading": rules.s("own_reading_shown" if shown else "own_reading_mirror" if mirrored
+                                         else "own_reading_not_shown"),
+            "covered_share": f"{share:.3f}",
+            "covered_share_lowest_run_mate": f"{min(mate_shares):.3f}" if mate_shares else NOT_APPLICABLE,
             "exons": numbers, "exon_support": wording,
             "edge_start_to_exon_bp": d_start, "edge_end_to_exon_bp": d_end,
             "default_view": "no" if outside else "yes",
