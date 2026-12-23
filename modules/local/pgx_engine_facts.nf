@@ -34,17 +34,21 @@ process PGX_ENGINE_FACTS {
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
     #   pgx_prepare_calls.py sex_table.py
+    # The lines of the helper script stand at the indentation of this block.
+    # The task's text loses the indentation that all of its lines share: a
+    # line at the left margin would leave every other line indented, and the
+    # version block below would not find its end.
     cat > engine_facts.sh <<'EOS'
-set -eu
-java -jar /pharmcat/pharmcat.jar --version > /work/engine_version.txt
-cp /pharmcat/pharmcat_positions.vcf.bgz /work/engine_positions.vcf.gz
-printf 'gene\\tallele_definition_date\\n' > /work/engine_definitions.tsv
-for f in \$(unzip -Z1 /pharmcat/pharmcat.jar | grep 'definition/alleles/.*_translation.json\$'); do
-    g=\$(basename "\$f" _translation.json)
-    d=\$(unzip -p /pharmcat/pharmcat.jar "\$f" | grep -o '"modificationDate" *: *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"\$//')
-    [ -n "\$d" ] && printf '%s\\t%s\\n' "\$g" "\$d" >> /work/engine_definitions.tsv
-done
-EOS
+    set -eu
+    java -jar /pharmcat/pharmcat.jar --version > /work/engine_version.txt
+    cp /pharmcat/pharmcat_positions.vcf.bgz /work/engine_positions.vcf.gz
+    printf 'gene\\tallele_definition_date\\n' > /work/engine_definitions.tsv
+    for f in \$(unzip -Z1 /pharmcat/pharmcat.jar | grep 'definition/alleles/.*_translation.json\$'); do
+        g=\$(basename "\$f" _translation.json)
+        d=\$(unzip -p /pharmcat/pharmcat.jar "\$f" | grep -o '"modificationDate" *: *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"\$//')
+        [ -n "\$d" ] && printf '%s\\t%s\\n' "\$g" "\$d" >> /work/engine_definitions.tsv
+    done
+    EOS
     docker run --rm --user \$(id -u):\$(id -g) -v \$(pwd):/work -w /work \\
         ${params.pharmcat_image} sh /work/engine_facts.sh
 
