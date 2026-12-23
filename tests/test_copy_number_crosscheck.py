@@ -30,7 +30,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import copy_number_sim as sim  # noqa: E402
 import copy_number_crosscheck as cross  # noqa: E402
-from copy_number_karyotype import kind_of  # noqa: E402
+from copy_number_karyotype import kind_of, read_against  # noqa: E402
 from copy_number_tables import read_table  # noqa: E402
 
 REPO = sim.REPO
@@ -122,6 +122,28 @@ with tempfile.TemporaryDirectory() as tmp:
           all(cross.agreement_of(f, i) == want for (f, i), want in pairs.items()),
           str([(k, cross.agreement_of(*k)) for k, want in pairs.items() if cross.agreement_of(*k) != want]))
     check("no wording is used for two different kinds of pair", len(set(A)) == len(A))
+    # the copies a row is read against
+    row = {"chrom": x_name, "start": "3000000", "end": "154000000", "total_copies": "2", "minor_copies": "not assessed",
+           "takes_part_in_choice": "yes"}
+    whole_x = [{"chrom": x_name, "start": 3000000, "end": 154000000, "kind": "gain", "total_copies": 2,
+                "copies_changed": 1, "label": "+X"}]
+    check("the single X of a male gained as a whole is read against the copies before the gain",
+          read_against(row, whole_x, 3, 2, True) == 1 and kind_of(row, whole_x, 3, 2, True) == "gain")
+    check("without a change of the record it is read against the X of the sex string",
+          read_against(row, [], 3, 2, True) == 2 and kind_of(row, [], 3, 2, True) == "unchanged")
+    auto = {"chrom": "chr7", "start": "1000000", "end": "159000000", "total_copies": "2", "minor_copies": "0",
+            "takes_part_in_choice": "yes"}
+    lost = [{"chrom": "chr7", "start": 1000000, "end": 159000000, "kind": "loss", "total_copies": 2,
+             "copies_changed": 2, "label": "-7"}]
+    one_parent = [{"chrom": "chr7", "start": 1000000, "end": 159000000, "kind": "one parent", "total_copies": 2,
+                   "copies_changed": 1, "label": "cnLOH(7)"}]
+    check("a loss of two copies at four is read against four", read_against(auto, lost, 4, 2, False) == 4)
+    check("a row of one parent at unchanged copies is read against the baseline",
+          read_against(auto, one_parent, 2, 1, False) == 2 and kind_of(auto, one_parent, 2, 1, False) == "one parent")
+    check("a row outside every change is read against the baseline", read_against(auto, [], 4, 2, False) == 4)
+    far = [dict(lost[0], start=150000000)]
+    check("a change that covers less than half of the row does not name it",
+          read_against(auto, far, 2, 1, False) == 2 and kind_of(auto, far, 2, 1, False) == "unchanged")
 
     # ---- 2. a simulated sample beside a written segment file
     name = "sample"

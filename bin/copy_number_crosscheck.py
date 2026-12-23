@@ -15,6 +15,11 @@ table):
   the fit     what the karyotype of the selected hypothesis calls the
               segment: loss, gain, one parent (copies unchanged, all from one
               parent) or unchanged, against the baseline of that hypothesis.
+              The copies it is read against are written beside it: the
+              baseline; inside a gain or loss of the karyotype record the
+              copies before that change (the single X of a male is read
+              against half the baseline when it is changed as a whole, and
+              against the X of the sex string otherwise).
   R ichorCNA  loss, gain or unchanged against its own baseline: the copy
               number that holds most of its autosomal bins.
   regions     neighbouring bins with the same pair of segments are one
@@ -51,7 +56,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import Rules, chrom_key, die, number, read_table, write_table  # noqa: E402
-from copy_number_karyotype import kind_of  # noqa: E402
+from copy_number_karyotype import kind_of, read_against  # noqa: E402
 
 __version__ = "0.1.0"
 
@@ -225,6 +230,8 @@ def main(argv=None) -> int:
     male = {r.get("x_normal_copies", "2") for r in bin_rows} == {"1"}
     fit_states = [kind_of(s, karyotype.get("abnormalities", []), baseline, x_count, male and s["chrom"] == x_name)
                   for s in fit_segments]
+    fit_refs = [read_against(s, karyotype.get("abnormalities", []), baseline, x_count,
+                             male and s["chrom"] == x_name) for s in fit_segments]
 
     assessed = args.ichorcna_seg is not None and args.ichorcna_seg.is_file() and args.ichorcna_seg.stat().st_size > 0
     ich_segments = read_ichorcna(args.ichorcna_seg) if assessed else []
@@ -251,7 +258,7 @@ def main(argv=None) -> int:
             "fit_state": r["fit"],
             "fit_total_copies": f["total_copies"] if f else NOT_READ,
             "fit_minor_copies": f["minor_copies"] if f else NOT_READ,
-            "fit_baseline_copies": x_count if (f and male and r["chrom"] == x_name) else baseline,
+            "fit_baseline_copies": fit_refs[i] if f else NOT_READ,
             "fit_log2_median": f["log2_median"] if f else NOT_READ,
             "ichorcna_state": r["ich"] if s else not_ich,
             "ichorcna_copies": show(s["copies"]) if s else not_ich,

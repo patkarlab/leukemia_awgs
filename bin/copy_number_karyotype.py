@@ -92,10 +92,9 @@ def lesion_names(chrom: str, scope: str, arm: str, kind: str, lesions: list) -> 
     return out
 
 
-def kind_of(seg: dict, abnormalities: list, baseline: int, x_count: int, single_x: bool) -> str:
-    """What the karyotype of a hypothesis calls a row of its segment table: loss, gain, one parent or
-    unchanged. `abnormalities` is the list of its karyotype record, `baseline` its baseline copies,
-    `x_count` the X of its sex string; `single_x` says that the row lies on the single X of a male."""
+def named_change(seg: dict, abnormalities: list):
+    """The change of a karyotype record that covers more than half of a row of the segment table,
+    or None. Of several, the one that covers most."""
     s, e = int(seg["start"]), int(seg["end"])
     best, cover = None, 0
     for a in abnormalities:
@@ -104,7 +103,27 @@ def kind_of(seg: dict, abnormalities: list, baseline: int, x_count: int, single_
         overlap = min(e, int(a["end"])) - max(s, int(a["start"]))
         if overlap > cover:
             best, cover = a, overlap
-    if best is not None and 2 * cover > e - s:
+    return best if best is not None and 2 * cover > e - s else None
+
+
+def read_against(seg: dict, abnormalities: list, baseline: int, x_count: int, single_x: bool) -> int:
+    """The copies against which the karyotype reads a row of the segment table. For a row inside a
+    gain or loss of the record: the copies of that change before it (its copies less, or plus, the
+    copies changed). For any other row: the baseline, or on the single X of a male the X of the sex
+    string."""
+    best = named_change(seg, abnormalities)
+    if best is not None and best["kind"] in ("gain", "loss"):
+        changed = int(best["copies_changed"])
+        return int(best["total_copies"]) - changed if best["kind"] == "gain" else int(best["total_copies"]) + changed
+    return x_count if single_x else baseline
+
+
+def kind_of(seg: dict, abnormalities: list, baseline: int, x_count: int, single_x: bool) -> str:
+    """What the karyotype of a hypothesis calls a row of its segment table: loss, gain, one parent or
+    unchanged. `abnormalities` is the list of its karyotype record, `baseline` its baseline copies,
+    `x_count` the X of its sex string; `single_x` says that the row lies on the single X of a male."""
+    best = named_change(seg, abnormalities)
+    if best is not None:
         return best["kind"]
     if seg["takes_part_in_choice"] == "yes":
         return "unchanged"
