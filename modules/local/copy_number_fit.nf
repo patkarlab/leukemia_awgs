@@ -1,0 +1,84 @@
+// Copy number, the fit and the hypotheses (bin/copy_number_fit.py, with
+// bin/copy_number_engine.py and bin/copy_number_karyotype.py).
+//
+// The fits of the SPARSH multiome ploidy engine, ported as written, are
+// taken as hypotheses: the distinct solutions by the engine's own penalty
+// and the best fit of every starting ploidy. Each hypothesis is scored on
+// depth and alleles together and written as a complete result of its own:
+//
+//   <sample>.cn_hypotheses.tsv           the index: ploidy, purity, both parts
+//                                        of the penalty, the karyotype line,
+//                                        the default and what decided it
+//   <sample>.cn_h<k>.segments.tsv        hypothesis k: total and minor copies,
+//   <sample>.cn_h<k>.arms.tsv            cell fraction, measured against
+//                                        predicted allele values
+//   <sample>.cn_h<k>.karyotype.json/.txt chromosome count, line, abnormalities
+//   <sample>.cn_calibration.tsv          reference bias and spread of the
+//                                        on-target allele counts
+//   <sample>.cn_fit.json                 the record of the fit
+//
+// The default is a rule's choice and is named as such, with what decided it
+// (depth and alleles, depth alone, or convention). A reader may take any
+// other hypothesis: its files are complete.
+//
+// The stated blast percentage and the flow DNA index of the sample sheet
+// are written beside the result. They are passed to no rule.
+
+process COPY_NUMBER_FIT {
+    tag      "${meta.id} [${meta.panel}]"
+    label    'process_low'
+    conda    params.conda_awgs_sv
+
+    input:
+    tuple val(meta), path(bins), path(two_read), path(sites), path(candidate_bins), path(excluded_windows), val(blast_percent), val(dna_index)
+    path  rules
+    path  classes
+    path  lesions
+    path  port_source
+    path  refs_table
+
+    output:
+    tuple val(meta), path("${meta.id}.cn_hypotheses.tsv"),  emit: index
+    tuple val(meta), path("${meta.id}.cn_h[0-9]*.*"),       emit: hypotheses
+    tuple val(meta), path("${meta.id}.cn_calibration.tsv"), emit: calibration
+    tuple val(meta), path("${meta.id}.cn_fit.json"),        emit: record
+    path "versions.yml",                                    emit: versions
+
+    script:
+    def blast_arg = blast_percent ? "--blast-percent ${blast_percent}" : ''
+    def index_arg = dna_index ? "--dna-index ${dna_index}" : ''
+    """
+    set -euo pipefail
+
+    refs_state=\$(check_resource_files.py --folder ${params.copy_number_refs} --table ${refs_table})
+
+    copy_number_fit.py \\
+        --sample           ${meta.id} \\
+        --bins             ${bins} \\
+        --two-read         ${two_read} \\
+        --on-target-sites  ${sites} \\
+        --candidate-bins   ${candidate_bins} \\
+        --excluded-windows ${excluded_windows} \\
+        --rules            ${rules} \\
+        --classes          ${classes} \\
+        --lesions          ${lesions} \\
+        --port-source      ${port_source} \\
+        --reference-files  "\$refs_state" \\
+        ${blast_arg} ${index_arg} \\
+        --out-dir          .
+
+    cat <<-END_VERSIONS > versions.yml
+    "${task.process}":
+        copy_number_fit.py: \$(copy_number_fit.py --version | awk '{print \$NF}')
+        engine_source_commit: \$(grep -v '^#' ${port_source} | awk -F'\\t' 'NR==2 {print \$6}')
+    END_VERSIONS
+    """
+
+    stub:
+    """
+    touch ${meta.id}.cn_hypotheses.tsv ${meta.id}.cn_h1.segments.tsv ${meta.id}.cn_h1.arms.tsv
+    touch ${meta.id}.cn_h1.karyotype.json ${meta.id}.cn_h1.karyotype.txt
+    touch ${meta.id}.cn_calibration.tsv ${meta.id}.cn_fit.json
+    echo '"${task.process}": stub' > versions.yml
+    """
+}

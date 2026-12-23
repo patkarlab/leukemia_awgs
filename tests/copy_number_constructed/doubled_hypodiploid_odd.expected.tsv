@@ -1,0 +1,17 @@
+# Written on 23 Dec 2026 before the genome was constructed or fitted, and not changed afterwards.
+# hypothesis: 'default', or 'relation:' and the start of a relation to the default.
+# arms_<total>:<minor>_<column>: the median of that column over the arms of the hypothesis in that state;
+# for two_groups_formed the value is the start of the cell and the tolerance the share of arms that must show it.
+# The reference bias expected is that of the real sample the genome was laid on (0.986); the two-read levels of that sample are 0.0071 and 0.1023.
+# Doubled hypodiploid with one chromosome at three copies, purity 0.80. An addition to the two genomes that were asked for.
+# The reading with the copies doubled must now be the default, decided by the evidence and not by convention. Most of its genome holds two copies,
+# so its changes are written against two copies; Y is not fitted and is counted once.
+item	hypothesis	value	tolerance
+karyotype	default	64,XXY,+1,+1,cnLOH(2),cnLOH(3),cnLOH(4),cnLOH(5),+6,cnLOH(7),+8,+8,cnLOH(9),+10,+10,+11,+11,cnLOH(12),cnLOH(13),+14,+14,cnLOH(15),cnLOH(16),cnLOH(17),+18,+18,+19,+19,cnLOH(20),+21,+21,cnLOH(22)	not applicable
+purity	default	0.80	0.03
+decided_contains	default	depth and alleles	not applicable
+arms_2:0_on_target_minor_share	default	0.10	0.02
+arms_4:2_on_target_minor_share	default	0.48	0.03
+arms_3:1_on_target_minor_share	default	0.357	0.03
+arms_2:0_two_read_rate	default	0.0414	0.006
+calibration_bias	default	0.986	0.02

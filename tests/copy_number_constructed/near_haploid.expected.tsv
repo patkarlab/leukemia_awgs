@@ -1,0 +1,19 @@
+# Written on 23 Dec 2026 before the genome was constructed or fitted, and not changed afterwards.
+# hypothesis: 'default', or 'relation:' and the start of a relation to the default.
+# arms_<total>:<minor>_<column>: the median of that column over the arms of the hypothesis in that state;
+# for two_groups_formed the value is the start of the cell and the tolerance the share of arms that must show it.
+# The reference bias expected is that of the real sample the genome was laid on (0.986); the two-read levels of that sample are 0.0071 and 0.1023.
+# Near-haploid at purity 0.97. The same depth and shares at twice the copies: purity 0.942.
+item	hypothesis	value	tolerance
+karyotype	default	27<1n>,XY,+14,+18,+21	not applicable
+purity	default	0.97	0.03
+decided_contains	default	exact doubling	not applicable
+relation_starts_with	relation:not distinguishable from the default: its exact doubling	not distinguishable from the default: its exact doubling	not applicable
+purity	relation:not distinguishable from the default: its exact doubling	0.942	0.03
+karyotype	relation:not distinguishable from the default: its exact doubling	53,XXY,cnLOH(1),cnLOH(2),cnLOH(3),cnLOH(4),cnLOH(5),cnLOH(6),cnLOH(7),cnLOH(8),cnLOH(9),cnLOH(10),cnLOH(11),cnLOH(12),cnLOH(13),+14,+14,cnLOH(15),cnLOH(16),cnLOH(17),+18,+18,cnLOH(19),cnLOH(20),+21,+21,cnLOH(22)	not applicable
+arms_1:0_on_target_minor_share	default	0.029	0.02
+arms_1:0_two_groups_formed	default	no	0.8
+arms_2:1_on_target_minor_share	default	0.48	0.03
+arms_1:0_two_read_rate	default	0.0178	0.006
+arms_2:1_two_read_rate	default	0.1023	0.012
+calibration_bias	default	0.986	0.02

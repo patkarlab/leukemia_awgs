@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""
+test_copy_number_fit.py
+
+bin/copy_number_fit.py on simulated samples: the hypotheses, the joint penalty
+of depth and alleles, the default and what decided it.
+
+  1. depth alone, the six simulated genomes of test_copy_number_engine.py: the
+     default is the simulated genome; where another reading gives the same
+     depth, the output says that convention decided
+  2. with two-read counts: the reading that depth cannot tell from the
+     simulated one (every change doubled in half the cells; the mirror with one
+     copy as the common state) is set behind, alleles among what set it there,
+     and the purity is that of the simulation
+  3. a flat genome: no altered segment, purity not estimable, the doubling
+     listed as not distinguishable, the two-copy reading first
+  4. a near-haploid genome and its doubling: not distinguishable, fewer copies
+     first
+  5. every hypothesis is a complete result: its own segment, arm and karyotype
+     files; one default; what decided is never empty
+  6. the stated blast percentage and DNA index change nothing
+  7. the rule for exact multiples, and the shares that are not read
+"""
+import json
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import copy_number_sim as sim  # noqa: E402
+import copy_number_fit as fit  # noqa: E402
+
+passed = failed = 0
+
+
+def check(name, condition, detail=""):
+    global passed, failed
+    if condition:
+        passed += 1
+    else:
+        failed += 1
+        print(f"FAIL  {name}  {detail}")
+
+
+rules = sim.rules()
+bins = sim.synthetic_bins()
+hyper = {c: 3 for c in ("chr4", "chr6", "chr10", "chr14", "chr17", "chr18", "chr21")}
+DOUBLING = "not distinguishable from the default: its exact doubling"
+
+
+def default_of(index):
+    rows = [r for r in index if r["default"] == "yes"]
+    return rows[0] if len(rows) == 1 else None
+
+
+def minor_copies(cn, male):
+    """The most balanced state of every total, but one parent where one copy is left."""
+    minor = np.floor(cn / 2.0)
+    minor[cn == 3] = 1
+    if male:
+        minor[bins["chrom"] == "chrX"] = 0
+    return minor
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    # ---- 1. depth alone
+    cases = [
+        ("a51", True, 0.93, {"chr6": 3, "chr14": 3, "chr17": 3, "chr21": 4}, (), 101, 320.0, "51,XY,+6,+14,+17,+21,+21"),
+        ("a52", True, 0.90, {"chr6": 3, "chr14": 3, "chr17": 4, "chr21": 4}, (), 102, 320.0,
+         "52,XY,+6,+14,+17,+17,+21,+21"),
+        ("b51", False, 0.84, {"chr6": 3, "chr11": 3, "chr13": 3, "chr19": 3, "chr22": 3}, (), 104, 320.0,
+         "51,XX,+6,+11,+13,+19,+22"),
+        ("c46", True, 0.78, {"chr7": 1, "chr8": 3}, (("chr17", 0, 20_000_000, 1.0),), 105, 320.0, "46,XY,-7,+8,del(17p)"),
+        ("m54", True, 0.619, dict(hyper, chrX=2), (), 1076, 360.0, "54,XXY,+4,+6,+10,+14,+17,+18,+21"),
+    ]
+    kept = {}
+    for name, male, tf, whole, regions, seed, depth, line in cases:
+        cn = sim.copies(bins, male, whole, regions)
+        counts = sim.simulate_counts(bins, cn, male, tf, seed, depth)
+        kept[name] = (cn, counts, male, tf)
+        index = sim.run_fit(tmp, name, sim.write_inputs(tmp, name, bins, counts, male))
+        d = default_of(index)
+        check(f"{name}, depth alone: one default", d is not None)
+        check(f"{name}, depth alone: the default is the simulated genome", sim.line_of(d) == line, sim.line_of(d))
+        check(f"{name}, depth alone: what decided is said and names no alleles",
+              d["what_decided_the_default"] != "" and "alleles" not in d["what_decided_the_default"],
+              d["what_decided_the_default"])
+        check(f"{name}, depth alone: another reading gives the same depth, so convention decided",
+              "convention" in d["what_decided_the_default"], d["what_decided_the_default"])
+        check(f"{name}, depth alone: purity", abs(float(d["purity"]) - tf) <= 0.05, d["purity"])
+        check(f"{name}: a file set per hypothesis",
+              all((tmp / f"{name}.cn_h{r['hypothesis']}.{part}").exists() for r in index
+                  for part in ("segments.tsv", "arms.tsv", "karyotype.json", "karyotype.txt")))
+        check(f"{name}: every hypothesis says how it stands to the default",
+              all(r["relation_to_default"] for r in index))
+
+    # ---- 2. with two-read counts
+    for name, line, other in (("c46", "46,XY,-7,+8,del(17p)", "46,XY,-7,-7,+8,+8,del(17p)"),
+                              ("a51", "51,XY,+6,+14,+17,+21,+21", "29<1n>,XY,+6,+14,+17,+21,+21")):
+        cn, counts, male, tf = kept[name]
+        two = sim.simulate_two_read(bins, cn, minor_copies(cn, male), male, tf, seed=11)
+        index = sim.run_fit(tmp, name + "_alleles", sim.write_inputs(tmp, name + "_alleles", bins, counts, male, two))
+        d = default_of(index)
+        check(f"{name}, with alleles: the default is the simulated genome", d is not None and sim.line_of(d) == line,
+              sim.line_of(d) if d else "no default")
+        check(f"{name}, with alleles: depth and alleles decided", "depth and alleles" in d["what_decided_the_default"],
+              d["what_decided_the_default"])
+        check(f"{name}, with alleles: purity", abs(float(d["purity"]) - tf) <= 0.04, d["purity"])
+        rival = [r for r in index if sim.line_of(r) == other]
+        check(f"{name}, with alleles: the reading of the same depth is listed", len(rival) >= 1,
+              "; ".join(sim.line_of(r) for r in index))
+        # at the purity that fits depth and alleles together best, the depth part may be worse too
+        check(f"{name}, with alleles: and set behind, alleles among what set it there",
+              all(r["relation_to_default"].startswith("set behind the default by")
+                  and "alleles" in r["relation_to_default"].split("(")[0] for r in rival),
+              "; ".join(r["relation_to_default"] for r in rival))
+
+    # ---- 3. a flat genome
+    for name, male, line, doubled in (("flat_male", True, "46,XY", "92<4n>,XXYY"), ("flat_female", False, "46,XX", "92<4n>,XXXX")):
+        cn = sim.copies(bins, male, {})
+        counts = sim.simulate_counts(bins, cn, male, 0.619, 1077, 360.0)
+        two = sim.simulate_two_read(bins, cn, minor_copies(cn, male), male, 0.619, seed=12)
+        index = sim.run_fit(tmp, name, sim.write_inputs(tmp, name, bins, counts, male, two))
+        d = default_of(index)
+        check(f"{name}: two copies first", d is not None and sim.line_of(d) == line, sim.line_of(d) if d else "none")
+        check(f"{name}: purity not estimable", d["purity"] == "not estimable from copy number", d["purity"])
+        check(f"{name}: no altered segment", "no altered segment" in d["karyotype"], d["karyotype"])
+        check(f"{name}: convention decided", d["what_decided_the_default"].startswith("convention"),
+              d["what_decided_the_default"])
+        dbl = [r for r in index if sim.line_of(r) == doubled]
+        check(f"{name}: the doubled reading is listed as not distinguishable",
+              len(dbl) >= 1 and all(r["relation_to_default"] == DOUBLING for r in dbl),
+              "; ".join(f"{sim.line_of(r)}: {r['relation_to_default']}" for r in index))
+        check(f"{name}: no reading scores below the default by more than the band",
+              all(float(r["joint_penalty"]) >= -rules.f("tie_band") for r in index),
+              "; ".join(r["joint_penalty"] for r in index))
+        check(f"{name}: no three- or four-copy reading scores below the default",
+              all(float(r["joint_penalty"]) >= 0.0 for r in index if float(r["ploidy"]) > 2.5),
+              "; ".join(f"{r['ploidy']}: {r['joint_penalty']}" for r in index))
+
+    # ---- 4. near-haploid: most arms of one parent
+    male, tf = True, 0.90
+    whole = {c: 1 for c in sim.SHAPE_MB if c not in ("chr14", "chr18", "chr21", "chrX")}
+    cn = sim.copies(bins, male, whole)
+    counts = sim.simulate_counts(bins, cn, male, tf, 201, 320.0)
+    two = sim.simulate_two_read(bins, cn, minor_copies(cn, male), male, tf, seed=13)
+    index = sim.run_fit(tmp, "near_haploid", sim.write_inputs(tmp, "near_haploid", bins, counts, male, two))
+    d = default_of(index)
+    check("near-haploid: fewer copies first", d is not None and sim.line_of(d) == "27<1n>,XY,+14,+18,+21",
+          sim.line_of(d) if d else "none")
+    check("near-haploid: purity", abs(float(d["purity"]) - tf) <= 0.04, d["purity"])
+    check("near-haploid: its doubling is listed as not distinguishable",
+          any(r["relation_to_default"] == DOUBLING for r in index), "; ".join(r["relation_to_default"] for r in index))
+    check("near-haploid: the doubling at the purity that gives the same depth",
+          any(r["relation_to_default"] == DOUBLING and abs(float(r["purity"]) - tf / (2.0 - tf)) <= 0.04 for r in index),
+          "; ".join(r["purity"] for r in index))
+
+    # ---- 6. blast percentage and DNA index change nothing
+    cn, counts, male, tf = kept["c46"]
+    paths = sim.write_inputs(tmp, "c46_beside", bins, counts, male)
+    plain = sim.run_fit(tmp, "c46_beside", paths)
+    beside = sim.run_fit(tmp, "c46_beside", paths, extra=["--blast-percent", "20", "--dna-index", "1.50"])
+    skip = ("stated_blast_percent", "flow_dna_index", "dna_index_statement")
+    check("blast percentage and DNA index: every other cell of the index is the same",
+          [{k: v for k, v in r.items() if k not in skip} for r in plain]
+          == [{k: v for k, v in r.items() if k not in skip} for r in beside])
+    check("blast percentage and DNA index: shown beside",
+          all(r["stated_blast_percent"] == "20" and r["flow_dna_index"] == "1.50" for r in beside),
+          beside[0]["stated_blast_percent"] + " " + beside[0]["flow_dna_index"])
+    summary = json.loads((tmp / "c46_beside.cn_fit.json").read_text())
+    check("the summary names what decided", bool(summary.get("what_decided_the_default")), str(list(summary)[:12]))
+
+# ---- 7. exact multiples; shares that are not read
+chrom = np.array(["chr1"] * 20 + ["chr2"] * 20, dtype=object)
+scorer = SimpleNamespace(cnv=np.arange(7, dtype=float), scored=np.ones(40, dtype=bool), min_bins=5,
+                         s=SimpleNamespace(chrom=chrom))
+
+
+def hyp(total, minor):
+    return {"states_all": np.asarray(total), "minor_all": np.asarray(minor)}
+
+
+one = hyp([1] * 20 + [2] * 20, [0] * 20 + [1] * 20)
+check("a genome and the same genome doubled", fit.multiple_of(one, hyp([2] * 20 + [4] * 20, [0] * 20 + [2] * 20), scorer) == 2)
+check("a genome and the same genome tripled", fit.multiple_of(one, hyp([3] * 20 + [6] * 20, [0] * 20 + [3] * 20), scorer) == 3)
+check("twice the copies but both parents kept is not a doubling",
+      fit.multiple_of(one, hyp([2] * 20 + [4] * 20, [1] * 20 + [2] * 20), scorer) == 0)
+check("an odd count somewhere is not a doubling",
+      fit.multiple_of(one, hyp([2] * 20 + [4] * 14 + [3] * 6, [0] * 20 + [2] * 14 + [1] * 6), scorer) == 0)
+edge = hyp([2] * 17 + [4] * 23, [0] * 17 + [2] * 23)
+check("the edge of a segment three bins apart is still a doubling", fit.multiple_of(one, edge, scorer) == 2)
+check("two copies and three copies are no multiple", fit.multiple_of(hyp([2] * 40, [1] * 40), hyp([3] * 40, [1] * 40), scorer) == 0)
+q_grid = np.linspace(0.0, 0.5, 101)
+unread = fit.unread_shares(q_grid, rules)
+check("the shares below the two-group limit are the unread ones",
+      float(q_grid[unread].max()) < rules.f("two_groups_min_share") <= float(q_grid[~unread].min()))
+curve = -((q_grid - 0.01) ** 2) * 1e4
+level = fit.level_unread(curve[None, :], unread)[0]
+check("below the limit every share gets the best likelihood below it",
+      np.allclose(level[unread], curve[unread].max()) and np.allclose(level[~unread], curve[~unread]))
+cf = fit.cell_fraction_from_depth(np.log2(1.22 / 2.0), 100, 0.03, 1, 2, 0.78)
+check("cell fraction of a loss in all tumour cells is the purity", abs(cf[0] - 0.78) < 0.01, str(cf))
+
+print(f"{passed} passed, {failed} failed")
+sys.exit(1 if failed else 0)

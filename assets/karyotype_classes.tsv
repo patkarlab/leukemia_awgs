@@ -1,0 +1,15 @@
+# Names of chromosome-count ranges, read by bin/copy_number_karyotype.py.
+# A count belongs to the first row whose range holds it. The names describe
+# the count of one hypothesis; they are not a diagnosis and no rule reads them.
+# status and basis as in assets/copy_number_rules.tsv.
+class	min_chromosomes	max_chromosomes	status	basis	source
+near-haploid	24	31	provisional	Range of the WHO 2022 and ICC 2022 classifications of B-lymphoblastic leukaemia with hypodiploidy; the engine's own text gives 24 to 30	this port
+low hypodiploid	32	39	provisional	Range of the same classifications; the engine's own text gives 31 to 39	this port
+high hypodiploid	40	43	provisional	Range of the same classifications	this port
+near-diploid, 44 or 45 chromosomes	44	45	provisional	No basis recorded	this port
+46 chromosomes	46	46	definition	The count of a normal cell	this port
+47 to 50 chromosomes	47	50	provisional	No basis recorded	this port
+high hyperdiploid	51	65	provisional	Engine constant, described there as the WHO 2022 range of high hyperdiploid B-lymphoblastic leukaemia	ichorcna_ploidy.py:70
+near-triploid	66	80	provisional	No basis recorded	ichorcna_ploidy.py:74
+near-tetraploid or above	81	999	provisional	No basis recorded	ichorcna_ploidy.py:76
+fewer than 24 chromosomes	0	23	provisional	No basis recorded	this port

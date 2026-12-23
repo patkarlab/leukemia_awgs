@@ -1,0 +1,1219 @@
+#!/usr/bin/env python3
+"""
+copy_number_fit.py
+
+Ploidy, purity and copy states of one sample, as a set of hypotheses that are
+each a complete result. A port of the fit of the SPARSH multiome ploidy engine
+(source file, lines and commit of every ported function are in
+assets/copy_number_port_source.tsv) with a different way of choosing:
+
+  the fit       as written: a hidden Markov model over the bins, started from
+                every pair of the starting ploidies and normal fractions of
+                the rules table;
+  hypotheses    the distinct solutions by the engine's penalty, plus the best
+                fit of every starting ploidy; starts that reach the same
+                solution are shown once with every start named;
+  joint penalty depth part + allele part (+ one parameter where the predictions depend
+                on the purity), all printed. Every hypothesis is scored on the same
+                bins and the same sites: those of the bins that lie in a segment of
+                at least min_segment_bins under every hypothesis.
+                Depth: those bins under the hypothesis's states, with its own
+                purity, offset and noise width.
+                Alleles: the on-target read counts and the off-target two-read
+                counts at the minor-allele share that the hypothesis predicts for
+                each segment. Minor copies are chosen per segment to fit best; a
+                state other than the most balanced one of its total pays the log
+                of the segment's independent readings. The on-target likelihood is
+                divided by the sample's design effect, because sites that the same
+                reads cover are not independent readings, and the spread of the
+                heterozygous sites is fitted again for every hypothesis.
+  purity        the purity of a hypothesis is fitted to depth and alleles together.
+                Where no prediction of a hypothesis depends on the purity it has
+                none: "not estimable from copy number".
+  default       the lowest joint penalty. Hypotheses within tie_band of it, and exact
+                multiples of those (the same genome doubled or tripled, which predicts the
+                same depth and the same allele shares at another purity), are not
+                distinguishable; among them the one with the fewest copies gained or lost
+                against a normal genome (summed over the arms), then the lowest ploidy, is
+                written first by convention. Every output says what decided: depth and
+                alleles, depth alone, or convention.
+  one parent    below the share at which heterozygous sites form two groups, the reads of
+                the minor allele cannot be told from reads in error: such a region is read
+                as of one parent from the deficit of heterozygous sites, and its share is
+                not read.
+
+The stated blast percentage and the flow DNA index are written beside the
+result and are passed to no rule.
+
+Outputs (one set per hypothesis k, and an index):
+  <sample>.cn_hypotheses.tsv         the index
+  <sample>.cn_h<k>.segments.tsv      <sample>.cn_h<k>.arms.tsv
+  <sample>.cn_h<k>.karyotype.json    <sample>.cn_h<k>.karyotype.txt
+  <sample>.cn_calibration.tsv        <sample>.cn_fit.json
+
+No sample, gene or coordinate is named in this script.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from copy_number_tables import Rules, chrom_key, die, fmt, read_table, wilson_interval, write_table  # noqa: E402
+import copy_number_alleles as alleles  # noqa: E402
+from copy_number_engine import (N_STATES, assemble_hypotheses, cn_values, expected_log2_means,  # noqa: E402
+                                expected_log2_means_x, fit_grid, segments_of, state_prior_for_x, viterbi)
+import copy_number_karyotype as karyo  # noqa: E402
+
+__version__ = "0.1.0"
+
+
+# =========================================================================== data of one sample
+class Sample:
+    """Bins, two-read counts and on-target sites of one sample, in the order of the bin table."""
+
+    def __init__(self, args, rules: Rules):
+        self.rules = rules
+        rows = read_table(args.bins)
+        rows.sort(key=lambda r: (chrom_key(r["chrom"]), int(r["start"])))
+        used = np.array([r["used"] == "yes" and r["log2_ratio"] not in ("not used", "not assessed") for r in rows])
+        rows = [r for r, u in zip(rows, used) if u]
+        if not rows:
+            die(f"{args.bins}: no usable bin")
+        self.chrom = np.array([r["chrom"] for r in rows], dtype=object)
+        self.start = np.array([int(r["start"]) for r in rows], dtype=np.int64)
+        self.end = np.array([int(r["end"]) for r in rows], dtype=np.int64)
+        self.arm = np.array([r["arm"] for r in rows], dtype=object)
+        self.ratio = np.array([float(r["log2_ratio"]) for r in rows], dtype=np.float64)
+        self.x_name = rules.s("sex_x_chromosome")
+        self.is_x = self.chrom == self.x_name
+        self.is_auto = ~self.is_x
+        x_copies = {r.get("x_normal_copies", "2") for r in rows}
+        if len(x_copies) != 1:
+            die(f"{args.bins}: the column x_normal_copies holds more than one value")
+        self.male = x_copies == {"1"}
+        self.n = len(rows)
+        index = {(c, int(s)): i for i, (c, s) in enumerate(zip(self.chrom, self.start))}
+        self.candidate_bin = np.zeros(self.n, dtype=bool)
+        if args.candidate_bins:
+            for r in read_table(args.candidate_bins):
+                i = index.get((r["chrom"], int(r["start"])))
+                if i is not None:
+                    self.candidate_bin[i] = True
+        # off target
+        self.two_sites = np.zeros(self.n, dtype=np.int64)
+        self.two_diff = np.zeros(self.n, dtype=np.int64)
+        self.has_two_read = False
+        if args.two_read:
+            for r in read_table(args.two_read):
+                i = index.get((r["chrom"], int(r["start"])))
+                if i is not None:
+                    self.two_sites[i] = int(r["sites_two_reads"])
+                    self.two_diff[i] = int(r["sites_two_reads_differ"])
+            self.has_two_read = int(self.two_sites[self.is_auto].sum()) >= rules.i("two_read_min_sample_sites")
+        # on target
+        self.site_bin = np.zeros(0, dtype=np.int64)
+        self.site_window = np.zeros(0, dtype=np.int64)
+        self.model = None
+        self.sites_dropped_windows = 0
+        if args.on_target_sites:
+            dropped = set()
+            if args.excluded_windows:
+                dropped = {(r["chrom"], int(r["start"]), int(r["end"])) for r in read_table(args.excluded_windows)}
+            spans = {}
+            for c, s, e in dropped:
+                spans.setdefault(c, []).append((s, e))
+            size = rules.i("bin_size_bp")
+            min_depth = rules.i("on_target_min_depth")
+            ref, alt, af, sbin, win, win_ids = [], [], [], [], [], {}
+            for r in read_table(args.on_target_sites):
+                d = int(r["ref_reads"]) + int(r["alt_reads"])
+                if d < min_depth:
+                    continue
+                pos = int(r["pos"])
+                i = index.get((r["chrom"], ((pos - 1) // size) * size))
+                if i is None:
+                    continue
+                if any(s <= pos - 1 < e for s, e in spans.get(r["chrom"], ())):
+                    self.sites_dropped_windows += 1
+                    continue
+                ref.append(int(r["ref_reads"]))
+                alt.append(int(r["alt_reads"]))
+                af.append(float(r["population_af"]))
+                sbin.append(i)
+                win.append(win_ids.setdefault((r["chrom"], r["window"]), len(win_ids)))
+            if len(ref) >= rules.i("on_target_min_region_sites"):
+                self.site_bin = np.array(sbin, dtype=np.int64)
+                self.site_window = np.array(win, dtype=np.int64)
+                self.model = alleles.SiteModel(np.array(ref), np.array(alt), np.array(af), rules)
+        self.calibration = None
+        self.bin_curves = None
+        self.bin_sites = np.zeros(self.n, dtype=np.int64)
+        self.design_effect = None
+        self.spreads = []
+        self.spread_calibrated = 0
+        self.exception_chance = None
+        self.exception_bins = np.zeros(self.n, dtype=bool)
+        self.bin_own_share = np.zeros(self.n)
+
+    def arm_regions(self):
+        """Region number of every bin: one per chromosome arm, in genome order."""
+        keys, region = {}, np.zeros(self.n, dtype=np.int64)
+        for i in range(self.n):
+            region[i] = keys.setdefault((self.chrom[i], self.arm[i]), len(keys))
+        return region, list(keys)
+
+    def calibrate(self):
+        """
+        From the on-target sites: bias, spreads, error share and heterozygosity scale, arm by arm;
+        the design effect; and the likelihood of the sites of every bin over the share grid, once
+        for each spread that a hypothesis may take. That likelihood is already divided by the design
+        effect and allows the bin to be an exception to its segment.
+        """
+        if self.model is None:
+            return
+        rules = self.rules
+        region_bin, keys = self.arm_regions()
+        site_region = region_bin[self.site_bin].copy()
+        if self.male:
+            site_region[self.is_x[self.site_bin]] = -1
+        cal = alleles.calibrate_on_target(self.model, site_region, len(keys), rules)
+        par = cal["par"]
+        share = self.model.a / np.maximum(self.model.n, 1.0)
+        cal["corrected_share"] = share / (share + (1.0 - share) * par["w"])
+        cal["design_effect"] = alleles.design_effect(np.abs(cal["corrected_share"] - 0.5), cal["posterior_het"] >= 0.5,
+                                                     self.site_window, site_region, rules)
+        cal["arm_keys"], cal["site_region"] = keys, site_region
+        self.calibration = cal
+        if cal["design_effect"] is None:
+            return
+        self.design_effect = max(1.0, cal["design_effect"]["value"])
+        factors = rules.floats("on_target_spread_profile_factors")
+        self.spreads = [par["rho"] * x for x in factors]
+        self.spread_calibrated = int(np.argmin(np.abs(np.array(factors) - 1.0)))
+        site_bin = np.where(site_region >= 0, self.site_bin, -1)
+        raw = np.stack([self.model.grid_loglik(dict(par, rho=r), site_bin, self.n) for r in self.spreads])
+        self.bin_sites = np.bincount(site_bin[site_bin >= 0], minlength=self.n)[: self.n]
+        # A bin is part of its segment, or an exception with a share of its own (a focal change, a
+        # run of homozygosity, inherited copy number, a mapping fault). The chance of an exception is
+        # measured on the sample, every arm at its own share.
+        # the exception: the bin's share unknown, every share of the grid as likely as another
+        scaled = raw / self.design_effect
+        top = scaled.max(axis=2, keepdims=True)
+        own = top + np.log(np.mean(np.exp(scaled - top), axis=2, keepdims=True))
+        below = scaled - own
+        r0 = self.spread_calibrated
+        informative = self.bin_sites >= rules.i("on_target_min_region_sites")
+        lo, hi = rules.floats("allele_exception_chance_bounds")
+        pi = rules.f("allele_exception_start_chance")
+        rows = np.arange(self.n)
+        resp = np.zeros(self.n)
+        arm_curves = np.zeros((len(keys), raw.shape[2]))
+        for _ in range(rules.i("allele_exception_rounds")):
+            robust = np.log((1.0 - pi) * np.exp(below[r0]) + pi)
+            arm_curves[:] = 0.0
+            np.add.at(arm_curves, region_bin, robust)
+            at_arm = below[r0][rows, arm_curves.argmax(axis=1)[region_bin]]
+            resp = pi / (pi + (1.0 - pi) * np.exp(at_arm))
+            new = float(np.clip(resp[informative].mean(), lo, hi)) if informative.any() else pi
+            done = abs(new - pi) < 1e-4
+            pi = new
+            if done:
+                break
+        self.exception_chance = pi
+        self.exception_bins = informative & (resp >= 0.5)
+        self.bin_own_share = self.model.q_grid[raw[r0].argmax(axis=1)]
+        self.bin_curves = np.log((1.0 - pi) * np.exp(below) + pi) + own
+        cal["arm_curves"] = np.zeros((len(keys), raw.shape[2]))
+        np.add.at(cal["arm_curves"], region_bin, self.bin_curves[r0])
+        cal["arm_curves"] = level_unread(cal["arm_curves"], unread_shares(self.model.q_grid, rules))
+        cal["arm_share"] = self.model.q_grid[cal["arm_curves"].argmax(axis=1)]
+
+
+def two_read_anchors(sample: Sample, rules: Rules) -> dict:
+    """
+    The one-parent level and the balanced level of the two-read rate, one pair per sample.
+
+    One-parent level: ported from evaluation/allele_balance.py (compute_sample_allele_anchors):
+    the rate on the single X of a male, drawn towards the prior. Balanced level, changed: where
+    the on-target arms give minor shares, the level that fits the arms' rates at those shares;
+    otherwise the rate of the highest group of chromosomes. No hypothesis is used to set it.
+    """
+    floor_prior, bal_prior = rules.f("two_read_floor_prior"), rules.f("two_read_balanced_prior")
+    out = {"floor": floor_prior, "floor_source": "prior", "balanced": bal_prior, "balanced_source": "prior"}
+    if not sample.has_two_read:
+        return out
+    nx, dx = int(sample.two_sites[sample.is_x].sum()), int(sample.two_diff[sample.is_x].sum())
+    if sample.male and nx >= rules.i("two_read_min_region_sites") and dx / nx <= rules.f("two_read_floor_max_x_rate"):
+        w = rules.f("two_read_floor_prior_weight")
+        lo, hi = rules.floats("two_read_floor_bounds")
+        out["floor"] = float(np.clip((dx + w * floor_prior) / (nx + w), lo, hi))
+        out["floor_source"] = f"single X of a male ({nx} sites), drawn towards the prior"
+    floor = out["floor"]
+    min_sites = rules.i("two_read_min_region_sites")
+    cal = sample.calibration
+    done = False
+    if cal is not None and cal["regions_forming_groups"] >= 3:
+        region_bin, keys = sample.arm_regions()
+        xs, ys, ws = [], [], []
+        for k in np.where(cal["two_groups_formed"])[0]:
+            m = (region_bin == k) & sample.is_auto
+            n, d = int(sample.two_sites[m].sum()), int(sample.two_diff[m].sum())
+            if n >= min_sites:
+                q = float(cal["arm_share"][k]) if "arm_share" in cal else float(cal["q_region"][k])
+                xs.append(4.0 * q * (1.0 - q))
+                ys.append(d / n - floor)
+                ws.append(n)
+        if len(xs) >= 3:
+            xs, ys, ws = np.array(xs), np.array(ys), np.array(ws, dtype=float)
+            slope = float(np.sum(ws * xs * ys) / np.sum(ws * xs * xs))
+            out["balanced"] = floor + slope
+            out["balanced_source"] = f"fitted to the two-read rate of {len(xs)} arms at their on-target minor shares"
+            done = True
+    if not done:
+        chrom_stats = []
+        for ch in sorted(set(sample.chrom[sample.is_auto]), key=chrom_key):
+            m = sample.chrom == ch
+            n, d = int(sample.two_sites[m].sum()), int(sample.two_diff[m].sum())
+            if n >= min_sites:
+                chrom_stats.append((d / n, n, d))
+        if chrom_stats:
+            chrom_stats.sort(reverse=True)
+            n_tot, d_tot, used = 0, 0, 0
+            for rate, n, d in chrom_stats:
+                if used:
+                    pooled = d_tot / n_tot
+                    se = np.sqrt(pooled * (1 - pooled) * (1.0 / n + 1.0 / n_tot) + rules.f("two_read_extra_sd") ** 2)
+                    if (rate - pooled) / se < rules.f("two_read_group_z"):
+                        break
+                n_tot, d_tot, used = n_tot + n, d_tot + d, used + 1
+            w = rules.f("two_read_balanced_prior_weight")
+            out["balanced"] = (d_tot + w * bal_prior) / (n_tot + w)
+            out["balanced_source"] = (f"highest group of chromosomes by two-read rate ({used} of {len(chrom_stats)}, "
+                                      f"{n_tot} sites), drawn towards the prior")
+    out["balanced"] = float(np.clip(out["balanced"], floor + rules.f("two_read_balanced_min_above_floor"),
+                                    rules.f("two_read_balanced_max")))
+    return out
+
+
+def source_commit(port_table) -> str:
+    """The commit of the engine that the port table names, for the record of the fit."""
+    if port_table is None:
+        return "not given"
+    commits = sorted({r["source_commit"] for r in read_table(port_table)})
+    if len(commits) != 1:
+        die(f"{port_table}: one source commit is expected, found {len(commits)}")
+    return commits[0]
+
+
+# =========================================================================== scoring a hypothesis
+def decode(sample: Sample, h: dict, rules: Rules) -> np.ndarray:
+    """
+    Ported from evaluation/ichorcna_ploidy.py (fit_ichorcna_multiploidy_grid, its second pass): copy
+    state of every bin; the autosomes with the autosomal state means, X with the means of the sex.
+    """
+    states = np.empty(sample.n, dtype=np.int32)
+    mu = expected_log2_means(h["normal_fraction"], h["param_ploidy"], rules)
+    a = sample.is_auto
+    ch_a = sample.chrom[a]
+    st_a = np.ones(int(a.sum()), dtype=bool)
+    st_a[1:] = ch_a[1:] != ch_a[:-1]
+    states[a] = viterbi(sample.ratio[a], st_a, mu, h["sigma"], h["log_pi"], rules)
+    if sample.is_x.any():
+        mu_x = expected_log2_means_x(h["normal_fraction"], h["param_ploidy"], sample.male, rules)
+        st_x = np.zeros(int(sample.is_x.sum()), dtype=bool)
+        st_x[0] = True
+        states[sample.is_x] = viterbi(sample.ratio[sample.is_x], st_x, mu_x, h["sigma"],
+                                      state_prior_for_x(h["log_pi"], sample.male, rules), rules)
+    return states
+
+
+def merge_same_states(hyps: list) -> list:
+    """Fits that give the same copy state to every bin are one hypothesis; every start is named on it."""
+    out = []
+    for h in hyps:
+        twin = next((g for g in out if np.array_equal(g["states_all"], h["states_all"])), None)
+        if twin is None:
+            h["same_states_engine_fractions"] = []
+            out.append(h)
+        else:
+            twin["starts"] += h["starts"]
+            twin["same_states_engine_fractions"].append(h["tumor_fraction"])
+    for k, h in enumerate(out, start=1):
+        h["id"] = k
+    return out
+
+
+def t_scale(resid, nu, floor):
+    """Width of a Student-t fitted to the residuals (location zero)."""
+    s = max(float(1.4826 * np.median(np.abs(resid))), floor)
+    for _ in range(12):
+        w = (nu + 1.0) / (nu + (resid / s) ** 2)
+        s_new = max(float(np.sqrt(np.mean(w * resid ** 2))), floor)
+        if abs(s_new - s) < 1e-6:
+            break
+        s = s_new
+    return s
+
+
+def t_loglik(resid, s, nu):
+    from scipy.special import gammaln
+
+    const = gammaln(0.5 * (nu + 1.0)) - gammaln(0.5 * nu) - 0.5 * np.log(nu * np.pi) - np.log(s)
+    return float(np.sum(const - 0.5 * (nu + 1.0) * np.log1p((resid / s) ** 2 / nu)))
+
+
+def unread_shares(q_grid, rules: Rules) -> np.ndarray:
+    """The points of the share grid below the share at which heterozygous sites form two groups."""
+    return q_grid < rules.f("two_groups_min_share") - 1e-9
+
+
+def level_unread(curves, unread) -> np.ndarray:
+    """
+    Below the share at which heterozygous sites form two groups, the reads of the minor allele
+    cannot be told from reads in error, so the share is not read there: a region says that it
+    is of one parent (from the deficit of heterozygous sites) and no more. Every share below
+    the limit gets the likelihood of the best of them. The last axis of curves is the share grid.
+    """
+    out = np.array(curves, dtype=np.float64, copy=True)
+    if unread.any():
+        out[..., unread] = out[..., unread].max(axis=-1, keepdims=True)
+    return out
+
+
+class Scorer:
+    """
+    The parts of the penalty of one hypothesis, as functions of its purity. Every hypothesis is
+    scored on the same bins, the same on-target sites and the same two-read sites: those of the
+    bins that lie in a segment of at least min_segment_bins under every hypothesis.
+    """
+
+    def __init__(self, sample: Sample, hyps: list, anchors: dict, rules: Rules):
+        self.s, self.rules, self.anchors = sample, rules, anchors
+        self.cnv = cn_values(rules)
+        self.min_bins = rules.i("min_segment_bins")
+        lo, hi, n = rules.floats("purity_grid")
+        self.f_grid = np.linspace(lo, hi, int(n))
+        self.nu, self.floor = rules.f("fit_student_t_df"), rules.f("fit_sigma_floor")
+        self.on_target = sample.bin_curves is not None
+        self.c = float(sample.design_effect) if self.on_target else 1.0
+        self.q_grid = sample.model.q_grid if self.on_target else None
+        self.unread = unread_shares(self.q_grid, rules) if self.on_target else None
+        self.n_spreads = len(sample.spreads) if self.on_target else 1
+        scored = sample.is_auto.copy()
+        for h in hyps:
+            for a, b, _ in segments_of(h["states_all"], sample.chrom):
+                if b - a + 1 < self.min_bins:
+                    scored[a: b + 1] = False
+        self.scored = scored
+        self.n_scored = int(scored.sum())
+        n_on = float(sample.bin_sites[scored].sum()) / self.c if self.on_target else 0.0
+        n_two = float(sample.two_sites[scored].sum()) if sample.has_two_read else 0.0
+        self.n_readings = self.n_scored + n_on + n_two
+
+    def regions(self, h):
+        """Long segments of a hypothesis: (first bin, last bin, state); short ones are left out."""
+        return [(a, b, st) for a, b, st in segments_of(h["states_all"], self.s.chrom) if b - a + 1 >= self.min_bins]
+
+    def scored_runs(self, h) -> int:
+        """Runs of one state among the scored bins, chromosome by chromosome: the levels the depth part fits."""
+        st, ch = h["states_all"][self.scored], self.s.chrom[self.scored]
+        return int(1 + np.sum((st[1:] != st[:-1]) | (ch[1:] != ch[:-1]))) if len(st) else 0
+
+    def depth(self, h, f):
+        """-2 log-likelihood of the scored bins at purity f, with offset and width fitted."""
+        t_bins = self.cnv[h["states_all"]]
+        ploidy = float(np.mean(t_bins[self.s.is_auto]))
+        mu = np.log2((2.0 * (1.0 - f) + f * t_bins[self.scored]) / (2.0 * (1.0 - f) + f * ploidy))
+        resid = self.s.ratio[self.scored] - mu
+        resid = resid - np.median(resid)
+        sig = t_scale(resid, self.nu, self.floor)
+        return -2.0 * t_loglik(resid, sig, self.nu), sig
+
+    def allele_regions(self, h) -> list:
+        """
+        The units of the allele part: the scored bins of one chromosome arm that hold one copy state.
+        They do not depend on how the depth segments are cut, so two hypotheses with the same states
+        on the scored bins are scored alike.
+        """
+        arm_of_bin, keys = self.s.arm_regions()
+        out = []
+        for k in range(len(keys)):
+            in_arm = self.scored & (arm_of_bin == k)
+            for st in np.unique(h["states_all"][in_arm]):
+                idx = np.where(in_arm & (h["states_all"] == st))[0]
+                curves, n_on, n2, d2 = self.evidence(idx)
+                out.append({"idx": idx, "state": int(st), "total": int(round(self.cnv[st])), "curves": curves,
+                            "n_on": n_on, "n2": n2, "d2": d2})
+        return out
+
+    def region_evidence(self, a, b):
+        """Allele evidence of all bins a..b, for the tables."""
+        return self.evidence(np.arange(a, b + 1))
+
+    def evidence(self, idx):
+        """
+        Allele evidence of the bins idx: on-target log-likelihood over the share grid (one row per
+        spread), on-target site count, two-read sites and those that differ.
+        """
+        curves, n_on, n2, d2 = None, 0, 0, 0
+        if self.on_target and len(idx):
+            n_on = int(self.s.bin_sites[idx].sum())
+            if n_on:
+                curves = level_unread(self.s.bin_curves[:, idx, :].sum(axis=1), self.unread)
+        if self.s.has_two_read and len(idx):
+            n2, d2 = int(self.s.two_sites[idx].sum()), int(self.s.two_diff[idx].sum())
+        return curves, n_on, n2, d2
+
+    def two_read_term(self, n2, d2, q):
+        """Squared distance of the two-read rate from the rate at minor share q, in units of its variance."""
+        pred = alleles.two_read_rate_at_share(q, self.anchors["floor"], self.anchors["balanced"])
+        var = pred * (1.0 - pred) / n2 + self.rules.f("two_read_extra_sd") ** 2
+        return (d2 / n2 - pred) ** 2 / var
+
+    def allele(self, h, f, detail=False, balanced_only=False):
+        """
+        Allele parts at purity f. Per long segment the minor copies that fit best; a state other than
+        the most balanced one of its total pays the log of the segment's independent readings. The
+        spread of the heterozygous sites is the one, among those allowed, that fits the hypothesis
+        best. Returns on-target part, two-read part, cost of the unbalanced states, index of the spread.
+        With balanced_only every segment takes the most balanced state of its total.
+        """
+        n_r = self.n_spreads
+        on, two, cost = np.zeros(n_r), np.zeros(n_r), np.zeros(n_r)
+        picks = []
+        for reg in h["allele_regions"]:
+            curves, n_on, n2, d2, total = reg["curves"], reg["n_on"], reg["n2"], reg["d2"], reg["total"]
+            readings = (n_on / self.c if curves is not None else 0.0) + n2
+            state_cost = float(np.log(max(readings, 2.0))) if readings > 0 else 0.0
+            p_on, p_two, p_cost, minors, shares = [], [], [], [], []
+            # the most balanced first: it wins where nothing separates
+            for m in range(total // 2, (total // 2 - 1) if balanced_only else -1, -1):
+                q = alleles.minor_share(total, m, f)
+                p_on.append(-2.0 * alleles.at_share(curves, self.q_grid, q)
+                            if curves is not None else np.zeros(n_r))
+                p_two.append(self.two_read_term(n2, d2, q) if n2 > 0 else 0.0)
+                p_cost.append(state_cost if m != total // 2 else 0.0)
+                minors.append(m)
+                shares.append(q)
+            p_on, p_two, p_cost = np.array(p_on), np.array(p_two), np.array(p_cost)
+            pick = (p_on + p_two[:, None] + p_cost[:, None]).argmin(axis=0)
+            cols = np.arange(n_r)
+            on += p_on[pick, cols]
+            two += p_two[pick]
+            cost += p_cost[pick]
+            picks.append((reg["idx"], total, minors, shares, pick, n_on, n2))
+        r = int(np.argmin(on + two + cost))
+        if not detail:
+            return float(on[r]), float(two[r]), float(cost[r]), r
+        rows = [{"idx": idx, "total": total, "minor": minors[pick[r]], "share": shares[pick[r]],
+                 "n_on": n_on, "n2": n2} for idx, total, minors, shares, pick, n_on, n2 in picks]
+        return float(on[r]), float(two[r]), float(cost[r]), r, rows
+
+    def purity_free(self, h):
+        """
+        The reading of a hypothesis in which no prediction depends on the purity: every scored bin
+        at one even number of copies, every segment balanced. None when the hypothesis has no such
+        reading. Returns depth, on-target, two-read parts, index of the spread, the assignment.
+        """
+        totals = {reg["total"] for reg in h["allele_regions"]}
+        if len(totals) != 1 or next(iter(totals)) % 2 or next(iter(totals)) == 0:
+            return None
+        on, two, _, r, rows = self.allele(h, 0.5, detail=True, balanced_only=True)
+        return self.depth(h, 0.5)[0], on, two, r, rows
+
+    def profile(self, h):
+        """Depth, on-target, two-read and state-cost parts over the purity grid."""
+        d = np.array([self.depth(h, f)[0] for f in self.f_grid])
+        al = np.array([self.allele(h, f)[:3] for f in self.f_grid])
+        return d, al[:, 0], al[:, 1], al[:, 2]
+
+
+def grid_best(f_grid, values, drop=3.84):
+    """Best purity of a curve and the range within 'drop' of the best; None when the curve is flat."""
+    if float(values.max() - values.min()) < 1e-6:
+        return None
+    j = int(np.argmin(values))
+    inside = np.where(values <= values[j] + drop)[0]
+    return float(f_grid[j]), float(f_grid[inside.min()]), float(f_grid[inside.max()])
+
+
+MULTIPLE_WORDS = {2: "doubling", 3: "tripling"}
+
+
+def multiple_of(h_low, h_high, scorer: Scorer) -> int:
+    """
+    k when h_high holds k times the total and k times the minor copies of h_low on the scored bins
+    (k = 2 or 3), otherwise 0. Such a pair predicts the same depth and the same allele shares, each
+    at its own purity, so no evidence of this kind separates them. Bins may differ where two fits
+    place the edge of a segment a little apart, but no stretch of min_segment_bins or more bins of
+    one chromosome may differ.
+    """
+    a = scorer.cnv[h_low["states_all"]].round()
+    b = scorer.cnv[h_high["states_all"]].round()
+    ma, mb = h_low["minor_all"], h_high["minor_all"]
+    chrom = scorer.s.chrom[scorer.scored]
+    for k in sorted(MULTIPLE_WORDS):
+        differs = ((b != k * a) | ((ma >= 0) & (mb >= 0) & (mb != k * ma)))[scorer.scored]
+        run, longest = 0, 0
+        for i in range(len(differs)):
+            run = run + 1 if differs[i] and (run == 0 or chrom[i] == chrom[i - 1]) else int(differs[i])
+            longest = max(longest, run)
+        if longest < scorer.min_bins:
+            return k
+    return 0
+
+
+def engine_choice(hyps, sample: Sample, rules: Rules) -> int:
+    """
+    Ported from evaluation/ichorcna_ploidy.py (_apply_ploidy_choice_rule, its step of choice only): a
+    fit with more than half of the autosomes at two copies is preferred to any fit without; among
+    those within the band, most two-copy autosomes, then penalty, then ploidy. Printed beside the
+    result as the engine's choice by depth alone. Not carried: allele rejection, blast floor,
+    copy-neutral exclusion, mirror pair.
+    """
+    autos = sorted(set(sample.chrom[sample.is_auto]), key=chrom_key)
+
+    def n_two(h):
+        return sum(int(np.median(h["states_all"][sample.chrom == c])) == 2 for c in autos)
+
+    majority = [h for h in hyps if 2 * n_two(h) > len(autos)]
+    if majority:
+        best = min(h["bic"] for h in majority)
+        pool = [h for h in majority if h["bic"] - best <= rules.f("engine_two_copy_band")]
+        pick = min(pool, key=lambda h: (-n_two(h), h["bic"], h["ploidy"]))
+    else:
+        pick = min(hyps, key=lambda h: (h["bic"], h["ploidy"]))
+    return pick["id"]
+
+
+PARTS = ("joint", "depth_part", "depth_fit", "segment_cost", "allele_part", "on_target_part", "two_read_part",
+         "allele_state_cost", "purity_parameter_cost")
+
+
+def score_hypotheses(sample: Sample, hyps: list, rules: Rules) -> dict:
+    """Parts of the penalty, purity, and the default with what decided it. hyps is merged in place."""
+    for h in hyps:
+        h["states_all"] = decode(sample, h, rules)
+    hyps[:] = merge_same_states(hyps)
+    anchors = two_read_anchors(sample, rules)
+    scorer = Scorer(sample, hyps, anchors, rules)
+    have_alleles = scorer.on_target or sample.has_two_read
+    for h in hyps:
+        h["regions"] = scorer.regions(h)
+        h["allele_regions"] = scorer.allele_regions(h)
+        auto_states = h["states_all"][scorer.scored]
+        h["baseline_state"] = int(np.bincount(auto_states, minlength=N_STATES).argmax()) if len(auto_states) else 2
+        d, a_on, a_two, a_cost = scorer.profile(h)
+        curve = d + a_on + a_two + a_cost
+        j = int(np.argmin(curve))
+        seg_cost = (2 + scorer.scored_runs(h)) * float(np.log(max(scorer.n_scored, 2)))
+        purity_cost = float(np.log(max(scorer.n_readings, 2.0)))
+        free = scorer.purity_free(h)
+        # one parameter more where the predictions depend on the purity: that reading is taken only
+        # when it fits better by more than the parameter costs
+        h["flat"] = free is not None and free[0] + free[1] + free[2] <= float(curve[j]) + purity_cost
+        if h["flat"]:
+            h["raw"] = {"depth_fit": free[0], "segment_cost": seg_cost, "on_target_part": free[1],
+                        "two_read_part": free[2], "allele_state_cost": 0.0, "purity_parameter_cost": 0.0}
+            r_best, h["assignment"] = free[3], free[4]
+            h["purity"] = float(scorer.f_grid[0])  # no prediction depends on it
+            h["purity_joint"] = h["purity_depth"] = h["purity_on_target"] = h["purity_two_read"] = None
+            h["with_purity"] = {"purity": float(scorer.f_grid[j]),
+                                "fit_gain": free[0] + free[1] + free[2] - float(d[j] + a_on[j] + a_two[j]),
+                                "cost": float(a_cost[j]) + purity_cost}
+        else:
+            h["raw"] = {"depth_fit": float(d[j]), "segment_cost": seg_cost, "on_target_part": float(a_on[j]),
+                        "two_read_part": float(a_two[j]), "allele_state_cost": float(a_cost[j]),
+                        "purity_parameter_cost": purity_cost}
+            h["purity"] = float(scorer.f_grid[j])
+            h["purity_joint"] = grid_best(scorer.f_grid, curve)
+            h["purity_depth"] = grid_best(scorer.f_grid, d)
+            h["purity_on_target"] = grid_best(scorer.f_grid, a_on)
+            h["purity_two_read"] = grid_best(scorer.f_grid, a_two)
+            _, _, _, r_best, h["assignment"] = scorer.allele(h, h["purity"], detail=True)
+            h["with_purity"] = None
+        h["raw"]["depth_part"] = h["raw"]["depth_fit"] + h["raw"]["segment_cost"]
+        h["raw"]["allele_part"] = h["raw"]["on_target_part"] + h["raw"]["two_read_part"] + h["raw"]["allele_state_cost"]
+        h["raw"]["joint"] = h["raw"]["depth_part"] + h["raw"]["allele_part"] + h["raw"]["purity_parameter_cost"]
+        h["sigma_scored"] = scorer.depth(h, h["purity"])[1]
+        h["spread"] = sample.spreads[r_best] if scorer.on_target else None
+        h["minor_all"] = np.full(sample.n, -1, dtype=np.int32)
+        changes = 0
+        for row in h["assignment"]:
+            h["minor_all"][row["idx"]] = row["minor"]
+            # copies gained or lost against one copy from each parent
+            changes += abs(row["total"] - row["minor"] - 1) + abs(row["minor"] - 1)
+        if sample.is_x.any():
+            x_copies = int(round(scorer.cnv[int(np.bincount(h["states_all"][sample.is_x]).argmax())]))
+            changes += abs(x_copies - (1 if sample.male else 2))
+        h["changes_from_normal"] = int(changes)
+        base = int(round(scorer.cnv[h["baseline_state"]]))
+        h["altered_long_segments"] = 0
+        for a, b, st in h["regions"]:
+            if sample.is_x[a]:
+                continue
+            mn = h["minor_all"][a: b + 1]
+            mn = mn[mn >= 0]
+            total = int(round(scorer.cnv[st]))
+            h["altered_long_segments"] += total != base or (len(mn) > 0 and int(np.bincount(mn).argmax()) != total // 2)
+        h["implied_ploidy"] = float(np.mean(scorer.cnv[h["states_all"]][sample.is_auto]))
+    # the default: lowest joint penalty; hypotheses within the band of it, and exact multiples of
+    # those (the same genome doubled or tripled), are not distinguishable; among them the one with
+    # the fewest copies gained or lost against a normal genome, then the lowest ploidy, is written first
+    band = rules.f("tie_band")
+    best = min(hyps, key=lambda h: h["raw"]["joint"])
+    tied = [h for h in hyps if h["raw"]["joint"] - best["raw"]["joint"] <= band]
+
+    def multiple(g, h):
+        lo, hi = (g, h) if g["implied_ploidy"] < h["implied_ploidy"] else (h, g)
+        return multiple_of(lo, hi, scorer)
+
+    grown = True
+    while grown:
+        grown = False
+        for h in hyps:
+            if not any(h is t for t in tied) and any(multiple(h, t) for t in tied):
+                tied.append(h)
+                grown = True
+    default = min(tied, key=lambda h: (h["changes_from_normal"], h["implied_ploidy"], h["raw"]["joint"]))
+    for h in hyps:
+        for key in PARTS:
+            h[key] = h["raw"][key] - default["raw"][key]
+        h["default"] = h is default
+        h["tied"] = any(h is t for t in tied)
+    for r, h in enumerate(sorted(hyps, key=lambda h: (h["joint"], h["implied_ploidy"])), start=1):
+        h["rank"] = r
+    behind, doubles, others, costly = [], [], [], []
+    for h in hyps:
+        if h is default:
+            h["relation"] = "the default"
+        elif h["tied"] and multiple(h, default):
+            h["multiple"] = MULTIPLE_WORDS[multiple(h, default)]
+            h["relation"] = (f"not distinguishable from the default: its exact {h['multiple']}"
+                             if h["implied_ploidy"] > default["implied_ploidy"]
+                             else f"not distinguishable from the default: the default is its exact {h['multiple']}")
+            doubles.append(h)
+        elif h["tied"]:
+            h["relation"] = (f"not distinguishable from the default by the evidence in hand (joint penalty "
+                             f"{h['joint']:+.1f} against the default)")
+            others.append(h)
+        else:
+            fit_alleles = h["on_target_part"] + h["two_read_part"]
+            fit = h["depth_fit"] + fit_alleles
+            by_depth, by_alleles = h["depth_fit"] > band, fit_alleles > band
+            if fit > band:
+                h["set_by"] = ("depth and alleles" if by_depth and by_alleles else "depth" if by_depth
+                               else "alleles" if by_alleles else "depth and alleles together")
+                h["relation"] = f"set behind the default by {h['set_by']} (fit {fit:+.1f}, joint penalty {h['joint']:+.1f})"
+                behind.append(h)
+            else:
+                how = (f"fits better than the default by {-fit:.1f}, less than its extra parameters cost "
+                       f"({h['joint'] - fit:.1f})" if fit < -band else
+                       f"fits no better than the default (fit {fit:+.1f}) and needs more parameters "
+                       f"({h['joint'] - fit:.1f})")
+                h["relation"] = f"{how}: written behind it (joint penalty {h['joint']:+.1f})"
+                costly.append(h)
+
+    def ids(hs):
+        return ", ".join(str(h["id"]) for h in sorted(hs, key=lambda h: h["id"]))
+
+    bits = []
+    if behind:
+        word = ("depth alone" if not have_alleles or all(h["set_by"] == "depth" for h in behind)
+                else "depth and alleles")
+        bits.append(f"{word} (against hypothes{'is' if len(behind) == 1 else 'es'} {ids(behind)})")
+    if doubles or others or costly:
+        what = []
+        for word in MULTIPLE_WORDS.values():
+            hs = [h for h in doubles if h["multiple"] == word]
+            if hs:
+                what.append(f"hypothes{'is' if len(hs) == 1 else 'es'} {ids(hs)}: exact {word}, not distinguishable")
+        if others:
+            what.append(f"hypothes{'is' if len(others) == 1 else 'es'} {ids(others)}: within {band:g} of the lowest "
+                        "joint penalty, not distinguishable")
+        if costly:
+            what.append(f"hypothes{'is' if len(costly) == 1 else 'es'} {ids(costly)}: the fit does not pay for "
+                        "their extra parameters")
+        bits.append("convention (" + "; ".join(what) + ")")
+    decided = "; ".join(bits) if bits else ("depth and alleles" if have_alleles else "depth alone")
+    if doubles or others or costly:
+        why = ("among the hypotheses that the evidence does not separate, the one with the fewest copies gained or "
+               "lost against a normal genome, then the lowest ploidy, is written first; a reading that needs a purity or an "
+               "unbalanced state is taken only when it fits better by more than those parameters cost")
+    elif behind:
+        why = f"lowest joint penalty; the next hypothesis is {min(h['joint'] for h in behind):.1f} higher"
+    else:
+        why = "the only hypothesis"
+    return {"anchors": anchors, "scorer": scorer, "decided": decided, "why": why, "default": default,
+            "have_alleles": have_alleles, "engine_choice": engine_choice(hyps, sample, rules)}
+
+
+# =========================================================================== tables of one hypothesis
+SEGMENT_COLUMNS = [
+    "chrom", "start", "end", "bins", "arms", "total_copies", "minor_copies", "major_to_minor", "altered",
+    "takes_part_in_choice", "log2_median", "log2_predicted", "log2_difference",
+    "cell_fraction_from_depth", "cell_fraction_from_depth_interval",
+    "on_target_sites", "on_target_minor_share", "on_target_interval", "on_target_predicted", "on_target_difference",
+    "two_groups_formed", "het_sites_in_band", "het_sites_expected_if_balanced",
+    "two_read_sites", "two_read_rate", "two_read_interval", "two_read_predicted", "two_read_difference",
+    "two_read_minor_share", "readings_agree", "state_rests_on", "flags"]
+
+
+def measured(sample: Sample, scorer: Scorer, a: int, b: int, rules: Rules) -> dict:
+    """What was measured on the bins a..b, whatever the hypothesis."""
+    curves, n_on, n2, d2 = scorer.region_evidence(a, b)
+    out = {"n_on": n_on, "n2": n2, "d2": d2, "on": None, "two": None, "unread": False, "formed": "not assessed",
+           "in_band": "not assessed", "expected": "not assessed"}
+    is_single_x = bool(sample.is_x[a] and sample.male)
+    if curves is not None and n_on >= rules.i("on_target_min_region_sites") and not is_single_x:
+        q, lo, hi = alleles.share_interval(curves[sample.spread_calibrated], sample.model.q_grid)
+        out["on"] = (q, lo, hi)
+        out["unread"] = q < rules.f("two_groups_min_share") - 1e-9
+        m = np.zeros(sample.n, dtype=bool)
+        m[a: b + 1] = True
+        sm = m[sample.site_bin]
+        par = sample.calibration["par"]
+        corr = sample.calibration["corrected_share"][sm]
+        in_band = int(((corr >= rules.f("het_band_low")) & (corr <= rules.f("het_band_high"))).sum())
+        exp = float(np.minimum(par["s"] * sample.model.het_prior[sm], sample.model.max_het_prior).sum())
+        post = sample.calibration["posterior_het"][sm]
+        formed = q >= rules.f("two_groups_min_share") and int((post >= 0.5).sum()) >= rules.i("two_groups_min_sites")
+        out.update(in_band=in_band, expected=fmt(exp, 1),
+                   formed="yes" if formed else "no: too few heterozygous sites; read from their deficit")
+    if sample.has_two_read and n2 >= rules.i("two_read_min_region_sites"):
+        lo, hi = wilson_interval(d2, n2)
+        out["two"] = (d2 / n2, lo, hi)
+    return out
+
+
+def share_from_two_read(rate, anchors) -> float:
+    """Minor share that gives the two-read rate (the inverse of the expectation)."""
+    span = max(anchors["balanced"] - anchors["floor"], 1e-6)
+    bf = float(np.clip((rate - anchors["floor"]) / span, 0.0, 1.0))
+    return 0.5 * (1.0 - float(np.sqrt(max(0.0, 1.0 - bf))))
+
+
+def cell_fraction_from_depth(level, n_bins, sigma, total, base, purity):
+    """
+    Share of all cells that carry the segment's state, the other tumour cells holding the baseline
+    state: from the segment's median ratio against the hypothesis's level of the baseline.
+    """
+    if total == base:
+        return None
+    base_lin = 2.0 * (1.0 - purity) + purity * base
+
+    def phi(log2_vs_base):
+        lin = base_lin * (2.0 ** log2_vs_base)
+        return float(np.clip((lin - base_lin) / (total - base), 0.0, 1.0))
+
+    se = sigma / np.sqrt(max(n_bins, 1))
+    vals = sorted([phi(level - 1.96 * se), phi(level + 1.96 * se)])
+    return phi(level), vals[0], vals[1]
+
+
+def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules):
+    """Segment rows and arm rows of one hypothesis, with measured against predicted values."""
+    scorer, anchors = scored["scorer"], scored["anchors"]
+    cnv = scorer.cnv
+    f = h["purity"]
+    ploidy = h["implied_ploidy"]
+    base = int(round(cnv[h["baseline_state"]]))
+    base_level = float(np.log2((2.0 * (1.0 - f) + f * base) / (2.0 * (1.0 - f) + f * ploidy)))
+    offset = float(np.median(sample.ratio[scorer.scored]
+                             - np.log2((2.0 * (1.0 - f) + f * cnv[h["states_all"]][scorer.scored])
+                                       / (2.0 * (1.0 - f) + f * ploidy))))
+
+    def minor_of(a, b):
+        mn = h["minor_all"][a: b + 1]
+        mn = mn[mn >= 0]
+        return int(np.bincount(mn).argmax()) if len(mn) else None
+
+    agree_max = rules.f("agreement_max_difference")
+    no_purity = "not assessed: the purity of this hypothesis is not estimable"
+
+    def row_for(a, b, st, long_seg, minor):
+        total = int(round(cnv[st]))
+        is_single_x = bool(sample.is_x[a] and sample.male)
+        ref_total = max(1, base // 2) if is_single_x else base
+        ev = measured(sample, scorer, a, b, rules)
+        if is_single_x:
+            pred_lin = (1.0 * (1.0 - f) + f * cnv[st]) / (0.5 * (2.0 * (1.0 - f) + f * ploidy))
+            q_pred = None
+        else:
+            pred_lin = (2.0 * (1.0 - f) + f * cnv[st]) / (2.0 * (1.0 - f) + f * ploidy)
+            q_pred = alleles.minor_share(total, minor, f) if minor is not None else None
+        med = float(np.median(sample.ratio[a: b + 1]))
+        pred = float(np.log2(max(pred_lin, 1e-4))) + offset
+        altered = total != ref_total or (minor is not None and minor != total // 2)
+        depth_known = not (h["flat"] and total != ref_total)
+        share_known = q_pred is not None and not (h["flat"] and minor != total // 2)
+        cf = None
+        if long_seg and not is_single_x and total != base and not h["flat"]:
+            cf = cell_fraction_from_depth(med - offset - base_level, b - a + 1, h["sigma_scored"], total, base, f)
+        on, two = ev["on"], ev["two"]
+        limit = rules.f("two_groups_min_share")
+        on_diff = None
+        if on and share_known:
+            # a share below the limit is not read: the difference is the smallest there can be
+            on_diff = (0.0 if q_pred < limit else limit - q_pred) if ev["unread"] else on[0] - q_pred
+        two_pred = alleles.two_read_rate_at_share(q_pred, anchors["floor"], anchors["balanced"]) \
+            if share_known else None
+        two_share = share_from_two_read(two[0], anchors) if two else None
+        if on and two:
+            lo2, hi2 = share_from_two_read(two[1], anchors), share_from_two_read(two[2], anchors)
+            ok = abs(on[0] - two_share) <= agree_max or not (on[2] < lo2 or hi2 < on[1])
+            agree = "agree" if ok else "disagree"
+        elif on or two:
+            agree = "one side not assessable: " + ("off target" if on else "on target")
+        else:
+            agree = "neither side assessable"
+        if not long_seg:
+            rests = "depth alone: shorter than the segments that take part in the choice"
+        elif is_single_x:
+            rests = "depth alone: a single X has no heterozygous sites"
+        elif on and two:
+            rests = "depth, on-target alleles and off-target alleles"
+        elif on:
+            rests = "depth and on-target alleles"
+        elif two:
+            rests = "depth and off-target alleles"
+        else:
+            rests = "depth alone: too few sites for alleles"
+        flags = []
+        if sample.candidate_bin[a: b + 1].all():
+            flags.append("candidate reference artefact: every bin reads low in every sample of the run")
+        if not long_seg:
+            flags.append(f"shorter than {scorer.min_bins} bins")
+        if ev["unread"]:
+            flags.append(f"on-target minor share below {limit:.3f}: too few heterozygous sites to form the two "
+                         "groups; one parent is read from their deficit, the share itself is not read")
+        arms = sorted(set(sample.arm[a: b + 1]))
+        return {
+            "chrom": sample.chrom[a], "start": int(sample.start[a]), "end": int(sample.end[b]), "bins": b - a + 1,
+            "arms": "".join(arms), "total_copies": total,
+            "minor_copies": minor if minor is not None else "not assessed",
+            "major_to_minor": f"{total - minor}:{minor}" if minor is not None else "not assessed",
+            "altered": "yes" if altered else "no", "takes_part_in_choice": "yes" if long_seg else "no",
+            "log2_median": fmt(med, 3), "log2_predicted": fmt(pred, 3) if depth_known else no_purity,
+            "log2_difference": fmt(med - pred, 3) if depth_known else no_purity,
+            "cell_fraction_from_depth": fmt(cf[0], 2) if cf else ("not applicable" if not altered or h["flat"]
+                                                                  else "not assessed"),
+            "cell_fraction_from_depth_interval": f"{cf[1]:.2f} to {cf[2]:.2f}" if cf else "not applicable",
+            "on_target_sites": ev["n_on"],
+            "on_target_minor_share": (f"below {limit:.3f}" if ev["unread"] else fmt(on[0], 3)) if on else "not assessed",
+            "on_target_interval": f"{on[1]:.3f} to {on[2]:.3f}" if on else "not assessed",
+            "on_target_predicted": fmt(q_pred, 3) if share_known else "not assessed",
+            "on_target_difference": fmt(on_diff, 3) if on_diff is not None else "not assessed",
+            "two_groups_formed": ev["formed"], "het_sites_in_band": ev["in_band"],
+            "het_sites_expected_if_balanced": ev["expected"],
+            "two_read_sites": ev["n2"],
+            "two_read_rate": fmt(two[0], 4) if two else "not assessed",
+            "two_read_interval": f"{two[1]:.4f} to {two[2]:.4f}" if two else "not assessed",
+            "two_read_predicted": fmt(two_pred, 4) if two_pred is not None else "not assessed",
+            "two_read_difference": fmt(two[0] - two_pred, 4) if two and two_pred is not None else "not assessed",
+            "two_read_minor_share": fmt(two_share, 3) if two else "not assessed",
+            "readings_agree": agree, "state_rests_on": rests, "flags": "; ".join(flags) if flags else "none",
+        }
+
+    seg_rows = []
+    for a, b, st in segments_of(h["states_all"], sample.chrom):
+        seg_rows.append(row_for(a, b, st, b - a + 1 >= scorer.min_bins, minor_of(a, b)))
+    # arms: measured on the whole arm; the state is the one of most of its bins
+    arm_rows = []
+    region_bin, keys = sample.arm_regions()
+    share_min = rules.f("whole_chromosome_min_share")
+    for k, (ch, arm) in enumerate(keys):
+        idx = np.where(region_bin == k)[0]
+        a, b = int(idx.min()), int(idx.max())
+        st_bins = h["states_all"][idx]
+        st = int(np.bincount(st_bins, minlength=N_STATES).argmax())
+        share = float(np.mean(st_bins == st))
+        mn = h["minor_all"][idx][st_bins == st]
+        mn = mn[mn >= 0]
+        row = row_for(a, b, st, True, int(np.bincount(mn).argmax()) if len(mn) else None)
+        row["arms"] = arm
+        row["flags"] = ("one state" if share >= share_min
+                        else f"mixed: {share:.0%} of the bins are in the state shown")
+        row["state_rests_on"] = "state of most bins of the arm; measured values are of the whole arm"
+        arm_rows.append(row)
+    return seg_rows, arm_rows
+
+
+INDEX_COLUMNS = [
+    "hypothesis", "default", "rank_by_joint_penalty", "what_decided_the_default", "why", "relation_to_default",
+    "starting_ploidies", "listed_as", "ploidy", "chromosomes", "changes_from_a_normal_genome",
+    "purity", "purity_interval", "purity_rests_on",
+    "purity_from_depth", "purity_from_on_target", "purity_from_two_read",
+    "joint_penalty", "depth_part", "depth_fit", "segment_cost", "allele_part", "on_target_part", "two_read_part",
+    "allele_state_cost", "purity_parameter_cost", "on_target_spread",
+    "engine_penalty", "engine_tumour_fraction", "engine_choice",
+    "segments_in_choice", "altered_segments", "short_segments", "allele_reading", "karyotype",
+    "stated_blast_percent", "flow_dna_index", "dna_index_of_hypothesis", "dna_index_statement"]
+
+
+def purity_text(p):
+    return "not estimable" if p is None else f"{p[0]:.2f} ({p[1]:.2f} to {p[2]:.2f})"
+
+
+def allele_reading(h, seg_rows, sample: Sample) -> str:
+    if sample.bin_curves is None and not sample.has_two_read:
+        return "not assessed: no allele evidence"
+    worst = max((abs(float(r["on_target_difference"])) for r in seg_rows
+                 if r["takes_part_in_choice"] == "yes" and r["on_target_difference"] != "not assessed"), default=None)
+    worst2 = max((abs(float(r["two_read_difference"])) for r in seg_rows
+                  if r["takes_part_in_choice"] == "yes" and r["two_read_difference"] != "not assessed"), default=None)
+    bits = [f"allele part {h['allele_part']:+.1f} against the default"]
+    if worst is not None:
+        bits.append(f"largest on-target difference from predicted {worst:.3f}")
+    if worst2 is not None:
+        bits.append(f"largest two-read difference from predicted {worst2:.4f}")
+    return "; ".join(bits)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    ap.add_argument("--sample", required=True)
+    ap.add_argument("--bins", required=True, type=Path, help="<sample>.cn_bins.tsv, or any table with its columns")
+    ap.add_argument("--two-read", type=Path)
+    ap.add_argument("--on-target-sites", type=Path)
+    ap.add_argument("--excluded-windows", type=Path)
+    ap.add_argument("--candidate-bins", type=Path)
+    ap.add_argument("--rules", required=True, type=Path)
+    ap.add_argument("--classes", required=True, type=Path)
+    ap.add_argument("--lesions", required=True, type=Path)
+    ap.add_argument("--blast-percent", default="", help="stated blast percentage; shown beside, passed to no rule")
+    ap.add_argument("--dna-index", default="", help="flow DNA index; shown beside, passed to no rule")
+    ap.add_argument("--port-source", type=Path, help="assets/copy_number_port_source.tsv: its commit is written "
+                                                     "into the record of the fit")
+    ap.add_argument("--reference-files", default="", help="state of the reference files as the checksum check "
+                                                          "printed it; written into the record of the fit")
+    ap.add_argument("--out-dir", required=True, type=Path)
+    args = ap.parse_args(argv)
+    rules = Rules(args.rules)
+    sample = Sample(args, rules)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    pre = args.out_dir / args.sample
+    n_auto = int(sample.is_auto.sum())
+    if n_auto < rules.i("min_valid_autosomal_bins"):
+        die(f"{args.bins}: {n_auto} usable autosomal bins, fewer than the rules ask for")
+    sample.calibrate()
+    fits = fit_grid(sample.ratio[sample.is_auto], sample.chrom[sample.is_auto], rules)
+    hyps = assemble_hypotheses(fits, rules)
+    n_assembled = len(hyps)
+    scored = score_hypotheses(sample, hyps, rules)
+    scorer = scored["scorer"]
+    classes = karyo.read_classes(args.classes)
+    lesions = karyo.read_lesions(args.lesions)
+    blast = args.blast_percent.strip() or "not given"
+    dna_index = args.dna_index.strip() or "not given"
+    index_rows = []
+    for h in hyps:
+        seg_rows, arm_rows = hypothesis_tables(sample, h, scored, rules)
+        k = karyo.describe(sample, h, seg_rows, scorer, classes, lesions, rules)
+        notes = [f"copy_number_fit.py {__version__}; hypothesis {h['id']} of {len(hyps)}; "
+                 f"{'the default' if h['default'] else 'not the default'}; predicted values are at this "
+                 f"hypothesis's purity"]
+        write_table(f"{pre}.cn_h{h['id']}.segments.tsv", SEGMENT_COLUMNS, seg_rows, notes=notes)
+        write_table(f"{pre}.cn_h{h['id']}.arms.tsv", SEGMENT_COLUMNS, arm_rows, notes=notes)
+        flat = h["flat"]
+        purity_cell = "not estimable from copy number" if flat else f"{h['purity']:.2f}"
+        k["purity"] = purity_cell
+        k["what_decided_the_default"] = scored["decided"]
+        k["default"] = bool(h["default"])
+        k["relation_to_default"] = h["relation"]
+        with open(f"{pre}.cn_h{h['id']}.karyotype.json", "w") as fh:
+            json.dump(k, fh, indent=1, sort_keys=True)
+            fh.write("\n")
+        with open(f"{pre}.cn_h{h['id']}.karyotype.txt", "w") as fh:
+            fh.write(k["line"] + "\n")
+        dna_h = h["implied_ploidy"] / 2.0
+        if dna_index == "not given":
+            dna_stmt = "no flow DNA index was given"
+        else:
+            try:
+                gap = abs(float(dna_index) - dna_h)
+                dna_stmt = (f"the stated DNA index {float(dna_index):.2f} is {gap:.2f} from this hypothesis "
+                            f"({dna_h:.2f}); shown for the reader, passed to no rule")
+            except ValueError:
+                dna_stmt = "the stated DNA index is not a number"
+        rests = "; ".join(
+            f"{r['chrom']}:{int(r['start']) // 1000000}-{int(r['end']) // 1000000} Mb ({r['bins']} bins, "
+            f"{r['on_target_sites']} on-target sites, {r['two_read_sites']} two-read sites)"
+            for r in seg_rows if r["altered"] == "yes" and r["takes_part_in_choice"] == "yes")
+        if flat:
+            wp = h["with_purity"]
+            rests = (f"nothing: no prediction of this reading depends on the purity; the best reading with a purity "
+                     f"({wp['purity']:.2f}) fits {wp['fit_gain']:.1f} better and costs {wp['cost']:.1f} more")
+        elif not rests:
+            rests = "the allele shares of the whole genome: no segment differs from the others"
+        pj = h["purity_joint"]
+        tf = fmt(h["tumor_fraction"], 2)
+        if h["same_states_engine_fractions"]:
+            tf += "; fits with the same states: " + ", ".join(f"{x:.2f}" for x in h["same_states_engine_fractions"])
+        index_rows.append({
+            "hypothesis": h["id"], "default": "yes" if h["default"] else "no", "rank_by_joint_penalty": h["rank"],
+            "what_decided_the_default": scored["decided"], "why": scored["why"],
+            "relation_to_default": h["relation"],
+            "starting_ploidies": "; ".join(h["starts"]) if h["starts"] else "none: not the best fit of any start",
+            "listed_as": h["listed_as"], "ploidy": fmt(h["implied_ploidy"], 2), "chromosomes": k["chromosomes"],
+            "changes_from_a_normal_genome": h["changes_from_normal"],
+            "purity": purity_cell,
+            "purity_interval": "not estimable" if flat or pj is None else f"{pj[1]:.2f} to {pj[2]:.2f}",
+            "purity_rests_on": rests,
+            "purity_from_depth": "not estimable" if flat else purity_text(h["purity_depth"]),
+            "purity_from_on_target": "not estimable" if flat else purity_text(h["purity_on_target"]),
+            "purity_from_two_read": "not estimable" if flat else purity_text(h["purity_two_read"]),
+            **{("joint_penalty" if key == "joint" else key): fmt(h[key], 1) for key in PARTS},
+            "on_target_spread": fmt(h["spread"], 4) if h["spread"] is not None else "not assessed",
+            "engine_penalty": fmt(h["engine_penalty_above_best"], 1),
+            "engine_tumour_fraction": tf,
+            "engine_choice": "yes" if scored["engine_choice"] == h["id"] else "no",
+            "segments_in_choice": len(h["regions"]), "altered_segments": k["altered_segments"],
+            "short_segments": k["short_segments"], "allele_reading": allele_reading(h, seg_rows, sample),
+            "karyotype": k["line"], "stated_blast_percent": blast, "flow_dna_index": dna_index,
+            "dna_index_of_hypothesis": fmt(dna_h, 2), "dna_index_statement": dna_stmt,
+        })
+    index_rows.sort(key=lambda r: (r["default"] != "yes", r["rank_by_joint_penalty"]))
+    write_table(f"{pre}.cn_hypotheses.tsv", INDEX_COLUMNS, index_rows, notes=[
+        f"copy_number_fit.py {__version__}; every penalty is the difference from the default hypothesis; "
+        "joint_penalty = depth_part + allele_part + purity_parameter_cost; depth_part = depth_fit + segment_cost; "
+        "allele_part = on_target_part + two_read_part + allele_state_cost",
+        "engine_penalty, engine_tumour_fraction and engine_choice are what the engine's own rule by depth "
+        "would give; they are printed for comparison and decide nothing"])
+    cal_rows = calibration_rows(sample, scored, hyps, rules)
+    write_table(f"{pre}.cn_calibration.tsv", ["item", "value", "interval", "statement"], cal_rows,
+                notes=[f"copy_number_fit.py {__version__}; calibration of the allele evidence of this sample"])
+    summary = {
+        "sample": args.sample, "version": __version__, "hypotheses": len(hyps),
+        "fits_with_the_states_of_another": n_assembled - len(hyps),
+        "distinct_solutions_by_engine_penalty": sum(h["listed_as"].startswith("distinct") for h in hyps),
+        "default_hypothesis": scored["default"]["id"], "what_decided_the_default": scored["decided"],
+        "why": scored["why"], "bins_used": sample.n, "bins_scored": scorer.n_scored,
+        "independent_readings": round(scorer.n_readings, 1),
+        "on_target_sites_used": int(sample.bin_sites[scorer.scored].sum()),
+        "on_target_sites_in_excluded_windows": sample.sites_dropped_windows,
+        "on_target_design_effect": (sample.calibration["design_effect"] if sample.calibration is not None
+                                    else None),
+        "on_target_evidence_used": bool(scorer.on_target),
+        "on_target_exception_chance": sample.exception_chance,
+        "on_target_exception_bins": int(sample.exception_bins.sum()),
+        "two_read_evidence_used": bool(sample.has_two_read),
+        "two_read_anchors": scored["anchors"], "sex": "male" if sample.male else "female or not determined",
+        "stated_blast_percent": blast, "flow_dna_index": dna_index, "rules_used": sorted(rules.used),
+        "engine_source_commit": source_commit(args.port_source),
+        "reference_files": args.reference_files.strip() or "not given",
+    }
+    with open(f"{pre}.cn_fit.json", "w") as fh:
+        json.dump(summary, fh, indent=1, sort_keys=True)
+        fh.write("\n")
+    d = scored["default"]
+    print(f"{args.sample}: {len(hyps)} hypotheses; default {d['id']} (ploidy {d['implied_ploidy']:.2f}), "
+          f"decided by {scored['decided']}")
+    return 0
+
+
+def calibration_rows(sample: Sample, scored: dict, hyps: list, rules: Rules) -> list:
+    rows = []
+    an = scored["anchors"]
+    rows.append({"item": "two-read one-parent level", "value": fmt(an["floor"], 4), "interval": "not assessed",
+                 "statement": an["floor_source"]})
+    rows.append({"item": "two-read balanced level", "value": fmt(an["balanced"], 4), "interval": "not assessed",
+                 "statement": an["balanced_source"]})
+    cal = sample.calibration
+    if cal is None:
+        rows.append({"item": "on-target calibration", "value": "not assessed", "interval": "not assessed",
+                     "statement": "no on-target sites were given, or too few"})
+        return rows
+    par = cal["par"]
+    bal = par["w"] / (1.0 + par["w"])
+    rows.append({"item": "reference bias: weight of alternate reads", "value": fmt(par["w"], 3),
+                 "interval": (f"{cal['bias_low']:.3f} to {cal['bias_high']:.3f}"
+                              if np.isfinite(cal["bias_low"]) else "not assessed"),
+                 "statement": f"{cal['bias_status']}; from the offset between heterozygous sites where the "
+                              f"reference allele is the major one and those where the alternate is, in "
+                              f"{cal['regions_forming_groups']} arms, each arm with its own minor share; a "
+                              f"balanced site reads an alternate share of {bal:.3f} before correction"})
+    de = cal["design_effect"]
+    if de is None:
+        rows.append({"item": "design effect of the on-target sites", "value": "not assessed",
+                     "interval": "not assessed",
+                     "statement": "too few panel intervals with heterozygous sites; the on-target evidence takes "
+                                  "no part in the choice"})
+    else:
+        rows.append({"item": "design effect of the on-target sites", "value": fmt(sample.design_effect, 2),
+                     "interval": "not assessed",
+                     "statement": f"the means of {de['intervals']} panel intervals in {de['arms']} arms vary "
+                                  f"{de['value']:.2f} times as much as independent sites would ({de['robust']:.2f} "
+                                  f"from the median, printed only); sites that the same reads cover are not "
+                                  f"independent, so the on-target likelihood is divided by this"})
+    rows.append({"item": "spread of the alternate share between heterozygous sites", "value": fmt(par["rho"], 4),
+                 "interval": (f"{min(sample.spreads):.4f} to {max(sample.spreads):.4f}" if sample.spreads
+                              else "not assessed"),
+                 "statement": "beta-binomial spread, fitted with each arm at its own minor share; a share just "
+                              "below 0.50 with this spread cannot be told from 0.50 with a larger one, so every "
+                              "hypothesis takes the spread of the interval that fits it best"})
+    rows.append({"item": "share of reads showing the other allele at homozygous sites", "value": fmt(par["e"], 4),
+                 "interval": "not assessed", "statement": f"with spread {par['rho_e']:.4f} between sites"})
+    rows.append({"item": "scale of the population chance of heterozygosity", "value": fmt(par["s"], 3),
+                 "interval": "not assessed",
+                 "statement": "1 means as many heterozygous sites as the population frequencies predict"})
+    region_bin, keys = sample.arm_regions()
+    q_grid = sample.model.q_grid
+    scorer = scored["scorer"]
+    if de is not None:
+        n_inf = int((sample.bin_sites >= rules.i("on_target_min_region_sites")).sum())
+        rows.append({"item": "chance that a bin is an exception to its segment", "value": fmt(sample.exception_chance, 3),
+                     "interval": "not assessed",
+                     "statement": f"measured on {n_inf} bins with on-target sites, every arm at its own share; "
+                                  f"{int(sample.exception_bins.sum())} bins read as exceptions (listed below): a "
+                                  "focal change, a run of homozygosity, inherited copy number or a mapping fault. "
+                                  "An exception does not move the share of its segment"})
+        for i in np.where(sample.exception_bins)[0]:
+            rows.append({"item": f"exception bin {sample.chrom[i]}:{sample.start[i] // 1000000}-"
+                                 f"{sample.end[i] // 1000000} Mb",
+                         "value": fmt(sample.bin_own_share[i], 3), "interval": "not assessed",
+                         "statement": f"{int(sample.bin_sites[i])} sites; its own minor share is shown; the share of "
+                                      f"its arm is {cal['arm_share'][region_bin[i]]:.3f}"})
+    for k, (ch, arm) in enumerate(keys):
+        if de is None or (ch == sample.x_name and sample.male):
+            continue
+        n_sites = int((cal["site_region"] == k).sum())
+        if n_sites < rules.i("on_target_min_region_sites"):
+            continue
+        q, lo, hi = alleles.share_interval(cal["arm_curves"][k], q_grid)
+        idx = np.where(region_bin == k)[0]
+
+        def balanced(h, idx=idx):
+            mn = h["minor_all"][idx]
+            tot = scorer.cnv[h["states_all"][idx]].round().astype(int)
+            return bool((mn >= 0).any()) and bool(np.all(mn[mn >= 0] * 2 == tot[mn >= 0]))
+
+        everywhere = all(balanced(h) for h in hyps)
+        by_default = balanced(scored["default"])
+        limit = rules.f("two_groups_min_share")
+        plain = float(cal["q_region"][k])
+        rows.append({
+            "item": f"corrected minor share {ch}{arm}", "value": f"below {limit:.3f}" if q < limit - 1e-9 else fmt(q, 3),
+            "interval": f"{lo:.3f} to {hi:.3f}",
+            "statement": (f"{n_sites} sites; "
+                          + ("two groups formed" if q >= limit - 1e-9 and cal["two_groups_formed"][k]
+                             else "two groups not formed: one parent is read from the deficit of heterozygous "
+                                  "sites, the share is not read")
+                          + (f"; without the rule for exception bins the arm reads {plain:.3f}"
+                             if abs(plain - q) > rules.f("agreement_max_difference") else "")
+                          + ("; every hypothesis calls this arm balanced" if everywhere
+                             else "; balanced under the default hypothesis, not under every hypothesis" if by_default
+                             else "; not balanced under the default hypothesis")
+                          + (f"; bias of this arm alone {cal['w_region'][k]:.3f}"
+                             if np.isfinite(cal["w_region"][k]) else ""))})
+    return rows
+
+
+if __name__ == "__main__":
+    sys.exit(main())

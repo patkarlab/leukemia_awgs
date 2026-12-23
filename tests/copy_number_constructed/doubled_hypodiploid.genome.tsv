@@ -1,0 +1,29 @@
+# A constructed genome for tools/copy_number_construct.py: what a tumour cell holds, by chromosome.
+# What is not listed stays as in a normal cell. To be laid on the tables of a real male sample whose own genome is flat.
+# Doubled hypodiploid: a genome of 33 chromosomes (one copy of thirteen autosomes, two of nine, one X) that has doubled:
+# two copies of one parent of the thirteen, two of each parent of the nine, two X. 66 chromosomes in a male.
+# Purity for the run: 0.80 (minor share of a one-parent arm 0.10).
+chrom	arm	total_copies	minor_copies
+chr1	both	4	2
+chr2	both	2	0
+chr3	both	2	0
+chr4	both	2	0
+chr5	both	2	0
+chr6	both	4	2
+chr7	both	2	0
+chr8	both	4	2
+chr9	both	2	0
+chr10	both	4	2
+chr11	both	4	2
+chr12	both	2	0
+chr13	both	2	0
+chr14	both	4	2
+chr15	both	2	0
+chr16	both	2	0
+chr17	both	2	0
+chr18	both	4	2
+chr19	both	4	2
+chr20	both	2	0
+chr21	both	4	2
+chr22	both	2	0
+chrX	both	2	0

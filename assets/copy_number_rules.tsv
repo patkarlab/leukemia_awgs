@@ -97,6 +97,30 @@ engine_penalty_largest_chromosomes	chr1,chr2	definition	The two largest chromoso
 same_solution_max_ploidy_gap	0.16	provisional	No basis recorded	ichorcna_ploidy.py:893	Two fits are the same solution when their ploidies differ by less than this
 same_solution_max_fraction_gap	0.12	provisional	No basis recorded	ichorcna_ploidy.py:893	and their tumour fractions by less than this
 max_ranked_solutions	6	provisional	No basis recorded	ichorcna_ploidy.py:897	Distinct solutions kept by penalty; the best fit of every starting ploidy is added to them
+engine_two_copy_band	30.0	provisional	No basis recorded	ichorcna_ploidy.py:110	Band of the engine's two-copy-majority rule; used only for the engine's choice, which is printed beside the result
+min_segment_bins	5	provisional	The engine counts a change as an abnormality from 5 Mb (ichorcna_ploidy.py:124); chosen for this port as the smallest segment that takes part in the choice of the fit	this port	Bins that lie in a shorter segment under any hypothesis are scored under none; shorter segments are listed and do not count as abnormalities
+tie_band	6.0	provisional	Chosen for this port. No basis recorded beyond that choice; no calibration on cases	this port	Joint penalties within this of the lowest are a tie: such hypotheses are written as not distinguishable by the evidence in hand. Exact multiples (every total and minor copy number doubled or tripled) are tied by rule whatever their penalty. A hypothesis is written as set behind the default only when its fit alone is worse by more than this
+purity_grid	0.02,0.99,98	definition	Purities searched: lowest, highest, number of values	this port	.
+two_read_floor_prior	0.010	provisional	Engine: provisional empirical constant from 5 tuning cases	allele_balance.py:59	One-parent level of the two-read rate, used when the sample gives none
+two_read_balanced_prior	0.090	provisional	Engine: provisional empirical constant from 5 tuning cases	allele_balance.py:60	Balanced level of the two-read rate, used when the sample gives none
+two_read_floor_max_x_rate	0.030	provisional	No basis recorded	allele_balance.py:918	A single X reading above this is not used as the one-parent level
+two_read_floor_prior_weight	500	provisional	No basis recorded	allele_balance.py:919	Sites' worth of the prior in the one-parent level
+two_read_floor_bounds	0.003,0.025	provisional	No basis recorded	allele_balance.py:922	.
+two_read_balanced_prior_weight	1000	provisional	No basis recorded	allele_balance.py:951	Sites' worth of the prior in the balanced level
+two_read_balanced_max	0.135	provisional	No basis recorded	allele_balance.py:952	.
+two_read_balanced_min_above_floor	0.035	provisional	No basis recorded	allele_balance.py:952	.
+two_read_min_region_sites	250	provisional	No basis recorded	allele_balance.py:66	A region with fewer two-read sites is not assessed off target
+two_read_min_sample_sites	15000	provisional	No basis recorded	allele_balance.py:64	Fewer two-read sites on the autosomes: off-target allele evidence is not used
+two_read_group_z	-2.5	provisional	Chosen for this port; the engine uses the same value for its word 'supports' (allele_balance.py:128)	this port	A chromosome joins the highest group of two-read rates while it is not lower than the group by more than this many standard errors
+two_read_extra_sd	0.006	provisional	Chosen for this port on the three samples of the first run: unchanged arms of one sample ranged from 9.2 to 12.3%, wider than counting noise	this port	Spread of the two-read rate between regions beyond counting noise
+on_target_min_region_sites	40	provisional	Chosen for this port	this port	A region with fewer assessed on-target sites is not assessed on target
+whole_chromosome_min_share	0.80	provisional	Engine uses 80% for a chromosome in one state (allele_balance.py:901)	this port	A chromosome or arm is in one state when at least this share of its scored bins is
+centromere_flank_bins	5	provisional	Chosen for this port	this port	The copy number of a chromosome, for the chromosome count, is read from this many bins on each side of the centromere
+agreement_max_difference	0.08	provisional	Chosen for this port	this port	On-target and off-target readings agree when their minor shares differ by at most this, or their intervals overlap
+on_target_spread_profile_factors	0.5,0.71,1,1.41,2,2.83,4	provisional	Chosen for this port. The model cannot tell a minor share slightly below 0.50 with little spread from 0.50 with more spread; on the flat sample of the first run the spread fitted with every arm at 0.50 was 1.8 times the one fitted with each arm at its own share. The spread is therefore fitted again for every hypothesis, among these multiples of the calibrated value	this port	Multiples of the calibrated spread of heterozygous sites that a hypothesis may take
 design_effect_min_interval_sites	10	provisional	No basis recorded	this port	A panel interval enters the measurement of the design effect with at least this many sites read as heterozygous
 design_effect_min_intervals_per_arm	3	provisional	No basis recorded	this port	and its arm with at least this many such intervals
 design_effect_min_intervals	30	provisional	No basis recorded	this port	Below this many intervals the design effect is not measured and the on-target evidence takes no part in the choice
+allele_exception_start_chance	0.02	provisional	Starting value of the search; the chance is measured per sample	this port	Chance that a bin is an exception to its segment: a focal change, a run of homozygosity, inherited copy number or a mapping fault
+allele_exception_chance_bounds	0.001,0.30	provisional	No basis recorded	this port	Lowest and highest value the measured chance may take
+allele_exception_rounds	30	definition	Rounds of the search; it stops earlier when the chance no longer moves	this port	.

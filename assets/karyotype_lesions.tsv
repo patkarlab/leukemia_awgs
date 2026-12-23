@@ -1,0 +1,30 @@
+# Names given to abnormalities of the copy number karyotype, read by
+# bin/copy_number_karyotype.py. An abnormality that matches a row carries the
+# row's name and group in the abnormality list. No rule reads these names, and
+# they are not a diagnosis.
+#   arm                 p, q or whole. A whole-chromosome change matches every row of its chromosome and kind.
+#   part_of_arm_counts  yes: a change of part of the arm also matches the row.
+# status and basis as in assets/copy_number_rules.tsv.
+lesion	chrom	arm	kind	part_of_arm_counts	group	status	basis	source
+-5/del(5q)	chr5	q	loss	yes	named in the engine's list of myelodysplasia-related changes	provisional	Engine constant; No basis recorded there. The list resembles the cytogenetic changes that the WHO 2022 and ICC 2022 classifications name as myelodysplasia-related; it was not checked against them row by row	ichorcna_ploidy.py (lesion lists of _interpret_leukemia_cytogenetics)
+-7/del(7q)	chr7	q	loss	yes	named in the engine's list of myelodysplasia-related changes	provisional	Engine constant; No basis recorded there. The list resembles the cytogenetic changes that the WHO 2022 and ICC 2022 classifications name as myelodysplasia-related; it was not checked against them row by row	ichorcna_ploidy.py (lesion lists of _interpret_leukemia_cytogenetics)
+del(17p)	chr17	p	loss	yes	named in the engine's list of myelodysplasia-related changes	provisional	Engine constant; No basis recorded there. The list resembles the cytogenetic changes that the WHO 2022 and ICC 2022 classifications name as myelodysplasia-related; it was not checked against them row by row	ichorcna_ploidy.py (lesion lists of _interpret_leukemia_cytogenetics)
+del(11q)	chr11	q	loss	yes	named in the engine's list of myelodysplasia-related changes	provisional	Engine constant; No basis recorded there. The list resembles the cytogenetic changes that the WHO 2022 and ICC 2022 classifications name as myelodysplasia-related; it was not checked against them row by row	ichorcna_ploidy.py (lesion lists of _interpret_leukemia_cytogenetics)
+del(12p)	chr12	p	loss	yes	named in the engine's list of myelodysplasia-related changes	provisional	Engine constant; No basis recorded there. The list resembles the cytogenetic changes that the WHO 2022 and ICC 2022 classifications name as myelodysplasia-related; it was not checked against them row by row	ichorcna_ploidy.py (lesion lists of _interpret_leukemia_cytogenetics)
+-13/del(13q)	chr13	q	loss	yes	named in the engine's list of myelodysplasia-related changes	provisional	Engine constant; No basis recorded there. The list resembles the cytogenetic changes that the WHO 2022 and ICC 2022 classifications name as myelodysplasia-related; it was not checked against them row by row	ichorcna_ploidy.py (lesion lists of _interpret_leukemia_cytogenetics)
+del(20q)	chr20	q	loss	yes	named in the engine's list of myelodysplasia-related changes	provisional	Engine constant; No basis recorded there. The list resembles the cytogenetic changes that the WHO 2022 and ICC 2022 classifications name as myelodysplasia-related; it was not checked against them row by row	ichorcna_ploidy.py (lesion lists of _interpret_leukemia_cytogenetics)
++8	chr8	whole	gain	no	named in the engine's list of myelodysplasia-related changes	provisional	Engine constant; No basis recorded there. The list resembles the cytogenetic changes that the WHO 2022 and ICC 2022 classifications name as myelodysplasia-related; it was not checked against them row by row	ichorcna_ploidy.py (lesion lists of _interpret_leukemia_cytogenetics)
++4	chr4	whole	gain	no	in the engine's set of typical gains of high hyperdiploidy	provisional	Engine constant (CLASSIC_HEH_CHROMS); No basis recorded	ichorcna_ploidy.py:123
++6	chr6	whole	gain	no	in the engine's set of typical gains of high hyperdiploidy	provisional	Engine constant (CLASSIC_HEH_CHROMS); No basis recorded	ichorcna_ploidy.py:123
++10	chr10	whole	gain	no	in the engine's set of typical gains of high hyperdiploidy	provisional	Engine constant (CLASSIC_HEH_CHROMS); No basis recorded	ichorcna_ploidy.py:123
++14	chr14	whole	gain	no	in the engine's set of typical gains of high hyperdiploidy	provisional	Engine constant (CLASSIC_HEH_CHROMS); No basis recorded	ichorcna_ploidy.py:123
++17	chr17	whole	gain	no	in the engine's set of typical gains of high hyperdiploidy	provisional	Engine constant (CLASSIC_HEH_CHROMS); No basis recorded	ichorcna_ploidy.py:123
++18	chr18	whole	gain	no	in the engine's set of typical gains of high hyperdiploidy	provisional	Engine constant (CLASSIC_HEH_CHROMS); No basis recorded	ichorcna_ploidy.py:123
++21	chr21	whole	gain	no	in the engine's set of typical gains of high hyperdiploidy	provisional	Engine constant (CLASSIC_HEH_CHROMS); No basis recorded	ichorcna_ploidy.py:123
++X	chrX	whole	gain	no	in the engine's set of typical gains of high hyperdiploidy	provisional	Engine constant (CLASSIC_HEH_CHROMS); No basis recorded	ichorcna_ploidy.py:123
+-3	chr3	whole	loss	no	in the engine's set of typical losses of low hypodiploidy	provisional	Engine constant (CLASSIC_LOW_HYPO_LOSS_CHROMS); No basis recorded	ichorcna_ploidy.py:124
+-7	chr7	whole	loss	no	in the engine's set of typical losses of low hypodiploidy	provisional	Engine constant (CLASSIC_LOW_HYPO_LOSS_CHROMS); No basis recorded	ichorcna_ploidy.py:124
+-13	chr13	whole	loss	no	in the engine's set of typical losses of low hypodiploidy	provisional	Engine constant (CLASSIC_LOW_HYPO_LOSS_CHROMS); No basis recorded	ichorcna_ploidy.py:124
+-15	chr15	whole	loss	no	in the engine's set of typical losses of low hypodiploidy	provisional	Engine constant (CLASSIC_LOW_HYPO_LOSS_CHROMS); No basis recorded	ichorcna_ploidy.py:124
+-16	chr16	whole	loss	no	in the engine's set of typical losses of low hypodiploidy	provisional	Engine constant (CLASSIC_LOW_HYPO_LOSS_CHROMS); No basis recorded	ichorcna_ploidy.py:124
+-17	chr17	whole	loss	no	in the engine's set of typical losses of low hypodiploidy	provisional	Engine constant (CLASSIC_LOW_HYPO_LOSS_CHROMS); No basis recorded	ichorcna_ploidy.py:124
