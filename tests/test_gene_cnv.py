@@ -12,9 +12,12 @@ run-mates, one of them with a loss of its own.
   2. the fault that the rules table is there to correct, pinned as it is
      today: the loss of 51 bins is found by the scan and is not in the table
      of segments, because neither of its ends lies near an exon boundary
-  3. with a rules table the rows of chromosomes and regions are the same,
-     every table states the reference at its head and in two columns, and
-     no cell is empty (the segments: tests/test_gene_cnv_segments.py)
+  3. with a rules table the rows of chromosomes and regions are the same
+     in the columns they had, but for the copies on the X chromosome, which
+     are not stated when no table of the sample's sex is given; three
+     columns say what was expected (tests/test_gene_cnv_expected.py); every
+     table states the reference at its head and in two columns, and no cell
+     is empty (the segments: tests/test_gene_cnv_segments.py)
   4. the per-bin table: one row per bin, the sample's own values, the
      reference-adjusted values and each run-mate as a column of values; the
      same bytes whatever the order of the run-mates on the command line
@@ -57,6 +60,7 @@ PINNED = {
     "gene_cnv_segments": "18b18bfa7fa9a0b0509a3f9750be54d8",
     "gene_cnv_uninformative": "6f032a0667211e60726209e987700c82",
 }
+NOT_STATED = "not stated: the copies expected here are not determined"
 STATEMENT = ("# reference: run-mates, the 2 other sample(s) of the same run, panel and enrichment; "
              "no panel of normals. A change in one sample of the run can appear inverted in the others")
 
@@ -150,11 +154,25 @@ with tempfile.TemporaryDirectory() as tmp_name:
         check(f"{name}: every row says run-mates, 2",
               rows and all(r["reference_kind"] == "run-mates" and r["reference_n"] == "2" for r in rows))
         if name != "gene_cnv_segments":
-            check(f"{name}: the columns are the old ones and the two of the reference",
-                  header == header_old + ["reference_kind", "reference_n"], str(header))
-            same = [{c: (r[c] or "none") for c in header_old} for r in rows_old]
-            check(f"{name}: the rows are those written without the rules table",
+            expected = ([] if name == "gene_cnv_uninformative"
+                        else ["copies_expected", "depth_share_expected", "copies_expected_basis"])
+            check(f"{name}: the columns are the old ones, those of what was expected and the two of the reference",
+                  header == header_old + expected + ["reference_kind", "reference_n"], str(header))
+            # No table of the sample's sex is given here: on the X chromosome
+            # no copies are stated, and every other cell is as it was.
+            same = [{c: (NOT_STATED if c == "copy_number" and r["chrom"] == "chrX" else (r[c] or "none"))
+                     for c in header_old} for r in rows_old]
+            check(f"{name}: the rows are those written without the rules table, but for the copies on X",
                   [{c: r[c] for c in header_old} for r in rows] == same)
+            if expected:
+                check(f"{name}: an autosome is expected twice and read against the autosomal depth",
+                      all((r["copies_expected"], r["depth_share_expected"], r["copies_expected_basis"]) ==
+                          ("2", "1", "autosome") for r in rows if r["chrom"] != "chrX"))
+                check(f"{name}: without a table of the sex nothing is expected on X, and the row says so",
+                      all((r["copies_expected"], r["depth_share_expected"]) ==
+                          ("not determined", "own level of the chromosome") and
+                          r["copies_expected_basis"].startswith("no table of the sample's sex was given")
+                          for r in rows if r["chrom"] == "chrX") and any(r["chrom"] == "chrX" for r in rows))
         q = subprocess.run([PYTHON, str(CELLS), "--table", str(new / f"S.{name}.tsv")],
                            capture_output=True, text=True)
         check(f"{name}: no empty cell", q.returncode == 0, q.stderr[-200:])

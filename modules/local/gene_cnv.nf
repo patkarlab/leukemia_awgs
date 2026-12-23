@@ -3,7 +3,7 @@ process GENE_CNV {
     label 'process_medium'
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais), path(rules, stageAs: 'rules/*'), path(transcripts, stageAs: 'transcripts/*')
+    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais), path(rules, stageAs: 'rules/*'), path(transcripts, stageAs: 'transcripts/*'), path(sex_table, stageAs: 'sex/*')
     path gff
 
     output:
@@ -12,6 +12,9 @@ process GENE_CNV {
     tuple val(meta), path("${meta.id}.gene_cnv_segments.tsv"),  emit: segments
     tuple val(meta), path("${meta.id}.gene_cnv_plots"),         emit: plots, optional: true
     tuple val(meta), path("${meta.id}.gene_cnv_bins.tsv.gz"),   emit: bins,  optional: true
+    // The regions that could not be read, or are not read because no copy
+    // is expected there. Written only when there is such a region.
+    tuple val(meta), path("${meta.id}.gene_cnv_uninformative.tsv"), emit: uninformative, optional: true
     path "versions.yml",                                        emit: versions
 
     script:
@@ -41,17 +44,22 @@ process GENE_CNV {
     // with a rules table.
     def transcripts_arg = (with_rules && transcripts.toString().tokenize('/').last() != 'NO_FILE')
         ? "--reference-transcripts ${transcripts}" : ''
+    // The table of SAMPLE_SEX: the copies expected on X and Y. Its regions
+    // are asked for by the label of this alignment's reference. Read only
+    // with a rules table; a panel without one is handed the placeholder.
+    def sex_arg = (with_rules && sex_table.toString().tokenize('/').last() != 'NO_FILE')
+        ? "--sex-table ${sex_table} --sex-reference t2t" : ''
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   panel_labels.py gene_cnv_describe.py copy_number_tables.py
+    #   panel_labels.py gene_cnv_describe.py copy_number_tables.py sex_table.py
     call_gene_cnv.py \\
         --bam        ${bam} \\
         --panel-bed  ${panel_bed} \\
         --sample     ${meta.id} \\
         --out-prefix ${meta.id} \\
-        ${gff_arg} ${refs} ${rules_arg} ${transcripts_arg} \\
+        ${gff_arg} ${refs} ${rules_arg} ${transcripts_arg} ${sex_arg} \\
         --binsize                ${params.gene_cnv_binsize} \\
         --min-mapq               ${params.gene_cnv_min_mapq} \\
         --threshold              ${params.gene_cnv_threshold} \\

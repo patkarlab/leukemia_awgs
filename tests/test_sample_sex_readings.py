@@ -352,7 +352,7 @@ top = (REPO / "workflows" / "al_awgs.nf").read_text()
 call = top[top.index("SAMPLE_SEX_READINGS("):top.index("// Methylation add-ons")]
 check("the top workflow runs the step for every sample SAMPLE_SEX read",
       "include { SAMPLE_SEX_READINGS } from '../modules/local/sample_sex_readings.nf'" in top and
-      top.count("SAMPLE_SEX_READINGS(") == 1 and re.match(r"SAMPLE_SEX_READINGS\(\s+SAMPLE_SEX\.out\.sex\s", call)
+      top.count("SAMPLE_SEX_READINGS(") == 1 and re.match(r"SAMPLE_SEX_READINGS\(\s+T2T_TRACK\.out\.sample_sex\s", call)
       and "if (!params.skip_t2t_track) {\n        copy_number_ran" in top)
 check("the three other steps are joined as remainders, and a sample without them keeps its row",
       call.count("by: 0, remainder: true") == 3 and ".filter { row -> row[1] != null }" in call and

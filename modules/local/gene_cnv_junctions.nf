@@ -46,7 +46,7 @@ process GENE_CNV_JUNCTIONS {
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   gene_cnv_describe.py copy_number_tables.py
+    #   gene_cnv_describe.py copy_number_tables.py sex_table.py
     gene_cnv_junctions.py \\
         --segments    segments_in.tsv \\
         --bins        ${bins} \\

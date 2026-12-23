@@ -75,20 +75,26 @@ from pathlib import Path
 import numpy as np
 
 import copy_number_tables as cnt
+# Reader of the table of SAMPLE_SEX; beside this script in bin/.
+import sex_table
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
+# What the sample is expected to hold at a place, the depth that gives on
+# target as a share of what two copies give on the autosomes, and why.
+EXPECTED_COLUMNS = ["copies_expected", "depth_share_expected", "copies_expected_basis"]
 CHROM_COLUMNS = ["sample", "chrom", "n_regions", "median_log2", "copy_number", "call",
-                 "used_as_baseline"]
+                 "used_as_baseline"] + EXPECTED_COLUMNS
 REGION_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "median_log2",
                   "log2_vs_panel", "chrom_baseline", "ratio", "copy_number", "call",
-                  "n_reference_samples"]
+                  "n_reference_samples"] + EXPECTED_COLUMNS
 SEGMENT_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_bp",
                    "median_log2", "copy_number", "call", "exons", "exon_support", "note"]
 # The table of segments when the step is given a rules table.
 DESCRIBED_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "span_bp",
                      "departure_log2", "z", "region_level_log2", "median_log2", "copy_number",
+                     "copies_expected",
                      "call", "own_departure_log2", "own_z", "run_mate_departures_log2",
                      "run_mate_z", "own_depth_reading", "covered_share",
                      "covered_share_lowest_run_mate",
@@ -176,6 +182,114 @@ def write_tables(prefix, rules: cnt.Rules, reference: Reference, facts: list, ch
         cnt.write_table(f"{prefix}{suffix}", columns + REFERENCE_COLUMNS,
                         filled(rows, columns, reference),
                         notes=head_notes(rules, reference, note, facts))
+
+
+class Place:
+    """What a sample is expected to hold at a region or on a chromosome.
+
+    copies  the copies, as text: a number, or the wording for not determined
+    share   the depth those copies give on target, as a share of what two
+            copies give on the autosomes; None where the copies are not
+            determined and the depth is read as the step always read it
+    basis   why, in words
+    read    False where no copy is expected: such a region is not read"""
+
+    def __init__(self, copies, share, basis, read=True):
+        self.copies, self.share, self.basis, self.read = str(copies), share, str(basis), bool(read)
+        self.number = int(self.copies) if self.copies.isdigit() else None
+
+    def cells(self, rules: cnt.Rules) -> dict:
+        return {"copies_expected": self.copies,
+                "depth_share_expected": (rules.s("depth_share_own_level") if self.share is None
+                                         else f"{self.share:g}"),
+                "copies_expected_basis": self.basis}
+
+    def copy_number(self, rules: cnt.Rules, copies_of_two: float) -> str:
+        """The copies of the sample, from the copies that the same depth
+        would mean where two are expected."""
+        if self.number is None:
+            return rules.s("copies_not_stated")
+        # where no copy is expected the depth was read against one copy
+        return f"{copies_of_two * max(self.number, 1) / 2.0:.2f}"
+
+
+class Expected:
+    """The copies a sample is expected to hold, place by place: two on an
+    autosome; on a sex chromosome what the table of SAMPLE_SEX gives for the
+    reference of this alignment. sex is the line of that table as
+    bin/sex_table.py reads it, or None when no table was given; label names
+    the reference in that table; x and y are the names by which the step
+    knows the sex chromosomes of the alignment.
+
+    A region of X present twice in either sex holds two copies. Its depth is
+    read against the share of its reads that the sequencer keeps (the row
+    two_copy_region_kept_share), which is a property of the assay and not of
+    the sample."""
+
+    def __init__(self, rules: cnt.Rules, sex, label, x: str, y: str):
+        self.rules, self.sex, self.label, self.x, self.y = rules, sex, label, x, y
+        self.kept = rules.f("two_copy_region_kept_share")
+        if not 0.0 < self.kept <= 1.0:
+            die(f"two_copy_region_kept_share is {self.kept}: a share above 0 and at most 1 is needed")
+        self.source = ""
+        if sex is not None:
+            if not label or label not in sex["two_copy"]:
+                die(f"the sex table holds regions for {', '.join(sorted(sex['two_copy']))}; "
+                    f"'{label}' was asked for")
+            if (sex["x_chromosome"], sex["y_chromosome"]) != (x, y):
+                die(f"the sex table names {sex['x_chromosome']} and {sex['y_chromosome']}; "
+                    f"this step reads {x} and {y}")
+            self.source = rules.s("sex_source_statement").format(source=sex["sex_source"])
+
+    def statement(self) -> str:
+        """One line for the head of the tables."""
+        if self.sex is None:
+            return ("no table of the sample's sex was given: no copies are expected on the sex "
+                    "chromosomes, and none are stated there")
+        return (f"sex of the sample: {self.sex['sex']} ({self.source}); copies expected on the sex "
+                f"chromosomes from that table, regions of the reference '{self.label}'; a region of "
+                f"{self.x} present twice in either sex is read against {self.kept:g} of what two "
+                f"copies give")
+
+    def _undetermined(self, chrom: str) -> Place:
+        # X is then read against the sample's own level of the chromosome
+        # (no share), Y against the depth of the autosomes (share 1).
+        key = "expected_no_sex_table" if self.sex is None else "expected_not_determined"
+        return Place(self.rules.s("copies_expected_not_determined"), None if chrom == self.x else 1.0,
+                     self.rules.s(key).format(source=self.source))
+
+    def _by_count(self, chrom: str, copies: str, masked: bool = False) -> Place:
+        if copies == "0":
+            key = "expected_none_masked" if masked else "expected_none_sex"
+            return Place("0", 0.5, self.rules.s(key).format(sex=self.sex["sex"], source=self.source),
+                         read=False)
+        if copies in ("1", "2"):
+            return Place(copies, int(copies) / 2.0, self.rules.s("expected_sex_chromosome").format(
+                sex=self.sex["sex"], source=self.source))
+        return self._undetermined(chrom)
+
+    def at(self, chrom: str, start: int, end: int) -> Place:
+        """A region (0-based start, end exclusive)."""
+        if chrom not in (self.x, self.y):
+            return Place("2", 1.0, self.rules.s("expected_autosome"))
+        if self.sex is None:
+            return self._undetermined(chrom)
+        first, last = int(start) + 1, int(end)
+        if chrom == self.x and any(c == chrom and a <= last and b >= first
+                                   for c, a, b in self.sex["two_copy"][self.label]):
+            return Place("2", self.kept, self.rules.s("expected_two_copy_region").format(
+                share=f"{self.kept:g}"))
+        copies = sex_table.copies(self.sex, chrom, start, end, self.label)
+        masked = (chrom == self.y and copies == "0" and self.sex["y_copies"] != "0")
+        return self._by_count(chrom, copies, masked)
+
+    def chromosome(self, chrom: str) -> Place:
+        """A whole chromosome, outside its regions present twice or masked."""
+        if chrom not in (self.x, self.y):
+            return Place("2", 1.0, self.rules.s("expected_autosome"))
+        if self.sex is None:
+            return self._undetermined(chrom)
+        return self._by_count(chrom, self.sex["x_copies" if chrom == self.x else "y_copies"])
 
 
 class Transcript:
@@ -288,8 +402,9 @@ class Region:
     last three every bin counts as covered and there is no run-mate."""
 
     def __init__(self, sample, name, chrom, positions, own, adjusted, exons,
-                 covered=None, mates=(), mates_covered=()):
+                 covered=None, mates=(), mates_covered=(), copies_expected="2"):
         self.sample, self.name, self.chrom = sample, name, chrom
+        self.copies_expected = str(copies_expected)
         self.positions, self.own, self.adjusted = positions, own, adjusted
         self.exons = list(exons)
         self.covered = (np.ones(len(positions), dtype=bool) if covered is None
@@ -541,7 +656,13 @@ def segment_counts(rules: cnt.Rules, rows: list) -> str:
 
 def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> list:
     """The segments of one region as rows; copies_of turns a log2 ratio into
-    copies at the purity given."""
+    copies at the purity given: a number, or the words that stand for it where
+    the copies expected at the region are not determined."""
+
+    def copies(log2: float) -> str:
+        value = copies_of(log2, scan.purity)
+        return value if isinstance(value, str) else f"{value:.2f}"
+
     rows = []
     n_region = len(region.adjusted)
     exon_needed = rules.s("default_view_exon_needed") == "yes"
@@ -598,7 +719,8 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> 
             "fitted_start": int(positions[seg["fitted_first"]]),
             "fitted_end": int(positions[seg["fitted_last"]]) + scan.binsize,
             "levels_in_fitted_interval": seg["levels"],
-            "copy_number": f"{copies_of(departure, scan.purity):.2f}",
+            "copy_number": copies(departure),
+            "copies_expected": region.copies_expected,
             "call": "LOSS" if departure < 0 else "GAIN",
             "own_departure_log2": f"{own[0]:.3f}" if own else not_assessed,
             "own_z": f"{own[1]:.1f}" if own else not_assessed,

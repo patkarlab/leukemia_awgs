@@ -37,6 +37,17 @@ chrX bins are scaled by the observed X:autosome ratio rather than assumed
 diploid, so hemizygous regions in a male sample are not reported as losses.
 The ratio is measured, not declared.
 
+With a rules table and the table of SAMPLE_SEX (--sex-table) the copies a
+sample is expected to hold on X and Y are those of that table, the sex every
+step of the pipeline follows: bins on a sex chromosome are read against the
+depth those copies give, every row says how many copies were expected and
+why, and its copies are counted from them. A region of X present twice in
+either sex holds two copies and is read against the share of its reads that
+the sequencer keeps, a row of the rules table. A region where no copy is
+expected is listed with the regions that cannot be read. Where the sex is
+not determined, or no table is given, the sex chromosomes are read as
+before and no copies are stated there.
+
 RULES TABLE
 -----------
 With --rules-table (assets/gene_cnv_rules.tsv; a panel block names it with the
@@ -75,6 +86,8 @@ import numpy as np
 import panel_labels
 # What the step does with a rules table; beside this script in bin/.
 import gene_cnv_describe
+# Reader of the table of SAMPLE_SEX; beside this script in bin/.
+import sex_table
 
 
 def exon_tokens(name: str) -> List[str]:
@@ -93,7 +106,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -502,10 +515,29 @@ def main() -> int:
                     help="What the reference is built from [run-mates]. Read "
                          "only with --rules-table, whose rows name the kinds "
                          "the pipeline builds; today that is run-mates alone.")
+    ap.add_argument("--sex-table", type=Path, default=None,
+                    help="Table of SAMPLE_SEX (bin/sample_sex.py): the copies "
+                         "expected on X and Y. Read only with --rules-table.")
+    ap.add_argument("--sex-reference", default=None,
+                    help="Label, in the sex table, of the reference of this "
+                         "alignment. Needed with --sex-table.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args()
 
     rules = gene_cnv_describe.read_rules(args.rules_table) if args.rules_table else None
+    expected = None
+    if rules:
+        sex = None
+        if args.sex_table:
+            if not args.sex_reference:
+                sys.stderr.write("ERROR: --sex-table needs --sex-reference\n")
+                return 1
+            try:
+                sex = sex_table.read(args.sex_table)
+            except (sex_table.SexTableError, OSError) as exc:
+                sys.stderr.write(f"ERROR: {exc}\n")
+                return 1
+        expected = gene_cnv_describe.Expected(rules, sex, args.sex_reference, "chrX", "chrY")
 
     panel = load_panel(args.panel_bed)
     if not panel:
@@ -519,8 +551,11 @@ def main() -> int:
         sys.stderr.write("ERROR: zero autosomal on-target depth.\n")
         return 1
     xr = x_ratio(smp["bins"], auto_med)
-    sys.stderr.write(f"autosomal median {auto_med:.1f}x, X:A {xr:.2f} "
-                     f"({'one X' if xr < 0.75 else 'two X'})\n")
+    if expected:
+        sys.stderr.write(f"autosomal median {auto_med:.1f}x, X:A {xr:.2f}; {expected.statement()}\n")
+    else:
+        sys.stderr.write(f"autosomal median {auto_med:.1f}x, X:A {xr:.2f} "
+                         f"({'one X' if xr < 0.75 else 'two X'})\n")
 
     ref, ref_xr, refs = {}, 1.0, []
     if args.reference_bam:
@@ -549,6 +584,16 @@ def main() -> int:
             "Gene-level calls stand; intragenic calls are weaker, because a "
             "poorly enriched bin and a deleted bin look alike.\n")
 
+    # With a rules table: what the sample is expected to hold at each region.
+    places = {}
+    if expected:
+        spans = {}
+        for (chrom, pos), name in smp["region"].items():
+            lo, hi = spans.get(name, (chrom, pos, pos))[1:]
+            spans[name] = (chrom, min(lo, pos), max(hi, pos))
+        places = {name: expected.at(chrom, lo, hi + args.binsize)
+                  for name, (chrom, lo, hi) in spans.items()}
+
     # Per-bin log2, grouped by region.
     by_region: Dict[str, List[Tuple[str, int, float]]] = defaultdict(list)
     for key, depth in smp["bins"].items():
@@ -570,6 +615,9 @@ def main() -> int:
         # that bias is the limiting factor and the gene's own baseline absorbs
         # any offset the reference introduces.
         exp_self = auto_med * (xr if chrom == "chrX" else 1.0)
+        if expected and places[smp["region"][key]].share is not None:
+            # The depth that the copies expected here give on target.
+            exp_self = auto_med * places[smp["region"][key]].share
         if exp_self <= 0:
             continue
         l2_self = np.log2(max(depth, 0.01) / exp_self)
@@ -598,6 +646,8 @@ def main() -> int:
         d = np.array([smp["bins"][(c, int(v[1]))] for v in vals])
         if float(np.mean(d >= auto_med * args.min_covered_fraction)) < args.min_covered_bins:
             continue
+        if expected and not places[name].read:
+            continue            # no copy expected here: no part of a baseline
         per_chrom[c].append(float(np.median([v[2] for v in vals])))
     chrom_base = {c: float(np.median(v)) for c, v in per_chrom.items()
                   if len(v) >= args.min_chrom_regions}
@@ -613,6 +663,10 @@ def main() -> int:
                      "GAIN" if med >= args.threshold else "NEUTRAL"),
             "used_as_baseline": "yes" if c in chrom_base else "no",
         })
+        if expected:
+            whole = expected.chromosome(c)
+            chrom_rows[-1].update(whole.cells(rules))
+            chrom_rows[-1]["copy_number"] = whole.copy_number(rules, cn_from_log2(med, args.purity))
 
     # Whole labels, as before, plus the genes inside each comma-joined
     # label. A legacy slash-joined label is still looked up whole and so
@@ -659,6 +713,20 @@ def main() -> int:
         # dropped, so the gap is visible instead of absent.
         depths = np.array([smp["bins"][(chrom, int(pp))] for pp in pos])
         frac_cov = float(np.mean(depths >= auto_med * args.min_covered_fraction))
+        place = places.get(name)
+        if place is not None and not place.read:
+            # No copy is expected here: the region is not read. It is listed
+            # with what its depth is, so that depth where none is expected
+            # can be seen.
+            uninformative.append({
+                "sample": args.sample, "region": name, "chrom": chrom,
+                "n_bins": len(l2),
+                "frac_bins_covered": f"{frac_cov:.3f}",
+                "median_depth": f"{float(np.median(depths)):.1f}",
+                "autosomal_median_depth": f"{auto_med:.1f}",
+                "reason": rules.s("uninformative_none_expected").format(basis=place.basis),
+            })
+            continue
         if frac_cov < args.min_covered_bins:
             # A homozygous deletion is also empty, and CDKN2A/B is the case
             # that matters most. The two are separable only against a
@@ -688,6 +756,8 @@ def main() -> int:
                     "call": "HOMOZYGOUS_LOSS",
                     "n_reference_samples": str(len(args.reference_bam)),
                 })
+                if place is not None:
+                    gene_rows[-1].update(place.cells(rules))
                 continue
             uninformative.append({
                 "sample": args.sample, "region": name, "chrom": chrom,
@@ -719,6 +789,9 @@ def main() -> int:
                      "GAIN" if med >= args.threshold else "NEUTRAL"),
             "n_reference_samples": str(len(args.reference_bam)),
         })
+        if place is not None:
+            gene_rows[-1].update(place.cells(rules))
+            gene_rows[-1]["copy_number"] = place.copy_number(rules, cn_from_log2(med, args.purity))
         # Segment threshold is the larger of the global floor and this
         # gene's own scatter, so a noisy region has to clear a higher bar.
         seg_exons = []
@@ -736,10 +809,13 @@ def main() -> int:
                                              transcripts, exon_tokens(name), int(pos.min()),
                                              int(pos.max()) + args.binsize),
                                          depths >= auto_med * args.min_covered_fraction,
-                                         mate_values, mate_covered),
+                                         mate_values, mate_covered, place.copies),
                 gene_cnv_describe.Scan(args.seg_z, args.threshold, args.min_bins,
                                        args.binsize, args.purity, args.exon_edge_tol),
-                cn_from_log2))
+                # the copies of a segment, counted from those expected at its region
+                lambda log2, purity, place=place: (
+                    cn_from_log2(log2, purity) * place.number / 2.0 if place.number
+                    else rules.s("copies_not_stated"))))
         for s, e, sl2, nb in ([] if rules else
                               segment(l2r, pos, args.seg_z, args.threshold,
                                       args.min_bins, args.binsize)):
@@ -799,7 +875,9 @@ def main() -> int:
         w = csv.DictWriter(fh, fieldnames=["sample", "chrom", "n_regions",
                                            "median_log2", "copy_number", "call",
                                            "used_as_baseline"],
-                           delimiter="\t", lineterminator="\n")
+                           # With a rules table the rows hold more than these
+                           # columns; the table is then written once more, in full.
+                           delimiter="\t", lineterminator="\n", extrasaction="ignore")
         w.writeheader(); w.writerows(chrom_rows)
 
     if rules:
@@ -814,6 +892,7 @@ def main() -> int:
             f"a bin counts as covered at {args.min_covered_fraction} of the autosomal median",
             f"call_gene_cnv.py {__version__}; rules table "
             f"{gene_cnv_describe.rules_identity(args.rules_table)}",
+            expected.statement(),
             ("exons numbered on the transcripts of "
              f"{gene_cnv_describe.rules_identity(args.reference_transcripts)}"
              if args.reference_transcripts else

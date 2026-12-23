@@ -37,8 +37,8 @@ the pipeline's rules table
 the step (SAMPLE_SEX)
   8. the sex is read in one place: one module runs sample_sex.py, on the T2T
      alignment, with the sex of the sample sheet and the rules table, and
-     tests its table for empty cells; the top workflow runs it for every
-     sample that has a T2T alignment and loses none on the way
+     tests its table for empty cells; the T2T subworkflow runs it for every
+     sample it aligns and loses none on the way, and hands the table out
   9. the pharmacogenomic table step takes that table and no longer reads the
      sex: no depth table, no sheet value, no rules table, no second copy of
      the sex table among its published files
@@ -284,16 +284,21 @@ runs = sorted(p.name for p in LOCAL.glob("*.nf")
 check("the sex is read in one module", runs == ["sample_sex.nf"], runs)
 
 top = (REPO / "workflows" / "al_awgs.nf").read_text()
-check("the top workflow includes the step and runs it once", top.count("SAMPLE_SEX(") == 1 and
-      "include { SAMPLE_SEX    } from '../modules/local/sample_sex.nf'" in top)
-call = top[top.index("SAMPLE_SEX("):top.index("SAMPLE_SEX(") + 400]
+t2t = (REPO / "subworkflows" / "local" / "t2t_track.nf").read_text()
+check("the T2T subworkflow includes the step and runs it once; the top workflow does not run it",
+      t2t.count("SAMPLE_SEX(") == 1 and
+      "include { SAMPLE_SEX           } from '../../modules/local/sample_sex.nf'" in t2t and
+      "SAMPLE_SEX(" not in top.replace("SAMPLE_SEX_READINGS(", "") and "include { SAMPLE_SEX " not in top)
+call = t2t[t2t.index("SAMPLE_SEX("):t2t.index("SAMPLE_SEX(") + 400]
 check("the step runs on every T2T alignment: the sheet's sex is looked up by sample id, not joined",
-      "T2T_TRACK.out.t2t_bam_bai" in call and ".combine(sex_of_sheet)" in call and "sexes[meta.id] ?: ''" in call and
-      ".join(" not in call, call)
-check("the step runs whenever the T2T track runs",
-      re.search(r"if \(!params\.skip_t2t_track\) \{\s+sex_of_sheet = PREPARE_INPUT\.out\.sample_sex", top))
+      call.lstrip("SAMPLE_SEX(").lstrip().startswith("t2t_bam_bai") and ".combine(sex_of_sheet)" in call and
+      "sexes[meta.id] ?: ''" in call and ".join(" not in call, call)
+check("the subworkflow is handed the sex of the sheet and hands the table out",
+      re.search(r"take:\s+minknow_bams\s+sheet_sex ", t2t) and
+      "sex_of_sheet = sheet_sex" in t2t and "sample_sex    = SAMPLE_SEX.out.sex" in t2t and
+      "T2T_TRACK(minknow_bams, PREPARE_INPUT.out.sample_sex)" in top)
 check("the pharmacogenomic subworkflow is given the table of the step",
-      re.search(r"PGX\(.*?SAMPLE_SEX\.out\.sex\)", top, re.S) and
+      re.search(r"PGX\(.*?T2T_TRACK\.out\.sample_sex\)", top, re.S) and
       not re.search(r"PGX\([^)]*PREPARE_INPUT\.out\.sample_sex", top, re.S))
 
 pgx = (LOCAL / "pharmacogenomics.nf").read_text()
@@ -325,7 +330,7 @@ check("the copy number subworkflow joins the table as a remainder: a sample with
       "row[5][row[0].id] ?: '', row[4] ?: [])" in cn_flow)
 check("the top workflow hands the table of the step to the copy number steps, and nothing without the T2T alignment",
       re.search(r"COPY_NUMBER\(HG38_TRACK\.out\.hg38_bam_bai,\s+PREPARE_INPUT\.out\.sample_sex,\s+"
-                r"params\.skip_t2t_track \? Channel\.empty\(\) : SAMPLE_SEX\.out\.sex,", top))
+                r"params\.skip_t2t_track \? Channel\.empty\(\) : T2T_TRACK\.out\.sample_sex,", top))
 
 config = (REPO / "conf" / "modules.config").read_text()
 block = config[config.index("withName: SAMPLE_SEX {"):config.index("}", config.index("withName: SAMPLE_SEX {") + 120) + 1]

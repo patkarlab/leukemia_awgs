@@ -17,7 +17,6 @@ include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
 include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
 include { PGX           } from '../subworkflows/local/pharmacogenomics.nf'
-include { SAMPLE_SEX    } from '../modules/local/sample_sex.nf'
 include { SAMPLE_SEX_READINGS } from '../modules/local/sample_sex_readings.nf'
 include { COPY_NUMBER   } from '../subworkflows/local/copy_number.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
@@ -47,26 +46,11 @@ workflow AL_AWGS {
     MERGE_MINKNOW(ENRICHMENT_GATE.out.minknow_bams)
     minknow_bams = MERGE_MINKNOW.out.merged_bam
 
-    if (!params.skip_t2t_track)  { T2T_TRACK(minknow_bams)  }
+    // The T2T track reads the sex of each sample once, on its alignment
+    // (SAMPLE_SEX), for every step whose reading depends on it: its own
+    // gene-level step and the steps below.
+    if (!params.skip_t2t_track)  { T2T_TRACK(minknow_bams, PREPARE_INPUT.out.sample_sex) }
     if (!params.skip_hg38_track) { HG38_TRACK(minknow_bams) }
-
-    // The sex of each sample, read once, for every step whose reading
-    // depends on it: the sample sheet where it gives a sex, otherwise depth
-    // on the T2T alignment. The sex of the sheet is no part of a sample's
-    // meta, so that no other step depends on it; it reaches this step as a
-    // value of its own, looked up by sample id.
-    if (!params.skip_t2t_track) {
-        sex_of_sheet = PREPARE_INPUT.out.sample_sex
-            .map { meta, sex -> [meta.id, sex] }
-            .toList()
-            .map { pairs -> pairs.collectEntries { pair -> [(pair[0]): pair[1]] } }
-        SAMPLE_SEX(
-            T2T_TRACK.out.t2t_bam_bai
-                .combine(sex_of_sheet)
-                .map { meta, bam, bai, sexes -> tuple(meta, bam, bai, sexes[meta.id] ?: '') },
-            file(params.sample_sex_rules, checkIfExists: true)
-        )
-    }
 
     // Pharmacogenomics table, for the samples of a panel that names
     // pharmacogenomic entries. Its own switch. Needs both alignments (depth
@@ -76,7 +60,7 @@ workflow AL_AWGS {
             !params.skip_clair3_phased) {
         PGX(HG38_TRACK.out.hg38_bam_bai, T2T_TRACK.out.t2t_bam_bai,
             HG38_TRACK.out.clair3_calls, HG38_TRACK.out.clair3_phased,
-            SAMPLE_SEX.out.sex)
+            T2T_TRACK.out.sample_sex)
     }
 
     // Copy number of the whole genome (ploidy, purity, allele state), for
@@ -92,7 +76,7 @@ workflow AL_AWGS {
     if (params.copy_number && !params.skip_hg38_track) {
         COPY_NUMBER(HG38_TRACK.out.hg38_bam_bai,
                     PREPARE_INPUT.out.sample_sex,
-                    params.skip_t2t_track ? Channel.empty() : SAMPLE_SEX.out.sex,
+                    params.skip_t2t_track ? Channel.empty() : T2T_TRACK.out.sample_sex,
                     PREPARE_INPUT.out.stated_values,
                     PREPARE_INPUT.out.copy_number_choice,
                     HG38_TRACK.out.ichorcna_seg)
@@ -107,7 +91,7 @@ workflow AL_AWGS {
     if (!params.skip_t2t_track) {
         copy_number_ran = params.copy_number && !params.skip_hg38_track
         SAMPLE_SEX_READINGS(
-            SAMPLE_SEX.out.sex
+            T2T_TRACK.out.sample_sex
                 .join(copy_number_ran ? COPY_NUMBER.out.bins_record   : Channel.empty(), by: 0, remainder: true)
                 .join(copy_number_ran ? COPY_NUMBER.out.two_read_bins : Channel.empty(), by: 0, remainder: true)
                 .join(T2T_TRACK.out.gene_cnv_bins,                                       by: 0, remainder: true)

@@ -24,6 +24,7 @@ include { GERMLINE_GENE_SV     } from '../../modules/local/germline_gene_sv.nf'
 include { QC_ONTARGET          } from '../../modules/local/qc_ontarget.nf'
 include { FOCAL_INTRAGENIC_DUP } from '../../modules/local/focal_intragenic_dup.nf'
 include { GENE_CNV             } from '../../modules/local/gene_cnv.nf'
+include { SAMPLE_SEX           } from '../../modules/local/sample_sex.nf'
 include { GENE_CNV_JUNCTIONS   } from '../../modules/local/gene_cnv_junctions.nf'
 include { panelPath            } from './utils.nf'
 include { focalTargets         } from './utils.nf'
@@ -32,10 +33,27 @@ workflow T2T_TRACK {
 
     take:
     minknow_bams
+    sheet_sex       // meta, sex as the sample sheet gives it: male, female or ''
 
     main:
     REALIGN_T2T(minknow_bams)
     t2t_bam_bai = REALIGN_T2T.out.bam_bai            // [meta, bam, bai]
+
+    // The sex of each sample, read once, for every step whose reading
+    // depends on it: the sample sheet where it gives a sex, otherwise depth
+    // on this alignment. The sex of the sheet is no part of a sample's
+    // meta, so that no other step depends on it; it reaches this step as a
+    // value of its own, looked up by sample id.
+    sex_of_sheet = sheet_sex
+        .map { meta, sex -> [meta.id, sex] }
+        .toList()
+        .map { pairs -> pairs.collectEntries { pair -> [(pair[0]): pair[1]] } }
+    SAMPLE_SEX(
+        t2t_bam_bai
+            .combine(sex_of_sheet)
+            .map { meta, bam, bai, sexes -> tuple(meta, bam, bai, sexes[meta.id] ?: '') },
+        file(params.sample_sex_rules, checkIfExists: true)
+    )
     // Attach each sample's own panel BED, so an AML and an ALL sample in the
     // same run each get theirs.
     with_bed = t2t_bam_bai.map { meta, bam, bai ->
@@ -82,7 +100,9 @@ workflow T2T_TRACK {
     // statement of the reference in every table and the per-bin table; a
     // block without the key runs the step as it was. With the key
     // gene_transcripts beside it, exons are numbered on the transcripts of
-    // that table.
+    // that table. With a rules table the step also takes the table of
+    // SAMPLE_SEX, for the copies expected on X and Y; a panel without one is
+    // handed a placeholder in its place.
     if (!params.skip_gene_cnv) {
         if (params.gene_cnv_reference != 'run-mates')
             error "gene_cnv_reference = '${params.gene_cnv_reference}': the only reference the pipeline builds today is 'run-mates'"
@@ -104,6 +124,12 @@ workflow T2T_TRACK {
                                ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                       file(params.panels[meta.panel].gene_transcripts
                                ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
+            }
+            .join(SAMPLE_SEX.out.sex, by: 0)
+            .map { meta, bam, bai, bed, obams, obais, rules, transcripts, sex ->
+                tuple(meta, bam, bai, bed, obams, obais, rules, transcripts,
+                      params.panels[meta.panel].gene_cnv_rules
+                          ? sex : file("${projectDir}/assets/NO_FILE", checkIfExists: true))
             }
         GENE_CNV(ch_gene_cnv, file(params.gene_cnv_gff ?: "${projectDir}/assets/NO_FILE"))
     }
@@ -267,6 +293,7 @@ workflow T2T_TRACK {
 
     emit:
     t2t_bam_bai   = t2t_bam_bai
+    sample_sex    = SAMPLE_SEX.out.sex               // meta, the one-line table of the sample's sex
     qc_coverage   = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.coverage
     qc_summary    = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.summary
     focal_dup     = params.skip_focal_dup   ? Channel.empty() : FOCAL_INTRAGENIC_DUP.out.tsv
