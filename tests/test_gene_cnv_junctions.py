@@ -20,8 +20,10 @@ of tests/gene_cnv_sim.py and a structural table written here.
      assessed"
   4. the default view: a match that enough reads support brings a segment in
      and its reasons go; a match with fewer reads does not; the mirror of a
-     change in a run-mate stays outside with its name; a segment that was in
-     the default view stays
+     change in a run-mate comes in by a junction of the sample's own like
+     any other row, keeps its name and says in its note what brought it in
+     (both labels are shown); with too few reads it stays outside; a segment
+     that was in the default view stays
   5. depth beside junctions: about half between the ends of the one-copy
      loss and unchanged in both run-mates; about twice for the two-copy
      gain; unchanged in the sample and halved in one run-mate for the
@@ -186,9 +188,13 @@ with tempfile.TemporaryDirectory() as tmp_name:
     check("every row of the step's table is kept, in its order",
           [(r["region"], r["start"], r["end"]) for r in rows]
           == [(r["region"], r["start"], r["end"]) for r in rows_0])
-    untouched = [c for c in header_0 if c not in ("default_view", "outside_default_view_because")]
+    untouched = [c for c in header_0 if c not in ("default_view", "outside_default_view_because", "note")]
     check("no cell of the step's table is changed, the default view apart",
           all(r[c] == r0[c] for r, r0 in zip(rows, rows_0) for c in untouched))
+    check("the note of a row is as it was, but for a mirror that its junction brings in",
+          all(r["note"] == r0["note"] for r, r0 in zip(rows, rows_0)
+              if not (r["own_depth_reading"] == MIRROR and r["default_view"] == "yes"))
+          and sum(1 for r, r0 in zip(rows, rows_0) if r["note"] != r0["note"]) == 1)
     check("the notes of the step's table are kept and the junctions are explained",
           notes[:len(notes_0)] == notes_0 and rules.s("note_segment_junctions") in notes, str(notes[-3:]))
     check("the note says that the reference is the run-mates and that a change can appear inverted",
@@ -254,16 +260,23 @@ with tempfile.TemporaryDirectory() as tmp_name:
           and f["default_view"] == "no" and f["outside_default_view_because"] == NOT_SHOWN,
           str(f and (f["junction_match"], f["default_view"], f["outside_default_view_because"])))
     f = segment(rows, s_mirror["region"], seg["mirror"][0])
-    check("the mirror of a run-mate has its match written, stays outside and keeps its name",
+    check("the mirror of a run-mate with a junction of the sample's own at both edges is in the default view",
           f is not None and f["junction_match"] == rules.s("junction_match_both")
-          and f["junctions"] == "del_mirror" and f["junction_reads"] == "9" and f["default_view"] == "no"
-          and f["outside_default_view_because"] == rules.s("outside_mirror")
-          and f["own_depth_reading"] == MIRROR,
+          and f["junctions"] == "del_mirror" and f["junction_reads"] == "9" and f["default_view"] == "yes"
+          and f["outside_default_view_because"] == describe.NO_VALUE,
           str(f and (f["junction_match"], f["default_view"], f["outside_default_view_because"])))
-    check("one row more in the default view, and it says so",
+    check("both labels are shown: it keeps the name of a mirror, and its note says what brought it in",
+          f is not None and f["own_depth_reading"] == MIRROR
+          and f["note"] == s_mirror["note"] + "; " + rules.s("note_mirror_with_junction")
+          and "read against the run-mates" in f["note"], str(f and f["note"]))
+    check("its call, its copies and its depths are as the step wrote them",
+          f is not None and all(f[c] == s_mirror[c] for c in ("call", "copy_number", "departure_log2",
+                                                              "own_departure_log2", "run_mate_departures_log2")))
+    check("two rows more in the default view, one of them the mirror, and it says so",
           sum(1 for r in rows if r["default_view"] == "yes")
-          == sum(1 for r in rows_0 if r["default_view"] == "yes") + 1
-          and "before" in p.stderr and "now" in p.stderr, p.stderr[-200:])
+          == sum(1 for r in rows_0 if r["default_view"] == "yes") + 2
+          and "before" in p.stderr and "now, 1 of them a mirror with a junction of its own" in p.stderr,
+          p.stderr[-200:])
 
     # ---- 5. depth beside junctions
     d_notes, d_header, d_rows = table(out / "S.sv_depth_support.tsv")
@@ -352,13 +365,21 @@ with tempfile.TemporaryDirectory() as tmp_name:
     f = segment(seg_rows, s_few["region"], seg["few"][0])
     check("the reads asked of a match are a row: at 2 the segment with two reads enters",
           f is not None and f["default_view"] == "yes", str(f and f["default_view"]))
+    seg_rows, _, _ = changed("default_view_junction_min_reads", 10, "reads_ten")
     f = segment(seg_rows, s_mirror["region"], seg["mirror"][0])
-    check("and the mirror still stays outside", f is not None and f["default_view"] == "no")
+    check("at 10 the mirror, with nine reads, stays outside with its name and its note as it was",
+          f is not None and f["default_view"] == "no"
+          and f["outside_default_view_because"] == rules.s("outside_mirror")
+          and f["own_depth_reading"] == MIRROR and f["note"] == s_mirror["note"],
+          str(f and (f["default_view"], f["outside_default_view_because"], f["note"])))
     seg_rows, _, _ = changed("default_view_junction_at_both_edges", "no", "enter")
     f = segment(seg_rows, s_enough["region"], seg["enough"][0])
     check("whether a match enters the default view is a row: with no, nothing enters and the match is written",
           f is not None and f["default_view"] == "no" and f["outside_default_view_because"] == NOT_SHOWN
           and f["junction_match"] == rules.s("junction_match_both"), str(f and f["default_view"]))
+    f = segment(seg_rows, s_mirror["region"], seg["mirror"][0])
+    check("and the mirror stays outside, its note as it was",
+          f is not None and f["default_view"] == "no" and f["note"] == s_mirror["note"])
     _, depth, _ = changed("sv_depth_types", "DEL", "types")
     check("the types with a row are a row: without DUP the duplication has none",
           "dup_gain" not in depth and "del_loss" in depth and len(depth) == 5, str(sorted(depth)))

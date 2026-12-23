@@ -11,7 +11,11 @@
  *                                completed: every row gains the junctions
  *                                with an end near one of its edges (ids,
  *                                types, reads, molecules, callers, or
- *                                "none"). Published here, once, under the
+ *                                "none"). A segment with a junction of the
+ *                                sample's own at both edges is in the
+ *                                default view, also when its depth reads
+ *                                as the mirror of a change in a run-mate;
+ *                                it keeps that name. Published here, once, under the
  *                                name it has always had; GENE_CNV's own
  *                                copy is then an intermediate.
  *   <id>.sv_depth_support.tsv    for every deletion-like or

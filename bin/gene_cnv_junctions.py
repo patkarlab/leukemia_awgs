@@ -16,11 +16,15 @@ of each other.
       distances, the supporting reads, the molecules and the callers, or
       "none". A junction with one end at each edge of a segment is a match.
       A segment with a match that enough reads support is in the default
-      view, unless it is the mirror of a change in a run-mate: the junction
-      says why a segment with bins without cover, or with no exon, is worth
-      a look, but it does not put the change into the sample's own depth.
-      The limits are rows of the rules table. Nothing is dropped and no
-      other cell is changed.
+      view: the junction is in the sample's own reads, and says why a
+      segment with bins without cover, with no exon, or one that the depth
+      alone does not show, is worth a look. That holds for the mirror of a
+      change in a run-mate too (laboratory decision of 23 Dec 2026): the
+      row keeps that name in own_depth_reading, and its note says that it
+      is in the default view by its junction and that call and copies are
+      read against the run-mates. Both labels are shown. The limits are
+      rows of the rules table. Nothing is dropped and no other cell is
+      changed.
 
   <prefix>.sv_depth_support.tsv
       One row for every junction of the types named in the rules table
@@ -55,7 +59,7 @@ import numpy as np
 import copy_number_tables as cnt
 import gene_cnv_describe as describe
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 JUNCTION_COLUMNS = ["junction_match", "junctions", "junction_types", "junction_edges",
                     "junction_distances_bp", "junction_reads", "junction_molecules", "junction_callers"]
@@ -67,7 +71,7 @@ DEPTH_COLUMNS = ["sample", "sv_id", "sv_type", "strands", "chrom", "start", "end
                  "log2_depth_inside_over_beside", "run_mate_depth_inside_over_beside",
                  "segments_at_both_edges", "segment_calls", "segment_departures_log2"]
 NEEDED_SEGMENT_COLUMNS = ["sample", "region", "chrom", "start", "end", "call", "departure_log2",
-                          "default_view", "outside_default_view_because"]
+                          "own_depth_reading", "default_view", "outside_default_view_because", "note"]
 NEEDED_JUNCTION_COLUMNS = ["sv_id", "sv_type", "chrom_a", "pos_a", "chrom_b", "pos_b"]
 NEEDED_BIN_COLUMNS = ["region", "chrom", "start", "end", "depth", "covered", "reference_kind", "reference_n"]
 NONE = describe.NO_VALUE
@@ -241,7 +245,7 @@ def complete_segments(rules: cnt.Rules, rows: list, ends: Ends) -> dict:
     tolerance = rules.i("junction_edge_tolerance_bp")
     enters = rules.s("default_view_junction_at_both_edges") == "yes"
     min_reads = rules.f("default_view_junction_min_reads")
-    mirror = rules.s("outside_mirror")
+    mirror, mirror_note = rules.s("own_reading_mirror"), rules.s("note_mirror_with_junction")
     word = {k: rules.s(f"junction_edge_{k}") for k in ("both", "start", "end")}
     matches = {}
     for row in rows:
@@ -263,10 +267,12 @@ def complete_segments(rules: cnt.Rules, rows: list, ends: Ends) -> dict:
         for f in both:
             matches.setdefault(f[2].index, []).append(row)
         if enters and any(number(f[2].reads) >= min_reads for f in both):
-            # The reasons that a junction answers go; the mirror of a run-mate stays outside.
-            kept = [w for w in row["outside_default_view_because"].split("; ") if w == mirror]
-            row["default_view"] = "no" if kept else "yes"
-            row["outside_default_view_because"] = "; ".join(kept) or NONE
+            # A junction of the sample's own answers every reason. A mirror keeps its name in
+            # own_depth_reading, and its note says what brought it in: both labels are shown.
+            if row["default_view"] != "yes" and row["own_depth_reading"] == mirror:
+                row["note"] = "; ".join(w for w in (row["note"], mirror_note) if w and w != NONE)
+            row["default_view"] = "yes"
+            row["outside_default_view_because"] = NONE
     return matches
 
 
@@ -380,10 +386,13 @@ def main() -> int:
 
     words = {k: rules.s(k) for k in ("junction_match_both", "junction_match_one")}
     after = sum(1 for r in rows if r["default_view"] == "yes")
+    mirrors = sum(1 for r in rows if r["default_view"] == "yes"
+                  and r["own_depth_reading"] == rules.s("own_reading_mirror"))
     sys.stderr.write(
         f"{args.sample}: {len(rows):,} segment(s); "
         + "; ".join(f"{sum(1 for r in rows if r['junction_match'] == w):,} with {w}" for w in words.values())
-        + f"; default view {before:,} before, {after:,} now\n"
+        + f"; default view {before:,} before, {after:,} now, {mirrors:,} of them a mirror with a junction "
+          f"of its own\n"
         f"  {len(depth):,} junction(s) with depth beside -> {dpath}\n")
     return 0
 
