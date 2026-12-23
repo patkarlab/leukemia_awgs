@@ -74,6 +74,16 @@ What the annotator leaves alone (aWGS_AL_v2, the repository's assets)
  32. a partner matched by band                         named, reportable
  33. a lesion-table deletion                           reportable
  34. no row of the annotator carries "floor"           on any panel
+Counting for the row's own type (--by-type)
+-------------------------------------------
+ 35. a split read and a gapped read in the             counted for a deletion
+     orientation of a deletion                         row only
+ 36. a read in the orientation of a duplication        for a duplication row
+ 37. reads in the two orientations of an inversion     for an inversion row
+ 38. an insertion row, a row between two chromosomes   counted as by position
+     and a row that states no type
+ 39. rows of different type at the same two ends       callers not united
+ 40. the script with and without the option            each row its own count
 
 Usage
 -----
@@ -173,6 +183,18 @@ def write_bam(path):
                       sa="chr1,204991,+,510S300M,60,0;"))
         # small event S: chr1:300000 - chr1:300400, one alignment over both
         out.write(aln("spanning", "chr1", 299990, "420M"))
+        # junction T: chr2:400000 - chr2:420000, five reads, each in one
+        # orientation. An alignment that ends at a breakend is +, one that
+        # starts there is -; the lower breakend first.
+        out.write(aln("t_del_split", "chr2", 398000, "2000M2000S",
+                      sa="chr2,420001,+,2000S2000M,60,0;"))        # + -
+        out.write(aln("t_del_gap", "chr2", 399000, "1000M20000D1000M"))
+        out.write(aln("t_dup", "chr2", 400000, "2000S2000M",
+                      sa="chr2,418001,+,2000M2000S,60,0;"))        # - +
+        out.write(aln("t_inv_pp", "chr2", 398000, "2000M2000S",
+                      sa="chr2,418001,-,2000M2000S,60,0;"))        # + +
+        out.write(aln("t_inv_mm", "chr2", 400000, "2000S2000M",
+                      sa="chr2,420001,-,2000S2000M,60,0;"))        # - -
     pysam.sort("-o", str(path), unsorted)
     pysam.index(str(path))
     Path(unsorted).unlink()
@@ -225,6 +247,56 @@ def main() -> int:
     check("one alignment reaching both ends of a small event: not counted",
           got == set(), str(sorted(got)))
 
+    print("Counting for the row's own type")
+    t = ("chr2", 400000, "chr2", 420000, 500, 1)
+    every = {"t_del_split", "t_del_gap", "t_dup", "t_inv_pp", "t_inv_mm"}
+    got = cjm.molecules(bam, *t)
+    check("by position alone, five reads of four orientations at one pair "
+          "of ends are five molecules", got == every, str(sorted(got)))
+    got = cjm.molecules(bam, *t, want="DEL")
+    check("for a deletion: the split read that ends at the lower breakend "
+          "and starts at the higher, and the read with the gap",
+          got == {"t_del_split", "t_del_gap"}, str(sorted(got)))
+    got = cjm.molecules(bam, *t, want="DUP")
+    check("for a duplication: the read that starts at the lower breakend "
+          "and ends at the higher; a gap in an alignment is no duplication",
+          got == {"t_dup"}, str(sorted(got)))
+    got = cjm.molecules(bam, *t, want="INV")
+    check("for an inversion: the read that ends at both breakends and the "
+          "read that starts at both",
+          got == {"t_inv_pp", "t_inv_mm"}, str(sorted(got)))
+    check("the three counts share no read and leave none out",
+          cjm.molecules(bam, *t, want="DEL") | cjm.molecules(bam, *t, want="DUP")
+          | cjm.molecules(bam, *t, want="INV") == every)
+    check("an insertion row, and a row that states no type, are counted "
+          "by position",
+          cjm.molecules(bam, *t, want="INS") == every
+          and cjm.molecules(bam, *t, want=None) == every
+          and cjm.molecules(bam, *t, want="") == every)
+    got = cjm.molecules(bam, "chr1", 10500, "chr2", 50000, 500, 1, want="TRA")
+    check("a junction between two chromosomes is counted by position, "
+          "whatever is asked for",
+          got == {"split1", "split2"}
+          and cjm.molecules(bam, "chr1", 10500, "chr2", 50000, 500, 1,
+                            want="DEL") == {"split1", "split2"},
+          str(sorted(got)))
+    got = cjm.molecules(bam, "chr1", 200000, "chr1", 205000, 500, 1, want="DEL")
+    check("the deletion of the first part, asked for as a deletion: the "
+          "same two molecules; as an inversion: none",
+          got == {"gapped", "delsplit"}
+          and cjm.molecules(bam, "chr1", 200000, "chr1", 205000, 500, 1,
+                            want="INV") == set(), str(sorted(got)))
+    check("the sign of an alignment at a breakend: + where it ends, - "
+          "where it starts, none away from it",
+          cjm.end_signs(398000, 400000, 400000, 500) == {"+"}
+          and cjm.end_signs(400000, 402000, 400000, 500) == {"-"}
+          and cjm.end_signs(390000, 392000, 400000, 500) == set())
+    check("an alignment shorter than the window, with both ends near the "
+          "breakend: the sign of the nearer end; both only when equally near",
+          cjm.end_signs(399600, 400010, 400000, 500) == {"+"}
+          and cjm.end_signs(399990, 400400, 400000, 500) == {"-"}
+          and cjm.end_signs(399900, 400100, 400000, 500) == {"+", "-"})
+
     print("Callers of a junction")
     rows = [row(callers="Severus"),
             row(pos_a=10510, pos_b=49990, callers="Sniffles,CuteSV"),
@@ -238,6 +310,36 @@ def main() -> int:
           str(united))
     check("a row further away keeps its own callers; 'unknown' is no caller",
           united[2] == "CuteSV", str(united))
+    same = dict(chrom_a="chr2", pos_a=400000, chrom_b="chr2", pos_b=420000)
+    rows = [row(sv_type="DEL", strands="+-", callers="Sniffles,CuteSV", **same),
+            row(sv_type="INV", strands="++", callers="SAVANA", **same),
+            row(sv_type="DEL", strands="+-", callers="Severus",
+                **dict(same, pos_a=400050)),
+            row(sv_type="INS", strands="+-", callers="CuteSV", **same),
+            row(sv_type="INV", strands="--", callers="Severus", **same),
+            row(sv_type="BND", strands="", callers="Sniffles", **same)]
+    united = cjm.unite_callers(rows, 200)
+    check("by position alone, rows of every type at the same two ends "
+          "are one junction",
+          len(set(united)) == 1
+          and united[0] == "Sniffles,CuteSV,Severus,SAVANA", str(united))
+    united = cjm.unite_callers(rows, 200, by_type=True)
+    check("by type, the two deletion rows are one junction and show each "
+          "other's callers",
+          united[0] == united[2] == "Sniffles,CuteSV,Severus", str(united))
+    check("... the two inversion rows are one junction, in either "
+          "orientation", united[1] == united[4] == "Severus,SAVANA",
+          str(united))
+    check("... the insertion row and the row that states no type keep "
+          "their own callers",
+          united[3] == "CuteSV" and united[5] == "Sniffles", str(united))
+    check("a row is read by its orientation before its label: a row "
+          "labelled an inversion with the strands of a deletion is a "
+          "deletion",
+          cjm.row_class(row(sv_type="INV", strands="+-", **same)) == "DEL"
+          and cjm.row_class(row(sv_type="DEL", strands="", **same)) == "DEL"
+          and cjm.row_class(row(sv_type="TRA", strands="++")) == "TRA"
+          and cjm.row_class(row(sv_type="", strands="", **same)) == "")
 
     print("Describing the support (nothing is gated)")
 
@@ -389,6 +491,35 @@ def main() -> int:
     check("without a BAM nothing is counted, and the description is "
           "refused", p.returncode == 0 and p2.returncode == 1
           and not (root / "nobam_out.tsv").exists(), p2.stderr)
+    typed = [row(sv_id="del", sv_type="DEL", strands="+-", callers="Sniffles,CuteSV", **same),
+             row(sv_id="inv", sv_type="INV", strands="++", callers="SAVANA", **same),
+             row(sv_id="dup", sv_type="DUP", strands="-+", callers="Severus", **same),
+             row(sv_id="ins", sv_type="INS", strands="+-", callers="CuteSV", **same),
+             row(sv_id="tra", sv_type="TRA", strands="++", callers="Severus")]
+    write_table(root / "typed.tsv", typed)
+    counted = {}
+    for name, option in (("position", []), ("type", ["--by-type"])):
+        p = subprocess.run([sys.executable, str(REPO / "bin" / "count_junction_molecules.py"),
+                            "--table", str(root / "typed.tsv"), "--bam", str(bam_path),
+                            "--rules", str(rules_path),
+                            "--output", str(root / f"typed_{name}.tsv")] + option,
+                           capture_output=True, text=True)
+        counted[name] = ({r["sv_id"]: (r["support_molecules"], r["junction_callers"])
+                          for r in read_table(root / f"typed_{name}.tsv")}
+                         if p.returncode == 0 else {"error": p.stderr})
+    check("the script without the option: the four rows at the same ends "
+          "share one count and one list of callers",
+          {counted["position"].get(k) for k in ("del", "inv", "dup", "ins")}
+          == {("5", "Sniffles,CuteSV,Severus,SAVANA")}, str(counted["position"]))
+    check("the script with --by-type: each row its own molecules and its "
+          "own callers",
+          counted["type"].get("del") == ("2", "Sniffles,CuteSV")
+          and counted["type"].get("inv") == ("2", "SAVANA")
+          and counted["type"].get("dup") == ("1", "Severus")
+          and counted["type"].get("ins") == ("5", "CuteSV"), str(counted["type"]))
+    check("... and a row between two chromosomes is what it was",
+          counted["type"].get("tra") == counted["position"].get("tra")
+          == ("2", "Severus"), str(counted["type"]))
 
     print("What the annotator leaves alone")
     p = Panel(ann, "ANY")

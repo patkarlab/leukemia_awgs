@@ -25,7 +25,9 @@ process JUNCTION_EVIDENCE {
     input:
     // The table is staged under another name: the output has the name the
     // input was published under before this process existed.
-    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(rules, stageAs: 'evidence_rules/*')
+    // The last value: whether a junction is counted for the row's own
+    // type; handed in by the workflow from the panel block, as the merge is.
+    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(rules, stageAs: 'evidence_rules/*'), val(by_orientation)
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
@@ -37,6 +39,9 @@ process JUNCTION_EVIDENCE {
 
     script:
     def no_rules = rules.toString().tokenize('/').last() == 'NO_FILE'
+    // junctions_by_orientation_v1: only for a panel whose block sets
+    // junctions_by_orientation = true.
+    def type_arg = by_orientation ? '--by-type' : ''
     if (no_rules)
         """
         set -euo pipefail
@@ -51,11 +56,12 @@ process JUNCTION_EVIDENCE {
         """
         set -euo pipefail
 
+        # reads a row with type_breakends_by_orientation.py
         count_junction_molecules.py \\
             --table  evidence_in.tsv \\
             --bam    ${bam} \\
             --rules  ${rules} \\
-            --output counted.tsv
+            --output counted.tsv ${type_arg}
 
         describe_junction_evidence.py \\
             --table  counted.tsv \\

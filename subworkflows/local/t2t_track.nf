@@ -217,7 +217,8 @@ workflow T2T_TRACK {
                     .map { meta, table, bam, bai ->
                         tuple(meta, table, bam, bai,
                               file(params.panels[meta.panel].evidence_rules
-                                       ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
+                                       ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                              params.panels[meta.panel]?.junctions_by_orientation ? true : false)
                     }
             )
             MERGE_TRANSLOCATIONS(

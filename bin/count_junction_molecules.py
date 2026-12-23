@@ -38,6 +38,27 @@ whatever the number of its alignments.
 The window, the mapping quality and the tolerance are rows of
 assets/al_evidence_rules.tsv.
 
+With --by-type a junction is its two ends and what the row describes
+----------------------------------------------------------------------
+Two rows of different type can stand at the same two positions: a deletion
+several callers report, and an inversion one caller reports on a few reads.
+Counted by position alone, both rows show the callers and the molecules of
+the stronger one. With --by-type:
+
+  * rows are united, and share a count, only where they describe the same
+    thing (deletion, duplication, inversion, insertion, or a junction
+    between two chromosomes), read as bin/type_breakends_by_orientation.py
+    reads a row;
+  * within one chromosome a read supports a row only in the row's own
+    orientation. An alignment that ends at a breakend keeps the piece left
+    of it (+); one that starts there keeps the piece right of it (-); a
+    short one that does both within the window is read by its nearer end.
+    With the lower breakend first, + - is a deletion, - + a duplication,
+    + + and - - an inversion. A gap inside one alignment is a deletion.
+
+A row that states no type, an insertion, and a junction between two
+chromosomes are counted as without the option.
+
 Usage
 -----
   count_junction_molecules.py --table S.tsv --bam S.t2t.bam \\
@@ -56,6 +77,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
+import type_breakends_by_orientation as breakends  # noqa: E402
 
 __version__ = "0.1.0"
 
@@ -92,8 +114,30 @@ def gap_supports(read, pa, pb, window):
     return False
 
 
-def molecules(bam, ca, pa, cb, pb, window, min_mapq):
-    """The read names that support the junction ca:pa - cb:pb."""
+def end_signs(start, end, pos, window):
+    """The sign an alignment gives a breakend at pos: + where it ends
+    there, - where it starts there. An alignment short enough to do both
+    within the window gives the sign of its nearer end, and both signs only
+    where its two ends are equally near."""
+    to_end, to_start = abs(end - pos), abs(start - pos)
+    signs = set()
+    if to_end <= window and to_end <= to_start:
+        signs.add("+")
+    if to_start <= window and to_start <= to_end:
+        signs.add("-")
+    return signs
+
+
+def oriented(want):
+    """True for a class that a read must show in its own orientation."""
+    return want in ("DEL", "DUP", "INV")
+
+
+def molecules(bam, ca, pa, cb, pb, window, min_mapq, want=None):
+    """The read names that support the junction ca:pa - cb:pb. With
+    `want` (DEL, DUP or INV) and both ends on one chromosome, pa the lower:
+    only in that orientation."""
+    check = oriented(want) and ca == cb and pa <= pb
     names = set()
     for read in bam.fetch(ca, max(0, pa - window), pa + window):
         if read.is_unmapped or read.is_secondary \
@@ -102,9 +146,17 @@ def molecules(bam, ca, pa, cb, pb, window, min_mapq):
         if read.query_name in names:
             continue
         if ca == cb and gap_supports(read, pa, pb, window):
-            names.add(read.query_name)
-            continue
+            if not check or want == "DEL":
+                names.add(read.query_name)
+                continue
         hits = sa_alignments(read)
+        if check:
+            at_a = [(i, end_signs(s, e, pa, window)) for i, (c, s, e) in enumerate(hits) if c == ca]
+            at_b = [(j, end_signs(s, e, pb, window)) for j, (c, s, e) in enumerate(hits) if c == cb]
+            if any(i != j and breakends.ORIENTATION_TYPE[x + y] == want
+                   for i, sa in at_a for x in sa for j, sb in at_b for y in sb):
+                names.add(read.query_name)
+            continue
         at_a = [i for i, (c, s, e) in enumerate(hits) if c == ca
                 and (abs(s - pa) <= window or abs(e - pa) <= window)]
         at_b = [i for i, (c, s, e) in enumerate(hits) if c == cb
@@ -126,15 +178,22 @@ def ends(row):
     return (a, b) if a <= b else (b, a)
 
 
-def unite_callers(rows, tolerance):
-    """Per row, the callers of all rows that are the same junction."""
+def row_class(row):
+    """What the row describes, or '' where it does not say."""
+    return breakends.row_class(row.get("sv_type"), row.get("chrom_a"),
+                               row.get("chrom_b"), row.get("strands"))
+
+
+def unite_callers(rows, tolerance, by_type=False):
+    """Per row, the callers of all rows that are the same junction. With
+    by_type, only rows that describe the same thing are one junction."""
     by_chroms = {}
     keyed = []
     for i, row in enumerate(rows):
         e = ends(row)
         keyed.append(e)
         if e is not None:
-            by_chroms.setdefault((e[0][0], e[1][0]), []).append(i)
+            by_chroms.setdefault((e[0][0], e[1][0], row_class(row) if by_type else ""), []).append(i)
     out = [set() for _ in rows]
     for idx in by_chroms.values():
         idx.sort(key=lambda i: keyed[i][0][1])
@@ -160,6 +219,11 @@ def main(argv=None) -> int:
     ap.add_argument("--bam", type=Path, default=None)
     ap.add_argument("--rules", required=True, type=Path)
     ap.add_argument("--output", required=True, type=Path)
+    ap.add_argument("--by-type", action="store_true",
+                    help="Unite rows, and count the molecules of a row, by "
+                         "what the row describes as well as by its two "
+                         "positions. Without it: by position alone, as it "
+                         "always was.")
     ap.add_argument("--version", action="version",
                     version=f"%(prog)s {__version__}")
     args = ap.parse_args(argv)
@@ -180,7 +244,7 @@ def main(argv=None) -> int:
                              f"no column '{need}'\n")
             return 1
 
-    united = unite_callers(rows, rules["junction_tolerance_bp"])
+    united = unite_callers(rows, rules["junction_tolerance_bp"], args.by_type)
     bam = None
     if args.bam is not None:
         import pysam
@@ -200,16 +264,19 @@ def main(argv=None) -> int:
         # rows of one junction share one count: the union of the molecules
         # found at each row's own coordinates would differ by a base or two
         # between callers, so the first row of a junction decides
+        want = row_class(row) if args.by_type else ""
         key = next((k for k in cache
                     if k[0][0] == e[0][0] and k[1][0] == e[1][0]
+                    and k[2] == want
                     and abs(k[0][1] - e[0][1]) <= rules["junction_tolerance_bp"]
                     and abs(k[1][1] - e[1][1]) <= rules["junction_tolerance_bp"]),
                    None)
         if key is None:
-            key = e
+            key = (e[0], e[1], want)
             cache[key] = len(molecules(
                 bam, e[0][0], e[0][1], e[1][0], e[1][1],
-                rules["molecule_window_bp"], rules["molecule_min_mapq"]))
+                rules["molecule_window_bp"], rules["molecule_min_mapq"],
+                want or None))
         row["support_molecules"] = str(cache[key])
         n_counted += 1
 
