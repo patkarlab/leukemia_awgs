@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from copy_number_tables import chrom_key, die, read_table  # noqa: E402
+from copy_number_tables import chrom_key, die, number, read_table  # noqa: E402
 
 __version__ = "0.1.0"
 
@@ -90,6 +90,36 @@ def lesion_names(chrom: str, scope: str, arm: str, kind: str, lesions: list) -> 
         if hit and (r["lesion"], r["group"]) not in out:
             out.append((r["lesion"], r["group"]))
     return out
+
+
+def kind_of(seg: dict, abnormalities: list, baseline: int, x_count: int, single_x: bool) -> str:
+    """What the karyotype of a hypothesis calls a row of its segment table: loss, gain, one parent or
+    unchanged. `abnormalities` is the list of its karyotype record, `baseline` its baseline copies,
+    `x_count` the X of its sex string; `single_x` says that the row lies on the single X of a male."""
+    s, e = int(seg["start"]), int(seg["end"])
+    best, cover = None, 0
+    for a in abnormalities:
+        if a["chrom"] != seg["chrom"]:
+            continue
+        overlap = min(e, int(a["end"])) - max(s, int(a["start"]))
+        if overlap > cover:
+            best, cover = a, overlap
+    if best is not None and 2 * cover > e - s:
+        return best["kind"]
+    if seg["takes_part_in_choice"] == "yes":
+        return "unchanged"
+    # a short segment, which the karyotype line does not list: by its own copies
+    total = number(seg["total_copies"])
+    if total is None:
+        return "unchanged"
+    ref = x_count if single_x else baseline
+    if total > ref:
+        return "gain"
+    if total < ref:
+        return "loss"
+    if not single_x and total >= 2 and seg["minor_copies"].strip() == "0":
+        return "one parent"
+    return "unchanged"
 
 
 def short_name(chrom: str) -> str:

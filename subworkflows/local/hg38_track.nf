@@ -195,6 +195,7 @@ workflow HG38_TRACK {
     small_variants       = ch_small_variants
     small_variants_pass  = ch_small_variants_pass
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
+    ichorcna_seg         = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.seg
     focal_dup            = params.skip_focal_dup     ? Channel.empty() : FOCAL_TANDEM_DUP.out.tsv
     clair3_phased_outdir = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.outdir
     clair3_calls         = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.merge_output

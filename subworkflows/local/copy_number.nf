@@ -19,6 +19,9 @@
 //                                 read (the default of the rule, or the one
 //                                 the reader names in the sample sheet), with
 //                                 the record of which it is and who chose it
+//   COPY_NUMBER_CROSSCHECK        per sample: the selected hypothesis beside
+//                                 the segments of R ichorCNA, region by
+//                                 region; the first reader of the selection
 //
 // The fit of a sample waits for the two lists of its panel, so it starts
 // when every sample of the panel has been counted.
@@ -33,7 +36,9 @@
 // steps that read it again, and neither the counting nor the fit.
 //
 // R ichorCNA (ICHORCNA in the hg38 track) keeps running unchanged beside
-// these steps.
+// these steps. Its segment file is read by the cross-check and by nothing
+// else here; where it was not run, or gave no segment file, the cross-check
+// table says so.
 
 include { COPY_NUMBER_BINS             } from '../../modules/local/copy_number_bins.nf'
 include { COPY_NUMBER_CANDIDATE_BINS   } from '../../modules/local/copy_number_bins.nf'
@@ -42,6 +47,7 @@ include { COPY_NUMBER_EXCLUDED_WINDOWS } from '../../modules/local/copy_number_a
 include { COPY_NUMBER_FIT              } from '../../modules/local/copy_number_fit.nf'
 include { COPY_NUMBER_PLOT             } from '../../modules/local/copy_number_plot.nf'
 include { COPY_NUMBER_SELECT           } from '../../modules/local/copy_number_select.nf'
+include { COPY_NUMBER_CROSSCHECK       } from '../../modules/local/copy_number_crosscheck.nf'
 include { panelPath                    } from './utils.nf'
 
 workflow COPY_NUMBER {
@@ -51,6 +57,7 @@ workflow COPY_NUMBER {
     sheet_sex       // meta, sex as the sample sheet gives it: male, female or ''
     stated_values   // meta, [blast_percent: '..', dna_index: '..'] as the sample sheet gives them
     reader_choice   // meta, the hypothesis the reader names in the sample sheet ('3', 'h3') or ''
+    ichorcna_seg    // meta, segment file of R ichorCNA; empty where it was not run
 
     main:
     rules       = file(params.copy_number_rules,           checkIfExists: true)
@@ -145,6 +152,23 @@ workflow COPY_NUMBER {
             .map { meta, index, files, choices -> tuple(meta, index, files, choices[meta.id] ?: '') }
     )
 
+    // The selected hypothesis beside R ichorCNA. Joined by sample id; a
+    // sample with a fit and no segment file of R ichorCNA gets the
+    // placeholder, and its table says 'not assessed'.
+    no_file = file("${projectDir}/assets/NO_FILE", checkIfExists: true)
+    COPY_NUMBER_CROSSCHECK(
+        COPY_NUMBER_SELECT.out.selected
+            .join(COPY_NUMBER_SELECT.out.tables,    by: 0)
+            .join(COPY_NUMBER_SELECT.out.karyotype, by: 0)
+            .join(COPY_NUMBER_BINS.out.bins,        by: 0)
+            .map { meta, selected, segments, _arms, karyotype, bins ->
+                tuple(meta.id, [meta, selected, segments, karyotype, bins]) }
+            .join(ichorcna_seg.map { meta, seg -> tuple(meta.id, seg) }, by: 0, remainder: true)
+            .filter { _id, fit, _seg -> fit != null }
+            .map { _id, fit, seg -> tuple(fit[0], fit[1], fit[2], fit[3], fit[4], seg ?: no_file) },
+        rules
+    )
+
     emit:
     bins        = COPY_NUMBER_BINS.out.bins
     hypotheses  = COPY_NUMBER_FIT.out.index
@@ -154,4 +178,6 @@ workflow COPY_NUMBER {
     selected           = COPY_NUMBER_SELECT.out.selected     // meta, the one-row record of the selection
     selected_tables    = COPY_NUMBER_SELECT.out.tables       // meta, segments, arms of the selected hypothesis
     selected_karyotype = COPY_NUMBER_SELECT.out.karyotype    // meta, its karyotype record
+    crosscheck         = COPY_NUMBER_CROSSCHECK.out.table    // meta, regions with a change beside R ichorCNA
+    crosscheck_summary = COPY_NUMBER_CROSSCHECK.out.summary  // meta, one row per sample
 }

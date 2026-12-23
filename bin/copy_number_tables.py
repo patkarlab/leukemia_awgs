@@ -166,6 +166,20 @@ def fmt(x, digits=4) -> str:
     return text.lstrip("-") if float(text) == 0.0 else text
 
 
+NOT_A_NUMBER = ("", "not assessed", "not used", "not estimable from copy number")
+
+
+def number(text):
+    """A cell of a table as a number, or None where the table says that there is none."""
+    text = str(text).strip()
+    if text in NOT_A_NUMBER or text.startswith("below"):
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
 CHROM_ORDER = {f"chr{i}": i for i in range(1, 23)}
 CHROM_ORDER["chrX"] = 23
 CHROM_ORDER["chrY"] = 24

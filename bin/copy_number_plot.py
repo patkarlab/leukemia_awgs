@@ -45,7 +45,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from copy_number_tables import Rules, chrom_key, die, read_table, wilson_interval  # noqa: E402
+from copy_number_tables import Rules, chrom_key, die, number, read_table, wilson_interval  # noqa: E402
+from copy_number_karyotype import kind_of  # noqa: E402
 
 __version__ = "0.1.0"
 
@@ -58,18 +59,6 @@ DEPTH_AXIS_MIN_HALF_RANGE, DEPTH_AXIS_MAX_HALF_RANGE = 1.5, 3.0
 TWO_READ_AXIS_MIN_TOP, TWO_READ_AXIS_MAX_TOP = 0.20, 0.40
 LABEL_ROWS = 3           # rows of labels above the picture; a label takes the lowest row that is free
 LABEL_CHAR_SHARE = 0.0052  # width of one character of a label as a share of the x axis
-NOT_A_NUMBER = ("", "not assessed", "not used", "not estimable from copy number")
-
-
-def number(text):
-    """A cell of a table as a number, or None where the table says that there is none."""
-    text = str(text).strip()
-    if text in NOT_A_NUMBER or text.startswith("below"):
-        return None
-    try:
-        return float(text)
-    except ValueError:
-        return None
 
 
 def layout(bin_rows: list) -> dict:
@@ -172,34 +161,6 @@ def measured(bins_path, two_read_path, sites_path, excluded_windows_path, calibr
         if not xs:
             out["on_target_note"] = "no on-target site of sufficient depth in a bin that the fit used"
     return out
-
-
-def kind_of(seg: dict, abnormalities: list, baseline: int, x_count: int, single_x: bool) -> str:
-    """What the karyotype of the hypothesis calls the segment: loss, gain, one parent or unchanged."""
-    s, e = int(seg["start"]), int(seg["end"])
-    best, cover = None, 0
-    for a in abnormalities:
-        if a["chrom"] != seg["chrom"]:
-            continue
-        overlap = min(e, int(a["end"])) - max(s, int(a["start"]))
-        if overlap > cover:
-            best, cover = a, overlap
-    if best is not None and 2 * cover > e - s:
-        return best["kind"]
-    if seg["takes_part_in_choice"] == "yes":
-        return "unchanged"
-    # a short segment, which the karyotype line does not list: by its own copies
-    total = number(seg["total_copies"])
-    if total is None:
-        return "unchanged"
-    ref = x_count if single_x else baseline
-    if total > ref:
-        return "gain"
-    if total < ref:
-        return "loss"
-    if not single_x and total >= 2 and seg["minor_copies"].strip() == "0":
-        return "one parent"
-    return "unchanged"
 
 
 def plan_hypothesis(lay: dict, seg_rows: list, karyotype: dict, male: bool, x_name: str) -> dict:
