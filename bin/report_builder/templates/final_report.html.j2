@@ -1,0 +1,59 @@
+{# final_report.html.j2: the final report of a case as one page that needs
+   no script and no other file, to read, print or keep. Written by
+   bin/render_final_report.py from a saved selection and a built report. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final report: {{ case }}</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #212529; margin: 2rem; font-size: 14px; }
+  h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+  h2 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
+  p.about { color: #495057; margin: 0.2rem 0; }
+  p.statement { border-left: 4px solid #0d6efd; padding: 0.4rem 0.75rem; background: #f8f9fa; max-width: 60rem; }
+  table { border-collapse: collapse; margin-bottom: 1rem; }
+  th, td { border: 1px solid #ced4da; padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }
+  th { background: #e9ecef; }
+  .warning { border: 1px solid #f1aeb5; background: #f8d7da; color: #58151c; padding: 0.5rem 0.9rem; max-width: 60rem; }
+  .none { color: #6c757d; }
+  @media print { body { margin: 0.5cm; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<h1>Final report: {{ case }}</h1>
+<p class="about">Panel {{ panel }} &middot; report build {{ build }} &middot; {{ included }} row{{ "" if included == 1 else "s" }} included</p>
+<p class="about">Selection saved: {{ saved }}{% if selection_build != build %} &middot; made on report build {{ selection_build }}{% endif %}</p>
+<p class="statement">{{ final_statement }}</p>
+{%- if selection_build != build %}
+<div class="warning" id="other-build">The selection was made on report build {{ selection_build }}; this report is build {{ build }}. Every included row was looked up again in the tables of this build.</div>
+{%- endif %}
+{%- if missing or changed %}
+<div class="warning" id="stale">
+  <strong>The tables have changed since this selection was made.</strong>
+  <ul>
+{%- for m in missing %}
+    <li>Table {{ m.table }}: the included row {{ m.key }} is no longer in the table. It is not in this report.</li>
+{%- endfor %}
+{%- for c in changed %}
+    <li>Table {{ c.table }}, row {{ c.key }}, {{ c.column }}: was &ldquo;{{ c.was }}&rdquo;, is now &ldquo;{{ c.is }}&rdquo;.</li>
+{%- endfor %}
+  </ul>
+</div>
+{%- endif %}
+{%- if not sections %}
+<p class="none">No row is included.</p>
+{%- endif %}
+{%- for section in sections %}
+<h2>{{ section.title }} ({{ section.rows | length }})</h2>
+<table data-table="{{ section.table }}">
+  <thead><tr>{% for column in section.columns %}<th scope="col" title="{{ column.name }}">{{ column.label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+{%- for row in section.rows %}
+    <tr data-key="{{ row.key }}">{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+{%- endfor %}
+  </tbody>
+</table>
+{%- endfor %}
+</body>
+</html>

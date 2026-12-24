@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""
+check_report.py
+
+Checks a built case report against the files it was built from and against
+the asset tables. A report that fails any check is not published: the step
+that builds it runs this check on the folder after moving it, and exits
+non-zero.
+
+What is checked, without a browser:
+
+  the tables     every table of assets/report_tables.tsv is in the report,
+                 built or "not run" with its reason; for a built table the
+                 rows in the page are the rows of the source files, cell
+                 for cell and in their order; every column of every source
+                 is a column of the page (so it is in the chooser); the
+                 row keys are there and no two rows share one, so every
+                 row can be included; the starting view (filter, sort,
+                 columns) is the one the asset tables state, and it shows
+                 the rows those rules give
+  the tabs       every tab of assets/report_tabs.tsv is in the page, in its
+                 order
+  the pages      every IGV page given is in the report; every link of a
+                 table names a page that is there; a page loads its viewer
+                 from the report's own copy and tells it to ask no host for
+                 a list of genomes
+  no network     no file the report wrote holds an internet address; every
+                 script, stylesheet and link of the page and of the IGV
+                 pages is a path inside the report folder that exists
+  carried files  the scripts, the stylesheets and the viewer in the report
+                 have the checksums the manifest records, and those are the
+                 checksums of the repository's files
+
+The check reads the report through the same data files the page loads; it
+does not read anything the builder kept in memory. Run on a folder other
+than the one the report was built in, it also shows that the report can be
+moved.
+
+Usage
+-----
+  check_report.py --report DIR --inputs inputs.tsv --assets assets/ \\
+      --vendor assets/vendor/ [--case ID]
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import build_report  # noqa: E402
+import column_store  # noqa: E402
+import final_report  # noqa: E402
+import igv_pages  # noqa: E402
+import report_config  # noqa: E402
+import table_view  # noqa: E402
+
+__version__ = "0.1.0"
+
+ADDRESS = re.compile(r"https?://|ftp://")
+CSS_ADDRESS = re.compile(r"url\(\s*[\"']?\s*//")
+REFERENCE = re.compile(r"""<(?:script|link|a|img|iframe)\b[^>]*?\b(?:src|href)\s*=\s*["']([^"']*)["']""",
+                       re.I)
+OTHER_PROJECTS = ("assets/css/bootstrap.min.css", "assets/css/bootstrap.LICENSE",
+                  "igv/viewer/")
+TEXT_SUFFIXES = (".html", ".js", ".css", ".json", ".tsv", ".txt")
+
+
+class Problems(list):
+    def add(self, where, what):
+        self.append(f"{where}: {what}")
+
+
+def own_files(report):
+    """The files of the report that the builder wrote, not those of other
+    projects it carries."""
+    for path in sorted(Path(report).rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(report).as_posix()
+        if any(rel == other or rel.startswith(other) for other in OTHER_PROJECTS):
+            continue
+        yield rel, path
+
+
+def check_tables(report, manifest, cfg, inputs, words, wording, problems):
+    entries = {t["id"]: t for t in manifest.get("tables", [])}
+    if [t["id"] for t in manifest.get("tables", [])] != [t["id"] for t in cfg.tables]:
+        problems.add("tables", f"the report holds {sorted(entries)}, the asset "
+                               f"table {[t['id'] for t in cfg.tables]}")
+    for spec in cfg.tables:
+        tid = spec["id"]
+        entry = entries.get(tid)
+        if entry is None:
+            continue
+        files = [(kind, path) for kind in spec["kinds"] for path in inputs.get(kind, [])]
+        if not files:
+            if entry.get("status") != "not run" or not entry.get("reason"):
+                problems.add(tid, "no file of its kinds was given, and the report "
+                                  "does not say 'not run' with a reason")
+            continue
+        if entry.get("status") != "built":
+            problems.add(tid, f"{len(files)} file(s) were given and the table is "
+                              f"{entry.get('status')!r}")
+            continue
+
+        rows = entry["rows"]
+        try:
+            store = column_store.read_columns(Path(report) / "data", tid,
+                                              entry["files"], rows)
+        except (column_store.StoreError, OSError, ValueError, KeyError) as exc:
+            problems.add(tid, f"its data files cannot be read: {exc}")
+            continue
+        if list(store) != entry["columns"]:
+            problems.add(tid, "the data files and the manifest name different columns")
+        added = set(entry.get("added") or [])
+
+        # The rows of the page are the rows of the source files.
+        offset, origin = 0, []
+        for kind, path in files:
+            source = column_store.read_source(path)
+            origin.extend((path.name, r + 1) for r in range(source.rows))
+            label = build_report.source_label(cfg, kind, manifest["case"], path.name)
+            where = f"{tid}, {path.name}"
+            for name in source.names:
+                if name not in store:
+                    problems.add(where, f"column {name} of the source is not in the page")
+                    continue
+                if store[name][offset:offset + source.rows] != source.column(name):
+                    problems.add(where, f"column {name}: the cells of the page are "
+                                        f"not the cells of the source")
+            for name in store:
+                if name in source.names or name in added:
+                    continue
+                cells = set(store[name][offset:offset + source.rows])
+                if cells - {"not applicable"}:
+                    problems.add(where, f"column {name} is not in this source and "
+                                        f"its rows do not read 'not applicable'")
+            if build_report.PART_COLUMN in added:
+                part = set(store[build_report.PART_COLUMN][offset:offset + source.rows])
+                named = set(store[build_report.LABEL_COLUMN][offset:offset + source.rows])
+                if part - {kind} or named - {label}:
+                    problems.add(where, "its rows do not say which file they are from")
+            offset += source.rows
+        if offset != rows:
+            problems.add(tid, f"{rows} rows in the page, {offset} in the sources")
+
+        # Every row can be included: it has a key of its own.
+        if entry.get("key") != spec["key"]:
+            problems.add(tid, "the row key is not the one the asset table states")
+        elif all(k in store for k in spec["key"]):
+            keys = {"|".join(store[k][r] for k in spec["key"]) for r in range(rows)}
+            if len(keys) != rows:
+                problems.add(tid, f"{rows - len(keys)} row(s) share a key with another; "
+                                  f"they could not be included one by one")
+        else:
+            problems.add(tid, "a key column is not in the page")
+
+        # The starting view is the asset table's.
+        listed = cfg.columns[tid]
+        want = {"default_filters": spec["default_filters"],
+                "default_sort": spec["default_sort"],
+                "default_columns": [c["column"] for c in listed if c["shown"]],
+                "final_columns": [c["column"] for c in listed if c["final"]],
+                "labels": {c["column"]: c["label"] for c in listed}}
+        for name, value in want.items():
+            if entry.get(name) != value:
+                problems.add(tid, f"{name} is not what the asset tables state")
+        needed = set(spec["default_filters"]) | {s["column"] for s in spec["default_sort"]}
+        if needed <= set(store):
+            shown = table_view.evaluate({n: store[n] for n in needed},
+                                        {"filters": spec["default_filters"],
+                                         "sort": spec["default_sort"]}, words)
+            if entry.get("default_rows") != len(shown):
+                problems.add(tid, f"the starting view shows {len(shown)} rows by the "
+                                  f"asset table's rule, the manifest says "
+                                  f"{entry.get('default_rows')}")
+        else:
+            problems.add(tid, "a column of the starting view is not in the page")
+
+        # Pages and links.
+        if spec["pages"]:
+            folder, kind = spec["pages"]
+            given = sorted(p.name for p in inputs.get(kind, []) if p.suffix == ".html")
+            there = sorted(p.name for p in (Path(report) / folder).glob("*.html"))
+            if given != there:
+                problems.add(tid, f"{len(given)} page(s) were given, {len(there)} are "
+                                  f"in {folder}")
+            for column in listed:
+                link = column["link"]
+                if not link or column["column"] not in store:
+                    continue
+                absent = sorted({c for c in store[column["column"]]
+                                 if c and c != wording["no_page"] and c not in there})
+                if absent:
+                    problems.add(tid, f"column {column['column']} names {len(absent)} "
+                                      f"page(s) that are not in the report "
+                                      f"(first: {absent[0]})")
+                if column["column"] not in added or len(origin) != rows:
+                    continue
+                # A link column the builder filled: each cell is the page the
+                # index of the pages gives for that row, or says there is none.
+                index = build_report.page_index(inputs.get(kind, []))
+                if store[column["column"]] != build_report.link_cells(
+                        origin, index, wording["no_page"]):
+                    problems.add(tid, f"column {column['column']}: its cells are not "
+                                      f"the pages the index gives for the rows")
+
+
+def check_page(report, manifest, cfg, problems):
+    index = Path(report) / "index.html"
+    if not index.is_file():
+        problems.add("index.html", "not there")
+        return
+    text = index.read_text()
+    tabs = re.findall(r'<a class="nav-link" href="#tab=([a-z_]+)"', text)
+    if tabs != [t["id"] for t in cfg.tabs]:
+        problems.add("index.html", f"its tab bar is {tabs}, the asset table "
+                                   f"{[t['id'] for t in cfg.tabs]}")
+    for tab in cfg.tabs:
+        if f'<section class="cr-tab" data-tab="{tab["id"]}"' not in text:
+            problems.add("index.html", f"no section for tab {tab['id']}")
+    for table in manifest.get("tables", []):
+        frame = f'<div class="rt" data-table="{table["id"]}">'
+        if (frame in text) != (table.get("status") == "built"):
+            problems.add("index.html", f"table {table['id']} is {table.get('status')} "
+                                       f"and its frame is {'there' if frame in text else 'not there'}")
+        if table.get("status") != "built" and (table.get("reason") or "") not in text:
+            problems.add("index.html", f"table {table['id']}: the reason it was not "
+                                       f"built is not on the page")
+
+
+def check_no_network(report, problems):
+    report = Path(report)
+    for rel, path in own_files(report):
+        if not rel.endswith(TEXT_SUFFIXES):
+            continue
+        try:
+            text = path.read_text()
+        except UnicodeDecodeError:
+            problems.add(rel, "not a text file")
+            continue
+        found = ADDRESS.search(text) or (rel.endswith(".css") and CSS_ADDRESS.search(text))
+        if found:
+            problems.add(rel, f"holds an internet address ({text[found.start():found.start() + 60]!r})")
+        if not rel.endswith(".html"):
+            continue
+        for target in REFERENCE.findall(text):
+            if target.startswith(("#", "data:", "javascript:")) or target == "":
+                continue
+            plain = target.split("#", 1)[0].split("?", 1)[0]
+            if re.match(r"[A-Za-z][A-Za-z0-9+.\-]*:", plain) or plain.startswith("/"):
+                problems.add(rel, f"refers to {target!r}, which is not a path inside the report")
+                continue
+            resolved = (path.parent / plain).resolve()
+            if report.resolve() not in resolved.parents and resolved != report.resolve():
+                problems.add(rel, f"refers to {target!r}, which is outside the report")
+            elif not resolved.exists():
+                problems.add(rel, f"refers to {target!r}, which is not there")
+
+
+def check_pages(report, manifest, problems):
+    viewer = manifest.get("viewer") or {}
+    name = Path(viewer.get("file", "")).name
+    for path in sorted((Path(report) / "igv").rglob("*.html")):
+        rel = path.relative_to(report).as_posix()
+        text = path.read_text()
+        loads = re.findall(r'<script\s+src="([^"]*)"', text)
+        mine = [s for s in loads if s == name or s.endswith("/" + name)]
+        if "igv.createBrowser" in text or mine:
+            # The one copy of the case: whatever way the path is written, it
+            # has to lead to igv/viewer/ of this report.
+            want = (Path(report) / viewer.get("file", "")).resolve()
+            leads = [(path.parent / s).resolve() for s in mine]
+            if leads != [want]:
+                problems.add(rel, f"loads its viewer from {loads}, not from the "
+                                  f"report's copy ({viewer.get('file', '')})")
+            if "loadDefaultGenomes: false" not in text:
+                problems.add(rel, "does not tell the viewer to ask no host for a list "
+                                  "of genomes")
+
+
+def check_carried(report, manifest, vendor, problems):
+    for rel, recorded in sorted((manifest.get("carried") or {}).items()):
+        path = Path(report) / rel
+        if not path.is_file():
+            problems.add(rel, "recorded in the manifest and not there")
+        elif column_store.sha256_file(path) != recorded:
+            problems.add(rel, "is not the file the manifest records")
+    own = {"assets/css/report.css": HERE / "assets" / "css" / "report.css",
+           "assets/js/report_engine.js": HERE / "assets" / "js" / "report_engine.js",
+           "assets/js/report_page.js": HERE / "assets" / "js" / "report_page.js"}
+    try:
+        rows = igv_pages.vendored(Path(vendor))
+    except igv_pages.PagesError as exc:
+        problems.add("carried files", str(exc))
+        rows = {}
+    if "igv.js" in rows:
+        own[f"{igv_pages.VIEWER_FOLDER}/{Path(rows['igv.js']['file']).name}"] = \
+            Path(vendor) / rows["igv.js"]["file"]
+    if "bootstrap css" in rows:
+        own["assets/css/bootstrap.min.css"] = Path(vendor) / rows["bootstrap css"]["file"]
+    carried = manifest.get("carried") or {}
+    for rel, source in sorted(own.items()):
+        if rel not in carried:
+            problems.add(rel, "not recorded in the manifest")
+        elif carried[rel] != column_store.sha256_file(source):
+            problems.add(rel, "is not the repository's file")
+
+
+def check(report, inputs_file, assets, vendor, case=None):
+    """The problems of a built report: an empty list when it passes."""
+    problems = Problems()
+    report = Path(report)
+    try:
+        manifest = final_report.read_manifest(report)
+    except final_report.FinalError as exc:
+        problems.add("manifest", str(exc))
+        return problems, None
+    cfg = report_config.ReportConfig(assets)
+    wording = build_report.texts(cfg)
+    inputs = build_report.read_inputs(inputs_file, cfg)
+    if case is not None and manifest.get("case") != case:
+        problems.add("manifest", f"the report is of case {manifest.get('case')}, not {case}")
+    if set(manifest.get("words") or {}) != set(cfg.words) | {""}:
+        problems.add("manifest", "the words that are not a value are not the asset table's")
+    check_tables(report, manifest, cfg, inputs, cfg.words, wording, problems)
+    check_page(report, manifest, cfg, problems)
+    check_no_network(report, problems)
+    check_pages(report, manifest, problems)
+    check_carried(report, manifest, vendor, problems)
+    return problems, manifest
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--report", required=True, type=Path)
+    ap.add_argument("--inputs", required=True, type=Path)
+    ap.add_argument("--assets", required=True, type=Path)
+    ap.add_argument("--vendor", required=True, type=Path)
+    ap.add_argument("--case", default=None)
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    args = ap.parse_args(argv)
+    try:
+        problems, manifest = check(args.report, args.inputs, args.assets, args.vendor,
+                                   args.case)
+    except (build_report.BuildError, report_config.ConfigError,
+            column_store.StoreError) as exc:
+        sys.stderr.write(f"check_report: {exc}\n")
+        return 1
+    for problem in problems:
+        print(f"FAIL  {problem}")
+    if problems:
+        print(f"check_report: {len(problems)} problem(s) in {args.report}")
+        return 1
+    built = [t for t in manifest["tables"] if t["status"] == "built"]
+    print(f"check_report: passed: case {manifest['case']}, build {manifest['build']}; "
+          f"{len(built)} table(s) built, "
+          f"{len(manifest['tables']) - len(built)} not run; "
+          f"{sum(t['rows'] for t in built)} rows equal their sources; "
+          f"{sum((t['pages'] or {}).get('count', 0) for t in built)} IGV page(s); "
+          f"no internet address")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

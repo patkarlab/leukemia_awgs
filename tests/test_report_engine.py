@@ -38,7 +38,8 @@ The selection
  11. the final report                              the included rows in file
                                                    order, with the columns
                                                    marked for it
- 12. a row that is gone; a cell that has changed   listed, not dropped
+ 12. a row that is gone; a cell that has changed;  listed, not dropped
+     a table the report does not hold
 The data files
 --------------
  13. written by column and read back               every cell as in the source
@@ -135,6 +136,10 @@ out.other_case = refused(saved, { case: "CASE_TWO" });
 out.not_a_selection = refused({ rows: [] }, { case: "CASE_ONE" });
 const t2 = table(jobs.final.later), later = {}; later[jobs.final.spec.id] = t2;
 out.stale = E.finalReport(later, specs, back);
+const elsewhere = E.Selection.fromJSON(JSON.parse(JSON.stringify(saved)), { case: "CASE_ONE" });
+elsewhere.set("a_table_not_held", "k9", true, {});
+elsewhere.set("a_table_not_held", "k1", true, {});
+out.elsewhere = E.finalReport(tables, specs, elsewhere);
 sel.set(jobs.final.spec.id, t1.key(jobs.final.include[0]), false);
 out.after_untick = sel.count();
 sel.clear(jobs.final.spec.id);
@@ -380,6 +385,13 @@ def main():
                                     "was": "not counted", "is": "3"}], str(stale["changed"]))
         check("12 the rows still there are in the report",
               [r["key"] for r in stale["sections"][0]["rows"]] == ["r3", "r4"])
+        elsewhere = out["elsewhere"]
+        check("12 every row of a table the report does not hold is listed",
+              elsewhere["missing"] == [{"table": "a_table_not_held", "key": "k9"},
+                                       {"table": "a_table_not_held", "key": "k1"}],
+              str(elsewhere["missing"]))
+        check("12 and the rows of the tables it holds are in the report as before",
+              elsewhere["sections"] == report["sections"] and elsewhere["changed"] == [])
 
         # ---- 13-17 ----------------------------------------------------------
         back = column_store.read_columns(tmp / "data", "small", small_files, 400)

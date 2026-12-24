@@ -1,0 +1,93 @@
+{# index.html.j2: the page of a case report.
+
+   The page holds no data. The tab bar and the frame of each table are
+   written here; the rows come from the script files under data/, which
+   report_page.js loads as they are needed. Nothing is loaded from the
+   internet: every address in this page is a file beside it. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case report: {{ case }}</title>
+<link rel="stylesheet" href="assets/css/bootstrap.min.css">
+<link rel="stylesheet" href="assets/css/report.css">
+</head>
+<body>
+<header class="cr-header">
+  <div class="cr-title">
+    <span class="cr-case">{{ case }}</span>
+    <span class="cr-meta">panel {{ panel }} &middot; report build {{ build }}</span>
+  </div>
+  <div class="cr-actions">
+    <button type="button" class="btn btn-sm btn-primary" id="final-open">Final report (0 included)</button>
+    <button type="button" class="btn btn-sm btn-outline-light" id="selection-save" title="Writes the included rows to a file">Save selection</button>
+    <label class="btn btn-sm btn-outline-light cr-file" title="Reads the included rows from a file saved earlier">Load selection
+      <input type="file" id="selection-load" accept=".json,application/json">
+    </label>
+  </div>
+</header>
+<div class="cr-problem" id="report-problem" role="alert" hidden>
+  The data of this report could not be loaded. The page needs the folders that were built beside it
+  (assets, data, igv). If the report was moved, move the whole folder.
+</div>
+<div class="cr-layout">
+  <nav class="cr-sidebar" aria-label="Tabs of the report">
+    <ul class="nav nav-pills flex-column">
+{%- for tab in tabs %}
+      <li class="nav-item"><a class="nav-link" href="#tab={{ tab.id }}" data-tab="{{ tab.id }}">{{ tab.label }}</a></li>
+{%- endfor %}
+    </ul>
+    <p class="cr-proposes">{{ final_statement }}</p>
+  </nav>
+  <main class="cr-main">
+{%- for tab in tabs %}
+    <section class="cr-tab" data-tab="{{ tab.id }}" hidden>
+      <h2>{{ tab.label }}</h2>
+{%- if not tab.tables %}
+      <p class="cr-empty">{{ tab.empty }}</p>
+{%- endif %}
+{%- for table in tab.tables %}
+      <section class="cr-table" id="table-{{ table.id }}">
+        <h3>{{ table.title }}</h3>
+        <p class="cr-about">{{ table.about }}</p>
+{%- if table.status == "built" %}
+        <details class="cr-source">
+          <summary>Source: {{ table.sources | length }} file{{ "" if table.sources | length == 1 else "s" }}, {{ table.rows }} rows, {{ table.columns | length }} columns</summary>
+          <ul>
+{%- for source in table.sources %}
+            <li><code>{{ source.file }}</code> ({{ source.kind }}): {{ source.rows }} rows</li>
+{%- endfor %}
+          </ul>
+{%- if table.notes %}
+          <p>Notes of the source:</p>
+          <ul class="cr-notes">
+{%- for note in table.notes %}
+            <li>{{ note }}</li>
+{%- endfor %}
+          </ul>
+{%- endif %}
+        </details>
+        <div class="rt" data-table="{{ table.id }}"><p class="cr-empty">Loading the table.</p></div>
+{%- else %}
+        <p class="cr-empty" data-status="{{ table.status }}">{{ table.status }}: {{ table.reason }}</p>
+{%- endif %}
+      </section>
+{%- endfor %}
+    </section>
+{%- endfor %}
+  </main>
+</div>
+<section class="final" id="final-report" hidden>
+  <div class="final-bar">
+    <h2>Final report</h2>
+    <button type="button" class="btn btn-sm btn-primary" id="final-print">Print</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="final-close">Back to the report</button>
+  </div>
+  <div id="final-body"></div>
+</section>
+<script src="assets/js/report_engine.js"></script>
+<script src="assets/js/report_page.js"></script>
+<script src="data/manifest.js"></script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+/* report.css: the look of a case report, on top of Bootstrap 5.
+   The layout follows the myeloma report: a bar of tabs down the left, the
+   tab's content to the right. Colours are Bootstrap's own. */
+
+:root {
+  --cr-sidebar: 230px;
+  --cr-muted: #f8f9fa;
+  --cr-line: #dee2e6;
+  --cr-row: 30px;            /* the height of a table row; report_page.js uses the same number */
+}
+
+body { background: #fff; margin: 0; }
+
+.cr-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  background: #212529; color: #fff; padding: 0.5rem 1rem;
+  position: sticky; top: 0; z-index: 30;
+}
+.cr-case { font-weight: 600; font-size: 1.1rem; margin-right: 0.75rem; }
+.cr-meta { color: #ced4da; font-size: 0.85rem; }
+.cr-actions { display: flex; gap: 0.5rem; align-items: center; }
+.cr-file { margin: 0; cursor: pointer; }
+.cr-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.cr-problem { background: #f8d7da; color: #58151c; padding: 1rem 1.5rem; border-bottom: 1px solid #f1aeb5; }
+
+.cr-layout { display: flex; align-items: flex-start; }
+.cr-sidebar {
+  width: var(--cr-sidebar); flex: 0 0 var(--cr-sidebar);
+  min-height: calc(100vh - 48px); background: var(--cr-muted);
+  border-right: 1px solid var(--cr-line); padding: 1rem 0.75rem;
+  position: sticky; top: 48px;
+}
+.cr-sidebar .nav-link { color: #343a40; padding: 0.4rem 0.75rem; }
+.cr-sidebar .nav-link.active { background-color: #0d6efd; color: #fff; }
+.cr-proposes { margin: 1.5rem 0.25rem 0; font-size: 0.78rem; color: #6c757d; }
+
+.cr-main { flex: 1 1 auto; min-width: 0; padding: 1.25rem 1.5rem 3rem; }
+.cr-tab h2 { font-size: 1.4rem; margin-bottom: 1rem; }
+.cr-table { margin-bottom: 2.5rem; }
+.cr-table h3 { font-size: 1.1rem; margin-bottom: 0.25rem; }
+.cr-about { color: #495057; max-width: 70rem; margin-bottom: 0.4rem; }
+.cr-source { font-size: 0.85rem; color: #495057; margin-bottom: 0.5rem; }
+.cr-source summary { cursor: pointer; }
+.cr-notes { max-width: 80rem; }
+.cr-empty {
+  background: var(--cr-muted); border: 1px dashed #adb5bd; border-radius: 0.5rem;
+  padding: 1rem 1.25rem; color: #495057; max-width: 60rem;
+}
+
+/* ---- a table ---------------------------------------------------------- */
+.rt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.35rem; }
+.rt-counter { font-weight: 600; margin-right: 0.5rem; font-variant-numeric: tabular-nums; }
+.rt-message { background: #fff3cd; border: 1px solid #ffe69c; padding: 0.5rem 0.75rem; margin-bottom: 0.35rem; }
+.rt-chips { font-size: 0.85rem; margin-bottom: 0.35rem; min-height: 1.7rem; }
+.rt-chips-label, .rt-nofilter { color: #495057; }
+.rt-chip {
+  display: inline-flex; align-items: center; gap: 0.25rem; margin: 0 0.3rem 0.2rem 0;
+  background: #cfe2ff; border: 1px solid #9ec5fe; border-radius: 1rem; padding: 0.05rem 0.2rem 0.05rem 0.6rem;
+}
+.rt-chip button { border: 0; background: transparent; font-size: 1rem; line-height: 1; padding: 0 0.3rem; cursor: pointer; }
+
+.rt-panel, .rt-detail {
+  border: 1px solid var(--cr-line); border-radius: 0.375rem; background: #fff;
+  padding: 0.6rem 0.75rem; margin-bottom: 0.4rem; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+.rt-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.rt-panel-head input[type="search"] { width: 14rem; }
+.rt-columns, .rt-filter-body {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.1rem 1rem;
+  max-height: 16rem; overflow: auto; font-size: 0.875rem;
+}
+.rt-filter-body label, .rt-columns label { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-filter-body input.form-control { display: inline-block; width: 9rem; }
+.rt-allnone { grid-column: 1 / -1; }
+.rt-name { color: #6c757d; font-size: 0.8rem; }
+
+.rt-scroll {
+  max-height: 68vh; overflow: auto; border: 1px solid var(--cr-line); border-radius: 0.375rem;
+}
+.rt-grid { table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; margin: 0; }
+.rt-grid th, .rt-grid td {
+  height: var(--cr-row); padding: 0 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-bottom: 1px solid #e9ecef; border-right: 1px solid #f1f3f5; box-sizing: border-box;
+}
+.rt-grid thead th {
+  position: sticky; top: 0; z-index: 3; background: #e9ecef; border-bottom: 1px solid #adb5bd; font-weight: 600;
+}
+.rt-grid th .rt-sort {
+  border: 0; background: transparent; font-weight: 600; padding: 0; max-width: calc(100% - 1.4rem);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; cursor: pointer;
+}
+.rt-grid th .rt-filter {
+  border: 1px solid transparent; background: transparent; border-radius: 0.25rem; padding: 0 0.25rem; float: right; cursor: pointer; color: #495057;
+}
+.rt-grid th .rt-filter.rt-on { background: #0d6efd; color: #fff; }
+.rt-grid .rt-include { position: sticky; left: 0; z-index: 2; background: #fff; text-align: center; border-right: 1px solid #adb5bd; }
+.rt-grid thead .rt-include { z-index: 4; background: #e9ecef; }
+.rt-grid tbody tr:hover td { background: #f1f3f5; }
+.rt-grid tbody tr.rt-in td { background: #d1e7dd; }
+.rt-grid tbody tr.rt-open td { box-shadow: inset 0 2px 0 #0d6efd, inset 0 -2px 0 #0d6efd; }
+.rt-grid tr.rt-pad td { height: auto; padding: 0; border: 0; }
+.rt-grid tr.rt-none td { height: 4rem; color: #495057; white-space: normal; }
+.rt-nopage { color: #6c757d; }
+.rt-box { width: 1.05rem; height: 1.05rem; cursor: pointer; }
+.rt-cells { display: grid; grid-template-columns: minmax(10rem, 18rem) 1fr; gap: 0.1rem 1rem; max-height: 22rem; overflow: auto; font-size: 0.85rem; margin: 0; }
+.rt-cells dt { font-weight: 600; color: #495057; }
+.rt-cells dd { margin: 0; word-break: break-word; }
+
+/* ---- the final report -------------------------------------------------- */
+.final { padding: 1.25rem 1.5rem 3rem; }
+.final-bar { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.final-bar h2 { font-size: 1.4rem; margin: 0 1rem 0 0; }
+.final-about { color: #495057; margin-bottom: 0.3rem; }
+.final-warning { background: #fff3cd; border: 1px solid #ffe69c; padding: 0.75rem 1rem; margin: 0.75rem 0; }
+.final-table { font-size: 0.85rem; width: auto; }
+.final h3 { font-size: 1.1rem; margin-top: 1.5rem; }
+body.final-open .cr-layout { display: none; }
+
+@media print {
+  .cr-header, .cr-layout, .final-bar button { display: none !important; }
+  .final { padding: 0; }
+  .final-table { font-size: 8pt; }
+}

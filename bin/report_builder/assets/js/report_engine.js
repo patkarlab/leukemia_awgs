@@ -391,7 +391,8 @@
    * the included rows in the order of the source file, with the columns
    * marked for the final report. A key that the table no longer holds, and
    * a row whose cells differ from the cells saved with the selection, are
-   * listed and not silently dropped or shown as unchanged. */
+   * listed and not silently dropped or shown as unchanged. So is every row
+   * of a table the selection names and the report does not hold. */
   function finalReport(tables, specs, selection) {
     var sections = [], missing = [], changed = [];
     specs.forEach(function (spec) {
@@ -418,6 +419,12 @@
         }),
         rows: rows.map(function (r) { return { key: r.key, cells: r.cells }; })
       });
+    });
+    var held = Object.create(null);
+    specs.forEach(function (spec) { held[spec.id] = true; });
+    Object.keys(selection.tables).sort().forEach(function (t) {
+      if (held[t]) { return; }
+      selection.keys(t).forEach(function (key) { missing.push({ table: t, key: key }); });
     });
     return { sections: sections, missing: missing, changed: changed };
   }
