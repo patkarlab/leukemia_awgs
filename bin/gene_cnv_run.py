@@ -26,7 +26,9 @@ among them, and writes the sample's table once more with six columns:
                               uses for its bins, at the level of regions: a
                               call other than no change, the same in every
                               sample of the run and equally strong, is a
-                              candidate artefact
+                              candidate artefact; a region that has no
+                              level in the sample (its call is the wording
+                              of the row level_not_assessed) says so
 
 A run-mate in which the region is listed among those that cannot be read
 has no reading there, and its cells say so. Run-mates stand in the order of
@@ -60,7 +62,7 @@ from pathlib import Path
 import copy_number_tables as cnt
 import gene_cnv_describe as describe
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 RUN_COLUMNS = ["run_mate_calls", "run_mate_median_log2", "run_mate_copy_numbers", "run_spread_log2",
                "same_reading_in_run", "candidate_artefact_in_run"]
@@ -207,6 +209,7 @@ def main() -> int:
     max_spread = rules.f("run_same_reading_max_spread_log2")
     no_change, cover_call = rules.s("run_no_change_call"), rules.s("run_cover_call")
     not_read_word = rules.s("run_mate_not_read")
+    no_level = rules.s("level_not_assessed")
     if min_samples < 2:
         die(f"run_same_reading_min_samples is {min_samples}: a reading in one sample is no reading of a run")
     if max_spread < 0:
@@ -283,7 +286,9 @@ def main() -> int:
         same = all(c == call for c in calls)
         r["same_reading_in_run"] = YES if same else NO
         counts["same"] += same
-        if not same or call == no_change:
+        if call == no_level:
+            r["candidate_artefact_in_run"] = rules.s("candidate_artefact_not_assessed")
+        elif not same or call == no_change:
             r["candidate_artefact_in_run"] = rules.s("candidate_artefact_no")
         elif call == cover_call:
             r["candidate_artefact_in_run"] = rules.s("candidate_artefact_cover").format(call=call)

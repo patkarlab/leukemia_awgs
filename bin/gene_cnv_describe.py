@@ -78,7 +78,7 @@ import copy_number_tables as cnt
 # Reader of the table of SAMPLE_SEX; beside this script in bin/.
 import sex_table
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 # What the sample is expected to hold at a place, the depth that gives on
@@ -198,21 +198,40 @@ class Place:
             copies give on the autosomes; None where the copies are not
             determined and the depth is read as the step always read it
     basis   why, in words
-    read    False where no copy is expected: such a region is not read"""
+    read    False where no copy is expected: such a region is not read
+    unread  the wording that stands for the level of the region where its
+            depth has nothing to be read against (the copies are known, the
+            share of their reads that reached the alignment is not); empty
+            where the depth is read. Such a region keeps its row with what
+            was measured; its level, ratio, copies and call are this
+            wording, and it has no part in the baseline of its chromosome.
+            share is then None and nothing stands in its place: the step
+            sets the bins of such a region against the median depth of the
+            region itself, which places them against each other only"""
 
-    def __init__(self, copies, share, basis, read=True):
+    def __init__(self, copies, share, basis, read=True, unread=""):
         self.copies, self.share, self.basis, self.read = str(copies), share, str(basis), bool(read)
+        self.unread = str(unread)
         self.number = int(self.copies) if self.copies.isdigit() else None
 
     def cells(self, rules: cnt.Rules) -> dict:
         return {"copies_expected": self.copies,
-                "depth_share_expected": (rules.s("depth_share_own_level") if self.share is None
+                "depth_share_expected": (self.unread if self.unread else
+                                         rules.s("depth_share_own_level") if self.share is None
                                          else f"{self.share:g}"),
                 "copies_expected_basis": self.basis}
+
+    def level_cells(self, cells: dict) -> dict:
+        """The cells of the level of a region (median_log2, log2_vs_panel,
+        ratio, copy_number): as given, or the wording of a region whose
+        depth has nothing to be read against."""
+        return {k: self.unread for k in cells} if self.unread else dict(cells)
 
     def copy_number(self, rules: cnt.Rules, copies_of_two: float) -> str:
         """The copies of the sample, from the copies that the same depth
         would mean where two are expected."""
+        if self.unread:
+            return self.unread
         if self.number is None:
             return rules.s("copies_not_stated")
         # where no copy is expected the depth was read against one copy
@@ -239,22 +258,37 @@ class KeptShare:
       the depth ratio that step measured   where its reading of the two tests
                                            together carries the key named in
                                            the row kept_share_rejected_rule
-      two_copy_region_kept_share_not_rejected
-                                           for every other reading
+      two_copy_region_kept_share_kept      where it carries one of the keys of
+                                           the row kept_share_kept_rules: the
+                                           step reads the reads as kept
+      not assessed                         for every other reading
 
     and, without a table, two_copy_region_kept_share_fallback. source is the
-    wording that says which of the three it is, for the row of a region and
+    wording that says which of the four it is, for the row of a region and
     for the head of the tables.
 
     The measured ratio is the sample's own depth in the window. A change of
     copies of the whole window lies in the same ratio, so the row of such a
     region then reads close to two copies whatever the sample holds there;
-    the wording of the row says so."""
+    the wording of the row says so.
 
-    def __init__(self, value: float, source: str):
-        if not 0.0 < value <= 1.0:
+    Not assessed: the quality step reads the window neither as rejected nor
+    as kept (its tests disagree, one lies between its limits, or one was not
+    read). No share is then taken in its place: value is None, the depth of
+    the region has nothing to be read against, and the row of the region
+    reads not assessed, with the reading of that step and of each of its
+    tests as the reason."""
+
+    def __init__(self, value, source: str):
+        if value is not None and not 0.0 < value <= 1.0:
             die(f"the share of reads kept is {value:g}: a share above 0 and at most 1 is needed")
-        self.value, self.source = float(value), str(source)
+        self.value, self.source = (None if value is None else float(value)), str(source)
+        self.assessed = value is not None
+
+    @classmethod
+    def not_assessed(cls, source: str):
+        """No share: the quality step does not say what happened to the reads."""
+        return cls(None, source)
 
     @classmethod
     def fallback(cls, rules: cnt.Rules):
@@ -293,9 +327,14 @@ class KeptShare:
             except ValueError:
                 die(f"{name}: the window reads rejected and the row {ratio_row} holds no number ({cell})")
             return cls(value, rules.s("kept_share_source_measured").format(reading=together["reading"]))
-        value = rules.f("two_copy_region_kept_share_not_rejected")
-        return cls(value, rules.s("kept_share_source_not_rejected").format(
-            share=f"{value:g}", reading=together["reading"]))
+        if together["reading_rule"] in [k.strip() for k in rules.s("kept_share_kept_rules").split(";")]:
+            value = rules.f("two_copy_region_kept_share_kept")
+            return cls(value, rules.s("kept_share_source_kept").format(
+                share=f"{value:g}", reading=together["reading"]))
+        tests = "".join(rules.s("kept_share_test_reading").format(test=r["test"], reading=r["reading"])
+                        for r in rows if r["test"] != reading_row)
+        return cls.not_assessed(rules.s("kept_share_source_not_assessed").format(
+            reading=together["reading"], tests=tests))
 
 
 class Expected:
@@ -310,7 +349,9 @@ class Expected:
     read against the share of its reads that were kept during sequencing:
     kept, a KeptShare, which is that of the sample where the quality step
     measured it. Without one the fallback of the rules table is used, and
-    every row says that it is the fallback."""
+    every row says that it is the fallback. Where the quality step does not
+    assess the window the region is not read against any share: its row
+    reads not assessed, with the reason."""
 
     def __init__(self, rules: cnt.Rules, sex, label, x: str, y: str, kept=None):
         self.rules, self.sex, self.label, self.x, self.y = rules, sex, label, x, y
@@ -330,8 +371,12 @@ class Expected:
         if self.sex is None:
             return ("no table of the sample's sex was given: no copies are expected on the sex "
                     "chromosomes, and none are stated there")
-        return (f"sex of the sample: {self.sex['sex']} ({self.source}); copies expected on the sex "
-                f"chromosomes from that table, regions of the reference '{self.label}'; a region of "
+        head = (f"sex of the sample: {self.sex['sex']} ({self.source}); copies expected on the sex "
+                f"chromosomes from that table, regions of the reference '{self.label}'; ")
+        if not self.kept.assessed:
+            return head + self.rules.s("statement_two_copy_region_not_assessed").format(
+                x=self.x, source=self.kept.source)
+        return (f"{head}a region of "
                 f"{self.x} present twice in either sex is read against {self.kept.value:g} of what two "
                 f"copies give: {self.kept.source}")
 
@@ -361,6 +406,9 @@ class Expected:
         first, last = int(start) + 1, int(end)
         if chrom == self.x and any(c == chrom and a <= last and b >= first
                                    for c, a, b in self.sex["two_copy"][self.label]):
+            if not self.kept.assessed:
+                return Place("2", None, self.rules.s("expected_two_copy_region_not_assessed").format(
+                    source=self.kept.source), unread=self.rules.s("level_not_assessed"))
             return Place("2", self.kept.value, self.rules.s("expected_two_copy_region").format(
                 share=f"{self.kept.value:g}", source=self.kept.source))
         copies = sex_table.copies(self.sex, chrom, start, end, self.label)
@@ -870,11 +918,16 @@ def write_gz_table(path, columns: list, rows, notes=()) -> None:
 
 def write_bins(path, rules: cnt.Rules, reference: Reference, facts: list, by_region: dict,
                depths: dict, autosomal_median: float, covered_fraction: float, binsize: int,
-               reference_values: dict, mates: list, mate_medians: list) -> int:
+               reference_values: dict, mates: list, mate_medians: list, unread=None) -> int:
     """The per-bin table. by_region: region -> [(chrom, start, log2 own, log2
     reference-adjusted)], as the step holds it; depths and reference_values are
     keyed by (chrom, start); mates are the run-mates' depths in the same keys,
-    in an order that the caller has made independent of any sample name."""
+    in an order that the caller has made independent of any sample name.
+    unread: region -> the wording that stands for its level, for the regions
+    whose depth has nothing to be read against; their own values are that
+    wording, and so is a reference-adjusted value that no reference value
+    was used for, which is the own value."""
+    unread = unread or {}
     columns = (BIN_COLUMNS + [f"run_mate_{i + 1}" for i in range(len(mates))] + REFERENCE_COLUMNS)
     tail = [reference.kind, str(reference.n)]
     order = sorted(by_region, key=lambda name: (cnt.chrom_key(by_region[name][0][0]),
@@ -888,11 +941,12 @@ def write_bins(path, rules: cnt.Rules, reference: Reference, facts: list, by_reg
                 depth = depths[key]
                 ref_value = reference_values.get(key)
                 used = ref_value is not None and ref_value > 0
+                word = unread.get(name, "")
                 cells = [name, chrom, int(start), int(start) + binsize, f"{depth:.2f}",
                          "yes" if depth >= autosomal_median * covered_fraction else "no",
-                         cnt.fmt(depth / autosomal_median), cnt.fmt(own),
+                         cnt.fmt(depth / autosomal_median), word or cnt.fmt(own),
                          cnt.fmt(ref_value) if used else "not available",
-                         "yes" if used else "no", cnt.fmt(adjusted)]
+                         "yes" if used else "no", word if word and not used else cnt.fmt(adjusted)]
                 for mate, median in zip(mates, mate_medians):
                     value = mate.get(key)
                     cells.append(cnt.fmt(value / median)

@@ -46,7 +46,11 @@ either sex holds two copies and is read against the share of its reads that
 were kept during sequencing. That share is the sample's own: with the table
 of the quality step QC_XY_WINDOW (--xy-window-table) it is the depth ratio
 that step measured where it reads the window as rejected, and 1 where it
-does not. Without that table it is the fallback of the rules table. The row
+reads the reads as kept. Where that step reads neither, no share is taken:
+the row of the region holds what was measured and reads not assessed in its
+level, ratio, copies and call, with the reason, and the region has no part
+in the baseline of its chromosome. Without that table the share is the
+fallback of the rules table. The row
 of the region records the share and where it is from. A region where no copy is
 expected is listed with the regions that cannot be read. Where the sex is
 not determined, or no table is given, the sex chromosomes are read as
@@ -116,7 +120,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -536,6 +540,8 @@ def main() -> int:
                          "(bin/qc_xy_window.py): the share of the reads of a "
                          "region of X present twice in either sex that were kept "
                          "during sequencing. Read only with --rules-table. "
+                         "Where the table reads the window neither as rejected "
+                         "nor as kept the region reads not assessed. "
                          "Without it the fallback of the rules table is used and "
                          "every row says so.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -613,6 +619,18 @@ def main() -> int:
         places = {name: expected.at(chrom, lo, hi + args.binsize)
                   for name, (chrom, lo, hi) in spans.items()}
 
+    # A region whose depth has nothing to be read against (the copies are
+    # known, the share of their reads that reached the alignment is not):
+    # its bins are set against the median depth of the region itself, so
+    # that they can be told from each other and no share is assumed.
+    own_median = {}
+    if expected:
+        of_region = defaultdict(list)
+        for key, depth in smp["bins"].items():
+            if places[smp["region"][key]].unread:
+                of_region[smp["region"][key]].append(depth)
+        own_median = {name: (float(np.median(v)) or auto_med) for name, v in of_region.items()}
+
     # Per-bin log2, grouped by region.
     by_region: Dict[str, List[Tuple[str, int, float]]] = defaultdict(list)
     for key, depth in smp["bins"].items():
@@ -634,7 +652,9 @@ def main() -> int:
         # that bias is the limiting factor and the gene's own baseline absorbs
         # any offset the reference introduces.
         exp_self = auto_med * (xr if chrom == "chrX" else 1.0)
-        if expected and places[smp["region"][key]].share is not None:
+        if expected and places[smp["region"][key]].unread:
+            exp_self = own_median[smp["region"][key]]
+        elif expected and places[smp["region"][key]].share is not None:
             # The depth that the copies expected here give on target.
             exp_self = auto_med * places[smp["region"][key]].share
         if exp_self <= 0:
@@ -667,6 +687,8 @@ def main() -> int:
             continue
         if expected and not places[name].read:
             continue            # no copy expected here: no part of a baseline
+        if expected and places[name].unread:
+            continue            # nothing to read its depth against: no part of a baseline
         per_chrom[c].append(float(np.median([v[2] for v in vals])))
     chrom_base = {c: float(np.median(v)) for c, v in per_chrom.items()
                   if len(v) >= args.min_chrom_regions}
@@ -792,12 +814,14 @@ def main() -> int:
                     # logarithm), not a value fixed beforehand.
                     raw = float(np.median(l2))
                     level = raw - chrom_base.get(chrom, 0.0)
-                    gene_rows[-1].update({
+                    # The call is that of cover, which needs no share; the
+                    # level is given only where the depth can be read.
+                    gene_rows[-1].update(place.level_cells({
                         "median_log2": f"{level:.3f}",
                         "log2_vs_panel": f"{raw:.3f}",
                         "ratio": f"{2 ** level:.3f}",
                         "copy_number": place.copy_number(rules, cn_from_log2(level, args.purity)),
-                    })
+                    }))
                     gene_rows[-1].update(measured)
                 continue
             uninformative.append({
@@ -835,6 +859,12 @@ def main() -> int:
             gene_rows[-1].update(place.cells(rules))
             gene_rows[-1]["copy_number"] = place.copy_number(rules, cn_from_log2(med, args.purity))
             gene_rows[-1].update(measured)
+            if place.unread:
+                # The copies are known and the share of their reads that
+                # reached the alignment is not: the row holds what was
+                # measured, and no level, ratio, copies or call.
+                gene_rows[-1].update(place.level_cells(
+                    {k: "" for k in ("median_log2", "log2_vs_panel", "ratio", "copy_number", "call")}))
         # Segment threshold is the larger of the global floor and this
         # gene's own scatter, so a noisy region has to clear a higher bar.
         seg_exons = []
@@ -949,7 +979,8 @@ def main() -> int:
         bpath = Path(f"{args.out_prefix}.gene_cnv_bins.tsv.gz")
         n_bins = gene_cnv_describe.write_bins(
             bpath, rules, reference, facts, by_region, smp["bins"], auto_med,
-            args.min_covered_fraction, args.binsize, ref, mates, mate_medians)
+            args.min_covered_fraction, args.binsize, ref, mates, mate_medians,
+            {name: p.unread for name, p in places.items() if p.unread})
         sys.stderr.write(f"  {reference.statement}\n  {n_bins:,} bins -> {bpath}\n"
                          f"  {gene_cnv_describe.segment_counts(rules, seg_rows)}\n")
     for r in chrom_rows:
@@ -1035,6 +1066,8 @@ def main() -> int:
             plt.xlabel(f"{chrom} (Mb)" + ("; exons of " + ", ".join(t.accession for t in drawn)
                                           if drawn else ""))
             sub = "  [uninformative]" if u in uninf else ""
+            if not sub and name in places and places[name].unread:
+                sub = f"  [{rules.s('plot_not_assessed')}]"
             plt.title(f"{args.sample}  {name}{sub}", fontsize=10)
             plt.tight_layout()
             plt.savefig(pdir / f"{args.sample}.{name.replace('/', '_')}.png")
