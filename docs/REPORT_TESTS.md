@@ -49,6 +49,17 @@ The example is made again at the stops of a phase, not with every commit:
 `tests/test_constructed_case.py` says, without failing, when the asset tables
 have moved on since it was made.
 
+`tests/constructed_case/pictures/` holds pictures of the example as the test
+browser draws it: the page as it opens, filters, the column chooser, an opened
+row, the final report, an IGV page of each table. They are of the constructed
+example only; no picture of a patient's report is ever taken. They are made
+again with the zip:
+
+```bash
+REPORT_TEST_ENV=/path/to/report_test python3 tests/test_report_browser.py \
+    --shots tests/constructed_case/pictures
+```
+
 ## The test environment
 
 A conda environment of its own, used by the tests and by nothing else. It is
