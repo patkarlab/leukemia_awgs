@@ -12,7 +12,11 @@
  *                       levels in the run, whether every sample of the run
  *                       has the call of the row, and whether the row is a
  *                       candidate artefact by the rule the bins step of
- *                       the copy number fit uses. Published here, once,
+ *                       the copy number fit uses; and the number of
+ *                       segments of the region that are in the default
+ *                       view of the sample's table of segments, so that
+ *                       a change of part of a region shows on a row that
+ *                       reads no change. Published here, once,
  *                       under the name it has always had; GENE_CNV's own
  *                       copy is then an intermediate. For a panel that
  *                       also names copy_state_columns the table is
@@ -21,7 +25,9 @@
  *                       intermediate too.
  *
  * The step is handed the tables of every sample of the run and finds the
- * sample's own among them. It reads no alignment. Nothing is gated and no
+ * sample's own among them, and the sample's table of segments as a later
+ * step takes it (with the junctions, where that step ran). It reads no
+ * alignment. Nothing is gated and no
  * row is dropped: the reader filters. Every limit and wording is a row of
  * the rules table.
  */
@@ -32,7 +38,7 @@ process GENE_CNV_RUN {
     input:
     // The tables are staged into folders: the output has the name one of
     // them was published under before this process existed.
-    tuple val(meta), path(regions, stageAs: 'run/*'), path(not_read, stageAs: 'run_not_read/*'), path(rules, stageAs: 'rules/*')
+    tuple val(meta), path(regions, stageAs: 'run/*'), path(not_read, stageAs: 'run_not_read/*'), path(rules, stageAs: 'rules/*'), path(segments, stageAs: 'segments/*')
 
     output:
     tuple val(meta), path("${meta.id}.gene_cnv.tsv"), emit: genes
@@ -53,6 +59,7 @@ process GENE_CNV_RUN {
         --sample      ${meta.id} \\
         --regions     ${regions} \\
         ${not_read_arg} \\
+        --segments    ${segments} \\
         --rules-table ${rules} \\
         --out         ${meta.id}.gene_cnv.tsv
 

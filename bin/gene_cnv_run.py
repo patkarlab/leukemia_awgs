@@ -34,6 +34,22 @@ the run-mate columns the table already holds (those of what was measured),
 which names no sample: the order is found by matching each of those columns
 against the run-mates' own tables, so it cannot differ from them.
 
+--segments: the segments of the region
+--------------------------------------
+The call of a row is read on the whole region. A change of part of a region
+(some exons of a gene) moves the level of the whole region little, so the row
+can read no change while the table of segments holds the change. Handed the
+sample's table of segments (<id>.gene_cnv_segments.tsv, the one the junctions
+were written into where that step ran), the step writes one more column:
+
+  default_view_segments       the number of rows of that table that lie in
+                              the region and are in its default view; 0
+                              where there is none
+
+A segment outside the default view is not counted; it stays in the table of
+segments. The column says where to look and decides nothing. Without the
+option the table is written without the column.
+
 Nothing is decided and no row is dropped: the reader filters. Every limit
 and wording is a row of the rules table of the gene-level step.
 """
@@ -44,13 +60,15 @@ from pathlib import Path
 import copy_number_tables as cnt
 import gene_cnv_describe as describe
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 RUN_COLUMNS = ["run_mate_calls", "run_mate_median_log2", "run_mate_copy_numbers", "run_spread_log2",
                "same_reading_in_run", "candidate_artefact_in_run"]
 NEEDED = ["sample", "region", "median_log2", "copy_number", "call", "depth_over_autosomal_median",
           "run_mate_depths_over_autosomal_median"]
 NEEDED_NOT_READ = ["sample", "region"]
+SEGMENT_COLUMNS = ["default_view_segments"]
+NEEDED_SEGMENTS = ["sample", "region", "default_view"]
 # How far a run-mate's depth in the sample's table may lie from the depth in
 # the run-mate's own table and still be the same figure: both are written to
 # three decimals from the same alignment.
@@ -151,6 +169,24 @@ def in_column_order(own_rows: list, mates: list) -> list:
     return ordered
 
 
+def segments_in_view(path, sample, regions) -> tuple:
+    """The rows of the sample's table of segments, and how many of them are in
+    the default view of that table, region by region."""
+    _, _, listed = read_noted(path, NEEDED_SEGMENTS)
+    in_view = {}
+    for seg in listed:
+        if seg["sample"] != sample:
+            die(f"{path}: a segment of another sample than the one of the table of regions")
+        if seg["region"] not in regions:
+            die(f"{path}: a segment in the region {seg['region']}, which the sample's table of regions does "
+                "not hold: the tables are not those of one run of the step")
+        if seg["default_view"] not in (YES, NO):
+            die(f"{path}: default_view reads '{seg['default_view']}'; {YES} or {NO} is what the step writes")
+        if seg["default_view"] == YES:
+            in_view[seg["region"]] = in_view.get(seg["region"], 0) + 1
+    return len(listed), in_view
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sample", required=True)
@@ -158,6 +194,9 @@ def main() -> int:
                     help="The table of regions of every sample of the run, the sample's own among them.")
     ap.add_argument("--not-read", type=Path, nargs="*", default=[],
                     help="The tables of regions that cannot be read, of the samples that have one.")
+    ap.add_argument("--segments", type=Path,
+                    help="The sample's table of segments: every row of the table of regions then counts "
+                         "the segments of its region that are in the default view of that table.")
     ap.add_argument("--rules-table", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -191,7 +230,7 @@ def main() -> int:
     notes, header, rows = own
     if header[-len(describe.REFERENCE_COLUMNS):] != describe.REFERENCE_COLUMNS:
         die(f"{by_sample[args.sample]}: the columns of the reference are not the last")
-    if any(c in header for c in RUN_COLUMNS):
+    if any(c in header for c in RUN_COLUMNS + SEGMENT_COLUMNS):
         die(f"{by_sample[args.sample]}: the table holds the columns of this step already")
     for path in args.not_read:
         _, _, listed = read_noted(path, NEEDED_NOT_READ)
@@ -258,14 +297,28 @@ def main() -> int:
                 call=call, spread=f"{spread:.3f}" if spread is not None else describe.NOT_APPLICABLE,
                 limit=f"{max_spread:g}")
 
+    segment_columns, segment_notes, segment_facts, segment_tally = [], [], "", ""
+    if args.segments:
+        n_segments, in_view = segments_in_view(args.segments, args.sample, {r["region"] for r in rows})
+        for r in rows:
+            r[SEGMENT_COLUMNS[0]] = str(in_view.get(r["region"], 0))
+        segment_columns = SEGMENT_COLUMNS
+        segment_notes = [rules.s("note_region_segments")]
+        n_in_view = sum(in_view.values())
+        segment_facts = f"; {n_segments} row(s) in the table of segments, {n_in_view} in its default view"
+        unchanged = sum(1 for r in rows if r["region"] in in_view and r["call"] == no_change)
+        segment_tally = (f"; {n_in_view} of {n_segments} segment(s) in the default view, in {len(in_view)} "
+                         f"region(s), {unchanged} of them with the call {no_change}")
+
     keep = len(header) - len(describe.REFERENCE_COLUMNS)
-    columns = header[:keep] + RUN_COLUMNS + header[keep:]
+    columns = header[:keep] + RUN_COLUMNS + segment_columns + header[keep:]
     facts = [f"gene_cnv_run.py {__version__}; rules table {describe.rules_identity(args.rules_table)}; "
-             f"{n_samples} sample(s) in the run"]
-    cnt.write_table(args.out, columns, rows, notes=notes + [rules.s("note_run_readings")] + facts)
+             f"{n_samples} sample(s) in the run{segment_facts}"]
+    cnt.write_table(args.out, columns, rows,
+                    notes=notes + [rules.s("note_run_readings")] + segment_notes + facts)
     sys.stderr.write(f"{args.sample}: {len(rows)} region(s), {len(mates)} run-mate(s); the same call in every "
-                     f"sample of the run in {counts['same']}, candidate artefact in {counts['candidate']} "
-                     f"-> {args.out}\n")
+                     f"sample of the run in {counts['same']}, candidate artefact in {counts['candidate']}"
+                     f"{segment_tally} -> {args.out}\n")
     return 0
 
 

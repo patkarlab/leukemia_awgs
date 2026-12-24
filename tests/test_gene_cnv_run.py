@@ -39,6 +39,21 @@ the step after the gene-level step, on constructed alignments
 the step in the pipeline
  11. the module, the wiring of the T2T subworkflow, the publishing and the
      rows of the rules table
+the segments of the region (--segments)
+ 12. every row counts the rows of the sample's table of segments that lie
+     in its region and are in the default view of that table; a segment
+     outside the default view is not counted; a region whose call is no
+     change shows the change of part of it; the column stands after the
+     six of the run and before the two of the reference; every other cell
+     is as without the option; a note says what the column holds; a table
+     of segments without a row gives 0 everywhere
+ 13. refusals: a segment of another sample, a segment in a region the
+     table of regions does not hold, a default view that is neither yes
+     nor no, a table of segments without that column, a table of regions
+     that holds the column already
+ 14. on the tables of the gene-level step itself the counts add up to the
+     segments in the default view; and the step is handed the table of
+     segments as it stands after the structural calling
 """
 import os
 import re
@@ -124,10 +139,29 @@ def write_tables(folder, run=RUN, column_order=None, names=None):
     return regions, not_read
 
 
-def run_step(out, regions, not_read=(), sample="S", rules=RULES):
+SEGMENT_COLUMN = "default_view_segments"
+SEG_HEADER = ["sample", "region", "chrom", "start", "end", "call", "default_view", "reference_kind", "reference_n"]
+
+
+def write_segments(path, listed, sample="S", header=None):
+    """A constructed table of segments: one row for every (region, in the default view or not)."""
+    header = header or SEG_HEADER
+    lines = ["# " + NOTES[0], "\t".join(header)]
+    for i, (region, view) in enumerate(listed):
+        cells = {"sample": sample, "region": region, "chrom": "chr1", "start": str(1000 * i),
+                 "end": str(1000 * i + 500), "call": "LOSS", "default_view": view, "reference_kind": "run-mates",
+                 "reference_n": "2"}
+        lines.append("\t".join(cells[c] for c in header))
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def run_step(out, regions, not_read=(), sample="S", rules=RULES, segments=None):
     cmd = [PYTHON, str(SCRIPT), "--sample", sample, "--regions"] + [str(p) for p in regions]
     if not_read:
         cmd += ["--not-read"] + [str(p) for p in not_read]
+    if segments:
+        cmd += ["--segments", str(segments)]
     cmd += ["--rules-table", str(rules), "--out", str(out)]
     return subprocess.run(cmd, capture_output=True, text=True)
 
@@ -272,6 +306,72 @@ with tempfile.TemporaryDirectory() as tmp_name:
         check(f"refused: {key} = {value}",
               refused(run_step(out, regions.values(), not_read.values(), rules=bad), words))
 
+    # ---- 12. the segments of the region
+    segs = write_segments(tmp / "S.gene_cnv_segments.tsv",
+                          [("FLAT", "yes"), ("OWN", "yes"), ("OWN", "no"), ("OWN", "yes"), ("LOW", "no")])
+    counted = tmp / "S.counted.tsv"
+    p = run_step(counted, regions.values(), not_read.values(), segments=segs)
+    check("the step runs with the sample's table of segments", p.returncode == 0, p.stderr[-400:])
+    notes_c, header_c, rows_c = table(counted)
+    count = {r["region"]: r[SEGMENT_COLUMN] for r in rows_c} if SEGMENT_COLUMN in header_c else {}
+    check("the column stands after the six of the run and before the two of the reference",
+          header_c == HEADER[:-2] + RUN_COLUMNS + [SEGMENT_COLUMN] + HEADER[-2:], str(header_c))
+    check("a row counts the segments of its region in the default view; one outside it is not counted",
+          count.get("OWN") == "2" and count.get("LOW") == "0", str(count))
+    check("a region whose call is no change shows the change of part of it",
+          count.get("FLAT") == "1" and row["FLAT"]["call"] == "NEUTRAL", str(count))
+    check("a region without a segment reads 0, never an empty cell",
+          count and all(v == "0" for k, v in count.items() if k not in ("OWN", "FLAT")), str(count))
+    check("every other cell is as without the option",
+          len(rows_c) == len(rows) and
+          all({k: v for k, v in c.items() if k != SEGMENT_COLUMN} == r for c, r in zip(rows_c, rows)))
+    check("the notes before stand; one more says what the column holds and that it decides nothing",
+          len(notes_c) == 5 and notes_c[:3] == notes[:3] and SEGMENT_COLUMN in notes_c[3] and
+          "Nothing is decided" in notes_c[3], str(notes_c))
+    check("the last note counts the rows of the table of segments and those in its default view",
+          re.fullmatch(r"# gene_cnv_run\.py \d+\.\d+\.\d+; rules table gene_cnv_rules\.tsv, MD5 [0-9a-f]{8}; "
+                       r"3 sample\(s\) in the run; 5 row\(s\) in the table of segments, 3 in its default view",
+                       notes_c[-1]), notes_c[-1])
+    check("the log says in how many regions, and in how many of those that read no change",
+          "3 of 5 segment(s) in the default view, in 2 region(s), 1 of them with the call NEUTRAL" in p.stderr,
+          p.stderr[-300:])
+    q = subprocess.run([PYTHON, str(CELLS), "--table", str(counted)], capture_output=True, text=True)
+    check("no empty cell with the column", q.returncode == 0, q.stderr[-200:])
+    p = run_step(tmp / "S.none.tsv", regions.values(), not_read.values(),
+                 segments=write_segments(tmp / "none.gene_cnv_segments.tsv", []))
+    check("a table of segments without a row: 0 on every row",
+          p.returncode == 0 and all(r[SEGMENT_COLUMN] == "0" for r in table(tmp / "S.none.tsv")[2]), p.stderr[-300:])
+
+    # ---- 13. refusals of the table of segments
+    x = tmp / "x.tsv"
+    check("refused: a segment of another sample",
+          refused(run_step(x, regions.values(), not_read.values(),
+                           segments=write_segments(tmp / "other.tsv", [("FLAT", "yes")], sample="M1")),
+                  "a segment of another sample"))
+    check("refused: a segment in a region the table of regions does not hold",
+          refused(run_step(x, regions.values(), not_read.values(),
+                           segments=write_segments(tmp / "elsewhere.tsv", [("ELSEWHERE", "yes")])),
+                  "ELSEWHERE", "does not hold"))
+    check("refused: a default view that is neither yes nor no",
+          refused(run_step(x, regions.values(), not_read.values(),
+                           segments=write_segments(tmp / "maybe.tsv", [("FLAT", "maybe")])),
+                  "default_view reads 'maybe'"))
+    check("refused: a table of segments without the column of the default view",
+          refused(run_step(x, regions.values(), not_read.values(),
+                           segments=write_segments(tmp / "old.tsv", [("FLAT", "yes")],
+                                                   header=[c for c in SEG_HEADER if c != "default_view"])),
+                  "no column default_view"))
+    held = tmp / "held" / "S.gene_cnv.tsv"
+    held.parent.mkdir()
+    held.write_text("".join(
+        ln if ln.startswith("# ") else
+        "\t".join(ln.rstrip("\n").split("\t")[:-2] + [SEGMENT_COLUMN if ln.startswith("sample\t") else "0"] +
+                  ln.rstrip("\n").split("\t")[-2:]) + "\n"
+        for ln in regions["S"].read_text().splitlines(keepends=True)))
+    check("refused: a table of regions that holds the column already",
+          refused(run_step(x, [held, regions["M1"], regions["M2"]], not_read.values(), segments=segs),
+                  "holds the columns of this step already"))
+
     # ---- 10. after the gene-level step, on constructed alignments
     paths = sim.write_run(tmp / "sim")
     bams = {"S": paths["sample"], "M1": paths["mate1"], "M2": paths["mate2"]}
@@ -325,6 +425,21 @@ with tempfile.TemporaryDirectory() as tmp_name:
     q = subprocess.run([PYTHON, str(CELLS), "--table", str(tmp / "S.done.tsv")], capture_output=True, text=True)
     check("no empty cell in the completed table", q.returncode == 0, q.stderr[-200:])
 
+    # ---- 14. the count, on the tables of the gene-level step itself
+    agree, n_view, n_all = bool(completed), 0, 0
+    for sample in completed:
+        seg_rows = table(step_out / f"{sample}.gene_cnv_segments.tsv")[2]
+        in_view = [s["region"] for s in seg_rows if s["default_view"] == "yes"]
+        p = run_step(tmp / f"{sample}.counted.tsv", all_regions, all_not_read, sample=sample,
+                     segments=step_out / f"{sample}.gene_cnv_segments.tsv")
+        done = table(tmp / f"{sample}.counted.tsv")[2] if p.returncode == 0 else []
+        agree = agree and bool(done) and all(int(r[SEGMENT_COLUMN]) == in_view.count(r["region"]) for r in done) \
+            and sum(int(r[SEGMENT_COLUMN]) for r in done) == len(in_view)
+        n_view += len(in_view)
+        n_all += len(seg_rows)
+    check("on the step's own tables every row counts the segments of its region in the default view",
+          agree and n_all > 0, f"{n_view} of {n_all} segment(s) in the default view; {p.stderr[-300:]}")
+
 # ---- 11. the step in the pipeline
 module = (REPO / "modules" / "local" / "gene_cnv_run.nf").read_text()
 check("the module hands the script every table of the run, the rules table and the name of the sample",
@@ -375,6 +490,15 @@ check("every wording of the columns is a row of the rules table",
       all(k in table_rows and table_rows[k][2] == "definition" for k in (
           "run_mate_not_read", "run_not_assessed_few_samples", "candidate_artefact_yes", "candidate_artefact_cover",
           "candidate_artefact_no_spread", "candidate_artefact_no", "note_run_readings")))
+check("the module hands the script the sample's table of segments, staged into a folder of its own",
+      "path(segments, stageAs: 'segments/*')" in module and "--segments    ${segments}" in module)
+check("the subworkflow hands the table of segments as it stands after the structural calling",
+      ".join(ch_gene_cnv_segments, by: 0)" in flow and
+      flow.index("GENE_CNV_RUN(") > flow.rindex("ch_gene_cnv_segments = ") and
+      flow.index("GENE_CNV_RUN(") > flow.index("GENE_CNV_JUNCTIONS("))
+check("the note of the column is a row of the rules table, a definition that names the column",
+      "note_region_segments" in table_rows and table_rows["note_region_segments"][2] == "definition" and
+      SEGMENT_COLUMN in table_rows["note_region_segments"][1])
 script = SCRIPT.read_text()
 check("no call, limit or wording of the rule is written in the script",
       not re.search(r"NEUTRAL|HOMOZYGOUS|LOSS|GAIN|0\.35|candidate artefact:", script.split('"""', 2)[2]))
