@@ -24,11 +24,18 @@ include { PGX_DEPTH     } from '../subworkflows/local/pgx_depth_facts.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_CASE   } from '../modules/local/report_case.nf'
+include { IGV_DUPLICATION_PAGES } from '../modules/local/igv_duplication_pages.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
 include { DASHBOARD            } from '../modules/local/dashboard.nf'
 include { EMBED_REPORT_ASSETS  } from '../modules/local/embed_report_assets.nf'
 include { REPORT_ZIP           } from '../modules/local/report_zip.nf'
 include { COLLECT_VERSIONS     } from '../modules/local/collect_versions.nf'
+
+// Whether a sample gets the report of a case: its panel block says
+// case_report, and the report is not switched off for the run.
+def hasCaseReport(meta) {
+    return !params.skip_case_report && params.panels[meta.panel]?.case_report
+}
 
 workflow AL_AWGS {
 
@@ -182,6 +189,11 @@ workflow AL_AWGS {
         params.skip_t2t_track ? Channel.empty() : T2T_TRACK.out.t2t_bam_bai
     )
 
+    // The asset tables of the report of a case, for the steps that read
+    // them.
+    def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts'].collect { name ->
+        file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
+
     // 4. IGV pages. Needs both alignments, and draws a page for each table
     //    that names loci, so it can only run once both tracks have produced
     //    their calls. Every one of those tables is optional.
@@ -206,7 +218,11 @@ workflow AL_AWGS {
         //   clinical table     nothing ([]); the step says it skips the
         //                      small-variant page
         //   duplication tables the placeholder, which the reshaping script
-        //                      skips by name
+        //                      skips by name. Also for a sample that gets
+        //                      the report of a case: its duplications are
+        //                      drawn by IGV_DUPLICATION_PAGES, one page per
+        //                      window, and the single page of all of them
+        //                      (the reads once per row) is not made
         // Only one input may be the placeholder: two inputs staged under one
         // file name stop the task. A sample with all three tables reaches
         // the step with the values it had before, so its task is the same.
@@ -221,7 +237,7 @@ workflow AL_AWGS {
                 tuple(meta,
                       fus  ?: [],
                       clin ?: [],
-                      dup  ?: [file("${projectDir}/assets/NO_FILE")],
+                      (dup && !hasCaseReport(meta)) ? dup : [file("${projectDir}/assets/NO_FILE")],
                       tbam, tbai, hbam, hbai)
             }
         IGV_SNAPSHOTS(
@@ -231,6 +247,37 @@ workflow AL_AWGS {
             file(params.hg38_fasta, checkIfExists: true),
             file(params.hg38_fai,   checkIfExists: true)
         )
+
+        // igv_duplication_pages_v1. The pages of the duplications of a
+        // sample that gets the report of a case: one page per window, and
+        // the index that says which page shows which row. The tables of a
+        // sample travel together, sorted by name, so that the same tables
+        // give the same task. A sample without a table still runs the
+        // step, which then writes an index without rows.
+        if (!params.skip_focal_dup && !params.skip_case_report) {
+            ch_dup_pages = T2T_TRACK.out.t2t_bam_bai
+                .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
+                .filter { row -> hasCaseReport(row[0]) }
+                .join(HG38_TRACK.out.focal_dup.groupTuple(by: 0), by: 0, remainder: true)
+                .join(T2T_TRACK.out.focal_dup.groupTuple(by: 0), by: 0, remainder: true)
+                // tables of a sample that does not get the report
+                .filter { row -> row[1] != null }
+                .map { meta, tbam, tbai, hbam, hbai, tandem, intragenic ->
+                    tuple(meta,
+                          (tandem     ?: []).sort { one -> one.name },
+                          (intragenic ?: []).sort { one -> one.name },
+                          tbam, tbai, hbam, hbai)
+                }
+            IGV_DUPLICATION_PAGES(
+                ch_dup_pages,
+                file(params.t2t_fasta,  checkIfExists: true),
+                file(params.t2t_fai,    checkIfExists: true),
+                file(params.hg38_fasta, checkIfExists: true),
+                file(params.hg38_fai,   checkIfExists: true),
+                file("${projectDir}/bin/report_builder", checkIfExists: true),
+                report_asset_tables
+            )
+        }
     }
 
     // 4b. case_report_v1. The report of a case, for a sample whose panel
@@ -252,6 +299,8 @@ workflow AL_AWGS {
             tandem_duplications     : HG38_TRACK.out.focal_dup,
             intragenic_duplications : T2T_TRACK.out.focal_dup,
             igv_junction_pages      : params.skip_igv ? Channel.empty() : IGV_SNAPSHOTS.out.junction_pages,
+            igv_duplication_pages   : (params.skip_igv || params.skip_focal_dup)
+                                          ? Channel.empty() : IGV_DUPLICATION_PAGES.out.pages,
         ]
         ch_report_files = Channel.empty()
         report_kinds.each { kind, found ->
@@ -262,7 +311,7 @@ workflow AL_AWGS {
         }
         ch_report_cases = PREPARE_INPUT.out.minknow_bams
             .map    { meta, _inp -> tuple(meta.id, meta) }
-            .filter { _id, meta -> params.panels[meta.panel]?.case_report }
+            .filter { _id, meta -> hasCaseReport(meta) }
             .join(ch_report_files.groupTuple(by: 0), by: 0, remainder: true)
             // files of a sample whose panel has no such report
             .filter { row -> row[1] instanceof Map }
@@ -274,8 +323,7 @@ workflow AL_AWGS {
         REPORT_CASE(
             ch_report_cases,
             file("${projectDir}/bin/report_builder", checkIfExists: true),
-            ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts'].collect { name ->
-                file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) },
+            report_asset_tables,
             file("${projectDir}/assets/vendor", checkIfExists: true)
         )
     }

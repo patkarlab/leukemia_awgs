@@ -54,7 +54,7 @@ import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
@@ -152,18 +152,13 @@ def link_cells(origin, index, none):
     return [index.get(where, none) for where in origin]
 
 
-def build_table(spec, cfg, inputs, case, out, viewer, words, wording):
-    """Writes one table and returns its entry of the manifest."""
-    tid = spec["id"]
-    entry = {"id": tid, "tab": spec["tab"], "title": spec["title"],
-             "about": spec["about"], "kinds": spec["kinds"]}
-    files = [(kind, path) for kind in spec["kinds"]
-             for path in inputs.get(kind, [])]
-    if not files:
-        entry.update(status="not run",
-                     reason=f"{wording['not_run']} ({', '.join(spec['kinds'])})")
-        return entry
-
+def source_table(spec, cfg, files, case):
+    """The rows of a table of the report as its source files hold them:
+    (the table, the record of each source, the source file and the number
+    of each row in it, the columns that were added). `files` is a list of
+    (kind, path) in the order of the table's kinds. The step that draws
+    the pages of a table reads its rows through this function too, so that
+    it sees the rows the report shows."""
     sources, parts, origin = [], [], []
     for kind, path in files:
         table = column_store.read_source(path)
@@ -180,6 +175,21 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording):
     else:
         table = column_store.join_sources(parts)
         added = [PART_COLUMN, LABEL_COLUMN]
+    return table, sources, origin, added
+
+
+def build_table(spec, cfg, inputs, case, out, viewer, words, wording):
+    """Writes one table and returns its entry of the manifest."""
+    tid = spec["id"]
+    entry = {"id": tid, "tab": spec["tab"], "title": spec["title"],
+             "about": spec["about"], "kinds": spec["kinds"]}
+    files = [(kind, path) for kind in spec["kinds"]
+             for path in inputs.get(kind, [])]
+    if not files:
+        entry.update(status="not run",
+                     reason=f"{wording['not_run']} ({', '.join(spec['kinds'])})")
+        return entry
+    table, sources, origin, added = source_table(spec, cfg, files, case)
 
     listed = cfg.columns[tid]
     links = {c["column"]: c["link"] for c in listed if c["link"]}

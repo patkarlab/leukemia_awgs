@@ -64,5 +64,5 @@ duplications	duplication_span_bp	14	Span (bp)	yes	yes	none	Intragenic duplicatio
 duplications	split_read_support	15	Split reads	yes	yes	none	Intragenic duplication: split reads at the two breakpoints.
 duplications	insertion_support	16	Insertion reads	yes	no	none	Intragenic duplication: reads that carry the duplicated sequence as an insertion.
 duplications	confidence	17	Confidence	yes	yes	none	The caller's own grade of the row.
-duplications	igv_page	18	IGV	yes	no	pages:igv/duplications; locus:chrom,ref_pos/acceptor_pos; text:open	The IGV page of the case's duplications; built for the rows of the default view.
+duplications	igv_page	18	IGV	yes	no	pages:igv/duplications; locus:chrom,ref_pos/acceptor_pos; text:open	The IGV page of the window the row lies in: rows that lie close together share one page. Pages are drawn for the rows of the default view first, then for the other rows in the same order, up to the limit of rows of a sample (igv_max_events); with igv_duplication_rows = view, for the rows of the default view only.
 duplications	note	19	Note	yes	no	none	The caller's note on the row.

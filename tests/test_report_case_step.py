@@ -36,9 +36,7 @@ The pipeline
                                                    checks; stub; outputs
  11. the kinds the workflow hands to the step      kinds of
                                                    assets/report_inputs.tsv
- 12. the kinds the tables of the report read       handed over (the pages of
-                                                   the duplications come with
-                                                   the step that makes them)
+ 12. the kinds the tables of the report read       handed over, every one
  13. the files are sorted before they reach the step; a sample without files
      still reaches it
  14. the key                                       one panel block; read as a
@@ -67,10 +65,9 @@ import final_report  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 
-# Kinds a table of the report reads that the workflow does not hand over yet. The pages of
-# the duplications are handed over by the step that makes them, one page per window. The
-# set may only shrink.
-NOT_YET = {"igv_duplication_pages"}
+# Kinds a table of the report reads that the workflow does not hand over yet. None: the
+# pages of the duplications came with the step that makes them. The set stays empty.
+NOT_YET = set()
 
 PASSES = 0
 FAILURES = []
@@ -317,14 +314,17 @@ def main():
           ".join(ch_report_files.groupTuple(by: 0), by: 0, remainder: true)" in block
           and "? [row[2], row[3]].transpose() : []" in block)
     check("13 only a sample whose panel block says case_report",
-          ".filter { _id, meta -> params.panels[meta.panel]?.case_report }" in block
+          ".filter { _id, meta -> hasCaseReport(meta) }" in block
+          and "def hasCaseReport(meta) {\n    return !params.skip_case_report && "
+              "params.panels[meta.panel]?.case_report\n}" in workflow
           and "if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track)"
           in block)
     check("13 the builder, the asset tables and the files of other projects are inputs",
           'file("${projectDir}/bin/report_builder", checkIfExists: true)' in block
-          and 'file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true)' in block
+          and "            report_asset_tables,\n" in block
+          and 'file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true)' in workflow
           and 'file("${projectDir}/assets/vendor", checkIfExists: true)' in block)
-    names = re.search(r"\[((?:'[a-z]+',? ?)+)\]\.collect \{ name ->", block)
+    names = re.search(r"\[((?:'[a-z]+',? ?)+)\]\.collect \{ name ->", workflow)
     listed = re.findall(r"'([a-z]+)'", names.group(1)) if names else []
     check("13 every asset table the builder reads is handed in",
           sorted(listed) == sorted(p.name[len("report_"):-len(".tsv")]
