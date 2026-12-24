@@ -606,7 +606,9 @@ def main() -> int:
     waived = "named near its gene: caller condition waived"
     too_few = "named near its gene: molecules below the default view"
 
-    r = annotate("INV", p.inside("P2RY8"), p.outside("CRLF2", 3524))
+    # The row is named in words and the dictionary gives its type for this
+    # panel: a deletion (expected_junction, laboratory, 24 Dec 2026).
+    r = annotate("DEL", p.inside("P2RY8"), p.outside("CRLF2", 3524))
     f = described(r, 9, "Severus")
     check("P2RY8 with a breakend 3,524 bp outside CRLF2: named 'PAR1 "
           "deletion', reportable, at its genes within the fallback; 9 "
@@ -618,13 +620,22 @@ def main() -> int:
                                         "window: limit 100000 bp)")
           and view(f) == ("yes", waived),
           f"{r['known_pair']} | {shown(f)}")
-    r = annotate("INV", p.inside("P2RY8"), p.outside("CRLF2", 3524),
+    r = annotate("DEL", p.inside("P2RY8"), p.outside("CRLF2", 3524),
                  fallback=3000)
     f = described(r, 9, "Severus")
     check("... with a fallback of 3,000 bp it is not at its genes, and not "
           "in the default view",
           r["named_near_gene"] == "no" and "limit 3000 bp" in r["named_near_basis"]
           and view(f) == ("no", "support below the default view"), shown(f))
+    r = annotate("INV", p.inside("P2RY8"), p.outside("CRLF2", 3524))
+    f = described(r, 9, "Severus")
+    check("... and an inversion call at the same place keeps the name and "
+          "is reviewed, because the row expects a deletion on this panel: "
+          "the caller condition is not waived for it",
+          r["known_pair"] == "PAR1 deletion" and r["tier"] == "review"
+          and r["match_quality"] == "type_mismatch"
+          and view(f)[0] == "no" and view(f)[1] != waived,
+          f"{r['known_pair']} | {r['tier']} | {shown(f)}")
 
     r = annotate("TRA", p.inside("PRDM16"), p.outside("ETV6", 643308))
     f = described(r, 2, "Sniffles,CuteSV,Severus")

@@ -327,10 +327,13 @@ def test_call_type(ann):
     check("... and the note says the type is the caller's label",
           "by the caller's label" in row["dict_notes"], row["dict_notes"])
 
-    # A name in words states no type: 'PAR1 deletion' is not compared.
+    # A name in words states no type. For 'PAR1 deletion' the dictionary
+    # gives it on this panel (a deletion, laboratory, 24 Dec 2026): an
+    # inversion call is reviewed, a deletion call is the named rearrangement.
     par = (p.inside("P2RY8"), p.outside("CRLF2", 3500, towards="P2RY8"))
-    case("an inversion call across PAR1 (the name is in words)",
-         "INV", *par, ("P2RY8", "CRLF2"), named=True)
+    case("an inversion call across PAR1 (the name is in words, the "
+         "dictionary expects a deletion on this panel)",
+         "INV", *par, ("P2RY8", "CRLF2"), named=False)
     case("a deletion call across PAR1", "DEL", *par, ("P2RY8", "CRLF2"),
          named=True)
 
@@ -345,11 +348,15 @@ def test_call_type(ann):
 
     case("BCR with ABL1, a junction between two chromosomes", "TRA",
          p.inside("BCR"), p.inside("ABL1"), ("BCR", "ABL1"), named=True)
-    # 'episomal amplification' states no type: any call keeps the name.
-    case("NUP214 with ABL1 as a duplication (name states no type)", "DUP",
+    # 'episomal amplification' states no type; the dictionary gives it in
+    # expected_junction (a duplication, laboratory, 24 Dec 2026). A
+    # duplication call is the named rearrangement, a deletion call is not.
+    case("NUP214 with ABL1 as a duplication (the name states no type, the "
+         "dictionary gives it)", "DUP",
          p.inside("NUP214"), p.inside("ABL1"), ("NUP214", "ABL1"), named=True)
-    case("NUP214 with ABL1 as a deletion (name states no type)", "DEL",
-         p.inside("NUP214"), p.inside("ABL1"), ("NUP214", "ABL1"), named=True)
+    case("NUP214 with ABL1 as a deletion (the dictionary expects a "
+         "duplication)", "DEL",
+         p.inside("NUP214"), p.inside("ABL1"), ("NUP214", "ABL1"), named=False)
     # A breakend pair within one chromosome does not say which type it is.
     case("PAX5 with ZCCHC7 as a breakend pair (type not stated by the call)",
          "BND", pax5, zcc, ("PAX5", "ZCCHC7"), named=True)
