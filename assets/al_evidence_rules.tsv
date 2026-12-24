@@ -56,6 +56,9 @@
 #     partial_band). The gene side is measured as above.
 # A partner matched at the chromosome arm only is a lead, not a name to
 # measure: such a junction enters the default view by its support.
+# A junction whose call type contradicts the type its name states
+# (match_quality type_mismatch) may not be the named rearrangement: nothing
+# is waived for it, and default_view_reason says so.
 #
 # Every value was set by the laboratory from the three December aWGS_AL_v2
 # samples and six stored patients; none has been validated against

@@ -28,7 +28,11 @@ those pages):
                 is in the default view at min_molecules molecules or more,
                 whatever its caller count (named_near_v2, laboratory,
                 24 Dec 2026: the ruling of 21 Dec 2026 stands, a window
-                does not exempt a junction). Otherwise "no". Both values
+                does not exempt a junction). Nothing is waived for a
+                junction whose call type contradicts the type its name
+                states (the annotator's match_quality is type_mismatch):
+                it may not be the named rearrangement. Otherwise "no".
+                Both values
                 are those of assets/al_evidence_rules.tsv and are the
                 default view of the dashboard, nothing more: a reader can
                 set any value, including all.
@@ -37,8 +41,11 @@ those pages):
                 why the row is in the default view: "support", "support;
                 named near its gene", or "named near its gene: caller
                 condition waived". Or why it is not: "support below the
-                default view", or, for a named junction at its genes,
-                "named near its gene: molecules below the default view".
+                default view"; for a named junction at its genes,
+                "named near its gene: molecules below the default view";
+                for one whose call type contradicts its name, "named near
+                its gene, call type differs from the name: caller condition
+                not waived".
 
 Without alignments (--reads-as-molecules)
 -----------------------------------------
@@ -65,7 +72,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 # What default_view_reason says, and the annotator's column it reads.
 NAMED_COLUMN = "named_near_gene"
@@ -74,6 +81,12 @@ BY_NAME = "named near its gene"
 WAIVED = "named near its gene: caller condition waived"
 BELOW = "support below the default view"
 NAMED_BELOW = "named near its gene: molecules below the default view"
+NOT_WAIVED = ("named near its gene, call type differs from the name: "
+              "caller condition not waived")
+# The annotator's column and value for a call whose type contradicts the
+# type its name states.
+QUALITY_COLUMN = "match_quality"
+TYPE_MISMATCH = "type_mismatch"
 NOT_APPLICABLE = "not applicable"
 
 
@@ -118,7 +131,8 @@ def decide_with_reason(row, rules, reads_as_molecules=False):
     """(evidence, default_view, default_view_reason) for one counted row.
     For a row the annotator found named and at its genes the caller
     condition is waived, and the molecule condition is not; a table
-    without that column is described by support alone."""
+    without that column is described by support alone. Nothing is waived
+    for a row whose call type contradicts its name."""
     if row.get("reportable") != "yes":
         return "", "", NOT_APPLICABLE
     seen = [c.strip() for c in (row.get("junction_callers") or "").split(",")
@@ -147,15 +161,19 @@ def decide_with_reason(row, rules, reads_as_molecules=False):
     enough = n >= rules["min_molecules"]
     called = len(counted_callers) >= rules["min_callers"]
     named = (row.get(NAMED_COLUMN) or "").strip() == "yes"
+    contradicted = (row.get(QUALITY_COLUMN) or "").strip() == TYPE_MISMATCH
+    waived = enough and named and not called and not contradicted
     if enough and called:
         reason = f"{BY_SUPPORT}; {BY_NAME}" if named else BY_SUPPORT
-    elif enough and named:
+    elif waived:
         reason = WAIVED
+    elif enough and named:
+        reason = NOT_WAIVED
     elif named:
         reason = NAMED_BELOW
     else:
         reason = BELOW
-    return evidence, "yes" if enough and (called or named) else "no", reason
+    return evidence, "yes" if enough and (called or waived) else "no", reason
 
 
 def junction_reads(rows, tolerance):

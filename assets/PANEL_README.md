@@ -140,7 +140,9 @@ each breakend at what the name rests on (its gene's window in the anchor
 windows table, else within `named_gene_fallback_bp` of the gene; for a
 partner given as a band, in that band), is shown at 3 molecules whatever its
 caller count. A named junction below 3 molecules is not shown, inside a
-window or outside it. The column `default_view` says which rows are shown
+window or outside it, and nothing is waived for a junction whose call type
+contradicts its name (`match_quality` type_mismatch). The column
+`default_view` says which rows are shown
 and `default_view_reason` why, with "caller condition waived" where the
 name let a row in. The reader's caller
 filter counts all four callers, SAVANA included. IGV pages are made for

@@ -47,6 +47,8 @@ The default view (describe_junction_evidence)
                                                         callers; the reason
                                                         says molecules
  12c. the two values                                    read from the rules
+ 12d. a call whose type contradicts its name            nothing waived; by
+                                                        support as any row
  13. support and name                                   yes, both reasons
  14. named, not at its genes, or not assessed           by support only
  15. a row that is not reportable                       "", "", not applicable
@@ -357,6 +359,27 @@ def main() -> int:
           == ("yes", "support; named near its gene")
           and described(3, "Severus", one, named_near_gene="no")[1:]
           == ("yes", "support"))
+    not_waived = ("named near its gene, call type differs from the name: "
+                  "caller condition not waived")
+    got = described(26, "Severus", named_near_gene="yes",
+                    match_quality="type_mismatch")
+    check("named and at its genes, the call type contradicts the name, 26 "
+          "molecules from one counted caller: not in the default view, "
+          "and the reason says the caller condition was not waived",
+          got[1:] == ("no", not_waived), str(got))
+    got = [described(26, "Severus", named_near_gene="yes", match_quality=q)[1:]
+           for q in ("full", "partial_band", "")]
+    check("... any other match quality: waived",
+          all(g == ("yes", waived) for g in got), str(got))
+    got = described(9, "Sniffles,Severus", named_near_gene="yes",
+                    match_quality="type_mismatch")
+    check("... with 2 counted callers it is in the default view by its "
+          "support, as any row",
+          got[1:] == ("yes", "support; named near its gene"), str(got))
+    got = described(2, "Severus", named_near_gene="yes",
+                    match_quality="type_mismatch")
+    check("... and below the molecules the reason says molecules",
+          got[1:] == ("no", too_few), str(got))
     got = described(9, "Sniffles,Severus", named_near_gene="yes")
     check("9 molecules from 2 counted callers, named and at its genes: "
           "both reasons",

@@ -87,6 +87,11 @@ the molecules of the default view and not its callers)
                                                        default view at 26
                                                        molecules from 1
                                                        caller, not at 2
+ 32b. a deletion between two genes whose name is an   named, at its genes,
+     inversion                                         type mismatch: 9
+                                                       molecules from 1
+                                                       caller are not in the
+                                                       default view
  33. a lesion-table deletion                           reportable, no name
                                                        to measure
  34. no row of the annotator carries "floor"           on any panel; without
@@ -748,6 +753,31 @@ def main() -> int:
           and view(f2) == ("yes", "support; named near its gene")
           and view(f3) == ("yes", waived),
           f"{shown(f)} || {shown(f2)} || {shown(f3)}")
+
+    inv_row = next((e.row for e in p.dic
+                    if e.row["name"].startswith("inv(") and "/" not in e.row["name"]
+                    and e.row["partner_a"] in p.genes
+                    and e.row["partner_b"] in p.genes
+                    and not (e.row.get("min_span_bp") or "").strip()), None)
+    if inv_row is None:
+        raise SystemExit("test setup: no dictionary row named as an "
+                         "inversion with both genes in the model")
+    lo, hi = sorted((p.inside(inv_row["partner_a"]),
+                     p.inside(inv_row["partner_b"])))
+    r = annotate("DEL", lo, hi, strands="+-")
+    f = described(r, 9, "Severus")
+    f2 = described(r, 9, "Sniffles,Severus")
+    check("a deletion between two genes whose name is an inversion: named, "
+          "at its genes, type mismatch; 9 molecules from 1 caller are not "
+          "in the default view and the reason says nothing was waived; "
+          "from 2 callers it is in by support",
+          r["known_pair"] == inv_row["name"]
+          and r["match_quality"] == "type_mismatch"
+          and r["named_near_gene"] == "yes"
+          and view(f) == ("no", "named near its gene, call type differs "
+                                "from the name: caller condition not waived")
+          and view(f2) == ("yes", "support; named near its gene"),
+          f"{r['known_pair']} | {r['match_quality']} | {shown(f)} || {shown(f2)}")
 
     g = p.genes["CDKN2A"]
     r = annotate("DEL", (g.chrom, g.start - 5000), (g.chrom, g.end + 5000),
