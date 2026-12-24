@@ -19,6 +19,7 @@ include { SAVANA               } from '../../modules/local/savana.nf'
 include { ANNOTATE_AL_FUSIONS  } from '../../modules/local/annotate_al_fusions.nf'
 include { AUGMENT_SV_SUPPORT   } from '../../modules/local/augment_sv_support.nf'
 include { JUNCTION_EVIDENCE    } from '../../modules/local/junction_evidence.nf'
+include { JUNCTION_CARRIERS    } from '../../modules/local/junction_carriers.nf'
 include { MERGE_TRANSLOCATIONS } from '../../modules/local/merge_translocations.nf'
 include { GERMLINE_GENE_SV     } from '../../modules/local/germline_gene_sv.nf'
 include { QC_ONTARGET          } from '../../modules/local/qc_ontarget.nf'
@@ -318,6 +319,36 @@ workflow T2T_TRACK {
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                 },
                 file(params.al_fusion_anchors, checkIfExists: true))
+
+            // Run-mates and the stored set (junction_carriers_v1). For a
+            // panel with evidence rules the table of each sample gains how
+            // many other samples of the run on the same panel, and how
+            // many patients of the stored set, carry each junction. Facts
+            // only: every step below reads the table of JUNCTION_EVIDENCE,
+            // and this step publishes the table (conf/modules.config).
+            // The run-mates are handed in sorted by sample, so that the
+            // same run gives the same input whatever order the tables
+            // arrived in.
+            ch_ruled_junctions = JUNCTION_EVIDENCE.out.annotated
+                .filter { meta, _table -> params.panels[meta.panel]?.evidence_rules }
+            ch_panel_junctions = ch_ruled_junctions
+                .map { meta, table -> tuple(meta.panel, meta.id, table) }
+                .groupTuple(by: 0)
+            JUNCTION_CARRIERS(
+                ch_ruled_junctions
+                    .map { meta, table -> tuple(meta.panel, meta, table) }
+                    .combine(ch_panel_junctions, by: 0)
+                    .map { _panel, meta, table, ids, tables ->
+                        def mates = [ids, tables].transpose()
+                            .findAll { pair -> pair[0] != meta.id }
+                            .sort    { pair -> pair[0] }
+                            .collect { pair -> pair[1] }
+                        tuple(meta, table,
+                              mates ?: [file("${projectDir}/assets/NO_FILE", checkIfExists: true)],
+                              file(params.panels[meta.panel].evidence_rules, checkIfExists: true))
+                    },
+                file(params.stored_junctions ?: "${projectDir}/assets/NO_FILE", checkIfExists: true)
+            )
 
             // Junction beside depth, for a panel whose block names a rules
             // table for the gene-level step: every segment gains the

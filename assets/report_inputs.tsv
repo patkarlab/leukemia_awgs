@@ -53,7 +53,7 @@ enrichment_status	sample	t2t/qc/{id}/{id}.enrichment_status.tsv	ENRICHMENT_STATU
 not_assessed	sample	t2t/qc/{id}/{id}.not_assessed.tsv	ENRICHMENT_STATUS	always	yes	table	quality_control	what could not be assessed for the sample, with the reason
 #
 # Rearrangements
-junctions	sample	t2t/fusions/{id}.leukemia_annotated.tsv	JUNCTION_EVIDENCE	not skip_sv_calling and not skip_fusion_annotation	yes	table	overview,rearrangements	every junction record with its name, callers, reads, molecules and ids
+junctions	sample	t2t/fusions/{id}.leukemia_annotated.tsv	JUNCTION_EVIDENCE|JUNCTION_CARRIERS	not skip_sv_calling and not skip_fusion_annotation	yes	table	overview,rearrangements	every junction record with its name, callers, reads, molecules and ids, and how many run-mates and stored patients carry the junction
 translocations	sample	t2t/fusions/{id}.translocations.tsv	MERGE_TRANSLOCATIONS	not skip_sv_calling and not skip_fusion_annotation	yes	table	rearrangements	the junctions between two chromosomes, paired into exchanges
 junctions_excluded	sample	t2t/fusions/{id}.excluded_junctions.tsv	ANNOTATE_AL_FUSIONS	not skip_sv_calling and not skip_fusion_annotation	no	table	rearrangements	the junctions that the exclusion list of the panel takes out
 evidence_rules	sample	t2t/fusions/{id}.evidence_rules.tsv	JUNCTION_EVIDENCE	not skip_sv_calling and not skip_fusion_annotation and panel evidence_rules	yes	facts	rearrangements	the rules the evidence of the junctions was described by
