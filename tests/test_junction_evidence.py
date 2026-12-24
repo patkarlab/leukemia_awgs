@@ -115,7 +115,8 @@ RULES_HEADER = "rule\tvalue\tunit\tmeaning\n"
 RULES = {"min_molecules": 3, "min_callers": 2,
          "callers_counted": ("sniffles", "cutesv", "severus"),
          "molecule_window_bp": 500,
-         "molecule_min_mapq": 1, "junction_tolerance_bp": 200}
+         "molecule_min_mapq": 1, "junction_tolerance_bp": 200,
+         "exchange_pairing_bp": 5000}
 
 
 def check(name, ok, detail=""):

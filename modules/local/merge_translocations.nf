@@ -13,7 +13,11 @@ process MERGE_TRANSLOCATIONS {
     // The last file: the table of the columns for each caller's own
     // orientation, whose cells are turned with a row (the placeholder for
     // a panel that names none).
-    tuple val(meta), path(annotated), val(complete_rows), path(orientation_columns, stageAs: 'orientation_columns/*')
+    // After it: the evidence rules of the panel, whose row
+    // exchange_pairing_bp is the distance within which two junctions are
+    // paired (the placeholder for a panel without rules, which keeps the
+    // parameter tra_max_dist).
+    tuple val(meta), path(annotated), val(complete_rows), path(orientation_columns, stageAs: 'orientation_columns/*'), path(rules, stageAs: 'evidence_rules/*')
     // The anchor table: its column dispersed_breakpoints says which anchors
     // are collapsed on the partner side.
     path anchors
@@ -34,15 +38,19 @@ process MERGE_TRANSLOCATIONS {
     // table.
     def orientation_arg = orientation_columns.toString().tokenize('/').last() != 'NO_FILE' ?
         "--orientation-columns ${orientation_columns}" : ''
+    // exchange_pairing_v1: a panel with evidence rules takes the pairing
+    // distance from them; every other panel keeps the parameter.
+    def pairing_arg = rules.toString().tokenize('/').last() != 'NO_FILE' ?
+        "--rules ${rules}" : "--max-dist ${params.tra_max_dist}"
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   annotate_al_fusions.py panel_labels.py
+    #   annotate_al_fusions.py panel_labels.py evidence_rules.py
     merge_translocations.py \\
         --input    ${annotated} \\
         --outdir   . \\
-        --max-dist ${params.tra_max_dist} \\
+        ${pairing_arg} \\
         --event-max-spread ${params.tra_event_max_spread} \\
         --anchors ${anchors} ${complete} ${orientation_arg}
 

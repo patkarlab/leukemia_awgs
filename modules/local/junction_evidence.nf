@@ -24,6 +24,13 @@
  * The distance is junction_tolerance_bp of the same rules, the row the
  * molecules and the callers of a junction are read with. The report
  * reads the columns and groups nothing itself.
+ *
+ * exchange_pairing_v1: and which junctions between two chromosomes are
+ * one exchange (exchange_id), the rows MERGE_TRANSLOCATIONS writes as one.
+ * The pairing distance is exchange_pairing_bp of the same rules; the
+ * clusters are made by the functions of merge_translocations.py with the
+ * anchor table and the spread that step is given, and that step checks
+ * that its rows are these ids.
  */
 process JUNCTION_EVIDENCE {
     tag   "${meta.id} [${meta.panel}]"
@@ -35,6 +42,9 @@ process JUNCTION_EVIDENCE {
     // The last value: whether a junction is counted for the row's own
     // type; handed in by the workflow from the panel block, as the merge is.
     tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(rules, stageAs: 'evidence_rules/*'), val(by_orientation)
+    // The anchor table: its column dispersed_breakpoints, for the exchange
+    // ids, as MERGE_TRANSLOCATIONS reads it.
+    path anchors
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
@@ -75,10 +85,14 @@ process JUNCTION_EVIDENCE {
             --rules  ${rules} \\
             --output described.tsv
 
-        # which rows are one junction, and the nearest other junction
+        # which rows are one junction, the nearest other junction, and which
+        # junctions are one exchange; imports merge_translocations.py
+        # annotate_al_fusions.py panel_labels.py
         junction_ids.py \\
             --table  described.tsv \\
             --rules  ${rules} \\
+            --anchors ${anchors} \\
+            --event-max-spread ${params.tra_event_max_spread} \\
             --output ${meta.id}.leukemia_annotated.tsv ${type_arg}
 
         cp ${rules} ${meta.id}.evidence_rules.tsv

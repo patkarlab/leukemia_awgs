@@ -90,12 +90,24 @@ Every other cell is the representative's own and describes that one junction
 The representative is the best member: named ends first, then a name of the
 dictionary, then callers, then reads.
 
+The pairing distance (--rules)
+------------------------------
+With --rules the distance within which two junctions are paired is the row
+exchange_pairing_bp of the evidence rules (assets/al_evidence_rules.tsv),
+and --max-dist is not given. bin/junction_ids.py writes the column
+exchange_id from the same row with the functions of this script. Where the
+input table has that column, the clusters of this step must be the ids of
+the column, and the step stops if they are not. In a complete row
+exchange_id is the cluster's, and junction_id lists the junctions of all
+its members; junction_rows and the nearest junction are the
+representative's.
+
 Single-linkage clustering (transitive) is used; clusters stay small so chaining
 is not a concern.
 
 Usage:
   python3 merge_translocations.py --input <sample>.leukemia_annotated.tsv [...] \
-      [--outdir DIR] [--max-dist 100] [--event-max-spread 100000] \
+      [--outdir DIR] [--max-dist 100 | --rules TABLE] [--event-max-spread 100000] \
       [--ig-partner-tol 2000] [--anchors TABLE] [--complete-rows] \
       [--keep-all-sv]
 """
@@ -107,6 +119,7 @@ import os
 import re
 import sys
 
+import evidence_rules
 import panel_labels
 
 CALLER_ORDER = {"Sniffles": 0, "CuteSV": 1, "Severus": 2, "SAVANA": 3,
@@ -685,6 +698,44 @@ def ig_aware_union(clusters, ig_partner_tol, dispersed):
     return merged
 
 
+def exchange_clusters(tra_rows, max_dist, ig_partner_tol, event_max_spread,
+                      dispersed):
+    """The clusters of translocation rows that are one exchange: junctions
+    paired by position, then the two other rules of the merge (an anchor
+    with dispersed breakpoints collapsed on the partner side; the same two
+    chromosome arms within the spread). Every row carries _ends
+    (canonical_ends). This script writes its merged rows from these
+    clusters and bin/junction_ids.py the column exchange_id, so the two
+    cannot differ."""
+    clusters = cluster_tra(tra_rows, max_dist)
+    clusters = ig_aware_union(clusters, ig_partner_tol, dispersed)
+    return arm_pair_union(clusters, event_max_spread)
+
+
+def check_exchange_ids(clusters, columns, stem):
+    """Where the table says which rows are one exchange, the clusters must
+    be those: one id per cluster, no id in two clusters. Stops the step
+    otherwise: the table and the merged rows would describe two
+    groupings."""
+    if "exchange_id" not in columns:
+        return
+    seen = set()
+    for members in clusters.values():
+        ids = {(m.get("exchange_id") or "").strip() for m in members}
+        one = next(iter(ids)) if len(ids) == 1 else ""
+        if not one or one in seen:
+            sys.stderr.write(
+                f"ERROR: [{stem}] the column exchange_id does not agree with "
+                f"the clusters of this step: rows "
+                f"{', '.join(m.get('sv_id', '?') for m in members)} carry "
+                f"{', '.join(sorted(ids)) or 'no id'}"
+                f"{' (an id of another cluster)' if one in seen else ''}. The "
+                f"table and this step must be run with the same rules, "
+                f"anchors and spread.\n")
+            sys.exit(1)
+        seen.add(one)
+
+
 def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
                  event_max_spread=100000, dispersed=frozenset(),
                  complete=False):
@@ -728,9 +779,9 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
             tra_idx.append(i)
 
     tra_rows = [rows[i] for i in tra_idx]
-    clusters = cluster_tra(tra_rows, max_dist)
-    clusters = ig_aware_union(clusters, ig_partner_tol, dispersed)
-    clusters = arm_pair_union(clusters, event_max_spread)
+    clusters = exchange_clusters(tra_rows, max_dist, ig_partner_tol,
+                                 event_max_spread, dispersed)
+    check_exchange_ids(clusters, in_cols, stem)
 
     # Map each TRA row's original position -> its cluster's representative output,
     # emitted once at the earliest member position.
@@ -739,8 +790,12 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
     member_first = {}
     for members in clusters.values():
         first_pos = min(pos_of[id(m)] for m in members)
-        merged_by_first[first_pos] = (complete_row(members, in_cols) if complete
-                                      else merge_cluster(members))
+        merged = (complete_row(members, in_cols) if complete
+                  else merge_cluster(members))
+        if complete and "junction_id" in in_cols:
+            merged["junction_id"] = ",".join(sorted(
+                {(m.get("junction_id") or "").strip() for m in members} - {""}))
+        merged_by_first[first_pos] = merged
         for m in members:
             member_first[pos_of[id(m)]] = first_pos
 
@@ -777,11 +832,18 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
     return out_path
 
 
-def main():
+def build_parser():
+    """The options. bin/junction_ids.py reads the defaults of the spread
+    and of the partner tolerance from here, so that it runs with the values
+    this script runs with."""
     ap = argparse.ArgumentParser(description="Unite near-identical translocation calls in leukemia_annotated.tsv.")
     ap.add_argument("-i", "--input", required=True, nargs="+", help="One or more *.leukemia_annotated.tsv files.")
     ap.add_argument("-o", "--outdir", default=None, help="Output dir (default: alongside each input).")
-    ap.add_argument("--max-dist", type=int, default=100, help="Max bp between breakpoints to unite non-Ig pairs (default 100).")
+    ap.add_argument("--max-dist", type=int, default=None, help="Max bp between breakpoints to unite non-Ig pairs (default 100). Not given with --rules.")
+    ap.add_argument("--rules", default=None,
+                    help="The evidence rules (assets/al_evidence_rules.tsv). "
+                         "With it the distance within which two junctions are "
+                         "paired is the row exchange_pairing_bp of the table.")
     ap.add_argument("--event-max-spread", type=int, default=100000,
                     help="Collapse junctions joining the same two chromosome "
                          "arms into one event when their breakpoints span no "
@@ -807,14 +869,30 @@ def main():
                          "With --complete-rows the cells of those columns are "
                          "turned with a row that is turned. Without it no "
                          "such column is known.")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
+    if args.rules:
+        if args.max_dist is not None:
+            ap.error("--max-dist is not given with --rules: the distance is "
+                     "the row exchange_pairing_bp of the rules")
+        try:
+            max_dist = evidence_rules.load(args.rules)["exchange_pairing_bp"]
+        except evidence_rules.RulesError as exc:
+            sys.stderr.write(f"ERROR: {exc}\n")
+            sys.exit(1)
+    else:
+        max_dist = 100 if args.max_dist is None else args.max_dist
     dispersed = load_dispersed_anchors(args.anchors)
     SIGN_COLUMNS[:] = load_sign_columns(args.orientation_columns)
     for path in args.input:
         if not os.path.isfile(path):
             sys.stderr.write(f"ERROR: not found: {path}\n"); sys.exit(1)
         outdir = args.outdir or os.path.dirname(os.path.abspath(path))
-        process_file(path, outdir, args.max_dist, args.keep_all_sv, args.ig_partner_tol,
+        process_file(path, outdir, max_dist, args.keep_all_sv, args.ig_partner_tol,
                      event_max_spread=args.event_max_spread, dispersed=dispersed,
                      complete=args.complete_rows)
 

@@ -23,6 +23,20 @@
 # or more at the first breakend. The callers of a junction are those of all
 # rows of the sample within junction_tolerance_bp on both breakends.
 #
+# Two distances group rows, and each is one row of this table. No script
+# holds a value of its own for either (laboratory, 24 Dec 2026).
+#   junction_tolerance_bp  rows this close on both breakends are one
+#       junction: the column junction_id (bin/junction_ids.py), the callers
+#       and the molecules of a junction, and the derivation of the exclusion
+#       list (bin/derive_excluded_junctions.py).
+#   exchange_pairing_bp    junctions between two chromosomes this close on
+#       both breakends are paired into one exchange: the column exchange_id
+#       and the rows of the merged translocation table
+#       (bin/merge_translocations.py). The merge adds its two other rules to
+#       the pairing, unchanged: an anchor with dispersed breakpoints is
+#       collapsed on the partner side, and junctions joining the same two
+#       chromosome arms within the spread cap are one exchange.
+#
 # Every value was set by the laboratory from the three December aWGS_AL_v2
 # samples and six stored patients; none has been validated against
 # orthogonal results.
@@ -34,3 +48,4 @@ callers_counted	Sniffles,CuteSV,Severus	names	the callers the default view count
 molecule_window_bp	500	bp	an alignment end this close to a breakend supports it
 molecule_min_mapq	1	MAPQ	alignments below this are not counted
 junction_tolerance_bp	200	bp	rows this close on both breakends are one junction
+exchange_pairing_bp	5000	bp	junctions between two chromosomes this close on both breakends are paired into one exchange (the merged translocation table)

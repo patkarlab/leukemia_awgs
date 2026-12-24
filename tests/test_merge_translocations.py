@@ -20,6 +20,10 @@ bin/merge_translocations.py on constructed rows.
      complete rows only where the panel block says so.
   7. Which anchors have dispersed breakpoints is a column of the anchor
      table; an end is on such an anchor by the gene token of its label.
+ 11. With --rules the pairing distance is the row exchange_pairing_bp of
+     the evidence rules; the module gives it for a panel with rules and the
+     parameter otherwise. Where the table carries exchange_id the clusters
+     must be its ids.
 
 No patient data: every gene, coordinate and count is made up.
 """
@@ -375,6 +379,97 @@ check("the module is handed the table with the row, staged in a folder of its ow
       and "orientation_columns.toString().tokenize('/').last() != 'NO_FILE'" in module
       and "${complete} ${orientation_arg}" in module
       and workflow.count("file(params.panels[meta.panel]?.caller_orientation_columns") == 2)
+
+print("11. the pairing distance from the evidence rules")
+
+
+def run_rules(rows, value, *options, columns=COLUMNS, extra=()):
+    """The script with --rules: a made-up rules table whose pairing row
+    holds `value` (None: no such row). Returns (returncode, stderr, rows)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "S1.leukemia_annotated.tsv"
+        with open(src, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=columns, delimiter="\t",
+                               extrasaction="ignore", lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+        (Path(tmp) / "anchors.tsv").write_text(ANCHORS)
+        lines = ["rule\tvalue\tunit\tmeaning"]
+        for line in (REPO / "assets" / "al_evidence_rules.tsv").read_text().splitlines():
+            f = line.split("\t")
+            if line.startswith("#") or f[0] == "rule":
+                continue
+            if f[0] == "exchange_pairing_bp":
+                if value is None:
+                    continue
+                f[1] = str(value)
+            lines.append("\t".join(f))
+        (Path(tmp) / "rules.tsv").write_text("\n".join(lines) + "\n")
+        res = subprocess.run([sys.executable, str(SCRIPT), "--input", str(src),
+                              "--outdir", tmp, "--rules", str(Path(tmp) / "rules.tsv"),
+                              "--anchors", str(Path(tmp) / "anchors.tsv"),
+                              *extra, *options], capture_output=True, text=True)
+        out = Path(tmp) / "S1.translocations.tsv"
+        got = []
+        if res.returncode == 0 and out.exists():
+            with open(out, newline="") as fh:
+                got = list(csv.DictReader(fh, delimiter="\t"))
+        return res.returncode, res.stderr, got
+
+
+by_param, _ = run(rows, "--complete-rows")
+code, err, by_rules = run_rules(rows, 5000, "--complete-rows")
+check("the rules table with 5000 gives the rows that --max-dist 5000 gives",
+      code == 0 and by_rules == by_param, err[-200:])
+k1 = row("k1", ("chr3", 10_000_000, "GENEF", "panel", "0", "3q26.2"),
+         ("chr8", 20_000_000, "GENEG", "panel", "0", "8q24.21"))
+k2 = row("k2", ("chr3", 10_003_000, "GENEF", "panel", "0", "3q26.2"),
+         ("chr8", 20_003_000, "GENEG", "panel", "0", "8q24.21"))
+code, err, wide = run_rules([k1, k2], 5000, "--event-max-spread", "0")
+code2, err2, tight = run_rules([k1, k2], 1000, "--event-max-spread", "0")
+check("two junctions 3 kb apart: one row with 5000 in the rules, two with 1000",
+      code == 0 and code2 == 0 and len(wide) == 1 and len(tight) == 2,
+      f"{len(wide)} {len(tight)} {err[-100:]}")
+code, err, _ = run_rules(rows, 5000, extra=("--max-dist", "5000"))
+check("--rules and --max-dist together: refused",
+      code != 0 and "--max-dist is not given with --rules" in err, err[-200:])
+code, err, _ = run_rules(rows, None)
+check("a rules table without the row: the step stops and names the rule",
+      code != 0 and "exchange_pairing_bp" in err, err[-200:])
+check("the script holds the pairing distance of the pipeline nowhere",
+      "5000" not in text.split('\"\"\"', 2)[2])
+ID_COLS = COLUMNS + ["junction_id", "exchange_id"]
+with_ids = [dict(j1, junction_id="J0001", exchange_id="E0001"),
+            dict(j2, junction_id="J0002", exchange_id="E0001"),
+            dict(j3, junction_id="J0001", exchange_id="E0001"),
+            dict(k1, junction_id="J0003", exchange_id="E0002")]
+code, err, got = run_rules(with_ids, 5000, "--complete-rows", columns=ID_COLS)
+check("a table with the ids: the merged rows carry the id of their exchange "
+      "and list the junctions of their members",
+      code == 0 and [(g["exchange_id"], g["junction_id"]) for g in got]
+      == [("E0001", "J0001,J0002"), ("E0002", "J0003")],
+      f"{code} {[(g.get('exchange_id'), g.get('junction_id')) for g in got]} {err[-200:]}")
+wrong = [dict(r) for r in with_ids]
+wrong[1]["exchange_id"] = "E0007"
+code, err, _ = run_rules(wrong, 5000, "--complete-rows", columns=ID_COLS)
+check("a member with another id than its cluster: the step stops",
+      code != 0 and "exchange_id does not agree" in err and "j2" in err, err[-300:])
+wrong = [dict(r) for r in with_ids]
+wrong[3]["exchange_id"] = "E0001"
+code, err, _ = run_rules(wrong, 5000, "--complete-rows", columns=ID_COLS)
+check("one id on two clusters: the step stops",
+      code != 0 and "an id of another cluster" in err, err[-300:])
+module = (REPO / "modules" / "local" / "merge_translocations.nf").read_text()
+workflow = (REPO / "subworkflows" / "local" / "t2t_track.nf").read_text()
+check("the module gives the rules to a panel that has them and the parameter "
+      "to every other panel, never both",
+      "path(rules, stageAs: 'evidence_rules/*')" in module
+      and '"--rules ${rules}" : "--max-dist ${params.tra_max_dist}"' in module
+      and "${pairing_arg}" in module
+      and module.count("${params.tra_max_dist}") == 1)
+check("the workflow hands the panel's evidence rules to the merge",
+      re.search(r"MERGE_TRANSLOCATIONS\((?:.|\n){0,700}?"
+                r"file\(params\.panels\[meta\.panel\]\?\.evidence_rules", workflow) is not None)
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

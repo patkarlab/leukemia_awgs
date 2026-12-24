@@ -300,13 +300,17 @@ workflow T2T_TRACK {
                               file(params.panels[meta.panel].evidence_rules
                                        ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                               params.panels[meta.panel]?.junctions_by_orientation ? true : false)
-                    }
+                    },
+                // the anchor table, for the exchange ids, as the merge reads it
+                file(params.al_fusion_anchors, checkIfExists: true)
             )
             MERGE_TRANSLOCATIONS(
                 JUNCTION_EVIDENCE.out.annotated.map { meta, annotated ->
                     tuple(meta, annotated,
                           (params.panels[meta.panel]?.event_merge_complete_rows ?: false) as boolean,
                           file(params.panels[meta.panel]?.caller_orientation_columns
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                          file(params.panels[meta.panel]?.evidence_rules
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                 },
                 file(params.al_fusion_anchors, checkIfExists: true))
