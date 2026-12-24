@@ -1,12 +1,13 @@
 # Testing the case report
 
 The report of a case is a page with tables a reader sorts, filters and ticks.
-Three kinds of test cover it. None of them is part of a pipeline run.
+Four kinds of test cover it. None of them is part of a pipeline run.
 
 | what | how | needs |
 |---|---|---|
 | the logic of the tables (sort, filter, row keys, the selection, the final report) | `tests/test_report_engine.py` runs `report_engine.js` under node and the same rules in Python, on constructed tables | node |
-| the builder (rows equal the source, every column reachable, starting view as the asset tables say, pages that open without a network) | `tests/test_report_builder.py` builds a constructed case | Python only |
+| the builder (rows equal the source, every column reachable, starting view as the asset tables say, pages that open without a network) | `tests/test_report_builder.py` builds a constructed case, and holds the final report of the command line to the engine's | Python, node |
+| the step of the pipeline (it builds, moves the folder, then checks it; a report that fails the check fails the step) | `tests/test_report_case_step.py` runs the script of the module outside Nextflow on a constructed case | Python only |
 | the page itself (a click sorts, a tick includes, a saved selection loads, no page contacts a host) | `tests/test_report_browser.py` opens a constructed case in a browser without a screen | the test environment |
 
 A test that cannot find what it needs **fails and says what is missing**. It

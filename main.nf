@@ -69,7 +69,7 @@ def printHelp() {
         --skip_focal_dup --skip_gene_cnv
         --skip_clairs_to --skip_ichorcna --skip_clair3_phased
         --skip_vep_annotate --skip_al_filter
-        --skip_report --skip_igv
+        --skip_report --skip_igv --skip_case_report
 
     OPTIONAL TABLES AND ADD-ONS
         --pharmacogenomics false  No pharmacogenomics table (on by default

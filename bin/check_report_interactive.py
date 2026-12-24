@@ -66,6 +66,20 @@ Accepts a build directory, a distributed .zip bundle, or a single report
 file, so the artefact that actually reaches a reader can be validated without
 being unpacked first.
 
+The report of a case
+--------------------
+  check_report_interactive.py --case-report DIR --inputs inputs.tsv \\
+      --assets DIR --vendor DIR [--case ID] [--builder DIR]
+
+checks the folder of a case report (bin/report_builder/) and nothing else:
+the rows of every table equal their sources, every column can be reached,
+the starting views are the asset tables', every IGV page loads the report's
+own copy of the viewer, and no file the builder wrote holds an internet
+address. The checks are bin/report_builder/check_report.py, taken from
+--builder where it is given and from beside this script otherwise. Run on
+the folder after it was moved, this is the gate of the step that builds
+the report. Its exit status is that of check_report.py: 0 passed, 1 not.
+
 Exit status
 -----------
   0  every report checked passed, or none contained a translocation table
@@ -551,7 +565,28 @@ def iter_reports(root):
         "expected a bundle directory, a .zip bundle, or a report .html file")
 
 
+def case_report(argv):
+    """The check of the report of a case: check_report.py of the builder's
+    folder, with the arguments as they were given."""
+    # No short forms: --case is an argument of the check, not a short
+    # form of --case-report.
+    ap = argparse.ArgumentParser(prog="check_report_interactive.py --case-report",
+                                 add_help=False, allow_abbrev=False)
+    ap.add_argument("--case-report", required=True)
+    ap.add_argument("--builder", default=str(Path(__file__).resolve().parent / "report_builder"))
+    known, rest = ap.parse_known_args(argv)
+    builder = Path(known.builder)
+    if not (builder / "check_report.py").is_file():
+        print(f"check_report_interactive: no check_report.py in {builder}", file=sys.stderr)
+        return 2
+    sys.path.insert(0, str(builder))
+    import check_report                              # noqa: E402
+    return check_report.main(["--report", known.case_report] + rest)
+
+
 def main():
+    if "--case-report" in sys.argv[1:]:
+        return case_report(sys.argv[1:])
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)

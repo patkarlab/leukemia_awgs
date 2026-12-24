@@ -39,6 +39,9 @@ process IGV_SNAPSHOTS {
     tuple val(meta), path("${meta.id}/somatic/*.html"),         emit: somatic,  optional: true
     tuple val(meta), path("${meta.id}/focal_dup/*.html"),        emit: focaldup, optional: true
     tuple val(meta), path("${meta.id}/translocations/*.json"),  emit: manifest, optional: true
+    // The pages of the junctions, one file each, for the report of the case
+    // (REPORT_CASE), which takes its files through channels.
+    tuple val(meta), path("${meta.id}/translocations/*.html"),  emit: junction_pages, optional: true
     path "versions.yml",                                        emit: versions, topic: versions
 
     when:

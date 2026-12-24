@@ -1,0 +1,112 @@
+// The report of one case (case_report_v1): a folder with one page, the data
+// of its tables, the IGV pages of the case and one copy of the IGV viewer.
+//
+//   report/<sample>/index.html              the page
+//   report/<sample>/data/                   the rows of every table
+//   report/<sample>/igv/                    the pages and the viewer
+//   report/<sample>.report_check.txt        what the check of the folder said
+//
+// What the report shows is not written here and not in the builder: the
+// tabs, the tables with their row keys and starting views, the columns and
+// the wording are the asset tables assets/report_*.tsv, handed in as files.
+//
+// The files of the case reach this step through channels, each with the
+// kind assets/report_inputs.tsv gives it (kinds and files are two lists in
+// the same order, sorted by the workflow so that the same files give the
+// same task). Nothing is collected from the output folder: the step cannot
+// start before a file it reads is written, and a change to the builder, to
+// an asset table or to a file of the case runs it again. Each file is
+// staged in a folder of its own (given/<n>/), so two files of one name do
+// not collide.
+//
+// The builder's folder and the folder of the files of other projects
+// (assets/vendor: the IGV viewer and the stylesheet, with VENDORED.tsv) are
+// inputs too.
+//
+// Built in one folder, checked in another. The report is built under
+// built_here/, moved, and only then checked: the rows of every table equal
+// their sources cell for cell, every column can be reached, the starting
+// views are the asset tables', every IGV page loads the report's own copy
+// of the viewer, and no file the builder wrote holds an internet address.
+// A report that fails the check fails the step and is not published. That
+// the check passes after the move is what shows that a report folder can
+// be moved or zipped and still opens.
+//
+// A sample whose kinds have no file still gets a report: every table of it
+// then reads "not run", with the reason.
+
+process REPORT_CASE {
+    tag      "${meta.id}"
+    label    'process_low'
+    conda    params.conda_awgs_sv
+
+    input:
+    tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*')
+    path  builder
+    path  asset_tables, stageAs: 'report_assets/*'
+    path  vendor
+
+    output:
+    tuple val(meta), path("${meta.id}"),                  emit: report
+    tuple val(meta), path("${meta.id}.report_check.txt"), emit: check
+    path "versions.yml",                                  emit: versions, topic: versions
+
+    script:
+    """
+    set -euo pipefail
+    # The builder's folder is an input of the step: nothing may be written
+    # into it, or the next resumed run would find it changed.
+    export PYTHONDONTWRITEBYTECODE=1
+
+    # The files of the case, each with its kind.
+    printf 'kind\\tpath\\n' > inputs.tsv
+    n=0
+    for kind in ${kinds.join(' ')}; do
+        n=\$((n + 1))
+        for given in given/\$n/*; do
+            printf '%s\\t%s\\n' "\$kind" "\$given" >> inputs.tsv
+        done
+    done
+
+    # build_report.py with column_store.py, igv_pages.py, report_config.py
+    # and table_view.py of the builder's folder.
+    python3 ${builder}/build_report.py \\
+        --case    ${meta.id} \\
+        --panel   ${meta.panel} \\
+        --inputs  inputs.tsv \\
+        --assets  report_assets \\
+        --vendor  ${vendor} \\
+        --outdir  built_here/${meta.id}
+
+    # Built in one folder, checked in another.
+    mv built_here/${meta.id} ${meta.id}
+    rmdir built_here
+
+    # check_report.py of the builder's folder, through the gate of reports.
+    check_report_interactive.py \\
+        --case-report ${meta.id} \\
+        --builder ${builder} \\
+        --inputs  inputs.tsv \\
+        --assets  report_assets \\
+        --vendor  ${vendor} \\
+        --case    ${meta.id} \\
+        | tee ${meta.id}.report_check.txt
+
+    cat <<-END_VERSIONS > versions.yml
+    "${task.process}":
+        build_report.py: \$(python3 ${builder}/build_report.py --version 2>&1 | awk '{print \$NF}')
+        check_report.py: \$(python3 ${builder}/check_report.py --version 2>&1 | awk '{print \$NF}')
+        igv.js: \$(awk -F'\\t' '\$1 == "igv.js" {print \$3}' ${vendor}/VENDORED.tsv)
+        python: \$(python3 --version | sed 's/Python //')
+        jinja2: \$(python3 -c "import jinja2; print(jinja2.__version__)")
+    END_VERSIONS
+    """
+
+    stub:
+    """
+    mkdir -p ${meta.id}
+    touch ${meta.id}/index.html
+    echo "stub: no report is built" > ${meta.id}.report_check.txt
+    echo '"${task.process}": stub' > versions.yml
+    """
+}

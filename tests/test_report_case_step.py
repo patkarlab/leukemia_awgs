@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""
+test_report_case_step.py
+
+Tests the step that builds the report of a case (REPORT_CASE,
+case_report_v1) and its place in the pipeline.
+
+The script of the step
+----------------------
+The script of modules/local/report_case.nf is taken from the module, its
+variables are filled in as Nextflow fills them, and it is run with bash in a
+folder laid out as the step's task folder: the files of a made-up case, each
+in a folder of its own (given/<n>/), the builder's folder, the asset tables
+and the files of other projects. The case and its asset tables are those of
+tests/test_report_builder.py. No patient data.
+
+  1. the step builds the report, moves it, and     the folder is there, the
+     checks it where it was moved to               one it was built in is not
+  2. the inputs file it writes                     each file with its kind
+  3. what the check said is kept beside the report
+  4. its versions                                  the builder, the check and
+                                                   the viewer
+  5. nothing is written into the builder's folder
+  6. a report that does not pass the check         the step fails, and says
+                                                   where
+  7. a case the builder refuses                    the step fails, no report
+  8. a case without any file                       a report whose tables all
+                                                   read "not run"
+The gate of reports
+-------------------
+  9. --case-report hands the folder to check_report.py; without it the gate
+     reads its arguments as before
+The pipeline
+------------
+ 10. the module                                    builds, then moves, then
+                                                   checks; stub; outputs
+ 11. the kinds the workflow hands to the step      kinds of
+                                                   assets/report_inputs.tsv
+ 12. the kinds the tables of the report read       handed over (the pages of
+                                                   the duplications come with
+                                                   the step that makes them)
+ 13. the files are sorted before they reach the step; a sample without files
+     still reaches it
+ 14. the key                                       one panel block; read as a
+                                                   switch, not as a file
+ 15. the report is published, and written over on a resumed run
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+BUILDER = REPO / "bin" / "report_builder"
+VENDOR = REPO / "assets" / "vendor"
+MODULE = REPO / "modules" / "local" / "report_case.nf"
+sys.path.insert(0, str(REPO / "tests"))
+sys.path.insert(0, str(BUILDER))
+sys.path.insert(0, str(REPO / "bin"))
+import test_report_builder as made  # noqa: E402
+import final_report  # noqa: E402
+import igv_pages  # noqa: E402
+import report_config  # noqa: E402
+
+# Kinds a table of the report reads that the workflow does not hand over yet. The pages of
+# the duplications are handed over by the step that makes them, one page per window. The
+# set may only shrink.
+NOT_YET = {"igv_duplication_pages"}
+
+PASSES = 0
+FAILURES = []
+
+
+def check(name, ok, detail=""):
+    global PASSES
+    if ok:
+        PASSES += 1
+    else:
+        FAILURES.append(f"{name} {detail}".strip())
+
+
+def task_script(values):
+    """The script of the step as bash: the text between `script:` and
+    `stub:`, with Nextflow's variables filled in and its escapes undone."""
+    text = MODULE.read_text()
+    body = text.split('    script:\n    """\n', 1)[1].split('\n    """\n', 1)[0]
+    body = textwrap.dedent(body)
+
+    def fill(found):
+        token = found.group(0)
+        if token == "\\\\":
+            return "\\"
+        if token == "\\$":
+            return "$"
+        name = token[2:-1]
+        if name not in values:
+            raise KeyError(f"the script names ${{{name}}}, which the test does not fill in")
+        return values[name]
+
+    return re.sub(r"\\\\|\\\$|\$\{[^}]*\}", fill, body)
+
+
+def lay_out(task, inputs, assets, builder=BUILDER):
+    """The task folder as Nextflow stages it. Returns the kinds, in the
+    order of the files."""
+    task.mkdir(parents=True)
+    kinds = []
+    for number, (kind, path) in enumerate(inputs, 1):
+        (task / "given" / str(number)).mkdir(parents=True)
+        os.symlink(path, task / "given" / str(number) / path.name)
+        kinds.append(kind)
+    (task / "report_assets").mkdir()
+    for table in sorted(assets.glob("report_*.tsv")):
+        os.symlink(table, task / "report_assets" / table.name)
+    os.symlink(builder, task / "report_builder")
+    os.symlink(VENDOR, task / "vendor")
+    return kinds
+
+
+def run_step(task, kinds, case=made.CASE):
+    script = task_script({"kinds.join(' ')": " ".join(kinds), "meta.id": case,
+                          "meta.panel": "made_up_panel", "builder": "report_builder",
+                          "vendor": "vendor", "task.process": "REPORT_CASE"})
+    (task / ".command.sh").write_text("#!/bin/bash\n" + script)
+    env = dict(os.environ)
+    env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), str(REPO / "bin"),
+                                   env.get("PATH", "")])
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    return subprocess.run(["bash", ".command.sh"], cwd=task, env=env,
+                          capture_output=True, text=True)
+
+
+def files_of(folder):
+    return sorted(str(p.relative_to(folder)) for p in folder.rglob("*"))
+
+
+def main():
+    version = igv_pages.vendored(VENDOR)["igv.js"]["version"]
+    module = MODULE.read_text()
+
+    with tempfile.TemporaryDirectory(prefix="report_case_step_") as tmp:
+        tmp = Path(tmp)
+        assets = tmp / "assets"
+        assets.mkdir()
+        made.write_assets(assets)
+        case = made.write_case(tmp / "run", version)
+        # the builder's folder as a run copy holds it: no folder of compiled files
+        builder = tmp / "report_builder"
+        shutil.copytree(BUILDER, builder, ignore=shutil.ignore_patterns("__pycache__"))
+        before = files_of(builder)
+
+        # ---- 1-5 --------------------------------------------------------------
+        task = tmp / "task"
+        kinds = lay_out(task, case["inputs"], assets, builder)
+        done = run_step(task, kinds)
+        check("1 the step runs", done.returncode == 0, (done.stdout + done.stderr)[-700:])
+        report = task / made.CASE
+        check("1 the report is in the folder the step gives out",
+              (report / "index.html").is_file() and (report / "data" / "manifest.js").is_file())
+        check("1 the folder it was built in is gone", not (task / "built_here").exists())
+        said = (task / f"{made.CASE}.report_check.txt").read_text() \
+            if (task / f"{made.CASE}.report_check.txt").is_file() else ""
+        check("3 what the check said is kept beside the report",
+              said.startswith("check_report: passed: case CASE_ONE") and "FAIL" not in said, said[-300:])
+        lines = (task / "inputs.tsv").read_text().splitlines() if (task / "inputs.tsv").is_file() else []
+        check("2 the inputs file: a header and one line per file, each with its kind",
+              lines[:1] == ["kind\tpath"]
+              and lines[1:] == [f"{kind}\tgiven/{n}/{path.name}"
+                                for n, (kind, path) in enumerate(case["inputs"], 1)],
+              "\n".join(lines[:4]))
+        if done.returncode == 0:
+            manifest = final_report.read_manifest(report)
+            check("1 the report is of the case and the panel of the sample",
+                  manifest["case"] == made.CASE and manifest["panel"] == "made_up_panel")
+            check("1 its tables are built from the files that were handed in",
+                  [(t["id"], t["status"]) for t in manifest["tables"]]
+                  == [("events", "built"), ("repeats", "built"), ("later", "not run")])
+        versions = (task / "versions.yml").read_text() if (task / "versions.yml").is_file() else ""
+        check("4 the versions of the builder, the check and the viewer",
+              versions.startswith('"REPORT_CASE":\n')
+              and re.search(r"^    build_report\.py: \d+\.\d+\.\d+$", versions, re.M) is not None
+              and re.search(r"^    check_report\.py: \d+\.\d+\.\d+$", versions, re.M) is not None
+              and f"    igv.js: {version}\n" in versions
+              and re.search(r"^    jinja2: \S+$", versions, re.M) is not None, versions)
+        check("5 nothing was written into the builder's folder", files_of(builder) == before,
+              str(sorted(set(files_of(builder)) - set(before)))[:300])
+
+        # ---- 6 ----------------------------------------------------------------
+        bent = tmp / "bent_builder"
+        shutil.copytree(builder, bent)
+        pages = bent / "igv_pages.py"
+        text = pages.read_text()
+        check("6 (the test can bend the builder)", text.count("loadDefaultGenomes: false,") == 1)
+        pages.write_text(text.replace("loadDefaultGenomes: false,", "loadDefaultGenomes: true,"))
+        task = tmp / "task_bent"
+        kinds = lay_out(task, case["inputs"], assets, bent)
+        done = run_step(task, kinds)
+        said = (task / f"{made.CASE}.report_check.txt").read_text() \
+            if (task / f"{made.CASE}.report_check.txt").is_file() else ""
+        check("6 a report that does not pass the check fails the step",
+              done.returncode != 0, f"exit {done.returncode}")
+        check("6 and the check says where",
+              "FAIL  igv/events/E1.A.html: does not tell the viewer to ask no host" in said
+              and "problem(s) in" in said, said[-400:])
+        check("6 the step stops there: no versions are written",
+              not (task / "versions.yml").exists())
+
+        # ---- 7 ----------------------------------------------------------------
+        made.write_tsv(tmp / "twice" / case["events"].name, made.EVENT_HEADER,
+                       made.EVENTS + [made.EVENTS[0]])
+        twice = [(k, tmp / "twice" / p.name if k == "events_table" else p) for k, p in case["inputs"]]
+        task = tmp / "task_refused"
+        kinds = lay_out(task, twice, assets, builder)
+        done = run_step(task, kinds)
+        check("7 a case the builder refuses fails the step",
+              done.returncode != 0 and "have the same key 'E1'" in done.stderr, done.stderr[-300:])
+        check("7 and no report is given out",
+              not (task / made.CASE).exists()
+              and not (task / f"{made.CASE}.report_check.txt").exists())
+
+        # ---- 8 ----------------------------------------------------------------
+        task = tmp / "task_none"
+        kinds = lay_out(task, [], assets, builder)
+        done = run_step(task, kinds)
+        check("8 a case without any file gets a report", done.returncode == 0,
+              (done.stdout + done.stderr)[-500:])
+        if done.returncode == 0:
+            manifest = final_report.read_manifest(task / made.CASE)
+            check("8 whose tables all read 'not run', with the reason",
+                  all(t["status"] == "not run" and t["reason"] for t in manifest["tables"])
+                  and len(manifest["tables"]) == 3)
+            check("8 and the inputs file holds its header only",
+                  (task / "inputs.tsv").read_text() == "kind\tpath\n")
+
+        # ---- 9 ----------------------------------------------------------------
+        gate = REPO / "bin" / "check_report_interactive.py"
+        good = tmp / "task" / made.CASE
+        done = subprocess.run([sys.executable, str(gate), "--case-report", str(good),
+                               "--builder", str(builder), "--inputs", str(tmp / "task" / "inputs.tsv"),
+                               "--assets", str(assets), "--vendor", str(VENDOR), "--case", made.CASE],
+                              capture_output=True, text=True, cwd=tmp / "task")
+        check("9 the gate of reports checks the folder of a case report",
+              done.returncode == 0 and "check_report: passed" in done.stdout, done.stdout[-300:])
+        done = subprocess.run([sys.executable, str(gate), "--case-report", str(good),
+                               "--builder", str(builder), "--inputs", str(tmp / "task" / "inputs.tsv"),
+                               "--assets", str(assets), "--vendor", str(VENDOR), "--case", "CASE_TWO"],
+                              capture_output=True, text=True, cwd=tmp / "task")
+        check("9 and hands every other argument to the check: a report of another case "
+              "is exit 1", done.returncode == 1
+              and "the report is of case CASE_ONE, not CASE_TWO" in done.stdout, done.stdout[-300:])
+        done = subprocess.run([sys.executable, str(gate), "--case-report", str(good),
+                               "--inputs", str(tmp / "task" / "inputs.tsv"),
+                               "--assets", str(assets), "--vendor", str(VENDOR), "--case", made.CASE],
+                              capture_output=True, text=True, cwd=tmp / "task")
+        check("9 without --builder it takes the check from beside itself",
+              done.returncode == 0 and "check_report: passed" in done.stdout, done.stdout[-300:])
+        done = subprocess.run([sys.executable, str(gate), "--case-report", str(good),
+                               "--builder", str(tmp / "run")], capture_output=True, text=True)
+        check("9 a builder folder without the check is exit 2",
+              done.returncode == 2 and "no check_report.py" in done.stderr)
+        done = subprocess.run([sys.executable, str(gate), str(tmp / "not_there")],
+                              capture_output=True, text=True)
+        check("9 without --case-report the gate reads its arguments as before",
+              done.returncode == 2 and "no such path" in done.stderr, done.stderr[-200:])
+
+    # ---- 10 -------------------------------------------------------------------
+    script = module.split("    script:\n", 1)[1].split("    stub:\n", 1)[0]
+    order = [script.find(part) for part in ("--outdir  built_here/${meta.id}",
+                                            "mv built_here/${meta.id} ${meta.id}",
+                                            "check_report_interactive.py \\\\\n        --case-report ${meta.id}",
+                                            "END_VERSIONS")]
+    check("10 the module builds, then moves, then checks, then writes its versions",
+          -1 not in order and order == sorted(order), str(order))
+    check("10 each file of the case is staged in a folder of its own",
+          "tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*')" in module)
+    check("10 the builder writes no compiled files into its folder",
+          "export PYTHONDONTWRITEBYTECODE=1" in script)
+    check("10 the step fails when the check fails", "set -euo pipefail" in script)
+    check("10 the outputs: the folder, what the check said, the versions",
+          'tuple val(meta), path("${meta.id}"),                  emit: report' in module
+          and 'tuple val(meta), path("${meta.id}.report_check.txt"), emit: check' in module
+          and 'path "versions.yml",                                  emit: versions, topic: versions'
+          in module)
+    stub = module.split("    stub:\n", 1)[1]
+    check("10 the stub gives out the same outputs and builds nothing",
+          "touch ${meta.id}/index.html" in stub and "${meta.id}.report_check.txt" in stub
+          and "versions.yml" in stub and "build_report.py" not in stub)
+
+    # ---- 11-13 ----------------------------------------------------------------
+    workflow = (REPO / "workflows" / "al_awgs.nf").read_text()
+    found = re.search(r"def report_kinds = \[\n(.*?)\n        \]", workflow, re.S)
+    check("11 the workflow has one map of kinds", found is not None)
+    handed = re.findall(r"^\s+([a-z_]+)\s*:", found.group(1), re.M) if found else []
+    cfg = report_config.ReportConfig(REPO / "assets")
+    check("11 every kind handed to the step is a kind of assets/report_inputs.tsv",
+          handed and all(kind in cfg.inputs for kind in handed) and len(set(handed)) == len(handed),
+          str([k for k in handed if k not in cfg.inputs]))
+    read = set()
+    for table in cfg.tables:
+        read.update(table["kinds"])
+        if table["pages"]:
+            read.add(table["pages"][1])
+    check("12 every kind a table of the report reads is handed to the step",
+          read - set(handed) == NOT_YET, str(sorted(read - set(handed))))
+    check("12 and nothing is handed over that no table reads",
+          set(handed) <= read, str(sorted(set(handed) - read)))
+    block = workflow.split("case_report_v1", 1)[1].split("// 5. Report.", 1)[0] \
+        if "case_report_v1" in workflow else ""
+    check("13 the files of a sample are sorted by kind and name before they reach the step",
+          "pairs.sort { a, b -> a[0] <=> b[0] ?: a[1].name <=> b[1].name }" in block)
+    check("13 a sample without files still reaches the step",
+          ".join(ch_report_files.groupTuple(by: 0), by: 0, remainder: true)" in block
+          and "? [row[2], row[3]].transpose() : []" in block)
+    check("13 only a sample whose panel block says case_report",
+          ".filter { _id, meta -> params.panels[meta.panel]?.case_report }" in block
+          and "if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track)"
+          in block)
+    check("13 the builder, the asset tables and the files of other projects are inputs",
+          'file("${projectDir}/bin/report_builder", checkIfExists: true)' in block
+          and 'file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true)' in block
+          and 'file("${projectDir}/assets/vendor", checkIfExists: true)' in block)
+    names = re.search(r"\[((?:'[a-z]+',? ?)+)\]\.collect \{ name ->", block)
+    listed = re.findall(r"'([a-z]+)'", names.group(1)) if names else []
+    check("13 every asset table the builder reads is handed in",
+          sorted(listed) == sorted(p.name[len("report_"):-len(".tsv")]
+                                   for p in (REPO / "assets").glob("report_*.tsv")), str(listed))
+    track = (REPO / "subworkflows" / "local" / "t2t_track.nf").read_text()
+    check("13 the junction table handed over is the one that is published",
+          "published_junctions = ch_published_junctions" in track
+          and ".mix(JUNCTION_CARRIERS.out.annotated)" in track
+          and "T2T_TRACK.out.published_junctions" in block)
+
+    # ---- 14, 15 ---------------------------------------------------------------
+    panels = (REPO / "conf" / "panels.config").read_text()
+    check("14 one panel block says case_report",
+          len(re.findall(r"^\s*case_report\s*=\s*true\s*$", panels, re.M)) == 1)
+    utils = (REPO / "subworkflows" / "local" / "utils.nf").read_text()
+    check("14 the key is read as a switch, not as a file",
+          "'case_report'" in utils.split("def notFiles", 1)[1].split("]", 1)[0])
+    config = (REPO / "nextflow.config").read_text()
+    check("14 the parameter that switches the step off is declared, and off",
+          re.search(r"^\s*skip_case_report\s*=\s*false\s*$", config, re.M) is not None)
+    modules = (REPO / "conf" / "modules.config").read_text()
+    entry = modules.split("withName: REPORT_CASE {", 1)[1].split("}\n", 2)
+    entry = "}\n".join(entry[:2]) if len(entry) > 1 else ""
+    check("15 the report is published under report/, and written over on a resumed run",
+          'path: { "${params.outdir}/report" }' in entry and "overwrite: true" in entry
+          and "fn == 'versions.yml' ? null : fn" in entry, entry[:300])
+    for kind, path in (("case_report", "report/{id}/"),
+                       ("case_report_check", "report/{id}.report_check.txt")):
+        row = cfg.inputs.get(kind, {})
+        check(f"15 the inputs table lists {kind}",
+              row.get("path") == path and row.get("step") == "REPORT_CASE", str(row)[:200])
+
+    for failure in FAILURES:
+        print(f"FAIL  {failure}")
+    print(f"\n{PASSES} passed, {len(FAILURES)} failed")
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

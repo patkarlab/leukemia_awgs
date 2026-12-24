@@ -61,7 +61,7 @@ def verifyPanelFiles() {
                     'collapse_bnd_mates', 'nanomonsv', 'savana',
                     'small_variant_union', 'copy_number_fit',
                     'event_merge_complete_rows', 'junctions_by_orientation',
-                    'support_from_merged_records']
+                    'support_from_merged_records', 'case_report']
     def problems = []
     def nFiles = 0
     def nSums = 0

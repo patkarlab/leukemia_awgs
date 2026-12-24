@@ -23,6 +23,7 @@ include { COPY_STATE_TABLES } from '../subworkflows/local/copy_state.nf'
 include { PGX_DEPTH     } from '../subworkflows/local/pgx_depth_facts.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
+include { REPORT_CASE   } from '../modules/local/report_case.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
 include { DASHBOARD            } from '../modules/local/dashboard.nf'
 include { EMBED_REPORT_ASSETS  } from '../modules/local/embed_report_assets.nf'
@@ -229,6 +230,53 @@ workflow AL_AWGS {
             file(params.t2t_fai,    checkIfExists: true),
             file(params.hg38_fasta, checkIfExists: true),
             file(params.hg38_fai,   checkIfExists: true)
+        )
+    }
+
+    // 4b. case_report_v1. The report of a case, for a sample whose panel
+    //     block says case_report. Its files come through channels, each
+    //     with its kind of assets/report_inputs.tsv: the map below is the
+    //     one place that says which output of which step is which kind.
+    //     tests/test_report_case_step.py holds the map to the asset tables:
+    //     every kind a table of the report reads is handed over, and every
+    //     kind handed over is a kind of the table.
+    //
+    //     The files of a sample are grouped once every step has finished
+    //     and sorted by kind and name, so that the same files give the same
+    //     task whatever order they arrived in. A sample of such a panel
+    //     with no file at all still gets its report: every table of it
+    //     then reads "not run".
+    if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track) {
+        def report_kinds = [
+            junctions               : T2T_TRACK.out.published_junctions,
+            tandem_duplications     : HG38_TRACK.out.focal_dup,
+            intragenic_duplications : T2T_TRACK.out.focal_dup,
+            igv_junction_pages      : params.skip_igv ? Channel.empty() : IGV_SNAPSHOTS.out.junction_pages,
+        ]
+        ch_report_files = Channel.empty()
+        report_kinds.each { kind, found ->
+            ch_report_files = ch_report_files.mix(
+                found.flatMap { meta, files ->
+                    (files instanceof List ? files : [files]).collect { one -> tuple(meta.id, kind, one) }
+                })
+        }
+        ch_report_cases = PREPARE_INPUT.out.minknow_bams
+            .map    { meta, _inp -> tuple(meta.id, meta) }
+            .filter { _id, meta -> params.panels[meta.panel]?.case_report }
+            .join(ch_report_files.groupTuple(by: 0), by: 0, remainder: true)
+            // files of a sample whose panel has no such report
+            .filter { row -> row[1] instanceof Map }
+            .map { row ->
+                def pairs = (row.size() > 3 && row[2] != null) ? [row[2], row[3]].transpose() : []
+                pairs = pairs.sort { a, b -> a[0] <=> b[0] ?: a[1].name <=> b[1].name }
+                tuple(row[1], pairs.collect { pair -> pair[0] }, pairs.collect { pair -> pair[1] })
+            }
+        REPORT_CASE(
+            ch_report_cases,
+            file("${projectDir}/bin/report_builder", checkIfExists: true),
+            ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts'].collect { name ->
+                file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) },
+            file("${projectDir}/assets/vendor", checkIfExists: true)
         )
     }
 

@@ -152,6 +152,10 @@ igv_junction_manifest	sample	igv/{id}/translocations/{id}.translocations.manifes
 igv_duplication_pages	sample	igv/{id}/focal_dup/*.html	IGV_SNAPSHOTS	not skip_igv	no	page	rearrangements,igv	the pages of the duplications
 igv_variant_pages	sample	igv/{id}/somatic/*.html	IGV_SNAPSHOTS	not skip_igv	no	page	variants_pass,igv	the pages of the variants
 #
+# The report of a case
+case_report	sample	report/{id}/	REPORT_CASE	not skip_case_report and panel case_report	yes	listed	files	the report of the case: its page, the data of its tables, its IGV pages and the viewer
+case_report_check	sample	report/{id}.report_check.txt	REPORT_CASE	not skip_case_report and panel case_report	yes	listed	files	what the check of the report's folder said
+#
 # Records of the run
 software_versions	run	pipeline_info/software_versions.tsv	COLLECT_VERSIONS	always	yes	table	overview,quality_control	the versions the run was made with, from every step
 panel_consistency	run	pipeline_info/panel_consistency/{panel}.panel_consistency.tsv	PANEL_CONSISTENCY	not skip_panel_consistency	yes	table	quality_control	the findings of the panel gate

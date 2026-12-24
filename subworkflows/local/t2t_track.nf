@@ -185,6 +185,10 @@ workflow T2T_TRACK {
     // is written.
     ch_gene_cnv_segments = params.skip_gene_cnv ? Channel.empty() : GENE_CNV.out.segments
     ch_sv_depth_support  = Channel.empty()
+    // The junction table of each sample as it is published: the one that
+    // JUNCTION_CARRIERS completed where that step ran, the one of
+    // JUNCTION_EVIDENCE otherwise. The report of a case reads this one.
+    ch_published_junctions = Channel.empty()
 
     if (!params.skip_sv_calling) {
         SNIFFLES(t2t_bam_bai)
@@ -349,6 +353,9 @@ workflow T2T_TRACK {
                     },
                 file(params.stored_junctions ?: "${projectDir}/assets/NO_FILE", checkIfExists: true)
             )
+            ch_published_junctions = JUNCTION_EVIDENCE.out.annotated
+                .filter { meta, _table -> !params.panels[meta.panel]?.evidence_rules }
+                .mix(JUNCTION_CARRIERS.out.annotated)
 
             // Junction beside depth, for a panel whose block names a rules
             // table for the gene-level step: every segment gains the
@@ -449,4 +456,5 @@ workflow T2T_TRACK {
     merged_vcf    = params.skip_sv_calling ? Channel.empty() : SURVIVOR_MERGE.out.merged_vcf
     fusions       = (params.skip_sv_calling || params.skip_fusion_annotation) ? Channel.empty() : JUNCTION_EVIDENCE.out.annotated
     translocations= (params.skip_sv_calling || params.skip_fusion_annotation) ? Channel.empty() : MERGE_TRANSLOCATIONS.out.translocations
+    published_junctions = ch_published_junctions                                   // meta, the junction table as published
 }
