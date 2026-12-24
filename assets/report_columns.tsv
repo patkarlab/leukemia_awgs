@@ -40,8 +40,8 @@ junctions	support_reads	19	Reads	yes	yes	none	Supporting reads as the callers re
 junctions	support_molecules	20	Molecules	yes	yes	none	Distinct molecules at the junction, counted from the alignments; counted for reportable rows.
 junctions	support_nanomonsv	21	nanomonsv reads	yes	yes	none	Supporting reads of the nanomonsv record matched to the row.
 junctions	filter_nanomonsv	22	nanomonsv filter	yes	no	none	The filter nanomonsv wrote for its record.
-junctions	igv_page_a	23	IGV A	yes	no	pages:igv/junctions; locus:chrom_a,pos_a; text:open	The IGV page of breakend A. Pages are built for rows of the default view and for named rows.
-junctions	igv_page_b	24	IGV B	yes	no	pages:igv/junctions; locus:chrom_b,pos_b; text:open	The IGV page of breakend B.
+junctions	igv_page_a	23	IGV A	yes	no	pages:igv/junctions; locus:chrom_a,pos_a; text:open	The IGV page of breakend A. Pages are built for rows of the default view and for named rows. The link opens the page at the breakend, with the bases of the rules row igv_open_flank_bp on each side.
+junctions	igv_page_b	24	IGV B	yes	no	pages:igv/junctions; locus:chrom_b,pos_b; text:open	The IGV page of breakend B, opened the same way.
 junctions	default_view	25	Default view	no	no	none	yes on the rows the pipeline marks for the starting view; empty on rows that are not reportable.
 junctions	default_view_reason	26	Default view: reason	no	yes	none	Why the row is, or is not, in the default view.
 junctions	evidence	27	Evidence	no	yes	none	The evidence of the junction in words: molecules and callers.
@@ -65,5 +65,5 @@ duplications	split_read_support	15	Split reads	yes	yes	none	Intragenic duplicati
 duplications	insertion_support	16	Insertion reads	yes	no	none	Intragenic duplication: reads that carry the duplicated sequence as an insertion.
 duplications	confidence	17	Confidence	yes	yes	none	The caller's own grade of the row.
 duplications	inside_named_gene	18	Inside the named gene	yes	yes	none	Whether the row lies inside the gene it is named for: yes or no, by the interval of the gene in the panel's gene model. The callers search the whole window of the panel that holds the gene, which can be wider than the gene. A fact about the row; it feeds no grade.
-duplications	igv_page	19	IGV	yes	no	pages:igv/duplications; locus:chrom,ref_pos/acceptor_pos; text:open	The IGV page of the window the row lies in: rows that lie close together share one page. Pages are drawn for the rows of the starting view and for the rows that assets/report_page_rules.tsv names; another row gives its position as text.
+duplications	igv_page	19	IGV	yes	no	pages:igv/duplications; locus:chrom,ref_pos/acceptor_pos; text:open	The IGV page of the window the row lies in: rows that lie close together share one page. Pages are drawn for the rows of the starting view and for the rows that assets/report_page_rules.tsv names; another row gives its position as text. The link opens the page at the position of its row, with the bases of the rules row igv_open_flank_bp on each side.
 duplications	note	20	Note	yes	no	none	The caller's note on the row.

@@ -24,11 +24,18 @@ process IGV_SNAPSHOTS {
     // Both classes are optional per sample. A sample with no clinical SNVs, or
     // none of the selected SV types, produces a placeholder page and exits 0;
     // that is an expected outcome and must not fail the run.
+    //
+    // For a sample that gets the report of a case the workflow hands in the
+    // rules table of the panel (page_rules; the placeholder otherwise). Its
+    // pages are then finished for the report: each opens with the bases of
+    // the rules row igv_open_flank_bp on each side of its site, shows the
+    // soft-clipped bases, states its reference, and the reads it packs carry
+    // no program line. Without the table the pages are what they were.
 
     input:
     // meta.id is the sequencing identifier only. No patient identifier ever
     // reaches this process.
-    tuple val(meta), path(leukemia_annotated), path(clinical_tsv), path(dup_tsvs), path(t2t_bam), path(t2t_bai), path(hg38_bam), path(hg38_bai)
+    tuple val(meta), path(leukemia_annotated), path(clinical_tsv), path(dup_tsvs), path(t2t_bam), path(t2t_bai), path(hg38_bam), path(hg38_bai), path(page_rules, stageAs: 'page_rules/*')
     path(t2t_fasta,  stageAs: 't2t_ref/*')
     path(t2t_fai,    stageAs: 't2t_ref/*')
     path(hg38_fasta, stageAs: 'hg38_ref/*')
@@ -52,9 +59,17 @@ process IGV_SNAPSHOTS {
     def sv_types     = params.igv_sv_types     ?: 'TRA'
     def min_callers  = params.igv_min_callers  ?: 1
     def max_events   = params.igv_max_events   ?: 200
+    def for_report   = page_rules.toString().tokenize('/').last() != 'NO_FILE'
+    def t2t_label    = params.reference_label_t2t  ?: 'reference not stated'
+    def hg38_label   = params.reference_label_hg38 ?: 'reference not stated'
+    def t2t_finish   = for_report ? "--page-rules ${page_rules} --reference-label '${t2t_label}'"  : ''
+    def hg38_finish  = for_report ? "--page-rules ${page_rules} --reference-label '${hg38_label}'" : ''
     """
     set -euo pipefail
     mkdir -p ${meta.id}/translocations ${meta.id}/somatic ${meta.id}/focal_dup
+
+    # For the report of a case igv_snapshots.py finishes its pages with
+    # igv_page_parts.py and reads the rules table with evidence_rules.py
 
     # Translocations. The annotated table carries the whole merged callset,
     # so selection by sv_type happens inside the script and is reported to
@@ -71,7 +86,7 @@ process IGV_SNAPSHOTS {
             --flanking ${flanking} \\
             --sv-types '${sv_types}' \\
             --min-callers ${min_callers} \\
-            --max-events ${max_events}
+            --max-events ${max_events} ${t2t_finish}
     else
         echo "No annotated SV table for ${meta.id}; skipping translocation snapshots" >&2
     fi
@@ -87,7 +102,7 @@ process IGV_SNAPSHOTS {
             --bam ${hg38_bam} \\
             --fasta ${hg38_fasta} \\
             --out-html ${meta.id}/somatic/${meta.id}_igv_report.html \\
-            --flanking ${flanking}
+            --flanking ${flanking} ${hg38_finish}
     else
         echo "No clinical SNVs for ${meta.id}; skipping somatic snapshots" >&2
     fi
@@ -109,7 +124,7 @@ process IGV_SNAPSHOTS {
             --bam ${hg38_bam} \\
             --fasta ${hg38_fasta} \\
             --out-html ${meta.id}/focal_dup/${meta.id}_focal_dup_igv.html \\
-            --flanking ${flanking}
+            --flanking ${flanking} ${hg38_finish}
     else
         echo "No focal duplication calls for ${meta.id}; skipping" >&2
     fi

@@ -39,6 +39,14 @@ Design notes
   no clinical SNVs or no annotated translocations. In that case a small
   placeholder page is written and the exit status is 0, so the report bundle
   and dashboard still compose cleanly.
+- For the report of a case (--page-rules, the rules table of the panel) each
+  page is finished after create_report, by igv_page_parts.py: it opens with
+  the bases of the rules row igv_open_flank_bp on each side of its site, its
+  alignment track shows the soft-clipped bases, and the header of the reads
+  it packs loses its program and comment lines (the command line of a
+  program names files of the machine). --reference-label names the reference
+  in the title of each page and in a column of its table. Without
+  --page-rules the pages are what they were.
 
 Exit codes
 ----------
@@ -124,6 +132,12 @@ TRANSLOCATION_INFO_COLUMNS = [
     "support_cutesv",
     "support_severus",
 ]
+
+# For the report of a case: how a page is finished after create_report
+# (None: not at all), and the name of the reference it states. Set in main().
+OPEN_FLANK_RULE = "igv_open_flank_bp"
+FINISH = None
+REFERENCE_LABEL = ""
 
 PLACEHOLDER_HTML = """<!DOCTYPE html>
 <html lang="en">
@@ -222,6 +236,8 @@ def run_create_report(sites_path, header, bam, fasta, out_html, flanking, title)
         "--flanking", str(flanking),
         "--output", out_html,
     ]
+    if title and REFERENCE_LABEL:
+        title = "%s  [%s]" % (title, REFERENCE_LABEL)
     if title:
         command += ["--title", title]
 
@@ -234,6 +250,16 @@ def run_create_report(sites_path, header, bam, fasta, out_html, flanking, title)
         eprint(result.stdout.decode("utf-8", "replace"))
         eprint(result.stderr.decode("utf-8", "replace"))
         return False
+    if FINISH is not None:
+        import igv_page_parts
+        try:
+            done = igv_page_parts.finish_file(out_html, **FINISH)
+        except igv_page_parts.PartsError as exc:
+            eprint("the page could not be finished: %s: %s" % (out_html, exc))
+            return False
+        eprint("finished %s: %d session(s), %d line(s) dropped from the header "
+               "of the reads" % (os.path.basename(out_html), done["sessions"],
+                                 done["lines_dropped"]))
     return True
 
 
@@ -245,13 +271,18 @@ def write_sites(rows, columns, path):
     dashboard's lookup parser reads that header by name. Renaming these is
     enough to break the cross-link between a variant card and its IGV row.
     """
+    # The reference the positions are on, where the caller names it: the last
+    # column of the table of the page.
+    reference = [REFERENCE_LABEL] if REFERENCE_LABEL else []
     with open(path, "w", newline="") as handle:
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
-        writer.writerow(["CHROM", "START", "END"] + columns)
+        writer.writerow(["CHROM", "START", "END"] + columns
+                        + (["REFERENCE"] if reference else []))
         for row in rows:
             writer.writerow(
                 [row["chrom"], row["start"], row["end"]]
                 + [row.get(column, "") for column in columns]
+                + reference
             )
 
 
@@ -813,11 +844,40 @@ def build_parser():
         help="cap on events rendered, highest supporting-read count first; "
         "0 means no cap (translocations only)",
     )
+    parser.add_argument(
+        "--page-rules",
+        default=None,
+        help="the rules table of the panel (assets/al_evidence_rules.tsv), for "
+        "the report of a case: each page opens with the bases of its row "
+        "igv_open_flank_bp on each side of its site, shows soft-clipped "
+        "bases, and the header of the reads it packs loses its program and "
+        "comment lines. Without it the pages are as igv-reports writes them.",
+    )
+    parser.add_argument(
+        "--reference-label",
+        default="",
+        help="the name of the reference of --fasta, stated in the title of "
+        "each page and in the column REFERENCE of its table",
+    )
     return parser
 
 
 def main(argv=None):
+    global FINISH, REFERENCE_LABEL
     args = build_parser().parse_args(argv)
+
+    REFERENCE_LABEL = (args.reference_label or "").strip()
+    if args.page_rules:
+        import evidence_rules
+        try:
+            flank = evidence_rules.needed(evidence_rules.load(args.page_rules),
+                                          OPEN_FLANK_RULE, args.page_rules)
+        except evidence_rules.RulesError as exc:
+            fail(str(exc))
+        if 2 * flank > args.flanking:
+            fail("%s is %d bases on each side; the pages hold %d (--flanking %d)"
+                 % (OPEN_FLANK_RULE, flank, args.flanking // 2, args.flanking))
+        FINISH = {"flank": flank, "soft_clips": True, "strip": True}
 
     if not os.path.isfile(args.sites_tsv):
         fail("input table not found: %s" % args.sites_tsv)

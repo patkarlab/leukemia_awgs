@@ -35,7 +35,16 @@ Nothing of a patient, nothing of a machine
 The search itself
 -----------------
   9. the search for a path finds one               as it is, packed, and
-                                                   packed inside a packed part
+                                                   packed inside a packed
+                                                   part; the name of a
+                                                   temporary file too
+The pages
+---------
+ 11. every IGV page of the zip is finished the     no program line in the
+     way the pipeline finishes a page for a        reads it packs, soft-clipped
+     report                                        bases shown, it opens at
+                                                   the place a link names,
+                                                   and it names its reference
 Whether the example is of this commit
 -------------------------------------
  10. the asset tables in the zip against the repository's: said, not failed.
@@ -56,9 +65,15 @@ ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
 TOP = "constructed_case"
 CASE = "CONSTRUCTED_CASE"
 sys.path.insert(0, str(REPO / "tools"))
+sys.path.insert(0, str(REPO / "bin"))
+import evidence_rules  # noqa: E402
+import igv_page_parts  # noqa: E402
 import make_report_example as maker  # noqa: E402
 
 ACCESSION = re.compile(rb"[0-9]{2}NGS[0-9]{4}")
+# The bases on each side a page opens with: the repository's rules row.
+OPEN_FLANK = evidence_rules.needed(evidence_rules.load(REPO / "assets" / "al_evidence_rules.tsv"),
+                                   "igv_open_flank_bp")
 ADDRESS = re.compile(rb"https?://")
 
 PASSES = 0
@@ -179,10 +194,45 @@ def main():
     check("9 and packed inside a packed part",
           maker.local_paths(b"s = '" + packed(b'{"url": "' + packed(inner) + b'"}') + b"'")
           == ["/home/someone"])
-    check("9 the name of a temporary file says nothing of a machine and is let through",
-          maker.local_paths(b"samtools view -b -o /tmp/tmp27hcpnog /tmp/tmpcf6wa0dl.sam") == [])
-    check("9 any other file under the temporary folder is found",
+    check("9 the name of a temporary file is found too: nothing is let through",
+          maker.local_paths(b"samtools view -b -o /tmp/tmp27hcpnog /tmp/tmpcf6wa0dl.sam")
+          == ["/tmp/tmp27hcpnog", "/tmp/tmpcf6wa0dl.sam"])
+    check("9 and any other file under the temporary folder",
           maker.local_paths(b"/tmp/work-of-someone/x") == ["/tmp/work-of-someone"])
+
+    # ---- 11 -------------------------------------------------------------------
+    pages = {name: data.decode("utf-8", "replace") for name, data in sorted(files.items())
+             if name.endswith(".html") and "/igv" in name
+             and b"sessionDictionary" in data}
+    check("11 (the zip holds IGV pages with reads, as drawn and inside the report)",
+          len([n for n in pages if n.startswith(f"{TOP}/published/")]) >= 4
+          and len([n for n in pages if n.startswith(f"{TOP}/report/")]) >= 4, str(len(pages)))
+    lines, unclipped, unmarked, unnamed, narrow = [], [], [], [], []
+    for name, text in pages.items():
+        for _session, _track, header in igv_page_parts.alignment_headers(text):
+            lines += [f"{name}: {line[:3]}" for line in header.split("\n")
+                      if line.startswith(("@PG", "@CO"))]
+        for number, session in igv_page_parts.sessions(text)[0].items():
+            tracks = [t for t in session.get("tracks", []) if t.get("type") == "alignment"]
+            if not tracks or not all(t.get("showSoftClips") is True for t in tracks):
+                unclipped.append(f"{name} session {number}")
+            found = igv_page_parts.LOCUS.match(session.get("locus", "").split(" ")[0])
+            if not found or not found.group(3) \
+                    or int(found.group(3)) - int(found.group(2)) < 2 * OPEN_FLANK:
+                narrow.append(f"{name} session {number}: {session.get('locus')}")
+        if igv_page_parts.OPEN_AT_MARK not in text or f"var flank = {OPEN_FLANK};" not in text:
+            unmarked.append(name)
+        if f"[{maker.REFERENCE}]" not in text:
+            unnamed.append(name)
+    check("11 no program line and no comment line in the header of any packed reads",
+          lines == [], str(lines[:3]))
+    check("11 every alignment track shows the soft-clipped bases", unclipped == [],
+          str(unclipped[:3]))
+    check("11 every session opens with the bases of the repository's rules row on each side",
+          narrow == [], str(narrow[:3]))
+    check("11 every page opens at the place a link names, with the same number of bases",
+          unmarked == [], str(unmarked[:3]))
+    check("11 every page names its reference", unnamed == [], str(unnamed[:3]))
 
     # ---- 10 -------------------------------------------------------------------
     stale = sorted(p.name for p in (REPO / "assets").glob("report_*.tsv")

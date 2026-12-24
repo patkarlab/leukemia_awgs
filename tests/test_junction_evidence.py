@@ -427,10 +427,36 @@ def main() -> int:
     print("The rules table")
     try:
         real = evidence_rules.load(ASSETS / "al_evidence_rules.tsv")
-        ok = set(real) == set(RULES)
+        ok = set(real) - set(evidence_rules.OPTIONAL) == set(RULES)
     except evidence_rules.RulesError as exc:
         ok, real = False, str(exc)
     check("the repository's table loads and has every rule", ok, str(real))
+    # A rule that only some steps need: the table is read with it and
+    # without it, and the step that needs it stops when it is not there.
+    check("the rules that only some steps need are no rule every step needs",
+          not set(evidence_rules.OPTIONAL) & set(evidence_rules.REQUIRED)
+          and "igv_open_flank_bp" in evidence_rules.OPTIONAL)
+    check("the repository's table holds the bases an IGV page opens with",
+          isinstance(real, dict) and isinstance(real.get("igv_open_flank_bp"), int)
+          and real["igv_open_flank_bp"] > 0, str(real))
+    path = root / "rules_with_optional.tsv"
+    write_rules(path, RULES, "igv_open_flank_bp\t250\t\t\n")
+    with_it = evidence_rules.load(path)
+    check("a table with such a rule is read, and the rule with it",
+          with_it.get("igv_open_flank_bp") == 250
+          and evidence_rules.needed(with_it, "igv_open_flank_bp") == 250
+          and {k: v for k, v in with_it.items() if k != "igv_open_flank_bp"} == RULES,
+          str(with_it))
+    path = root / "rules_without_optional.tsv"
+    write_rules(path, RULES)
+    without_it = evidence_rules.load(path)
+    try:
+        evidence_rules.needed(without_it, "igv_open_flank_bp", path)
+        ok = False
+    except evidence_rules.RulesError as exc:
+        ok = "no rule 'igv_open_flank_bp'" in str(exc)
+    check("a table without it is read as before, and the step that needs the rule stops",
+          without_it == RULES and ok, str(without_it))
     bad = {
         "missing": ({k: v for k, v in RULES.items() if k != "min_callers"}, ""),
         "repeated": (RULES, "min_callers\t3\t\t\n"),

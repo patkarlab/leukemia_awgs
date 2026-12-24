@@ -23,7 +23,11 @@ What it makes, under --work:
 
 and, with --zip, one zip that holds all of these but the reference and the
 reads. The IGV pages are made by the pipeline's own scripts from the
-made-up reads, so they are real pages of made-up alignments.
+made-up reads, so they are real pages of made-up alignments, finished the
+way the pipeline finishes them for a report: they open with the bases of
+the repository's rules row igv_open_flank_bp on each side, show the
+soft-clipped bases, name their reference, and the reads they pack carry no
+program line.
 
 Nothing of the machine it was made on goes into the zip: the aligner and
 the sorter are run with paths relative to --work and write no program line
@@ -63,7 +67,11 @@ SEED = 20261224
 CASE = "CONSTRUCTED_CASE"
 PANEL = "constructed_panel"
 CONTIGS = (("ctgA", 60000), ("ctgB", 60000), ("ctgC", 40000))
-FLANKING = 1500
+# What a page holds: half of it on each side of its site. The rules row
+# igv_open_flank_bp must fit in it.
+FLANKING = 3000
+REFERENCE = "made-up reference"
+RULES = REPO / "assets" / "al_evidence_rules.tsv"
 COMPLEMENT = str.maketrans("ACGT", "TGCA")
 
 JUNCTION_COLUMNS = """sample panel sv_id sv_type strands orientation sv_len
@@ -502,7 +510,8 @@ def make_pages(work, bam, fasta, tools, python):
          "--sites-tsv", str(published / "t2t" / "fusions" / f"{CASE}.leukemia_annotated.tsv"),
          "--bam", str(bam), "--fasta", str(fasta),
          "--out-html", str(out / f"{CASE}.translocations.html"),
-         "--out-dir", str(out), "--flanking", str(FLANKING)], env=env)
+         "--out-dir", str(out), "--flanking", str(FLANKING),
+         "--page-rules", str(RULES), "--reference-label", REFERENCE], env=env)
     junctions = len(list(out.glob("*.html")))
 
     # One reference and one alignment in this example: the rows of both
@@ -515,8 +524,9 @@ def make_pages(work, bam, fasta, tools, python):
             sources += ["--source", f"{kind}={table}"]
     run([python, str(REPO / "bin" / "igv_table_pages.py"), "--sample", CASE,
          "--table", "duplications", "--assets", str(work / "assets"), *sources,
-         "--alignment", f"tandem_duplications={bam},{fasta}",
-         "--alignment", f"intragenic_duplications={bam},{fasta}",
+         "--alignment", f"tandem_duplications={bam},{fasta},{REFERENCE}",
+         "--alignment", f"intragenic_duplications={bam},{fasta},{REFERENCE}",
+         "--rules", str(RULES),
          "--flanking", str(FLANKING), "--max-rows", "200", "--out-dir", str(out)], env=env)
     return junctions, len(list(out.glob("*.html")))
 
@@ -559,14 +569,12 @@ def build_report(work, python):
 
 # A path of the machine the example was made on: nothing of the zip may hold
 # one, read as it is or with what a page carries packed (igv-reports packs
-# the reads and the reference of a page as base64 of gzip). The one thing
-# let through is the name of a temporary file as Python makes them up
-# (/tmp/tmp and eight characters): igv-reports cuts the reads of a page
-# through such files, their names are in the header of the cut, and they
-# say nothing of the machine.
+# the reads and the reference of a page as base64 of gzip). Nothing is let
+# through: igv-reports cuts the reads of a page through temporary files and
+# writes their names into the header of the cut, and the pages are finished
+# without that line (bin/igv_page_parts.py).
 LOCAL_PATH = re.compile(
-    rb"/(?:goast|home|Users|mnt|data|scratch|var|opt)/[A-Za-z0-9_.-]+"
-    rb"|/tmp/(?!tmp[a-z0-9_]{8}(?:\.[a-z]{3})?(?![A-Za-z0-9_./-]))[A-Za-z0-9_.-]+")
+    rb"/(?:goast|home|Users|mnt|data|scratch|var|opt|tmp)/[A-Za-z0-9_.-]+")
 PACKED = re.compile(rb"data:application/gzip;base64,([A-Za-z0-9+/=]+)")
 
 

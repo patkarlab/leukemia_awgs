@@ -267,18 +267,22 @@
   Frame.prototype.cellNode = function (name, row) {
     var text = this.table.column(name).cell(row), link = (this.spec.links || {})[name];
     if (!link) { return el("td", { title: text, text: text }); }
-    if (text && text !== link.none) {
-      return el("td", {}, [el("a", { href: link.folder + "/" + encodeURIComponent(text), target: "_blank", rel: "noopener",
-        title: text, text: link.text || "open" })]);
-    }
-    /* No page: the locus as text, from the chromosome and the first of the
-     * position columns that holds a number in this row. */
+    /* The locus of the row: the chromosome and the first of the position
+     * columns that holds a number in this row. */
     var table = this.table, position = "";
     link.positions.forEach(function (c) {
       var cell = table.column(c).cell(row);
       if (position === "" && !isNaN(E.toNumber(cell))) { position = cell; }
     });
-    var locus = table.column(link.chromosome).cell(row) + (position === "" ? "" : ":" + position);
+    var chromosome = table.column(link.chromosome).cell(row);
+    if (text && text !== link.none) {
+      /* The page opens at the row: it reads the place after # in its address. */
+      var at = position === "" ? "" : "#at=" + encodeURIComponent(chromosome) + ":" + encodeURIComponent(position);
+      return el("td", {}, [el("a", { href: link.folder + "/" + encodeURIComponent(text) + at, target: "_blank", rel: "noopener",
+        title: text + (position === "" ? "" : " at " + chromosome + ":" + position), text: link.text || "open" })]);
+    }
+    /* No page: the locus as text. */
+    var locus = chromosome + (position === "" ? "" : ":" + position);
     return el("td", { class: "rt-nopage", title: (link.none || "no page built") + "; " + locus,
       text: (link.none || "no page built") + " · " + locus });
   };

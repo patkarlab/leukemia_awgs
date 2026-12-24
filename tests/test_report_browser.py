@@ -45,6 +45,7 @@ With --shots DIR the pictures of the page are kept there.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -240,7 +241,12 @@ def drive(report, out_json, shots):
             except Exception as exc:  # the page did not draw: said below
                 seen["errors"].append(f"igv page of {tid} did not draw: {str(exc)[:200]}")
             shot(igv, f"07_igv_page_{tid}.png")
-            seen["igv"].append({"table": tid, "href": href, "canvases": drawn,
+            try:
+                loci = igv.evaluate("() => (typeof igvBrowser !== 'undefined' && igvBrowser) "
+                                    "? [].concat(igvBrowser.currentLoci()).map(String) : []")
+            except Exception as exc:
+                loci = [f"not read: {str(exc)[:120]}"]
+            seen["igv"].append({"table": tid, "href": href, "canvases": drawn, "loci": loci,
                                 "scripts": igv.eval_on_selector_all(
                                     "script[src]", "els => els.map(e => e.getAttribute('src'))")})
             igv.close()
@@ -470,16 +476,33 @@ def main(argv=None):
               seen["final_loaded"])
 
         # ---- 12 ---------------------------------------------------------------
+        sys.path.insert(0, str(REPO / "bin"))
+        import evidence_rules
+        open_flank = evidence_rules.needed(
+            evidence_rules.load(REPO / "assets" / "al_evidence_rules.tsv"), "igv_open_flank_bp")
         for one in seen["igv"]:
             table = next(t for t in built if t["id"] == one["table"])
             if not table.get("pages"):
                 continue
             check(f"12 {one['table']}: a row of the starting view links to a page of the report",
                   bool(one["href"]) and one["href"].startswith(table["pages"]["folder"] + "/")
-                  and (report / one["href"]).is_file(), str(one["href"]))
+                  and (report / one["href"].split("#", 1)[0]).is_file(), str(one["href"]))
+            check(f"12 {one['table']}: and names the place of its row, for the page to open at",
+                  re.search(r"#at=[^:#&]+:\d+$", str(one["href"])) is not None, str(one["href"]))
             check(f"12 {one['table']}: the page draws",
                   one.get("canvases", 0) > 0, str(one.get("canvases")))
-            page_folder = (report / str(one["href"])).parent
+            place = re.search(r"#at=([^:#&]+):(\d+)$", str(one["href"]))
+            shown = re.match(r"([^:]+):([\d,]+)-([\d,]+)$", (one.get("loci") or [""])[0])
+            if place and shown:
+                at = int(place.group(2))
+                first, last = (int(n.replace(",", "")) for n in shown.group(2, 3))
+                where = (shown.group(1) == place.group(1)
+                         and abs(first - (at - open_flank)) <= 1 and abs(last - (at + open_flank)) <= 1)
+            else:
+                where = False
+            check(f"12 {one['table']}: the page opens at that place, with the bases of the rules "
+                  f"row on each side", where, f"{one.get('loci')} for {one['href']}")
+            page_folder = (report / str(one["href"]).split("#", 1)[0]).parent
             check(f"12 {one['table']}: with the report's own copy of the viewer, and no other script",
                   len(one.get("scripts") or []) == 1
                   and (page_folder / one["scripts"][0]).resolve()

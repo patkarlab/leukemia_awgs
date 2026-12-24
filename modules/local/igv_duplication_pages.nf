@@ -23,7 +23,13 @@
 // hundred rows at one exon; it is not made for a sample of this step.
 //
 // Each caller's rows are drawn on the alignment the caller read: the
-// tandem rows on hg38, the intragenic rows on T2T.
+// tandem rows on hg38, the intragenic rows on T2T. Each page states the
+// reference it is on (params.reference_label_hg38, params.reference_label_t2t).
+//
+// A page opens with the bases of the rules row igv_open_flank_bp on each
+// side of its window (the rules table of the panel, an input of the step),
+// shows the soft-clipped bases, and opens at the place a link of the report
+// names. The reads it packs carry no program line.
 //
 // The index says which page shows which row (file, row, page). The report
 // builder fills the IGV column of the table from it and does not work out
@@ -39,7 +45,7 @@ process IGV_DUPLICATION_PAGES {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(tandem, stageAs: 'tandem/*'), path(intragenic, stageAs: 'intragenic/*'), path(t2t_bam), path(t2t_bai), path(hg38_bam), path(hg38_bai)
+    tuple val(meta), path(tandem, stageAs: 'tandem/*'), path(intragenic, stageAs: 'intragenic/*'), path(t2t_bam), path(t2t_bai), path(hg38_bam), path(hg38_bai), path(rules, stageAs: 'page_rules/*')
     path(t2t_fasta,  stageAs: 't2t_ref/*')
     path(t2t_fai,    stageAs: 't2t_ref/*')
     path(hg38_fasta, stageAs: 'hg38_ref/*')
@@ -54,6 +60,8 @@ process IGV_DUPLICATION_PAGES {
     script:
     def flanking = params.igv_flanking   ?: 5000
     def max_rows = params.igv_max_events ?: 200
+    def t2t_label  = params.reference_label_t2t  ?: 'reference not stated'
+    def hg38_label = params.reference_label_hg38 ?: 'reference not stated'
     """
     set -euo pipefail
     # The builder's folder is an input of the step: nothing may be written
@@ -69,15 +77,17 @@ process IGV_DUPLICATION_PAGES {
     done
 
     # igv_table_pages.py with build_report.py, column_store.py,
-    # report_config.py and table_view.py of the builder's folder.
+    # report_config.py and table_view.py of the builder's folder, and with
+    # igv_page_parts.py and evidence_rules.py
     igv_table_pages.py \\
         --sample   ${meta.id} \\
         --table    duplications \\
         --builder  ${builder} \\
         --assets   report_assets \\
         \$sources \\
-        --alignment tandem_duplications=${hg38_bam},${hg38_fasta} \\
-        --alignment intragenic_duplications=${t2t_bam},${t2t_fasta} \\
+        --alignment "tandem_duplications=${hg38_bam},${hg38_fasta},${hg38_label}" \\
+        --alignment "intragenic_duplications=${t2t_bam},${t2t_fasta},${t2t_label}" \\
+        --rules    ${rules} \\
         --flanking ${flanking} \\
         --max-rows ${max_rows} \\
         --out-dir  ${meta.id}/duplications

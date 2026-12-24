@@ -86,6 +86,8 @@ import check_report  # noqa: E402
 import column_store  # noqa: E402
 import final_report  # noqa: E402
 import igv_pages  # noqa: E402
+sys.path.insert(0, str(REPO / "bin"))
+import igv_page_parts  # noqa: E402
 
 DEFAULT_ENV = "/goast/leukemia_awgs_refs/envs/report_test"
 CASE = "CASE_ONE"
@@ -218,6 +220,20 @@ def igv_page(version, name, twice=False):
               "    };\n"
               "    igv.createBrowser(document.getElementById(\"igvDiv\"), options);\n"
               "</script></body></html>\n")
+
+
+def with_reads(page, header):
+    """A page with one session more: an alignment track that packs reads
+    with the header given (no read behind it), written the way igv-reports
+    writes the sessions of a page."""
+    reads = (igv_page_parts.BAM_MAGIC + len(header).to_bytes(4, "little") + header
+             + (0).to_bytes(4, "little"))
+    session = {"locus": "ctgA:1-100",
+               "tracks": [{"type": "alignment", "name": "reads",
+                           "url": igv_page_parts.to_address(igv_page_parts.bgzf(reads))}]}
+    packed = {"0": igv_page_parts.to_address(igv_page_parts.gzip_text(json.dumps(session)))}
+    return page.replace("</body>", "<script>\n    const sessionDictionary = "
+                        + json.dumps(packed) + "\n</script>\n</body>", 1)
 
 
 def write_case(root, version):
@@ -657,6 +673,37 @@ def main():
                      (c / "igv" / "events" / "E1.A.html").read_text().replace(
                          "loadDefaultGenomes: false", "loadDefaultGenomes: true")),
                  "ask no host for a list")
+        first_page = report / "igv" / "events" / "E1.A.html"
+        plain_header = b"@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:ctgA\tLN:100\n"
+        clean = check_report.Problems()
+        check_report.check_packed("a page", with_reads(first_page.read_text(), plain_header),
+                                  igv_page_parts.machine_roots(), clean)
+        check("14 (a page that packs reads without a program line passes the check of its parts)",
+              clean == [], str(clean))
+        tampered("the reads a page packs hold a program line in their header",
+                 lambda c: (c / "igv" / "events" / "E1.A.html").write_text(with_reads(
+                     (c / "igv" / "events" / "E1.A.html").read_text(),
+                     plain_header + b"@PG\tID:tool\tPN:tool\tCL:tool -o reads.bam\n")),
+                 "igv/events/E1.A.html: the header of the reads it packs holds @PG lines")
+        tampered("the reads a page packs hold a comment line in their header",
+                 lambda c: (c / "igv" / "events" / "E1.A.html").write_text(with_reads(
+                     (c / "igv" / "events" / "E1.A.html").read_text(),
+                     plain_header + b"@CO\ta remark\n")),
+                 "igv/events/E1.A.html: the header of the reads it packs holds @CO lines")
+        roots = igv_page_parts.machine_roots()
+        check("14 (this machine has folders at its top to look for)", bool(roots), str(roots))
+        if roots:
+            here = f"/{roots[0]}/made_up_place/reads.bam"
+            tampered("the header of the reads a page packs holds a path of the machine",
+                     lambda c: (c / "igv" / "events" / "E1.A.html").write_text(with_reads(
+                         (c / "igv" / "events" / "E1.A.html").read_text(),
+                         plain_header + f"@RG\tID:one\tDS:{here}\n".encode())),
+                     f"igv/events/E1.A.html: holds a path of the machine ('{here}')")
+            tampered("a page holds a path of the machine as it is",
+                     lambda c: (c / "igv" / "events" / "E2.A.html").write_text(
+                         (c / "igv" / "events" / "E2.A.html").read_text().replace(
+                             "</body>", f"<!-- drawn from {here} --></body>")),
+                     f"igv/events/E2.A.html: holds a path of the machine ('{here}')")
         tampered("the viewer is not the repository's file",
                  lambda c: (c / "igv" / "viewer" / copy.name).write_text("// another file\n"),
                  "is not the file the manifest records")

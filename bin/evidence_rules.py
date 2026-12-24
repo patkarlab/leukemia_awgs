@@ -7,6 +7,9 @@ the table is parsed and checked in one place. A rule that is missing, not a
 whole number, or below zero stops the caller: a value read wrongly is worse
 than no run. The support values are the dashboard's default view; they gate
 nothing.
+
+A rule of OPTIONAL is one that only the steps that ask for it need: a table
+without it reads as before, and the step that needs it stops (needed()).
 """
 
 from __future__ import annotations
@@ -17,6 +20,8 @@ from pathlib import Path
 REQUIRED = ("min_molecules", "min_callers", "molecule_window_bp",
             "molecule_min_mapq", "junction_tolerance_bp", "callers_counted",
             "exchange_pairing_bp", "named_gene_fallback_bp")
+# Rules that only the steps that ask for them need.
+OPTIONAL = ("igv_open_flank_bp",)
 # Rules whose value is a comma-separated list of names, not a number.
 LISTS = ("callers_counted",)
 
@@ -58,7 +63,14 @@ def load(path) -> dict:
     missing = [r for r in REQUIRED if r not in rules]
     if missing:
         raise RulesError(f"{path}: missing rule(s) {', '.join(missing)}")
-    unknown = sorted(set(rules) - set(REQUIRED))
+    unknown = sorted(set(rules) - set(REQUIRED) - set(OPTIONAL))
     if unknown:
         raise RulesError(f"{path}: unknown rule(s) {', '.join(unknown)}")
     return rules
+
+
+def needed(rules, name, path="the rules table"):
+    """The value of a rule of OPTIONAL that the caller cannot do without."""
+    if name not in rules:
+        raise RulesError(f"{path}: no rule '{name}'")
+    return rules[name]

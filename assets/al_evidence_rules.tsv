@@ -60,6 +60,17 @@
 # (match_quality type_mismatch) may not be the named rearrangement: nothing
 # is waived for it, and default_view_reason says so.
 #
+# One row is of the IGV pages of a case report and counts nothing:
+#   igv_open_flank_bp      a page opens with this many bases on each side of
+#       its site (a breakend, a variant, the window of a duplication), and a
+#       link from a row of the report opens the page with as many on each
+#       side of that row's position. The page holds more than it opens with
+#       (params.igv_flanking, half of it on each side); the steps that draw
+#       pages stop when this row asks for more than a page holds
+#       (bin/igv_snapshots.py, bin/igv_table_pages.py; laboratory, 24 Dec
+#       2026). Only those steps need the row: a table without it is read as
+#       before by every other step.
+#
 # Every value was set by the laboratory from the three December aWGS_AL_v2
 # samples and six stored patients; none has been validated against
 # orthogonal results.
@@ -73,3 +84,4 @@ molecule_min_mapq	1	MAPQ	alignments below this are not counted
 junction_tolerance_bp	200	bp	rows this close on both breakends are one junction
 exchange_pairing_bp	5000	bp	junctions between two chromosomes this close on both breakends are paired into one exchange (the merged translocation table)
 named_gene_fallback_bp	100000	bp	default view only: a breakend of a named junction is at its gene within this distance, for a gene without a row in the anchor windows table
+igv_open_flank_bp	1000	bp	IGV pages of a case report only: a page opens with this many bases on each side of its site, and a link from a row opens it with as many on each side of the row's position

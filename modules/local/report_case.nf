@@ -82,7 +82,8 @@ process REPORT_CASE {
     mv built_here/${meta.id} ${meta.id}
     rmdir built_here
 
-    # check_report.py of the builder's folder, through the gate of reports.
+    # check_report.py of the builder's folder, through the gate of reports;
+    # it opens what the IGV pages pack with igv_page_parts.py
     check_report_interactive.py \\
         --case-report ${meta.id} \\
         --builder ${builder} \\

@@ -23,7 +23,11 @@ What is checked, without a browser:
   the pages      every IGV page given is in the report; every link of a
                  table names a page that is there; a page loads its viewer
                  from the report's own copy and tells it to ask no host for
-                 a list of genomes
+                 a list of genomes; the header of the reads a page packs
+                 holds no program line and no comment line; no text a page
+                 holds (the page, its sessions, the parts it packs that are
+                 text, the headers of its reads) holds a path that begins
+                 with a folder at the top of the machine the check runs on
   no network     no file the report wrote holds an internet address; every
                  script, stylesheet and link of the page and of the IGV
                  pages is a path inside the report folder that exists
@@ -58,7 +62,17 @@ import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.1.0"
+# igv_page_parts.py is a script of bin/, the folder above the builder's. The
+# gate of reports (bin/check_report_interactive.py) has that folder on its
+# path; run on its own, this script finds it one folder up. Where it is not
+# found the check of the pages says so and fails.
+sys.path.append(str(HERE.parent))
+try:
+    import igv_page_parts  # noqa: E402
+except ImportError:
+    igv_page_parts = None
+
+__version__ = "0.2.0"
 
 ADDRESS = re.compile(r"https?://|ftp://")
 CSS_ADDRESS = re.compile(r"url\(\s*[\"']?\s*//")
@@ -262,12 +276,41 @@ def check_no_network(report, problems):
                 problems.add(rel, f"refers to {target!r}, which is not there")
 
 
+def check_packed(rel, text, roots, problems):
+    """What a page packs: no program or comment line in the header of its
+    reads, and no path of this machine in anything it holds as text."""
+    try:
+        headers = igv_page_parts.alignment_headers(text)
+        parts = list(igv_page_parts.texts(text))
+    except igv_page_parts.PartsError as exc:
+        problems.add(rel, f"what the page packs could not be read ({exc})")
+        return
+    kinds = sorted({line[:3] for _session, _track, header in headers
+                    for line in header.split("\n")
+                    if line.startswith(tuple(k.decode() for k in igv_page_parts.DROPPED_LINES))})
+    if kinds:
+        problems.add(rel, f"the header of the reads it packs holds {' and '.join(kinds)} "
+                          f"lines (the command line of a program names files of the "
+                          f"machine it ran on)")
+    paths = sorted({p for _what, part in parts for p in igv_page_parts.server_paths(part, roots)})
+    if paths:
+        problems.add(rel, f"holds a path of the machine ({paths[0]!r}"
+                          + (f" and {len(paths) - 1} more" if len(paths) > 1 else "") + ")")
+
+
 def check_pages(report, manifest, problems):
     viewer = manifest.get("viewer") or {}
     name = Path(viewer.get("file", "")).name
-    for path in sorted((Path(report) / "igv").rglob("*.html")):
+    pages = sorted((Path(report) / "igv").rglob("*.html"))
+    roots = igv_page_parts.machine_roots() if igv_page_parts else []
+    if pages and igv_page_parts is None:
+        problems.add("igv", "igv_page_parts.py of bin/ was not found: the pages were not "
+                            "searched for program lines and for paths of the machine")
+    for path in pages:
         rel = path.relative_to(report).as_posix()
         text = path.read_text()
+        if igv_page_parts is not None:
+            check_packed(rel, text, roots, problems)
         loads = re.findall(r'<script\s+src="([^"]*)"', text)
         mine = [s for s in loads if s == name or s.endswith("/" + name)]
         if "igv.createBrowser" in text or mine:

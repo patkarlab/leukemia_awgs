@@ -223,9 +223,16 @@ workflow AL_AWGS {
         //                      drawn by IGV_DUPLICATION_PAGES, one page per
         //                      window, and the single page of all of them
         //                      (the reads once per row) is not made
-        // Only one input may be the placeholder: two inputs staged under one
-        // file name stop the task. A sample with all three tables reaches
-        // the step with the values it had before, so its task is the same.
+        //   rules table        the placeholder, for a sample that does not
+        //                      get the report of a case: its pages are left
+        //                      as igv-reports writes them. For a sample
+        //                      that gets the report, the rules table of its
+        //                      panel: the pages are finished for the report
+        //                      (the bases a page opens with, soft-clipped
+        //                      bases shown, no program line in the reads)
+        // Two inputs staged under one file name stop the task. The rules
+        // table is staged in a folder of its own, so its placeholder and
+        // that of the duplication tables do not meet.
         ch_igv = T2T_TRACK.out.t2t_bam_bai
             .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
             .join(T2T_TRACK.out.fusions, by: 0, remainder: true)
@@ -238,7 +245,10 @@ workflow AL_AWGS {
                       fus  ?: [],
                       clin ?: [],
                       (dup && !hasCaseReport(meta)) ? dup : [file("${projectDir}/assets/NO_FILE")],
-                      tbam, tbai, hbam, hbai)
+                      tbam, tbai, hbam, hbai,
+                      (hasCaseReport(meta) && params.panels[meta.panel]?.evidence_rules)
+                          ? file(params.panels[meta.panel].evidence_rules, checkIfExists: true)
+                          : file("${projectDir}/assets/NO_FILE"))
             }
         IGV_SNAPSHOTS(
             ch_igv,
@@ -253,7 +263,10 @@ workflow AL_AWGS {
         // the index that says which page shows which row. The tables of a
         // sample travel together, sorted by name, so that the same tables
         // give the same task. A sample without a table still runs the
-        // step, which then writes an index without rows.
+        // step, which then writes an index without rows. The rules table
+        // of the panel says with how many bases on each side a page opens;
+        // a panel without one reaches the step with the placeholder, and
+        // the step stops and says which rule it lacks.
         if (!params.skip_focal_dup && !params.skip_case_report) {
             ch_dup_pages = T2T_TRACK.out.t2t_bam_bai
                 .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
@@ -266,7 +279,10 @@ workflow AL_AWGS {
                     tuple(meta,
                           (tandem     ?: []).sort { one -> one.name },
                           (intragenic ?: []).sort { one -> one.name },
-                          tbam, tbai, hbam, hbai)
+                          tbam, tbai, hbam, hbai,
+                          params.panels[meta.panel]?.evidence_rules
+                              ? file(params.panels[meta.panel].evidence_rules, checkIfExists: true)
+                              : file("${projectDir}/assets/NO_FILE"))
                 }
             IGV_DUPLICATION_PAGES(
                 ch_dup_pages,

@@ -28,8 +28,17 @@ place (a hundred duplications of one exon) is then a page of a few megabytes
 and not a hundred copies of the same reads.
 
 Each kind of file is drawn on its own alignment (--alignment
-KIND=BAM,FASTA): rows that are placed on one reference are not drawn on the
-reads of another.
+KIND=BAM,FASTA,REFERENCE): rows that are placed on one reference are not
+drawn on the reads of another, and each page states the reference it is on,
+in its title and in the column REFERENCE of its table.
+
+Each page is finished after it is drawn (igv_page_parts.py): it opens with
+the bases of the rules row igv_open_flank_bp (--rules, the rules table of
+the panel) on each side of its window, its alignment track shows the
+soft-clipped bases, the header of the reads it packs loses its program and
+comment lines, and it opens at the place a link names after # in its
+address (at=chromosome:position), with the same number of bases on each
+side. The report writes that place into the link of each row.
 
 Output, under --out-dir:
 
@@ -48,8 +57,8 @@ Usage
 -----
   igv_table_pages.py --sample ID --table TABLE --assets DIR --out-dir DIR \\
       --source KIND=FILE [--source KIND=FILE ...] \\
-      --alignment KIND=BAM,FASTA [--alignment KIND=BAM,FASTA ...] \\
-      [--flanking 5000] [--max-rows 200] [--builder DIR]
+      --alignment KIND=BAM,FASTA,REFERENCE [--alignment ...] \\
+      --rules RULES.tsv [--flanking 5000] [--max-rows 200] [--builder DIR]
 """
 
 from __future__ import annotations
@@ -62,9 +71,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-__version__ = "0.2.0"
+import evidence_rules
+import igv_page_parts
+
+__version__ = "0.3.0"
 
 INDEX_COLUMNS = ("file", "row", "page")
+OPEN_FLANK_RULE = "igv_open_flank_bp"
 PAGE_RULES = "report_page_rules.tsv"
 PAGE_RULE_COLUMNS = ["table", "rows", "about"]
 
@@ -165,24 +178,31 @@ def windows(placed, flanking):
     return out
 
 
-def draw(window, bam, fasta, out_html, flanking, title):
-    """One page for one window, by igv-reports."""
+def draw(window, bam, fasta, reference, out_html, flanking, title, open_flank):
+    """One page for one window, by igv-reports, finished for the report.
+    Returns what the finishing did."""
     kind, chrom, first, last, rows = window
     work = Path(tempfile.mkdtemp(prefix="igv_table_pages_"))
     try:
         sites = work / "sites.tsv"
         with open(sites, "w", newline="") as fh:
             writer = csv.writer(fh, delimiter="\t", lineterminator="\n")
-            writer.writerow(["CHROM", "START", "END", "ROWS", "FIRST", "LAST"])
-            writer.writerow([chrom, max(0, first - 1), last, len(rows), first, last])
+            writer.writerow(["CHROM", "START", "END", "ROWS", "FIRST", "LAST", "REFERENCE"])
+            writer.writerow([chrom, max(0, first - 1), last, len(rows), first, last,
+                             reference])
         command = ["create_report", str(sites), "--sequence", "1", "--begin", "2",
                    "--end", "3", "--fasta", str(fasta), "--tracks", str(bam),
                    "--flanking", str(flanking), "--output", str(out_html),
-                   "--title", title]
+                   "--title", f"{title} [{reference}]"]
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0 or not Path(out_html).is_file():
             raise PagesError(f"create_report failed for {Path(out_html).name}:\n"
                              f"{' '.join(command)}\n{done.stdout[-2000:]}{done.stderr[-2000:]}")
+        try:
+            return igv_page_parts.finish_file(out_html, flank=open_flank, soft_clips=True,
+                                              strip=True)
+        except igv_page_parts.PartsError as exc:
+            raise PagesError(f"{Path(out_html).name} could not be finished: {exc}") from None
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -194,7 +214,14 @@ def main(argv=None) -> int:
     ap.add_argument("--table", required=True, help="a table of report_tables.tsv")
     ap.add_argument("--assets", required=True, type=Path)
     ap.add_argument("--source", action="append", default=[], metavar="KIND=FILE")
-    ap.add_argument("--alignment", action="append", default=[], metavar="KIND=BAM,FASTA")
+    ap.add_argument("--alignment", action="append", default=[],
+                    metavar="KIND=BAM,FASTA,REFERENCE",
+                    help="the reads and the reference of a kind of file, and the name "
+                         "of that reference as the pages state it")
+    ap.add_argument("--rules", required=True, type=Path,
+                    help="the rules table of the panel (assets/al_evidence_rules.tsv): "
+                         "its row igv_open_flank_bp is the number of bases on each side "
+                         "a page opens with")
     ap.add_argument("--flanking", type=int, default=5000)
     ap.add_argument("--max-rows", type=int, default=200,
                     help="rows drawn at most; 0: no limit")
@@ -228,6 +255,11 @@ def main(argv=None) -> int:
                              f"table with one")
         link = links[0]["link"]
         also = page_rules(args.assets, report_config, cfg).get(args.table, [])
+        open_flank = evidence_rules.needed(evidence_rules.load(args.rules),
+                                           OPEN_FLANK_RULE, args.rules)
+        if 2 * open_flank > args.flanking:
+            raise PagesError(f"{OPEN_FLANK_RULE} is {open_flank} bases on each side; a "
+                             f"page holds {args.flanking // 2} (--flanking {args.flanking})")
 
         given = {}
         for kind, file in pairs(args.source, "--source"):
@@ -239,10 +271,12 @@ def main(argv=None) -> int:
             given.setdefault(kind, []).append(Path(file))
         alignments = {}
         for kind, rest in pairs(args.alignment, "--alignment"):
-            bam, comma, fasta = rest.partition(",")
-            if not comma or not Path(bam).is_file() or not Path(fasta).is_file():
-                raise PagesError(f"--alignment {kind}: BAM,FASTA, both files: {rest!r}")
-            alignments[kind] = (Path(bam), Path(fasta))
+            parts = rest.split(",", 2)
+            if len(parts) != 3 or not Path(parts[0]).is_file() \
+                    or not Path(parts[1]).is_file() or not parts[2].strip():
+                raise PagesError(f"--alignment {kind}: BAM,FASTA,REFERENCE, two files and "
+                                 f"the name of the reference: {rest!r}")
+            alignments[kind] = (Path(parts[0]), Path(parts[1]), parts[2].strip())
         for kind in given:
             if kind not in alignments:
                 raise PagesError(f"no --alignment for the kind {kind}")
@@ -253,7 +287,7 @@ def main(argv=None) -> int:
         index_path = args.out_dir / f"{args.sample}.{args.table}.pages.tsv"
         index, drawn, total = [], [], 0
         counts = {"rows": 0, "view": 0, "added": 0, "chosen": 0, "view_chosen": 0,
-                  "placed": 0}
+                  "placed": 0, "lines_dropped": 0}
         if files:
             table, sources, origin, _added = build_report.source_table(
                 spec, cfg, files, args.sample)
@@ -278,10 +312,13 @@ def main(argv=None) -> int:
                 number[kind] = number.get(kind, 0) + 1
                 name = f"{args.sample}.{args.table}.{kind}.w{number[kind]:02d}.html"
                 if not args.dry_run:
-                    bam, fasta = alignments[kind]
-                    draw(window, bam, fasta, args.out_dir / name, args.flanking,
-                         f"{args.sample} {args.table} {chrom}:{first}-{last} "
-                         f"({len(rows)} row{'' if len(rows) == 1 else 's'})")
+                    bam, fasta, reference = alignments[kind]
+                    done = draw(window, bam, fasta, reference, args.out_dir / name,
+                                args.flanking,
+                                f"{args.sample} {args.table} {chrom}:{first}-{last} "
+                                f"({len(rows)} row{'' if len(rows) == 1 else 's'})",
+                                open_flank)
+                    counts["lines_dropped"] += done["lines_dropped"]
                     total += (args.out_dir / name).stat().st_size
                 drawn.append((name, kind, chrom, first, last, len(rows)))
                 index.extend((origin[row][0], origin[row][1], name) for row in rows)
@@ -290,7 +327,8 @@ def main(argv=None) -> int:
             writer.writerow(INDEX_COLUMNS)
             writer.writerows(sorted(index))
     except (PagesError, build_report.BuildError, column_store.StoreError,
-            report_config.ConfigError, table_view.ViewError) as exc:
+            report_config.ConfigError, table_view.ViewError,
+            evidence_rules.RulesError) as exc:
         sys.stderr.write(f"igv_table_pages: {exc}\n")
         return 1
 
@@ -300,7 +338,9 @@ def main(argv=None) -> int:
         f"{len(also)} row(s) of {PAGE_RULES}; {counts['chosen']} chosen "
         f"({counts['view_chosen']} of the starting view; limit "
         f"{args.max_rows or 'none'}), {counts['placed']} with a position; "
-        f"{len(drawn)} page(s), {total} bytes\n")
+        f"{len(drawn)} page(s), {total} bytes; each opens with {open_flank} bases on "
+        f"each side ({OPEN_FLANK_RULE}); {counts['lines_dropped']} program or comment "
+        f"line(s) dropped from the headers of the packed reads\n")
     for name, kind, chrom, first, last, rows in drawn:
         sys.stderr.write(f"igv_table_pages:   {name}\t{kind}\t{chrom}:{first}-{last}\t"
                          f"{rows} row(s)\n")

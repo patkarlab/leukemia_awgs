@@ -9,7 +9,8 @@ for the duplications (IGV_DUPLICATION_PAGES, igv_duplication_pages_v1).
 The tables, the reads and the tool that draws a page are made up here. In
 place of igv-reports a script named create_report is put first on the path:
 it writes down what it was asked for and writes a page of the shape
-igv-reports writes. No patient data.
+igv-reports writes, with one session that packs made-up reads whose header
+holds a program line and a comment line. No patient data.
 
 Which rows get a page
 ---------------------
@@ -33,6 +34,12 @@ Which page shows which row
   7. what the drawing tool is asked for            the window, the flank
   8. the index                                     file, row, page; the row
                                                    counted in its own file
+How a page is finished
+----------------------
+ 18. it opens with the bases of the rules row on each side of its window;
+     soft-clipped bases are shown; the header of the reads it packs has no
+     program line and no comment line; it opens at the place a link names;
+     it states its reference in its title and in its table
   9. --dry-run                                     the same index, no page,
                                                    the tool not called
  10. no file, or files without rows               an index of its header only
@@ -43,7 +50,9 @@ What is refused
      a file that are not there; the drawing tool not on the path; the
      drawing tool failing; page rules that are not there, that name a table
      the report lacks or one without pages, that are no condition, or that
-     name a column the sources lack
+     name a column the sources lack; reads without the name of their
+     reference; a rules table that is not there, that lacks the row, or
+     whose row asks for more bases than a page holds
 With the builder
 ----------------
  12. the report builds from these pages and this index, passes its check,
@@ -83,6 +92,7 @@ sys.path.insert(0, str(BUILDER))
 sys.path.insert(0, str(REPO / "bin"))
 import column_store  # noqa: E402
 import final_report  # noqa: E402
+import igv_page_parts  # noqa: E402
 import igv_pages  # noqa: E402
 import igv_table_pages  # noqa: E402
 import report_config  # noqa: E402
@@ -90,6 +100,11 @@ import report_config  # noqa: E402
 CASE = "CASE_ONE"
 NO_PAGE = "no page drawn"
 FLANK = 300
+# The bases on each side a page opens with, in the rules table of the test:
+# a page of this test holds FLANK / 2 on each side.
+OPEN = 100
+OPEN_RULE = "igv_open_flank_bp"
+LABELS = {"repeats_one": "made-up reference one", "repeats_two": "made-up reference two"}
 
 PASSES = 0
 FAILURES = []
@@ -125,6 +140,22 @@ def read_rows(path):
 # The page rule of the made-up table: every row outside the starting view
 # (grade = high) is named, so that with it every row gets a page.
 RULES = (("repeats", "grade = low", "Every other row, for the test."),)
+
+
+def write_rules(path, value=OPEN):
+    """The repository's rules table with another number of bases a page
+    opens with; None: without that row."""
+    lines = []
+    for line in (REPO / "assets" / "al_evidence_rules.tsv").read_text().splitlines():
+        cells = line.split("\t")
+        if cells[0] == OPEN_RULE:
+            if value is None:
+                continue
+            cells[1] = str(value)
+        lines.append("\t".join(cells))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n")
+    return path
 
 
 def write_assets(folder, rules=RULES):
@@ -206,8 +237,11 @@ WINDOWS_TWO = [("ctgA", 1100, 1300, ["S1", "S2"])]
 
 FAKE_TOOL = r'''#!{python}
 """create_report, made up: writes down what it was asked for and writes a
-page of the shape igv-reports writes."""
-import json, os, sys
+page of the shape igv-reports writes: one session, a gzip of a JSON text
+written as a data address, whose alignment track packs reads the same way.
+The header of those reads holds a program line with two made-up paths and a
+comment line, as the cut of igv-reports does."""
+import base64, gzip, json, os, struct, sys
 args = sys.argv[1:]
 if args == ["--version"]:
     print("0.0.0-made-up")
@@ -223,10 +257,23 @@ with open(os.environ["MADE_UP_LOG"], "a") as fh:
 if os.environ.get("MADE_UP_FAIL"):
     sys.stderr.write("made up: the tool fails\n")
     sys.exit(3)
+def address(blob):
+    return "data:application/gzip;base64," + base64.b64encode(gzip.compress(blob)).decode()
+site = asked["site_lines"][1]
+header = ("@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:" + site[0] + "\tLN:100000\n"
+          "@PG\tID:samtools\tPN:samtools\tCL:samtools view -b -o /made_up_root/tmpaaaa "
+          "/made_up_root/tmpbbbb.sam\n@CO\ta made-up comment\n").encode()
+reads = b"BAM\x01" + struct.pack("<i", len(header)) + header + struct.pack("<i", 0)
+session = {{"locus": "%s:%d-%s" % (site[0], int(site[1]) + 1, site[2]),
+           "reference": {{"fastaURL": address(b">made_up\nACGT\n")}},
+           "tracks": [{{"type": "alignment", "name": "reads", "url": address(reads)}}]}}
+sessions = {{"0": address(json.dumps(session).encode())}}
 with open(asked["output"], "w") as fh:
     fh.write("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">\n<title>" + asked["title"]
              + "</title>\n<script src=\"https://cdn.jsdelivr.net/npm/igv@{version}/dist/igv.min.js\">"
              "</script>\n</head><body><div id=\"igvDiv\"></div>\n<script>\n"
+             "    const sessionDictionary = " + json.dumps(sessions) + "\n"
+             "    let igvBrowser\n"
              "    const options = {{\n"
              "                reference: {{id: \"made_up\", fastaURL: \"data:text/plain,ACGT\"}},\n"
              "                locus: \"ctgA:1-100\"\n"
@@ -254,7 +301,7 @@ def write_case(root):
         folder.mkdir(parents=True)
         (folder / "reads.bam").write_text(f"made up: the reads of {kind}\n")
         (folder / "reference.fa").write_text(">ctgA\nACGT\n")
-        reads[kind] = (folder / "reads.bam", folder / "reference.fa")
+        reads[kind] = (folder / "reads.bam", folder / "reference.fa", LABELS[kind])
     return one, two, reads
 
 
@@ -339,12 +386,13 @@ def main():
         one, two, reads = write_case(tmp / "run")
         tools = write_tool(tmp / "tools", version)
         run = Run(tools, tmp / "asked.jsonl")
+        rules = write_rules(tmp / "rules" / "rules.tsv")
         base = ["--sample", CASE, "--table", "repeats", "--assets", assets,
-                "--flanking", FLANK]
+                "--flanking", FLANK, "--rules", rules]
         sources = ["--source", f"repeats_one={one}", "--source", f"repeats_two={two}"]
         alignments = []
-        for kind, (bam, fasta) in reads.items():
-            alignments += ["--alignment", f"{kind}={bam},{fasta}"]
+        for kind, (bam, fasta, label) in reads.items():
+            alignments += ["--alignment", f"{kind}={bam},{fasta},{label}"]
         everything = set(ORDER)
 
         # ---- 1, 3-8: every row ------------------------------------------------
@@ -368,15 +416,18 @@ def main():
         by_page = {Path(a["output"]).name: a for a in asked}
         first = by_page.get(f"{CASE}.repeats.repeats_one.w01.html", {})
         check("5 rows within twice the flank of the one before share a page",
-              first.get("site_lines", [[], []])[1:] == [["ctgA", "999", "2100", "3", "1000", "2100"]],
+              first.get("site_lines", [[], []])[1:]
+              == [["ctgA", "999", "2100", "3", "1000", "2100", LABELS["repeats_one"]]],
               str(first.get("site_lines")))
         second = by_page.get(f"{CASE}.repeats.repeats_one.w02.html", {})
         check("5 a row one base further is a page of its own",
-              second.get("site_lines", [[], []])[1:] == [["ctgA", "2700", "2701", "1", "2701", "2701"]],
+              second.get("site_lines", [[], []])[1:]
+              == [["ctgA", "2700", "2701", "1", "2701", "2701", LABELS["repeats_one"]]],
               str(second.get("site_lines")))
         other = by_page.get(f"{CASE}.repeats.repeats_two.w01.html", {})
         check("6 rows of another kind beside them are on a page of their own",
-              other.get("site_lines", [[], []])[1:] == [["ctgA", "1099", "1300", "2", "1100", "1300"]],
+              other.get("site_lines", [[], []])[1:]
+              == [["ctgA", "1099", "1300", "2", "1100", "1300", LABELS["repeats_two"]]],
               str(other.get("site_lines")))
         check("6 each kind is drawn on its own reads and reference",
               all(a["tracks"] == str(reads["repeats_one"][0]) and a["fasta"] == str(reads["repeats_one"][1])
@@ -388,8 +439,40 @@ def main():
                   and a["end"] == "3" and a["site_lines"][0][:3] == ["CHROM", "START", "END"]
                   for a in asked))
         check("7 the title of a page says the window and its rows",
-              first.get("title") == f"{CASE} repeats ctgA:1000-2100 (3 rows)"
-              and second.get("title") == f"{CASE} repeats ctgA:2701-2701 (1 row)")
+              first.get("title", "").startswith(f"{CASE} repeats ctgA:1000-2100 (3 rows)")
+              and second.get("title", "").startswith(f"{CASE} repeats ctgA:2701-2701 (1 row)"))
+
+        # ---- 18: how a page is finished ---------------------------------------
+        check("18 the title of a page names the reference of its kind",
+              first.get("title") == f"{CASE} repeats ctgA:1000-2100 (3 rows) "
+                                    f"[{LABELS['repeats_one']}]"
+              and other.get("title", "").endswith(f"[{LABELS['repeats_two']}]"),
+              str(first.get("title")))
+        check("18 and so does the table of the page, in a column of its own",
+              first.get("site_lines", [[]])[0] == ["CHROM", "START", "END", "ROWS", "FIRST",
+                                                    "LAST", "REFERENCE"])
+        made = (out / f"{CASE}.repeats.repeats_one.w01.html").read_text() \
+            if (out / f"{CASE}.repeats.repeats_one.w01.html").is_file() else ""
+        held, _where = igv_page_parts.sessions(made) if made else ({}, None)
+        session = held.get("0", {})
+        check("18 the page opens with the bases of the rules row on each side of its window",
+              session.get("locus") == f"ctgA:{1000 - OPEN}-{2100 + OPEN}", str(session.get("locus")))
+        check("18 its alignment track shows the soft-clipped bases",
+              [t.get("showSoftClips") for t in session.get("tracks", [])] == [True])
+        headers = igv_page_parts.alignment_headers(made) if made else []
+        kinds = sorted({line[:3] for _s, _t, text in headers for line in text.split("\n") if line})
+        check("18 the header of the reads it packs keeps its own lines and loses the "
+              "program line and the comment line", kinds == ["@HD", "@SQ"], str(kinds))
+        check("18 so no path the program line named is left in the page",
+              made != "" and all("/made_up_root/" not in part
+                                 for _what, part in igv_page_parts.texts(made)))
+        check("18 the page opens at the place a link names, with the same number of bases",
+              igv_page_parts.OPEN_AT_MARK in made and f"var flank = {OPEN};" in made)
+        check("18 every page of the run is finished",
+              all(igv_page_parts.OPEN_AT_MARK in p.read_text() for p in out.glob("*.html")))
+        check("18 the script says with how many bases a page opens and what it dropped",
+              f"each opens with {OPEN} bases on each side ({OPEN_RULE}); 10 program or "
+              f"comment line(s) dropped" in done.stderr, done.stderr[:400])
         check("1 the script says what it chose",
               f"igv_table_pages: {CASE}, table repeats: 9 row(s), 3 in the starting view, "
               f"6 more by 1 row(s) of report_page_rules.tsv; "
@@ -420,7 +503,8 @@ def main():
         # ---- 2: the page rules ------------------------------------------------
         def other_assets(name, rules):
             return ["--sample", CASE, "--table", "repeats", "--assets",
-                    write_assets(tmp / name, rules), "--flanking", FLANK]
+                    write_assets(tmp / name, rules), "--flanking", FLANK,
+                    "--rules", write_rules(tmp / "rules" / "rules.tsv")]
 
         no_rule = other_assets("assets_no_rule", (("pair", "name = Q1", "Another table's row."),))
         out = tmp / "view"
@@ -510,7 +594,7 @@ def main():
               and asked == [], done.stderr[-300:])
         out = tmp / "one_kind"
         done, asked = run(*base, "--source", f"repeats_two={two}",
-                          "--alignment", "repeats_two={},{}".format(*reads["repeats_two"]),
+                          "--alignment", "repeats_two={},{},{}".format(*reads["repeats_two"]),
                           "--max-rows", 0, "--out-dir", out)
         _h, lines = read_rows(out / f"{CASE}.repeats.pages.tsv") if done.returncode == 0 else ([], [])
         check("10 files of one kind only: its rows are drawn, the other kind needs no reads",
@@ -521,33 +605,53 @@ def main():
         plain = write_tsv(tmp / "run" / "made" / f"{CASE}.plain.tsv", ["name"], [["P1"]])
         pair = write_tsv(tmp / "run" / "made" / f"{CASE}.pair.tsv",
                          ["name", "chrom", "start", "end"], [["Q1", "ctgA", "10", "900"]])
-        bam, fasta = reads["repeats_one"]
+        bam, fasta, label = reads["repeats_one"]
+        second_reads = "repeats_two={},{},{}".format(*reads["repeats_two"])
+        without = [a for a in base if a is not rules and a != "--rules"]
         refused = [
             ("a table the report lacks",
-             ["--sample", CASE, "--table", "nowhere", "--assets", assets, *sources, *alignments],
+             ["--sample", CASE, "--table", "nowhere", "--assets", assets, "--rules", rules,
+              *sources, *alignments],
              "no table nowhere in report_tables.tsv", {}),
             ("a table without pages",
-             ["--sample", CASE, "--table", "plain", "--assets", assets,
-              "--source", f"plain_table={plain}", "--alignment", f"plain_table={bam},{fasta}"],
+             ["--sample", CASE, "--table", "plain", "--assets", assets, "--rules", rules,
+              "--source", f"plain_table={plain}",
+              "--alignment", f"plain_table={bam},{fasta},{label}"],
              "table plain has no pages", {}),
             ("a table with two link columns",
-             ["--sample", CASE, "--table", "pair", "--assets", assets,
-              "--source", f"pair_table={pair}", "--alignment", f"pair_table={bam},{fasta}"],
+             ["--sample", CASE, "--table", "pair", "--assets", assets, "--rules", rules,
+              "--source", f"pair_table={pair}",
+              "--alignment", f"pair_table={bam},{fasta},{label}"],
              "table pair: 2 link columns for igv/pair", {}),
+            ("reads without the name of their reference",
+             [*base, *sources, "--alignment", f"repeats_one={bam},{fasta}",
+              "--alignment", second_reads],
+             "--alignment repeats_one: BAM,FASTA,REFERENCE, two files and the name", {}),
+            ("a rules table that is not there",
+             [*without, "--rules", tmp / "no_rules.tsv", *sources, *alignments],
+             "evidence rules not found", {}),
+            ("a rules table without the row",
+             [*without, "--rules", write_rules(tmp / "rules_none" / "rules.tsv", None),
+              *sources, *alignments],
+             f"no rule '{OPEN_RULE}'", {}),
+            ("a rules row that asks for more bases than a page holds",
+             [*without, "--rules", write_rules(tmp / "rules_wide" / "rules.tsv", 151),
+              *sources, *alignments],
+             f"{OPEN_RULE} is 151 bases on each side; a page holds 150 (--flanking 300)", {}),
             ("a kind the table does not read",
              [*base, "--source", f"plain_table={plain}", *alignments],
              "--source: plain_table is not a kind of table repeats", {}),
             ("a kind without reads",
-             [*base, *sources, "--alignment", f"repeats_one={bam},{fasta}"],
+             [*base, *sources, "--alignment", f"repeats_one={bam},{fasta},{label}"],
              "no --alignment for the kind repeats_two", {}),
             ("reads that are not there",
-             [*base, *sources, "--alignment", f"repeats_one={tmp / 'no.bam'},{fasta}",
-              "--alignment", "repeats_two={},{}".format(*reads["repeats_two"])],
-             "--alignment repeats_one: BAM,FASTA, both files", {}),
+             [*base, *sources, "--alignment", f"repeats_one={tmp / 'no.bam'},{fasta},{label}",
+              "--alignment", second_reads],
+             "--alignment repeats_one: BAM,FASTA,REFERENCE, two files and the name", {}),
             ("reads without a reference",
              [*base, *sources, "--alignment", f"repeats_one={bam}",
-              "--alignment", "repeats_two={},{}".format(*reads["repeats_two"])],
-             "--alignment repeats_one: BAM,FASTA, both files", {}),
+              "--alignment", second_reads],
+             "--alignment repeats_one: BAM,FASTA,REFERENCE, two files and the name", {}),
             ("a file that is not there",
              [*base, "--source", f"repeats_one={tmp / 'no.tsv'}", *alignments],
              "--source: not a file", {}),
@@ -610,7 +714,8 @@ def main():
         done = subprocess.run([sys.executable, str(BUILDER / "check_report.py"), "--report",
                                str(report), "--case", CASE] + [str(a) for a in common],
                               capture_output=True, text=True)
-        check("12 and passes its check", done.returncode == 0 and "check_report: passed" in done.stdout,
+        check("12 and passes its check: the pages it holds were finished",
+              done.returncode == 0 and "check_report: passed" in done.stdout,
               done.stdout[-500:])
         if done.returncode == 0:
             manifest = final_report.read_manifest(report)
@@ -631,8 +736,10 @@ def main():
 
         # ---- 13: the script of the step ---------------------------------------
         task = tmp / "task"
-        for folder in ("tandem", "intragenic", "report_assets", "t2t_ref", "hg38_ref"):
+        for folder in ("tandem", "intragenic", "report_assets", "t2t_ref", "hg38_ref",
+                       "page_rules"):
             (task / folder).mkdir(parents=True)
+        os.symlink(REPO / "assets" / "al_evidence_rules.tsv", task / "page_rules" / "rules.tsv")
         for table in sorted((REPO / "assets").glob("report_*.tsv")):
             os.symlink(table, task / "report_assets" / table.name)
         os.symlink(BUILDER, task / "report_builder")
@@ -670,6 +777,9 @@ def main():
                               "hg38_bam": "hg38.bam", "hg38_fasta": "hg38_ref/hg38.fa",
                               "t2t_bam": "t2t.bam", "t2t_fasta": "t2t_ref/t2t.fa",
                               "flanking": "5000", "max_rows": "200",
+                              "rules": "page_rules/rules.tsv",
+                              "hg38_label": "made-up reference H",
+                              "t2t_label": "made-up reference T",
                               "task.process": "IGV_DUPLICATION_PAGES"})
         (task / ".command.sh").write_text("#!/bin/bash\n" + script)
         log = tmp / "asked_step.jsonl"
@@ -699,6 +809,22 @@ def main():
               and all(a["tracks"] == "t2t.bam" and a["fasta"] == "t2t_ref/t2t.fa"
                       for name, a in asked.items() if ".intragenic_duplications." in name),
               str(sorted(asked)))
+        check("13 each page names the reference of its reads",
+              len(asked) == 3
+              and all(a["title"].endswith("[made-up reference H]")
+                      for name, a in asked.items() if ".tandem_duplications." in name)
+              and all(a["title"].endswith("[made-up reference T]")
+                      for name, a in asked.items() if ".intragenic_duplications." in name),
+              str([a.get("title") for a in asked.values()]))
+        opened = set()
+        for name in asked:
+            held, _where = igv_page_parts.sessions((folder / name).read_text()) \
+                if (folder / name).is_file() else ({}, None)
+            first, last = (int(n) for n in asked[name]["site_lines"][1][4:6])
+            opened.add(held.get("0", {}).get("locus")
+                       == f"{asked[name]['site_lines'][1][0]}:{first - 1000}-{last + 1000}")
+        check("13 each page opens with the bases of the repository's rules row on each side",
+              opened == {True}, str(opened))
         check("13 nothing else is in the folder the step gives out",
               sorted(p.name for p in folder.iterdir()) == sorted(list(asked) + [f"{stem}.pages.tsv"])
               if folder.is_dir() else False)
@@ -721,9 +847,20 @@ def main():
     named = set(re.findall(r"--source ([a-z_]+)=", module))
     check("14 the module hands in the kinds the table reads, and no other",
           named == set(spec["kinds"]), str(sorted(named)))
-    check("14 each caller's rows on the reads the caller read",
-          "--alignment tandem_duplications=${hg38_bam},${hg38_fasta}" in module
-          and "--alignment intragenic_duplications=${t2t_bam},${t2t_fasta}" in module)
+    check("14 each caller's rows on the reads the caller read, with the name of their reference",
+          '--alignment "tandem_duplications=${hg38_bam},${hg38_fasta},${hg38_label}"' in module
+          and '--alignment "intragenic_duplications=${t2t_bam},${t2t_fasta},${t2t_label}"' in module)
+    check("14 the names of the references are parameters, set beside the references",
+          "def t2t_label  = params.reference_label_t2t  ?: 'reference not stated'" in module
+          and "def hg38_label = params.reference_label_hg38 ?: 'reference not stated'" in module
+          and re.search(r"^\s*reference_label_t2t\s*=\s*'[^']+'", (REPO / "nextflow.config").read_text(),
+                        re.M) is not None
+          and re.search(r"^\s*reference_label_hg38\s*=\s*'[^']+'", (REPO / "nextflow.config").read_text(),
+                        re.M) is not None)
+    check("14 the rules table of the panel is an input of the step, in a folder of its own",
+          "path(rules, stageAs: 'page_rules/*')" in module and "--rules    ${rules}" in module)
+    check("14 the script names the scripts its command imports",
+          "igv_page_parts.py and evidence_rules.py" in module)
     check("14 the limit and the flank are those of the junction pages",
           "def flanking = params.igv_flanking   ?: 5000" in module
           and "def max_rows = params.igv_max_events ?: 200" in module
@@ -774,6 +911,18 @@ def main():
     check("15 a sample without a table of duplications still reaches the step",
           block.count("by: 0, remainder: true)") == 2 and "(tandem     ?: [])" in block
           and "(intragenic ?: [])" in block)
+    check("15 the step gets the rules table of the sample's panel",
+          "params.panels[meta.panel]?.evidence_rules" in block
+          and "file(params.panels[meta.panel].evidence_rules, checkIfExists: true)" in block)
+    check("15 the snapshot step gets it for a sample that gets the report, and the "
+          "placeholder otherwise",
+          "(hasCaseReport(meta) && params.panels[meta.panel]?.evidence_rules)" in workflow)
+    snapshots = (REPO / "modules" / "local" / "igv_snapshots.nf").read_text()
+    check("15 the snapshot step finishes its pages only with the rules table",
+          "path(page_rules, stageAs: 'page_rules/*')" in snapshots
+          and "def for_report   = page_rules.toString().tokenize('/').last() != 'NO_FILE'" in snapshots
+          and snapshots.count("${t2t_finish}") == 1 and snapshots.count("${hg38_finish}") == 2
+          and "igv_page_parts.py and reads the rules table with evidence_rules.py" in snapshots)
     check("15 the step gets the builder's folder and the asset tables of the report",
           'file("${projectDir}/bin/report_builder", checkIfExists: true)' in block
           and "report_asset_tables" in block)
