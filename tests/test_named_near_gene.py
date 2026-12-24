@@ -56,9 +56,13 @@ The default view (describe_junction_evidence)
 The scripts
 -----------
  17. the annotator with --evidence-rules                the two columns after
-                                                        the others; without
-                                                        it the header is the
-                                                        one it always wrote
+                                                        the others, then the
+                                                        column of the anchor's
+                                                        end (tests/
+                                                        test_anchor_side.py);
+                                                        without it the header
+                                                        is the one it always
+                                                        wrote
  18. the annotator with rules that lack the row         stops
  19. describe on a table                                default_view_reason
                                                         after default_view;
@@ -443,7 +447,9 @@ def main() -> int:
         check("the annotator without the option writes the header it "
               "always wrote", plain == ann.COLUMNS, f"{r1.stderr[-200:]}")
         check("... and with --evidence-rules the two columns follow the "
-              "others", with_rules == ann.COLUMNS + ann.NEAR_COLUMNS
+              "others, and the column of the anchor's end follows them",
+              with_rules == ann.COLUMNS + ann.NEAR_COLUMNS
+              + [ann.ANCHOR_SIDE_COLUMN]
               and "within 100000 bp" in r2.stderr, f"{r2.stderr[-300:]}")
         lacking = tmp / "lacking.tsv"
         lacking.write_text("".join(

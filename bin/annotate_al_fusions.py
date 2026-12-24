@@ -484,8 +484,13 @@ def dictionary_lookup(dictionary: List[DictEntry], label_a: str, label_b: str,
     return best if best else (None, "")
 
 
-def anchor_hits(anchors: Dict[str, dict], label_a: str, label_b: str) -> List[dict]:
+def anchor_hits(anchors: Dict[str, dict], label_a: str, label_b: str,
+                sides: Optional[list] = None) -> List[dict]:
     """Anchor rows triggered by either side of a junction.
+
+    With `sides` (a list), the end whose label fired each row is appended to
+    it, "a" or "b", in the order of the rows returned: an anchor that both
+    labels carry is fired by end a, the first one read.
 
     A self-pair returns nothing. An anchor is a claim about partners: the
     gene rearranges with many of them, so any partner is worth surfacing.
@@ -508,7 +513,7 @@ def anchor_hits(anchors: Dict[str, dict], label_a: str, label_b: str) -> List[di
     if label_a and label_b and label_a == label_b:
         return []
     hits, seen = [], set()
-    for label in (label_a, label_b):
+    for end, label in zip("ab", (label_a, label_b)):
         # Sorted, because the tokens are a set of strings and Python salts
         # string hashing per process: unsorted, two anchors on one row came
         # out in a different order from one run to the next.
@@ -517,6 +522,8 @@ def anchor_hits(anchors: Dict[str, dict], label_a: str, label_b: str) -> List[di
             if row and row["anchor"] not in seen:
                 seen.add(row["anchor"])
                 hits.append(row)
+                if sides is not None:
+                    sides.append(end)
     return hits
 
 
@@ -1026,23 +1033,31 @@ def windows_at(windows, chrom, pos):
     return [w for w in windows or () if w[2] == chrom and w[3] <= pos <= w[4]]
 
 
-def window_anchor_hits(anchors, windows, hits, ends):
+def window_anchor_hits(anchors, windows, hits, ends, sides=None):
     """Apply the per-anchor window to the gene-body hits of one junction.
 
     Returns (hits, rules, dists), aligned. A window anchor with both
     breakends in its window is dropped, however it fired. A breakend in a
-    window and outside the gene body adds the anchor."""
+    window and outside the gene body adds the anchor.
+
+    `sides`, where given, is the list anchor_hits() filled for `hits`; it
+    is changed in place to stay aligned with the hits returned: the end of
+    a dropped anchor leaves it, and the end whose breakend lies in the
+    window is added for an anchor the window adds."""
     at = [windows_at(windows, chrom, pos) for chrom, pos in ends]
     both = {w[1] for w in at[0]} & {w[1] for w in at[1]}
     both_tok = set()
     for w in at[0]:
         if w[1] in both:
             both_tok |= w[0]
-    kept = [h for h in hits if not (norm_tokens(h["anchor"]) & both_tok)]
+    stays = [not (norm_tokens(h["anchor"]) & both_tok) for h in hits]
+    kept = [h for h, stay in zip(hits, stays) if stay]
+    if sides is not None:
+        sides[:] = [s for s, stay in zip(sides, stays) if stay]
     rules = ["gene body"] * len(kept)
     dists = ["0"] * len(kept)
     seen = {h["anchor"] for h in kept}
-    for (chrom, pos), side in zip(ends, at):
+    for end, ((chrom, pos), side) in zip("ab", zip(ends, at)):
         for tok, name, _c, _ws, _we, g_start, g_end in side:
             if name in both:
                 continue
@@ -1056,6 +1071,8 @@ def window_anchor_hits(anchors, windows, hits, ends):
             kept.append(row)
             rules.append("window")
             dists.append(str(dist))
+            if sides is not None:
+                sides.append(end)
     return kept, rules, dists
 
 
@@ -1063,6 +1080,14 @@ def window_anchor_hits(anchors, windows, hits, ends):
 # A named junction at the genes its name rests on (named_near_v2)
 # -----------------------------------------------------------------------------
 NEAR_COLUMNS = ["named_near_gene", "named_near_basis"]
+# anchor_side_v1. Which end of the row fired each of its anchors: a or b,
+# one per anchor, in the order of the column anchor and joined the same
+# way; "not applicable" on a row without an anchor. End a is the end of
+# chrom_a and pos_a. Written for a panel with evidence rules only, after
+# the two columns above. A table that shows a junction with its anchor
+# first reads the end here: it is the end the anchor table and the anchor
+# windows fired on, and no reader has to work it out again from labels.
+ANCHOR_SIDE_COLUMN = "anchor_side"
 NOT_APPLICABLE = "not applicable"
 NOT_ASSESSED = "not assessed"
 
@@ -1272,7 +1297,8 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         # A comma-joined label (a merged aWGS_AL_v2 interval) is not exempt:
         # anchor_side has already applied this rule to each of its
         # constituent genes.
-        hits = anchor_hits(anchors, anchor_a, anchor_b)
+        sides = []
+        hits = anchor_hits(anchors, anchor_a, anchor_b, sides)
 
         # The per-anchor window (aWGS_AL_v2): for an enhancer-class anchor
         # and MECOM, a breakend in the entry's design flank fires the
@@ -1283,7 +1309,7 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         if windows:
             hits, anchor_rules, anchor_dists = window_anchor_hits(
                 anchors, windows, hits,
-                ((r.chrom, r.pos), (r.mate_chrom, r.mate_pos)))
+                ((r.chrom, r.pos), (r.mate_chrom, r.mate_pos)), sides)
 
         # Single-gene lesion. A deletion covering enough of a target gene is
         # a finding whatever its breakends were named: a deletion of a small
@@ -1361,6 +1387,8 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             out[-1].update(zip(NEAR_COLUMNS, named_near(
                 r, lookup_row, lookup_quality, dictionary, gene_a, gene_b,
                 gene_model, windows, named_fallback_bp, band_a, band_b)))
+            # anchor_side_v1: the end that fired each anchor of the row.
+            out[-1][ANCHOR_SIDE_COLUMN] = ",".join(sides) or NOT_APPLICABLE
     return apply_with_rows(out, dictionary)
 
 
@@ -1595,7 +1623,7 @@ def main() -> int:
         except evidence_rules.RulesError as exc:
             sys.stderr.write(f"ERROR: {exc}\n")
             return 1
-        columns += NEAR_COLUMNS
+        columns += NEAR_COLUMNS + [ANCHOR_SIDE_COLUMN]
         sys.stderr.write(
             f"named junctions: at their genes inside the gene's own window, "
             f"or within {named_fallback_bp} bp of a gene without one\n")

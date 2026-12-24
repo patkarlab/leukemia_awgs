@@ -359,6 +359,14 @@ PAGE_COLUMNS = ("igv_page_a", "igv_page_b")
 _SIDE = re.compile(r"_a(?=_|$)")
 
 
+# A column that names an end of its own record by the letter a or b
+# (anchor_side of the annotator) is not carried into this table. The row of
+# a cluster has its own first end, which need not be end a of any one
+# record, and each anchor it names stands beside the gene of its end. The
+# table of the records keeps the column.
+NOT_CARRIED = ("anchor_side",)
+
+
 def side_columns(columns):
     """Pairs of columns that describe one end each: a name with the token _a
     whose twin with _b is in the table too (pos_a and pos_b, gene_a_dist and
@@ -781,8 +789,9 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
                 break
             notes.append(line)
         reader = csv.DictReader(fh, delimiter="\t")
-        in_cols = list(reader.fieldnames or [])
-        rows = [dict(r) for r in reader]
+        in_cols = [c for c in (reader.fieldnames or []) if c not in NOT_CARRIED]
+        rows = [{c: v for c, v in r.items() if c not in NOT_CARRIED}
+                for r in reader]
 
     added = ("n_merged", "merged_sv_ids") + (("support_representative",) if complete else ())
     out_cols = in_cols + [c for c in added if c not in in_cols]
