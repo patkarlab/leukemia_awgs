@@ -823,12 +823,15 @@ is what a single reading would be built on.
    unchanged until then (the three immunoglobulin loci and MYC). My
    recommendation: every anchor of class enhancer_hijack; effect one cluster
    of three 2-read junctions in the mixed phenotype sample, nothing in the
-   six stored patients.
+   six stored patients. **Decided 24 Dec 2026: as recommended; section 20.**
 4. Strands of rows between two chromosomes, and of inversion breakends
    written `- -`: they are the merge tool's default, not the callers'
    orientation. No rule reads them. Writing them from the callers would
-   change which translocation records merge.
-5. `support_from_merged_records`: keep, or withdraw its key.
+   change which translocation records merge. **Decided 24 Dec 2026: the
+   merge is not changed; each caller's orientation is shown beside;
+   section 20.**
+5. `support_from_merged_records`: keep, or withdraw its key. **Decided
+   24 Dec 2026: kept.**
 6. The first region of X present twice in either sex: two copies are
    expected and the depth is read against `two_copy_region_kept_share`, 0.5,
    provisional. Measured off target, two copies lie there; on target about
@@ -838,12 +841,15 @@ is what a single reading would be built on.
    on Y, unmasked, with the target listed on X only. I cannot see the
    sequencer's settings from gandalf. For the assay it means half the depth,
    and half the junction reads, in the window of the P2RY8 and CRLF2
-   deletion.
+   deletion. **24 Dec 2026: the limits stand as provisional. What the run
+   files show was reported to the laboratory; the remedy belongs to the
+   sequencing procedure, not to the pipeline (section 20).**
 7. The limits of the run-wide reading (0.35 log2, two samples) and the
    on-target limit for one X (0.75): provisional.
 8. Three stale files in the run folder,
    `hg38/calls/pharmacogenomics/<id>/<id>.sample_sex.tsv`, written by one
    slice and by no step since. Removed only on the laboratory's word.
+   **Removed on 24 Dec 2026, on that word.**
 9. Without a sex in the sample sheet, SAMPLE_SEX is stricter on a loss of Y
    than the bin step was (about four cells in ten must keep Y, against two
    in ten). Such a sample reads "not determined", X is counted against two
@@ -914,3 +920,122 @@ taken. No fetch and no rebase was done.
 
 Limit, once more: regression only. Nothing in this note says that a reading
 is true. That is for the laboratory to judge against its orthogonal results.
+
+## 20. Decisions of 24 Dec 2026, as applied (after the phase was accepted)
+
+Samples in the order B-lymphoblastic / acute myeloid / mixed phenotype.
+
+**1. Dispersed breakpoints: every anchor of class enhancer_hijack**
+(7afe7c2). Rows L01 to L05 of `docs/PHASE1_PROPOSED_FUSION_ROWS.tsv`,
+applied through the row applier: the column `dispersed_breakpoints` of
+`assets/al_fusion_anchors.tsv` now reads yes on all eight anchors of that
+class. Merged table: 417 / 193 / 290 rows before, 417 / 193 / 289 after.
+The one change is in the mixed phenotype sample: three 2-read junctions
+between one T-cell receptor locus and 10q23.31 are now one row (2 merged
+rows became 3), and one 2-read row of one caller went into it. Stored
+replays of the six patients: identical.
+
+**2. Each caller's own orientation, beside `strands`** (d948b56). The merge
+is not changed. The annotated table of structural variants, the merged
+table and the germline table of structural variants gain five columns:
+`orientation_sniffles`, `orientation_cutesv`, `orientation_severus`,
+`orientation_savana` and `caller_orientations_agree`, read from the callers'
+records that the merge put into the row. Four lines at the head of the
+table say that `strands` and `orientation` are the merge tool's value, that
+between two chromosomes no rule reads them, and what the new columns hold.
+Names, readings and every wording: `assets/caller_orientation_columns.tsv`
+(panel key `caller_orientation_columns`). The merged table turns the new
+cells with a turned row, as it turns `strands`.
+
+| table | rows | columns |
+|---|---|---|
+| all rows | 4,852 / 3,596 / 4,265 | 59 -> 64 |
+| merged | 417 / 193 / 289 (89 / 31 / 78 turned) | 62 -> 67 |
+| germline, structural | 111 / 96 / 94 | 61 -> 66 |
+
+Every old cell is identical and no new cell is empty.
+
+- `caller_orientations_agree` over all rows: yes 6,107 (2,341 / 1,773 /
+  1,993); one caller states an orientation 1,916 (829 / 417 / 670); no
+  caller states one 4,690 (1,682 / 1,406 / 1,602; insertions); **no: 0**.
+  The callers do not disagree with each other in any row.
+- `strands` against the callers. Between two chromosomes: 1,524 rows (719 /
+  333 / 472), `strands` reads `+ +` in 1,274 (602 / 266 / 406). Where the
+  callers state one two-sign orientation (1,242 rows), `strands` equals it
+  in 545 and differs in 697 (333 / 133 / 231): always `+ +` against `+ -`
+  (216), `- +` (263) or `- -` (218). Within one chromosome, insertions
+  excluded: equal in 6,412 of 6,446; the other 34 read `+ +` beside `- -`,
+  both an inversion.
+- **How Sniffles is read (the basis of the provisional row of the asset
+  table).** 264 breakends of Sniffles between two chromosomes have a record
+  of another caller within 100 bp at both ends. Its bracket `[` goes with
+  `+ -` or `- +` of the other caller in 135 of 135 (forms `[p[t` 113,
+  `t[p[` 22) and its bracket `]` with `- -` in 129 of 129 (`]p]t` 106,
+  `t]p]` 23). The place of the base in ALT follows section 5.4 of VCF 4.2 in
+  22 of 264, and its INFO field STRAND reads `+-` on every breakend. So only
+  the strand relation is read from a Sniffles breakend: one strand, or
+  opposite strands.
+- **A finding, not acted on.** No Sniffles breakend lies where another
+  caller states `+ +` between two chromosomes (0 of 264), while the other
+  three write `+ +` in about a quarter of their breakends (cuteSV 769 of
+  3,231; Severus 286 of 1,186; SAVANA 1,218 of 4,718). Either Sniffles
+  writes such a junction in a form that reads as `- -` here, or it does not
+  report them between chromosomes; these data do not say which.
+- The snapshot step and the dashboard parser of the table now pass over
+  lines that begin with `#` before the column names. No tab was changed.
+
+**3. `support_from_merged_records`:** kept. **4. Provisional limits:**
+stand as provisional. **5. The three stale `sample_sex.tsv` files** of the
+run folder: removed.
+
+**6. The count of default-view segments on every region row** (0bbb6ae).
+GENE_CNV_RUN is handed the sample's table of segments as it stands after
+the structural calling and writes `default_view_segments` on every row of
+`<id>.gene_cnv.tsv`: the number of rows of the table of segments that lie
+in the region and are in its default view, 0 where there is none. Note row
+`note_region_segments` of `assets/gene_cnv_rules.tsv`. The call of the step
+moved below the structural calling in the T2T subworkflow, so the table of
+regions now follows the structural table.
+
+- Table of regions: 472 rows in each sample, 43 -> 44 columns, every old
+  cell identical. The counts add up to the segments in the default view:
+  105 / 140 / 81.
+- Regions with a segment in the default view: 66 / 104 / 57. Their row
+  reads no change in 63 / 102 / 57.
+- The region of the known deletion, B-lymphoblastic sample: the row reads
+  no change at 2.06 copies and counts 3: the loss of exons 4 to 7 with a
+  junction at both edges, the loss of exon 8, and a 5 kb row without cover
+  about 620 kb before the gene, which all three samples carry. The other
+  two samples count 1 there: that shared row.
+- What the count does not do: it is by panel region, and a region can be far
+  wider than its gene. Of the segments counted, 65 / 102 / 46 cover an exon
+  (in 53 / 91 / 42 regions) and 21 / 8 / 16 have a junction at both edges
+  (in 14 / 8 / 11 regions). The column says where to look; the table of
+  segments says what is there.
+
+**The first region of X present twice in either sex** (item 6 of section
+18; for the sequencing procedure). The sequencer's own alignments of the
+run name 24 contigs by their RefSeq names, the T2T reference with Y; no
+report, summary or enrichment log of the run is on gandalf, so the interval
+file in use is recorded nowhere here. In those alignments the copy of the
+region on Y holds 19,653 / 10,389 / 17,679 primary reads, so that copy was
+not masked in the sequencer's reference, and the homologue of the panel
+window on Y holds long reads where its surroundings hold none. That is what
+an unmasked reference with the window listed on X only gives: a read of
+the window is placed on X or on Y by chance, and on Y it is off target and
+rejected. The panel bundle already names both remedies: the reference with
+the two regions of Y masked, with the interval file written for it (the
+adopted route), or, while the reference is unmasked, the interval file that
+adds the mirror window on Y. The two must not be combined.
+
+**Checks at 0bbb6ae:** panel gates 0 open findings, 23 accepted
+exceptions; code symbols 6 of ceiling 6; 59 of 59 test files; lint clean on
+73 files; stub run exit 0 with 267 tasks; stored replays as_run and AL_v2
+identical. Slices d1, o1, o2 and s1 of the run folder, each against its
+commit in `pipeline_commit.txt`.
+
+**Open after these decisions:** items 1, 2, 7 and 9 of section 18, the
+proposals listed there, and the two-read level per arm.
+
+Limit, as before: regression only. Nothing here says that a reading is
+true.
