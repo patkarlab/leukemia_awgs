@@ -378,8 +378,8 @@ def main() -> int:
                dele.get("match_quality")) == (words, "defining", "full")
               and plain.get("call_del") == dele, str(dele)[:300])
 
-        elsewhere = annotated("elsewhere", "DEL", "ANOTHER_PANEL")
-        here = annotated("here", "DEL", "another_panel, al_v2")
+        elsewhere = annotated("elsewhere", "DEL", "PANEL_FOUR")
+        here = annotated("here", "DEL", "panel_four, al_v2")
         check("the row expects a deletion on another panel only: on this "
               "panel both calls take the name and its tier, as with the "
               "cell empty",
