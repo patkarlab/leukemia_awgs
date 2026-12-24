@@ -17,6 +17,13 @@
  *   <id>.leukemia_annotated.tsv   the table, with junction_callers,
  *                                 support_molecules, evidence and
  *                                 default_view where the panel has rules
+ *
+ * junction_ids_v1: where the panel has rules the table also says which
+ * rows are one junction (junction_id, junction_rows) and how far the
+ * nearest other junction lies (nearest_junction_bp, nearest_junction_id).
+ * The distance is junction_tolerance_bp of the same rules, the row the
+ * molecules and the callers of a junction are read with. The report
+ * reads the columns and groups nothing itself.
  */
 process JUNCTION_EVIDENCE {
     tag   "${meta.id} [${meta.panel}]"
@@ -66,7 +73,13 @@ process JUNCTION_EVIDENCE {
         describe_junction_evidence.py \\
             --table  counted.tsv \\
             --rules  ${rules} \\
-            --output ${meta.id}.leukemia_annotated.tsv
+            --output described.tsv
+
+        # which rows are one junction, and the nearest other junction
+        junction_ids.py \\
+            --table  described.tsv \\
+            --rules  ${rules} \\
+            --output ${meta.id}.leukemia_annotated.tsv ${type_arg}
 
         cp ${rules} ${meta.id}.evidence_rules.tsv
 
@@ -74,6 +87,7 @@ process JUNCTION_EVIDENCE {
         "${task.process}":
             count_junction_molecules.py: \$(count_junction_molecules.py --version 2>&1 | awk '{print \$NF}')
             describe_junction_evidence.py: \$(describe_junction_evidence.py --version 2>&1 | awk '{print \$NF}')
+            junction_ids.py: \$(junction_ids.py --version 2>&1 | awk '{print \$NF}')
         END_VERSIONS
         """
 

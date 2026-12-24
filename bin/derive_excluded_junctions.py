@@ -9,8 +9,10 @@ under "Differences" below.
 
 The criterion
 -------------
-A junction is an artefact when BOTH breakends agree within --tolerance
-(200 bp) in at least --min-patients unrelated patients. Somatic breakpoints
+A junction is an artefact when BOTH breakends agree within the distance
+at which two rows are one junction (junction_tolerance_bp of the evidence
+rules, --rules; --tolerance gives another value for a trial) in at least
+--min-patients unrelated patients. Somatic breakpoints
 do not recur to the base between people: repair at a real junction is
 imprecise, so two patients who share a rearrangement share the intron, not
 the base. Agreement this tight across unrelated people is a property of the
@@ -83,7 +85,12 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-__version__ = "0.2.0"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_rules  # noqa: E402
+
+__version__ = "0.3.0"
+
+RULES_TABLE = Path(__file__).resolve().parent.parent / "assets" / "al_evidence_rules.tsv"
 
 OUT_COLUMNS = ["CHROM_A", "POS_A", "CHROM_B", "POS_B", "TOLERANCE",
                "SEEN_IN", "NOTE", "NAMED", "MARK"]
@@ -317,7 +324,12 @@ def main(argv=None) -> int:
                     help="Identifiers of one patient, one group per line.")
     ap.add_argument("--min-patients", type=int, required=True,
                     help="Unrelated patients that must carry the junction.")
-    ap.add_argument("--tolerance", type=int, default=200)
+    ap.add_argument("--tolerance", type=int, default=None,
+                    help="Both breakends agree within this many bp. Without "
+                         "it: junction_tolerance_bp of --rules, the distance "
+                         "at which two rows are one junction.")
+    ap.add_argument("--rules", type=Path, default=RULES_TABLE,
+                    help="The evidence rules [assets/al_evidence_rules.tsv].")
     ap.add_argument("--min-intra-span", type=int, default=100000)
     ap.add_argument("--anchor-windows", type=Path, default=None)
     ap.add_argument("--marks", type=Path, default=None)
@@ -332,6 +344,12 @@ def main(argv=None) -> int:
         sys.stderr.write("derive_excluded_junctions: --min-patients below 2 "
                          "would list every junction of every patient\n")
         return 1
+    if args.tolerance is None:
+        try:
+            args.tolerance = evidence_rules.load(args.rules)["junction_tolerance_bp"]
+        except evidence_rules.RulesError as exc:
+            sys.stderr.write(f"derive_excluded_junctions: {exc}\n")
+            return 1
     try:
         obs, n_rows, patients = read_observations(
             args.annotated,

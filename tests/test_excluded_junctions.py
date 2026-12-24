@@ -283,6 +283,33 @@ def main() -> int:
     check("a junction that is kept has no detail",
           ann.excluded_detail(both, j("chr1", 1201, "chr5", 9000)) is None)
 
+    print("The distance comes from the evidence rules")
+    # the two junctions of the first check lie 150 and 100 bp apart
+    d = fresh("rules")
+    with open(d / "tight.tsv", "w") as fh:
+        fh.write("rule\tvalue\tunit\tmeaning\n")
+        for line in (REPO / "assets" / "al_evidence_rules.tsv").read_text().splitlines():
+            f = line.split("\t")
+            if line.startswith("#") or f[0] == "rule":
+                continue
+            fh.write("\t".join(["junction_tolerance_bp", "50"] + f[2:]
+                               if f[0] == "junction_tolerance_bp" else f) + "\n")
+    p, got = derive(d, two, "--rules", str(d / "tight.tsv"))
+    check("a rules table with 50 bp: the two patients no longer agree",
+          p.returncode == 0 and got == [], f"{p.returncode} {got} {p.stderr}")
+    p, got = derive(fresh("given"), two, "--rules", str(d / "tight.tsv"),
+                    "--tolerance", "200")
+    check("--tolerance, for a trial, is used in place of the rule",
+          p.returncode == 0 and len(got) == 1 and got[0][4] == "200",
+          f"{p.returncode} {got} {p.stderr}")
+    p, got = derive(fresh("norules"), two, "--rules", str(d / "absent.tsv"))
+    check("no rules table and no --tolerance: error, nothing written",
+          p.returncode != 0 and got == [] and "evidence rules" in p.stderr,
+          f"{p.returncode} {got} {p.stderr}")
+    code = DERIVE.read_text().split('\"\"\"', 2)[2]
+    check("the script holds no number for the distance",
+          "default=200" not in code and "tolerance=200" not in code)
+
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f_ in FAILURES:
         print(f"  FAILED: {f_}")
