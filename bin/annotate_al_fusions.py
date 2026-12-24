@@ -37,19 +37,24 @@ changes that acute leukaemia requires and myeloma did not:
      name, takes the tier 'review' and says so (match_quality
      type_mismatch).
 
-  5. A NAMED JUNCTION AT ITS GENES (--evidence-rules, named_near_v1). For
+  5. A NAMED JUNCTION AT ITS GENES (--evidence-rules, named_near_v2). For
      a panel with evidence rules two columns say whether each breakend of
-     a junction the dictionary names lies at the gene the name rests on:
-       named_near_gene   yes, no, "not assessed" (a name given through a
-                         band, or a side that could not be measured) or
-                         "not applicable" (no dictionary name)
+     a junction the dictionary names lies at what the name rests on:
+       named_near_gene   yes, no, "not assessed" (a partner matched at the
+                         chromosome arm only, or a side that could not be
+                         measured) or "not applicable" (no dictionary name)
        named_near_basis  what was measured at each breakend, end A first
      A gene or locus with a row in --anchor-windows is measured with that
      row: the breakend is at the gene inside the window, the gene
      included. Any other gene is measured in the gene model: inside the
-     gene or within the rule named_gene_fallback_bp of it. The columns
-     describe; JUNCTION_EVIDENCE reads them for the default view. Without
-     the option the table has neither column. (Laboratory, 24 Dec 2026.)
+     gene or within the rule named_gene_fallback_bp of it. A partner the
+     dictionary gives as a band is matched by the band: the gene side is
+     measured as above, and the band side is at the name by the band match
+     of the lookup (match_quality partial_band). The columns
+     describe; JUNCTION_EVIDENCE reads them for the default view, where
+     the name waives the caller condition and not the molecule condition.
+     Without the option the table has neither column. (Laboratory,
+     24 Dec 2026.)
 
 The script holds no biological priors of its own. Everything reportable
 comes from --dictionary and --anchors.
@@ -84,7 +89,7 @@ import panel_labels
 # The panel's evidence rules, read in one place for every script.
 import evidence_rules
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 
 
 # -----------------------------------------------------------------------------
@@ -741,6 +746,7 @@ _NAME_KIND = re.compile(r"^\s*([a-z]+)\(([0-9XY;]+)\)")
 TYPE_NOTE = "call type differs from the named rearrangement"
 # What match_flag says of a name given through partner_b_band.
 BAND_FLAG = "partner matched by band, not by gene"
+ARM_FLAG = BAND_FLAG + " (chromosome arm only)"
 _KIND_WORDS = {"INTER": "a junction between two chromosomes",
                "INS": "an insertion", "DEL": "a deletion",
                "DUP": "a duplication", "INV": "an inversion"}
@@ -963,7 +969,7 @@ def window_anchor_hits(anchors, windows, hits, ends):
 
 
 # -----------------------------------------------------------------------------
-# A named junction at the genes its name rests on (named_near_v1)
+# A named junction at the genes its name rests on (named_near_v2)
 # -----------------------------------------------------------------------------
 NEAR_COLUMNS = ["named_near_gene", "named_near_basis"]
 NOT_APPLICABLE = "not applicable"
@@ -981,8 +987,10 @@ def _near_side(chrom, pos, label, partner_tok, model, windows, fallback):
     fallback is not read for it. Any other gene is measured in the gene
     model, and is near inside the gene or within `fallback` of it.
     (Laboratory, 24 Dec 2026: the distance for a named junction comes
-    from its own window where it has one. Under the support floor, retired
-    on 22 Dec 2026, a window did not exempt a junction.)"""
+    from its own window where it has one. A window does not exempt a
+    junction from the molecule condition of the default view: the ruling
+    of 21 Dec 2026 stands, and bin/describe_junction_evidence.py waives
+    the caller condition only.)"""
     matched = norm_tokens(label) & partner_tok
     found, windowed = [], set()
     for tok, name, w_chrom, w_start, w_end, g_start, g_end in windows or ():
@@ -1014,39 +1022,64 @@ def _near_side(chrom, pos, label, partner_tok, model, windows, fallback):
 
 
 def named_near(record, row, quality, dictionary, label_a, label_b, model,
-               windows, fallback):
+               windows, fallback, band_a=None, band_b=None):
     """(named_near_gene, named_near_basis) for one junction.
 
     `row` and `quality` are what the dictionary lookup returned, before
     the type check renamed the quality: a name given through a band is a
-    band match whatever the type of the call. Such a name rests on one
-    gene and a stretch of chromosome, so it is not measured."""
+    band match whatever the type of the call.
+
+    A name given through a band rests on one gene and one band. The gene
+    side is measured as for any named junction. The band side is at the
+    name by the band match that gave the junction its name, _band_match
+    of the breakend's band against the band of the dictionary row
+    (`band_a`, `band_b`: the band of each breakend). (Laboratory,
+    24 Dec 2026: a partner matched by band counts as matched for this
+    rule.) A partner matched at the chromosome arm only is a lead, not a
+    name to measure."""
     if row is None:
         return NOT_APPLICABLE, NOT_APPLICABLE
-    if quality != "full":
-        return NOT_ASSESSED, BAND_FLAG
+    if quality == "partial_arm":
+        return NOT_ASSESSED, ARM_FLAG
+    if quality not in ("full", "partial_band"):
+        return NOT_ASSESSED, f"match quality '{quality}' is not measured"
     entry = next((e for e in dictionary if e.row is row), None)
     if entry is None:
         return NOT_ASSESSED, "dictionary row not found"
-    ta, tb = norm_tokens(label_a), norm_tokens(label_b)
-    # Which breakend belongs to which partner. Two breakends in the flank
-    # of one merged interval both carry both names, so both assignments
-    # are tried and the junction is at its genes when either fits.
+    ends = ((record.chrom, record.pos, label_a, band_a),
+            (record.mate_chrom, record.mate_pos, label_b, band_b))
+
+    def measured(end, tok):
+        chrom, pos, label, _band = ends[end]
+        if chrom is None or pos is None:
+            return None, None, "breakend without a position"
+        return _near_side(chrom, pos, label, tok, model, windows, fallback)
+
     tried = []
-    for tok_a, tok_b in ((entry.tok_a, entry.tok_b),
-                         (entry.tok_b, entry.tok_a)):
-        if not (ta & tok_a and tb & tok_b):
-            continue
-        sides = []
-        for chrom, pos, label, tok in (
-                (record.chrom, record.pos, label_a, tok_a),
-                (record.mate_chrom, record.mate_pos, label_b, tok_b)):
-            if chrom is None or pos is None:
-                sides.append((None, None, "breakend without a position"))
-            else:
-                sides.append(_near_side(chrom, pos, label, tok, model,
-                                        windows, fallback))
-        tried.append(sides)
+    if quality == "full":
+        ta, tb = norm_tokens(label_a), norm_tokens(label_b)
+        # Which breakend belongs to which partner. Two breakends in the
+        # flank of one merged interval both carry both names, so both
+        # assignments are tried and the junction is at its genes when
+        # either fits.
+        for tok_a, tok_b in ((entry.tok_a, entry.tok_b),
+                             (entry.tok_b, entry.tok_a)):
+            if ta & tok_a and tb & tok_b:
+                tried.append([measured(0, tok_a), measured(1, tok_b)])
+    else:
+        # The gene of the row on one breakend and its band on the other,
+        # as the lookup matched them.
+        for gene_end, band_end in ((0, 1), (1, 0)):
+            observed = ends[band_end][3]
+            if not (norm_tokens(ends[gene_end][2]) & entry.tok_a
+                    and _band_match(observed, entry.band_b) == "partial_band"):
+                continue
+            sides = [None, None]
+            sides[gene_end] = measured(gene_end, entry.tok_a)
+            sides[band_end] = (True, 0, f"in band {observed} (partner "
+                                        f"matched by band {entry.band_b}, "
+                                        f"not by gene)")
+            tried.append(sides)
     if not tried:
         return NOT_ASSESSED, "partners not placed on the breakends"
     best = min(tried, key=lambda sides: (
@@ -1126,7 +1159,7 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         if hit and quality == "partial_band":
             match_flag = BAND_FLAG
         elif hit and quality == "partial_arm":
-            match_flag = BAND_FLAG + " (chromosome arm only)"
+            match_flag = ARM_FLAG
         elif quality == "type_mismatch":
             match_flag = TYPE_NOTE
 
@@ -1230,12 +1263,12 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "supp_vec":        r.info.get("SUPP_VEC", ""),
             "support_reads":   r.support,
         })
-        # named_near_v1: only for a panel with evidence rules; every other
+        # named_near_v2: only for a panel with evidence rules; every other
         # panel's rows are what they were.
         if named_fallback_bp is not None:
             out[-1].update(zip(NEAR_COLUMNS, named_near(
                 r, lookup_row, lookup_quality, dictionary, gene_a, gene_b,
-                gene_model, windows, named_fallback_bp)))
+                gene_model, windows, named_fallback_bp, band_a, band_b)))
     return apply_with_rows(out, dictionary)
 
 
@@ -1398,10 +1431,11 @@ def main() -> int:
                     help="The panel's evidence rules (al_evidence_rules.tsv). "
                          "With it the table carries named_near_gene and "
                          "named_near_basis: whether each breakend of a named "
-                         "junction lies at the gene the name rests on, in "
-                         "its window of --anchor-windows or within "
-                         "named_gene_fallback_bp. Without it the table has "
-                         "neither column.")
+                         "junction lies at what the name rests on: a gene "
+                         "in its window of --anchor-windows or within "
+                         "named_gene_fallback_bp, a partner given as a band "
+                         "in that band. Without it the table has neither "
+                         "column.")
     ap.add_argument("--excluded-output", type=Path, default=None,
                     help="Write the junctions the exclusion list drops to "
                          "this TSV: the columns of the table, then "

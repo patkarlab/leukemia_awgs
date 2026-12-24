@@ -2,14 +2,17 @@
 """
 test_named_near_gene.py
 
-Tests the rule that puts a named junction in the default view whatever its
-support: bin/annotate_al_fusions.py measures each breakend of a junction the
-dictionary names against the gene the name rests on (named_near_gene,
+Tests the rule for a named junction in the default view: the name waives
+the caller condition and not the molecule condition.
+bin/annotate_al_fusions.py measures each breakend of a junction the
+dictionary names against what the name rests on (named_near_gene,
 named_near_basis), and bin/describe_junction_evidence.py reads the result
 for default_view and says why in default_view_reason. (Laboratory,
 24 Dec 2026: the distance comes from the junction's own window in the anchor
 windows table where it has one; the fallback is the row
-named_gene_fallback_bp of the evidence rules.)
+named_gene_fallback_bp of the evidence rules; a partner matched by band
+counts as matched; the ruling of 21 Dec 2026 stands, a window does not
+exempt a junction from the molecules.)
 
 Every gene, locus, window, coordinate and count is made up. No patient data.
 
@@ -25,16 +28,25 @@ The measurement (annotate_al_fusions.named_near)
   5. a window of two sizes                              each side its own
   6. a locus with a window and no gene-model feature    measured by its row
   7. a merged label carrying both names on both ends    both assignments tried
-  8. a name given through a band                        not assessed
+  8. a name given through a band                        the gene side
+                                                        measured, the band
+                                                        side by the band
+                                                        match; the arm only:
+                                                        not assessed
   9. no dictionary name                                 not applicable
  10. a breakend without a position; a label that        not assessed
      names nothing that can be measured
  11. one end far and the other not measured             no
 The default view (describe_junction_evidence)
 ---------------------------------------------
- 12. named and at its genes, little support             yes, "named near its
-                                                        gene"; the evidence
-                                                        text is unchanged
+ 12. named and at its genes, the molecules of the       yes, "caller
+     default view from any number of callers            condition waived";
+                                                        the evidence text is
+                                                        unchanged
+ 12b. named and at its genes, fewer molecules           no, whatever the
+                                                        callers; the reason
+                                                        says molecules
+ 12c. the two values                                    read from the rules
  13. support and name                                   yes, both reasons
  14. named, not at its genes, or not assessed           by support only
  15. a row that is not reportable                       "", "", not applicable
@@ -136,18 +148,18 @@ def pair(a, b):
 
 
 def near(a, b, row, label_a, label_b, quality="full", fallback=FALLBACK,
-         windows=WINDOWS):
+         windows=WINDOWS, bands=()):
     rec = ann.SvRecord(chrom=a[0], pos=a[1], sv_id="made_up", sv_type="TRA",
                        mate_chrom=b[0], mate_pos=b[1], filt="PASS", info={})
     return ann.named_near(rec, row, quality, DICTIONARY, label_a, label_b,
-                          MODEL, windows, fallback)
+                          MODEL, windows, fallback, *bands)
 
 
-def described(molecules, callers, **cells):
+def described(molecules, callers, rules=None, **cells):
     row = {"reportable": "yes", "sv_id": "made_up",
            "junction_callers": callers, "support_molecules": str(molecules)}
     row.update(cells)
-    return describe.decide_with_reason(row, RULES)
+    return describe.decide_with_reason(row, rules or RULES)
 
 
 RULES = {"min_molecules": 3, "min_callers": 2,
@@ -237,12 +249,47 @@ def main() -> int:
     check("... and where neither fits, the nearer reading is shown: no",
           far[0] == "no" and "160000 bp from GENEP" in far[1], str(far))
 
-    band = near(("chr3", 9_050_000), ("chr5", 140_000_000),
-                pair("GENEW", "chr5-band"), "GENEW", "5q31.1",
-                quality="partial_band")
-    check("a name given through a band: not assessed, and the basis says "
-          "the partner was matched by band",
-          band == ("not assessed", ann.BAND_FLAG), str(band))
+    wb = pair("GENEW", "chr5-band")
+    by_band = "(partner matched by band 5q31.1, not by gene)"
+    band = near(("chr3", 9_050_000), ("chr5", 140_000_000), wb, "GENEW",
+                "5q31.1", quality="partial_band", bands=("3p21.1", "5q31.1"))
+    check("a name given through a band: the gene side is measured, the "
+          "band side counts by the band match, and the basis says so",
+          band == ("yes", f"in GENEW; in band 5q31.1 {by_band}"), str(band))
+    turned = near(("chr5", 140_000_000), ("chr3", 9_050_000), wb, "5q31.1",
+                  "GENEW", quality="partial_band", bands=("5q31.1", "3p21.1"))
+    check("... whichever end carries the gene",
+          turned == ("yes", f"in band 5q31.1 {by_band}; in GENEW"),
+          str(turned))
+    in_window = near(("chr3", 9_000_000 - 455_000), ("chr5", 140_000_000),
+                     wb, "GENEW,GENEV", "5q31.1", quality="partial_band",
+                     bands=("3p21.1", "5q31.1"))
+    off_window = near(("chr3", 9_000_000 - 1_500_001), ("chr5", 140_000_000),
+                      wb, "GENEW,GENEV", "5q31.1", quality="partial_band",
+                      bands=("3p21.1", "5q31.1"))
+    check("... the gene side by its window: yes 455,000 bp away, no one "
+          "base beyond the window",
+          in_window == ("yes", "455000 bp from GENEW (its window: 1500000 "
+                               f"bp); in band 5q31.1 {by_band}")
+          and off_window == ("no", "1500001 bp from GENEW (its window: "
+                                   f"1500000 bp); in band 5q31.1 {by_band}"),
+          f"{in_window} {off_window}")
+    arm = near(("chr3", 9_050_000), ("chr5", 170_000_000), wb, "GENEW",
+               "5q35.1", quality="partial_arm", bands=("3p21.1", "5q35.1"))
+    check("a partner matched at the chromosome arm only: not assessed, "
+          "and the basis says so",
+          arm == ("not assessed", ann.ARM_FLAG)
+          and ann.ARM_FLAG == ann.BAND_FLAG + " (chromosome arm only)",
+          str(arm))
+    no_band = near(("chr3", 9_050_000), ("chr5", 140_000_000), wb, "GENEW",
+                   "5q31.1", quality="partial_band")
+    other = near(("chr3", 9_050_000), ("chr5", 170_000_000), wb, "GENEW",
+                 "5q35.1", quality="partial_band", bands=("3p21.1", "5q35.1"))
+    check("a band match whose bands are not given, or do not match the "
+          "row: not assessed, nothing placed",
+          no_band == other == ("not assessed", "partners not placed on the "
+                                               "breakends"),
+          f"{no_band} {other}")
     none = near(("chr1", 1_020_000), ("chr2", 5_010_000), None, "GENEA",
                 "GENEB")
     check("no dictionary name: not applicable, both cells",
@@ -271,14 +318,45 @@ def main() -> int:
     check("every answer fills both cells",
           all(a and b for a, b in (got, at, over, inside, beyond, small,
                                    left, right, within, both, far, band,
-                                   none, open_end, unknown, unplaced)))
+                                   turned, in_window, off_window, arm,
+                                   no_band, none, open_end, unknown,
+                                   unplaced)))
 
     print("The default view")
     text = "2 molecules; 1 caller (SAVANA); 0 counted for the default view"
+    waived = "named near its gene: caller condition waived"
+    too_few = "named near its gene: molecules below the default view"
+    got = described(3, "SAVANA", named_near_gene="yes")
+    check("named and at its genes, 3 molecules from SAVANA alone: in the "
+          "default view, the caller condition waived; the evidence text is "
+          "what it was",
+          got == ("3 molecules; 1 caller (SAVANA); 0 counted for the "
+                  "default view", "yes", waived), str(got))
+    got = described(26, "Severus", named_near_gene="yes")
+    check("... 26 molecules from one counted caller: the same",
+          got[1:] == ("yes", waived), str(got))
     got = described(2, "SAVANA", named_near_gene="yes")
-    check("named and at its genes, 2 molecules from SAVANA alone: in the "
-          "default view by the name; the evidence text is what it was",
-          got == (text, "yes", "named near its gene"), str(got))
+    check("named and at its genes, 2 molecules from SAVANA alone: not in "
+          "the default view, and the reason says molecules",
+          got == (text, "no", too_few), str(got))
+    got = described(2, "Sniffles,CuteSV,Severus", named_near_gene="yes")
+    check("... 2 molecules from 3 counted callers: not in the default "
+          "view; the name does not waive the molecules",
+          got[1:] == ("no", too_few), str(got))
+    five = dict(RULES, min_molecules=5)
+    one = dict(RULES, min_callers=1)
+    check("the molecule condition is the value of the rules: at "
+          "min_molecules 5 a named junction with 4 is out and with 5 is in",
+          described(4, "SAVANA", five, named_near_gene="yes")[1:]
+          == ("no", too_few)
+          and described(5, "SAVANA", five, named_near_gene="yes")[1:]
+          == ("yes", waived))
+    check("the caller condition is the value of the rules: at min_callers "
+          "1 one counted caller is support, and nothing is waived",
+          described(3, "Severus", one, named_near_gene="yes")[1:]
+          == ("yes", "support; named near its gene")
+          and described(3, "Severus", one, named_near_gene="no")[1:]
+          == ("yes", "support"))
     got = described(9, "Sniffles,Severus", named_near_gene="yes")
     check("9 molecules from 2 counted callers, named and at its genes: "
           "both reasons",
@@ -294,6 +372,12 @@ def main() -> int:
     check("... and with 3 molecules from 2 counted callers in it, by "
           "support", all(g == ("yes", "support") for g in by_support),
           str(by_support))
+    by_support = [described(26, "Severus", named_near_gene=v)[1:]
+                  for v in ("no", "not assessed", "not applicable", "")]
+    check("... and 26 molecules from one counted caller are not in it: "
+          "nothing is waived for a junction that is not at its genes",
+          all(g == ("no", "support below the default view")
+              for g in by_support), str(by_support))
     got = describe.decide_with_reason(
         {"reportable": "no", "named_near_gene": "yes"}, RULES)
     check("a row that is not reportable: no evidence, no default view, "
@@ -305,7 +389,7 @@ def main() -> int:
           describe.decide({"reportable": "yes", "sv_id": "made_up",
                            "junction_callers": "SAVANA",
                            "support_molecules": "2",
-                           "named_near_gene": "yes"}, RULES) == (text, "yes"))
+                           "named_near_gene": "yes"}, RULES) == (text, "no"))
 
     print("The scripts")
     with tempfile.TemporaryDirectory() as tmp:
@@ -366,6 +450,9 @@ def main() -> int:
             dict(sv_id="n4", reportable="no", known_pair="",
                  named_near_gene="not applicable",
                  named_near_basis="not applicable"),
+            dict(sv_id="n5", reportable="yes", known_pair="GENEA/GENEB",
+                 named_near_gene="yes", named_near_basis="in GENEA; in GENEB",
+                 junction_callers="Severus", support_molecules="26"),
         ]
         for i, r in enumerate(rows):
             r.update(chrom_a="chr1", pos_a=str(1_000_000 + 10_000 * i),
@@ -391,20 +478,24 @@ def main() -> int:
               header[len(cols):] == ["evidence", "default_view",
                                      "default_view_reason", "igv_page_a",
                                      "igv_page_b"], f"{header} {res.stderr[-200:]}")
-        check("... the four rows read yes by the name, no, yes by support, "
-              "and not applicable",
+        check("... the five rows read no for the molecules, no, yes by "
+              "support, not applicable, and yes with the caller condition "
+              "waived",
               [(g["default_view"], g["default_view_reason"]) for g in got]
-              == [("yes", "named near its gene"),
+              == [("no", too_few),
                   ("no", "support below the default view"),
-                  ("yes", "support"), ("", "not applicable")],
+                  ("yes", "support"), ("", "not applicable"),
+                  ("yes", waived)],
               str([(g["default_view"], g["default_view_reason"]) for g in got]))
         check("... the reason is never empty, and the log counts the row "
-              "that is in the default view by the name alone",
+              "that is in the default view with the caller condition waived",
               all(g["default_view_reason"] for g in got)
-              and "1 by the name alone" in res.stderr, res.stderr[-300:])
+              and "1 with the caller condition waived" in res.stderr,
+              res.stderr[-300:])
         check("... a named row has its pages whether or not it is in the "
               "default view",
-              [bool(g["igv_page_a"]) for g in got] == [True, True, True, False],
+              [bool(g["igv_page_a"]) for g in got]
+              == [True, True, True, False, True],
               str([g["igv_page_a"] for g in got]))
 
     module = (REPO / "modules" / "local" / "annotate_al_fusions.nf").read_text()

@@ -37,26 +37,33 @@
 #       collapsed on the partner side, and junctions joining the same two
 #       chromosome arms within the spread cap are one exchange.
 #
-# A junction the dictionary names is also in the default view, whatever its
-# support, when each breakend lies at the gene the name rests on
+# A junction the dictionary names needs the molecules and not the callers.
+# It is in the default view at min_molecules molecules or more, whatever its
+# caller count, when each breakend lies at what the name rests on
 # (bin/annotate_al_fusions.py writes the columns named_near_gene and
 # named_near_basis; bin/describe_junction_evidence.py writes
-# default_view_reason). "At the gene" is read for each breakend:
+# default_view_reason, which says for such a row that the caller condition
+# was waived). The name waives the caller condition only: a named junction
+# below min_molecules is not in the default view, inside a window or outside
+# it. (Laboratory, 21 Dec 2026: an anchor window does not exempt a junction;
+# that ruling stands, 24 Dec 2026.) "At what the name rests on" is read for
+# each breakend:
 #   - a gene or locus with a row in the panel's anchor windows table (the
 #     panel block's anchor_windows): inside that window, the gene included;
-#   - any other gene: inside the gene or within named_gene_fallback_bp of it.
-# A name given through a chromosome band rests on one gene only; it is not
-# measured and enters the default view by its support. (Laboratory,
-# 24 Dec 2026. Under the support floor, retired on 22 Dec 2026, a window
-# did not exempt a junction; for the default view it counts.)
+#   - any other gene: inside the gene or within named_gene_fallback_bp of it;
+#   - a partner the dictionary gives as a chromosome band: the breakend is
+#     in that band by the annotator's band match (match_quality
+#     partial_band). The gene side is measured as above.
+# A partner matched at the chromosome arm only is a lead, not a name to
+# measure: such a junction enters the default view by its support.
 #
 # Every value was set by the laboratory from the three December aWGS_AL_v2
 # samples and six stored patients; none has been validated against
 # orthogonal results.
 #
 rule	value	unit	meaning
-min_molecules	3	molecules	default view only: distinct molecules a junction needs to be shown before the reader changes the filter
-min_callers	2	callers	default view only: callers, of those named in callers_counted, a junction needs to be shown (more than 1)
+min_molecules	3	molecules	default view only: distinct molecules a junction needs to be shown before the reader changes the filter; a named junction at its genes needs them too
+min_callers	2	callers	default view only: callers, of those named in callers_counted, a junction needs to be shown (more than 1); waived for a named junction at its genes
 callers_counted	Sniffles,CuteSV,Severus	names	the callers the default view counts; SAVANA is counted by the reader's caller filter, and nanomonsv is a confirmation, not a caller
 molecule_window_bp	500	bp	an alignment end this close to a breakend supports it
 molecule_min_mapq	1	MAPQ	alignments below this are not counted

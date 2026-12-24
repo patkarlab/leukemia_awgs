@@ -479,7 +479,7 @@ print("12. a named junction at its genes: the cells of one member")
 NEAR_COLS = COLUMNS + ["default_view_reason", "named_near_gene", "named_near_basis"]
 # m1 is the representative (two callers), named, one base beyond the limit
 # of its gene. m2, 400 bp on, is named, at its genes, and in the default
-# view by the name.
+# view with the caller condition waived.
 m1 = row("m1", ("chr5", 2_000_000, "GENED", "panel", "0", "5q31.1"),
          ("chr9", 7_000_000, "GENEE", "panel", "100300", "9p24.1"), strands="++",
          callers="Sniffles,CuteSV", n_callers="2", supp_vec="110", support_reads="4",
@@ -493,8 +493,8 @@ m2 = row("m2", ("chr5", 2_000_100, "GENED", "panel", "0", "5q31.1"),
          ("chr9", 7_000_400, "GENEE", "panel", "99900", "9p24.1"), strands="++",
          known_pair="t(5;9)(q31;p24)", entity="constructed entity", tier="emerging",
          match_quality="full", reportable="yes", default_view="yes",
-         default_view_reason="named near its gene",
-         evidence="2 molecules; 1 caller", support_molecules="2",
+         default_view_reason="named near its gene: caller condition waived",
+         evidence="5 molecules; 1 caller", support_molecules="5",
          named_near_gene="yes",
          named_near_basis="in GENED; 99900 bp from GENEE (no window: limit 100000 bp)")
 got, cols = run([m1, m2], "--complete-rows", columns=NEAR_COLS)
@@ -503,7 +503,8 @@ check("one row, of the member with two callers", len(got) == 1 and got[0]["sv_id
 g = got[0]
 check("in the default view if a member is, and the reason travels with it",
       (g["default_view"], g["default_view_reason"], g["evidence"])
-      == ("yes", "named near its gene", "2 molecules; 1 caller"),
+      == ("yes", "named near its gene: caller condition waived",
+          "5 molecules; 1 caller"),
       f"{g['default_view']} | {g['default_view_reason']} | {g['evidence']}")
 check("at its genes if a member is, with what was measured for that member",
       (g["named_near_gene"], g["named_near_basis"])

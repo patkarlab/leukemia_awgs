@@ -135,7 +135,14 @@ reader filters on them in the Rearrangements tab of the dashboard. The
 values of `al_evidence_rules.tsv` are where that tab opens: a junction with
 fewer than 3 molecules, or with fewer than 2 of the three counted callers,
 is not shown at the default view and is shown when the filter is lowered.
-The column `default_view` says which rows those are. The reader's caller
+One exception, for the callers only: a junction the dictionary names, with
+each breakend at what the name rests on (its gene's window in the anchor
+windows table, else within `named_gene_fallback_bp` of the gene; for a
+partner given as a band, in that band), is shown at 3 molecules whatever its
+caller count. A named junction below 3 molecules is not shown, inside a
+window or outside it. The column `default_view` says which rows are shown
+and `default_view_reason` why, with "caller condition waived" where the
+name let a row in. The reader's caller
 filter counts all four callers, SAVANA included. IGV pages are made for
 the rows of the default view and for every junction the dictionary names,
 whatever its support.
