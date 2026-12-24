@@ -75,6 +75,15 @@ One row per recurrent gene pair. Columns:
                          own, and the notes column says which applied.
                          Optional; all three or none. The annotator stops
                          when with_row names no row of this file.
+  expected_junction      The type of junction the row expects, for a name
+                         that states none (a name in words, der(...)): DEL,
+                         DUP, INV or INTER, several joined by a comma. Read
+                         by the type check below, and only where the name
+                         states no type. Optional. The annotator stops on
+                         any other value, and on a value beside a name that
+                         states its type. No row holds one until the
+                         laboratory has accepted the proposals of group M of
+                         the review table.
 
 MATCHING. Partner names are not compared to BED labels as strings. Each name
 is reduced to a set of gene tokens (split on / and _, uppercased, with
@@ -113,7 +122,8 @@ exclusion list.
   der(...) states nothing, and neither does a name in words (PAR1 deletion,
   episomal amplification, intrachromosomal 5q rearrangement): by naming rule
   5 the expected junction type of such a row is in its notes, not in its
-  name. No call contradicts them.
+  name. For such a row the type check reads the column expected_junction;
+  where that is empty no call contradicts the row (laboratory, 24 Dec 2026).
   What a call states. Within one chromosome the type is read from the
   orientation of the two breakends (STRANDS in the merged call file, column
   strands of the table), not from the type a caller wrote: +- a deletion-type
@@ -122,8 +132,8 @@ exclusion list.
   label and fits no name. Where the input holds no orientation (a table of a
   run before annotator 0.6.0) the caller's DEL, DUP or INV is used and the
   note says so; a breakend pair without orientation contradicts nothing.
-Implemented in bin/annotate_al_fusions.py (name_call_kinds, call_kind,
-type_contradiction).
+Implemented in bin/annotate_al_fusions.py (name_call_kinds, expected_kinds,
+call_kind, type_contradiction).
 
 2. al_fusion_anchors.tsv - PROMISCUOUS ANCHORS
 ----------------------------------------------

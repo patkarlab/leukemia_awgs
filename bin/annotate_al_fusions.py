@@ -35,7 +35,11 @@ changes that acute leukaemia requires and myeloma did not:
      rearrangement. The type of a call is read from the orientation of
      its breakends, not from a caller's label. Such a junction keeps the
      name, takes the tier 'review' and says so (match_quality
-     type_mismatch).
+     type_mismatch). A name in words, or der(...), states no type; for
+     such a row the dictionary can give it in the column
+     expected_junction (DEL, DUP, INV or INTER, several joined by a
+     comma), which is read only where the name states none.
+     (expected_junction_v1, laboratory, 24 Dec 2026.)
 
   5. A NAMED JUNCTION AT ITS GENES (--evidence-rules, named_near_v2). For
      a panel with evidence rules two columns say whether each breakend of
@@ -89,7 +93,7 @@ import panel_labels
 # The panel's evidence rules, read in one place for every script.
 import evidence_rules
 
-__version__ = "0.16.0"
+__version__ = "0.17.0"
 
 
 # -----------------------------------------------------------------------------
@@ -240,10 +244,53 @@ def load_dictionary(path: Path, scope: str) -> List[DictEntry]:
             out.append(DictEntry(norm_tokens(a), norm_tokens(b),
                                  (row.get("partner_b_band") or "").strip(), row))
     check_with_rows(path)
+    check_expected_junction(path)
     return out
 
 
 WITH_COLUMNS = ("with_row", "tier_with", "entity_with")
+# expected_junction_v1: the type of junction a row expects, for a name
+# that states none. The kinds are those of name_call_kinds.
+EXPECTED_COLUMN = "expected_junction"
+CALL_KINDS = ("DEL", "DUP", "INV", "INTER")
+
+
+def expected_kinds(text) -> Optional[frozenset]:
+    """The kinds a cell of expected_junction gives, or None for an empty
+    cell. ValueError for a value that is not a kind."""
+    parts = [p.strip().upper() for p in (text or "").split(",") if p.strip()]
+    unknown = [p for p in parts if p not in CALL_KINDS]
+    if unknown:
+        raise ValueError(f"{', '.join(unknown)} (known: "
+                         f"{', '.join(CALL_KINDS)})")
+    return frozenset(parts) if parts else None
+
+
+def check_expected_junction(path: Path) -> None:
+    """Stop when a cell of expected_junction holds something that is not
+    a kind of junction, or when it is filled on a row whose name states
+    its type: the type is said in one place. Read without the disease
+    scope: the rule is a property of the file. A dictionary without the
+    column passes."""
+    with open(path) as fh:
+        rows = list(csv.DictReader(fh, delimiter="\t"))
+    for r in rows:
+        cell = (r.get(EXPECTED_COLUMN) or "").strip()
+        if not cell:
+            continue
+        label = f"{r.get('partner_a')}, {r.get('partner_b')}"
+        try:
+            expected_kinds(cell)
+        except ValueError as exc:
+            sys.stderr.write(f"ERROR: dictionary row {label}: "
+                             f"{EXPECTED_COLUMN} holds {exc}\n")
+            sys.exit(1)
+        if name_call_kinds(r.get("name") or "") is not None:
+            sys.stderr.write(f"ERROR: dictionary row {label}: the name "
+                             f"{r.get('name')!r} states its type; "
+                             f"{EXPECTED_COLUMN} is for a name that states "
+                             f"none\n")
+            sys.exit(1)
 
 
 def check_with_rows(path: Path) -> None:
@@ -892,9 +939,17 @@ def call_kind(record) -> Tuple[Optional[str], str]:
     return (t, "label") if t in ("DEL", "DUP", "INV") else (None, "")
 
 
-def type_contradiction(record, name) -> Optional[str]:
-    """Why the call cannot be the rearrangement the name states, or None."""
+def type_contradiction(record, name, expected="") -> Optional[str]:
+    """Why the call cannot be the rearrangement the row states, or None.
+
+    The type is that of the name. Where the name states none (a name in
+    words, der(...)), it is the row's expected_junction, if the dictionary
+    gives one (expected_junction_v1); otherwise no call contradicts the
+    row."""
     stated = name_call_kinds(name)
+    given = None
+    if stated is None:
+        given = stated = expected_kinds(expected)
     kind, basis = call_kind(record)
     if stated is None or kind is None or kind in stated:
         return None
@@ -903,8 +958,13 @@ def type_contradiction(record, name) -> Optional[str]:
         how = f" by breakend orientation ({record_strands(record)})"
     elif basis == "label" and kind != "INS":
         how = " by the caller's label (the input holds no breakend orientation)"
+    if given is None:
+        return (f"{TYPE_NOTE}: the call is {_KIND_WORDS[kind]}{how}, "
+                f"the row is named {name}")
+    words = " or ".join(_KIND_WORDS[k] for k in CALL_KINDS if k in given)
     return (f"{TYPE_NOTE}: the call is {_KIND_WORDS[kind]}{how}, "
-            f"the row is named {name}")
+            f"the row is named {name} and expects {words} "
+            f"({EXPECTED_COLUMN})")
 
 
 # -----------------------------------------------------------------------------
@@ -1142,7 +1202,8 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         # breakends, not from a caller's label. (Laboratory, 21 Dec 2026.)
         lookup_row, lookup_quality = hit, quality
         if hit:
-            _why = type_contradiction(r, hit.get("name", ""))
+            _why = type_contradiction(r, hit.get("name", ""),
+                                      hit.get(EXPECTED_COLUMN) or "")
             if _why:
                 hit = dict(hit)
                 hit["tier"] = REVIEW_TIER
