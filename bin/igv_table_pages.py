@@ -7,12 +7,15 @@ the index that says which page shows which row.
 
 The table is one of assets/report_tables.tsv; its rows are read from the
 source files the way the report builder reads them. Which rows get a page,
-and in which order, is the table's own starting view:
+and in which order:
 
-  1. the rows of the starting view, in its order;
-  2. then, with --rows all (the default), every other row in the same
-     order; with --rows view, no other row;
+  1. the rows of the table's starting view, in its order;
+  2. then the rows that a row of assets/report_page_rules.tsv names for the
+     table (a condition, written as a starting view is), in the same order;
   3. until --max-rows rows are drawn.
+
+No other row gets a page. The report says so in such a row and gives its
+position as text.
 
 A row is drawn where it lies: the chromosome column and the first position
 column that holds a number, as the link column of the table names them
@@ -46,7 +49,7 @@ Usage
   igv_table_pages.py --sample ID --table TABLE --assets DIR --out-dir DIR \\
       --source KIND=FILE [--source KIND=FILE ...] \\
       --alignment KIND=BAM,FASTA [--alignment KIND=BAM,FASTA ...] \\
-      [--rows all|view] [--flanking 5000] [--max-rows 200] [--builder DIR]
+      [--flanking 5000] [--max-rows 200] [--builder DIR]
 """
 
 from __future__ import annotations
@@ -59,9 +62,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 INDEX_COLUMNS = ("file", "row", "page")
+PAGE_RULES = "report_page_rules.tsv"
+PAGE_RULE_COLUMNS = ["table", "rows", "about"]
 
 
 class PagesError(Exception):
@@ -91,17 +96,43 @@ def locus(table, row, chromosome, positions, words):
     return None
 
 
-def choose(table, spec, words, table_view, max_rows, others=True):
+def page_rules(assets, report_config, cfg):
+    """{table: [condition, ...]} of report_page_rules.tsv, each condition
+    read the way a starting view is. A row for a table the report lacks,
+    or for a table without pages, stops the step."""
+    out = {}
+    for number, row in enumerate(
+            report_config.read_asset(Path(assets) / PAGE_RULES, PAGE_RULE_COLUMNS), 1):
+        where = f"{PAGE_RULES}, row {number}"
+        spec = next((t for t in cfg.tables if t["id"] == row["table"]), None)
+        if spec is None:
+            raise PagesError(f"{where}: no table {row['table']} in report_tables.tsv")
+        if not spec["pages"]:
+            raise PagesError(f"{where}: table {row['table']} has no pages")
+        condition = report_config.parse_filter(row["rows"], f"{where}, rows")
+        if not condition:
+            raise PagesError(f"{where}: a condition, not {row['rows']!r}")
+        out.setdefault(row["table"], []).append(condition)
+    return out
+
+
+def choose(table, spec, words, table_view, max_rows, also=()):
     """The rows that get a page, in their order: the starting view first,
-    then (with `others`) the other rows, up to max_rows. Returns (the rows
-    chosen, the rows of the starting view, how many rows the table has)."""
-    needed = set(spec["default_filters"]) | {s["column"] for s in spec["default_sort"]}
-    missing = sorted(n for n in needed if n not in table.names)
+    then the rows that meet one of the conditions `also`, up to max_rows.
+    Returns (the rows chosen, the rows of the starting view, the rows a
+    condition adds to them, how many rows the table has)."""
+    view_columns = set(spec["default_filters"]) | {s["column"] for s in spec["default_sort"]}
+    missing = sorted(n for n in view_columns if n not in table.names)
     if missing:
         raise PagesError(f"table {spec['id']}: column of the starting view not in "
                          f"the sources: {', '.join(missing)}")
-    columns = {n: table.column(n) for n in needed}
-    if not columns:
+    rule_columns = {name for condition in also for name in condition}
+    missing = sorted(n for n in rule_columns if n not in table.names)
+    if missing:
+        raise PagesError(f"table {spec['id']}: column of a row of {PAGE_RULES} not "
+                         f"in the sources: {', '.join(missing)}")
+    columns = {n: table.column(n) for n in view_columns | rule_columns}
+    if not view_columns:
         every = view = list(range(table.rows))
     else:
         view = list(table_view.evaluate(columns, {"filters": spec["default_filters"],
@@ -110,8 +141,13 @@ def choose(table, spec, words, table_view, max_rows, others=True):
                                                    "sort": spec["default_sort"]}, words)) \
             if spec["default_sort"] else list(range(table.rows))
     in_view = set(view)
-    order = view + ([r for r in every if r not in in_view] if others else [])
-    return order[:max_rows] if max_rows else order, in_view, table.rows
+    named = set()
+    for condition in also:
+        named |= set(table_view.evaluate(columns, {"filters": condition, "sort": []},
+                                         words))
+    added = named - in_view
+    order = view + [r for r in every if r in added]
+    return order[:max_rows] if max_rows else order, in_view, added, table.rows
 
 
 def windows(placed, flanking):
@@ -159,9 +195,6 @@ def main(argv=None) -> int:
     ap.add_argument("--assets", required=True, type=Path)
     ap.add_argument("--source", action="append", default=[], metavar="KIND=FILE")
     ap.add_argument("--alignment", action="append", default=[], metavar="KIND=BAM,FASTA")
-    ap.add_argument("--rows", choices=("all", "view"), default="all",
-                    help="all: the rows of the starting view, then the others; "
-                         "view: the rows of the starting view only")
     ap.add_argument("--flanking", type=int, default=5000)
     ap.add_argument("--max-rows", type=int, default=200,
                     help="rows drawn at most; 0: no limit")
@@ -194,6 +227,7 @@ def main(argv=None) -> int:
                              f"{spec['pages'][0]}; this step draws the pages of a "
                              f"table with one")
         link = links[0]["link"]
+        also = page_rules(args.assets, report_config, cfg).get(args.table, [])
 
         given = {}
         for kind, file in pairs(args.source, "--source"):
@@ -218,14 +252,15 @@ def main(argv=None) -> int:
         args.out_dir.mkdir(parents=True, exist_ok=True)
         index_path = args.out_dir / f"{args.sample}.{args.table}.pages.tsv"
         index, drawn, total = [], [], 0
-        counts = {"rows": 0, "view": 0, "chosen": 0, "view_chosen": 0, "placed": 0}
+        counts = {"rows": 0, "view": 0, "added": 0, "chosen": 0, "view_chosen": 0,
+                  "placed": 0}
         if files:
             table, sources, origin, _added = build_report.source_table(
                 spec, cfg, files, args.sample)
             words = set(cfg.words) | {""}
-            order, in_view, counts["rows"] = choose(table, spec, cfg.words, table_view,
-                                                    args.max_rows, args.rows == "all")
-            counts.update(view=len(in_view), chosen=len(order),
+            order, in_view, added, counts["rows"] = choose(
+                table, spec, cfg.words, table_view, args.max_rows, also)
+            counts.update(view=len(in_view), added=len(added), chosen=len(order),
                           view_chosen=sum(r in in_view for r in order))
             kind_of = [source["kind"] for source in sources
                        for _ in range(source["rows"])]
@@ -261,8 +296,9 @@ def main(argv=None) -> int:
 
     sys.stderr.write(
         f"igv_table_pages: {args.sample}, table {args.table}: {counts['rows']} row(s), "
-        f"{counts['view']} in the starting view; {counts['chosen']} chosen "
-        f"({counts['view_chosen']} of the starting view; rows {args.rows}; limit "
+        f"{counts['view']} in the starting view, {counts['added']} more by "
+        f"{len(also)} row(s) of {PAGE_RULES}; {counts['chosen']} chosen "
+        f"({counts['view_chosen']} of the starting view; limit "
         f"{args.max_rows or 'none'}), {counts['placed']} with a position; "
         f"{len(drawn)} page(s), {total} bytes\n")
     for name, kind, chrom, first, last, rows in drawn:

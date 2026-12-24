@@ -11,10 +11,10 @@
 // The rows are those of the report's table of duplications
 // (assets/report_tables.tsv): the tables of the tandem caller and of the
 // intragenic caller, read the way the report builder reads them. Which rows
-// get a page is the table's own starting view: its rows first, then every
-// other row in the same order, until the limit of the junction pages
-// (params.igv_max_events) is reached. With params.igv_duplication_rows =
-// 'view' only the rows of the starting view are drawn.
+// get a page: the rows of the table's own starting view first, then the
+// rows that assets/report_page_rules.tsv names for the table (a duplication
+// inside the gene its row is named for), until the limit of the junction
+// pages (params.igv_max_events) is reached. No other row gets a page.
 //
 // One page per window, not one per row: rows that lie within twice the
 // flank of each other share a page, which holds the reads once. The single
@@ -54,7 +54,6 @@ process IGV_DUPLICATION_PAGES {
     script:
     def flanking = params.igv_flanking   ?: 5000
     def max_rows = params.igv_max_events ?: 200
-    def rows     = params.igv_duplication_rows ?: 'all'
     """
     set -euo pipefail
     # The builder's folder is an input of the step: nothing may be written
@@ -79,7 +78,6 @@ process IGV_DUPLICATION_PAGES {
         \$sources \\
         --alignment tandem_duplications=${hg38_bam},${hg38_fasta} \\
         --alignment intragenic_duplications=${t2t_bam},${t2t_fasta} \\
-        --rows     ${rows} \\
         --flanking ${flanking} \\
         --max-rows ${max_rows} \\
         --out-dir  ${meta.id}/duplications

@@ -84,12 +84,12 @@ stored_patients_with_junction""".split()
 
 TANDEM_COLUMNS = """sample gene label chrom ref_pos dup_length_bp in_frame
 support_reads spanning_reads allelic_ratio tandem_verified tandem_identity
-duplicated_side hotspot confidence callers note""".split()
+duplicated_side hotspot confidence callers note inside_named_gene""".split()
 
 INTRAGENIC_COLUMNS = """sample gene label chrom acceptor_pos donor_pos
 duplication_span_bp split_read_support insertion_support insertion_length_bp
 coverage_ratio_call elevated_exons max_exon_ratio n_signals confidence
-note""".split()
+note inside_named_gene""".split()
 
 CALLERS = ("Sniffles", "CuteSV", "Severus", "SAVANA")
 ORIENTATION = {"+-": "tail-to-head (deletion-like)",
@@ -230,6 +230,15 @@ def gene_at(contig, position):
         if best is None or distance < best[1]:
             best = (name, distance)
     return best[0], "gene_model", str(best[1])
+
+
+def inside_gene(gene, contig, *positions):
+    """yes or no: whether every position lies inside the gene, the way the
+    duplication callers state it."""
+    for start, end, name in GENES[contig]:
+        if name == gene:
+            return "yes" if all(start < p <= end for p in positions) else "no"
+    return "not assessed"
 
 
 def band(contig, position):
@@ -440,14 +449,20 @@ def make_tables(published, rng):
                     support_reads=reads, spanning_reads=spanning,
                     allelic_ratio=f"{reads / max(1, spanning):.3f}",
                     tandem_verified="yes", tandem_identity="1.000",
-                    duplicated_side="downstream", hotspot="",
-                    confidence=confidence, callers="call_tandem_dup", note=note)
+                    duplicated_side="downstream", hotspot="none",
+                    confidence=confidence, callers="call_tandem_dup", note=note,
+                    inside_named_gene=inside_gene("GENE5", "ctgB", position))
 
     low = "few reads; seen once in the reads of the gene"
     tandems = [tandem(40060, 60, 10, 31, "high", "duplication verified on the reads")]
-    tandems += [tandem(40000 + rng.randint(-900, 900), rng.choice((12, 15, 16, 20, 24)),
+    # The callers search the window of the panel that holds the gene, which
+    # is wider than the gene: some rows of low confidence lie inside the
+    # gene, most outside it.
+    tandems += [tandem(position, rng.choice((12, 15, 16, 20, 24)),
                        rng.randint(3, 5), rng.randint(28, 36), "low", low)
-                for _ in range(11)]
+                for position in [40000 + rng.randint(-900, 900) for _ in range(3)]
+                + [rng.choice((rng.randint(30500, 37500), rng.randint(43500, 52000)))
+                   for _ in range(8)]]
     write_table(published / "hg38" / "focal_dup" / f"{CASE}.GENE5.tandem_dup.tsv",
                 TANDEM_COLUMNS, tandems)
     write_table(published / "hg38" / "focal_dup" / f"{CASE}.GENE2.tandem_dup.tsv",
@@ -458,9 +473,10 @@ def make_tables(published, rng):
                     acceptor_pos=acceptor, donor_pos=donor,
                     duplication_span_bp=donor - acceptor, split_read_support=split,
                     insertion_support=0, insertion_length_bp="not applicable",
-                    coverage_ratio_call="not_run", elevated_exons="",
+                    coverage_ratio_call="not_run", elevated_exons="not assessed",
                     max_exon_ratio="not assessed", n_signals=1,
-                    confidence=confidence, note=note)
+                    confidence=confidence, note=note,
+                    inside_named_gene=inside_gene("GENE8", "ctgC", acceptor, donor))
 
     write_table(published / "t2t" / "focal_dup" / f"{CASE}.GENE8.intragenic_dup.tsv",
                 INTRAGENIC_COLUMNS,

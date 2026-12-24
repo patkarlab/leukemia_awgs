@@ -13,12 +13,14 @@ igv-reports writes. No patient data.
 
 Which rows get a page
 ---------------------
-  1. the rows of the starting view first, in its order, then every other
-     row in the same order
+  1. the rows of the starting view first, in its order, then the rows a
+     row of report_page_rules.tsv names for the table, in the same order
   2. the limit                                     counts rows, starting view
                                                    first; 0 is no limit
-  2. --rows view                                   the rows of the starting
-                                                   view only
+  2. the page rules                                no row for the table: the
+                                                   starting view only; rows
+                                                   of the rules add up; no
+                                                   other row gets a page
   3. a row without a position                      no page, no line of the
                                                    index
   4. a position column the file of a row lacks     the next one is read
@@ -39,7 +41,9 @@ What is refused
  11. a table the report lacks; a table without pages; a table with two link
      columns; a kind the table does not read; a kind without reads; reads or
      a file that are not there; the drawing tool not on the path; the
-     drawing tool failing
+     drawing tool failing; page rules that are not there, that name a table
+     the report lacks or one without pages, that are no condition, or that
+     name a column the sources lack
 With the builder
 ----------------
  12. the report builds from these pages and this index, passes its check,
@@ -118,7 +122,15 @@ def read_rows(path):
 # the asset tables, made up
 # --------------------------------------------------------------------------
 
-def write_assets(folder):
+# The page rule of the made-up table: every row outside the starting view
+# (grade = high) is named, so that with it every row gets a page.
+RULES = (("repeats", "grade = low", "Every other row, for the test."),)
+
+
+def write_assets(folder, rules=RULES):
+    folder.mkdir(parents=True, exist_ok=True)
+    if rules is not None:
+        write_tsv(folder / "report_page_rules.tsv", ["table", "rows", "about"], rules)
     write_tsv(folder / "report_tabs.tsv", ["tab", "order", "title", "first", "empty"], [
         ["repeats", 1, "Repeats", "yes", "No table of repeats was given."]])
     write_tsv(folder / "report_inputs.tsv",
@@ -162,6 +174,7 @@ def write_assets(folder):
          "pages:igv/pair; locus:chrom,start; text:open", "The page of the first end."],
         ["pair", "page_b", 3, "IGV B", "yes", "no",
          "pages:igv/pair; locus:chrom,end; text:open", "The page of the second end."]])
+    return folder
 
 
 # --------------------------------------------------------------------------
@@ -322,7 +335,6 @@ def main():
     with tempfile.TemporaryDirectory(prefix="igv_table_pages_") as tmp:
         tmp = Path(tmp)
         assets = tmp / "assets"
-        assets.mkdir()
         write_assets(assets)
         one, two, reads = write_case(tmp / "run")
         tools = write_tool(tmp / "tools", version)
@@ -379,8 +391,9 @@ def main():
               first.get("title") == f"{CASE} repeats ctgA:1000-2100 (3 rows)"
               and second.get("title") == f"{CASE} repeats ctgA:2701-2701 (1 row)")
         check("1 the script says what it chose",
-              f"igv_table_pages: {CASE}, table repeats: 9 row(s), 3 in the starting view; "
-              f"9 chosen (3 of the starting view; rows all; limit none), 8 with a position; "
+              f"igv_table_pages: {CASE}, table repeats: 9 row(s), 3 in the starting view, "
+              f"6 more by 1 row(s) of report_page_rules.tsv; "
+              f"9 chosen (3 of the starting view; limit none), 8 with a position; "
               f"5 page(s), "
               in done.stderr, done.stderr[:300])
         check("1 nothing but the pages and the index is written",
@@ -396,7 +409,7 @@ def main():
                   done.returncode == 0 and lines == expected_index(one, two, chosen - {"R5"}),
                   f"{done.stderr[-200:]} {lines}")
             check(f"2 a limit of {limit}: said so",
-                  f"{min(limit, 9)} chosen ({min(limit, IN_VIEW)} of the starting view; rows all; "
+                  f"{min(limit, 9)} chosen ({min(limit, IN_VIEW)} of the starting view; "
                   f"limit {limit})" in done.stderr, done.stderr[:300])
         out = tmp / "limit_3"
         check("1 with a limit of the starting view's size, exactly its rows are drawn",
@@ -404,34 +417,68 @@ def main():
               == [f"{CASE}.repeats.repeats_one.w01.html", f"{CASE}.repeats.repeats_one.w02.html",
                   f"{CASE}.repeats.repeats_two.w01.html"])
 
-        # ---- 2: --rows view ---------------------------------------------------
+        # ---- 2: the page rules ------------------------------------------------
+        def other_assets(name, rules):
+            return ["--sample", CASE, "--table", "repeats", "--assets",
+                    write_assets(tmp / name, rules), "--flanking", FLANK]
+
+        no_rule = other_assets("assets_no_rule", (("pair", "name = Q1", "Another table's row."),))
         out = tmp / "view"
-        done, asked = run(*base, *sources, *alignments, "--rows", "view", "--max-rows", 0,
-                          "--out-dir", out)
+        done, asked = run(*no_rule, *sources, *alignments, "--max-rows", 0, "--out-dir", out)
         _h, lines = read_rows(out / f"{CASE}.repeats.pages.tsv") if done.returncode == 0 else ([], [])
-        check("2 --rows view: the rows of the starting view, and no other",
+        check("2 no rule for the table: the rows of the starting view, and no other",
               done.returncode == 0 and lines == expected_index(one, two, set(ORDER[:IN_VIEW])),
               f"{done.stderr[-200:]} {lines}")
-        check("2 --rows view: said so",
-              "9 row(s), 3 in the starting view; 3 chosen (3 of the starting view; rows view; "
-              "limit none), 3 with a position; 3 page(s), " in done.stderr, done.stderr[:300])
+        check("2 no rule for the table: said so",
+              "9 row(s), 3 in the starting view, 0 more by 0 row(s) of report_page_rules.tsv; "
+              "3 chosen (3 of the starting view; limit none), 3 with a position; 3 page(s), "
+              in done.stderr, done.stderr[:300])
         out = tmp / "view_2"
-        done, asked = run(*base, *sources, *alignments, "--rows", "view", "--max-rows", 2,
-                          "--out-dir", out)
+        done, asked = run(*no_rule, *sources, *alignments, "--max-rows", 2, "--out-dir", out)
         _h, lines = read_rows(out / f"{CASE}.repeats.pages.tsv") if done.returncode == 0 else ([], [])
-        check("2 --rows view under a limit: the first rows of the starting view",
+        check("2 no rule, under a limit: the first rows of the starting view",
               done.returncode == 0 and lines == expected_index(one, two, set(ORDER[:2])), str(lines))
         low = write_tsv(tmp / "low" / one.name, ONE_HEADER, [r for r in ONE if r[4] == "low"])
         out = tmp / "view_none"
-        done, asked = run(*base, "--source", f"repeats_one={low}", *alignments, "--rows", "view",
+        done, asked = run(*no_rule, "--source", f"repeats_one={low}", *alignments,
                           "--out-dir", out, path=tmp / "nothing_here")
-        check("2 --rows view, no row in the starting view: an index of its header only, exit 0",
+        check("2 no rule, no row in the starting view: an index of its header only, exit 0",
               done.returncode == 0
               and (out / f"{CASE}.repeats.pages.tsv").read_text() == "file\trow\tpage\n"
-              and "5 row(s), 0 in the starting view; 0 chosen" in done.stderr and asked == [],
+              and "5 row(s), 0 in the starting view, 0 more" in done.stderr and asked == [],
               done.stderr[-300:])
-        done, asked = run(*base, *sources, *alignments, "--rows", "some", "--out-dir", tmp / "rows_some")
-        check("2 --rows takes all or view", done.returncode == 2 and "invalid choice" in done.stderr)
+        # reads of 6 and more: R1 9 and S1 8 (both of the starting view), R4 7, R7 6
+        some = other_assets("assets_some", (("repeats", "reads >= 6", "Rows with many reads."),))
+        out = tmp / "some"
+        done, asked = run(*some, *sources, *alignments, "--max-rows", 0, "--out-dir", out)
+        _h, lines = read_rows(out / f"{CASE}.repeats.pages.tsv") if done.returncode == 0 else ([], [])
+        check("2 a rule adds its rows to the starting view, and no other row gets a page",
+              done.returncode == 0
+              and lines == expected_index(one, two, set(ORDER[:IN_VIEW]) | {"R4", "R7"}),
+              f"{done.stderr[-200:]} {lines}")
+        check("2 a rule: a row it names that is in the starting view is not counted twice",
+              "3 in the starting view, 2 more by 1 row(s) of report_page_rules.tsv; 5 chosen "
+              "(3 of the starting view; limit none), 5 with a position" in done.stderr,
+              done.stderr[:300])
+        out = tmp / "some_4"
+        done, asked = run(*some, *sources, *alignments, "--max-rows", 4, "--out-dir", out)
+        _h, lines = read_rows(out / f"{CASE}.repeats.pages.tsv") if done.returncode == 0 else ([], [])
+        check("2 a rule under a limit: the starting view first, then its rows in the same order",
+              done.returncode == 0
+              and lines == expected_index(one, two, set(ORDER[:IN_VIEW]) | {"R4"}), str(lines))
+        two_rules = other_assets("assets_two_rules", (
+            ("repeats", "reads >= 7", "Rows with many reads."),
+            ("repeats", "name = R2 | R5", "Two rows by name.")))
+        out = tmp / "two_rules"
+        done, asked = run(*two_rules, *sources, *alignments, "--max-rows", 0, "--out-dir", out)
+        _h, lines = read_rows(out / f"{CASE}.repeats.pages.tsv") if done.returncode == 0 else ([], [])
+        check("2 two rules for a table add up; a row they name without a position has no page",
+              done.returncode == 0
+              and lines == expected_index(one, two, set(ORDER[:IN_VIEW]) | {"R4", "R2"})
+              and "3 more by 2 row(s) of report_page_rules.tsv; 6 chosen" in done.stderr
+              and "5 with a position" in done.stderr, f"{done.stderr[-300:]} {lines}")
+        check("2 there is no option that draws every row",
+              "--rows" not in SCRIPT.read_text())
 
         # ---- 9: --dry-run -----------------------------------------------------
         out = tmp / "dry"
@@ -512,6 +559,29 @@ def main():
             ("the drawing tool failing",
              [*base, *sources, *alignments],
              f"create_report failed for {CASE}.repeats.repeats_one.w01.html", {"fail": True}),
+            ("page rules that are not there",
+             [*other_assets("assets_r0", None), *sources, *alignments],
+             "asset table not found", {}),
+            ("a page rule for a table the report lacks",
+             [*other_assets("assets_r1", (("nowhere", "name = R1", "Nowhere."),)),
+              *sources, *alignments],
+             "report_page_rules.tsv, row 1: no table nowhere in report_tables.tsv", {}),
+            ("a page rule for a table without pages",
+             [*other_assets("assets_r2", (("plain", "name = P1", "No pages."),)),
+              *sources, *alignments],
+             "report_page_rules.tsv, row 1: table plain has no pages", {}),
+            ("a page rule that is no condition",
+             [*other_assets("assets_r3", (("repeats", "none", "Nothing."),)),
+              *sources, *alignments],
+             "report_page_rules.tsv, row 1: a condition, not 'none'", {}),
+            ("a page rule that is not read",
+             [*other_assets("assets_r4", (("repeats", "reads above six", "Not a condition."),)),
+              *sources, *alignments],
+             "report_page_rules.tsv, row 1, rows: not a condition", {}),
+            ("a page rule on a column the sources lack",
+             [*other_assets("assets_r5", (("repeats", "colour = red", "No such column."),)),
+              *sources, *alignments],
+             "column of a row of report_page_rules.tsv not in the sources: colour", {}),
         ]
         for number, (what, args, says, how) in enumerate(refused):
             out = tmp / f"refused_{number}"
@@ -579,18 +649,27 @@ def main():
         check("13 (the starting view of the repository's table is one column with a value to keep)",
               bool(column) and bool(kept), str(view))
         sorts = [s["column"] for s in spec["default_sort"]]
-        tandem_cols = [link["chromosome"], link["positions"][0], column] + sorts
+        rules = igv_table_pages.page_rules(REPO / "assets", report_config, cfg).get("duplications", [])
+        rule_column, rule_test = next(iter(rules[0].items())) if len(rules) == 1 and len(rules[0]) == 1 \
+            else ("", {})
+        named = rule_test["values"][0] if rule_test.get("kind") == "in" else ""
+        check("13 (the repository's page rule of the table is one column with a value to keep)",
+              bool(rule_column) and bool(named) and rule_column not in (column, *sorts), str(rules))
+        tandem_cols = [link["chromosome"], link["positions"][0], column] + sorts + [rule_column]
         tandem = write_tsv(task / "tandem" / f"{CASE}.SET1.tandem_dup.tsv", tandem_cols, [
-            ["ctgB", "40060", kept, "10", "not applicable"],
-            ["ctgB", "40000", "another", "4", "not applicable"],
-            ["ctgB", "90000", "another", "3", "not applicable"]])
-        intra_cols = [link["chromosome"], link["positions"][1], column] + sorts
+            ["ctgB", "40060", kept, "10", "not applicable", named],
+            ["ctgB", "40000", "another", "4", "not applicable", named],
+            ["ctgB", "90000", "another", "3", "not applicable", "another"],
+            ["ctgB", "20000", "another", "2", "not applicable", "another"]])
+        intra_cols = [link["chromosome"], link["positions"][1], column] + sorts + [rule_column]
         intra = write_tsv(task / "intragenic" / f"{CASE}.SET2.intragenic_dup.tsv", intra_cols, [
-            ["ctgC", "30000", kept, "not applicable", "6"]])
+            ["ctgC", "30000", kept, "not applicable", "6", "another"],
+            ["ctgC", "10000", "another", "not applicable", "2", named],
+            ["ctgC", "20000", "another", "not applicable", "2", "another"]])
         script = task_script({"meta.id": CASE, "builder": "report_builder",
                               "hg38_bam": "hg38.bam", "hg38_fasta": "hg38_ref/hg38.fa",
                               "t2t_bam": "t2t.bam", "t2t_fasta": "t2t_ref/t2t.fa",
-                              "flanking": "5000", "max_rows": "200", "rows": "all",
+                              "flanking": "5000", "max_rows": "200",
                               "task.process": "IGV_DUPLICATION_PAGES"})
         (task / ".command.sh").write_text("#!/bin/bash\n" + script)
         log = tmp / "asked_step.jsonl"
@@ -606,19 +685,20 @@ def main():
         _h, lines = read_rows(folder / f"{CASE}.duplications.pages.tsv") \
             if (folder / f"{CASE}.duplications.pages.tsv").is_file() else ([], [])
         stem = f"{CASE}.duplications"
-        check("13 the index: the rows of both callers, each caller's pages numbered on their own",
+        check("13 the index: the rows of the starting view and the rows the page rule names, of "
+              "both callers, each caller's pages numbered on their own; no other row",
               lines == [[tandem.name, "1", f"{stem}.tandem_duplications.w01.html"],
                         [tandem.name, "2", f"{stem}.tandem_duplications.w01.html"],
-                        [tandem.name, "3", f"{stem}.tandem_duplications.w02.html"],
-                        [intra.name, "1", f"{stem}.intragenic_duplications.w01.html"]], str(lines))
+                        [intra.name, "1", f"{stem}.intragenic_duplications.w02.html"],
+                        [intra.name, "2", f"{stem}.intragenic_duplications.w01.html"]], str(lines))
         asked = {Path(a["output"]).name: a for a in map(json.loads, log.read_text().splitlines())}
         check("13 the tandem rows are drawn on the hg38 reads, the intragenic rows on the T2T reads",
               len(asked) == 3
               and all(a["tracks"] == "hg38.bam" and a["fasta"] == "hg38_ref/hg38.fa"
                       for name, a in asked.items() if ".tandem_duplications." in name)
-              and asked.get(f"{stem}.intragenic_duplications.w01.html", {}).get("tracks") == "t2t.bam"
-              and asked.get(f"{stem}.intragenic_duplications.w01.html", {}).get("fasta")
-              == "t2t_ref/t2t.fa", str(sorted(asked)))
+              and all(a["tracks"] == "t2t.bam" and a["fasta"] == "t2t_ref/t2t.fa"
+                      for name, a in asked.items() if ".intragenic_duplications." in name),
+              str(sorted(asked)))
         check("13 nothing else is in the folder the step gives out",
               sorted(p.name for p in folder.iterdir()) == sorted(list(asked) + [f"{stem}.pages.tsv"])
               if folder.is_dir() else False)
@@ -649,10 +729,14 @@ def main():
           and "def max_rows = params.igv_max_events ?: 200" in module
           and "--flanking ${flanking}" in module and "--max-rows ${max_rows}" in module)
     config = (REPO / "nextflow.config").read_text()
-    check("14 which rows: a parameter, declared, every row unless it says the starting view",
-          "def rows     = params.igv_duplication_rows ?: 'all'" in module
-          and "--rows     ${rows}" in module
-          and re.search(r"^\s*igv_duplication_rows\s*=\s*'all'\s*$", config, re.M) is not None)
+    check("14 which rows: the page rules of the asset tables; no parameter chooses them",
+          "--rows" not in module and "igv_duplication_rows" not in module
+          and "igv_duplication_rows" not in config
+          and "assets/report_page_rules.tsv" in module)
+    check("14 the repository's page rule names a column the table of the report lists",
+          any(c["column"] == "inside_named_gene" for c in cfg.columns["duplications"])
+          and igv_table_pages.page_rules(REPO / "assets", report_config, cfg).get("duplications")
+          == [{"inside_named_gene": {"kind": "in", "values": ["yes"]}}])
     check("14 the builder's folder and the asset tables are inputs of the step",
           "    path  builder\n" in module
           and "    path  asset_tables, stageAs: 'report_assets/*'\n" in module
@@ -693,6 +777,9 @@ def main():
     check("15 the step gets the builder's folder and the asset tables of the report",
           'file("${projectDir}/bin/report_builder", checkIfExists: true)' in block
           and "report_asset_tables" in block)
+    listed = re.search(r"def report_asset_tables = \[([^\]]*)\]", workflow)
+    check("15 the page rules are among the asset tables the workflow hands over",
+          listed is not None and "'page_rules'" in listed.group(1), str(listed))
     kinds = workflow.split("def report_kinds = [", 1)[1].split("\n        ]", 1)[0] \
         if "def report_kinds = [" in workflow else ""
     check("15 its pages reach the report as the kind the table reads",

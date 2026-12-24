@@ -1,0 +1,17 @@
+# The rows of a table of the report that get an IGV page besides the rows of
+# its starting view.
+#
+# The step that draws the pages of a table (bin/igv_table_pages.py) draws a
+# page for every row of the table's starting view (default_filter of
+# assets/report_tables.tsv). A row of this table adds rows to those: the rows
+# that meet its condition. Several rows for one table add up. A table
+# without a row here gets pages for its starting view only.
+#
+# No other row gets a page. In the report such a row says so and gives its
+# position as text, and it stays in the table, one filter away.
+#
+# table   a table of report_tables.tsv that has pages (igv_pages).
+# rows    a condition, written as in default_filter of report_tables.tsv.
+# about   one sentence for the reader: why these rows.
+table	rows	about
+duplications	inside_named_gene = yes	A duplication that lies inside the gene its row is named for gets a page whatever its grade; the interval of the gene is its row of the panel's gene model.

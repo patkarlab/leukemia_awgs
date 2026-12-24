@@ -101,8 +101,12 @@ def main():
     check("2 the report: its page, its data, its own copy of the viewer",
           {"report/index.html", "report/data/manifest.js", "report/igv/viewer/igv.min.js",
            "report/igv/viewer/LICENSE"} <= set(under("report/")))
-    check("2 the asset tables of the report, all six",
-          under("assets/") == sorted(f"assets/{p.name}" for p in (REPO / "assets").glob("report_*.tsv")),
+    # The example is made again at the stops of a phase, not at each commit: an
+    # asset table added since is said under 10, not failed here.
+    check("2 the asset tables its report was built from, each one of the repository's",
+          {f"assets/report_{n}.tsv" for n in ("tabs", "tables", "columns", "words", "inputs", "texts")}
+          <= set(under("assets/"))
+          <= {f"assets/{p.name}" for p in (REPO / "assets").glob("report_*.tsv")},
           str(under("assets/")))
     tables = [n for n in under("published/") if n.endswith(".tsv")]
     check("2 the published tables and the pages as they were drawn",

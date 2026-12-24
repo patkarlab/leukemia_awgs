@@ -324,8 +324,8 @@ def main():
           and "            report_asset_tables,\n" in block
           and 'file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true)' in workflow
           and 'file("${projectDir}/assets/vendor", checkIfExists: true)' in block)
-    names = re.search(r"\[((?:'[a-z]+',? ?)+)\]\.collect \{ name ->", workflow)
-    listed = re.findall(r"'([a-z]+)'", names.group(1)) if names else []
+    names = re.search(r"\[((?:'[a-z_]+',? ?)+)\]\.collect \{ name ->", workflow)
+    listed = re.findall(r"'([a-z_]+)'", names.group(1)) if names else []
     check("13 every asset table the builder reads is handed in",
           sorted(listed) == sorted(p.name[len("report_"):-len(".tsv")]
                                    for p in (REPO / "assets").glob("report_*.tsv")), str(listed))

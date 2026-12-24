@@ -191,7 +191,7 @@ workflow AL_AWGS {
 
     // The asset tables of the report of a case, for the steps that read
     // them.
-    def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts'].collect { name ->
+    def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
