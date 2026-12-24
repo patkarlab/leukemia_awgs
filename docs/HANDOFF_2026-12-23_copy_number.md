@@ -23,7 +23,10 @@ the sequencing procedure, and section 22, the share of reads kept in that
 region taken per sample from the quality step (307369c), section 23, a
 window that the quality step does not assess (ff1631f, a correction to
 section 22), and section 24, the laboratory's reading of the X-linked
-region that lost its call in section 22.
+region that lost its call in section 22. Both were settled by the
+laboratory later that day: the choice inside section 23 is accepted, and
+the region of section 24 is recorded as one that reads low in every sample,
+not a mirror, and stands in the list of section 16 (item 4).
 
 **The branch on origin.** `overhaul/v0.2` is on origin since 24 Dec 2026.
 By the laboratory's standing rule of that day, each commit is pushed to the
@@ -727,6 +730,18 @@ against the run-mates, and every table says so (`reference_kind`,
    class change the depth of both genes. Until normal samples with known
    copy number are sequenced the rows stay "pending validation:
    informational".
+4. **A region of distal Xq reads low in every sample of the run** (added
+   24 Dec 2026 on the laboratory's instruction; section 24). The region
+   RPL10 reads under the median of the eleven regions around it by 0.27 /
+   0.24 / 0.31 log2: in the sample that gains that part of Xq as in the two
+   that do not. Its depth as a share of the autosomal median is 0.683 /
+   0.399 / 0.396, against 0.785 to 0.882 / 0.378 to 0.600 / 0.357 to 0.546
+   for its neighbours. Under the fixed share used before section 22 it
+   read LOSS in two samples; it now reads no change in both, 0.002 and
+   0.003 from the limit, and a gain in the third. It is not among the six
+   of item 2 because it never read a loss in all three. Whether the assay
+   under-reads this region, and by how much, cannot be told from three
+   samples of which one carries a gain over it; normal samples would tell.
 
 Also bearing on it: a 4 kb stretch of the pseudo-autosomal panel window
 reads empty in the sample and in the reference in two of three samples; and
@@ -1357,6 +1372,9 @@ as not assessed here, because that step does not read them as kept: a test
 between its limits, and reads rejected with a depth that is not low. Moving
 either to "kept" is one cell of the row `kept_share_kept_rules`.
 
+**Accepted by the laboratory on 24 Dec 2026:** two readings that disagree
+or do not decide are "not assessed". The row stands as built.
+
 **The three samples do not change** (pipeline slice n1; the quality step
 reads the window of all three as rejected). 18 tasks ran, 149 came from the
 cache. Of 3,779 published files:
@@ -1383,6 +1401,12 @@ stub run exit 0 with 270 tasks; stored replays as_run and AL_v2 identical.
 region that lost its LOSS call in two samples lies inside the part of Xq
 gained in the B-lymphoblastic sample, so the earlier call was a run-mate
 mirror.
+
+**Settled by the laboratory later on 24 Dec 2026, after it saw the two
+halves below:** the region is one that reads low in every sample, not a
+mirror. It is added to the list of regions that need normal samples
+(section 16, item 4). The paragraphs below stand as the record of what the
+tables hold.
 
 **What the tables hold on the two halves of that reading.** Stated so that
 the reading can be checked; which is true is for the laboratory to judge.
