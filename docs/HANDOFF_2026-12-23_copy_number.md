@@ -16,6 +16,11 @@ tip 05e38f7 before the commit of this note, 34 commits since the update above
 Sections 1 to 12 stand as written on 23 Dec, except where a line marked
 "24 Dec" says otherwise. What is open now is in section 18.
 
+**After the phase was accepted (24 Dec 2026):** section 20, the six decisions
+as applied (tip 22b9e2d), and section 21, the quality step on the first
+region of X present twice in either sex (b74a3ed), with the statement for
+the sequencing procedure.
+
 Limit of every statement below: regression only. Readings are reported; which
 are true is for the laboratory to judge against its orthogonal results.
 Samples are named by lesion, in this order: B-lymphoblastic / acute myeloid /
@@ -1017,7 +1022,8 @@ regions now follows the structural table.
 18; for the sequencing procedure). The sequencer's own alignments of the
 run name 24 contigs by their RefSeq names, the T2T reference with Y; no
 report, summary or enrichment log of the run is on gandalf, so the interval
-file in use is recorded nowhere here. In those alignments the copy of the
+file in use is recorded nowhere here (the laboratory has since stated it:
+section 21). In those alignments the copy of the
 region on Y holds 19,653 / 10,389 / 17,679 primary reads, so that copy was
 not masked in the sequencer's reference, and the homologue of the panel
 window on Y holds long reads where its surroundings hold none. That is what
@@ -1039,3 +1045,116 @@ proposals listed there, and the two-read level per arm.
 
 Limit, as before: regression only. Nothing here says that a reading is
 true.
+
+## 21. Quality control: were the reads of a panel window on X rejected (b74a3ed)
+
+Laboratory instruction of 24 Dec 2026: the two tests of the panel bundle
+(depth and read length over the window) enter the quality control of every
+sample, as a describing result. It gates nothing.
+
+**For the sequencing procedure: this run used the forMaskedY interval file
+with an unmasked reference.** Stated by the laboratory on 24 Dec 2026. What
+the pipeline holds agrees with it: the sample sheet declares
+`aWGS_AL_v2_t2t_NC_forMaskedY.bed`, the file written for the masked
+reference, and the reads show that the region on Y was not masked in the
+sequencer's reference (section 20, and the table below). The interval file
+and the reference must match: the masked reference with this file, or, while
+the reference is unmasked, the file that adds the mirror window on Y. In
+this run about half the reads of the panel window in that region were
+rejected in all three samples. They are not recoverable from the data.
+
+**The step.** QC_XY_WINDOW (`bin/qc_xy_window.py` 0.1.0,
+`modules/local/qc_xy_window.nf`), in the quality control of the T2T track,
+on the intervals that were enriched for the sample. It writes
+`t2t/qc/<id>/<id>.xy_window_qc.tsv`, three rows:
+
+| row | what is measured | reads "rejected" | reads "accepted" |
+|---|---|---|---|
+| `depth` | mean depth of the window over the median depth of the autosomal panel intervals of 100 kb or more | below 0.65 | above 0.85 |
+| `read_length` | mean read length in the window, as the share of the way from off target to on target | below 0.65 | above 0.85 |
+| `both` | the two together | both below | both above |
+
+- When both fire, the row `both` reads: "sequencer reference appears
+  unmasked: reads of this window were rejected".
+- Depth alone below its limit is worded as what a change of copies in the
+  window also gives; read length alone as a disagreement of the tests;
+  a value between the limits as not decided.
+- The tests are not read, and each row says why, where the panel has no
+  interval in such a part of X, where the reference of the alignment masks
+  nothing, where reads lie in the masked part of Y, where fewer than ten
+  controls exist, or where the controls were not enriched.
+- Beside every reading stand the figures, the numbers of intervals and
+  reads, the shares of reads under 1 kb, and what the sample sheet declares
+  (the interval file and the reference it is written for).
+- Nothing is gated and no step reads the table. Limits and wording:
+  `assets/qc_xy_window_rules.tsv` (panel key `qc_xy_window_rules`); the
+  chromosomes and the regions: `assets/sample_sex_rules.tsv`. A panel block
+  without the key has neither the process nor the table.
+
+**The three samples** (pipeline slice q1; B-lymphoblastic / acute myeloid /
+mixed phenotype). The window is the one panel interval in the region, 1.30
+Mb.
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| depth of the window | 42.0x | 23.3x | 34.7x |
+| median depth of the 391 controls | 81.0x | 45.8x | 67.4x |
+| **depth ratio** (rejected below 0.65) | **0.518** | **0.509** | **0.515** |
+| mean read length, window | 2,684 bp | 2,912 bp | 2,611 bp |
+| mean read length, on target | 5,047 bp | 5,613 bp | 4,981 bp |
+| mean read length, off target | 580 bp | 584 bp | 576 bp |
+| **read-length share** (rejected below 0.65) | **0.471** | **0.463** | **0.462** |
+| reads under 1 kb: window / on target / off target | 0.57 / 0.11 / 0.99 | 0.58 / 0.10 / 0.99 | 0.59 / 0.11 / 0.99 |
+| reads read in the window | 20,000 (the limit) | 10,836 | 18,013 |
+| reads in the masked part of Y | 0 | 0 | 0 |
+| reading of the two together | rejected | rejected | rejected |
+
+All three read "sequencer reference appears unmasked: reads of this window
+were rejected", beside the declared file `aWGS_AL_v2_t2t_NC_forMaskedY.bed`
+(written for: PAR-masked). The figures equal those of the bundle's two
+scripts run on the same alignments.
+
+**What the step does not say.**
+
+- It reports what the reads show; it does not establish the sequencer's
+  settings.
+- The four limits are the bundle's and are provisional. The lower ones have
+  one run of three samples behind them (0.51 to 0.52 and 0.46 to 0.47). No
+  run sequenced with a masked reference has been measured here, so nothing
+  measured stands behind the upper ones.
+- No other step is changed. **Open, for the laboratory:** the gene-level
+  step still reads the depth of this region against the fixed share
+  `two_copy_region_kept_share`, 0.5 (item 6 of section 18), which holds for
+  a run in which half the reads were rejected. A run sequenced with the
+  matching reference and interval file keeps all reads of the window, and
+  the same row would then read two copies as a gain. The new table says per
+  sample which case applies; no step reads it. Before the first run with
+  the corrected procedure, the share has to be set for that run, or the
+  gene-level step has to take it from this reading. Not built: the
+  instruction was that this step gates and feeds nothing.
+
+**Findings on the bundle's read-length script** (`qc/par1_readlen_test.sh`
+of rev 5.3; the bundle is read-only here and was not edited):
+
+1. Under `set -o pipefail` it stops with exit 141 (broken pipe from
+   `head -20000`) where an interval holds more than 20,000 reads. That is
+   the case in all three samples.
+2. Each class writes its mean with `>` to the one file `means`, so only the
+   last class is left and the script prints "Could not compute all three
+   classes."
+3. Its even selection of controls (`NR % step == 1`) takes no interval when
+   the step is 1, that is with fewer than 50 controls. Not the case for
+   this panel (391 controls, step 15).
+
+The step keeps the three means apart and, in case 3, takes the first of the
+controls; both differences are stated at the head of the rules table. The
+bundle's depth script ran as written.
+
+**Checks at b74a3ed:** panel gates 0 open findings, 23 accepted exceptions;
+code symbols 6 of ceiling 6; 60 of 60 test files (the new one: 45 checks);
+lint clean on 74 files; stub run exit 0 with 270 tasks; stored replays
+as_run and AL_v2 identical. Slice q1: three tasks of the new step and the
+code-symbol gate ran, 163 came from the cache; three tables published, no
+other published file changed except Nextflow's four run reports.
+
+Limit, as before: regression only.
