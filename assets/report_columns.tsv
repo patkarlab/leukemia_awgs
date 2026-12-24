@@ -1,0 +1,68 @@
+# The columns of the report's tables that have a label, a place in the
+# starting view, a place in the final report, or a link.
+#
+# A column of a source table that is not listed here is still in the report:
+# the column chooser of each table lists every column of its source, under
+# its own name.
+#
+# table         the table (assets/report_tables.tsv).
+# column        the column, as the source file names it.
+# order         its place in the starting view and in the final report.
+# label         the heading the report shows.
+# shown         yes: in the starting view. no: in the chooser.
+# final_report  yes: printed for an included row in the final report.
+# link          none, or how the cell becomes a link: pages:<folder under the
+#               report>; locus:<two columns, chromosome and position>;
+#               text:<what the link says>. A cell that names no page reads
+#               "no page built" and gives the locus as text to paste into IGV.
+# meaning       what the column says; shown when the pointer rests on the
+#               heading.
+table	column	order	label	shown	final_report	link	meaning
+junctions	sv_type	1	Type	yes	yes	none	The type of the record: DEL, DUP, INV, INS or TRA (between two chromosomes).
+junctions	chrom_a	2	Chr A	yes	yes	none	Chromosome of breakend A (T2T-CHM13).
+junctions	start_a	3	Start A	yes	yes	none	Lowest position of breakend A among the records merged into the row.
+junctions	end_a	4	End A	yes	no	none	Highest position of breakend A among the records merged into the row.
+junctions	chrom_b	5	Chr B	yes	yes	none	Chromosome of breakend B.
+junctions	start_b	6	Start B	yes	yes	none	Lowest position of breakend B among the records merged into the row.
+junctions	end_b	7	End B	yes	no	none	Highest position of breakend B among the records merged into the row.
+junctions	sv_len	8	Size (bp)	yes	yes	none	Size of the event within one chromosome; empty between two chromosomes.
+junctions	orientation_sniffles	9	Orient. Sniffles	yes	no	none	The orientation Sniffles states for the row: two signs, end A then end B.
+junctions	orientation_cutesv	10	Orient. cuteSV	yes	no	none	The orientation cuteSV states for the row.
+junctions	orientation_severus	11	Orient. Severus	yes	no	none	The orientation Severus states for the row.
+junctions	orientation_savana	12	Orient. SAVANA	yes	no	none	The orientation SAVANA states for the row.
+junctions	caller_orientations_agree	13	Orientations agree	yes	yes	none	Whether the callers that state an orientation state the same one.
+junctions	known_pair	14	Name	yes	yes	none	The name of the junction in the dictionary of known rearrangements, where it has one.
+junctions	entity	15	Lesion	yes	yes	none	The disease entity the dictionary gives for the name.
+junctions	tier	16	Tier	yes	yes	none	The tier the dictionary gives for the name.
+junctions	callers	17	Callers of the record	yes	no	none	The callers whose records were merged into this row.
+junctions	junction_callers	18	Callers of the junction	yes	yes	none	The callers of every row of the junction (column junction_id).
+junctions	support_reads	19	Reads	yes	yes	none	Supporting reads as the callers report them for the row.
+junctions	support_molecules	20	Molecules	yes	yes	none	Distinct molecules at the junction, counted from the alignments; counted for reportable rows.
+junctions	support_nanomonsv	21	nanomonsv reads	yes	yes	none	Supporting reads of the nanomonsv record matched to the row.
+junctions	filter_nanomonsv	22	nanomonsv filter	yes	no	none	The filter nanomonsv wrote for its record.
+junctions	igv_page_a	23	IGV A	yes	no	pages:igv/junctions; locus:chrom_a,pos_a; text:open	The IGV page of breakend A. Pages are built for rows of the default view and for named rows.
+junctions	igv_page_b	24	IGV B	yes	no	pages:igv/junctions; locus:chrom_b,pos_b; text:open	The IGV page of breakend B.
+junctions	default_view	25	Default view	no	no	none	yes on the rows the pipeline marks for the starting view; empty on rows that are not reportable.
+junctions	default_view_reason	26	Default view: reason	no	yes	none	Why the row is, or is not, in the default view.
+junctions	evidence	27	Evidence	no	yes	none	The evidence of the junction in words: molecules and callers.
+junctions	junction_id	28	Junction	no	no	none	The rows of one junction carry one id.
+junctions	exchange_id	29	Exchange	no	no	none	The junctions of one exchange between two chromosomes carry one id.
+duplications	table_part	1	Kind	yes	yes	none	Which caller's table the row is from.
+duplications	source_label	2	Gene set	yes	no	none	The gene the caller was run for, from the name of its file.
+duplications	gene	3	Gene	yes	yes	none	The gene the duplication lies in.
+duplications	label	4	Label	yes	yes	none	The caller's label for duplications of this gene.
+duplications	chrom	5	Chr	yes	yes	none	Chromosome (GRCh38 for tandem duplications, T2T-CHM13 for intragenic ones).
+duplications	ref_pos	6	Position	yes	yes	none	Tandem duplication: where the duplicated sequence is inserted.
+duplications	dup_length_bp	7	Length (bp)	yes	yes	none	Tandem duplication: length of the duplicated sequence.
+duplications	in_frame	8	In frame	yes	yes	none	Tandem duplication: whether its length is a multiple of three.
+duplications	support_reads	9	Reads	yes	yes	none	Tandem duplication: reads that carry it.
+duplications	spanning_reads	10	Spanning reads	yes	no	none	Tandem duplication: reads that span the position.
+duplications	allelic_ratio	11	Allelic ratio	yes	yes	none	Tandem duplication: reads that carry it over reads that span the position.
+duplications	acceptor_pos	12	Acceptor	yes	yes	none	Intragenic duplication: the acceptor breakpoint.
+duplications	donor_pos	13	Donor	yes	yes	none	Intragenic duplication: the donor breakpoint.
+duplications	duplication_span_bp	14	Span (bp)	yes	yes	none	Intragenic duplication: the distance between the two breakpoints.
+duplications	split_read_support	15	Split reads	yes	yes	none	Intragenic duplication: split reads at the two breakpoints.
+duplications	insertion_support	16	Insertion reads	yes	no	none	Intragenic duplication: reads that carry the duplicated sequence as an insertion.
+duplications	confidence	17	Confidence	yes	yes	none	The caller's own grade of the row.
+duplications	igv_page	18	IGV	yes	no	pages:igv/duplications; locus:chrom,ref_pos/acceptor_pos; text:open	The IGV page of the case's duplications; built for the rows of the default view.
+duplications	note	19	Note	yes	no	none	The caller's note on the row.

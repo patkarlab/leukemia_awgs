@@ -1,0 +1,34 @@
+# The tables of the report of a case: where each comes from, what makes a
+# row its own, and the view the table starts in.
+#
+# table           a short name of its own.
+# tab             the tab it is on (assets/report_tabs.tsv).
+# order           its place on the tab.
+# title           the heading above the table.
+# kinds           the kind of file it is read from (assets/report_inputs.tsv).
+#                 Several kinds, joined by |, make one table: the rows of every
+#                 file, with the columns of all of them. The builder then adds
+#                 the columns table_part (the kind) and source_label (the part of
+#                 the file name that a * of the kind's path stands for), and a
+#                 column that a file does not have reads "not applicable".
+# key_columns     the columns that together name one row and no other, joined by
+#                 |. The Include control, the saved selection and the final report
+#                 know a row by them. Two rows with the same key stop the builder.
+# default_filter  the rows of the starting view: conditions joined by ; and each
+#                 one of: column = value | value, column != value | value,
+#                 column >= number, column <= number, column ~ text (contains).
+#                 none: every row. Every row that the starting view hides is one
+#                 filter away; the report removes no row.
+# default_sort    the order of the starting view: columns joined by , each with
+#                 :asc or :desc. Cells that are not a value sort last either way.
+#                 none: the order of the file.
+# igv_pages       where the builder puts the IGV pages of the table's rows, under
+#                 the report folder, and the kind of file the pages are read from:
+#                 folder=kind. none: the table has no pages.
+# about           one or two sentences under the heading: what a row is and what
+#                 the starting view shows.
+#
+# Reset in the report returns a table to the row written here.
+table	tab	order	title	kinds	key_columns	default_filter	default_sort	igv_pages	about
+junctions	rearrangements	1	Junctions	junctions	sv_id	default_view = yes	support_molecules:desc	igv/junctions=igv_junction_pages	One row per junction record of the structural variant callers, of every type. The starting view shows the rows the pipeline marked for the default view (column default_view, with the reason beside it); every other record is in the table and one filter away.
+duplications	rearrangements	2	Tandem and intragenic duplications	tandem_duplications|intragenic_duplications	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|acceptor_pos|donor_pos	confidence = high	support_reads:desc, split_read_support:desc	igv/duplications=igv_duplication_pages	One row per duplication the two duplication callers report inside the genes they are given. The starting view shows the rows the callers grade as high confidence (column confidence); every other row is one filter away.

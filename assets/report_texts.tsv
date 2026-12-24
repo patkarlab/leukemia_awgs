@@ -1,0 +1,8 @@
+# Sentences the report of a case shows that belong to no one table.
+#
+# text     the name the builder asks for.
+# wording  what the report says.
+text	wording
+final_statement	This report proposes. It signs off nothing: the rows in the final report are the ones the reader included, and the diagnosis is made by the laboratory.
+no_page	no page built
+not_run	no file of this kind was given to the report: the step that writes it did not run, or had nothing to write

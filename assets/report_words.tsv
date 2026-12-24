@@ -1,0 +1,14 @@
+# The cells of the report's tables that are not a value.
+#
+# A sort puts these last, whichever way a column is sorted, and a column
+# whose other cells are all numbers is still sorted as numbers. An empty
+# cell is treated the same way. No row is dropped for holding one.
+word	meaning
+not assessed	the step ran and could not judge
+not applicable	the column does not apply to the row
+not counted	nothing was counted for the row
+not stated	the source states nothing
+not run	the step did not run
+not found	looked for and not found
+not_run	the step did not run (older tables)
+none	there is none

@@ -3,19 +3,22 @@
 # tab    the key that the other report tables name a tab by.
 # order  the place of the tab in the bar, from 1.
 # title  the words on the tab.
+# first  yes on the one tab the report opens on; no on the others.
+# empty  what the tab says while no table of it is in the report. A tab is
+#        never left out of the bar: it says what is missing and why.
 #
 # The report builder and bin/report_inputs.py read this table. A tab is
 # added, renamed or moved here and nowhere else.
-tab	order	title
-overview	1	Overview
-quality_control	2	Quality control
-rearrangements	3	Rearrangements
-copy_number	4	Copy number and karyotype
-gene_copy_number	5	Gene-level copy number
-variants_pass	6	Variants (PASS)
-variants_all	7	Variants (all rows)
-germline	8	Germline candidates
-pharmacogenomics	9	Pharmacogenomics
-methylation	10	Methylation add-on
-igv	11	IGV
-files	12	Files
+tab	order	title	first	empty
+overview	1	Overview	no	This tab is not built yet. It is added in a later step of the report.
+quality_control	2	Quality control	no	This tab is not built yet. It is added in a later step of the report.
+rearrangements	3	Rearrangements	yes	No table of this tab was given to the report.
+copy_number	4	Copy number and karyotype	no	This tab is not built yet. It is added in a later step of the report.
+gene_copy_number	5	Gene-level copy number	no	This tab is not built yet. It is added in a later step of the report.
+variants_pass	6	Variants (PASS)	no	This tab is not built yet. It is added in a later step of the report.
+variants_all	7	Variants (all rows)	no	This tab is not built yet. It is added in a later step of the report.
+germline	8	Germline candidates	no	This tab is not built yet. It is added in a later step of the report.
+pharmacogenomics	9	Pharmacogenomics	no	This tab is not built yet. It is added in a later step of the report.
+methylation	10	Methylation add-on	no	This tab is not built yet. It is added in a later step of the report.
+igv	11	IGV	no	This tab is not built yet. It is added in a later step of the report.
+files	12	Files	no	This tab is not built yet. It is added in a later step of the report.

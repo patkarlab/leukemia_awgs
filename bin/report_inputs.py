@@ -39,7 +39,7 @@ import argparse
 import re
 import sys
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMNS = ("kind", "scope", "path", "step", "expected", "required", "use",
            "tabs", "what")
@@ -52,7 +52,8 @@ SELF_WRITTEN = "Nextflow"
 SAMPLE = "{id}"
 PANEL = "{panel}"
 
-TAB_COLUMNS = ("tab", "order", "title")
+TAB_COLUMNS = ("tab", "order", "title", "first", "empty")
+YES_NO = ("yes", "no")
 
 _KIND = re.compile(r"^[a-z][a-z0-9_]*$")
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -91,7 +92,11 @@ def _rows(path, columns):
 
 
 def load_tabs(path):
-    """The tabs of the report in their order: a list of dicts."""
+    """The tabs of the report in their order: a list of dicts.
+
+    first is "yes" on the one tab the report opens on; empty is what a tab
+    says while no table of it is in the report.
+    """
     tabs, seen, orders = [], set(), set()
     for number, row in _rows(path, TAB_COLUMNS):
         where = "%s line %d" % (path, number)
@@ -102,11 +107,18 @@ def load_tabs(path):
         if not row["order"].isdigit() or row["order"] in orders:
             raise ValueError("%s: order %r is not a number of its own"
                              % (where, row["order"]))
+        if row["first"] not in YES_NO:
+            raise ValueError("%s: first is %r, not yes or no"
+                             % (where, row["first"]))
         seen.add(row["tab"])
         orders.add(row["order"])
         tabs.append(row)
     if not tabs:
         raise ValueError("%s: no tab" % path)
+    opened = [row["tab"] for row in tabs if row["first"] == "yes"]
+    if len(opened) != 1:
+        raise ValueError("%s: one tab is first, not %d (%s)"
+                         % (path, len(opened), ", ".join(opened) or "none"))
     tabs.sort(key=lambda row: int(row["order"]))
     return tabs
 

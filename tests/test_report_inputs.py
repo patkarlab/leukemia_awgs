@@ -101,8 +101,10 @@ GOOD = [
     "record\trun\tinfo/{panel}.record.txt\tNextflow\tnot skip_info\tyes\tlisted\tfiles\ta record",
     "folder\tsample\tout/{id}/\tSTEP_D\talways\tyes\tlisted\tfiles\ta folder",
 ]
-TABS_GOOD = ["# tabs", "tab\torder\ttitle", "two\t2\tSecond tab", "one\t1\tFirst (tab)",
-             "files\t3\tFiles"]
+TABS_GOOD = ["# tabs", "tab\torder\ttitle\tfirst\tempty",
+             "two\t2\tSecond tab\tno\tNothing yet.",
+             "one\t1\tFirst (tab)\tyes\tNothing yet.",
+             "files\t3\tFiles\tno\tNothing yet."]
 
 
 def write(folder, name, lines):
@@ -372,11 +374,17 @@ def main():
     check("10 the tabs in their order",
           [t["tab"] for t in tabs] == ["one", "two", "files"], str(tabs))
     check("10 a title is kept as written", tabs[0]["title"] == "First (tab)")
+    check("10 the tab the report opens on",
+          [t["tab"] for t in tabs if t["first"] == "yes"] == ["one"])
     for name, lines in (
-            ("a key twice", TABS_GOOD + ["one\t4\tAgain"]),
-            ("an order twice", TABS_GOOD + ["four\t2\tFourth"]),
-            ("an order that is no number", TABS_GOOD + ["four\tlast\tFourth"]),
-            ("a key that is not a key", TABS_GOOD + ["Four\t4\tFourth"]),
+            ("a key twice", TABS_GOOD + ["one\t4\tAgain\tno\tNothing."]),
+            ("an order twice", TABS_GOOD + ["four\t2\tFourth\tno\tNothing."]),
+            ("an order that is no number", TABS_GOOD + ["four\tlast\tFourth\tno\tNothing."]),
+            ("a key that is not a key", TABS_GOOD + ["Four\t4\tFourth\tno\tNothing."]),
+            ("a second first tab", TABS_GOOD + ["four\t4\tFourth\tyes\tNothing."]),
+            ("no first tab", TABS_GOOD[:3] + TABS_GOOD[4:]),
+            ("first that is not yes or no", TABS_GOOD + ["four\t4\tFourth\tmaybe\tNothing."]),
+            ("the columns of before", ["tab\torder\ttitle", "one\t1\tFirst"]),
             ("no tab", TABS_GOOD[:2])):
         got = refused(tmp, lines, loader=ri.load_tabs)
         check(f"10 {name} is refused", got is not None, str(got))
