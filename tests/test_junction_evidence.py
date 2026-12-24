@@ -50,30 +50,45 @@ The two scripts on a table
  23. count, then describe                              columns added, no row
                                                        lost, reportable as
                                                        given
-What the annotator leaves alone (aWGS_AL_v2, the repository's assets)
----------------------------------------------------------------------
- 24. P2RY8 with a breakend 3,524 bp outside CRLF2      named, reportable; 9
+What the annotator leaves alone (aWGS_AL_v2, the repository's assets),
+and a named junction at its genes (named_near_v1: such a junction is in
+the default view whatever its support)
+----------------------------------------------------------------------
+ 24. P2RY8 with a breakend 3,524 bp outside CRLF2      named, reportable; at
+                                                       its genes within the
+                                                       fallback: in the
+                                                       default view at 9
                                                        molecules from 1
-                                                       caller: not in the
-                                                       default view
- 25. PRDM16 with the ETV6 interval, 643,308 bp from    named, reportable; 2
-     ETV6                                              molecules: not in the
+                                                       caller; not with a
+                                                       fallback of 3,000
+ 25. PRDM16 with the ETV6 interval, 643,308 bp from    named, reportable;
+     ETV6                                              not at its genes; 2
+                                                       molecules: not in the
                                                        default view
  26. PAN3 to 1,216 bp outside FLT3, a deletion         named, reportable
- 27. a named junction, both breakends in the genes,    reportable, not in
-     2 molecules from 1 caller                         the default view
- 28. GATA2 with a breakend 118 kb outside the EVI1     named; in the default
-     span, inside the MECOM window                     view at 43 molecules,
-                                                       not at 2, reportable
-                                                       both times
- 29. an anchor only, 2 molecules from 1 caller         reportable, not in
+ 27. a named junction, both breakends in the genes,    reportable; in the
+     2 molecules from 1 caller                         default view by its
+                                                       name
+ 28. GATA2 with a breakend 118 kb outside the EVI1     named; at its genes
+     span, inside the MECOM window                     by the window; in the
+                                                       default view at 43
+                                                       molecules and at 2
+ 29. an anchor only, 2 molecules from 1 caller         reportable, no name
+                                                       to measure, not in
                                                        the default view
  30. the same at 3 molecules from 2 callers            in the default view
- 31. a named junction called by SAVANA alone           reportable, not in
-                                                       the default view
- 32. a partner matched by band                         named, reportable
- 33. a lesion-table deletion                           reportable
- 34. no row of the annotator carries "floor"           on any panel
+ 31. a named junction called by SAVANA alone           reportable; in the
+                                                       default view by its
+                                                       name, 0 counted
+ 32. a partner matched by band                         named, reportable,
+                                                       not measured: default
+                                                       view by support only
+ 33. a lesion-table deletion                           reportable, no name
+                                                       to measure
+ 34. no row of the annotator carries "floor"           on any panel; without
+                                                       the rules no row
+                                                       carries the two
+                                                       columns either
 Counting for the row's own type (--by-type)
 -------------------------------------------
  35. a split read and a gapped read in the             counted for a deletion
@@ -116,7 +131,7 @@ RULES = {"min_molecules": 3, "min_callers": 2,
          "callers_counted": ("sniffles", "cutesv", "severus"),
          "molecule_window_bp": 500,
          "molecule_min_mapq": 1, "junction_tolerance_bp": 200,
-         "exchange_pairing_bp": 5000}
+         "exchange_pairing_bp": 5000, "named_gene_fallback_bp": 100000}
 
 
 def check(name, ok, detail=""):
@@ -547,7 +562,10 @@ def main() -> int:
     windows = ann.load_anchor_windows(ASSETS / "aWGS_AL_v2_anchor_windows.tsv")
     lesions = ann.load_lesion_targets(ASSETS / "al_lesion_targets.tsv", "ANY")
 
-    def annotate(sv_type, a, b, strands=None, use_windows=True, panel=p):
+    def annotate(sv_type, a, b, strands=None, use_windows=True, panel=p,
+                 fallback=rules["named_gene_fallback_bp"]):
+        """As the pipeline annotates a panel with evidence rules; with
+        fallback=None, as it annotates every other panel."""
         rec = ann.SvRecord(chrom=a[0], pos=a[1], sv_id="synthetic",
                            sv_type=sv_type, mate_chrom=b[0], mate_pos=b[1],
                            filt="PASS",
@@ -556,34 +574,54 @@ def main() -> int:
         rows = ann.annotate([rec], panel.panel, panel.dic, panel.anchors,
                             "synthetic", panel.cyto, panel.name,
                             gene_model=panel.model, lesion_targets=lesions,
-                            windows=windows if use_windows else None)
+                            windows=windows if use_windows else None,
+                            named_fallback_bp=fallback)
         if len(rows) != 1:
             raise SystemExit(f"test setup: expected one row, got {len(rows)}")
         return rows[0]
 
     def described(r, molecules, callers):
         r = dict(r, junction_callers=callers, support_molecules=str(molecules))
-        r["evidence"], r["default_view"] = floor.decide(r, rules)
+        (r["evidence"], r["default_view"],
+         r["default_view_reason"]) = floor.decide_with_reason(r, rules)
         return r
 
     def shown(f):
-        return f"{f['reportable']} | {f['default_view']} | {f['evidence']}"
+        return (f"{f['reportable']} | {f['default_view']} | "
+                f"{f['default_view_reason']} | {f.get('named_near_gene')} | "
+                f"{f.get('named_near_basis')} | {f['evidence']}")
+
+    def view(f):
+        return f["default_view"], f["default_view_reason"]
 
     r = annotate("INV", p.inside("P2RY8"), p.outside("CRLF2", 3524))
     f = described(r, 9, "Severus")
     check("P2RY8 with a breakend 3,524 bp outside CRLF2: named 'PAR1 "
-          "deletion', reportable; 9 molecules from 1 caller are not in the "
-          "default view",
+          "deletion', reportable, at its genes within the fallback; 9 "
+          "molecules from 1 caller are in the default view by the name",
           r["known_pair"] == "PAR1 deletion" and f["reportable"] == "yes"
-          and f["default_view"] == "no", f"{r['known_pair']} | {shown(f)}")
+          and r["named_near_gene"] == "yes"
+          and r["named_near_basis"] == ("in P2RY8; 3524 bp from CRLF2 (no "
+                                        "window: limit 100000 bp)")
+          and view(f) == ("yes", "named near its gene"),
+          f"{r['known_pair']} | {shown(f)}")
+    r = annotate("INV", p.inside("P2RY8"), p.outside("CRLF2", 3524),
+                 fallback=3000)
+    f = described(r, 9, "Severus")
+    check("... with a fallback of 3,000 bp it is not at its genes, and not "
+          "in the default view",
+          r["named_near_gene"] == "no" and "limit 3000 bp" in r["named_near_basis"]
+          and view(f) == ("no", "support below the default view"), shown(f))
 
     r = annotate("TRA", p.inside("PRDM16"), p.outside("ETV6", 643308))
     f = described(r, 2, "Sniffles,CuteSV,Severus")
     check("PRDM16 with the ETV6 interval 643,308 bp from ETV6: named, "
-          "reportable; at 2 molecules not shown at the default view, shown "
-          "when the filter is lowered",
+          "reportable, not at its genes; at 2 molecules not shown at the "
+          "default view, shown when the filter is lowered",
           r["known_pair"] == "t(1;12)(p36;p13)" and f["reportable"] == "yes"
-          and f["default_view"] == "no"
+          and r["named_near_gene"] == "no"
+          and "643308 bp from ETV6 (no window: limit 100000 bp)" in r["named_near_basis"]
+          and view(f) == ("no", "support below the default view")
           and f["evidence"].startswith("2 molecules; 3 callers"),
           f"{r['known_pair']} | {shown(f)}")
 
@@ -596,25 +634,33 @@ def main() -> int:
     named = annotate("TRA", p.inside("RUNX1"), p.inside("RUNX1T1"))
     f = described(named, 2, "Severus")
     check("a named junction with both breakends in the genes, 2 molecules "
-          "from 1 caller: reportable, and no longer exempt from the default "
-          "view",
+          "from 1 caller: reportable, in the default view by its name",
           named["known_pair"] != "" and f["reportable"] == "yes"
-          and f["default_view"] == "no", f"{named['known_pair']} | {shown(f)}")
+          and named["named_near_gene"] == "yes"
+          and named["named_near_basis"] == "in RUNX1; in RUNX1T1"
+          and view(f) == ("yes", "named near its gene"),
+          f"{named['known_pair']} | {shown(f)}")
 
     r = annotate("INV", p.inside("GATA2"), p.outside("MECOM", 118000),
                  strands="++")
     check("GATA2 with a breakend 118 kb outside the EVI1 span, in the "
-          "MECOM window: named, reportable",
+          "MECOM window: named, reportable, at its genes by the window and "
+          "not by the fallback",
           r["known_pair"].startswith("inv(3)(q21.3q26.2)")
-          and r["reportable"] == "yes", r["known_pair"])
+          and r["reportable"] == "yes" and r["named_near_gene"] == "yes"
+          and "bp from MECOM (its window: 500000 bp)" in r["named_near_basis"]
+          and "limit" not in r["named_near_basis"].split("; ")[1],
+          f"{r['known_pair']} | {r['named_near_gene']} | {r['named_near_basis']}")
     f = described(r, 43, "Sniffles,Severus")
     check("that junction with 43 molecules from 2 callers: in the default "
-          "view", f["reportable"] == "yes" and f["default_view"] == "yes",
-          shown(f))
+          "view, by support and by the name",
+          f["reportable"] == "yes"
+          and view(f) == ("yes", "support; named near its gene"), shown(f))
     f = described(r, 2, "Sniffles,CuteSV,Severus")
-    check("that junction with 2 molecules from 3 callers: reportable, not "
-          "in the default view",
-          f["reportable"] == "yes" and f["default_view"] == "no", shown(f))
+    check("that junction with 2 molecules from 3 callers: reportable, in "
+          "the default view by the name",
+          f["reportable"] == "yes"
+          and view(f) == ("yes", "named near its gene"), shown(f))
 
     off_panel = ("chr4", 120000000)
     if ann.region_for(*off_panel, p.panel) is not None:
@@ -624,21 +670,25 @@ def main() -> int:
           r["known_pair"] == "" and r["anchor"] == "MYC"
           and r["reportable"] == "yes", f"{r['known_pair']} | {r['anchor']}")
     f = described(r, 2, "Severus")
-    check("... 2 molecules from 1 caller: reportable, not in the default "
-          "view", f["reportable"] == "yes" and f["default_view"] == "no",
-          shown(f))
+    check("... 2 molecules from 1 caller: reportable, no name to measure, "
+          "not in the default view",
+          f["reportable"] == "yes"
+          and (r["named_near_gene"], r["named_near_basis"])
+          == ("not applicable", "not applicable")
+          and view(f) == ("no", "support below the default view"), shown(f))
     f = described(r, 3, "Sniffles,Severus")
-    check("... 3 molecules from 2 callers: in the default view",
-          f["default_view"] == "yes", shown(f))
+    check("... 3 molecules from 2 callers: in the default view by support",
+          view(f) == ("yes", "support"), shown(f))
     f = described(r, 9, "Sniffles,SAVANA")
     check("... 9 molecules from Sniffles and SAVANA: SAVANA is not counted "
           "for the default view", f["default_view"] == "no"
           and "1 counted" in f["evidence"], shown(f))
 
     f = described(named, 2, "SAVANA")
-    check("a named junction called by SAVANA alone: reportable, not in the "
-          "default view, 0 counted",
-          f["reportable"] == "yes" and f["default_view"] == "no"
+    check("a named junction called by SAVANA alone: reportable, in the "
+          "default view by its name, 0 counted",
+          f["reportable"] == "yes"
+          and view(f) == ("yes", "named near its gene")
           and "0 counted" in f["evidence"], shown(f))
     check("SURVIVOR's vector: 1011 is Sniffles, Severus, SAVANA; 101 is "
           "Sniffles, Severus",
@@ -661,9 +711,17 @@ def main() -> int:
         raise SystemExit("test setup: no off-panel point in "
                          + band_row["partner_b_band"])
     r = annotate("TRA", p.inside("BCL11B"), band_point)
-    check("a partner matched by band: named, reportable",
-          r["known_pair"] == band_row["name"] and r["reportable"] == "yes",
-          f"{r['known_pair']} | {r['reportable']}")
+    check("a partner matched by band: named, reportable, not measured",
+          r["known_pair"] == band_row["name"] and r["reportable"] == "yes"
+          and (r["named_near_gene"], r["named_near_basis"])
+          == ("not assessed", ann.BAND_FLAG),
+          f"{r['known_pair']} | {r['reportable']} | {r['named_near_gene']}")
+    f = described(r, 2, "Sniffles,CuteSV,Severus")
+    f2 = described(r, 26, "Sniffles,CuteSV,Severus,SAVANA")
+    check("... so it is in the default view by its support only: not at 2 "
+          "molecules, at 26 from 4 callers",
+          view(f) == ("no", "support below the default view")
+          and view(f2) == ("yes", "support"), f"{shown(f)} || {shown(f2)}")
 
     g = p.genes["CDKN2A"]
     r = annotate("DEL", (g.chrom, g.start - 5000), (g.chrom, g.end + 5000),
@@ -672,18 +730,29 @@ def main() -> int:
           "deleted', not a bare percentage",
           "(fraction of gene deleted " in r["lesion"]
           and "of gene)" not in r["lesion"], r["lesion"])
-    check("a lesion-table deletion: reportable",
-          r["lesion"] != "" and r["reportable"] == "yes", r["lesion"])
+    check("a lesion-table deletion: reportable, no name to measure",
+          r["lesion"] != "" and r["reportable"] == "yes"
+          and (r["named_near_gene"] == "not applicable" or r["known_pair"]),
+          f"{r['lesion']} | {r['named_near_gene']}")
 
     legacy = Panel(ann, "ALL", bed="ALL_panel_t2t_chr.bed",
                    genes="ALL_gene_model_t2t.bed", name="ALL")
     r2 = annotate("TRA", legacy.inside("MYC"), off_panel, use_windows=False,
-                  panel=legacy)
+                  panel=legacy, fallback=None)
     check("no row of the annotator carries a floor column, on either "
           "panel, and the table has none",
           "floor" not in r and "floor" not in r2
           and r2["reportable"] == "yes"
           and not [c for c in ann.COLUMNS if "floor" in c], f"{r2}")
+    r3 = annotate("TRA", p.inside("RUNX1"), p.inside("RUNX1T1"), fallback=None)
+    f3 = described(r3, 2, "Severus")
+    check("without the rules no row carries the two columns, on either "
+          "panel, the table has neither, and a named junction is in the "
+          "default view by its support only",
+          not [c for c in ann.NEAR_COLUMNS if c in r2 or c in r3
+               or c in ann.COLUMNS]
+          and view(f3) == ("no", "support below the default view"),
+          f"{sorted(set(r3) - set(ann.COLUMNS))} | {view(f3)}")
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f_ in FAILURES:

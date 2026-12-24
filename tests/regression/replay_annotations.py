@@ -269,6 +269,13 @@ def main() -> int:
             floored = args.evidence and name == "AL_v2"
             if floored:
                 kwargs.update(windows=floor_windows)
+                # named_near_v1: a copy of the annotator that measures a
+                # named junction against its genes is given the rule, as
+                # the pipeline gives it to a panel with evidence rules.
+                if "named_fallback_bp" in inspect.signature(
+                        ann.annotate).parameters:
+                    kwargs.update(named_fallback_bp=floor_rules[
+                        "named_gene_fallback_bp"])
             rows = ann.annotate(recs, panel, dic, anc, case, cyto, name, **kwargs)
             if floored:
                 tol = floor_rules["junction_tolerance_bp"]

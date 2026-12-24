@@ -3,7 +3,7 @@ process ANNOTATE_AL_FUSIONS {
     label 'process_low'
 
     input:
-    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*')
+    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*'), path(evidence_rules, stageAs: 'evidence_rules/*')
     path cytoband_bed
     path dictionary
     path anchors
@@ -31,11 +31,16 @@ process ANNOTATE_AL_FUSIONS {
     // The panel's anchor windows; a panel without them sends the
     // placeholder and every anchor follows the gene-body rule.
     def windows_arg = anchor_windows.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--anchor-windows ${anchor_windows}"
+    // named_near_v1: the panel's evidence rules. With them the table says
+    // whether each breakend of a named junction lies at the gene the name
+    // rests on. A panel without rules sends the placeholder, and its
+    // table has neither column.
+    def rules_arg = evidence_rules.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--evidence-rules ${evidence_rules}"
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   panel_labels.py
+    #   panel_labels.py evidence_rules.py
     annotate_al_fusions.py \\
         --vcf          ${merged_vcf} \\
         --panel-bed    ${panel_bed} \\
@@ -47,7 +52,7 @@ process ANNOTATE_AL_FUSIONS {
         --disease-scope ${meta.disease_scope} \\
         --sample       ${meta.id} \\
         --excluded-junctions ${excluded_junctions} ${derived_arg} \\
-        ${lesion_arg} ${windows_arg} ${excluded_out} \\
+        ${lesion_arg} ${windows_arg} ${rules_arg} ${excluded_out} \\
         --output       ${meta.id}.al_fusions.tsv
 
     cat <<-END_VERSIONS > versions.yml

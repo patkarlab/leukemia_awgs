@@ -37,6 +37,20 @@ changes that acute leukaemia requires and myeloma did not:
      name, takes the tier 'review' and says so (match_quality
      type_mismatch).
 
+  5. A NAMED JUNCTION AT ITS GENES (--evidence-rules, named_near_v1). For
+     a panel with evidence rules two columns say whether each breakend of
+     a junction the dictionary names lies at the gene the name rests on:
+       named_near_gene   yes, no, "not assessed" (a name given through a
+                         band, or a side that could not be measured) or
+                         "not applicable" (no dictionary name)
+       named_near_basis  what was measured at each breakend, end A first
+     A gene or locus with a row in --anchor-windows is measured with that
+     row: the breakend is at the gene inside the window, the gene
+     included. Any other gene is measured in the gene model: inside the
+     gene or within the rule named_gene_fallback_bp of it. The columns
+     describe; JUNCTION_EVIDENCE reads them for the default view. Without
+     the option the table has neither column. (Laboratory, 24 Dec 2026.)
+
 The script holds no biological priors of its own. Everything reportable
 comes from --dictionary and --anchors.
 
@@ -67,8 +81,10 @@ from typing import Dict, List, Optional, Tuple
 # Shared reading of panel labels. Lives beside this script in bin/, which is
 # on sys.path whenever the script is run.
 import panel_labels
+# The panel's evidence rules, read in one place for every script.
+import evidence_rules
 
-__version__ = "0.14.0"
+__version__ = "0.15.0"
 
 
 # -----------------------------------------------------------------------------
@@ -946,8 +962,107 @@ def window_anchor_hits(anchors, windows, hits, ends):
     return kept, rules, dists
 
 
+# -----------------------------------------------------------------------------
+# A named junction at the genes its name rests on (named_near_v1)
+# -----------------------------------------------------------------------------
+NEAR_COLUMNS = ["named_near_gene", "named_near_basis"]
+NOT_APPLICABLE = "not applicable"
+NOT_ASSESSED = "not assessed"
+
+
+def _near_side(chrom, pos, label, partner_tok, model, windows, fallback):
+    """(near, distance, text) for one breakend of a named junction;
+    (None, None, why) where nothing could be measured.
+
+    The breakend is measured against what the name rests on: whatever
+    carries a token shared by this side's label and the dictionary partner.
+    A gene or locus with a row in the anchor windows table is measured
+    with that row, and is near inside the window, the gene included; the
+    fallback is not read for it. Any other gene is measured in the gene
+    model, and is near inside the gene or within `fallback` of it.
+    (Laboratory, 24 Dec 2026: the distance for a named junction comes
+    from its own window where it has one. Under the support floor, retired
+    on 22 Dec 2026, a window did not exempt a junction.)"""
+    matched = norm_tokens(label) & partner_tok
+    found, windowed = [], set()
+    for tok, name, w_chrom, w_start, w_end, g_start, g_end in windows or ():
+        if not tok & matched:
+            continue
+        windowed |= tok
+        if w_chrom != chrom:
+            continue
+        dist = max(g_start - pos, pos - g_end, 0)
+        if dist == 0:
+            found.append((False, 0, f"in {name}"))
+            continue
+        reach = g_start - w_start if pos < g_start else w_end - g_end
+        found.append((not w_start <= pos <= w_end, dist,
+                      f"{dist} bp from {name} (its window: {reach} bp)"))
+    for g in model or ():
+        tok = norm_tokens(g.name)
+        if g.chrom != chrom or not tok & matched or tok & windowed:
+            continue
+        dist = max(g.start - pos, pos - g.end, 0)
+        found.append((dist > fallback, dist,
+                      f"in {g.name}" if dist == 0 else
+                      f"{dist} bp from {g.name} (no window: limit "
+                      f"{fallback} bp)"))
+    if not found:
+        return None, None, "distance to the named gene not measured"
+    far, dist, text = min(found)
+    return (not far), dist, text
+
+
+def named_near(record, row, quality, dictionary, label_a, label_b, model,
+               windows, fallback):
+    """(named_near_gene, named_near_basis) for one junction.
+
+    `row` and `quality` are what the dictionary lookup returned, before
+    the type check renamed the quality: a name given through a band is a
+    band match whatever the type of the call. Such a name rests on one
+    gene and a stretch of chromosome, so it is not measured."""
+    if row is None:
+        return NOT_APPLICABLE, NOT_APPLICABLE
+    if quality != "full":
+        return NOT_ASSESSED, BAND_FLAG
+    entry = next((e for e in dictionary if e.row is row), None)
+    if entry is None:
+        return NOT_ASSESSED, "dictionary row not found"
+    ta, tb = norm_tokens(label_a), norm_tokens(label_b)
+    # Which breakend belongs to which partner. Two breakends in the flank
+    # of one merged interval both carry both names, so both assignments
+    # are tried and the junction is at its genes when either fits.
+    tried = []
+    for tok_a, tok_b in ((entry.tok_a, entry.tok_b),
+                         (entry.tok_b, entry.tok_a)):
+        if not (ta & tok_a and tb & tok_b):
+            continue
+        sides = []
+        for chrom, pos, label, tok in (
+                (record.chrom, record.pos, label_a, tok_a),
+                (record.mate_chrom, record.mate_pos, label_b, tok_b)):
+            if chrom is None or pos is None:
+                sides.append((None, None, "breakend without a position"))
+            else:
+                sides.append(_near_side(chrom, pos, label, tok, model,
+                                        windows, fallback))
+        tried.append(sides)
+    if not tried:
+        return NOT_ASSESSED, "partners not placed on the breakends"
+    best = min(tried, key=lambda sides: (
+        sum(1 for near, _d, _t in sides if not near),
+        max((d or 0) for _n, d, _t in sides)))
+    basis = "; ".join(text for _n, _d, text in best)
+    if all(near for near, _d, _t in best):
+        return "yes", basis
+    if any(near is False for near, _d, _t in best):
+        return "no", basis
+    return NOT_ASSESSED, basis
+
+
 def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
-             gene_model=None, lesion_targets=None, windows=None):
+             gene_model=None, lesion_targets=None, windows=None,
+             named_fallback_bp=None):
     out = []
     for r in records:
         side_a = region_for(r.chrom, r.pos, panel)
@@ -1115,6 +1230,12 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
             "supp_vec":        r.info.get("SUPP_VEC", ""),
             "support_reads":   r.support,
         })
+        # named_near_v1: only for a panel with evidence rules; every other
+        # panel's rows are what they were.
+        if named_fallback_bp is not None:
+            out[-1].update(zip(NEAR_COLUMNS, named_near(
+                r, lookup_row, lookup_quality, dictionary, gene_a, gene_b,
+                gene_model, windows, named_fallback_bp)))
     return apply_with_rows(out, dictionary)
 
 
@@ -1273,6 +1394,14 @@ def main() -> int:
                          "an anchor's window fires that anchor, unless both "
                          "breakends lie in it. Without it every anchor "
                          "follows the gene-body rule.")
+    ap.add_argument("--evidence-rules", type=Path, default=None,
+                    help="The panel's evidence rules (al_evidence_rules.tsv). "
+                         "With it the table carries named_near_gene and "
+                         "named_near_basis: whether each breakend of a named "
+                         "junction lies at the gene the name rests on, in "
+                         "its window of --anchor-windows or within "
+                         "named_gene_fallback_bp. Without it the table has "
+                         "neither column.")
     ap.add_argument("--excluded-output", type=Path, default=None,
                     help="Write the junctions the exclusion list drops to "
                          "this TSV: the columns of the table, then "
@@ -1332,12 +1461,25 @@ def main() -> int:
     if windows:
         sys.stderr.write(f"{len(windows)} anchor window(s)\n")
 
+    named_fallback_bp, columns = None, list(COLUMNS)
+    if args.evidence_rules is not None:
+        try:
+            named_fallback_bp = evidence_rules.load(
+                args.evidence_rules)["named_gene_fallback_bp"]
+        except evidence_rules.RulesError as exc:
+            sys.stderr.write(f"ERROR: {exc}\n")
+            return 1
+        columns += NEAR_COLUMNS
+        sys.stderr.write(
+            f"named junctions: at their genes inside the gene's own window, "
+            f"or within {named_fallback_bp} bp of a gene without one\n")
+
     rows = annotate(records, panel, dictionary, anchors, args.sample,
                     cytobands, args.panel, gene_model, lesion_targets,
-                    windows=windows)
+                    windows=windows, named_fallback_bp=named_fallback_bp)
 
     with open(args.output, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS, delimiter="\t",
+        w = csv.DictWriter(fh, fieldnames=columns, delimiter="\t",
                            lineterminator="\n", extrasaction="ignore")
         dropped = []
         keep = []
@@ -1354,7 +1496,7 @@ def main() -> int:
     if args.excluded_output is not None:
         with open(args.excluded_output, "w", newline="") as fh:
             w = csv.DictWriter(
-                fh, fieldnames=COLUMNS + ["excluded_reason",
+                fh, fieldnames=columns + ["excluded_reason",
                                           "excluded_patients"],
                 delimiter="\t", lineterminator="\n", extrasaction="ignore")
             w.writeheader()
@@ -1385,6 +1527,12 @@ def main() -> int:
         f"{n_report} reportable, {n_named} named by dictionary "
         f"({len(dictionary)} pairs, {len(anchors)} anchor tokens in scope) "
         f"-> {args.output}\n")
+    if named_fallback_bp is not None:
+        said = [r.get(NEAR_COLUMNS[0]) for r in written if r["known_pair"]]
+        sys.stderr.write(
+            f"{args.sample}: of {len(said)} named row(s), "
+            f"{said.count('yes')} at their genes, {said.count('no')} not, "
+            f"{said.count(NOT_ASSESSED)} not assessed\n")
     return 0
 
 

@@ -24,6 +24,10 @@ bin/merge_translocations.py on constructed rows.
      the evidence rules; the module gives it for a panel with rules and the
      parameter otherwise. Where the table carries exchange_id the clusters
      must be its ids.
+ 12. Where the table says whether a named junction lies at its genes
+     (named_near_gene, named_near_basis, default_view_reason), a merged row
+     is at its genes if a member is and shows that member's cells; the
+     reason travels with the default view.
 
 No patient data: every gene, coordinate and count is made up.
 """
@@ -470,6 +474,67 @@ check("the module gives the rules to a panel that has them and the parameter "
 check("the workflow hands the panel's evidence rules to the merge",
       re.search(r"MERGE_TRANSLOCATIONS\((?:.|\n){0,700}?"
                 r"file\(params\.panels\[meta\.panel\]\?\.evidence_rules", workflow) is not None)
+
+print("12. a named junction at its genes: the cells of one member")
+NEAR_COLS = COLUMNS + ["default_view_reason", "named_near_gene", "named_near_basis"]
+# m1 is the representative (two callers), named, one base beyond the limit
+# of its gene. m2, 400 bp on, is named, at its genes, and in the default
+# view by the name.
+m1 = row("m1", ("chr5", 2_000_000, "GENED", "panel", "0", "5q31.1"),
+         ("chr9", 7_000_000, "GENEE", "panel", "100300", "9p24.1"), strands="++",
+         callers="Sniffles,CuteSV", n_callers="2", supp_vec="110", support_reads="4",
+         support_cutesv="4", known_pair="t(5;9)(q31;p24)", entity="constructed entity",
+         tier="emerging", match_quality="full", reportable="yes", default_view="no",
+         default_view_reason="support below the default view",
+         evidence="2 molecules; 2 callers", support_molecules="2",
+         named_near_gene="no",
+         named_near_basis="in GENED; 100300 bp from GENEE (no window: limit 100000 bp)")
+m2 = row("m2", ("chr5", 2_000_100, "GENED", "panel", "0", "5q31.1"),
+         ("chr9", 7_000_400, "GENEE", "panel", "99900", "9p24.1"), strands="++",
+         known_pair="t(5;9)(q31;p24)", entity="constructed entity", tier="emerging",
+         match_quality="full", reportable="yes", default_view="yes",
+         default_view_reason="named near its gene",
+         evidence="2 molecules; 1 caller", support_molecules="2",
+         named_near_gene="yes",
+         named_near_basis="in GENED; 99900 bp from GENEE (no window: limit 100000 bp)")
+got, cols = run([m1, m2], "--complete-rows", columns=NEAR_COLS)
+check("one row, of the member with two callers", len(got) == 1 and got[0]["sv_id"] == "m1",
+      str([g["sv_id"] for g in got]))
+g = got[0]
+check("in the default view if a member is, and the reason travels with it",
+      (g["default_view"], g["default_view_reason"], g["evidence"])
+      == ("yes", "named near its gene", "2 molecules; 1 caller"),
+      f"{g['default_view']} | {g['default_view_reason']} | {g['evidence']}")
+check("at its genes if a member is, with what was measured for that member",
+      (g["named_near_gene"], g["named_near_basis"])
+      == ("yes", "in GENED; 99900 bp from GENEE (no window: limit 100000 bp)"),
+      f"{g['named_near_gene']} | {g['named_near_basis']}")
+check("the three columns keep their place in the table", cols[:len(NEAR_COLS)] == NEAR_COLS)
+# No member at its genes: the cells of the member whose name the row carries.
+# u1 is the representative (two callers) and has no name; u2 has the name.
+u1 = row("u1", ("chr5", 2_000_000, "GENED", "panel", "0", "5q31.1"),
+         ("chr9", 7_000_000, "GENEE", "panel", "0", "9p24.1"), strands="++",
+         callers="Sniffles,CuteSV", n_callers="2", supp_vec="110", support_reads="4",
+         support_cutesv="4", default_view_reason="not applicable",
+         named_near_gene="not applicable", named_near_basis="not applicable")
+u2 = row("u2", ("chr9", 7_000_300, "GENEE", "panel", "40", "9p24.1"),
+         ("chr5", 2_000_600, "5q31.1", "cytoband", "", "5q31.1"), strands="++",
+         known_pair="t(5;9)(q31;p24)", entity="constructed entity", tier="emerging",
+         match_quality="full", reportable="yes", default_view="no",
+         default_view_reason="support below the default view",
+         evidence="2 molecules; 1 caller", support_molecules="2", named_near_gene="no",
+         named_near_basis="640000 bp from GENEE (no window: limit 100000 bp)")
+got, _ = run([u1, u2], "--complete-rows", columns=NEAR_COLS)
+check("no member at its genes: the cells of the member the name came from, "
+      "not those of a member without a name",
+      len(got) == 1 and got[0]["sv_id"] == "u1"
+      and got[0]["known_pair"] == "t(5;9)(q31;p24)"
+      and (got[0]["named_near_gene"], got[0]["named_near_basis"])
+      == ("no", "640000 bp from GENEE (no window: limit 100000 bp)"),
+      f"{[(x['sv_id'], x['known_pair'], x['named_near_gene'], x['named_near_basis']) for x in got]}")
+plain, plain_cols = run([u1, u2], "--complete-rows")
+check("a table without the columns gets none",
+      not [c for c in plain_cols if c.startswith("named_near") or c == "default_view_reason"])
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

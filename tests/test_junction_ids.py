@@ -95,7 +95,7 @@ COLUMNS = ["sv_id", "sv_type", "strands", "chrom_a", "pos_a", "gene_a",
 RULES = {"min_molecules": 3, "min_callers": 2,
          "callers_counted": "Sniffles,CuteSV,Severus",
          "molecule_window_bp": 500, "molecule_min_mapq": 1,
-         "junction_tolerance_bp": 200, "exchange_pairing_bp": 5000}
+         "junction_tolerance_bp": 200, "exchange_pairing_bp": 5000, "named_gene_fallback_bp": 100000}
 ANCHORS = ("anchor\tanchor_class\tdisease\tpartner_policy\tdispersed_breakpoints\tnotes\n"
            "LOCUSX_locus\tconstructed_class\tBOTH\tany\tyes\tconstructed\n"
            "GENEA\tconstructed_class\tBOTH\tany\tno\tconstructed\n")

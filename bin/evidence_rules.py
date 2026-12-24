@@ -16,7 +16,7 @@ from pathlib import Path
 
 REQUIRED = ("min_molecules", "min_callers", "molecule_window_bp",
             "molecule_min_mapq", "junction_tolerance_bp", "callers_counted",
-            "exchange_pairing_bp")
+            "exchange_pairing_bp", "named_gene_fallback_bp")
 # Rules whose value is a comma-separated list of names, not a number.
 LISTS = ("callers_counted",)
 

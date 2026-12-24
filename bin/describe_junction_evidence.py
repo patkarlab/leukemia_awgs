@@ -9,7 +9,7 @@ exclusion list), and no row is removed. Evidence is filtered by the reader
 in the dashboard. (Laboratory, 22 Dec 2026. The script keeps its name; up
 to version 0.1.0 it set "reportable" to "no" below a support floor.)
 
-Four columns are added (the last two, igv_page_a and igv_page_b, name the
+Five columns are added (the last two, igv_page_a and igv_page_b, name the
 alignment page of each breakend of a row that has pages: a row of the
 default view or one the dictionary names; the snapshot step writes exactly
 those pages):
@@ -21,10 +21,18 @@ those pages):
   default_view  "" on a row that is not reportable; otherwise "yes" when
                 the junction has min_molecules molecules or more and
                 min_callers or more of the callers named in
-                callers_counted, else "no". The values are those of
-                assets/al_evidence_rules.tsv and are the default view of the
-                dashboard, nothing more: a reader can set any value,
-                including all.
+                callers_counted, or when the dictionary names it and each
+                breakend lies at the gene the name rests on, whatever its
+                support (the annotator's column named_near_gene is "yes";
+                named_near_v1, laboratory, 24 Dec 2026); else "no". The
+                values are those of assets/al_evidence_rules.tsv and are
+                the default view of the dashboard, nothing more: a reader
+                can set any value, including all.
+  default_view_reason
+                "not applicable" on a row that is not reportable; otherwise
+                why the row is in the default view ("support", "named near
+                its gene", or both joined by "; ") or that it is not
+                ("support below the default view").
 
 Without alignments (--reads-as-molecules)
 -----------------------------------------
@@ -51,7 +59,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 
-__version__ = "0.3.1"
+__version__ = "0.4.0"
+
+# What default_view_reason says, and the annotator's column it reads.
+NAMED_COLUMN = "named_near_gene"
+BY_SUPPORT = "support"
+BY_NAME = "named near its gene"
+BELOW = "support below the default view"
+NOT_APPLICABLE = "not applicable"
 
 
 class FloorError(Exception):
@@ -88,8 +103,16 @@ def igv_pages(row):
 def decide(row, rules, reads_as_molecules=False):
     """(evidence, default_view) for one counted row. Describes; the row's
     "reportable" is not read for anything but whether to describe it."""
+    return decide_with_reason(row, rules, reads_as_molecules)[:2]
+
+
+def decide_with_reason(row, rules, reads_as_molecules=False):
+    """(evidence, default_view, default_view_reason) for one counted row.
+    A row the annotator found named and at its genes is in the default
+    view whatever its support; a table without that column is described
+    by support alone."""
     if row.get("reportable") != "yes":
-        return "", ""
+        return "", "", NOT_APPLICABLE
     seen = [c.strip() for c in (row.get("junction_callers") or "").split(",")
             if c.strip()]
     counted_callers = [c for c in seen
@@ -115,7 +138,10 @@ def decide(row, rules, reads_as_molecules=False):
                 f"view")
     shown = (n >= rules["min_molecules"]
              and len(counted_callers) >= rules["min_callers"])
-    return evidence, "yes" if shown else "no"
+    named = (row.get(NAMED_COLUMN) or "").strip() == "yes"
+    reasons = ([BY_SUPPORT] if shown else []) + ([BY_NAME] if named else [])
+    return (evidence, "yes" if reasons else "no",
+            "; ".join(reasons) if reasons else BELOW)
 
 
 def junction_reads(rows, tolerance):
@@ -185,18 +211,21 @@ def main(argv=None) -> int:
             for row, n in zip(rows, junction_reads(
                     rows, rules["junction_tolerance_bp"])):
                 row["junction_reads"] = str(n)
-        n_described = n_default = 0
+        n_described = n_default = n_by_name = 0
         for row in rows:
-            row["evidence"], row["default_view"] = decide(
+            (row["evidence"], row["default_view"],
+             row["default_view_reason"]) = decide_with_reason(
                 row, rules, args.reads_as_molecules)
             row["igv_page_a"], row["igv_page_b"] = igv_pages(row)
             n_described += row["evidence"] != ""
             n_default += row["default_view"] == "yes"
+            n_by_name += row["default_view_reason"] == BY_NAME
     except (evidence_rules.RulesError, FloorError) as exc:
         sys.stderr.write(f"describe_junction_evidence: {exc}\n")
         return 1
 
     out_cols = columns + [c for c in ("evidence", "default_view",
+                                      "default_view_reason",
                                       "igv_page_a", "igv_page_b")
                           if c not in columns]
     with open(args.output, "w", newline="") as fh:
@@ -209,7 +238,8 @@ def main(argv=None) -> int:
         f"describe_junction_evidence: {len(rows)} rows; {n_described} reportable "
         f"and described, {n_default} of them in the default view "
         f"({rules['min_molecules']} molecules and {rules['min_callers']} of "
-        f"{', '.join(rules['callers_counted'])}); nothing gated -> "
+        f"{', '.join(rules['callers_counted'])}, or named and at its "
+        f"genes: {n_by_name} by the name alone); nothing gated -> "
         f"{args.output}\n")
     return 0
 

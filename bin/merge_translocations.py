@@ -349,8 +349,11 @@ def merge_cluster(members):
 NAME_COLUMNS = ("known_pair", "match_flag", "entity", "tier", "known_freq",
                 "match_quality", "dict_notes")
 ANCHOR_COLUMNS = ("anchor", "anchor_class", "anchor_rule", "anchor_dist")
-EVIDENCE_COLUMNS = ("default_view", "evidence", "support_molecules",
-                    "junction_callers")
+EVIDENCE_COLUMNS = ("default_view", "default_view_reason", "evidence",
+                    "support_molecules", "junction_callers")
+# named_near_v1: whether a named junction lies at its genes, and what was
+# measured (bin/annotate_al_fusions.py, a panel with evidence rules).
+NEAR_COLUMNS = ("named_near_gene", "named_near_basis")
 PAGE_COLUMNS = ("igv_page_a", "igv_page_b")
 
 _SIDE = re.compile(r"_a(?=_|$)")
@@ -508,6 +511,19 @@ def complete_row(members, columns):
             for c in EVIDENCE_COLUMNS:
                 if c in row:
                     row[c] = donor.get(c, "")
+
+    # At its genes (named_near_v1): a cluster is if a member is, and then
+    # shows what was measured for that member; otherwise the cells of the
+    # member whose name the row carries.
+    if NEAR_COLUMNS[0] in row:
+        name_keys = ("known_pair", "entity")
+        named = rep if filled(rep, name_keys) else next(
+            (m for m in ranked if filled(m, name_keys)), rep)
+        donor = next((m for m in ranked
+                      if (m.get(NEAR_COLUMNS[0]) or "").strip() == "yes"), named)
+        for c in NEAR_COLUMNS:
+            if c in row:
+                row[c] = donor.get(c, "")
 
     # Pages: those of the best member that has them, each with its end.
     if all(c in row for c in PAGE_COLUMNS) and not filled(rep, PAGE_COLUMNS):
