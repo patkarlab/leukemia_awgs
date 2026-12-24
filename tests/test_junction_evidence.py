@@ -446,6 +446,25 @@ def main() -> int:
                         capture_output=True, text=True)
     out = {r["sv_id"]: r for r in read_table(root / "out.tsv")} \
         if p1.returncode == 0 and p2.returncode == 0 else {}
+    # Lines beginning with # at the head of the table (statements about its
+    # columns, written by a step before these two) are carried.
+    head = "# a statement about a column\n# and a second line\n"
+    (root / "in_noted.tsv").write_text(head + (root / "in.tsv").read_text())
+    q1 = subprocess.run([sys.executable, str(REPO / "bin" / "count_junction_molecules.py"),
+                         "--table", str(root / "in_noted.tsv"), "--bam", str(bam_path),
+                         "--rules", str(rules_path),
+                         "--output", str(root / "counted_noted.tsv")],
+                        capture_output=True, text=True)
+    q2 = subprocess.run([sys.executable, str(REPO / "bin" / "describe_junction_evidence.py"),
+                         "--table", str(root / "counted_noted.tsv"),
+                         "--rules", str(rules_path),
+                         "--output", str(root / "out_noted.tsv")],
+                        capture_output=True, text=True)
+    check("lines beginning with # at the head of the table are carried through both scripts; "
+          "the rows are what they are without them",
+          q1.returncode == 0 and q2.returncode == 0 and p1.returncode == 0 and p2.returncode == 0
+          and (root / "out_noted.tsv").read_text() == head + (root / "out.tsv").read_text(),
+          q1.stderr + q2.stderr)
     check("count, then describe: every row kept, columns added",
           len(out) == 5 and all(c in out["a"] for c in
                                 ("junction_callers", "support_molecules",

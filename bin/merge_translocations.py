@@ -54,7 +54,9 @@ every column of it, turned so that end A is the cluster's first end (the
 lower chromosome). Turning moves every cell that belongs to one end with
 its end (any pair of columns named ..._a... and ..._b...: position, span,
 gene, source, distance, band, page), and writes the strand code and its
-words as read from the other end. These cells then describe the cluster:
+words as read from the other end. With --orientation-columns the cells of
+the callers' own orientation (two signs, end a first; the columns the
+table given with the option names) are turned in the same way. These cells then describe the cluster:
 
   callers, n_callers, supp_vec   every caller that saw a member
   support_reads, support_<caller>
@@ -370,6 +372,39 @@ def turned_strands(value):
     return v[::-1] if len(v) == 2 and set(v) <= set("+-") else (value or "")
 
 
+# The columns that hold a caller's own orientation, two signs with end a of
+# the row first: turned with the row. Filled from --orientation-columns.
+SIGN_COLUMNS = []
+
+
+def load_sign_columns(path):
+    """The names of the columns that hold a caller's own orientation: the
+    rows of kind column of the table that the step before was given
+    (assets/caller_orientation_columns.tsv), other than the one that says
+    whether the callers agree. No table, no such column."""
+    if not path:
+        return []
+    names = []
+    with open(path) as fh:
+        rows = csv.DictReader((l for l in fh if not l.startswith("#")),
+                              delimiter="\t")
+        missing = [c for c in ("kind", "key", "value")
+                   if c not in (rows.fieldnames or [])]
+        if missing:
+            sys.stderr.write(f"ERROR: {path}: no column {', '.join(missing)}\n")
+            sys.exit(1)
+        for row in rows:
+            if row["kind"] == "column" and row["key"] != "agree":
+                names.append(row["value"])
+    return names
+
+
+def turned_cell(value):
+    """A cell of such a column read from the other end: every two-sign code
+    in it changes places; a wording stays."""
+    return "; ".join(turned_strands(part) for part in (value or "").split("; "))
+
+
 def orientation_words(strands):
     """The words the annotator writes beside a strand code, taken from the
     annotator itself so that the two tables cannot differ."""
@@ -413,6 +448,9 @@ def complete_row(members, columns):
             row["strands"] = turned_strands(rep.get("strands"))
             if "orientation" in row and row["strands"] != (rep.get("strands") or ""):
                 row["orientation"] = orientation_words(row["strands"])
+        for c in SIGN_COLUMNS:
+            if c in row:
+                row[c] = turned_cell(rep.get(c))
 
     # The cells that describe the cluster, as merge_cluster computes them.
     # The name and the end labels are set below, each from one member.
@@ -662,7 +700,19 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
     os.makedirs(outdir, exist_ok=True)
     out_path = os.path.join(outdir, out_name)
 
+    # Lines beginning with # at the head of the table (the statements a
+    # step before this one wrote about its columns) are carried to the head
+    # of the merged table, which holds the same columns. A table without
+    # such lines is read as it always was.
     with open(path, newline="") as fh:
+        notes = []
+        while True:
+            at = fh.tell()
+            line = fh.readline()
+            if not line.startswith("#"):
+                fh.seek(at)
+                break
+            notes.append(line)
         reader = csv.DictReader(fh, delimiter="\t")
         in_cols = list(reader.fieldnames or [])
         rows = [dict(r) for r in reader]
@@ -711,6 +761,7 @@ def process_file(path, outdir, max_dist, keep_all_sv, ig_partner_tol,
         # else: non-TRA rows are dropped (translocations-only output)
 
     with open(out_path, "w", newline="") as out:
+        out.writelines(notes)
         w = csv.DictWriter(out, fieldnames=out_cols, delimiter="\t",
                            extrasaction="ignore", restval="", lineterminator="\n")
         w.writeheader()
@@ -750,8 +801,15 @@ def main():
                          "and the column support_representative (see the head of "
                          "this file). Without it the rows hold the named columns "
                          "only, as they always did.")
+    ap.add_argument("--orientation-columns", default=None,
+                    help="The table of the columns for each caller's own "
+                         "orientation (assets/caller_orientation_columns.tsv). "
+                         "With --complete-rows the cells of those columns are "
+                         "turned with a row that is turned. Without it no "
+                         "such column is known.")
     args = ap.parse_args()
     dispersed = load_dispersed_anchors(args.anchors)
+    SIGN_COLUMNS[:] = load_sign_columns(args.orientation_columns)
     for path in args.input:
         if not os.path.isfile(path):
             sys.stderr.write(f"ERROR: not found: {path}\n"); sys.exit(1)

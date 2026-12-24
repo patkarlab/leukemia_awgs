@@ -287,7 +287,10 @@ def parse(effective_dir, sample, igv_flank=5000):
             "directory" % (sample, sample))
 
     with open(path, newline="") as handle:
-        reader = csv.reader(handle, delimiter="\t")
+        # Lines beginning with # at the head of the table are statements
+        # about its columns, not rows: the column names follow them.
+        reader = csv.reader((line for line in handle if not line.startswith("#")),
+                            delimiter="\t")
         try:
             header = next(reader)
         except StopIteration:

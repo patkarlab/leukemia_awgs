@@ -51,7 +51,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 
 class FloorError(Exception):
@@ -148,6 +148,20 @@ def junction_reads(rows, tolerance):
     return out
 
 
+def leading_notes(fh):
+    """The lines beginning with # at the head of a table; the handle is left
+    at the line with the column names. A table without such lines is read
+    as it always was."""
+    notes = []
+    while True:
+        at = fh.tell()
+        line = fh.readline()
+        if not line.startswith("#"):
+            fh.seek(at)
+            return notes
+        notes.append(line)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__,
@@ -163,6 +177,7 @@ def main(argv=None) -> int:
     try:
         rules = evidence_rules.load(args.rules)
         with open(args.table) as fh:
+            notes = leading_notes(fh)
             reader = csv.DictReader(fh, delimiter="\t")
             columns = list(reader.fieldnames or [])
             rows = list(reader)
@@ -185,6 +200,7 @@ def main(argv=None) -> int:
                                       "igv_page_a", "igv_page_b")
                           if c not in columns]
     with open(args.output, "w", newline="") as fh:
+        fh.writelines(notes)
         w = csv.DictWriter(fh, fieldnames=out_cols, delimiter="\t",
                            lineterminator="\n", extrasaction="ignore")
         w.writeheader()

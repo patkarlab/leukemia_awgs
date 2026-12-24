@@ -63,6 +63,37 @@ The wiring
      workflow, the workflow from the panel block; only aWGS_AL_v2 sets the
      new key; the task names the script it imports
 
+With --orientation-columns
+--------------------------
+ 18. a junction between two chromosomes          each caller's two signs,
+                                                  end a of the row first; a
+                                                  row written from its other
+                                                  end has them turned
+ 19. strands                                      not changed: the merge
+                                                  tool's value stays
+ 20. a caller read by the direction of its        one strand or opposite
+     bracket                                      strands; agrees with a
+                                                  caller that states one of
+                                                  the two, not with another
+ 21. typed records                                deletion + -, duplication
+                                                  - +, inversion one of two,
+                                                  insertion none
+ 22. several records of one caller in a row      every orientation shown
+ 23. a caller not in the row; a record that is    said in words; no cell is
+     not in the caller's file; a row without      empty
+     positions; a row not in the merged file
+ 24. the lines at the head of the table           the table's notes, after
+                                                  the lines the input had;
+                                                  every other cell as
+                                                  without the option
+ 25. the option without --merged; a wording       the step stops
+     table that lacks a row
+ 26. the tables made from this one                carry the lines or skip
+                                                  them: the two readers that
+                                                  took line 1 for the
+                                                  column names
+ 27. the module, the workflow and the panel block
+
 Usage
 -----
     python3 tests/test_augment_sv_support.py
@@ -408,6 +439,220 @@ check("launch check: the key is not read as a file",
 script = (REPO / "bin" / "augment_sv_support.py").read_text()
 check("the script names no chromosome or gene",
       not re.search(r"\bchr[0-9XY]+\b", script), "")
+
+print("With --orientation-columns")
+WORDING = REPO / "assets" / "caller_orientation_columns.tsv"
+ori = root / "ori"
+ori.mkdir()
+vcf(ori / "sniffles.vcf", [
+    ("chr1", 520000, "[chr3:900000[N", "PASS", "SVTYPE=BND;SUPPORT=5;STRAND=+-", "GT", "0/1"),
+    ("chr1", 540000, "]chr3:940000]N", "PASS", "SVTYPE=BND;SUPPORT=4;STRAND=+-", "GT", "0/1"),
+    ("chr1", 100000, "<DEL>", "PASS", "SVTYPE=DEL;END=150000;SUPPORT=22", "GT", "0/1"),
+    ("chr1", 100005, "<INV>", "PASS", "SVTYPE=INV;END=150005;SUPPORT=3", "GT", "0/1"),
+    ("chr1", 300000, "<INS>", "PASS", "SVTYPE=INS;END=300000;SUPPORT=9", "GT", "0/1"),
+])
+vcf(ori / "cutesv.vcf", [
+    ("chr1", 520000, "N[chr3:900000[", "PASS", "SVTYPE=BND;RE=6", "GT", "0/1"),
+    ("chr3", 900000, "]chr1:520000]N", "PASS", "SVTYPE=BND;RE=6", "GT", "0/1"),
+    ("chr1", 540000, "N[chr3:940000[", "PASS", "SVTYPE=BND;RE=3", "GT", "0/1"),
+    ("chr1", 560000, "N[chr3:960000[", "PASS", "SVTYPE=BND;RE=7", "GT", "0/1"),
+    ("chr1", 560010, "]chr3:960010]N", "PASS", "SVTYPE=BND;RE=2", "GT", "0/1"),
+])
+vcf(ori / "severus.vcf", [
+    ("chr1", 500000, "N[chr2:700000[", "PASS", "SVTYPE=BND", "GT:DV", "0/1:15"),
+    ("chr1", 560000, "N[chr3:960000[", "PASS", "SVTYPE=BND", "GT:DV", "0/1:5"),
+    ("chr1", 100000, "<DEL>", "PASS", "SVTYPE=DEL;END=150000", "GT:DV", "0/1:20"),
+])
+vcf(ori / "savana.vcf", [
+    ("chr1", 500000, "N[chr2:700000[", "PASS", "SVTYPE=BND;TUMOUR_READ_SUPPORT=16", "GT", "0/1"),
+    ("chr2", 700000, "]chr1:500000]N", "PASS", "SVTYPE=BND;TUMOUR_READ_SUPPORT=16", "GT", "0/1"),
+    ("chr1", 100004, "N]chr1:150006]", "PASS", "SVTYPE=BND;TUMOUR_READ_SUPPORT=2", "GT", "0/1"),
+    ("chr1", 150006, "N]chr1:100004]", "PASS", "SVTYPE=BND;TUMOUR_READ_SUPPORT=2", "GT", "0/1"),
+    ("chr1", 200000, "]chr1:210000]N", "PASS", "SVTYPE=BND;TUMOUR_READ_SUPPORT=7", "GT", "0/1"),
+    ("chr1", 210000, "N[chr1:200000[", "PASS", "SVTYPE=BND;TUMOUR_READ_SUPPORT=7", "GT", "0/1"),
+    ("chr1", 300002, "<INS>", "PASS", "SVTYPE=INS;SVLEN=120;TUMOUR_READ_SUPPORT=6", "GT", "0/1"),
+    ("chr1", 580000, "<BND>", "PASS", "SVTYPE=BND;CHR2=chr4;END=100000;TUMOUR_READ_SUPPORT=3", "GT", "0/1"),
+])
+ORI_ROWS = [
+    ("tra", "TRA", "++", "chr1", 500000, "chr2", 700000, "Severus,SAVANA"),
+    ("turned", "TRA", "++", "chr2", 700000, "chr1", 500000, "Severus,SAVANA"),
+    ("bracket", "TRA", "++", "chr1", 520000, "chr3", 900000, "Sniffles,CuteSV"),
+    ("flip", "TRA", "++", "chr1", 540000, "chr3", 940000, "Sniffles,CuteSV"),
+    ("pair", "TRA", "++", "chr1", 560000, "chr3", 960000, "CuteSV,Severus"),
+    ("del", "DEL", "+-", "chr1", 100000, "chr1", 150000, "Sniffles,Severus"),
+    ("inv", "INV", "++", "chr1", 100001, "chr1", 150001, "Sniffles,SAVANA"),
+    ("dup", "DUP", "-+", "chr1", 200000, "chr1", 210000, "SAVANA"),
+    ("ins", "INS", "+-", "chr1", 300000, "chr1", 300015, "Sniffles,SAVANA"),
+    ("gone", "DEL", "+-", "chr1", 900000, "chr1", 900500, "CuteSV"),
+    ("unread", "TRA", "++", "chr1", 580000, "chr4", 100000, "SAVANA"),
+    ("nopos", "TRA", "++", "chr1", "", "chr4", "", "SAVANA"),
+    ("absent", "DEL", "+-", "chr1", 100001, "chr1", 150001, "Sniffles"),
+]
+EARLIER = "# a line the table had before this step\n"
+for name, head in (("table.tsv", ""), ("table_noted.tsv", EARLIER)):
+    with open(ori / name, "w") as fh:
+        fh.write(head + "\t".join(COLS) + "\n")
+        for r in ORI_ROWS:
+            fh.write("\t".join(map(str, r)) + "\t\n")
+BOTH = "chr1_500000-chr2_700000,chr2_700000-chr1_500000"
+merged(ori / "merged.vcf", [
+    ("tra", "chr1", 500000, {"severus": "chr1_500000-chr2_700000", "savana": BOTH}),
+    ("turned", "chr2", 700000, {"severus": "chr1_500000-chr2_700000", "savana": BOTH}),
+    ("bracket", "chr1", 520000, {"sniffles": "chr1_520000-chr3_900000", "cutesv": "chr1_520000-chr3_900000"}),
+    ("flip", "chr1", 540000, {"sniffles": "chr1_540000-chr3_940000", "cutesv": "chr1_540000-chr3_940000"}),
+    ("pair", "chr1", 560000, {"cutesv": "chr1_560000-chr3_960000,chr1_560010-chr3_960010",
+                              "severus": "chr1_560000-chr3_960000"}),
+    ("del", "chr1", 100000, {"sniffles": "chr1_100000-chr1_150000", "severus": "chr1_100000-chr1_150000"}),
+    ("inv", "chr1", 100001, {"sniffles": "chr1_100005-chr1_150005", "savana": "chr1_100004-chr1_150006"}),
+    ("dup", "chr1", 200000, {"savana": "chr1_200000-chr1_210000"}),
+    ("ins", "chr1", 300000, {"sniffles": "chr1_300000-chr1_300000", "savana": "chr1_300002-chr1_300122"}),
+    ("gone", "chr1", 900000, {"cutesv": "chr1_900000-chr1_900500"}),
+    ("unread", "chr1", 580000, {"savana": "chr1_580000-chr4_100000"}),
+])
+ORI_COLS = ["orientation_sniffles", "orientation_cutesv", "orientation_severus", "orientation_savana",
+            "caller_orientations_agree"]
+OUT, FLIP, ONE = "caller not in the row", "opposite strands (++ or --)", "one strand (+- or -+)"
+
+
+def run_ori(name, *options, table="table.tsv", order="sniffles,cutesv,severus,savana", with_merged=True):
+    out = ori / f"{name}.tsv"
+    p = subprocess.run([sys.executable, str(REPO / "bin" / "augment_sv_support.py"),
+                        "--annotated", str(ori / table),
+                        "--sniffles", str(ori / "sniffles.vcf"), "--cutesv", str(ori / "cutesv.vcf"),
+                        "--severus", str(ori / "severus.vcf"), "--savana", str(ori / "savana.vcf"),
+                        "--tol", "25", "--output", str(out)] + list(options)
+                       + (["--merged", str(ori / "merged.vcf"), "--merged-order", order] if with_merged else []),
+                       capture_output=True, text=True)
+    if p.returncode:
+        return {"error": p.stderr, "code": p.returncode}
+    lines = out.read_text().splitlines(keepends=True)
+    notes = [ln for ln in lines if ln.startswith("#")]
+    got = {r["sv_id"]: r for r in csv.DictReader(lines[len(notes):], delimiter="\t")}
+    got["notes"], got["text"] = notes, "".join(lines[len(notes):])
+    return got
+
+
+def stated(r):
+    return tuple(r.get(c, "?") for c in ORI_COLS)
+
+
+plain = run_ori("plain")
+with_ori = run_ori("with", "--orientation-columns", str(WORDING))
+check("the script runs with the option", "error" not in with_ori, str(with_ori.get("error")))
+if "error" in with_ori:
+    with_ori = {r[0]: {} for r in ORI_ROWS}
+    with_ori["notes"], with_ori["text"] = [], ""
+check("between two chromosomes: the two signs each caller's records state, end a of the row first; "
+      "the two mates of one junction state one orientation",
+      stated(with_ori["tra"]) == (OUT, OUT, "+-", "+-", "yes"), str(stated(with_ori["tra"])))
+check("the same junction in a row written from its other end: the signs change places",
+      stated(with_ori["turned"]) == (OUT, OUT, "-+", "-+", "yes"), str(stated(with_ori["turned"])))
+check("strands is not changed: the merge tool's value stays in every row",
+      all(with_ori[r[0]].get("strands") == r[2] for r in ORI_ROWS))
+check("a caller read by the direction of its bracket: one strand, which agrees with a caller that "
+      "states + -",
+      stated(with_ori["bracket"]) == (ONE, "+-", OUT, OUT, "yes"), str(stated(with_ori["bracket"])))
+check("... and opposite strands beside a caller that states + -: the callers do not agree",
+      stated(with_ori["flip"]) == (FLIP, "+-", OUT, OUT, "no"), str(stated(with_ori["flip"])))
+check("two records of one caller with two orientations in one row: both are shown, and the row "
+      "agrees with a caller that states one of them",
+      stated(with_ori["pair"]) == (OUT, "+-; -+", "+-", OUT, "yes"), str(stated(with_ori["pair"])))
+check("typed records: a deletion + -",
+      stated(with_ori["del"]) == ("+-", OUT, "+-", OUT, "yes"), str(stated(with_ori["del"])))
+check("an inversion typed by one caller and written as breakends by another: one of two, and + +",
+      stated(with_ori["inv"]) == ("inversion (++ or --)", OUT, OUT, "++", "yes"), str(stated(with_ori["inv"])))
+check("a duplication written as breakends by its only caller: - +, nothing to compare",
+      stated(with_ori["dup"]) == (OUT, OUT, OUT, "-+", "one caller states an orientation"),
+      str(stated(with_ori["dup"])))
+check("an insertion states none, with or without an END",
+      stated(with_ori["ins"]) == ("no orientation (insertion)", OUT, OUT, "no orientation (insertion)",
+                                  "no caller states an orientation"), str(stated(with_ori["ins"])))
+check("a merged record that is not in the caller's file, and a row that is not in the merged file",
+      stated(with_ori["gone"]) == (OUT, "record not found", OUT, OUT, "no caller states an orientation")
+      and stated(with_ori["absent"]) == ("record not found", OUT, OUT, OUT, "no caller states an orientation"),
+      str(stated(with_ori["gone"])) + str(stated(with_ori["absent"])))
+check("a breakend whose ALT is none of the four forms; a row without positions",
+      stated(with_ori["unread"]) == (OUT, OUT, OUT, "not stated in the record", "no caller states an orientation")
+      and stated(with_ori["nopos"]) == (OUT, OUT, OUT, "record not found", "no caller states an orientation"),
+      str(stated(with_ori["unread"])) + str(stated(with_ori["nopos"])))
+check("no cell of the new columns is empty",
+      all(with_ori[r[0]].get(c) for r in ORI_ROWS for c in ORI_COLS))
+check("every other cell is what it is without the option, and without it the table has neither "
+      "the columns nor a line at its head",
+      "error" not in plain and plain["notes"] == []
+      and not any(c in plain["tra"] for c in ORI_COLS)
+      and all({k: v for k, v in with_ori[r[0]].items() if k not in ORI_COLS} == plain[r[0]]
+              for r in ORI_ROWS))
+notes = with_ori["notes"]
+check("the lines at the head: the statement on strands first, that it is the merge tool's value and "
+      "that no rule reads it between two chromosomes; the columns are named",
+      len(notes) == 4 and all(n.startswith("# ") for n in notes)
+      and notes[0].startswith("# strands") and "merge tool" in notes[0] and "no rule" in notes[0]
+      and "between two chromosomes" in notes[0]
+      and "orientation_sniffles, orientation_cutesv, orientation_severus, orientation_savana" in notes[2]
+      and "caller_orientations_agree" in notes[2] and "{" not in "".join(notes), "".join(notes)[:300])
+noted = run_ori("noted", "--orientation-columns", str(WORDING), table="table_noted.tsv")
+check("a line the input had at its head is kept, before the lines of this step; the rows are the same",
+      "error" not in noted and noted["notes"] == [EARLIER] + notes and noted["text"] == with_ori["text"],
+      str(noted.get("error")))
+three = run_ori("three", "--orientation-columns", str(WORDING), order="sniffles,cutesv,severus")
+check("a merge of three callers: no column for the fourth",
+      "error" not in three and "orientation_savana" not in three["tra"]
+      and "orientation_severus" in three["tra"], str(three.get("error")))
+alone = run_ori("alone", "--orientation-columns", str(WORDING), with_merged=False)
+check("the option without --merged stops the step: the merged records say what is in a row",
+      alone.get("code") not in (None, 0) and "--merged" in alone.get("error", ""), str(alone)[:200])
+short = ori / "short.tsv"
+short.write_text("".join(ln for ln in WORDING.read_text().splitlines(keepends=True)
+                         if not ln.startswith("word\tagree_no\t")))
+lacking = run_ori("lacking", "--orientation-columns", str(short))
+check("a wording table that lacks a wording stops the step",
+      lacking.get("code") not in (None, 0) and "kind word" in lacking.get("error", ""), str(lacking)[:200])
+check("the reading of the records: a breakend by the form of its ALT with the canonical first end "
+      "first, or by the direction of its bracket",
+      aug.record_orientation("BND", "chr2", 700000, "]chr1:500000]N", "breakend_alt") == ("+-", frozenset(("+-",)))
+      and aug.record_orientation("BND", "chr1", 500000, "[chr2:700000[N", "bracket_direction")[0] == "same_strand"
+      and aug.record_orientation("BND", "chr1", 500000, "N]chr2:700000]", "bracket_direction")[0] == "strand_flip"
+      and aug.record_orientation("DUP", "chr1", 5, "<DUP>", "breakend_alt") == ("-+", frozenset(("-+",)))
+      and aug.agreement([{"+-"}, {"+-", "-+"}]) == "agree_yes"
+      and aug.agreement([{"++"}, {"+-", "-+"}]) == "agree_no"
+      and aug.agreement([{"++"}]) == "agree_one" and aug.agreement([]) == "agree_none")
+
+print("The tables made from this one")
+sys.path.insert(0, str(REPO / "bin" / "dashboard_builder"))
+import igv_snapshots  # noqa: E402
+from parsers import translocations as tab  # noqa: E402
+header, igv_rows = igv_snapshots.read_tsv(str(ori / "noted.tsv"))
+check("the snapshot step reads the column names after the lines at the head, and every row",
+      header[:2] == ["sv_id", "sv_type"] and len(igv_rows) == len(ORI_ROWS), str(header[:3]))
+bundle = ori / "bundle" / "translocations"
+bundle.mkdir(parents=True)
+BODY = ("sample\tsv_id\tsv_type\tchrom_a\tpos_a\tchrom_b\tpos_b\tsupport_reads\n"
+        "S\tx\tTRA\tchr1\t100\tchr2\t200\t5\n")
+(bundle / "S.leukemia_annotated.tsv").write_text(BODY)
+(bundle / "N.leukemia_annotated.tsv").write_text("".join(notes) + BODY)
+without, with_notes = tab.parse(str(ori / "bundle"), "S"), tab.parse(str(ori / "bundle"), "N")
+check("the dashboard's reader of the table gives the same rows and columns with the lines as without",
+      with_notes["found"] and with_notes["n_events"] == without["n_events"] == 1
+      and with_notes["columns"] == without["columns"] and with_notes["rows"] == without["rows"])
+
+print("The wiring of the orientation columns")
+check("the module takes the table as a file of its input, staged in a folder of its own, and gives "
+      "the option only with the merged records and a table",
+      "path(orientation_columns, stageAs: 'orientation_columns/*')" in module
+      and "(from_merged && orientation_columns.toString().tokenize('/').last() != 'NO_FILE')" in module
+      and '"--orientation-columns ${orientation_columns}"' in module
+      and "${merged_arg} ${orientation_arg}" in module)
+check("the workflow hands the table of the panel block on, or the placeholder",
+      "file(params.panels[meta.panel]?.caller_orientation_columns" in block
+      and '?: "${projectDir}/assets/NO_FILE", checkIfExists: true))' in block)
+import hashlib  # noqa: E402
+check("one panel block names the table, the one that reads the merged records, with its checksum",
+      panels.count("caller_orientation_columns = ") == 1
+      and "support_from_merged_records = true" in panels.split("caller_orientation_columns = ")[0][-900:]
+      and f"caller_orientation_columns : '{hashlib.md5(WORDING.read_bytes()).hexdigest()[:8]}'" in panels)
+check("the merge step is not changed by the option: its module names neither the key nor the table",
+      "caller_orientation" not in merge_module and "orientation_columns" not in merge_module)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

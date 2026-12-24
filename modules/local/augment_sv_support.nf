@@ -16,7 +16,8 @@ process AUGMENT_SV_SUPPORT {
           path(nanomonsv, stageAs: 'nanomonsv_in/*'),
           path(merged_vcf, stageAs: 'merged_in/*'),
           val(by_orientation),
-          val(from_merged)
+          val(from_merged),
+          path(orientation_columns, stageAs: 'orientation_columns/*')
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
@@ -39,6 +40,12 @@ process AUGMENT_SV_SUPPORT {
     def type_arg = by_orientation ? '--match-type' : ''
     def order = savana_arg ? 'sniffles,cutesv,severus,savana' : 'sniffles,cutesv,severus'
     def merged_arg = from_merged ? "--merged ${merged_vcf} --merged-order ${order}" : ''
+    // caller_orientation_columns_v1: only for a panel whose block names
+    // the table (key caller_orientation_columns), and only with the merged
+    // records, which say what is in a row. NO_FILE: the table has neither
+    // the columns nor the lines at its head, as before.
+    def orientation_arg = (from_merged && orientation_columns.toString().tokenize('/').last() != 'NO_FILE') ?
+        "--orientation-columns ${orientation_columns}" : ''
     """
     # reads a caller's record with type_breakends_by_orientation.py
     augment_sv_support.py \\
@@ -49,7 +56,7 @@ process AUGMENT_SV_SUPPORT {
         --output    ${meta.id}.leukemia_annotated.tsv \\
         --tol       ${params.support_tol} \\
         ${savana_arg} \\
-        ${nano_arg} ${type_arg} ${merged_arg}
+        ${nano_arg} ${type_arg} ${merged_arg} ${orientation_arg}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

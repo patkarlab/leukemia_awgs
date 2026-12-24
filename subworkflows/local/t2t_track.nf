@@ -268,13 +268,17 @@ workflow T2T_TRACK {
                     tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf,
                           nano ?: file("${projectDir}/assets/NO_FILE", checkIfExists: true))
                 }
-                // The merged calls the table was made from, and the two
-                // switches of the panel block for this step.
+                // The merged calls the table was made from, the two
+                // switches of the panel block for this step, and the table
+                // of the columns for each caller's own orientation (the
+                // placeholder for a panel that names none).
                 .join(SURVIVOR_MERGE.out.merged_vcf, by: 0)
                 .map { meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf, nano, merged, _tbi ->
                     tuple(meta, annotated, sn_vcf, cu_vcf, sv_vcf, sa_vcf, nano, merged,
                           params.panels[meta.panel]?.junctions_by_orientation ? true : false,
-                          params.panels[meta.panel]?.support_from_merged_records ? true : false)
+                          params.panels[meta.panel]?.support_from_merged_records ? true : false,
+                          file(params.panels[meta.panel]?.caller_orientation_columns
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                 }
 
             AUGMENT_SV_SUPPORT(ch_augment_in)
@@ -296,7 +300,9 @@ workflow T2T_TRACK {
             MERGE_TRANSLOCATIONS(
                 JUNCTION_EVIDENCE.out.annotated.map { meta, annotated ->
                     tuple(meta, annotated,
-                          (params.panels[meta.panel]?.event_merge_complete_rows ?: false) as boolean)
+                          (params.panels[meta.panel]?.event_merge_complete_rows ?: false) as boolean,
+                          file(params.panels[meta.panel]?.caller_orientation_columns
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                 },
                 file(params.al_fusion_anchors, checkIfExists: true))
 

@@ -10,7 +10,10 @@ process MERGE_TRANSLOCATIONS {
     // annotated table. The workflow hands it in from the panel block: a
     // script that reads the panel block itself makes the whole block part
     // of the cache key of the task.
-    tuple val(meta), path(annotated), val(complete_rows)
+    // The last file: the table of the columns for each caller's own
+    // orientation, whose cells are turned with a row (the placeholder for
+    // a panel that names none).
+    tuple val(meta), path(annotated), val(complete_rows), path(orientation_columns, stageAs: 'orientation_columns/*')
     // The anchor table: its column dispersed_breakpoints says which anchors
     // are collapsed on the partner side.
     path anchors
@@ -27,6 +30,10 @@ process MERGE_TRANSLOCATIONS {
     // event_merge_complete_rows = true; every other panel gets the rows it
     // always got (the named columns filled, every other column empty).
     def complete = complete_rows ? '--complete-rows' : ''
+    // caller_orientation_columns_v1: only for a panel whose block names the
+    // table.
+    def orientation_arg = orientation_columns.toString().tokenize('/').last() != 'NO_FILE' ?
+        "--orientation-columns ${orientation_columns}" : ''
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
@@ -37,7 +44,7 @@ process MERGE_TRANSLOCATIONS {
         --outdir   . \\
         --max-dist ${params.tra_max_dist} \\
         --event-max-spread ${params.tra_event_max_spread} \\
-        --anchors ${anchors} ${complete}
+        --anchors ${anchors} ${complete} ${orientation_arg}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

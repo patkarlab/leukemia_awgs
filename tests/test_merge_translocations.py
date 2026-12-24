@@ -328,5 +328,53 @@ check("the merge is handed the anchor table and no list of its own",
       "--anchors ${anchors}" in module and "params.al_fusion_anchors" in workflow
       and "dispersed_anchors" not in config and "dispersed_anchors" not in workflow)
 
+print("9. lines at the head of the table")
+HEAD_LINES = "# a statement about a column\n# and a second line\n"
+with tempfile.TemporaryDirectory() as tmp:
+    texts = {}
+    for name, head in (("plain", ""), ("noted", HEAD_LINES)):
+        folder = Path(tmp) / name
+        folder.mkdir()
+        with open(folder / "S1.leukemia_annotated.tsv", "w", newline="") as fh:
+            fh.write(head)
+            w = csv.DictWriter(fh, fieldnames=COLUMNS, delimiter="\t",
+                               extrasaction="ignore", lineterminator="\n")
+            w.writeheader()
+            w.writerows([j1, j2, j3, other])
+        (folder / "anchors.tsv").write_text(ANCHORS)
+        res = subprocess.run([sys.executable, str(SCRIPT), "--input", str(folder / "S1.leukemia_annotated.tsv"),
+                              "--outdir", str(folder), "--max-dist", "5000",
+                              "--anchors", str(folder / "anchors.tsv"), "--complete-rows"],
+                             capture_output=True, text=True)
+        texts[name] = (folder / "S1.translocations.tsv").read_text() if res.returncode == 0 else res.stderr
+check("lines beginning with # at the head of the table are carried to the head of the merged table; "
+      "the rows are what they are without them",
+      texts["noted"] == HEAD_LINES + texts["plain"] and texts["plain"].startswith("sample\t"),
+      texts["noted"][:200])
+
+print("10. the callers' own orientation in a turned row")
+SIGNS = ["orientation_sniffles", "orientation_cutesv"]
+WORDING = REPO / "assets" / "caller_orientation_columns.tsv"
+turned_in = [dict(j1, orientation_sniffles="one strand (+- or -+)", orientation_cutesv="+-; --"),
+             dict(j3, orientation_sniffles="caller not in the row", orientation_cutesv="-+")]
+got, _ = run(turned_in, "--complete-rows", "--orientation-columns", str(WORDING), columns=COLUMNS + SIGNS)
+check("the representative's row is turned: the two signs of each caller change places, a wording stays",
+      len(got) == 1 and got[0]["chrom_a"] == "chr4" and got[0]["strands"] == "-+"
+      and got[0]["orientation_cutesv"] == "-+; --"
+      and got[0]["orientation_sniffles"] == "one strand (+- or -+)", str({c: got[0].get(c) for c in SIGNS}))
+got, _ = run(turned_in, "--complete-rows", columns=COLUMNS + SIGNS)
+check("without the table the step knows no such column and leaves the cells as they are",
+      got[0]["orientation_cutesv"] == "+-; --")
+got, _ = run([dict(j3, orientation_cutesv="-+")], "--complete-rows", "--orientation-columns", str(WORDING),
+             columns=COLUMNS + SIGNS)
+check("a row that is not turned keeps its signs",
+      got[0]["chrom_a"] == "chr4" and got[0]["orientation_cutesv"] == "-+")
+check("the module is handed the table with the row, staged in a folder of its own, and gives the option "
+      "only for a panel that names it; the workflow hands it on from the panel block",
+      "path(orientation_columns, stageAs: 'orientation_columns/*')" in module
+      and "orientation_columns.toString().tokenize('/').last() != 'NO_FILE'" in module
+      and "${complete} ${orientation_arg}" in module
+      and workflow.count("file(params.panels[meta.panel]?.caller_orientation_columns") == 2)
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

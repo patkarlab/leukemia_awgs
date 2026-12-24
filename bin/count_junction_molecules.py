@@ -79,7 +79,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 import type_breakends_by_orientation as breakends  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 NEW_COLUMNS = ["junction_callers", "support_molecules"]
 _CIGAR = re.compile(r"(\d+)([MIDNSHP=X])")
@@ -211,6 +211,20 @@ def unite_callers(rows, tolerance, by_type=False):
             for s in out]
 
 
+def leading_notes(fh):
+    """The lines beginning with # at the head of a table; the handle is left
+    at the line with the column names. A table without such lines is read
+    as it always was."""
+    notes = []
+    while True:
+        at = fh.tell()
+        line = fh.readline()
+        if not line.startswith("#"):
+            fh.seek(at)
+            return notes
+        notes.append(line)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__,
@@ -234,6 +248,7 @@ def main(argv=None) -> int:
         sys.stderr.write(f"count_junction_molecules: {exc}\n")
         return 1
     with open(args.table) as fh:
+        notes = leading_notes(fh)
         reader = csv.DictReader(fh, delimiter="\t")
         columns = list(reader.fieldnames or [])
         rows = list(reader)
@@ -282,6 +297,7 @@ def main(argv=None) -> int:
 
     out_cols = columns + [c for c in NEW_COLUMNS if c not in columns]
     with open(args.output, "w", newline="") as fh:
+        fh.writelines(notes)
         w = csv.DictWriter(fh, fieldnames=out_cols, delimiter="\t",
                            lineterminator="\n", extrasaction="ignore")
         w.writeheader()

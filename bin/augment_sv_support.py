@@ -56,6 +56,22 @@ searched by position alone, with the option as without it: a row that states
 neither type nor orientation, and an insertion (written at one position by
 a caller, at two by the merge).
 
+--orientation-columns: each caller's own orientation for the row
+----------------------------------------------------------------
+The columns strands and orientation of the table come from the merged
+record, which the merge tool writes; for a junction between two chromosomes
+that is the tool's default or its own reading, and no rule reads it. With
+this option (and --merged, which says which records are in the row) the
+table gains one column per caller of the merge with the orientation that
+caller's own records state, and one column that says whether the callers
+agree. The column names, how each caller's breakends are read, every
+wording and the lines written at the head of the table come from the table
+given with the option (assets/caller_orientation_columns.tsv). The merge is
+not changed, and nothing reads these columns: they describe.
+
+Lines at the head of the input that begin with # are carried to the output,
+before the lines of this step.
+
 Standard-library only.
 
 Usage:
@@ -231,6 +247,197 @@ def load_nanomonsv(path):
 # Classes of row whose record is searched by position alone (see the head).
 POSITION_ONLY = ("INS",)
 
+# --orientation-columns ------------------------------------------------------
+WORDING_TABLE = ["kind", "key", "value", "status", "basis"]
+WORDING_KINDS = ("column", "reading", "word", "note")
+READINGS = ("breakend_alt", "bracket_direction")
+WORDS = ("not_in_row", "not_found", "same_strand", "strand_flip", "inversion",
+         "insertion", "unread", "agree_yes", "agree_no", "agree_one", "agree_none")
+AGREE = "agree"
+ONE_STRAND = frozenset(("+-", "-+"))
+OPPOSITE_STRANDS = frozenset(("++", "--"))
+TYPE_ORIENTATION = {t: code for code, t in breakends.ORIENTATION_TYPE.items()
+                    if t != "INV"}
+
+
+class Wording:
+    """The table given with --orientation-columns: the columns in their
+    order, the reading of each caller's breakends, the wordings and the
+    lines for the head of the table."""
+
+    def __init__(self, path):
+        self.path = path
+        self.held = {kind: {} for kind in WORDING_KINDS}
+        with open(path) as fh:
+            rows = [ln.rstrip("\n").split("\t") for ln in fh
+                    if ln.strip() and not ln.startswith("#")]
+        if not rows or rows[0] != WORDING_TABLE:
+            sys.exit(f"augment_sv_support.py: {path}: the header must be "
+                     f"{' '.join(WORDING_TABLE)}")
+        for r in rows[1:]:
+            if len(r) != len(WORDING_TABLE):
+                sys.exit(f"augment_sv_support.py: {path}: a row has {len(r)} "
+                         f"cells, not {len(WORDING_TABLE)}")
+            kind, key, value = r[0], r[1], r[2]
+            if kind not in self.held:
+                sys.exit(f"augment_sv_support.py: {path}: '{key}' has kind "
+                         f"'{kind}', not one of {', '.join(WORDING_KINDS)}")
+            if not all(cell.strip() for cell in r):
+                sys.exit(f"augment_sv_support.py: {path}: {kind} '{key}' has "
+                         "an empty cell")
+            if key in self.held[kind]:
+                sys.exit(f"augment_sv_support.py: {path}: {kind} '{key}' is "
+                         "listed twice")
+            self.held[kind][key] = value
+        callers = [k for k in self.held["column"] if k != AGREE]
+        if AGREE not in self.held["column"] or not callers:
+            sys.exit(f"augment_sv_support.py: {path}: the rows of kind column "
+                     f"must name the callers and '{AGREE}'")
+        if sorted(self.held["reading"]) != sorted(callers):
+            sys.exit(f"augment_sv_support.py: {path}: every caller with a "
+                     "column needs one row of kind reading, and no other "
+                     "caller has one")
+        bad = [v for v in self.held["reading"].values() if v not in READINGS]
+        if bad:
+            sys.exit(f"augment_sv_support.py: {path}: reading '{bad[0]}' is "
+                     f"not one of {', '.join(READINGS)}")
+        if sorted(self.held["word"]) != sorted(WORDS):
+            sys.exit(f"augment_sv_support.py: {path}: the rows of kind word "
+                     f"must be {', '.join(WORDS)}")
+        if len(set(self.held["column"].values())) != len(self.held["column"]):
+            sys.exit(f"augment_sv_support.py: {path}: two columns have one name")
+        self.callers = callers
+
+    def column(self, key):
+        return self.held["column"][key]
+
+    def columns(self):
+        return list(self.held["column"].values())
+
+    def reading(self, caller):
+        return self.held["reading"][caller]
+
+    def word(self, key):
+        return self.held["word"][key]
+
+    def notes(self):
+        """The lines for the head of the table, in the order of their keys."""
+        named = {"columns": ", ".join(self.column(c) for c in self.callers),
+                 "agree": self.column(AGREE)}
+        try:
+            return [f"# {self.held['note'][k].format(**named)}\n"
+                    for k in sorted(self.held["note"],
+                                    key=lambda k: (not k.isdigit(), int(k) if k.isdigit() else 0, k))]
+        except (KeyError, IndexError, ValueError) as exc:
+            sys.exit(f"augment_sv_support.py: {self.path}: a note names a "
+                     f"field this step does not fill ({exc})")
+
+
+def record_orientation(svtype, chrom, pos, alt, reading):
+    """What one record of a caller states: (text, allowed). text is the two
+    signs with the canonical first end first, or the key of a wording;
+    allowed is the set of orientations the record states or allows (empty
+    where it states none)."""
+    t = (svtype or "").upper()
+    if t in ("BND", "TRA"):
+        seen = breakends.read_breakend(alt or "")
+        if seen is None:
+            return "unread", frozenset()
+        mate_chrom, mate_pos, here, there = seen
+        if reading == "bracket_direction":
+            return (("same_strand", ONE_STRAND) if "[" in alt
+                    else ("strand_flip", OPPOSITE_STRANDS))
+        first = canon(chrom, pos, mate_chrom, mate_pos)[:2] == (chrom, pos)
+        code = here + there if first else there + here
+        return code, frozenset((code,))
+    if t.startswith("INS"):
+        return "insertion", frozenset()
+    if t.startswith("INV"):
+        return "inversion", OPPOSITE_STRANDS
+    for kind, code in TYPE_ORIENTATION.items():
+        if t.startswith(kind):
+            return code, frozenset((code,))
+    return "unread", frozenset()
+
+
+def load_orientations(path, reading):
+    """The look-ups of index_records, holding what each record of one
+    caller's file states (record_orientation) instead of its reads. Every
+    record is kept, with or without a read count."""
+    by_ends, insertion_at = {}, {}
+    if not path or not os.path.isfile(path):
+        return by_ends, insertion_at
+    with open_any(path) as fh:
+        for line in fh:
+            if not line or line.startswith("#"):
+                continue
+            cols = line.rstrip("\n").split("\t")
+            if len(cols) < 8:
+                continue
+            chrom, pos, alt, info = cols[0], int(cols[1]), cols[4], parse_info(cols[7])
+            svtype = info.get("SVTYPE", "")
+            stated = record_orientation(svtype, chrom, pos, alt, reading)
+            if svtype in ("BND", "TRA"):
+                mc, mp = parse_bnd_alt(alt)
+                if mc is None:
+                    mc, end = info.get("CHR2"), info.get("END")
+                    mp = int(end) if (end and end.isdigit()) else None
+                if mc is None or mp is None:
+                    continue
+                ends = canon(chrom, pos, mc, mp)
+            else:
+                end = info.get("END")
+                ends = canon(chrom, pos, chrom,
+                             int(end) if (end and end.isdigit()) else pos)
+            by_ends.setdefault(ends, []).append(stated)
+            if breakends.record_class(svtype, chrom, pos, alt) == "INS":
+                insertion_at.setdefault((chrom, pos), []).append(stated)
+    return by_ends, insertion_at
+
+
+def turned(code):
+    return code[::-1] if len(code) == 2 and set(code) <= set("+-") else code
+
+
+def stated_by_caller(coords, index, turn):
+    """(texts, allowed) of one caller for one row: what its records at the
+    coordinates the merge recorded state, with end a of the row first.
+    None where none of the records is in the caller's file."""
+    by_ends, insertion_at = index
+    texts, allowed, found = [], set(), False
+    for c1, p1, c2, p2 in coords:
+        for text, codes in by_ends.get(canon(c1, p1, c2, p2)) or insertion_at.get((c1, p1)) or ():
+            found = True
+            if turn:
+                text, codes = turned(text), frozenset(turned(c) for c in codes)
+            if text not in texts:
+                texts.append(text)
+            allowed |= codes
+    return (texts, allowed) if found else None
+
+
+def agreement(stated):
+    """The key of the wording for the callers of one row: `stated` holds the
+    allowed orientations of every caller that states one."""
+    if not stated:
+        return "agree_none"
+    if len(stated) == 1:
+        return "agree_one"
+    return "agree_yes" if frozenset.intersection(*map(frozenset, stated)) else "agree_no"
+
+
+def leading_notes(fh):
+    """The lines beginning with # at the head of a table; the handle is left
+    at the line with the column names."""
+    notes = []
+    while True:
+        at = fh.tell()
+        line = fh.readline()
+        if not line.startswith("#"):
+            fh.seek(at)
+            return notes
+        notes.append(line)
+
 # One record of one input file in FORMAT/CO of the merged file.
 _MEMBER = re.compile(r"^(.+)_(\d+)-(.+)_(\d+)$")
 
@@ -366,11 +573,25 @@ def main():
                          "duplication, inversion, or a junction between two "
                          "chromosomes). Without it the search is by "
                          "position alone, as it always was.")
+    ap.add_argument("--orientation-columns", default=None,
+                    help="The table of columns and wordings for each "
+                         "caller's own orientation "
+                         "(assets/caller_orientation_columns.tsv). Adds one "
+                         "column per caller and one that says whether the "
+                         "callers agree, and writes the table's notes at the "
+                         "head of the output. Needs --merged. Without this "
+                         "argument the columns and the notes are not written.")
     ap.add_argument("--nanomonsv-tol", type=int, default=100,
                     help="bp tolerance per breakend for the confirmation "
                          "(default 100: SURVIVOR shifts positions, nanomonsv "
                          "does not).")
     args = ap.parse_args()
+    wording = None
+    if args.orientation_columns:
+        if not args.merged:
+            sys.exit("augment_sv_support.py: --orientation-columns needs "
+                     "--merged, which says which records are in a row")
+        wording = Wording(args.orientation_columns)
     nano = load_nanomonsv(args.nanomonsv)
     sav = load_caller(args.savana, "TUMOUR_READ_SUPPORT")
     sav_cols = ["support_savana", "filter_savana"] if args.savana else []
@@ -390,9 +611,23 @@ def main():
                  "severus": index_records(load_caller(args.severus, "DV", True)),
                  "savana": index_records(load_caller(args.savana, "TUMOUR_READ_SUPPORT", True))}
         tally = {name: [0, 0] for name in index}
+    stated_index, ori_cols = {}, []
+    if wording is not None:
+        files = {"sniffles": args.sniffles, "cutesv": args.cutesv,
+                 "severus": args.severus, "savana": args.savana}
+        unknown = [c for c in wording.callers if c not in files]
+        if unknown:
+            sys.exit(f"augment_sv_support.py: {args.orientation_columns}: "
+                     f"'{unknown[0]}' is not a caller of this step")
+        # a column for every caller the merge was given, in the table's order
+        in_merge = [c for c in wording.callers if c in order]
+        stated_index = {c: load_orientations(files[c], wording.reading(c))
+                        for c in in_merge}
+        ori_cols = [wording.column(c) for c in in_merge] + [wording.column(AGREE)]
     n_known = 0
 
     with open(args.annotated, newline="") as fh:
+        notes = leading_notes(fh)
         reader = csv.DictReader(fh, delimiter="\t")
         in_cols = list(reader.fieldnames or [])
         rows = [dict(r) for r in reader]
@@ -400,8 +635,9 @@ def main():
     new_cols = ["support_sniffles", "support_cutesv", "support_severus",
                 "filter_sniffles", "filter_cutesv", "filter_severus",
                 "filter_worst"]
-    out_cols = in_cols + [c for c in new_cols + sav_cols + nano_cols
+    out_cols = in_cols + [c for c in new_cols + sav_cols + nano_cols + ori_cols
                           if c not in in_cols]
+    n_agree = {}
 
     n_pop = 0
     for r in rows:
@@ -410,6 +646,13 @@ def main():
         if not (ca_ and pa_ and cb_ and pb_ and pa_.lstrip("-").isdigit() and pb_.lstrip("-").isdigit()):
             for c in new_cols + sav_cols + nano_cols:
                 r[c] = ""
+            if wording is not None:
+                named = {x.strip().lower() for x in (r.get("callers") or "").split(",")
+                         if x.strip()}
+                for c in stated_index:
+                    r[wording.column(c)] = wording.word("not_found" if c in named
+                                                        else "not_in_row")
+                r[wording.column(AGREE)] = wording.word("agree_none")
             continue
         ca, pa, cb, pb = canon(ca_, int(pa_), cb_, int(pb_))
         # Gate on the callers the merge already established for this junction
@@ -471,6 +714,26 @@ def main():
             r["filter_nanomonsv"] = nf or ""
             r["nanomonsv_confirmed"] = ("yes" if ns is not None and nf == "PASS"
                                         else "no")
+        # Each caller's own orientation, from its records in the row.
+        if wording is not None:
+            turn = (ca, pa) != (ca_, int(pa_))
+            stated = []
+            for name, idx in stated_index.items():
+                if name not in listed:
+                    cell = wording.word("not_in_row")
+                else:
+                    got = stated_by_caller((merged_in or {}).get(name, ()), idx, turn)
+                    if got is None:
+                        cell = wording.word("not_found")
+                    else:
+                        cell = "; ".join(t if set(t) <= set("+-") else wording.word(t)
+                                         for t in got[0])
+                        if got[1]:
+                            stated.append(got[1])
+                r[wording.column(name)] = cell
+            verdict = agreement(stated)
+            n_agree[verdict] = n_agree.get(verdict, 0) + 1
+            r[wording.column(AGREE)] = wording.word(verdict)
 
     if members is not None:
         sys.stderr.write(f"rows found in the merged file: {n_known}/{len(rows)}\n")
@@ -488,11 +751,18 @@ def main():
                      "are not of one run")
 
     with open(args.output, "w", newline="") as out:
+        out.writelines(notes)
+        if wording is not None:
+            out.writelines(wording.notes())
         w = csv.DictWriter(out, fieldnames=out_cols, delimiter="\t",
                            extrasaction="ignore", restval="", lineterminator="\n")
         w.writeheader()
         for r in rows:
             w.writerow(r)
+    if wording is not None:
+        sys.stderr.write("callers' own orientations: "
+                         + "; ".join(f"{wording.word(k)}: {n}"
+                                     for k, n in sorted(n_agree.items())) + "\n")
 
     sys.stderr.write(f"populated support_reads on {n_pop}/{len(rows)} rows -> {args.output}\n")
 

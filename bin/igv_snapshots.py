@@ -153,7 +153,10 @@ def safe_name(value):
 def read_tsv(path):
     """Read a tab-delimited file with a header into (header, rows-as-dicts)."""
     with open(path, newline="") as handle:
-        reader = csv.reader(handle, delimiter="\t")
+        # Lines beginning with # at the head of a table are statements about
+        # its columns, not rows: the column names follow them.
+        reader = csv.reader((line for line in handle if not line.startswith("#")),
+                            delimiter="\t")
         try:
             header = [h.strip() for h in next(reader)]
         except StopIteration:
