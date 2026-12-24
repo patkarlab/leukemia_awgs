@@ -11,7 +11,9 @@ real sample, a real region or a real coordinate.
 the rule (bin/gene_cnv_describe.py, Expected)
   1. two copies on an autosome; on X and Y what the table gives for the
      sample; a region of X present twice in either sex holds two copies and
-     is read against the share of its reads that are kept; no copy in the
+     is read against the share of its reads that are kept (here the fallback
+     of the rules table: no table of the quality step is given; the share of
+     a sample is tested in tests/test_gene_cnv_kept_share.py); no copy in the
      masked part of Y and on Y in a female sample, and such a place is not
      read; a sample whose sex is not determined, and a run without a table,
      expect nothing on X and Y
@@ -26,8 +28,8 @@ the step, a sample with one X (constructed run of tests/test_gene_cnv.py)
   5. not determined: nothing is expected on X, no copies are stated, and
      every other cell is as without a table
   6. the region touches a region present twice in either sex: two copies
-     expected, depth read against the share kept; with a share of 1 the
-     same depth reads a loss
+     expected, depth read against the fallback share, and the row says that
+     it is the fallback; with a fallback of 1 the same depth reads a loss
   7. the table is read only with a rules table; with a table the reference
      label is needed
 the step, a run with a region on Y and a change on X
@@ -44,8 +46,8 @@ the step in the pipeline
      script, only with a rules table, and names the reader the scripts
      import; the T2T subworkflow joins the table of SAMPLE_SEX to every
      sample and hands a panel without a rules table the placeholder
- 12. the rules table: the share of reads kept is a provisional row with its
-     basis, and every wording the columns use is a row
+ 12. the rules table: the fallback share of reads kept is a provisional row
+     with its basis, and every wording the columns use is a row
 """
 import csv
 import gzip
@@ -193,7 +195,7 @@ with tempfile.TemporaryDirectory() as tmp_name:
     check("the head line says the sex, its source, the reference and the share",
           m.statement() == "sex of the sample: male (SAMPLE_SEX: depth); copies expected on the sex chromosomes from "
                            "that table, regions of the reference 'ta'; a region of chrX present twice in either sex "
-                           "is read against 0.5 of what two copies give" and
+                           "is read against 0.5 of what two copies give: fallback value of the rules table, no table of the quality step was given for this sample" and
           none.statement().startswith("no table of the sample's sex was given"), m.statement())
 
     def refused(make):
@@ -209,7 +211,7 @@ with tempfile.TemporaryDirectory() as tmp_name:
         lambda: describe.Expected(rules, sex_table.read(male), "ta", "cU", "cV")))
     for bad in ("0", "1.5", "-0.5"):
         (tmp / "rules_bad.tsv").write_text(RULES.read_text().replace(
-            "two_copy_region_kept_share\t0.5\t", f"two_copy_region_kept_share\t{bad}\t"))
+            "two_copy_region_kept_share_fallback\t0.5\t", f"two_copy_region_kept_share_fallback\t{bad}\t"))
         check(f"a share of reads kept of {bad} is refused", refused(
             lambda: describe.Expected(describe.read_rules(tmp / "rules_bad.tsv"), None, None, "chrX", "chrY")))
 
@@ -264,7 +266,7 @@ with tempfile.TemporaryDirectory() as tmp_name:
         check(f"male: the head of {name} states the sex, its source and the reference",
               any(n == "# sex of the sample: male (SAMPLE_SEX: depth); copies expected on the sex chromosomes from "
                        "that table, regions of the reference 'ta'; a region of chrX present twice in either sex is "
-                       "read against 0.5 of what two copies give" for n in notes), notes[-3:])
+                       "read against 0.5 of what two copies give: fallback value of the rules table, no table of the quality step was given for this sample" for n in notes), notes[-3:])
         q = subprocess.run([PYTHON, str(CELLS), "--table", str(out / f"S.{name}{suffix}")], capture_output=True, text=True)
         check(f"male: no empty cell in {name}", q.returncode == 0, q.stderr[-200:])
     check("male: the step says in its log what it expects", "sex of the sample: male (SAMPLE_SEX: depth)" in p.stderr and
@@ -314,18 +316,19 @@ with tempfile.TemporaryDirectory() as tmp_name:
     out = tmp / "twice"
     p = run(paths, out, male, label="tb")
     x = one(out, "gene_cnv", region="SIMX")
-    check("a region of X present twice: two copies expected, depth read against the share kept, no change",
+    check("a region of X present twice: two copies expected, depth read against the fallback share, no change",
           p.returncode == 0 and x and (x["copies_expected"], x["depth_share_expected"]) == ("2", "0.5") and
-          x["copies_expected_basis"].startswith("region of the X chromosome present twice in either sex") and
+          x["copies_expected_basis"] == "region of the X chromosome present twice in either sex; depth read against "
+          "0.5 of what two copies give, the share of its reads kept during sequencing: fallback value of the rules table, no table of the quality step was given for this sample" and
           x["call"] == "NEUTRAL" and near(x["copy_number"], 2.0, 0.3), (p.stderr[-200:], x))
     check("the chromosome row of X is the chromosome outside such regions: one copy expected",
           one(out, "chrom_cnv", chrom="chrX").get("copies_expected") == "1")
     (tmp / "rules_all_kept.tsv").write_text(RULES.read_text().replace(
-        "two_copy_region_kept_share\t0.5\t", "two_copy_region_kept_share\t1\t"))
+        "two_copy_region_kept_share_fallback\t0.5\t", "two_copy_region_kept_share_fallback\t1\t"))
     out = tmp / "twice_all_kept"
     p = run(paths, out, male, label="tb", rules_table=tmp / "rules_all_kept.tsv")
     x = one(out, "gene_cnv", region="SIMX")
-    check("with a share of 1 the same depth reads a loss: the share is what the row of the rules table says",
+    check("with a fallback of 1 the same depth reads a loss: the fallback is what the row of the rules table says",
           p.returncode == 0 and x and (x["copies_expected"], x["depth_share_expected"]) == ("2", "1") and
           x["call"] == "LOSS" and near(x["copy_number"], 1.0, 0.15), (p.stderr[-200:], x))
 
@@ -450,7 +453,7 @@ check("the T2T subworkflow joins the table of SAMPLE_SEX to every sample of the 
 check("a panel without a rules table is handed the placeholder",
       re.search(r"params\.panels\[meta\.panel\]\.gene_cnv_rules\s+\? sex : file\(\"\$\{projectDir\}/assets/NO_FILE\"", flow))
 check("the step hands the rule the names by which it knows the sex chromosomes; the rule holds none",
-      SCRIPT.read_text().count('gene_cnv_describe.Expected(rules, sex, args.sex_reference, "chrX", "chrY")') == 1 and
+      SCRIPT.read_text().count('gene_cnv_describe.Expected(rules, sex, args.sex_reference, "chrX", "chrY", kept)') == 1 and
       not re.search(r'"chr[XY]"', (REPO / "bin" / "gene_cnv_describe.py").read_text()))
 module_text = (REPO / "modules" / "local" / "gene_cnv.nf").read_text()
 publish = (REPO / "conf" / "modules.config").read_text()
@@ -463,10 +466,10 @@ check("it is published for a panel with a rules table, and for no other",
 # ---- 12. the rules table
 with open(RULES) as fh:
     table_rows = {r["key"]: r for r in csv.DictReader([ln for ln in fh if not ln.startswith("#")], delimiter="\t")}
-kept = table_rows.get("two_copy_region_kept_share", {})
-check("the share of reads kept is a provisional row with a basis that says how it was measured",
+kept = table_rows.get("two_copy_region_kept_share_fallback", {})
+check("the fallback share of reads kept is a provisional row with a basis that says how it was measured",
       kept.get("value") == "0.5" and kept.get("status") == "provisional" and "Measured on" in kept.get("basis", "") and
-      "rejected during sequencing" in kept.get("basis", ""), kept)
+      "rejected during sequencing" in kept.get("basis", "") and "two_copy_region_kept_share" not in table_rows, kept)
 check("every wording of the three columns is a row of the rules table",
       all(k in table_rows and table_rows[k]["status"] == "definition" for k in (
           "expected_autosome", "expected_sex_chromosome", "expected_two_copy_region", "expected_none_sex",

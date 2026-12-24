@@ -36,7 +36,10 @@
 # table gives a masked part of Y for the reference and no read of the
 # alignment lies there.
 #
-# The step describes. It gates nothing and no step reads its table.
+# The step describes and gates nothing. One step reads its table: the
+# gene-level copy number step takes from it, per sample, the share of the
+# reads of the window that were kept during sequencing (column reading_rule
+# of the row both, column value of the row depth).
 #
 # Two differences from the bundle's read-length script, both where that
 # script cannot finish as written: its "head" ends the script when an interval
@@ -97,8 +100,9 @@ window_none	none	definition	Wording of the column window where the panel has no 
 not_declared	not declared	definition	Wording of the two columns of the interval file where the sample sheet declares none	this pipeline	.
 capped_yes	yes	definition	Wording of the column window_reads_capped	this pipeline	.
 capped_no	no	definition	Wording of the column window_reads_capped	this pipeline	.
-note_table	this table: two tests of whether the reads of a panel window were rejected during sequencing because the sequencer's reference held the same sequence on a second chromosome, read on {measured_on}. The window is every panel interval that touches a region of {x} that {y} also carries. The table describes; nothing is gated and no step reads it	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
+note_table	this table: two tests of whether the reads of a panel window were rejected during sequencing because the sequencer's reference held the same sequence on a second chromosome, read on {measured_on}. The window is every panel interval that touches a region of {x} that {y} also carries. The table describes and nothing is gated. One step reads it: the gene-level copy number step, for the share of the reads of the window that were kept during sequencing	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
 note_depth	row depth: window_figure is the mean depth of the window, on_target_figure the median of the mean depths of the control intervals, window_n and on_target_n the numbers of intervals. The loss of one copy of the window lowers this value as rejection does	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
 note_read_length	row read_length: the three figures are mean read lengths in bases, the three n the reads read, the three shares those of reads shorter than {short} bases. A change of copies does not move this value	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
 note_both	row both: the reading of the two tests together. interval_file_declared and interval_file_written_for are what the sample sheet declares for the run; the tests say what the reads show	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
+note_reading_rule	reading_rule: the key of the row of the rules table that gave the reading of the row. The wording of a reading can change; its key does not	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
 note_validity	reads_in_masked_part: reads of this alignment in the part of {y} that the sex rules table gives as masked for its reference. The tests are read only where it is 0: all reads of the window then lie on {x}	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.

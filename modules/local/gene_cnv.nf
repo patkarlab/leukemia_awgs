@@ -3,7 +3,7 @@ process GENE_CNV {
     label 'process_medium'
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais), path(rules, stageAs: 'rules/*'), path(transcripts, stageAs: 'transcripts/*'), path(sex_table, stageAs: 'sex/*')
+    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais), path(rules, stageAs: 'rules/*'), path(transcripts, stageAs: 'transcripts/*'), path(sex_table, stageAs: 'sex/*'), path(xy_window, stageAs: 'xy_window/*')
     path gff
 
     output:
@@ -49,6 +49,14 @@ process GENE_CNV {
     // with a rules table; a panel without one is handed the placeholder.
     def sex_arg = (with_rules && sex_table.toString().tokenize('/').last() != 'NO_FILE')
         ? "--sex-table ${sex_table} --sex-reference t2t" : ''
+    // The table of the quality step on the window of X that Y also carries
+    // (QC_XY_WINDOW), of this sample: the share of the reads of such a
+    // region that were kept during sequencing. Read only with a rules
+    // table. Where the sample has none (the quality control was skipped, or
+    // its panel has no such step) the placeholder is handed over, the step
+    // uses the fallback of the rules table and every row says so.
+    def xy_arg = (with_rules && xy_window.toString().tokenize('/').last() != 'NO_FILE')
+        ? "--xy-window-table ${xy_window}" : ''
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
@@ -59,7 +67,7 @@ process GENE_CNV {
         --panel-bed  ${panel_bed} \\
         --sample     ${meta.id} \\
         --out-prefix ${meta.id} \\
-        ${gff_arg} ${refs} ${rules_arg} ${transcripts_arg} ${sex_arg} \\
+        ${gff_arg} ${refs} ${rules_arg} ${transcripts_arg} ${sex_arg} ${xy_arg} \\
         --binsize                ${params.gene_cnv_binsize} \\
         --min-mapq               ${params.gene_cnv_min_mapq} \\
         --threshold              ${params.gene_cnv_threshold} \\

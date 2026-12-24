@@ -27,7 +27,8 @@ where the tests are not read
      masked part; too few controls; controls that are not enriched
 the table
   8. three rows, the columns, no empty cell, the notes, the limits of the
-     rules table, what the sample sheet declares
+     rules table, what the sample sheet declares; beside every reading the
+     key of the row of the rules table that gave it
   9. the limit on the reads of one interval
 the selection of intervals
  10. controls spread evenly; off-target stretches from the middle of a gap
@@ -214,6 +215,9 @@ with tempfile.TemporaryDirectory() as tmp_name:
           f"({want_way:.3f}, below 0.65)" in length.get("reading", ""), length.get("reading", ""))
     check("the two together: the sentence the laboratory chose, to the letter",
           both.get("reading") == SENTENCE, both.get("reading", ""))
+    check("beside every reading stands the key of its row of the rules table",
+          (depth.get("reading_rule"), length.get("reading_rule"), both.get("reading_rule")) ==
+          ("depth_rejected", "length_rejected", "both_rejected"), str(both))
     check("the reads read and the shares of short reads",
           (length.get("window_n"), length.get("on_target_n"), length.get("off_target_n")) == ("160", "1056", "30") and
           (length.get("window_short_read_share"), length.get("on_target_short_read_share"),
@@ -231,22 +235,26 @@ with tempfile.TemporaryDirectory() as tmp_name:
           p.returncode == 0 and row["depth"]["value"] == "1.000" and row["read_length"]["value"] == "1.000" and
           row["depth"]["reading"].startswith("depth of the window is that of the other targets") and
           row["read_length"]["reading"].startswith("reads of the window are as long as those of the other targets") and
-          row["both"]["reading"].startswith("no sign of rejection"), str(row))
+          row["both"]["reading"].startswith("no sign of rejection") and
+          [row[t]["reading_rule"] for t in row] == ["depth_accepted", "length_accepted", "both_accepted"], str(row))
     p, (_, _, row), _ = outcome("one_copy", 80, 8)
     check("one copy lost: depth below its limit, read length above; a change of copies reads this way",
           p.returncode == 0 and row["depth"]["value"] == "0.500" and row["read_length"]["value"] == "1.000" and
           "a change of copies in the window reads this way" in row["both"]["reading"] and
-          SENTENCE not in row["both"]["reading"], str(row.get("both")))
+          SENTENCE not in row["both"]["reading"] and
+          [row[t]["reading_rule"] for t in row] == ["depth_rejected", "length_accepted", "both_depth_alone"],
+          str(row.get("both")))
     p, (_, _, row), _ = outcome("length_alone", 160, 160)
     check("reads rejected where depth is not low: the row says the tests disagree",
           p.returncode == 0 and float(row["depth"]["value"]) > 0.85 and float(row["read_length"]["value"]) < 0.65 and
-          "the two tests disagree" in row["both"]["reading"], str(row.get("both")))
+          "the two tests disagree" in row["both"]["reading"] and
+          row["both"]["reading_rule"] == "both_length_alone", str(row.get("both")))
     p, (_, _, row), _ = outcome("between", 120, 40)
     check("values between the limits: not decided, and the row names the tests",
           p.returncode == 0 and "between the limits" in row["depth"]["reading"] and
           "between the limits" in row["read_length"]["reading"] and
-          row["both"]["reading"] == "not decided: the depth test and the read-length test between the limits",
-          str(row))
+          row["both"]["reading"] == "not decided: the depth test and the read-length test between the limits" and
+          [row[t]["reading_rule"] for t in row] == ["depth_between", "length_between", "both_undecided"], str(row))
 
     # ---- 7. where the tests are not read
     no_window = write_bed(tmp / "no_window.bed", [iv for iv in PANEL if iv != WINDOW])
@@ -255,7 +263,8 @@ with tempfile.TemporaryDirectory() as tmp_name:
     check("a panel without a window: not assessed on every row, the window reads none",
           r and all(r[t]["reading"] == "not assessed: the panel has no interval in a region of chrX that chrY "
                     "also carries" for t in r) and r["depth"]["window"] == "none" and
-          r["depth"]["value"] == "not assessed", str(r) + p.stderr[-200:])
+          r["depth"]["value"] == "not assessed" and
+          all(r[t]["reading_rule"] == "not_assessed_no_window" for t in r), str(r) + p.stderr[-200:])
     p = run_step(tmp / "bare.tsv", bam_rejected, bed, rules, sex_rules, reference="bare")
     r = table(tmp / "bare.tsv")[2] if p.returncode == 0 else {}
     check("a reference that masks nothing: not assessed, the alignment splits the reads too",
@@ -273,7 +282,9 @@ with tempfile.TemporaryDirectory() as tmp_name:
     check("too few controls: the depth test is not read, the read-length test is, the row of both says which",
           r and r["depth"]["reading"] == "not assessed: 9 autosomal panel interval(s) of 10000 bp or more, 10 needed"
           and r["read_length"]["value"] != "not assessed" and
-          r["both"]["reading"] == "not assessed: the depth test not read", str(r) + p.stderr[-200:])
+          r["both"]["reading"] == "not assessed: the depth test not read" and
+          (r["depth"]["reading_rule"], r["both"]["reading_rule"]) == ("not_assessed_few_controls", "both_not_assessed"),
+          str(r) + p.stderr[-200:])
     elsewhere = write_bed(tmp / "elsewhere.bed", [(c, s + 200_000, e + 200_000, n) for c, s, e, n in CONTROLS]
                           + [WINDOW])
     p = run_step(tmp / "else.tsv", bam_rejected, elsewhere, rules, sex_rules)
@@ -304,12 +315,18 @@ with tempfile.TemporaryDirectory() as tmp_name:
     check("no interval file declared: the cells say so",
           r and r["both"]["interval_file_declared"] == "not declared" and
           r["both"]["interval_file_written_for"] == "not declared", str(r.get("both")))
-    check("the notes: what the table is, that it gates nothing, the rows, and the tables it was read with",
-          len(notes) == 6 and "nothing is gated and no step reads it" in notes[0] and
+    check("the notes: what the table is, that it gates nothing, the one step that reads it, the rows, and the "
+          "tables it was read with",
+          len(notes) == 7 and "nothing is gated. One step reads it: the gene-level copy number step" in notes[0] and
           "constructed alignment" in notes[0] and "row depth" in notes[1] and "row read_length" in notes[2] and
-          "row both" in notes[3] and "reads_in_masked_part" in notes[4] and
+          "row both" in notes[3] and notes[4].startswith("# reading_rule: the key of the row of the rules table") and
+          "reads_in_masked_part" in notes[5] and
           re.fullmatch(r"# qc_xy_window\.py \d+\.\d+\.\d+; rules table rules\.tsv, MD5 [0-9a-f]{8}; "
-                       r"sex rules table sex_rules\.tsv, reference sim", notes[5]), str(notes))
+                       r"sex rules table sex_rules\.tsv, reference sim", notes[6]), str(notes))
+    check("the key stands beside the reading, and every key of the three rows is a row of the rules table",
+          header.index("reading_rule") == header.index("reading") + 1 and
+          all(any(ln.startswith(row_[c] + "\t") for ln in RULES.read_text().splitlines())
+              for row_ in (depth, length, both) for c in ("reading_rule",)), str(header))
 
     # ---- 9. the limit on the reads of one interval
     capped = write_rules(tmp / "capped.tsv", dict(SMALL_GENOME, length_max_reads_per_interval="50"))

@@ -17,7 +17,9 @@
  *
  *   <id>.xy_window_qc.tsv   three rows: depth, read_length, both
  *
- * The step describes. It gates nothing and no step reads its table. Every
+ * The step describes and gates nothing. One step reads its table: the
+ * gene-level copy number step (GENE_CNV) takes from it, per sample, the
+ * share of the reads of the window that were kept during sequencing. Every
  * limit and wording is a row of the rules table; the chromosomes and the
  * regions come from the sex rules table.
  *

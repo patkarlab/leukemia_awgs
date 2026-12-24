@@ -78,7 +78,7 @@ import copy_number_tables as cnt
 # Reader of the table of SAMPLE_SEX; beside this script in bin/.
 import sex_table
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 REFERENCE_COLUMNS = ["reference_kind", "reference_n"]
 # What the sample is expected to hold at a place, the depth that gives on
@@ -219,6 +219,85 @@ class Place:
         return f"{copies_of_two * max(self.number, 1) / 2.0:.2f}"
 
 
+# The columns of the table of the quality step on a window of X that Y also
+# carries (bin/qc_xy_window.py) that this step reads.
+QUALITY_COLUMNS = ("sample", "test", "value", "reading", "reading_rule")
+
+
+class KeptShare:
+    """The share of the reads of a region of X present twice in either sex
+    that were kept during sequencing, for one sample, and where the value is
+    from.
+
+    Two copies lie in such a region in either sex. A sequencer whose
+    reference holds the region on Y too, with an interval file that lists it
+    on X only, rejects about half of its reads; a sequencer set up to match
+    keeps them all. Which of the two happened is a property of the run of the
+    sample, and the quality step QC_XY_WINDOW measures it. Handed the table
+    of that step, the share is
+
+      the depth ratio that step measured   where its reading of the two tests
+                                           together carries the key named in
+                                           the row kept_share_rejected_rule
+      two_copy_region_kept_share_not_rejected
+                                           for every other reading
+
+    and, without a table, two_copy_region_kept_share_fallback. source is the
+    wording that says which of the three it is, for the row of a region and
+    for the head of the tables.
+
+    The measured ratio is the sample's own depth in the window. A change of
+    copies of the whole window lies in the same ratio, so the row of such a
+    region then reads close to two copies whatever the sample holds there;
+    the wording of the row says so."""
+
+    def __init__(self, value: float, source: str):
+        if not 0.0 < value <= 1.0:
+            die(f"the share of reads kept is {value:g}: a share above 0 and at most 1 is needed")
+        self.value, self.source = float(value), str(source)
+
+    @classmethod
+    def fallback(cls, rules: cnt.Rules):
+        """No table of the quality step: the value of the rules table."""
+        return cls(rules.f("two_copy_region_kept_share_fallback"), rules.s("kept_share_source_fallback"))
+
+    @classmethod
+    def from_quality_table(cls, rules: cnt.Rules, path, sample: str):
+        """The share of one sample from its <sample>.xy_window_qc.tsv."""
+        name = Path(path).name
+        try:
+            rows = cnt.read_table(path)
+        except OSError as exc:
+            die(f"table of the quality step: {exc}")
+        if not rows:
+            die(f"{name}: the table of the quality step holds no row")
+        missing = [c for c in QUALITY_COLUMNS if c not in rows[0]]
+        if missing:
+            die(f"{name}: the table of the quality step has no column {', '.join(missing)}")
+        if {r["sample"] for r in rows} != {str(sample)}:
+            die(f"{name}: the table of the quality step is not that of the sample {sample}")
+        by_test = {}
+        for r in rows:
+            if r["test"] in by_test:
+                die(f"{name}: the table of the quality step holds two rows of the test {r['test']}")
+            by_test[r["test"]] = r
+        reading_row, ratio_row = rules.s("kept_share_reading_row"), rules.s("kept_share_ratio_row")
+        for wanted in (reading_row, ratio_row):
+            if wanted not in by_test:
+                die(f"{name}: the table of the quality step has no row of the test {wanted}")
+        together = by_test[reading_row]
+        if together["reading_rule"] == rules.s("kept_share_rejected_rule"):
+            cell = by_test[ratio_row]["value"]
+            try:
+                value = float(cell)
+            except ValueError:
+                die(f"{name}: the window reads rejected and the row {ratio_row} holds no number ({cell})")
+            return cls(value, rules.s("kept_share_source_measured").format(reading=together["reading"]))
+        value = rules.f("two_copy_region_kept_share_not_rejected")
+        return cls(value, rules.s("kept_share_source_not_rejected").format(
+            share=f"{value:g}", reading=together["reading"]))
+
+
 class Expected:
     """The copies a sample is expected to hold, place by place: two on an
     autosome; on a sex chromosome what the table of SAMPLE_SEX gives for the
@@ -228,15 +307,14 @@ class Expected:
     knows the sex chromosomes of the alignment.
 
     A region of X present twice in either sex holds two copies. Its depth is
-    read against the share of its reads that the sequencer keeps (the row
-    two_copy_region_kept_share), which is a property of the assay and not of
-    the sample."""
+    read against the share of its reads that were kept during sequencing:
+    kept, a KeptShare, which is that of the sample where the quality step
+    measured it. Without one the fallback of the rules table is used, and
+    every row says that it is the fallback."""
 
-    def __init__(self, rules: cnt.Rules, sex, label, x: str, y: str):
+    def __init__(self, rules: cnt.Rules, sex, label, x: str, y: str, kept=None):
         self.rules, self.sex, self.label, self.x, self.y = rules, sex, label, x, y
-        self.kept = rules.f("two_copy_region_kept_share")
-        if not 0.0 < self.kept <= 1.0:
-            die(f"two_copy_region_kept_share is {self.kept}: a share above 0 and at most 1 is needed")
+        self.kept = kept if kept is not None else KeptShare.fallback(rules)
         self.source = ""
         if sex is not None:
             if not label or label not in sex["two_copy"]:
@@ -254,8 +332,8 @@ class Expected:
                     "chromosomes, and none are stated there")
         return (f"sex of the sample: {self.sex['sex']} ({self.source}); copies expected on the sex "
                 f"chromosomes from that table, regions of the reference '{self.label}'; a region of "
-                f"{self.x} present twice in either sex is read against {self.kept:g} of what two "
-                f"copies give")
+                f"{self.x} present twice in either sex is read against {self.kept.value:g} of what two "
+                f"copies give: {self.kept.source}")
 
     def _undetermined(self, chrom: str) -> Place:
         # X is then read against the sample's own level of the chromosome
@@ -283,8 +361,8 @@ class Expected:
         first, last = int(start) + 1, int(end)
         if chrom == self.x and any(c == chrom and a <= last and b >= first
                                    for c, a, b in self.sex["two_copy"][self.label]):
-            return Place("2", self.kept, self.rules.s("expected_two_copy_region").format(
-                share=f"{self.kept:g}"))
+            return Place("2", self.kept.value, self.rules.s("expected_two_copy_region").format(
+                share=f"{self.kept.value:g}", source=self.kept.source))
         copies = sex_table.copies(self.sex, chrom, start, end, self.label)
         masked = (chrom == self.y and copies == "0" and self.sex["y_copies"] != "0")
         return self._by_count(chrom, copies, masked)

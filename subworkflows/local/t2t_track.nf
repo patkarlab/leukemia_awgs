@@ -77,8 +77,10 @@ workflow T2T_TRACK {
 
         // Were the reads of a panel window on X rejected during sequencing?
         // Read on the intervals that were enriched for the sample, for a
-        // panel whose block names a rules table. The step describes: it
-        // gates nothing and no step reads its table. Beside what the reads
+        // panel whose block names a rules table. The step describes and
+        // gates nothing. One step reads its table: the gene-level step
+        // below, for the share of the reads of that window that were kept
+        // during sequencing. Beside what the reads
         // say stands what the sample sheet declares: the interval file of
         // the run and the reference it is written for.
         QC_XY_WINDOW(
@@ -133,6 +135,12 @@ workflow T2T_TRACK {
         ch_pool = t2t_bam_bai.map { meta, bam, bai ->
             tuple("${meta.panel}|${meta.enrichment.targets}".toString(), meta.id, bam, bai)
         }
+        // Every sample with the table of QC_XY_WINDOW where that step ran
+        // for it, and the placeholder where it did not.
+        ch_xy_window_or_none = t2t_bam_bai
+            .map { meta, _bam, _bai -> tuple(meta, file("${projectDir}/assets/NO_FILE", checkIfExists: true)) }
+            .join(params.skip_qc ? Channel.empty() : QC_XY_WINDOW.out.table, by: 0, remainder: true)
+            .map { meta, placeholder, table -> tuple(meta, table ?: placeholder) }
         ch_gene_cnv = with_targets
             .map { meta, bam, bai, bed ->
                 tuple("${meta.panel}|${meta.enrichment.targets}".toString(), [meta, bam, bai, bed])
@@ -154,6 +162,18 @@ workflow T2T_TRACK {
                 tuple(meta, bam, bai, bed, obams, obais, rules, transcripts,
                       params.panels[meta.panel].gene_cnv_rules
                           ? sex : file("${projectDir}/assets/NO_FILE", checkIfExists: true))
+            }
+            // The table of the quality step on the window of X that Y also
+            // carries, of the same sample: the share of the reads of that
+            // window that were kept during sequencing. A sample without
+            // one (quality control skipped, or a panel without that step)
+            // is handed the placeholder; the gene-level step then uses the
+            // fallback of its rules table and says so on the row.
+            .join(ch_xy_window_or_none, by: 0)
+            .map { meta, bam, bai, bed, obams, obais, rules, transcripts, sex, xy_window ->
+                tuple(meta, bam, bai, bed, obams, obais, rules, transcripts, sex,
+                      params.panels[meta.panel].gene_cnv_rules
+                          ? xy_window : file("${projectDir}/assets/NO_FILE", checkIfExists: true))
             }
         GENE_CNV(ch_gene_cnv, file(params.gene_cnv_gff ?: "${projectDir}/assets/NO_FILE"))
     }
@@ -378,7 +398,7 @@ workflow T2T_TRACK {
     sample_sex    = SAMPLE_SEX.out.sex               // meta, the one-line table of the sample's sex
     qc_coverage   = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.coverage
     qc_summary    = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.summary
-    qc_xy_window  = params.skip_qc         ? Channel.empty() : QC_XY_WINDOW.out.table   // meta, the table; no step reads it
+    qc_xy_window  = params.skip_qc         ? Channel.empty() : QC_XY_WINDOW.out.table   // meta, the table; the gene-level step reads it
     focal_dup     = params.skip_focal_dup   ? Channel.empty() : FOCAL_INTRAGENIC_DUP.out.tsv
     gene_cnv      = ch_gene_cnv_regions                                            // meta, the table of regions
     gene_cnv_bins = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.bins   // written with a rules table only

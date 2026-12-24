@@ -43,7 +43,11 @@ step of the pipeline follows: bins on a sex chromosome are read against the
 depth those copies give, every row says how many copies were expected and
 why, and its copies are counted from them. A region of X present twice in
 either sex holds two copies and is read against the share of its reads that
-the sequencer keeps, a row of the rules table. A region where no copy is
+were kept during sequencing. That share is the sample's own: with the table
+of the quality step QC_XY_WINDOW (--xy-window-table) it is the depth ratio
+that step measured where it reads the window as rejected, and 1 where it
+does not. Without that table it is the fallback of the rules table. The row
+of the region records the share and where it is from. A region where no copy is
 expected is listed with the regions that cannot be read. Where the sex is
 not determined, or no table is given, the sex chromosomes are read as
 before and no copies are stated there.
@@ -112,7 +116,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -527,6 +531,13 @@ def main() -> int:
     ap.add_argument("--sex-reference", default=None,
                     help="Label, in the sex table, of the reference of this "
                          "alignment. Needed with --sex-table.")
+    ap.add_argument("--xy-window-table", type=Path, default=None,
+                    help="Table of the quality step QC_XY_WINDOW of this sample "
+                         "(bin/qc_xy_window.py): the share of the reads of a "
+                         "region of X present twice in either sex that were kept "
+                         "during sequencing. Read only with --rules-table. "
+                         "Without it the fallback of the rules table is used and "
+                         "every row says so.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args()
 
@@ -543,7 +554,9 @@ def main() -> int:
             except (sex_table.SexTableError, OSError) as exc:
                 sys.stderr.write(f"ERROR: {exc}\n")
                 return 1
-        expected = gene_cnv_describe.Expected(rules, sex, args.sex_reference, "chrX", "chrY")
+        kept = (gene_cnv_describe.KeptShare.from_quality_table(rules, args.xy_window_table, args.sample)
+                if args.xy_window_table else gene_cnv_describe.KeptShare.fallback(rules))
+        expected = gene_cnv_describe.Expected(rules, sex, args.sex_reference, "chrX", "chrY", kept)
 
     panel = load_panel(args.panel_bed)
     if not panel:

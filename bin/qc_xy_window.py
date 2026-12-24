@@ -34,8 +34,12 @@ alignment. The tests are read only where that table gives a masked part of Y
 for the reference and no read of the alignment lies in it.
 
 Output: <sample>.xy_window_qc.tsv, three rows (depth, read_length, both), no
-empty cell. The step describes: nothing is gated and no step reads the
-table. Every limit and wording is a row of the rules table; chromosomes and
+empty cell. Beside every reading stands the key of the row of the rules
+table that gave it (reading_rule): the wording of a reading can change, its
+key does not. The step describes and gates nothing. One step reads the
+table: the gene-level copy number step takes from it the share of the reads
+of the window that were kept (reading_rule of the row both, value of the row
+depth). Every limit and wording is a row of the rules table; chromosomes and
 regions come from the sex rules table; no interval is named here.
 
 Usage
@@ -53,10 +57,10 @@ from pathlib import Path
 import copy_number_tables as cnt
 import sample_sex
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMNS = ["sample", "test", "window", "statistic", "value", "rejected_below", "accepted_above", "reading",
-           "window_figure", "on_target_figure", "off_target_figure", "window_n", "on_target_n", "off_target_n",
+           "reading_rule", "window_figure", "on_target_figure", "off_target_figure", "window_n", "on_target_n", "off_target_n",
            "window_short_read_share", "on_target_short_read_share", "off_target_short_read_share",
            "window_reads_capped", "reads_in_masked_part", "interval_file_declared", "interval_file_written_for",
            "measured_on"]
@@ -181,6 +185,13 @@ class Lengths:
         return f"{self.short_share:.2f}" if self.n else NOT_ASSESSED
 
 
+def read_as(cells: dict, rules, key: str, **words) -> None:
+    """The reading of a row: the wording of one row of the rules table, and
+    beside it the key of that row."""
+    cells["reading"] = rules.s(key).format(**words)
+    cells["reading_rule"] = key
+
+
 def verdict(value: float, low: float, high: float) -> str:
     return REJECTED if value < low else ACCEPTED if value > high else BETWEEN
 
@@ -258,26 +269,28 @@ def main() -> int:
     says = {DEPTH: UNREAD, LENGTH: UNREAD}
 
     # What stops both tests.
-    stop = ""
+    stop, why = "", {}
     if not window:
-        stop = rules.s("not_assessed_no_window").format(x=x, y=y)
+        stop, why = "not_assessed_no_window", {"x": x, "y": y}
     elif not masked:
-        stop = rules.s("not_assessed_nothing_masked").format(y=y)
+        stop, why = "not_assessed_nothing_masked", {"y": y}
     elif in_masked:
-        stop = rules.s("not_assessed_reads_in_masked").format(n=in_masked, y=y)
+        stop, why = "not_assessed_reads_in_masked", {"n": in_masked, "y": y}
 
     if stop:
         for test in (DEPTH, LENGTH):
-            row[test].update({"value": NOT_ASSESSED, "reading": stop})
-        row[BOTH]["reading"] = stop
+            row[test]["value"] = NOT_ASSESSED
+        for test in (DEPTH, LENGTH, BOTH):
+            read_as(row[test], rules, stop, **why)
     else:
         # ---- depth
         cells = row[DEPTH]
         cells.update({"window_n": str(len(window)), "on_target_n": str(len(controls))})
         needed = rules.i("depth_min_controls")
         if len(controls) < needed:
-            cells.update({"value": NOT_ASSESSED, "reading": rules.s("not_assessed_few_controls").format(
-                n=len(controls), length=control_length, needed=needed)})
+            cells["value"] = NOT_ASSESSED
+            read_as(cells, rules, "not_assessed_few_controls", n=len(controls), length=control_length,
+                    needed=needed)
         else:
             depths = mean_depths(args.bam, window + controls, min_mapq)
             in_window = sum(depths[:len(window)]) / len(window)
@@ -287,17 +300,19 @@ def main() -> int:
             share = rules.f("depth_controls_low_share")
             low_controls = sum(1 for d in of_controls if d < share * in_window)
             if in_window == 0:
-                cells.update({"value": NOT_ASSESSED, "reading": rules.s("not_assessed_no_depth")})
+                cells["value"] = NOT_ASSESSED
+                read_as(cells, rules, "not_assessed_no_depth")
             elif low_controls > rules.f("depth_controls_low_majority") * len(of_controls):
-                cells.update({"value": NOT_ASSESSED, "reading": rules.s("not_assessed_controls_low").format(
-                    low=low_controls, n=len(of_controls), share=f"{share:g}")})
+                cells["value"] = NOT_ASSESSED
+                read_as(cells, rules, "not_assessed_controls_low", low=low_controls, n=len(of_controls),
+                        share=f"{share:g}")
             else:
                 ratio = in_window / centre
                 says[DEPTH] = verdict(ratio, depth_low, depth_high)
                 cells["value"] = f"{ratio:.3f}"
-                cells["reading"] = rules.s(f"depth_{says[DEPTH]}").format(
-                    value=f"{ratio:.3f}", limit=f"{depth_low if says[DEPTH] == REJECTED else depth_high:g}",
-                    low=f"{depth_low:g}", high=f"{depth_high:g}")
+                read_as(cells, rules, f"depth_{says[DEPTH]}", value=f"{ratio:.3f}",
+                        limit=f"{depth_low if says[DEPTH] == REJECTED else depth_high:g}",
+                        low=f"{depth_low:g}", high=f"{depth_high:g}")
 
         # ---- read length
         cells = row[LENGTH]
@@ -317,37 +332,37 @@ def main() -> int:
         cells["window_reads_capped"] = rules.s("capped_yes" if classes["window"].capped else "capped_no")
         empty = [name for name, reads in classes.items() if not reads.n]
         if empty:
-            cells.update({"value": NOT_ASSESSED, "reading": rules.s("not_assessed_no_reads").format(
-                where=rules.s(f"where_{empty[0]}"))})
+            cells["value"] = NOT_ASSESSED
+            read_as(cells, rules, "not_assessed_no_reads", where=rules.s(f"where_{empty[0]}"))
         elif classes["on_target"].mean <= classes["off_target"].mean:
-            cells.update({"value": NOT_ASSESSED, "reading": rules.s("not_assessed_no_contrast").format(
-                on=classes["on_target"].figure(), off=classes["off_target"].figure())})
+            cells["value"] = NOT_ASSESSED
+            read_as(cells, rules, "not_assessed_no_contrast", on=classes["on_target"].figure(),
+                    off=classes["off_target"].figure())
         else:
             way = ((classes["window"].mean - classes["off_target"].mean)
                    / (classes["on_target"].mean - classes["off_target"].mean))
             says[LENGTH] = verdict(way, length_low, length_high)
             cells["value"] = f"{way:.3f}"
-            cells["reading"] = rules.s(f"length_{says[LENGTH]}").format(
-                value=f"{way:.3f}", limit=f"{length_low if says[LENGTH] == REJECTED else length_high:g}",
-                low=f"{length_low:g}", high=f"{length_high:g}")
+            read_as(cells, rules, f"length_{says[LENGTH]}", value=f"{way:.3f}",
+                    limit=f"{length_low if says[LENGTH] == REJECTED else length_high:g}",
+                    low=f"{length_low:g}", high=f"{length_high:g}")
 
         # ---- the two together
         names = {DEPTH: rules.s("name_depth"), LENGTH: rules.s("name_read_length")}
         unread = [names[t] for t in (DEPTH, LENGTH) if says[t] == UNREAD]
         between = [names[t] for t in (DEPTH, LENGTH) if says[t] == BETWEEN]
         if unread:
-            together = rules.s("both_not_assessed").format(tests=" and ".join(unread))
+            read_as(row[BOTH], rules, "both_not_assessed", tests=" and ".join(unread))
         elif between:
-            together = rules.s("both_undecided").format(tests=" and ".join(between))
+            read_as(row[BOTH], rules, "both_undecided", tests=" and ".join(between))
         elif says[DEPTH] == REJECTED and says[LENGTH] == REJECTED:
-            together = rules.s("both_rejected")
+            read_as(row[BOTH], rules, "both_rejected")
         elif says[DEPTH] == ACCEPTED and says[LENGTH] == ACCEPTED:
-            together = rules.s("both_accepted")
+            read_as(row[BOTH], rules, "both_accepted")
         elif says[DEPTH] == REJECTED:
-            together = rules.s("both_depth_alone")
+            read_as(row[BOTH], rules, "both_depth_alone")
         else:
-            together = rules.s("both_length_alone")
-        row[BOTH]["reading"] = together
+            read_as(row[BOTH], rules, "both_length_alone")
 
     digest = hashlib.md5(Path(args.rules_table).read_bytes()).hexdigest()[:8]
     notes = [
@@ -355,6 +370,7 @@ def main() -> int:
         rules.s("note_depth"),
         rules.s("note_read_length").format(short=short),
         rules.s("note_both"),
+        rules.s("note_reading_rule"),
         rules.s("note_validity").format(x=x, y=y),
         f"qc_xy_window.py {__version__}; rules table {Path(args.rules_table).name}, MD5 {digest}; "
         f"sex rules table {Path(args.sex_rules).name}, reference {args.reference}",
