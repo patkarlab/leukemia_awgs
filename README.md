@@ -149,6 +149,20 @@ nextflow run main.nf -profile conda,docker,gandalf \
 Reference paths default to the gandalf locations; override any with
 `--<name> <value>`. See `--help`.
 
+A run names the commit it was made with, in
+`pipeline_info/software_versions.tsv`. Started in a git checkout, it reads
+the commit from the checkout, when no tracked file has a local change. To
+run from a plain copy of the pipeline, make the copy with
+
+```bash
+bin/pipeline_commit.py record --checkout /path/to/leukemia_awgs --copy /path/to/run/pipeline
+```
+
+which writes the commit and the checksum of every file beside the code; the
+run checks the copy against that record. A copy that was changed after it
+was made, or a checkout with local changes, reads `pipeline commit: not
+found`, with the reason in the row beside it.
+
 The pipeline runs the panel-consistency check itself, before any sample. The
 command to run it by hand is in
 [`assets/PANEL_README.md`](assets/PANEL_README.md).

@@ -22,7 +22,8 @@ Reading the files
   5. a value with a colon; a tool with colons       kept whole
   6. a step that reports two things for one tool    both rows
   7. text beside a step's name                      tool "note"
-  8. rows for the pipeline itself (--also)          first, step "pipeline"
+  8. rows for the pipeline itself (--also, and      first, step "pipeline"
+     --also-file with one row per line)
   9. a tool before any step; a line that is not     the script stops
      tool: version; --also without =; no step
  10. the table                                      no empty cell
@@ -147,6 +148,32 @@ def main() -> int:
                         ("pipeline", "pipeline", "Runner", "9.9")]
           and rows[4] == ("STEP_A", "FLOW:STEP_A", "program", "2.0"), str(rows))
     check("the table has no empty cell", cells_ok is True)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "v.yml").write_text(TWO)
+        (tmp / "also.txt").write_text("from a file=1 (a: b)\n\nsecond line=2\n")
+        res = subprocess.run([sys.executable, str(SCRIPT), "--versions",
+                              str(tmp / "v.yml"), "--output", str(tmp / "t.tsv"),
+                              "--also", "Runner=9.9", "--also-file",
+                              str(tmp / "also.txt")],
+                             capture_output=True, text=True)
+        with open(tmp / "t.tsv") as fh:
+            got = [tuple(r) for r in csv.reader(fh, delimiter="\t")]
+        check("--also-file: one row for the pipeline per line of the file, "
+              "beside the rows of --also",
+              res.returncode == 0
+              and got[1:4] == [("pipeline", "pipeline", "from a file", "1 (a: b)"),
+                               ("pipeline", "pipeline", "Runner", "9.9"),
+                               ("pipeline", "pipeline", "second line", "2")],
+              f"{res.stderr[-200:]} {got[:5]}")
+        res = subprocess.run([sys.executable, str(SCRIPT), "--versions",
+                              str(tmp / "v.yml"), "--output", str(tmp / "u.tsv"),
+                              "--also-file", str(tmp / "absent.txt")],
+                             capture_output=True, text=True)
+        check("--also-file that is not there: the script stops and writes "
+              "no table",
+              res.returncode != 0 and not (tmp / "u.tsv").exists()
+              and "collect_versions:" in res.stderr, res.stderr[-200:])
 
     bad = {
         "a tool before any step": ("    program: 1\n", ()),
@@ -196,7 +223,16 @@ def main() -> int:
           "step reaches the topic",
           body.count("collect_versions.py \\\\\n        --versions ${step_versions}") == 2
           and body.count("check_table_cells.py --table software_versions.tsv") == 2)
+    check("the step reads the commit of the pipeline itself, in the script "
+          "and in the stub, hands it over as a file, and is never taken "
+          "from the cache",
+          body.count('pipeline_commit.py read --project-dir "${projectDir}" '
+                     '${stated} > pipeline_commit.txt') == 2
+          and body.count("--also-file pipeline_commit.txt") == 2
+          and re.search(r"^\s*cache\s+false\s*$", body, re.M) is not None)
     workflow = (REPO / "workflows" / "al_awgs.nf").read_text()
+    check("the workflow states no commit of its own",
+          "pipeline commit" not in workflow and "commitId" not in workflow)
     check("the workflow joins the topic by text, each text once, sorted, "
           "and reads it in one place",
           re.search(r"COLLECT_VERSIONS\(\s*Channel\.topic\('versions'\)\s*"

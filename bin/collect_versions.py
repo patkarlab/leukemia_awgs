@@ -26,8 +26,9 @@ run, for example) keeps both rows. A step that ran as a stub, in the
 pipeline's wiring test, reads tool "stub run" and version "not applicable".
 A line of text beside the step's name reads tool "note".
 
-Rows for the pipeline itself are added with --also NAME=VALUE; their step
-is "pipeline".
+Rows for the pipeline itself are added with --also NAME=VALUE, or with
+--also-file, a file of such lines (the commit of the pipeline comes this
+way, from pipeline_commit.py); their step is "pipeline".
 
 A line that is neither a step nor a tool under a step stops the script: a
 versions file read wrongly is worse than no table.
@@ -36,7 +37,7 @@ Usage
 -----
   collect_versions.py --versions step_versions.yml \\
       --output software_versions.tsv \\
-      [--also "Nextflow=25.10.0" --also "pipeline commit=not stated"]
+      [--also "Nextflow=25.10.0"] [--also-file pipeline_commit.txt]
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ import re
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMNS = ["step", "step_path", "tool", "version"]
 NOT_STATED = "not stated"
@@ -121,6 +122,17 @@ def also_rows(pairs):
     return rows
 
 
+def file_pairs(paths):
+    """The NAME=VALUE lines of the files given with --also-file."""
+    pairs = []
+    for path in paths or ():
+        if not path.is_file():
+            raise VersionsError(f"--also-file not found: {path}")
+        pairs += [line for line in path.read_text().splitlines()
+                  if line.strip()]
+    return pairs
+
+
 def table(rows):
     """Each row once, in the order of step, tool and version; the rows of
     the pipeline itself first."""
@@ -138,13 +150,17 @@ def main(argv=None) -> int:
     ap.add_argument("--also", action="append", default=[],
                     metavar="NAME=VALUE",
                     help="a row for the pipeline itself; may be repeated")
+    ap.add_argument("--also-file", action="append", default=[], type=Path,
+                    metavar="FILE",
+                    help="a file of NAME=VALUE lines, a row for the pipeline "
+                         "itself each; may be repeated")
     ap.add_argument("--output", required=True, type=Path)
     ap.add_argument("--version", action="version",
                     version=f"%(prog)s {__version__}")
     args = ap.parse_args(argv)
 
     try:
-        rows = also_rows(args.also)
+        rows = also_rows(args.also + file_pairs(args.also_file))
         for path in args.versions:
             if not path.is_file():
                 raise VersionsError(f"versions file not found: {path}")

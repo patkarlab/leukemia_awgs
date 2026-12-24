@@ -294,14 +294,14 @@ workflow AL_AWGS {
     //    a step that reads the table (it would wait for itself). The files
     //    are joined by their text, each text once and sorted, so that the
     //    same versions give the same input whatever the order the steps
-    //    finished in.
+    //    finished in. The commit of the pipeline is read by the step itself
+    //    (pipeline_commit_v1), not stated here.
     COLLECT_VERSIONS(
         Channel.topic('versions')
             .map { yml -> yml.text.endsWith('\n') ? yml.text : yml.text + '\n' }
             .unique()
             .collectFile(name: 'step_versions.yml', sort: true),
         [ "${workflow.manifest.name}=${workflow.manifest.version}",
-          "pipeline commit=${workflow.commitId ?: 'not stated'}",
           "Nextflow=${nextflow.version}" ]
     )
 }
