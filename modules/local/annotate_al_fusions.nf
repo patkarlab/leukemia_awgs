@@ -18,7 +18,7 @@ process ANNOTATE_AL_FUSIONS {
     // The junctions the exclusion list dropped, for the dashboard's
     // switch. Written only for a panel with a derived exclusion list.
     tuple val(meta), path("${meta.id}.excluded_junctions.tsv"), emit: excluded, optional: true
-    path "versions.yml",                                emit: versions
+    path "versions.yml",                                emit: versions, topic: versions
 
     script:
     // The input is staged inside a folder, so compare the last path element.

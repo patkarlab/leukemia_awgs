@@ -21,7 +21,7 @@ process NANOMONSV {
     tuple val(meta), path("${meta.id}.nanomonsv.result.txt"), emit: result
     tuple val(meta), path("${meta.id}.nanomonsv.result.vcf"), emit: vcf
     tuple val(meta), path("${meta.id}.nanomonsv.sbnd.result.txt"), optional: true, emit: sbnd
-    path "versions.yml",                                      emit: versions
+    path "versions.yml",                                      emit: versions, topic: versions
 
     script:
     def repeat_arg = params.nanomonsv_simple_repeat_bed ?

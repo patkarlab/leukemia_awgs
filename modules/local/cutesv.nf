@@ -7,7 +7,7 @@ process CUTESV {
 
     output:
     tuple val(meta), path("${meta.id}.cutesv.t2t.vcf.gz"), path("${meta.id}.cutesv.t2t.vcf.gz.tbi"), emit: vcf
-    path "versions.yml",                                                                              emit: versions
+    path "versions.yml",                                                                              emit: versions, topic: versions
 
     script:
     // CuteSV's positional argument order is: bam ref out.vcf workdir.

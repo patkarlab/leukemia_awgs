@@ -24,7 +24,7 @@ process MERGE_TRANSLOCATIONS {
 
     output:
     tuple val(meta), path("*.translocations.tsv"), emit: translocations
-    path "versions.yml",                            emit: versions
+    path "versions.yml",                            emit: versions, topic: versions
 
     when:
     task.ext.when == null || task.ext.when

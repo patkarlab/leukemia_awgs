@@ -14,7 +14,7 @@ process QC_ONTARGET {
     tuple val(meta), path("${meta.id}.region_coverage.png"),  emit: coverage_png
     tuple val(meta), path("${meta.id}.readlen_hist.png"),     emit: readlen_png
     tuple val(meta), path("${meta.id}.qscore_hist.png"),      emit: qscore_png
-    path "versions.yml",                                       emit: versions
+    path "versions.yml",                                       emit: versions, topic: versions
 
     script:
     """

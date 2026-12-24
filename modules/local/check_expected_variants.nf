@@ -14,7 +14,7 @@ process CHECK_EXPECTED_VARIANTS {
 
     output:
     tuple val(meta), path("${meta.id}.expected_variants.tsv"), emit: report
-    path "versions.yml",                                       emit: versions
+    path "versions.yml",                                       emit: versions, topic: versions
 
     script:
     """

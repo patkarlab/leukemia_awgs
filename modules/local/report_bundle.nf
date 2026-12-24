@@ -26,7 +26,7 @@ process REPORT_BUNDLE {
     path "${bundle_name}",        emit: bundle
     path "${bundle_name}.zip",    optional: true, emit: archive
     path "${bundle_name}.tar.gz", optional: true, emit: tarball
-    path "versions.yml",          emit: versions
+    path "versions.yml",          emit: versions, topic: versions
 
     script:
     // The results directory is resolved to an absolute path because the script

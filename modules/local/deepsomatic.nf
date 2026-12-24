@@ -17,7 +17,7 @@ process DEEPSOMATIC {
     tuple val(meta), path("${meta.id}.deepsomatic.vcf.gz"),
                      path("${meta.id}.deepsomatic.vcf.gz.tbi"), emit: vcf
     path "${meta.id}.deepsomatic.log",                          emit: log
-    path "versions.yml",                                        emit: versions
+    path "versions.yml",                                        emit: versions, topic: versions
 
     script:
     """

@@ -42,7 +42,7 @@ process GENE_CNV_RUN {
 
     output:
     tuple val(meta), path("${meta.id}.gene_cnv.tsv"), emit: genes
-    path "versions.yml",                              emit: versions
+    path "versions.yml",                              emit: versions, topic: versions
 
     script:
     // A run in which no sample has a region that cannot be read hands no

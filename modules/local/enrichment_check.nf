@@ -34,7 +34,7 @@ process ENRICHMENT_CHECK {
     tuple val(meta), path("${meta.id}.enrichment_depth.tsv"),           emit: depth
     tuple val(meta), path("${meta.id}.enrichment_depth_intervals.tsv"), emit: intervals, optional: true
     tuple val(meta), path("${meta.id}.minknow_report_bed.tsv"),         emit: report
-    path "versions.yml",                                                emit: versions
+    path "versions.yml",                                                emit: versions, topic: versions
 
     script:
     // The declared checksum's mode says what the reads should show: a BED of

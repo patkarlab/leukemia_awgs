@@ -7,7 +7,7 @@ process MERGE_MINKNOW {
 
     output:
     tuple val(meta), path("${meta.id}.minknow.merged.bam"), emit: merged_bam
-    path "versions.yml",                                    emit: versions
+    path "versions.yml",                                    emit: versions, topic: versions
 
     script:
     // The P2i / MinKNOW writes one BAM per ~1.5 h of sequencing, so a sample's

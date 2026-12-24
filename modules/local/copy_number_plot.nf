@@ -24,7 +24,7 @@ process COPY_NUMBER_PLOT {
 
     output:
     tuple val(meta), path("${meta.id}.cn_h[0-9]*.genome.png"), emit: plots
-    path "versions.yml",                                       emit: versions
+    path "versions.yml",                                       emit: versions, topic: versions
 
     script:
     """

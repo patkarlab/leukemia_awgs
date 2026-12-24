@@ -34,7 +34,7 @@ process COPY_NUMBER_BINS {
     output:
     tuple val(meta), path("${meta.id}.cn_bins.tsv"),  emit: bins
     tuple val(meta), path("${meta.id}.cn_bins.json"), emit: record
-    path "versions.yml",                              emit: versions
+    path "versions.yml",                              emit: versions, topic: versions
 
     script:
     // sex_table: the table of SAMPLE_SEX; nothing ([]) in a run without the
@@ -94,7 +94,7 @@ process COPY_NUMBER_CANDIDATE_BINS {
 
     output:
     tuple val(panel), path("${panel}.cn_candidate_artefact_bins.tsv"), emit: table
-    path "versions.yml",                                               emit: versions
+    path "versions.yml",                                               emit: versions, topic: versions
 
     script:
     """

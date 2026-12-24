@@ -9,7 +9,7 @@ process FILTER_AL_REPORT {
     tuple val(meta), path("al_filtered/*.al_clinical.tsv"),      optional: true, emit: clinical
     tuple val(meta), path("al_filtered/*.al_filtered.tsv"),      optional: true, emit: filtered
     tuple val(meta), path("al_filtered/al_filter_summary.tsv"),  optional: true, emit: summary
-    path "versions.yml", emit: versions
+    path "versions.yml", emit: versions, topic: versions
 
     script:
     def include_ig = params.al_include_ig ? '--include-ig' : ''

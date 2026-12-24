@@ -21,7 +21,7 @@ process LABEL_SMALL_VARIANTS {
     tuple val(meta), path("${meta.id}.small_variants.all.tsv.gz.tbi"),    emit: all_index
     tuple val(meta), path("${meta.id}.small_variants.pass.tsv"),          emit: pass
     tuple val(meta), path("${meta.id}.small_variants.filter_counts.tsv"), emit: counts
-    path "versions.yml",                                                  emit: versions
+    path "versions.yml",                                                  emit: versions, topic: versions
 
     script:
     // Genes with the germline role of the panel design, when the panel block

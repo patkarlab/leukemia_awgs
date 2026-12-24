@@ -40,7 +40,7 @@ process CODE_SYMBOLS {
     output:
     path "code_symbols.tsv", emit: report
     path "code_symbols.txt", emit: log
-    path "versions.yml",     emit: versions
+    path "versions.yml",     emit: versions, topic: versions
 
     script:
     def lesion_arg = lesion_targets.toString().tokenize('/').last() != 'NO_FILE' ? "${lesion_targets}:gene" : ''

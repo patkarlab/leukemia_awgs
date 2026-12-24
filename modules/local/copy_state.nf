@@ -40,7 +40,7 @@ process COPY_STATE {
     // folder, the name would be the staged link itself, and writing to it
     // would write into the table of the step before.
     tuple val(meta), path("${table.toString().tokenize('/').last()}"), emit: table
-    path "versions.yml",                                                    emit: versions
+    path "versions.yml",                                                    emit: versions, topic: versions
 
     script:
     // Parts, and the columns that give the interval of a row: per table, in

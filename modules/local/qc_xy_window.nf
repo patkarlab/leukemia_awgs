@@ -39,7 +39,7 @@ process QC_XY_WINDOW {
 
     output:
     tuple val(meta), path("${meta.id}.xy_window_qc.tsv"), emit: table
-    path "versions.yml",                                  emit: versions
+    path "versions.yml",                                  emit: versions, topic: versions
 
     script:
     """

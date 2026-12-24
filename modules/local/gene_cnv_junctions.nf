@@ -39,7 +39,7 @@ process GENE_CNV_JUNCTIONS {
     output:
     tuple val(meta), path("${meta.id}.gene_cnv_segments.tsv"), emit: segments
     tuple val(meta), path("${meta.id}.sv_depth_support.tsv"),  emit: sv_depth
-    path "versions.yml",                                       emit: versions
+    path "versions.yml",                                       emit: versions, topic: versions
 
     script:
     """

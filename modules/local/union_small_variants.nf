@@ -21,7 +21,7 @@ process UNION_SMALL_VARIANTS {
     tuple val(meta), path("${meta.id}.small_variant_union.vcf.gz"),
                      path("${meta.id}.small_variant_union.vcf.gz.tbi"), emit: vcf
     tuple val(meta), path("${meta.id}.small_variant_union.counts.tsv"), emit: counts
-    path "versions.yml",                                                emit: versions
+    path "versions.yml",                                                emit: versions, topic: versions
 
     script:
     def args = calls.collect { "--caller '${it}'" }.join(' ')

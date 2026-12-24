@@ -55,7 +55,7 @@ process PHARMACOGENOMICS {
     tuple val(meta), path("${meta.id}.pgx_gene_depth.tsv"),
                      path("${meta.id}.pgx_subpanel_depth.tsv"),
                      path("${meta.id}.pgx_gene_depth_calls.tsv"),       emit: depth
-    path "versions.yml",                                                emit: versions
+    path "versions.yml",                                                emit: versions, topic: versions
 
     script:
     // calls: the phased call file with its index (the unphased one when the

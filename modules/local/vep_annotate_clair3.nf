@@ -10,7 +10,7 @@ process VEP_ANNOTATE_CLAIR3 {
     tuple val(meta), path("vep_out"),                                                emit: outdir
     tuple val(meta), path("vep_out/${meta.id}.all_annotated.tsv"),       optional: true, emit: all_tsv
     tuple val(meta), path("vep_out/${meta.id}.somatic_candidates.tsv"),  optional: true, emit: candidates_tsv
-    path "versions.yml",                                                                  emit: versions
+    path "versions.yml",                                                                  emit: versions, topic: versions
 
     script:
     // Mirrors step 12b's 4 stages:

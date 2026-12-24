@@ -43,7 +43,7 @@ process PANEL_CONSISTENCY {
     output:
     tuple val(panel), path("${panel}.panel_consistency.tsv"), emit: report
     path "${panel}.panel_consistency.txt",                    emit: log
-    path "versions.yml",                                      emit: versions
+    path "versions.yml",                                      emit: versions, topic: versions
 
     script:
     // An optional input that was not supplied arrives as the NO_FILE

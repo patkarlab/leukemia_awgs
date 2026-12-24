@@ -21,7 +21,7 @@ process AUGMENT_SV_SUPPORT {
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
-    path "versions.yml",                                  emit: versions
+    path "versions.yml",                                  emit: versions, topic: versions
 
     when:
     task.ext.when == null || task.ext.when

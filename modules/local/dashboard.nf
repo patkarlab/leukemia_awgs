@@ -15,7 +15,7 @@ process DASHBOARD {
 
     output:
     path "${bundle}",    emit: bundle
-    path "versions.yml", emit: versions
+    path "versions.yml", emit: versions, topic: versions
 
     script:
     def subdir_arg = params.dashboard_subdir ? "--subdir ${params.dashboard_subdir}" : ""

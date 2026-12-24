@@ -27,7 +27,7 @@ process SAMPLE_SEX {
 
     output:
     tuple val(meta), path("${meta.id}.sample_sex.tsv"), emit: sex
-    path "versions.yml",                                emit: versions
+    path "versions.yml",                                emit: versions, topic: versions
 
     script:
     """

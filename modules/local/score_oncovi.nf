@@ -19,7 +19,7 @@ process SCORE_ONCOVI {
 
     output:
     tuple val(meta), path("${meta.id}.small_variants.scored.tsv"), emit: table
-    path "versions.yml",                                           emit: versions
+    path "versions.yml",                                           emit: versions, topic: versions
 
     script:
     """

@@ -27,7 +27,7 @@ process SAMPLE_SEX_READINGS {
 
     output:
     tuple val(meta), path("${meta.id}.sample_sex_readings.tsv"), emit: readings
-    path "versions.yml",                                         emit: versions
+    path "versions.yml",                                         emit: versions, topic: versions
 
     script:
     def record_arg   = bins_record   ? "--bins-record   ${bins_record}"   : ''

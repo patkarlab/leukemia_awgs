@@ -17,7 +17,7 @@ process SAVANA {
     output:
     tuple val(meta), path("${meta.id}.savana.vcf"),          emit: vcf
     tuple val(meta), path("${meta.id}.savana.somatic.vcf"),  emit: somatic_vcf
-    path "versions.yml",                                       emit: versions
+    path "versions.yml",                                       emit: versions, topic: versions
 
     script:
     def snp_arg = params.savana_snp_resource ? "-vg ${params.savana_snp_resource}" : ''

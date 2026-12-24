@@ -27,7 +27,7 @@ process ENRICHMENT_STATUS {
     output:
     tuple val(meta), path("${meta.id}.enrichment_status.tsv"), emit: status
     tuple val(meta), path("${meta.id}.not_assessed.tsv"),      emit: not_assessed
-    path "versions.yml",                                       emit: versions
+    path "versions.yml",                                       emit: versions, topic: versions
 
     script:
     // An optional input that was not supplied arrives as the NO_FILE

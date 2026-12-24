@@ -24,7 +24,7 @@ process PGX_ENGINE_FACTS {
                       path("engine_version.txt"),
                       path("engine_definitions.tsv"),          emit: facts
     tuple val(panel), path("${panel}.pgx_reference_regions.bed"), emit: regions
-    path "versions.yml",                                        emit: versions
+    path "versions.yml",                                        emit: versions, topic: versions
 
     script:
     """

@@ -33,7 +33,7 @@ process COPY_NUMBER_CROSSCHECK {
     output:
     tuple val(meta), path("${meta.id}.cn_crosscheck.tsv"),         emit: table
     tuple val(meta), path("${meta.id}.cn_crosscheck.summary.tsv"), emit: summary
-    path "versions.yml",                                           emit: versions
+    path "versions.yml",                                           emit: versions, topic: versions
 
     script:
     def seg = ichorcna_seg.name == 'NO_FILE' ? '' : "--ichorcna-seg ${ichorcna_seg}"

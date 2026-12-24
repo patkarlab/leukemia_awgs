@@ -18,7 +18,7 @@ process SURVIVOR_MERGE {
 
     output:
     tuple val(meta), path("${meta.id}.merged.vcf.gz"), path("${meta.id}.merged.vcf.gz.tbi"), emit: merged_vcf
-    path "versions.yml",                                                                       emit: versions
+    path "versions.yml",                                                                       emit: versions, topic: versions
 
     script:
     // collapse_bnd_mates_v1: only for a panel whose block sets

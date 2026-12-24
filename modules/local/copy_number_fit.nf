@@ -52,7 +52,7 @@ process COPY_NUMBER_FIT {
     tuple val(meta), path("${meta.id}.cn_h[0-9]*.*"),       emit: hypotheses
     tuple val(meta), path("${meta.id}.cn_calibration.tsv"), emit: calibration
     tuple val(meta), path("${meta.id}.cn_fit.json"),        emit: record
-    path "versions.yml",                                    emit: versions
+    path "versions.yml",                                    emit: versions, topic: versions
 
     script:
     def blast_arg = blast_percent ? "--blast-percent ${blast_percent}" : ''

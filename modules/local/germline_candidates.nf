@@ -24,7 +24,7 @@ process GERMLINE_CANDIDATES {
     output:
     tuple val(meta), path("${meta.id}.germline_candidates.tsv"),        emit: table
     tuple val(meta), path("${meta.id}.germline_candidates.counts.tsv"), emit: counts
-    path "versions.yml",                                                emit: versions
+    path "versions.yml",                                                emit: versions, topic: versions
 
     script:
     // phased: the phased call file with its index, or the placeholder

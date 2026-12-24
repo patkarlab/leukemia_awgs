@@ -12,7 +12,7 @@ process CLAIRS_TO {
                      path("clairs_to_out/snv_${meta.id}.vcf.gz.tbi"),                     emit: snv_vcf
     tuple val(meta), path("clairs_to_out/indel_${meta.id}.vcf.gz"),
                      path("clairs_to_out/indel_${meta.id}.vcf.gz.tbi"),                   emit: indel_vcf
-    path "versions.yml",                                                                    emit: versions
+    path "versions.yml",                                                                    emit: versions, topic: versions
 
     script:
     // --disable_verdict because current ClairS-TO docker image is missing the

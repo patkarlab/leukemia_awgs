@@ -19,7 +19,7 @@ process GERMLINE_GENE_SV {
 
     output:
     tuple val(meta), path("${meta.id}.germline_gene_sv.tsv"), emit: table
-    path "versions.yml",                                      emit: versions
+    path "versions.yml",                                      emit: versions, topic: versions
 
     script:
     """

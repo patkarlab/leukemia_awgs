@@ -24,7 +24,7 @@ process QUERY_VARIANT_SERVICES {
 
     output:
     tuple val(meta), path("${meta.id}.small_variants.services.tsv"), emit: table
-    path "versions.yml",                                             emit: versions
+    path "versions.yml",                                             emit: versions, topic: versions
 
     script:
     def endpoints = (params.variant_service_endpoints ?: [:]).collect { name, url -> "--endpoint '${name}=${url}'" }.join(' ')

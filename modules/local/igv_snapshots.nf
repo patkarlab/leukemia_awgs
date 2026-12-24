@@ -39,7 +39,7 @@ process IGV_SNAPSHOTS {
     tuple val(meta), path("${meta.id}/somatic/*.html"),         emit: somatic,  optional: true
     tuple val(meta), path("${meta.id}/focal_dup/*.html"),        emit: focaldup, optional: true
     tuple val(meta), path("${meta.id}/translocations/*.json"),  emit: manifest, optional: true
-    path "versions.yml",                                        emit: versions
+    path "versions.yml",                                        emit: versions, topic: versions
 
     when:
     task.ext.when == null || task.ext.when

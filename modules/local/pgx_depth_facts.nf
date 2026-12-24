@@ -59,7 +59,7 @@ process PGX_DEPTH_FACTS {
     // file of this task, never the staged link.
     tuple val(meta), path("${table.toString().tokenize('/').last()}"), emit: table
     tuple val(meta), path("${meta.id}.pgx_depth_facts.tsv"),              emit: facts
-    path "versions.yml",                                                    emit: versions
+    path "versions.yml",                                                    emit: versions, topic: versions
 
     script:
     def out            = table.toString().tokenize('/').last()

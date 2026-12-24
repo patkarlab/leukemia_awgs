@@ -29,7 +29,7 @@ process COPY_NUMBER_ALLELES {
     tuple val(meta), path("${meta.id}.cn_two_read_bins.tsv"), path("${meta.id}.cn_on_target_sites.tsv.gz"), emit: counts
     tuple val(meta), path("${meta.id}.cn_windows.tsv"),       emit: windows
     tuple val(meta), path("${meta.id}.cn_alleles.json"),      emit: record
-    path "versions.yml",                                      emit: versions
+    path "versions.yml",                                      emit: versions, topic: versions
 
     script:
     """
@@ -89,7 +89,7 @@ process COPY_NUMBER_EXCLUDED_WINDOWS {
 
     output:
     tuple val(panel), path("${panel}.cn_excluded_windows.tsv"), emit: table
-    path "versions.yml",                                        emit: versions
+    path "versions.yml",                                        emit: versions, topic: versions
 
     script:
     """

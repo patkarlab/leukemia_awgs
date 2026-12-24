@@ -10,7 +10,7 @@ process FOCAL_TANDEM_DUP {
 
     output:
     tuple val(meta), path("${meta.id}.${target.gene}.tandem_dup.tsv"), emit: tsv
-    path "versions.yml",                                               emit: versions
+    path "versions.yml",                                               emit: versions, topic: versions
 
     script:
     // Short internal tandem duplications, detected as CIGAR insertions and

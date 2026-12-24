@@ -8,7 +8,7 @@ process FOCAL_INTRAGENIC_DUP {
 
     output:
     tuple val(meta), path("${meta.id}.${target.gene}.intragenic_dup.tsv"), emit: tsv
-    path "versions.yml",                                                   emit: versions
+    path "versions.yml",                                                   emit: versions, topic: versions
 
     script:
     // Large intragenic duplications, from split-read junctions plus large

@@ -26,7 +26,7 @@ process ANNOTATE_SMALL_VARIANTS {
     tuple val(meta), path("${meta.id}.small_variants.annotated.vcf.gz"),
                      path("${meta.id}.small_variants.annotated.vcf.gz.tbi"),  emit: vcf
     tuple val(meta), path("${meta.id}.variant_source_selftest.tsv"),          emit: selftest
-    path "versions.yml",                                                      emit: versions
+    path "versions.yml",                                                      emit: versions, topic: versions
 
     script:
     def sources = params.variant_source_files.collect { name, f -> "--source '${name}=${f}'" }.join(' ')

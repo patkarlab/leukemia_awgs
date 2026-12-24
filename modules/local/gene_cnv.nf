@@ -15,7 +15,7 @@ process GENE_CNV {
     // The regions that could not be read, or are not read because no copy
     // is expected there. Written only when there is such a region.
     tuple val(meta), path("${meta.id}.gene_cnv_uninformative.tsv"), emit: uninformative, optional: true
-    path "versions.yml",                                        emit: versions
+    path "versions.yml",                                        emit: versions, topic: versions
 
     script:
     // Run on T2T: adaptive sampling enriched against that panel BED, so

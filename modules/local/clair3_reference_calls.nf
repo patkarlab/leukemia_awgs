@@ -23,7 +23,7 @@ process CLAIR3_REFERENCE_CALLS {
     output:
     tuple val(meta), path("${meta.id}.reference_calls.gvcf.gz"),
                      path("${meta.id}.reference_calls.gvcf.gz.tbi"), emit: gvcf
-    path "versions.yml",                                             emit: versions
+    path "versions.yml",                                             emit: versions, topic: versions
 
     script:
     def bundled_models = ['r1041_e82_400bps_sup_v500']

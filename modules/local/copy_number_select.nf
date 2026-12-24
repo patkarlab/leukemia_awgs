@@ -33,7 +33,7 @@ process COPY_NUMBER_SELECT {
     tuple val(meta), path("${meta.id}.cn_selected.segments.tsv"), path("${meta.id}.cn_selected.arms.tsv"), emit: tables
     tuple val(meta), path("${meta.id}.cn_selected.karyotype.json"),                                        emit: karyotype
     tuple val(meta), path("${meta.id}.cn_selected.karyotype.txt"),                                         emit: line
-    path "versions.yml",                                                                                   emit: versions
+    path "versions.yml",                                                                                   emit: versions, topic: versions
 
     script:
     """

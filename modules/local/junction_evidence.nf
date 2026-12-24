@@ -52,7 +52,7 @@ process JUNCTION_EVIDENCE {
     // opens the Rearrangements tab at their values. Not written for a
     // panel without rules.
     tuple val(meta), path("${meta.id}.evidence_rules.tsv"), emit: rules, optional: true
-    path "versions.yml",                                        emit: versions
+    path "versions.yml",                                        emit: versions, topic: versions
 
     script:
     def no_rules = rules.toString().tokenize('/').last() == 'NO_FILE'

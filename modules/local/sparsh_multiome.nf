@@ -30,7 +30,7 @@ process SPARSH_MULTIOME {
     output:
     tuple val(meta), path("${meta.id}.sparsh_multiome.status.tsv"), emit: status
     tuple val(meta), path("${meta.id}.sparsh_multiome"),            emit: results
-    path "versions.yml",                                            emit: versions
+    path "versions.yml",                                            emit: versions, topic: versions
 
     script:
     """
