@@ -20,9 +20,16 @@ Sections 1 to 12 stand as written on 23 Dec, except where a line marked
 as applied (tip 22b9e2d), and section 21, the quality step on the first
 region of X present twice in either sex (b74a3ed), with the statement for
 the sequencing procedure, and section 22, the share of reads kept in that
-region taken per sample from the quality step (307369c). The branch is on
-origin since 24 Dec 2026 at 143ea3e, pushed on the laboratory's word; later
-commits are local until the laboratory says to push.
+region taken per sample from the quality step (307369c), section 23, a
+window that the quality step does not assess (ff1631f, a correction to
+section 22), and section 24, the laboratory's reading of the X-linked
+region that lost its call in section 22.
+
+**The branch on origin.** `overhaul/v0.2` is on origin since 24 Dec 2026.
+By the laboratory's standing rule of that day, each commit is pushed to the
+branch on origin once it has passed its checks and its scan is zero on the
+strict accession pattern, the scratch labels and the flow-cell ids. Main is
+never pushed to; nothing is merged or rewritten.
 
 Limit of every statement below: regression only. Readings are reported; which
 are true is for the laboratory to judge against its orthogonal results.
@@ -1173,7 +1180,7 @@ against a fixed share of reads kept. The share is the sample's own, from
 | the quality step reads the window as | share used | the row says |
 |---|---|---|
 | rejected (both tests fire) | the depth ratio that step measured | measured by the quality step, with its reading |
-| anything else, also "not assessed" | 1 | taken as 1, with the reading of the quality step |
+| anything else, also "not assessed" (changed on 24 Dec 2026: section 23) | 1 | taken as 1, with the reading of the quality step |
 | no table for the sample | 0.5, the fallback | fallback value of the rules table |
 
 - **Where it is recorded.** On the row of such a region, in two columns it
@@ -1229,7 +1236,9 @@ or more). The row therefore reads a little under two copies.
 - A window that the quality step could not assess is read against 1, like
   every reading other than rejected, and the row carries that reading. If
   the fallback is wanted there instead, it is one branch in
-  `KeptShare.from_quality_table`.
+  `KeptShare.from_quality_table`. **Changed on 24 Dec 2026 by the
+  laboratory's decision: section 23.** Such a window now reads "not
+  assessed"; 1 applies only where the quality step reads the window as kept.
 
 **A side effect outside the window: one call lost in two samples.** The
 level of the window is one of the 26 regions of X whose median is the
@@ -1247,7 +1256,8 @@ by as much.
 | calls lost / gained in the whole table | 0 / 0 | 1 / 0 | 1 / 0 |
 
 - That region lay 0.009 and 0.001 from the limit of 0.3 log2. Which of its
-  two readings is true is for the laboratory to judge.
+  two readings is true is for the laboratory to judge. **The laboratory's
+  reading of 24 Dec 2026 is in section 24.**
 - The alternative I looked at and did not build: the window not voting in
   the X baseline. On these samples it would leave that call as it was in the
   acute myeloid sample (-0.304), lose it in the mixed phenotype sample all
@@ -1269,5 +1279,156 @@ code symbols 6 of ceiling 6; 61 of 61 test files (the new one: 54 checks on
 constructed alignments, both steps run one after the other); lint clean on
 74 files; stub run exit 0 with 270 tasks; stored replays as_run and AL_v2
 identical. Slice k1: 22 tasks ran, 145 came from the cache.
+
+Limit, as before: regression only.
+
+## 23. A window that the quality step does not assess reads "not assessed" (ff1631f)
+
+Laboratory decision of 24 Dec 2026, a correction to section 22: "where the
+quality step reads the window as 'not assessed', the gene-level row for
+that window reads 'not assessed' with the reason, not a share of 1. A share
+of 1 applies only where the quality step reads the window as kept."
+
+The table of section 22 now reads:
+
+| the quality step reads the window as | key of its reading | share used | the row says |
+|---|---|---|---|
+| rejected (both tests fire) | `both_rejected` | the depth ratio that step measured | measured by the quality step, with its reading |
+| kept: both tests above their limit | `both_accepted` | 1 | taken as 1, the reads were kept, with the reading |
+| kept: depth low, reads of full length (a change of copies, not rejection) | `both_depth_alone` | 1 | the same; a lost copy then shows as a loss |
+| a test not read | `both_not_assessed` | none | not assessed, with the reason |
+| a test between its limits | `both_undecided` | none | not assessed, with the reason |
+| reads rejected, depth not low (the tests disagree) | `both_length_alone` | none | not assessed, with the reason |
+| no table for the sample | (none) | 0.5, the fallback | fallback value of the rules table |
+
+**The row of a region that is not assessed**
+
+- stays in the table of regions with `copies_expected` 2 and every cell of
+  what was measured (median depth, depth over the autosomal median, share of
+  bins with cover, the run-mates' values);
+- reads "not assessed" in `median_log2`, `log2_vs_panel`, `ratio`,
+  `copy_number`, `call` and `depth_share_expected`;
+- gives the reason in `copies_expected_basis`: that the share of its reads
+  kept is not known, then the reading of the quality step and of each of its
+  tests. The line of the sex chromosomes at the head of every table says the
+  same.
+
+The constructed case (a depth test that could not be read), as written:
+
+> region of the X chromosome present twice in either sex; not assessed: the
+> share of its reads kept during sequencing is not known, so its depth has
+> nothing to be read against: the quality step reads the window neither as
+> rejected nor as kept (not assessed: the depth test not read; depth: not
+> assessed: 12 autosomal panel interval(s) of 10000 bp or more, 99 needed;
+> read_length: reads of the window are short: a large share was rejected
+> during sequencing (0.512, below 0.65))
+
+**What follows from having no share** (each is in the notes of the tables):
+
+- The region has no part in the baseline of its chromosome.
+- Its bins have no own level: `log2_own` reads "not assessed". Their depth
+  and their level against the run-mates are written as before; a bin
+  without a reference value has no reference-adjusted level either.
+- Its segments are still read. A segment is a departure from the level of
+  its own region, which needs no share. Inside the step the bins of such a
+  region are set against the median depth of the region itself, so no share
+  is assumed anywhere. On constructed input the segments of a window are the
+  same whether the window is assessed or not, with and without a reference.
+- A region empty in the sample and covered in the reference keeps the call
+  of cover (HOMOZYGOUS_LOSS), which needs no share; its level, ratio and
+  copies read "not assessed".
+- The readings of the run: such a row says "not assessed: the region has no
+  level in this sample" in `candidate_artefact_in_run`.
+- The plot of such a region says in its title that no level is read from it.
+
+**Rules table** (`assets/gene_cnv_rules.tsv`; nothing is in code):
+`kept_share_kept_rules` (the keys that mean kept),
+`two_copy_region_kept_share_kept` (1; replaces
+`two_copy_region_kept_share_not_rejected`), `kept_share_source_kept`
+(replaces `kept_share_source_not_rejected`), and the wording of a region
+that is not assessed: `level_not_assessed`,
+`expected_two_copy_region_not_assessed`, `kept_share_source_not_assessed`,
+`kept_share_test_reading`, `statement_two_copy_region_not_assessed`,
+`plot_not_assessed`, `candidate_artefact_not_assessed`.
+
+**One choice of mine inside the decision, for the laboratory to confirm.**
+Two readings that the quality step does not word as "not assessed" are read
+as not assessed here, because that step does not read them as kept: a test
+between its limits, and reads rejected with a depth that is not low. Moving
+either to "kept" is one cell of the row `kept_share_kept_rules`.
+
+**The three samples do not change** (pipeline slice n1; the quality step
+reads the window of all three as rejected). 18 tasks ran, 149 came from the
+cache. Of 3,779 published files:
+
+- the 15 gene-level tables (five per sample) have every row byte for byte
+  as before; they differ in head lines alone (versions, the checksum of the
+  rules table, two reworded notes);
+- the versions file of the step holds the new version; Nextflow's four run
+  reports were written again;
+- no other file changed, plots included.
+
+No sample at hand has a window that is not assessed: that case is tested on
+constructed input alone (`tests/test_gene_cnv_kept_share.py`, 88 checks).
+
+**Checks at ff1631f:** panel gates 0 open findings, 23 accepted exceptions;
+code symbols 6 of ceiling 6; 61 of 61 test files; lint clean on 74 files;
+stub run exit 0 with 270 tasks; stored replays as_run and AL_v2 identical.
+`call_gene_cnv.py` 0.11.0, `gene_cnv_describe.py` 0.10.0, `gene_cnv_run.py`
+0.3.0.
+
+## 24. The X-linked region that lost its call in two samples (section 22)
+
+**Laboratory reading, recorded on 24 Dec 2026 as given:** the X-linked
+region that lost its LOSS call in two samples lies inside the part of Xq
+gained in the B-lymphoblastic sample, so the earlier call was a run-mate
+mirror.
+
+**What the tables hold on the two halves of that reading.** Stated so that
+the reading can be checked; which is true is for the laboratory to judge.
+
+*Position: supported, by gene-level depth.* The megabase fit of the
+B-lymphoblastic sample ends its gain of Xq 0.35 Mb before the region (no
+bin of the fit covers the last megabases of Xq), so the copy-state columns
+of the row read "not assessed" there. The gene-level depth of that sample
+does reach it: the region reads a gain, and so do the eleven other regions
+of distal Xq, three of them distal to it.
+
+*Mechanism: the tables do not show a mirror on this row.* A mirror, as this
+pipeline uses the word, reaches a sample through the run-mate reference.
+The call that was lost is a row of the table of regions, and that row is
+computed from the sample's own depth against the sample's own baseline of
+the chromosome; the reference is used there only to tell a region that was
+not enriched from one that is empty. A gain in a run-mate therefore cannot
+lower this row. The region's own depth, as a share of the autosomal median:
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| this region | 0.683 | 0.399 | 0.396 |
+| the other regions of distal Xq (range) | 0.785 to 0.882 | 0.378 to 0.600 | 0.357 to 0.546 |
+| level of the row, log2 | +0.345 (GAIN) | -0.298 | -0.297 |
+| level of its gained or unchanged neighbours, log2 | +0.55 to +0.72 | -0.38 to +0.29 | -0.45 to +0.17 |
+
+- In each of the three samples the region reads under the median of the
+  eleven regions around it, by 0.27 / 0.24 / 0.31 log2: in the sample with
+  the gain as in the two without. That is the pattern of a region that
+  reads low in every sample of the run (a property of the region or of its
+  enrichment), the kind of evidence section 16 gives for sequencing normal
+  samples.
+- The stretch is noisy by each sample's own depth: two of its neighbours
+  read LOSS in one of the two samples each and no change in the other.
+- One level down, in the table of segments, where the reference does
+  enter, a stretch of 8 to 11 kb inside the region reads opposite ways in
+  two samples: a gain in the B-lymphoblastic sample (+0.632; own depth
+  +0.383) and a loss over the same place in the acute myeloid sample
+  (-0.502; own depth -0.313; run-mates +0.376 and +0.014). The step labels
+  neither row a mirror: each sample's own depth departs the same way as
+  its row, below the limit for "shown by the sample's own depth". Both
+  rows are outside the default view.
+
+**Either way the conclusion for the report is the same:** the LOSS that the
+two samples read on this row before section 22 was not a finding of those
+samples, and its loss is not a regression. The row now reads no change in
+both, 0.002 and 0.003 from the limit.
 
 Limit, as before: regression only.
