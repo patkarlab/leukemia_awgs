@@ -53,6 +53,15 @@ workflow HG38_TRACK {
                 target.disease == 'BOTH' || meta.disease_scope == 'ANY' ||
                     target.disease == meta.disease_scope
             }
+            // duplication_facts: a panel whose block says so hands the
+            // caller its gene model on this reference; any other panel
+            // hands it nothing and its table is what it always was.
+            .map { meta, bam, bai, bed, target ->
+                tuple(meta, bam, bai, bed, target,
+                      file(params.panels[meta.panel]?.duplication_facts
+                               ? panelPath(meta, 'hg38_genes')
+                               : "${projectDir}/assets/NO_FILE", checkIfExists: true))
+            }
         FOCAL_TANDEM_DUP(
             tandem_in,
             file(params.hg38_fasta, checkIfExists: true),

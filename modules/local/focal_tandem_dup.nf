@@ -3,7 +3,7 @@ process FOCAL_TANDEM_DUP {
     label 'process_low'
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), val(target)
+    tuple val(meta), path(bam), path(bai), path(panel_bed), val(target), path(gene_model, stageAs: 'gene_model/*')
     path fasta
     path fai
     path hotspot_bed
@@ -19,18 +19,25 @@ process FOCAL_TANDEM_DUP {
     // table; the interval comes from the panel BED. No coordinate or gene
     // name is written into the pipeline.
     def hotspot_arg = hotspot_bed.name != 'NO_FILE' ? "--hotspot-bed ${hotspot_bed}" : ''
+    // duplication_facts: a sample whose panel block says so comes with the
+    // panel's gene model. Its table says whether each call lies inside the
+    // gene itself and has no empty cell, which the step then tests. Any
+    // other sample comes with NO_FILE and its table is what it always was.
+    def facts = gene_model.toString().tokenize('/').last() != 'NO_FILE'
+    def facts_arg = facts ? "--gene-model ${gene_model} --no-empty-cells" : ''
+    def cells_check = facts ? "check_table_cells.py --table ${meta.id}.${target.gene}.tandem_dup.tsv" : ''
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   panel_labels.py
+    #   panel_labels.py duplication_facts.py
     call_tandem_dup.py \\
         --bam       ${bam} \\
         --fasta     ${fasta} \\
         --gene      ${target.gene} \\
         --label     ${target.label} \\
         --panel-bed ${panel_bed} \\
-        ${hotspot_arg} \\
+        ${hotspot_arg} ${facts_arg} \\
         --sample    ${meta.id} \\
         --output    ${meta.id}.${target.gene}.tandem_dup.tsv \\
         --min-len       ${target.min_len} \\
@@ -39,6 +46,7 @@ process FOCAL_TANDEM_DUP {
         --min-mapq      ${params.focal_dup_min_mapq} \\
         --min-spanning-depth ${params.focal_dup_min_spanning_depth} \\
         --min-tandem-identity ${params.focal_dup_min_tandem_identity}
+    ${cells_check}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -69,6 +69,8 @@ from typing import Dict, List, Optional, Tuple
 
 # Shared reading of panel labels; lives beside this script in bin/.
 import panel_labels
+# What a panel may ask to be added to the table; lives beside this script.
+import duplication_facts
 
 try:
     import pysam
@@ -76,7 +78,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 BAM_CINS, BAM_CSOFT_CLIP, BAM_CHARD_CLIP = 1, 4, 5
 CONSUMES_QUERY = {0, 1, 4, 7, 8}
@@ -298,6 +300,17 @@ def main() -> int:
     ap.add_argument("--max-span", type=int, default=100000)
     ap.add_argument("--min-split-support", type=int, default=2)
     ap.add_argument("--min-insertion-length", type=int, default=500)
+    ap.add_argument("--gene-model", type=Path, default=None,
+                    help="The panel's gene model (BED: chromosome, start, "
+                         "end, gene). Adds the column inside_named_gene: "
+                         "whether both breakpoints lie inside --gene itself "
+                         "and not only inside the panel interval searched "
+                         "(bin/duplication_facts.py). Without it the table "
+                         "has no such column.")
+    ap.add_argument("--no-empty-cells", action="store_true",
+                    help="A cell with nothing to say holds the reason in "
+                         "words. Without it such a cell is empty, as it "
+                         "always was.")
     ap.add_argument("--min-mapq", type=int, default=20)
     ap.add_argument("--junction-tolerance", type=int, default=200)
     ap.add_argument("--coverage-ratio-threshold", type=float, default=1.30,
@@ -385,8 +398,32 @@ def main() -> int:
                     "may be a depth artefact",
         })
 
+    columns = list(COLUMNS)
+    if args.gene_model:
+        # Whether both breakpoints lie inside the gene itself (the panel
+        # interval searched can be far wider). A fact; it feeds no grade. A
+        # row without a junction has no position and is not assessed.
+        gene = duplication_facts.gene_interval(args.gene_model, args.gene)
+        columns.append(duplication_facts.INSIDE_COLUMN)
+        for r in rows:
+            r[duplication_facts.INSIDE_COLUMN] = duplication_facts.inside(
+                gene, r["chrom"], [r["acceptor_pos"], r["donor_pos"]])
+    if args.no_empty_cells:
+        # A row without a junction has no breakpoints, and a junction that
+        # no insertion corroborates has no insertion length. The exons were
+        # compared (none elevated) or they were not (not assessed).
+        compared = cov_call in ("yes", "no")
+        words = {"acceptor_pos": duplication_facts.NOT_APPLICABLE,
+                 "donor_pos": duplication_facts.NOT_APPLICABLE,
+                 "duplication_span_bp": duplication_facts.NOT_APPLICABLE,
+                 "insertion_length_bp": duplication_facts.NOT_APPLICABLE,
+                 "elevated_exons": (duplication_facts.NONE if compared
+                                    else duplication_facts.NOT_ASSESSED),
+                 "max_exon_ratio": duplication_facts.NOT_ASSESSED}
+        rows = [duplication_facts.fill(r, words) for r in rows]
+
     with open(args.output, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS, delimiter="\t",
+        w = csv.DictWriter(fh, fieldnames=columns, delimiter="\t",
                            lineterminator="\n")
         w.writeheader()
         w.writerows(rows)

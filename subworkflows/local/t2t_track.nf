@@ -107,6 +107,15 @@ workflow T2T_TRACK {
                 target.disease == 'BOTH' || meta.disease_scope == 'ANY' ||
                     target.disease == meta.disease_scope
             }
+            // duplication_facts: a panel whose block says so hands the
+            // caller its gene model on this reference; any other panel
+            // hands it nothing and its table is what it always was.
+            .map { meta, bam, bai, bed, target ->
+                tuple(meta, bam, bai, bed, target,
+                      file(params.panels[meta.panel]?.duplication_facts
+                               ? panelPath(meta, 'gene_model_t2t')
+                               : "${projectDir}/assets/NO_FILE", checkIfExists: true))
+            }
         FOCAL_INTRAGENIC_DUP(
             intragenic_in,
             file(params.focal_dup_exon_bed_t2t ?: "${projectDir}/assets/NO_FILE")

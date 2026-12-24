@@ -3,7 +3,7 @@ process FOCAL_INTRAGENIC_DUP {
     label 'process_low'
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), val(target)
+    tuple val(meta), path(bam), path(bai), path(panel_bed), val(target), path(gene_model, stageAs: 'gene_model/*')
     path exon_bed
 
     output:
@@ -16,17 +16,25 @@ process FOCAL_INTRAGENIC_DUP {
     // sits in a segmentally duplicated stretch of 11q23 where hg38
     // alt-contigs pull away the supplementary alignments this call depends on.
     def exon_arg = exon_bed.name != 'NO_FILE' ? "--exon-bed ${exon_bed}" : ''
+    // duplication_facts: a sample whose panel block says so comes with the
+    // panel's gene model. Its table says whether both breakpoints lie
+    // inside the gene itself and has no empty cell, which the step then
+    // tests. Any other sample comes with NO_FILE and its table is what it
+    // always was.
+    def facts = gene_model.toString().tokenize('/').last() != 'NO_FILE'
+    def facts_arg = facts ? "--gene-model ${gene_model} --no-empty-cells" : ''
+    def cells_check = facts ? "check_table_cells.py --table ${meta.id}.${target.gene}.intragenic_dup.tsv" : ''
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   panel_labels.py
+    #   panel_labels.py duplication_facts.py
     call_intragenic_dup.py \\
         --bam       ${bam} \\
         --gene      ${target.gene} \\
         --label     ${target.label} \\
         --panel-bed ${panel_bed} \\
-        ${exon_arg} \\
+        ${exon_arg} ${facts_arg} \\
         --sample    ${meta.id} \\
         --output    ${meta.id}.${target.gene}.intragenic_dup.tsv \\
         --min-span            ${target.min_len} \\
@@ -34,6 +42,7 @@ process FOCAL_INTRAGENIC_DUP {
         --min-split-support   ${target.min_support} \\
         --min-mapq            ${params.focal_dup_min_mapq} \\
         --coverage-ratio-threshold ${params.focal_dup_coverage_ratio_threshold}
+    ${cells_check}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

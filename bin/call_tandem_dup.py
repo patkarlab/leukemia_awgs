@@ -45,6 +45,15 @@ METHOD
    fragment-analysis PCR is a different measurement, and the two are not
    interchangeable without local validation.
 
+WHAT A PANEL MAY ASK TO BE ADDED
+--------------------------------
+--gene-model adds the column inside_named_gene: whether the call lies inside
+the gene itself. The interval searched is the panel interval that carries the
+gene, which on a panel of enrichment windows is far wider than the gene, and
+every call found in it takes the gene's label. --no-empty-cells writes the
+reason in words into a cell that has nothing to say. Without the two options
+the table is what it always was (bin/duplication_facts.py).
+
 Dependencies: pysam (present in the awgs_sv conda env).
 """
 
@@ -59,6 +68,8 @@ from typing import Dict, List, Optional, Tuple
 
 # Shared reading of panel labels; lives beside this script in bin/.
 import panel_labels
+# What a panel may ask to be added to the table; lives beside this script.
+import duplication_facts
 
 try:
     import pysam
@@ -66,7 +77,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # CIGAR operation codes as used by pysam.
 BAM_CMATCH, BAM_CINS, BAM_CDEL, BAM_CREF_SKIP = 0, 1, 2, 3
@@ -410,6 +421,16 @@ def main() -> int:
                     help="Emit only calls inside an annotated hotspot. Off by "
                          "default so the full evidence stays visible; the "
                          "confidence column carries the same judgement.")
+    ap.add_argument("--gene-model", type=Path, default=None,
+                    help="The panel's gene model (BED: chromosome, start, "
+                         "end, gene). Adds the column inside_named_gene: "
+                         "whether the call lies inside --gene itself and "
+                         "not only inside the panel interval searched. "
+                         "Without it the table has no such column.")
+    ap.add_argument("--no-empty-cells", action="store_true",
+                    help="A cell with nothing to say holds the reason in "
+                         "words. Without it such a cell is empty, as it "
+                         "always was.")
     ap.add_argument("--min-mapq", type=int, default=20)
     ap.add_argument("--pos-tolerance", type=int, default=20,
                     help="Clustering tolerance on insertion position [20 bp].")
@@ -491,8 +512,26 @@ def main() -> int:
             "note": why if verified else "failed tandem check; not a called duplication",
         })
 
+    columns = list(COLUMNS)
+    if args.gene_model:
+        # Whether each call lies inside the gene itself (the panel interval
+        # searched can be far wider). A fact; it feeds no grade.
+        gene = duplication_facts.gene_interval(args.gene_model, args.gene)
+        columns.append(duplication_facts.INSIDE_COLUMN)
+        for r in rows:
+            r[duplication_facts.INSIDE_COLUMN] = duplication_facts.inside(
+                gene, r["chrom"], [r["ref_pos"]])
+    if args.no_empty_cells:
+        # A call outside every hotspot window lands in none; without a BED
+        # of windows the position was not assessed. A call with no remark
+        # has none.
+        words = {"hotspot": (duplication_facts.NONE if hotspots
+                             else duplication_facts.NOT_ASSESSED),
+                 "note": duplication_facts.NONE}
+        rows = [duplication_facts.fill(r, words) for r in rows]
+
     with open(args.output, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS, delimiter="\t",
+        w = csv.DictWriter(fh, fieldnames=columns, delimiter="\t",
                            lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
