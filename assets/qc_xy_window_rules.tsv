@@ -1,0 +1,104 @@
+# Were the reads of a panel window rejected during sequencing because the
+# sequencer's reference held the same sequence on a second chromosome?
+# Limits and wording of bin/qc_xy_window.py. A panel block that names this
+# table (key qc_xy_window_rules) gets the table <sample>.xy_window_qc.tsv in
+# the quality control of every sample; a block without the key runs as it
+# did.
+#
+# Why. Part of the X chromosome is carried by the Y chromosome too. With
+# adaptive sampling the sequencer decides on the first few hundred bases of a
+# read whether it lies in an interval of the enrichment file. If the
+# sequencer's reference holds that part on both chromosomes and the interval
+# file lists it on X only, a read of a panel window there is placed on X or
+# on Y by chance, and on Y it is off target and rejected. About half the
+# reads of the window are then lost, for good. The pipeline cannot see the
+# sequencer's settings; it can see what they did to the reads.
+#
+# The two tests are those of the panel bundle (rev 5.3, qc/par1_depth_test.sh
+# and qc/par1_readlen_test.sh), read on the pipeline's own alignment, whose
+# reference masks that part of Y so that all reads of the window lie on X:
+#
+#   depth        mean depth of the window over the median of the mean depths
+#                of the autosomal panel intervals of control_min_length_bp or
+#                more (samtools bedcov, reads at or above min_mapq). Rejection
+#                halves it. So does the loss of one copy of the window.
+#   read_length  a rejected read is a few hundred bases long, an accepted one
+#                several thousand. The mean read length of the window is
+#                written as the share of the way from the mean off target to
+#                the mean on target. Rejection lowers it. A change of copies
+#                does not: it removes reads and leaves their length alone.
+#   both         the two together. Low depth with short reads is rejection.
+#                Low depth with reads of full length is a change of copies.
+#
+# The window is every panel interval that touches a region of X that the sex
+# rules table (assets/sample_sex_rules.tsv) gives as read twice in either sex
+# for the reference of the alignment. The tests are read only where that
+# table gives a masked part of Y for the reference and no read of the
+# alignment lies there.
+#
+# The step describes. It gates nothing and no step reads its table.
+#
+# Two differences from the bundle's read-length script, both where that
+# script cannot finish as written: its "head" ends the script when an interval
+# holds more than length_max_reads_per_interval reads, and its three means
+# are written to one file that each class overwrites. Here an interval is
+# read up to the limit and the three means are kept. And where the panel has
+# fewer than twice length_on_target_intervals control intervals the bundle's
+# sampling takes none; here it takes the first length_on_target_intervals.
+#
+# status   provisional: a limit without a recorded basis or measured on few
+#          samples; definition: a setting of the bundle's scripts, or wording
+key	value	status	basis	source	note
+min_mapq	1	definition	Both scripts of the bundle read reads at or above this mapping quality (samtools bedcov -Q 1, samtools view -q 1)	panel bundle rev 5.3, qc/par1_depth_test.sh, qc/par1_readlen_test.sh	.
+control_min_length_bp	100000	definition	Autosomal panel intervals of this length or more are the controls of both tests	panel bundle rev 5.3, both scripts	.
+depth_min_controls	10	definition	Below this number of control intervals the depth test is not read	panel bundle rev 5.3, qc/par1_depth_test.sh	.
+depth_rejected_below	0.65	provisional	The limit of the bundle's script; no basis is recorded there. Measured on 24 Dec 2026 on the three samples of one run whose sequencer reference held the region on Y unmasked: 0.51 to 0.52	panel bundle rev 5.3, qc/par1_depth_test.sh	Rejection of half the reads gives 0.5
+depth_accepted_above	0.85	provisional	The limit of the bundle's script; no basis is recorded there. No run with a masked sequencer reference has been measured in this pipeline	panel bundle rev 5.3, qc/par1_depth_test.sh	.
+depth_controls_low_share	0.4	definition	A control interval below this share of the window's depth counts as not enriched	panel bundle rev 5.3, qc/par1_depth_test.sh	.
+depth_controls_low_majority	0.5	definition	With more than this share of the controls not enriched the depth test is not read: the interval file is not the one the run used	panel bundle rev 5.3, qc/par1_depth_test.sh	.
+length_on_target_intervals	25	definition	Number of control intervals whose reads are read, spread evenly over the controls in the order of chromosome name and start	panel bundle rev 5.3, qc/par1_readlen_test.sh	.
+length_off_target_intervals	25	definition	Number of off-target stretches whose reads are read, the first in the order of chromosome name and start	panel bundle rev 5.3, qc/par1_readlen_test.sh	.
+length_off_target_clear_bp	1000000	definition	An off-target stretch lies at least this far from every panel interval	panel bundle rev 5.3, qc/par1_readlen_test.sh	.
+length_off_target_min_gap_bp	2000000	definition	Only a gap between panel intervals longer than this, after the clearance on both sides, holds an off-target stretch	panel bundle rev 5.3, qc/par1_readlen_test.sh	.
+length_off_target_window_bp	300000	definition	Length of an off-target stretch, from the middle of its gap	panel bundle rev 5.3, qc/par1_readlen_test.sh	.
+length_max_reads_per_interval	20000	definition	At most this number of reads is read in one interval, the first by position	panel bundle rev 5.3, qc/par1_readlen_test.sh	The column window_reads_capped says whether the window reached it
+length_rejected_below	0.65	provisional	The limit of the bundle's script; no basis is recorded there. Measured on 24 Dec 2026 on the three samples of one run whose sequencer reference held the region on Y unmasked: 0.46 to 0.47	panel bundle rev 5.3, qc/par1_readlen_test.sh	.
+length_accepted_above	0.85	provisional	The limit of the bundle's script; no basis is recorded there. No run with a masked sequencer reference has been measured in this pipeline	panel bundle rev 5.3, qc/par1_readlen_test.sh	.
+short_read_bp	1000	definition	A read shorter than this is counted as short in the three shares of short reads	panel bundle rev 5.3, qc/par1_readlen_test.sh	The shares are shown beside the test; no rule reads them
+statistic_depth	mean depth of the window over the median of the mean depths of the autosomal panel intervals of {length} bp or more	definition	Wording of the column statistic	this pipeline	.
+statistic_read_length	mean read length in the window, as the share of the way from the mean off target to the mean on target	definition	Wording of the column statistic	this pipeline	.
+statistic_both	the two tests together	definition	Wording of the column statistic	this pipeline	.
+depth_rejected	depth of the window is low against the other targets ({value}, below {limit})	definition	Wording of the column reading, depth test	this pipeline	.
+depth_accepted	depth of the window is that of the other targets ({value}, above {limit})	definition	Wording of the column reading, depth test	this pipeline	.
+depth_between	between the limits ({value}; {low} to {high}): not decided	definition	Wording of the column reading, depth test	this pipeline	.
+length_rejected	reads of the window are short: a large share was rejected during sequencing ({value}, below {limit})	definition	Wording of the column reading, read-length test	this pipeline	.
+length_accepted	reads of the window are as long as those of the other targets: accepted ({value}, above {limit})	definition	Wording of the column reading, read-length test	this pipeline	.
+length_between	between the limits ({value}; {low} to {high}): not decided	definition	Wording of the column reading, read-length test	this pipeline	.
+both_rejected	sequencer reference appears unmasked: reads of this window were rejected	definition	Laboratory decision of 24 Dec 2026: the reading when the tests fire	this pipeline	Both tests below their limit
+both_accepted	no sign of rejection: depth and read length of this window are those of the other targets	definition	Wording of the column reading, the two tests together	this pipeline	Both tests above their limit
+both_depth_alone	depth of this window is low but its reads were not rejected: a change of copies in the window reads this way, the sequencer's reference does not	definition	Wording of the column reading, the two tests together	this pipeline	Depth below its limit, read length above its limit
+both_length_alone	reads of this window were rejected but its depth is not low: the two tests disagree; see their values	definition	Wording of the column reading, the two tests together	this pipeline	Read length below its limit, depth above its limit
+both_undecided	not decided: {tests} between the limits	definition	Wording of the column reading, the two tests together	this pipeline	.
+both_not_assessed	not assessed: {tests} not read	definition	Wording of the column reading, the two tests together	this pipeline	The row of the test gives the reason
+not_assessed_no_window	not assessed: the panel has no interval in a region of {x} that {y} also carries	definition	Wording of the column reading	this pipeline	.
+not_assessed_nothing_masked	not assessed: the reference of this alignment masks no part of {y}, so the alignment splits the reads of the window too	definition	Wording of the column reading	this pipeline	.
+not_assessed_reads_in_masked	not assessed: {n} read(s) of this alignment lie in the part of {y} given as masked, so the alignment is not to the masked reference	definition	Wording of the column reading	this pipeline	.
+not_assessed_few_controls	not assessed: {n} autosomal panel interval(s) of {length} bp or more, {needed} needed	definition	Wording of the column reading	this pipeline	.
+not_assessed_no_depth	not assessed: no read in the window	definition	Wording of the column reading	this pipeline	.
+not_assessed_controls_low	not assessed: {low} of {n} control intervals lie below {share} of the window's depth; the intervals are not those the run enriched	definition	Wording of the column reading	this pipeline	.
+not_assessed_no_reads	not assessed: no read {where}	definition	Wording of the column reading	this pipeline	.
+not_assessed_no_contrast	not assessed: reads on target ({on} bp) are not longer than reads off target ({off} bp)	definition	Wording of the column reading	this pipeline	.
+where_window	in the window	definition	Wording inside not_assessed_no_reads	this pipeline	.
+where_on_target	on target	definition	Wording inside not_assessed_no_reads	this pipeline	.
+where_off_target	off target	definition	Wording inside not_assessed_no_reads	this pipeline	.
+name_depth	the depth test	definition	Wording inside both_undecided and both_not_assessed	this pipeline	.
+name_read_length	the read-length test	definition	Wording inside both_undecided and both_not_assessed	this pipeline	.
+window_none	none	definition	Wording of the column window where the panel has no such interval	this pipeline	.
+not_declared	not declared	definition	Wording of the two columns of the interval file where the sample sheet declares none	this pipeline	.
+capped_yes	yes	definition	Wording of the column window_reads_capped	this pipeline	.
+capped_no	no	definition	Wording of the column window_reads_capped	this pipeline	.
+note_table	this table: two tests of whether the reads of a panel window were rejected during sequencing because the sequencer's reference held the same sequence on a second chromosome, read on {measured_on}. The window is every panel interval that touches a region of {x} that {y} also carries. The table describes; nothing is gated and no step reads it	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
+note_depth	row depth: window_figure is the mean depth of the window, on_target_figure the median of the mean depths of the control intervals, window_n and on_target_n the numbers of intervals. The loss of one copy of the window lowers this value as rejection does	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
+note_read_length	row read_length: the three figures are mean read lengths in bases, the three n the reads read, the three shares those of reads shorter than {short} bases. A change of copies does not move this value	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
+note_both	row both: the reading of the two tests together. interval_file_declared and interval_file_written_for are what the sample sheet declares for the run; the tests say what the reads show	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.
+note_validity	reads_in_masked_part: reads of this alignment in the part of {y} that the sex rules table gives as masked for its reference. The tests are read only where it is 0: all reads of the window then lie on {x}	definition	Head of <sample>.xy_window_qc.tsv	bin/qc_xy_window.py	.

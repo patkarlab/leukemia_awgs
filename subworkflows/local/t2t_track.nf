@@ -22,6 +22,7 @@ include { JUNCTION_EVIDENCE    } from '../../modules/local/junction_evidence.nf'
 include { MERGE_TRANSLOCATIONS } from '../../modules/local/merge_translocations.nf'
 include { GERMLINE_GENE_SV     } from '../../modules/local/germline_gene_sv.nf'
 include { QC_ONTARGET          } from '../../modules/local/qc_ontarget.nf'
+include { QC_XY_WINDOW         } from '../../modules/local/qc_xy_window.nf'
 include { FOCAL_INTRAGENIC_DUP } from '../../modules/local/focal_intragenic_dup.nf'
 include { GENE_CNV             } from '../../modules/local/gene_cnv.nf'
 include { SAMPLE_SEX           } from '../../modules/local/sample_sex.nf'
@@ -73,6 +74,24 @@ workflow T2T_TRACK {
 
     if (!params.skip_qc) {
         QC_ONTARGET(with_targets)
+
+        // Were the reads of a panel window on X rejected during sequencing?
+        // Read on the intervals that were enriched for the sample, for a
+        // panel whose block names a rules table. The step describes: it
+        // gates nothing and no step reads its table. Beside what the reads
+        // say stands what the sample sheet declares: the interval file of
+        // the run and the reference it is written for.
+        QC_XY_WINDOW(
+            with_targets
+                .filter { meta, _bam, _bai, _bed -> params.panels[meta.panel]?.qc_xy_window_rules }
+                .map { meta, bam, bai, bed ->
+                    tuple(meta, bam, bai, bed,
+                          file(params.panels[meta.panel].qc_xy_window_rules, checkIfExists: true),
+                          (meta.enrichment?.file_name ?: '').toString(),
+                          (meta.enrichment?.reference ?: '').toString())
+                },
+            file(params.sample_sex_rules, checkIfExists: true)
+        )
     }
 
     // Intragenic duplications. Each sample is paired with every target in
@@ -359,6 +378,7 @@ workflow T2T_TRACK {
     sample_sex    = SAMPLE_SEX.out.sex               // meta, the one-line table of the sample's sex
     qc_coverage   = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.coverage
     qc_summary    = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.summary
+    qc_xy_window  = params.skip_qc         ? Channel.empty() : QC_XY_WINDOW.out.table   // meta, the table; no step reads it
     focal_dup     = params.skip_focal_dup   ? Channel.empty() : FOCAL_INTRAGENIC_DUP.out.tsv
     gene_cnv      = ch_gene_cnv_regions                                            // meta, the table of regions
     gene_cnv_bins = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.bins   // written with a rules table only
