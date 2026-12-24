@@ -19,7 +19,10 @@ Sections 1 to 12 stand as written on 23 Dec, except where a line marked
 **After the phase was accepted (24 Dec 2026):** section 20, the six decisions
 as applied (tip 22b9e2d), and section 21, the quality step on the first
 region of X present twice in either sex (b74a3ed), with the statement for
-the sequencing procedure.
+the sequencing procedure, and section 22, the share of reads kept in that
+region taken per sample from the quality step (307369c). The branch is on
+origin since 24 Dec 2026 at 143ea3e, pushed on the laboratory's word; later
+commits are local until the laboratory says to push.
 
 Limit of every statement below: regression only. Readings are reported; which
 are true is for the laboratory to judge against its orthogonal results.
@@ -1131,7 +1134,8 @@ scripts run on the same alignments.
   sample which case applies; no step reads it. Before the first run with
   the corrected procedure, the share has to be set for that run, or the
   gene-level step has to take it from this reading. Not built: the
-  instruction was that this step gates and feeds nothing.
+  instruction was that this step gates and feeds nothing. **Decided and
+  built on 24 Dec 2026: section 22.**
 
 **Findings on the bundle's read-length script** (`qc/par1_readlen_test.sh`
 of rev 5.3; the bundle is read-only here and was not edited):
@@ -1156,5 +1160,114 @@ lint clean on 74 files; stub run exit 0 with 270 tasks; stored replays
 as_run and AL_v2 identical. Slice q1: three tasks of the new step and the
 code-symbol gate ran, 163 came from the cache; three tables published, no
 other published file changed except Nextflow's four run reports.
+
+Limit, as before: regression only.
+
+## 22. The share of reads kept in that region, per sample, from the quality step (307369c)
+
+Laboratory decision of 24 Dec 2026, on the open point of section 21. The
+gene-level step no longer reads a region of X present twice in either sex
+against a fixed share of reads kept. The share is the sample's own, from
+`<id>.xy_window_qc.tsv`:
+
+| the quality step reads the window as | share used | the row says |
+|---|---|---|
+| rejected (both tests fire) | the depth ratio that step measured | measured by the quality step, with its reading |
+| anything else, also "not assessed" | 1 | taken as 1, with the reading of the quality step |
+| no table for the sample | 0.5, the fallback | fallback value of the rules table |
+
+- **Where it is recorded.** On the row of such a region, in two columns it
+  already had: `depth_share_expected` (the share) and
+  `copies_expected_basis` (where it is from). The line on the sex
+  chromosomes at the head of every table of the step says the same.
+- **How the reading is read.** The quality table has a new column,
+  `reading_rule`: the key of the row of its rules table that gave the
+  reading. The gene-level step compares the key (`both_rejected`), not the
+  wording, so the wording can change. A table of another sample, without
+  that column, without the row of the two tests together, or with a
+  rejected reading and no ratio stops the step.
+- **Rules table** (`assets/gene_cnv_rules.tsv`): the fixed row
+  `two_copy_region_kept_share` is gone. New:
+  `two_copy_region_kept_share_fallback` (0.5, provisional),
+  `two_copy_region_kept_share_not_rejected` (1), the two rows of the quality
+  table that are read, the key that means rejected, and three wordings of
+  the source. Nothing of this is in code.
+- **Wiring.** QC_XY_WINDOW now feeds GENE_CNV: a changed quality table runs
+  the gene-level step and the steps after it again. A sample without a
+  quality table (quality control skipped, or a panel without that step) is
+  handed the placeholder and gets the labelled fallback. The quality step
+  still gates nothing.
+
+**The row of the window, before and after** (pipeline slice k1;
+B-lymphoblastic / acute myeloid / mixed phenotype). The reading does not
+change in any sample.
+
+| | before | after |
+|---|---|---|
+| share used | 0.5 / 0.5 / 0.5 | 0.518 / 0.509 / 0.515 |
+| depth against the share, log2 | -0.008 / -0.005 / -0.002 | -0.059 / -0.031 / -0.044 |
+| level against the X baseline, log2 | -0.112 / 0.010 / 0.033 | -0.163 / -0.005 / -0.006 |
+| copies | 1.85 / 2.01 / 2.05 | 1.79 / 1.99 / 1.99 |
+| call | no change in all three | no change in all three |
+| source on the row | not stated | measured by the quality step, which reads the window as rejected |
+
+The depth of the window over the autosomal median is 0.497 / 0.498 / 0.499
+as the gene-level step measures it (median of 1 kb bins, mapping quality 20
+or more) and 0.518 / 0.509 / 0.515 as the quality step measures it (mean
+over the window against the median of the long controls, mapping quality 1
+or more). The row therefore reads a little under two copies.
+
+**What the rule implies** (both are stated on the row or in the tables):
+
+- Where the window reads rejected, the share is the sample's own depth in
+  the window. The row of the whole window then reads close to two copies
+  whatever the sample holds there: a change of copies of the whole window
+  lies in the same ratio. The constructed test pins it (a rejected window
+  with one copy lost reads two copies, and the row says that it would).
+  Segments inside the window, their junctions and the chromosome rows do not
+  use the share. A window that was kept shows a lost copy as a loss.
+- A window that the quality step could not assess is read against 1, like
+  every reading other than rejected, and the row carries that reading. If
+  the fallback is wanted there instead, it is one branch in
+  `KeptShare.from_quality_table`.
+
+**A side effect outside the window: one call lost in two samples.** The
+level of the window is one of the 26 regions of X whose median is the
+baseline of that chromosome. The baseline moved by 0.011 log2 in the acute
+myeloid sample and by 0.003 in the mixed phenotype sample (not at all in the
+B-lymphoblastic sample), and the levels of the other 25 regions of X moved
+by as much.
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| X baseline, log2, before -> after | 0.105 -> 0.105 | -0.015 -> -0.026 | -0.035 -> -0.038 |
+| chromosome row of X, copies of one | unchanged | 0.99 -> 0.98 | 0.98 -> 0.97 |
+| RPL10 region, level | 0.345 (GAIN), unchanged | -0.309 -> -0.298 | -0.301 -> -0.297 |
+| RPL10 region, call | unchanged | LOSS -> no change | LOSS -> no change |
+| calls lost / gained in the whole table | 0 / 0 | 1 / 0 | 1 / 0 |
+
+- That region lay 0.009 and 0.001 from the limit of 0.3 log2. Which of its
+  two readings is true is for the laboratory to judge.
+- The alternative I looked at and did not build: the window not voting in
+  the X baseline. On these samples it would leave that call as it was in the
+  acute myeloid sample (-0.304), lose it in the mixed phenotype sample all
+  the same (-0.298), and move the X baseline of the B-lymphoblastic sample
+  from 0.105 to 0.138, with every level of X there. No call would change in
+  that sample.
+
+**Other cells that moved:** the run-mate columns of the 26 regions of X;
+the own level of the 1,302 bins of the window (by -0.05 / -0.03 / -0.04
+log2); one 4 kb loss segment inside the window, with its junctions, in the
+B-lymphoblastic and the mixed phenotype sample (departure -7.238 -> -7.276
+and -8.453 -> -8.463; three of its bins have no reference value and take
+the own level), call and default view unchanged. The quality table: old
+cells identical, one new column. Depth facts, sex readings and
+pharmacogenomic tables: byte for byte the same.
+
+**Checks at 307369c:** panel gates 0 open findings, 23 accepted exceptions;
+code symbols 6 of ceiling 6; 61 of 61 test files (the new one: 54 checks on
+constructed alignments, both steps run one after the other); lint clean on
+74 files; stub run exit 0 with 270 tasks; stored replays as_run and AL_v2
+identical. Slice k1: 22 tasks ran, 145 came from the cache.
 
 Limit, as before: regression only.
