@@ -1,0 +1,21 @@
+# The tabs of the report of a case, in the order they are shown.
+#
+# tab    the key that the other report tables name a tab by.
+# order  the place of the tab in the bar, from 1.
+# title  the words on the tab.
+#
+# The report builder and bin/report_inputs.py read this table. A tab is
+# added, renamed or moved here and nowhere else.
+tab	order	title
+overview	1	Overview
+quality_control	2	Quality control
+rearrangements	3	Rearrangements
+copy_number	4	Copy number and karyotype
+gene_copy_number	5	Gene-level copy number
+variants_pass	6	Variants (PASS)
+variants_all	7	Variants (all rows)
+germline	8	Germline candidates
+pharmacogenomics	9	Pharmacogenomics
+methylation	10	Methylation add-on
+igv	11	IGV
+files	12	Files

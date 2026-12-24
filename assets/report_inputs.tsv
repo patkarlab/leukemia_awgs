@@ -1,0 +1,165 @@
+# The files a run publishes, and what the report of a case reads.
+#
+# One row per kind of file. The report builder takes the kinds it reads
+# from here, the Files tab lists every kind, and the check of the
+# published files counts them against this table. A file that a step
+# publishes is added here in the same commit as the step.
+#
+# kind      a short name of its own.
+# scope     sample: one per sample, the path names {id}. run: one per run.
+# path      under the output folder. {id} is the sample, {panel} the panel.
+#           A * stands for any text inside one name. A path that ends in /
+#           is a folder with all it holds.
+# step      the step that publishes it. Several, joined by |, where the
+#           keys of the panel decide which one does. Nextflow: written by
+#           Nextflow itself.
+# expected  when the step runs, in a run that builds the report (both
+#           alignments are made): always, or conditions joined by " and ".
+#           A parameter name: it is on. not and a name: it is off. panel
+#           and a key: the panel block of the sample names it.
+# required  yes: when the step runs, the file is there. no: the step
+#           writes it only where it has something to write.
+# use       table (its rows are a table of a tab), facts (values are read
+#           from it), drawn (its values are drawn in the page), picture,
+#           page (a page that is linked), listed (in the list of files,
+#           read by nothing).
+# tabs      the tabs that read it, by the keys of report_tabs.tsv.
+# what      one line for the reader.
+#
+# Read by bin/report_inputs.py, which holds the grammar of the cells.
+# tests/test_report_inputs.py holds every row against the publishing rules
+# of conf/modules.config: the step is there, it publishes into that
+# folder under that name, and no publishing step is without a row.
+kind	scope	path	step	expected	required	use	tabs	what
+#
+# Alignments
+t2t_alignment	sample	t2t/bams/{id}.t2t.bam*	REALIGN_T2T	always	yes	listed	files	the reads aligned to T2T, with the index
+hg38_alignment	sample	hg38/bams/{id}.hg38.bam*	REALIGN_HG38	always	yes	listed	files	the reads aligned to hg38, with the index
+#
+# Quality control of a sample
+region_coverage	sample	t2t/qc/{id}/{id}.region_coverage.tsv	QC_ONTARGET	not skip_qc	yes	table	quality_control	depth and cover of each region of the panel
+region_coverage_picture	sample	t2t/qc/{id}/{id}.region_coverage.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the depth of the regions, drawn
+read_length_quality	sample	t2t/qc/{id}/{id}.readlen_qscore.tsv	QC_ONTARGET	not skip_qc	yes	facts	overview,quality_control	read count, bases, read length and read quality
+read_length_picture	sample	t2t/qc/{id}/{id}.readlen_hist.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the read lengths, drawn
+read_quality_picture	sample	t2t/qc/{id}/{id}.qscore_hist.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the read qualities, drawn
+sample_sex	sample	t2t/qc/{id}/{id}.sample_sex.tsv	SAMPLE_SEX	always	yes	facts	overview,quality_control	the sex read from the depth of X and Y, beside the sex of the sample sheet
+sample_sex_readings	sample	t2t/qc/{id}/{id}.sample_sex_readings.tsv	SAMPLE_SEX_READINGS	always	yes	table	quality_control	the readings of the sex that the steps make, side by side
+xy_window	sample	t2t/qc/{id}/{id}.xy_window_qc.tsv	QC_XY_WINDOW	not skip_qc and panel qc_xy_window_rules	yes	table	quality_control	depth and read length over the window of X and Y that a sequencer reference may leave unmasked
+enrichment_depth	sample	t2t/qc/{id}/{id}.enrichment_depth.tsv	ENRICHMENT_CHECK	not skip_enrichment_check and panel enrichment_beds	yes	table	quality_control	depth on and off the panel, read from the sequencer's alignment
+enrichment_depth_intervals	sample	t2t/qc/{id}/{id}.enrichment_depth_intervals.tsv	ENRICHMENT_CHECK	not skip_enrichment_check and panel enrichment_beds	no	table	quality_control	the same depth, per interval of the enrichment file
+enrichment_file_record	sample	t2t/qc/{id}/{id}.minknow_report_bed.tsv	ENRICHMENT_CHECK	not skip_enrichment_check and panel enrichment_beds	yes	facts	quality_control	the enrichment file that the sequencer's report names
+enrichment_depth_realigned	sample	t2t/qc/{id}/{id}.enrichment_depth.t2t_alignment*.tsv	ENRICHMENT_RECHECK	not skip_enrichment_check and panel enrichment_beds	no	table	quality_control	the depth read again from the T2T alignment, for a sample whose sequencer alignment could not be used
+enrichment_status	sample	t2t/qc/{id}/{id}.enrichment_status.tsv	ENRICHMENT_STATUS	always	yes	facts	overview,quality_control	whether the enrichment of the sample is confirmed
+not_assessed	sample	t2t/qc/{id}/{id}.not_assessed.tsv	ENRICHMENT_STATUS	always	yes	table	quality_control	what could not be assessed for the sample, with the reason
+#
+# Rearrangements
+junctions	sample	t2t/fusions/{id}.leukemia_annotated.tsv	JUNCTION_EVIDENCE	not skip_sv_calling and not skip_fusion_annotation	yes	table	overview,rearrangements	every junction record with its name, callers, reads, molecules and ids
+translocations	sample	t2t/fusions/{id}.translocations.tsv	MERGE_TRANSLOCATIONS	not skip_sv_calling and not skip_fusion_annotation	yes	table	rearrangements	the junctions between two chromosomes, paired into exchanges
+junctions_excluded	sample	t2t/fusions/{id}.excluded_junctions.tsv	ANNOTATE_AL_FUSIONS	not skip_sv_calling and not skip_fusion_annotation	no	table	rearrangements	the junctions that the exclusion list of the panel takes out
+evidence_rules	sample	t2t/fusions/{id}.evidence_rules.tsv	JUNCTION_EVIDENCE	not skip_sv_calling and not skip_fusion_annotation and panel evidence_rules	yes	facts	rearrangements	the rules the evidence of the junctions was described by
+junctions_first_annotation	sample	t2t/fusions/{id}.al_fusions.tsv	ANNOTATE_AL_FUSIONS	not skip_sv_calling and not skip_fusion_annotation	yes	listed	files	the junction table before support and evidence are added
+tandem_duplications	sample	hg38/focal_dup/{id}.*.tandem_dup.tsv	FOCAL_TANDEM_DUP	not skip_focal_dup	no	table	rearrangements	tandem duplications at the targets of the panel, one table per target
+intragenic_duplications	sample	t2t/focal_dup/{id}.*.intragenic_dup.tsv	FOCAL_INTRAGENIC_DUP	not skip_focal_dup	no	table	rearrangements	duplications inside a gene at the targets of the panel, one table per target
+sniffles_calls	sample	t2t/calls/sniffles/{id}.sniffles.t2t.vcf.gz*	SNIFFLES	not skip_sv_calling	yes	listed	files	the calls of Sniffles, with the index
+cutesv_calls	sample	t2t/calls/cutesv/{id}.cutesv.t2t.vcf.gz*	CUTESV	not skip_sv_calling	yes	listed	files	the calls of cuteSV, with the index
+severus_calls	sample	t2t/calls/severus/{id}.severus.vcf	SEVERUS	not skip_sv_calling	yes	listed	files	the calls of Severus
+savana_calls	sample	t2t/calls/savana/{id}.savana*.vcf	SAVANA	not skip_sv_calling and not skip_savana and panel savana	yes	listed	files	the calls of SAVANA
+nanomonsv_calls	sample	t2t/calls/nanomonsv/{id}.nanomonsv.*	NANOMONSV	not skip_sv_calling and not skip_nanomonsv and panel nanomonsv	yes	listed	files	the results of nanomonsv
+merged_calls	sample	t2t/calls/merged/{id}.merged.vcf.gz*	SURVIVOR_MERGE	not skip_sv_calling	yes	listed	files	the calls of the callers merged, with the index
+#
+# Gene-level copy number. A sample without a run-mate of its enrichment file has none.
+gene_regions	sample	t2t/gene_cnv/{id}.gene_cnv.tsv	GENE_CNV|GENE_CNV_RUN|COPY_STATE_GENE_CNV	not skip_gene_cnv	no	table	gene_copy_number	depth, copies and call of each region of the panel
+gene_segments	sample	t2t/gene_cnv/{id}.gene_cnv_segments.tsv	GENE_CNV|GENE_CNV_JUNCTIONS	not skip_gene_cnv	no	table	gene_copy_number	the segments inside the regions
+junction_depth_support	sample	t2t/gene_cnv/{id}.sv_depth_support.tsv	GENE_CNV_JUNCTIONS	not skip_gene_cnv and not skip_sv_calling and not skip_fusion_annotation and panel gene_cnv_rules	no	table	gene_copy_number	the junctions that a change of depth supports, and the reverse
+chromosome_depth	sample	t2t/gene_cnv/{id}.chrom_cnv.tsv	GENE_CNV	not skip_gene_cnv	no	table	gene_copy_number	the depth of each chromosome against the run-mates
+gene_plots	sample	t2t/gene_cnv/{id}.gene_cnv_plots/*.png	GENE_CNV	not skip_gene_cnv	no	picture	gene_copy_number	the depth across each region, drawn
+gene_bins	sample	t2t/gene_cnv/{id}.gene_cnv_bins.tsv.gz	GENE_CNV	not skip_gene_cnv	no	listed	files	the depth of every bin of every region
+gene_regions_not_read	sample	t2t/gene_cnv/{id}.gene_cnv_uninformative.tsv	GENE_CNV	not skip_gene_cnv	no	listed	files	the regions that could not be read, where the step writes them apart
+#
+# Copy number and karyotype
+cn_hypotheses	sample	hg38/calls/copy_number/{id}/{id}.cn_hypotheses.tsv	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	table	overview,copy_number	the hypotheses of ploidy and purity, with both karyotype lines of each
+cn_selected	sample	hg38/calls/copy_number/{id}/{id}.cn_selected.tsv	COPY_NUMBER_SELECT	copy_number and panel copy_number_fit	yes	facts	overview,copy_number	the hypothesis that was selected, by what, and why
+cn_hypothesis_segments	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.segments.tsv	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	table	copy_number	the segments of each hypothesis
+cn_hypothesis_arms	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.arms.tsv	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	table	copy_number	the chromosome arms of each hypothesis
+cn_hypothesis_karyotype	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.karyotype.json	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	facts	copy_number	the karyotype record of each hypothesis
+cn_hypothesis_picture	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.genome.png	COPY_NUMBER_PLOT	copy_number and panel copy_number_fit and copy_number_plots	yes	picture	copy_number	the genome of each hypothesis, drawn for print
+cn_bins	sample	hg38/calls/copy_number/{id}/{id}.cn_bins.tsv	COPY_NUMBER_BINS	copy_number and panel copy_number_fit	yes	drawn	copy_number	the depth of every bin of the genome
+cn_on_target_sites	sample	hg38/calls/copy_number/{id}/{id}.cn_on_target_sites.tsv.gz	COPY_NUMBER_ALLELES	copy_number and panel copy_number_fit	yes	drawn	copy_number	the allele values of the sites on the panel
+cn_windows	sample	hg38/calls/copy_number/{id}/{id}.cn_windows.tsv	COPY_NUMBER_ALLELES	copy_number and panel copy_number_fit	yes	table	copy_number	the allele state of each window
+cn_two_read_bins	sample	hg38/calls/copy_number/{id}/{id}.cn_two_read_bins.tsv	COPY_NUMBER_ALLELES	copy_number and panel copy_number_fit	yes	table	copy_number	the allele evidence off the panel, from bins with two reads
+cn_calibration	sample	hg38/calls/copy_number/{id}/{id}.cn_calibration.tsv	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	table	quality_control,copy_number	the calibration of the depth and of the allele values
+cn_crosscheck	sample	hg38/calls/copy_number/{id}/{id}.cn_crosscheck.tsv	COPY_NUMBER_CROSSCHECK	copy_number and panel copy_number_fit	yes	table	copy_number	the segments beside those of the second copy number method
+cn_crosscheck_summary	sample	hg38/calls/copy_number/{id}/{id}.cn_crosscheck.summary.tsv	COPY_NUMBER_CROSSCHECK	copy_number and panel copy_number_fit	yes	table	copy_number	the agreement of the two methods, in figures
+cn_hypothesis_karyotype_text	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.karyotype.txt	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	listed	files	the karyotype lines of each hypothesis as text
+cn_selected_copies	sample	hg38/calls/copy_number/{id}/{id}.cn_selected.*.*	COPY_NUMBER_SELECT	copy_number and panel copy_number_fit	yes	listed	files	the tables and the karyotype of the selected hypothesis, under one name
+cn_records	sample	hg38/calls/copy_number/{id}/{id}.cn_*.json	COPY_NUMBER_BINS|COPY_NUMBER_ALLELES|COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	listed	files	the records of the counting, allele and fitting steps
+cn_candidate_artefact_bins	run	hg38/calls/copy_number/run_lists/{panel}/{panel}.cn_candidate_artefact_bins.tsv	COPY_NUMBER_CANDIDATE_BINS	copy_number and panel copy_number_fit	yes	listed	files	the bins that read alike in every sample of the run
+cn_excluded_windows	run	hg38/calls/copy_number/run_lists/{panel}/{panel}.cn_excluded_windows.tsv	COPY_NUMBER_EXCLUDED_WINDOWS	copy_number and panel copy_number_fit	yes	listed	files	the windows left out of the allele reading for the run
+ichorcna	sample	hg38/calls/ichorcna/{id}/	ICHORCNA	not skip_ichorcna	yes	listed	files	the results of the second copy number method
+#
+# Small variants
+variants_pass	sample	hg38/calls/small_variants/{id}/{id}.small_variants.pass.tsv	LABEL_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	table	overview,variants_pass	the variants whose Filter is PASS
+variants_all	sample	hg38/calls/small_variants/{id}/{id}.small_variants.all.tsv.gz	LABEL_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	table	variants_all	every variant row with its Filter, compressed and sorted by position
+variant_filter_counts	sample	hg38/calls/small_variants/{id}/{id}.small_variants.filter_counts.tsv	LABEL_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	table	quality_control,variants_pass	the number of rows under each Filter value
+expected_variants	sample	hg38/calls/small_variants/{id}/{id}.expected_variants.tsv	CHECK_EXPECTED_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and expected_variants	yes	table	quality_control	the variants the run was told to expect, and whether each was found
+variants_all_index	sample	hg38/calls/small_variants/{id}/{id}.small_variants.all.tsv.gz.tbi	LABEL_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	listed	files	the index of the table of every variant row
+variants_annotated_table	sample	hg38/calls/small_variants/{id}/{id}.small_variants.all_rows.tsv	ANNOTATE_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	listed	files	the annotated calls before the Filter is set, as a table
+variants_annotated_calls	sample	hg38/calls/small_variants/{id}/{id}.small_variants.annotated.vcf.gz*	ANNOTATE_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	listed	files	the annotated calls before the Filter is set, as VCF with the index
+variant_source_selftest	sample	hg38/calls/small_variants/{id}/{id}.variant_source_selftest.tsv	ANNOTATE_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	listed	files	the self-test of the annotation sources
+variants_scored	sample	hg38/calls/small_variants/{id}/{id}.small_variants.scored.tsv	SCORE_ONCOVI	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and not skip_oncovi	yes	listed	files	the oncogenicity scores of the selected variants
+variant_services	sample	hg38/calls/small_variants/{id}/{id}.small_variants.services.tsv	QUERY_VARIANT_SERVICES	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and not skip_variant_services	yes	listed	files	the answers of the outside services for the selected variants
+variant_union	sample	hg38/calls/small_variant_union/{id}/{id}.small_variant_union.*	UNION_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union	yes	listed	files	the calls of the callers joined, with the counts
+deepsomatic_calls	sample	hg38/calls/deepsomatic/{id}/{id}.deepsomatic.vcf.gz*	DEEPSOMATIC	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_deepsomatic	yes	listed	files	the calls of DeepSomatic, with the index
+deepsomatic_log	sample	hg38/calls/deepsomatic/{id}/{id}.deepsomatic.log	DEEPSOMATIC	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_deepsomatic	yes	listed	files	what DeepSomatic wrote while it ran
+clairs_to_snv_calls	sample	hg38/calls/clairs_to/{id}/snv_{id}.vcf.gz*	CLAIRS_TO	not skip_clairs_to	yes	listed	files	the single-base calls of ClairS-TO, with the index
+clairs_to_indel_calls	sample	hg38/calls/clairs_to/{id}/indel_{id}.vcf.gz*	CLAIRS_TO	not skip_clairs_to	yes	listed	files	the insertion and deletion calls of ClairS-TO, with the index
+clair3_phased	sample	hg38/clair3_phased/{id}/	CLAIR3_PHASED	not skip_clair3_phased	yes	listed	files	the calls and the phasing of Clair3
+clair3_only_annotated	sample	hg38/calls/annotated_clair3/{id}/	VEP_ANNOTATE_CLAIR3	not skip_clair3_phased and not skip_vep_annotate	no	listed	files	the Clair3-only path: annotated calls; the report does not read them
+clair3_only_filtered	sample	hg38/calls/al_filtered/{id}/	FILTER_AL_REPORT	not skip_clair3_phased and not skip_vep_annotate and not skip_al_filter	no	listed	files	the Clair3-only path: filtered tables; the report does not read them
+#
+# Germline candidates
+germline_candidates	sample	hg38/calls/germline/{id}/{id}.germline_candidates.tsv	GERMLINE_CANDIDATES|COPY_STATE_GERMLINE_CANDIDATES	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and germline_disclosure and panel germline_genes	yes	table	germline	the variants in the germline genes of the panel that the reader may judge
+germline_candidate_counts	sample	hg38/calls/germline/{id}/{id}.germline_candidates.counts.tsv	GERMLINE_CANDIDATES	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and germline_disclosure and panel germline_genes	yes	facts	germline	how many rows each rule let through
+germline_gene_sv	sample	t2t/germline/{id}/{id}.germline_gene_sv.tsv	GERMLINE_GENE_SV	not skip_sv_calling and not skip_fusion_annotation and germline_disclosure and panel germline_genes	yes	table	germline	the junctions inside the germline genes of the panel
+#
+# Pharmacogenomics
+pharmacogenomics	sample	hg38/calls/pharmacogenomics/{id}/{id}.pharmacogenomics.tsv	PHARMACOGENOMICS|COPY_STATE_PHARMACOGENOMICS|PGX_DEPTH_FACTS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	table	pharmacogenomics	the pharmacogenomic entries of the panel with what was read for each
+pgx_positions	sample	hg38/calls/pharmacogenomics/{id}/{id}.pgx_positions.tsv	PHARMACOGENOMICS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	table	pharmacogenomics	every position the entries need, with its call and depth
+pgx_depth_facts	sample	hg38/calls/pharmacogenomics/{id}/{id}.pgx_depth_facts.tsv	PGX_DEPTH_FACTS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries and panel pgx_depth_facts_columns	yes	table	pharmacogenomics	the depth facts for the allele classes that depth decides
+pgx_gene_depth	sample	hg38/calls/pharmacogenomics/{id}/{id}.pgx_gene_depth.tsv	PHARMACOGENOMICS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	table	pharmacogenomics	the depth of each pharmacogene
+pgx_gene_depth_calls	sample	hg38/calls/pharmacogenomics/{id}/{id}.pgx_gene_depth_calls.tsv	PHARMACOGENOMICS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	table	pharmacogenomics	what the depth of each pharmacogene reads as
+pgx_subpanel_depth	sample	hg38/calls/pharmacogenomics/{id}/{id}.pgx_subpanel_depth.tsv	PHARMACOGENOMICS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	table	pharmacogenomics	the depth of the pharmacogenomic part of the panel
+pgx_phase_pairs	sample	hg38/calls/pharmacogenomics/{id}/{id}.pgx_phase_pairs.tsv	PHARMACOGENOMICS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	table	pharmacogenomics	the pairs of positions whose phase was read
+pgx_calls	sample	hg38/calls/pharmacogenomics/{id}/{id}.pgx_calls.vcf.gz*	PHARMACOGENOMICS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	listed	files	the calls handed to the engine, with the index
+pgx_engine	sample	hg38/calls/pharmacogenomics/{id}/{id}.pgx_engine/	PHARMACOGENOMICS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	listed	files	what the engine wrote
+pgx_reference_calls	sample	hg38/calls/pharmacogenomics/{id}/{id}.reference_calls.gvcf.gz*	CLAIR3_REFERENCE_CALLS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	listed	files	the calls with the reference stretches, with the index
+pgx_engine_definitions	run	hg38/calls/pharmacogenomics/engine/{panel}/engine_definitions.tsv	PGX_ENGINE_FACTS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	listed	files	the definitions the engine reads alleles by
+pgx_engine_version	run	hg38/calls/pharmacogenomics/engine/{panel}/engine_version.txt	PGX_ENGINE_FACTS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	listed	files	the version of the engine
+pgx_reference_regions	run	hg38/calls/pharmacogenomics/engine/{panel}/{panel}.pgx_reference_regions.bed	PGX_ENGINE_FACTS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	listed	files	the regions the reference stretches are called in
+#
+# Methylation add-on
+methylation_status	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome.status.tsv	SPARSH_MULTIOME	sparsh_multiome	yes	facts	overview,methylation	whether the add-on ran, and its statement of use
+methylation_class	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.class_call.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the class the add-on calls
+methylation_markers	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.markers.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the markers the add-on reads
+methylation_summary	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.summary.json	SPARSH_MULTIOME	sparsh_multiome	no	facts	methylation	the summary record of the add-on
+methylation_pictures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/plots/*.png	SPARSH_MULTIOME	sparsh_multiome	no	picture	methylation	the pictures of the add-on
+methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.expr_report.html	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's own page
+methylation_folder	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/	SPARSH_MULTIOME	sparsh_multiome	no	listed	files	everything the add-on wrote
+#
+# IGV pages
+igv_junction_pages	sample	igv/{id}/translocations/*.html	IGV_SNAPSHOTS	not skip_igv	no	page	rearrangements,igv	one page per breakend of a junction
+igv_junction_manifest	sample	igv/{id}/translocations/{id}.translocations.manifest.json	IGV_SNAPSHOTS	not skip_igv	no	facts	rearrangements,igv	which page belongs to which junction
+igv_duplication_pages	sample	igv/{id}/focal_dup/*.html	IGV_SNAPSHOTS	not skip_igv	no	page	rearrangements,igv	the pages of the duplications
+igv_variant_pages	sample	igv/{id}/somatic/*.html	IGV_SNAPSHOTS	not skip_igv	no	page	variants_pass,igv	the pages of the variants
+#
+# Records of the run
+software_versions	run	pipeline_info/software_versions.tsv	COLLECT_VERSIONS	always	yes	table	overview,quality_control	the versions the run was made with, from every step
+panel_consistency	run	pipeline_info/panel_consistency/{panel}.panel_consistency.tsv	PANEL_CONSISTENCY	not skip_panel_consistency	yes	table	quality_control	the findings of the panel gate
+panel_consistency_text	run	pipeline_info/panel_consistency/{panel}.panel_consistency.txt	PANEL_CONSISTENCY	not skip_panel_consistency	yes	listed	files	the findings of the panel gate as text
+code_symbols	run	pipeline_info/code_symbols/code_symbols.tsv	CODE_SYMBOLS	not skip_panel_consistency	yes	table	quality_control	the findings of the gate on names in code
+code_symbols_text	run	pipeline_info/code_symbols/code_symbols.txt	CODE_SYMBOLS	not skip_panel_consistency	yes	listed	files	the findings of the gate on names in code as text
+run_trace	run	pipeline_info/trace.txt	Nextflow	always	yes	listed	files	the tasks of the run, with time and memory
+run_timeline	run	pipeline_info/timeline.html	Nextflow	always	yes	listed	files	the tasks of the run on a time line
+run_report	run	pipeline_info/report.html	Nextflow	always	yes	listed	files	the resources of the run
+run_graph	run	pipeline_info/dag.svg	Nextflow	always	yes	listed	files	the steps of the run as a graph
+dashboard_archive	run	*.zip	REPORT_ZIP	not skip_report	no	listed	files	the dashboard of the run as one archive
