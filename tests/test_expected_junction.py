@@ -30,6 +30,19 @@ The file (check_expected_junction, load_dictionary)
                                                         value is a kind on a
                                                         row whose name
                                                         states none
+The panels that read the cell (expected_for, expected_junction_panels)
+----------------------------------------------------------------------
+ 12. the second column empty                            every panel reads
+                                                        the cell
+ 13. the second column names panels                     those panels read
+                                                        the cell, the others
+                                                        read nothing
+ 14. panels named beside an empty cell                  stops
+ 15. the repository's dictionary                        every panel named is
+                                                        a block of
+                                                        conf/panels.config
+ 16. the annotator on a panel that is not named         the call keeps the
+                                                        name and its tier
 The annotator
 -------------
  10. a named row whose call contradicts the column      tier review,
@@ -89,7 +102,8 @@ def call(sv_type, strands=None, mate="chr1"):
 
 
 def dictionary(path, rows, column=True):
-    header = HEADER + ([ann.EXPECTED_COLUMN] if column else [])
+    header = HEADER + ([ann.EXPECTED_COLUMN, ann.EXPECTED_PANELS_COLUMN]
+                       if column else [])
     with open(path, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=header, delimiter="\t",
                            lineterminator="\n", restval="")
@@ -98,12 +112,31 @@ def dictionary(path, rows, column=True):
     return path
 
 
-def entry(a, b, name, expected=None):
+def entry(a, b, name, expected=None, panels=None):
     row = dict(partner_a=a, partner_b=b, name=name, disease="BOTH",
                tier="defining", entity="made-up entity")
     if expected is not None:
         row[ann.EXPECTED_COLUMN] = expected
+    if panels is not None:
+        row[ann.EXPECTED_PANELS_COLUMN] = panels
     return row
+
+
+def panel_blocks():
+    """The names of the panel blocks of conf/panels.config: the blocks
+    one level inside `panels {`."""
+    names, depth, inside = set(), 0, None
+    for line in (REPO / "conf" / "panels.config").read_text().splitlines():
+        text = line.split("//")[0].strip()
+        if inside is None and text.startswith("panels") and text.endswith("{"):
+            inside = depth
+        elif (inside is not None and depth == inside + 1
+              and text.endswith("{")):
+            names.add(text[:-1].strip())
+        depth += text.count("{") - text.count("}")
+        if inside is not None and depth <= inside:
+            inside = None
+    return names
 
 
 def loads(path):
@@ -181,6 +214,31 @@ def main() -> int:
           ann.expected_kinds("") is None and ann.expected_kinds(None) is None
           and ann.expected_kinds("dup") == frozenset({"DUP"}))
 
+    print("The panels that read the cell")
+    everywhere = entry("GENEA", "GENEB", words, "DEL")
+    check("the second column empty or absent: every panel reads the cell",
+          all(ann.expected_for(row, panel) == "DEL"
+              for row in (everywhere, dict(everywhere, **{
+                  ann.EXPECTED_PANELS_COLUMN: "  "}))
+              for panel in ("PANEL_ONE", "panel_two", "", None)))
+    scoped = entry("GENEA", "GENEB", words, "DEL", " Panel_One , PANEL_THREE")
+    check("the second column names panels: they read the cell, whatever "
+          "the case and the spacing of the name",
+          all(ann.expected_for(scoped, panel) == "DEL"
+              for panel in ("PANEL_ONE", "panel_one", " Panel_Three ")))
+    check("... and a panel that is not named reads nothing, so that no "
+          "call contradicts the name there",
+          all(ann.expected_for(scoped, panel) == ""
+              for panel in ("PANEL_TWO", "PANEL", "", None))
+          and ann.type_contradiction(
+              inversion, words, ann.expected_for(scoped, "PANEL_TWO")) is None
+          and ann.type_contradiction(
+              inversion, words, ann.expected_for(scoped, "PANEL_ONE"))
+          is not None)
+    check("an empty cell names no panel",
+          ann.expected_panels("") is None and ann.expected_panels(None) is None
+          and ann.expected_panels("a, B") == frozenset({"A", "B"}))
+
     print("The file")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -206,6 +264,15 @@ def main() -> int:
               "annotator: the type is said in one place",
               twice[0] != 0 and "states its type" in twice[2], str(twice))
 
+        orphan = loads(dictionary(
+            tmp / "orphan.tsv", [entry("GENEA", "GENEB", words, "",
+                                       "PANEL_ONE")]))
+        check("panels named beside an empty cell stop the annotator, and "
+              "the message names the row and both columns",
+              orphan[0] != 0 and "GENEA, GENEB" in orphan[2]
+              and ann.EXPECTED_PANELS_COLUMN in orphan[2]
+              and "is empty" in orphan[2], str(orphan))
+
         with open(ASSETS / "al_fusion_dictionary.tsv") as fh:
             reader = csv.DictReader(fh, delimiter="\t")
             header, held = list(reader.fieldnames), list(reader)
@@ -216,10 +283,24 @@ def main() -> int:
                         for r in filled)
         except ValueError:
             valid = False
-        check("the repository's dictionary has the column, last, and every "
-              "value in it is a kind on a row whose name states no type",
-              header[-1] == ann.EXPECTED_COLUMN and valid,
-              f"{header[-1]} {len(filled)} filled")
+        check("the repository's dictionary has the column and, after it, "
+              "the column of its panels, last; every value is a kind on a "
+              "row whose name states no type",
+              header[-2:] == [ann.EXPECTED_COLUMN, ann.EXPECTED_PANELS_COLUMN]
+              and valid, f"{header[-2:]} {len(filled)} filled")
+        blocks = panel_blocks()
+        named = {p for r in held
+                 for p in (ann.expected_panels(
+                     r.get(ann.EXPECTED_PANELS_COLUMN)) or ())}
+        check("the panel blocks of conf/panels.config are found, and every "
+              "panel the dictionary names in that column is one of them",
+              len(blocks) >= 2
+              and named <= {b.upper() for b in blocks},
+              f"blocks {sorted(blocks)} named {sorted(named)}")
+        check("... and no row names panels beside an empty cell",
+              all((r.get(ann.EXPECTED_COLUMN) or "").strip()
+                  for r in held
+                  if (r.get(ann.EXPECTED_PANELS_COLUMN) or "").strip()))
 
         print("The annotator")
         vcf = tmp / "one.vcf"
@@ -254,9 +335,10 @@ def main() -> int:
             f"{chrom}\t{a_pos + 40}\tcall_del\tN\t<DEL>\t.\tPASS\t"
             f"SVTYPE=DEL;END={b_pos + 40};STRANDS=+-;SUPP_VEC=1;SUPPORT=9\n")
 
-        def annotated(name, expected):
+        def annotated(name, expected, panels=None):
             made = dictionary(tmp / f"{name}.dictionary.tsv",
-                              [entry(first[2], second[2], words, expected)])
+                              [entry(first[2], second[2], words, expected,
+                                     panels)])
             out = tmp / f"{name}.tsv"
             res = subprocess.run(
                 [sys.executable, str(ANNOTATOR), "--vcf", str(vcf),
@@ -295,6 +377,17 @@ def main() -> int:
               (dele.get("known_pair"), dele.get("tier"),
                dele.get("match_quality")) == (words, "defining", "full")
               and plain.get("call_del") == dele, str(dele)[:300])
+
+        elsewhere = annotated("elsewhere", "DEL", "ANOTHER_PANEL")
+        here = annotated("here", "DEL", "another_panel, al_v2")
+        check("the row expects a deletion on another panel only: on this "
+              "panel both calls take the name and its tier, as with the "
+              "cell empty",
+              "error" not in elsewhere and elsewhere == plain,
+              str(elsewhere)[:400])
+        check("... and on a panel the row names, the inversion call is "
+              "reviewed as when no panel is named",
+              "error" not in here and here == typed, str(here)[:400])
 
     print("The review table")
     lines = [l for l in REVIEW.read_text().splitlines()

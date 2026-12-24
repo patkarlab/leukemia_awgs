@@ -39,7 +39,10 @@ changes that acute leukaemia requires and myeloma did not:
      such a row the dictionary can give it in the column
      expected_junction (DEL, DUP, INV or INTER, several joined by a
      comma), which is read only where the name states none.
-     (expected_junction_v1, laboratory, 24 Dec 2026.)
+     (expected_junction_v1, laboratory, 24 Dec 2026.) The column
+     expected_junction_panels beside it names the panels on which that
+     cell is read, joined by a comma; an empty cell means every panel.
+     (expected_junction_panels_v1, laboratory, 24 Dec 2026.)
 
   5. A NAMED JUNCTION AT ITS GENES (--evidence-rules, named_near_v2). For
      a panel with evidence rules two columns say whether each breakend of
@@ -93,7 +96,7 @@ import panel_labels
 # The panel's evidence rules, read in one place for every script.
 import evidence_rules
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"
 
 
 # -----------------------------------------------------------------------------
@@ -252,7 +255,28 @@ WITH_COLUMNS = ("with_row", "tier_with", "entity_with")
 # expected_junction_v1: the type of junction a row expects, for a name
 # that states none. The kinds are those of name_call_kinds.
 EXPECTED_COLUMN = "expected_junction"
+# expected_junction_panels_v1: the panels on which a row's
+# expected_junction is read, joined by a comma. An empty cell means every
+# panel. A panel is named as --panel names it; case is not read.
+EXPECTED_PANELS_COLUMN = "expected_junction_panels"
 CALL_KINDS = ("DEL", "DUP", "INV", "INTER")
+
+
+def expected_panels(text) -> Optional[frozenset]:
+    """The panels a cell of expected_junction_panels names, in upper case,
+    or None for an empty cell: every panel."""
+    parts = [p.strip().upper() for p in (text or "").split(",") if p.strip()]
+    return frozenset(parts) if parts else None
+
+
+def expected_for(row, panel_name) -> str:
+    """The expected_junction of a dictionary row as this panel reads it:
+    the row's cell, or nothing where the row names the panels that read
+    the cell and this panel is not one of them."""
+    panels = expected_panels(row.get(EXPECTED_PANELS_COLUMN))
+    if panels is not None and (panel_name or "").strip().upper() not in panels:
+        return ""
+    return row.get(EXPECTED_COLUMN) or ""
 
 
 def expected_kinds(text) -> Optional[frozenset]:
@@ -269,16 +293,23 @@ def expected_kinds(text) -> Optional[frozenset]:
 def check_expected_junction(path: Path) -> None:
     """Stop when a cell of expected_junction holds something that is not
     a kind of junction, or when it is filled on a row whose name states
-    its type: the type is said in one place. Read without the disease
-    scope: the rule is a property of the file. A dictionary without the
-    column passes."""
+    its type: the type is said in one place. Stop also when a row names
+    the panels that read the cell and the cell is empty. Read without the
+    disease scope: the rule is a property of the file. A dictionary
+    without the columns passes."""
     with open(path) as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
     for r in rows:
         cell = (r.get(EXPECTED_COLUMN) or "").strip()
-        if not cell:
-            continue
         label = f"{r.get('partner_a')}, {r.get('partner_b')}"
+        if not cell:
+            if (r.get(EXPECTED_PANELS_COLUMN) or "").strip():
+                sys.stderr.write(f"ERROR: dictionary row {label}: "
+                                 f"{EXPECTED_PANELS_COLUMN} names the panels "
+                                 f"that read {EXPECTED_COLUMN}, and that "
+                                 f"cell is empty\n")
+                sys.exit(1)
+            continue
         try:
             expected_kinds(cell)
         except ValueError as exc:
@@ -1203,7 +1234,7 @@ def annotate(records, panel, dictionary, anchors, sample, cytobands, panel_name,
         lookup_row, lookup_quality = hit, quality
         if hit:
             _why = type_contradiction(r, hit.get("name", ""),
-                                      hit.get(EXPECTED_COLUMN) or "")
+                                      expected_for(hit, panel_name))
             if _why:
                 hit = dict(hit)
                 hit["tier"] = REVIEW_TIER
