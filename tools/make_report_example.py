@@ -1,0 +1,699 @@
+#!/usr/bin/env python3
+"""
+make_report_example.py
+
+Makes the constructed example of a case report: a case that no patient ever
+was. Every base of its reference, every read and every row of its tables is
+made up here from a fixed seed, so the example can be committed, sent and
+shown, and so that it is the same each time it is made.
+
+What it makes, under --work:
+
+  reference/   three made-up contigs (ctgA, ctgB, ctgC) of random sequence
+  reads/       made-up reads: a background over the contigs, and reads that
+               cross each made-up junction; aligned with minimap2
+  published/   the tables and IGV pages of the case, laid out as a run
+               publishes them (the paths of assets/report_inputs.tsv)
+  assets/      the asset tables of the report (assets/report_*.tsv) as they
+               were when the example was made
+  inputs.tsv   the files of published/, each with its kind
+  report/      the report: built by bin/report_builder/build_report.py in
+               one folder, moved here, and checked here by the gate of
+               reports, as the step of the pipeline does
+
+and, with --zip, one zip that holds all of these but the reference and the
+reads. The IGV pages are made by the pipeline's own scripts from the
+made-up reads, so they are real pages of made-up alignments.
+
+Nothing of the machine it was made on goes into the zip: the aligner and
+the sorter are run with paths relative to --work and write no program line
+of their own, and every file of the zip, with what its pages carry packed,
+is searched for a path of the machine before the zip is written.
+
+The tables are written here cell by cell; no step of the pipeline computed
+them. They carry the columns of the pipeline's tables and values of the
+kinds those tables hold, so that the report shows what it shows for a case.
+
+Needs minimap2, samtools and create_report (igv-reports) in --tools-bin.
+
+Usage
+-----
+  make_report_example.py --work DIR --tools-bin ENV/bin [--zip FILE.zip]
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+import zlib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "bin"))
+import report_inputs  # noqa: E402
+
+SEED = 20261224
+CASE = "CONSTRUCTED_CASE"
+PANEL = "constructed_panel"
+CONTIGS = (("ctgA", 60000), ("ctgB", 60000), ("ctgC", 40000))
+FLANKING = 1500
+COMPLEMENT = str.maketrans("ACGT", "TGCA")
+
+JUNCTION_COLUMNS = """sample panel sv_id sv_type strands orientation sv_len
+filter chrom_a pos_a start_a end_a gene_a chrom_b pos_b start_b end_b gene_b
+lesion gene_a_source gene_b_source gene_a_dist gene_b_dist band_a band_b
+known_pair match_flag entity tier known_freq match_quality anchor
+anchor_class anchor_rule anchor_dist reportable dict_notes callers n_callers
+supp_vec support_reads named_near_gene named_near_basis support_sniffles
+support_cutesv support_severus filter_sniffles filter_cutesv filter_severus
+filter_worst support_savana filter_savana support_nanomonsv filter_nanomonsv
+nanomonsv_confirmed orientation_sniffles orientation_cutesv
+orientation_severus orientation_savana caller_orientations_agree
+junction_callers support_molecules evidence default_view default_view_reason
+igv_page_a igv_page_b junction_id junction_rows nearest_junction_bp
+nearest_junction_id exchange_id run_mates_compared run_mates_with_junction
+run_mates_max_molecules run_mates_max_reads stored_patients_compared
+stored_patients_with_junction""".split()
+
+TANDEM_COLUMNS = """sample gene label chrom ref_pos dup_length_bp in_frame
+support_reads spanning_reads allelic_ratio tandem_verified tandem_identity
+duplicated_side hotspot confidence callers note""".split()
+
+INTRAGENIC_COLUMNS = """sample gene label chrom acceptor_pos donor_pos
+duplication_span_bp split_read_support insertion_support insertion_length_bp
+coverage_ratio_call elevated_exons max_exon_ratio n_signals confidence
+note""".split()
+
+CALLERS = ("Sniffles", "CuteSV", "Severus", "SAVANA")
+ORIENTATION = {"+-": "tail-to-head (deletion-like)",
+               "++": "tail-to-tail (inversion-like)",
+               "-+": "head-to-tail (duplication-like)",
+               "--": "head-to-head (inversion-like)"}
+GENES = {"ctgA": ((8000, 14000, "GENE4"), (26000, 34000, "GENE1"),
+                  (44000, 53000, "GENE3")),
+         "ctgB": ((15000, 24000, "GENE2"), (38000, 43000, "GENE5")),
+         "ctgC": ((8000, 12000, "GENE6"), (22000, 27000, "GENE7"),
+                  (29000, 34000, "GENE8"))}
+
+
+def run(command, **kwargs):
+    done = subprocess.run(command, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, **kwargs)
+    if done.returncode != 0:
+        sys.stderr.write(done.stderr.decode("utf-8", "replace")[-2000:])
+        raise SystemExit(f"make_report_example: failed: {' '.join(map(str, command))}")
+    return done
+
+
+def revcomp(sequence):
+    return sequence.translate(COMPLEMENT)[::-1]
+
+
+# ---------------------------------------------------------------------------
+# The reference and the reads
+# ---------------------------------------------------------------------------
+
+def make_reference(folder, rng, tools):
+    folder.mkdir(parents=True, exist_ok=True)
+    fasta = folder / "constructed_reference.fa"
+    genome = {}
+    with open(fasta, "w") as fh:
+        for name, length in CONTIGS:
+            sequence = "".join(rng.choice("ACGT") for _ in range(length))
+            genome[name] = sequence
+            fh.write(f">{name}\n")
+            for at in range(0, length, 60):
+                fh.write(sequence[at:at + 60] + "\n")
+    run([str(tools / "samtools"), "faidx", fasta.name], cwd=folder)
+    return fasta, genome
+
+
+def with_errors(sequence, rng, rate=0.004):
+    out = list(sequence)
+    for at in range(len(out)):
+        if rng.random() < rate:
+            out[at] = rng.choice("ACGT")
+    return "".join(out)
+
+
+def make_reads(folder, genome, rng, tools, fasta):
+    """Background reads over every contig, and reads across each made-up
+    junction. The junctions are those of the tables below."""
+    folder.mkdir(parents=True, exist_ok=True)
+    reads = []
+
+    def piece(contig, start, end):
+        return genome[contig][max(0, start):min(len(genome[contig]), end)]
+
+    for name, length in CONTIGS:
+        for _ in range(int(length * 14 / 3500)):
+            size = rng.randint(1800, 5200)
+            start = rng.randint(-size // 2, length - size // 2)
+            sequence = piece(name, start, start + size)
+            if len(sequence) > 600:
+                reads.append(sequence)
+
+    def across(count, left, right):
+        for _ in range(count):
+            a, b = rng.randint(900, 2600), rng.randint(900, 2600)
+            reads.append(left(a) + right(b))
+
+    # A translocation and its reciprocal: ctgA 30,000 with ctgB 20,000.
+    across(24, lambda n: piece("ctgA", 30000 - n, 30000),
+           lambda n: piece("ctgB", 20000, 20000 + n))
+    across(9, lambda n: piece("ctgB", 20300 - n, 20300),
+           lambda n: piece("ctgA", 30250, 30250 + n))
+    # A deletion: ctgA 45,000 to 52,000.
+    across(14, lambda n: piece("ctgA", 45000 - n, 45000),
+           lambda n: piece("ctgA", 52000, 52000 + n))
+    # An inversion junction: ctgC 10,000 with 25,000.
+    across(8, lambda n: piece("ctgC", 10000 - n, 10000),
+           lambda n: revcomp(piece("ctgC", 25000 - n, 25000)))
+    # A second, weak inversion junction on ctgC.
+    across(2, lambda n: piece("ctgC", 15000 - n, 15000),
+           lambda n: revcomp(piece("ctgC", 36000 - n, 36000)))
+    # A tandem duplication of 60 bases at ctgB 40,000.
+    across(10, lambda n: piece("ctgB", 40060 - n, 40060),
+           lambda n: piece("ctgB", 40000, 40000 + n))
+    # A duplication inside a gene: ctgC 30,000 to 33,000.
+    across(6, lambda n: piece("ctgC", 33000 - n, 33000),
+           lambda n: piece("ctgC", 30000, 30000 + n))
+
+    fastq = folder / "constructed_reads.fq"
+    with open(fastq, "w") as fh:
+        for number, sequence in enumerate(reads, 1):
+            sequence = with_errors(sequence, rng)
+            if rng.random() < 0.5:
+                sequence = revcomp(sequence)
+            fh.write(f"@constructed_read_{number:05d}\n{sequence}\n+\n"
+                     f"{'I' * len(sequence)}\n")
+    # The header of an alignment file names the commands that made it, and
+    # the IGV pages carry that header. The commands are run from --work with
+    # relative paths, and the sorter writes no line of its own, so that no
+    # path of this machine is in a page.
+    work = folder.parent
+    bam = folder / "constructed_reads.bam"
+    sam = folder / "constructed_reads.sam"
+    with open(sam, "wb") as out:
+        done = subprocess.run([str(tools / "minimap2"), "-a", "-x", "map-ont",
+                               "-t", "2", os.path.relpath(fasta, work),
+                               os.path.relpath(fastq, work)],
+                              stdout=out, stderr=subprocess.PIPE, cwd=work)
+    if done.returncode != 0:
+        raise SystemExit("make_report_example: minimap2 failed: "
+                         + done.stderr.decode("utf-8", "replace")[-500:])
+    run([str(tools / "samtools"), "sort", "--no-PG", "-o",
+         os.path.relpath(bam, work), os.path.relpath(sam, work)], cwd=work)
+    run([str(tools / "samtools"), "index", os.path.relpath(bam, work)], cwd=work)
+    sam.unlink()
+    return bam, len(reads)
+
+
+# ---------------------------------------------------------------------------
+# The tables
+# ---------------------------------------------------------------------------
+
+def gene_at(contig, position):
+    """(gene, source, distance) the way the annotation states them."""
+    best = None
+    for start, end, name in GENES[contig]:
+        if start <= position <= end:
+            return name, "panel", "0"
+        distance = min(abs(position - start), abs(position - end))
+        if best is None or distance < best[1]:
+            best = (name, distance)
+    return best[0], "gene_model", str(best[1])
+
+
+def band(contig, position):
+    arm = "p" if position < dict(CONTIGS)[contig] // 2 else "q"
+    return f"{contig[-1]}{arm}{1 + position // 10000}"
+
+
+def junction_row(number, kind, strands, a, b, callers, reads, **more):
+    """One row of the junction table. `a` and `b` are (contig, position);
+    `callers` the callers of the record; `reads` its supporting reads."""
+    (chrom_a, pos_a), (chrom_b, pos_b) = a, b
+    gene_a, source_a, dist_a = gene_at(chrom_a, pos_a)
+    gene_b, source_b, dist_b = gene_at(chrom_b, pos_b)
+    insertion = kind == "INS"
+    states = {c: (c in callers) for c in CALLERS}
+    row = {name: "" for name in JUNCTION_COLUMNS}
+    row.update(
+        sample=CASE, panel=PANEL, sv_id=f"ID_{number}_1", sv_type=kind,
+        strands=strands, orientation=ORIENTATION[strands],
+        sv_len="" if kind == "TRA" else str(more.pop("length", abs(pos_b - pos_a))),
+        filter="PASS", chrom_a=chrom_a, pos_a=str(pos_a),
+        start_a=str(pos_a - more.get("spread", 2)), end_a=str(pos_a + more.get("spread", 2)),
+        gene_a=gene_a, chrom_b=chrom_b, pos_b=str(pos_b),
+        start_b=str(pos_b - more.get("spread", 2)), end_b=str(pos_b + more.pop("spread", 2)),
+        gene_b=gene_b, gene_a_source=source_a, gene_b_source=source_b,
+        gene_a_dist=dist_a, gene_b_dist=dist_b, band_a=band(chrom_a, pos_a),
+        band_b=band(chrom_b, pos_b), reportable="no",
+        callers=",".join(c for c in CALLERS if states[c]),
+        n_callers=str(len(callers)),
+        supp_vec="".join("1" if states[c] else "0" for c in CALLERS),
+        support_reads=str(reads), named_near_gene="not applicable",
+        named_near_basis="not applicable",
+        nanomonsv_confirmed="no", default_view_reason="not applicable",
+        junction_id=f"J{number:04d}", junction_rows="1",
+        nearest_junction_bp="none", nearest_junction_id="none",
+        exchange_id="not applicable", run_mates_compared="2",
+        run_mates_with_junction="0", run_mates_max_molecules="not applicable",
+        run_mates_max_reads="not applicable", stored_patients_compared="6",
+        stored_patients_with_junction="0")
+    stated = [c for c in CALLERS if states[c]]
+    for caller in CALLERS:
+        low = caller.lower()
+        if states[caller]:
+            row[f"support_{low}"] = str(max(1, reads - CALLERS.index(caller)))
+            row[f"filter_{low}"] = "PASS"
+            row[f"orientation_{low}"] = ("no orientation (insertion)"
+                                         if insertion else strands)
+        else:
+            row[f"orientation_{low}"] = "caller not in the row"
+    row["filter_worst"] = "PASS"
+    row["caller_orientations_agree"] = (
+        "no caller states an orientation" if insertion
+        else "one caller states an orientation" if len(stated) == 1 else "yes")
+    row["junction_callers"] = row["callers"]
+    row.update({k: str(v) for k, v in more.items()})
+    return row
+
+
+def story_rows():
+    """The rows a reader is meant to find: named and unnamed junctions with
+    much, little and one-sided support."""
+    def view(row, molecules, shown, reason, page=True):
+        callers = row["junction_callers"].split(",")
+        counted = [c for c in callers if c != "SAVANA"]
+        row.update(reportable="yes", support_molecules=str(molecules),
+                   default_view=shown, default_view_reason=reason,
+                   evidence=f"{molecules} molecule{'' if molecules == 1 else 's'}; "
+                            f"{len(callers)} caller{'' if len(callers) == 1 else 's'} "
+                            f"({', '.join(callers)}); {len(counted)} counted "
+                            f"for the default view")
+        if page:
+            row["igv_page_a"] = f"{row['sv_id']}.A.html"
+            row["igv_page_b"] = f"{row['sv_id']}.B.html"
+        return row
+
+    def named(row, name, entity, tier, basis, near="yes"):
+        row.update(known_pair=name, entity=entity, tier=tier,
+                   match_quality="full", named_near_gene=near,
+                   named_near_basis=basis, known_freq="made up")
+        return row
+
+    rows = []
+    # 1. The named translocation, two records of one junction.
+    for number, callers, reads in ((101, CALLERS, 26), (102, ("Severus", "SAVANA"), 24)):
+        row = junction_row(number, "TRA", "+-", ("ctgA", 30000 + (number - 101)),
+                           ("ctgB", 20000 + 2 * (number - 101)), callers, reads,
+                           support_nanomonsv=21, filter_nanomonsv="PASS",
+                           nanomonsv_confirmed="yes", junction_id="J0001",
+                           junction_rows=2, exchange_id="E0001",
+                           nearest_junction_bp=250, nearest_junction_id="J0002")
+        rows.append(view(named(row, "t(A;B)(p4;p3), constructed",
+                               "Constructed entity with a GENE1::GENE2 fusion",
+                               "defining", "in GENE1; in GENE2"),
+                         24, "yes", "support; named near its gene"))
+    # 2. Its reciprocal junction: the other half of the exchange.
+    row = junction_row(103, "TRA", "+-", ("ctgB", 20300), ("ctgA", 30250),
+                       ("Sniffles", "CuteSV", "SAVANA"), 9, junction_id="J0002",
+                       exchange_id="E0001", nearest_junction_bp=250,
+                       nearest_junction_id="J0001", support_nanomonsv=7,
+                       filter_nanomonsv="PASS", nanomonsv_confirmed="yes")
+    rows.append(view(named(row, "t(A;B)(p4;p3), constructed",
+                           "Constructed entity with a GENE1::GENE2 fusion",
+                           "defining", "in GENE2; in GENE1"),
+                     9, "yes", "support; named near its gene"))
+    # 3. A deletion with good support, no name.
+    row = junction_row(104, "DEL", "+-", ("ctgA", 45000), ("ctgA", 52000),
+                       ("Sniffles", "CuteSV", "Severus", "SAVANA"), 14,
+                       junction_id="J0003", lesion="GENE3-del (fraction of gene deleted 78%)",
+                       support_nanomonsv=12, filter_nanomonsv="PASS",
+                       nanomonsv_confirmed="yes")
+    rows.append(view(row, 14, "yes", "support"))
+    # 4. A named inversion seen by one caller: the name waives the caller
+    #    condition, the molecules are those of the default view.
+    row = junction_row(105, "INV", "++", ("ctgC", 10000), ("ctgC", 25000),
+                       ("Severus",), 8, junction_id="J0004")
+    rows.append(view(named(row, "inv(C)(p2q3), constructed",
+                           "Constructed entity with a GENE6 rearrangement",
+                           "emerging", "in GENE6; in GENE7"),
+                     8, "yes", "named near its gene: caller condition waived"))
+    # 5. A named inversion with two molecules: named, and not in the view.
+    row = junction_row(106, "INV", "++", ("ctgC", 15000), ("ctgC", 36000),
+                       ("SAVANA",), 2, junction_id="J0005")
+    rows.append(view(named(row, "inv(C)(p2q3), constructed",
+                           "Constructed entity with a GENE6 rearrangement",
+                           "emerging",
+                           "3000 bp from GENE6 (no window: limit 100000 bp); "
+                           "2000 bp from GENE8 (no window: limit 100000 bp)"),
+                     2, "no", "named near its gene: molecules below the default view"))
+    # 6. A tandem duplication with support, no name.
+    row = junction_row(107, "DUP", "-+", ("ctgC", 30000), ("ctgC", 33000),
+                       ("Sniffles", "CuteSV"), 6, junction_id="J0006")
+    rows.append(view(row, 6, "yes", "support"))
+    # 7. A reportable translocation with little support: no page.
+    row = junction_row(108, "TRA", "++", ("ctgA", 12000), ("ctgC", 5000),
+                       ("CuteSV",), 2, junction_id="J0007")
+    rows.append(view(row, 2, "no", "support below the default view", page=False))
+    row = junction_row(109, "TRA", "+-", ("ctgB", 52000), ("ctgC", 18000),
+                       ("Sniffles", "CuteSV", "SAVANA"), 2, junction_id="J0008",
+                       run_mates_with_junction=2, run_mates_max_molecules=5,
+                       run_mates_max_reads=6, stored_patients_with_junction=4)
+    rows.append(view(row, 2, "no", "support below the default view", page=False))
+    return rows
+
+
+def background_rows(rng, first):
+    """Records that are not reportable: the bulk of a caller's output."""
+    rows = []
+    kinds = (("INS", "+-"), ("DEL", "+-"), ("DEL", "+-"), ("INS", "+-"),
+             ("DUP", "-+"), ("INV", "++"), ("TRA", "+-"))
+    for offset in range(64):
+        kind, strands = kinds[offset % len(kinds)]
+        contig, length = CONTIGS[rng.randrange(len(CONTIGS))]
+        position = rng.randint(500, length - 3000)
+        if kind == "TRA":
+            other, other_length = CONTIGS[rng.randrange(len(CONTIGS))]
+            partner = (other, rng.randint(500, other_length - 500))
+            size = None
+        elif kind == "INS":
+            size = rng.choice((31, 32, 34, 36, 40, 52, 118, 304))
+            partner = (contig, position)
+        else:
+            size = rng.choice((33, 41, 58, 96, 210, 730, 1900))
+            partner = (contig, position + size)
+        callers = rng.choice((("SAVANA",), ("CuteSV",), ("Sniffles",),
+                              ("CuteSV", "SAVANA"), ("Sniffles", "CuteSV"),
+                              ("Sniffles", "CuteSV", "SAVANA")))
+        more = {"junction_id": f"J{first + offset:04d}"}
+        if size is not None:
+            more["length"] = size
+        row = junction_row(first + offset + 200, kind, strands,
+                           (contig, position), partner, callers,
+                           rng.randint(1, 4), **more)
+        if "SAVANA" in callers:
+            row["filter_savana"] = rng.choice(("PREDICTED_NOISE", "PREDICTED_NOISE", "PASS"))
+        if rng.random() < 0.2:
+            row["filter_worst"] = "q5"
+        if rng.random() < 0.3:
+            row["stored_patients_with_junction"] = str(rng.randint(1, 6))
+        rows.append(row)
+    return rows
+
+
+def write_table(path, columns, rows, notes=()):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as fh:
+        for note in notes:
+            fh.write(f"# {note}\n")
+        fh.write("\t".join(columns) + "\n")
+        for row in rows:
+            fh.write("\t".join(str(row[c]) for c in columns) + "\n")
+
+
+def make_tables(published, rng):
+    rows = story_rows() + background_rows(rng, 9)
+    rng.shuffle(rows)
+    write_table(published / "t2t" / "fusions" / f"{CASE}.leukemia_annotated.tsv",
+                JUNCTION_COLUMNS, rows, notes=(
+        "constructed example: every row of this table is made up; no patient "
+        "and no run is behind it",
+        "strands and orientation: written by the merge tool for the merged "
+        "record; the orientation the callers state is in the columns "
+        "orientation_<caller>"))
+
+    def tandem(position, length, reads, spanning, confidence, note):
+        return dict(sample=CASE, gene="GENE5", label="GENE5-ITD", chrom="ctgB",
+                    ref_pos=position, dup_length_bp=length,
+                    in_frame="yes" if length % 3 == 0 else "no",
+                    support_reads=reads, spanning_reads=spanning,
+                    allelic_ratio=f"{reads / max(1, spanning):.3f}",
+                    tandem_verified="yes", tandem_identity="1.000",
+                    duplicated_side="downstream", hotspot="",
+                    confidence=confidence, callers="call_tandem_dup", note=note)
+
+    low = "few reads; seen once in the reads of the gene"
+    tandems = [tandem(40060, 60, 10, 31, "high", "duplication verified on the reads")]
+    tandems += [tandem(40000 + rng.randint(-900, 900), rng.choice((12, 15, 16, 20, 24)),
+                       rng.randint(3, 5), rng.randint(28, 36), "low", low)
+                for _ in range(11)]
+    write_table(published / "hg38" / "focal_dup" / f"{CASE}.GENE5.tandem_dup.tsv",
+                TANDEM_COLUMNS, tandems)
+    write_table(published / "hg38" / "focal_dup" / f"{CASE}.GENE2.tandem_dup.tsv",
+                TANDEM_COLUMNS, [])
+
+    def intragenic(acceptor, donor, split, confidence, note):
+        return dict(sample=CASE, gene="GENE8", label="GENE8-PTD", chrom="ctgC",
+                    acceptor_pos=acceptor, donor_pos=donor,
+                    duplication_span_bp=donor - acceptor, split_read_support=split,
+                    insertion_support=0, insertion_length_bp="not applicable",
+                    coverage_ratio_call="not_run", elevated_exons="",
+                    max_exon_ratio="not assessed", n_signals=1,
+                    confidence=confidence, note=note)
+
+    write_table(published / "t2t" / "focal_dup" / f"{CASE}.GENE8.intragenic_dup.tsv",
+                INTRAGENIC_COLUMNS,
+                [intragenic(30000, 33000, 6, "high", "split reads join the end of the span to its start"),
+                 intragenic(31200, 31950, 2, "low", "two split reads")])
+    return len(rows), len(tandems)
+
+
+# ---------------------------------------------------------------------------
+# The pages, the report and the zip
+# ---------------------------------------------------------------------------
+
+def make_pages(work, bam, fasta, tools, python):
+    """The pages of the junctions and of the duplications, by the scripts
+    the pipeline runs for them. Returns how many of each."""
+    published = work / "published"
+    env = dict(os.environ, PATH=f"{tools}{os.pathsep}{os.environ.get('PATH', '')}",
+               PYTHONDONTWRITEBYTECODE="1")
+    out = published / "igv" / CASE / "translocations"
+    out.mkdir(parents=True, exist_ok=True)
+    run([python, str(REPO / "bin" / "igv_snapshots.py"), "--mode", "translocations",
+         "--sample", CASE,
+         "--sites-tsv", str(published / "t2t" / "fusions" / f"{CASE}.leukemia_annotated.tsv"),
+         "--bam", str(bam), "--fasta", str(fasta),
+         "--out-html", str(out / f"{CASE}.translocations.html"),
+         "--out-dir", str(out), "--flanking", str(FLANKING)], env=env)
+    junctions = len(list(out.glob("*.html")))
+
+    # One reference and one alignment in this example: the rows of both
+    # callers are drawn on the same made-up reads.
+    out = published / "igv_pages" / CASE / "duplications"
+    sources = []
+    for kind, folder, ending in (("tandem_duplications", "hg38", "tandem_dup.tsv"),
+                                 ("intragenic_duplications", "t2t", "intragenic_dup.tsv")):
+        for table in sorted((published / folder / "focal_dup").glob(f"{CASE}.*.{ending}")):
+            sources += ["--source", f"{kind}={table}"]
+    run([python, str(REPO / "bin" / "igv_table_pages.py"), "--sample", CASE,
+         "--table", "duplications", "--assets", str(work / "assets"), *sources,
+         "--alignment", f"tandem_duplications={bam},{fasta}",
+         "--alignment", f"intragenic_duplications={bam},{fasta}",
+         "--flanking", str(FLANKING), "--max-rows", "200", "--out-dir", str(out)], env=env)
+    return junctions, len(list(out.glob("*.html")))
+
+
+def collect_inputs(work):
+    """The inputs file of the builder: every published file with the kind
+    assets/report_inputs.tsv gives it, by its path from --work."""
+    published = work / "published"
+    tabs = report_inputs.load_tabs(str(work / "assets" / "report_tabs.tsv"))
+    kinds = report_inputs.load(str(work / "assets" / "report_inputs.tsv"),
+                               [t["tab"] for t in tabs])
+    files = sorted(str(p.relative_to(published)) for p in published.rglob("*")
+                   if p.is_file())
+    lines = []
+    for row in kinds:
+        for rel in files:
+            if report_inputs.matches(row, rel, sample=CASE, panel=PANEL):
+                lines.append(f"{row['kind']}\tpublished/{rel}\n")
+    (work / "inputs.tsv").write_text("kind\tpath\n" + "".join(lines))
+    return len(lines)
+
+
+def build_report(work, python):
+    """Built in one folder, moved, and checked where it was moved to, as
+    the step of the pipeline does. Returns what the check said."""
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    common = ["--inputs", "inputs.tsv", "--assets", "assets",
+              "--vendor", str(REPO / "assets" / "vendor")]
+    run([python, str(REPO / "bin" / "report_builder" / "build_report.py"),
+         "--case", CASE, "--panel", PANEL, *common,
+         "--outdir", f"built_here/{CASE}"], cwd=work, env=env)
+    shutil.move(str(work / "built_here" / CASE), str(work / "report"))
+    (work / "built_here").rmdir()
+    done = run([python, str(REPO / "bin" / "check_report_interactive.py"),
+                "--case-report", "report", *common, "--case", CASE], cwd=work, env=env)
+    said = done.stdout.decode("utf-8", "replace")
+    (work / "report_check.txt").write_text(said)
+    return said.splitlines()[0] if said else "the check said nothing"
+
+
+# A path of the machine the example was made on: nothing of the zip may hold
+# one, read as it is or with what a page carries packed (igv-reports packs
+# the reads and the reference of a page as base64 of gzip). The one thing
+# let through is the name of a temporary file as Python makes them up
+# (/tmp/tmp and eight characters): igv-reports cuts the reads of a page
+# through such files, their names are in the header of the cut, and they
+# say nothing of the machine.
+LOCAL_PATH = re.compile(
+    rb"/(?:goast|home|Users|mnt|data|scratch|var|opt)/[A-Za-z0-9_.-]+"
+    rb"|/tmp/(?!tmp[a-z0-9_]{8}(?:\.[a-z]{3})?(?![A-Za-z0-9_./-]))[A-Za-z0-9_.-]+")
+PACKED = re.compile(rb"data:application/gzip;base64,([A-Za-z0-9+/=]+)")
+
+
+def unpacked(blob):
+    """The bytes a gzip of one or more members holds; b"" when it is none."""
+    out, rest = [], blob
+    try:
+        while rest:
+            member = zlib.decompressobj(31)
+            out.append(member.decompress(rest))
+            rest = member.unused_data
+    except zlib.error:
+        return b"".join(out)
+    return b"".join(out)
+
+
+def unpacked_parts(data, depth=4):
+    """The bytes of a file and of every part packed in it. A page packs its
+    session, and the session packs the reads and the reference again, so
+    the parts are opened as deep as they go (four levels at most)."""
+    yield data
+    if depth:
+        for packed in PACKED.findall(data):
+            try:
+                inner = unpacked(base64.b64decode(packed))
+            except ValueError:
+                continue
+            if inner:
+                yield from unpacked_parts(inner, depth - 1)
+
+
+def local_paths(data):
+    """The paths of this machine in the bytes of a file, packed parts
+    included."""
+    found = set()
+    for part in unpacked_parts(data):
+        found |= set(LOCAL_PATH.findall(part))
+    return sorted(p.decode("ascii", "replace") for p in found)
+
+
+README = """Constructed example of a case report
+=====================================
+
+Open report/index.html in a browser. Nothing is loaded from the internet.
+
+This case is made up. No patient and no sequencing run is behind it: the
+reference is three contigs of random sequence, the reads were written by a
+script from that reference, and the rows of the tables were written cell by
+cell by the same script (tools/make_report_example.py of the pipeline). The
+IGV pages show the made-up reads aligned to the made-up reference.
+
+  report/            the report, as the pipeline builds it for a case
+  report_check.txt   what the pipeline's check of the report said
+  published/         the files the report was built from, laid out as a
+                     run publishes them: the tables, and the IGV pages as
+                     they were drawn. Those pages load their viewer from
+                     the internet; the copies inside report/ do not.
+  inputs.tsv         the files of published/, each with its kind
+  assets/            the asset tables that say what the report shows, as
+                     they were when the example was made
+
+To check the report again, from this folder and with the pipeline's
+repository at REPO:
+
+  python3 REPO/bin/check_report_interactive.py --case-report report \\
+      --inputs inputs.tsv --assets assets --vendor REPO/assets/vendor \\
+      --case CONSTRUCTED_CASE
+"""
+ZIP_PARTS = ("report", "published", "assets")
+ZIP_FILES = ("inputs.tsv", "report_check.txt")
+
+
+def zip_entries(work):
+    """[(name in the zip, bytes)] of the example, in a fixed order."""
+    top = "constructed_case"
+    entries = [(f"{top}/README.txt", README.encode())]
+    for name in ZIP_FILES:
+        entries.append((f"{top}/{name}", (work / name).read_bytes()))
+    for part in ZIP_PARTS:
+        for path in sorted((work / part).rglob("*")):
+            if path.is_file():
+                entries.append((f"{top}/{part}/{path.relative_to(work / part)}",
+                                path.read_bytes()))
+    return entries
+
+
+def make_zip(work, target):
+    entries = zip_entries(work)
+    told = [(name, path) for name, data in entries for path in local_paths(data)]
+    if told:
+        raise SystemExit("make_report_example: a path of this machine is in the "
+                         "example; no zip is written:\n"
+                         + "\n".join(f"  {name}: {path}" for name, path in told[:20]))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for name, data in entries:
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, data)
+    return len(entries)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--work", required=True, type=Path,
+                    help="a folder of its own; it is emptied first")
+    ap.add_argument("--tools-bin", required=True, type=Path,
+                    help="the folder that holds minimap2, samtools and create_report")
+    ap.add_argument("--zip", type=Path, default=None)
+    args = ap.parse_args(argv)
+
+    work = args.work.resolve()
+    if work.exists():
+        if not (work / ".constructed_example").is_file() and any(work.iterdir()):
+            raise SystemExit(f"make_report_example: {work} holds something else; "
+                             f"give a folder of its own")
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    (work / ".constructed_example").write_text("made by make_report_example.py\n")
+    tools = args.tools_bin.resolve()
+    python = str(tools / "python3") if (tools / "python3").exists() else sys.executable
+
+    (work / "assets").mkdir()
+    for table in sorted((REPO / "assets").glob("report_*.tsv")):
+        shutil.copyfile(table, work / "assets" / table.name)
+
+    rng = random.Random(SEED)
+    fasta, genome = make_reference(work / "reference", rng, tools)
+    bam, reads = make_reads(work / "reads", genome, rng, tools, fasta)
+    junctions, tandems = make_tables(work / "published", rng)
+    pages, dup_pages = make_pages(work, bam, fasta, tools, python)
+    kinds = collect_inputs(work)
+    said = build_report(work, python)
+    print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
+          f"junction pages {pages}; duplication pages {dup_pages}; input files {kinds}")
+    print(said)
+    if args.zip:
+        count = make_zip(work, args.zip.resolve())
+        print(f"zip {args.zip}: {count} files, {args.zip.stat().st_size} bytes")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,7 +1,7 @@
 # Testing the case report
 
 The report of a case is a page with tables a reader sorts, filters and ticks.
-Four kinds of test cover it. None of them is part of a pipeline run.
+The tests below cover it. None of them is part of a pipeline run.
 
 | what | how | needs |
 |---|---|---|
@@ -9,11 +9,45 @@ Four kinds of test cover it. None of them is part of a pipeline run.
 | the builder (rows equal the source, every column reachable, starting view as the asset tables say, pages that open without a network) | `tests/test_report_builder.py` builds a constructed case, and holds the final report of the command line to the engine's | Python, node |
 | the step of the pipeline (it builds, moves the folder, then checks it; a report that fails the check fails the step) | `tests/test_report_case_step.py` runs the script of the module outside Nextflow on a constructed case | Python only |
 | the pages of a table (which rows get a page, which rows share one, each kind of file on its own reads, the index the builder reads) | `tests/test_igv_table_pages.py` runs `bin/igv_table_pages.py` and the script of its module on constructed tables, with a made-up tool in place of igv-reports, and builds a report from what comes out | Python only |
-| the page itself (a click sorts, a tick includes, a saved selection loads, no page contacts a host) | `tests/test_report_browser.py` opens a constructed case in a browser without a screen | the test environment |
+| the page itself (a click sorts, a tick includes, a saved selection loads, an IGV link opens a page that draws, no page contacts a host) | `tests/test_report_browser.py` opens the constructed example in a browser without a screen, clicks, and holds what the page shows to the tables of the report | the test environment |
+| the constructed example the repository carries (it still passes the pipeline's check after being unpacked elsewhere; nothing of a patient or of a machine is in it) | `tests/test_constructed_case.py` | Python only |
 
 A test that cannot find what it needs **fails and says what is missing**. It
 does not pass in silence: a control that no test clicks looks exactly like one
 that works.
+
+## The constructed example
+
+`tests/constructed_case/constructed_case.zip` is the report of a case that no
+patient ever was. `tools/make_report_example.py` makes every part of it from a
+fixed seed: three contigs of random sequence, reads written from them and
+aligned, the rows of the tables cell by cell, the IGV pages by the pipeline's
+own scripts, and the report by the builder. It is what is opened, clicked and
+pictured in place of a patient's report, and it can be sent to anyone.
+
+Unpack it and open `constructed_case/report/index.html`. The zip also holds
+the files the report was built from, laid out as a run publishes them, their
+kinds (`inputs.tsv`), the asset tables as they were, and what the pipeline's
+check said.
+
+To make it again, after a change to what the report shows:
+
+```bash
+python3 tools/make_report_example.py --work /a/folder/of/its/own \
+    --tools-bin /path/to/awgs_sv/bin \
+    --zip tests/constructed_case/constructed_case.zip
+```
+
+The maker builds the report in one folder, moves it and runs the pipeline's
+check where it was moved to, as the step of the pipeline does. It then
+searches every file for a path of the machine it runs on, opening what the
+IGV pages carry packed (the reads of a page come with the header of their
+alignment file, and that header names the commands that made it), and writes
+no zip if it finds one.
+
+The example is made again at the stops of a phase, not with every commit:
+`tests/test_constructed_case.py` says, without failing, when the asset tables
+have moved on since it was made.
 
 ## The test environment
 
