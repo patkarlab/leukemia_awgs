@@ -46,15 +46,17 @@ workflow PGX_DEPTH {
             tuple(key, gene.toSorted(by_name), subpanel.toSorted(by_name), calls.toSorted(by_name))
         }
 
+    // Called with .call(): the linter reads a closure called by its name as a
+    // function that is not defined.
     def by_id = { channel -> channel.map { meta, table -> tuple(meta.id, table) } }
 
     PGX_DEPTH_FACTS(
         samples
             .map { meta, table -> tuple(meta.id, meta, table) }
-            .join(by_id(gene_table),     by: 0, remainder: true)
-            .join(by_id(segments),       by: 0, remainder: true)
-            .join(by_id(junctions),      by: 0, remainder: true)
-            .join(by_id(junction_depth), by: 0, remainder: true)
+            .join(by_id.call(gene_table),     by: 0, remainder: true)
+            .join(by_id.call(segments),       by: 0, remainder: true)
+            .join(by_id.call(junctions),      by: 0, remainder: true)
+            .join(by_id.call(junction_depth), by: 0, remainder: true)
             .filter { row -> row[1] != null }
             .map { row ->
                 def meta = row[1]

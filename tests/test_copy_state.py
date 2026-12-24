@@ -674,7 +674,7 @@ check("no legacy panel names it", panels.count("copy_state_columns =") == 1)
 # the pharmacogenomic table
 check("the pharmacogenomic table: one process of its own name",
       "include { COPY_STATE as COPY_STATE_PHARMACOGENOMICS }" in sub and
-      "COPY_STATE_PHARMACOGENOMICS(with_state(pgx_table, 'pgx_genes_hg38'), rules, complement)" in sub and
+      "COPY_STATE_PHARMACOGENOMICS(with_state.call(pgx_table, 'pgx_genes_hg38'), rules, complement)" in sub and
       "pgx_ran        ? PGX.out.table " in top)
 pgx = block("COPY_STATE_PHARMACOGENOMICS")
 check("it takes the sentence and the state, by the entry of the row",
@@ -704,7 +704,7 @@ check("the hg38 subworkflow hands on the table of germline candidates, or nothin
       "germline_candidates  = ch_germline_candidates" in hg38)
 check("the table of germline candidates: one process of its own name, read by position",
       "include { COPY_STATE as COPY_STATE_GERMLINE_CANDIDATES }" in sub and
-      "COPY_STATE_GERMLINE_CANDIDATES(with_state(germline_table, null), rules, complement)" in sub and
+      "COPY_STATE_GERMLINE_CANDIDATES(with_state.call(germline_table, null), rules, complement)" in sub and
       "params.skip_hg38_track ? Channel.empty() : HG38_TRACK.out.germline_candidates" in top)
 germ = block("COPY_STATE_GERMLINE_CANDIDATES")
 check("it takes the state and the predicted allele fractions, by the position of the row; no sentence",
@@ -728,7 +728,7 @@ check("the step that selects the rows does not read the copy state",
 # ---------------------------------------------------------------------------
 check("the gene-level table: one process of its own name, by the panel's intervals on the other reference",
       "include { COPY_STATE as COPY_STATE_GENE_CNV }" in sub and
-      "with_state(gene_table.filter { meta, _table -> params.panels[meta.panel]?.gene_cnv_rules }, 'hg38')" in sub
+      "with_state.call(gene_table.filter { meta, _table -> params.panels[meta.panel]?.gene_cnv_rules }, 'hg38')" in sub
       and "params.skip_t2t_track  ? Channel.empty() : T2T_TRACK.out.gene_cnv," in top)
 gene = block("COPY_STATE_GENE_CNV")
 check("it takes the state and the mean copies, by the region of the row, from the level against the autosomes",

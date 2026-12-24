@@ -75,13 +75,15 @@ workflow COPY_STATE_TABLES {
             }
     }
 
-    COPY_STATE_PHARMACOGENOMICS(with_state(pgx_table, 'pgx_genes_hg38'), rules, complement)
-    COPY_STATE_GERMLINE_CANDIDATES(with_state(germline_table, null), rules, complement)
+    // Called with .call(): the linter reads a closure called by its name as a
+    // function that is not defined.
+    COPY_STATE_PHARMACOGENOMICS(with_state.call(pgx_table, 'pgx_genes_hg38'), rules, complement)
+    COPY_STATE_GERMLINE_CANDIDATES(with_state.call(germline_table, null), rules, complement)
     // The gene-level table is on the other reference: a region is found by
     // its label in the panel's intervals on the reference of the copy number
     // section. A region that reference does not hold is not assessed.
     COPY_STATE_GENE_CNV(
-        with_state(gene_table.filter { meta, _table -> params.panels[meta.panel]?.gene_cnv_rules }, 'hg38'),
+        with_state.call(gene_table.filter { meta, _table -> params.panels[meta.panel]?.gene_cnv_rules }, 'hg38'),
         rules, complement)
 
     emit:
