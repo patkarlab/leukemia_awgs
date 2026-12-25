@@ -14,6 +14,9 @@ tables, the IGV pages of the case and one copy of the IGV viewer.
                               that is made from another table of the report
                               (assets/report_forms.tsv) is written the same
                               way, so the page and the check read it alike
+  <outdir>/data/<table>/at_NN/  the columns of a table that follow the row
+                              chosen in another table, as they read for
+                              each row that can be chosen there
   <outdir>/data/figure_*/     the values of each track of each figure the
                               page draws (assets/report_figures.tsv), by
                               column as well
@@ -32,6 +35,12 @@ steps, each with the kind assets/report_inputs.tsv gives it:
                     holds (the name of a reference, say); a figure of a
                     form may print it (stated NAME). Given any number of
                     times.
+  --rule-file NAME=PATH  a file of the pipeline's rules, by the name of the
+                    parameter or of the key of the panel block that names
+                    it. The builder computes with such a file only where it
+                    repeats a step of the pipeline for every row a reader
+                    may choose (follow_columns.py). Given any number of
+                    times.
 
 Rules the builder keeps:
   - every row and every column of a source file is in the report; a table
@@ -46,13 +55,17 @@ Rules the builder keeps:
     ids the pipeline wrote and does no grouping of its own;
   - a table on which the reader chooses a row (rule choice) starts on the
     row the pipeline's own file names; a figure draws the values of its
-    source files, every row of them, and works nothing out.
+    source files, every row of them, and works nothing out;
+  - the columns of a table that follow the row chosen in another table
+    (rule copy_state) are worked out for every such row with the
+    pipeline's own script and rules; for the row the pipeline selected
+    they have to be the cells of the source, or the builder stops.
 
 Usage
 -----
   build_report.py --case ID --panel PANEL --inputs inputs.tsv \\
       --assets assets/ --vendor assets/vendor/ --outdir report/ID \\
-      [--state NAME=VALUE ...]
+      [--state NAME=VALUE ...] [--rule-file NAME=PATH ...]
 """
 
 from __future__ import annotations
@@ -70,6 +83,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import column_store  # noqa: E402
 import event_table  # noqa: E402
+import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 import table_view  # noqa: E402
@@ -92,9 +106,15 @@ LABEL = "label_"
 # form: report_texts.tsv holds each as label_NAME.
 GENERAL_LABELS = ("show", "in_force", "any", "custom", "sorted", "whole_number",
                   "no_filter", "choose", "chosen", "chosen_start", "chosen_other",
-                  "copy", "follows", "change_drops", "not_chosen", "picture", "figure_whole", "figure_measured",
+                  "copy", "follows", "follows_columns", "chosen_in_report", "change_drops", "not_chosen", "picture",
+                  "figure_whole", "figure_measured",
                   "figure_predicted", "figure_nothing", "figure_place")
 PICTURES = "pictures"
+# The label that says who chose a row that is not the one the pipeline
+# selected ({start}: the pipeline's): that of the table the row is chosen
+# in, or the general one.
+CHOSEN_IN_REPORT = "chosen_in_report"
+KEY_FOLDER = "at_{:02d}"
 
 
 class BuildError(Exception):
@@ -476,6 +496,102 @@ def row_pictures(tid, cfg, table, inputs, case):
             "folder": f"{PICTURES}/{tid}", "files": dict(sorted(files.items()))}
 
 
+def read_rule_files(items):
+    """{name: path} of the rules files handed to the builder."""
+    out = {}
+    for item in items or []:
+        name, equals, path = item.partition("=")
+        if not equals or not re.fullmatch(r"[a-z][a-z0-9_]*", name) or name in out:
+            raise BuildError(f"--rule-file {item!r}: NAME=PATH, each name once")
+        if not Path(path).is_file():
+            raise BuildError(f"--rule-file {name}: not a file: {path}")
+        out[name] = Path(path)
+    return out
+
+
+def followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording):
+    """The columns of a table that follow the row chosen in another table
+    (rule copy_state), worked out: {columns, start, cells: {key: {column:
+    [cells]}}}. `keys` holds the rows that can be chosen, in the order of
+    that table; it is None where that table was not built, and the cells
+    are then those of the one key None: the pipeline's words for a case
+    without a result. The check of a built report works them out again
+    through this function, from the table as the page holds it."""
+    tid = spec["id"]
+    rule = cfg.form_of(tid)["copy_state"]
+    of = rule["table"]
+    absent = [n for n in follow_columns.needed_files(rule) if n not in rule_files]
+    if absent:
+        raise BuildError(f"table {tid}: its columns follow the row chosen in "
+                         f"{of}, and the rules file {', '.join(absent)} was not "
+                         f"handed over (--rule-file)")
+    read = [rule["label"]["column"]] if rule["label"] else list(rule["position"].values())
+    for column in read + list((rule["measured"] or {}).values()):
+        if column not in table.names:
+            raise BuildError(f"table {tid}: no column {column} (copy_state of "
+                             f"report_forms.tsv)")
+    try:
+        if keys is None:
+            names, cells = follow_columns.not_assessed(rule, table.rows, rule_files)
+            return {"columns": names, "start": None, "cells": {None: cells}}
+        choice = cfg.form_of(of)["choice"]
+        found = follow_columns.compute(
+            rule, cfg.form_of(of)["copy_state_files"], choice, table, keys, inputs,
+            case, lambda kind, name: source_label(cfg, kind, case, name), rule_files,
+            dict(general_labels(wording), **{
+                name: text for _order, name, text
+                in cfg.form_of(of)["texts"].get("label", [])})[CHOSEN_IN_REPORT])
+    except follow_columns.FollowError as exc:
+        raise BuildError(f"table {tid}: {exc}") from exc
+    if any(n in spec["key"] for n in found["names"]):
+        raise BuildError(f"table {tid}: a column that follows a choice is a key "
+                         f"column of the table")
+    return {"columns": found["names"], "start": found["start"], "cells": found["cells"]}
+
+
+def follow_table(spec, cfg, table, made, inputs, case, rule_files, wording, added):
+    """Completes a table whose columns follow the row chosen in another
+    table and returns {table, columns, start, cells}, or None where that
+    table was not built.
+
+    Where the source holds the columns, the cells worked out for the row
+    the pipeline selected have to be the cells of the source. Where it
+    does not, the table gains them, as they read for that row; where the
+    other table was not built, in the pipeline's words for a case without
+    a result."""
+    tid = spec["id"]
+    rule = cfg.form_of(tid)["copy_state"]
+    of = rule["table"]
+    keys = made[of][1]["column"](cfg.form_of(of)["choice"]["column"]) \
+        if of in made else None
+    found = followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording)
+    names, start = found["columns"], found["start"]
+    cells = found["cells"][start]
+    held = [n for n in names if n in table.names]
+    if held and len(held) != len(names):
+        raise BuildError(f"table {tid}: its source holds {', '.join(held)} and not "
+                         f"the other columns of the copy state")
+    if held and keys is not None:
+        differ = [n for n in names if table.column(n) != cells[n]]
+        if differ:
+            raise BuildError(
+                f"table {tid}: column {', '.join(differ)}, worked out for "
+                f"{start!r}, the row the pipeline selected, is not the column of "
+                f"the source: the builder and the step of the pipeline did not "
+                f"read the same rules or the same files")
+    if not held:
+        if rule["after"] and rule["after"] not in table.names:
+            raise BuildError(f"table {tid}: no column {rule['after']} (copy_state "
+                             f"of report_forms.tsv)")
+        at = table.names.index(rule["after"]) + 1 if rule["after"] else len(table.names)
+        for n, name in enumerate(names):
+            table.add_column(name, cells[name], at + n)
+        added.extend(names)
+    if keys is None:
+        return None
+    return {"table": of, "columns": names, "start": start, "cells": found["cells"]}
+
+
 def check_form_columns(tid, cfg, table_names, source_names, final):
     """The columns the form of a table reads are there: the cells of a row
     read columns of the table, each printed in the final report; the cells
@@ -517,10 +633,12 @@ def check_form_columns(tid, cfg, table_names, source_names, final):
                          + "; ".join(problems))
 
 
-def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None):
+def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
+                rule_files=None):
     """Writes one table and returns its entry of the manifest. `made` holds
     the tables written so far, {id: (entry, held table)}; a table that is
-    made from another reads that table there."""
+    made from another reads that table there, and so does a table whose
+    columns follow the row chosen in another."""
     made = {} if made is None else made
     tid = spec["id"]
     form = cfg.form_of(tid)
@@ -576,6 +694,8 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None)
         # in words; the cell is not left empty.
         table.add_column(name, link_cells(origin, index, wording["no_page"]))
         added.append(name)
+    following = follow_table(spec, cfg, table, made, inputs, case, rule_files or {},
+                             wording, added) if form["copy_state"] else None
 
     def need(names, what):
         missing = [n for n in names if n not in table.names]
@@ -625,6 +745,17 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None)
             shutil.copyfile(path, out / pictures["folder"] / path.name)
 
     files_of = column_store.write_columns(table, tid, out / "data")
+    if following:
+        # The table as it stands holds the columns of the row the pipeline
+        # selected; those of every other row are written beside it.
+        names = following["columns"]
+        files = {}
+        for n, (key, cells) in enumerate(following.pop("cells").items(), 1):
+            files[key] = {name: files_of[name] for name in names} \
+                if key == following["start"] else column_store.write_columns(
+                    column_store.table_of(names, cells, table.rows), tid,
+                    out / "data", KEY_FOLDER.format(n), key)
+        following["files"] = files
     made[tid] = (entry, held_table(table.rows, table.names, table.column,
                                    [s["file"] for s in sources]))
     labels = {c["column"]: c["label"] for c in listed}
@@ -645,6 +776,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None)
         default_columns=[c["column"] for c in listed if c["shown"]],
         final_columns=[c["column"] for c in listed if c["final"]],
         default_rows=len(shown), choice=chosen, pictures=pictures,
+        following=following,
         pages={"folder": spec["pages"][0], "count": len(pages),
                "names": sorted(pages),
                "addresses_dropped": sorted({no_scheme(a) for d in pages.values()
@@ -757,6 +889,7 @@ def build(args) -> int:
         if name not in carried_rows:
             raise BuildError(f"{igv_pages.VENDORED}: no row {name}")
     viewer = igv_pages.copy_viewer(args.vendor, out, carried_rows)
+    rule_files = read_rule_files(getattr(args, "rule_file", None))
     stated = {}
     for item in args.state or []:
         name, equals, value = item.partition("=")
@@ -764,14 +897,18 @@ def build(args) -> int:
                 or not value.strip() or name in stated:
             raise BuildError(f"--state {item!r}: NAME=VALUE, each name once")
         stated[name] = value.strip()
-    # The tables read from files first, then the tables made from them,
-    # then the forms, whose figures may count the rows of any table.
+    # The tables on which a row is chosen first (the columns of another
+    # table may follow that row), then the other tables read from files,
+    # then the tables made from them, then the forms, whose figures may
+    # count the rows of any table.
     made, entries = {}, {}
-    for derived in (False, True):
+    for turn in (0, 1, 2):
         for spec in cfg.tables:
-            if bool((cfg.forms.get(spec["id"]) or {}).get("made_from")) == derived:
+            form = cfg.form_of(spec["id"])
+            if (2 if form["made_from"] else 0 if form["choice"] else 1) == turn:
                 entries[spec["id"]] = build_table(
-                    spec, cfg, inputs, args.case, out, viewer, words, wording, made)
+                    spec, cfg, inputs, args.case, out, viewer, words, wording, made,
+                    rule_files)
     tables = [entries[spec["id"]] for spec in cfg.tables]
     held = {tid: table for tid, (_entry, table) in made.items()}
     for table in tables:
@@ -822,6 +959,10 @@ def build(args) -> int:
         digest.update(carried[rel].encode())
     for name in sorted(stated):
         digest.update(f"{name}={stated[name]}\n".encode())
+    rules_read = {name: {"file": path.name, "sha256": column_store.sha256_file(path)}
+                  for name, path in sorted(rule_files.items())}
+    for name, read in rules_read.items():
+        digest.update(f"{name}\t{read['sha256']}\n".encode())
     build_id = digest.hexdigest()[:12]
 
     tabs = [{"id": t["id"], "label": t["label"], "first": t["first"],
@@ -834,7 +975,7 @@ def build(args) -> int:
         "case": args.case, "panel": args.panel, "build": build_id,
         "words": {w: 1 for w in [""] + words},
         "final_statement": wording["final_statement"],
-        "labels": general, "stated": stated,
+        "labels": general, "stated": stated, "rule_files": rules_read,
         "viewer": {"file": viewer_rel, "version": viewer["version"],
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
@@ -893,6 +1034,10 @@ def main(argv=None) -> int:
     ap.add_argument("--state", action="append", default=[], metavar="NAME=VALUE",
                     help="a statement about the run that a figure of a form "
                          "may print (stated NAME); may be given several times")
+    ap.add_argument("--rule-file", action="append", default=[], metavar="NAME=PATH",
+                    help="a file of the pipeline's rules, by the name of the "
+                         "parameter or panel key that names it; may be given "
+                         "several times")
     ap.add_argument("--version", action="version",
                     version=f"%(prog)s {__version__}")
     args = ap.parse_args(argv)

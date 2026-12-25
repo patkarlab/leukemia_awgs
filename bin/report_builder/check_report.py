@@ -33,6 +33,14 @@ What is checked, without a browser:
                  table does not hold
   pictures       the pictures of the rows of a table are the files given,
                  byte for byte, and each belongs to a row
+  columns that follow a choice
+                 the columns of a table that follow the row chosen in
+                 another table are worked out again, for every row that can
+                 be chosen, from the files of that row and the rules files
+                 of the pipeline, and are the cells the report holds for
+                 that row; the table as it stands holds those of the row
+                 the pipeline selected, which the check of the rows holds
+                 to the source cell for cell
   drawn figures  every figure of assets/report_figures.tsv is in the report
                  and on the page; the values of each of its tracks are the
                  cells of the source file, cell for cell and in their order
@@ -61,7 +69,7 @@ moved.
 Usage
 -----
   check_report.py --report DIR --inputs inputs.tsv --assets assets/ \\
-      --vendor assets/vendor/ [--case ID]
+      --vendor assets/vendor/ [--case ID] [--rule-file NAME=PATH ...]
 """
 
 from __future__ import annotations
@@ -160,9 +168,10 @@ class StoreTable:
     """A table of the page as the builder's functions read a table: its
     names and the cells of a column."""
 
-    def __init__(self, store):
+    def __init__(self, store, rows=None):
         self.names = list(store)
         self.column = store.__getitem__
+        self.rows = rows
 
 
 def check_links(report, tid, cfg, entry, store, stores, inputs, case, problems):
@@ -206,6 +215,80 @@ def check_links(report, tid, cfg, entry, store, stores, inputs, case, problems):
             if strays:
                 problems.add(tid, f"{len(strays)} value(s) of column {column} name no "
                                   f"row of table {source} (first: {strays[0]!r})")
+
+
+def check_following(report, spec, cfg, entry, store, stores, inputs, case,
+                    rule_files, wording, problems):
+    """The columns of a table that follow the row chosen in another table
+    are, for every row that can be chosen, what the files of that row and
+    the rules files of the pipeline give. Returns the number of columns
+    held to them, over all rows that can be chosen."""
+    tid = spec["id"]
+    rule = cfg.form_of(tid)["copy_state"]
+    following = entry.get("following")
+    if not rule:
+        if following:
+            problems.add(tid, "the report gives it columns that follow a choice, "
+                              "the asset tables none")
+        return 0
+    of = rule["table"]
+    keys = stores[of].get(cfg.form_of(of)["choice"]["column"]) if of in stores else None
+    try:
+        want = build_report.followed_columns(
+            spec, cfg, StoreTable(store, entry["rows"]), keys, inputs, case,
+            rule_files, wording)
+    except (build_report.BuildError, KeyError) as exc:
+        problems.add(tid, f"the columns that follow the row chosen in {of} cannot "
+                          f"be worked out again: {exc}")
+        return 0
+    names = want["columns"]
+    absent = [n for n in names if n not in store]
+    if absent:
+        problems.add(tid, f"column {', '.join(absent)} of the copy state is not in "
+                          f"the page")
+        return 0
+    if keys is None:
+        if following:
+            problems.add(tid, f"table {of} was not built, and the report says its "
+                              f"columns follow a row chosen there")
+        added = set(entry.get("added") or [])
+        differ = [n for n in names if n in added and store[n] != want["cells"][None][n]]
+        if differ:
+            problems.add(tid, f"column {', '.join(differ)}: table {of} was not "
+                              f"built, and the cells do not say so")
+        return 0
+    if not following or following.get("table") != of \
+            or following.get("columns") != names \
+            or following.get("start") != want["start"] \
+            or list(following.get("files") or {}) != list(keys):
+        problems.add(tid, f"what the report says of the columns that follow the "
+                          f"row chosen in {of} is not what the asset tables and "
+                          f"the files given state")
+        return 0
+    held = 0
+    for key in keys:
+        files = following["files"][key]
+        try:
+            if key == want["start"]:
+                if files != {n: entry["files"][n] for n in names}:
+                    problems.add(tid, f"the columns of {key!r}, the row the pipeline "
+                                      f"selected, are not those of the table as it "
+                                      f"stands")
+                    continue
+                cells = store
+            else:
+                cells = column_store.read_columns(
+                    Path(report) / "data", tid, files, entry["rows"], names,
+                    {n: key for n in names})
+        except (column_store.StoreError, OSError, ValueError, KeyError) as exc:
+            problems.add(tid, f"the columns of {key!r} cannot be read: {exc}")
+            continue
+        differ = [n for n in names if cells[n] != want["cells"][key][n]]
+        if differ:
+            problems.add(tid, f"column {', '.join(differ)} as held for {key!r} is "
+                              f"not what the files of that row give")
+        held += len(names) - len(differ)
+    return held
 
 
 def check_figures(report, manifest, cfg, inputs, wording, problems):
@@ -281,7 +364,11 @@ def check_figures(report, manifest, cfg, inputs, wording, problems):
     return equal
 
 
-def check_tables(report, manifest, cfg, inputs, words, wording, problems):
+def check_tables(report, manifest, cfg, inputs, words, wording, problems,
+                 rule_files=None):
+    """Returns the number of columns that follow a choice and were held to
+    the files of the rows that can be chosen."""
+    followed = 0
     entries = {t["id"]: t for t in manifest.get("tables", [])}
     if [t["id"] for t in manifest.get("tables", [])] != [t["id"] for t in cfg.tables]:
         problems.add("tables", f"the report holds {sorted(entries)}, the asset "
@@ -345,6 +432,9 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems):
                               f"tables of the report give ({', '.join(differ)})")
         check_links(report, tid, cfg, entry, store, stores, inputs,
                     manifest.get("case"), problems)
+        followed += check_following(report, spec, cfg, entry, store, stores, inputs,
+                                    manifest.get("case"), rule_files or {}, wording,
+                                    problems)
 
         # The rows of the page are the rows of the source files; those of a
         # table made from another are worked out again from that table.
@@ -447,6 +537,7 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems):
                         origin, index, wording["no_page"]):
                     problems.add(tid, f"column {column['column']}: its cells are not "
                                       f"the pages the index gives for the rows")
+    return followed
 
 
 def check_page(report, manifest, cfg, problems):
@@ -609,7 +700,7 @@ def check_carried(report, manifest, vendor, problems):
             problems.add(rel, "is not the repository's file")
 
 
-def check(report, inputs_file, assets, vendor, case=None):
+def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
     """The problems of a built report: an empty list when it passes."""
     problems = Problems()
     report = Path(report)
@@ -625,7 +716,14 @@ def check(report, inputs_file, assets, vendor, case=None):
         problems.add("manifest", f"the report is of case {manifest.get('case')}, not {case}")
     if set(manifest.get("words") or {}) != set(cfg.words) | {""}:
         problems.add("manifest", "the words that are not a value are not the asset table's")
-    check_tables(report, manifest, cfg, inputs, cfg.words, wording, problems)
+    manifest["columns_followed"] = check_tables(
+        report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
+    recorded = {name: read.get("sha256") for name, read
+                in (manifest.get("rule_files") or {}).items()}
+    if recorded != {name: column_store.sha256_file(path)
+                    for name, path in (rule_files or {}).items()}:
+        problems.add("manifest", "the rules files it records are not the rules "
+                                 "files handed to the check")
     if manifest.get("labels") != build_report.general_labels(wording):
         problems.add("manifest", "the words every table has are not the asset table's")
     manifest["track_rows_equal"] = check_figures(report, manifest, cfg, inputs,
@@ -645,11 +743,15 @@ def main(argv=None) -> int:
     ap.add_argument("--assets", required=True, type=Path)
     ap.add_argument("--vendor", required=True, type=Path)
     ap.add_argument("--case", default=None)
+    ap.add_argument("--rule-file", action="append", default=[], metavar="NAME=PATH",
+                    help="a file of the pipeline's rules, as the builder was "
+                         "handed it; may be given several times")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args(argv)
     try:
         problems, manifest = check(args.report, args.inputs, args.assets, args.vendor,
-                                   args.case)
+                                   args.case,
+                                   build_report.read_rule_files(args.rule_file))
     except (build_report.BuildError, report_config.ConfigError,
             column_store.StoreError, event_table.EventError) as exc:
         sys.stderr.write(f"check_report: {exc}\n")
@@ -667,7 +769,9 @@ def main(argv=None) -> int:
           f"{sum(1 for f in manifest.get('figures', []) for t in f['tracks'] if t['status'] == 'built')} "
           f"track(s) drawn, {manifest['track_rows_equal']} rows equal their sources; "
           f"{sum((t['pages'] or {}).get('count', 0) for t in built)} IGV page(s); "
-          f"no internet address")
+          f"no internet address"
+          + (f"; {manifest['columns_followed']} column(s) that follow a choice equal "
+             f"what the files of each row give" if manifest["columns_followed"] else ""))
     return 0
 
 

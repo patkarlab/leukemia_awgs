@@ -26,7 +26,11 @@ selection and holds them to each other.
     the key of the chosen row (choices.chosen of the selection; the row the
     report starts on where none is saved) and the lines of that row; an
     included row of a table that follows it and belongs to another row is
-    listed under not_chosen and is not in the report.
+    listed under not_chosen and is not in the report;
+  - a table some of whose columns follow the chosen row (following of its
+    entry) is printed with those columns as they read for that row, from
+    the files the report holds for it; its section says which row that is
+    (columns_of).
 """
 
 from __future__ import annotations
@@ -84,6 +88,24 @@ def once(entries):
     return list(by_key.values())
 
 
+def files_at(spec: dict, chosen: dict) -> tuple:
+    """({column: file}, {column: key}, the key or None): the files a table
+    is read from where some of its columns follow the row chosen in another
+    table. Those columns are read from the files of the chosen row; where
+    the report holds none for it, or the chosen row is the one the report
+    starts on, from the table as it stands."""
+    following = spec.get("following")
+    if not following or following["table"] not in chosen:
+        return spec["files"], {}, None
+    key = chosen[following["table"]]
+    if key not in following["files"]:
+        key = following["start"]
+    if key == following["start"]:
+        return spec["files"], {}, key
+    return (dict(spec["files"], **following["files"][key]),
+            {name: key for name in following["columns"]}, key)
+
+
 def final_model(manifest: dict, report: Path, selection: dict) -> dict:
     """{sections, missing, changed}: what the final report shows and what
     it has to say about rows that are gone or have changed."""
@@ -135,8 +157,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                                    + [s["column"] for s in sort]
                                    + ([follows["column"]] if follows else [])
                                    + ([pictures["column"]] if pictures else [])))
+        files, keys, columns_of = files_at(spec, chosen)
         cells_of = column_store.read_columns(Path(report) / "data", spec["id"],
-                                             spec["files"], spec["rows"], names)
+                                             files, spec["rows"], names, keys)
         row_of = {}
         for row in range(spec["rows"]):
             row_of["|".join(cells_of[k][row] for k in spec["key"])] = row
@@ -184,6 +207,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             section["view"] = (table_view.describe_view(
                 form, view.get("filters") or {}, labels)
                 + table_view.describe_sort(form, sort, labels)) if view else None
+        if columns_of is not None:
+            section["columns_of"] = {"table": spec["following"]["table"],
+                                     "key": columns_of}
         sections.append(section)
     known = {spec["id"] for spec in built}
     for table in sorted(selection["tables"]):

@@ -112,6 +112,8 @@ cn_hypotheses	label	7	rerun	To make a rerun of the pipeline read hypothesis {key
 cn_hypotheses	label	8	picture	The genome under this hypothesis, as the pipeline drew it for print
 cn_hypotheses	label	9	figure_predicted	predicted by hypothesis {key}
 cn_hypotheses	label	10	choose	Choose
+cn_hypotheses	label	11	follows_columns	copy state columns: hypothesis {key}, chosen in the table of hypotheses
+cn_hypotheses	label	12	chosen_in_report	the reader, in this report (the pipeline selected hypothesis {start})
 cn_windows	folded	1	line	Panel windows: {rows} windows, {assessed} read
 cn_two_read_bins	folded	1	line	Off-target two-read sites: {rows} bins
 cn_bins	folded	1	line	Depth of every bin: {rows} bins

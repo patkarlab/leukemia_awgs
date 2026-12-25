@@ -90,6 +90,18 @@ The selection and the final report
      a row that is not the chosen one       by row, and leaves them out
  22. nothing is asked of any host           no request but to files of the
                                             report; no error
+A table whose columns follow the chosen row
+-------------------------------------------
+ 23. another row is chosen                  the columns the page holds, the
+                                            cells it draws and the value
+                                            in force are those of that
+                                            row; an included row stays
+                                            included, nothing is asked,
+                                            and the final report prints
+                                            its cells as they read for
+                                            the chosen row (in the page,
+                                            from the saved file, opened
+                                            again, loaded)
 
 The browser is not part of the pipeline. It lives in an environment of its
 own (docs/REPORT_TESTS.md): REPORT_TEST_ENV, default the environment on the
@@ -196,9 +208,39 @@ FIGURE = """(id) => {
            not_run: Array.from(root.querySelectorAll('.fig-notrun')).map(p => p.getAttribute('data-track')) };
 }"""
 
+HELD = """(arg) => {
+  /* the columns of a table as the page holds them, row by row; null for a column not loaded */
+  const table = window.REPORT_PAGE.tables[arg.id], out = {};
+  arg.columns.forEach(name => {
+    out[name] = table.has(name)
+      ? Array.from({ length: table.rows }, (_, row) => table.column(name).cell(row)) : null;
+  });
+  return out;
+}"""
+
+DRAWN = """(q) => {
+  /* the cells of the rows that are drawn, by the name of their column */
+  const root = document.querySelector(q), at = {};
+  root.querySelectorAll('thead th[data-column]').forEach(th => {
+    at[th.getAttribute('data-column')] = Array.from(th.parentNode.children).indexOf(th);
+  });
+  return { columns: Object.keys(at),
+           rows: Array.from(root.querySelectorAll('tbody tr[data-key]')).map(tr => {
+             const cells = {};
+             Object.keys(at).forEach(name => { cells[name] = tr.children[at[name]].textContent; });
+             return [tr.getAttribute('data-key'), cells];
+           }) };
+}"""
+
 FINAL = """() => {
   const body = document.getElementById('final-body');
   return { sections: Array.from(body.querySelectorAll('h3')).map(e => e.textContent),
+           views: Array.from(body.querySelectorAll('p.final-view[data-table]')).map(p =>
+             [p.getAttribute('data-table'), p.textContent]),
+           cells: Array.from(body.querySelectorAll('table.final-table tbody tr')).map(tr =>
+             [tr.parentNode.parentNode.getAttribute('data-table'), tr.getAttribute('data-key'),
+              Array.from(tr.parentNode.parentNode.querySelectorAll('thead th')).map(th => th.getAttribute('title')),
+              Array.from(tr.children).map(td => td.textContent)]),
            rows: Array.from(body.querySelectorAll('table.final-table tbody tr')).map(tr =>
              [tr.parentNode.parentNode.getAttribute('data-table'), tr.getAttribute('data-key')]),
            choices: Array.from(body.querySelectorAll('p.final-choice')).map(p => [p.getAttribute('data-choice'), p.textContent]),
@@ -215,7 +257,7 @@ def drive(report, out_json, shots):
 
     report = Path(report).resolve()
     plan = json.loads(os.environ["REPORT_PLAN"])
-    seen = {"tables": {}, "choice": {}, "figures": {}, "controls": {}, "all": {},
+    seen = {"tables": {}, "choice": {}, "figures": {}, "controls": {}, "all": {}, "following": {},
             "errors": [], "outside": [], "dialogs": []}
     answer = {"yes": True}
 
@@ -324,9 +366,30 @@ def drive(report, out_json, shots):
                 pass
             return page.evaluate("(q) => document.querySelector(q + ' img').naturalWidth", fold)
 
+        def box_of(table_id, key):
+            return sel(table_id, f"tbody tr[data-key={json.dumps(key)}] td.rt-include input")
+
+        def dependent(dep):
+            """A table whose columns follow the chosen row, on its own tab:
+            what it shows, the columns as the page holds them, the cells
+            that are drawn."""
+            go(dep["tab"])
+            has_rows({"id": dep["id"]}, 5000)
+            page.wait_for_timeout(300)
+            return {"grid": grid(dep["id"]),
+                    "held": page.evaluate(HELD, {"id": dep["id"], "columns": dep["columns"]}),
+                    "drawn": page.evaluate(DRAWN, sel(dep["id"]))}
+
+        def dependents(choice):
+            found = {dep["id"]: dependent(dep) for dep in choice["dependents"]}
+            if found:
+                go(choice["tab"])
+            return found
+
         def snapshot(choice):
             cid = choice["table"]
-            return {"strip": page.evaluate(STRIP, cid),
+            return {"dependents": dependents(choice),
+                    "strip": page.evaluate(STRIP, cid),
                     "radio": page.eval_on_selector_all(
                         sel(cid, rows),
                         "els => els.filter(e => e.querySelector('.rt-radio') && "
@@ -430,6 +493,42 @@ def drive(report, out_json, shots):
                 e["accepted_dialogs"] = seen["dialogs"][at:]
             choose(cid, choice["start"])
             e["back"] = snapshot(choice)
+
+        # ---- 23: the columns of a table that follow the chosen row ---------------
+        for choice in plan["choices"]:
+            cid = choice["table"]
+            for dep in choice["dependents"]:
+                e = seen["following"][dep["id"]] = {}
+                table = {"id": dep["id"], "events": False}
+                go(dep["tab"])
+                e["row"] = has_rows(table, 5000)
+                e["widened"] = False
+                if not e["row"]:
+                    e["row"] = e["widened"] = widen(table)
+                if not e["row"]:
+                    continue
+                key = e["key"] = first_key(table)
+                page.check(box_of(dep["id"], key))
+                e["header"] = header()
+                e["final_start"] = final()
+                at = len(seen["dialogs"])
+                go(choice["tab"])
+                choose(cid, choice["other"])
+                e["other"] = dependent(dep)
+                e["dialogs"] = seen["dialogs"][at:]
+                e["header_other"] = header()
+                e["held_other"] = page.is_checked(box_of(dep["id"], key))
+                shot(page, f"tabs_09_{dep['id']}_other_row.png")
+                e["final_other"] = final()
+                go(choice["tab"])
+                choose(cid, choice["start"])
+                e["back"] = dependent(dep)
+                e["final_back"] = final()
+                page.uncheck(box_of(dep["id"], key))
+                e["header_end"] = header()
+                if e["widened"]:
+                    page.click(sel(dep["id"], '[data-act="reset"]'))
+                    page.wait_for_timeout(200)
 
         # ---- 13, 14: a plain table with a row of controls ------------------------
         for mine in plan["controls"]:
@@ -607,6 +706,17 @@ def main(argv=None):
         def follows(table):
             return (table.get("form") or {}).get("follows")
 
+        @functools.lru_cache(maxsize=None)
+        def cells_at(tid, key):
+            """The columns of a table that follow the row chosen in another,
+            as the report holds them for one row of that table."""
+            rule = by_id[tid]["following"]
+            same = key == rule["start"]
+            files = by_id[tid]["files"] if same else rule["files"][key]
+            return column_store.read_columns(
+                report / "data", tid, {n: files[n] for n in rule["columns"]}, by_id[tid]["rows"],
+                rule["columns"], None if same else {n: key for n in rule["columns"]})
+
         def forced(table, chosen):
             """The filter a table that follows another always carries."""
             rule = follows(table)
@@ -622,9 +732,10 @@ def main(argv=None):
 
         choice_tables = [t for t in built if t.get("choice")]
         start = {t["id"]: t["choice"]["start"] for t in choice_tables}
-        check("(the example has a table on which a row is chosen, tables that follow it, a figure, "
-              "and tables on more than one tab)",
+        check("(the example has a table on which a row is chosen, tables that follow it, a table whose "
+              "columns follow it, a figure, and tables on more than one tab)",
               bool(choice_tables) and any(follows(t) for t in built) and bool(figures)
+              and any(t.get("following") for t in built)
               and len({t["tab"] for t in built}) > 1, str([t["id"] for t in built]))
         if FAILURES:
             return stop()
@@ -656,6 +767,9 @@ def main(argv=None):
                 "other": others[0], "third": others[1],
                 "followers": [t["id"] for t in built if follows(t) and follows(t)["table"] == table["id"]
                               and not is_events(t)],
+                "dependents": [{"id": t["id"], "tab": t["tab"], "columns": t["following"]["columns"]}
+                               for t in built if t.get("following")
+                               and t["following"]["table"] == table["id"]],
                 "figures": [f["id"] for f in figures if f["tab"] == table["tab"]]})
 
         track_cells = {}
@@ -969,8 +1083,52 @@ def main(argv=None):
             figure_checks(f"10 {fig['id']}, the whole genome again", fig, got["whole_again"], start)
 
         # ---- 5-8, 12: the row a reader chooses ---------------------------------------
+        def following_checks(label, table, got, key):
+            """A table whose columns follow the chosen row: the columns the
+            page holds, the cells it draws and the value in force are those
+            of the row `key`."""
+            rule = table["following"]
+            want = cells_at(table["id"], key)
+            loaded = [n for n in rule["columns"] if got["held"][n] is not None]
+            check(f"{label}: the columns of {table['id']} that follow the chosen row read as the report "
+                  f"holds them for that row",
+                  bool(loaded) and all(got["held"][n] == want[n] for n in loaded),
+                  str([n for n in loaded if got["held"][n] != want[n]]) + f" of {len(loaded)} loaded")
+            row_of = {key_of(table, r): r for r in range(table["rows"])}
+            shown = [n for n in got["drawn"]["columns"] if n in rule["columns"]]
+            wrong = [(k, n, cells[n], want[n][row_of[k]]) for k, cells in got["drawn"]["rows"]
+                     for n in shown if cells[n] != want[n][row_of[k]]]
+            check(f"{label}: and so do the cells of {table['id']} that are drawn",
+                  bool(shown) and bool(got["drawn"]["rows"]) and not wrong,
+                  f"{len(shown)} column(s), {len(got['drawn']['rows'])} row(s): {wrong[:3]}")
+            line = filled(labels_of(by_id[rule["table"]])["follows_columns"], {"key": key})
+            check(f"{label}: {table['id']} says, as a value in force, which row its columns are of",
+                  ["follows-columns", line] in got["grid"]["inforce"],
+                  f"{got['grid']['inforce']} for {line}")
+
+        def final_following(label, table, got, key, row_key):
+            """The row of such a table in the final report of the page: its
+            cells are those of the row `key`, and the section says so."""
+            rule = table["following"]
+            want = cells_at(table["id"], key)
+            row = next(r for r in range(table["rows"]) if key_of(table, r) == row_key)
+            mine = [c for c in got["cells"] if c[0] == table["id"] and c[1] == row_key]
+            followed = [n for n in table["final_columns"] if n in rule["columns"]]
+            ok = len(mine) == 1 and mine[0][2] == table["final_columns"] and all(
+                cell == (want[name][row] if name in rule["columns"] else store[table["id"]][name][row])
+                for name, cell in zip(mine[0][2], mine[0][3]))
+            check(f"{label}: the final report prints the row of {table['id']} with its columns as they read "
+                  f"for the chosen row",
+                  bool(followed) and ok, f"{mine[:1]} for {[want[n][row] for n in followed]}")
+            line = filled(labels_of(by_id[rule["table"]])["follows_columns"], {"key": key})
+            views = [text for tid, text in got["views"] if tid == table["id"]]
+            check(f"{label}: and says which row they are of",
+                  len(views) == 1 and views[0].endswith(" · " + line), f"{views} for {line}")
+
         def snapshot_checks(label, mine, got, chosen, included=None, picture=True):
             table = by_id[mine["table"]]
+            for dep in mine["dependents"]:
+                following_checks(label, by_id[dep["id"]], got["dependents"][dep["id"]], chosen[table["id"]])
             want = strip_wanted(table, chosen[table["id"]])
             check(f"{label}: the strip names the row, who chose it, its cards and its lines, each line "
                   "with a Copy button; and how a rerun follows a row chosen here",
@@ -1029,6 +1187,43 @@ def main(argv=None):
             snapshot_checks(f"7 {cid}, back on the row the report starts on", mine, got["back"], start,
                             picture=False)
 
+        # ---- 23: the columns of a table that follow the chosen row ---------------------
+        for mine in plan["choices"]:
+            cid = mine["table"]
+            for dep in mine["dependents"]:
+                table = by_id[dep["id"]]
+                tid, rule = table["id"], table["following"]
+                got = seen["following"].get(tid) or {}
+                check(f"23 {tid}: its columns follow the row chosen in {cid}; the report holds them for "
+                      f"every row that can be chosen",
+                      rule["table"] == cid and rule["start"] == mine["start"]
+                      and sorted(rule["files"]) == sorted(key_of(by_id[cid], r) for r in range(by_id[cid]["rows"]))
+                      and all(sorted(rule["files"][k]) == sorted(rule["columns"]) for k in rule["files"]),
+                      f"{rule['start']} {sorted(rule['files'])}")
+                check(f"23 {tid}: (two rows of {cid} give it different columns)",
+                      any(cells_at(tid, mine["start"])[n] != cells_at(tid, mine["other"])[n]
+                          for n in rule["columns"]))
+                check(f"23 {tid}: (a row of it to include, some of the columns in the final report)",
+                      bool(got.get("row")) and any(n in rule["columns"] for n in table["final_columns"]),
+                      str(got.get("row")))
+                if not got.get("row"):
+                    continue
+                following_checks(f"23 {cid}, another row chosen", table, got["other"], mine["other"])
+                following_checks(f"23 {cid}, the row the report starts on chosen again", table, got["back"],
+                                 mine["start"])
+                check(f"23 {tid}: its included row stays included when another row is chosen, and nothing "
+                      f"is asked",
+                      got["dialogs"] == [] and got["header"] == counted(1) and got["header_other"] == counted(1)
+                      and got["held_other"] is True and "1 included" in got["other"]["grid"]["counter"]
+                      and "1 included" in got["back"]["grid"]["counter"] and got["header_end"] == counted(0),
+                      f"{got['dialogs']} {got['header']} {got['header_other']} {got['held_other']} "
+                      f"{got['other']['grid']['counter']} {got['header_end']}")
+                final_following(f"23 {tid}, as the page opens", table, got["final_start"], mine["start"], got["key"])
+                final_following(f"23 {tid}, another row chosen", table, got["final_other"], mine["other"],
+                                got["key"])
+                final_following(f"23 {tid}, the row the report starts on chosen again", table, got["final_back"],
+                                mine["start"], got["key"])
+
         # ---- 13, 14: a plain table with a row of controls ------------------------------
         check("(the example has a plain table with a row of controls)", bool(plan["controls"]))
         for mine in plan["controls"]:
@@ -1051,6 +1246,10 @@ def main(argv=None):
                 inforce = []
                 if follows(table):
                     inforce.append(follower_wanted(table, start)["follows"])
+                if table.get("following"):
+                    of = table["following"]["table"]
+                    inforce.append(["follows-columns", filled(labels_of(by_id[of])["follows_columns"],
+                                                              {"key": start[of]})])
                 inforce.append([show["name"], f"{labels['show']}: {show['buttons'][index]['label']}"])
                 if box:
                     inforce.append([box["name"], f"{box['label']} {labels['any'] if lowest is None else lowest}"])
@@ -1159,6 +1358,23 @@ def main(argv=None):
             return pictures
 
         pictures = final_checks("16 the final report in the page", everything["final"], model)
+        following = [(mine, by_id[dep["id"]]) for mine in plan["choices"] for dep in mine["dependents"]
+                     if dep["id"] in ticked]
+        for mine, table in following:
+            tid, rule = table["id"], table["following"]
+            final_following("23 the final report in the page, another row chosen", table, everything["final"],
+                            mine["other"], ticked[tid][0])
+            section = next((s for s in model["sections"] if s["table"] == tid), None)
+            row = next(r for r in range(table["rows"]) if key_of(table, r) == ticked[tid][0])
+            want = [cells_at(tid, mine["other"])[n][row] if n in rule["columns"] else store[tid][n][row]
+                    for n in table["final_columns"]]
+            check(f"23 {tid}: read from the saved file, its columns are those of the chosen row, and no "
+                  f"cell is said to have changed",
+                  section is not None and section.get("columns_of") == {"table": mine["table"],
+                                                                        "key": mine["other"]}
+                  and [r["cells"] for r in section["rows"]] == [want]
+                  and not [c for c in model["changed"] if c["table"] == tid],
+                  f"{section and section.get('columns_of')} {[c for c in model['changed'] if c['table'] == tid][:2]}")
         check("16 a row with a picture is among the included rows, and every table has its section",
               bool(pictures) and [s["table"] for s in model["sections"]]
               == [t["id"] for t in built if t["id"] in ticked], str(len(model["sections"])))
@@ -1175,6 +1391,13 @@ def main(argv=None):
                      re.findall(r'<p class="view" data-choice="([^"]+)">(.*?)</p>', page, flags=re.S)]
             check("17 it prints the same line of the chosen row", plain == everything["final"]["choices"],
                   f"{plain} for {everything['final']['choices']}")
+            for mine, table in following:
+                line = filled(labels_of(by_id[mine["table"]])["follows_columns"], {"key": mine["other"]})
+                views = [html.unescape(re.sub(r"<[^>]+>", "", p)).strip() for t, p in
+                         re.findall(r'<p class="view" data-table="([^"]+)">(.*?)</p>', page, flags=re.S)
+                         if t == table["id"]]
+                check(f"23 {table['id']}: the command line says which row its columns are of",
+                      len(views) == 1 and views[0].endswith(" · " + line), f"{views} for {line}")
             check("17 the same sections with the same rows",
                   all(f"{s['title']} ({len(s['rows'])})" in html.unescape(page) for s in model["sections"])
                   and len(re.findall(r'<tr data-key="', page)) == total, str(len(re.findall(r'<tr data-key="', page))))
@@ -1201,6 +1424,9 @@ def main(argv=None):
         state_checks("20 the file loaded, the choice and the rows are back", everything["loaded"],
                      chosen, total, one_each)
         final_checks("20 the final report after loading", everything["loaded_final"], model)
+        for mine, table in following:
+            final_following("23 the final report after loading", table, everything["loaded_final"],
+                            mine["other"], ticked[table["id"]][0])
 
         bent = json.loads(saved.with_name("bent.selection.json").read_text())
         bent_model = final_report.final_model(manifest, report,

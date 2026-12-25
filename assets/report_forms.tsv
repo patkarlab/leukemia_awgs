@@ -37,6 +37,26 @@
 #             selection when another row is chosen; the page asks first.
 # pictures    KIND by COLUMN: a picture for each row, from the files of that
 #             kind; the * of its path stands for the cell of COLUMN.
+# copy_state_files
+#             on the table of the hypotheses of the copy number fit, which
+#             has a choice: the kinds of the files of one hypothesis,
+#             segments KIND; karyotype KIND; bins KIND. The * of the paths
+#             of the first two stands for the row.
+# copy_state  TABLE; parts PART,PART; label COLUMN in FILE (or: position
+#             COLUMN COLUMN); measured COLUMN COLUMN; after COLUMN. The
+#             columns of the copy state (assets/copy_state_columns.tsv, the
+#             parts named) follow the row chosen in TABLE: they are worked
+#             out for every hypothesis with the pipeline's script
+#             (bin/copy_state.py) and rules, and the page shows those of
+#             the chosen one. The interval of a row is that of the label in
+#             COLUMN in the file of intervals FILE (the key of the panel
+#             block that names it), or the position in two columns.
+#             measured: the level of the row and the copies expected there,
+#             with the part mean_copies. after: where the columns stand in a
+#             table whose source does not hold them. The rule repeats the
+#             options of the step that completes the table in the pipeline
+#             (conf/modules.config); for the hypothesis the pipeline
+#             selected the builder holds its cells to those of the source.
 # made_from   the table of the report this one is made from. Its rows are
 #             worked out when the report is built (bin/report_builder/
 #             event_table.py, which explains every rule below and every
@@ -117,6 +137,7 @@ cn_hypotheses	choice	hypothesis	The reader chooses one hypothesis; the column na
 cn_hypotheses	choice_start	cn_selected.hypothesis else default = yes	The page starts on the hypothesis the pipeline selected (the table of the selecting step); where that table was not given, on the default of the fit.
 cn_hypotheses	choice_lines	karyotype|iscn_karyotype|iscn_sequence_based	The karyotype line and both ISCN lines of the chosen hypothesis stand under the table, each with a button that copies it, and are saved with the selection.
 cn_hypotheses	choice_cards	ploidy|chromosomes|purity|purity_interval|altered_segments|dna_index_of_hypothesis	The figures of the chosen hypothesis that a reader looks for first, as cards.
+cn_hypotheses	copy_state_files	segments cn_hypothesis_segments; karyotype cn_hypothesis_karyotype; bins cn_bins	The files of one hypothesis, from which the columns of the copy state in the other tabs are worked out for the hypothesis that is chosen.
 cn_hypotheses	pictures	cn_hypothesis_picture by hypothesis	The picture the pipeline drew of each hypothesis for print. It is shown under the chosen hypothesis and printed in the final report where the row is included.
 cn_segments	shape	grid	A plain table with a row of controls.
 cn_segments	follows	cn_hypotheses by source_label	The rows of the chosen hypothesis: the number in the name of the file a row is from.
@@ -143,6 +164,7 @@ cn_crosscheck	shape	grid	A plain table.
 cn_crosscheck	folded	yes	Folded away until the reader opens it.
 cn_crosscheck	stat:rows	rows cn_crosscheck	The regions where a method reads a change.
 gene_regions	shape	grid	A plain table with a row of controls.
+gene_regions	copy_state	cn_hypotheses; parts state,mean_copies; label region in hg38; measured log2_vs_panel copies_expected	The columns of the copy state follow the chosen hypothesis. The options are those of the step COPY_STATE_GENE_CNV.
 gene_regions	pictures	gene_plots by region	The depth across each region as the pipeline drew it, shown when a row is opened.
 gene_segments	shape	grid	A plain table with a row of controls.
 junction_depth_support	shape	grid	A plain table with a row of controls.

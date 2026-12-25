@@ -47,6 +47,28 @@ def filesInside(folder) {
     return (folder.listFiles() as List).findAll { one -> one.isFile() }.sort { one -> one.name }
 }
 
+// The rules files of the pipeline that the report of a case is handed, as
+// pairs of name and file, sorted by name. The name is that of the
+// parameter, or of the key of the panel block, that names the file. They
+// are the files the copy state steps read: the rules of the copy number
+// section, the sex complements of a karyotype, the columns table of the
+// panel, and the files of intervals in which a table of the report looks
+// its rows up (rule copy_state of assets/report_forms.tsv).
+def reportRuleFiles(meta) {
+    def report_interval_keys = ['hg38']
+    def panel = params.panels[meta.panel] ?: [:]
+    def named = [
+        copy_number_rules        : params.copy_number_rules,
+        karyotype_sex_complement : params.karyotype_sex_complement,
+    ]
+    (['copy_state_columns'] + report_interval_keys).each { key ->
+        if (panel[key]) {
+            named[key] = panel[key]
+        }
+    }
+    return named.keySet().sort().collect { name -> [name, file(named[name], checkIfExists: true)] }
+}
+
 workflow AL_AWGS {
 
     // 1. Sample sheet -> [meta, minknow_input]
@@ -317,9 +339,9 @@ workflow AL_AWGS {
     //     kind handed over is a kind of the table.
     //
     //     The copy number of a sample: every hypothesis of the fit with its
-    //     segments, its arms and its picture, the hypothesis the pipeline
-    //     selected, what the fit measured, and the three tables the page
-    //     draws its tracks from. The fit gives out the files of all its
+    //     segments, its arms, its karyotype record and its picture, the
+    //     hypothesis the pipeline selected, what the fit measured, and the
+    //     three tables the page draws its tracks from. The fit gives out the files of all its
     //     hypotheses as one list; they are told apart by their endings. A
     //     sample whose panel has no fit has none of these, and the tables
     //     of its report read "not run".
@@ -330,6 +352,12 @@ workflow AL_AWGS {
     //     the gene-level steps for any other), the segments, the junctions
     //     beside a change of depth, the chromosomes, and the pictures of
     //     the regions, which the step gives out as one folder.
+    //
+    //     The rules files of the pipeline go with each sample
+    //     (reportRuleFiles): the builder works the copy state under every
+    //     hypothesis out for the tables whose columns follow the hypothesis
+    //     the reader chooses, as the copy state step does for the one the
+    //     pipeline selected.
     //
     //     The files of a sample are grouped once every step has finished
     //     and sorted by kind and name, so that the same files give the same
@@ -352,6 +380,7 @@ workflow AL_AWGS {
             cn_selected             : cn_ran ? COPY_NUMBER.out.selected           : Channel.empty(),
             cn_hypothesis_segments  : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.segments.tsv')) },
             cn_hypothesis_arms      : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.arms.tsv')) },
+            cn_hypothesis_karyotype : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.karyotype.json')) },
             cn_hypothesis_picture   : cn_ran ? COPY_NUMBER.out.plots              : Channel.empty(),
             cn_track_depth          : cn_tracks.map { meta, depth, _sites, _blocks -> tuple(meta, depth) },
             cn_track_on_target      : cn_tracks.map { meta, _depth, sites, _blocks -> tuple(meta, sites) },
@@ -388,7 +417,9 @@ workflow AL_AWGS {
             .map { row ->
                 def pairs = (row.size() > 3 && row[2] != null) ? [row[2], row[3]].transpose() : []
                 pairs = pairs.sort { a, b -> a[0] <=> b[0] ?: a[1].name <=> b[1].name }
-                tuple(row[1], pairs.collect { pair -> pair[0] }, pairs.collect { pair -> pair[1] })
+                def rules = reportRuleFiles(row[1])
+                tuple(row[1], pairs.collect { pair -> pair[0] }, pairs.collect { pair -> pair[1] },
+                      rules.collect { rule -> rule[0] }, rules.collect { rule -> rule[1] })
             }
         REPORT_CASE(
             ch_report_cases,

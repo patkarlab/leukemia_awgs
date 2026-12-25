@@ -969,7 +969,7 @@ def make_gene_level(work, python, rng):
 
     # The copy state of the selected hypothesis in the table of regions, by
     # the script of the pipeline and with its options (conf/modules.config).
-    panel = work / "panel"
+    panel = work / "rules"
     panel.mkdir()
     (panel / f"{PANEL}_copy_number_intervals.bed").write_text("".join(
         f"{chrom}\t{start}\t{start + 200_000}\t{gene}\n"
@@ -984,7 +984,7 @@ def make_gene_level(work, python, rng):
          "--columns", str(assets / "copy_state_columns.tsv"),
          "--rules", str(assets / "copy_number_rules.tsv"),
          "--sex-complement", str(assets / "karyotype_sex_complement.tsv"),
-         "--intervals", f"panel/{PANEL}_copy_number_intervals.bed",
+         "--intervals", f"rules/{PANEL}_copy_number_intervals.bed",
          "--parts", "state,mean_copies", "--label-column", "region",
          "--measured-log2-column", "log2_vs_panel",
          "--measured-expected-column", "copies_expected",
@@ -1011,12 +1011,33 @@ def collect_inputs(work):
     return len(lines)
 
 
+# The files of the pipeline's rules that the builder is handed, by the name
+# of the parameter or of the panel key that names each in a run: with them
+# it works out, for every hypothesis of the copy number fit, the columns of
+# the copy state that follow the hypothesis the reader chooses. The example
+# carries a copy of each (rules/), so that its report can be checked again.
+RULE_FILES = {"copy_state_columns": "copy_state_columns.tsv",
+              "copy_number_rules": "copy_number_rules.tsv",
+              "karyotype_sex_complement": "karyotype_sex_complement.tsv"}
+INTERVALS_KEY = "hg38"
+
+
+def rule_file_arguments():
+    out = []
+    for name in list(RULE_FILES) + [INTERVALS_KEY]:
+        file = RULE_FILES.get(name, f"{PANEL}_copy_number_intervals.bed")
+        out += ["--rule-file", f"{name}=rules/{file}"]
+    return out
+
+
 def build_report(work, python):
     """Built in one folder, moved, and checked where it was moved to, as
     the step of the pipeline does. Returns what the check said."""
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    for file in RULE_FILES.values():
+        shutil.copyfile(REPO / "assets" / file, work / "rules" / file)
     common = ["--inputs", "inputs.tsv", "--assets", "assets",
-              "--vendor", str(REPO / "assets" / "vendor")]
+              "--vendor", str(REPO / "assets" / "vendor"), *rule_file_arguments()]
     run([python, str(REPO / "bin" / "report_builder" / "build_report.py"),
          "--case", CASE, "--panel", PANEL, *common,
          "--state", f"reference_t2t={REFERENCE}",
@@ -1112,15 +1133,23 @@ from the fitted hypothesis above and a made-up place for each region.
   inputs.tsv         the files of published/, each with its kind
   assets/            the asset tables that say what the report shows, as
                      they were when the example was made
+  rules/             the files of the pipeline's rules that the builder was
+                     handed: with them it works out the columns of the copy
+                     state for every hypothesis of the copy number fit, so
+                     that they follow the hypothesis the reader chooses
 
 To check the report again, from this folder and with the pipeline's
 repository at REPO:
 
   python3 REPO/bin/check_report_interactive.py --case-report report \\
       --inputs inputs.tsv --assets assets --vendor REPO/assets/vendor \\
-      --case CONSTRUCTED_CASE
+      --case CONSTRUCTED_CASE \\
+      --rule-file copy_state_columns=rules/copy_state_columns.tsv \\
+      --rule-file copy_number_rules=rules/copy_number_rules.tsv \\
+      --rule-file karyotype_sex_complement=rules/karyotype_sex_complement.tsv \\
+      --rule-file hg38=rules/constructed_panel_copy_number_intervals.bed
 """
-ZIP_PARTS = ("report", "published", "assets")
+ZIP_PARTS = ("report", "published", "assets", "rules")
 ZIP_FILES = ("inputs.tsv", "report_check.txt")
 
 

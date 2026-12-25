@@ -22,7 +22,9 @@ The report in it
 ----------------
   3. unpacked in another folder than the one it    the pipeline's check of a
      was built in, the report passes               report, on the zip's own
-                                                   asset tables
+                                                   asset tables and its own
+                                                   copies of the rules files
+                                                   of the pipeline
   4. what the check says there                     what it said when the
                                                    example was made
   5. the report asks no host for anything          no internet address in it
@@ -53,6 +55,8 @@ Whether the example is of this commit
 
 import base64
 import gzip
+import hashlib
+import json
 import re
 import subprocess
 import sys
@@ -127,6 +131,16 @@ def main():
     tables = [n for n in under("published/") if n.endswith(".tsv")]
     check("2 the published tables and the pages as they were drawn",
           len(tables) >= 4 and any(n.endswith(".html") for n in under("published/")), str(tables))
+    # The rules files of the pipeline the report says it was built with: the
+    # columns that follow the chosen row are worked out again from them.
+    text = files.get(f"{TOP}/report/data/manifest.js", b"").decode()
+    manifest = json.loads(text[text.index("{"):text.rindex("}") + 1]) if "{" in text else {}
+    rule_files = manifest.get("rule_files") or {}
+    check("2 the rules files of the pipeline its report was built with, each under rules/",
+          all(hashlib.sha256(files.get(f"{TOP}/rules/{read['file']}", b"")).hexdigest() == read["sha256"]
+              for read in rule_files.values())
+          and set(under("rules/")) == {f"rules/{read['file']}" for read in rule_files.values()},
+          f"{sorted(rule_files)} {under('rules/')}")
     readme = files.get(f"{TOP}/README.txt", b"").decode()
     check("2 the note says the case is made up and how to open the report",
           "This case is made up" in readme and "report/index.html" in readme
@@ -143,7 +157,10 @@ def main():
         done = subprocess.run([sys.executable, str(REPO / "bin" / "check_report_interactive.py"),
                                "--case-report", "report", "--inputs", "inputs.tsv",
                                "--assets", "assets", "--vendor", str(REPO / "assets" / "vendor"),
-                               "--case", CASE], cwd=case, capture_output=True, text=True)
+                               "--case", CASE]
+                              + [part for name, read in sorted(rule_files.items())
+                                 for part in ("--rule-file", f"{name}=rules/{read['file']}")],
+                              cwd=case, capture_output=True, text=True)
         check("3 unpacked in another folder, the report passes the pipeline's check",
               done.returncode == 0 and done.stdout.startswith("check_report: passed"),
               (done.stdout + done.stderr)[-600:])

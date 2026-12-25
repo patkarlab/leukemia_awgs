@@ -23,6 +23,16 @@
 // (assets/vendor: the IGV viewer and the stylesheet, with VENDORED.tsv) are
 // inputs too.
 //
+// The rules files of the pipeline come with the sample as well, each with
+// the name of the parameter or of the key of the panel block that names it
+// (names and files are two lists in the same order; each file is staged in
+// a folder of its own, rule_files/<n>/). A table whose columns follow the
+// row the reader chooses in another table (the copy state under each
+// hypothesis of the copy number fit) is worked out by the builder with the
+// scripts of the step that completes the table in the pipeline and with
+// these files, and the check works it out again. So a change to a rules
+// file or to one of those scripts runs this step again.
+//
 // Built in one folder, checked in another. The report is built under
 // built_here/, moved, and only then checked: the rows of every table equal
 // their sources cell for cell, every column can be reached, the starting
@@ -41,7 +51,8 @@ process REPORT_CASE {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*')
+    tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*'),
+          val(rule_names), path(rules, stageAs: 'rule_files/?/*')
     path  builder
     path  asset_tables, stageAs: 'report_assets/*'
     path  vendor
@@ -73,8 +84,20 @@ process REPORT_CASE {
         done
     done
 
+    # The rules files of the pipeline, each with its name.
+    rule_files=()
+    n=0
+    for name in ${rule_names.join(' ')}; do
+        n=\$((n + 1))
+        for given in rule_files/\$n/*; do
+            rule_files+=(--rule-file "\$name=\$given")
+        done
+    done
+
     # build_report.py with column_store.py, event_table.py , igv_pages.py ,
-    # report_config.py and table_view.py of the builder's folder.
+    # report_config.py and table_view.py of the builder's folder. Its
+    # follow_columns.py works the columns that follow a choice out with
+    # copy_state.py and copy_number_tables.py , scripts of the pipeline.
     python3 ${builder}/build_report.py \\
         --case    ${meta.id} \\
         --panel   ${meta.panel} \\
@@ -83,6 +106,7 @@ process REPORT_CASE {
         --vendor  ${vendor} \\
         --state   "reference_t2t=${t2t_label}" \\
         --state   "reference_hg38=${hg38_label}" \\
+        "\${rule_files[@]}" \\
         --outdir  built_here/${meta.id}
 
     # Built in one folder, checked in another.
@@ -98,6 +122,7 @@ process REPORT_CASE {
         --assets  report_assets \\
         --vendor  ${vendor} \\
         --case    ${meta.id} \\
+        "\${rule_files[@]}" \\
         | tee ${meta.id}.report_check.txt
 
     cat <<-END_VERSIONS > versions.yml

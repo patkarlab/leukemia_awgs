@@ -20,6 +20,14 @@ Each file is one call that the page understands:
 
   REPORT_DATA.columns("<table>", {"<column>": {"v": [...], "w": 1, "b": "..."}});
 
+Some columns of a table follow the row chosen in another table: they read
+differently for each row that can be chosen there. The table as it stands
+holds them for the row the report starts on; for every other row they are
+written once more, under a folder of their own, and each such file names
+the row as the third value of its call:
+
+  data/<table>/at_02/all.js   REPORT_DATA.columns("<table>", {...}, "<key>");
+
 Nothing is changed on the way: every cell of the source file is a cell of
 the store, empty cells included, and the rows keep the order of the file.
 read_columns() gives the cells back from the files, which is how the check
@@ -196,41 +204,71 @@ def payload(values, codes, rows):
     raise StoreError("a column with more distinct values than can be held")
 
 
-def file_text(table_id, columns) -> str:
+def file_text(table_id, columns, key=None) -> str:
     return (CALL + json.dumps(table_id) + ","
             + json.dumps(columns, ensure_ascii=True, separators=(",", ":"))
+            + ("" if key is None else "," + json.dumps(key, ensure_ascii=True))
             + ");\n")
 
 
-def write_columns(table: ColumnTable, table_id: str, folder: Path) -> dict:
+def write_columns(table: ColumnTable, table_id: str, folder: Path,
+                  part=None, key=None) -> dict:
     """Writes the table under folder/<table_id>/ and returns {column: file},
-    the file of each column relative to `folder`."""
+    the file of each column relative to `folder`.
+
+    With `part` and `key` the columns are those of the table that follow
+    the row chosen in another table, as they read for the row `key`: they
+    are written under folder/<table_id>/<part>/, and each file says which
+    row its columns are of."""
     if not re.fullmatch(r"[a-z][a-z0-9_]*", table_id):
         raise StoreError(f"not a table id: {table_id!r}")
-    out = folder / table_id
+    if (part is None) != (key is None) \
+            or (part is not None and not re.fullmatch(r"[a-z][a-z0-9_]*", part)):
+        raise StoreError(f"table {table_id}: the columns of a chosen row are "
+                         f"written with a folder name and the key of the row")
+    under = table_id if part is None else f"{table_id}/{part}"
+    out = folder / under
     out.mkdir(parents=True, exist_ok=True)
     files = {}
     if table.rows * len(table.names) <= ONE_FILE_CELLS:
         columns = {name: payload(table.values[i], table.codes[i], table.rows)
                    for i, name in enumerate(table.names)}
-        (out / ONE_FILE).write_text(file_text(table_id, columns))
-        files = {name: f"{table_id}/{ONE_FILE}" for name in table.names}
+        (out / ONE_FILE).write_text(file_text(table_id, columns, key))
+        files = {name: f"{under}/{ONE_FILE}" for name in table.names}
     else:
         for i, name in enumerate(table.names):
-            rel = f"{table_id}/c{i:04d}.js"
+            rel = f"{under}/c{i:04d}.js"
             (folder / rel).write_text(file_text(table_id, {
-                name: payload(table.values[i], table.codes[i], table.rows)}))
+                name: payload(table.values[i], table.codes[i], table.rows)}, key))
             files[name] = rel
     return files
 
 
-def read_file(path) -> tuple:
-    """(table id, {column: payload}) of one data file."""
+def table_of(names, cells, rows) -> ColumnTable:
+    """A table from whole columns: `cells` is {name: [one cell per row]}."""
+    table = ColumnTable([])
+    table.rows = rows
+    for name in names:
+        table.add_column(name, cells[name])
+    return table
+
+
+def read_file_key(path) -> tuple:
+    """(table id, {column: payload}, key) of one data file; the key is
+    None for a file that holds columns of the table as it stands."""
     text = Path(path).read_text()
     if not text.startswith(CALL) or not text.rstrip().endswith(");"):
         raise StoreError(f"{path}: not a data file of a report")
-    body = "[" + text.rstrip()[len(CALL):-2] + "]"
-    table_id, columns = json.loads(body)
+    body = json.loads("[" + text.rstrip()[len(CALL):-2] + "]")
+    if len(body) not in (2, 3):
+        raise StoreError(f"{path}: not a data file of a report")
+    return body[0], body[1], body[2] if len(body) == 3 else None
+
+
+def read_file(path) -> tuple:
+    """(table id, {column: payload}) of one data file, whichever row its
+    columns are of."""
+    table_id, columns, _key = read_file_key(path)
     return table_id, columns
 
 
@@ -254,20 +292,28 @@ def cells_of(column, rows):
 
 
 def read_columns(folder: Path, table_id: str, files: dict, rows: int,
-                 names=None) -> dict:
+                 names=None, keys=None) -> dict:
     """{column: [cells]} of a table as its data files hold it. `files` is
-    {column: file} of the manifest; `names` limits the columns read."""
+    {column: file} of the manifest; `names` limits the columns read.
+    `keys`, {column: key}, names the columns that are read as they stand
+    for a chosen row: the file of such a column has to say it is of that
+    row, the file of any other column that it is of none."""
     wanted = list(files) if names is None else list(names)
+    keys = keys or {}
     loaded, out = {}, {}
     for name in wanted:
         rel = files[name]
         if rel not in loaded:
-            found_id, columns = read_file(Path(folder) / rel)
+            found_id, columns, key = read_file_key(Path(folder) / rel)
             if found_id != table_id:
                 raise StoreError(f"{rel} holds table {found_id}, not "
                                  f"{table_id}")
-            loaded[rel] = columns
-        if name not in loaded[rel]:
+            loaded[rel] = (columns, key)
+        columns, key = loaded[rel]
+        if key != keys.get(name):
+            raise StoreError(f"{rel} holds column {name} for the chosen row "
+                             f"{key!r}, not for {keys.get(name)!r}")
+        if name not in columns:
             raise StoreError(f"{rel} does not hold column {name}")
-        out[name] = cells_of(loaded[rel][name], rows)
+        out[name] = cells_of(columns[name], rows)
     return out

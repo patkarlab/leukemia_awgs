@@ -92,7 +92,7 @@
 </table>
 {%- else %}
 {%- if section.table in in_force %}
-<p class="view" data-table="{{ section.table }}">{{ in_force[section.table].label }}: {{ section.view | join(" · ") if section.view else in_force[section.table].nothing }}</p>
+<p class="view" data-table="{{ section.table }}">{{ in_force[section.table].label }}: {{ section.view | join(" · ") if section.view else in_force[section.table].nothing }}{{ in_force[section.table].columns_of }}</p>
 {%- endif %}
 <table data-table="{{ section.table }}">
   <thead><tr>{% for column in section.columns %}<th scope="col" title="{{ column.name }}">{{ column.label }}</th>{% endfor %}</tr></thead>

@@ -89,7 +89,12 @@ def main(argv=None) -> int:
         form = specs[section["table"]].get("form") or {}
         if form:
             in_force[section["table"]] = {"label": form["labels"]["in_force"],
-                                          "nothing": form["nothing"]}
+                                          "nothing": form["nothing"], "columns_of": ""}
+            of = section.get("columns_of")
+            if of:
+                in_force[section["table"]]["columns_of"] = " · " + filled(
+                    specs[of["table"]]["form"]["labels"]["follows_columns"],
+                    key=of["key"])
         if form.get("shape") == "events":
             printed[section["table"]] = dict(
                 final_report.printed_form(specs[section["table"]], section,

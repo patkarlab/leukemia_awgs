@@ -567,7 +567,10 @@
    * none is saved the row the report starts on. A table that follows such
    * a table shows the rows of the chosen row only: an included row that
    * belongs to another is listed under not_chosen and is not in the
-   * report.
+   * report. A table some of whose columns follow the chosen row
+   * (following of its entry) is printed with those columns as the tables
+   * hold them, which the page loads for the chosen row; its section says
+   * which row that is (columns_of).
    *
    * The rows of a table stand in the order of the table in the page: the
    * sort of its view, the starting sort of the table where no view is
@@ -649,6 +652,10 @@
       if (spec.form) {
         section.view = view ? describeView(spec.form, view.filters || {}, spec.labels)
           .concat(describeSort(spec.form, sort, spec.labels)) : null;
+      }
+      if (spec.following && spec.following.table in chosen) {
+        var of = chosen[spec.following.table];
+        section.columns_of = { table: spec.following.table, key: spec.following.files[of] ? of : spec.following.start };
       }
       sections.push(section);
     });

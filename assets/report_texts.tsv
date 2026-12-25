@@ -22,6 +22,8 @@ label_chosen_start	the row the pipeline selected
 label_chosen_other	chosen in this report; the pipeline selected {start}
 label_copy	Copy
 label_follows	the rows of {key}
+label_follows_columns	the columns that follow the chosen row read for {key}
+label_chosen_in_report	the reader, in this report (the pipeline selected {start})
 label_change_drops	{n} included row(s) of the tables that follow this one belong to {key}. Choosing another row takes them out of the selection. Go on?
 label_not_chosen	Table {table}: the included row {key} belongs to {belongs}; the row chosen in the table "{title}" is {chosen}. It is not in this report.
 label_picture	The picture of this row

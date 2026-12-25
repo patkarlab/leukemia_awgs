@@ -10,7 +10,10 @@
  * it has their row above it, and where the reader chooses a row of it
  * (its form has a choice) each row has a button for that and the lines of
  * the chosen row stand under the table. A table that follows such a table
- * shows the rows of the chosen row. The form of events
+ * shows the rows of the chosen row; a table some of whose columns follow
+ * the chosen row (following of its entry) shows those columns as they read
+ * for that row, and the cells saved with its included rows are those of
+ * that row. The form of events
  * (EventFrame) shows a table the manifest gives a form of that shape: one
  * row per event with its two sides, a row of filter controls, group
  * headings, and the records of a row under it when it is opened. Which
@@ -25,7 +28,10 @@
  * The data of a table sit beside the page as script files (data/). A page
  * opened from a disk may load scripts but may not read files, so each file
  * is one call of REPORT_DATA and is loaded when its columns are first
- * needed. Nothing is fetched from the internet.
+ * needed. A file that holds columns as they read for one row that can be
+ * chosen names that row in its call; the page keeps what such a file holds
+ * and puts into the table the columns of the row that is chosen. Nothing is
+ * fetched from the internet.
  */
 (function () {
   "use strict";
@@ -44,6 +50,8 @@
   var chosen = {};       // id of a table on which a row is chosen -> the key of that row
   var selection = new E.Selection();
   var files = {};        // file -> "loading" | "loaded" | "failed"
+  var kept = {};         // table -> key of a row that can be chosen -> column -> what its file holds
+  var placed = {};       // table -> column that follows a choice -> the key whose cells the table holds
   var waiting = {};      // file -> [callbacks]
 
   function el(tag, attrs, children) {
@@ -83,9 +91,19 @@
 
   window.REPORT_DATA = {
     manifest: function (m) { manifest = m; },
-    columns: function (tableId, columns) {
+    columns: function (tableId, columns, key) {
       var table = tables[tableId], spec = specs[tableId];
       Object.keys(columns).forEach(function (name) {
+        if (isFollowing(spec, name)) {
+          /* A column that follows a choice: kept for the row it is of. The
+           * table as it stands holds the columns of the row the report
+           * starts on, and its files name no row. */
+          var of = key === undefined ? spec.following.start : key;
+          kept[tableId] = kept[tableId] || {};
+          kept[tableId][of] = kept[tableId][of] || {};
+          kept[tableId][of][name] = columns[name];
+          return;
+        }
         if (table.has(name)) { return; }
         table.add(E.Column.fromPayload(name, columns[name], table.rows, {
           type: (spec.types || {})[name] || "",
@@ -113,20 +131,63 @@
     document.head.appendChild(script);
   }
 
+  /* A column of a table that follows the row chosen in another table. */
+  function isFollowing(spec, name) {
+    return !!(spec && spec.following && spec.following.columns.indexOf(name) >= 0);
+  }
+
+  /* The key of the row whose columns a table shows where some of its
+   * columns follow a choice: the chosen row, or the row the report starts
+   * on where the report holds no columns for the chosen one. */
+  function followKey(spec) {
+    var following = spec.following, key = chosenKey(following.table);
+    return following.files[key] ? key : following.start;
+  }
+
+  /* Puts into a table the columns that follow a choice, as they read for
+   * the row `key`, from what their files held. */
+  function placeFollowing(tableId, names, key) {
+    var table = tables[tableId], spec = specs[tableId], held = (kept[tableId] || {})[key] || {};
+    placed[tableId] = placed[tableId] || {};
+    names.forEach(function (name) {
+      if (!isFollowing(spec, name) || placed[tableId][name] === key || !held[name]) { return; }
+      table.add(E.Column.fromPayload(name, held[name], table.rows, {
+        type: (spec.types || {})[name] || "",
+        words: manifest.words
+      }));
+      placed[tableId][name] = key;
+    });
+  }
+
   /* Calls done(null) once the named columns of a table are loaded, or
-   * done(file) with the first file that could not be loaded. */
+   * done(file) with the first file that could not be loaded. A column that
+   * follows a choice is loaded as it reads for the chosen row; where
+   * another row was chosen while its file was on its way, the columns of
+   * that row are loaded before done is called. */
   function ensureColumns(tableId, names, done) {
     var table = tables[tableId], spec = specs[tableId], need = [];
+    var key = spec.following ? followKey(spec) : null;
     names.forEach(function (name) {
       var file = spec.files[name];
-      if (!table.has(name) && file && need.indexOf(file) < 0) { need.push(file); }
+      if (isFollowing(spec, name)) {
+        if ((placed[tableId] || {})[name] === key || ((kept[tableId] || {})[key] || {})[name]) { return; }
+        file = spec.following.files[key][name];
+      } else if (table.has(name)) { return; }
+      if (file && need.indexOf(file) < 0) { need.push(file); }
     });
-    if (!need.length) { done(null); return; }
+    function finish(problem) {
+      if (!problem && spec.following) {
+        if (followKey(spec) !== key) { ensureColumns(tableId, names, done); return; }
+        placeFollowing(tableId, names, key);
+      }
+      done(problem);
+    }
+    if (!need.length) { finish(null); return; }
     var left = need.length, failed = null;
     need.forEach(function (file) {
       loadFile(file, function (problem) {
         failed = failed || problem;
-        if (--left === 0) { done(failed); }
+        if (--left === 0) { finish(failed); }
       });
     });
   }
@@ -390,6 +451,9 @@
     }
     if (follows && follows.column in this.forced()) {
       words(filled(labelsOf(specs[follows.table]).follows, { key: chosenKey(follows.table) }), "follows");
+    }
+    if (this.spec.following) {
+      words(filled(labelsOf(specs[this.spec.following.table]).follows_columns, { key: followKey(this.spec) }), "follows-columns");
     }
     controls.forEach(function (c) {
       words(c.kind === "show" ? self.labels.show + ": " + (read.show >= 0 ? c.buttons[read.show].label : self.labels.custom)
@@ -819,6 +883,33 @@
     });
   }
 
+  /* The tables some of whose columns follow the row chosen in a table. */
+  function dependents(tableId) {
+    return manifest.tables.filter(function (t) {
+      return t.status === "built" && t.following && t.following.table === tableId && frames[t.id];
+    });
+  }
+
+  /* The columns of a table that follow a choice, as they read for the row
+   * that is chosen now: those the table holds are loaded again for that
+   * row, the cells saved with its included rows are taken from them, and
+   * the table is drawn again. An included row stays included: it is the
+   * same finding, read under another row of the other table. */
+  function followChoice(t) {
+    var table = tables[t.id];
+    var names = t.following.columns.filter(function (name) { return table.has(name); });
+    ensureColumns(t.id, names.concat(t.key, t.final_columns), function (problem) {
+      if (problem) { frames[t.id].fail(problem); return; }
+      selection.keys(t.id).forEach(function (k) {
+        var row = table.rowOf(k);
+        if (row >= 0) { selection.set(t.id, k, true, finalCells(t.id, row)); }
+      });
+      remember();
+      frames[t.id].hideDetail();
+      frames[t.id].refresh();
+    });
+  }
+
   /* Chooses a row. The included rows of the tables that follow, which
    * belong to another row, would no longer be shown: the reader is asked,
    * and they leave the selection, or the choice stays as it was. */
@@ -842,6 +933,7 @@
     frames[tableId].draw();
     frames[tableId].drawChoice();
     followers(tableId).forEach(function (t) { frames[t.id].hideDetail(); frames[t.id].refresh(); });
+    dependents(tableId).forEach(followChoice);
     Object.keys(figures).forEach(function (id) { figures[id].draw(); });
     return true;
   }
@@ -1766,7 +1858,8 @@
         if (spec.form) {
           var words = labelsOf(spec);
           box.appendChild(el("p", { class: "final-view", "data-table": section.table,
-            text: words.in_force + ": " + (section.view && section.view.length ? section.view.join(" · ") : words.no_filter) }));
+            text: words.in_force + ": " + (section.view && section.view.length ? section.view.join(" · ") : words.no_filter) +
+              (section.columns_of ? " · " + filled(labelsOf(specs[section.columns_of.table]).follows_columns, { key: section.columns_of.key }) : "") }));
         }
         table.appendChild(el("thead", {}, [el("tr", {}, section.columns.map(function (c) { return el("th", { scope: "col", title: c.name, text: c.label }); }))]));
         table.appendChild(el("tbody", {}, section.rows.map(function (r) {

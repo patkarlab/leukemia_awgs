@@ -28,6 +28,8 @@ tests/test_report_builder.py. No patient data.
   7. a case the builder refuses                    the step fails, no report
   8. a case without any file                       a report whose tables all
                                                    read "not run"
+ 16. the rules files of the pipeline               each with its name, to the
+                                                   builder and to the check
 The gate of reports
 -------------------
   9. --case-report hands the folder to check_report.py; without it the gate
@@ -44,6 +46,11 @@ The pipeline
  14. the key                                       one panel block; read as a
                                                    switch, not as a file
  15. the report is published, and written over on a resumed run
+ 17. the rules files                               staged one by one, handed
+                                                   to the builder and to the
+                                                   check; the workflow hands
+                                                   over the files the forms
+                                                   of the report name
 """
 
 import os
@@ -63,7 +70,9 @@ sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(BUILDER))
 sys.path.insert(0, str(REPO / "bin"))
 import test_report_builder as made  # noqa: E402
+import column_store  # noqa: E402
 import final_report  # noqa: E402
+import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 
@@ -110,15 +119,19 @@ def task_script(values):
     return re.sub(r"\\\\|\\\$|\$\{[^}]*\}", fill, body)
 
 
-def lay_out(task, inputs, assets, builder=BUILDER):
+def lay_out(task, inputs, assets, builder=BUILDER, rules=()):
     """The task folder as Nextflow stages it. Returns the kinds, in the
-    order of the files."""
+    order of the files. `rules` holds the rules files of the pipeline, as
+    pairs of name and path."""
     task.mkdir(parents=True)
     kinds = []
     for number, (kind, path) in enumerate(inputs, 1):
         (task / "given" / str(number)).mkdir(parents=True)
         os.symlink(path, task / "given" / str(number) / path.name)
         kinds.append(kind)
+    for number, (_name, path) in enumerate(rules, 1):
+        (task / "rule_files" / str(number)).mkdir(parents=True)
+        os.symlink(path, task / "rule_files" / str(number) / path.name)
     (task / "report_assets").mkdir()
     for table in sorted(assets.glob("report_*.tsv")):
         os.symlink(table, task / "report_assets" / table.name)
@@ -127,8 +140,9 @@ def lay_out(task, inputs, assets, builder=BUILDER):
     return kinds
 
 
-def run_step(task, kinds, case=made.CASE):
+def run_step(task, kinds, case=made.CASE, rule_names=()):
     script = task_script({"kinds.join(' ')": " ".join(kinds), "meta.id": case,
+                          "rule_names.join(' ')": " ".join(rule_names),
                           "meta.panel": "made_up_panel", "builder": "report_builder",
                           "vendor": "vendor", "task.process": "REPORT_CASE",
                           "t2t_label": REFERENCES[0], "hg38_label": REFERENCES[1]})
@@ -247,6 +261,34 @@ def main():
             check("8 and the inputs file holds its header only",
                   (task / "inputs.tsv").read_text() == "kind\tpath\n")
 
+        # ---- 16 ---------------------------------------------------------------
+        rules = []
+        for name, text in (("made_rules_one", "name\tvalue\nfirst\t1\n"),
+                           ("made_rules_two", "name\tvalue\nsecond\t2\n")):
+            (tmp / "rules").mkdir(exist_ok=True)
+            (tmp / "rules" / f"{name}.tsv").write_text(text)
+            rules.append((name, tmp / "rules" / f"{name}.tsv"))
+        task = tmp / "task_rules"
+        kinds = lay_out(task, case["inputs"], assets, builder, rules)
+        done = run_step(task, kinds, rule_names=[name for name, _path in rules])
+        check("16 the step runs with the rules files of the pipeline", done.returncode == 0,
+              (done.stdout + done.stderr)[-700:])
+        with_rules = final_report.read_manifest(task / made.CASE) if done.returncode == 0 else {}
+        plain = final_report.read_manifest(tmp / "task" / made.CASE)
+        check("16 the builder was handed each with its name: the manifest says which it read",
+              with_rules.get("rule_files") == {
+                  name: {"file": path.name, "sha256": column_store.sha256_file(path)}
+                  for name, path in rules}, str(with_rules.get("rule_files")))
+        check("16 and they are part of what the build is named by",
+              with_rules.get("build") and with_rules.get("build") != plain.get("build"),
+              f"{with_rules.get('build')} {plain.get('build')}")
+        said = (task / f"{made.CASE}.report_check.txt").read_text() \
+            if (task / f"{made.CASE}.report_check.txt").is_file() else ""
+        check("16 the check was handed the same files, and passes",
+              said.startswith("check_report: passed: case CASE_ONE"), said[-300:])
+        check("16 a report built without them says that it read none",
+              plain.get("rule_files") == {}, str(plain.get("rule_files")))
+
         # ---- 9 ----------------------------------------------------------------
         gate = REPO / "bin" / "check_report_interactive.py"
         good = tmp / "task" / made.CASE
@@ -269,6 +311,23 @@ def main():
                               capture_output=True, text=True, cwd=tmp / "task")
         check("9 without --builder it takes the check from beside itself",
               done.returncode == 0 and "check_report: passed" in done.stdout, done.stdout[-300:])
+        with_files = ["--case-report", str(tmp / "task_rules" / made.CASE), "--builder", str(builder),
+                      "--inputs", str(tmp / "task_rules" / "inputs.tsv"), "--assets", str(assets),
+                      "--vendor", str(VENDOR), "--case", made.CASE]
+        (tmp / "rules" / "bent.tsv").write_text("name\tvalue\nfirst\t3\n")
+        for label, handed, want in (
+                ("with the rules files the report was built with: passes",
+                 [f"{name}={path}" for name, path in rules], 0),
+                ("with one of them changed since: exit 1",
+                 [f"made_rules_one={tmp / 'rules' / 'bent.tsv'}", f"made_rules_two={rules[1][1]}"], 1),
+                ("with one of them left out: exit 1", [f"made_rules_two={rules[1][1]}"], 1),
+                ("with none: exit 1", [], 1)):
+            done = subprocess.run([sys.executable, str(gate)] + with_files
+                                  + [part for item in handed for part in ("--rule-file", item)],
+                                  capture_output=True, text=True, cwd=tmp / "task_rules")
+            check(f"9 the gate hands the rules files to the check; {label}",
+                  done.returncode == want and (want == 0 or "rules file" in done.stdout),
+                  f"exit {done.returncode} {done.stdout[-300:]}")
         done = subprocess.run([sys.executable, str(gate), "--case-report", str(good),
                                "--builder", str(tmp / "run")], capture_output=True, text=True)
         check("9 a builder folder without the check is exit 2",
@@ -287,7 +346,7 @@ def main():
     check("10 the module builds, then moves, then checks, then writes its versions",
           -1 not in order and order == sorted(order), str(order))
     check("10 each file of the case is staged in a folder of its own",
-          "tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*')" in module)
+          "tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*'),\n" in module)
     check("10 the builder writes no compiled files into its folder",
           "export PYTHONDONTWRITEBYTECODE=1" in script)
     check("10 the references of the run are read from its parameters and handed to the builder",
@@ -323,6 +382,8 @@ def main():
     # the row a choice starts on, the pictures of rows, the tracks of a figure
     for form in cfg.forms.values():
         read.update(link["kind"] for link in (form["choice"], form["pictures"]) if link)
+        # the files the copy state under each row of a choice is worked out from
+        read.update((form["copy_state_files"] or {}).values())
     for figure in cfg.figures:
         read.update(track["kind"] for track in figure["tracks"])
     check("12 every kind a table of the report reads is handed to the step",
@@ -357,6 +418,44 @@ def main():
           "published_junctions = ch_published_junctions" in track
           and ".mix(JUNCTION_CARRIERS.out.annotated)" in track
           and "T2T_TRACK.out.published_junctions" in block)
+
+    # ---- 17 -------------------------------------------------------------------
+    check("17 each rules file is staged in a folder of its own, beside its name",
+          "          val(rule_names), path(rules, stageAs: 'rule_files/?/*')\n" in module)
+    check("17 the step hands each to the builder and to the check, with its name",
+          'rule_files+=(--rule-file "\\$name=\\$given")' in script
+          and script.count('"\\${rule_files[@]}" \\\\\n') == 2
+          and script.find('"\\${rule_files[@]}"') < script.find("mv built_here/")
+          < script.rfind('"\\${rule_files[@]}"'))
+    check("17 the scripts the builder works the columns out with are named in the task",
+          all(re.search(rf"(?<=\s){re.escape(name)}(?=\s)", script)
+              for name in follow_columns.SCRIPTS) and "follow_columns.py" in script)
+    function = workflow.split("def reportRuleFiles(meta) {\n", 1)[1].split("\n}\n", 1)[0] \
+        if "def reportRuleFiles(meta) {\n" in workflow else ""
+    check("17 the workflow has one function for the rules files of a sample", bool(function))
+    keys = re.search(r"def report_interval_keys = \[([^\]]*)\]", function)
+    interval_keys = re.findall(r"'([A-Za-z0-9_]+)'", keys.group(1)) if keys else []
+    named = set(re.findall(r"^\s+([a-z_]+)\s*:\s*params\.\1,?$", function, re.M))
+    from_panel = re.search(r"\(\[((?:'[a-z_]+',?\s*)+)\] \+ report_interval_keys\)", function)
+    named.update(re.findall(r"'([a-z_]+)'", from_panel.group(1)) if from_panel else [])
+    check("17 it hands over the rules files every table with such columns needs",
+          named == set(follow_columns.RULE_FILES), str(sorted(named)))
+    wanted = {form["copy_state"]["label"]["intervals"] for form in cfg.forms.values()
+              if form["copy_state"] and form["copy_state"]["label"]}
+    check("17 and the files of intervals the forms of the report name, no other",
+          set(interval_keys) == wanted and len(interval_keys) == len(wanted),
+          f"{interval_keys} for {sorted(wanted)}")
+    check("17 a key the panel block does not name is left out, a file that is named has to be there",
+          "if (panel[key]) {" in function
+          and "file(named[name], checkIfExists: true)" in function
+          and "named.keySet().sort()" in function)
+    check("17 the rules files go with the sample to the step",
+          "def rules = reportRuleFiles(row[1])" in block
+          and "rules.collect { rule -> rule[0] }, rules.collect { rule -> rule[1] })" in block)
+    config = (REPO / "nextflow.config").read_text() + (REPO / "conf" / "panels.config").read_text()
+    check("17 each name is a parameter of the run or a key of a panel block",
+          all(re.search(rf"^\s+{re.escape(name)}\s*=", config, re.M)
+              for name in sorted(named) + interval_keys), str(sorted(named) + interval_keys))
 
     # ---- 14, 15 ---------------------------------------------------------------
     panels = (REPO / "conf" / "panels.config").read_text()

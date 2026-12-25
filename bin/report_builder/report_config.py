@@ -43,6 +43,19 @@ report_forms.tsv):
   pictures      KIND by COLUMN: each row has the picture of that kind whose
                 file name holds the cell of COLUMN where the path of the
                 kind has its *
+  copy_state_files  on a table with a choice whose rows are the hypotheses
+                of the copy number fit: the kinds of the files of one
+                hypothesis, `segments KIND; karyotype KIND; bins KIND`. The
+                paths of the first two have one *, which names the row
+  copy_state    on another table: the columns of the copy state that the
+                pipeline writes for the hypothesis it selected are worked
+                out for every row of TABLE and follow the row chosen there
+                (follow_columns.py). `TABLE; parts PART,PART; label COLUMN
+                in FILE` or `position COLUMN COLUMN`; `measured COLUMN
+                COLUMN` with the part mean_copies; `after COLUMN` says
+                where the columns stand in a table whose source does not
+                hold them. FILE is the name of a rules file handed to the
+                builder (--rule-file)
 
 The starting view of a table is written in words in report_tables.tsv and
 turned here into the form the page works with (report_engine.js):
@@ -86,7 +99,9 @@ CHOICE_START = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*) else "
                           r"([A-Za-z_][A-Za-z0-9_]*) = (.+)$")
 BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
-              "pictures")
+              "pictures", "copy_state", "copy_state_files")
+COPY_STATE_ROLES = ("segments", "karyotype", "bins")
+COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
 FIGURE_PREFIX = "figure_"
 FORM_COLUMNS = ["table", "rule", "value", "about"]
 EVENT_COLUMN_COLUMNS = ["table", "column", "how", "about"]
@@ -501,6 +516,7 @@ class ReportConfig:
                           and k not in ("shape", "folded", "made_from", "rows_drawn")
                           and k not in LINK_RULES},
                 "choice": None, "follows": None, "pictures": None,
+                "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
                 "rows_drawn": whole(of.get("rows_drawn", "200"), f"{where}, rows_drawn"),
                 "specs": specs.get(table, []),
@@ -531,7 +547,8 @@ class ReportConfig:
         of a plain open grid."""
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
-            "choice": None, "follows": None, "pictures": None, "stats": {},
+            "choice": None, "follows": None, "pictures": None,
+            "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
             "cells": {part: [] for part in CELL_PARTS}, "controls": [],
             "texts": {}}
@@ -590,6 +607,71 @@ class ReportConfig:
                 raise ConfigError(f"{where}: pictures {kind}: a kind of "
                                   f"report_inputs.tsv whose path has one *")
             form["pictures"] = {"kind": kind, "column": column}
+        if "copy_state_files" in of:
+            roles = {}
+            for item in of["copy_state_files"].split(";"):
+                words = item.split()
+                if len(words) != 2 or words[0] not in COPY_STATE_ROLES \
+                        or words[0] in roles or words[1] not in self.inputs:
+                    raise ConfigError(f"{where}: copy_state_files is "
+                                      + "; ".join(f"{r} KIND" for r in COPY_STATE_ROLES)
+                                      + ", each a kind of report_inputs.tsv")
+                roles[words[0]] = words[1]
+            named = [r for r in ("segments", "karyotype")
+                     if self.inputs.get(roles.get(r), {}).get("path", "").count("*") != 1]
+            if "choice" not in of or len(roles) != len(COPY_STATE_ROLES) or named:
+                raise ConfigError(f"{where}: copy_state_files stands on a table with "
+                                  f"a rule choice and names the kinds of "
+                                  f"{', '.join(COPY_STATE_ROLES)}; the paths of the "
+                                  f"segments and of the karyotype have one *")
+            form["copy_state_files"] = roles
+        if "copy_state" in of:
+            if form["shape"] != "grid":
+                raise ConfigError(f"{where}: copy_state stands on a table shown as "
+                                  f"a grid")
+            form["copy_state"] = self.read_copy_state(table, of["copy_state"], made,
+                                                      rules, where)
+
+    def read_copy_state(self, table, text, made, rules, where):
+        """The rule copy_state of a table, read."""
+        items = [i.split() for i in text.split(";") if i.strip()]
+        rule = {"table": None, "parts": [], "label": None, "position": None,
+                "measured": None, "after": None}
+        problem = None
+        if items and len(items[0]) == 1:
+            rule["table"] = items[0][0]
+        for words in items[1:]:
+            word, rest = words[0], words[1:]
+            if any(not COLUMN_NAME.match(w) for w in rest
+                   if not (word == "parts" or w == "in")):
+                problem = f"{' '.join(words)!r}"
+            elif word == "parts" and len(rest) == 1 and not rule["parts"]:
+                rule["parts"] = [p for p in rest[0].split(",") if p]
+            elif word == "label" and len(rest) == 3 and rest[1] == "in" \
+                    and not rule["label"]:
+                rule["label"] = {"column": rest[0], "intervals": rest[2]}
+            elif word == "position" and len(rest) == 2 and not rule["position"]:
+                rule["position"] = {"chrom": rest[0], "pos": rest[1]}
+            elif word == "measured" and len(rest) == 2 and not rule["measured"]:
+                rule["measured"] = {"log2": rest[0], "expected": rest[1]}
+            elif word == "after" and len(rest) == 1 and not rule["after"]:
+                rule["after"] = rest[0]
+            else:
+                problem = f"{' '.join(words)!r}"
+        if problem or not rule["table"] or not rule["parts"] \
+                or bool(rule["label"]) == bool(rule["position"]) \
+                or bool(rule["measured"]) != ("mean_copies" in rule["parts"]):
+            raise ConfigError(
+                f"{where}: copy_state is TABLE; parts PART,PART; label COLUMN in "
+                f"FILE or position COLUMN COLUMN; measured COLUMN COLUMN with the "
+                f"part mean_copies and only with it; after COLUMN"
+                + (f" (not read: {problem})" if problem else ""))
+        source = rule["table"]
+        if made or source == table or "copy_state_files" not in rules.get(source, {}):
+            raise ConfigError(f"{where}: copy_state {source}: on a table read from "
+                              f"files, and {source} is a table with the rule "
+                              f"copy_state_files")
+        return rule
 
     def read_figures(self, tabs, ids):
         """self.figures: the figures drawn in the page, each with its tracks,
