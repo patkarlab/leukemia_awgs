@@ -13,6 +13,21 @@ methylation check passed, about 49 minutes with 16 threads on a busy server
 (29 of them in the methylation extraction), 26 MB of output, nothing written
 into the checkout.
 
+State on 25 Dec 2026: the classifier (`patkarlab/sparsh`) is wired as an
+optional step as well (`--sparsh`, off by default; `modules/local/sparsh.nf`,
+steps SPARSH_PILEUP and SPARSH). The pin is tag v1.1.0 (commit ef4b8c06), a
+separate checkout beside the one of the multiome tool. Its environment was
+made from `envs/sparsh.yml` of the pinned commit (Python 3.13.18, PyTorch
+2.15.0 built for the processor, samtools 1.25, modkit 0.6.1, minimap2 2.31).
+The model folder 0.4.0 is a copy of the one on the laboratory's server and
+agrees with its own `SHA256SUMS`; the reference is byte for byte the
+`hg19_main.fa` of the README. `tests/run_all.sh` in that environment: eight
+test files pass, one does not (request 12). One trial ran on a real hg38
+alignment of the December run (25.5 million reads): 26 minutes with 32
+threads, of which 18 in the alignment to GRCh37, 3 in the pileup, 3 in the
+conversion and under one in the prediction; nothing written into the
+checkout.
+
 ## What the pipeline relies on (please keep stable, or tell us before it changes)
 
 1. `run_bam.py --sample --bam --bam_build hg38 --reference --weights_root
@@ -28,6 +43,27 @@ into the checkout.
 4. Nothing is written into the tool's own folder during a run (the pin check
    refuses a checkout with an added or changed file). Bytecode is switched
    off by the pipeline (`PYTHONDONTWRITEBYTECODE=1`).
+
+Of the classifier, at tag v1.1.0:
+
+5. The step scripts and their options: `scripts/bedmethyl_to_csv.py
+   --bedmethyl --manifest --sample --out --strands both`,
+   `scripts/ont_coverage.py --run <model folder> <csv> --output`,
+   `scripts/predict.py --model_dir --samples --output_dir --device cpu` and
+   `scripts/report.py --predictions_dir --output_dir`.
+6. The commands of the steps `bam` and `methylation` of
+   `scripts/run_sample.py` for reads aligned to another reference (primary
+   records back to unaligned reads with `samtools reset`, `samtools fastq -T
+   MM,ML,MN`, `minimap2 -ax map-ont -y`, sort, index, the count of primary
+   records; `modkit pileup --modified-bases 5mC 5hmC --combine-mods --cpg`).
+   The pipeline writes them out itself, as one stream (request 10).
+7. `prediction/predictions.csv`: one row per sample, a column `file`, and a
+   column `note` that is empty when the reads cover enough of the model's
+   sites and says what is wrong otherwise. The pipeline's status row is
+   "assessed" or "not assessed: <that note>". `prediction_info.json` beside
+   it.
+8. `report/cases/`: one page per sample, with its link to the index written
+   as `href="../index.html"`.
 
 ## Requests
 
@@ -77,6 +113,26 @@ into the checkout.
    `<sample>.structural_sv.json` that matches is read again. The pipeline has
    its own junction callers, so the screen is work done twice: 6 to 13
    minutes per sample of the December run.
+10. **An option of the classifier's sample runner that leaves out its copy
+   number step** (25 Dec 2026). `scripts/run_sample.py` at v1.1.0 demands
+   one of `--panel` and `--no_panel` and always runs `scripts/karyotype.py`.
+   The pipeline has its own copy number steps, so it cannot call the runner
+   and calls the step scripts one by one instead, with the runner's
+   alignment and pileup commands written out in its module. With such an
+   option the module would be one call of the runner.
+11. **Methylation calls on GRCh38** (25 Dec 2026). The classifier places the
+   array's probes on GRCh37 only (`MAPINFO_37`), so every sample of this
+   pipeline is aligned a third time, to GRCh37, for this one step: 18 of the
+   26 minutes of the trial, and a temporary alignment as large as the hg38
+   one. The manifest holds the GRCh38 position of each probe as well. If the
+   model may be given calls placed by those, please say so and give
+   `bedmethyl_to_csv.py` the choice; the pipeline's hg38 alignment would
+   then serve and one pileup could be shared with the multiome tool.
+12. **One test of the classifier fails here**: `tests/test_karyotype_count.sh`,
+   sub-test `rerun_skips` (the second run of `jobs/karyotype_count.sh` is
+   expected to skip three samples). The other eight test files pass. The
+   failing part belongs to the batch job of the copy number counting, which
+   the pipeline does not call.
 
 ## Findings on the ploidy and allele engine (23 Dec 2026)
 

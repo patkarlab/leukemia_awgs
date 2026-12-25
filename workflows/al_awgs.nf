@@ -22,6 +22,7 @@ include { COPY_NUMBER   } from '../subworkflows/local/copy_number.nf'
 include { COPY_STATE_TABLES } from '../subworkflows/local/copy_state.nf'
 include { PGX_DEPTH     } from '../subworkflows/local/pgx_depth_facts.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
+include { SPARSH_PILEUP; SPARSH } from '../modules/local/sparsh.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_CASE   } from '../modules/local/report_case.nf'
 include { IGV_DUPLICATION_PAGES } from '../modules/local/igv_duplication_pages.nf'
@@ -192,13 +193,24 @@ workflow AL_AWGS {
     // feeds any other step. Both read the modified-base tags of the reads,
     // which the hg38 alignment keeps and the T2T alignment does not.
     //
-    // The classifier (--sparsh) has no pinned checkout this pipeline can
-    // call yet: the switch stops the run at its start and says why, so that
-    // nobody takes a run without the classifier for a run with it
-    // (docs/SPARSH_INTERFACE_REQUESTS.md).
+    // The classifier (--sparsh) reads calls of reads aligned to its own
+    // reference: one step aligns the reads of the hg38 alignment to it and
+    // piles them up, the next runs the tool's own step scripts on the
+    // pileup.
     if (params.sparsh) {
-        error "--sparsh: the classifier is not wired. No pinned checkout of it is available to this " +
-              "pipeline (docs/SPARSH_INTERFACE_REQUESTS.md). Run without --sparsh; --sparsh_multiome is available."
+        if (params.skip_hg38_track) {
+            error "--sparsh reads the hg38 alignment: it cannot run with --skip_hg38_track."
+        }
+        SPARSH_PILEUP(
+            HG38_TRACK.out.hg38_bam_bai,
+            file(params.sparsh_pin,           checkIfExists: true),
+            file(params.sparsh_weights_table, checkIfExists: true)
+        )
+        SPARSH(
+            SPARSH_PILEUP.out.input,
+            file(params.sparsh_pin,           checkIfExists: true),
+            file(params.sparsh_weights_table, checkIfExists: true)
+        )
     }
     if (params.sparsh_multiome) {
         if (params.skip_hg38_track) {

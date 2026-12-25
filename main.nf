@@ -80,8 +80,9 @@ def printHelp() {
         --sparsh_multiome_no_ichorcna false  Let that add-on run its own
                                   ploidy fit and allele scan again (skipped
                                   by default: the pipeline has its own)
-        --sparsh                  The SPARSH classifier: not wired, stops
-                                  the run with the reason
+        --sparsh                  The SPARSH classifier, on the reads of the
+                                  hg38 alignment aligned to its own
+                                  reference (off by default; research use)
 
     GATES (on by default; skipping one removes a safeguard)
         --skip_panel_consistency  Do not check each panel's BEDs and the

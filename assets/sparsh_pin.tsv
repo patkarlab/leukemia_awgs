@@ -1,0 +1,19 @@
+# Pin of the SPARSH checkout used by SPARSH_PILEUP and SPARSH
+# (params.sparsh_dir), checked at the start of both steps by
+# bin/check_pinned_clone.py. A step fails unless the checkout is the commit
+# below with no tracked file changed and no file added.
+#
+# The commit is the repository's tag v1.1.0 (16 Oct 2026), the released
+# version: it runs the model the tool was published with, version 0.4.0. The
+# checkout is a separate clone made for this pipeline under the reference
+# folder, beside the clone of the multiome tool. On 25 Dec 2026 the main
+# branch of the repository was three commits ahead of the tag; they change
+# the tool's copy number caller and the figures of its readings on the
+# tool's page, which this pipeline does not run, and nothing of the
+# classifier. The model, the reference and the array manifest are not part
+# of the repository: they are checked against assets/sparsh_weights.tsv.
+#
+# To move the pin: change the commit row through a patch script, with the
+# reason, and write the checksum table again if the resources changed.
+kind	path	sha256	bytes	note
+commit	.	ef4b8c069dd32141e2a1d63cfdd068c261961dd6	.	tag v1.1.0, 16 Oct 2026

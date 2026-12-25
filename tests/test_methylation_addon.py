@@ -35,6 +35,14 @@ the multiome step
      allele scan exactly when the pipeline's parameter says so, writes what
      it asked on the status row and in the versions file, and the parameter
      is on (skip) unless a run turns it off
+the classifier steps
+ 16. the two steps check the pin and the resources of the tool, run the
+     input gate, align and pile up with the arguments of the tool's own
+     runner, and call the tool's step scripts from the pinned checkout
+ 17. no command of the module names the tool's copy number script or its
+     sample runner, which always ends with that step; the status row and the
+     versions file say that the step is not run
+ 18. the switch runs the two steps and no longer stops the run
 """
 import json
 import os
@@ -273,6 +281,45 @@ check("15 and in the versions file",
 check("15 the parameter is on unless a run turns it off",
       [ln.split("=")[1].strip() for ln in config.splitlines()
        if ln.strip().startswith("sparsh_multiome_no_ichorcna")] == ["true"])
+
+# 16 to 18. the classifier steps
+classifier = (REPO / "modules" / "local" / "sparsh.nf").read_text()
+commands = "\n".join(ln for ln in classifier.splitlines()
+                     if not ln.strip().startswith("//") and not ln.strip().startswith("#"))
+steps = commands.split("process ")[1:]
+check("16 two steps", [s.split()[0] for s in steps] == ["SPARSH_PILEUP", "SPARSH"], [s.split()[0] for s in steps])
+for step in steps:
+    name = step.split()[0]
+    check(f"16 {name}: the pin and the resources are checked",
+          "check_pinned_clone.py --clone ${params.sparsh_dir}" in step.replace("${tool}", "${params.sparsh_dir}")
+          and "check_resource_files.py --folder ${params.sparsh_resources}" in step, name)
+    check(f"16 {name}: the tool's own environment", "conda    params.conda_sparsh\n" in step, name)
+pileup, classify = steps
+check("16 the input gate comes first", pileup.index("modified_base_gate.py") < pileup.index("samtools reset"))
+check("16 the reads are returned to unaligned reads and aligned with their tags",
+      all(part in pileup for part in ("samtools view -u -F 0x900", "samtools reset", "samtools fastq -@ 4 -T MM,ML,MN",
+                                      "-ax map-ont -y", "samtools sort")))
+check("16 the records are counted before and after", pileup.count("samtools view -c -@ 4 -F 0x900") == 2
+      and 'if [ "\\$aligned" != "\\$reads" ]' in pileup, "")
+check("16 the pileup has the arguments of the tool's runner",
+      "--modified-bases 5mC 5hmC --combine-mods --cpg --suppress-progress" in pileup and "--ref ${reference}" in pileup)
+check("16 the tool's step scripts, from the pinned checkout",
+      all(f"python ${{tool}}/scripts/{name}" in classify
+          for name in ("bedmethyl_to_csv.py", "ont_coverage.py", "predict.py", "report.py"))
+      and "def tool      = params.sparsh_dir" in classify)
+check("16 the tool's verdict is read from its own row",
+      "table_row_record.py --table ${out}/prediction/predictions.csv" in classify
+      and "--passed-when-empty note" in classify and "--passed-field check.passed" in classify)
+check("17 no command names the tool's copy number script or its sample runner",
+      "karyotype" not in commands and "run_sample" not in commands and "--panel" not in commands)
+check("17 the status row and the versions file say so",
+      "its copy number step is not run" in classify and '--tool-options    "${asked}"' in classify
+      and "sparsh own copy number step: not run" in classify)
+workflow = (REPO / "workflows" / "al_awgs.nf").read_text()
+check("18 the switch runs the two steps", "SPARSH_PILEUP(" in workflow and "SPARSH(\n            SPARSH_PILEUP.out.input" in workflow
+      and workflow.index("if (params.sparsh) {") < workflow.index("SPARSH_PILEUP("))
+check("18 and no longer stops the run", "not wired" not in workflow and "not wired" not in config
+      and "not wired" not in (REPO / "main.nf").read_text())
 
 # the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
 real = REPO / "assets"

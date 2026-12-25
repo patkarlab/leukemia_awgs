@@ -150,6 +150,13 @@ methylation_pictures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/plo
 methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.expr_report.html	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's own page
 methylation_folder	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/	SPARSH_MULTIOME	sparsh_multiome	no	listed	files	everything the add-on wrote
 #
+# Methylation classifier
+sparsh_status	sample	addons/sparsh/{id}/{id}.sparsh.status.tsv	SPARSH	sparsh	yes	facts	overview,methylation	whether the classifier ran, and its statement of use
+sparsh_class	sample	addons/sparsh/{id}/{id}.sparsh/{id}.class_call.tsv	SPARSH	sparsh	no	table	methylation	the class the classifier calls, with the probability of every class
+sparsh_summary	sample	addons/sparsh/{id}/{id}.sparsh/{id}.summary.json	SPARSH	sparsh	no	facts	methylation	the classifier's row, its own quality check and the record of its run
+sparsh_page	sample	addons/sparsh/{id}/{id}.sparsh/{id}.report.html	SPARSH	sparsh	no	page	methylation	the classifier's own page
+sparsh_folder	sample	addons/sparsh/{id}/{id}.sparsh/	SPARSH	sparsh	no	listed	files	everything the classifier wrote
+#
 # IGV pages
 igv_junction_pages	sample	igv/{id}/translocations/*.html	IGV_SNAPSHOTS	not skip_igv	no	page	rearrangements,igv	one page per breakend of a junction
 igv_junction_manifest	sample	igv/{id}/translocations/{id}.translocations.manifest.json	IGV_SNAPSHOTS	not skip_igv	no	facts	rearrangements,igv	which page belongs to which junction
