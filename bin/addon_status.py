@@ -12,6 +12,11 @@ files, named in the row).
            "not assessed: <the tool's own message>" when the tool's summary
            says its quality check failed, otherwise "assessed".
 
+  tool_options   what the step asked of the tool beyond its defaults, in the
+           step's own words (--tool-options): an option that switches a part
+           of the tool off, a result of another step handed to it. "none"
+           when the step asked nothing.
+
 The tool's summary is a JSON file; which of its fields hold the verdict of
 its quality check and the message is given on the command line as dotted
 paths (for example qc.gate.passed), so nothing about a tool is written in
@@ -25,11 +30,11 @@ import json
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMNS = ["sample", "addon", "status", "input_gate", "reads_examined", "reads_with_modified_bases",
            "modifications", "tool_quality_check", "tool_message", "tool_version", "tool_state",
-           "resources_state", "tool_summary", "use_note"]
+           "resources_state", "tool_options", "tool_summary", "use_note"]
 
 
 def dotted(obj, path):
@@ -58,6 +63,8 @@ def main(argv=None) -> int:
     ap.add_argument("--tool-version", help="the tool's version, when its summary does not hold it")
     ap.add_argument("--tool-state", default=".", help="result of the pin check of the tool")
     ap.add_argument("--resources-state", default=".", help="result of the checksum check of its resources")
+    ap.add_argument("--tool-options", default="none",
+                    help="what the step asked of the tool beyond its defaults (default: none)")
     ap.add_argument("--use-note", required=True, help="statement of use written on the row")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -103,7 +110,9 @@ def main(argv=None) -> int:
         "reads_examined": gate["reads_examined"], "reads_with_modified_bases": gate["reads_with_modified_bases"],
         "modifications": gate["modifications"], "tool_quality_check": quality, "tool_message": message,
         "tool_version": version, "tool_state": clean(args.tool_state),
-        "resources_state": clean(args.resources_state), "tool_summary": summary_name,
+        "resources_state": clean(args.resources_state),
+        "tool_options": clean(args.tool_options) if clean(args.tool_options) != "." else "none",
+        "tool_summary": summary_name,
         "use_note": clean(args.use_note),
     }
     with open(args.out, "w") as out:

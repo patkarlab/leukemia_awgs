@@ -14,6 +14,12 @@
 // methylation calls" and the step ends without an error. The tool's own
 // quality check (too few CpGs covered) is written to the status the same way.
 //
+// Copy number: the tool has a ploidy fit and an allele scan of its own
+// (ichorCNA). The pipeline has its own copy number steps, so the add-on
+// skips both by the tool's own option --no_ichorcna
+// (params.sparsh_multiome_no_ichorcna, on by default). What was asked of the
+// tool is written on the status row (tool_options) and in the versions file.
+//
 // Research use: the result is published beside the other results and feeds
 // no classification.
 
@@ -33,6 +39,11 @@ process SPARSH_MULTIOME {
     path "versions.yml",                                            emit: versions, topic: versions
 
     script:
+    def copy_number_arg  = params.sparsh_multiome_no_ichorcna ? '--no_ichorcna' : ''
+    def copy_number_note = params.sparsh_multiome_no_ichorcna
+        ? "--no_ichorcna: the tool's own ploidy fit and allele scan are skipped; copy number is the pipeline's"
+        : "the tool's own ploidy fit and allele scan are run (params.sparsh_multiome_no_ichorcna is off)"
+    def copy_number_word = params.sparsh_multiome_no_ichorcna ? 'skipped by --no_ichorcna' : 'run'
     """
     set -euo pipefail
     export PYTHONDONTWRITEBYTECODE=1          # nothing is written into the checkout
@@ -59,6 +70,7 @@ process SPARSH_MULTIOME {
             --samtools_bin ${params.conda_awgs_sv}/bin/samtools \\
             --threads      ${task.cpus} \\
             --device       cpu \\
+            ${copy_number_arg} \\
             --out_dir      ${meta.id}.sparsh_multiome \\
             > sparsh_multiome.log 2>&1 || { tail -30 sparsh_multiome.log >&2; exit 1; }
         cp sparsh_multiome.log ${meta.id}.sparsh_multiome/
@@ -79,6 +91,7 @@ process SPARSH_MULTIOME {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
+        --tool-options    "${copy_number_note}" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh_multiome.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
@@ -86,6 +99,7 @@ process SPARSH_MULTIOME {
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         sparsh_multiome: \$(GIT_OPTIONAL_LOCKS=0 git -C ${params.sparsh_multiome_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
+        sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}
         modified_base_gate.py: \$(modified_base_gate.py --version | awk '{print \$NF}')
         addon_status.py: \$(addon_status.py --version | awk '{print \$NF}')
         check_pinned_clone.py: \$(check_pinned_clone.py --version | awk '{print \$NF}')

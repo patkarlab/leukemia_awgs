@@ -77,6 +77,9 @@ def printHelp() {
         --germline_disclosure false  No germline candidates table
         --sparsh_multiome         SPARSH multiome on the hg38 alignment
                                   (off by default; research use)
+        --sparsh_multiome_no_ichorcna false  Let that add-on run its own
+                                  ploidy fit and allele scan again (skipped
+                                  by default: the pipeline has its own)
         --sparsh                  The SPARSH classifier: not wired, stops
                                   the run with the reason
 

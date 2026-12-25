@@ -16,7 +16,10 @@ into the checkout.
 ## What the pipeline relies on (please keep stable, or tell us before it changes)
 
 1. `run_bam.py --sample --bam --bam_build hg38 --reference --weights_root
-   --modkit_bin --samtools_bin --threads --device cpu --out_dir`.
+   --modkit_bin --samtools_bin --threads --device cpu --out_dir`, and
+   `--no_ichorcna` (25 Dec 2026): the pipeline has its own copy number
+   steps, so the add-on skips the tool's ploidy fit and allele scan unless
+   `--sparsh_multiome_no_ichorcna false` is given.
 2. `<out_dir>/<sample>.summary.json` with `qc.qc_gate.passed` (true or false)
    and `qc.qc_gate.message`. The pipeline's status row is "assessed" or
    "not assessed: <that message>".
@@ -68,6 +71,12 @@ into the checkout.
    down to the genome-wide depth, or all reads as they are. A flag that takes
    a BED of regions to leave out, or to bring down to a stated depth, would
    let the pipeline run all three without preparing three alignments.
+9. **An option that skips the split-read rearrangement screen** (25 Dec
+   2026). At v0.5.9 no option does: `screen_bam_structural_rearrangements`
+   runs whenever an alignment is given, and only a stored
+   `<sample>.structural_sv.json` that matches is read again. The pipeline has
+   its own junction callers, so the screen is work done twice: 6 to 13
+   minutes per sample of the December run.
 
 ## Findings on the ploidy and allele engine (23 Dec 2026)
 

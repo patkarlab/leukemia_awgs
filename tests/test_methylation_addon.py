@@ -28,6 +28,13 @@ addon_status.py
  12. gate passed without a summary, or a verdict that is not true or false:
      refused
  13. no empty cell in any of these rows
+ 14. what the step asked of the tool beyond its defaults is written on the
+     row (tool_options); "none" when nothing was asked
+the multiome step
+ 15. the module hands the tool's own option that skips its ploidy fit and
+     allele scan exactly when the pipeline's parameter says so, writes what
+     it asked on the status row and in the versions file, and the parameter
+     is on (skip) unless a run turns it off
 """
 import json
 import os
@@ -236,10 +243,36 @@ with tempfile.TemporaryDirectory() as tmp:
     rc, err, row, out = status_row("--gate", none, "--tool-version", "1.2.3")
     check("10 the version is written also when the gate did not pass", rc == 0 and row.get("tool_version") == "1.2.3", (err, row))
 
+    rc, err, row, out = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", good, *fields)
+    check("14 nothing asked of the tool: none", rc == 0 and row.get("tool_options") == "none", (err, row))
+    rc, err, row, out = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", good, *fields,
+                                   "--tool-options", "--made_up_option:  one part   is skipped")
+    check("14 what was asked is written on the row",
+          rc == 0 and row.get("tool_options") == "--made_up_option: one part is skipped", (err, row))
+    check("14 the column stands before the summary and the statement of use",
+          rc == 0 and list(row)[-3:] == ["tool_options", "tool_summary", "use_note"], list(row))
+    check("13 no empty cell (options stated)", run(CELLS, "--table", out)[0] == 0)
+    rc, err, row, out = status_row("--gate", none, "--tool-options", "--made_up_option: one part is skipped")
+    check("14 written also when the gate did not pass",
+          rc == 0 and row.get("tool_options") == "--made_up_option: one part is skipped", (err, row))
+
     rc, err, row, _ = status_row("--gate", gate_file("gp.tsv", "assessed"))
     check("12 gate passed without a summary: refused", rc != 0 and "no summary" in err, err)
     rc, err, row, _ = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", odd, *fields)
     check("12 a verdict that is not true or false: refused", rc != 0 and "not true or false" in err, err)
+
+# 15. the multiome step and the tool's own copy number
+module = (REPO / "modules" / "local" / "sparsh_multiome.nf").read_text()
+config = (REPO / "nextflow.config").read_text()
+check("15 the option is handed only when the parameter says so",
+      "params.sparsh_multiome_no_ichorcna ? '--no_ichorcna' : ''" in module
+      and module.count("--no_ichorcna") >= 2 and "${copy_number_arg}" in module, "")
+check("15 what was asked is on the status row", '--tool-options    "${copy_number_note}"' in module)
+check("15 and in the versions file",
+      "sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}" in module)
+check("15 the parameter is on unless a run turns it off",
+      [ln.split("=")[1].strip() for ln in config.splitlines()
+       if ln.strip().startswith("sparsh_multiome_no_ichorcna")] == ["true"])
 
 # the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
 real = REPO / "assets"
