@@ -1067,23 +1067,39 @@ VARIANTS = (
     ("GENE11", "chr7", 5_000_000, "GAAG", "G", "inframe_deletion", "MODERATE", "p.(Lys31del)", "c.91_93del",
      0.21, 43, 2, None, False, "VUS", False, False),
 )
-# The rows of the table of every variant under each Filter value that is
-# not PASS.
-VARIANT_OTHER_FILTERS = (("common", 2), ("non-exonic", 3))
+# The rows of the table of every variant whose Filter is not PASS: the same
+# fields, then the Filter the pipeline would give (common: the highest
+# population frequency is above the limit; non-exonic).
+VARIANTS_NOT_PASS = (
+    ("GENE2", "chr8", 40_390_000, "C", "T", "missense_variant", "MODERATE", "p.(Ala90Val)", "c.269C>T",
+     0.49, 80, 3, 0.31, True, ".", False, False, "common"),
+    ("GENE12", "chr6", 60_000_000, "A", "G", "synonymous_variant", "LOW", "p.(Ser5=)", "c.15A>G",
+     1.0, 41, 3, 0.9992, False, ".", False, False, "common"),
+    ("GENE3", "chr5", 90_345_000, "G", "A", "intron_variant", "MODIFIER", ".", "c.200+900G>A",
+     0.51, 37, 3, 0.002, True, ".", False, False, "non-exonic"),
+    ("GENE13", "chr2", 15_000_000, "T", "C", "intergenic_variant", "MODIFIER", ".", ".",
+     0.07, 44, 1, None, False, ".", False, False, "non-exonic"),
+    ("GENE9", "chr4", 10_050_000, "CT", "C", "intron_variant", "MODIFIER", ".", "c.60-40del",
+     0.33, 52, 2, None, False, ".", False, False, "non-exonic"),
+)
+VARIANT_POPULATION_LIMIT = 0.01
 
 
 def make_variants(work):
-    """The small variants of the case: a made-up table in the layout the
-    pipeline writes for the rows whose Filter is PASS, and the count of
-    rows under each Filter value. A cell without a value is '.', as the
-    pipeline writes it. Returns the number of rows."""
+    """The small variants of the case: made-up tables in the layout the
+    pipeline writes: the rows whose Filter is PASS, every row with its
+    Filter (compressed and in the order of the genome, as the pipeline
+    writes it), and the count of rows under each Filter value. A cell
+    without a value is '.', as the pipeline writes it. Returns the number
+    of rows whose Filter is PASS and the number of all rows."""
     made = ("constructed example: every row of this table is made up; no patient "
             "and no run is behind it")
     out = work / "published" / "hg38" / "calls" / "small_variants" / CASE
     out.mkdir(parents=True)
     rows = []
+    every = [fields + ("PASS",) for fields in VARIANTS] + list(VARIANTS_NOT_PASS)
     for number, (gene, chrom, pos, ref, alt, consequence, impact, protein, coding, fraction, depth,
-                 passing, population, on_panel, oncogenic, germline, excluded) in enumerate(VARIANTS, 1):
+                 passing, population, on_panel, oncogenic, germline, excluded, label) in enumerate(every, 1):
         row = dict.fromkeys(VARIANT_COLUMNS, ".")
         alt_reads = round(fraction * depth)
         called = VARIANT_CALLERS[:max(passing, 1)]
@@ -1094,8 +1110,8 @@ def make_variants(work):
             CALLED_BY=",".join(name for _key, name in called), N_CALLED=len(called),
             SYMBOL=gene, Gene=f"MADEUP_GENE_{number:04d}", Feature=transcript,
             BIOTYPE="protein_coding", Consequence=consequence, IMPACT=impact,
-            EXON=f"{1 + number % 4}/5", HGVSc=f"{transcript}:{coding}",
-            HGVSp=f"MADEUP_PROTEIN_{number:04d}.1:{protein}",
+            EXON=f"{1 + number % 4}/5", HGVSc="." if coding == "." else f"{transcript}:{coding}",
+            HGVSp="." if protein == "." else f"MADEUP_PROTEIN_{number:04d}.1:{protein}",
             HGVSg=f"{chrom}:g.{pos}{ref}>{alt}", MANE_SELECT=transcript, CANONICAL="YES",
             max_population_frequency="." if population is None else f"{population:g}",
             population_status=("absent from the made-up population table" if population is None
@@ -1115,19 +1131,42 @@ def make_variants(work):
             row.update({f"{key}_FILTER": "PASS" if at < passing else "LowQual",
                         f"{key}_QUAL": f"{20 + 3 * number + at}", f"{key}_GT": "0/1",
                         f"{key}_DP": depth, f"{key}_ALT": alt_reads, f"{key}_AF": f"{fraction:g}"})
+        if label != "PASS":
+            # A row that is not PASS is outside the selection: it is neither
+            # scored nor sent to a service, and its row says so.
+            why = (f"Filter common: max_population_frequency {population:g} above {VARIANT_POPULATION_LIMIT:g}"
+                   if label == "common" else "Filter non-exonic: no kept consequence")
+            outside = f"not in the selection ({why})"
+            row.update(
+                Filter=label, in_selection="no", selection_reason=why,
+                oncovi_points=".", oncovi_classification=".", oncovi_criteria=".",
+                oncovi_status=f"not scored: {outside}",
+                vv_hgvs_c=".", vv_hgvs_p=".", vv_hgvs_g=".", vv_gene=".", vv_status=f"not queried: {outside}",
+                genebe_acmg_classification=".", genebe_status=f"not queried: {outside}",
+                mobidetails_status=f"not queried: {outside}",
+                oncokb_oncogenic=".", oncokb_status=f"not queried: {outside}")
         rows.append(row)
     # One cell that is an internet address: the report holds it as text,
     # without its scheme.
     rows[0]["mobidetails_url"] = "https://example.invalid/made-up/variant/1"
     name = out / CASE
-    write_table(Path(f"{name}.small_variants.pass.tsv"), VARIANT_COLUMNS, rows,
-                notes=(made, "a cell without a value is written as '.'; no cell is empty"))
-    counts = ([dict(Filter="PASS", rows=len(rows))]
-              + [dict(Filter=value, rows=n) for value, n in VARIANT_OTHER_FILTERS])
-    counts.append(dict(Filter="all rows", rows=sum(c["rows"] for c in counts)))
+    notes = (made, "a cell without a value is written as '.'; no cell is empty")
+    passing_rows = [r for r in rows if r["Filter"] == "PASS"]
+    write_table(Path(f"{name}.small_variants.pass.tsv"), VARIANT_COLUMNS, passing_rows, notes=notes)
+    # Every row, in the order of the genome, compressed; the same bytes
+    # whenever it is made.
+    ordered = sorted(rows, key=lambda r: (int(r["chrom"][3:]), r["pos"]))
+    lines = [f"# {note}\n" for note in notes] + ["\t".join(VARIANT_COLUMNS) + "\n"] \
+        + ["\t".join(str(r[c]) for c in VARIANT_COLUMNS) + "\n" for r in ordered]
+    with open(f"{name}.small_variants.all.tsv.gz", "wb") as raw:
+        with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as fh:
+            fh.write("".join(lines).encode())
+    counts = [dict(Filter=value, rows=sum(1 for r in rows if r["Filter"] == value))
+              for value in ("PASS", "common", "non-exonic")]
+    counts.append(dict(Filter="all rows", rows=len(rows)))
     write_table(Path(f"{name}.small_variants.filter_counts.tsv"), ["Filter", "rows"], counts,
                 notes=(made,))
-    return len(rows)
+    return len(passing_rows), len(rows)
 
 
 def collect_inputs(work):
@@ -1261,10 +1300,11 @@ by the pipeline's gene-level step. The columns of the copy number
 hypothesis in the table of regions are added by the pipeline's own script,
 from the fitted hypothesis above and a made-up place for each region.
 
-The table of small variants is made up cell by cell, at made-up places of
-the same genome. The copies at each variant and the allele fractions a
-heterozygous variant would read there are worked out by the report builder
-from the fitted hypotheses, for every hypothesis.
+The tables of small variants (the rows whose Filter is PASS, and every row
+with its Filter) are made up cell by cell, at made-up places of the same
+genome. The copies at each variant and the allele fractions a heterozygous
+variant would read there are worked out by the report builder from the
+fitted hypotheses, for every hypothesis.
 
   report/            the report, as the pipeline builds it for a case
   report_check.txt   what the pipeline's check of the report said
@@ -1359,13 +1399,13 @@ def main(argv=None) -> int:
     pages, dup_pages = make_pages(work, bam, fasta, tools, python)
     hypotheses = make_copy_number(work, python)
     regions, pictures = make_gene_level(work, python, rng)
-    variants = make_variants(work)
+    variants, variant_rows = make_variants(work)
     kinds = collect_inputs(work)
     said = build_report(work, python)
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
           f"junction pages {pages}; duplication pages {dup_pages}; "
           f"copy number hypotheses {hypotheses}; gene-level regions {regions} "
-          f"with {pictures} pictures; small variants {variants}; input files {kinds}")
+          f"with {pictures} pictures; small variants {variants} PASS of {variant_rows}; input files {kinds}")
     print(said)
     if args.zip:
         count = make_zip(work, args.zip.resolve())

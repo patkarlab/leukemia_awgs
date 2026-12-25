@@ -2,7 +2,8 @@
 # (made_from of assets/report_forms.tsv), in the order they are written, and
 # how each is worked out from the records of a row.
 #
-# table   the table that is made.
+# table   the table that is made. Several tables that share the row, joined
+#         by |: the row stands for each.
 # column  the name of the column in it. Its label, its place in the final
 #         report and what it means for the reader are its row of
 #         assets/report_columns.tsv.

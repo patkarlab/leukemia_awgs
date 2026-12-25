@@ -3,7 +3,8 @@
 # rows that belong together), the form they are shown in, and the grids
 # that start folded away.
 #
-# table   a table of assets/report_tables.tsv.
+# table   a table of assets/report_tables.tsv. Several tables that share the
+#         rule, joined by |: the row stands for each.
 # rule    what the row says; one row per rule, except flag_if:NAME,
 #         stat:NAME and detail:ORDER, of which a table may have several.
 # value   the rule.
@@ -179,16 +180,16 @@ chromosome_depth	shape	grid	A plain table.
 chromosome_depth	folded	yes	Folded away until the reader opens it.
 chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
 chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
-variants_pass	shape	grid	A plain table with a row of filters; one row per variant.
-variants_pass	copy_state	cn_hypotheses; parts state,allele_fractions; position chrom pos; after best_allele_fraction	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant, for the hypothesis chosen in the copy number tab; the source table holds neither, the builder adds them after the measured allele fraction.
+variants_pass|variants_all	shape	grid	A plain table with a row of filters; one row per variant.
+variants_pass|variants_all	copy_state	cn_hypotheses; parts state,allele_fractions; position chrom pos; after best_allele_fraction	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant, for the hypothesis chosen in the copy number tab; the source table holds neither, the builder adds them after the measured allele fraction.
 variant_filter_counts	shape	grid	A plain table.
 variant_filter_counts	folded	yes	Kept folded below the table of the variants.
 variant_filter_counts	stat:values	rows variant_filter_counts	The number of Filter values.
-variants_pass	detail:1	Variant; SYMBOL|Consequence|IMPACT|chrom|pos|ref|alt|Filter|sample	An opened row lists these first: what the variant is and where.
-variants_pass	detail:2	Measured, and the chosen hypothesis of the copy number tab; best_*|n_callers_pass|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
-variants_pass	detail:3	Consequence (VEP); Gene|Feature|BIOTYPE|EXON|INTRON|HGVS*|Protein_position|Amino_acids|MANE_*|CANONICAL|Existing_variation	What VEP gives for the consequence shown.
-variants_pass	detail:4	VariantValidator; vv_*	What VariantValidator answered.
-variants_pass	detail:5	Callers; CALLERS|CALLED_BY|N_CALLED|clair3_*|clairs_to_*|deepsomatic_*	What each caller wrote.
-variants_pass	detail:6	Classification by others; clinvar_*|oncovi_*|genebe_*|oncokb_*|mobidetails_*	ClinVar, OncoVI, GeneBe, OncoKB and MobiDetails.
-variants_pass	detail:7	Population frequency; max_population_frequency|population_status|gnomad*|kg_*	gnomAD genomes and exomes, and the 1000 Genomes Project.
-variants_pass	detail:8	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_selection|selection_reason	Where the position lies on the panel, and what the pipeline noted.
+variants_pass|variants_all	detail:1	Variant; SYMBOL|Consequence|IMPACT|chrom|pos|ref|alt|Filter|sample	An opened row lists these first: what the variant is and where.
+variants_pass|variants_all	detail:2	Measured, and the chosen hypothesis of the copy number tab; best_*|n_callers_pass|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
+variants_pass|variants_all	detail:3	Consequence (VEP); Gene|Feature|BIOTYPE|EXON|INTRON|HGVS*|Protein_position|Amino_acids|MANE_*|CANONICAL|Existing_variation	What VEP gives for the consequence shown.
+variants_pass|variants_all	detail:4	VariantValidator; vv_*	What VariantValidator answered.
+variants_pass|variants_all	detail:5	Callers; CALLERS|CALLED_BY|N_CALLED|clair3_*|clairs_to_*|deepsomatic_*	What each caller wrote.
+variants_pass|variants_all	detail:6	Classification by others; clinvar_*|oncovi_*|genebe_*|oncokb_*|mobidetails_*	ClinVar, OncoVI, GeneBe, OncoKB and MobiDetails.
+variants_pass|variants_all	detail:7	Population frequency; max_population_frequency|population_status|gnomad*|kg_*	gnomAD genomes and exomes, and the 1000 Genomes Project.
+variants_pass|variants_all	detail:8	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_selection|selection_reason	Where the position lies on the panel, and what the pipeline noted.

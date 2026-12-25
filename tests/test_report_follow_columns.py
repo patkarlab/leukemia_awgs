@@ -118,7 +118,9 @@ def rule_arguments(rules):
 def source_of(path):
     """(the notes, the names, the rows) of a table as the pipeline wrote it."""
     notes, lines = [], []
-    for line in Path(path).read_text().splitlines():
+    with column_store.open_text(path) as fh:
+        text = fh.read()
+    for line in text.splitlines():
         (notes if line.startswith("#") else lines).append(line)
     names = lines[0].split("\t")
     return notes, names, [dict(zip(names, ln.split("\t"))) for ln in lines[1:]]
@@ -340,7 +342,10 @@ def main():
             choice, roles_of = of["choice"], of["copy_state_files"]
             notes, source_names, source_rows = source_of(facts[tid]["source"])
             without = [n for n in source_names if n not in facts[tid]["names"]]
-            bare = tmp / "bare" / tid / facts[tid]["source"].name
+            # The table without the columns, as plain text whatever the source
+            # is: the script of the pipeline reads it, and so does the builder.
+            name_of = facts[tid]["source"].name
+            bare = tmp / "bare" / tid / (name_of[:-3] if name_of.endswith(".gz") else name_of)
             write_source(bare, notes, without, source_rows)
             facts[tid]["bare"] = bare
             wording = dict((n, text) for _order, n, text in of["texts"].get("label", []))

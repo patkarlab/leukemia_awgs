@@ -2,7 +2,8 @@
 # events of assets/report_forms.tsv): what stands in each column of the
 # form, read from which columns of the table.
 #
-# table    the table.
+# table    the table. Several tables that share the row, joined by |: the
+#          row stands for each.
 # part     row: a cell of the row of an event. record: a cell of the line of
 #          one record, in the list a row shows when it is opened; its columns
 #          are columns of the table the event table is made from.

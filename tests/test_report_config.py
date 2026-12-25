@@ -384,6 +384,40 @@ def main():
     check("21 the repository has a table whose opened row lists its columns in groups",
           any(form["detail"] for form in cfg.forms.values()))
 
+    # A row of an asset table of the forms whose table cell names several
+    # tables stands for each of them.
+    shared = {}
+    for file in ("forms", "form_controls", "form_texts", "value_styles", "event_columns", "form_cells"):
+        for ln in (REPO / "assets" / f"report_{file}.tsv").read_text().split("\n"):
+            cells = ln.split("\t")
+            if ln and not ln.startswith("#") and "|" in cells[0]:
+                shared.setdefault(file, []).append(cells)
+    check("21 the repository has rows of the forms that stand for several tables",
+          bool(shared.get("forms")) and bool(shared.get("form_controls")) and bool(shared.get("value_styles")),
+          str(sorted(shared)))
+    for cells in shared.get("forms", []):
+        tables = cells[0].split("|")
+        if cells[1].startswith("detail:"):
+            heading = cells[2].split(";")[0].strip()
+            ok = all(any(g["heading"] == heading for g in cfg.forms[t]["detail"]) for t in tables)
+        elif cells[1] == "shape":
+            ok = all(cfg.forms[t]["shape"] == cells[2] for t in tables)
+        else:
+            # A rule the reader keeps as it stands, or one it has read into a
+            # part of the form of its own name.
+            ok = all(cfg.forms[t]["rules"].get(cells[1]) == cells[2] or cfg.forms[t].get(cells[1])
+                     for t in tables)
+        check(f"21 the rule {cells[1]} of {cells[0]} is a rule of each of its tables", ok, cells[2][:80])
+    for cells in shared.get("form_controls", []):
+        got = [next((c for c in cfg.forms[t]["controls"] if c["name"] == cells[1]), None)
+               for t in cells[0].split("|")]
+        check(f"21 the control {cells[1]} ({cells[4]}) of {cells[0]} is a control of each of its tables",
+              all(c is not None and (c["kind"] != "show" or any(b["label"] == cells[4] for b in c["buttons"]))
+                  for c in got))
+    for cells in shared.get("value_styles", []):
+        check(f"21 the style of {cells[1]} = {cells[2]} of {cells[0]} is a style of each of its tables",
+              all(cfg.styles[t][cells[1]][cells[2]]["style"] == cells[4] for t in cells[0].split("|")))
+
     # ---- 22-25 --------------------------------------------------------------
     chosen_on = [tid for tid, form in cfg.forms.items() if form["choice"]]
     following = [tid for tid, form in cfg.forms.items() if form["follows"]]
@@ -469,10 +503,14 @@ def main():
         picture = next(tid for tid, form in cfg.forms.items() if form["pictures"])
         grouped = next(tid for tid, form in cfg.forms.items() if form["detail"])
         events_table = next(tid for tid, form in cfg.forms.items() if form["shape"] == "events")
-        detail_rows = {l.split("\t")[1]: l.split("\t")[2]
-                       for l in (REPO / "assets" / "report_forms.tsv").read_text().split("\n")
-                       if l.startswith(f"{grouped}\tdetail:")}
+        # The rows of its groups, as the file holds them: the table cell may
+        # name other tables too.
+        detail_lines = [l.split("\t") for l in (REPO / "assets" / "report_forms.tsv").read_text().split("\n")
+                        if grouped in l.split("\t")[0].split("|") and l.split("\t")[1].startswith("detail:")]
+        detail_rows = {cells[1]: cells[2] for cells in detail_lines}
         first_group, second_group = detail_rows["detail:1"], detail_rows["detail:2"]
+        grouped = detail_lines[0][0]
+        several = next(cells[0] for cells in detail_lines if "|" in cells[0])
         fig = cfg.figures[0]
         track = next(t for t in fig["tracks"] if t["overlay"])
         range_cell = "{kind} {low:g} {high:g}".format(**track["range"])
@@ -546,6 +584,12 @@ def main():
                  [("report_forms.tsv", line(grouped, "detail:2", second_group),
                    line(grouped, "detail:2", first_group.split(";")[0] + ";" + second_group.split(";")[1]))],
                  "the same heading"),
+                ("a row of the forms that names a table twice",
+                 [("report_forms.tsv", line(several, "detail:1"),
+                   line(several + "|" + several.split("|")[0], "detail:1"))], "a table is named twice"),
+                ("a row of the forms that names a table that is not one",
+                 [("report_forms.tsv", line(several, "detail:1"), line(several + "|no_such_table", "detail:1"))],
+                 "no table no_such_table"),
                 ("a group of an opened row whose order is not a number",
                  [("report_forms.tsv", line(grouped, "detail:1"), line(grouped, "detail:first"))],
                  "whole number"),

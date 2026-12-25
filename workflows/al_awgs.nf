@@ -401,6 +401,7 @@ workflow AL_AWGS {
             chromosome_depth        : T2T_TRACK.out.chrom_cnv,
             gene_plots              : T2T_TRACK.out.gene_cnv_plots.map { meta, folder -> tuple(meta, filesInside(folder)) },
             variants_pass           : HG38_TRACK.out.small_variants_pass,
+            variants_all            : HG38_TRACK.out.small_variants,
             variant_filter_counts   : HG38_TRACK.out.small_variant_counts,
         ]
         ch_report_files = Channel.empty()

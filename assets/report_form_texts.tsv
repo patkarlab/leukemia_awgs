@@ -3,7 +3,8 @@
 # puts in the place of a general label (the rows label_ of
 # assets/report_texts.tsv).
 #
-# table    the table (assets/report_forms.tsv).
+# table    the table (assets/report_forms.tsv). Several tables that share
+#          the row, joined by |: the row stands for each.
 # part     header  the line under the heading of the table
 #          card    a card of the summary: name is its label, wording its
 #                  value

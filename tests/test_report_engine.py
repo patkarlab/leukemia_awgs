@@ -44,7 +44,9 @@ The data files
 --------------
  13. written by column and read back               every cell as in the source;
                                                    an internet address in a
-                                                   cell without its scheme
+                                                   cell without its scheme; a
+                                                   compressed source as the
+                                                   plain one
  14. the same files read by the engine             every cell as in the source
  15. a column of one value; of 300; of 70,000      0, 2 and 4 bytes per row
  16. a small table; a large one                    one file; one per column
@@ -428,6 +430,14 @@ def main():
         table = column_store.read_source(src)
         check("13 a source file: notes kept, an empty cell stays empty",
               table.notes == ["# a note"] and table.column("value") == ["", "x"])
+        import gzip
+        packed = tmp / "one.tsv.gz"
+        with gzip.open(packed, "wt", newline="") as fh:
+            fh.write(src.read_text())
+        same = column_store.read_source(packed)
+        check("13 a compressed source file reads as the plain one",
+              same.notes == table.notes and same.names == table.names and same.rows == table.rows
+              and all(same.column(n) == table.column(n) for n in table.names))
         joined = column_store.join_sources([({"part": "first"}, table),
                                             ({"part": "second"},
                                              column_store.read_source(src))])

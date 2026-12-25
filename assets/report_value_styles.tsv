@@ -3,7 +3,8 @@
 #
 # table     a table of the report. For a table shown as events (shape events
 #           of assets/report_forms.tsv) also the table it is made from, whose
-#           columns the line of a record reads.
+#           columns the line of a record reads. Several tables that share
+#           the row, joined by |: the row stands for each.
 # column    the column.
 # value     a value of it, as the table holds it.
 # shown_as  the words the report shows for it.
@@ -88,12 +89,15 @@ gene_segments	own_depth_reading	shown by the sample's own depth	shown by the sam
 gene_segments	own_depth_reading	not shown by the sample's own depth	not shown by the sample's own depth	plain	2
 gene_segments	own_depth_reading	mirror of a change in a run-mate	mirror of a change in a run-mate	warm	3
 junction_depth_support	segment_calls	none	none	text	3
-variants_pass	IMPACT	HIGH	HIGH	strong	1
-variants_pass	IMPACT	MODERATE	MODERATE	warm	2
-variants_pass	IMPACT	LOW	LOW	text	3
-variants_pass	IMPACT	MODIFIER	MODIFIER	text	4
-variants_pass	oncovi_classification	Oncogenic	Oncogenic	strong	1
-variants_pass	oncovi_classification	Likely Oncogenic	Likely Oncogenic	warm	2
-variants_pass	oncovi_classification	VUS	VUS	text	3
-variants_pass	oncovi_classification	Likely Benign	Likely Benign	text	4
-variants_pass	oncovi_classification	Benign	Benign	text	5
+variants_pass|variants_all	IMPACT	HIGH	HIGH	strong	1
+variants_pass|variants_all	IMPACT	MODERATE	MODERATE	warm	2
+variants_pass|variants_all	IMPACT	LOW	LOW	text	3
+variants_pass|variants_all	IMPACT	MODIFIER	MODIFIER	text	4
+variants_pass|variants_all	oncovi_classification	Oncogenic	Oncogenic	strong	1
+variants_pass|variants_all	oncovi_classification	Likely Oncogenic	Likely Oncogenic	warm	2
+variants_pass|variants_all	oncovi_classification	VUS	VUS	text	3
+variants_pass|variants_all	oncovi_classification	Likely Benign	Likely Benign	text	4
+variants_pass|variants_all	oncovi_classification	Benign	Benign	text	5
+variants_all	Filter	PASS	PASS	good	1
+variants_all	Filter	common	common	text	2
+variants_all	Filter	non-exonic	non-exonic	text	3

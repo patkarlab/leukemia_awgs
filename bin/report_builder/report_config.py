@@ -163,6 +163,18 @@ def read_asset(path, columns):
     return rows
 
 
+def per_table(rows, file):
+    """The rows of an asset table of the forms, one per table: a row whose
+    table cell names several tables, their names joined by |, stands for
+    each of them. So tables with the same content share a row."""
+    for r in rows:
+        named = [t.strip() for t in r["table"].split("|")]
+        if len(set(named)) != len(named):
+            raise ConfigError(f"{file}, {r['table']}: a table is named twice")
+        for table in named:
+            yield dict(r, table=table)
+
+
 def yes_no(text, where):
     if text not in ("yes", "no"):
         raise ConfigError(f"{where}: yes or no, not {text!r}")
@@ -451,18 +463,20 @@ class ReportConfig:
             return row["table"]
 
         rules = {}
-        for r in read_asset(paths["forms"], FORM_COLUMNS):
+        for r in per_table(read_asset(paths["forms"], FORM_COLUMNS), "report_forms.tsv"):
             of = rules.setdefault(table_of(r, "report_forms.tsv"), {})
             if r["rule"] in of:
                 raise ConfigError(f"report_forms.tsv, table {r['table']}: rule "
                                   f"{r['rule']} twice")
             of[r["rule"]] = r["value"]
         specs = {}
-        for r in read_asset(paths["event_columns"], EVENT_COLUMN_COLUMNS):
+        for r in per_table(read_asset(paths["event_columns"], EVENT_COLUMN_COLUMNS),
+                           "report_event_columns.tsv"):
             specs.setdefault(table_of(r, "report_event_columns.tsv"), []).append(
                 (r["column"], r["how"]))
         cells = {}
-        for r in read_asset(paths["form_cells"], CELL_COLUMNS):
+        for r in per_table(read_asset(paths["form_cells"], CELL_COLUMNS),
+                           "report_form_cells.tsv"):
             where = f"report_form_cells.tsv, {r['table']}.{r['part']}.{r['cell']}"
             if r["part"] not in CELL_PARTS or r["kind"] not in CELL_KINDS:
                 raise ConfigError(f"{where}: part {r['part']!r}, kind {r['kind']!r}")
@@ -481,7 +495,8 @@ class ReportConfig:
             for part in parts.values():
                 part.sort(key=lambda c: c["order"])
         controls = {}
-        for r in read_asset(paths["form_controls"], CONTROL_COLUMNS):
+        for r in per_table(read_asset(paths["form_controls"], CONTROL_COLUMNS),
+                           "report_form_controls.tsv"):
             where = f"report_form_controls.tsv, {r['table']}.{r['control']}"
             if r["kind"] not in CONTROL_KINDS:
                 raise ConfigError(f"{where}: no kind {r['kind']!r}")
@@ -520,7 +535,8 @@ class ReportConfig:
                                 "column": r["column"], "values": values,
                                 "start": start, "about": r["about"]}
         texts = {}
-        for r in read_asset(paths["form_texts"], FORM_TEXT_COLUMNS):
+        for r in per_table(read_asset(paths["form_texts"], FORM_TEXT_COLUMNS),
+                           "report_form_texts.tsv"):
             where = f"report_form_texts.tsv, {r['table']}.{r['part']}.{r['name']}"
             if r["part"] not in TEXT_PARTS:
                 raise ConfigError(f"{where}: no part {r['part']!r}")
@@ -533,7 +549,8 @@ class ReportConfig:
         for parts in texts.values():
             for part in parts.values():
                 part.sort()
-        for r in read_asset(paths["value_styles"], STYLE_COLUMNS):
+        for r in per_table(read_asset(paths["value_styles"], STYLE_COLUMNS),
+                           "report_value_styles.tsv"):
             where = f"report_value_styles.tsv, {r['table']}.{r['column']}.{r['value']}"
             if r["style"] not in STYLES:
                 raise ConfigError(f"{where}: no style {r['style']!r}")
