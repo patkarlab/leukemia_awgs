@@ -22,10 +22,20 @@ What is checked, without a browser:
                  out again from the cells of that table as the page holds
                  them, and is the same cell for cell; every row of that
                  table is in exactly one row of it
-  the forms      the figures, the wording, the cells and the controls of a
-                 table with a form are what the asset tables and the tables
-                 of the report give, worked out again; the header line, the
-                 cards, the keys and the folded line are on the page
+  the forms      the figures, the wording, the cells and the controls of
+                 every table are what the asset tables and the tables of the
+                 report give, worked out again; the header line, the cards,
+                 the keys and the folded line are on the page
+  choices        a table on which the reader chooses a row starts on the row
+                 the pipeline's file names, worked out again from that file;
+                 a table that follows it holds the column that says which
+                 choice a row belongs to, and names no choice the first
+                 table does not hold
+  pictures       the pictures of the rows of a table are the files given,
+                 byte for byte, and each belongs to a row
+  drawn figures  every figure of assets/report_figures.tsv is in the report
+                 and on the page; the values of each of its tracks are the
+                 cells of the source file, cell for cell and in their order
   the tabs       every tab of assets/report_tabs.tsv is in the page, in its
                  order
   the pages      every IGV page given is in the report; every link of a
@@ -82,7 +92,7 @@ try:
 except ImportError:
     igv_page_parts = None
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 ADDRESS = re.compile(r"https?://|ftp://")
 CSS_ADDRESS = re.compile(r"url\(\s*[\"']?\s*//")
@@ -146,6 +156,131 @@ def check_made(tid, cfg, entry, store, held, words, wording, problems):
                               f"exactly once (column {holds[0]})")
 
 
+class StoreTable:
+    """A table of the page as the builder's functions read a table: its
+    names and the cells of a column."""
+
+    def __init__(self, store):
+        self.names = list(store)
+        self.column = store.__getitem__
+
+
+def check_links(report, tid, cfg, entry, store, stores, inputs, case, problems):
+    """The choice, the table a table follows and the pictures of its rows
+    are what the asset tables and the files given state."""
+    form = cfg.form_of(tid)
+    for name, work in (("choice", build_report.choice_start),
+                       ("pictures", build_report.row_pictures)):
+        if not form[name]:
+            if entry.get(name):
+                problems.add(tid, f"the report gives it {name}, the asset tables none")
+            continue
+        try:
+            want = work(tid, cfg, StoreTable(store), inputs) if name == "choice" \
+                else work(tid, cfg, StoreTable(store), inputs, case)
+        except (build_report.BuildError, KeyError) as exc:
+            problems.add(tid, f"its {name} cannot be worked out again: {exc}")
+            continue
+        if entry.get(name) != want:
+            problems.add(tid, f"its {name} is not what the asset tables and the "
+                              f"files given state")
+    if form["pictures"] and entry.get("pictures"):
+        folder = Path(report) / entry["pictures"]["folder"]
+        given = {p.name: p for p in inputs.get(form["pictures"]["kind"], [])}
+        there = sorted(p.name for p in folder.glob("*")) if folder.is_dir() else []
+        if there != sorted(given):
+            problems.add(tid, f"{len(given)} picture(s) were given, {len(there)} are "
+                              f"in {entry['pictures']['folder']}")
+        for name in there:
+            if name in given and column_store.sha256_file(folder / name) != \
+                    column_store.sha256_file(given[name]):
+                problems.add(tid, f"the picture {name} is not the file given")
+    if form["follows"]:
+        source, column = form["follows"]["table"], form["follows"]["column"]
+        if column not in store:
+            problems.add(tid, f"it follows table {source} by column {column}, "
+                              f"which is not in the page")
+        elif source in stores:
+            keys = set(stores[source].get(cfg.form_of(source)["choice"]["column"], []))
+            strays = sorted(set(store[column]) - keys)
+            if strays:
+                problems.add(tid, f"{len(strays)} value(s) of column {column} name no "
+                                  f"row of table {source} (first: {strays[0]!r})")
+
+
+def check_figures(report, manifest, cfg, inputs, wording, problems):
+    """Every figure of the asset table is in the report; the values of a
+    track are the cells of its source. Returns the number of rows held to
+    their sources."""
+    entries = {f["id"]: f for f in manifest.get("figures", [])}
+    if [f["id"] for f in manifest.get("figures", [])] != [f["id"] for f in cfg.figures]:
+        problems.add("figures", f"the report holds {sorted(entries)}, the asset "
+                                f"table {[f['id'] for f in cfg.figures]}")
+    tables = {t["id"]: t for t in manifest.get("tables", [])}
+    equal = 0
+    for figure in cfg.figures:
+        entry = entries.get(figure["id"])
+        if entry is None:
+            continue
+        where = f"figure {figure['id']}"
+        try:
+            want = json.loads(json.dumps(build_report.build_figure(
+                figure, cfg, {}, Path(report), wording, tables)))
+        except build_report.BuildError as exc:
+            problems.add(where, f"it cannot be worked out again: {exc}")
+            continue
+        tracks = {t["id"]: t for t in entry.get("tracks", [])}
+        for name in ("tab", "title", "order", "about", "styles"):
+            if entry.get(name) != want[name]:
+                problems.add(where, f"{name} is not what the asset tables state")
+        if list(tracks) != [t["id"] for t in want["tracks"]]:
+            problems.add(where, "its tracks are not those of the asset table")
+            continue
+        drawn = 0
+        for track, stated in zip(figure["tracks"], want["tracks"]):
+            item = tracks[track["id"]]
+            at = f"{where}, track {track['id']}"
+            for name in ("title", "about", "kind", "range", "overlay", "roles"):
+                if item.get(name) != stated[name]:
+                    problems.add(at, f"{name} is not what the asset tables state")
+            given = inputs.get(track["kind"], [])
+            if not given:
+                if item.get("status") != "not run" or not item.get("reason"):
+                    problems.add(at, "no file of its kind was given, and the "
+                                     "report does not say 'not run' with a reason")
+                continue
+            if item.get("status") != "built" or len(given) != 1:
+                problems.add(at, f"{len(given)} file(s) were given and the track "
+                                 f"is {item.get('status')!r}")
+                continue
+            drawn += 1
+            source = column_store.read_source(given[0])
+            data = item["data"]
+            names = build_report.track_columns(track)
+            if data.get("columns") != names or data.get("rows") != source.rows \
+                    or data.get("id") != build_report.figure_data_id(figure["id"], track["id"]):
+                problems.add(at, "its data are not the columns and rows of "
+                                 f"{given[0].name}")
+                continue
+            try:
+                store = column_store.read_columns(Path(report) / "data", data["id"],
+                                                  data["files"], data["rows"])
+            except (column_store.StoreError, OSError, ValueError, KeyError) as exc:
+                problems.add(at, f"its data files cannot be read: {exc}")
+                continue
+            for name in names:
+                if name not in source.names or store[name] != source.column(name):
+                    problems.add(at, f"column {name}: the values of the page are "
+                                     f"not the cells of {given[0].name}")
+            if item.get("source", {}).get("sha256") != column_store.sha256_file(given[0]):
+                problems.add(at, "the checksum of its source is not the file's")
+            equal += source.rows
+        if (entry.get("status") == "built") != bool(drawn):
+            problems.add(where, f"{drawn} track(s) can be drawn and the figure is "
+                                f"{entry.get('status')!r}")
+    return equal
+
+
 def check_tables(report, manifest, cfg, inputs, words, wording, problems):
     entries = {t["id"]: t for t in manifest.get("tables", [])}
     if [t["id"] for t in manifest.get("tables", [])] != [t["id"] for t in cfg.tables]:
@@ -191,25 +326,25 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems):
         if list(store) != entry["columns"]:
             problems.add(tid, "the data files and the manifest name different columns")
         added = set(entry.get("added") or [])
-        form = cfg.forms.get(tid)
-        made_from = (form or {}).get("made_from")
+        form = cfg.form_of(tid)
+        made_from = form["made_from"]
 
         # The form of the table is what the asset tables and the tables of
         # the report give.
-        if form:
-            try:
-                want = json.loads(json.dumps(build_report.form_entry(
-                    tid, cfg, held, manifest.get("stated") or {}, words)))
-            except build_report.BuildError as exc:
-                problems.add(tid, f"its form cannot be worked out again: {exc}")
-                want = None
-            if want is not None and entry.get("form") != want:
-                differ = sorted(k for k in set(want) | set(entry.get("form") or {})
-                                if (entry.get("form") or {}).get(k) != want.get(k))
-                problems.add(tid, f"its form is not what the asset tables and the "
-                                  f"tables of the report give ({', '.join(differ)})")
-        elif entry.get("form"):
-            problems.add(tid, "the report gives it a form, the asset tables none")
+        try:
+            want = json.loads(json.dumps(build_report.form_entry(
+                tid, cfg, held, manifest.get("stated") or {}, words,
+                build_report.general_labels(wording))))
+        except build_report.BuildError as exc:
+            problems.add(tid, f"its form cannot be worked out again: {exc}")
+            want = None
+        if want is not None and entry.get("form") != want:
+            differ = sorted(k for k in set(want) | set(entry.get("form") or {})
+                            if (entry.get("form") or {}).get(k) != want.get(k))
+            problems.add(tid, f"its form is not what the asset tables and the "
+                              f"tables of the report give ({', '.join(differ)})")
+        check_links(report, tid, cfg, entry, store, stores, inputs,
+                    manifest.get("case"), problems)
 
         # The rows of the page are the rows of the source files; those of a
         # table made from another are worked out again from that table.
@@ -327,6 +462,14 @@ def check_page(report, manifest, cfg, problems):
     for tab in cfg.tabs:
         if f'<section class="cr-tab" data-tab="{tab["id"]}"' not in text:
             problems.add("index.html", f"no section for tab {tab['id']}")
+    for figure in manifest.get("figures", []):
+        frame = f'<div class="fig" data-figure="{figure["id"]}">'
+        if (frame in text) != (figure.get("status") == "built"):
+            problems.add("index.html", f"figure {figure['id']} is {figure.get('status')} "
+                                       f"and its frame is {'there' if frame in text else 'not there'}")
+        if figure.get("status") != "built" and (figure.get("reason") or "") not in text:
+            problems.add("index.html", f"figure {figure['id']}: the reason it was "
+                                       f"not drawn is not on the page")
     for table in manifest.get("tables", []):
         frame = f'<div class="rt" data-table="{table["id"]}">'
         if (frame in text) != (table.get("status") == "built"):
@@ -483,6 +626,10 @@ def check(report, inputs_file, assets, vendor, case=None):
     if set(manifest.get("words") or {}) != set(cfg.words) | {""}:
         problems.add("manifest", "the words that are not a value are not the asset table's")
     check_tables(report, manifest, cfg, inputs, cfg.words, wording, problems)
+    if manifest.get("labels") != build_report.general_labels(wording):
+        problems.add("manifest", "the words every table has are not the asset table's")
+    manifest["track_rows_equal"] = check_figures(report, manifest, cfg, inputs,
+                                                 wording, problems)
     check_page(report, manifest, cfg, problems)
     check_no_network(report, problems)
     check_pages(report, manifest, problems)
@@ -517,6 +664,8 @@ def main(argv=None) -> int:
           f"{len(built)} table(s) built, "
           f"{len(manifest['tables']) - len(built)} not run; "
           f"{sum(t['rows'] for t in built)} rows equal their sources; "
+          f"{sum(1 for f in manifest.get('figures', []) for t in f['tracks'] if t['status'] == 'built')} "
+          f"track(s) drawn, {manifest['track_rows_equal']} rows equal their sources; "
           f"{sum((t['pages'] or {}).get('count', 0) for t in built)} IGV page(s); "
           f"no internet address")
     return 0

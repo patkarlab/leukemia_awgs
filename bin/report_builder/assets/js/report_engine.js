@@ -555,27 +555,72 @@
    * listed and not silently dropped or shown as unchanged. So is every row
    * of a table the selection names and the report does not hold.
    *
-   * A table shown as events also says which values of its row of controls
-   * were in force: `views` gives the state of each such table, {table:
-   * {filters, sort}}; without it the views saved with the selection are
-   * read. The entry is null where no view is known.
+   * A table also says which values of its controls, which other filters
+   * and which sort were in force: `views` gives the state of each table,
+   * {table: {filters, sort}}; without it the views saved with the
+   * selection are read. The entry is null where no view is known.
+   *
+   * A table on which the reader chooses a row (its form has a choice) is
+   * listed under choices with the key of the chosen row and the lines of
+   * that row the form names: `chosen` gives the key per table, {table:
+   * key}; without it the keys saved with the selection are read, and where
+   * none is saved the row the report starts on. A table that follows such
+   * a table shows the rows of the chosen row only: an included row that
+   * belongs to another is listed under not_chosen and is not in the
+   * report.
    *
    * The rows of a table stand in the order of the table in the page: the
    * sort of its view, the starting sort of the table where no view is
    * known. A view without a sort is a table the reader took the sort from:
    * its rows stand as in the table. */
-  function finalReport(tables, specs, selection, views) {
-    var sections = [], missing = [], changed = [];
+  function chosenKeys(specs, selection, chosen) {
+    var saved = (selection.choices || {}).chosen || {}, out = {};
+    specs.forEach(function (spec) {
+      if (!spec.choice) { return; }
+      out[spec.id] = chosen && chosen[spec.id] !== undefined ? chosen[spec.id]
+        : saved[spec.id] && saved[spec.id].key !== undefined ? String(saved[spec.id].key) : spec.choice.start;
+    });
+    return out;
+  }
+
+  function finalReport(tables, specs, selection, views, chosen) {
+    var sections = [], missing = [], changed = [], choices = [], notChosen = [];
     views = views || (selection.choices || {}).views || {};
+    chosen = chosenKeys(specs, selection, chosen);
+    var titles = Object.create(null);
+    specs.forEach(function (spec) { titles[spec.id] = spec.title; });
+    specs.forEach(function (spec) {
+      if (!spec.choice) { return; }
+      var table = tables[spec.id], key = chosen[spec.id], row = table.rowOf(key);
+      if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
+      choices.push({
+        table: spec.id, tab: spec.tab, title: spec.title, key: key, start: spec.choice.start,
+        lines: spec.form.choice.lines.map(function (name) {
+          return { name: name, label: (spec.labels && spec.labels[name]) || name, text: table.column(name).cell(row) };
+        })
+      });
+    });
     specs.forEach(function (spec) {
       var keys = selection.keys(spec.id);
       if (!keys.length) { return; }
       var table = tables[spec.id], rows = [], view = views[spec.id];
       var sort = ((view && view.sort) ? view.sort : (spec.default_sort || []))
         .filter(function (s) { return table.has(s.column); });
+      var follows = spec.form && spec.form.follows;
+      /* A table whose rows have pictures: the picture of an included row
+       * belongs to the report, by its path in the folder of the report. */
+      var pictures = spec.pictures && table.has(spec.pictures.column) ? spec.pictures : null;
       keys.forEach(function (key) {
         var row = table.rowOf(key);
         if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
+        if (follows && follows.table in chosen) {
+          var belongs = table.column(follows.column).cell(row);
+          if (belongs !== chosen[follows.table]) {
+            notChosen.push({ table: spec.id, key: key, belongs: belongs, of: follows.table,
+                             title: titles[follows.table] || follows.table, chosen: chosen[follows.table] });
+            return;
+          }
+        }
         var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
         var saved = selection.tables[spec.id].get(key) || {};
         spec.final_columns.forEach(function (name, i) {
@@ -583,8 +628,10 @@
             changed.push({ table: spec.id, key: key, column: name, was: String(saved[name]), is: cells[i] });
           }
         });
-        rows.push({ row: row, key: key, cells: cells });
+        var file = pictures ? pictures.files[table.column(pictures.column).cell(row)] : null;
+        rows.push({ row: row, key: key, cells: cells, picture: file ? pictures.folder + "/" + file : null });
       });
+      if (!rows.length) { return; }
       var at = Object.create(null);
       sortRows(table, rows.map(function (r) { return r.row; }), sort).forEach(function (row, n) { at[row] = n; });
       rows.sort(function (a, b) { return at[a.row] - at[b.row]; });
@@ -593,9 +640,13 @@
         columns: spec.final_columns.map(function (name) {
           return { name: name, label: (spec.labels && spec.labels[name]) || name };
         }),
-        rows: rows.map(function (r) { return { key: r.key, cells: r.cells }; })
+        rows: rows.map(function (r) {
+          var out = { key: r.key, cells: r.cells };
+          if (spec.pictures) { out.picture = r.picture; }
+          return out;
+        })
       };
-      if (spec.form && spec.form.shape === "events") {
+      if (spec.form) {
         section.view = view ? describeView(spec.form, view.filters || {}, spec.labels)
           .concat(describeSort(spec.form, sort, spec.labels)) : null;
       }
@@ -607,7 +658,7 @@
       if (held[t]) { return; }
       selection.keys(t).forEach(function (key) { missing.push({ table: t, key: key }); });
     });
-    return { sections: sections, missing: missing, changed: changed };
+    return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen };
   }
 
   return {
@@ -631,6 +682,7 @@
     startingState: startingState,
     sameState: sameState,
     Selection: Selection,
+    chosenKeys: chosenKeys,
     finalReport: finalReport
   };
 });

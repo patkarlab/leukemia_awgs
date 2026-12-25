@@ -37,6 +37,11 @@ def hasCaseReport(meta) {
     return !params.skip_case_report && params.panels[meta.panel]?.case_report
 }
 
+// The files of one ending among the files a step gives out as one list.
+def filesEnding(files, ending) {
+    return (files instanceof List ? files : [files]).findAll { one -> one.name.endsWith(ending) }
+}
+
 workflow AL_AWGS {
 
     // 1. Sample sheet -> [meta, minknow_input]
@@ -193,7 +198,7 @@ workflow AL_AWGS {
     // them.
     def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules',
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
-                               'value_styles'].collect { name ->
+                               'value_styles', 'figures'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -306,12 +311,23 @@ workflow AL_AWGS {
     //     every kind a table of the report reads is handed over, and every
     //     kind handed over is a kind of the table.
     //
+    //     The copy number of a sample: every hypothesis of the fit with its
+    //     segments, its arms and its picture, the hypothesis the pipeline
+    //     selected, what the fit measured, and the three tables the page
+    //     draws its tracks from. The fit gives out the files of all its
+    //     hypotheses as one list; they are told apart by their endings. A
+    //     sample whose panel has no fit has none of these, and the tables
+    //     of its report read "not run".
+    //
     //     The files of a sample are grouped once every step has finished
     //     and sorted by kind and name, so that the same files give the same
     //     task whatever order they arrived in. A sample of such a panel
     //     with no file at all still gets its report: every table of it
     //     then reads "not run".
     if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track) {
+        def cn_ran    = params.copy_number
+        def cn_files  = cn_ran ? COPY_NUMBER.out.results : Channel.empty()
+        def cn_tracks = cn_ran ? COPY_NUMBER.out.tracks  : Channel.empty()
         def report_kinds = [
             junctions               : T2T_TRACK.out.published_junctions,
             junctions_excluded      : T2T_TRACK.out.excluded_junctions,
@@ -320,6 +336,21 @@ workflow AL_AWGS {
             igv_junction_pages      : params.skip_igv ? Channel.empty() : IGV_SNAPSHOTS.out.junction_pages,
             igv_duplication_pages   : (params.skip_igv || params.skip_focal_dup)
                                           ? Channel.empty() : IGV_DUPLICATION_PAGES.out.pages,
+            cn_hypotheses           : cn_ran ? COPY_NUMBER.out.hypotheses         : Channel.empty(),
+            cn_selected             : cn_ran ? COPY_NUMBER.out.selected           : Channel.empty(),
+            cn_hypothesis_segments  : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.segments.tsv')) },
+            cn_hypothesis_arms      : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.arms.tsv')) },
+            cn_hypothesis_picture   : cn_ran ? COPY_NUMBER.out.plots              : Channel.empty(),
+            cn_track_depth          : cn_tracks.map { meta, depth, _sites, _blocks -> tuple(meta, depth) },
+            cn_track_on_target      : cn_tracks.map { meta, _depth, sites, _blocks -> tuple(meta, sites) },
+            cn_track_two_read       : cn_tracks.map { meta, _depth, _sites, blocks -> tuple(meta, blocks) },
+            cn_allele_segments      : cn_ran ? COPY_NUMBER.out.allele_segments    : Channel.empty(),
+            cn_windows              : cn_ran ? COPY_NUMBER.out.windows            : Channel.empty(),
+            cn_two_read_bins        : cn_ran ? COPY_NUMBER.out.two_read_bins      : Channel.empty(),
+            cn_bins                 : cn_ran ? COPY_NUMBER.out.bins               : Channel.empty(),
+            cn_calibration          : cn_ran ? COPY_NUMBER.out.calibration        : Channel.empty(),
+            cn_crosscheck_summary   : cn_ran ? COPY_NUMBER.out.crosscheck_summary : Channel.empty(),
+            cn_crosscheck           : cn_ran ? COPY_NUMBER.out.crosscheck         : Channel.empty(),
         ]
         ch_report_files = Channel.empty()
         report_kinds.each { kind, found ->

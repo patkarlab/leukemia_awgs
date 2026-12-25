@@ -233,7 +233,7 @@ def write_assets(folder, change=None):
     tables["texts"] = (["text", "wording"], [
         ["final_statement", "This report proposes and signs off nothing."],
         ["no_page", NO_PAGE],
-        ["not_run", "no file of this kind was given"]])
+        ["not_run", "no file of this kind was given"]] + base.general_labels())
     tables["tables"] = (
         ["table", "tab", "order", "title", "kinds", "key_columns", "default_filter",
          "default_sort", "igv_pages", "about"], [
@@ -581,7 +581,9 @@ def main():
               manifest.get("stated") == {"reference_one": REFERENCE}, str(manifest.get("stated")))
         check("7 the folded table has its line", entries["records"]["form"]["line"] == FOLDED_LINE
               and entries["records"]["form"]["folded"] is True
-              and "form" not in entries["removed"], str(entries["records"].get("form")))
+              and entries["removed"]["form"]["shape"] == "grid"
+              and entries["removed"]["form"]["folded"] is False
+              and entries["removed"]["form"]["controls"] == [], str(entries["records"].get("form")))
         unstated = build(inputs, assets, tmp / "unstated" / "report", state=False)
         check("7 a figure the run did not state reads 'not stated'",
               unstated.returncode == 0
@@ -789,8 +791,8 @@ def main():
               and section["view"] == ["Show: a view of its own", "Min callers 2", "Min reads 3",
                                       "Shown is no"],
               str(section.get("view")))
-        check("16 a table that is a plain grid states no view",
-              "view" not in model["sections"][1], str(model["sections"][1].keys()))
+        check("16 a table that is a plain grid states its view as well: none saved, none known",
+              model["sections"][1]["view"] is None, str(model["sections"][1].get("view")))
         bare = final_report.final_model(manifest, report, no_view)
         check("16 a selection saved without its views: the view is not known, in both",
               bare["sections"][0]["view"] is None and bare == seen["finals"][1])

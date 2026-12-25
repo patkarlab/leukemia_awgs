@@ -16,6 +16,27 @@
 #             filterable. A table without a row here is an open grid.
 # folded      yes: the table starts folded under one line (the text
 #             "folded" of assets/report_form_texts.tsv).
+# choice      COLUMN: the reader chooses one row of the table, named by
+#             that column, which is the key of the table. The chosen row is
+#             saved with the selection and stated in the final report.
+# choice_start
+#             KIND.COLUMN else COLUMN = VALUE: the row the page starts on.
+#             The cell of that column in the one row of the file of that
+#             kind (assets/report_inputs.tsv); where the file was not given,
+#             the one row of this table that meets the condition.
+# choice_lines
+#             columns of the table, joined by |: the lines of the chosen
+#             row that stand under the table, each with a button that
+#             copies it. They are saved with the selection.
+# choice_cards
+#             columns of the table, joined by |: cells of the chosen row
+#             shown as cards above those lines.
+# follows     TABLE by COLUMN: the table shows the rows whose COLUMN names
+#             the row chosen in TABLE, and no others. COLUMN is a key column
+#             of this table. A row included under one choice leaves the
+#             selection when another row is chosen; the page asks first.
+# pictures    KIND by COLUMN: a picture for each row, from the files of that
+#             kind; the * of its path stands for the cell of COLUMN.
 # made_from   the table of the report this one is made from. Its rows are
 #             worked out when the report is built (bin/report_builder/
 #             event_table.py, which explains every rule below and every
@@ -91,3 +112,33 @@ duplication_rows	stat:reference_intragenic	stated reference_t2t	The reference of
 duplications	shape	grid	Every row, every column of both callers.
 duplications	folded	yes	Below the duplications.
 duplications	stat:records	rows duplications	For the line the grid is folded under.
+cn_hypotheses	shape	grid	A plain table, on which the reader chooses one row.
+cn_hypotheses	choice	hypothesis	The reader chooses one hypothesis; the column names it.
+cn_hypotheses	choice_start	cn_selected.hypothesis else default = yes	The page starts on the hypothesis the pipeline selected (the table of the selecting step); where that table was not given, on the default of the fit.
+cn_hypotheses	choice_lines	karyotype|iscn_karyotype|iscn_sequence_based	The karyotype line and both ISCN lines of the chosen hypothesis stand under the table, each with a button that copies it, and are saved with the selection.
+cn_hypotheses	choice_cards	ploidy|chromosomes|purity|purity_interval|altered_segments|dna_index_of_hypothesis	The figures of the chosen hypothesis that a reader looks for first, as cards.
+cn_hypotheses	pictures	cn_hypothesis_picture by hypothesis	The picture the pipeline drew of each hypothesis for print. It is shown under the chosen hypothesis and printed in the final report where the row is included.
+cn_segments	shape	grid	A plain table with a row of controls.
+cn_segments	follows	cn_hypotheses by source_label	The rows of the chosen hypothesis: the number in the name of the file a row is from.
+cn_arms	shape	grid	A plain table with a row of controls.
+cn_arms	follows	cn_hypotheses by source_label	The rows of the chosen hypothesis.
+cn_stretches	shape	grid	A plain table with a row of controls.
+cn_windows	shape	grid	A plain table.
+cn_windows	folded	yes	Folded away until the reader opens it.
+cn_windows	stat:rows	rows cn_windows	The number of windows.
+cn_windows	stat:assessed	count assessed = yes	The windows that were read.
+cn_two_read_bins	shape	grid	A plain table.
+cn_two_read_bins	folded	yes	Folded away until the reader opens it.
+cn_two_read_bins	stat:rows	rows cn_two_read_bins	The number of bins.
+cn_bins	shape	grid	A plain table.
+cn_bins	folded	yes	Folded away until the reader opens it.
+cn_bins	stat:rows	rows cn_bins	The number of bins.
+cn_calibration	shape	grid	A plain table.
+cn_calibration	folded	yes	Folded away until the reader opens it.
+cn_calibration	stat:rows	rows cn_calibration	The number of items.
+cn_crosscheck_summary	shape	grid	A plain table.
+cn_crosscheck_summary	folded	yes	Folded away until the reader opens it.
+cn_crosscheck_summary	stat:rows	rows cn_crosscheck	The regions where a method reads a change.
+cn_crosscheck	shape	grid	A plain table.
+cn_crosscheck	folded	yes	Folded away until the reader opens it.
+cn_crosscheck	stat:rows	rows cn_crosscheck	The regions where a method reads a change.

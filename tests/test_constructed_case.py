@@ -75,6 +75,7 @@ ACCESSION = re.compile(rb"[0-9]{2}NGS[0-9]{4}")
 OPEN_FLANK = evidence_rules.needed(evidence_rules.load(REPO / "assets" / "al_evidence_rules.tsv"),
                                    "igv_open_flank_bp")
 ADDRESS = re.compile(rb"https?://")
+DRAWN = (".png", ".jpg", ".jpeg")
 
 PASSES = 0
 FAILURES = []
@@ -150,12 +151,17 @@ def main():
         check("4 the check says there what it said when the example was made",
               bool(said) and done.stdout == said, done.stdout[:200])
         check("4 and it counted rows and pages", re.search(
-            r"[1-9]\d* table\(s\) built, 0 not run; \d+ rows equal their sources; \d+ IGV page\(s\); "
+            r"[1-9]\d* table\(s\) built, 0 not run; \d+ rows equal their sources; "
+            r"(\d+ track\(s\) drawn, \d+ rows equal their sources; )?\d+ IGV page\(s\); "
             r"no internet address", said) is not None, said[:200])
 
     # ---- 5 --------------------------------------------------------------------
+    # A drawn picture is left out: the program that drew it may write its own
+    # address into the header of the file, which no browser follows. That the
+    # page asks no host is seen in the browser (tests/test_report_browser.py
+    # and tests/test_report_browser_tabs.py count every request).
     asking = sorted(n for n in files if n.startswith(f"{TOP}/report/") and ADDRESS.search(files[n])
-                    and not n.endswith(("/igv.min.js", "/LICENSE", ".LICENSE", ".css")))
+                    and not n.endswith(("/igv.min.js", "/LICENSE", ".LICENSE", ".css") + DRAWN))
     check("5 no page and no data file of the report holds an internet address",
           asking == [], str(asking[:3]))
 

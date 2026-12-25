@@ -211,3 +211,162 @@ duplication_rows	stored_patients_with_duplication	22	Stored patients with the du
 duplication_rows	note	23	Note	yes	yes	none	The caller's own remark on the row.
 duplication_rows	igv_page	24	IGV	yes	yes	pages:igv/duplications; locus:chrom,start; text:IGV	The IGV page of the window the row lies in, opened at the row's position.
 duplication_rows	record_rows	25	Row of the callers' table	no	no	none	The row of the table of all duplication rows this row is, counted from 0.
+cn_hypotheses	hypothesis	1	Hypothesis	yes	yes	none	The number of the hypothesis in the list of the fit.
+cn_hypotheses	default	2	Default of the rule	yes	no	none	yes on the hypothesis that the rule of the fit makes the default; no on the others.
+cn_hypotheses	karyotype	3	Karyotype line	yes	yes	none	The changes of the hypothesis in the words of the pipeline, with its notes in square brackets.
+cn_hypotheses	iscn_karyotype	4	ISCN, karyotype style	yes	yes	none	The same changes in the notation of ISCN with cytogenetic bands and no base coordinates. A region of one parent at unchanged copies is left out of this line, with a note.
+cn_hypotheses	iscn_sequence_based	5	ISCN, sequence based	yes	yes	none	The same changes in the sequence-based notation of ISCN: genome build, bands, first and last base, copies and, in square brackets, the share of all cells read from the depth of the change. A region of one parent is in this line.
+cn_hypotheses	ploidy	6	Ploidy	yes	yes	none	The mean number of copies of the genome under the hypothesis.
+cn_hypotheses	chromosomes	7	Chromosomes	yes	no	none	The number of chromosomes of the karyotype line.
+cn_hypotheses	purity	8	Purity	yes	yes	none	The share of all cells that carry the changes, as the hypothesis reads it; in words where no prediction of the hypothesis depends on it.
+cn_hypotheses	purity_interval	9	Purity interval	yes	no	none	The interval of the purity.
+cn_hypotheses	relation_to_default	10	Relation to the default	yes	no	none	How the hypothesis stands to the default: the default itself, the same genome doubled, or another reading.
+cn_hypotheses	joint_penalty	11	Penalty against the default	yes	no	none	The depth part, the allele part and the cost of the purity together, as the difference from the default hypothesis; 0 on the default. Lower fits the measured values better.
+cn_hypotheses	depth_part	12	Depth part	yes	no	none	The part of the penalty that the depth gives: the fit of the depth and the cost of the segments.
+cn_hypotheses	allele_part	13	Allele part	yes	no	none	The part of the penalty that the allele evidence gives: the on-target sites, the off-target two-read sites and the cost of the allelic states.
+cn_hypotheses	altered_segments	14	Altered segments	yes	no	none	The number of segments whose copies or allelic state differ from a genome without change.
+cn_hypotheses	largest_predicted_change	15	Largest predicted change	yes	no	none	The largest shift the hypothesis predicts, at its purity, against a genome with no change; a hypothesis whose changes all lie below the detection limit is not preferred over the reading with no change.
+cn_hypotheses	why	16	Why this default	yes	no	none	Why the rule made its default the default.
+cn_hypotheses	what_decided_the_default	17	What decided the default	no	no	none	The step of the rule that decided the default.
+cn_hypotheses	allele_reading	18	Allele reading	no	no	none	How the allele part of the hypothesis stands against that of the default.
+cn_hypotheses	dna_index_of_hypothesis	19	DNA index	yes	no	none	The DNA index the hypothesis would give in flow cytometry.
+cn_hypotheses	dna_index_statement	20	DNA index against flow	no	no	none	The DNA index of the hypothesis against the one the sample sheet gives from flow cytometry, where it gives one.
+cn_segments	source_label	1	Hypothesis	no	yes	none	The hypothesis the row belongs to: the number in the name of the file it is from.
+cn_segments	chrom	2	Chr	yes	yes	none	Chromosome of the segment (GRCh38).
+cn_segments	start	3	Start	yes	yes	none	First base of the segment.
+cn_segments	end	4	End	yes	yes	none	Last base of the segment.
+cn_segments	arms	5	Arm	yes	no	none	The arm or arms the segment lies on.
+cn_segments	bins	6	Bins	no	no	none	The number of bins of the segment that the fit used.
+cn_segments	total_copies	7	Total copies	yes	yes	none	The number of copies the hypothesis gives it in the cells that carry the change.
+cn_segments	major_to_minor	8	Major : minor	yes	yes	none	The allelic state the hypothesis gives it: the copies of the parent with more copies to those of the parent with fewer.
+cn_segments	minor_copies	9	Minor copies	no	no	none	The copies of the parent with fewer copies; 0 is a region of one parent.
+cn_segments	copies_expected	10	Copies expected	yes	no	none	The copies a genome without change holds here at the ploidy level of the hypothesis and the sex of the sample.
+cn_segments	state_against_expected	11	State	yes	yes	none	The state against the copies expected: loss, gain, one parent (the copies expected, all of one parent) or unchanged.
+cn_segments	log2_median	12	Depth log2	yes	yes	none	The median log2 ratio of its bins.
+cn_segments	log2_predicted	13	Depth predicted	yes	no	none	The log2 ratio the hypothesis predicts at its purity.
+cn_segments	cell_fraction_from_depth	14	Cell fraction	yes	yes	none	The share of all cells that carry the change, read from its depth; not applicable where the copies are unchanged.
+cn_segments	on_target_sites	15	Sites	yes	yes	none	The on-target sites read here: at least the depth the rules ask for, outside the windows left out.
+cn_segments	het_sites_in_band	16	Heterozygous-looking sites	yes	yes	none	The sites whose alternate share lies in the band of a heterozygous site.
+cn_segments	het_sites_expected_if_balanced	17	Expected if balanced	no	no	none	The number of such sites expected were the region balanced, from the population frequencies.
+cn_segments	on_target_minor_share	18	Minor share measured	yes	yes	none	The share of reads of the allele with fewer reads at the heterozygous-looking sites, after the correction for the reference bias of the sample.
+cn_segments	on_target_interval	19	Interval	yes	yes	none	The interval of the measured minor share.
+cn_segments	allelic_ratio_measured	20	Allelic ratio	yes	yes	none	Major to minor as measured: one minus the minor share, over the minor share.
+cn_segments	allelic_ratio_interval	21	Ratio interval	yes	no	none	The interval of the allelic ratio.
+cn_segments	on_target_predicted	22	Minor share predicted	yes	yes	none	The minor share the hypothesis predicts here at its purity.
+cn_segments	measured_agrees_with_predicted	23	Measured and predicted	yes	yes	none	agree where the predicted share lies in the interval of the measured one or within the detection limit of the minor share; differ otherwise. A statement of two numbers, not a verdict on the hypothesis.
+cn_segments	allelic_reading	24	Reading	yes	yes	none	What the allele values alone read as, in the words of the engine: balanced, unequal, two to one not excluded, one parent. One parent at unchanged copies is acquired or constitutional.
+cn_segments	reading_on_target	25	Reading on target	yes	no	none	The reading of the on-target sites; says so where the sites are too few to read.
+cn_segments	reading_two_read	26	Reading off target	no	no	none	The reading of the off-target two-read sites.
+cn_segments	readings_agree	27	On and off target	no	no	none	Whether the two readings agree.
+cn_segments	two_read_sites	28	Two-read sites	no	no	none	The off-target sites covered by exactly two reads.
+cn_segments	two_read_rate	29	Two-read rate	no	no	none	The share of those sites whose two reads differ.
+cn_segments	two_read_predicted	30	Two-read predicted	no	no	none	The rate the hypothesis predicts at its purity, from the balanced level of this stretch.
+cn_segments	two_read_balanced_level	31	Two-read balanced level	no	no	none	The rate a balanced region gives at this place, from the population frequencies of its sites.
+cn_segments	flags	32	Notes	yes	no	none	What else the fit states about the row.
+cn_segments	allele_stretch	33	Allele stretch	no	no	none	Whether the row is a whole stretch of one copy state or a part cut where the minor share changes.
+cn_arms	source_label	1	Hypothesis	no	yes	none	The hypothesis the row belongs to: the number in the name of the file it is from.
+cn_arms	chrom	2	Chr	yes	yes	none	Chromosome of the arm (GRCh38).
+cn_arms	start	3	Start	yes	yes	none	First base of the arm.
+cn_arms	end	4	End	yes	yes	none	Last base of the arm.
+cn_arms	arms	5	Arm	yes	no	none	The arm or arms the arm lies on.
+cn_arms	bins	6	Bins	no	no	none	The number of bins of the arm that the fit used.
+cn_arms	total_copies	7	Total copies	yes	yes	none	The number of copies the hypothesis gives it in the cells that carry the change.
+cn_arms	major_to_minor	8	Major : minor	yes	yes	none	The allelic state the hypothesis gives it: the copies of the parent with more copies to those of the parent with fewer.
+cn_arms	minor_copies	9	Minor copies	no	no	none	The copies of the parent with fewer copies; 0 is a region of one parent.
+cn_arms	copies_expected	10	Copies expected	yes	no	none	The copies a genome without change holds here at the ploidy level of the hypothesis and the sex of the sample.
+cn_arms	state_against_expected	11	State	yes	yes	none	The state against the copies expected: loss, gain, one parent (the copies expected, all of one parent) or unchanged.
+cn_arms	log2_median	12	Depth log2	yes	yes	none	The median log2 ratio of its bins.
+cn_arms	log2_predicted	13	Depth predicted	yes	no	none	The log2 ratio the hypothesis predicts at its purity.
+cn_arms	cell_fraction_from_depth	14	Cell fraction	yes	yes	none	The share of all cells that carry the change, read from its depth; not applicable where the copies are unchanged.
+cn_arms	on_target_sites	15	Sites	yes	yes	none	The on-target sites read here: at least the depth the rules ask for, outside the windows left out.
+cn_arms	het_sites_in_band	16	Heterozygous-looking sites	yes	yes	none	The sites whose alternate share lies in the band of a heterozygous site.
+cn_arms	het_sites_expected_if_balanced	17	Expected if balanced	no	no	none	The number of such sites expected were the region balanced, from the population frequencies.
+cn_arms	on_target_minor_share	18	Minor share measured	yes	yes	none	The share of reads of the allele with fewer reads at the heterozygous-looking sites, after the correction for the reference bias of the sample.
+cn_arms	on_target_interval	19	Interval	yes	yes	none	The interval of the measured minor share.
+cn_arms	allelic_ratio_measured	20	Allelic ratio	yes	yes	none	Major to minor as measured: one minus the minor share, over the minor share.
+cn_arms	allelic_ratio_interval	21	Ratio interval	yes	no	none	The interval of the allelic ratio.
+cn_arms	on_target_predicted	22	Minor share predicted	yes	yes	none	The minor share the hypothesis predicts here at its purity.
+cn_arms	measured_agrees_with_predicted	23	Measured and predicted	yes	yes	none	agree where the predicted share lies in the interval of the measured one or within the detection limit of the minor share; differ otherwise. A statement of two numbers, not a verdict on the hypothesis.
+cn_arms	allelic_reading	24	Reading	yes	yes	none	What the allele values alone read as, in the words of the engine: balanced, unequal, two to one not excluded, one parent. One parent at unchanged copies is acquired or constitutional.
+cn_arms	reading_on_target	25	Reading on target	yes	no	none	The reading of the on-target sites; says so where the sites are too few to read.
+cn_arms	reading_two_read	26	Reading off target	no	no	none	The reading of the off-target two-read sites.
+cn_arms	readings_agree	27	On and off target	no	no	none	Whether the two readings agree.
+cn_arms	two_read_sites	28	Two-read sites	no	no	none	The off-target sites covered by exactly two reads.
+cn_arms	two_read_rate	29	Two-read rate	no	no	none	The share of those sites whose two reads differ.
+cn_arms	two_read_predicted	30	Two-read predicted	no	no	none	The rate the hypothesis predicts at its purity, from the balanced level of this stretch.
+cn_arms	two_read_balanced_level	31	Two-read balanced level	no	no	none	The rate a balanced region gives at this place, from the population frequencies of its sites.
+cn_arms	flags	32	Notes	yes	no	none	What else the fit states about the row.
+cn_arms	allele_stretch	33	Allele stretch	no	no	none	Whether the row is a whole stretch of one copy state or a part cut where the minor share changes.
+cn_stretches	chrom	1	Chr	yes	yes	none	Chromosome (GRCh38).
+cn_stretches	arm	2	Arm	yes	yes	none	The arm.
+cn_stretches	start	3	Start	yes	yes	none	First base of the stretch; a cut is written half way between the two bins with sites it lies between.
+cn_stretches	end	4	End	yes	yes	none	Last base of the stretch.
+cn_stretches	part	5	Whole arm or part	yes	yes	none	whole arm where the arm has no cut; part of arm otherwise.
+cn_stretches	stretches_in_arm	6	Stretches in the arm	yes	no	none	The number of stretches the arm is cut into.
+cn_stretches	on_target_sites	7	Sites	yes	yes	none	The on-target sites read in the stretch.
+cn_stretches	het_sites_in_band	8	Heterozygous-looking sites	yes	yes	none	The sites whose alternate share lies in the band of a heterozygous site.
+cn_stretches	het_sites_expected_if_balanced	9	Expected if balanced	yes	no	none	The number of such sites expected were the stretch balanced.
+cn_stretches	on_target_minor_share	10	Minor share	yes	yes	none	The minor allele share of the stretch; in words where the heterozygous-looking sites are too few to form two groups.
+cn_stretches	on_target_interval	11	Interval	yes	yes	none	The interval of the minor share.
+cn_stretches	minor_share_of_rest_of_arm	12	Rest of the arm	yes	yes	none	The minor share of the other stretches of the arm together.
+cn_stretches	log2_median	13	Depth log2	yes	yes	none	The median log2 ratio of the bins of the stretch.
+cn_stretches	log2_difference_from_rest_of_arm	14	Depth against the rest	yes	yes	none	The log2 ratio of the stretch minus that of the rest of the arm: near 0 where the copies do not change.
+cn_stretches	two_read_against_rest_of_arm	15	Off target against the rest	yes	yes	none	The two-read rate of the stretch against that of the rest of the arm, a second reading of the same stretch.
+cn_stretches	cells_of_one_parent_if_two_copies	16	Cells of one parent, if two copies	yes	no	none	One minus twice the minor share: the share of all cells in which the stretch would be of one parent were its copies two in every cell. A way to read the share, not a finding.
+cn_stretches	start_known_to_within_bp	17	Start known to within	no	no	none	The distance between the outer ends of the two bins with sites that the start lies between.
+cn_stretches	end_known_to_within_bp	18	End known to within	no	no	none	The same for the end.
+cn_stretches	statement	19	Statement	yes	yes	none	What the stretch reads as, in the words of the fit.
+cn_windows	chrom	1	Chr	yes	yes	none	Chromosome (GRCh38).
+cn_windows	start	2	Start	yes	yes	none	First base of the window.
+cn_windows	end	3	End	yes	yes	none	Last base of the window.
+cn_windows	window	4	Window	yes	yes	none	The name of the window in the panel.
+cn_windows	arm	5	Arm	yes	no	none	The arm.
+cn_windows	sites	6	Sites	yes	yes	none	The sites of the window.
+cn_windows	sites_assessed	7	Sites assessed	yes	yes	none	The sites deep enough to read.
+cn_windows	median_depth	8	Median depth	yes	no	none	The median depth of the sites.
+cn_windows	sites_in_band	9	In the band	yes	yes	none	The sites whose alternate share lies in the band of a heterozygous site.
+cn_windows	sites_expected_in_band	10	Expected in the band	yes	yes	none	The number expected from the population frequencies.
+cn_windows	seen_to_expected	11	Seen to expected	yes	yes	none	Seen over expected: near 1 where both parents are there, near 0 in a region of one parent.
+cn_windows	assessed	12	Assessed	yes	yes	none	yes, or why the window was not read.
+cn_two_read_bins	chrom	1	Chr	yes	yes	none	Chromosome (GRCh38).
+cn_two_read_bins	start	2	Start	yes	yes	none	First base of the bin.
+cn_two_read_bins	end	3	End	yes	yes	none	Last base of the bin.
+cn_two_read_bins	arm	4	Arm	yes	no	none	The arm.
+cn_two_read_bins	sites_two_reads	5	Two-read sites	yes	yes	none	The sites of the bin covered by exactly two reads.
+cn_two_read_bins	sites_two_reads_differ	6	Reads differ	yes	yes	none	Those whose two reads differ.
+cn_bins	chrom	1	Chr	yes	yes	none	Chromosome (GRCh38).
+cn_bins	start	2	Start	yes	yes	none	First base of the bin.
+cn_bins	end	3	End	yes	yes	none	Last base of the bin.
+cn_calibration	item	1	Item	yes	yes	none	What was measured.
+cn_calibration	value	2	Value	yes	yes	none	Its value in this sample.
+cn_calibration	interval	3	Interval	yes	no	none	Its interval, where one is given.
+cn_calibration	statement	4	Statement	yes	yes	none	What it was measured from and what reads it.
+cn_crosscheck_summary	sample	1	Sample	no	no	none	The sample.
+cn_crosscheck_summary	hypothesis	2	Hypothesis	yes	yes	none	The hypothesis the pipeline selected, which the table is written for.
+cn_crosscheck_summary	selected_by	3	Selected by	yes	no	none	The rule of the fit, or the reader through the sample sheet.
+cn_crosscheck_summary	ichorcna_assessed	4	R ichorCNA assessed	yes	yes	none	Whether R ichorCNA gave segments for the sample.
+cn_crosscheck_summary	mb_read_by_both	5	Mb read by both	yes	yes	none	The megabases both methods read.
+cn_crosscheck_summary	mb_both_unchanged	6	Both unchanged	yes	yes	none	Of these, the megabases both read as unchanged.
+cn_crosscheck_summary	mb_same_direction	7	Same direction	yes	yes	none	The megabases both read as changed in the same direction.
+cn_crosscheck_summary	mb_opposite_direction	8	Opposite direction	yes	yes	none	The megabases the two read as changed in opposite directions.
+cn_crosscheck_summary	mb_fit_only	9	Fit only	yes	yes	none	The megabases only the fit reads as changed.
+cn_crosscheck_summary	mb_ichorcna_only	10	R ichorCNA only	yes	yes	none	The megabases only R ichorCNA reads as changed.
+cn_crosscheck_summary	mb_one_parent_at_unchanged_copies	11	One parent, copies unchanged	yes	no	none	The megabases the fit reads as one parent at unchanged copies, which a method that reads depth alone cannot see.
+cn_crosscheck_summary	statement	12	Statement	yes	yes	none	The comparison in one sentence.
+cn_crosscheck	chrom	1	Chr	yes	yes	none	Chromosome (GRCh38).
+cn_crosscheck	start	2	Start	yes	yes	none	First base of the region.
+cn_crosscheck	end	3	End	yes	yes	none	Last base of the region.
+cn_crosscheck	size_mb	4	Size (Mb)	yes	yes	none	Its size in megabases.
+cn_crosscheck	arms	5	Arm	yes	no	none	The arm or arms.
+cn_crosscheck	hypothesis	6	Hypothesis	yes	no	none	The hypothesis the pipeline selected, which the table is written for.
+cn_crosscheck	fit_state	7	Fit	yes	yes	none	What the selected hypothesis reads here, against its own baseline.
+cn_crosscheck	fit_total_copies	8	Fit copies	yes	yes	none	The copies the selected hypothesis gives the region.
+cn_crosscheck	ichorcna_state	9	R ichorCNA	yes	yes	none	What R ichorCNA reads here, against its own baseline.
+cn_crosscheck	ichorcna_copies	10	R ichorCNA copies	yes	yes	none	The copies R ichorCNA gives the region.
+cn_crosscheck	agreement	11	Agreement	yes	yes	none	Whether the two read the same direction; neither is called correct.
+cn_bins	arm	4	Arm	yes	no	none	The arm.
+cn_bins	raw_reads	5	Reads	yes	yes	none	The reads that start in the bin.
+cn_bins	panel_bp	6	Panel bases	yes	no	none	The bases of the bin that lie in a window of the panel; a bin with any is not used for the depth of the genome.
+cn_bins	used	7	Used	yes	yes	none	yes where the fit used the bin, or why it did not.
+cn_bins	log2_ratio	8	Depth log2	yes	yes	none	The log2 ratio of the bin after the corrections, against the median of the sample.
+cn_bins	x_normal_copies	9	Copies in a normal genome	no	no	none	The copies a genome without change holds here at the sex of the sample.

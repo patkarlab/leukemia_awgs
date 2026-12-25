@@ -34,11 +34,22 @@ the sorter are run with paths relative to --work and write no program line
 of their own, and every file of the zip, with what its pages carry packed,
 is searched for a path of the machine before the zip is written.
 
-The tables are written here cell by cell; no step of the pipeline computed
-them. They carry the columns of the pipeline's tables and values of the
-kinds those tables hold, so that the report shows what it shows for a case.
+The tables of the junctions and of the duplications are written here cell
+by cell; no step of the pipeline computed them. They carry the columns of
+the pipeline's tables and values of the kinds those tables hold, so that
+the report shows what it shows for a case.
 
-Needs minimap2, samtools and create_report (igv-reports) in --tools-bin.
+The copy number of the case is not written cell by cell: read counts are
+drawn here from a fixed seed for a made-up genome (one chromosome with a
+copy more, part of an arm lost, part of an arm of one parent at two
+copies; chromosomes of the lengths of the human ones, rounded to
+megabases, so that the bands of a karyotype can be named), with the
+simulation of the copy number tests (tests/copy_number_sim.py), and the
+scripts of the pipeline fit, select, draw and cross-check them as they do
+for a sample. Its tables are what those scripts wrote.
+
+Needs minimap2, samtools and create_report (igv-reports) in --tools-bin,
+and numpy and matplotlib in the python that runs the scripts.
 
 Usage
 -----
@@ -49,6 +60,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import os
 import random
 import re
@@ -625,6 +637,140 @@ def make_pages(work, bam, fasta, tools, python):
     return junctions, len(list(out.glob("*.html")))
 
 
+# The made-up genome of the copy number part: the share of cells that carry
+# the changes, and the seed its counts are drawn from.
+CN_PURITY = 0.70
+CN_SEED = 20261225
+CN_BUILD = "made-up genome"
+CN_PICTURE_DPI = 75          # the pipeline draws at 150
+MB = 1_000_000
+SEG_HEADER = ["ID", "chrom", "start", "end", "num.mark", "seg.median.logR", "copy.number",
+              "call", "subclone.status", "logR_Copy_Number", "Corrected_Copy_Number",
+              "Corrected_Call"]
+SEG_CALL = {1: "HETD", 2: "NEUT", 3: "GAIN"}
+
+
+def make_copy_number(work, python):
+    """The copy number of the case: counts drawn here for a made-up genome,
+    then the scripts of the pipeline, run from --work with paths under it.
+    Returns the number of hypotheses the fit listed."""
+    import numpy as np
+    sys.path.insert(0, str(REPO / "tests"))
+    import copy_number_sim as sim
+    import copy_number_alleles as alleles
+    from copy_number_tables import read_table as read_cn, write_table as write_cn
+
+    rel = Path("published") / "hg38" / "calls" / "copy_number" / CASE
+    out = work / rel
+    out.mkdir(parents=True)
+    bins = sim.synthetic_bins()
+    male = True
+    # One copy more of chr8; 60 Mb of the long arm of chr5 lost; the first
+    # 30 Mb of chr9 of one parent at two copies.
+    cn = sim.copies(bins, male, {"chr8": 3}, [("chr5", 70 * MB, 130 * MB, 1.0)])
+    minor = np.floor(cn / 2.0)
+    minor[cn == 3] = 1
+    minor[(bins["chrom"] == "chr9") & (bins["end"] <= 30 * MB)] = 0
+    minor[bins["chrom"] == "chrX"] = 0
+    counts = sim.simulate_counts(bins, cn, male, CN_PURITY, CN_SEED)
+    two = sim.simulate_two_read(bins, cn, minor, male, CN_PURITY, CN_SEED + 1)
+    made = "constructed example: counts drawn from a fixed seed for a made-up genome"
+    sim.write_inputs(out, CASE, bins, counts, male, two)
+    # 70 sites in a window: more than the rules ask of a window that is read
+    sites = sim.on_target_rows(bins, cn, minor, male, CN_PURITY, CN_SEED + 2, per_window=70)
+    columns = list(sites[0])
+    with open(out / f"{CASE}.cn_on_target_sites.tsv.gz", "wb") as raw:
+        with gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as fh:
+            fh.write((f"# {made}\n" + "\t".join(columns) + "\n" + "".join(
+                "\t".join(str(r[c]) for c in columns) + "\n" for r in sites)).encode())
+
+    # The windows of the panel, by the function of the pipeline that reads
+    # them: here every window is the 200 kb its sites were drawn in.
+    rules = sim.rules()
+    start_of = {(ch, int(s) // MB): int(s) for ch, s in zip(bins["chrom"], bins["start"])}
+    arm_at = {(ch, int(s)): a for ch, s, a in zip(bins["chrom"], bins["start"], bins["arm"])}
+    by_chrom = {}
+    for row in sites:
+        by_chrom.setdefault(row["chrom"], []).append(row)
+    table, reads = {}, {}
+    for chrom, rows in by_chrom.items():
+        first = [start_of[(chrom, r["pos"] // MB)] for r in rows]
+        table[chrom] = {"window": np.array([r["window"] for r in rows], dtype=object),
+                        "w_start": np.array(first, dtype=np.int64),
+                        "w_end": np.array(first, dtype=np.int64) + 200000,
+                        "af": np.array([float(r["population_af"]) for r in rows])}
+        reads[chrom] = (np.array([r["ref_reads"] for r in rows], dtype=np.int64),
+                        np.array([r["alt_reads"] for r in rows], dtype=np.int64))
+    write_cn(out / f"{CASE}.cn_windows.tsv", alleles.WINDOW_COLUMNS,
+             alleles.window_table(table, reads, lambda ch, s: arm_at[(ch, int(s))], rules),
+             notes=[made])
+
+    # What a second method would have written for the same genome, in the
+    # layout of R ichorCNA: it reads depth alone, so not the one-parent part.
+    seg = work / "published" / "hg38" / "calls" / "ichorcna" / CASE / f"{CASE}.seg.txt"
+    seg.parent.mkdir(parents=True)
+    lengths = {}
+    for ch, e in zip(bins["chrom"], bins["end"]):
+        lengths[ch] = max(lengths.get(ch, 0), int(e) // MB)
+    parts = []
+    for ch, length in lengths.items():
+        if ch == "chr5":
+            parts += [(ch, 0, 70, 2), (ch, 70, 130, 1), (ch, 130, length, 2)]
+        elif ch != "chrX":
+            # the second method is run on the autosomes
+            parts.append((ch, 0, length, 3 if ch == "chr8" else 2))
+    with open(seg, "w") as fh:
+        fh.write("\t".join(SEG_HEADER) + "\n")
+        for ch, a, b, copies in parts:
+            log2 = np.log2(copies / 2.0) * CN_PURITY
+            fh.write("\t".join(str(v) for v in (
+                CASE, ch, a * MB + 1, b * MB, b - a, f"{log2:.6f}", copies, SEG_CALL[copies],
+                "FALSE", f"{copies:.4f}", copies, SEG_CALL[copies])) + "\n")
+
+    # The drawing library keeps a cache that names the fonts of the machine:
+    # it is kept beside the reads, outside what the zip holds. Its settings
+    # file beside the cache makes the pictures of the example half as wide
+    # and half as high as the pipeline draws them, which keeps the zip small;
+    # the script that draws them is the pipeline's and is not changed.
+    cache = work / "reads" / "drawing_cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "matplotlibrc").write_text(f"savefig.dpi: {CN_PICTURE_DPI}\n")
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", MPLBACKEND="Agg",
+               MPLCONFIGDIR=str(cache), MATPLOTLIBRC=str(cache / "matplotlibrc"))
+    assets = REPO / "assets"
+    name = str(rel / CASE)
+    script = lambda s: [python, str(REPO / "bin" / s), "--sample", CASE]
+    run(script("copy_number_fit.py") + [
+        "--bins", f"{name}.cn_bins.tsv", "--two-read", f"{name}.cn_two_read_bins.tsv",
+        "--on-target-sites", f"{name}.cn_on_target_sites.tsv.gz",
+        "--rules", str(assets / "copy_number_rules.tsv"),
+        "--classes", str(assets / "karyotype_classes.tsv"),
+        "--lesions", str(assets / "karyotype_lesions.tsv"),
+        "--sex-complement", str(assets / "karyotype_sex_complement.tsv"),
+        "--cytobands", str(assets / "hg38_cytobands_ucsc.bed"),
+        "--iscn-terms", str(assets / "karyotype_iscn_terms.tsv"),
+        "--genome-build", CN_BUILD,
+        "--port-source", str(assets / "copy_number_port_source.tsv"),
+        "--out-dir", str(rel)], cwd=work, env=env)
+    run(script("copy_number_select.py") + [
+        "--index", f"{name}.cn_hypotheses.tsv", "--fit-dir", str(rel), "--out-dir", str(rel)],
+        cwd=work, env=env)
+    run(script("copy_number_plot.py") + [
+        "--index", f"{name}.cn_hypotheses.tsv", "--fit-dir", str(rel),
+        "--bins", f"{name}.cn_bins.tsv", "--two-read", f"{name}.cn_two_read_bins.tsv",
+        "--on-target-sites", f"{name}.cn_on_target_sites.tsv.gz",
+        "--calibration", f"{name}.cn_calibration.tsv",
+        "--rules", str(assets / "copy_number_rules.tsv"), "--out-dir", str(rel)],
+        cwd=work, env=env)
+    run(script("copy_number_crosscheck.py") + [
+        "--selected", f"{name}.cn_selected.tsv", "--segments", f"{name}.cn_selected.segments.tsv",
+        "--karyotype", f"{name}.cn_selected.karyotype.json", "--bins", f"{name}.cn_bins.tsv",
+        "--ichorcna-seg", str(seg.relative_to(work)),
+        "--rules", str(assets / "copy_number_rules.tsv"), "--out-dir", str(rel)],
+        cwd=work, env=env)
+    return len(read_cn(out / f"{CASE}.cn_hypotheses.tsv"))
+
+
 def collect_inputs(work):
     """The inputs file of the builder: every published file with the kind
     assets/report_inputs.tsv gives it, by its path from --work."""
@@ -722,6 +868,13 @@ script from that reference, and the rows of the tables were written cell by
 cell by the same script (tools/make_report_example.py of the pipeline). The
 IGV pages show the made-up reads aligned to the made-up reference.
 
+The copy number tables are made another way. The same script makes up the
+counts of a genome with one chromosome gained, one loss inside an arm and
+one region of one parent, and the pipeline's own copy number scripts fit
+them, choose among the hypotheses and draw them. The pictures of the
+hypotheses are drawn half as wide and half as high as the pipeline draws
+them, to keep this folder small.
+
   report/            the report, as the pipeline builds it for a case
   report_check.txt   what the pipeline's check of the report said
   published/         the files the report was built from, laid out as a
@@ -805,10 +958,12 @@ def main(argv=None) -> int:
     junctions, tandems = make_tables(work / "published", rng)
     complete_duplications(work, python)
     pages, dup_pages = make_pages(work, bam, fasta, tools, python)
+    hypotheses = make_copy_number(work, python)
     kinds = collect_inputs(work)
     said = build_report(work, python)
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
-          f"junction pages {pages}; duplication pages {dup_pages}; input files {kinds}")
+          f"junction pages {pages}; duplication pages {dup_pages}; "
+          f"copy number hypotheses {hypotheses}; input files {kinds}")
     print(said)
     if args.zip:
         count = make_zip(work, args.zip.resolve())

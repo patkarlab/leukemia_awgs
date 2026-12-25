@@ -9,7 +9,11 @@
    in the order of the myeloma report's Rearrangements tab: for a table
    shown as events the header line, the cards and the three folded keys
    above its frame; for a table that starts folded the line it is folded
-   under. Every word of these comes from the asset tables. #}
+   under. Every word of these comes from the asset tables.
+
+   A figure (assets/report_figures.tsv) stands among the tables of its tab
+   at the place its order gives it: a frame that report_page.js draws the
+   tracks into, from the data files of the figure. #}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -54,6 +58,29 @@
       <p class="cr-empty">{{ tab.empty }}</p>
 {%- endif %}
 {%- for table in tab.tables %}
+{%- if table.is_figure %}
+      <section class="cr-table cr-figure" id="figure-{{ table.id }}">
+        <h3>{{ table.title }}</h3>
+        <p class="cr-about">{{ table.about }}</p>
+{%- if table.status == "built" %}
+        <details class="cr-source">
+          <summary>Source: {{ table.tracks | selectattr("status", "equalto", "built") | list | length }} of {{ table.tracks | length }} track{{ "" if table.tracks | length == 1 else "s" }} drawn</summary>
+          <ul>
+{%- for track in table.tracks %}
+{%- if track.status == "built" %}
+            <li>{{ track.title }}: <code>{{ track.source.file }}</code> ({{ track.kind }}), {{ track.source.rows }} rows. {{ track.about }}</li>
+{%- else %}
+            <li>{{ track.title }}: {{ track.status }}: {{ track.reason }}</li>
+{%- endif %}
+{%- endfor %}
+          </ul>
+        </details>
+        <div class="fig" data-figure="{{ table.id }}"><p class="cr-empty">Loading the figure.</p></div>
+{%- else %}
+        <p class="cr-empty" data-status="{{ table.status }}">{{ table.status }}: {{ table.reason }}</p>
+{%- endif %}
+      </section>
+{%- else %}
 {%- set form = table.get("form") %}
 {%- set events = form and form.shape == "events" %}
       <section class="cr-table{{ " cr-events" if events else "" }}" id="table-{{ table.id }}">
@@ -130,6 +157,7 @@
         </details>
 {%- endif %}
       </section>
+{%- endif %}
 {%- endfor %}
     </section>
 {%- endfor %}

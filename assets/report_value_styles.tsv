@@ -1,14 +1,16 @@
-# How a value of a column is drawn in the tables of the report that are
-# shown as events, and the place it takes in a sort by rank.
+# How a value of a column is drawn in the tables of the report, and the
+# place it takes in a sort by rank.
 #
-# table     a table of the report: one that is shown as events (shape events
-#           of assets/report_forms.tsv), or the table it is made from, whose
+# table     a table of the report. For a table shown as events (shape events
+#           of assets/report_forms.tsv) also the table it is made from, whose
 #           columns the line of a record reads.
 # column    the column.
 # value     a value of it, as the table holds it.
 # shown_as  the words the report shows for it.
-# style     the look of the badge that holds it: strong, warm, good, plain,
-#           or text for words without a badge.
+# style     the look of the badge that holds it: strong, warm, good, cool,
+#           plain, or text for words without a badge. A line that a figure
+#           draws for a row (assets/report_figures.tsv) takes the colour of
+#           the style.
 # rank      its place where the table is sorted by a column made with
 #           "rank" (assets/report_event_columns.tsv): 1 is first. A value
 #           without a row here comes after every listed one; a cell that
@@ -39,3 +41,29 @@ duplication_rows	reads_of	split_read_support	split reads	text	2
 duplication_rows	confidence	high	high	good	1
 duplication_rows	confidence	medium	medium	warm	2
 duplication_rows	confidence	low	low	plain	3
+cn_hypotheses	default	yes	default	good	1
+cn_hypotheses	default	no	no	text	2
+cn_stretches	part	part of arm	part of arm	warm	1
+cn_stretches	part	whole arm	whole arm	text	2
+cn_segments	state_against_expected	loss	loss	cool	1
+cn_segments	state_against_expected	gain	gain	strong	2
+cn_segments	state_against_expected	one parent	one parent	good	3
+cn_segments	state_against_expected	unchanged	unchanged	text	4
+cn_segments	measured_agrees_with_predicted	differ	differ	warm	1
+cn_segments	measured_agrees_with_predicted	agree	agree	text	2
+cn_segments	allelic_reading	one parent	one parent	good	1
+cn_segments	allelic_reading	one parent (acquired or constitutional)	one parent (acquired or constitutional)	good	2
+cn_segments	allelic_reading	unequal	unequal	warm	3
+cn_segments	allelic_reading	balanced (two to one not excluded)	balanced (two to one not excluded)	text	4
+cn_segments	allelic_reading	balanced	balanced	text	5
+cn_arms	state_against_expected	loss	loss	cool	1
+cn_arms	state_against_expected	gain	gain	strong	2
+cn_arms	state_against_expected	one parent	one parent	good	3
+cn_arms	state_against_expected	unchanged	unchanged	text	4
+cn_arms	measured_agrees_with_predicted	differ	differ	warm	1
+cn_arms	measured_agrees_with_predicted	agree	agree	text	2
+cn_arms	allelic_reading	one parent	one parent	good	1
+cn_arms	allelic_reading	one parent (acquired or constitutional)	one parent (acquired or constitutional)	good	2
+cn_arms	allelic_reading	unequal	unequal	warm	3
+cn_arms	allelic_reading	balanced (two to one not excluded)	balanced (two to one not excluded)	text	4
+cn_arms	allelic_reading	balanced	balanced	text	5

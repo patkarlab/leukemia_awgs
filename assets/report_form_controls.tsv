@@ -1,6 +1,7 @@
-# The filter row of the tables of the report that are shown as events
-# (shape events of assets/report_forms.tsv): its buttons and boxes, the
-# values they offer and the values the page starts with.
+# The filter row of a table of the report, shown as events or as a plain
+# grid (shape of assets/report_forms.tsv): its buttons and boxes, the
+# values they offer and the values the page starts with. A table without a
+# row here has no filter row; every column can still be filtered.
 #
 # Every control sets a filter of the table, the same filter a reader could
 # set on the column. So "Reset view" returns the row to the values of this
@@ -33,8 +34,9 @@
 # (default_filter of assets/report_tables.tsv); the builder stops where the
 # two differ.
 #
-# The page starts on the default view of the pipeline, which the rules of
-# the evidence decide record by record, and with no lowest value of its own:
+# The tables of junctions start on the default view of the pipeline, which
+# the rules of the evidence decide record by record, and with no lowest
+# value of their own:
 # a lowest value here is applied on top of the button, and would hide an
 # event that the rules put into the default view by another way (a named
 # junction at its genes, whose caller condition is waived).
@@ -52,3 +54,14 @@ duplication_rows	show	2	show	Inside the named gene	not applicable	inside_named_g
 duplication_rows	show	3	show	High confidence	not applicable	confidence = high	no	The rows the callers grade as high confidence, wherever they lie.
 duplication_rows	show	4	show	All	not applicable	none	no	Every row of the two callers.
 duplication_rows	min_reads	2	box	Min reads	reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+cn_segments	show	1	show	All	not applicable	none	yes	Every segment of the chosen hypothesis.
+cn_segments	show	2	show	Changed	not applicable	state_against_expected = loss | gain | one parent	no	The segments whose state differs from the copies expected: loss, gain or one parent.
+cn_segments	show	3	show	Measured and predicted differ	not applicable	measured_agrees_with_predicted = differ	no	The segments whose measured minor share and the share the hypothesis predicts differ.
+cn_segments	min_sites	2	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
+cn_arms	show	1	show	All	not applicable	none	yes	Every arm under the chosen hypothesis.
+cn_arms	show	2	show	Changed	not applicable	state_against_expected = loss | gain | one parent	no	The arms whose state differs from the copies expected: loss, gain or one parent.
+cn_arms	show	3	show	Measured and predicted differ	not applicable	measured_agrees_with_predicted = differ	no	The arms whose measured minor share and the share the hypothesis predicts differ.
+cn_arms	min_sites	2	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
+cn_stretches	show	1	show	All	not applicable	none	yes	Every arm, cut or not.
+cn_stretches	show	2	show	Part of an arm	not applicable	part = part of arm	no	The stretches of the arms that have a cut.
+cn_stretches	min_sites	2	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.

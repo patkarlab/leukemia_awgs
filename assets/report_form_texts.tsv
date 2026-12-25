@@ -1,5 +1,7 @@
-# The wording of the tables of the report that are shown as events, and of
-# the line a folded grid stands under.
+# The wording of the tables of the report that are shown as events, of the
+# line a folded grid stands under, and the words of its own that a table
+# puts in the place of a general label (the rows label_ of
+# assets/report_texts.tsv).
 #
 # table    the table (assets/report_forms.tsv).
 # part     header  the line under the heading of the table
@@ -15,7 +17,9 @@
 # name     see part.
 # wording  the words. A name in braces is filled in: a figure of the table
 #          (stat:NAME of assets/report_forms.tsv), or, in a label, a number
-#          the page counts ({shown}, {rows}, {n}, {m}, {group}, {value}).
+#          the page counts ({shown}, {rows}, {n}, {m}, {group}, {value}),
+#          or a row the reader chose ({key}, {start}, {belongs}, {chosen},
+#          {table}).
 #          Words in square brackets, in a header, a card or a folded line,
 #          are left out when every figure named in them is 0.
 #
@@ -98,3 +102,19 @@ duplication_rows	label	16	whole_number	a whole number, or empty for any
 duplication_rows	label	17	custom	a view of its own (no button)
 duplication_rows	unit	1	length	bp
 duplications	folded	1	line	All duplication rows as the callers wrote them: {records} rows, every column of both callers, with sort, filter and the column chooser.
+cn_hypotheses	label	1	chosen	Chosen hypothesis
+cn_hypotheses	label	2	chosen_start	the hypothesis the pipeline selected
+cn_hypotheses	label	3	chosen_other	chosen in this report; the pipeline selected hypothesis {start}
+cn_hypotheses	label	4	follows	hypothesis {key}, chosen in the table of hypotheses
+cn_hypotheses	label	5	change_drops	{n} included row(s) of the allelic tables belong to hypothesis {key}. Choosing another hypothesis takes them out of the selection. Go on?
+cn_hypotheses	label	6	not_chosen	Table {table}: the included row {key} belongs to hypothesis {belongs}; the chosen hypothesis is {chosen}. It is not in this report.
+cn_hypotheses	label	7	rerun	To make a rerun of the pipeline read hypothesis {key}, write {key} in the column copy_number_hypothesis of the sample sheet
+cn_hypotheses	label	8	picture	The genome under this hypothesis, as the pipeline drew it for print
+cn_hypotheses	label	9	figure_predicted	predicted by hypothesis {key}
+cn_hypotheses	label	10	choose	Choose
+cn_windows	folded	1	line	Panel windows: {rows} windows, {assessed} read
+cn_two_read_bins	folded	1	line	Off-target two-read sites: {rows} bins
+cn_bins	folded	1	line	Depth of every bin: {rows} bins
+cn_calibration	folded	1	line	Calibration: {rows} items measured in this sample
+cn_crosscheck_summary	folded	1	line	Second method (R ichorCNA): agreement in megabases
+cn_crosscheck	folded	1	line	Second method (R ichorCNA): {rows} region(s) where a method reads a change

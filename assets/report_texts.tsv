@@ -1,8 +1,32 @@
 # Sentences the report of a case shows that belong to no one table.
 #
-# text     the name the builder asks for.
-# wording  what the report says.
+# text     the name the builder asks for. A name that begins with label_
+#          is one of the words every table and every figure of the page
+#          has; a table's own label of the same name (part label of
+#          report_form_texts.tsv) stands in its place.
+# wording  what the report says. A word in braces is filled in by the page.
 text	wording
 final_statement	This report proposes. It signs off nothing: the rows in the final report are the ones the reader included, and the diagnosis is made by the laboratory.
 no_page	no page built
 not_run	no file of this kind was given to the report: the step that writes it did not run, or had nothing to write
+label_show	Show
+label_in_force	In force
+label_any	any
+label_custom	a view of its own (no button)
+label_sorted	sorted by
+label_whole_number	a whole number, or empty for any
+label_no_filter	no filter: every row of the table is shown
+label_choose	Choose
+label_chosen	Chosen row
+label_chosen_start	the row the pipeline selected
+label_chosen_other	chosen in this report; the pipeline selected {start}
+label_copy	Copy
+label_follows	the rows of {key}
+label_change_drops	{n} included row(s) of the tables that follow this one belong to {key}. Choosing another row takes them out of the selection. Go on?
+label_not_chosen	Table {table}: the included row {key} belongs to {belongs}; the row chosen in the table "{title}" is {chosen}. It is not in this report.
+label_picture	The picture of this row
+label_figure_whole	Whole genome
+label_figure_measured	measured
+label_figure_predicted	predicted by {key}
+label_figure_nothing	no value at this place
+label_figure_place	Move the pointer over a track to read the place and the values there.

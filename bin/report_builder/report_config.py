@@ -10,7 +10,7 @@ Reads the asset tables that say what the report of a case shows:
   assets/report_words.tsv     the cells that are not a value
   assets/report_inputs.tsv    the kinds of file a run publishes
 
-and, for the tables that are not a plain open grid (all six, or none):
+and, for the tables that have a form (all six, or none):
 
   assets/report_forms.tsv          the rules of a table made from another,
                                    the shape it is shown in, its figures
@@ -19,6 +19,30 @@ and, for the tables that are not a plain open grid (all six, or none):
   assets/report_form_controls.tsv  its row of filter controls
   assets/report_form_texts.tsv     its wording
   assets/report_value_styles.tsv   how a value is shown, and its rank
+
+and, where the report draws a figure in its page:
+
+  assets/report_figures.tsv        the tracks of each figure
+
+A form also says how the tables of a report hang together (rules of
+report_forms.tsv):
+
+  choice        on one table: the reader chooses one row of it; the value
+                is the column that names the row, which is the key of the
+                table
+  choice_start  the row the report starts on: KIND.COLUMN, the cell of the
+                one-row file of that kind, else COLUMN = VALUE, the row of
+                the table that holds that value
+  choice_lines  columns of the chosen row that the page prints under the
+                table, each with a button that copies it, joined by |
+  choice_cards  columns of the chosen row that the page shows as cards
+                above those lines, joined by |
+  follows       on another table: TABLE by COLUMN. The table shows the rows
+                whose cell in COLUMN names the row chosen in TABLE; COLUMN
+                is one of its key columns
+  pictures      KIND by COLUMN: each row has the picture of that kind whose
+                file name holds the cell of COLUMN where the path of the
+                kind has its *
 
 The starting view of a table is written in words in report_tables.tsv and
 turned here into the form the page works with (report_engine.js):
@@ -51,6 +75,19 @@ WORD_COLUMNS = ["word", "meaning"]
 INPUT_COLUMNS = ["kind", "scope", "path", "step", "required", "use", "tabs"]
 FORM_FILES = ("forms", "event_columns", "form_cells", "form_controls",
               "form_texts", "value_styles")
+FIGURE_COLUMNS = ["figure", "tab", "order", "title", "about", "track",
+                  "track_order", "track_title", "kind", "chrom", "start", "end",
+                  "value", "low", "high", "range", "overlay", "track_about"]
+RANGES = ("fixed", "symmetric", "from_zero")
+OVERLAY = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)( mirror)? at "
+                     r"([A-Za-z_][A-Za-z0-9_]*),([A-Za-z_][A-Za-z0-9_]*),"
+                     r"([A-Za-z_][A-Za-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
+CHOICE_START = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*) else "
+                          r"([A-Za-z_][A-Za-z0-9_]*) = (.+)$")
+BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
+LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
+              "pictures")
+FIGURE_PREFIX = "figure_"
 FORM_COLUMNS = ["table", "rule", "value", "about"]
 EVENT_COLUMN_COLUMNS = ["table", "column", "how", "about"]
 CELL_COLUMNS = ["table", "part", "cell", "order", "heading", "kind", "columns",
@@ -64,7 +101,7 @@ CELL_PARTS = ("row", "record")
 CELL_KINDS = ("open", "pages", "side", "breakend", "stack", "named", "number",
               "count", "code", "badge", "flag", "text", "include")
 CONTROL_KINDS = ("show", "steps", "box")
-STYLES = ("strong", "warm", "good", "plain", "text")
+STYLES = ("strong", "warm", "good", "cool", "plain", "text")
 TEXT_PARTS = ("header", "card", "read", "title", "label", "unit", "folded")
 ANY = "any"
 # The words the page of a table of events asks for, by name.
@@ -264,8 +301,10 @@ class ReportConfig:
         self.tables = []
         for r in read_asset(self.files["tables"], TABLE_COLUMNS):
             where = f"report_tables.tsv, table {r['table']}"
-            if not NAME.match(r["table"]):
-                raise ConfigError(f"{where}: not a table name")
+            if not NAME.match(r["table"]) or r["table"].startswith(FIGURE_PREFIX):
+                raise ConfigError(f"{where}: not a table name (a name that begins "
+                                  f"with {FIGURE_PREFIX} is kept for the data of "
+                                  f"the figures)")
             if r["tab"] not in names:
                 raise ConfigError(f"{where}: no tab {r['tab']}")
             kinds = [k.strip() for k in r["kinds"].split("|")]
@@ -310,6 +349,8 @@ class ReportConfig:
         self.forms = {}
         self.styles = {}
         self.read_forms(ids)
+        self.figures = []
+        self.read_figures(names, ids)
 
     def read_forms(self, ids):
         """self.forms: {table: form} for the tables that have a row in
@@ -457,7 +498,9 @@ class ReportConfig:
                 "folded": yes_no(of.get("folded", "no"), f"{where}, folded"),
                 "rules": {k: v for k, v in of.items()
                           if not k.startswith("stat:")
-                          and k not in ("shape", "folded", "made_from", "rows_drawn")},
+                          and k not in ("shape", "folded", "made_from", "rows_drawn")
+                          and k not in LINK_RULES},
+                "choice": None, "follows": None, "pictures": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
                 "rows_drawn": whole(of.get("rows_drawn", "200"), f"{where}, rows_drawn"),
                 "specs": specs.get(table, []),
@@ -471,15 +514,151 @@ class ReportConfig:
                     if sum(b["start"] for b in control["buttons"]) != 1:
                         raise ConfigError(f"{where}: control {control['name']}: "
                                           f"exactly one button is the start")
+            self.read_links(table, of, form, by_id, rules, where)
             if shape == "events":
                 self.check_events(table, form, by_id[table], where)
-            elif form["cells"]["row"] or form["controls"]:
-                raise ConfigError(f"{where}: cells or controls, and its shape "
-                                  f"is not events")
+            elif form["cells"]["row"]:
+                raise ConfigError(f"{where}: cells, and its shape is not events")
+            elif form["controls"]:
+                self.check_controls(form, by_id[table], where)
             if form["folded"] and not form["texts"].get("folded"):
                 raise ConfigError(f"{where}: folded, and no text folded in "
                                   f"report_form_texts.tsv")
             self.forms[table] = form
+
+    def form_of(self, table):
+        """The form of a table: the one report_forms.tsv gives it, or that
+        of a plain open grid."""
+        return self.forms.get(table) or {
+            "shape": "grid", "made_from": None, "folded": False, "rules": {},
+            "choice": None, "follows": None, "pictures": None, "stats": {},
+            "rows_drawn": 200, "specs": [],
+            "cells": {part: [] for part in CELL_PARTS}, "controls": [],
+            "texts": {}}
+
+    def read_links(self, table, of, form, by_id, rules, where):
+        """The rules that tie tables together: a choice, a table that
+        follows it, the pictures of the rows."""
+        made = form["made_from"] is not None
+        if "choice" in of:
+            column = of["choice"].strip()
+            if made or form["shape"] != "grid" or by_id[table]["key"] != [column]:
+                raise ConfigError(f"{where}: choice {column}: the table is a grid "
+                                  f"read from files whose key is that column")
+            found = CHOICE_START.match(of.get("choice_start", "").strip())
+            if not found:
+                raise ConfigError(f"{where}: choice_start is KIND.COLUMN else "
+                                  f"COLUMN = VALUE")
+            kind, kind_column, else_column, else_value = found.groups()
+            if kind not in self.inputs:
+                raise ConfigError(f"{where}: choice_start: no kind {kind} in "
+                                  f"report_inputs.tsv")
+            lines = [c.strip() for c in of.get("choice_lines", "").split("|") if c.strip()]
+            cards = [c.strip() for c in of.get("choice_cards", "").split("|") if c.strip()]
+            form["choice"] = {"column": column, "kind": kind,
+                              "kind_column": kind_column,
+                              "else_column": else_column,
+                              "else_value": else_value.strip(), "lines": lines,
+                              "cards": cards}
+        elif "choice_start" in of or "choice_lines" in of or "choice_cards" in of:
+            raise ConfigError(f"{where}: choice_start, choice_lines or "
+                              f"choice_cards, and no rule choice")
+        if "follows" in of:
+            found = BY.match(of["follows"].strip())
+            if not found or made:
+                raise ConfigError(f"{where}: follows is TABLE by COLUMN, on a "
+                                  f"table read from files")
+            source, column = found.groups()
+            if "choice" not in rules.get(source, {}) or source == table:
+                raise ConfigError(f"{where}: follows {source}: that table has no "
+                                  f"rule choice")
+            if column not in by_id[table]["key"]:
+                raise ConfigError(f"{where}: follows by {column}: the column is "
+                                  f"not one of the key columns of the table, so a "
+                                  f"row would not say which choice it belongs to")
+            if column in by_id[table]["default_filters"]:
+                raise ConfigError(f"{where}: follows by {column}, and the "
+                                  f"starting view filters that column as well")
+            form["follows"] = {"table": source, "column": column}
+        if "pictures" in of:
+            found = BY.match(of["pictures"].strip())
+            if not found or made:
+                raise ConfigError(f"{where}: pictures is KIND by COLUMN, on a "
+                                  f"table read from files")
+            kind, column = found.groups()
+            if kind not in self.inputs or self.inputs[kind]["path"].count("*") != 1:
+                raise ConfigError(f"{where}: pictures {kind}: a kind of "
+                                  f"report_inputs.tsv whose path has one *")
+            form["pictures"] = {"kind": kind, "column": column}
+
+    def read_figures(self, tabs, ids):
+        """self.figures: the figures drawn in the page, each with its tracks,
+        from report_figures.tsv where the folder holds it."""
+        path = self.assets / "report_figures.tsv"
+        if not path.is_file():
+            return
+        self.files["figures"] = path
+        figures = {}
+        for r in read_asset(path, FIGURE_COLUMNS):
+            where = f"report_figures.tsv, {r['figure']}.{r['track']}"
+            if not NAME.match(r["figure"]) or not NAME.match(r["track"]):
+                raise ConfigError(f"{where}: not a name")
+            if r["figure"] in ids:
+                raise ConfigError(f"{where}: a table has that name")
+            if r["tab"] not in tabs:
+                raise ConfigError(f"{where}: no tab {r['tab']}")
+            if r["kind"] not in self.inputs:
+                raise ConfigError(f"{where}: no kind {r['kind']} in "
+                                  f"report_inputs.tsv")
+            figure = figures.setdefault(r["figure"], {
+                "id": r["figure"], "tab": r["tab"], "title": r["title"],
+                "order": whole(r["order"], f"{where}, order"),
+                "about": r["about"], "tracks": []})
+            if (figure["tab"], figure["title"], figure["about"]) != \
+                    (r["tab"], r["title"], r["about"]) or \
+                    figure["order"] != whole(r["order"], f"{where}, order"):
+                raise ConfigError(f"{where}: the rows of one figure differ in "
+                                  f"tab, order, title or about")
+            if any(t["id"] == r["track"] for t in figure["tracks"]):
+                raise ConfigError(f"{where}: listed twice")
+            words = r["range"].split()
+            try:
+                numbers = [float(w) for w in words[1:]]
+            except ValueError:
+                numbers = []
+            if not words or words[0] not in RANGES or len(numbers) != 2 \
+                    or numbers[0] >= numbers[1]:
+                raise ConfigError(f"{where}: range is one of {', '.join(RANGES)} "
+                                  f"and two rising numbers, not {r['range']!r}")
+            overlay = None
+            if r["overlay"].strip() != NONE:
+                found = OVERLAY.match(r["overlay"].strip())
+                if not found or found.group(1) not in ids:
+                    raise ConfigError(f"{where}: overlay is TABLE.COLUMN [mirror] "
+                                      f"at CHROM,START,END by STATE, of a table of "
+                                      f"the report, or none")
+                overlay = {"table": found.group(1), "value": found.group(2),
+                           "mirror": bool(found.group(3)),
+                           "chrom": found.group(4), "start": found.group(5),
+                           "end": found.group(6), "state": found.group(7)}
+
+            def column(name):
+                return None if r[name].strip() == NONE else r[name].strip()
+
+            if (column("low") is None) != (column("high") is None):
+                raise ConfigError(f"{where}: low and high are given together")
+            figure["tracks"].append({
+                "id": r["track"], "order": whole(r["track_order"], f"{where}, track_order"),
+                "title": r["track_title"], "kind": r["kind"],
+                "chrom": r["chrom"].strip(), "start": r["start"].strip(),
+                "end": column("end"), "value": r["value"].strip(),
+                "low": column("low"), "high": column("high"),
+                "range": {"kind": words[0], "low": numbers[0], "high": numbers[1]},
+                "overlay": overlay, "about": r["track_about"]})
+        for figure in figures.values():
+            figure["tracks"].sort(key=lambda t: t["order"])
+        self.figures = sorted(figures.values(),
+                              key=lambda f: (tabs.index(f["tab"]), f["order"]))
 
     def check_events(self, table, form, spec, where):
         """A table shown as events has its cells and its words, and its
@@ -497,6 +676,11 @@ class ReportConfig:
         if len(texts.get("header", [])) != 1:
             raise ConfigError(f"report_form_texts.tsv, table {table}: one header "
                               f"line")
+        self.check_controls(form, spec, where)
+
+    def check_controls(self, form, spec, where):
+        """The controls of a form do not contradict each other and start on
+        the starting view of the table."""
         shown, lowest = set(), set()
         for control in form["controls"]:
             if control["kind"] == "show":

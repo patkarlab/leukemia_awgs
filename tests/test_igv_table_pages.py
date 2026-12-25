@@ -175,10 +175,15 @@ def write_assets(folder, rules=RULES):
     write_tsv(folder / "report_words.tsv", ["word", "meaning"], [
         ["not assessed", "the step could not judge"],
         ["not applicable", "the column does not apply"]])
+    # The words every table of a report has are taken over from the
+    # repository's asset table, so that this folder holds every word the
+    # builder asks for.
     write_tsv(folder / "report_texts.tsv", ["text", "wording"], [
         ["final_statement", "This report proposes and signs off nothing."],
         ["no_page", NO_PAGE],
-        ["not_run", "no file of this kind was given"]])
+        ["not_run", "no file of this kind was given"]]
+        + [line.split("\t") for line in (REPO / "assets" / "report_texts.tsv").read_text().splitlines()
+           if line.startswith("label_")])
     write_tsv(folder / "report_tables.tsv",
               ["table", "tab", "order", "title", "kinds", "key_columns", "default_filter",
                "default_sort", "igv_pages", "about"], [

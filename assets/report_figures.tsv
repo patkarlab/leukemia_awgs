@@ -1,0 +1,41 @@
+# The figures the report draws in the page, each with its tracks.
+#
+# One row per track. The tracks of one figure share one genome axis and are
+# drawn one under the other, in the order of track_order. The rows of one
+# figure agree in tab, order, title and about.
+#
+# figure       the name of the figure. Not the name of a table.
+# tab          the tab it is drawn in, by the keys of report_tabs.tsv.
+# order        its place among the tables and figures of the tab.
+# title        the words above it.
+# about        what the reader is told about it.
+# track        the name of the track.
+# track_order  its place in the figure, from 1.
+# track_title  the words beside it.
+# kind         the kind of file that holds the measured values, by the keys
+#              of report_inputs.tsv. Every row of the file is one mark.
+# chrom        the column with the chromosome of a mark.
+# start        the column with its place, or with its first base.
+# end          the column with its last base, or none: the mark is a point.
+# value        the column that is drawn.
+# low, high    the two columns with the interval of the value, or none in
+#              both: no interval is drawn.
+# range        the scale. fixed A B: from A to B. symmetric A B: around
+#              zero, at least as far as A and at most as far as B, as far
+#              as the values reach. from_zero A B: from zero, at least to A
+#              and at most to B.
+# overlay      what is drawn over the measured values, or none.
+#              TABLE.COLUMN at CHROM,START,END by STATE: one line per row of
+#              that table of the report, from START to END at the height of
+#              COLUMN, in the colour that report_value_styles.tsv gives the
+#              value of STATE. Where the table follows a choice, the lines
+#              are those of the chosen row. The word mirror after COLUMN
+#              draws a second line at one minus the value.
+# track_about  what the track shows, for the reader.
+#
+# Read by bin/report_builder/report_config.py. A figure is added, moved or
+# changed here and nowhere else.
+figure	tab	order	title	about	track	track_order	track_title	kind	chrom	start	end	value	low	high	range	overlay	track_about
+cn_tracks	copy_number	2	Depth, B-allele frequency and the off-target two-read rate	Three tracks of measured values on one genome axis. They are the same whatever is chosen above. Over them are drawn the segments of the chosen hypothesis: the depth it predicts, the two bands of B-allele frequency it predicts, and the two-read rate it predicts, each in the colour of the state of the segment. The buttons show the whole genome or one chromosome. Point at a place to read its values.	depth	1	Depth (log2 ratio)	cn_track_depth	chrom	start	end	log2_ratio	none	none	symmetric 1 3	cn_segments.log2_predicted at chrom,start,end by state_against_expected	The log2 ratio of every bin the fit used, against the median of the sample.
+cn_tracks	copy_number	2	Depth, B-allele frequency and the off-target two-read rate	Three tracks of measured values on one genome axis. They are the same whatever is chosen above. Over them are drawn the segments of the chosen hypothesis: the depth it predicts, the two bands of B-allele frequency it predicts, and the two-read rate it predicts, each in the colour of the state of the segment. The buttons show the whole genome or one chromosome. Point at a place to read its values.	baf	2	B-allele frequency (on target)	cn_track_on_target	chrom	pos	none	alt_share_corrected	none	none	fixed 0 1	cn_segments.on_target_predicted mirror at chrom,start,end by state_against_expected	The share of reads with the alternate allele at each on-target site deep enough to read, after the correction for the reference bias of the sample. A balanced region has one band at one half; an unequal one has two bands, at the minor share and at one minus it.
+cn_tracks	copy_number	2	Depth, B-allele frequency and the off-target two-read rate	Three tracks of measured values on one genome axis. They are the same whatever is chosen above. Over them are drawn the segments of the chosen hypothesis: the depth it predicts, the two bands of B-allele frequency it predicts, and the two-read rate it predicts, each in the colour of the state of the segment. The buttons show the whole genome or one chromosome. Point at a place to read its values.	two_read	3	Off-target two-read rate	cn_track_two_read	chrom	start	end	rate	interval_low	interval_high	from_zero 0.1 0.5	cn_segments.two_read_predicted at chrom,start,end by state_against_expected	The share of off-target sites covered by exactly two reads whose two reads differ, pooled over consecutive bins until the number of sites of the rules table is reached, with its interval. It falls where one parent is lost.

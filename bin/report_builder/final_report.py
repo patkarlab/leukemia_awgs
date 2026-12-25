@@ -18,9 +18,15 @@ selection and holds them to each other.
     with both values; the report shows the cell as it is now;
   - a table the selection names that the report does not hold: every row
     of it is listed as missing;
-  - a table shown as events says which values of its row of controls were
-    in force when the selection was saved (choices.views of the selection);
-    the entry is None where the selection holds no view of the table.
+  - a table says which values of its controls, which other filters and
+    which sort were in force when the selection was saved (choices.views of
+    the selection); the entry is None where the selection holds no view of
+    the table;
+  - a table on which the reader chooses a row is listed under choices with
+    the key of the chosen row (choices.chosen of the selection; the row the
+    report starts on where none is saved) and the lines of that row; an
+    included row of a table that follows it and belongs to another row is
+    listed under not_chosen and is not in the report.
 """
 
 from __future__ import annotations
@@ -81,13 +87,39 @@ def once(entries):
 def final_model(manifest: dict, report: Path, selection: dict) -> dict:
     """{sections, missing, changed}: what the final report shows and what
     it has to say about rows that are gone or have changed."""
-    sections, missing, changed = [], [], []
+    sections, missing, changed, choices, not_chosen = [], [], [], [], []
     views = (selection.get("choices") or {}).get("views") or {}
+    saved_choice = (selection.get("choices") or {}).get("chosen") or {}
     built = [t for t in manifest["tables"] if t.get("status") == "built"]
+    titles = {spec["id"]: spec["title"] for spec in built}
+    chosen = {}
+    for spec in built:
+        if not spec.get("choice"):
+            continue
+        saved = saved_choice.get(spec["id"]) or {}
+        key = str(saved["key"]) if saved.get("key") is not None \
+            else spec["choice"]["start"]
+        chosen[spec["id"]] = key
+        column = spec["form"]["choice"]["column"]
+        lines = spec["form"]["choice"]["lines"]
+        cells_of = column_store.read_columns(
+            Path(report) / "data", spec["id"], spec["files"], spec["rows"],
+            list(dict.fromkeys([column] + lines)))
+        if key not in cells_of[column]:
+            missing.append({"table": spec["id"], "key": key})
+            continue
+        row = cells_of[column].index(key)
+        labels = spec.get("labels") or {}
+        choices.append({
+            "table": spec["id"], "tab": spec["tab"], "title": spec["title"],
+            "key": key, "start": spec["choice"]["start"],
+            "lines": [{"name": n, "label": labels.get(n, n), "text": cells_of[n][row]}
+                      for n in lines]})
     for spec in built:
         entries = once(selection["tables"].get(spec["id"]) or [])
         if not entries:
             continue
+        follows = (spec.get("form") or {}).get("follows")
         # The rows stand in the order of the table in the page: the sort of
         # the view saved with the selection, the starting sort of the table
         # where no view is saved. A view saved without a sort is a table
@@ -96,8 +128,13 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         sort = view["sort"] if view and view.get("sort") is not None \
             else spec.get("default_sort") or []
         sort = [s for s in sort if s["column"] in spec["files"]]
+        # A table whose rows have pictures: the picture of an included row
+        # belongs to the report, by its path in the folder of the report.
+        pictures = spec.get("pictures")
         names = list(dict.fromkeys(spec["key"] + spec["final_columns"]
-                                   + [s["column"] for s in sort]))
+                                   + [s["column"] for s in sort]
+                                   + ([follows["column"]] if follows else [])
+                                   + ([pictures["column"]] if pictures else [])))
         cells_of = column_store.read_columns(Path(report) / "data", spec["id"],
                                              spec["files"], spec["rows"], names)
         row_of = {}
@@ -110,13 +147,27 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             if row is None:
                 missing.append({"table": spec["id"], "key": key})
                 continue
+            if follows and follows["table"] in chosen:
+                belongs = cells_of[follows["column"]][row]
+                if belongs != chosen[follows["table"]]:
+                    not_chosen.append({
+                        "table": spec["id"], "key": key, "belongs": belongs,
+                        "of": follows["table"],
+                        "title": titles.get(follows["table"], follows["table"]),
+                        "chosen": chosen[follows["table"]]})
+                    continue
             cells = [cells_of[name][row] for name in spec["final_columns"]]
             saved = entry.get("cells") or {}
             for name, cell in zip(spec["final_columns"], cells):
                 if name in saved and str(saved[name]) != cell:
                     changed.append({"table": spec["id"], "key": key, "column": name,
                                     "was": str(saved[name]), "is": cell})
-            rows.append((row, key, cells))
+            file = pictures["files"].get(cells_of[pictures["column"]][row]) \
+                if pictures else None
+            rows.append((row, key, cells,
+                         f"{pictures['folder']}/{file}" if file else None))
+        if not rows:
+            continue
         at = {row: n for n, row in enumerate(table_view.sort_rows(
             [r[0] for r in rows], cells_of, sort, manifest.get("words") or ()))}
         rows.sort(key=lambda r: at[r[0]])
@@ -125,9 +176,11 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             "table": spec["id"], "tab": spec["tab"], "title": spec["title"],
             "columns": [{"name": n, "label": labels.get(n, n)}
                         for n in spec["final_columns"]],
-            "rows": [{"key": key, "cells": cells} for _row, key, cells in rows]}
+            "rows": [dict({"key": key, "cells": cells},
+                          **({"picture": picture} if pictures else {}))
+                     for _row, key, cells, picture in rows]}
         form = spec.get("form") or {}
-        if form.get("shape") == "events":
+        if form:
             section["view"] = (table_view.describe_view(
                 form, view.get("filters") or {}, labels)
                 + table_view.describe_sort(form, sort, labels)) if view else None
@@ -137,7 +190,8 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         if table not in known:
             for entry in once(selection["tables"][table] or []):
                 missing.append({"table": table, "key": entry["key"]})
-    return {"sections": sections, "missing": missing, "changed": changed}
+    return {"choices": choices, "sections": sections, "missing": missing,
+            "changed": changed, "not_chosen": not_chosen}
 
 
 def thousands(text) -> str:

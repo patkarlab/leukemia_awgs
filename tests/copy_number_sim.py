@@ -5,7 +5,8 @@ copy_number_sim.py
 Simulated input for the copy number tests: a bin table with the shape of a
 genome, read counts for a stated genome at a stated tumour fraction, and
 two-read counts for stated allele states. No real sample and no reference
-file is read.
+file is read. on_target_rows adds the read counts at the sites of panel
+intervals, for the same stated genome.
 
 The read counts follow the builder of the add-on's own tests
 (tests/test_karyotype_hyperdiploid_and_complex_audit.py, _simulate_ichorcna_fit,
@@ -102,6 +103,35 @@ def simulate_two_read(bins: dict, cn: np.ndarray, minor: np.ndarray, male: bool,
     if male:
         rate = np.where(bins["chrom"] == "chrX", floor, rate)
     return n, rng.binomial(n, np.clip(rate, 0.0, 1.0))
+
+
+def on_target_rows(bins: dict, cn: np.ndarray, minor: np.ndarray, male: bool, tf: float, seed: int,
+                   per_window: int = 45, depth: int = 60, every: int = 5, bias: float = 0.90) -> list:
+    """Read counts at the sites of one panel interval in every bin of a stated step, for the stated state:
+    the rows of the table of on-target sites. bias is the weight alternate reads are seen with."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for i in range(0, len(cn), every):
+        if bins["is_centromere_or_gap"][i]:
+            continue
+        ch = bins["chrom"][i]
+        af = rng.uniform(0.2, 0.8, per_window)
+        pos = np.sort(rng.choice(np.arange(1000, 200000), per_window, replace=False)) + int(bins["start"][i])
+        u = rng.random(per_window)
+        geno = np.where(u < (1 - af) ** 2, 0, np.where(u < (1 - af) ** 2 + 2 * af * (1 - af), 1, 2))
+        if male and ch == "chrX":
+            geno = np.where(u < af, 2, 0)
+        q = ((1.0 - tf) + tf * minor[i]) / max(2.0 * (1.0 - tf) + tf * cn[i], 1e-9)
+        side = rng.random(per_window) < 0.5
+        share = np.where(geno == 0, 0.003, np.where(geno == 2, 0.997, np.where(side, q, 1.0 - q)))
+        seen = bias * share / (bias * share + (1.0 - share))
+        d = rng.poisson(depth, per_window)
+        alt = rng.binomial(d, seen)
+        for k in range(per_window):
+            rows.append({"chrom": ch, "pos": int(pos[k]), "ref": "A", "alt": "G", "population_af": f"{af[k]:.4f}",
+                         "window": f"W{i}", "arm": bins["arm"][i], "ref_reads": int(d[k] - alt[k]),
+                         "alt_reads": int(alt[k])})
+    return rows
 
 
 def normalise(bins: dict, counts: np.ndarray, male: bool, panel_bp=None, excluded=None) -> dict:

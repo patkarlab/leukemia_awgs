@@ -24,6 +24,10 @@
   .badge.strong { background: #dc3545; }
   .badge.warm { background: #ffc107; color: #212529; }
   .badge.good { background: #198754; }
+  .badge.cool { background: #0d6efd; }
+  figure.picture { margin: 0.6rem 0 1rem; break-inside: avoid; }
+  figure.picture img { display: block; max-width: 100%; height: auto; border: 1px solid #dee2e6; }
+  figure.picture figcaption { font-size: 0.8rem; color: #495057; margin-top: 0.2rem; }
   .badge.text { background: transparent; color: inherit; font-weight: normal; padding: 0; }
   .flag { display: inline-block; border: 1px solid #ffc107; color: #997404; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.8em; font-weight: 600; }
   @media print { body { margin: 0.5cm; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
@@ -36,6 +40,18 @@
 <p class="statement">{{ final_statement }}</p>
 {%- if selection_build != build %}
 <div class="warning" id="other-build">The selection was made on report build {{ selection_build }}; this report is build {{ build }}. Every included row was looked up again in the tables of this build.</div>
+{%- endif %}
+{%- for choice in choices %}
+<p class="view" data-choice="{{ choice.table }}">{{ choice.chosen }}: <strong>{{ choice.key }}</strong> ({{ choice.by }}){% if choice.rerun %}. {{ choice.rerun }}{% endif %}</p>
+{%- endfor %}
+{%- if not_chosen %}
+<div class="warning" id="not-chosen">
+  <ul>
+{%- for line in not_chosen %}
+    <li>{{ line }}</li>
+{%- endfor %}
+  </ul>
+</div>
 {%- endif %}
 {%- if missing or changed %}
 <div class="warning" id="stale">
@@ -75,6 +91,9 @@
   </tbody>
 </table>
 {%- else %}
+{%- if section.table in in_force %}
+<p class="view" data-table="{{ section.table }}">{{ in_force[section.table].label }}: {{ section.view | join(" · ") if section.view else in_force[section.table].nothing }}</p>
+{%- endif %}
 <table data-table="{{ section.table }}">
   <thead><tr>{% for column in section.columns %}<th scope="col" title="{{ column.name }}">{{ column.label }}</th>{% endfor %}</tr></thead>
   <tbody>
@@ -83,6 +102,13 @@
 {%- endfor %}
   </tbody>
 </table>
+{%- for row in section.rows if (section.table, row.key) in pictures %}
+{%- set picture = pictures[(section.table, row.key)] %}
+<figure class="picture" data-table="{{ section.table }}" data-key="{{ row.key }}">
+  <img src="{{ picture.data }}" alt="{{ picture.said }}">
+  <figcaption>{{ picture.said }}</figcaption>
+</figure>
+{%- endfor %}
 {%- endif %}
 {%- endfor %}
 </body>

@@ -32,6 +32,7 @@ row.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import sys
@@ -42,7 +43,18 @@ sys.path.insert(0, str(HERE / "report_builder"))
 import column_store  # noqa: E402
 import final_report  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.4.0"
+
+# The kinds of picture a report holds, by the ending of the file.
+MEDIA = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
+         ".jpeg": "image/jpeg"}
+
+
+def filled(wording, **values):
+    """The wording with each {name} replaced by its value."""
+    for name, value in values.items():
+        wording = wording.replace("{" + name + "}", str(value))
+    return wording
 
 
 def main(argv=None) -> int:
@@ -72,14 +84,52 @@ def main(argv=None) -> int:
     prefix = os.path.relpath(args.report.resolve(), args.out.resolve().parent)
     prefix = "" if prefix == "." else prefix.replace(os.sep, "/") + "/"
     specs = {t["id"]: t for t in manifest["tables"]}
-    printed = {}
+    printed, in_force = {}, {}
     for section in model["sections"]:
         form = specs[section["table"]].get("form") or {}
+        if form:
+            in_force[section["table"]] = {"label": form["labels"]["in_force"],
+                                          "nothing": form["nothing"]}
         if form.get("shape") == "events":
             printed[section["table"]] = dict(
                 final_report.printed_form(specs[section["table"]], section,
                                           manifest["words"], prefix),
                 in_force=form["labels"]["in_force"], nothing=form["nothing"])
+    # The picture of an included row is carried in the page itself, so that
+    # the page can be sent or printed without the folder of the report.
+    pictures = {}
+    for section in model["sections"]:
+        words = (specs[section["table"]].get("form") or {}).get("labels") or {}
+        for row in section["rows"]:
+            if not row.get("picture"):
+                continue
+            path = args.report / row["picture"]
+            kind = MEDIA.get(path.suffix.lower())
+            if kind is None or not path.is_file():
+                sys.stderr.write(f"render_final_report: table {section['table']}, row "
+                                 f"{row['key']}: no picture {row['picture']}\n")
+                return 1
+            pictures[(section["table"], row["key"])] = {
+                "said": f"{words.get('picture', 'Picture')} ({row['key']})",
+                "data": f"data:{kind};base64,"
+                        + base64.b64encode(path.read_bytes()).decode("ascii")}
+
+    # The row chosen in a table on which the reader chooses one is a value
+    # in force of the report: every included row of the tables that follow
+    # it was read under it. Its own cells are in the report where the
+    # reader included the row, like those of any other row.
+    choices = []
+    for choice in model["choices"]:
+        labels = specs[choice["table"]]["form"]["labels"]
+        same = choice["key"] == choice["start"]
+        choices.append(dict(
+            choice, chosen=labels["chosen"],
+            by=labels["chosen_start"] if same
+            else filled(labels["chosen_other"], start=choice["start"]),
+            rerun="" if same or not labels.get("rerun")
+            else filled(labels["rerun"], key=choice["key"])))
+    not_chosen = [filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n)
+                  for n in model["not_chosen"]]
 
     from jinja2 import Environment, FileSystemLoader, StrictUndefined
     env = Environment(loader=FileSystemLoader(str(HERE / "report_builder" / "templates")),
@@ -91,7 +141,8 @@ def main(argv=None) -> int:
         saved=selection.get("saved") or "not stated",
         selection_build=selection.get("build") or "not stated",
         sections=model["sections"], missing=model["missing"], changed=model["changed"],
-        printed=printed)
+        printed=printed, in_force=in_force, choices=choices, not_chosen=not_chosen,
+        pictures=pictures)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page)
     if args.model:
@@ -110,7 +161,9 @@ def main(argv=None) -> int:
     for c in model["changed"]:
         sys.stderr.write(f"render_final_report: table {c['table']}, row {c['key']}, "
                          f"{c['column']}: was {c['was']!r}, is now {c['is']!r}\n")
-    if args.strict and (model["missing"] or model["changed"]):
+    for line in not_chosen:
+        sys.stderr.write(f"render_final_report: {line}\n")
+    if args.strict and (model["missing"] or model["changed"] or model["not_chosen"]):
         return 1
     return 0
 

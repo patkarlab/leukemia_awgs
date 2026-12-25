@@ -138,8 +138,10 @@ workflow COPY_NUMBER {
     )
 
     // One picture per hypothesis: the measured values with what the
-    // hypothesis predicts drawn over them. Its own switch.
-    plots = Channel.empty()
+    // hypothesis predicts drawn over them, and the measured values as three
+    // tables, which the report of a case draws in its page. Its own switch.
+    plots  = Channel.empty()
+    tracks = Channel.empty()
     if (params.copy_number_plots) {
         COPY_NUMBER_PLOT(
             COPY_NUMBER_FIT.out.index
@@ -154,7 +156,8 @@ workflow COPY_NUMBER {
                     tuple(meta, index, files, calibration, bins, two_read, sites, windows) },
             rules
         )
-        plots = COPY_NUMBER_PLOT.out.plots
+        plots  = COPY_NUMBER_PLOT.out.plots
+        tracks = COPY_NUMBER_PLOT.out.tracks
     }
 
     // The hypothesis that later steps read: the default of the rule, or the
@@ -193,6 +196,10 @@ workflow COPY_NUMBER {
     results     = COPY_NUMBER_FIT.out.hypotheses
     record      = COPY_NUMBER_FIT.out.record
     plots       = plots
+    tracks          = tracks                                     // meta, depth, on-target sites, two-read blocks
+    calibration     = COPY_NUMBER_FIT.out.calibration            // meta, what the fit measured before any hypothesis
+    allele_segments = COPY_NUMBER_FIT.out.allele_segments        // meta, the stretches of one minor share inside each arm
+    windows         = COPY_NUMBER_ALLELES.out.windows            // meta, the sites read in each window of the panel
     selected           = COPY_NUMBER_SELECT.out.selected     // meta, the one-row record of the selection
     selected_tables    = COPY_NUMBER_SELECT.out.tables       // meta, segments, arms of the selected hypothesis
     selected_karyotype = COPY_NUMBER_SELECT.out.karyotype    // meta, its karyotype record

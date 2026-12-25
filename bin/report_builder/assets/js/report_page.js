@@ -6,13 +6,21 @@
  * listens to the reader.
  *
  * A table has one of two frames. The grid (Frame) shows any table: every
- * column can be sorted, filtered and chosen. The form of events
+ * column can be sorted, filtered and chosen; where its form has controls
+ * it has their row above it, and where the reader chooses a row of it
+ * (its form has a choice) each row has a button for that and the lines of
+ * the chosen row stand under the table. A table that follows such a table
+ * shows the rows of the chosen row. The form of events
  * (EventFrame) shows a table the manifest gives a form of that shape: one
  * row per event with its two sides, a row of filter controls, group
  * headings, and the records of a row under it when it is opened. Which
  * cells the form has, which controls, their values and every word of it
  * are in the manifest, from the asset tables; nothing here names a gene, a
  * caller or a column.
+ *
+ * A figure (FigureFrame) draws the tracks the manifest gives it on one
+ * axis, one under the other, from the values of their data files, and over
+ * them the rows of a table of the report that belong to the chosen row.
  *
  * The data of a table sit beside the page as script files (data/). A page
  * opened from a disk may load scripts but may not read files, so each file
@@ -32,6 +40,8 @@
   var tables = {};       // id -> E.Table
   var specs = {};        // id -> the table's entry of the manifest
   var frames = {};       // id -> Frame
+  var figures = {};      // the figures of the page, by name
+  var chosen = {};       // id of a table on which a row is chosen -> the key of that row
   var selection = new E.Selection();
   var files = {};        // file -> "loading" | "loaded" | "failed"
   var waiting = {};      // file -> [callbacks]
@@ -51,6 +61,21 @@
   }
 
   function clear(node) { while (node.firstChild) { node.removeChild(node.firstChild); } }
+
+  function merged(a, b) {
+    var out = {};
+    [a, b].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { out[k] = o[k]; }); });
+    return out;
+  }
+
+  /* The words of a table: those every table has, and its own in their place. */
+  function labelsOf(spec) { return merged(manifest.labels, spec && spec.form ? spec.form.labels : null); }
+
+  function filled(text, values) {
+    text = String(text === undefined || text === null ? "" : text);
+    Object.keys(values || {}).forEach(function (k) { text = text.split("{" + k + "}").join(String(values[k])); });
+    return text;
+  }
 
   /* ------------------------------------------------------------------ */
   /* the data files                                                      */
@@ -112,19 +137,57 @@
 
   function storageKey() { return "case-report-selection:" + manifest.case; }
 
-  /* The state of every table shown as events: the values of its row of
-   * controls are filters of this state, so a saved selection carries the
-   * values in force and the final report can print them. */
+  /* The state of every table: the values of its controls are filters of
+   * this state, so a saved selection carries the values in force and the
+   * final report can print them. */
   function views() {
     var out = {};
     Object.keys(frames).forEach(function (id) {
-      if (frames[id].isEvents) { out[id] = { filters: frames[id].state.filters, sort: frames[id].state.sort }; }
+      out[id] = { filters: frames[id].state.filters, sort: frames[id].state.sort };
+    });
+    return out;
+  }
+
+  /* The key of the row that is chosen in a table on which the reader
+   * chooses one: the row the report starts on until another is chosen. */
+  function chosenKey(tableId) { return chosen[tableId] !== undefined ? chosen[tableId] : specs[tableId].choice.start; }
+
+  function chosenKeys() {
+    var out = {};
+    manifest.tables.forEach(function (t) { if (t.status === "built" && t.choice) { out[t.id] = chosenKey(t.id); } });
+    return out;
+  }
+
+  /* What a saved selection holds of each choice: the key of the chosen
+   * row, the key the report started on, and the lines of the chosen row. */
+  function chosenRecord() {
+    var out = {};
+    Object.keys(chosenKeys()).forEach(function (id) {
+      var spec = specs[id], table = tables[id], key = chosenKey(id), lines = {};
+      var loaded = spec.key.every(function (n) { return table.has(n); });
+      var row = loaded ? table.rowOf(key) : -1;
+      spec.form.choice.lines.forEach(function (name) {
+        if (row >= 0 && table.has(name)) { lines[name] = table.column(name).cell(row); }
+      });
+      out[id] = { key: key, start: spec.choice.start, lines: lines };
     });
     return out;
   }
 
   function about() {
-    return { case: manifest.case, build: manifest.build, saved: new Date().toISOString(), choices: { views: views() } };
+    return { case: manifest.case, build: manifest.build, saved: new Date().toISOString(),
+             choices: { views: views(), chosen: chosenRecord() } };
+  }
+
+  /* Takes over the rows chosen when a selection was saved. A key the
+   * table no longer holds is passed over: the table stays on the row the
+   * report starts on. */
+  function takeChosen(saved) {
+    chosen = {};
+    Object.keys(saved || {}).forEach(function (id) {
+      var spec = specs[id];
+      if (spec && spec.status === "built" && spec.choice && saved[id] && saved[id].key !== undefined) { chosen[id] = String(saved[id].key); }
+    });
   }
 
   function remember() {
@@ -138,8 +201,11 @@
   function recall() {
     try {
       var text = window.localStorage.getItem(storageKey());
-      if (text) { selection = E.Selection.fromJSON(JSON.parse(text), { case: manifest.case }); }
-    } catch (e) { selection = new E.Selection(); }
+      if (text) {
+        selection = E.Selection.fromJSON(JSON.parse(text), { case: manifest.case });
+        takeChosen((selection.choices || {}).chosen);
+      }
+    } catch (e) { selection = new E.Selection(); chosen = {}; }
   }
 
   function finalCells(tableId, row) {
@@ -156,15 +222,35 @@
     this.root = root;
     this.spec = spec;
     this.table = tables[spec.id];
+    this.form = spec.form || {};
+    this.labels = labelsOf(spec);
+    this.viewForm = { controls: this.form.controls || [], labels: this.labels, cells: { row: [] } };
     this.state = E.startingState(spec);
     this.rows = new Uint32Array(0);
+    this.scope = this.table.rows;   // the rows the table can show: all, or those of the chosen row it follows
     this.open = null;       // the panel that is open: "columns", or a column's filter
     this.detail = -1;
+    this.controls = {};
     this.build();
     this.refresh();
   }
 
   Frame.prototype.label = function (name) { return (this.spec.labels || {})[name] || name; };
+
+  /* The filter a table that follows another always carries: the rows of
+   * the row chosen there. It is no part of the state of the table, so
+   * "reset" and the starting view do not touch it. */
+  Frame.prototype.forced = function () {
+    var follows = this.form.follows, out = {};
+    if (follows && specs[follows.table] && specs[follows.table].status === "built") {
+      out[follows.column] = { kind: "in", values: [chosenKey(follows.table)] };
+    }
+    return out;
+  };
+
+  Frame.prototype.effective = function (state) {
+    return { filters: merged(state.filters, this.forced()), sort: state.sort, shown: state.shown };
+  };
 
   Frame.prototype.build = function () {
     var self = this;
@@ -181,6 +267,8 @@
     this.detailBox = el("div", { class: "rt-detail", hidden: "hidden" });
     this.columnsButton = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "columns",
       onclick: function () { self.toggleChooser(); } });
+    this.controlsRow = (this.form.controls || []).length ? controlRow(this, this.form, this.labels) : null;
+    this.choiceBox = this.spec.choice ? el("div", { class: "cr-choice", "data-choice": this.spec.id }) : null;
     var bar = el("div", { class: "rt-bar" }, [
       this.counter,
       el("button", { type: "button", class: "btn btn-sm btn-outline-primary", "data-act": "reset", text: "Reset view",
@@ -191,12 +279,14 @@
         text: "Include the default view", title: "Includes every row of the starting view of this table",
         onclick: function () { self.includeDefault(); } }),
       el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-shown",
-        text: "Include the rows shown", onclick: function () { self.includeRows(self.rows); } }),
+        text: "Include all shown", onclick: function () { self.includeRows(self.rows); } }),
       el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
-        text: "Clear included", onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); } })
+        text: "Clear included", onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); self.drawChoice(); } })
     ]);
     clear(this.root);
-    [bar, this.message, this.chips, this.panel, this.scroll, this.detailBox].forEach(function (n) { self.root.appendChild(n); });
+    [bar, this.controlsRow, this.message, this.chips, this.panel, this.scroll, this.choiceBox, this.detailBox].forEach(function (n) {
+      if (n) { self.root.appendChild(n); }
+    });
     this.scroll.addEventListener("scroll", function () { self.draw(); });
   };
 
@@ -209,24 +299,45 @@
   /* Loads what the state needs, works out the rows and draws. */
   Frame.prototype.refresh = function () {
     var self = this, state = this.state;
-    var names = E.columnsNeeded(state).concat(state.shown, this.spec.key, this.spec.final_columns);
+    var forced = this.forced();
+    var names = E.columnsNeeded(state).concat(state.shown, this.spec.key, this.spec.final_columns, Object.keys(forced));
+    if (this.spec.choice) { names = names.concat(this.form.choice.lines, this.form.choice.cards || []); }
+    if (this.spec.pictures) { names.push(this.spec.pictures.column); }
     state.shown.forEach(function (name) {
       var link = (self.spec.links || {})[name];
       if (link) { names = names.concat([link.chromosome], link.positions); }
     });
     ensureColumns(this.spec.id, names, function (problem) {
       if (problem) { self.fail(problem); return; }
-      self.rows = E.evaluate(self.table, state);
+      if (self.spec.choice && self.table.rowOf(chosenKey(self.spec.id)) < 0) { delete chosen[self.spec.id]; }
+      self.rows = E.evaluate(self.table, self.effective(state));
+      self.scope = Object.keys(forced).length ? E.evaluate(self.table, { filters: forced, sort: [] }).length : self.table.rows;
+      showControls(self, E.readControls(self.viewForm.controls, state.filters));
       self.drawHead();
       self.drawChips();
       self.drawCounter();
       self.scroll.scrollTop = 0;
       self.draw();
+      self.drawChoice();
+      if (self.spec.choice) { remember(); }
     });
   };
 
+  Frame.prototype.setControl = function (name, value) {
+    E.setControl(this.viewForm.controls, this.state.filters, name, value);
+    this.refresh();
+  };
+
+  /* Takes over a view that was saved with a selection. */
+  Frame.prototype.take = function (view) {
+    this.state.filters = JSON.parse(JSON.stringify(view.filters || {}));
+    this.state.sort = JSON.parse(JSON.stringify(view.sort || []));
+    clearBoxes(this);
+    this.refresh();
+  };
+
   Frame.prototype.drawCounter = function () {
-    this.counter.textContent = E.counterText(this.rows.length, this.table.rows, selection.count(this.spec.id));
+    this.counter.textContent = E.counterText(this.rows.length, this.scope, selection.count(this.spec.id));
     this.columnsButton.textContent = "Columns (" + this.state.shown.length + " of " + this.spec.columns.length + ")";
     var reset = this.root.querySelector('[data-act="reset"]');
     reset.disabled = E.sameState(this.state, E.startingState(this.spec));
@@ -241,6 +352,11 @@
     this.colgroup.appendChild(el("col", { style: "width:74px" }));
     this.headRow.appendChild(el("th", { class: "rt-include", scope: "col", text: "Include" }));
     var total = 74;
+    if (this.spec.choice) {
+      total += 74;
+      this.colgroup.appendChild(el("col", { style: "width:74px" }));
+      this.headRow.appendChild(el("th", { class: "rt-choose", scope: "col", text: this.labels.choose }));
+    }
     this.state.shown.forEach(function (name) {
       total += self.width(name);
       self.colgroup.appendChild(el("col", { style: "width:" + self.width(name) + "px" }));
@@ -260,26 +376,46 @@
     return E.filterText(this.label(name), this.state.filters[name]);
   };
 
+  /* The values in force, always on the page: the chosen row the table
+   * follows, the value of each control, every other filter with a button
+   * that takes it away, and the sort. */
   Frame.prototype.drawChips = function () {
-    var self = this, names = Object.keys(this.state.filters);
+    var self = this, controls = this.viewForm.controls, follows = this.form.follows;
+    var read = E.readControls(controls, this.state.filters), some = false;
     clear(this.chips);
-    if (!names.length) {
-      this.chips.appendChild(el("span", { class: "rt-nofilter", text: "No filter: every row of the table is shown." }));
-      return;
+    this.chips.appendChild(el("span", { class: "rt-chips-label", text: this.labels.in_force + ": " }));
+    function words(text, name) {
+      some = true;
+      self.chips.appendChild(el("span", { class: "rt-inforce", "data-part": name, text: text }));
     }
-    this.chips.appendChild(el("span", { class: "rt-chips-label", text: "Rows shown where: " }));
-    names.forEach(function (name) {
+    if (follows && follows.column in this.forced()) {
+      words(filled(labelsOf(specs[follows.table]).follows, { key: chosenKey(follows.table) }), "follows");
+    }
+    controls.forEach(function (c) {
+      words(c.kind === "show" ? self.labels.show + ": " + (read.show >= 0 ? c.buttons[read.show].label : self.labels.custom)
+                              : c.label + " " + (read.values[c.name] === null ? self.labels.any : read.values[c.name]), c.name);
+    });
+    read.other.forEach(function (name) {
+      some = true;
       self.chips.appendChild(el("span", { class: "rt-chip", "data-column": name }, [
         self.filterText(name),
         el("button", { type: "button", title: "Remove this filter", "aria-label": "Remove the filter on " + self.label(name), text: "×",
           onclick: function () { delete self.state.filters[name]; self.refresh(); } })
       ]));
     });
+    E.describeSort(this.viewForm, this.state.sort, this.spec.labels).forEach(function (text) { words(text, "sort"); });
+    if (!some) { this.chips.appendChild(el("span", { class: "rt-nofilter", text: this.labels.no_filter })); }
   };
 
   Frame.prototype.cellNode = function (name, row) {
     var text = this.table.column(name).cell(row), link = (this.spec.links || {})[name];
-    if (!link) { return el("td", { title: text, text: text }); }
+    if (!link) {
+      /* A value the asset tables give a look is drawn with it; the cell
+       * keeps the value itself in its title. */
+      var style = styleOf(this.form.styles, name, text);
+      if (style && LOOK[style.style]) { return el("td", { title: text }, [el("span", { class: LOOK[style.style], text: style.shown_as })]); }
+      return el("td", { title: text, text: style ? style.shown_as : text });
+    }
     /* The locus of the row: the chromosome and the first of the position
      * columns that holds a number in this row. */
     var table = this.table, position = "";
@@ -306,16 +442,26 @@
     var view = this.scroll.clientHeight || 600;
     var first = Math.max(0, Math.floor(this.scroll.scrollTop / ROW) - SPARE);
     var last = Math.min(total, first + Math.ceil(view / ROW) + 2 * SPARE);
+    var fixed = this.spec.choice ? 2 : 1, picked = this.spec.choice ? chosenKey(this.spec.id) : null;
     clear(this.body);
-    this.body.appendChild(el("tr", { class: "rt-pad", style: "height:" + first * ROW + "px" }, [el("td", { colspan: shown.length + 1 })]));
+    this.body.appendChild(el("tr", { class: "rt-pad", style: "height:" + first * ROW + "px" }, [el("td", { colspan: shown.length + fixed })]));
     for (var i = first; i < last; i++) {
       (function (row) {
         var key = self.table.key(row);
         var box = el("input", { type: "checkbox", class: "rt-box", "aria-label": "Include this row in the final report",
-          onchange: function () { selection.set(self.spec.id, key, box.checked, box.checked ? finalCells(self.spec.id, row) : null); remember(); tr.classList.toggle("rt-in", box.checked); } });
+          onchange: function () {
+            selection.set(self.spec.id, key, box.checked, box.checked ? finalCells(self.spec.id, row) : null);
+            remember(); tr.classList.toggle("rt-in", box.checked); self.drawChoice();
+          } });
         box.checked = selection.has(self.spec.id, key);
-        var tr = el("tr", { "data-key": key, class: (box.checked ? "rt-in" : "") + (row === self.detail ? " rt-open" : "") },
-          [el("td", { class: "rt-include" }, [box])]);
+        var tr = el("tr", { "data-key": key, class: (box.checked ? "rt-in" : "") + (row === self.detail ? " rt-open" : "") +
+          (key === picked ? " rt-chosen" : "") }, [el("td", { class: "rt-include" }, [box])]);
+        if (self.spec.choice) {
+          var radio = el("input", { type: "radio", class: "rt-radio", name: "choose-" + self.spec.id, "aria-label": self.labels.choose + " " + key,
+            onchange: function () { if (radio.checked) { setChoice(self.spec.id, key); } } });
+          radio.checked = key === picked;
+          tr.appendChild(el("td", { class: "rt-choose" }, [radio]));
+        }
         shown.forEach(function (name) { tr.appendChild(self.cellNode(name, row)); });
         tr.addEventListener("click", function (ev) {
           if (ev.target.tagName === "INPUT" || ev.target.tagName === "A") { return; }
@@ -324,11 +470,76 @@
         self.body.appendChild(tr);
       })(this.rows[i]);
     }
-    this.body.appendChild(el("tr", { class: "rt-pad", style: "height:" + (total - last) * ROW + "px" }, [el("td", { colspan: shown.length + 1 })]));
+    this.body.appendChild(el("tr", { class: "rt-pad", style: "height:" + (total - last) * ROW + "px" }, [el("td", { colspan: shown.length + fixed })]));
     if (!total) {
-      this.body.appendChild(el("tr", { class: "rt-none" }, [el("td", { colspan: shown.length + 1,
-        text: "No row of this table passes the filters above. The table has " + this.table.rows + " rows." })]));
+      this.body.appendChild(el("tr", { class: "rt-none" }, [el("td", { colspan: shown.length + fixed,
+        text: "No row of this table passes the filters above. The table has " + this.scope + " rows." })]));
     }
+  };
+
+  function copyText(text, button) {
+    function done() { button.setAttribute("data-copied", "yes"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var area = el("textarea", { class: "cr-copy-area" });
+      area.value = text; document.body.appendChild(area); area.select();
+      try { document.execCommand("copy"); done(); } catch (e) { /* a browser that copies nothing */ }
+      document.body.removeChild(area);
+    }
+  }
+
+  /* Under a table on which the reader chooses a row: the chosen row, who
+   * chose it, its lines with a button that copies each, an Include box
+   * that is the box of that row, and the picture of the row. */
+  Frame.prototype.drawChoice = function () {
+    if (!this.choiceBox) { return; }
+    var self = this, spec = this.spec, table = this.table, labels = this.labels;
+    var key = chosenKey(spec.id), row = table.rowOf(key);
+    clear(this.choiceBox);
+    if (row < 0) { return; }
+    var same = key === spec.choice.start;
+    var box = el("input", { type: "checkbox", class: "rt-box", "data-act": "include-chosen",
+      onchange: function () { selection.set(spec.id, key, box.checked, box.checked ? finalCells(spec.id, row) : null); remember(); self.draw(); } });
+    box.checked = selection.has(spec.id, key);
+    this.choiceBox.appendChild(el("div", { class: "cr-choice-head" }, [
+      el("strong", { class: "cr-choice-key", "data-key": key, text: labels.chosen + ": " + key }),
+      el("span", { class: "text-muted cr-choice-by", text: " (" + (same ? labels.chosen_start : filled(labels.chosen_other, { start: spec.choice.start })) + ")" }),
+      el("label", { class: "cr-choice-include" }, [box, " Include"])
+    ]));
+    if ((this.form.choice.cards || []).length) {
+      this.choiceBox.appendChild(el("div", { class: "cr-choice-cards" }, this.form.choice.cards.map(function (name) {
+        return el("div", { class: "cr-choice-card", "data-card": name, title: (spec.meanings || {})[name] || name }, [
+          el("div", { class: "cr-choice-card-label", text: self.label(name) }),
+          el("div", { class: "cr-choice-card-value", text: table.column(name).cell(row) })]);
+      })));
+    }
+    var lines = el("dl", { class: "cr-choice-lines" });
+    this.form.choice.lines.forEach(function (name) {
+      var text = table.column(name).cell(row);
+      var button = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary py-0", "data-copy": name, text: labels.copy,
+        onclick: function () { copyText(text, button); } });
+      lines.appendChild(el("dt", { title: (spec.meanings || {})[name] || name, text: self.label(name) }));
+      lines.appendChild(el("dd", { "data-line": name }, [el("span", { class: "cr-choice-text", text: text }), " ", button]));
+    });
+    this.choiceBox.appendChild(lines);
+    if (!same && labels.rerun) {
+      this.choiceBox.appendChild(el("p", { class: "cr-choice-rerun text-muted", text: filled(labels.rerun, { key: key }) }));
+    }
+    var picture = this.pictureOf(row);
+    if (picture) {
+      this.choiceBox.appendChild(el("details", { class: "cr-choice-picture" }, [el("summary", { text: labels.picture }), picture]));
+    }
+  };
+
+  /* The picture of a row, where the table has pictures and the row one. */
+  Frame.prototype.pictureOf = function (row) {
+    var pictures = this.spec.pictures;
+    if (!pictures || !this.table.has(pictures.column)) { return null; }
+    var cell = this.table.column(pictures.column).cell(row), file = pictures.files[cell];
+    return file ? el("img", { class: "cr-picture", loading: "lazy", src: pictures.folder + "/" + encodeURIComponent(file),
+      alt: this.labels.picture + ": " + this.table.key(row) }) : null;
   };
 
   Frame.prototype.sortBy = function (name, add) {
@@ -350,6 +561,7 @@
 
   Frame.prototype.reset = function () {
     this.state = E.startingState(this.spec);
+    clearBoxes(this);
     this.closePanel();
     this.hideDetail();
     this.refresh();
@@ -362,10 +574,11 @@
     }
     remember();
     this.draw();
+    this.drawChoice();
   };
 
   Frame.prototype.includeDefault = function () {
-    var self = this, start = E.startingState(this.spec);
+    var self = this, start = this.effective(E.startingState(this.spec));
     ensureColumns(this.spec.id, E.columnsNeeded(start), function (problem) {
       if (problem) { self.fail(problem); return; }
       self.includeRows(E.evaluate(self.table, start));
@@ -506,16 +719,139 @@
       list.appendChild(el("dd", { text: self.table.column(name).cell(row) }));
     });
     this.detailBox.appendChild(head);
+    var picture = this.pictureOf(row);
+    if (picture) { this.detailBox.appendChild(picture); }
     this.detailBox.appendChild(list);
     this.draw();
   };
+
+  /* ------------------------------------------------------------------ */
+  /* the row of controls of a form, and the chosen row                   */
+  /* ------------------------------------------------------------------ */
+
+  /* The controls of a form as one row: the show buttons, the steps and
+   * the boxes. `frame` sets a control with setControl(name, value); what
+   * was built is kept in frame.controls. */
+  function controlRow(frame, form, labels) {
+    var row = el("div", { class: "ev-filters" });
+    frame.controls = {};
+    form.controls.forEach(function (c) {
+      if (c.kind === "show") {
+        var group = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
+        c.buttons.forEach(function (b, i) {
+          group.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-show": String(i), title: b.about,
+            text: b.label, onclick: function () { frame.setControl(c.name, i); } }));
+        });
+        row.appendChild(el("span", { class: "ev-control" }, [
+          el("span", { class: "text-muted", text: labels.show + ":" }), group]));
+        frame.controls[c.name] = { control: c, group: group };
+        return;
+      }
+      var held = el("span", { class: "ev-control ev-gap" }, [el("span", { class: "text-muted", text: c.label, title: c.about })]);
+      row.appendChild(held);
+      if (c.kind === "steps") {
+        var steps = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
+        c.values.forEach(function (v) {
+          steps.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v), text: String(v),
+            onclick: function () { frame.setControl(c.name, v); } }));
+        });
+        held.appendChild(steps);
+        frame.controls[c.name] = { control: c, group: steps };
+        return;
+      }
+      /* A box: the reader types any whole number; the buttons beside it
+       * only fill the box. An empty box is "any". */
+      var box = el("input", { type: "text", inputmode: "numeric", autocomplete: "off", size: "5", class: "form-control form-control-sm ev-box",
+        "data-control": c.name, "aria-label": c.label, placeholder: labels.any, title: labels.whole_number });
+      box.addEventListener("input", function () { typed(frame, c.name, box); });
+      var quick = el("div", { class: "btn-group btn-group-sm", role: "group", "data-fill": c.name });
+      c.values.forEach(function (v) {
+        quick.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v),
+          text: v === "any" ? labels.any : String(v),
+          onclick: function () { box.value = v === "any" ? "" : String(v); typed(frame, c.name, box); } }));
+      });
+      held.appendChild(box);
+      held.appendChild(quick);
+      frame.controls[c.name] = { control: c, box: box };
+    });
+    return row;
+  }
+
+  /* What a reader typed into a box: empty is any, a whole number is the
+   * lowest value; anything else is marked and changes nothing. */
+  function typed(frame, name, box) {
+    var text = box.value.trim();
+    if (text !== "" && !/^\d+$/.test(text)) { box.classList.add("is-invalid"); return; }
+    box.classList.remove("is-invalid");
+    frame.setControl(name, text === "" ? null : Number(text));
+  }
+
+  /* The controls show the values in force, as `read` reads them back
+   * from the filters. */
+  function showControls(frame, read) {
+    Object.keys(frame.controls).forEach(function (name) {
+      var held = frame.controls[name], c = held.control;
+      if (c.kind === "show") {
+        Array.prototype.forEach.call(held.group.children, function (b, i) { b.classList.toggle("active", i === read.show); });
+      } else if (c.kind === "steps") {
+        Array.prototype.forEach.call(held.group.children, function (b) {
+          b.classList.toggle("active", Number(b.getAttribute("data-value")) === read.values[name]);
+        });
+      } else {
+        /* A box whose text is not a whole number keeps what was typed,
+         * marked; the line of the values in force says what holds. */
+        var value = read.values[name] === null ? "" : String(read.values[name]);
+        if (!held.box.classList.contains("is-invalid") && held.box.value.trim() !== value) { held.box.value = value; }
+      }
+    });
+  }
+
+  function clearBoxes(frame) {
+    Object.keys(frame.controls).forEach(function (name) {
+      if (frame.controls[name].box) { frame.controls[name].box.classList.remove("is-invalid"); frame.controls[name].box.value = ""; }
+    });
+  }
+
+  /* The tables that show the rows of the row chosen in a table. */
+  function followers(tableId) {
+    return manifest.tables.filter(function (t) {
+      return t.status === "built" && t.form && t.form.follows && t.form.follows.table === tableId && frames[t.id];
+    });
+  }
+
+  /* Chooses a row. The included rows of the tables that follow, which
+   * belong to another row, would no longer be shown: the reader is asked,
+   * and they leave the selection, or the choice stays as it was. */
+  function setChoice(tableId, key) {
+    var old = chosenKey(tableId), labels = labelsOf(specs[tableId]), drop = [];
+    if (key === old) { return true; }
+    followers(tableId).forEach(function (t) {
+      var table = tables[t.id], column = t.form.follows.column;
+      selection.keys(t.id).forEach(function (k) {
+        var row = table.rowOf(k);
+        if (row >= 0 && table.column(column).cell(row) !== key) { drop.push([t.id, k]); }
+      });
+    });
+    if (drop.length && !window.confirm(filled(labels.change_drops, { n: drop.length, key: old }))) {
+      frames[tableId].draw();
+      return false;
+    }
+    drop.forEach(function (d) { selection.set(d[0], d[1], false); });
+    chosen[tableId] = key;
+    remember();
+    frames[tableId].draw();
+    frames[tableId].drawChoice();
+    followers(tableId).forEach(function (t) { frames[t.id].hideDetail(); frames[t.id].refresh(); });
+    Object.keys(figures).forEach(function (id) { figures[id].draw(); });
+    return true;
+  }
 
   /* ------------------------------------------------------------------ */
   /* a table shown as events                                             */
   /* ------------------------------------------------------------------ */
 
   var LOOK = { strong: "badge bg-danger", warm: "badge bg-warning text-dark", good: "badge bg-success",
-               plain: "badge bg-secondary", text: "" };
+               cool: "badge bg-primary", plain: "badge bg-secondary", text: "" };
 
   function isWord(text) { return !!manifest.words[text]; }
 
@@ -729,47 +1065,7 @@
   };
 
   EventFrame.prototype.build = function () {
-    var self = this, form = this.form, row = el("div", { class: "ev-filters" });
-    this.controls = {};
-    form.controls.forEach(function (c) {
-      if (c.kind === "show") {
-        var group = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
-        c.buttons.forEach(function (b, i) {
-          group.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-show": String(i), title: b.about,
-            text: b.label, onclick: function () { self.setControl(c.name, i); } }));
-        });
-        row.appendChild(el("span", { class: "ev-control" }, [
-          el("span", { class: "text-muted", text: form.labels.show + ":" }), group]));
-        self.controls[c.name] = { control: c, group: group };
-        return;
-      }
-      var held = el("span", { class: "ev-control ev-gap" }, [el("span", { class: "text-muted", text: c.label, title: c.about })]);
-      row.appendChild(held);
-      if (c.kind === "steps") {
-        var steps = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
-        c.values.forEach(function (v) {
-          steps.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v), text: String(v),
-            onclick: function () { self.setControl(c.name, v); } }));
-        });
-        held.appendChild(steps);
-        self.controls[c.name] = { control: c, group: steps };
-        return;
-      }
-      /* A box: the reader types any whole number; the buttons beside it
-       * only fill the box. An empty box is "any". */
-      var box = el("input", { type: "text", inputmode: "numeric", autocomplete: "off", size: "5", class: "form-control form-control-sm ev-box",
-        "data-control": c.name, "aria-label": c.label, placeholder: form.labels.any, title: form.labels.whole_number });
-      box.addEventListener("input", function () { self.typed(c.name, box); });
-      var quick = el("div", { class: "btn-group btn-group-sm", role: "group", "data-fill": c.name });
-      c.values.forEach(function (v) {
-        quick.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v),
-          text: v === "any" ? form.labels.any : String(v),
-          onclick: function () { box.value = v === "any" ? "" : String(v); self.typed(c.name, box); } }));
-      });
-      held.appendChild(box);
-      held.appendChild(quick);
-      self.controls[c.name] = { control: c, box: box };
-    });
+    var self = this, form = this.form, row = controlRow(this, form, form.labels);
     row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-primary ev-gap", "data-act": "include-shown",
       text: form.labels.include_shown, onclick: function () { self.includeRows(self.rows); } }));
     row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
@@ -792,15 +1088,6 @@
   };
 
   EventFrame.prototype.fail = Frame.prototype.fail;
-
-  /* What a reader typed into a box: empty is any, a whole number is the
-   * lowest value; anything else is marked and changes nothing. */
-  EventFrame.prototype.typed = function (name, box) {
-    var text = box.value.trim();
-    if (text !== "" && !/^\d+$/.test(text)) { box.classList.add("is-invalid"); return; }
-    box.classList.remove("is-invalid");
-    this.setControl(name, text === "" ? null : Number(text));
-  };
 
   EventFrame.prototype.setControl = function (name, value) {
     E.setControl(this.form.controls, this.state.filters, name, value);
@@ -825,22 +1112,7 @@
 
   /* The controls show the values in force, read back from the filters. */
   EventFrame.prototype.drawControls = function () {
-    var self = this, read = E.readControls(this.form.controls, this.state.filters);
-    Object.keys(this.controls).forEach(function (name) {
-      var held = self.controls[name], c = held.control;
-      if (c.kind === "show") {
-        Array.prototype.forEach.call(held.group.children, function (b, i) { b.classList.toggle("active", i === read.show); });
-      } else if (c.kind === "steps") {
-        Array.prototype.forEach.call(held.group.children, function (b) {
-          b.classList.toggle("active", Number(b.getAttribute("data-value")) === read.values[name]);
-        });
-      } else {
-        /* A box whose text is not a whole number keeps what was typed,
-         * marked; the line of the values in force says what holds. */
-        var value = read.values[name] === null ? "" : String(read.values[name]);
-        if (!held.box.classList.contains("is-invalid") && held.box.value.trim() !== value) { held.box.value = value; }
-      }
-    });
+    showControls(this, E.readControls(this.form.controls, this.state.filters));
     var parts = E.describeView(this.form, this.state.filters, this.spec.labels)
       .concat(E.describeSort(this.form, this.state.sort, this.spec.labels));
     this.inForce.textContent = this.form.labels.in_force + ": " + parts.join(" · ");
@@ -894,11 +1166,11 @@
     this.refresh();
   };
 
-  EventFrame.prototype.clearBoxes = function () {
-    Object.keys(this.controls).forEach(function (name) {
-      if (this.controls[name].box) { this.controls[name].box.classList.remove("is-invalid"); this.controls[name].box.value = ""; }
-    }, this);
-  };
+  EventFrame.prototype.clearBoxes = function () { clearBoxes(this); };
+
+  EventFrame.prototype.drawChoice = function () { /* a table shown as events has no chosen row */ };
+
+  EventFrame.prototype.hideDetail = function () { this.opened = {}; };
 
   /* Takes over a view that was saved with a selection. */
   EventFrame.prototype.take = function (view) {
@@ -1068,16 +1340,372 @@
     this.drawCounter();
   };
 
+  /* ------------------------------------------------------------------ */
+  /* a figure: tracks on one axis                                        */
+  /* ------------------------------------------------------------------ */
+
+  /* The colour of a look, on the white of the page: those of the printed
+   * picture of the pipeline. */
+  var INK = { strong: "#ec4647", cool: "#257de0", good: "#008a17", warm: "#b98900", plain: "#343a40", text: "#343a40" };
+  var MEASURED = "rgba(73, 80, 87, 0.5)";
+  var TRACK = { height: 150, left: 56, right: 10, top: 8, bottom: 18, foot: 16 };
+
+  function numbersOf(column) {
+    var numbers = column.numbers(), codes = column.codes;
+    return function (row) { return numbers[codes ? codes[row] : 0]; };
+  }
+
+  /* Steps of a scale that read well: 1, 2 or 5 times a power of ten. */
+  function niceStep(span, about) {
+    var raw = span / Math.max(1, about), power = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), part = raw / power;
+    return (part < 1.5 ? 1 : part < 3.5 ? 2 : part < 7.5 ? 5 : 10) * power;
+  }
+
+  function trimmed(number) { return String(Number(number.toPrecision(6))); }
+
+  function FigureFrame(root, fig) {
+    this.root = root;
+    this.fig = fig;
+    this.view = null;        // null: the whole genome; or the name of a chromosome
+    this.tracks = [];        // {track, canvas, x0, x1, y, low, high, chrom, order}
+    this.ready = false;
+    this.drawn = {};         // track -> what was last drawn, for the tests and the readout
+    this.build();
+    this.load();
+  }
+
+  /* The table whose chosen row decides what is drawn over the tracks. */
+  FigureFrame.prototype.choiceTable = function () {
+    var found = null;
+    this.fig.tracks.forEach(function (t) {
+      var spec = t.overlay ? specs[t.overlay.table] : null;
+      if (!found && spec && spec.status === "built" && spec.form.follows) { found = spec.form.follows.table; }
+    });
+    return found && specs[found] && specs[found].status === "built" ? found : null;
+  };
+
+  FigureFrame.prototype.words = function () {
+    var owner = this.choiceTable();
+    return merged(manifest.labels, owner ? specs[owner].form.labels : null);
+  };
+
+  FigureFrame.prototype.build = function () {
+    var self = this;
+    this.pager = el("div", { class: "fig-pager btn-group btn-group-sm flex-wrap", role: "group" });
+    this.legend = el("div", { class: "fig-legend" });
+    this.message = el("div", { class: "rt-message", hidden: "hidden" });
+    this.readout = el("div", { class: "fig-readout", role: "status", text: manifest.labels.figure_place });
+    clear(this.root);
+    [this.pager, this.legend, this.message].forEach(function (n) { self.root.appendChild(n); });
+    this.fig.tracks.forEach(function (track) {
+      if (track.status !== "built") {
+        self.root.appendChild(el("p", { class: "cr-empty fig-notrun", "data-track": track.id, text: track.title + ": " + track.status + ": " + track.reason }));
+        return;
+      }
+      var canvas = el("canvas", { class: "fig-canvas", role: "img", "aria-label": track.title + ". " + track.about });
+      var cross = el("div", { class: "fig-cross", hidden: "hidden" });
+      var held = { track: track, canvas: canvas, cross: cross };
+      self.tracks.push(held);
+      self.root.appendChild(el("div", { class: "fig-track", "data-track": track.id }, [
+        el("div", { class: "fig-title", title: track.about }, [el("strong", { text: track.title }),
+          el("span", { class: "text-muted", text: track.data.rows ? "" : " " + (track.notes || []).join(" ") })]),
+        el("div", { class: "fig-plot" }, [canvas, cross])]));
+      canvas.addEventListener("mousemove", function (ev) { self.point(held, ev); });
+      canvas.addEventListener("mouseleave", function () { self.unpoint(); });
+    });
+    this.root.appendChild(this.readout);
+    window.addEventListener("resize", function () { self.draw(); });
+  };
+
+  FigureFrame.prototype.fail = Frame.prototype.fail;
+
+  /* Loads the values of the tracks and the columns of the tables that are
+   * drawn over them. */
+  FigureFrame.prototype.load = function () {
+    var self = this, wanted = [];
+    this.tracks.forEach(function (held) {
+      var track = held.track, over = track.overlay;
+      wanted.push([track.data.id, track.data.columns]);
+      if (over) {
+        var names = [over.value, over.chrom, over.start, over.end, over.state], spec = specs[over.table];
+        if (spec.form.follows) { names.push(spec.form.follows.column); }
+        wanted.push([over.table, names]);
+      }
+    });
+    var left = wanted.length, failed = null;
+    if (!left) { this.ready = true; return; }
+    wanted.forEach(function (w) {
+      ensureColumns(w[0], w[1], function (problem) {
+        failed = failed || problem;
+        if (--left === 0) {
+          if (failed) { self.fail(failed); return; }
+          self.prepare();
+          self.ready = true;
+          self.draw();
+        }
+      });
+    });
+  };
+
+  /* The axis: the chromosomes the tracks and what is drawn over them
+   * name, in the order a reader expects, each as long as the furthest
+   * place any of them holds on it. */
+  FigureFrame.prototype.prepare = function () {
+    var self = this, reach = Object.create(null);
+    function see(name, place) { if (!isNaN(place) && !(reach[name] >= place)) { reach[name] = place; } }
+    this.tracks.forEach(function (held) {
+      var track = held.track, table = tables[track.data.id], roles = track.roles;
+      var chrom = table.column(roles.chrom), start = numbersOf(table.column(roles.start));
+      var end = roles.end ? numbersOf(table.column(roles.end)) : start;
+      for (var r = 0; r < table.rows; r++) { see(chrom.cell(r), end(r)); }
+      var over = track.overlay;
+      if (over) {
+        var from = tables[over.table], names = from.column(over.chrom), ends = numbersOf(from.column(over.end));
+        for (var s = 0; s < from.rows; s++) { see(names.cell(s), ends(s)); }
+      }
+    });
+    this.names = Object.keys(reach).sort(E.naturalCompare);
+    this.offset = Object.create(null);
+    this.length = reach;
+    this.total = 0;
+    this.names.forEach(function (name) { self.offset[name] = self.total; self.total += reach[name]; });
+    this.tracks.forEach(function (held) {
+      var track = held.track, table = tables[track.data.id], roles = track.roles, n = table.rows;
+      var chrom = table.column(roles.chrom), start = numbersOf(table.column(roles.start));
+      var end = roles.end ? numbersOf(table.column(roles.end)) : null;
+      var value = numbersOf(table.column(roles.value));
+      var low = roles.low ? numbersOf(table.column(roles.low)) : null, high = roles.high ? numbersOf(table.column(roles.high)) : null;
+      held.x0 = new Float64Array(n); held.x1 = end ? new Float64Array(n) : null; held.y = new Float64Array(n);
+      held.low = low ? new Float64Array(n) : null; held.high = high ? new Float64Array(n) : null;
+      held.table = table; held.chrom = chrom;
+      /* which chromosome a mark is on, by its place in the axis: a view
+       * of one chromosome holds its marks and no mark of its neighbours,
+       * whatever lies exactly where the two meet */
+      held.where = new Uint16Array(n);
+      var place = Object.create(null);
+      self.names.forEach(function (name, i) { place[name] = i; });
+      var rising = true;
+      for (var r = 0; r < n; r++) {
+        var at = self.offset[chrom.cell(r)];
+        held.where[r] = place[chrom.cell(r)];
+        held.x0[r] = at + start(r);
+        if (end) { held.x1[r] = at + end(r); }
+        held.y[r] = value(r);
+        if (low) { held.low[r] = low(r); held.high[r] = high(r); }
+        if (r && held.x0[r] < held.x0[r - 1]) { rising = false; }
+      }
+      held.order = new Uint32Array(n);
+      for (var i = 0; i < n; i++) { held.order[i] = i; }
+      if (!rising) { held.order.sort(function (a, b) { return held.x0[a] - held.x0[b]; }); }
+    });
+    clear(this.pager);
+    function button(label, view) {
+      self.pager.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-view": view === null ? "" : view,
+        text: label, onclick: function () { self.view = view; self.draw(); } }));
+    }
+    button(manifest.labels.figure_whole, null);
+    this.names.forEach(function (name) { button(name.replace(/^chr/, ""), name); });
+  };
+
+  /* The rows of the table drawn over a track that belong to the chosen
+   * row: [{chrom, x0, x1, value, state}]. */
+  FigureFrame.prototype.over = function (track) {
+    var over = track.overlay, out = [];
+    if (!over) { return out; }
+    var spec = specs[over.table], table = tables[over.table], follows = spec.form.follows;
+    var wanted = follows && specs[follows.table].status === "built" ? chosenKey(follows.table) : null;
+    var by = follows ? table.column(follows.column) : null;
+    var chrom = table.column(over.chrom), start = numbersOf(table.column(over.start)), end = numbersOf(table.column(over.end));
+    var value = numbersOf(table.column(over.value)), state = table.column(over.state);
+    for (var r = 0; r < table.rows; r++) {
+      if (by && wanted !== null && by.cell(r) !== wanted) { continue; }
+      var at = this.offset[chrom.cell(r)], v = value(r);
+      if (at === undefined || isNaN(v) || isNaN(start(r)) || isNaN(end(r))) { continue; }
+      out.push({ chrom: chrom.cell(r), x0: at + start(r), x1: at + end(r), value: v, state: state.cell(r) });
+    }
+    return out;
+  };
+
+  FigureFrame.prototype.stateStyle = function (track, state) {
+    var over = track.overlay;
+    return (((this.fig.styles || {})[over.table] || {})[over.state] || {})[state] || null;
+  };
+
+  /* The scale of a track over the part of the axis in view. */
+  FigureFrame.prototype.scale = function (held, only, lines) {
+    var range = held.track.range, lo = Infinity, hi = -Infinity, n = held.y.length;
+    function see(v) { if (!isNaN(v)) { if (v < lo) { lo = v; } if (v > hi) { hi = v; } } }
+    if (range.kind !== "fixed") {
+      for (var r = 0; r < n; r++) {
+        if (only >= 0 && held.where[r] !== only) { continue; }
+        see(held.y[r]);
+        if (held.high) { see(held.high[r]); see(held.low[r]); }
+      }
+      lines.forEach(function (l) { see(l.value); });
+    }
+    if (range.kind === "fixed") { return [range.low, range.high]; }
+    if (range.kind === "symmetric") {
+      var most = Math.max(Math.abs(lo), Math.abs(hi));
+      most = !isFinite(most) ? range.low : Math.min(range.high, Math.max(range.low, most * 1.05));
+      return [-most, most];
+    }
+    return [0, !isFinite(hi) ? range.low : Math.min(range.high, Math.max(range.low, hi * 1.05))];
+  };
+
+  FigureFrame.prototype.draw = function () {
+    if (!this.ready || !this.root.offsetParent) { return; }
+    var self = this, words = this.words(), owner = this.choiceTable();
+    var from = this.view === null ? 0 : this.offset[this.view];
+    var to = this.view === null ? this.total : from + this.length[this.view];
+    var width = Math.max(480, this.root.clientWidth), ratio = window.devicePixelRatio || 1;
+    Array.prototype.forEach.call(this.pager.children, function (b) {
+      b.classList.toggle("active", b.getAttribute("data-view") === (self.view === null ? "" : self.view));
+    });
+    this.from = from; this.to = to;
+    var seen = Object.create(null), only = this.view === null ? -1 : this.names.indexOf(this.view);
+    this.tracks.forEach(function (held, index) {
+      var track = held.track, last = index === self.tracks.length - 1;
+      var height = TRACK.height + (last ? TRACK.foot : 0), canvas = held.canvas;
+      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+      canvas.style.width = width + "px"; canvas.style.height = height + "px";
+      var g = canvas.getContext("2d");
+      g.setTransform(ratio, 0, 0, ratio, 0, 0);
+      g.clearRect(0, 0, width, height);
+      var left = TRACK.left, right = width - TRACK.right, top = TRACK.top, bottom = TRACK.height - TRACK.bottom;
+      var lines = self.over(track).filter(function (l) { return self.view === null || l.chrom === self.view; });
+      var mirrored = track.overlay && track.overlay.mirror;
+      var scale = self.scale(held, only, lines);
+      function X(x) { return left + (x - from) / (to - from) * (right - left); }
+      function Y(v) { return bottom - (Math.min(scale[1], Math.max(scale[0], v)) - scale[0]) / (scale[1] - scale[0]) * (bottom - top); }
+      held.X = X; held.plot = { left: left, right: right, top: top, bottom: bottom };
+
+      /* the scale: a few lines across, their values at the left */
+      g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "right";
+      var step = niceStep(scale[1] - scale[0], 4);
+      for (var v = Math.ceil(scale[0] / step - 1e-9) * step; v <= scale[1] + step * 1e-9; v += step) {
+        g.strokeStyle = Math.abs(v) < step * 1e-6 ? "#adb5bd" : "#e9ecef"; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(left, Math.round(Y(v)) + 0.5); g.lineTo(right, Math.round(Y(v)) + 0.5); g.stroke();
+        g.fillStyle = "#6c757d"; g.fillText(trimmed(v), left - 6, Y(v));
+      }
+      /* the chromosomes: a line where one ends; their names under the last track */
+      g.textAlign = "center"; g.textBaseline = "top";
+      self.names.forEach(function (name) {
+        var a = self.offset[name], b = a + self.length[name];
+        if (b < from || a > to) { return; }
+        if (b <= to) {
+          g.strokeStyle = "#ced4da"; g.lineWidth = 1;
+          g.beginPath(); g.moveTo(Math.round(X(b)) + 0.5, top); g.lineTo(Math.round(X(b)) + 0.5, bottom); g.stroke();
+        }
+        if (last && self.view === null && X(b) - X(a) > 16) {
+          g.fillStyle = "#495057"; g.fillText(name.replace(/^chr/, ""), (X(a) + X(b)) / 2, bottom + 4);
+        }
+      });
+      if (last && self.view !== null) {
+        var mb = niceStep((to - from) / 1e6, 8);
+        g.fillStyle = "#495057";
+        for (var m = 0; m * 1e6 <= to - from; m += mb) { g.fillText(trimmed(m) + " Mb", X(from + m * 1e6), bottom + 4); }
+      }
+      g.strokeStyle = "#adb5bd"; g.lineWidth = 1; g.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
+
+      /* the measured values */
+      var points = 0, n = held.y.length;
+      g.fillStyle = MEASURED; g.strokeStyle = MEASURED; g.lineWidth = 1;
+      for (var r = 0; r < n; r++) {
+        var x0 = held.x0[r], x1 = held.x1 ? held.x1[r] : x0, y = held.y[r];
+        if ((only >= 0 && held.where[r] !== only) || isNaN(y)) { continue; }
+        points++;
+        var a = Math.max(left, X(x0)), b = Math.min(right, X(x1));
+        if (held.high) {
+          g.beginPath(); g.moveTo((a + b) / 2, Y(held.low[r])); g.lineTo((a + b) / 2, Y(held.high[r])); g.stroke();
+        }
+        g.fillRect(a - (b - a < 2 ? 1 : 0), Y(y) - 1, Math.max(2, b - a), 2);
+      }
+      /* what the chosen row predicts, drawn over them */
+      lines.forEach(function (l) {
+        var style = self.stateStyle(track, l.state), look = style ? style.style : "plain";
+        seen[l.state] = { look: look, text: style ? style.shown_as : l.state };
+        g.strokeStyle = INK[look] || INK.plain; g.lineWidth = 2;
+        (mirrored ? [l.value, 1 - l.value] : [l.value]).forEach(function (value) {
+          g.beginPath(); g.moveTo(Math.max(left, X(l.x0)), Y(value)); g.lineTo(Math.min(right, X(l.x1)), Y(value)); g.stroke();
+        });
+      });
+      self.drawn[track.id] = { points: points, lines: lines.length, scale: scale, view: self.view,
+                               chosen: owner ? chosenKey(owner) : null };
+    });
+    /* the key: the measured values, then the states that are in view */
+    clear(this.legend);
+    this.legend.appendChild(el("span", { class: "fig-key" }, [el("span", { class: "fig-swatch", style: "background:" + MEASURED }), " " + words.figure_measured]));
+    if (owner) {
+      this.legend.appendChild(el("span", { class: "fig-key fig-key-chosen", "data-chosen": chosenKey(owner),
+        text: filled(words.figure_predicted, { key: chosenKey(owner) }) + ":" }));
+    }
+    Object.keys(seen).sort().forEach(function (state) {
+      self.legend.appendChild(el("span", { class: "fig-key", "data-state": state }, [
+        el("span", { class: "fig-swatch fig-line", style: "background:" + (INK[seen[state].look] || INK.plain) }), " " + seen[state].text]));
+    });
+    this.unpoint();
+  };
+
+  /* The place under the pointer and what each track holds there. */
+  FigureFrame.prototype.point = function (held, ev) {
+    var self = this, box = held.canvas.getBoundingClientRect(), px = ev.clientX - box.left, plot = held.plot;
+    if (!plot || px < plot.left || px > plot.right) { this.unpoint(); return; }
+    var x = this.from + (px - plot.left) / (plot.right - plot.left) * (this.to - this.from);
+    this.tracks.forEach(function (t) { t.cross.hidden = false; t.cross.style.left = px + "px"; });
+    this.readout.textContent = this.read(x, (this.to - this.from) / (plot.right - plot.left) * 6);
+  };
+
+  FigureFrame.prototype.unpoint = function () {
+    this.tracks.forEach(function (t) { t.cross.hidden = true; });
+    this.readout.textContent = manifest.labels.figure_place;
+  };
+
+  /* What the figure holds at a place of the axis, in words: the place,
+   * and for each track the measured value nearest to it (no further than
+   * `near`) and what is drawn over the track there. */
+  FigureFrame.prototype.read = function (x, near) {
+    var self = this, words = this.words(), name = null;
+    this.names.forEach(function (n) { if (x >= self.offset[n] && x <= self.offset[n] + self.length[n]) { name = name || n; } });
+    if (name === null) { return manifest.labels.figure_place; }
+    var parts = [name + ":" + thousands(String(Math.round(x - this.offset[name])))];
+    this.tracks.forEach(function (held) {
+      var order = held.order, lo = 0, hi = order.length - 1, best = -1, text = [];
+      while (lo <= hi) {
+        var mid = (lo + hi) >> 1;
+        if (held.x0[order[mid]] <= x) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+      }
+      /* of the chromosome the place is on: never a mark or a line of its
+       * neighbour, whatever lies exactly where the two meet */
+      var pick = -1, far = near, on = self.names.indexOf(name);
+      [best, best + 1].forEach(function (i) {
+        if (i < 0 || i >= order.length) { return; }
+        var r = order[i], d = held.x1 && x >= held.x0[r] && x <= held.x1[r] ? 0 : Math.abs(held.x0[r] - x);
+        if (held.where[r] === on && d <= far && !isNaN(held.y[r])) { far = d; pick = r; }
+      });
+      text.push(pick < 0 ? words.figure_nothing : words.figure_measured + " " + trimmed(held.y[pick]));
+      self.over(held.track).forEach(function (l) {
+        if (l.chrom !== name || x < l.x0 || x > l.x1) { return; }
+        var style = self.stateStyle(held.track, l.state);
+        text.push(filled(words.figure_predicted, { key: self.choiceTable() ? chosenKey(self.choiceTable()) : "" }).trim() + " " +
+          trimmed(l.value) + " (" + (style ? style.shown_as : l.state) + ")");
+      });
+      parts.push(held.track.title + ": " + text.join("; "));
+    });
+    return parts.join(" · ");
+  };
+
   function finalSpecs() {
     return manifest.tables.filter(function (t) { return t.status === "built"; });
   }
 
   function openFinal() {
-    var withRows = finalSpecs().filter(function (t) { return selection.count(t.id) > 0; });
+    /* The tables with included rows, and the tables on which a row is
+     * chosen: the chosen row is stated in the report whatever is included. */
+    var withRows = finalSpecs().filter(function (t) { return selection.count(t.id) > 0 || t.choice; });
     var left = withRows.length, failed = null;
     function show() {
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
-      drawFinal(E.finalReport(tables, finalSpecs(), selection, views()));
+      drawFinal(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys()));
     }
     if (!left) { show(); return; }
     /* The columns the rows are printed from, and those their order is
@@ -1086,6 +1714,9 @@
     withRows.forEach(function (t) {
       var sort = (seen[t.id] && seen[t.id].sort) || t.default_sort || [];
       var names = t.key.concat(t.final_columns);
+      if (t.form && t.form.follows) { names.push(t.form.follows.column); }
+      if (t.choice) { names = names.concat(t.form.choice.lines); }
+      if (t.pictures) { names.push(t.pictures.column); }
       sort.forEach(function (s) { if (t.files[s.column] && names.indexOf(s.column) < 0) { names.push(s.column); } });
       ensureColumns(t.id, names, function (problem) {
         failed = failed || problem;
@@ -1100,6 +1731,22 @@
     box.appendChild(el("p", { class: "final-about", text: manifest.final_statement }));
     box.appendChild(el("p", { class: "final-about", text: "Case " + manifest.case + " · panel " + manifest.panel +
       " · report build " + manifest.build + " · " + selection.count() + " rows included" }));
+    /* The row chosen in a table on which the reader chooses one is a
+     * value in force of the report: the included rows of the tables that
+     * follow it were read under it. Its own cells are in the report where
+     * the reader included the row. */
+    report.choices.forEach(function (choice) {
+      var labels = labelsOf(specs[choice.table]), same = choice.key === choice.start;
+      box.appendChild(el("p", { class: "final-view final-choice", "data-choice": choice.table }, [
+        labels.chosen + ": ", el("strong", { text: choice.key }),
+        " (" + (same ? labels.chosen_start : filled(labels.chosen_other, { start: choice.start })) + ")" +
+        (!same && labels.rerun ? ". " + filled(labels.rerun, { key: choice.key }) : "")]));
+    });
+    if (report.not_chosen.length) {
+      var other = el("ul");
+      report.not_chosen.forEach(function (n) { other.appendChild(el("li", { text: filled(labelsOf(specs[n.of]).not_chosen, n) })); });
+      box.appendChild(el("div", { class: "final-warning", id: "final-not-chosen", role: "alert" }, [other]));
+    }
     if (!report.sections.length) {
       box.appendChild(el("p", { class: "final-none", text: "No row is included. Tick Include on the rows that belong in the final report." }));
     }
@@ -1116,11 +1763,23 @@
       var table = el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table });
       box.appendChild(el("h3", { text: section.title + " (" + section.rows.length + ")" }));
       if (!form) {
+        if (spec.form) {
+          var words = labelsOf(spec);
+          box.appendChild(el("p", { class: "final-view", "data-table": section.table,
+            text: words.in_force + ": " + (section.view && section.view.length ? section.view.join(" · ") : words.no_filter) }));
+        }
         table.appendChild(el("thead", {}, [el("tr", {}, section.columns.map(function (c) { return el("th", { scope: "col", title: c.name, text: c.label }); }))]));
         table.appendChild(el("tbody", {}, section.rows.map(function (r) {
           return el("tr", { "data-key": r.key }, r.cells.map(function (c) { return el("td", { text: c }); }));
         })));
         box.appendChild(table);
+        section.rows.forEach(function (r) {
+          if (!r.picture) { return; }
+          var said = labelsOf(spec).picture + " (" + r.key + ")";
+          box.appendChild(el("figure", { class: "final-picture", "data-table": section.table, "data-key": r.key }, [
+            el("img", { src: r.picture.split("/").map(encodeURIComponent).join("/"), alt: said }),
+            el("figcaption", { text: said })]));
+        });
         return;
       }
       /* A table shown as events is printed in its form: the cells of the
@@ -1168,14 +1827,16 @@
         window.alert("The selection was not loaded: " + e.message);
         return;
       }
-      /* The views saved with the selection: a table shown as events takes
-       * the values that were in force when the selection was saved. */
+      /* The views and the chosen rows saved with the selection: a table
+       * takes the values that were in force when the selection was saved,
+       * and a table on which a row is chosen the row that was chosen. */
       var saved = (selection.choices || {}).views || {};
+      takeChosen((selection.choices || {}).chosen);
       Object.keys(frames).forEach(function (id) {
-        if (frames[id].isEvents && saved[id]) { frames[id].take(saved[id]); }
+        if (saved[id]) { frames[id].take(saved[id]); } else { frames[id].refresh(); }
       });
       remember();
-      Object.keys(frames).forEach(function (id) { frames[id].draw(); });
+      Object.keys(figures).forEach(function (id) { figures[id].draw(); });
     };
     reader.readAsText(file);
   }
@@ -1191,6 +1852,7 @@
       else { node.hidden = !on; }
     });
     Object.keys(frames).forEach(function (t) { if (specs[t].tab === id) { frames[t].draw(); } });
+    Object.keys(figures).forEach(function (f) { if (figures[f].fig.tab === id) { figures[f].draw(); } });
     try { window.history.replaceState(null, "", "#tab=" + id); } catch (e) { /* a page that cannot keep its place */ }
   }
 
@@ -1205,6 +1867,14 @@
         tables[spec.id] = new E.Table({ id: spec.id, rows: spec.rows, columns: spec.columns, key: spec.key });
       }
     });
+    /* The values of the tracks of the figures are held like tables. */
+    (manifest.figures || []).forEach(function (fig) {
+      fig.tracks.forEach(function (track) {
+        if (track.status !== "built") { return; }
+        specs[track.data.id] = { id: track.data.id, files: track.data.files };
+        tables[track.data.id] = new E.Table({ id: track.data.id, rows: track.data.rows, columns: track.data.columns, key: [] });
+      });
+    });
     recall();
     Array.prototype.forEach.call(document.querySelectorAll(".nav-link[data-tab]"), function (link) {
       link.addEventListener("click", function (ev) { ev.preventDefault(); showTab(link.getAttribute("data-tab")); });
@@ -1216,6 +1886,10 @@
       var spec = specs[root.getAttribute("data-table")];
       if (!spec || spec.status !== "built") { return; }
       frames[spec.id] = spec.form && spec.form.shape === "events" ? new EventFrame(root, spec) : new Frame(root, spec);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".fig[data-figure]"), function (root) {
+      var fig = (manifest.figures || []).filter(function (f) { return f.id === root.getAttribute("data-figure"); })[0];
+      if (fig && fig.status === "built") { figures[fig.id] = new FigureFrame(root, fig); }
     });
     /* A table that starts folded away is drawn again when it is unfolded:
      * what is in view can only be worked out once it has a height. */
@@ -1234,7 +1908,8 @@
       ev.target.value = "";
     });
     remember();
-    window.REPORT_PAGE = { frames: frames, tables: tables, selection: function () { return selection; }, showTab: showTab };
+    window.REPORT_PAGE = { frames: frames, tables: tables, figures: figures, selection: function () { return selection; },
+                           showTab: showTab, chosen: chosenKeys, choose: setChoice };
   }
 
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", start); }

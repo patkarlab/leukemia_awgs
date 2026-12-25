@@ -57,29 +57,7 @@ BIAS = 0.90
 
 def on_target_rows(cn, minor, male, tf, seed, per_window=45, depth=60):
     """Read counts at the sites of one panel interval in every fifth bin, for the stated state."""
-    rng = np.random.default_rng(seed)
-    rows = []
-    for i in range(0, len(cn), EVERY):
-        if bins["is_centromere_or_gap"][i]:
-            continue
-        ch = bins["chrom"][i]
-        af = rng.uniform(0.2, 0.8, per_window)
-        pos = np.sort(rng.choice(np.arange(1000, 200000), per_window, replace=False)) + int(bins["start"][i])
-        u = rng.random(per_window)
-        geno = np.where(u < (1 - af) ** 2, 0, np.where(u < (1 - af) ** 2 + 2 * af * (1 - af), 1, 2))
-        if male and ch == "chrX":
-            geno = np.where(u < af, 2, 0)
-        q = ((1.0 - tf) + tf * minor[i]) / max(2.0 * (1.0 - tf) + tf * cn[i], 1e-9)
-        side = rng.random(per_window) < 0.5
-        share = np.where(geno == 0, 0.003, np.where(geno == 2, 0.997, np.where(side, q, 1.0 - q)))
-        seen = BIAS * share / (BIAS * share + (1.0 - share))
-        d = rng.poisson(depth, per_window)
-        alt = rng.binomial(d, seen)
-        for k in range(per_window):
-            rows.append({"chrom": ch, "pos": int(pos[k]), "ref": "A", "alt": "G", "population_af": f"{af[k]:.4f}",
-                         "window": f"W{i}", "arm": bins["arm"][i], "ref_reads": int(d[k] - alt[k]),
-                         "alt_reads": int(alt[k])})
-    return rows
+    return sim.on_target_rows(bins, cn, minor, male, tf, seed, per_window, depth, EVERY, BIAS)
 
 
 def state(male, whole=None, lost=(), one_parent=()):

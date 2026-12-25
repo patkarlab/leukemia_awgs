@@ -320,6 +320,11 @@ def main():
         read.update(table["kinds"])
         if table["pages"]:
             read.add(table["pages"][1])
+    # the row a choice starts on, the pictures of rows, the tracks of a figure
+    for form in cfg.forms.values():
+        read.update(link["kind"] for link in (form["choice"], form["pictures"]) if link)
+    for figure in cfg.figures:
+        read.update(track["kind"] for track in figure["tracks"])
     check("12 every kind a table of the report reads is handed to the step",
           read - set(handed) == NOT_YET, str(sorted(read - set(handed))))
     check("12 and nothing is handed over that no table reads",

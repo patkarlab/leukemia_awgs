@@ -12,6 +12,10 @@ The report is the one of tests/constructed_case/constructed_case.zip: a case
 that no patient ever was (tools/make_report_example.py). No report of a
 patient is ever opened by this test.
 
+This test uses the tables of the tab the report opens on. Every table of
+every tab, the row a reader chooses and the figures are used by
+tests/test_report_browser_tabs.py.
+
 A table shown as events (one row per event, a row of controls above it)
 -----------------------------------------------------------------------
   1. the page opens                        the starting view: its rows in
@@ -535,7 +539,11 @@ def main(argv=None):
         report = case / "report"
         manifest = final_report.read_manifest(report)
         words = set(manifest["words"])
-        built = [t for t in manifest["tables"] if t["status"] == "built"]
+        # The tables of the tab the report opens on. The tables of the other
+        # tabs, the row a reader chooses and the figures have a test of their
+        # own (tests/test_report_browser_tabs.py).
+        opens_on = next(tab["id"] for tab in manifest["tabs"] if tab["first"])
+        built = [t for t in manifest["tables"] if t["status"] == "built" and t["tab"] == opens_on]
         by_id = {t["id"]: t for t in built}
         store = {t["id"]: column_store.read_columns(report / "data", t["id"], t["files"], t["rows"])
                  for t in built}
@@ -1026,10 +1034,24 @@ def main(argv=None):
             if final_page is not None:
                 check(f"17 {tid}: the command line prints the same values in force",
                       line in final_page, line)
+        events_seen = [v for v in seen["final_views"] if v[0] in {t["id"] for t in event_tables}]
         check("17 a table of events prints the values that were in force",
-              seen["final_views"] == want_views, f"{seen['final_views']} for {want_views}")
+              events_seen == want_views, f"{events_seen} for {want_views}")
         if selection:
             model = final_report.final_model(manifest, report, selection)
+            # A plain table prints the values in force too: the page says what
+            # the same rules say in Python.
+            for section in model["sections"]:
+                table = by_id[section["table"]]
+                if table in event_tables:
+                    continue
+                labels = table["form"]["labels"]
+                line = f"{labels['in_force']}: " + (" · ".join(section["view"]) if section["view"]
+                                                    else labels["no_filter"])
+                check(f"17 {table['id']}: a plain table prints the values that were in force",
+                      [table["id"], line] in seen["final_views"], line)
+                if final_page is not None:
+                    check(f"17 {table['id']}: the command line prints the same", line in final_page, line)
             for section in model["sections"]:
                 table = by_id[section["table"]]
                 if table not in event_tables:

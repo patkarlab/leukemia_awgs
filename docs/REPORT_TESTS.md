@@ -13,6 +13,8 @@ The tests below cover it. None of them is part of a pipeline run.
 | the pages of a table (which rows get a page, which rows share one, each kind of file on its own reads, the index the builder reads, how a page is finished) | `tests/test_igv_table_pages.py` runs `bin/igv_table_pages.py` and the script of its module on constructed tables, with a made-up tool in place of igv-reports, and builds a report from what comes out | Python only |
 | what an IGV page packs (the bases it opens with, soft-clipped bases shown, no program line and no comment line in the header of its reads, the reads themselves untouched, the place a link names, the search for a path of the machine) | `tests/test_igv_page_parts.py` makes reads and a page of the shape igv-reports writes, finishes the page with `bin/igv_page_parts.py` and reads the reads back | Python with pysam |
 | the page itself. A table shown as events: each Show button, each button of a lowest value, a whole number typed into each box, each quick button (it only fills the box), text that is not a number, Reset, a click on each heading that sorts, a row opened with its records and every other column of each, two IGV pages side by side, Include. A table kept as a grid, once unfolded: sort, filters, reset, the column chooser over every column. Then: a selection saved with the values in force and loaded again, the final report in the form with the values in force, an IGV link of a row, of a record and of a pair opens a page that draws at its place, no page contacts a host | `tests/test_report_browser.py` opens the constructed example in a browser without a screen, clicks and types, and holds what the page shows to the tables of the report and to the same rules in Python | the test environment |
+| a table on which the reader chooses one row, the tables that follow it, the pictures of rows and the figures (the rules of the asset tables and what the reader refuses; the row a report starts on; the rows of a following table joined to the row they belong to; the tracks of a figure, their ranges and what is drawn over them; the check of a built report; the chosen row in the final report of the page's engine and of the command line, with the picture of an included row) | `tests/test_report_links.py` builds a constructed case with such tables | Python, node |
+| every table of every tab, once: its tab shown, one row ticked and unticked with the final report gaining and losing that row, "Include all shown" and "Clear included". The row a reader chooses: the strip with its cards, lines and picture, the tables that follow, the question before included rows are dropped. The figure: every track with the values of its source and the lines of the chosen row, the whole genome and one chromosome, the key, the pointer. A plain table with a row of controls. One row of every table ticked, saved, the final report with the chosen row and the pictures, the command line, opened again, cleared, loaded; a file whose rows belong to a row that is not chosen | `tests/test_report_browser_tabs.py` opens the constructed example in a browser without a screen | the test environment |
 | the constructed example the repository carries (it still passes the pipeline's check after being unpacked elsewhere; nothing of a patient or of a machine is in it) | `tests/test_constructed_case.py` | Python only |
 
 A test that cannot find what it needs **fails and says what is missing**. It
@@ -63,7 +65,14 @@ picture of a patient's report is ever taken. They are made again with the zip:
 ```bash
 REPORT_TEST_ENV=/path/to/report_test python3 tests/test_report_browser.py \
     --shots tests/constructed_case/pictures
+REPORT_TEST_ENV=/path/to/report_test python3 tests/test_report_browser_tabs.py \
+    --shots tests/constructed_case/pictures
 ```
+
+The second command adds the pictures whose names begin with `tabs_`: the
+other tabs, the figure over the whole genome and over one chromosome, the
+chosen row, the controls of a plain table, and the final report with the
+chosen row and the pictures of the included rows.
 
 ## The test environment
 

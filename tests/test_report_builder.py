@@ -78,6 +78,17 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+
+
+def general_labels():
+    """The words every table of a report has, as the repository's asset
+    table states them: a constructed folder of asset tables takes them
+    over, so that it holds every word the builder asks for."""
+    rows = []
+    for line in (REPO / "assets" / "report_texts.tsv").read_text().splitlines():
+        if line.startswith("label_"):
+            rows.append(line.split("\t"))
+    return rows
 BUILDER = REPO / "bin" / "report_builder"
 ENGINE = BUILDER / "assets" / "js" / "report_engine.js"
 VENDOR = REPO / "assets" / "vendor"
@@ -155,7 +166,7 @@ def write_assets(folder):
     write_tsv(folder / "report_texts.tsv", ["text", "wording"], [
         ["final_statement", "This report proposes and signs off nothing."],
         ["no_page", NO_PAGE],
-        ["not_run", "no file of this kind was given"]])
+        ["not_run", "no file of this kind was given"]] + general_labels())
     write_tsv(folder / "report_tables.tsv",
               ["table", "tab", "order", "title", "kinds", "key_columns", "default_filter",
                "default_sort", "igv_pages", "about"], [
@@ -779,7 +790,8 @@ def main():
         check("15 nothing gone, nothing changed",
               models["clean"]["missing"] == [] and models["clean"]["changed"] == [])
         check("15 a selection of no rows gives a report of no rows",
-              models["empty"] == {"sections": [], "missing": [], "changed": []})
+              models["empty"] == {"choices": [], "sections": [], "missing": [],
+                                  "changed": [], "not_chosen": []})
 
         if node is not None:
             (tmp / "harness.js").write_text(HARNESS)

@@ -816,10 +816,15 @@ check("in the copy number section the selection is read by the comparison beside
                 r"\.join\(COPY_NUMBER_SELECT\.out\.tables,\s+by: 0\)\s+"
                 r"\.join\(COPY_NUMBER_SELECT\.out\.karyotype, by: 0\)", fit_sub) is not None and
       all(f"= COPY_NUMBER_SELECT.out.{name}" in fit_sub for name in ("selected ", "tables ", "karyotype ")))
-check("outside it the selection is handed to the step of the three tables and to nothing else",
-      top.count("COPY_NUMBER.out.selected") == 3 and
+# The report of a sample reads the record of the selection too: it opens on
+# the selected hypothesis. A changed choice builds the report again, which is
+# wanted, and still runs no step of the fit and no step that wrote a table.
+check("outside it the selection is handed to the step of the three tables and to the report of a sample, "
+      "and to nothing else",
+      top.count("COPY_NUMBER.out.selected") == 4 and
       all(f"copy_state_ran ? COPY_NUMBER.out.{name} " in top
-          for name in ("selected", "selected_tables", "selected_karyotype")))
+          for name in ("selected", "selected_tables", "selected_karyotype")) and
+      re.search(r"cn_selected\s*: cn_ran \? COPY_NUMBER\.out\.selected\s", top) is not None)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

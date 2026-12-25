@@ -75,6 +75,26 @@ The forms of the repository
                                           quick buttons are whole numbers
  21. a table folded away                  is not the first table of its
                                           tab, and says what it holds
+Rows that are chosen, tables that follow, pictures and figures
+--------------------------------------------------------------
+ 22. a table on which a row is chosen     its key is the column that names
+                                          the row; the row it starts on is
+                                          read from a kind of the inputs
+                                          table; its lines and cards are
+                                          listed columns, the lines printed
+                                          in the final report; it has the
+                                          words the page says about a choice
+ 23. a table that follows a choice        by one of its key columns, which
+                                          its starting view does not filter
+ 24. the pictures of rows                 of a kind whose path has one *
+ 25. a figure                             is on a tab, beside no table of
+                                          its order; its tracks read kinds
+                                          that are drawn; what is drawn
+                                          over a track is a column of a
+                                          table of the report, coloured by
+                                          a column that has styles
+ 26. rules of these kinds that are        refused, each with what is wrong
+     wrong
 """
 
 import shutil
@@ -341,6 +361,159 @@ def main():
         if form["folded"]:
             check(f"21 {tid}: a table folded away is not the first of its tab, and says what it holds",
                   order_on_tab[table["tab"]][0] != tid and len(form["texts"]["folded"]) == 1)
+
+    # ---- 22-25 --------------------------------------------------------------
+    chosen_on = [tid for tid, form in cfg.forms.items() if form["choice"]]
+    following = [tid for tid, form in cfg.forms.items() if form["follows"]]
+    check("22 the repository has a table on which a row is chosen, and tables that follow it",
+          len(chosen_on) > 0 and len(following) > 0, f"{chosen_on} {following}")
+    for tid in chosen_on:
+        form, table = cfg.forms[tid], by_id[tid]
+        choice = form["choice"]
+        names = [c["column"] for c in cfg.columns[tid]]
+        final = {c["column"] for c in cfg.columns[tid] if c["final"]}
+        check(f"22 {tid}: the key of the table is the column that names the chosen row",
+              table["key"] == [choice["column"]], str(table["key"]))
+        check(f"22 {tid}: the row it starts on is read from a kind of the inputs table that holds facts",
+              cfg.inputs[choice["kind"]]["use"] == "facts", choice["kind"])
+        check(f"22 {tid}: its lines are listed columns that the final report prints",
+              len(choice["lines"]) > 0 and all(n in final for n in choice["lines"]),
+              str([n for n in choice["lines"] if n not in final]))
+        check(f"22 {tid}: its cards are listed columns", all(n in names for n in choice["cards"]),
+              str([n for n in choice["cards"] if n not in names]))
+        own = {name for _order, name, _wording in form["texts"].get("label", [])}
+        check(f"22 {tid}: it says in its own words what is chosen and what follows",
+              {"chosen", "chosen_start", "chosen_other", "follows", "change_drops", "not_chosen"} <= own,
+              str(sorted(own)))
+    for tid in following:
+        form, table = cfg.forms[tid], by_id[tid]
+        follows = form["follows"]
+        check(f"23 {tid}: it follows a table on which a row is chosen, by one of its key columns",
+              follows["table"] in chosen_on and follows["column"] in table["key"], str(follows))
+        check(f"23 {tid}: its starting view does not filter that column",
+              follows["column"] not in table["default_filters"])
+        check(f"23 {tid}: the column is listed, and printed in the final report",
+              follows["column"] in {c["column"] for c in cfg.columns[tid] if c["final"]})
+    for tid, form in cfg.forms.items():
+        if form["pictures"]:
+            kind = cfg.inputs[form["pictures"]["kind"]]
+            check(f"24 {tid}: its pictures are of a kind of pictures whose path has one *",
+                  kind["use"] == "picture" and kind["path"].count("*") == 1, kind["path"])
+    check("25 the repository has a figure", len(cfg.figures) > 0)
+    for figure in cfg.figures:
+        fid = figure["id"]
+        orders = [t["order"] for t in cfg.tables if t["tab"] == figure["tab"]]
+        check(f"25 {fid}: no table of its tab has its order", figure["order"] not in orders,
+              f"{figure['order']} {orders}")
+        check(f"25 {fid}: its tracks are in their order, each named once",
+              [t["order"] for t in figure["tracks"]] == sorted({t["order"] for t in figure["tracks"]}))
+        for track in figure["tracks"]:
+            where = f"25 {fid}.{track['id']}"
+            check(f"{where}: it reads a kind that is drawn", cfg.inputs[track["kind"]]["use"] == "drawn",
+                  track["kind"])
+            over = track["overlay"]
+            if over:
+                names = {c["column"] for c in cfg.columns[over["table"]]}
+                needed = [over[k] for k in ("value", "chrom", "start", "end", "state")]
+                check(f"{where}: what is drawn over it reads listed columns of {over['table']}",
+                      all(n in names for n in needed), str([n for n in needed if n not in names]))
+                check(f"{where}: the column that colours it has styles",
+                      over["state"] in cfg.styles.get(over["table"], {}), over["state"])
+                check(f"{where}: a mirrored line is drawn on a scale from 0 to 1",
+                      not over["mirror"] or (track["range"]["kind"] == "fixed"
+                                             and (track["range"]["low"], track["range"]["high"]) == (0, 1)))
+
+    # ---- 26 -----------------------------------------------------------------
+    tmp = Path(tempfile.mkdtemp(prefix="report_config_"))
+    try:
+        def changed(name, changes):
+            folder = tmp / name
+            folder.mkdir()
+            for path in (REPO / "assets").glob("report_*.tsv"):
+                shutil.copy(path, folder / path.name)
+            for file, old, new in changes:
+                text = (folder / file).read_text()
+                assert text.count(old) >= 1, (file, old)
+                (folder / file).write_text(text.replace(old, new, 1))
+            return refused(rc.ReportConfig, folder)
+
+        one = chosen_on[0]
+        follower = following[0]
+        choice = cfg.forms[one]["choice"]
+        by = cfg.forms[follower]["follows"]["column"]
+        start = f"{one}\tchoice_start\t"
+        start_cell = next(l.split("\t")[2] for l in (REPO / "assets" / "report_forms.tsv").read_text().split("\n")
+                          if l.startswith(start))
+        picture = next(tid for tid, form in cfg.forms.items() if form["pictures"])
+        fig = cfg.figures[0]
+        track = next(t for t in fig["tracks"] if t["overlay"])
+        range_cell = "{kind} {low:g} {high:g}".format(**track["range"])
+        line = lambda *cells: "\t".join(str(c) for c in cells)
+        for name, changes, word in (
+                ("a choice by a column that is not the key of the table",
+                 [("report_forms.tsv", line(one, "choice", choice["column"]), line(one, "choice", choice["lines"][0]))],
+                 "whose key is that column"),
+                ("a choice that does not say where it starts",
+                 [("report_forms.tsv", line(one, "choice_start", start_cell), line(one, "choice_start", "somewhere"))],
+                 "choice_start is KIND.COLUMN else"),
+                ("a choice that starts on a kind that is not one",
+                 [("report_forms.tsv", line(one, "choice_start", start_cell),
+                   line(one, "choice_start", "no_such_kind.column else " + start_cell.split(" else ")[1]))],
+                 "no_such_kind"),
+                ("lines of a choice on a table without one",
+                 [("report_forms.tsv", line(follower, "follows", ""), line(follower, "choice_lines", "chrom\tx") + "\n"
+                   + line(follower, "follows", ""))], "no rule choice"),
+                ("a table that follows a table without a choice",
+                 [("report_forms.tsv", line(follower, "follows", f"{one} by {by}"),
+                   line(follower, "follows", f"junctions by {by}"))], "has no rule choice"),
+                ("a table that follows by a column that is not in its key",
+                 [("report_forms.tsv", line(follower, "follows", f"{one} by {by}"),
+                   line(follower, "follows", f"{one} by no_key_column"))], "not one of the key columns"),
+                ("a table that follows by a column its starting view filters",
+                 [("report_tables.tsv", line("|".join(by_id[follower]["key"]), "none", "none"),
+                   line("|".join(by_id[follower]["key"]), f"{by} = 1", "none"))], "filters that column as well"),
+                ("pictures of a kind that is not one",
+                 [("report_forms.tsv", line(picture, "pictures", cfg.forms[picture]["pictures"]["kind"] + " by "),
+                   line(picture, "pictures", "no_such_kind by "))], "no_such_kind"),
+                ("pictures of a kind whose path names one file",
+                 [("report_forms.tsv", line(picture, "pictures", cfg.forms[picture]["pictures"]["kind"] + " by "),
+                   line(picture, "pictures", choice["kind"] + " by "))], "pictures"),
+                ("a table whose name starts like the data of a figure",
+                 [("report_tables.tsv", line(follower, by_id[follower]["tab"]),
+                   line("figure_" + follower, by_id[follower]["tab"]))], "figure_"),
+                ("a figure on a tab that is not there",
+                 [("report_figures.tsv", line(fig["id"], fig["tab"], fig["order"]),
+                   line(fig["id"], "no_such_tab", fig["order"]))], "no_such_tab"),
+                ("a figure with the name of a table",
+                 [("report_figures.tsv", line(fig["id"], fig["tab"], fig["order"]),
+                   line(one, fig["tab"], fig["order"]))], "a table has that name"),
+                ("a track of a kind that is not one",
+                 [("report_figures.tsv", line(track["title"], track["kind"]), line(track["title"], "no_such_kind"))],
+                 "no_such_kind"),
+                ("a scale that is not one",
+                 [("report_figures.tsv", line(range_cell, track["overlay"]["table"] + "."),
+                   line("wide 0 1", track["overlay"]["table"] + "."))], "range is one of"),
+                ("a scale that does not rise",
+                 [("report_figures.tsv", line(range_cell, track["overlay"]["table"] + "."),
+                   line(track["range"]["kind"] + " 2 1", track["overlay"]["table"] + "."))], "two rising numbers"),
+                ("lines drawn from a table that is not there",
+                 [("report_figures.tsv", line(range_cell, track["overlay"]["table"] + "."),
+                   line(range_cell, "no_such_table."))], "of a table of"),
+                ("an interval with one end",
+                 [("report_figures.tsv", line("interval_low", "interval_high"), line("interval_low", "none"))],
+                 "low and high are given together"),
+                ("the rows of one figure with two titles",
+                 [("report_figures.tsv", line(fig["id"], fig["tab"], fig["order"], fig["title"]),
+                   line(fig["id"], fig["tab"], fig["order"], "Another title"))], "differ in"),
+                ("two controls on one column of a plain table",
+                 [("report_form_controls.tsv", line(follower, "min_sites", 2, "box", "Min sites", "on_target_sites"),
+                   line(follower, "least_sites", 3, "steps", "Sites", "on_target_sites", "20|40", 20, "made up")
+                   + "\n" + line(follower, "min_sites", 2, "box", "Min sites", "on_target_sites"))],
+                 "on_target_sites")):
+            got = changed(name.replace(" ", "_"), changes)
+            check(f"26 {name} is refused", got is not None and word in got, str(got))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
     print(f"\n{PASSES} passed, {len(FAILURES)} failed")
     for f_ in FAILURES:
