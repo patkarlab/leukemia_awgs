@@ -19,8 +19,11 @@
 // aligned to the tool's reference and piled up. The commands are those of
 // the tool's own sample runner (scripts/run_sample.py, steps bam and
 // methylation), written here as one stream so that no second copy of the
-// reads is kept on disk. The alignment is as large as the hg38 one and is
-// removed once the pileup is made; the pileup is what the next step reads.
+// reads is kept on disk. The pileup is what the next step reads. The
+// alignment is removed once the pileup is made, unless the multiome add-on
+// of the same run reads the same pileup (params.methylation_shared_pileup):
+// that tool checks a pileup against the alignment it was made from, so the
+// alignment then stays beside the pileup, in the work folder only.
 //
 // SPARSH. The tool's own step scripts on that pileup: bedmethyl_to_csv.py,
 // ont_coverage.py, predict.py and report.py.
@@ -56,6 +59,7 @@ process SPARSH_PILEUP {
 
     script:
     def reference = "${params.sparsh_resources}/${params.sparsh_reference}"
+    def keep_alignment = (params.sparsh_multiome && params.methylation_shared_pileup) ? 'yes' : 'no'
     """
     set -euo pipefail
     export PYTHONDONTWRITEBYTECODE=1          # nothing is written into the checkout
@@ -88,13 +92,19 @@ process SPARSH_PILEUP {
             --modified-bases 5mC 5hmC --combine-mods --cpg --suppress-progress \\
             ${meta.id}.grch37.bam ${meta.id}.sparsh_input/${meta.id}_pileup.bed
         gzip ${meta.id}.sparsh_input/${meta.id}_pileup.bed
-        rm ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai
+        if [ "${keep_alignment}" = "yes" ]; then
+            # the multiome add-on of this run reads the same pileup, with this alignment
+            mv ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai ${meta.id}.sparsh_input/
+        else
+            rm ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai
+        fi
     fi
     rmdir sort_tmp
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         sparsh: \$(GIT_OPTIONAL_LOCKS=0 git -C ${params.sparsh_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
+        sparsh alignment kept for the multiome add-on: ${keep_alignment}
         samtools: \$(samtools --version | head -1 | awk '{print \$2}')
         minimap2: \$(minimap2 --version)
         modkit: \$(modkit --version | awk '{print \$NF}')

@@ -77,6 +77,17 @@ Of the two together (25 Dec 2026):
    from the classifier's call (`gate_lineage`, source SPARSH) and reads its
    lineage-bound patterns, which without predictions read "not applicable";
    its class-call row and its consensus did not change.
+10. `run_bam.py --modkit_pileup <pileup> --bam <alignment> --bam_build hg19
+   --reference <GRCh37>`: one pileup per sample when both steps run. The
+   classifier cannot read the multiome tool's pileup (GRCh38, the tool's
+   targets only, strands combined); the multiome tool can read the
+   classifier's (GRCh37, genome-wide, strands apart: its reader combines the
+   strands and keeps its targets), but only with the alignment the pileup
+   was made from. So the classifier's step keeps that alignment in the work
+   folder and the multiome step reads both, unless
+   `--methylation_shared_pileup false` is given. The tool then marks the
+   pileup "from outside, settings not verified" (request 13), and its
+   positions, its split-read screen and its cover are on GRCh37.
 
 ## Requests
 
@@ -146,6 +157,19 @@ Of the two together (25 Dec 2026):
    expected to skip three samples). The other eight test files pass. The
    failing part belongs to the batch job of the copy number counting, which
    the pipeline does not call.
+13. **One pileup that both tools call verified** (25 Dec 2026). The two
+   pinned pileup commands differ in one setting. The multiome tool fixes
+   `--filter-threshold 0.70` and calls a pileup verified only when a header
+   or a side file states that value; the classifier's command leaves the
+   threshold to modkit (0.72 on the one sample tried). So the classifier's
+   pileup, which is the only one both can read, is marked "from outside,
+   settings not verified" by the multiome tool, and
+   `--require_verified_pileup` would refuse it. On the one sample tried the
+   tool's class-call row kept its family and tier (probability 0.9694 with
+   its own pileup, 0.9614 with the shared one) and its consensus call was
+   the same. Please either bring the two commands to one threshold, or let
+   the multiome tool accept the classifier's documented command as a named,
+   verified setting.
 
 ## Findings on the ploidy and allele engine (23 Dec 2026)
 
@@ -290,21 +314,16 @@ which reading is the true one.
 - Asked: an option that takes a BED of enriched intervals and builds the
   covariate from it. The port uses this panel's bases per bin.
 
-## SPARSH (the classifier, `patkarlab/sparsh`): not wired
+## SPARSH (the classifier, `patkarlab/sparsh`): wired on 25 Dec 2026
 
-No clone of `patkarlab/sparsh` is on the server (an environment named
-`sparsh` is, built from an `envs/sparsh.yml`), and this pipeline's account
-cannot read the repository. `--sparsh` therefore stops the run at the start
-with a message instead of doing nothing. Needed to wire it:
+Until 25 Dec 2026 `--sparsh` stopped the run at the start: no clone of the
+tool was on the server. The five things then asked for are answered by the
+tool itself at tag v1.1.0 and are written above: the tag to pin and the
+checkout (state on 25 Dec), the commands that classify one sample and the
+pileup they read (items 5 and 6), the resources and their checksums (the
+state on 25 Dec; `assets/sparsh_weights.tsv`), the file that holds the class
+and the probabilities (item 7), and what the tool writes when it cannot
+classify (item 7: the column `note`).
 
-1. the repository on the server (or readable), and the tag to pin;
-2. the command that classifies one sample, and whether it reads the
-   multiome tool's `<sample>.sparsh_ont_binary.csv` (written in the trial)
-   or its own modkit pileup on GRCh37;
-3. the weights folder and a checksum list;
-4. the file that holds the class and the probabilities, with its fields;
-5. what it writes when it cannot classify.
-
-The multiome tool's summary already has a slot for it
-(`sparsh_panheme_slot`, status "not_loaded" in the trial: its weights are not
-attached) and takes ready predictions through `--sparsh_predictions`.
+The multiome tool's slot for the classifier (`sparsh_panheme_slot`) is
+filled through `--sparsh_predictions` (item 9).

@@ -323,7 +323,7 @@ check("18 and no longer stops the run", "not wired" not in workflow and "not wir
 
 # 19. the classifier's predictions go to the multiome step by the tool's own option
 check("19 the results folder of the classifier is an input, with the placeholder for a run without it",
-      "tuple val(meta), path(bam), path(bai), path(classifier)" in module
+      "path(classifier, stageAs: 'classifier/*')" in module
       and "classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : \"${classifier}/prediction\"" in module)
 check("19 the option is handed only when the predictions are there",
       'if [ -n "${predictions}" ] && [ -s "${predictions}/predictions.csv" ]; then' in module
@@ -331,18 +331,51 @@ check("19 the option is handed only when the predictions are there",
       and module.index('predictions_arg=""') < module.index("run_bam.py")
       and "\\$predictions_arg" in module.split("run_bam.py")[1].split("--out_dir")[0])
 check("19 what was done is on the status row and in the versions file",
-      '--tool-options    "${copy_number_note}; \\$predictions_note"' in module
+      '--tool-options    "${copy_number_note}; \\$predictions_note' in module
       and "sparsh_multiome predictions of the classifier: \\$predictions_word" in module
       and module.count("predictions_note=") == 2 and module.count("predictions_word=") == 2)
 check("19 the workflow joins the two only when both run and the parameter says so",
-      "(params.sparsh && params.sparsh_multiome_predictions)" in workflow
-      and "HG38_TRACK.out.hg38_bam_bai.join(SPARSH.out.results)" in workflow
-      and "[meta, bam, bai, no_classifier]" in workflow and 'assets/NO_FILE", checkIfExists: true)' in workflow)
+      "ch_classifier_results = (params.sparsh && params.sparsh_multiome_predictions)\n            ? SPARSH.out.results\n"
+      in workflow and ".join(ch_classifier_results)" in workflow
+      and "[meta, no_classifier]" in workflow and 'assets/NO_FILE", checkIfExists: true)' in workflow)
 check("19 the parameter is on unless a run turns it off",
       [ln.split("=")[1].strip() for ln in config.splitlines()
        if ln.strip().startswith("sparsh_multiome_predictions")] == ["true"])
 check("19 the placeholder exists and is empty",
       (REPO / "assets" / "NO_FILE").is_file() and (REPO / "assets" / "NO_FILE").stat().st_size == 0)
+
+# 20. one pileup for both tools
+check("20 the classifier's step keeps its alignment only for a multiome step that reads the same pileup",
+      "def keep_alignment = (params.sparsh_multiome && params.methylation_shared_pileup) ? 'yes' : 'no'" in pileup
+      and 'if [ "${keep_alignment}" = "yes" ]; then' in pileup
+      and "mv ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai ${meta.id}.sparsh_input/" in pileup
+      and pileup.count("rm ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai") == 1
+      and pileup.index("gzip ${meta.id}.sparsh_input/${meta.id}_pileup.bed") < pileup.index('if [ "${keep_alignment}"'))
+check("20 and says so in its versions file", "sparsh alignment kept for the multiome add-on: ${keep_alignment}" in pileup)
+check("20 the folder is an input of the multiome step, with the placeholder, apart from the other placeholder",
+      "path(shared, stageAs: 'shared_pileup/*')" in module
+      and "shared.toString().tokenize('/').last() == 'NO_FILE' ? '' : \"${shared}\"" in module)
+check("20 the tool's own pileup of the hg38 alignment unless both the pileup and its alignment are there",
+      'input_args="--bam ${bam} --bam_build hg38 --reference ${params.hg38_fasta}"' in module
+      and 'if [ -n "${shared_folder}" ] && [ -s "${shared_folder}/${meta.id}_pileup.bed.gz" ] '
+          '&& [ -s "${shared_folder}/${meta.id}.grch37.bam" ]; then' in module
+      and 'input_args="--bam ${shared_folder}/${meta.id}.grch37.bam --bam_build hg19 --reference ${shared_reference} '
+          '--modkit_pileup ${shared_folder}/${meta.id}_pileup.bed.gz"' in module
+      and "\\$input_args" in module.split("run_bam.py")[1].split("--out_dir")[0]
+      and "--bam_build    hg38" not in module)
+check("20 the reference of the shared alignment is the classifier's",
+      'def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"' in module)
+check("20 which pileup was read is on the status row and in the versions file",
+      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$pileup_note"' in module
+      and "sparsh_multiome pileup: \\$pileup_word" in module
+      and module.count("pileup_note=") == 2 and module.count("pileup_word=") == 2)
+check("20 the workflow hands the folder over only when both run and the parameter says so",
+      "ch_shared_pileup = (params.sparsh && params.methylation_shared_pileup)\n"
+      "            ? SPARSH_PILEUP.out.input.map { meta, gate, folder -> [meta, folder] }\n" in workflow
+      and "HG38_TRACK.out.hg38_bam_bai.join(ch_shared_pileup).join(ch_classifier_results)" in workflow)
+check("20 the parameter is on unless a run turns it off",
+      [ln.split("=")[1].strip() for ln in config.splitlines()
+       if ln.strip().startswith("methylation_shared_pileup")] == ["true"])
 
 # the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
 real = REPO / "assets"

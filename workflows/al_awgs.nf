@@ -216,15 +216,22 @@ workflow AL_AWGS {
         if (params.skip_hg38_track) {
             error "--sparsh_multiome reads the hg38 alignment: it cannot run with --skip_hg38_track."
         }
-        // With the classifier in the same run, its results folder goes to
-        // this add-on, which hands the predictions inside it to the tool
-        // (params.sparsh_multiome_predictions). Otherwise the placeholder.
+        // With the classifier in the same run, two things of it go to this
+        // add-on, each on its own parameter and each replaced by the
+        // placeholder otherwise: the folder with its pileup and the
+        // alignment that pileup was made from, so that one pileup serves
+        // both tools (params.methylation_shared_pileup), and its results
+        // folder, whose predictions are handed to the tool
+        // (params.sparsh_multiome_predictions).
         def no_classifier = file("${projectDir}/assets/NO_FILE", checkIfExists: true)
-        ch_multiome_input = (params.sparsh && params.sparsh_multiome_predictions)
-            ? HG38_TRACK.out.hg38_bam_bai.join(SPARSH.out.results)
-            : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, bam, bai, no_classifier] }
+        ch_shared_pileup = (params.sparsh && params.methylation_shared_pileup)
+            ? SPARSH_PILEUP.out.input.map { meta, gate, folder -> [meta, folder] }
+            : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, no_classifier] }
+        ch_classifier_results = (params.sparsh && params.sparsh_multiome_predictions)
+            ? SPARSH.out.results
+            : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, no_classifier] }
         SPARSH_MULTIOME(
-            ch_multiome_input,
+            HG38_TRACK.out.hg38_bam_bai.join(ch_shared_pileup).join(ch_classifier_results),
             file(params.sparsh_multiome_pin,           checkIfExists: true),
             file(params.sparsh_multiome_weights_table, checkIfExists: true)
         )

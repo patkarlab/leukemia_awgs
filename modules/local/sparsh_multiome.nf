@@ -20,6 +20,16 @@
 // (params.sparsh_multiome_no_ichorcna, on by default). What was asked of the
 // tool is written on the status row (tool_options) and in the versions file.
 //
+// One pileup: when the SPARSH step ran in the same run and kept its
+// alignment (params.methylation_shared_pileup), the tool does not make a
+// pileup of its own. It reads the classifier's pileup by its own option
+// --modkit_pileup, together with the reads aligned to the classifier's
+// reference (--bam_build hg19), because it checks a pileup against the
+// alignment it was made from. The tool marks such a pileup as coming from
+// outside with settings it cannot verify; that is in its summary. Its
+// positions are then on the classifier's reference. Otherwise the input is
+// the placeholder and the tool piles up the hg38 alignment itself.
+//
 // The classifier: when the SPARSH step ran in the same run, its results
 // folder is an input and the predictions inside it are handed to the tool
 // by the tool's own option --sparsh_predictions. The tool takes its lineage
@@ -37,7 +47,7 @@ process SPARSH_MULTIOME {
     conda    params.conda_sparsh_multiome
 
     input:
-    tuple val(meta), path(bam), path(bai), path(classifier)
+    tuple val(meta), path(bam), path(bai), path(shared, stageAs: 'shared_pileup/*'), path(classifier, stageAs: 'classifier/*')
     path  pin_table
     path  weights_table
 
@@ -53,6 +63,8 @@ process SPARSH_MULTIOME {
         : "the tool's own ploidy fit and allele scan are run (params.sparsh_multiome_no_ichorcna is off)"
     def copy_number_word = params.sparsh_multiome_no_ichorcna ? 'skipped by --no_ichorcna' : 'run'
     def predictions      = classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${classifier}/prediction"
+    def shared_folder    = shared.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${shared}"
+    def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"
     """
     set -euo pipefail
     export PYTHONDONTWRITEBYTECODE=1          # nothing is written into the checkout
@@ -77,13 +89,23 @@ process SPARSH_MULTIOME {
         predictions_word="handed over by --sparsh_predictions"
     fi
 
+    # The alignment and the pileup the tool reads: its own pileup of the
+    # hg38 alignment, or the classifier's pileup with the alignment it was
+    # made from, when the classifier's step of this run kept both.
+    input_args="--bam ${bam} --bam_build hg38 --reference ${params.hg38_fasta}"
+    pileup_note="the tool makes its own pileup of the hg38 alignment"
+    pileup_word="its own, of the hg38 alignment"
+    if [ -n "${shared_folder}" ] && [ -s "${shared_folder}/${meta.id}_pileup.bed.gz" ] && [ -s "${shared_folder}/${meta.id}.grch37.bam" ]; then
+        input_args="--bam ${shared_folder}/${meta.id}.grch37.bam --bam_build hg19 --reference ${shared_reference} --modkit_pileup ${shared_folder}/${meta.id}_pileup.bed.gz"
+        pileup_note="--modkit_pileup: the tool reads the pileup of the classifier's step, with the reads aligned to that tool's reference (--bam_build hg19)"
+        pileup_word="the classifier's, of the reads aligned to its reference"
+    fi
+
     summary_args=""
     if ! grep -q "not assessed" methylation_gate.tsv; then
         python ${params.sparsh_multiome_dir}/run_bam.py \\
             --sample       ${meta.id} \\
-            --bam          ${bam} \\
-            --bam_build    hg38 \\
-            --reference    ${params.hg38_fasta} \\
+            \$input_args \\
             --weights_root ${params.sparsh_multiome_weights} \\
             --modkit_bin   ${params.sparsh_multiome_modkit} \\
             --samtools_bin ${params.conda_awgs_sv}/bin/samtools \\
@@ -111,7 +133,7 @@ process SPARSH_MULTIOME {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
-        --tool-options    "${copy_number_note}; \$predictions_note" \\
+        --tool-options    "${copy_number_note}; \$predictions_note; \$pileup_note" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh_multiome.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
@@ -121,6 +143,7 @@ process SPARSH_MULTIOME {
         sparsh_multiome: \$(GIT_OPTIONAL_LOCKS=0 git -C ${params.sparsh_multiome_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
         sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}
         sparsh_multiome predictions of the classifier: \$predictions_word
+        sparsh_multiome pileup: \$pileup_word
         modified_base_gate.py: \$(modified_base_gate.py --version | awk '{print \$NF}')
         addon_status.py: \$(addon_status.py --version | awk '{print \$NF}')
         check_pinned_clone.py: \$(check_pinned_clone.py --version | awk '{print \$NF}')
