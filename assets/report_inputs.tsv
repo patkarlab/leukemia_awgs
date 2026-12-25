@@ -58,8 +58,8 @@ translocations	sample	t2t/fusions/{id}.translocations.tsv	MERGE_TRANSLOCATIONS	n
 junctions_excluded	sample	t2t/fusions/{id}.excluded_junctions.tsv	ANNOTATE_AL_FUSIONS	not skip_sv_calling and not skip_fusion_annotation	no	table	rearrangements	the junctions that the exclusion list of the panel takes out
 evidence_rules	sample	t2t/fusions/{id}.evidence_rules.tsv	JUNCTION_EVIDENCE	not skip_sv_calling and not skip_fusion_annotation and panel evidence_rules	yes	facts	rearrangements	the rules the evidence of the junctions was described by
 junctions_first_annotation	sample	t2t/fusions/{id}.al_fusions.tsv	ANNOTATE_AL_FUSIONS	not skip_sv_calling and not skip_fusion_annotation	yes	listed	files	the junction table before support and evidence are added
-tandem_duplications	sample	hg38/focal_dup/{id}.*.tandem_dup.tsv	FOCAL_TANDEM_DUP	not skip_focal_dup	no	table	rearrangements	tandem duplications at the targets of the panel, one table per target
-intragenic_duplications	sample	t2t/focal_dup/{id}.*.intragenic_dup.tsv	FOCAL_INTRAGENIC_DUP	not skip_focal_dup	no	table	rearrangements	duplications inside a gene at the targets of the panel, one table per target
+tandem_duplications	sample	hg38/focal_dup/{id}.*.tandem_dup.tsv	FOCAL_TANDEM_DUP|TANDEM_DUP_EVIDENCE	not skip_focal_dup	no	table	rearrangements	tandem duplications at the targets of the panel, one table per target
+intragenic_duplications	sample	t2t/focal_dup/{id}.*.intragenic_dup.tsv	FOCAL_INTRAGENIC_DUP|INTRAGENIC_DUP_EVIDENCE	not skip_focal_dup	no	table	rearrangements	duplications inside a gene at the targets of the panel, one table per target
 sniffles_calls	sample	t2t/calls/sniffles/{id}.sniffles.t2t.vcf.gz*	SNIFFLES	not skip_sv_calling	yes	listed	files	the calls of Sniffles, with the index
 cutesv_calls	sample	t2t/calls/cutesv/{id}.cutesv.t2t.vcf.gz*	CUTESV	not skip_sv_calling	yes	listed	files	the calls of cuteSV, with the index
 severus_calls	sample	t2t/calls/severus/{id}.severus.vcf	SEVERUS	not skip_sv_calling	yes	listed	files	the calls of Severus

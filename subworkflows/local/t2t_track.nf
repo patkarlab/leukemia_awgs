@@ -25,6 +25,7 @@ include { GERMLINE_GENE_SV     } from '../../modules/local/germline_gene_sv.nf'
 include { QC_ONTARGET          } from '../../modules/local/qc_ontarget.nf'
 include { QC_XY_WINDOW         } from '../../modules/local/qc_xy_window.nf'
 include { FOCAL_INTRAGENIC_DUP } from '../../modules/local/focal_intragenic_dup.nf'
+include { DUPLICATION_EVIDENCE as INTRAGENIC_DUP_EVIDENCE } from '../../modules/local/duplication_evidence.nf'
 include { GENE_CNV             } from '../../modules/local/gene_cnv.nf'
 include { SAMPLE_SEX           } from '../../modules/local/sample_sex.nf'
 include { GENE_CNV_JUNCTIONS   } from '../../modules/local/gene_cnv_junctions.nf'
@@ -100,6 +101,7 @@ workflow T2T_TRACK {
     // Intragenic duplications. Each sample is paired with every target in
     // scope for its panel, so an AML and an ALL sample in the same run scan
     // different gene sets from the same table.
+    ch_intragenic_dup = Channel.empty()
     if (!params.skip_focal_dup) {
         intragenic_in = with_bed
             .combine(focalTargets('t2t', 'split_read'))
@@ -120,6 +122,41 @@ workflow T2T_TRACK {
             intragenic_in,
             file(params.focal_dup_exon_bed_t2t ?: "${projectDir}/assets/NO_FILE")
         )
+
+        // The tables as they are published and as the steps after this one
+        // read them. A panel whose block names evidence rules and asks for
+        // the facts of the duplications has each table completed by
+        // INTRAGENIC_DUP_EVIDENCE (the default view, the run-mates, the stored
+        // set), which publishes it under the caller's name; any other
+        // panel keeps the caller's table. The run-mates of a table are the
+        // tables of the same caller for the same gene (the name of the
+        // table without the sample) of the other samples of the run on
+        // the same panel.
+        ch_ruled_intragenic = FOCAL_INTRAGENIC_DUP.out.tsv
+            .filter { meta, _table -> params.panels[meta.panel]?.evidence_rules &&
+                                      params.panels[meta.panel]?.duplication_facts }
+        ch_intragenic_by_gene = ch_ruled_intragenic
+            .map { meta, table -> tuple("${meta.panel} ${table.name - (meta.id + '.')}", meta.id, table) }
+            .groupTuple(by: 0)
+        INTRAGENIC_DUP_EVIDENCE(
+            ch_ruled_intragenic
+                .map { meta, table -> tuple("${meta.panel} ${table.name - (meta.id + '.')}", meta, table) }
+                .combine(ch_intragenic_by_gene, by: 0)
+                .map { _key, meta, table, ids, tables ->
+                    def mates = [ids, tables].transpose()
+                        .findAll { pair -> pair[0] != meta.id }
+                        .sort    { pair -> pair[0] }
+                        .collect { pair -> pair[1] }
+                    tuple(meta, table,
+                          mates ?: [file("${projectDir}/assets/NO_FILE", checkIfExists: true)],
+                          file(params.panels[meta.panel].evidence_rules, checkIfExists: true))
+                },
+            file(params.stored_duplications ?: "${projectDir}/assets/NO_FILE", checkIfExists: true)
+        )
+        ch_intragenic_dup = FOCAL_INTRAGENIC_DUP.out.tsv
+            .filter { meta, _table -> !(params.panels[meta.panel]?.evidence_rules &&
+                                        params.panels[meta.panel]?.duplication_facts) }
+            .mix(INTRAGENIC_DUP_EVIDENCE.out.tsv)
     }
 
     // Gene-level CNV. Every other sample on the same panel and enriched for
@@ -459,7 +496,7 @@ workflow T2T_TRACK {
     qc_coverage   = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.coverage
     qc_summary    = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.summary
     qc_xy_window  = params.skip_qc         ? Channel.empty() : QC_XY_WINDOW.out.table   // meta, the table; the gene-level step reads it
-    focal_dup     = params.skip_focal_dup   ? Channel.empty() : FOCAL_INTRAGENIC_DUP.out.tsv
+    focal_dup     = ch_intragenic_dup
     gene_cnv      = ch_gene_cnv_regions                                            // meta, the table of regions
     gene_cnv_bins = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.bins   // written with a rules table only
     gene_cnv_segments = ch_gene_cnv_segments                                       // meta, the table of segments

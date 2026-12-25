@@ -526,6 +526,8 @@ def make_tables(published, rng):
                 for position in [40000 + rng.randint(-900, 900) for _ in range(3)]
                 + [rng.choice((rng.randint(30500, 37500), rng.randint(43500, 52000)))
                    for _ in range(8)]]
+    # Inside the gene with fewer reads than the default view asks for.
+    tandems.append(tandem(40030, 18, 2, 30, "low", low))
     write_table(published / "hg38" / "focal_dup" / f"{CASE}.GENE5.tandem_dup.tsv",
                 TANDEM_COLUMNS, tandems)
     write_table(published / "hg38" / "focal_dup" / f"{CASE}.GENE2.tandem_dup.tsv",
@@ -544,8 +546,45 @@ def make_tables(published, rng):
     write_table(published / "t2t" / "focal_dup" / f"{CASE}.GENE8.intragenic_dup.tsv",
                 INTRAGENIC_COLUMNS,
                 [intragenic(30000, 33000, 6, "high", "split reads join the end of the span to its start"),
-                 intragenic(31200, 31950, 2, "low", "two split reads")])
+                 intragenic(31200, 31950, 2, "low", "two split reads"),
+                 # Graded high by the caller and outside the gene: the grade
+                 # does not put a row into the default view.
+                 intragenic(34900, 36400, 5, "high", "split reads beyond the end of the gene")])
     return len(rows), len(tandems)
+
+
+def complete_duplications(work, python):
+    """The tables of the duplication callers as the pipeline publishes
+    them: completed by bin/duplication_evidence.py (the default view, the
+    run-mates, the stored set). One made-up run-mate has a table for the
+    gene of the tandem rows; the gene of the intragenic rows has none, and
+    no stored set is given, so those counts read "not assessed"."""
+    published = work / "published"
+    callers = work / "callers"
+    callers.mkdir()
+    mate = callers / "CONSTRUCTED_MATE.GENE5.tandem_dup.tsv"
+    template = dict(sample="CONSTRUCTED_MATE", gene="GENE5", label="GENE5-ITD",
+                    chrom="ctgB", spanning_reads=30, tandem_verified="yes",
+                    tandem_identity="1.000", duplicated_side="downstream",
+                    hotspot="none", confidence="low", callers="call_tandem_dup",
+                    note="few reads; seen once in the reads of the gene",
+                    inside_named_gene="yes")
+    write_table(mate, TANDEM_COLUMNS, [
+        dict(template, ref_pos=position, dup_length_bp=length,
+             in_frame="yes" if length % 3 == 0 else "no", support_reads=reads,
+             allelic_ratio=f"{reads / 30:.3f}")
+        for position, length, reads in ((39650, 15, 4), (40410, 24, 3))])
+    done = 0
+    for folder in ("hg38", "t2t"):
+        for table in sorted((published / folder / "focal_dup").glob(f"{CASE}.*_dup.tsv")):
+            own = callers / table.name
+            shutil.move(str(table), str(own))
+            mates = ["--run-mate", str(mate)] if table.name.split(".", 1)[1] == \
+                mate.name.split(".", 1)[1] else []
+            run([python, str(REPO / "bin" / "duplication_evidence.py"), "annotate",
+                 "--table", str(own), "--rules", str(RULES), "--output", str(table), *mates])
+            done += 1
+    return done
 
 
 # ---------------------------------------------------------------------------
@@ -764,6 +803,7 @@ def main(argv=None) -> int:
     fasta, genome = make_reference(work / "reference", rng, tools)
     bam, reads = make_reads(work / "reads", genome, rng, tools, fasta)
     junctions, tandems = make_tables(work / "published", rng)
+    complete_duplications(work, python)
     pages, dup_pages = make_pages(work, bam, fasta, tools, python)
     kinds = collect_inputs(work)
     said = build_report(work, python)

@@ -15,3 +15,4 @@
 # about   one sentence for the reader: why these rows.
 table	rows	about
 duplications	inside_named_gene = yes	A duplication that lies inside the gene its row is named for gets a page whatever its grade; the interval of the gene is its row of the panel's gene model.
+duplications	confidence = high	A duplication the caller grades as high confidence gets a page wherever it lies, so that the rows of the button of that name can be opened.

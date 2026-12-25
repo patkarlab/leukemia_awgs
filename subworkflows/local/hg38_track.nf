@@ -18,6 +18,7 @@ include { CLAIR3_PHASED       } from '../../modules/local/clair3_phased.nf'
 include { VEP_ANNOTATE_CLAIR3 } from '../../modules/local/vep_annotate_clair3.nf'
 include { FILTER_AL_REPORT    } from '../../modules/local/filter_al_report.nf'
 include { FOCAL_TANDEM_DUP    } from '../../modules/local/focal_tandem_dup.nf'
+include { DUPLICATION_EVIDENCE as TANDEM_DUP_EVIDENCE } from '../../modules/local/duplication_evidence.nf'
 include { DEEPSOMATIC         } from '../../modules/local/deepsomatic.nf'
 include { UNION_SMALL_VARIANTS } from '../../modules/local/union_small_variants.nf'
 include { ANNOTATE_SMALL_VARIANTS } from '../../modules/local/annotate_small_variants.nf'
@@ -46,6 +47,7 @@ workflow HG38_TRACK {
 
     // Short internal tandem duplications. Targets come from the table; the
     // gene interval comes from each sample's own panel BED.
+    ch_tandem_dup = Channel.empty()
     if (!params.skip_focal_dup) {
         tandem_in = with_bed
             .combine(focalTargets('hg38', 'insertion'))
@@ -68,6 +70,41 @@ workflow HG38_TRACK {
             file(params.hg38_fai,   checkIfExists: true),
             file(params.focal_dup_hotspot_bed_hg38 ?: "${projectDir}/assets/NO_FILE")
         )
+
+        // The tables as they are published and as the steps after this one
+        // read them. A panel whose block names evidence rules and asks for
+        // the facts of the duplications has each table completed by
+        // TANDEM_DUP_EVIDENCE (the default view, the run-mates, the stored
+        // set), which publishes it under the caller's name; any other
+        // panel keeps the caller's table. The run-mates of a table are the
+        // tables of the same caller for the same gene (the name of the
+        // table without the sample) of the other samples of the run on
+        // the same panel.
+        ch_ruled_tandem = FOCAL_TANDEM_DUP.out.tsv
+            .filter { meta, _table -> params.panels[meta.panel]?.evidence_rules &&
+                                      params.panels[meta.panel]?.duplication_facts }
+        ch_tandem_by_gene = ch_ruled_tandem
+            .map { meta, table -> tuple("${meta.panel} ${table.name - (meta.id + '.')}", meta.id, table) }
+            .groupTuple(by: 0)
+        TANDEM_DUP_EVIDENCE(
+            ch_ruled_tandem
+                .map { meta, table -> tuple("${meta.panel} ${table.name - (meta.id + '.')}", meta, table) }
+                .combine(ch_tandem_by_gene, by: 0)
+                .map { _key, meta, table, ids, tables ->
+                    def mates = [ids, tables].transpose()
+                        .findAll { pair -> pair[0] != meta.id }
+                        .sort    { pair -> pair[0] }
+                        .collect { pair -> pair[1] }
+                    tuple(meta, table,
+                          mates ?: [file("${projectDir}/assets/NO_FILE", checkIfExists: true)],
+                          file(params.panels[meta.panel].evidence_rules, checkIfExists: true))
+                },
+            file(params.stored_duplications ?: "${projectDir}/assets/NO_FILE", checkIfExists: true)
+        )
+        ch_tandem_dup = FOCAL_TANDEM_DUP.out.tsv
+            .filter { meta, _table -> !(params.panels[meta.panel]?.evidence_rules &&
+                                        params.panels[meta.panel]?.duplication_facts) }
+            .mix(TANDEM_DUP_EVIDENCE.out.tsv)
     }
 
     if (!params.skip_clair3_phased) {
@@ -209,7 +246,7 @@ workflow HG38_TRACK {
     germline_candidates  = ch_germline_candidates
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
     ichorcna_seg         = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.seg
-    focal_dup            = params.skip_focal_dup     ? Channel.empty() : FOCAL_TANDEM_DUP.out.tsv
+    focal_dup            = ch_tandem_dup
     clair3_phased_outdir = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.outdir
     clair3_calls         = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.merge_output
     clair3_phased        = params.skip_clair3_phased ? Channel.empty() : CLAIR3_PHASED.out.phased

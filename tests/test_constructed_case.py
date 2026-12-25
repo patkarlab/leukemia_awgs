@@ -234,6 +234,42 @@ def main():
           unmarked == [], str(unmarked[:3]))
     check("11 every page names its reference", unnamed == [], str(unnamed[:3]))
 
+    # ---- 12 -------------------------------------------------------------------
+    # The duplication tables are as the pipeline publishes them: completed
+    # by the step that writes the default view and counts the other samples.
+    import duplication_evidence
+    dup_rows, bare = [], []
+    for name in sorted(files):
+        if "/focal_dup/" in name and name.endswith("_dup.tsv"):
+            lines = [ln.split("\t") for ln in files[name].decode().splitlines()]
+            if lines[0][-len(duplication_evidence.COLUMNS):] != duplication_evidence.COLUMNS:
+                bare.append(name)
+            dup_rows += [dict(zip(lines[0], row)) for row in lines[1:]]
+    check("12 every table of the duplication callers has the columns of the default view and "
+          "of the other samples", bool(dup_rows) and bare == [], str(bare))
+    in_view = [r for r in dup_rows if r.get("default_view") == "yes"]
+    check("12 the default view: the rows inside the gene they are named for with the reads of "
+          "the rules row, and no other",
+          bool(in_view) and all(
+              (r.get("default_view") == "yes")
+              == (r["inside_named_gene"] == "yes"
+                  and int(r.get("support_reads") or r.get("split_read_support"))
+                  >= evidence_rules.load(REPO / "assets" / "al_evidence_rules.tsv")["min_molecules"])
+              for r in dup_rows))
+    check("12 the grade of the caller is not what puts a row there: a row of low grade is in "
+          "the view, a row of high grade outside its gene is not, a row inside its gene with "
+          "too few reads is not",
+          any(r["confidence"] != "high" for r in in_view)
+          and any(r["confidence"] == "high" and r["default_view"] == "no"
+                  and r["inside_named_gene"] == "no" for r in dup_rows)
+          and any(r["inside_named_gene"] == "yes" and r["default_view"] == "no"
+                  for r in dup_rows))
+    check("12 the other samples: a made-up run-mate carries some rows and not others; where "
+          "no run-mate has a table, and for the stored set, the cells read not assessed",
+          {"0", "1"} <= {r["run_mates_with_duplication"] for r in dup_rows}
+          and any(r["run_mates_with_duplication"] == "not assessed" for r in dup_rows)
+          and {r["stored_patients_with_duplication"] for r in dup_rows} == {"not assessed"})
+
     # ---- 10 -------------------------------------------------------------------
     stale = sorted(p.name for p in (REPO / "assets").glob("report_*.tsv")
                    if files.get(f"{TOP}/assets/{p.name}") != p.read_bytes())

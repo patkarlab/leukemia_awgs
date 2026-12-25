@@ -71,12 +71,28 @@
 #       2026). Only those steps need the row: a table without it is read as
 #       before by every other step.
 #
+# Duplications inside a gene (the tables of the tandem and of the intragenic
+# caller) have a default view of their own, written by
+# bin/duplication_evidence.py in the column default_view: a duplication is in
+# it when it lies inside the gene its row is named for (the callers' column
+# inside_named_gene) and its reads are min_molecules or more, the supporting
+# reads of the tandem caller and the split reads of the intragenic caller.
+# The grade the caller gives a row is not read; it stays a column. Nothing
+# here gates a duplication either. (Laboratory, 25 Dec 2026.)
+#   duplication_length_tolerance_pct   counts nothing and feeds no view: two
+#       rows named for one gene by one caller are the same duplication when
+#       their lengths differ by no more than this share of the longer one.
+#       The same script counts with it how many run-mates and how many
+#       patients of a stored set carry a duplication. The position is not
+#       compared. The value is the share the tandem caller itself joins
+#       insertions by; it is provisional. Only that script needs the row.
+#
 # Every value was set by the laboratory from the three December aWGS_AL_v2
 # samples and six stored patients; none has been validated against
 # orthogonal results.
 #
 rule	value	unit	meaning
-min_molecules	3	molecules	default view only: distinct molecules a junction needs to be shown before the reader changes the filter; a named junction at its genes needs them too
+min_molecules	3	molecules	default view only: distinct molecules a junction needs to be shown before the reader changes the filter; a named junction at its genes needs them too; a duplication inside its named gene needs as many reads
 min_callers	2	callers	default view only: callers, of those named in callers_counted, a junction needs to be shown (more than 1); waived for a named junction at its genes
 callers_counted	Sniffles,CuteSV,Severus	names	the callers the default view counts; SAVANA is counted by the reader's caller filter, and nanomonsv is a confirmation, not a caller
 molecule_window_bp	500	bp	an alignment end this close to a breakend supports it
@@ -85,3 +101,4 @@ junction_tolerance_bp	200	bp	rows this close on both breakends are one junction
 exchange_pairing_bp	5000	bp	junctions between two chromosomes this close on both breakends are paired into one exchange (the merged translocation table)
 named_gene_fallback_bp	100000	bp	default view only: a breakend of a named junction is at its gene within this distance, for a gene without a row in the anchor windows table
 igv_open_flank_bp	1000	bp	IGV pages of a case report only: a page opens with this many bases on each side of its site, and a link from a row opens it with as many on each side of the row's position
+duplication_length_tolerance_pct	15	per cent	fact columns only: rows of one gene and one caller whose lengths differ by no more than this share of the longer one are the same duplication, for the counts of run-mates and stored patients that carry it

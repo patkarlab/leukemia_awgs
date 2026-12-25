@@ -80,6 +80,13 @@ duplication_rows	reads_of	first_of_name support_reads|split_read_support	Which c
 duplication_rows	confidence	lead confidence	The grade of the caller.
 duplication_rows	confidence_rank	rank confidence	The grade as a number, so that the table sorts on it.
 duplication_rows	inside_named_gene	lead inside_named_gene	The fact column of the callers.
+duplication_rows	default_view	lead default_view	Written by the pipeline: inside the named gene with the reads of the default view.
+duplication_rows	default_view_reason	lead default_view_reason	Why the row is, or is not, in the default view.
+duplication_rows	run_mates_compared	lead run_mates_compared	A fact: the other samples of the run with a table of the caller for the gene.
+duplication_rows	run_mates_with_duplication	lead run_mates_with_duplication	A fact: how many of them carry the duplication.
+duplication_rows	run_mates_max_reads	lead run_mates_max_reads	A fact: the most reads of it among them.
+duplication_rows	stored_patients_compared	lead stored_patients_compared	A fact: the patients of the stored set with a table of the caller for the gene.
+duplication_rows	stored_patients_with_duplication	lead stored_patients_with_duplication	A fact: how many of them carry the duplication.
 duplication_rows	note	lead note	The caller's own remark on the row.
 duplication_rows	igv_page	lead igv_page	The page that shows the row.
 duplication_rows	record_rows	rows	Where the row is in the table of the callers, for the page.

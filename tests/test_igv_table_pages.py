@@ -757,22 +757,32 @@ def main():
               bool(column) and bool(kept), str(view))
         sorts = [s["column"] for s in spec["default_sort"]]
         rules = igv_table_pages.page_rules(REPO / "assets", report_config, cfg).get("duplications", [])
-        rule_column, rule_test = next(iter(rules[0].items())) if len(rules) == 1 and len(rules[0]) == 1 \
-            else ("", {})
+        # Each page rule of the repository is one column with a value to
+        # keep. The first is tried here; the columns of the others are in the
+        # tables and name no row.
+        simple = bool(rules) and all(len(r) == 1 and next(iter(r.values())).get("kind") == "in"
+                                     for r in rules)
+        rule_column, rule_test = next(iter(rules[0].items())) if simple else ("", {})
         named = rule_test["values"][0] if rule_test.get("kind") == "in" else ""
-        check("13 (the repository's page rule of the table is one column with a value to keep)",
-              bool(rule_column) and bool(named) and rule_column not in (column, *sorts), str(rules))
-        tandem_cols = [link["chromosome"], link["positions"][0], column] + sorts + [rule_column]
+        others = [next(iter(r)) for r in rules[1:]] if simple else []
+        check("13 (each page rule of the repository's table is one column with a value to keep)",
+              bool(rule_column) and bool(named)
+              and len({column, *sorts, rule_column, *others}) == 2 + len(sorts) + len(others),
+              str(rules))
+        rest = ["another"] * len(others)
+        tandem_cols = [link["chromosome"], link["positions"][0], column] + sorts + [rule_column] \
+            + others
         tandem = write_tsv(task / "tandem" / f"{CASE}.SET1.tandem_dup.tsv", tandem_cols, [
-            ["ctgB", "40060", kept, "10", "not applicable", named],
-            ["ctgB", "40000", "another", "4", "not applicable", named],
-            ["ctgB", "90000", "another", "3", "not applicable", "another"],
-            ["ctgB", "20000", "another", "2", "not applicable", "another"]])
-        intra_cols = [link["chromosome"], link["positions"][1], column] + sorts + [rule_column]
+            ["ctgB", "40060", kept, "10", "not applicable", named] + rest,
+            ["ctgB", "40000", "another", "4", "not applicable", named] + rest,
+            ["ctgB", "90000", "another", "3", "not applicable", "another"] + rest,
+            ["ctgB", "20000", "another", "2", "not applicable", "another"] + rest])
+        intra_cols = [link["chromosome"], link["positions"][1], column] + sorts + [rule_column] \
+            + others
         intra = write_tsv(task / "intragenic" / f"{CASE}.SET2.intragenic_dup.tsv", intra_cols, [
-            ["ctgC", "30000", kept, "not applicable", "6", "another"],
-            ["ctgC", "10000", "another", "not applicable", "2", named],
-            ["ctgC", "20000", "another", "not applicable", "2", "another"]])
+            ["ctgC", "30000", kept, "not applicable", "6", "another"] + rest,
+            ["ctgC", "10000", "another", "not applicable", "2", named] + rest,
+            ["ctgC", "20000", "another", "not applicable", "2", "another"] + rest])
         script = task_script({"meta.id": CASE, "builder": "report_builder",
                               "hg38_bam": "hg38.bam", "hg38_fasta": "hg38_ref/hg38.fa",
                               "t2t_bam": "t2t.bam", "t2t_fasta": "t2t_ref/t2t.fa",
@@ -870,10 +880,13 @@ def main():
           "--rows" not in module and "igv_duplication_rows" not in module
           and "igv_duplication_rows" not in config
           and "assets/report_page_rules.tsv" in module)
-    check("14 the repository's page rule names a column the table of the report lists",
-          any(c["column"] == "inside_named_gene" for c in cfg.columns["duplications"])
+    check("14 the repository's page rules name columns the table of the report lists: the rows "
+          "inside the gene they are named for, and the rows of high confidence",
+          all(any(c["column"] == name for c in cfg.columns["duplications"])
+              for name in ("inside_named_gene", "confidence"))
           and igv_table_pages.page_rules(REPO / "assets", report_config, cfg).get("duplications")
-          == [{"inside_named_gene": {"kind": "in", "values": ["yes"]}}])
+          == [{"inside_named_gene": {"kind": "in", "values": ["yes"]}},
+              {"confidence": {"kind": "in", "values": ["high"]}}])
     check("14 the builder's folder and the asset tables are inputs of the step",
           "    path  builder\n" in module
           and "    path  asset_tables, stageAs: 'report_assets/*'\n" in module

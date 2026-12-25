@@ -65,7 +65,7 @@ rearrangement_events	record	callers	7	Callers	count	n_callers|callers	none	The c
 rearrangement_events	record	filter	8	Filter	code	filter_worst	none	The worst filter on the record.
 rearrangement_events	record	nanomonsv	9	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the record, with its reads and its own filter.
 duplication_rows	row	open	1	#	open	none	none	Click a row to open it: every column of the row is listed under it.
-duplication_rows	row	igv	2	IGV	pages	igv_page	none	Opens the IGV page that shows the row, at its position. Pages are built for the rows of the starting view and for the rows inside the gene they are named for.
+duplication_rows	row	igv	2	IGV	pages	igv_page	none	Opens the IGV page that shows the row, at its position. Pages are built for the rows of the starting view, for the rows inside the gene they are named for and for the rows of high confidence.
 duplication_rows	row	gene	3	Gene	side	gene|label|chrom|start|end	none	The gene the row is named for in bold, its label, then the position of the duplication. Tandem rows are on GRCh38 and intragenic rows on T2T-CHM13; each IGV page states its reference.
 duplication_rows	row	kind	4	Kind	text	kind	none	Tandem: an insertion that repeats the bases beside it. Intragenic: a duplication inside a gene, read from split reads.
 duplication_rows	row	length	5	Length	number	length	length:desc	The length of the duplication.

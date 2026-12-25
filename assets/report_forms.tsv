@@ -82,6 +82,7 @@ duplication_rows	key	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|ac
 duplication_rows	nothing	not stated	No cell of the table is empty.
 duplication_rows	rows_drawn	200	A sample has some hundred rows.
 duplication_rows	stat:rows	rows duplication_rows	Rows.
+duplication_rows	stat:default	count default_view = yes	Card.
 duplication_rows	stat:high	count confidence = high	Card.
 duplication_rows	stat:inside	count inside_named_gene = yes	Card.
 duplication_rows	stat:source	source duplications	The files the rows were read from.
