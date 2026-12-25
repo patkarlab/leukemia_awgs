@@ -116,6 +116,17 @@ def main():
                rows["absent"]["support_nanomonsv"],
                rows["absent"]["filter_nanomonsv"]) == ("no", "", ""),
               str(rows["absent"]))
+        check("what nanomonsv did with each junction, in one cell that is never empty: "
+              "confirmed, rejected (seen and filtered by nanomonsv itself), not reported",
+              [rows[k]["nanomonsv_state"] for k in ("pass", "swapped", "far", "filtered", "absent")]
+              == ["confirmed", "confirmed", "not reported", "rejected", "not reported"],
+              str({k: r["nanomonsv_state"] for k, r in rows.items()}))
+        check("the state agrees with the three columns beside it on every row",
+              all((r["nanomonsv_state"] == "confirmed") == (r["nanomonsv_confirmed"] == "yes")
+                  and (r["nanomonsv_state"] == "not reported") == (r["support_nanomonsv"] == "")
+                  and (r["nanomonsv_state"] == "rejected")
+                  == (r["filter_nanomonsv"] not in ("", "PASS"))
+                  for r in rows.values()))
         same = all(p[c] == rows[p["sv_id"]][c] for p in plain for c in p)
         check("every other column is the same with and without nanomonsv "
               "(support_reads, filter_worst, reportable, evidence)", same)

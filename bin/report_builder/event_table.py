@@ -100,6 +100,10 @@ How a column is worked out (report_event_columns.tsv, column `how`)
   rank COLUMN              the rank of the row's cell of COLUMN (a column
                            of the new table that stands before this one),
                            from assets/report_value_styles.tsv
+  best COLUMN              the stated cell of the records that ranks first
+                           among the values assets/report_value_styles.tsv
+                           lists for the column that is made; where no cell
+                           is among them, the first stated cell
 """
 
 from __future__ import annotations
@@ -109,7 +113,7 @@ import functools
 import report_config
 import table_view
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 NOT_APPLICABLE = "not applicable"
 NONE = "none"
@@ -340,6 +344,7 @@ class Deriver:
             flagged = [(r, self.flags_of(r)) for r in rows]
             made = {}
             for name, (how, arg) in self.specs:
+                self.making = name
                 cell = self.make(how, arg, key, by, rows, ends, one_chromosome,
                                  group, flagged, made)
                 cell = self.nothing if cell is None or cell == "" else str(cell)
@@ -491,6 +496,13 @@ class Deriver:
             seen = list(dict.fromkeys(x for reasons in with_flag for x in reasons))
             return (f"{'; '.join(seen)} ({len(with_flag)} of {len(rows)} "
                     f"record{'' if len(rows) == 1 else 's'})")
+        if how == "best":
+            ranked = self.styles.get(self.making) or {}
+            cells = [c for c in (self.cell(arg, r) for r in rows) if self.stated(c)]
+            listed = [c for c in cells if c in ranked]
+            if listed:
+                return min(listed, key=lambda c: ranked[c]["rank"])
+            return cells[0] if cells else None
         if how == "rank":
             if arg not in made:
                 raise EventError(f"{self.where}: rank {arg}: no column {arg} "

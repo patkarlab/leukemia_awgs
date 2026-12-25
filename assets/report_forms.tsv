@@ -65,7 +65,7 @@ rearrangement_events	stat:reference	stated reference_t2t	The reference the calle
 rearrangement_events	stat:reportable	count reportable = yes	Card.
 rearrangement_events	stat:defining	names known_pair where tier = defining | defining?; default_view = yes	Card: the events of the defining tier that are in the default view, by name.
 rearrangement_events	stat:defining_below	count tier = defining | defining?; default_view != yes	Card: the events of the defining tier that are not in the default view, counted. They are under Defining only.
-rearrangement_events	stat:confirmed	count nanomonsv_confirmed = yes	Card.
+rearrangement_events	stat:confirmed	count nanomonsv_state = confirmed	Card.
 rearrangement_events	stat:groups	groups 2	Card: anchors with two partners or more.
 rearrangement_events	stat:flagged	count flag = yes	Card.
 rearrangement_events	stat:excluded	rows junctions_excluded	Card: records the exclusion list of the panel took out of the junction table.

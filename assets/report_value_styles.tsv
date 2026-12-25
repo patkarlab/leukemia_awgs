@@ -24,12 +24,14 @@ rearrangement_events	tier	actionable?	actionable?	warm	4
 rearrangement_events	tier	emerging	emerging	plain	5
 rearrangement_events	tier	emerging?	emerging?	plain	6
 rearrangement_events	tier	review	review	plain	7
-rearrangement_events	nanomonsv_confirmed	yes	confirmed	good	1
-rearrangement_events	nanomonsv_confirmed	no	not confirmed	plain	2
+rearrangement_events	nanomonsv_state	confirmed	confirmed	good	1
+rearrangement_events	nanomonsv_state	rejected	seen, rejected	warm	2
+rearrangement_events	nanomonsv_state	not reported	not reported	plain	3
 rearrangement_events	event_kind	exchange_id	exchange	text	1
 rearrangement_events	event_kind	junction_id	junction	text	2
-junctions	nanomonsv_confirmed	yes	confirmed	good	1
-junctions	nanomonsv_confirmed	no	not confirmed	plain	2
+junctions	nanomonsv_state	confirmed	confirmed	good	1
+junctions	nanomonsv_state	rejected	seen, rejected	warm	2
+junctions	nanomonsv_state	not reported	not reported	plain	3
 duplication_rows	kind	tandem_duplications	tandem	text	1
 duplication_rows	kind	intragenic_duplications	intragenic	text	2
 duplication_rows	reads_of	support_reads	supporting reads	text	1

@@ -82,7 +82,7 @@ anchor_class anchor_rule anchor_dist reportable dict_notes callers n_callers
 supp_vec support_reads named_near_gene named_near_basis anchor_side support_sniffles
 support_cutesv support_severus filter_sniffles filter_cutesv filter_severus
 filter_worst support_savana filter_savana support_nanomonsv filter_nanomonsv
-nanomonsv_confirmed orientation_sniffles orientation_cutesv
+nanomonsv_confirmed nanomonsv_state orientation_sniffles orientation_cutesv
 orientation_severus orientation_savana caller_orientations_agree
 junction_callers support_molecules evidence default_view default_view_reason
 igv_page_a igv_page_b junction_id junction_rows nearest_junction_bp
@@ -284,7 +284,8 @@ def junction_row(number, kind, strands, a, b, callers, reads, **more):
         supp_vec="".join("1" if states[c] else "0" for c in CALLERS),
         support_reads=str(reads), named_near_gene="not applicable",
         named_near_basis="not applicable", anchor_side="not applicable",
-        nanomonsv_confirmed="no", default_view_reason="not applicable",
+        nanomonsv_confirmed="no", nanomonsv_state="not reported",
+        default_view_reason="not applicable",
         junction_id=f"J{number:04d}", junction_rows="1",
         nearest_junction_bp="none", nearest_junction_id="none",
         exchange_id="not applicable", run_mates_compared="2",
@@ -345,7 +346,8 @@ def story_rows():
         row = junction_row(number, "TRA", "+-", ("ctgA", 30000 + (number - 101)),
                            ("ctgB", 20000 + 2 * (number - 101)), callers, reads,
                            support_nanomonsv=21, filter_nanomonsv="PASS",
-                           nanomonsv_confirmed="yes", junction_id="J0001",
+                           nanomonsv_confirmed="yes", nanomonsv_state="confirmed",
+                           junction_id="J0001",
                            junction_rows=2, exchange_id="E0001",
                            nearest_junction_bp=250, nearest_junction_id="J0002")
         rows.append(view(anchored(named(row, "t(A;B)(p4;p3), constructed",
@@ -358,7 +360,8 @@ def story_rows():
                        ("Sniffles", "CuteSV", "SAVANA"), 9, junction_id="J0002",
                        exchange_id="E0001", nearest_junction_bp=250,
                        nearest_junction_id="J0001", support_nanomonsv=7,
-                       filter_nanomonsv="PASS", nanomonsv_confirmed="yes")
+                       filter_nanomonsv="PASS", nanomonsv_confirmed="yes",
+                       nanomonsv_state="confirmed")
     rows.append(view(anchored(named(row, "t(A;B)(p4;p3), constructed",
                                     "Constructed entity with a GENE1::GENE2 fusion",
                                     "defining", "in GENE2; in GENE1"), "GENE1", "b"),
@@ -368,7 +371,7 @@ def story_rows():
                        ("Sniffles", "CuteSV", "Severus", "SAVANA"), 14,
                        junction_id="J0003", lesion="GENE3-del (fraction of gene deleted 78%)",
                        support_nanomonsv=12, filter_nanomonsv="PASS",
-                       nanomonsv_confirmed="yes")
+                       nanomonsv_confirmed="yes", nanomonsv_state="confirmed")
     rows.append(view(row, 14, "yes", "support"))
     # 4. A named inversion seen by one caller: the name waives the caller
     #    condition, the molecules are those of the default view.
@@ -390,9 +393,12 @@ def story_rows():
                            "3000 bp from GENE6 (no window: limit 100000 bp); "
                            "2000 bp from GENE8 (no window: limit 100000 bp)"),
                      2, "no", "named near its gene: molecules below the default view"))
-    # 6. A tandem duplication with support, no name.
+    # 6. A tandem duplication with support, no name. nanomonsv has a
+    #    record of it and filtered it itself: seen and rejected.
     row = junction_row(107, "DUP", "-+", ("ctgC", 30000), ("ctgC", 33000),
-                       ("Sniffles", "CuteSV"), 6, junction_id="J0006")
+                       ("Sniffles", "CuteSV"), 6, junction_id="J0006",
+                       support_nanomonsv=4, filter_nanomonsv="Too_small_size",
+                       nanomonsv_state="rejected")
     rows.append(view(row, 6, "yes", "support"))
     # 7. A reportable translocation with little support: no page.
     row = junction_row(108, "TRA", "++", ("ctgA", 12000), ("ctgC", 5000),

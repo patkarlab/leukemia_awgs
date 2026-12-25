@@ -49,6 +49,7 @@ rearrangement_events	support_molecules	max support_molecules	The molecules of th
 rearrangement_events	callers_n	union_count junction_callers	The callers of every junction of the event, counted once each.
 rearrangement_events	callers	union junction_callers	Their names.
 rearrangement_events	filter_worst	lead filter_worst	The worst filter of the lead record.
+rearrangement_events	nanomonsv_state	best nanomonsv_state	What nanomonsv did with the event: the state of its records that stands first in assets/report_value_styles.tsv (confirmed, then rejected, then not reported).
 rearrangement_events	nanomonsv_confirmed	any nanomonsv_confirmed = yes	Confirmed where nanomonsv reports a record of the event.
 rearrangement_events	support_nanomonsv	max support_nanomonsv	The reads nanomonsv gives it.
 rearrangement_events	filter_nanomonsv	values filter_nanomonsv	The filters nanomonsv states on the records.

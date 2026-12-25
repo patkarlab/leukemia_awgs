@@ -42,7 +42,7 @@ table	control	order	kind	label	column	value	start	about
 rearrangement_events	show	1	show	Default view	not applicable	default_view = yes	yes	The events the pipeline marks for the default view: a record of the event meets the rules of the evidence (the reason is a column of the event).
 rearrangement_events	show	2	show	Reportable	not applicable	reportable = yes	no	The events with an anchor, a name or a single-gene lesion, whatever their support.
 rearrangement_events	show	3	show	Defining only	not applicable	tier = defining | defining?	no	The named events of the defining tier, those matched in part included.
-rearrangement_events	show	4	show	nanomonsv confirmed	not applicable	nanomonsv_confirmed = yes	no	The events nanomonsv reports.
+rearrangement_events	show	4	show	nanomonsv confirmed	not applicable	nanomonsv_state = confirmed	no	The events nanomonsv reports.
 rearrangement_events	show	5	show	All	not applicable	none	no	Every event of the sample.
 rearrangement_events	min_callers	2	steps	Min callers	callers_n	1|2|3|4	1	The lowest number of callers that report the event.
 rearrangement_events	min_reads	3	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.

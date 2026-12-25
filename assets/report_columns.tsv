@@ -102,21 +102,22 @@ rearrangement_events	support_molecules	32	Molecules	yes	yes	none	Molecules that 
 rearrangement_events	callers_n	33	Callers (number)	yes	yes	none	How many callers report a record of the event.
 rearrangement_events	callers	34	Callers	yes	yes	none	The callers that report a record of the event.
 rearrangement_events	filter_worst	35	Worst filter	yes	yes	none	The worst filter any caller put on the record with the most reads; not stated where no caller's own record was matched.
-rearrangement_events	nanomonsv_confirmed	36	nanomonsv	yes	yes	none	yes where nanomonsv reports a record of the event.
-rearrangement_events	support_nanomonsv	37	nanomonsv reads	yes	yes	none	The most supporting reads nanomonsv gives a record of the event.
-rearrangement_events	filter_nanomonsv	38	nanomonsv filter	yes	yes	none	The filters nanomonsv wrote for the records of the event it saw.
-rearrangement_events	flag	39	Flag	yes	yes	none	yes where the annotator flags a record of the event.
-rearrangement_events	flag_reason	40	Flag: reason	yes	yes	none	The annotator's remark, and on how many of the records of the event it stands.
-rearrangement_events	reportable	41	Reportable	no	no	none	yes where a record of the event touches an anchor, carries a name of the dictionary or is a single-gene lesion.
-rearrangement_events	default_view	42	Default view	no	no	none	yes where the pipeline marks a record of the event for the default view.
-rearrangement_events	default_view_reason	43	Default view: reason	no	yes	none	Why the records of the event are, or are not, in the default view, by the rules of the evidence.
-rearrangement_events	evidence	44	Evidence	no	yes	none	The evidence of the junction in words: molecules and callers.
-rearrangement_events	igv_page_a	45	IGV A	yes	yes	pages:igv/junctions; locus:side_a_chrom,igv_at_a; text:IGV A	The IGV page of side A: the page of the first record of the event that has one. The link opens it at the breakend.
-rearrangement_events	igv_at_a	46	IGV A: position	no	yes	none	The breakend at side A of the record whose page is linked.
-rearrangement_events	igv_page_b	47	IGV B	yes	yes	pages:igv/junctions; locus:side_b_chrom,igv_at_b; text:IGV B	The IGV page of side B, opened the same way.
-rearrangement_events	igv_at_b	48	IGV B: position	no	yes	none	The breakend at side B of the record whose page is linked.
-rearrangement_events	record_rows	49	Records: rows	no	no	none	The rows of the junction table that are the records of the event, counted from 0, the record with the most reads first.
-rearrangement_events	record_sides	50	Records: ends	no	no	none	For each of those records, which of its ends (a or b) lies at side A of the event.
+rearrangement_events	nanomonsv_state	36	nanomonsv	yes	yes	none	What nanomonsv did with the event: confirmed where it reports a record of it; rejected where it has a record of a junction of the event and filtered it itself; not reported where it has no record of it.
+rearrangement_events	nanomonsv_confirmed	37	nanomonsv confirmed	no	no	none	yes where nanomonsv reports a record of the event.
+rearrangement_events	support_nanomonsv	38	nanomonsv reads	yes	yes	none	The most supporting reads nanomonsv gives a record of the event.
+rearrangement_events	filter_nanomonsv	39	nanomonsv filter	yes	yes	none	The filters nanomonsv wrote for the records of the event it saw.
+rearrangement_events	flag	40	Flag	yes	yes	none	yes where the annotator flags a record of the event.
+rearrangement_events	flag_reason	41	Flag: reason	yes	yes	none	The annotator's remark, and on how many of the records of the event it stands.
+rearrangement_events	reportable	42	Reportable	no	no	none	yes where a record of the event touches an anchor, carries a name of the dictionary or is a single-gene lesion.
+rearrangement_events	default_view	43	Default view	no	no	none	yes where the pipeline marks a record of the event for the default view.
+rearrangement_events	default_view_reason	44	Default view: reason	no	yes	none	Why the records of the event are, or are not, in the default view, by the rules of the evidence.
+rearrangement_events	evidence	45	Evidence	no	yes	none	The evidence of the junction in words: molecules and callers.
+rearrangement_events	igv_page_a	46	IGV A	yes	yes	pages:igv/junctions; locus:side_a_chrom,igv_at_a; text:IGV A	The IGV page of side A: the page of the first record of the event that has one. The link opens it at the breakend.
+rearrangement_events	igv_at_a	47	IGV A: position	no	yes	none	The breakend at side A of the record whose page is linked.
+rearrangement_events	igv_page_b	48	IGV B	yes	yes	pages:igv/junctions; locus:side_b_chrom,igv_at_b; text:IGV B	The IGV page of side B, opened the same way.
+rearrangement_events	igv_at_b	49	IGV B: position	no	yes	none	The breakend at side B of the record whose page is linked.
+rearrangement_events	record_rows	50	Records: rows	no	no	none	The rows of the junction table that are the records of the event, counted from 0, the record with the most reads first.
+rearrangement_events	record_sides	51	Records: ends	no	no	none	For each of those records, which of its ends (a or b) lies at side A of the event.
 junctions	sample	30	Sample	no	no	none	The sample the table is of.
 junctions	panel	31	Panel	no	no	none	The panel the sample was run with.
 junctions	sv_id	32	Record	no	no	none	The id of the record as the callers and the merge wrote it.
@@ -158,15 +159,16 @@ junctions	filter_worst	67	Worst filter	no	no	none	The filters other than PASS am
 junctions	support_savana	68	Reads: SAVANA	no	no	none	Supporting reads in SAVANA's own record.
 junctions	filter_savana	69	Filter: SAVANA	no	no	none	The filter of SAVANA's own record.
 junctions	nanomonsv_confirmed	70	nanomonsv	no	no	none	yes where nanomonsv reports the record.
-junctions	junction_rows	71	Rows of the junction	no	no	none	How many rows of the table are the same junction.
-junctions	nearest_junction_bp	72	Nearest junction (bp)	no	no	none	Distance to the nearest other junction between the same two chromosomes.
-junctions	nearest_junction_id	73	Nearest junction	no	no	none	The id of that junction.
-junctions	run_mates_compared	74	Run-mates compared	no	no	none	How many samples of the same run and panel the junction was looked for in. A fact; it feeds no rule and no view.
-junctions	run_mates_with_junction	75	Run-mates with the junction	no	no	none	How many of them carry the junction.
-junctions	run_mates_max_molecules	76	Run-mates: most molecules	no	no	none	The highest molecule count of the junction among them.
-junctions	run_mates_max_reads	77	Run-mates: most reads	no	no	none	The highest read count of the junction among them.
-junctions	stored_patients_compared	78	Stored patients compared	no	no	none	How many patients of the stored set the junction was looked for in. A fact; it feeds no rule and no view.
-junctions	stored_patients_with_junction	79	Stored patients with the junction	no	no	none	How many of them carry the junction.
+junctions	nanomonsv_state	71	nanomonsv: state	no	no	none	What nanomonsv did with the record: confirmed (it reports it), rejected (it has a record of the junction and filtered it itself; its filter is the column nanomonsv filter) or not reported (it has no record of it).
+junctions	junction_rows	72	Rows of the junction	no	no	none	How many rows of the table are the same junction.
+junctions	nearest_junction_bp	73	Nearest junction (bp)	no	no	none	Distance to the nearest other junction between the same two chromosomes.
+junctions	nearest_junction_id	74	Nearest junction	no	no	none	The id of that junction.
+junctions	run_mates_compared	75	Run-mates compared	no	no	none	How many samples of the same run and panel the junction was looked for in. A fact; it feeds no rule and no view.
+junctions	run_mates_with_junction	76	Run-mates with the junction	no	no	none	How many of them carry the junction.
+junctions	run_mates_max_molecules	77	Run-mates: most molecules	no	no	none	The highest molecule count of the junction among them.
+junctions	run_mates_max_reads	78	Run-mates: most reads	no	no	none	The highest read count of the junction among them.
+junctions	stored_patients_compared	79	Stored patients compared	no	no	none	How many patients of the stored set the junction was looked for in. A fact; it feeds no rule and no view.
+junctions	stored_patients_with_junction	80	Stored patients with the junction	no	no	none	How many of them carry the junction.
 junctions_excluded	sv_type	1	Type	yes	yes	none	The type of the record.
 junctions_excluded	chrom_a	2	Chr A	yes	yes	none	Chromosome of breakend A (T2T-CHM13).
 junctions_excluded	pos_a	3	Position A	yes	yes	none	The position of breakend A.

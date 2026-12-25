@@ -44,6 +44,8 @@ The columns
  12. a flag                                   a stated cell, or a condition;
                                               the reason says on how many
                                               records
+     the best cell by the table of styles     the lowest rank among the
+                                              records, whichever leads
  13. a rank from the table of styles          a value without a style ranks
                                               after every value that has one;
                                               nothing stated has no rank
@@ -118,9 +120,11 @@ SPECS = [
     ("size", "within size"), ("page_first", "page_a page_?"), ("at_first", "page_a_at page_? pos_?"),
     ("page_second", "page_b page_?"), ("at_second", "page_b_at page_? pos_?"),
     ("group", "group"), ("group_rows", "group_size"), ("flag", "flag"), ("why_flag", "flag_reason"),
-    ("tier_rank", "rank named_tier"), ("one_of", "first_of size|reads"),
+    ("tier_rank", "rank named_tier"), ("best_tier", "best tier"),
+    ("one_of", "first_of size|reads"),
     ("one_of_name", "first_of_name size|reads")]
-STYLES = {"named_tier": {"top": {"rank": 1}, "low": {"rank": 2}}}
+STYLES = {"named_tier": {"top": {"rank": 1}, "low": {"rank": 2}},
+          "best_tier": {"top": {"rank": 1}, "low": {"rank": 2}}}
 
 
 def source(rows=ROWS, header=HEADER):
@@ -250,6 +254,18 @@ def main():
           with_other["named_tier"][2] == "other" and with_other["tier_rank"][2] == "3",
           f"{with_other['named_tier'][2]} {with_other['tier_rank'][2]}")
     check("13 nothing stated has no rank", j4["tier_rank"] == "not stated", j4["tier_rank"])
+    check("13b best: the stated cell of the records that ranks first in the table of styles, "
+          "whichever record leads",
+          (x1["best_tier"], j3["best_tier"]) == ("top", "low"),
+          f"{x1['best_tier']} {j3['best_tier']}")
+    rows = [list(r) for r in ROWS]
+    rows[1][HEADER.index("tier")] = "low"
+    _n, two_ranked = made(rows=rows)
+    check("13b best: of two listed values, the one with the lower rank, not the lead record's",
+          two_ranked["best_tier"][0] == "top", two_ranked["best_tier"][0])
+    check("13b best: no cell among the listed values: the first stated cell; none stated: nothing",
+          (j4["best_tier"], cells["best_tier"][3]) == ("other", "not stated"),
+          f"{j4['best_tier']} {cells['best_tier'][3]}")
     check("14 no cell of the new table is empty",
           all(cell != "" for name in names for cell in cells[name]))
     check("14 every column has one cell per row",

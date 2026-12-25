@@ -52,7 +52,7 @@ rearrangement_events	row	reads	7	Reads	number	support_reads	support_reads:desc	S
 rearrangement_events	row	molecules	8	Molecules	number	support_molecules	support_molecules:desc	Molecules that carry the junction, counted once each, for the junction of the event with the most.
 rearrangement_events	row	callers	9	Callers	count	callers_n|callers	callers_n:desc	How many callers report the event, and which.
 rearrangement_events	row	filter	10	Worst filter	code	filter_worst	none	The worst filter any caller put on the lead record.
-rearrangement_events	row	nanomonsv	11	nanomonsv	badge	nanomonsv_confirmed|support_nanomonsv|filter_nanomonsv	none	Whether nanomonsv reports a record of the event, with its reads and its filter.
+rearrangement_events	row	nanomonsv	11	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Below it, the reads nanomonsv gives it and nanomonsv's own filter.
 rearrangement_events	row	flag	12	Flag	flag	flag|flag_reason	none	Present where the annotator flags a record of the event. Rest the pointer on it for the reason.
 rearrangement_events	row	include	13	Include	include	none	none	Puts the event into the final report.
 rearrangement_events	record	record	1	Record	text	sv_id	none	The id of the record as the callers and the merge wrote it.
@@ -63,7 +63,7 @@ rearrangement_events	record	reads	5	Reads	number	support_reads	none	Supporting r
 rearrangement_events	record	molecules	6	Molecules	number	support_molecules	none	Molecules of the junction the record belongs to.
 rearrangement_events	record	callers	7	Callers	count	n_callers|callers	none	The callers of the record.
 rearrangement_events	record	filter	8	Filter	code	filter_worst	none	The worst filter on the record.
-rearrangement_events	record	nanomonsv	9	nanomonsv	badge	nanomonsv_confirmed|support_nanomonsv|filter_nanomonsv	none	Whether nanomonsv reports the record.
+rearrangement_events	record	nanomonsv	9	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the record, with its reads and its own filter.
 duplication_rows	row	open	1	#	open	none	none	Click a row to open it: every column of the row is listed under it.
 duplication_rows	row	igv	2	IGV	pages	igv_page	none	Opens the IGV page that shows the row, at its position. Pages are built for the rows of the starting view and for the rows inside the gene they are named for.
 duplication_rows	row	gene	3	Gene	side	gene|label|chrom|start|end	none	The gene the row is named for in bold, its label, then the position of the duplication. Tandem rows are on GRCh38 and intragenic rows on T2T-CHM13; each IGV page states its reference.

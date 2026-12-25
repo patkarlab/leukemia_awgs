@@ -205,6 +205,11 @@ def load_caller(path, value_kind, keep_endless=False):
     return out
 
 
+# What nanomonsv did with a junction (column nanomonsv_state).
+NANO_CONFIRMED, NANO_REJECTED, NANO_NOT_REPORTED = ("confirmed", "rejected",
+                                                    "not reported")
+
+
 def load_nanomonsv(path):
     """(canonical ends, supporting reads, Is_Filter) for every row of a
     nanomonsv result.txt. Columns are read by header name. Dir_1 and Dir_2
@@ -555,10 +560,13 @@ def main():
                          "columns are not written.")
     ap.add_argument("--nanomonsv", default=None,
                     help="nanomonsv result.txt. Adds support_nanomonsv, "
-                         "filter_nanomonsv and nanomonsv_confirmed. A "
-                         "confirmation beside the callers: it changes neither "
-                         "support_reads nor filter_worst. Without this "
-                         "argument the three columns are not written.")
+                         "filter_nanomonsv, nanomonsv_confirmed and "
+                         "nanomonsv_state (confirmed, rejected: nanomonsv "
+                         "has a record of the junction and filtered it, or "
+                         "not reported). A confirmation beside the callers: "
+                         "it changes neither support_reads nor filter_worst. "
+                         "Without this argument the four columns are not "
+                         "written.")
     ap.add_argument("--merged", default=None,
                     help="The merged file of SURVIVOR the table was made "
                          "from. A listed caller's reads are then read from "
@@ -595,8 +603,8 @@ def main():
     nano = load_nanomonsv(args.nanomonsv)
     sav = load_caller(args.savana, "TUMOUR_READ_SUPPORT")
     sav_cols = ["support_savana", "filter_savana"] if args.savana else []
-    nano_cols = (["support_nanomonsv", "filter_nanomonsv", "nanomonsv_confirmed"]
-                 if args.nanomonsv else [])
+    nano_cols = (["support_nanomonsv", "filter_nanomonsv", "nanomonsv_confirmed",
+                  "nanomonsv_state"] if args.nanomonsv else [])
 
     snf = load_caller(args.sniffles, "SUPPORT")
     cut = load_caller(args.cutesv, "RE")
@@ -704,7 +712,11 @@ def main():
         # method. "yes" needs a PASS nanomonsv junction within the tolerance
         # on both ends; a filtered one is "no" with its filter recorded; no
         # match is "no" with both other columns blank. "no" means not
-        # confirmed, never rejected.
+        # confirmed; it rejects nothing in this table. nanomonsv_state
+        # says which of the two it is, in one cell that is never empty:
+        # "confirmed", "rejected" (nanomonsv has a record of the junction
+        # and filtered it itself; its filter is in filter_nanomonsv) or
+        # "not reported" (nanomonsv has no record of it).
         if nano_cols:
             spots = [(ca, pa, cb, pb)]
             for coords in (merged_in or {}).values():
@@ -714,6 +726,9 @@ def main():
             r["filter_nanomonsv"] = nf or ""
             r["nanomonsv_confirmed"] = ("yes" if ns is not None and nf == "PASS"
                                         else "no")
+            r["nanomonsv_state"] = (NANO_NOT_REPORTED if ns is None else
+                                    NANO_CONFIRMED if nf == "PASS" else
+                                    NANO_REJECTED)
         # Each caller's own orientation, from its records in the row.
         if wording is not None:
             turn = (ca, pa) != (ca_, int(pa_))
