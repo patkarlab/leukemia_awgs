@@ -365,6 +365,15 @@ with tempfile.TemporaryDirectory() as d:
     check("one X: a heterozygous genotype is a no call, with the allele fraction", xm["rsX3"]["state"] == "no call" and
           "heterozygous genotype 0/1 at chrU:700 where the sample has one copy, allele fraction 0.31" in xm["rsX3"]["reason"],
           xm.get("rsX3"))
+    check("allele fraction: of the record of the call file as the caller gives it, not given where the record "
+          "has none, not applicable where the call file has no record",
+          (xm["rsX2"]["allele_fraction"], xm["rsX3"]["allele_fraction"], xm["rsA1"]["allele_fraction"],
+           xm["rsX1"]["allele_fraction"]) == ("0.98", "0.31", "not given",
+                                              "not applicable: no record of the call file at the position"),
+          [xm[k]["allele_fraction"] for k in ("rsX2", "rsX3", "rsA1", "rsX1")])
+    check("allele fraction: the column stands after the genotype, and no cell of it is empty",
+          (tmp / "pos_xm.tsv").read_text().splitlines()[2].split("\t")[-3:] == ["genotype", "allele_fraction", "phase_set"]
+          and all(r["allele_fraction"] for r in xm.values()), (tmp / "pos_xm.tsv").read_text().splitlines()[2])
     check("one X: below the single-copy gate, and a block not genotyped as reference: no call",
           "depth 12 below 13" in xm["rsX4"]["reason"] and "not genotyped as reference" in xm["rsX5"]["reason"]
           and xm["rsX4"]["state"] == xm["rsX5"]["state"] == "no call", (xm.get("rsX4"), xm.get("rsX5")))

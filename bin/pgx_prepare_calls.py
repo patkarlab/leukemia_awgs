@@ -51,7 +51,8 @@ phased together, or that phase is not at issue.
 Outputs
   --out-vcf        call file for the engine (uncompressed VCF)
   --out-positions  one line per position: state, reason, depth, gate,
-                   copies, genotype quality, genotype, phase set
+                   copies, genotype quality, genotype, the allele fraction
+                   the caller gives with that genotype, phase set
   --out-pairs      one line per pair of the pairs table with its statement
 
 No gene, variant or caller is named in this script.
@@ -67,7 +68,7 @@ from pathlib import Path
 
 import sex_table
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 class PrepError(Exception):
@@ -225,6 +226,18 @@ def quality_of(p, variants, blocks):
     return "not given"
 
 
+def fraction_of(p, variants):
+    """The allele fraction of the record of the call file over the position,
+    as the caller gives it: the record whose genotype the table shows. A
+    fact for the reader; no state and no allele is read from it."""
+    first, last = p["pos"], p["pos"] + len(p["ref"]) - 1
+    here = [r for r in variants if r[0] == p["chrom"] and r[1] <= last and r[2] >= first]
+    if not here:
+        return "not applicable: no record of the call file at the position"
+    given = sample_fields(here[0][3]).get("AF", ".")
+    return given if given not in (".", "") else "not given"
+
+
 def pair_statement(pair, by_id, variants):
     a, b = by_id.get(pair["variant_a"]), by_id.get(pair["variant_b"])
     for name, x in ((pair["variant_a"], a), (pair["variant_b"], b)):
@@ -318,6 +331,7 @@ def main(argv=None) -> int:
             (p["state"], p["reason"], p["depth"], p["genotype"], p["phase_set"], recs) = \
                 state_of(p, variants, blocks, gate, verdict, single)
             p["genotype_quality"] = quality_of(p, variants, blocks)
+            p["allele_fraction"] = fraction_of(p, variants)
             if p["state"] == "variant":
                 for r in recs:
                     key = (r[0], r[1], r[3][3], r[3][4])
@@ -352,7 +366,7 @@ def main(argv=None) -> int:
             for _, _, rec in sorted(out_records, key=lambda x: (x[0], x[1])):
                 out.write("\t".join(rec) + "\n")
         cols = ["sample", "entry", "chrom", "pos", "id", "ref", "alt", "role", "state", "reason", "depth",
-                "min_depth", "copies", "genotype_quality", "genotype", "phase_set"]
+                "min_depth", "copies", "genotype_quality", "genotype", "allele_fraction", "phase_set"]
         with open(args.out_positions, "w", newline="") as fh:
             fh.write(f"# pgx_prepare_calls.py {__version__}; one line per position of the engine's positions file "
                      f"that belongs to an entry of the panel; caller verdict required: {verdict}\n")
