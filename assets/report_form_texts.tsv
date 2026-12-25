@@ -118,3 +118,5 @@ cn_bins	folded	1	line	Depth of every bin: {rows} bins
 cn_calibration	folded	1	line	Calibration: {rows} items measured in this sample
 cn_crosscheck_summary	folded	1	line	Second method (R ichorCNA): agreement in megabases
 cn_crosscheck	folded	1	line	Second method (R ichorCNA): {rows} region(s) where a method reads a change
+gene_regions	label	1	picture	The depth across this region, as the pipeline drew it
+chromosome_depth	folded	1	line	Depth of each chromosome: {rows} chromosomes[, {changed} not read as no change]

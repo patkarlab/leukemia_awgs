@@ -500,6 +500,8 @@ workflow T2T_TRACK {
     gene_cnv      = ch_gene_cnv_regions                                            // meta, the table of regions
     gene_cnv_bins = params.skip_gene_cnv    ? Channel.empty() : GENE_CNV.out.bins   // written with a rules table only
     gene_cnv_segments = ch_gene_cnv_segments                                       // meta, the table of segments
+    chrom_cnv      = params.skip_gene_cnv   ? Channel.empty() : GENE_CNV.out.chrom  // meta, the depth of each chromosome
+    gene_cnv_plots = params.skip_gene_cnv   ? Channel.empty() : GENE_CNV.out.plots  // meta, the folder of the pictures, where drawn
     sv_depth_support  = ch_sv_depth_support                                        // meta, depth beside junctions, where written
     sniffles_vcf  = params.skip_sv_calling ? Channel.empty() : SNIFFLES.out.vcf
     cutesv_vcf    = params.skip_sv_calling ? Channel.empty() : CUTESV.out.vcf

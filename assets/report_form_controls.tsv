@@ -65,3 +65,15 @@ cn_arms	min_sites	2	box	Min sites	on_target_sites	any|40|200	any	The lowest numb
 cn_stretches	show	1	show	All	not applicable	none	yes	Every arm, cut or not.
 cn_stretches	show	2	show	Part of an arm	not applicable	part = part of arm	no	The stretches of the arms that have a cut.
 cn_stretches	min_sites	2	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
+gene_regions	show	1	show	Changed	not applicable	call = GAIN | LOSS | HOMOZYGOUS_LOSS	yes	The regions whose call over the whole region is a change.
+gene_regions	show	2	show	Segment inside	not applicable	default_view_segments >= 1	no	The regions that hold a segment of the default view of the table below, whatever their own call.
+gene_regions	show	3	show	All	not applicable	none	no	Every region of the panel.
+gene_regions	min_bins	2	box	Min bins	n_bins	any|5|20	any	The lowest number of bins of the region. Type any whole number; the buttons only fill the box.
+gene_segments	show	1	show	Default view	not applicable	default_view = yes	yes	The segments the pipeline marks for the default view; the column beside it gives the reason for every other row.
+gene_segments	show	2	show	With a junction	not applicable	junction_match = a junction at one edge | a junction at both edges	no	The segments with a junction of the structural callers at an edge, whatever else is read of them.
+gene_segments	show	3	show	Shown by own depth	not applicable	own_depth_reading = shown by the sample's own depth	no	The segments that the sample's own depth shows, the reference not used.
+gene_segments	show	4	show	All	not applicable	none	no	Every segment of the sample.
+gene_segments	min_bins	2	box	Min bins	n_bins	any|3|5|10	any	The lowest number of bins of the segment. Type any whole number; the buttons only fill the box.
+junction_depth_support	show	1	show	All	not applicable	none	yes	Every deletion and duplication of the callers that could be read.
+junction_depth_support	show	2	show	Segments at both edges	not applicable	segment_calls != none	no	The junctions that have an end at each edge of a segment of the table above.
+junction_depth_support	min_reads	2	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.

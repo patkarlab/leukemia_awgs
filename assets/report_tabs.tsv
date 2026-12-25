@@ -14,7 +14,7 @@ overview	1	Overview	no	This tab is not built yet. It is added in a later step of
 quality_control	2	Quality control	no	This tab is not built yet. It is added in a later step of the report.
 rearrangements	3	Rearrangements	yes	No table of this tab was given to the report.
 copy_number	4	Copy number and karyotype	no	No table of this tab was given to the report.
-gene_copy_number	5	Gene-level copy number	no	This tab is not built yet. It is added in a later step of the report.
+gene_copy_number	5	Gene-level copy number	no	No table of this tab was given to the report.
 variants_pass	6	Variants (PASS)	no	This tab is not built yet. It is added in a later step of the report.
 variants_all	7	Variants (all rows)	no	This tab is not built yet. It is added in a later step of the report.
 germline	8	Germline candidates	no	This tab is not built yet. It is added in a later step of the report.

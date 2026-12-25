@@ -72,7 +72,7 @@ gene_regions	sample	t2t/gene_cnv/{id}.gene_cnv.tsv	GENE_CNV|GENE_CNV_RUN|COPY_ST
 gene_segments	sample	t2t/gene_cnv/{id}.gene_cnv_segments.tsv	GENE_CNV|GENE_CNV_JUNCTIONS	not skip_gene_cnv	no	table	gene_copy_number	the segments inside the regions
 junction_depth_support	sample	t2t/gene_cnv/{id}.sv_depth_support.tsv	GENE_CNV_JUNCTIONS	not skip_gene_cnv and not skip_sv_calling and not skip_fusion_annotation and panel gene_cnv_rules	no	table	gene_copy_number	the junctions that a change of depth supports, and the reverse
 chromosome_depth	sample	t2t/gene_cnv/{id}.chrom_cnv.tsv	GENE_CNV	not skip_gene_cnv	no	table	gene_copy_number	the depth of each chromosome against the run-mates
-gene_plots	sample	t2t/gene_cnv/{id}.gene_cnv_plots/*.png	GENE_CNV	not skip_gene_cnv	no	picture	gene_copy_number	the depth across each region, drawn
+gene_plots	sample	t2t/gene_cnv/{id}.gene_cnv_plots/{id}.*.png	GENE_CNV	not skip_gene_cnv	no	picture	gene_copy_number	the depth across each region, drawn
 gene_bins	sample	t2t/gene_cnv/{id}.gene_cnv_bins.tsv.gz	GENE_CNV	not skip_gene_cnv	no	listed	files	the depth of every bin of every region
 gene_regions_not_read	sample	t2t/gene_cnv/{id}.gene_cnv_uninformative.tsv	GENE_CNV	not skip_gene_cnv	no	listed	files	the regions that could not be read, where the step writes them apart
 #

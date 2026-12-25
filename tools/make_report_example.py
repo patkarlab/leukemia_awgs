@@ -771,6 +771,228 @@ def make_copy_number(work, python):
     return len(read_cn(out / f"{CASE}.cn_hypotheses.tsv"))
 
 
+# ---------------------------------------------------------------------------
+# gene-level copy number
+# ---------------------------------------------------------------------------
+
+REGION_COLUMNS = """sample region chrom start end n_bins median_log2
+log2_vs_panel chrom_baseline ratio copy_number call n_reference_samples
+copies_expected depth_share_expected copies_expected_basis median_depth
+depth_over_autosomal_median covered_share
+run_mate_depths_over_autosomal_median run_mate_covered_shares run_mate_calls
+run_mate_median_log2 run_mate_copy_numbers run_spread_log2
+same_reading_in_run candidate_artefact_in_run default_view_segments
+reference_kind reference_n""".split()
+REGION_SEGMENT_COLUMNS = """sample region chrom start end n_bins span_bp
+departure_log2 z region_level_log2 median_log2 copy_number copies_expected
+call own_departure_log2 own_z run_mate_departures_log2 run_mate_z
+own_depth_reading covered_share covered_share_lowest_run_mate scan_start
+scan_end fitted_start fitted_end levels_in_fitted_interval transcript_gene
+transcript transcript_basis exons exon_support edge_start_to_exon_bp
+edge_end_to_exon_bp junction_match junctions junction_types junction_edges
+junction_distances_bp junction_reads junction_molecules junction_callers
+default_view outside_default_view_because note reference_kind
+reference_n""".split()
+DEPTH_SUPPORT_COLUMNS = """sample sv_id sv_type strands chrom start end
+span_bp region support_reads support_molecules callers
+structural_default_view bins_inside bins_beside covered_share_inside
+depth_inside_over_beside log2_depth_inside_over_beside
+run_mate_depth_inside_over_beside segments_at_both_edges segment_calls
+segment_departures_log2 reference_kind reference_n""".split()
+CHROMOSOME_COLUMNS = """sample chrom n_regions median_log2 copy_number call
+used_as_baseline copies_expected depth_share_expected copies_expected_basis
+reference_kind reference_n""".split()
+REGION_BIN = 1000
+# Where each region of the made-up panel lies on the made-up genome of the
+# copy number section: a region of the whole extra chromosome, one of the
+# lost part, one of the part of one parent, and one with no interval there.
+REGION_INTERVALS = {"GENE1": ("chr1", 20_300_000), "GENE2": ("chr8", 40_300_000),
+                    "GENE3": ("chr5", 90_300_000), "GENE4": ("chr3", 30_300_000),
+                    "GENE5": ("chr5", 20_300_000), "GENE6": ("chr2", 50_300_000),
+                    "GENE7": ("chr9", 10_300_000)}
+# The level of the whole region, and the segments inside it: (first bin,
+# bins, departure, how the sample's own depth reads it, exons, junction).
+REGION_LEVELS = {"GENE2": 0.43, "GENE3": -0.62, "GENE8": 0.41}
+REGION_SEGMENTS = {
+    "GENE1": [(2, 4, -0.60, "shown by the sample's own depth", "2-3", None)],
+    "GENE2": [(1, 6, 0.35, "shown by the sample's own depth", "none", None)],
+    "GENE4": [(4, 2, -0.58, "shown by the sample's own depth", "4", ("ID_108_1", "TRA", "start", 0, 6, 5, "Sniffles,CuteSV"))],
+    "GENE5": [(2, 2, -0.31, "mirror of a change in a run-mate", "2", None)],
+    "GENE6": [(1, 2, 0.33, "not shown by the sample's own depth", "none", None)],
+}
+REGION_STATE = {"LOSS": "#257de0", "GAIN": "#ec4647"}
+
+
+def make_gene_level(work, python, rng):
+    """The gene-level copy number of the case: made-up tables in the layout
+    the gene-level steps write, a small picture of every region drawn here
+    from the same made-up values, and the copy state of the selected
+    hypothesis added to the table of regions by the script of the pipeline.
+    Returns the number of regions and of pictures."""
+    import math
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    made = ("constructed example: every row of this table is made up; no patient "
+            "and no run is behind it")
+    out = work / "published" / "t2t" / "gene_cnv"
+    plots = out / f"{CASE}.gene_cnv_plots"
+    plots.mkdir(parents=True)
+    common = dict(sample=CASE, reference_kind="run-mates", reference_n=2)
+    regions, segments, chroms = [], [], []
+    for contig, genes in GENES.items():
+        levels = []
+        for start, end, gene in genes:
+            n = (end - start) // REGION_BIN
+            level = REGION_LEVELS.get(gene, 0.0) + rng.uniform(-0.03, 0.03)
+            levels.append(level)
+            call = "GAIN" if level > 0.25 else "LOSS" if level < -0.35 else "NEUTRAL"
+            mates = [rng.uniform(-0.04, 0.04) for _ in range(2)]
+            bins = [level + rng.gauss(0, 0.06) for _ in range(n)]
+            inside = 0
+            for first, count, departure, own, exons, junction in REGION_SEGMENTS.get(gene, ()):
+                for i in range(first, first + count):
+                    bins[i] += departure
+                s, e = start + first * REGION_BIN, start + (first + count) * REGION_BIN
+                covers = exons != "none"
+                mirror = own.startswith("mirror")
+                shown = own.startswith("shown")
+                reasons = [w for w, on in (("covers no exon", not covers),
+                                          (own, not shown)) if on]
+                default = not reasons
+                inside += default
+                z = departure * count ** 0.5 / 0.06
+                row = dict(common, region=gene, chrom=contig, start=s, end=e, n_bins=count,
+                           span_bp=e - s, departure_log2=f"{departure:.3f}", z=f"{z:.1f}",
+                           region_level_log2=f"{level:.3f}", median_log2=f"{level + departure:.3f}",
+                           copy_number=f"{2 * 2 ** departure:.2f}", copies_expected=2,
+                           call="LOSS" if departure < 0 else "GAIN",
+                           own_departure_log2=f"{departure if shown else departure / 5:.3f}",
+                           own_z=f"{z if shown else z / 5:.1f}",
+                           run_mate_departures_log2=";".join(
+                               f"{(-departure if mirror and i == 0 else rng.uniform(-0.03, 0.03)):.3f}"
+                               for i in range(2)),
+                           run_mate_z=";".join(f"{(-z if mirror and i == 0 else rng.uniform(-0.8, 0.8)):.1f}"
+                                               for i in range(2)),
+                           own_depth_reading=own, covered_share="1.000",
+                           covered_share_lowest_run_mate="1.000", scan_start=s, scan_end=e,
+                           fitted_start=s, fitted_end=e, levels_in_fitted_interval=1,
+                           transcript_gene=gene, transcript=f"TX_{gene}.1",
+                           transcript_basis="longest transcript of the annotation, no reference transcript is named",
+                           exons=exons,
+                           exon_support=("covers an exon; an edge within 2,000 bp of an exon boundary"
+                                         if covers else "covers no exon"),
+                           edge_start_to_exon_bp=rng.randint(0, 400) if covers else "not applicable",
+                           edge_end_to_exon_bp=rng.randint(0, 400) if covers else "not applicable",
+                           junction_match="none", junctions="none", junction_types="none",
+                           junction_edges="none", junction_distances_bp="none",
+                           junction_reads="none", junction_molecules="none",
+                           junction_callers="none", default_view="yes" if default else "no",
+                           outside_default_view_because="; ".join(reasons) or "none",
+                           note="intragenic; confirm against the alignment")
+                if junction:
+                    sv, kind, edge, distance, reads, molecules, callers = junction
+                    row.update(junction_match="a junction at one edge", junctions=sv,
+                               junction_types=kind, junction_edges=edge,
+                               junction_distances_bp=distance, junction_reads=reads,
+                               junction_molecules=molecules, junction_callers=callers)
+                segments.append(row)
+            depth = 80 * 2 ** level
+            regions.append(dict(
+                common, region=gene, chrom=contig, start=start, end=end, n_bins=n,
+                median_log2=f"{level + 0.01:.3f}", log2_vs_panel=f"{level:.3f}",
+                chrom_baseline="0.000", ratio=f"{2 ** level:.3f}",
+                copy_number=f"{2 * 2 ** level:.2f}", call=call, n_reference_samples=2,
+                copies_expected=2, depth_share_expected="1.000", copies_expected_basis="autosome",
+                median_depth=f"{depth:.1f}", depth_over_autosomal_median=f"{depth / 80:.3f}",
+                covered_share="1.000",
+                run_mate_depths_over_autosomal_median=";".join(f"{2 ** m:.3f}" for m in mates),
+                run_mate_covered_shares="1.000;1.000", run_mate_calls="NEUTRAL;NEUTRAL",
+                run_mate_median_log2=";".join(f"{m:.3f}" for m in mates),
+                run_mate_copy_numbers=";".join(f"{2 * 2 ** m:.2f}" for m in mates),
+                run_spread_log2=f"{max(mates + [level]) - min(mates + [level]):.3f}",
+                same_reading_in_run="yes" if call == "NEUTRAL" else "no",
+                candidate_artefact_in_run="no", default_view_segments=inside))
+
+            # The picture of the region: the depth of its bins against its
+            # level, the bins of a segment in the colour of its call.
+            fig, ax = plt.subplots(figsize=(5.0, 1.9), dpi=72)
+            at = [(start + (i + 0.5) * REGION_BIN) / 1000 for i in range(n)]
+            ax.axhline(level, color="#8a8f98", linewidth=1)
+            ink = ["#30343b"] * n
+            for first, count, departure, *_ in REGION_SEGMENTS.get(gene, ()):
+                for i in range(first, first + count):
+                    ink[i] = REGION_STATE["LOSS" if departure < 0 else "GAIN"]
+            ax.scatter(at, bins, s=22, c=ink, linewidths=0)
+            ax.set_ylim(-1.3, 1.0)
+            ax.set_xlabel(f"{contig}, position (kb)", fontsize=8)
+            ax.set_ylabel("depth, log2", fontsize=8)
+            ax.set_title(f"{gene}: made-up depth of each bin (constructed example)",
+                         fontsize=8, loc="left")
+            ax.tick_params(labelsize=7)
+            for side in ("top", "right"):
+                ax.spines[side].set_visible(False)
+            fig.tight_layout()
+            fig.savefig(plots / f"{CASE}.{gene}.png", facecolor="white",
+                        metadata={"Software": None})
+            plt.close(fig)
+        middle = sorted(levels)[len(levels) // 2]
+        chroms.append(dict(common, chrom=contig, n_regions=len(genes),
+                           median_log2=f"{middle:.3f}", copy_number=f"{2 * 2 ** middle:.2f}",
+                           call="NEUTRAL", used_as_baseline="yes", copies_expected=2,
+                           depth_share_expected="1.000", copies_expected_basis="autosome"))
+
+    # The two deletions and duplications of the junction table that lie in
+    # one region, with the depth between their ends.
+    support = []
+    for sv, kind, strands, contig, start, end, gene, reads, ratio in (
+            ("ID_104_1", "DEL", "+-", "ctgA", 45000, 52000, "GENE3", 12, 0.66),
+            ("ID_107_1", "DUP", "-+", "ctgC", 30000, 33000, "GENE8", 6, 1.34)):
+        support.append(dict(
+            common, sv_id=sv, sv_type=kind, strands=strands, chrom=contig, start=start,
+            end=end, span_bp=end - start, region=gene, support_reads=reads,
+            support_molecules=reads - 1, callers="Sniffles,CuteSV",
+            structural_default_view="not assessed", bins_inside=(end - start) // REGION_BIN,
+            bins_beside=2, covered_share_inside="1.000",
+            depth_inside_over_beside=f"{ratio:.3f}",
+            log2_depth_inside_over_beside=f"{math.log2(ratio):.3f}",
+            run_mate_depth_inside_over_beside="1.012;0.987", segments_at_both_edges="none",
+            segment_calls="none", segment_departures_log2="none"))
+
+    name = out / CASE
+    raw = work / "reads" / f"{CASE}.gene_cnv.before_copy_state.tsv"
+    write_table(raw, REGION_COLUMNS, regions, notes=(made,))
+    write_table(Path(f"{name}.gene_cnv_segments.tsv"), REGION_SEGMENT_COLUMNS, segments, notes=(made,))
+    write_table(Path(f"{name}.sv_depth_support.tsv"), DEPTH_SUPPORT_COLUMNS, support, notes=(made,))
+    write_table(Path(f"{name}.chrom_cnv.tsv"), CHROMOSOME_COLUMNS, chroms, notes=(made,))
+
+    # The copy state of the selected hypothesis in the table of regions, by
+    # the script of the pipeline and with its options (conf/modules.config).
+    panel = work / "panel"
+    panel.mkdir()
+    (panel / f"{PANEL}_copy_number_intervals.bed").write_text("".join(
+        f"{chrom}\t{start}\t{start + 200_000}\t{gene}\n"
+        for gene, (chrom, start) in REGION_INTERVALS.items()))
+    cn = Path("published") / "hg38" / "calls" / "copy_number" / CASE / CASE
+    assets = REPO / "assets"
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    run([python, str(REPO / "bin" / "copy_state.py"), "--sample", CASE,
+         "--table", str(raw.relative_to(work)),
+         "--state-files", f"{cn}.cn_selected.tsv", f"{cn}.cn_selected.segments.tsv",
+         f"{cn}.cn_selected.karyotype.json", f"{cn}.cn_bins.tsv",
+         "--columns", str(assets / "copy_state_columns.tsv"),
+         "--rules", str(assets / "copy_number_rules.tsv"),
+         "--sex-complement", str(assets / "karyotype_sex_complement.tsv"),
+         "--intervals", f"panel/{PANEL}_copy_number_intervals.bed",
+         "--parts", "state,mean_copies", "--label-column", "region",
+         "--measured-log2-column", "log2_vs_panel",
+         "--measured-expected-column", "copies_expected",
+         "--out", str(Path(f"{name}.gene_cnv.tsv").relative_to(work))], cwd=work, env=env)
+    raw.unlink()
+    return len(regions), len(list(plots.iterdir()))
+
+
 def collect_inputs(work):
     """The inputs file of the builder: every published file with the kind
     assets/report_inputs.tsv gives it, by its path from --work."""
@@ -875,6 +1097,12 @@ them, choose among the hypotheses and draw them. The pictures of the
 hypotheses are drawn half as wide and half as high as the pipeline draws
 them, to keep this folder small.
 
+The gene-level tables are made up cell by cell, and the small picture of
+each region is drawn by the same script from the same made-up values, not
+by the pipeline's gene-level step. The columns of the copy number
+hypothesis in the table of regions are added by the pipeline's own script,
+from the fitted hypothesis above and a made-up place for each region.
+
   report/            the report, as the pipeline builds it for a case
   report_check.txt   what the pipeline's check of the report said
   published/         the files the report was built from, laid out as a
@@ -959,11 +1187,13 @@ def main(argv=None) -> int:
     complete_duplications(work, python)
     pages, dup_pages = make_pages(work, bam, fasta, tools, python)
     hypotheses = make_copy_number(work, python)
+    regions, pictures = make_gene_level(work, python, rng)
     kinds = collect_inputs(work)
     said = build_report(work, python)
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
           f"junction pages {pages}; duplication pages {dup_pages}; "
-          f"copy number hypotheses {hypotheses}; input files {kinds}")
+          f"copy number hypotheses {hypotheses}; gene-level regions {regions} "
+          f"with {pictures} pictures; input files {kinds}")
     print(said)
     if args.zip:
         count = make_zip(work, args.zip.resolve())

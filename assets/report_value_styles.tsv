@@ -67,3 +67,24 @@ cn_arms	allelic_reading	one parent (acquired or constitutional)	one parent (acqu
 cn_arms	allelic_reading	unequal	unequal	warm	3
 cn_arms	allelic_reading	balanced (two to one not excluded)	balanced (two to one not excluded)	text	4
 cn_arms	allelic_reading	balanced	balanced	text	5
+gene_regions	call	HOMOZYGOUS_LOSS	homozygous loss	cool	1
+gene_regions	call	LOSS	loss	cool	2
+gene_regions	call	GAIN	gain	strong	3
+gene_regions	call	NEUTRAL	no change	text	4
+chromosome_depth	call	HOMOZYGOUS_LOSS	homozygous loss	cool	1
+chromosome_depth	call	LOSS	loss	cool	2
+chromosome_depth	call	GAIN	gain	strong	3
+chromosome_depth	call	NEUTRAL	no change	text	4
+gene_regions	same_reading_in_run	yes	yes	text	1
+gene_regions	same_reading_in_run	no	no	text	2
+gene_segments	call	LOSS	loss	cool	1
+gene_segments	call	GAIN	gain	strong	2
+gene_segments	default_view	yes	yes	good	1
+gene_segments	default_view	no	no	text	2
+gene_segments	junction_match	a junction at both edges	a junction at both edges	good	1
+gene_segments	junction_match	a junction at one edge	a junction at one edge	plain	2
+gene_segments	junction_match	none	none	text	3
+gene_segments	own_depth_reading	shown by the sample's own depth	shown by the sample's own depth	text	1
+gene_segments	own_depth_reading	not shown by the sample's own depth	not shown by the sample's own depth	plain	2
+gene_segments	own_depth_reading	mirror of a change in a run-mate	mirror of a change in a run-mate	warm	3
+junction_depth_support	segment_calls	none	none	text	3

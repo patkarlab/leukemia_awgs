@@ -370,3 +370,129 @@ cn_bins	panel_bp	6	Panel bases	yes	no	none	The bases of the bin that lie in a wi
 cn_bins	used	7	Used	yes	yes	none	yes where the fit used the bin, or why it did not.
 cn_bins	log2_ratio	8	Depth log2	yes	yes	none	The log2 ratio of the bin after the corrections, against the median of the sample.
 cn_bins	x_normal_copies	9	Copies in a normal genome	no	no	none	The copies a genome without change holds here at the sex of the sample.
+gene_regions	region	1	Region	yes	yes	none	The region of the panel, by its label.
+gene_regions	chrom	2	Chromosome	yes	yes	none	The chromosome of the region, on the reference the depth is read on.
+gene_regions	start	3	Start	yes	yes	none	The first position of the region.
+gene_regions	end	4	End	yes	yes	none	The last position of the region.
+gene_regions	n_bins	5	Bins	yes	no	none	The number of bins of the region.
+gene_regions	log2_vs_panel	6	Depth log2 (on-target)	yes	yes	none	The depth of the region against the depth its expected copies give on target, as a logarithm to base 2.
+gene_regions	copy_number	7	Copy number	yes	yes	none	The copies the depth of the region reads as, counted from the copies expected.
+gene_regions	call	8	Call	yes	yes	none	What the level reads as over the whole region.
+gene_regions	copies_expected	9	Copies expected	yes	yes	none	The copies the sample is expected to hold at the region: two on an autosome, on a sex chromosome what the table of the sample's sex gives.
+gene_regions	covered_share	10	Covered share	yes	no	none	The share of the bins of the region that are covered.
+gene_regions	default_view_segments	11	Segments in default view	yes	yes	none	The number of rows of the table of segments that lie in the region and are in its default view. Nothing is decided by this column.
+gene_regions	run_mate_calls	12	Run-mates' calls	yes	no	none	The call of each run-mate's own table at the region; the order names no sample.
+gene_regions	same_reading_in_run	13	Same call in the run	yes	no	none	Whether every sample of the run has the call of the row.
+gene_regions	candidate_artefact_in_run	14	Candidate artefact in the run	yes	yes	none	A call other than no change that is the same in every sample of the run and equally strong is a candidate artefact. Nothing is decided by this column.
+gene_regions	copy_number_total_copies	15	Total copies (hypothesis)	yes	yes	none	The total copies the selected hypothesis of the copy number tab holds at the region.
+gene_regions	copy_number_minor_copies	16	Minor copies (hypothesis)	yes	yes	none	The copies of the less frequent parental copy under the selected hypothesis: with the total copies, the allelic state.
+gene_regions	copy_number_change	17	Change (hypothesis)	yes	yes	none	The change of the selected hypothesis that covers the region, in the words of the karyotype line.
+gene_regions	copy_number_cell_fraction	18	Cell fraction	yes	yes	none	The share of the cells that carry that change.
+gene_regions	mean_copies_predicted_under_selected_hypothesis	19	Mean copies predicted	yes	no	none	The mean copies over all cells that the hypothesis expects at its purity. Computed, not measured.
+gene_regions	mean_copies_measured_from_depth	20	Mean copies measured	yes	no	none	The mean copies the depth of the region gives.
+gene_regions	mean_copies_measured_minus_predicted	21	Measured less predicted	yes	no	none	The difference of the two. No verdict on the row.
+gene_regions	copy_number_reading	22	Reading under the hypothesis	no	no	none	How the interval of the region lies in the segments of the hypothesis.
+gene_regions	sample	23	Sample	no	no	none	The sample.
+gene_regions	median_log2	24	Median log2 against the run-mates	no	no	none	The median over the bins of the region of the depth divided by the reference, as a logarithm to base 2.
+gene_regions	chrom_baseline	25	Level of the chromosome	no	no	none	The level of the chromosome that the region is read against.
+gene_regions	ratio	26	Depth ratio	no	no	none	The depth of the region over the depth its expected copies give.
+gene_regions	n_reference_samples	27	Reference samples	no	no	none	The number of samples of the reference.
+gene_regions	depth_share_expected	28	Depth share expected	no	no	none	The depth the expected copies give on target, as a share of what two copies give on the autosomes.
+gene_regions	copies_expected_basis	29	Why those copies are expected	no	no	none	The basis of the copies expected.
+gene_regions	median_depth	30	Median depth	no	no	none	The median depth of the bins of the region.
+gene_regions	depth_over_autosomal_median	31	Depth over the autosomal median	no	no	none	The median depth of the region over the median depth of the autosomal regions.
+gene_regions	run_mate_depths_over_autosomal_median	32	Run-mates' depth over autosomal median	no	no	none	The same in each run-mate.
+gene_regions	run_mate_covered_shares	33	Run-mates' covered shares	no	no	none	The covered share of the region in each run-mate.
+gene_regions	run_mate_median_log2	34	Run-mates' median log2	no	no	none	The level each run-mate's own table reads at the region.
+gene_regions	run_mate_copy_numbers	35	Run-mates' copy numbers	no	no	none	The copies each run-mate's own table reads at the region.
+gene_regions	run_spread_log2	36	Spread in the run (log2)	no	no	none	The highest less the lowest level among the samples of the run that read the region.
+gene_regions	reference_kind	37	Reference	no	no	none	What the depth is divided by: the run-mates, where no panel of normal samples is given.
+gene_regions	reference_n	38	Samples in the reference	no	no	none	The number of samples in the reference.
+gene_regions	copy_number_hypothesis	39	Hypothesis	no	no	none	The hypothesis of the copy number fit these columns are read from.
+gene_regions	copy_number_selected_by	40	Selected by	no	no	none	Who selected that hypothesis: the rule of the fit or the sample sheet.
+gene_regions	copy_number_copies_expected	41	Copies expected (copy number section)	no	no	none	The copies a normal cell holds at the interval, on the reference of the copy number section.
+gene_regions	copy_number_change_sequence_based	42	Change, sequence-based	no	no	none	The same change in the words of the sequence-based line.
+gene_regions	copy_number_cell_fraction_interval	43	Cell fraction, interval	no	no	none	The interval of the cell fraction.
+gene_regions	copy_number_resolution	44	Resolution	no	no	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
+gene_segments	region	1	Region	yes	yes	none	The region of the panel the segment lies in.
+gene_segments	chrom	2	Chromosome	yes	yes	none	The chromosome.
+gene_segments	start	3	Start	yes	yes	none	The fitted first position of the segment.
+gene_segments	end	4	End	yes	yes	none	The fitted last position of the segment.
+gene_segments	span_bp	5	Size (bp)	yes	yes	none	The length of the segment.
+gene_segments	n_bins	6	Bins	yes	no	none	The number of bins of the segment.
+gene_segments	call	7	Call	yes	yes	none	Loss or gain against the level of the region.
+gene_segments	copy_number	8	Copy number	yes	yes	none	The copies the level of the segment reads as.
+gene_segments	copies_expected	9	Copies expected	yes	no	none	The copies the sample is expected to hold at the region.
+gene_segments	departure_log2	10	Departure (log2)	yes	yes	none	The level of the segment against the level of its own region, read on depth divided by the reference.
+gene_segments	z	11	z	yes	no	none	The departure times the root of the number of bins, over the spread of the bins of the region. Neighbouring bins share reads, so it is larger than a z of independent values.
+gene_segments	own_depth_reading	12	The sample's own depth	yes	yes	none	Whether the sample's own depth shows the change, or the change is the mirror of a change in a run-mate.
+gene_segments	exons	13	Exons	yes	yes	none	The exons the segment covers, numbered on the transcript named in the column transcript.
+gene_segments	exon_support	14	Exon support	yes	no	none	Whether the segment covers an exon and whether an edge lies near an exon boundary.
+gene_segments	junction_match	15	Junction at the edges	yes	yes	none	Whether a junction of the structural callers has an end at one edge or at both edges of the segment.
+gene_segments	junction_types	16	Junction types	yes	no	none	The type of each such junction.
+gene_segments	junction_reads	17	Junction reads	yes	yes	none	The supporting reads of each such junction.
+gene_segments	junction_molecules	18	Junction molecules	yes	no	none	The molecules of each such junction.
+gene_segments	junction_callers	19	Junction callers	yes	no	none	The callers of each such junction.
+gene_segments	default_view	20	Default view	yes	no	none	Whether the pipeline puts the row into the default view.
+gene_segments	outside_default_view_because	21	Outside the default view because	yes	no	none	Why a row is outside the default view; none for a row inside it.
+gene_segments	note	22	Note	no	yes	none	What the reader should keep in mind for the row.
+gene_segments	sample	23	Sample	no	no	none	The sample.
+gene_segments	region_level_log2	24	Level of the region (log2)	no	no	none	The level of the whole region, which the departure is read against.
+gene_segments	median_log2	25	Median log2	no	no	none	The departure and the level of the region added: the level that still holds what the reference adds to the whole region.
+gene_segments	own_departure_log2	26	Departure in own depth (log2)	no	no	none	The departure read on the sample's own depth, the reference not used.
+gene_segments	own_z	27	z in own depth	no	no	none	The z of that departure.
+gene_segments	run_mate_departures_log2	28	Run-mates' departures (log2)	no	no	none	The departure of the same stretch in each run-mate's own depth.
+gene_segments	run_mate_z	29	Run-mates' z	no	no	none	The z of those departures.
+gene_segments	covered_share	30	Covered share	no	no	none	The share of the bins of the segment that are covered in the sample.
+gene_segments	covered_share_lowest_run_mate	31	Covered share, lowest run-mate	no	no	none	The lowest covered share of the stretch among the run-mates.
+gene_segments	scan_start	32	Scan start	no	no	none	The first position of the window the scan found.
+gene_segments	scan_end	33	Scan end	no	no	none	The last position of the window the scan found.
+gene_segments	fitted_start	34	Fitted start	no	no	none	The first position of the interval the fit took.
+gene_segments	fitted_end	35	Fitted end	no	no	none	The last position of the interval the fit took.
+gene_segments	levels_in_fitted_interval	36	Levels in the fitted interval	no	no	none	How many levels the fitted interval holds; each is a row.
+gene_segments	transcript_gene	37	Gene of the transcript	no	no	none	The gene whose transcript the exons are numbered on.
+gene_segments	transcript	38	Transcript	no	no	none	The transcript the exons are numbered on.
+gene_segments	transcript_basis	39	Why that transcript	no	no	none	The basis of the choice of the transcript.
+gene_segments	edge_start_to_exon_bp	40	Start to exon boundary (bp)	no	no	none	The distance from the first position to the nearest exon boundary.
+gene_segments	edge_end_to_exon_bp	41	End to exon boundary (bp)	no	no	none	The distance from the last position to the nearest exon boundary.
+gene_segments	junctions	42	Junctions	no	no	none	The junctions of the structural table with an end near an edge of the segment, by the id of their record.
+gene_segments	junction_edges	43	Junction edges	no	no	none	The edge or edges each junction ends at.
+gene_segments	junction_distances_bp	44	Junction distances (bp)	no	no	none	The distance of each junction end from the edge.
+gene_segments	reference_kind	45	Reference	no	no	none	What the depth is divided by.
+gene_segments	reference_n	46	Samples in the reference	no	no	none	The number of samples in the reference.
+junction_depth_support	sv_id	1	Junction	yes	yes	none	The junction, by the id of its record in the table of junctions.
+junction_depth_support	sv_type	2	Type	yes	yes	none	The type the callers give the junction.
+junction_depth_support	region	3	Region	yes	yes	none	The region of the panel the junction lies in.
+junction_depth_support	chrom	4	Chromosome	yes	yes	none	The chromosome.
+junction_depth_support	start	5	Start	yes	yes	none	The first end of the junction.
+junction_depth_support	end	6	End	yes	yes	none	The second end of the junction.
+junction_depth_support	span_bp	7	Size (bp)	yes	yes	none	The distance between the two ends.
+junction_depth_support	support_reads	8	Reads	yes	yes	none	The supporting reads of the junction.
+junction_depth_support	support_molecules	9	Molecules	yes	no	none	The molecules of the junction.
+junction_depth_support	callers	10	Callers	yes	yes	none	The callers that report the junction.
+junction_depth_support	depth_inside_over_beside	11	Depth inside over beside	yes	yes	none	The median depth of the whole bins between the ends over the median depth of the bins of the region beside them, in the sample's own depth.
+junction_depth_support	log2_depth_inside_over_beside	12	The same, log2	yes	no	none	That ratio as a logarithm to base 2.
+junction_depth_support	run_mate_depth_inside_over_beside	13	The same in the run-mates	yes	yes	none	The same ratio in each run-mate's own depth, one value per run-mate.
+junction_depth_support	segments_at_both_edges	14	Segments at both edges	yes	yes	none	The segments of the table above that the junction has an end at each edge of.
+junction_depth_support	segment_calls	15	Calls of those segments	yes	no	none	The call of each such segment.
+junction_depth_support	segment_departures_log2	16	Departures of those segments	yes	no	none	The departure of each such segment.
+junction_depth_support	structural_default_view	17	In the default view of Rearrangements	yes	no	none	Whether the junction is in the default view of the table of junctions; not assessed where that table does not say.
+junction_depth_support	strands	18	Strands	no	no	none	The strands of the two ends.
+junction_depth_support	bins_inside	19	Bins inside	no	no	none	The whole bins between the ends.
+junction_depth_support	bins_beside	20	Bins beside	no	no	none	The bins of the region beside the junction.
+junction_depth_support	covered_share_inside	21	Covered share inside	no	no	none	The share of the bins between the ends that are covered.
+junction_depth_support	sample	22	Sample	no	no	none	The sample.
+junction_depth_support	reference_kind	23	Reference	no	no	none	The reference of the gene-level tables; this table does not use it.
+junction_depth_support	reference_n	24	Samples in the reference	no	no	none	The number of samples in the reference.
+chromosome_depth	chrom	1	Chromosome	yes	yes	none	The chromosome.
+chromosome_depth	n_regions	2	Regions	yes	no	none	The number of regions of the panel on the chromosome.
+chromosome_depth	median_log2	3	Median log2	yes	yes	none	The level of the regions of the chromosome against the sample's autosomes.
+chromosome_depth	copy_number	4	Copy number	yes	yes	none	The copies that level reads as.
+chromosome_depth	call	5	Call	yes	yes	none	What the level reads as.
+chromosome_depth	used_as_baseline	6	Used as baseline	yes	no	none	Whether the chromosome enters the level the sample's autosomes are read at.
+chromosome_depth	copies_expected	7	Copies expected	yes	yes	none	The copies the sample is expected to hold.
+chromosome_depth	depth_share_expected	8	Depth share expected	yes	no	none	The depth those copies give, as a share of what two copies give on the autosomes.
+chromosome_depth	copies_expected_basis	9	Why those copies are expected	yes	no	none	The basis of the copies expected.
+chromosome_depth	sample	10	Sample	no	no	none	The sample.
+chromosome_depth	reference_kind	11	Reference	no	no	none	The reference of the gene-level tables; this table does not use it.
+chromosome_depth	reference_n	12	Samples in the reference	no	no	none	The number of samples in the reference.

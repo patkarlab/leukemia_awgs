@@ -142,3 +142,11 @@ cn_crosscheck_summary	stat:rows	rows cn_crosscheck	The regions where a method re
 cn_crosscheck	shape	grid	A plain table.
 cn_crosscheck	folded	yes	Folded away until the reader opens it.
 cn_crosscheck	stat:rows	rows cn_crosscheck	The regions where a method reads a change.
+gene_regions	shape	grid	A plain table with a row of controls.
+gene_regions	pictures	gene_plots by region	The depth across each region as the pipeline drew it, shown when a row is opened.
+gene_segments	shape	grid	A plain table with a row of controls.
+junction_depth_support	shape	grid	A plain table with a row of controls.
+chromosome_depth	shape	grid	A plain table.
+chromosome_depth	folded	yes	Folded away until the reader opens it.
+chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
+chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.

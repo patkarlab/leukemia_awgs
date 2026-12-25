@@ -42,6 +42,11 @@ def filesEnding(files, ending) {
     return (files instanceof List ? files : [files]).findAll { one -> one.name.endsWith(ending) }
 }
 
+// The files a step gives out as one folder, by name.
+def filesInside(folder) {
+    return (folder.listFiles() as List).findAll { one -> one.isFile() }.sort { one -> one.name }
+}
+
 workflow AL_AWGS {
 
     // 1. Sample sheet -> [meta, minknow_input]
@@ -319,6 +324,13 @@ workflow AL_AWGS {
     //     sample whose panel has no fit has none of these, and the tables
     //     of its report read "not run".
     //
+    //     The gene-level copy number of a sample: the table of regions as
+    //     it is published (completed by the copy state step for a panel
+    //     that names copy_state_columns and gene_cnv_rules, the table of
+    //     the gene-level steps for any other), the segments, the junctions
+    //     beside a change of depth, the chromosomes, and the pictures of
+    //     the regions, which the step gives out as one folder.
+    //
     //     The files of a sample are grouped once every step has finished
     //     and sorted by kind and name, so that the same files give the same
     //     task whatever order they arrived in. A sample of such a panel
@@ -351,6 +363,14 @@ workflow AL_AWGS {
             cn_calibration          : cn_ran ? COPY_NUMBER.out.calibration        : Channel.empty(),
             cn_crosscheck_summary   : cn_ran ? COPY_NUMBER.out.crosscheck_summary : Channel.empty(),
             cn_crosscheck           : cn_ran ? COPY_NUMBER.out.crosscheck         : Channel.empty(),
+            gene_regions            : T2T_TRACK.out.gene_cnv
+                                          .filter { meta, _table -> !(params.panels[meta.panel]?.copy_state_columns &&
+                                                                      params.panels[meta.panel]?.gene_cnv_rules) }
+                                          .mix(COPY_STATE_TABLES.out.gene_cnv),
+            gene_segments           : T2T_TRACK.out.gene_cnv_segments,
+            junction_depth_support  : T2T_TRACK.out.sv_depth_support,
+            chromosome_depth        : T2T_TRACK.out.chrom_cnv,
+            gene_plots              : T2T_TRACK.out.gene_cnv_plots.map { meta, folder -> tuple(meta, filesInside(folder)) },
         ]
         ch_report_files = Channel.empty()
         report_kinds.each { kind, found ->
