@@ -70,6 +70,42 @@ def reportRuleFiles(meta) {
     return named.keySet().sort().collect { name -> [name, file(named[name], checkIfExists: true)] }
 }
 
+// The conditions under which the steps of a run write the files the report
+// of a case reads (column expected of assets/report_inputs.tsv), as the
+// names the report is told the state of: parameter:NAME for a parameter of
+// the run, panel:KEY for a key of the panel block of a sample. Each once,
+// sorted.
+def reportConditionNames() {
+    def lines = file("${projectDir}/assets/report_inputs.tsv", checkIfExists: true).readLines()
+        .findAll { line -> line && !line.startsWith('#') }
+    def at = (lines[0].split('\t') as List).indexOf('expected')
+    def names = []
+    lines.drop(1).each { line ->
+        def cell = (line.split('\t') as List)[at]
+        if (cell != 'always') {
+            cell.split(' and ').each { part ->
+                def words = part.split(' ') as List
+                names.add(words[0] == 'panel' ? ('panel:' + words[1]) : ('parameter:' + words.last()))
+            }
+        }
+    }
+    return names.unique().sort()
+}
+
+// What the report of a case is told of the run: for each of those names
+// whether the parameter is on, or whether the panel block of the sample
+// names the key. With it a table that has no file says which step did not
+// run and which of its conditions the run did not meet.
+def reportRunState(meta, names) {
+    def panel = params.panels[meta.panel] ?: [:]
+    return names.collect { name ->
+        def key = name.substring(name.indexOf(':') + 1)
+        name.startsWith('panel:')
+            ? (name + '=' + (panel[key] ? 'yes' : 'no'))
+            : (name + '=' + ((params.containsKey(key) && params[key]) ? 'on' : 'off'))
+    }
+}
+
 workflow AL_AWGS {
 
     // 1. Sample sheet -> [meta, minknow_input]
@@ -391,6 +427,12 @@ workflow AL_AWGS {
     //     with no file at all still gets its report: every table of it
     //     then reads "not run".
     //
+    //     The state of the run goes with each sample (reportRunState): for
+    //     every condition under which a step writes a file the report reads,
+    //     whether it holds. A table without a file then says which step did
+    //     not run and why (a switch that is off, a key the panel block does
+    //     not name), and a tab whose switch is off says so.
+    //
     //     The methylation add-ons, each where its switch is on: the status
     //     row of the step, and from the folder of the tool's results its
     //     class table, its markers (the multiome add-on) and its page of
@@ -449,6 +491,7 @@ workflow AL_AWGS {
             sparsh_page             : classifier_files.map { meta, files ->
                                           tuple(meta, filesEnding(files, '.report.html') + filesEnding(files, '.report.pages.tsv')) },
         ]
+        def report_condition_names = reportConditionNames()
         ch_report_files = Channel.empty()
         report_kinds.each { kind, found ->
             ch_report_files = ch_report_files.mix(
@@ -467,7 +510,8 @@ workflow AL_AWGS {
                 pairs = pairs.sort { a, b -> a[0] <=> b[0] ?: a[1].name <=> b[1].name }
                 def rules = reportRuleFiles(row[1])
                 tuple(row[1], pairs.collect { pair -> pair[0] }, pairs.collect { pair -> pair[1] },
-                      rules.collect { rule -> rule[0] }, rules.collect { rule -> rule[1] })
+                      rules.collect { rule -> rule[0] }, rules.collect { rule -> rule[1] },
+                      reportRunState(row[1], report_condition_names))
             }
         REPORT_CASE(
             ch_report_cases,

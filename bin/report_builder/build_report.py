@@ -88,7 +88,7 @@ import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
@@ -126,6 +126,98 @@ def no_scheme(address):
     """An address as a record: without its scheme, so that no file the
     report writes holds an address a browser could load."""
     return re.sub(r"^https?://", "", address)
+
+
+RUN_STATE_VALUES = {"parameter": {"on": True, "off": False},
+                    "panel": {"yes": True, "no": False}}
+RUN_STATE_TEXTS = ("not_run_because", "condition_off", "condition_on", "condition_panel")
+
+
+def read_run_state(items):
+    """What the run says of the conditions under which its steps run
+    (--run-state): {"parameter": {name: on or not}, "panel": {key: named or
+    not}}. None when the run says nothing: the report then gives the
+    general reason for a table without a file."""
+    if not items:
+        return None
+    state = {what: {} for what in RUN_STATE_VALUES}
+    for item in items:
+        what, colon, rest = item.partition(":")
+        name, equals, value = rest.partition("=")
+        if (what not in state or not colon or not equals
+                or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name)
+                or value not in RUN_STATE_VALUES[what] or name in state[what]):
+            raise BuildError(f"--run-state {item!r}: parameter:NAME=on|off or "
+                             f"panel:KEY=yes|no, each name once")
+        state[what][name] = RUN_STATE_VALUES[what][value]
+    return state
+
+
+def check_run_state(run_state, cfg):
+    """A run that states its conditions states every one that
+    report_inputs.tsv names, and no other: a reason is never built on half
+    of what the step of a kind waits for."""
+    rows = cfg.inputs.values()
+    if any(row.get("conditions") is None for row in rows):
+        raise BuildError("--run-state: report_inputs.tsv has no column expected, "
+                         "so the conditions of the steps are not known")
+    named = {(what, name) for row in rows for what, name, _wanted in row["conditions"]}
+    stated = {(what, name) for what, names in run_state.items() for name in names}
+    if named != stated:
+        def listed(pairs):
+            return ", ".join(f"{what}:{name}" for what, name in sorted(pairs)) or "none"
+        raise BuildError(f"--run-state: the conditions that report_inputs.tsv names and the "
+                         f"run does not state: {listed(named - stated)}; stated and not "
+                         f"named there: {listed(stated - named)}")
+
+
+def why_no_file(kinds, cfg, wording, run_state):
+    """Why no file of these kinds was given. Where the run states its
+    conditions and the step of a kind has one that the run did not meet:
+    the step and the condition, in the words of report_texts.tsv. For any
+    other kind the general words: the report does not guess."""
+    said = {}
+    for kind in kinds:
+        row = cfg.inputs[kind]
+        unmet = []
+        conditions = row.get("conditions") if run_state is not None else None
+        for what, name, wanted in conditions or []:
+            holds = run_state[what][name]
+            if what == "panel":
+                if not holds:
+                    unmet.append(wording["condition_panel"].replace("{name}", name))
+            elif holds != wanted:
+                unmet.append(wording["condition_off" if wanted else "condition_on"]
+                             .replace("{name}", name))
+        said.setdefault((row["step"], tuple(unmet)) if unmet else None, []).append(kind)
+    parts = []
+    for key, named in said.items():
+        if key is None:
+            parts.append(f"{wording['not_run']} ({', '.join(named)})")
+        else:
+            step, unmet = key
+            parts.append(wording["not_run_because"]
+                         .replace("{step}", ", ".join(step.split("|")))
+                         .replace("{conditions}", "; ".join(unmet))
+                         + f" ({', '.join(named)})")
+    return "; ".join(parts)
+
+
+def kinds_of(item):
+    """The kinds of file a table or a figure of the manifest reads."""
+    return item["kinds"] if "kinds" in item else [t["kind"] for t in item["tracks"]]
+
+
+def why_no_table(items, cfg, wording, run_state):
+    """Why a tab holds nothing: the reason for all the kinds of file its
+    tables and figures read, said once. Empty where the tab has no table,
+    or where one of them is in the report."""
+    if not items or any(item["status"] == "built" for item in items):
+        return ""
+    kinds = []
+    for item in items:
+        kinds.extend(kind for kind in kinds_of(item) if kind not in kinds)
+    return why_no_file(kinds, cfg, wording, run_state)
 
 
 def read_inputs(path, cfg):
@@ -636,7 +728,7 @@ def check_form_columns(tid, cfg, table_names, source_names, final):
 
 
 def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
-                rule_files=None):
+                rule_files=None, run_state=None):
     """Writes one table and returns its entry of the manifest. `made` holds
     the tables written so far, {id: (entry, held table)}; a table that is
     made from another reads that table there, and so does a table whose
@@ -651,8 +743,15 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
              for path in inputs.get(kind, [])]
     if not files:
         entry.update(status="not run",
-                     reason=f"{wording['not_run']} ({', '.join(spec['kinds'])})")
+                     reason=why_no_file(spec["kinds"], cfg, wording, run_state))
         return entry
+    # A table read from several kinds of file, some of which were not
+    # given: it is built from the others, and says which part it lacks and
+    # why. A table made from another leaves that to the table it is made
+    # from.
+    entry["absent"] = [] if form.get("made_from") else [
+        {"kind": kind, "reason": why_no_file([kind], cfg, wording, run_state)}
+        for kind in spec["kinds"] if not inputs.get(kind)]
 
     listed = cfg.columns[tid]
     links = {c["column"]: c["link"] for c in listed if c["link"]}
@@ -799,7 +898,7 @@ def figure_data_id(figure, track):
     return f"{report_config.FIGURE_PREFIX}{figure}_{track}"
 
 
-def build_figure(figure, cfg, inputs, out, wording, entries):
+def build_figure(figure, cfg, inputs, out, wording, entries, run_state=None):
     """Writes the values of the tracks of one figure and returns its entry
     of the manifest. A track draws the rows of one file, all of them, from
     the columns report_figures.tsv names; a track whose kind has no file is
@@ -828,7 +927,7 @@ def build_figure(figure, cfg, inputs, out, wording, entries):
         given = inputs.get(track["kind"], [])
         if not given:
             item.update(status="not run",
-                        reason=f"{wording['not_run']} ({track['kind']})")
+                        reason=why_no_file([track["kind"]], cfg, wording, run_state))
             entry["tracks"].append(item)
             continue
         if len(given) != 1:
@@ -857,8 +956,8 @@ def build_figure(figure, cfg, inputs, out, wording, entries):
     built = [t for t in entry["tracks"] if t["status"] == "built"]
     entry["status"] = "built" if built else "not run"
     if not built:
-        entry["reason"] = (f"{wording['not_run']} ("
-                           + ", ".join(t["kind"] for t in entry["tracks"]) + ")")
+        entry["reason"] = why_no_file([t["kind"] for t in entry["tracks"]], cfg,
+                                      wording, run_state)
     # How the states of what is drawn over the tracks are shown: the styles
     # of the state column of the table it is read from.
     entry["styles"] = {}
@@ -878,6 +977,12 @@ def build(args) -> int:
     for name in ("final_statement", "no_page", "not_run"):
         if name not in wording:
             raise BuildError(f"report_texts.tsv: no text {name}")
+    run_state = read_run_state(getattr(args, "run_state", None))
+    if run_state is not None:
+        for name in RUN_STATE_TEXTS + ("not_in_table",):
+            if name not in wording:
+                raise BuildError(f"report_texts.tsv: no text {name}")
+        check_run_state(run_state, cfg)
     general = general_labels(wording)
     inputs = read_inputs(args.inputs, cfg)
     out = args.outdir
@@ -911,14 +1016,16 @@ def build(args) -> int:
             if (2 if form["made_from"] else 0 if form["choice"] else 1) == turn:
                 entries[spec["id"]] = build_table(
                     spec, cfg, inputs, args.case, out, viewer, words, wording, made,
-                    rule_files)
+                    rule_files, run_state)
     tables = [entries[spec["id"]] for spec in cfg.tables]
+    if any(table.get("absent") for table in tables) and "not_in_table" not in wording:
+        raise BuildError("report_texts.tsv: no text not_in_table")
     held = {tid: table for tid, (_entry, table) in made.items()}
     for table in tables:
         if table["status"] == "built":
             table["form"] = form_entry(table["id"], cfg, held, stated, words,
                                        general)
-    figures = [build_figure(figure, cfg, inputs, out, wording, entries)
+    figures = [build_figure(figure, cfg, inputs, out, wording, entries, run_state)
                for figure in cfg.figures]
 
     for sub in ("css", "js"):
@@ -962,6 +1069,9 @@ def build(args) -> int:
         digest.update(carried[rel].encode())
     for name in sorted(stated):
         digest.update(f"{name}={stated[name]}\n".encode())
+    run_stated = sorted(getattr(args, "run_state", None) or [])
+    for item in run_stated:
+        digest.update(f"run state {item}\n".encode())
     rules_read = {name: {"file": path.name, "sha256": column_store.sha256_file(path)}
                   for name, path in sorted(rule_files.items())}
     for name, read in rules_read.items():
@@ -970,15 +1080,20 @@ def build(args) -> int:
 
     tabs = [{"id": t["id"], "label": t["label"], "first": t["first"],
              "empty": t["empty"],
+             "absent": why_no_table([x for x in tables + figures if x["tab"] == t["id"]],
+                                    cfg, wording, run_state),
              "tables": [x["id"] for x in tables if x["tab"] == t["id"]],
              "figures": [x["id"] for x in figures if x["tab"] == t["id"]]}
             for t in cfg.tabs]
+    if any(t["absent"] for t in tabs) and "nothing_of_tab" not in wording:
+        raise BuildError("report_texts.tsv: no text nothing_of_tab")
     manifest = {
         "format": "case report, version 1", "builder": __version__,
         "case": args.case, "panel": args.panel, "build": build_id,
         "words": {w: 1 for w in [""] + words},
         "final_statement": wording["final_statement"],
-        "labels": general, "stated": stated, "rule_files": rules_read,
+        "labels": general, "stated": stated, "run_state": run_stated,
+        "rule_files": rules_read,
         "viewer": {"file": viewer_rel, "version": viewer["version"],
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
@@ -998,6 +1113,8 @@ def build(args) -> int:
     page = env.get_template("index.html.j2").render(
         case=args.case, panel=args.panel, build=build_id,
         final_statement=wording["final_statement"],
+        not_in_table=wording.get("not_in_table", ""),
+        nothing_of_tab=wording.get("nothing_of_tab", ""),
         titles={t["id"]: t["title"] for t in tables},
         tabs=[dict(t, tables=items[t["id"]]) for t in tabs])
     (out / "index.html").write_text(page)
@@ -1037,6 +1154,14 @@ def main(argv=None) -> int:
     ap.add_argument("--state", action="append", default=[], metavar="NAME=VALUE",
                     help="a statement about the run that a figure of a form "
                          "may print (stated NAME); may be given several times")
+    ap.add_argument("--run-state", action="append", default=[],
+                    metavar="parameter:NAME=on|off or panel:KEY=yes|no",
+                    help="whether a condition under which a step of the run "
+                         "runs (column expected of report_inputs.tsv) holds in "
+                         "this run: a parameter is on or off, the panel block "
+                         "of the sample names a key or not. With it, a table "
+                         "without a file says which step did not run and "
+                         "why; may be given several times")
     ap.add_argument("--rule-file", action="append", default=[], metavar="NAME=PATH",
                     help="a file of the pipeline's rules, by the name of the "
                          "parameter or panel key that names it; may be given "

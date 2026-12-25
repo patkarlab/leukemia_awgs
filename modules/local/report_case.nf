@@ -43,7 +43,12 @@
 // be moved or zipped and still opens.
 //
 // A sample whose kinds have no file still gets a report: every table of it
-// then reads "not run", with the reason.
+// then reads "not run", with the reason. The reason is the run's: the
+// workflow hands the step, for every condition under which a step writes a
+// file the report reads (column expected of assets/report_inputs.tsv),
+// whether it holds in this run, and the builder names the step that did not
+// run and the condition it did not meet (a switch that is off, a key the
+// panel block of the sample does not name).
 
 process REPORT_CASE {
     tag      "${meta.id}"
@@ -52,7 +57,8 @@ process REPORT_CASE {
 
     input:
     tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*'),
-          val(rule_names), path(rules, stageAs: 'rule_files/?/*')
+          val(rule_names), path(rules, stageAs: 'rule_files/?/*'),
+          val(run_state)
     path  builder
     path  asset_tables, stageAs: 'report_assets/*'
     path  vendor
@@ -68,6 +74,10 @@ process REPORT_CASE {
     // way to know them.
     def t2t_label  = params.reference_label_t2t  ?: 'reference not stated'
     def hg38_label = params.reference_label_hg38 ?: 'reference not stated'
+    // The state of the run: whether each condition under which a step
+    // writes a file the report reads holds (parameter:NAME=on|off,
+    // panel:KEY=yes|no). The check reads no reason, so it is not told.
+    def run_state_args = run_state.collect { state -> "--run-state ${state}" }.join(' ')
     """
     set -euo pipefail
     # The builder's folder is an input of the step: nothing may be written
@@ -97,7 +107,9 @@ process REPORT_CASE {
     # build_report.py with column_store.py, event_table.py , igv_pages.py ,
     # report_config.py and table_view.py of the builder's folder. Its
     # follow_columns.py works the columns that follow a choice out with
-    # copy_state.py and copy_number_tables.py , scripts of the pipeline.
+    # copy_state.py and copy_number_tables.py , scripts of the pipeline, and
+    # its report_config.py reads the conditions of the steps with
+    # report_inputs.py , the script that holds the grammar of that table.
     python3 ${builder}/build_report.py \\
         --case    ${meta.id} \\
         --panel   ${meta.panel} \\
@@ -106,6 +118,7 @@ process REPORT_CASE {
         --vendor  ${vendor} \\
         --state   "reference_t2t=${t2t_label}" \\
         --state   "reference_hg38=${hg38_label}" \\
+        ${run_state_args} \\
         "\${rule_files[@]}" \\
         --outdir  built_here/${meta.id}
 

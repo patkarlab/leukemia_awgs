@@ -102,7 +102,7 @@ try:
 except ImportError:
     igv_page_parts = None
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 ADDRESS = re.compile(r"https?://|ftp://")
 CSS_ADDRESS = re.compile(r"url\(\s*[\"']?\s*//")
@@ -409,6 +409,17 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
             continue
         if tid not in stores:
             continue
+        # A table read from several kinds of file names the kinds that were
+        # not given, each with the reason; a table made from another leaves
+        # that to the table it is made from.
+        lacking = [] if cfg.form_of(tid)["made_from"] else \
+            [kind for kind in spec["kinds"] if not inputs.get(kind)]
+        absent = entry.get("absent") or []
+        if [part.get("kind") for part in absent] != lacking \
+                or not all(part.get("reason") for part in absent):
+            problems.add(tid, f"no file of {lacking or 'no kind'} was given; the report "
+                              f"names {[part.get('kind') for part in absent] or 'none'} "
+                              f"as not in the table, each with a reason")
 
         rows = entry["rows"]
         store = stores[tid]
@@ -557,6 +568,21 @@ def check_page(report, manifest, cfg, problems):
     for tab in cfg.tabs:
         if f'<section class="cr-tab" data-tab="{tab["id"]}"' not in text:
             problems.add("index.html", f"no section for tab {tab['id']}")
+    # A tab none of whose tables and figures is in the report says so once,
+    # with the reason; a tab that holds one of them does not.
+    held = manifest.get("tables", []) + manifest.get("figures", [])
+    for tab in manifest.get("tabs", []):
+        items = [x for x in held if x.get("tab") == tab.get("id")]
+        nothing = bool(items) and not any(x.get("status") == "built" for x in items)
+        said = tab.get("absent") or ""
+        if bool(said) != nothing:
+            problems.add("index.html", f"tab {tab.get('id')}: "
+                         + ("nothing of it is in the report and the manifest gives no reason"
+                            if nothing else "the manifest gives a reason for a tab that holds a table"))
+        elif said and f'<p class="cr-empty cr-tab-absent">' not in text.split(
+                f'<section class="cr-tab" data-tab="{tab.get("id")}"', 1)[-1].split("</h2>", 1)[-1][:400]:
+            problems.add("index.html", f"tab {tab.get('id')}: the reason nothing of it is "
+                                       f"in the report is not at the top of the tab")
     for figure in manifest.get("figures", []):
         frame = f'<div class="fig" data-figure="{figure["id"]}">'
         if (frame in text) != (figure.get("status") == "built"):

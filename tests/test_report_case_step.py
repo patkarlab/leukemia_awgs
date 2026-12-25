@@ -30,6 +30,11 @@ tests/test_report_builder.py. No patient data.
                                                    read "not run"
  16. the rules files of the pipeline               each with its name, to the
                                                    builder and to the check
+ 18. the state of the run                          every condition the inputs
+                                                   table names, to the
+                                                   builder; the workflow
+                                                   reads the names from that
+                                                   table
 The gate of reports
 -------------------
   9. --case-report hands the folder to check_report.py; without it the gate
@@ -140,9 +145,10 @@ def lay_out(task, inputs, assets, builder=BUILDER, rules=()):
     return kinds
 
 
-def run_step(task, kinds, case=made.CASE, rule_names=()):
+def run_step(task, kinds, case=made.CASE, rule_names=(), run_state=()):
     script = task_script({"kinds.join(' ')": " ".join(kinds), "meta.id": case,
                           "rule_names.join(' ')": " ".join(rule_names),
+                          "run_state_args": " ".join(f"--run-state {state}" for state in run_state),
                           "meta.panel": "made_up_panel", "builder": "report_builder",
                           "vendor": "vendor", "task.process": "REPORT_CASE",
                           "t2t_label": REFERENCES[0], "hg38_label": REFERENCES[1]})
@@ -289,6 +295,48 @@ def main():
         check("16 a report built without them says that it read none",
               plain.get("rule_files") == {}, str(plain.get("rule_files")))
 
+        # ---- 18 ---------------------------------------------------------------
+        # The state of the run: the step hands the builder what the workflow
+        # says of every condition the inputs table names.
+        stated = tmp / "assets_stated"
+        shutil.copytree(assets, stated)
+        lines = (stated / "report_inputs.tsv").read_text().splitlines()
+        at = lines[0].split("\t").index("step") + 1
+        rows = [line.split("\t") for line in lines]
+        for row in rows:
+            row.insert(at, "expected" if row is rows[0] else
+                       "later_step and panel later_rules" if row[0] == "later_table" else "always")
+        (stated / "report_inputs.tsv").write_text("".join("\t".join(row) + "\n" for row in rows))
+        with open(stated / "report_texts.tsv", "a") as out:
+            out.write("not_run_because\tits step did not run ({step}): {conditions}\n"
+                      "condition_off\t{name} is off\ncondition_on\t{name} is on\n"
+                      "condition_panel\tthe panel names no {name}\nnot_in_table\tNot in this table\n")
+        state = ["panel:later_rules=yes", "parameter:later_step=off"]
+        task = tmp / "task_state"
+        kinds = lay_out(task, case["inputs"], stated, builder)
+        done = run_step(task, kinds, run_state=state)
+        check("18 the step runs with the state of the run", done.returncode == 0,
+              (done.stdout + done.stderr)[-700:])
+        told = final_report.read_manifest(task / made.CASE) if done.returncode == 0 else {}
+        check("18 the builder was handed every item: the manifest holds the state",
+              told.get("run_state") == state, str(told.get("run_state")))
+        later = [t for t in told.get("tables", []) if t["id"] == "later"]
+        check("18 a table whose step did not run says which step and which condition",
+              len(later) == 1 and later[0]["status"] == "not run" and later[0]["reason"]
+              == "its step did not run (MAKE_LATER): later_step is off (later_table)", str(later))
+        said = (task / f"{made.CASE}.report_check.txt").read_text() \
+            if (task / f"{made.CASE}.report_check.txt").is_file() else ""
+        check("18 and the check passes", said.startswith("check_report: passed: case CASE_ONE"), said[-300:])
+        task = tmp / "task_half"
+        kinds = lay_out(task, case["inputs"], stated, builder)
+        done = run_step(task, kinds, run_state=state[1:])
+        check("18 a state that leaves out a condition stops the step",
+              done.returncode != 0 and "the run does not state: panel:later_rules" in done.stderr,
+              done.stderr[-300:])
+        check("18 the step takes the state from the workflow, one item for each condition",
+              "val(run_state)" in module
+              and 'run_state.collect { state -> "--run-state ${state}" }.join(\' \')' in module)
+
         # ---- 9 ----------------------------------------------------------------
         gate = REPO / "bin" / "check_report_interactive.py"
         good = tmp / "task" / made.CASE
@@ -420,7 +468,7 @@ def main():
 
     # ---- 17 -------------------------------------------------------------------
     check("17 each rules file is staged in a folder of its own, beside its name",
-          "          val(rule_names), path(rules, stageAs: 'rule_files/?/*')\n" in module)
+          "          val(rule_names), path(rules, stageAs: 'rule_files/?/*'),\n" in module)
     check("17 the step hands each to the builder and to the check, with its name",
           'rule_files+=(--rule-file "\\$name=\\$given")' in script
           and script.count('"\\${rule_files[@]}" \\\\\n') == 2
@@ -450,7 +498,12 @@ def main():
           and "named.keySet().sort()" in function)
     check("17 the rules files go with the sample to the step",
           "def rules = reportRuleFiles(row[1])" in block
-          and "rules.collect { rule -> rule[0] }, rules.collect { rule -> rule[1] })" in block)
+          and "rules.collect { rule -> rule[0] }, rules.collect { rule -> rule[1] }," in block)
+    check("18 the workflow reads the conditions from the inputs table and hands the step their state",
+          "def reportConditionNames() {\n" in workflow and "assets/report_inputs.tsv" in workflow
+          and ".indexOf('expected')" in workflow and "def reportRunState(meta, names) {\n" in workflow
+          and "def report_condition_names = reportConditionNames()" in workflow
+          and "reportRunState(row[1], report_condition_names))" in block)
     config = (REPO / "nextflow.config").read_text() + (REPO / "conf" / "panels.config").read_text()
     check("17 each name is a parameter of the run or a key of a panel block",
           all(re.search(rf"^\s+{re.escape(name)}\s*=", config, re.M)

@@ -1340,6 +1340,24 @@ def rule_file_arguments():
     return out
 
 
+def run_state_arguments(work):
+    """What the step of the pipeline tells the builder of the run: for each
+    condition of the inputs table (column expected) whether it holds. The
+    example is of a run in which every step ran, so each condition holds
+    as the table asks for it."""
+    stated = {}
+    with open(work / "assets" / "report_inputs.tsv") as fh:
+        lines = [line.rstrip("\n").split("\t") for line in fh if line.strip() and not line.startswith("#")]
+    at = lines[0].index("expected")
+    for cells in lines[1:]:
+        for what, name, wanted in report_inputs.parse_expected(cells[at]):
+            value = "yes" if what == "panel" else ("on" if wanted else "off")
+            if stated.setdefault(f"{what}:{name}", value) != value:
+                raise SystemExit(f"make_report_example: {what} {name} is asked for both on and "
+                                 f"off in report_inputs.tsv: no one run meets every condition")
+    return [part for name in sorted(stated) for part in ("--run-state", f"{name}={stated[name]}")]
+
+
 def build_report(work, python):
     """Built in one folder, moved, and checked where it was moved to, as
     the step of the pipeline does. Returns what the check said."""
@@ -1351,7 +1369,7 @@ def build_report(work, python):
     run([python, str(REPO / "bin" / "report_builder" / "build_report.py"),
          "--case", CASE, "--panel", PANEL, *common,
          "--state", f"reference_t2t={REFERENCE}",
-         "--state", f"reference_hg38={REFERENCE}",
+         "--state", f"reference_hg38={REFERENCE}", *run_state_arguments(work),
          "--outdir", f"built_here/{CASE}"], cwd=work, env=env)
     shutil.move(str(work / "built_here" / CASE), str(work / "report"))
     (work / "built_here").rmdir()

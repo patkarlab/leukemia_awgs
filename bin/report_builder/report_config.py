@@ -75,7 +75,9 @@ that was read wrongly shows the wrong rows without saying so.
 from __future__ import annotations
 
 import csv
+import os
 import re
+import sys
 from pathlib import Path
 
 NONE = "none"
@@ -86,6 +88,9 @@ COLUMN_COLUMNS = ["table", "column", "order", "label", "shown",
                   "final_report", "link", "meaning"]
 WORD_COLUMNS = ["word", "meaning"]
 INPUT_COLUMNS = ["kind", "scope", "path", "step", "required", "use", "tabs"]
+# When the step of a kind runs (assets/report_inputs.tsv). A table of kinds
+# without this column is read as well: the report then knows no condition.
+EXPECTED = "expected"
 FORM_FILES = ("forms", "event_columns", "form_cells", "form_controls",
               "form_texts", "value_styles")
 FIGURE_COLUMNS = ["figure", "tab", "order", "title", "about", "track",
@@ -140,6 +145,23 @@ CONDITION = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(!=|>=|<=|=|~)\s*(.*?)\s
 
 class ConfigError(Exception):
     pass
+
+
+def inputs_grammar():
+    """bin/report_inputs.py, the script of the pipeline that holds the
+    grammar of the cells of assets/report_inputs.tsv: in the folder above
+    the builder's, or where a step of the pipeline finds its scripts, on
+    the PATH."""
+    here = Path(__file__).resolve().parent
+    folders = [here.parent] + [Path(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+    for folder in folders:
+        if (folder / "report_inputs.py").is_file():
+            if str(folder) not in sys.path:
+                sys.path.append(str(folder))
+            import report_inputs
+            return report_inputs
+    raise ConfigError("report_inputs.py of bin/ was found neither in the folder "
+                      "above the builder's nor on the PATH")
 
 
 def read_asset(path, columns):
@@ -381,6 +403,20 @@ class ReportConfig:
                       for name in ("tabs", "tables", "columns", "words", "inputs")}
         self.inputs = {r["kind"]: r for r in
                        read_asset(self.files["inputs"], INPUT_COLUMNS)}
+        # The conditions under which the step of a kind runs: (what, name,
+        # wanted) triples, an empty list for a step that always runs, None
+        # where the table of kinds does not say.
+        stated = any(EXPECTED in row for row in self.inputs.values())
+        for kind, row in self.inputs.items():
+            row["conditions"] = None
+            if stated:
+                if not (row.get(EXPECTED) or "").strip():
+                    raise ConfigError(f"report_inputs.tsv, kind {kind}: empty cell "
+                                      f"in column {EXPECTED}")
+                try:
+                    row["conditions"] = inputs_grammar().parse_expected(row[EXPECTED])
+                except ValueError as exc:
+                    raise ConfigError(f"report_inputs.tsv, kind {kind}: {exc}") from exc
         self.words = [r["word"] for r in
                       read_asset(self.files["words"], WORD_COLUMNS)]
 

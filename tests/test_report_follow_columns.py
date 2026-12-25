@@ -473,7 +473,7 @@ def main():
         env = dict(os.environ, PATH=os.pathsep.join(["/usr/bin", "/bin"]), PYTHONDONTWRITEBYTECODE="1")
         done = run_builder("built_g", builder=alone, env=env)
         check("8 a builder that finds the scripts of the pipeline nowhere stops and says so",
-              done.returncode != 0 and "were found neither in the folder above the builder's nor on the PATH"
+              done.returncode != 0 and "found neither in the folder above the builder's nor on the PATH"
               in done.stderr, done.stderr[-300:])
         env["PATH"] = os.pathsep.join([str(REPO / "bin"), "/usr/bin", "/bin"])
         done = run_builder("built_h", builder=alone, env=env)

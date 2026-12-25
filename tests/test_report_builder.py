@@ -57,6 +57,17 @@ The page of a tool
      its pages from two kinds, linked without     its own file, or says there
      a place of the genome                        is none; the page is carried
                                                   as it was given
+A table without a file
+----------------------
+ 20. a joined table one of whose kinds has no     built from the others, and
+     file                                         names the part it lacks
+     a table none of whose kinds has a file       not run, with the reason
+     where the run states its conditions          the step that did not run
+                                                  and each condition of it
+                                                  that the run did not meet;
+                                                  where it states none, or
+                                                  all hold, the general words
+     a state of the run that is not complete      refused
 The final report
 ----------------
  15. the command's rows                           the rows the engine gives the
@@ -172,6 +183,7 @@ def write_assets(folder):
     write_tsv(folder / "report_texts.tsv", ["text", "wording"], [
         ["final_statement", "This report proposes and signs off nothing."],
         ["no_page", NO_PAGE],
+        ["nothing_of_tab", "Nothing of this tab is in this report"],
         ["not_run", "no file of this kind was given"]] + general_labels())
     write_tsv(folder / "report_tables.tsv",
               ["table", "tab", "order", "title", "kinds", "key_columns", "default_filter",
@@ -296,9 +308,9 @@ def run(script, *args):
                           capture_output=True, text=True)
 
 
-def build(inputs, assets, out, case=CASE):
+def build(inputs, assets, out, case=CASE, *more):
     return run(BUILDER / "build_report.py", "--case", case, "--panel", "made_up_panel",
-               "--inputs", inputs, "--assets", assets, "--vendor", VENDOR, "--outdir", out)
+               "--inputs", inputs, "--assets", assets, "--vendor", VENDOR, "--outdir", out, *more)
 
 
 def gate(report, inputs, assets, case=CASE):
@@ -947,6 +959,146 @@ def main():
             done = build(tools / "inputs.tsv", tools / "assets", tools / "stray" / CASE)
             check("19 refused: an index of the second kind that names a row its file does not have",
                   done.returncode != 0 and "not in its sources" in done.stderr, done.stderr[-300:])
+
+        # ---- 20 ---------------------------------------------------------------
+        # A table without a file, and a part of a joined table without one,
+        # say why where the run states its conditions.
+        stated = tools / "assets_stated"
+        shutil.copytree(tools / "assets", stated)
+        write_tsv(stated / "report_inputs.tsv",
+                  ["kind", "scope", "path", "step", "expected", "required", "use", "tabs"], [
+            ["tool_one", "case", "made/{id}.tool_one.tsv", "RUN_ONE", "always", "yes", "table", "events"],
+            ["tool_two", "case", "made/{id}.tool_two.tsv", "RUN_TWO|FINISH_TWO",
+             "second_tool and not skip_second and panel second_rules", "yes", "table", "events"],
+            ["tool_one_page", "case", "made/one/{id}.one.*", "RUN_ONE", "always", "no", "page", "events"],
+            ["tool_two_page", "case", "made/two/{id}.two.*", "RUN_TWO", "second_tool", "no", "page", "events"]])
+        because = [["not_run_because", "its step did not run ({step}): {conditions}"],
+                   ["condition_off", "{name} is off"], ["condition_on", "{name} is on"],
+                   ["condition_panel", "the panel names no {name}"],
+                   ["not_in_table", "Not in this table"],
+                   ["nothing_of_tab", "Nothing of this tab"]]
+        texts_file = stated / "report_texts.tsv"
+        general = "no file of this kind was given"
+        write_tsv(texts_file, ["text", "wording"], [
+            ["final_statement", "This report proposes and signs off nothing."], ["no_page", NO_PAGE],
+            ["not_run", general]] + because + general_labels())
+        only_one = write_inputs(tools / "inputs_one.tsv", [("tool_one", first), ("tool_one_page", own_page),
+                                                           ("tool_one_page", own_index)])
+        no_file = write_inputs(tools / "inputs_none.tsv", [])
+
+        def built_with(name, inputs_file, *state):
+            target = tools / name / CASE
+            done = build(inputs_file, stated, target, CASE, *[x for s in state for x in ("--run-state", s)])
+            entry = table_of(final_report.read_manifest(target), "tools") if done.returncode == 0 else {}
+            return done, entry, target
+
+        done, entry, target = built_with("s_plain", only_one)
+        check("20 a joined table one of whose kinds has no file is built from the other, and names the part it lacks",
+              done.returncode == 0 and entry.get("status") == "built" and entry.get("rows") == 1
+              and entry.get("absent") == [{"kind": "tool_two", "reason": f"{general} (tool_two)"}],
+              done.stderr[-300:] + str(entry.get("absent")))
+        page_text = (target / "index.html").read_text() if done.returncode == 0 else ""
+        check("20 the page says so above the table",
+              f'<p class="cr-empty cr-absent" data-kind="tool_two">Not in this table: {general} (tool_two)</p>'
+              in page_text, page_text[page_text.find("cr-absent") - 40:][:300])
+        checked = gate(target, only_one, stated)
+        check("20 and the report passes the check", checked.returncode == 0 and "passed" in checked.stdout,
+              checked.stdout[-400:])
+        change_manifest(target, lambda m: table_of(m, "tools").update(absent=[]))
+        checked = gate(target, only_one, stated)
+        check("20 a report that no longer names the part fails the check",
+              checked.returncode == 1 and "as not in the table" in checked.stdout, checked.stdout[-300:])
+
+        off = ("parameter:second_tool=off", "parameter:skip_second=on", "panel:second_rules=no")
+        check("20 a tab that holds a table says nothing of the kind",
+              [t.get("absent") for t in final_report.read_manifest(target)["tabs"]] == ["", ""])
+        done, entry, _target = built_with("s_off", only_one, *off)
+        want = ("its step did not run (RUN_TWO, FINISH_TWO): second_tool is off; skip_second is on; "
+                "the panel names no second_rules (tool_two)")
+        check("20 with the state of the run: the step that did not run and every condition it did not meet",
+              done.returncode == 0 and entry.get("absent") == [{"kind": "tool_two", "reason": want}],
+              done.stderr[-300:] + str(entry.get("absent")))
+        done, entry, _target = built_with("s_one_off", only_one, "parameter:second_tool=on",
+                                          "parameter:skip_second=off", "panel:second_rules=no")
+        check("20 only the conditions that do not hold are named",
+              done.returncode == 0 and entry.get("absent") == [{
+                  "kind": "tool_two",
+                  "reason": "its step did not run (RUN_TWO, FINISH_TWO): the panel names no second_rules (tool_two)"}],
+              str(entry.get("absent")))
+        done, entry, _target = built_with("s_met", only_one, "parameter:second_tool=on",
+                                          "parameter:skip_second=off", "panel:second_rules=yes")
+        check("20 every condition holds and there is still no file: the general words, no guess",
+              done.returncode == 0 and entry.get("absent") == [{"kind": "tool_two",
+                                                                "reason": f"{general} (tool_two)"}],
+              str(entry.get("absent")))
+        done, _entry, _target = built_with("s_part", only_one, "parameter:second_tool=off")
+        check("20 refused: a state of the run that leaves out a condition the inputs table names",
+              done.returncode != 0 and "the run does not state: panel:second_rules, parameter:skip_second;"
+              in done.stderr, done.stderr[-300:])
+        done, _entry, _target = built_with("s_more", only_one, *off, "parameter:third_tool=on")
+        check("20 refused: a state of the run with a name that no step waits for",
+              done.returncode != 0 and "stated and not named there: parameter:third_tool" in done.stderr,
+              done.stderr[-300:])
+        old_table = tools / "assets_old_table"
+        shutil.copytree(stated, old_table)
+        shutil.copy(tools / "assets" / "report_inputs.tsv", old_table / "report_inputs.tsv")
+        done = build(only_one, old_table, tools / "s_old_table" / CASE, CASE,
+                     "--run-state", "parameter:second_tool=off")
+        check("20 refused: a state of the run for an inputs table that names no conditions",
+              done.returncode != 0 and "has no column expected" in done.stderr, done.stderr[-300:])
+        done, entry, target = built_with("s_none", no_file, *off)
+        check("20 a table none of whose kinds has a file is not run: each kind with its own reason",
+              done.returncode == 0 and entry.get("status") == "not run"
+              and entry.get("reason") == f"{general} (tool_one); {want}", str(entry.get("reason")))
+        check("20 and the page gives that reason",
+              done.returncode == 0 and f"not run: {general} (tool_one); {want}" in (target / "index.html").read_text())
+        manifest = final_report.read_manifest(target) if done.returncode == 0 else {}
+        of_tab = {t["id"]: t.get("absent") for t in manifest.get("tabs", [])}
+        whole = f"{general} (tool_one); {want}"
+        check("20 a tab none of whose tables is in the report says so once, for all the kinds it reads",
+              of_tab.get("events") == whole and of_tab.get("notes") == "", str(of_tab))
+        check("20 at the top of the tab",
+              done.returncode == 0 and f'<h2>Events</h2>\n      <p class="cr-empty cr-tab-absent">'
+              f'Nothing of this tab: {whole}</p>' in (target / "index.html").read_text())
+        checked = gate(target, no_file, stated)
+        check("20 and the report passes the check", checked.returncode == 0 and "passed" in checked.stdout,
+              checked.stdout[-400:])
+        change_manifest(target, lambda m: m["tabs"][0].update(absent=""))
+        checked = gate(target, no_file, stated)
+        check("20 a report whose tab no longer gives the reason fails the check",
+              checked.returncode == 1 and "nothing of it is in the report and the manifest gives no reason"
+              in checked.stdout, checked.stdout[-300:])
+        check("20 the state of the run is in the manifest", manifest.get("run_state") == sorted(off),
+              str(manifest.get("run_state")))
+        done_plain, _entry, plain_target = built_with("s_none_plain", no_file)
+        check("20 the state of the run is part of what makes a build its own",
+              done_plain.returncode == 0
+              and final_report.read_manifest(plain_target)["build"] != manifest.get("build")
+              and final_report.read_manifest(plain_target)["run_state"] == [])
+        for name, state in (("a word that is neither a parameter nor a panel key", "switch:second_tool=off"),
+                            ("a value that is not on or off", "parameter:second_tool=maybe"),
+                            ("a panel key that is not yes or no", "panel:second_rules=on"),
+                            ("no value", "parameter:second_tool")):
+            done, _entry, _target = built_with("s_bad_" + str(abs(hash(name)) % 100000), only_one, state)
+            check(f"20 refused: {name}", done.returncode != 0 and "--run-state" in done.stderr, done.stderr[-200:])
+        done, _entry, _target = built_with("s_twice", only_one, "parameter:second_tool=off",
+                                           "parameter:second_tool=on")
+        check("20 refused: a name stated twice", done.returncode != 0 and "each name once" in done.stderr)
+        write_tsv(texts_file, ["text", "wording"], [
+            ["final_statement", "This report proposes and signs off nothing."], ["no_page", NO_PAGE],
+            ["not_run", general]] + because[1:] + general_labels())
+        done, _entry, _target = built_with("s_no_text", only_one, *off)
+        check("20 refused: the state of the run without the words to say it in",
+              done.returncode != 0 and "report_texts.tsv: no text not_run_because" in done.stderr,
+              done.stderr[-200:])
+        write_tsv(texts_file, ["text", "wording"], [
+            ["final_statement", "This report proposes and signs off nothing."], ["no_page", NO_PAGE],
+            ["not_run", general]] + because + general_labels())
+        lines = (stated / "report_inputs.tsv").read_text()
+        (stated / "report_inputs.tsv").write_text(lines.replace("second_tool and not skip_second", "second_tool or skip_second"))
+        done, _entry, _target = built_with("s_unread", only_one)
+        check("20 refused: a condition of a step that is not read",
+              done.returncode != 0 and "is not read" in done.stderr, done.stderr[-200:])
 
     return finish()
 

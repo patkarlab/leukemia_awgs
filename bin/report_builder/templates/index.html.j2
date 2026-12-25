@@ -57,6 +57,9 @@
 {%- if not tab.tables %}
       <p class="cr-empty">{{ tab.empty }}</p>
 {%- endif %}
+{%- if tab.absent %}
+      <p class="cr-empty cr-tab-absent">{{ nothing_of_tab }}: {{ tab.absent }}</p>
+{%- endif %}
 {%- for table in tab.tables %}
 {%- if table.is_figure %}
       <section class="cr-table cr-figure" id="figure-{{ table.id }}">
@@ -149,6 +152,9 @@
           </ul>
 {%- endif %}
         </details>
+{%- for part in table.absent %}
+        <p class="cr-empty cr-absent" data-kind="{{ part.kind }}">{{ not_in_table }}: {{ part.reason }}</p>
+{%- endfor %}
         <div class="rt" data-table="{{ table.id }}"><p class="cr-empty">Loading the table.</p></div>
 {%- else %}
         <p class="cr-empty" data-status="{{ table.status }}">{{ table.status }}: {{ table.reason }}</p>

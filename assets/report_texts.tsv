@@ -4,11 +4,22 @@
 #          is one of the words every table and every figure of the page
 #          has; a table's own label of the same name (part label of
 #          report_form_texts.tsv) stands in its place.
-# wording  what the report says. A word in braces is filled in by the page.
+# wording  what the report says. A word in braces is filled in by the page,
+#          or, in the texts not_run_because and condition_, by the builder:
+#          {step} the step of assets/report_inputs.tsv that writes the file,
+#          {conditions} the conditions of that step (column expected) that the
+#          run did not meet, {name} the parameter or the key of the panel
+#          block a condition names.
 text	wording
 final_statement	This report proposes. It signs off nothing: the rows in the final report are the ones the reader included, and the diagnosis is made by the laboratory.
 no_page	no page built
 not_run	no file of this kind was given to the report: the step that writes it did not run, or had nothing to write
+not_run_because	its step did not run in this run ({step}): {conditions}
+condition_off	the parameter {name} is off
+condition_on	the parameter {name} is on
+condition_panel	the panel block of the sample names no {name}
+not_in_table	Not in this table
+nothing_of_tab	Nothing of this tab is in this report
 label_show	Show
 label_in_force	In force
 label_any	any
