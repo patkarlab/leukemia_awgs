@@ -106,6 +106,43 @@ with tempfile.TemporaryDirectory() as tmp:
     check("without a measured bias no on-target dot is drawn and the picture says why",
           len(m3["site_y"]) == 0 and "bias" in m3["on_target_note"])
 
+    # ---- 2b. the dots as tables
+    def notes_of(path):
+        return [ln for ln in Path(path).read_text().splitlines() if ln.startswith("#")]
+
+    counted = plot.write_tracks(m2, str(tmp / "t2"), rules)
+    depth_t = read_table(tmp / "t2.cn_track_depth.tsv")
+    check("the depth table has one row per bin the fit used, in genome order",
+          [(r["chrom"], r["start"]) for r in depth_t] == [(r["chrom"], r["start"]) for r in used] and
+          counted["depth"] == len(used))
+    check("each with the log2 ratio of the bin table, as it is written there",
+          [r["log2_ratio"] for r in depth_t] == [r["log2_ratio"] for r in used])
+    site_t = read_table(tmp / "t2.cn_track_on_target.tsv")
+    check("the on-target table holds the site that is drawn and no other", len(site_t) == 1 == counted["on_target"] and
+          site_t[0]["chrom"] == u0["chrom"] and site_t[0]["pos"] == str(int(u0["start"]) + 500), str(site_t))
+    check("with its reads and its corrected share", len(site_t) == 1 and site_t[0]["ref_reads"] == "55" and
+          site_t[0]["alt_reads"] == "45" and site_t[0]["alt_share_corrected"] == f"{0.45 / (0.45 + 0.55 * 0.9):.4f}",
+          str(site_t))
+    check("its notes name the weight that was used", any("weight 0.900" in ln for ln in notes_of(tmp / "t2.cn_track_on_target.tsv")))
+    two_t = read_table(tmp / "t2.cn_track_two_read.tsv")
+    check("the off-target table has one row per block", len(two_t) == len(m2["blocks"]) == counted["two_read"])
+    check("with the counts of the block", sorted((r["chrom"], int(r["start"]), int(r["end"]), int(r["sites_two_reads"]),
+                                                  int(r["sites_two_reads_differ"])) for r in two_t) ==
+          sorted((b["chrom"], b["start"], b["end"], b["sites"], b["differ"]) for b in m2["blocks"]))
+    check("its share is the count over the sites, inside its interval",
+          all(abs(float(r["rate"]) - int(r["sites_two_reads_differ"]) / int(r["sites_two_reads"])) < 5e-5 and
+              float(r["interval_low"]) <= float(r["rate"]) <= float(r["interval_high"]) for r in two_t))
+    check("no empty cell in the three tables", all(v != "" for t in (depth_t, site_t, two_t) for r in t for v in r.values()))
+    plot.write_tracks(m3, str(tmp / "t3"), rules)
+    check("a panel that is not drawn has a table without rows that says why",
+          read_table(tmp / "t3.cn_track_on_target.tsv") == [] and
+          any("no row" in ln and "bias" in ln for ln in notes_of(tmp / "t3.cn_track_on_target.tsv")))
+    m4 = plot.measured(paths["bins"], None, None, None, None, rules)
+    plot.write_tracks(m4, str(tmp / "t4"), rules)
+    check("so has the off-target panel of a sample without two-read counts",
+          read_table(tmp / "t4.cn_track_two_read.tsv") == [] and
+          any("no row" in ln and "off-target" in ln for ln in notes_of(tmp / "t4.cn_track_two_read.tsv")))
+
     # ---- 3. the lines and labels of every hypothesis
     x_name = rules.s("sex_x_chromosome")
     default = next(r for r in index if r["default"] == "yes")
@@ -121,6 +158,21 @@ with tempfile.TemporaryDirectory() as tmp:
               len(plan["lines"]["two_read"]) == sum(plot.number(s["two_read_predicted"]) is not None for s in segs))
         check(f"hypothesis {k}: the labels are the changes of its karyotype",
               sorted(t for _, t, _ in plan["labels"]) == sorted(a["label"] for a in karyotype["abnormalities"]))
+        check(f"hypothesis {k}: the state the fit writes on a segment is the kind of its line",
+              [s["state_against_expected"] for s in segs if plot.number(s["log2_predicted"]) is not None] ==
+              [kind for *_x, kind in plan["lines"]["depth"]])
+        check(f"hypothesis {k}: the copies expected are those of the karyotype record",
+              all(s["copies_expected"] == str(plot.expected_of(s["chrom"], int(karyotype["baseline_copies"]), x_name,
+                                                              int(karyotype["x_copies_expected"]))) for s in segs))
+        arms = read_table(tmp / f"{name}.cn_h{k}.arms.tsv")
+        check(f"hypothesis {k}: every arm row carries both",
+              all(a["copies_expected"].isdigit() and a["state_against_expected"] in ("loss", "gain", "one parent", "unchanged")
+                  for a in arms))
+        if row is default:
+            states = {a["chrom"]: a["state_against_expected"] for a in arms}
+            check("the default: the arms of the lost chromosome read loss, of the gained one gain, another unchanged",
+                  states.get("chr7") == "loss" and states.get("chr8") == "gain" and states.get("chr1") == "unchanged",
+                  str({c: states.get(c) for c in ("chr7", "chr8", "chr1")}))
         if row is default:
             off = meas["layout"]["offset"]
             kinds = {}
@@ -188,6 +240,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("one picture for every hypothesis of the index", len(pictures) == len(index), str(len(pictures)))
     check("each is a PNG of some size",
           all(f.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and f.stat().st_size > 20_000 for f in pictures))
+    written = {kind: out / f"{name}.cn_track_{kind}.tsv" for kind in ("depth", "on_target", "two_read")}
+    check("the three track tables are written beside them", all(f.is_file() for f in written.values()))
+    check("the depth and the off-target table hold rows, the on-target table none: no counts were given",
+          len(read_table(written["depth"])) == len(used) and len(read_table(written["two_read"])) > 20 and
+          read_table(written["on_target"]) == [])
+    check("the step says how many rows it wrote", f"{len(used)} bins, 0 on-target sites" in p.stdout, p.stdout[-200:])
     (tmp / f"{name}.cn_h{int(default['hypothesis'])}.karyotype.json").unlink()
     p = subprocess.run([sim.PYTHON, str(REPO / "bin" / "copy_number_plot.py"), "--sample", name,
                         "--index", str(tmp / f"{name}.cn_hypotheses.tsv"), "--fit-dir", str(tmp),

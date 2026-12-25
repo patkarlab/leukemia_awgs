@@ -8,6 +8,11 @@
 //                                 (lines) and the changes of its karyotype
 //                                 line written at their place
 //
+//   <sample>.cn_track_depth.tsv      the dots of the three panels as tables,
+//   <sample>.cn_track_on_target.tsv  once per sample: the report of a case
+//   <sample>.cn_track_two_read.tsv   draws them in its page and lays the
+//                                    lines of any hypothesis over them
+//
 // The dots are the same in every picture of a sample; only the lines and
 // labels change with the hypothesis. The step computes no result: it draws
 // the tables of COPY_NUMBER_FIT, and fails if a hypothesis of the index has
@@ -24,6 +29,7 @@ process COPY_NUMBER_PLOT {
 
     output:
     tuple val(meta), path("${meta.id}.cn_h[0-9]*.genome.png"), emit: plots
+    tuple val(meta), path("${meta.id}.cn_track_depth.tsv"), path("${meta.id}.cn_track_on_target.tsv"), path("${meta.id}.cn_track_two_read.tsv"), emit: tracks
     path "versions.yml",                                       emit: versions, topic: versions
 
     script:
@@ -59,6 +65,7 @@ process COPY_NUMBER_PLOT {
     stub:
     """
     touch ${meta.id}.cn_h1.genome.png
+    touch ${meta.id}.cn_track_depth.tsv ${meta.id}.cn_track_on_target.tsv ${meta.id}.cn_track_two_read.tsv
     echo '"${task.process}": stub' > versions.yml
     """
 }

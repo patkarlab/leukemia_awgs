@@ -148,7 +148,7 @@ from copy_number_engine import (N_STATES, assemble_hypotheses, cn_values, expect
 import copy_number_iscn as iscn  # noqa: E402
 import copy_number_karyotype as karyo  # noqa: E402
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 
 # =========================================================================== data of one sample
@@ -1276,7 +1276,7 @@ SEGMENT_COLUMNS = [
     "two_read_minor_share", "readings_agree", "state_rests_on", "flags",
     "allele_stretch", "allelic_reading", "allelic_reading_rests_on", "reading_on_target", "reading_two_read",
     "allelic_ratio_measured", "allelic_ratio_interval", "measured_agrees_with_predicted",
-    "two_read_balanced_level"]
+    "two_read_balanced_level", "copies_expected", "state_against_expected"]
 
 
 def measured(sample: Sample, scorer: Scorer, a: int, b: int, rules: Rules) -> dict:
@@ -1670,6 +1670,14 @@ def main(argv=None) -> int:
         refine_minor(sample, scorer, h, stretches)
         seg_rows, arm_rows = hypothesis_tables(sample, h, scored, rules, complement)
         k = karyo.describe(sample, h, seg_rows, scorer, classes, lesions, rules, complement)
+        # every row against the copies its chromosome is expected to hold under this hypothesis:
+        # loss, gain, one parent or unchanged, the state the picture colours a line by
+        for r in seg_rows + arm_rows:
+            expected = karyo.expected_of(r["chrom"], k["baseline_copies"], sample.x_name, k["x_copies_expected"])
+            r["copies_expected"] = str(expected)
+            r["state_against_expected"] = karyo.state_of(
+                {"total_copies": str(r["total_copies"]), "minor_copies": str(r["minor_copies"])},
+                expected, bool(sample.male and r["chrom"] == sample.x_name))
         notes = [f"copy_number_fit.py {__version__}; hypothesis {h['id']} of {len(hyps)}; "
                  f"{'the default' if h['default'] else 'not the default'}; predicted values are at this "
                  f"hypothesis's purity"]

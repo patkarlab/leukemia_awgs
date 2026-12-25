@@ -31,10 +31,27 @@ The picture decides nothing and computes no result. It draws the tables of
 bin/copy_number_fit.py: <sample>.cn_h<k>.segments.tsv and
 <sample>.cn_h<k>.karyotype.json of every row of <sample>.cn_hypotheses.tsv.
 
+The dots are also written as three tables, once per sample, so that the
+report of a case can draw the same three panels in its page and lay the
+lines of any hypothesis over them:
+
+  <sample>.cn_track_depth.tsv      one row per bin that the fit used: its
+                                   place and its log2 ratio
+  <sample>.cn_track_on_target.tsv  one row per on-target site that is drawn:
+                                   its place, its reads and the share of
+                                   reads of the alternate allele after the
+                                   correction for the reference bias
+  <sample>.cn_track_two_read.tsv   one row per block of the off-target
+                                   panel: its place, its sites, the share
+                                   whose two reads differ and its interval
+
+A panel that is not drawn has a table without rows, whose notes say why.
+
   measured()         the dots, from the tables of the bins and alleles steps
   plan_hypothesis()  the lines and labels of one hypothesis, as numbers
+  write_tracks()     the dots as the three tables
   draw()             the picture
-The first two are tested without a picture.
+The first three are tested without a picture.
 """
 
 from __future__ import annotations
@@ -49,10 +66,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from copy_number_tables import Rules, chrom_key, die, number, read_table, wilson_interval  # noqa: E402
+from copy_number_tables import Rules, chrom_key, die, number, read_table, wilson_interval, write_table  # noqa: E402
 from copy_number_karyotype import expected_of, state_of  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 # Colours and sizes of the drawing. They carry no result.
 INK, INK_SECOND, GRID, AXIS, DOT = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#8a8a8a"
@@ -63,6 +80,11 @@ DEPTH_AXIS_MIN_HALF_RANGE, DEPTH_AXIS_MAX_HALF_RANGE = 1.5, 3.0
 TWO_READ_AXIS_MIN_TOP, TWO_READ_AXIS_MAX_TOP = 0.20, 0.40
 LABEL_ROWS = 3           # rows of labels above the picture; a label takes the lowest row that is free
 LABEL_CHAR_SHARE = 0.0052  # width of one character of a label as a share of the x axis
+
+TRACK_DEPTH_COLUMNS = ["chrom", "start", "end", "log2_ratio"]
+TRACK_ON_TARGET_COLUMNS = ["chrom", "pos", "ref_reads", "alt_reads", "alt_share_corrected"]
+TRACK_TWO_READ_COLUMNS = ["chrom", "arm", "start", "end", "sites_two_reads", "sites_two_reads_differ",
+                          "rate", "interval_low", "interval_high"]
 
 
 def layout(bin_rows: list) -> dict:
@@ -103,6 +125,9 @@ def measured(bins_path, two_read_path, sites_path, excluded_windows_path, calibr
         "male": {r.get("x_normal_copies", "2") for r in bin_rows} == {"1"},
         "depth_x": np.array([off[r["chrom"]] + (int(r["start"]) + int(r["end"])) / 2e6 for r in used]),
         "depth_y": np.array([float(r["log2_ratio"]) for r in used]),
+        "depth_rows": [{"chrom": r["chrom"], "start": r["start"], "end": r["end"], "log2_ratio": r["log2_ratio"]}
+                       for r in used],
+        "site_rows": [], "two_read_note": "" if two_read_path else "no off-target allele counts were given",
         "blocks": [], "block_sites": rules.i("two_read_min_region_sites"),
         "site_x": np.zeros(0), "site_y": np.zeros(0), "bias": None, "on_target_note": "",
     }
@@ -161,10 +186,41 @@ def measured(bins_path, two_read_path, sites_path, excluded_windows_path, calibr
             share = alt / (ref + alt)
             xs.append(off[r["chrom"]] + pos / 1e6)
             ys.append(share / (share + (1.0 - share) * bias))
+            out["site_rows"].append({"chrom": r["chrom"], "pos": str(pos), "ref_reads": str(ref),
+                                     "alt_reads": str(alt), "alt_share_corrected": f"{ys[-1]:.4f}"})
         out["site_x"], out["site_y"] = np.array(xs), np.array(ys)
         if not xs:
             out["on_target_note"] = "no on-target site of sufficient depth in a bin that the fit used"
     return out
+
+
+def write_tracks(meas: dict, prefix: str, rules: Rules) -> dict:
+    """The dots of the three panels as tables: what measured() holds, row for row. Returns the
+    number of rows of each."""
+    made = f"copy_number_plot.py {__version__}; measured values, the same for every hypothesis of the sample"
+    write_table(f"{prefix}.cn_track_depth.tsv", TRACK_DEPTH_COLUMNS, meas["depth_rows"], notes=[
+        f"{made}; the log2 ratio of every bin that the fit used"])
+    bias = "not measured" if meas["bias"] is None else f"{meas['bias']:.3f}"
+    notes = [f"{made}; on-target sites of at least {rules.i('on_target_min_depth')} reads in a bin that the fit "
+             f"used, outside the windows left out of the allele readings",
+             f"alt_share_corrected: reads of the alternate allele over all reads, with the weight {bias} of an "
+             f"alternate read against a reference read that the fit measured in this sample"]
+    if meas["on_target_note"]:
+        notes.append(f"no row: {meas['on_target_note']}")
+    write_table(f"{prefix}.cn_track_on_target.tsv", TRACK_ON_TARGET_COLUMNS, meas["site_rows"], notes=notes)
+    blocks = sorted(meas["blocks"], key=lambda b: (chrom_key(b["chrom"]), b["start"]))
+    rows = [{"chrom": b["chrom"], "arm": b["arm"], "start": str(b["start"]), "end": str(b["end"]),
+             "sites_two_reads": str(b["sites"]), "sites_two_reads_differ": str(b["differ"]),
+             "rate": f"{b['rate']:.4f}", "interval_low": f"{b['low']:.4f}", "interval_high": f"{b['high']:.4f}"}
+            for b in blocks]
+    notes = [f"{made}; sites covered by exactly two reads, pooled over consecutive used bins of one arm until a "
+             f"block holds {meas['block_sites']} sites; what is left of an arm joins its last block; an arm with "
+             f"fewer sites in all has no row",
+             "rate: the share of the sites whose two reads differ, with its 95% interval"]
+    if meas["two_read_note"]:
+        notes.append(f"no row: {meas['two_read_note']}")
+    write_table(f"{prefix}.cn_track_two_read.tsv", TRACK_TWO_READ_COLUMNS, rows, notes=notes)
+    return {"depth": len(meas["depth_rows"]), "on_target": len(meas["site_rows"]), "two_read": len(rows)}
 
 
 def plan_hypothesis(lay: dict, seg_rows: list, karyotype: dict, male: bool, x_name: str) -> dict:
@@ -347,6 +403,7 @@ def main(argv=None) -> int:
     if not index:
         die(f"{args.index}: no hypothesis")
     meas = measured(args.bins, args.two_read, args.on_target_sites, args.excluded_windows, args.calibration, rules)
+    tracks = write_tracks(meas, str(args.out_dir / args.sample), rules)
     bias = "not measured" if meas["bias"] is None else f"{meas['bias']:.3f}"
     footer = ("Dots are measured and are the same in every picture of this sample; lines are what this hypothesis "
               "predicts at its purity. "
@@ -374,7 +431,8 @@ def main(argv=None) -> int:
         ]
         draw(meas, plan, header, footer, args.out_dir / f"{args.sample}.cn_h{k}.genome.png")
         written += 1
-    print(f"{args.sample}: {written} picture(s), one per hypothesis")
+    print(f"{args.sample}: {written} picture(s), one per hypothesis; track tables: {tracks['depth']} bins, "
+          f"{tracks['on_target']} on-target sites, {tracks['two_read']} off-target blocks")
     return 0
 
 
