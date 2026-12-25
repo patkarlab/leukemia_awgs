@@ -198,6 +198,7 @@ workflow T2T_TRACK {
     // JUNCTION_CARRIERS completed where that step ran, the one of
     // JUNCTION_EVIDENCE otherwise. The report of a case reads this one.
     ch_published_junctions = Channel.empty()
+    ch_excluded_junctions  = Channel.empty()
 
     if (!params.skip_sv_calling) {
         SNIFFLES(t2t_bam_bai)
@@ -265,6 +266,10 @@ workflow T2T_TRACK {
                     ? file(params.al_lesion_targets, checkIfExists: true)
                     : file("${projectDir}/assets/NO_FILE")
             )
+
+            // The records the exclusion list of the panel took out, for the
+            // report of a case; a sample without one has no such table.
+            ch_excluded_junctions = ANNOTATE_AL_FUSIONS.out.excluded
 
             // Layer real per-caller read support onto the annotated table,
             // then unite near-identical junctions. Drop the .tbi from
@@ -466,4 +471,5 @@ workflow T2T_TRACK {
     fusions       = (params.skip_sv_calling || params.skip_fusion_annotation) ? Channel.empty() : JUNCTION_EVIDENCE.out.annotated
     translocations= (params.skip_sv_calling || params.skip_fusion_annotation) ? Channel.empty() : MERGE_TRANSLOCATIONS.out.translocations
     published_junctions = ch_published_junctions                                   // meta, the junction table as published
+    excluded_junctions  = ch_excluded_junctions                                    // meta, the junctions the exclusion list took out
 }

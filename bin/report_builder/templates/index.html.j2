@@ -3,7 +3,13 @@
    The page holds no data. The tab bar and the frame of each table are
    written here; the rows come from the script files under data/, which
    report_page.js loads as they are needed. Nothing is loaded from the
-   internet: every address in this page is a file beside it. #}
+   internet: every address in this page is a file beside it.
+
+   A table with a form (assets/report_forms.tsv) gets what the form states,
+   in the order of the myeloma report's Rearrangements tab: for a table
+   shown as events the header line, the cards and the three folded keys
+   above its frame; for a table that starts folded the line it is folded
+   under. Every word of these comes from the asset tables. #}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -48,12 +54,60 @@
       <p class="cr-empty">{{ tab.empty }}</p>
 {%- endif %}
 {%- for table in tab.tables %}
-      <section class="cr-table" id="table-{{ table.id }}">
+{%- set form = table.get("form") %}
+{%- set events = form and form.shape == "events" %}
+      <section class="cr-table{{ " cr-events" if events else "" }}" id="table-{{ table.id }}">
+{%- if form and form.folded %}
+        <details class="cr-folded" data-folded="{{ table.id }}">
+          <summary>{{ form.line }}</summary>
+{%- endif %}
         <h3>{{ table.title }}</h3>
+{%- if events %}
+        <p class="cr-formline">{{ form.header }}</p>
+        <div class="cr-cards">
+{%- for card in form.cards %}
+          <div class="cr-card"><div class="cr-card-label">{{ card.label }}</div><div class="cr-card-value">{{ card.value }}</div></div>
+{%- endfor %}
+        </div>
+{%- endif %}
         <p class="cr-about">{{ table.about }}</p>
+{%- if events %}
+        <details class="cr-key" data-key="read">
+          <summary>{{ form.titles.read }}</summary>
+          <div class="cr-key-body">
+{%- for head, text in form.read %}
+            <p><strong>{{ head }}.</strong> {{ text }}</p>
+{%- endfor %}
+          </div>
+        </details>
+        <details class="cr-key" data-key="columns">
+          <summary>{{ form.titles.columns }}</summary>
+          <table class="table table-sm table-borderless cr-key-body">
+            <tbody>
+{%- for head, text in form.column_key %}
+              <tr><td class="text-nowrap"><code>{{ head }}</code></td><td>{{ text }}</td></tr>
+{%- endfor %}
+            </tbody>
+          </table>
+        </details>
+        <details class="cr-key" data-key="detail">
+          <summary>{{ form.titles.detail }}</summary>
+          <table class="table table-sm table-borderless cr-key-body">
+            <tbody>
+{%- for label, column, meaning in form.detail_key %}
+              <tr><td class="text-nowrap">{{ label }}</td><td class="text-nowrap"><code>{{ column }}</code></td><td>{{ meaning }}</td></tr>
+{%- endfor %}
+            </tbody>
+          </table>
+        </details>
+{%- endif %}
 {%- if table.status == "built" %}
         <details class="cr-source">
+{%- if table.get("made_from") %}
+          <summary>Made from the table &ldquo;{{ titles[table.made_from] }}&rdquo;: {{ table.rows }} rows, {{ table.columns | length }} columns, from {{ table.sources | sum(attribute="rows") }} rows of {{ table.sources | length }} file{{ "" if table.sources | length == 1 else "s" }}</summary>
+{%- else %}
           <summary>Source: {{ table.sources | length }} file{{ "" if table.sources | length == 1 else "s" }}, {{ table.rows }} rows, {{ table.columns | length }} columns</summary>
+{%- endif %}
           <ul>
 {%- for source in table.sources %}
             <li><code>{{ source.file }}</code> ({{ source.kind }}): {{ source.rows }} rows</li>
@@ -71,6 +125,9 @@
         <div class="rt" data-table="{{ table.id }}"><p class="cr-empty">Loading the table.</p></div>
 {%- else %}
         <p class="cr-empty" data-status="{{ table.status }}">{{ table.status }}: {{ table.reason }}</p>
+{%- endif %}
+{%- if form and form.folded %}
+        </details>
 {%- endif %}
       </section>
 {%- endfor %}

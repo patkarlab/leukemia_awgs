@@ -150,7 +150,7 @@ def main():
         check("4 the check says there what it said when the example was made",
               bool(said) and done.stdout == said, done.stdout[:200])
         check("4 and it counted rows and pages", re.search(
-            r"2 table\(s\) built, 0 not run; \d+ rows equal their sources; \d+ IGV page\(s\); "
+            r"[1-9]\d* table\(s\) built, 0 not run; \d+ rows equal their sources; \d+ IGV page\(s\); "
             r"no internet address", said) is not None, said[:200])
 
     # ---- 5 --------------------------------------------------------------------

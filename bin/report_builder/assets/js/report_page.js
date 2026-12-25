@@ -5,6 +5,15 @@
  * what is included) is asked of report_engine.js; this file draws it and
  * listens to the reader.
  *
+ * A table has one of two frames. The grid (Frame) shows any table: every
+ * column can be sorted, filtered and chosen. The form of events
+ * (EventFrame) shows a table the manifest gives a form of that shape: one
+ * row per event with its two sides, a row of filter controls, group
+ * headings, and the records of a row under it when it is opened. Which
+ * cells the form has, which controls, their values and every word of it
+ * are in the manifest, from the asset tables; nothing here names a gene, a
+ * caller or a column.
+ *
  * The data of a table sit beside the page as script files (data/). A page
  * opened from a disk may load scripts but may not read files, so each file
  * is one call of REPORT_DATA and is loaded when its columns are first
@@ -103,8 +112,19 @@
 
   function storageKey() { return "case-report-selection:" + manifest.case; }
 
+  /* The state of every table shown as events: the values of its row of
+   * controls are filters of this state, so a saved selection carries the
+   * values in force and the final report can print them. */
+  function views() {
+    var out = {};
+    Object.keys(frames).forEach(function (id) {
+      if (frames[id].isEvents) { out[id] = { filters: frames[id].state.filters, sort: frames[id].state.sort }; }
+    });
+    return out;
+  }
+
   function about() {
-    return { case: manifest.case, build: manifest.build, saved: new Date().toISOString(), choices: {} };
+    return { case: manifest.case, build: manifest.build, saved: new Date().toISOString(), choices: { views: views() } };
   }
 
   function remember() {
@@ -237,14 +257,7 @@
   };
 
   Frame.prototype.filterText = function (name) {
-    var f = this.state.filters[name];
-    if (f.kind === "in") { return this.label(name) + " is " + f.values.map(function (v) { return v === "" ? "(empty)" : v; }).join(" or "); }
-    if (f.kind === "not_in") { return this.label(name) + " is not " + f.values.map(function (v) { return v === "" ? "(empty)" : v; }).join(" or "); }
-    if (f.kind === "contains") { return this.label(name) + " contains “" + f.text + "”"; }
-    var parts = [];
-    if (f.min !== null && f.min !== undefined && f.min !== "") { parts.push("≥ " + f.min); }
-    if (f.max !== null && f.max !== undefined && f.max !== "") { parts.push("≤ " + f.max); }
-    return this.label(name) + " " + parts.join(" and ") + (f.words === "drop" ? "" : " (rows without a number kept)");
+    return E.filterText(this.label(name), this.state.filters[name]);
   };
 
   Frame.prototype.drawChips = function () {
@@ -498,8 +511,565 @@
   };
 
   /* ------------------------------------------------------------------ */
-  /* the final report                                                    */
+  /* a table shown as events                                             */
   /* ------------------------------------------------------------------ */
+
+  var LOOK = { strong: "badge bg-danger", warm: "badge bg-warning text-dark", good: "badge bg-success",
+               plain: "badge bg-secondary", text: "" };
+
+  function isWord(text) { return !!manifest.words[text]; }
+
+  /* A whole number with its thousands marked; any other cell as it is. */
+  function thousands(text) {
+    var t = String(text).trim();
+    return /^\d+$/.test(t) ? t.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : String(text);
+  }
+
+  function styleOf(styles, column, value) { return ((styles || {})[column] || {})[value] || null; }
+
+  function shownAs(styles, column, value) {
+    var style = styleOf(styles, column, value);
+    return style ? style.shown_as : value;
+  }
+
+  function badgeNode(styles, column, value, title) {
+    var style = styleOf(styles, column, value);
+    return el("span", { class: LOOK[style ? style.style : "plain"] || "ev-words", title: title || null,
+      text: style ? style.shown_as : value });
+  }
+
+  function withUnit(form, column, text) {
+    return thousands(text) + ((form.units || {})[column] ? " " + form.units[column] : "");
+  }
+
+  /* The cells among `columns` that state something, each with its unit
+   * and in the words of the report, on one small line. */
+  function smallLine(form, styles, columns, get) {
+    var parts = [];
+    columns.forEach(function (c) {
+      var text = get(c);
+      if (!isWord(text)) { parts.push(withUnit(form, c, shownAs(styles, c, text))); }
+    });
+    return parts.length ? el("div", { class: "small text-muted", text: parts.join(" · ") }) : null;
+  }
+
+  function locusText(chromosome, start, end) {
+    var text = chromosome + ":" + thousands(start);
+    return (end === undefined || isWord(end) || end === start) ? text : text + "-" + thousands(end);
+  }
+
+  /* The address of an IGV page of the report, opened at a place. */
+  function pageAddress(link, page, chromosome, position) {
+    var at = isNaN(E.toNumber(position)) ? "" : "#at=" + encodeURIComponent(chromosome) + ":" + encodeURIComponent(position);
+    return link.folder + "/" + encodeURIComponent(page) + at;
+  }
+
+  function hasPage(link, page) { return !!page && page !== link.none && !isWord(page); }
+
+  /* One end with its page: {label, locus, href}; href is null where no
+   * page was built for it. */
+  function pageSide(link, page, chromosome, position, label) {
+    return { label: label, locus: chromosome + (isNaN(E.toNumber(position)) ? "" : ":" + thousands(position)),
+             href: link && hasPage(link, page) ? pageAddress(link, page, chromosome, position) : null,
+             none: (link && link.none) || "no page built" };
+  }
+
+  /* Two IGV pages side by side over the report, as the myeloma report
+   * shows the two breakends of an event; each can be opened on its own. */
+  function openPair(title, sides) {
+    var old = document.getElementById("igv-pair");
+    if (old) { old.parentNode.removeChild(old); }
+    var panes = sides.map(function (side, i) {
+      var head = el("div", { class: "ev-pair-head" }, [el("strong", { text: side.label }),
+        el("span", { class: "text-muted", text: " " + side.locus + " " })]);
+      if (!side.href) {
+        return el("div", { class: "ev-pair-pane", "data-side": String(i) }, [head,
+          el("p", { class: "ev-pair-none", text: side.none + " · " + side.locus })]);
+      }
+      head.appendChild(el("a", { href: side.href, target: "_blank", rel: "noopener", text: "open in a tab of its own" }));
+      return el("div", { class: "ev-pair-pane", "data-side": String(i) }, [head,
+        el("iframe", { src: side.href, title: side.label + " " + side.locus })]);
+    });
+    function close() { var box = document.getElementById("igv-pair"); if (box) { box.parentNode.removeChild(box); } }
+    document.body.appendChild(el("div", { id: "igv-pair", class: "ev-pair", role: "dialog", "aria-label": title }, [
+      el("div", { class: "ev-pair-bar" }, [el("strong", { text: title }),
+        el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "pair-close", text: "Close", onclick: close })]),
+      el("div", { class: "ev-pair-panes" }, panes)
+    ]));
+  }
+
+  /* The cell of a form, of whatever kind. `get` gives the text of a
+   * column for the row or the record that is drawn; `ctx` says what else
+   * the kind needs:
+   *   form     the form of the table (units, labels)
+   *   styles   how the values of the columns are drawn
+   *   links    {column: link}: the links of the table the columns are of
+   *   title    what the cell is about, for a pair of pages
+   *   print    true in the final report: links and words, no control */
+  function formCell(cell, get, ctx) {
+    var c = cell.columns, form = ctx.form, styles = ctx.styles, td, text, line;
+    if (cell.kind === "side") {
+      td = el("td", { class: "ev-side" }, [el("strong", { text: get(c[0]) }), " ",
+        el("span", { class: "text-muted small", text: isWord(get(c[1])) ? "" : get(c[1]) }),
+        el("div", { class: "small text-muted", text: locusText(get(c[2]), get(c[3]), get(c[4])) })]);
+      return td;
+    }
+    if (cell.kind === "breakend") {
+      var chromosome = get(c[2]), position = get(c[3]), link = (ctx.links || {})[c[6]];
+      td = el("td", { class: "ev-side" }, [el("strong", { text: get(c[0]) }), " ",
+        el("span", { class: "text-muted small", text: isWord(get(c[1])) ? "" : get(c[1]) }),
+        el("div", { class: "small text-muted", text: locusText(chromosome, position) +
+          " (" + thousands(get(c[4])) + "-" + thousands(get(c[5])) + ")" })]);
+      if (link && hasPage(link, get(c[6]))) {
+        td.appendChild(el("a", { class: "btn btn-outline-primary btn-sm py-0 px-2 ev-igv", target: "_blank", rel: "noopener",
+          href: pageAddress(link, get(c[6]), chromosome, position), title: get(c[6]) + " at " + locusText(chromosome, position),
+          text: "IGV" }));
+      } else {
+        td.appendChild(el("span", { class: "small text-muted ev-nopage", text: (link && link.none) || "no page built" }));
+      }
+      return td;
+    }
+    if (cell.kind === "pages") {
+      td = el("td", { class: "ev-pages" });
+      var sides = c.map(function (name) {
+        var l = (ctx.links || {})[name];
+        return l ? pageSide(l, get(name), get(l.chromosome), get(l.positions[0]), l.text || name) : null;
+      }).filter(function (s) { return s; });
+      var built = sides.filter(function (s) { return s.href; });
+      if (ctx.print) {
+        sides.forEach(function (s) {
+          td.appendChild(s.href ? el("a", { href: s.href, target: "_blank", rel: "noopener", text: s.label })
+                                : el("span", { class: "text-muted", text: s.label + ": " + s.none }));
+          td.appendChild(el("div", { class: "small text-muted", text: s.locus }));
+        });
+      } else if (!built.length) {
+        td.appendChild(el("span", { class: "small text-muted ev-nopage", text: sides.length ? sides[0].none : "",
+          title: sides.map(function (s) { return s.locus; }).join(" / ") }));
+      } else if (sides.length === 1) {
+        td.appendChild(el("a", { class: "btn btn-outline-primary btn-sm py-0 px-2 ev-igv", href: built[0].href, target: "_blank",
+          rel: "noopener", title: built[0].locus, text: "IGV" }));
+      } else {
+        td.appendChild(el("button", { type: "button", class: "btn btn-outline-primary btn-sm py-0 px-2 ev-igv", text: "IGV",
+          title: sides.map(function (s) { return s.locus; }).join(" / "),
+          onclick: function (ev) { ev.stopPropagation(); openPair(ctx.title ? ctx.title() : "IGV", sides); } }));
+      }
+      return td;
+    }
+    if (cell.kind === "stack") {
+      text = get(c[0]);
+      td = el("td", isWord(text) ? { class: "small text-muted" } : {}, [withUnit(form, c[0], shownAs(styles, c[0], text))]);
+      line = smallLine(form, styles, c.slice(1), get);
+      if (line) { td.appendChild(line); }
+      return td;
+    }
+    if (cell.kind === "named") {
+      text = get(c[0]);
+      if (isWord(text)) { return el("td", { class: "small text-muted", text: text }); }
+      td = el("td", { class: "ev-named" }, [el("strong", { text: text })]);
+      if (c[1] && !isWord(get(c[1]))) { td.appendChild(document.createTextNode(" ")); td.appendChild(badgeNode(styles, c[1], get(c[1]))); }
+      line = smallLine(form, styles, c.slice(2), get);
+      if (line) { td.appendChild(line); }
+      return td;
+    }
+    if (cell.kind === "number") {
+      text = get(c[0]);
+      return el("td", { class: "text-end" + (isWord(text) ? " small text-muted" : ""), text: withUnit(form, c[0], text) });
+    }
+    if (cell.kind === "count") {
+      return el("td", { class: "ev-names" }, [thousands(get(c[0])) + " ",
+        el("span", { class: "small text-muted", text: isWord(get(c[1])) ? "" : get(c[1]).replace(/,(?=\S)/g, ", ") })]);
+    }
+    if (cell.kind === "code") {
+      text = get(c[0]);
+      return isWord(text) ? el("td", { class: "small text-muted", text: text })
+                          : el("td", {}, [el("code", { class: "small", text: text })]);
+    }
+    if (cell.kind === "badge") {
+      td = el("td", {}, [badgeNode(styles, c[0], get(c[0]))]);
+      line = smallLine(form, styles, c.slice(1), get);
+      if (line) { td.appendChild(line); }
+      return td;
+    }
+    if (cell.kind === "flag") {
+      td = el("td", { class: "ev-flag" });
+      if (get(c[0]) === "yes") {
+        td.appendChild(el("span", { class: "badge border text-warning border-warning bg-transparent", title: c[1] ? get(c[1]) : null,
+          text: form.labels.flag }));
+        if (ctx.print && c[1]) { td.appendChild(el("div", { class: "small text-muted", text: get(c[1]) })); }
+      }
+      return td;
+    }
+    text = c.length ? get(c[0]) : "";
+    return el("td", isWord(text) ? { class: "small text-muted" } : {}, [withUnit(form, c[0], shownAs(styles, c[0], text))]);
+  }
+
+  function EventFrame(root, spec) {
+    this.root = root;
+    this.spec = spec;
+    this.form = spec.form;
+    this.table = tables[spec.id];
+    this.isEvents = true;
+    this.state = E.startingState(spec);
+    this.rows = new Uint32Array(0);
+    this.order = [];
+    this.limit = this.form.rows_drawn;
+    this.opened = {};          // key -> true: the rows whose records are shown
+    this.cells = this.form.cells.row;
+    this.ready = false;        // true once the columns are loaded and the rows worked out
+    this.build();
+    this.refresh();
+  }
+
+  EventFrame.prototype.label = function (name) { return (this.spec.labels || {})[name] || name; };
+
+  EventFrame.prototype.words = function (name, values) {
+    var text = this.form.labels[name] || "";
+    Object.keys(values || {}).forEach(function (k) { text = text.split("{" + k + "}").join(String(values[k])); });
+    return text;
+  };
+
+  EventFrame.prototype.build = function () {
+    var self = this, form = this.form, row = el("div", { class: "ev-filters" });
+    this.controls = {};
+    form.controls.forEach(function (c) {
+      if (c.kind === "show") {
+        var group = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
+        c.buttons.forEach(function (b, i) {
+          group.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-show": String(i), title: b.about,
+            text: b.label, onclick: function () { self.setControl(c.name, i); } }));
+        });
+        row.appendChild(el("span", { class: "ev-control" }, [
+          el("span", { class: "text-muted", text: form.labels.show + ":" }), group]));
+        self.controls[c.name] = { control: c, group: group };
+        return;
+      }
+      var held = el("span", { class: "ev-control ev-gap" }, [el("span", { class: "text-muted", text: c.label, title: c.about })]);
+      row.appendChild(held);
+      if (c.kind === "steps") {
+        var steps = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
+        c.values.forEach(function (v) {
+          steps.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v), text: String(v),
+            onclick: function () { self.setControl(c.name, v); } }));
+        });
+        held.appendChild(steps);
+        self.controls[c.name] = { control: c, group: steps };
+        return;
+      }
+      /* A box: the reader types any whole number; the buttons beside it
+       * only fill the box. An empty box is "any". */
+      var box = el("input", { type: "text", inputmode: "numeric", autocomplete: "off", size: "5", class: "form-control form-control-sm ev-box",
+        "data-control": c.name, "aria-label": c.label, placeholder: form.labels.any, title: form.labels.whole_number });
+      box.addEventListener("input", function () { self.typed(c.name, box); });
+      var quick = el("div", { class: "btn-group btn-group-sm", role: "group", "data-fill": c.name });
+      c.values.forEach(function (v) {
+        quick.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v),
+          text: v === "any" ? form.labels.any : String(v),
+          onclick: function () { box.value = v === "any" ? "" : String(v); self.typed(c.name, box); } }));
+      });
+      held.appendChild(box);
+      held.appendChild(quick);
+      self.controls[c.name] = { control: c, box: box };
+    });
+    row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-primary ev-gap", "data-act": "include-shown",
+      text: form.labels.include_shown, onclick: function () { self.includeRows(self.rows); } }));
+    row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
+      text: form.labels.clear, onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); } }));
+    row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-primary", "data-act": "reset",
+      text: form.labels.reset, title: "Back to the starting view: its rows and its order", onclick: function () { self.reset(); } }));
+    this.counter = el("span", { class: "text-muted ev-count", role: "status" });
+    row.appendChild(this.counter);
+    this.inForce = el("div", { class: "ev-inforce" });
+    this.message = el("div", { class: "rt-message", hidden: "hidden" });
+    this.headRow = el("tr");
+    this.body = el("tbody");
+    this.more = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary ev-more", "data-act": "more", hidden: "hidden",
+      onclick: function () { self.limit += self.form.rows_drawn; self.draw(); } });
+    clear(this.root);
+    [row, this.inForce, this.message,
+     el("div", { class: "table-responsive" }, [el("table", { class: "table table-sm table-hover align-middle ev-table" },
+       [el("thead", {}, [this.headRow]), this.body])]),
+     this.more].forEach(function (n) { self.root.appendChild(n); });
+  };
+
+  EventFrame.prototype.fail = Frame.prototype.fail;
+
+  /* What a reader typed into a box: empty is any, a whole number is the
+   * lowest value; anything else is marked and changes nothing. */
+  EventFrame.prototype.typed = function (name, box) {
+    var text = box.value.trim();
+    if (text !== "" && !/^\d+$/.test(text)) { box.classList.add("is-invalid"); return; }
+    box.classList.remove("is-invalid");
+    this.setControl(name, text === "" ? null : Number(text));
+  };
+
+  EventFrame.prototype.setControl = function (name, value) {
+    E.setControl(this.form.controls, this.state.filters, name, value);
+    this.limit = this.form.rows_drawn;
+    this.refresh();
+  };
+
+  EventFrame.prototype.refresh = function () {
+    var self = this;
+    ensureColumns(this.spec.id, this.spec.columns, function (problem) {
+      if (problem) { self.fail(problem); return; }
+      self.rows = E.evaluate(self.table, self.state);
+      var group = self.form.columns.group;
+      self.order = E.groupOrder(self.rows, group ? self.table.column(group) : null, manifest.words);
+      self.ready = true;
+      self.drawControls();
+      self.drawHead();
+      self.draw();
+      remember();
+    });
+  };
+
+  /* The controls show the values in force, read back from the filters. */
+  EventFrame.prototype.drawControls = function () {
+    var self = this, read = E.readControls(this.form.controls, this.state.filters);
+    Object.keys(this.controls).forEach(function (name) {
+      var held = self.controls[name], c = held.control;
+      if (c.kind === "show") {
+        Array.prototype.forEach.call(held.group.children, function (b, i) { b.classList.toggle("active", i === read.show); });
+      } else if (c.kind === "steps") {
+        Array.prototype.forEach.call(held.group.children, function (b) {
+          b.classList.toggle("active", Number(b.getAttribute("data-value")) === read.values[name]);
+        });
+      } else {
+        /* A box whose text is not a whole number keeps what was typed,
+         * marked; the line of the values in force says what holds. */
+        var value = read.values[name] === null ? "" : String(read.values[name]);
+        if (!held.box.classList.contains("is-invalid") && held.box.value.trim() !== value) { held.box.value = value; }
+      }
+    });
+    var parts = E.describeView(this.form, this.state.filters, this.spec.labels);
+    this.state.sort.forEach(function (s) {
+      var cell = self.cells.filter(function (c) { return c.sort && c.sort.column === s.column; })[0];
+      parts.push(self.form.labels.sorted + " " + (cell ? cell.heading : self.label(s.column)) + (s.dir === "desc" ? " ▼" : " ▲"));
+    });
+    this.inForce.textContent = this.form.labels.in_force + ": " + parts.join(" · ");
+    this.root.querySelector('[data-act="reset"]').disabled = E.sameState(this.state, E.startingState(this.spec));
+  };
+
+  EventFrame.prototype.drawCounter = function () {
+    this.counter.textContent = this.words("count", { shown: this.rows.length, rows: this.table.rows,
+      included: selection.count(this.spec.id) });
+  };
+
+  EventFrame.prototype.drawHead = function () {
+    var self = this, sort = {};
+    this.state.sort.forEach(function (s) { sort[s.column] = s.dir === "desc" ? " ▼" : " ▲"; });
+    clear(this.headRow);
+    this.cells.forEach(function (cell) {
+      var th = el("th", { scope: "col", title: cell.about, "data-cell": cell.cell,
+        class: cell.kind === "number" ? "text-end" : null });
+      if (cell.sort) {
+        th.appendChild(el("button", { type: "button", class: "rt-sort", "data-sort": cell.sort.column,
+          title: "Sort by this column; a second click turns the order, a third takes the sort away (Shift for a second column)",
+          onclick: function (ev) { self.sortBy(cell.sort, ev.shiftKey); } }, [cell.heading + (sort[cell.sort.column] || "")]));
+      } else {
+        th.textContent = cell.heading;
+      }
+      self.headRow.appendChild(th);
+    });
+  };
+
+  /* The first click sorts in the direction the form gives the column, the
+   * second turns the order, the third takes the column out of the sort. */
+  EventFrame.prototype.sortBy = function (wanted, add) {
+    var sort = this.state.sort, at = -1, other = wanted.dir === "asc" ? "desc" : "asc";
+    sort.forEach(function (s, i) { if (s.column === wanted.column) { at = i; } });
+    var next = at < 0 ? wanted.dir : sort[at].dir === wanted.dir ? other : null;
+    if (add) {
+      if (at < 0) { sort.push({ column: wanted.column, dir: next }); }
+      else if (next) { sort[at].dir = next; }
+      else { sort.splice(at, 1); }
+    } else {
+      this.state.sort = next ? [{ column: wanted.column, dir: next }] : [];
+    }
+    this.refresh();
+  };
+
+  EventFrame.prototype.reset = function () {
+    this.state = E.startingState(this.spec);
+    this.limit = this.form.rows_drawn;
+    this.opened = {};
+    this.clearBoxes();
+    this.refresh();
+  };
+
+  EventFrame.prototype.clearBoxes = function () {
+    Object.keys(this.controls).forEach(function (name) {
+      if (this.controls[name].box) { this.controls[name].box.classList.remove("is-invalid"); this.controls[name].box.value = ""; }
+    }, this);
+  };
+
+  /* Takes over a view that was saved with a selection. */
+  EventFrame.prototype.take = function (view) {
+    this.state.filters = JSON.parse(JSON.stringify(view.filters || {}));
+    this.state.sort = JSON.parse(JSON.stringify(view.sort || []));
+    this.limit = this.form.rows_drawn;
+    this.clearBoxes();
+    this.refresh();
+  };
+
+  EventFrame.prototype.includeRows = function (rows) {
+    if (rows.length > MANY && !window.confirm(this.words("many", { n: rows.length }))) { return; }
+    for (var i = 0; i < rows.length; i++) {
+      selection.set(this.spec.id, this.table.key(rows[i]), true, finalCells(this.spec.id, rows[i]));
+    }
+    remember();
+    this.draw();
+  };
+
+  EventFrame.prototype.context = function (row) {
+    var self = this;
+    return { form: this.form, styles: this.form.styles, links: this.spec.links || {},
+             title: function () { return self.spec.title + ": " + self.table.key(row); } };
+  };
+
+  EventFrame.prototype.rowNode = function (row) {
+    var self = this, table = this.table, key = table.key(row);
+    function get(name) { return table.column(name).cell(row); }
+    var tr = el("tr", { class: "ev-row" + (selection.has(this.spec.id, key) ? " rt-in" : "") + (this.opened[key] ? " ev-open" : ""),
+      "data-key": key });
+    var ctx = this.context(row);
+    this.cells.forEach(function (cell) {
+      if (cell.kind === "open") {
+        var n = cell.columns.length ? get(cell.columns[0]) : "";
+        tr.appendChild(el("td", { class: "text-nowrap ev-toggle" }, [el("button", { type: "button", class: "btn btn-sm btn-link p-0",
+          "data-act": "open", "aria-expanded": self.opened[key] ? "true" : "false",
+          text: (self.opened[key] ? "▼" : "▶") + (n === "" ? "" : " " + n) })]));
+      } else if (cell.kind === "include") {
+        var box = el("input", { type: "checkbox", class: "form-check-input rt-box", "aria-label": "Include this row in the final report",
+          onchange: function () {
+            selection.set(self.spec.id, key, box.checked, box.checked ? finalCells(self.spec.id, row) : null);
+            remember(); tr.classList.toggle("rt-in", box.checked);
+          } });
+        box.checked = selection.has(self.spec.id, key);
+        tr.appendChild(el("td", { class: "text-center rt-include" }, [box]));
+      } else {
+        var td = formCell(cell, get, ctx);
+        td.setAttribute("data-cell", cell.cell);
+        tr.appendChild(td);
+      }
+    });
+    tr.addEventListener("click", function (ev) {
+      var tag = ev.target.tagName;
+      if (tag === "INPUT" || tag === "A" || (tag === "BUTTON" && ev.target.getAttribute("data-act") !== "open")) { return; }
+      self.toggle(row);
+    });
+    return tr;
+  };
+
+  EventFrame.prototype.toggle = function (row) {
+    var self = this, key = this.table.key(row), source = this.form.made_from;
+    if (this.opened[key]) { delete this.opened[key]; this.draw(); return; }
+    this.opened[key] = true;
+    if (!source) { this.draw(); return; }
+    ensureColumns(source, specs[source].columns, function (problem) {
+      if (problem) { self.fail(problem); return; }
+      self.draw();
+    });
+  };
+
+  /* A list of the cells of a row or a record, each under its label, with
+   * what the column means when the pointer rests on the label. */
+  function cellList(spec, names, get, styles) {
+    var list = el("dl", { class: "rt-cells" });
+    names.forEach(function (name) {
+      list.appendChild(el("dt", { title: ((spec.meanings || {})[name] || "") + " (" + name + ")", text: (spec.labels || {})[name] || name }));
+      list.appendChild(el("dd", { text: shownAs(styles, name, get(name)) }));
+    });
+    return list;
+  }
+
+  /* What an opened row shows: the cells of the event that the row does not
+   * draw, then its records, each on a line of its own with both of its
+   * ends and a link to the page of each, then every other column of the
+   * record. */
+  EventFrame.prototype.detailNode = function (row) {
+    var self = this, form = this.form, table = this.table, source = form.made_from;
+    function get(name) { return table.column(name).cell(row); }
+    var drawn = {};
+    this.cells.forEach(function (cell) { if (cell.kind !== "flag") { cell.columns.forEach(function (c) { drawn[c] = true; }); } });
+    var held = [form.columns.rows, form.columns.sides];
+    var rest = this.spec.columns.filter(function (name) { return !drawn[name] && held.indexOf(name) < 0; });
+    var box = el("td", { colspan: this.cells.length, class: "ev-detail-box" }, [cellList(this.spec, rest, get, form.styles)]);
+    var tr = el("tr", { class: "ev-detail", "data-detail": table.key(row) }, [box]);
+    if (!source || !form.columns.rows || !tables[source]) { return tr; }
+    var from = tables[source], fromSpec = specs[source];
+    var records = get(form.columns.rows).split(",").map(Number);
+    var sides = form.columns.sides ? get(form.columns.sides).split(",") : [];
+    var cells = form.cells.record, ctx = { form: form, styles: form.record_styles, links: fromSpec.links || {} };
+    box.appendChild(el("h4", { class: "ev-detail-title", text: form.titles.records + " (" + records.length + ")" }));
+    var lines = el("tbody");
+    if (cells.length) {
+      box.appendChild(el("div", { class: "table-responsive" }, [el("table", { class: "table table-sm ev-records" }, [
+        el("thead", {}, [el("tr", {}, cells.map(function (cell) { return el("th", { scope: "col", title: cell.about, text: cell.heading }); }))]),
+        lines])]));
+    }
+    records.forEach(function (record, i) {
+      var first = sides[i] || "a", second = first === "a" ? "b" : "a";
+      function of(name) { return from.column(name).cell(record); }
+      var shown = {};
+      if (cells.length) {
+        var line = el("tr", { class: "ev-record", "data-record": String(record) });
+        var which = 0;
+        cells.forEach(function (cell) {
+          /* A cell of an end is drawn for side A of the event, then for
+           * side B: the letter in its columns is the record's own. */
+          var letter = cell.kind === "breakend" ? (which++ === 0 ? first : second) : "";
+          var named = { cell: cell.cell, kind: cell.kind, columns: cell.columns.map(function (c) { return c.replace("?", letter); }) };
+          named.columns.forEach(function (c) { shown[c] = true; });
+          var td = formCell(named, of, ctx);
+          td.setAttribute("data-cell", cell.cell);
+          line.appendChild(td);
+        });
+        lines.appendChild(line);
+      }
+      var others = fromSpec.columns.filter(function (name) { return !shown[name]; });
+      var fold = el("details", { class: "ev-other", "data-record": String(record) }, [
+        el("summary", { text: form.titles.other + " (" + others.length + ")" })]);
+      var filled = false;
+      function fillOthers() { if (!filled) { filled = true; fold.appendChild(cellList(fromSpec, others, of)); } }
+      fold.addEventListener("toggle", function () { if (fold.open) { fillOthers(); } });
+      if (records.length === 1 || !cells.length) { fold.open = true; fillOthers(); }
+      if (cells.length) { lines.appendChild(el("tr", { class: "ev-record-other" }, [el("td", { colspan: cells.length }, [fold])])); }
+      else { box.appendChild(fold); }
+    });
+    return tr;
+  };
+
+  /* Draws the rows in view, up to the number the form draws at once. */
+  EventFrame.prototype.draw = function () {
+    var self = this, form = this.form, drawn = 0, total = this.rows.length;
+    if (!this.ready) { return; }
+    var sizes = form.columns.group_size ? this.table.column(form.columns.group_size) : null;
+    clear(this.body);
+    for (var g = 0; g < this.order.length && drawn < this.limit; g++) {
+      var entry = this.order[g];
+      if (entry.group !== null && entry.rows.length > 1) {
+        var all = sizes ? Number(sizes.cell(entry.rows[0])) : entry.rows.length;
+        this.body.appendChild(el("tr", { class: "ev-group table-light", "data-group": entry.group }, [
+          el("td", { colspan: this.cells.length, class: "small" }, [
+            el("strong", { text: this.words("group", { group: entry.group }) }), " · " +
+            (all > entry.rows.length ? this.words("partners_of", { n: entry.rows.length, m: all })
+                                     : this.words("partners", { n: entry.rows.length }))])]));
+      }
+      for (var i = 0; i < entry.rows.length && drawn < this.limit; i++, drawn++) {
+        var row = entry.rows[i];
+        this.body.appendChild(this.rowNode(row));
+        if (this.opened[this.table.key(row)]) { this.body.appendChild(this.detailNode(row)); }
+      }
+    }
+    if (!total) {
+      this.body.appendChild(el("tr", { class: "rt-none" }, [el("td", { colspan: this.cells.length, text: form.labels.none_shown })]));
+    }
+    var left = total - drawn;
+    this.more.hidden = left <= 0;
+    this.more.textContent = this.words("more", { n: Math.min(left, form.rows_drawn), m: left });
+    this.drawCounter();
+  };
 
   function finalSpecs() {
     return manifest.tables.filter(function (t) { return t.status === "built"; });
@@ -510,7 +1080,7 @@
     var left = withRows.length, failed = null;
     function show() {
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
-      drawFinal(E.finalReport(tables, finalSpecs(), selection));
+      drawFinal(E.finalReport(tables, finalSpecs(), selection, views()));
     }
     if (!left) { show(); return; }
     withRows.forEach(function (t) {
@@ -539,12 +1109,34 @@
       box.appendChild(warn);
     }
     report.sections.forEach(function (section) {
+      var spec = specs[section.table], form = spec.form && spec.form.shape === "events" ? spec.form : null;
       var table = el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table });
-      table.appendChild(el("thead", {}, [el("tr", {}, section.columns.map(function (c) { return el("th", { scope: "col", title: c.name, text: c.label }); }))]));
-      table.appendChild(el("tbody", {}, section.rows.map(function (r) {
-        return el("tr", { "data-key": r.key }, r.cells.map(function (c) { return el("td", { text: c }); }));
-      })));
       box.appendChild(el("h3", { text: section.title + " (" + section.rows.length + ")" }));
+      if (!form) {
+        table.appendChild(el("thead", {}, [el("tr", {}, section.columns.map(function (c) { return el("th", { scope: "col", title: c.name, text: c.label }); }))]));
+        table.appendChild(el("tbody", {}, section.rows.map(function (r) {
+          return el("tr", { "data-key": r.key }, r.cells.map(function (c) { return el("td", { text: c }); }));
+        })));
+        box.appendChild(table);
+        return;
+      }
+      /* A table shown as events is printed in its form: the cells of the
+       * row, without its controls, and the values that were in force. */
+      box.appendChild(el("p", { class: "final-view", "data-table": section.table,
+        text: form.labels.in_force + ": " + (section.view ? section.view.join(" · ") : form.nothing) }));
+      var cells = form.cells.row.filter(function (c) { return c.kind !== "open" && c.kind !== "include"; });
+      var at = {};
+      section.columns.forEach(function (c, i) { at[c.name] = i; });
+      var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true };
+      table.appendChild(el("thead", {}, [el("tr", {}, cells.map(function (c) { return el("th", { scope: "col", title: c.about, text: c.heading }); }))]));
+      table.appendChild(el("tbody", {}, section.rows.map(function (r) {
+        function get(name) { return r.cells[at[name]]; }
+        return el("tr", { "data-key": r.key }, cells.map(function (c) {
+          var td = formCell(c, get, ctx);
+          td.setAttribute("data-cell", c.cell);
+          return td;
+        }));
+      })));
       box.appendChild(table);
     });
     document.body.classList.add("final-open");
@@ -573,6 +1165,12 @@
         window.alert("The selection was not loaded: " + e.message);
         return;
       }
+      /* The views saved with the selection: a table shown as events takes
+       * the values that were in force when the selection was saved. */
+      var saved = (selection.choices || {}).views || {};
+      Object.keys(frames).forEach(function (id) {
+        if (frames[id].isEvents && saved[id]) { frames[id].take(saved[id]); }
+      });
       remember();
       Object.keys(frames).forEach(function (id) { frames[id].draw(); });
     };
@@ -613,7 +1211,16 @@
     showTab(first.id);
     Array.prototype.forEach.call(document.querySelectorAll(".rt[data-table]"), function (root) {
       var spec = specs[root.getAttribute("data-table")];
-      if (spec && spec.status === "built") { frames[spec.id] = new Frame(root, spec); }
+      if (!spec || spec.status !== "built") { return; }
+      frames[spec.id] = spec.form && spec.form.shape === "events" ? new EventFrame(root, spec) : new Frame(root, spec);
+    });
+    /* A table that starts folded away is drawn again when it is unfolded:
+     * what is in view can only be worked out once it has a height. */
+    Array.prototype.forEach.call(document.querySelectorAll("details[data-folded]"), function (fold) {
+      fold.addEventListener("toggle", function () {
+        var frame = frames[fold.getAttribute("data-folded")];
+        if (fold.open && frame) { frame.draw(); }
+      });
     });
     document.getElementById("final-open").addEventListener("click", openFinal);
     document.getElementById("final-close").addEventListener("click", closeFinal);

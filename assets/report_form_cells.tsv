@@ -1,0 +1,76 @@
+# The cells of the tables of the report that are shown as events (shape
+# events of assets/report_forms.tsv): what stands in each column of the
+# form, read from which columns of the table.
+#
+# table    the table.
+# part     row: a cell of the row of an event. record: a cell of the line of
+#          one record, in the list a row shows when it is opened; its columns
+#          are columns of the table the event table is made from.
+# cell     a short name of its own.
+# order    its place, from the left.
+# heading  the words above it.
+# kind     how the cell is drawn:
+#            open      the control that opens the row; with a column, the
+#                      number of records where there are several
+#            pages     a button for each column that is a link to an IGV page
+#            side      one end: the first column in bold, the second beside
+#                      it, then chromosome, start and end on a second line
+#            breakend  one end of a record: name, band, chromosome, position,
+#                      start and end, then the link to its IGV page
+#            stack     the first column, then the others small on one line
+#            named     a name in bold, a badge for the second column, then
+#                      the others small on a second line
+#            number    a number, at the right
+#            count     a number with the names it counts beside it
+#            code      a cell as the tool wrote it
+#            badge     a badge for the first column, the others small below
+#            flag      a badge where the first column says yes; the second
+#                      column is the reason, shown when the pointer rests
+#                      on it
+#            text      a cell in words
+#            include   the Include control of the row
+# columns  the columns the cell reads, joined by |; none for a cell that
+#          reads none. In a record cell, ? stands for the letter of an end:
+#          the cell is drawn for the end that is side A of the event, or
+#          side B, as the cell's name says (..._a, ..._b).
+# sort     the column the table is sorted on when the heading is clicked,
+#          with the direction of the first click (column:asc or
+#          column:desc); a second click turns the order and a third takes
+#          the sort away. none for a heading that does not sort.
+# about    what the cell says; this is the text of the column key.
+#
+# How a value is worded and coloured in a badge is its row of
+# assets/report_value_styles.tsv.
+table	part	cell	order	heading	kind	columns	sort	about
+rearrangement_events	row	open	1	#	open	records	none	Click a row to open it: every junction record of the event is listed under it. The number is how many records the event holds.
+rearrangement_events	row	igv	2	IGV	pages	igv_page_a|igv_page_b	none	Opens the IGV page of side A or of side B at the breakend. Pages are built for the records of the default view and for named records; an event without a page says so, and every record of it gives its position when the row is opened.
+rearrangement_events	row	side_a	3	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end: the gene or panel window in bold, its band, then the chromosome with the lowest start and the highest end among the records of the event (T2T-CHM13).
+rearrangement_events	row	side_b	4	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end, written the same way.
+rearrangement_events	row	type	5	Type · size · orientation	stack	sv_type|sv_len|orientation	none	The type of the lead record. Size in bases and orientation are given for an event on one chromosome; between two chromosomes the callers' own orientations are columns of the records.
+rearrangement_events	row	name	6	Named pair / tier	named	known_pair|tier|entity|known_freq	tier_rank:asc	The name the dictionary gives the event, with its tier, entity and frequency. A tier with a question mark was matched in part (by band, not by gene).
+rearrangement_events	row	reads	7	Reads	number	support_reads	support_reads:desc	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
+rearrangement_events	row	molecules	8	Molecules	number	support_molecules	support_molecules:desc	Molecules that carry the junction, counted once each, for the junction of the event with the most.
+rearrangement_events	row	callers	9	Callers	count	callers_n|callers	callers_n:desc	How many callers report the event, and which.
+rearrangement_events	row	filter	10	Worst filter	code	filter_worst	none	The worst filter any caller put on the lead record.
+rearrangement_events	row	nanomonsv	11	nanomonsv	badge	nanomonsv_confirmed|support_nanomonsv|filter_nanomonsv	none	Whether nanomonsv reports a record of the event, with its reads and its filter.
+rearrangement_events	row	flag	12	Flag	flag	flag|flag_reason	none	Present where the annotator flags a record of the event. Rest the pointer on it for the reason.
+rearrangement_events	row	include	13	Include	include	none	none	Puts the event into the final report.
+rearrangement_events	record	record	1	Record	text	sv_id	none	The id of the record as the callers and the merge wrote it.
+rearrangement_events	record	end_a	2	Breakend at side A	breakend	gene_?|band_?|chrom_?|pos_?|start_?|end_?|igv_page_?	none	The end of the record that lies at side A of the event.
+rearrangement_events	record	end_b	3	Breakend at side B	breakend	gene_?|band_?|chrom_?|pos_?|start_?|end_?|igv_page_?	none	The end of the record that lies at side B.
+rearrangement_events	record	type	4	Type · size · orientation	stack	sv_type|sv_len|orientation	none	Type, size and orientation of the record.
+rearrangement_events	record	reads	5	Reads	number	support_reads	none	Supporting reads of the record.
+rearrangement_events	record	molecules	6	Molecules	number	support_molecules	none	Molecules of the junction the record belongs to.
+rearrangement_events	record	callers	7	Callers	count	n_callers|callers	none	The callers of the record.
+rearrangement_events	record	filter	8	Filter	code	filter_worst	none	The worst filter on the record.
+rearrangement_events	record	nanomonsv	9	nanomonsv	badge	nanomonsv_confirmed|support_nanomonsv|filter_nanomonsv	none	Whether nanomonsv reports the record.
+duplication_rows	row	open	1	#	open	none	none	Click a row to open it: every column of the row is listed under it.
+duplication_rows	row	igv	2	IGV	pages	igv_page	none	Opens the IGV page that shows the row, at its position. Pages are built for the rows of the starting view and for the rows inside the gene they are named for.
+duplication_rows	row	gene	3	Gene	side	gene|label|chrom|start|end	none	The gene the row is named for in bold, its label, then the position of the duplication. Tandem rows are on GRCh38 and intragenic rows on T2T-CHM13; each IGV page states its reference.
+duplication_rows	row	kind	4	Kind	text	kind	none	Tandem: an insertion that repeats the bases beside it. Intragenic: a duplication inside a gene, read from split reads.
+duplication_rows	row	length	5	Length	number	length	length:desc	The length of the duplication.
+duplication_rows	row	in_frame	6	In frame	text	in_frame	none	Whether the length keeps the reading frame; stated for tandem rows.
+duplication_rows	row	reads	7	Reads	stack	reads|reads_of	reads:desc	The reads that support the row, and which count that is.
+duplication_rows	row	confidence	8	Confidence	badge	confidence|note	confidence_rank:asc	The grade of the caller, with its own remark on the row.
+duplication_rows	row	flag	9	Flag	flag	flag|flag_reason	none	Present where the row lies outside the gene it is named for. Rest the pointer on it for the reason.
+duplication_rows	row	include	10	Include	include	none	none	Puts the row into the final report.

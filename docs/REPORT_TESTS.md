@@ -7,10 +7,12 @@ The tests below cover it. None of them is part of a pipeline run.
 |---|---|---|
 | the logic of the tables (sort, filter, row keys, the selection, the final report) | `tests/test_report_engine.py` runs `report_engine.js` under node and the same rules in Python, on constructed tables | node |
 | the builder (rows equal the source, every column reachable, starting view as the asset tables say, pages that open without a network) | `tests/test_report_builder.py` builds a constructed case, and holds the final report of the command line to the engine's | Python, node |
+| a table shown as events (one row per event, made from the rows of another table by the ids the pipeline writes: which record leads, which end is side A, what an event group is, what a flag states, the links to the pages of both sides) | `tests/test_event_table.py` runs `bin/report_builder/event_table.py` on constructed rows | Python only |
+| the form of a table (its asset tables and what the reader refuses; the made table held to one worked out by hand; the header line, the cards, the keys and the row of controls in the manifest; the check of a built report works the made table and the form out again; the controls read back from the filters the same way by the page's engine and by Python; the final report printed in the form, by the page and by the command line) | `tests/test_report_forms.py` builds a constructed case with a form | Python, node |
 | the step of the pipeline (it builds, moves the folder, then checks it; a report that fails the check fails the step) | `tests/test_report_case_step.py` runs the script of the module outside Nextflow on a constructed case | Python only |
 | the pages of a table (which rows get a page, which rows share one, each kind of file on its own reads, the index the builder reads, how a page is finished) | `tests/test_igv_table_pages.py` runs `bin/igv_table_pages.py` and the script of its module on constructed tables, with a made-up tool in place of igv-reports, and builds a report from what comes out | Python only |
 | what an IGV page packs (the bases it opens with, soft-clipped bases shown, no program line and no comment line in the header of its reads, the reads themselves untouched, the place a link names, the search for a path of the machine) | `tests/test_igv_page_parts.py` makes reads and a page of the shape igv-reports writes, finishes the page with `bin/igv_page_parts.py` and reads the reads back | Python with pysam |
-| the page itself (a click sorts, a tick includes, a saved selection loads, an IGV link opens a page that draws, no page contacts a host) | `tests/test_report_browser.py` opens the constructed example in a browser without a screen, clicks, and holds what the page shows to the tables of the report | the test environment |
+| the page itself. A table shown as events: each Show button, each button of a lowest value, a whole number typed into each box, each quick button (it only fills the box), text that is not a number, Reset, a click on each heading that sorts, a row opened with its records and every other column of each, two IGV pages side by side, Include. A table kept as a grid, once unfolded: sort, filters, reset, the column chooser over every column. Then: a selection saved with the values in force and loaded again, the final report in the form with the values in force, an IGV link of a row, of a record and of a pair opens a page that draws at its place, no page contacts a host | `tests/test_report_browser.py` opens the constructed example in a browser without a screen, clicks and types, and holds what the page shows to the tables of the report and to the same rules in Python | the test environment |
 | the constructed example the repository carries (it still passes the pipeline's check after being unpacked elsewhere; nothing of a patient or of a machine is in it) | `tests/test_constructed_case.py` | Python only |
 
 A test that cannot find what it needs **fails and says what is missing**. It
@@ -51,10 +53,12 @@ The example is made again at the stops of a phase, not with every commit:
 have moved on since it was made.
 
 `tests/constructed_case/pictures/` holds pictures of the example as the test
-browser draws it: the page as it opens, filters, the column chooser, an opened
-row, the final report, an IGV page of each table. They are of the constructed
-example only; no picture of a patient's report is ever taken. They are made
-again with the zip:
+browser draws it: the page as it opens, another Show button with the heading
+of an event group, buttons and boxes set together, an opened row with its
+records, the two IGV pages of an event side by side, a folded table opened,
+the column chooser, the final report, the IGV page of a record and of a
+duplication row, a key opened. They are of the constructed example only; no
+picture of a patient's report is ever taken. They are made again with the zip:
 
 ```bash
 REPORT_TEST_ENV=/path/to/report_test python3 tests/test_report_browser.py \

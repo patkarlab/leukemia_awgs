@@ -305,6 +305,132 @@
     return out;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* the row of controls of a table shown as events                      */
+  /* ------------------------------------------------------------------ */
+
+  /* A control sets a filter of the table, the same filter a reader could
+   * set on the column: a show button the conditions written for it, a
+   * lowest value a range that keeps the rows without a number. So the
+   * state of a table stays its filters and its sort, "reset" returns to
+   * the starting view, and the values in force can always be read back
+   * from the filters. */
+  function minimum(number) { return { kind: "range", min: number, max: null, words: "keep" }; }
+
+  function unset(value) { return value === null || value === undefined || value === ""; }
+
+  /* A filter as one text, for comparing two of them. */
+  function filterKey(f) {
+    if (!f) { return ""; }
+    if (f.kind === "range") {
+      return "range|" + (unset(f.min) ? "" : Number(f.min)) + "|" + (unset(f.max) ? "" : Number(f.max)) +
+        "|" + (f.words === "drop" ? "drop" : "keep");
+    }
+    if (f.kind === "contains") { return "contains|" + f.text; }
+    return f.kind + "|" + f.values.map(String).join("\u0001");
+  }
+
+  /* The columns the show buttons of a set decide. */
+  function showColumns(control) {
+    var names = [];
+    control.buttons.forEach(function (b) {
+      Object.keys(b.filters).forEach(function (n) { if (names.indexOf(n) < 0) { names.push(n); } });
+    });
+    return names;
+  }
+
+  /* What the controls read from the filters of a state: show, the index
+   * of the button whose conditions are the ones in force (-1: none);
+   * values, for each lowest value its number (null: any); other, the
+   * columns that carry a filter no control accounts for. */
+  function readControls(controls, filters) {
+    var out = { show: -1, values: {}, other: [] }, accounted = Object.create(null);
+    controls.forEach(function (c) {
+      if (c.kind === "show") {
+        var columns = showColumns(c);
+        c.buttons.forEach(function (b, i) {
+          if (out.show >= 0) { return; }
+          var same = columns.every(function (n) { return filterKey(b.filters[n]) === filterKey(filters[n]); });
+          if (same) { out.show = i; }
+        });
+        if (out.show >= 0) { columns.forEach(function (n) { accounted[n] = true; }); }
+        return;
+      }
+      var f = filters[c.column];
+      out.values[c.name] = null;
+      if (!f) { return; }
+      if (f.kind === "range" && unset(f.max) && f.words !== "drop" && !unset(f.min) &&
+          Number(f.min) >= 0 && Number(f.min) === Math.floor(Number(f.min))) {
+        out.values[c.name] = Number(f.min);
+        accounted[c.column] = true;
+      }
+    });
+    Object.keys(filters).forEach(function (n) { if (!accounted[n]) { out.other.push(n); } });
+    return out;
+  }
+
+  /* Sets one control in the filters: for the show buttons the index of a
+   * button, for a lowest value a whole number, or null for any. */
+  function setControl(controls, filters, name, value) {
+    controls.forEach(function (c) {
+      if (c.name !== name) { return; }
+      if (c.kind === "show") {
+        showColumns(c).forEach(function (n) { delete filters[n]; });
+        var wanted = c.buttons[value].filters;
+        Object.keys(wanted).forEach(function (n) { filters[n] = JSON.parse(JSON.stringify(wanted[n])); });
+      } else if (value === null) {
+        delete filters[c.column];
+      } else {
+        filters[c.column] = minimum(value);
+      }
+    });
+    return filters;
+  }
+
+  /* A filter in words. */
+  function filterText(label, f) {
+    function shown(v) { return v === "" ? "(empty)" : String(v); }
+    if (f.kind === "in") { return label + " is " + f.values.map(shown).join(" or "); }
+    if (f.kind === "not_in") { return label + " is not " + f.values.map(shown).join(" or "); }
+    if (f.kind === "contains") { return label + " contains “" + f.text + "”"; }
+    var parts = [];
+    if (!unset(f.min)) { parts.push("≥ " + Number(f.min)); }
+    if (!unset(f.max)) { parts.push("≤ " + Number(f.max)); }
+    return label + " " + parts.join(" and ") + (f.words === "drop" ? "" : " (rows without a number kept)");
+  }
+
+  /* The values in force, in words: one entry per control, in their order,
+   * then one for every filter no control accounts for. `form` is the form
+   * of the table (its controls and its labels), `labels` the labels of
+   * its columns. */
+  function describeView(form, filters, labels) {
+    var read = readControls(form.controls, filters || {}), parts = [];
+    form.controls.forEach(function (c) {
+      if (c.kind === "show") {
+        parts.push(form.labels.show + ": " + (read.show >= 0 ? c.buttons[read.show].label : form.labels.custom));
+      } else {
+        parts.push(c.label + " " + (read.values[c.name] === null ? form.labels.any : read.values[c.name]));
+      }
+    });
+    read.other.forEach(function (n) { parts.push(filterText((labels || {})[n] || n, filters[n])); });
+    return parts;
+  }
+
+  /* The rows in the order a table with group headings shows them: as they
+   * are sorted, the rows of one group drawn together at the place of the
+   * first of them. `column` holds the group of each row; a row whose cell
+   * is not a value stands alone. Returns [{group, rows}]. */
+  function groupOrder(rows, column, words) {
+    var out = [], at = Object.create(null);
+    for (var i = 0; i < rows.length; i++) {
+      var group = column ? column.cell(rows[i]) : "";
+      if (!column || (words || {})[group] || group === "") { out.push({ group: null, rows: [rows[i]] }); }
+      else if (group in at) { out[at[group]].rows.push(rows[i]); }
+      else { at[group] = out.length; out.push({ group: group, rows: [rows[i]] }); }
+    }
+    return out;
+  }
+
   function counterText(shown, total, included) {
     return "showing " + shown + " of " + total + " rows; " + included + " included";
   }
@@ -319,8 +445,13 @@
     }));
   }
 
+  /* Two states are the same when they hold the same filters, whatever the
+   * order they were set in, the same sort and the same columns. */
   function sameState(a, b) {
-    return JSON.stringify([a.filters, a.sort, a.shown]) === JSON.stringify([b.filters, b.sort, b.shown]);
+    function filters(s) {
+      return Object.keys(s.filters || {}).sort().map(function (n) { return n + "=" + filterKey(s.filters[n]); }).join("\u0002");
+    }
+    return filters(a) === filters(b) && JSON.stringify([a.sort, a.shown]) === JSON.stringify([b.sort, b.shown]);
   }
 
   /* The selection of a case: the keys of the included rows of each table,
@@ -392,9 +523,15 @@
    * marked for the final report. A key that the table no longer holds, and
    * a row whose cells differ from the cells saved with the selection, are
    * listed and not silently dropped or shown as unchanged. So is every row
-   * of a table the selection names and the report does not hold. */
-  function finalReport(tables, specs, selection) {
+   * of a table the selection names and the report does not hold.
+   *
+   * A table shown as events also says which values of its row of controls
+   * were in force: `views` gives the state of each such table, {table:
+   * {filters}}; without it the views saved with the selection are read.
+   * The entry is null where no view is known. */
+  function finalReport(tables, specs, selection, views) {
     var sections = [], missing = [], changed = [];
+    views = views || (selection.choices || {}).views || {};
     specs.forEach(function (spec) {
       var keys = selection.keys(spec.id);
       if (!keys.length) { return; }
@@ -412,13 +549,18 @@
         rows.push({ row: row, key: key, cells: cells });
       });
       rows.sort(function (a, b) { return a.row - b.row; });
-      sections.push({
+      var section = {
         table: spec.id, tab: spec.tab, title: spec.title,
         columns: spec.final_columns.map(function (name) {
           return { name: name, label: (spec.labels && spec.labels[name]) || name };
         }),
         rows: rows.map(function (r) { return { key: r.key, cells: r.cells }; })
-      });
+      };
+      if (spec.form && spec.form.shape === "events") {
+        var view = views[spec.id];
+        section.view = view ? describeView(spec.form, view.filters || {}, spec.labels) : null;
+      }
+      sections.push(section);
     });
     var held = Object.create(null);
     specs.forEach(function (spec) { held[spec.id] = true; });
@@ -437,6 +579,13 @@
     Table: Table,
     columnsNeeded: columnsNeeded,
     evaluate: evaluate,
+    minimum: minimum,
+    filterKey: filterKey,
+    readControls: readControls,
+    setControl: setControl,
+    filterText: filterText,
+    describeView: describeView,
+    groupOrder: groupOrder,
     counterText: counterText,
     startingState: startingState,
     sameState: sameState,

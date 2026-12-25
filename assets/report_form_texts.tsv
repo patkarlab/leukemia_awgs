@@ -1,0 +1,97 @@
+# The wording of the tables of the report that are shown as events, and of
+# the line a folded grid stands under.
+#
+# table    the table (assets/report_forms.tsv).
+# part     header  the line under the heading of the table
+#          card    a card of the summary: name is its label, wording its
+#                  value
+#          read    a paragraph of "How to read this table": name is the word
+#                  it starts with
+#          title   the words of a part of the form (name says which)
+#          label   the words of a control or a message (name says which)
+#          unit    the word after the number of a column (name is the column)
+#          folded  the line a folded grid stands under
+# order    the place among the rows of one part.
+# name     see part.
+# wording  the words. A name in braces is filled in: a figure of the table
+#          (stat:NAME of assets/report_forms.tsv), or, in a label, a number
+#          the page counts ({shown}, {rows}, {n}, {m}, {group}, {value}).
+#
+# No gene, sample or case is named here: the names in the report are cells
+# of the tables.
+table	part	order	name	wording
+rearrangement_events	header	1	line	{junctions} junctions in {events} events, from {records} structural variant records · {reference} · {callers}, with nanomonsv for confirmation · source {source}
+rearrangement_events	card	1	Reportable events	{reportable}
+rearrangement_events	card	2	Defining	{defining}
+rearrangement_events	card	3	nanomonsv confirmed	{confirmed}
+rearrangement_events	card	4	Multi-partner groups	{groups}
+rearrangement_events	card	5	Flagged or excluded	{flagged} flagged · {excluded} excluded
+rearrangement_events	title	1	read	How to read this table
+rearrangement_events	title	2	columns	Column key
+rearrangement_events	title	3	detail	Detail field key: the fields of a junction record, shown when a row is opened
+rearrangement_events	title	4	records	Junction records of the event
+rearrangement_events	title	5	other	Every other column of the record
+rearrangement_events	read	1	Event	One row is one event: the junction records of the callers that carry one id. Junctions between two chromosomes are paired into exchanges, so the two junctions of one exchange, A::B and B::A, are one row. Within a chromosome an event is one junction: the records whose two breakends lie within the junction distance. Both ids and both distances are the pipeline's (the rules of the evidence, a file of the sample); the report groups by the ids and does no grouping of its own.
+rearrangement_events	read	2	Sides	Side A is the end the annotator fired an anchor on. Without an anchor, an end at a gene or a panel window comes before an end known by its band only; otherwise the end that comes first in the genome is side A. Start and end of a side are the lowest start and the highest end among the records of the event.
+rearrangement_events	read	3	Default view	The page starts on the events with a record that the pipeline marks for the default view. The rules of the evidence decide that, record by record, from molecules and callers; the reason is a field of the opened row. The rules describe and remove nothing: every other event is one button away.
+rearrangement_events	read	4	Reportable	An event is reportable when a record of it touches an anchor, carries a name of the dictionary, or is a single-gene lesion. Every other event is in the table too, under All.
+rearrangement_events	read	5	Tier	The tier is the dictionary's, for the name the event carries. A question mark after it means the name was matched in part, by band and not by gene. The tier review is given to a call whose type differs from the type of its name.
+rearrangement_events	read	6	Reads, molecules, callers	Reads are those of the record with the most; the callers count the same reads, so records are not added up. Molecules are counted once each at the junction. Callers are those of every record of the event. Min callers, Min reads and Min molecules hide the events below the value; they act on top of the Show button, so a value typed there can hide an event of the default view.
+rearrangement_events	read	7	nanomonsv	nanomonsv is run beside the callers for confirmation. Confirmed means it reports a record of the event; its reads and its filter stand below the badge. It does not enter the default view.
+rearrangement_events	read	8	Flag	A flag is the annotator's own remark on a name: the partner was matched by band and not by gene, or the type of the call differs from the type of the name. A flagged event stays where it is; the flag says what to check.
+rearrangement_events	read	9	Groups	Events that share an anchor stand under one heading, with the number of partners in view. An event with two anchors stands under the anchor of its side A.
+rearrangement_events	read	10	Include	Include puts an event into the final report. The final report prints the event in this form, with both sides and the links to its IGV pages, and the values of the filter row that were in force.
+rearrangement_events	label	1	show	Show
+rearrangement_events	label	2	include_shown	Include all shown
+rearrangement_events	label	3	clear	Clear included
+rearrangement_events	label	4	reset	Reset view
+rearrangement_events	label	5	count	{shown} of {rows} events shown · {included} included
+rearrangement_events	label	6	in_force	In force
+rearrangement_events	label	7	any	any
+rearrangement_events	label	8	more	Show {n} more of {m}
+rearrangement_events	label	9	none_shown	No event passes the values in force. Every event is under All with the lowest values at any.
+rearrangement_events	label	10	group	{group} event group
+rearrangement_events	label	11	partners	{n} partners
+rearrangement_events	label	12	partners_of	{n} of {m} partners in view
+rearrangement_events	label	13	flag	flag
+rearrangement_events	label	14	many	Include all {n} events shown?
+rearrangement_events	label	15	sorted	sorted by
+rearrangement_events	label	16	whole_number	a whole number, or empty for any
+rearrangement_events	label	17	custom	a view of its own (no button)
+rearrangement_events	unit	1	support_nanomonsv	reads
+rearrangement_events	unit	2	sv_len	bp
+junctions	folded	1	line	Other junctions: {shown} records that are not reportable (no anchor, no name, no single-gene lesion), of {records} records in the table. Every record and every one of its columns is here, one filter away.
+junctions_excluded	folded	1	line	Excluded junctions: {records} records that the exclusion list of the panel took out of the junction table, each with the reason.
+duplication_rows	header	1	line	{rows} rows of the two duplication callers · tandem rows on {reference_tandem}, intragenic rows on {reference_intragenic} · source {source}
+duplication_rows	card	1	High confidence	{high}
+duplication_rows	card	2	Inside the named gene	{inside}
+duplication_rows	card	3	Flagged	{flagged}
+duplication_rows	title	1	read	How to read this table
+duplication_rows	title	2	columns	Column key
+duplication_rows	title	3	detail	Detail field key: the fields of a row, shown when it is opened
+duplication_rows	title	4	records	Every column of the row
+duplication_rows	title	5	other	Every column of the row
+duplication_rows	read	1	Row	One row is one duplication a caller reports in the interval of the panel that carries the gene it was run for. The tandem caller reads insertions that repeat the bases beside them; the intragenic caller reads split reads inside a gene.
+duplication_rows	read	2	Default view	The page starts on the rows the callers grade as high confidence. The grade describes and removes nothing: every other row is one button away.
+duplication_rows	read	3	Inside the named gene	The interval a caller searches can be far wider than the gene and can carry other genes; every row found in it takes the gene's label. The flag marks a row that lies outside the gene itself, by the gene model of the panel.
+duplication_rows	read	4	Reads	The reads that support the row: supporting reads of the tandem caller, split reads of the intragenic caller. Min reads hides the rows below the value typed; it acts on top of the Show button.
+duplication_rows	read	5	Include	Include puts a row into the final report, which prints it in this form with the link to its IGV page and the values of the filter row that were in force.
+duplication_rows	label	1	show	Show
+duplication_rows	label	2	include_shown	Include all shown
+duplication_rows	label	3	clear	Clear included
+duplication_rows	label	4	reset	Reset view
+duplication_rows	label	5	count	{shown} of {rows} duplications shown · {included} included
+duplication_rows	label	6	in_force	In force
+duplication_rows	label	7	any	any
+duplication_rows	label	8	more	Show {n} more of {m}
+duplication_rows	label	9	none_shown	No row passes the values in force. Every row is under All with the lowest value at any.
+duplication_rows	label	10	group	{group}
+duplication_rows	label	11	partners	{n} rows
+duplication_rows	label	12	partners_of	{n} of {m} rows in view
+duplication_rows	label	13	flag	flag
+duplication_rows	label	14	many	Include all {n} rows shown?
+duplication_rows	label	15	sorted	sorted by
+duplication_rows	label	16	whole_number	a whole number, or empty for any
+duplication_rows	label	17	custom	a view of its own (no button)
+duplication_rows	unit	1	length	bp
+duplications	folded	1	line	All duplication rows as the callers wrote them: {records} rows, every column of both callers, with sort, filter and the column chooser.

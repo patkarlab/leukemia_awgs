@@ -28,7 +28,15 @@
 # about           one or two sentences under the heading: what a row is and what
 #                 the starting view shows.
 #
+# A table that is made from another table of the report (made_from of
+# assets/report_forms.tsv) names the kinds of that table; its key, its
+# starting view and its columns are its own, and its links lead to the
+# pages of the table it is made from.
+#
 # Reset in the report returns a table to the row written here.
 table	tab	order	title	kinds	key_columns	default_filter	default_sort	igv_pages	about
-junctions	rearrangements	1	Junctions	junctions	sv_id	default_view = yes	support_molecules:desc	igv/junctions=igv_junction_pages	One row per junction record of the structural variant callers, of every type. The starting view shows the rows the pipeline marked for the default view (column default_view, with the reason beside it); every other record is in the table and one filter away.
-duplications	rearrangements	2	Tandem and intragenic duplications	tandem_duplications|intragenic_duplications	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|acceptor_pos|donor_pos	confidence = high	support_reads:desc, split_read_support:desc	igv/duplications=igv_duplication_pages	One row per duplication the two duplication callers report inside the genes they are given. The starting view shows the rows the callers grade as high confidence (column confidence); every other row is one filter away.
+rearrangement_events	rearrangements	1	Rearrangements	junctions	event_id	default_view = yes; callers_n >= 1	support_molecules:desc, support_reads:desc	none	One row per event: the junction records of the callers that carry one id of the pipeline. The two junctions of one exchange between two chromosomes, A::B and B::A, are one row. The page starts on the events the pipeline marks for the default view; every other event is one button away.
+junctions	rearrangements	2	Other junctions	junctions	sv_id	reportable != yes	support_reads:desc	igv/junctions=igv_junction_pages	Every junction record of the structural variant callers, of every type, one row per record. The starting view shows the records that are not reportable; the reportable ones are the events above and are here too, one filter away. Every column of the table is in the chooser.
+junctions_excluded	rearrangements	3	Excluded junctions	junctions_excluded	sv_id	none	none	none	The junction records that the exclusion list of the panel took out of the junction table, each with the reason. They are in no other table of the report.
+duplication_rows	rearrangements	4	Tandem and intragenic duplications	tandem_duplications|intragenic_duplications	row_id	confidence = high	reads:desc	none	One row per duplication the two duplication callers report in the intervals they are given. The page starts on the rows the callers grade as high confidence; every other row is one button away.
+duplications	rearrangements	5	All duplication rows	tandem_duplications|intragenic_duplications	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|acceptor_pos|donor_pos	confidence = high	support_reads:desc, split_read_support:desc	igv/duplications=igv_duplication_pages	Every row of the two duplication callers as they wrote it, with every column of both. The starting view shows the rows graded as high confidence; every other row is one filter away.

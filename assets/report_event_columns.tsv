@@ -1,0 +1,86 @@
+# The columns of the tables of the report that are made from another table
+# (made_from of assets/report_forms.tsv), in the order they are written, and
+# how each is worked out from the records of a row.
+#
+# table   the table that is made.
+# column  the name of the column in it. Its label, its place in the final
+#         report and what it means for the reader are its row of
+#         assets/report_columns.tsv.
+# how     the way, and the column or columns of the source it reads. Every
+#         way is explained at the head of bin/report_builder/event_table.py.
+#         A ? in a column name stands for the letter of an end (a or b).
+# about   why this way, for the reader of this file.
+#
+# A way reads the records of the row in lead order (rule lead of
+# assets/report_forms.tsv); "the lead record" is the first of them.
+table	column	how	about
+rearrangement_events	event_id	key	The exchange id, or the junction id.
+rearrangement_events	event_kind	key_column	Which of the two ids names the event.
+rearrangement_events	records	count	The records of the callers in the event.
+rearrangement_events	junctions	distinct junction_id	An exchange can hold two junctions or more.
+rearrangement_events	event_group	group	The anchor of side A.
+rearrangement_events	group_events	group_size	The events that share it: its partners.
+rearrangement_events	side_a_name	side_a gene_?	The gene, the panel window or the band of the end, as the annotator labels it.
+rearrangement_events	side_a_source	side_a gene_?_source	Where that label is from.
+rearrangement_events	side_a_band	side_a band_?	The band of the end.
+rearrangement_events	side_a_chrom	side_a chrom_?	The chromosome of the end.
+rearrangement_events	side_a_start	side_a_min start_?	The lowest start of the end among the records.
+rearrangement_events	side_a_end	side_a_max end_?	The highest end of the end among the records.
+rearrangement_events	side_b_name	side_b gene_?	As for side A.
+rearrangement_events	side_b_source	side_b gene_?_source	As for side A.
+rearrangement_events	side_b_band	side_b band_?	As for side A.
+rearrangement_events	side_b_chrom	side_b chrom_?	As for side A.
+rearrangement_events	side_b_start	side_b_min start_?	As for side A.
+rearrangement_events	side_b_end	side_b_max end_?	As for side A.
+rearrangement_events	sv_type	lead sv_type	The type of the lead record.
+rearrangement_events	sv_len	within sv_len	A size is stated for an event on one chromosome only.
+rearrangement_events	orientation	within orientation	Between two chromosomes the cell of the records is the merge tool's default, not what the callers state, so it is not shown for such an event.
+rearrangement_events	known_pair	named known_pair	The name of the first record that carries one.
+rearrangement_events	tier	named tier	Its tier.
+rearrangement_events	tier_rank	rank tier	The tier as a number, so that the table sorts on it (assets/report_value_styles.tsv).
+rearrangement_events	entity	named entity	Its entity.
+rearrangement_events	known_freq	named known_freq	Its frequency.
+rearrangement_events	match_quality	named match_quality	How the name was matched.
+rearrangement_events	lesion	stated lesion	A single-gene lesion the event carries.
+rearrangement_events	anchor	stated anchor	The anchors of the first record that has one.
+rearrangement_events	anchor_class	stated anchor_class	Their classes.
+rearrangement_events	support_reads	max support_reads	The reads of the record with the most: the callers count the same reads, so they are not added up.
+rearrangement_events	support_molecules	max support_molecules	The molecules of the junction with the most.
+rearrangement_events	callers_n	union_count junction_callers	The callers of every junction of the event, counted once each.
+rearrangement_events	callers	union junction_callers	Their names.
+rearrangement_events	filter_worst	lead filter_worst	The worst filter of the lead record.
+rearrangement_events	nanomonsv_confirmed	any nanomonsv_confirmed = yes	Confirmed where nanomonsv reports a record of the event.
+rearrangement_events	support_nanomonsv	max support_nanomonsv	The reads nanomonsv gives it.
+rearrangement_events	filter_nanomonsv	values filter_nanomonsv	The filters nanomonsv states on the records.
+rearrangement_events	flag	flag	Flagged where a record is.
+rearrangement_events	flag_reason	flag_reason	The reasons, and on how many of the records.
+rearrangement_events	reportable	any reportable = yes	Reportable where a record is.
+rearrangement_events	default_view	any default_view = yes	In the default view where the pipeline marks a record of the event for it.
+rearrangement_events	default_view_reason	values_where default_view_reason | default_view = yes	The reasons of the records in the default view; of all records where none is in it.
+rearrangement_events	evidence	values_where evidence | default_view = yes	The evidence of the same records, in words.
+rearrangement_events	igv_page_a	page_a igv_page_?	The page of side A: of the first record that has one.
+rearrangement_events	igv_at_a	page_a_at igv_page_? pos_?	The breakend that page is opened at.
+rearrangement_events	igv_page_b	page_b igv_page_?	The page of side B.
+rearrangement_events	igv_at_b	page_b_at igv_page_? pos_?	The breakend that page is opened at.
+rearrangement_events	record_rows	rows	Where the records are in the table of junctions, for the page.
+rearrangement_events	record_sides	record_sides	Which end of each record is side A, for the page.
+duplication_rows	row_id	key	The key of the row in the table of the callers.
+duplication_rows	kind	lead table_part	Which caller's table the row is from.
+duplication_rows	gene_set	lead source_label	The gene the caller was run for.
+duplication_rows	gene	lead gene	The gene the row is named for.
+duplication_rows	label	lead label	The label of the row.
+duplication_rows	chrom	lead chrom	The chromosome.
+duplication_rows	start	first_of ref_pos|acceptor_pos	Where the duplication starts: the two callers name the position differently.
+duplication_rows	end	first_of ref_pos|donor_pos	Where it ends; a tandem row states one position.
+duplication_rows	length	first_of dup_length_bp|duplication_span_bp	The length, whichever caller states it.
+duplication_rows	in_frame	lead in_frame	Stated by the tandem caller only.
+duplication_rows	reads	first_of support_reads|split_read_support	The reads that support the row, whichever caller counts them.
+duplication_rows	reads_of	first_of_name support_reads|split_read_support	Which count that is.
+duplication_rows	confidence	lead confidence	The grade of the caller.
+duplication_rows	confidence_rank	rank confidence	The grade as a number, so that the table sorts on it.
+duplication_rows	inside_named_gene	lead inside_named_gene	The fact column of the callers.
+duplication_rows	flag	flag	Flagged where the row lies outside the gene it is named for.
+duplication_rows	flag_reason	flag_reason	The reason.
+duplication_rows	note	lead note	The caller's own remark on the row.
+duplication_rows	igv_page	lead igv_page	The page that shows the row.
+duplication_rows	record_rows	rows	Where the row is in the table of the callers, for the page.

@@ -1,0 +1,93 @@
+# The tables of the report of a case that are not shown as a plain open
+# grid: the tables made from another table (one row for each group of its
+# rows that belong together), the form they are shown in, and the grids
+# that start folded away.
+#
+# table   a table of assets/report_tables.tsv.
+# rule    what the row says; one row per rule, except flag_if:NAME and
+#         stat:NAME, of which a table may have several.
+# value   the rule.
+# about   why, for the reader of this file.
+#
+# shape       events: the form of the myeloma report's Rearrangements tab
+#             (one row per event with its ends, a row of filter controls,
+#             group headings, the records of a row under it when it is
+#             opened). grid: the plain grid, every column sortable and
+#             filterable. A table without a row here is an open grid.
+# folded      yes: the table starts folded under one line (the text
+#             "folded" of assets/report_form_texts.tsv).
+# made_from   the table of the report this one is made from. Its rows are
+#             worked out when the report is built (bin/report_builder/
+#             event_table.py, which explains every rule below and every
+#             way of assets/report_event_columns.tsv). The pipeline writes
+#             the ids; the report groups by them and by nothing else.
+# key, lead, sides, side_a, name, group, flag_stated, flag_if:NAME, nothing
+#             see bin/report_builder/event_table.py.
+# rows_drawn  how many rows the form draws before it offers more.
+# stat:NAME   a figure for the header line and the cards of the form:
+#               count CONDITION           rows of this table that meet it
+#               names COLUMN where CONDITION
+#                                         the different stated cells of the
+#                                         column among those rows; "none"
+#               groups N                  groups of at least N rows
+#               rows TABLE                rows of another table of the
+#                                         report ("not run" where it is not)
+#               distinct TABLE.COLUMN     different stated cells
+#               tokens TABLE.COLUMN       the different values of its lists
+#               source TABLE              the files that table was read from
+#               stated NAME               a statement handed to the builder
+#                                         (--state NAME=VALUE), or "not
+#                                         stated"
+#             CONDITION is written as in default_filter of
+#             assets/report_tables.tsv.
+#
+# Which end of an event comes first, what is a flag and what the cards count
+# are rows of this table. Nothing in the builder or in the page names a
+# gene, a sample or a case.
+table	rule	value	about
+rearrangement_events	shape	events	One row per event, in the form of the myeloma report.
+rearrangement_events	made_from	junctions	The junction records of the callers, every type.
+rearrangement_events	key	exchange_id or junction_id	The exchange for junctions between two chromosomes (both junctions of one exchange are one row), the junction otherwise. Both ids are written by the pipeline.
+rearrangement_events	lead	support_reads:desc, support_molecules:desc	The record with the most reads leads, as in the myeloma report.
+rearrangement_events	sides	chrom_?	Where an end of a record lies.
+rearrangement_events	side_a	names:anchor_side; unlike:gene_?_source=cytoband; first:chrom_?,pos_?	The end the annotator fired the anchor on is side A. Without an anchor, the end at a gene or a panel window comes before an end known by its band only; otherwise the end that comes first in the genome.
+rearrangement_events	name	known_pair	A record is named where the dictionary gives it a name.
+rearrangement_events	group	anchor	Events that share an anchor are drawn under one heading. An event with two anchors stands under the first, which is the anchor of its side A.
+rearrangement_events	flag_stated	match_flag	The annotator's own flag beside a name: a partner matched by band and not by gene, a call whose type differs from the type of its name.
+rearrangement_events	nothing	not stated	No cell of the table is empty.
+rearrangement_events	rows_drawn	200	The view of every event holds some thousands of rows.
+rearrangement_events	stat:records	rows junctions	Structural variant records read.
+rearrangement_events	stat:junctions	distinct junctions.junction_id	Junctions: records within the junction distance are one.
+rearrangement_events	stat:events	rows rearrangement_events	Events.
+rearrangement_events	stat:callers	tokens junctions.callers	The callers that wrote the records.
+rearrangement_events	stat:source	source junctions	The file the records were read from.
+rearrangement_events	stat:reference	stated reference_t2t	The reference the callers were run on, as the step that builds the report is told.
+rearrangement_events	stat:reportable	count reportable = yes	Card.
+rearrangement_events	stat:defining	names known_pair where tier = defining | defining?	Card: by name.
+rearrangement_events	stat:confirmed	count nanomonsv_confirmed = yes	Card.
+rearrangement_events	stat:groups	groups 2	Card: anchors with two partners or more.
+rearrangement_events	stat:flagged	count flag = yes	Card.
+rearrangement_events	stat:excluded	rows junctions_excluded	Card: records the exclusion list of the panel took out of the junction table.
+junctions	shape	grid	Every record, every column.
+junctions	folded	yes	Below the events, as "Other junctions" of the myeloma report.
+junctions	stat:records	rows junctions	For the line the grid is folded under.
+junctions	stat:shown	count reportable != yes	For the line the grid is folded under.
+junctions_excluded	shape	grid	The records the exclusion list took out, so that none is out of reach.
+junctions_excluded	folded	yes	Below the events.
+junctions_excluded	stat:records	rows junctions_excluded	For the line the grid is folded under.
+duplication_rows	shape	events	One row per duplication, in the same form.
+duplication_rows	made_from	duplications	The rows of the two duplication callers.
+duplication_rows	key	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|acceptor_pos|donor_pos	The key of the source table: each row is its own.
+duplication_rows	flag_if:outside	inside_named_gene = no => the duplication lies outside the gene its row is named for: the caller searches the whole interval of the panel that carries the gene, and every row found there takes the gene's label	The fact column of the callers.
+duplication_rows	nothing	not stated	No cell of the table is empty.
+duplication_rows	rows_drawn	200	A sample has some hundred rows.
+duplication_rows	stat:rows	rows duplication_rows	Rows.
+duplication_rows	stat:high	count confidence = high	Card.
+duplication_rows	stat:inside	count inside_named_gene = yes	Card.
+duplication_rows	stat:flagged	count flag = yes	Card.
+duplication_rows	stat:source	source duplications	The files the rows were read from.
+duplication_rows	stat:reference_tandem	stated reference_hg38	The reference of the tandem rows.
+duplication_rows	stat:reference_intragenic	stated reference_t2t	The reference of the intragenic rows.
+duplications	shape	grid	Every row, every column of both callers.
+duplications	folded	yes	Below the duplications.
+duplications	stat:records	rows duplications	For the line the grid is folded under.

@@ -1,0 +1,53 @@
+# The filter row of the tables of the report that are shown as events
+# (shape events of assets/report_forms.tsv): its buttons and boxes, the
+# values they offer and the values the page starts with.
+#
+# Every control sets a filter of the table, the same filter a reader could
+# set on the column. So "Reset view" returns the row to the values of this
+# table, a saved selection carries the values in force, and the final report
+# prints them.
+#
+# table    the table.
+# control  the name of the control. Rows that share a name are the buttons
+#          of one control.
+# order    the place of the control in the row; for the buttons of one
+#          control, their order.
+# kind     show   one of a set of buttons; each sets the rows the table
+#                 shows, by the condition in value (written as in
+#                 default_filter of assets/report_tables.tsv; none: every
+#                 row)
+#          steps  a lowest value for the column, as one button per value
+#          box    a lowest value for the column, as a box the reader types
+#                 any whole number into; the values listed are quick
+#                 buttons that only fill the box. any: no lowest value
+# label    the words on the control; for a show row, on the button.
+# column   the column a steps or a box control filters; not applicable for a
+#          show row, whose value names its columns.
+# value    show: the condition. steps and box: the values of the buttons,
+#          joined by |.
+# start    show: yes on the button the page starts with, no on the others.
+#          steps and box: the value the page starts with.
+# about    what the control does; shown when the pointer rests on it.
+#
+# The values the page starts with must give the starting view of the table
+# (default_filter of assets/report_tables.tsv); the builder stops where the
+# two differ.
+#
+# The page starts on the default view of the pipeline, which the rules of
+# the evidence decide record by record, and with no lowest value of its own:
+# a lowest value here is applied on top of the button, and would hide an
+# event that the rules put into the default view by another way (a named
+# junction at its genes, whose caller condition is waived).
+table	control	order	kind	label	column	value	start	about
+rearrangement_events	show	1	show	Default view	not applicable	default_view = yes	yes	The events the pipeline marks for the default view: a record of the event meets the rules of the evidence (the reason is a column of the event).
+rearrangement_events	show	2	show	Reportable	not applicable	reportable = yes	no	The events with an anchor, a name or a single-gene lesion, whatever their support.
+rearrangement_events	show	3	show	Defining only	not applicable	tier = defining | defining?	no	The named events of the defining tier, those matched in part included.
+rearrangement_events	show	4	show	nanomonsv confirmed	not applicable	nanomonsv_confirmed = yes	no	The events nanomonsv reports.
+rearrangement_events	show	5	show	All	not applicable	none	no	Every event of the sample.
+rearrangement_events	min_callers	2	steps	Min callers	callers_n	1|2|3|4	1	The lowest number of callers that report the event.
+rearrangement_events	min_reads	3	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+rearrangement_events	min_molecules	4	box	Min molecules	support_molecules	any|3|5|10	any	The lowest number of molecules. Type any whole number; the buttons only fill the box.
+duplication_rows	show	1	show	Default view	not applicable	confidence = high	yes	The rows the callers grade as high confidence.
+duplication_rows	show	2	show	Inside the named gene	not applicable	inside_named_gene = yes	no	The rows that lie inside the gene they are named for, whatever their grade.
+duplication_rows	show	3	show	All	not applicable	none	no	Every row of the two callers.
+duplication_rows	min_reads	2	box	Min reads	reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.

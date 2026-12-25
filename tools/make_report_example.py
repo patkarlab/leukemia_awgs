@@ -79,7 +79,7 @@ filter chrom_a pos_a start_a end_a gene_a chrom_b pos_b start_b end_b gene_b
 lesion gene_a_source gene_b_source gene_a_dist gene_b_dist band_a band_b
 known_pair match_flag entity tier known_freq match_quality anchor
 anchor_class anchor_rule anchor_dist reportable dict_notes callers n_callers
-supp_vec support_reads named_near_gene named_near_basis support_sniffles
+supp_vec support_reads named_near_gene named_near_basis anchor_side support_sniffles
 support_cutesv support_severus filter_sniffles filter_cutesv filter_severus
 filter_worst support_savana filter_savana support_nanomonsv filter_nanomonsv
 nanomonsv_confirmed orientation_sniffles orientation_cutesv
@@ -89,6 +89,11 @@ igv_page_a igv_page_b junction_id junction_rows nearest_junction_bp
 nearest_junction_id exchange_id run_mates_compared run_mates_with_junction
 run_mates_max_molecules run_mates_max_reads stored_patients_compared
 stored_patients_with_junction""".split()
+
+# The table of the records the exclusion list took out: the columns of the
+# annotation, then the reason.
+EXCLUDED_COLUMNS = (JUNCTION_COLUMNS[:JUNCTION_COLUMNS.index("anchor_side") + 1]
+                    + ["excluded_reason", "excluded_patients"])
 
 TANDEM_COLUMNS = """sample gene label chrom ref_pos dup_length_bp in_frame
 support_reads spanning_reads allelic_ratio tandem_verified tandem_identity
@@ -278,7 +283,7 @@ def junction_row(number, kind, strands, a, b, callers, reads, **more):
         n_callers=str(len(callers)),
         supp_vec="".join("1" if states[c] else "0" for c in CALLERS),
         support_reads=str(reads), named_near_gene="not applicable",
-        named_near_basis="not applicable",
+        named_near_basis="not applicable", anchor_side="not applicable",
         nanomonsv_confirmed="no", default_view_reason="not applicable",
         junction_id=f"J{number:04d}", junction_rows="1",
         nearest_junction_bp="none", nearest_junction_id="none",
@@ -328,6 +333,12 @@ def story_rows():
                    named_near_basis=basis, known_freq="made up")
         return row
 
+    def anchored(row, gene, side, rule="gene body", distance=0):
+        """The end of the record that lies at an anchor of the panel."""
+        row.update(anchor=gene, anchor_class="constructed_class", anchor_rule=rule,
+                   anchor_dist=str(distance), anchor_side=side)
+        return row
+
     rows = []
     # 1. The named translocation, two records of one junction.
     for number, callers, reads in ((101, CALLERS, 26), (102, ("Severus", "SAVANA"), 24)):
@@ -337,19 +348,20 @@ def story_rows():
                            nanomonsv_confirmed="yes", junction_id="J0001",
                            junction_rows=2, exchange_id="E0001",
                            nearest_junction_bp=250, nearest_junction_id="J0002")
-        rows.append(view(named(row, "t(A;B)(p4;p3), constructed",
-                               "Constructed entity with a GENE1::GENE2 fusion",
-                               "defining", "in GENE1; in GENE2"),
+        rows.append(view(anchored(named(row, "t(A;B)(p4;p3), constructed",
+                                        "Constructed entity with a GENE1::GENE2 fusion",
+                                        "defining", "in GENE1; in GENE2"), "GENE1", "a"),
                          24, "yes", "support; named near its gene"))
-    # 2. Its reciprocal junction: the other half of the exchange.
+    # 2. Its reciprocal junction: the other half of the exchange. The
+    #    record states its ends the other way round: the anchor is its end b.
     row = junction_row(103, "TRA", "+-", ("ctgB", 20300), ("ctgA", 30250),
                        ("Sniffles", "CuteSV", "SAVANA"), 9, junction_id="J0002",
                        exchange_id="E0001", nearest_junction_bp=250,
                        nearest_junction_id="J0001", support_nanomonsv=7,
                        filter_nanomonsv="PASS", nanomonsv_confirmed="yes")
-    rows.append(view(named(row, "t(A;B)(p4;p3), constructed",
-                           "Constructed entity with a GENE1::GENE2 fusion",
-                           "defining", "in GENE2; in GENE1"),
+    rows.append(view(anchored(named(row, "t(A;B)(p4;p3), constructed",
+                                    "Constructed entity with a GENE1::GENE2 fusion",
+                                    "defining", "in GENE2; in GENE1"), "GENE1", "b"),
                      9, "yes", "support; named near its gene"))
     # 3. A deletion with good support, no name.
     row = junction_row(104, "DEL", "+-", ("ctgA", 45000), ("ctgA", 52000),
@@ -360,12 +372,15 @@ def story_rows():
     rows.append(view(row, 14, "yes", "support"))
     # 4. A named inversion seen by one caller: the name waives the caller
     #    condition, the molecules are those of the default view.
+    #    Its partner is matched by band, which the table states as a flag.
     row = junction_row(105, "INV", "++", ("ctgC", 10000), ("ctgC", 25000),
                        ("Severus",), 8, junction_id="J0004")
-    rows.append(view(named(row, "inv(C)(p2q3), constructed",
-                           "Constructed entity with a GENE6 rearrangement",
-                           "emerging", "in GENE6; in GENE7"),
-                     8, "yes", "named near its gene: caller condition waived"))
+    row = named(row, "inv(C)(p2q3), constructed",
+                "Constructed entity with a GENE6 rearrangement",
+                "emerging?", "in GENE6; in GENE7")
+    row.update(match_quality="partial_band",
+               match_flag="partner matched by band, not by gene")
+    rows.append(view(row, 8, "yes", "named near its gene: caller condition waived"))
     # 5. A named inversion with two molecules: named, and not in the view.
     row = junction_row(106, "INV", "++", ("ctgC", 15000), ("ctgC", 36000),
                        ("SAVANA",), 2, junction_id="J0005")
@@ -388,6 +403,28 @@ def story_rows():
                        run_mates_with_junction=2, run_mates_max_molecules=5,
                        run_mates_max_reads=6, stored_patients_with_junction=4)
     rows.append(view(row, 2, "no", "support below the default view", page=False))
+    # 8. A second junction of the anchor of the named translocation, with
+    #    another partner and little support: the two share an event group.
+    row = junction_row(110, "TRA", "+-", ("ctgA", 31500), ("ctgC", 23000),
+                       ("Sniffles", "SAVANA"), 3, junction_id="J0009")
+    rows.append(view(anchored(row, "GENE1", "a"), 3, "no",
+                     "support below the default view", page=False))
+    return rows
+
+
+def excluded_rows():
+    """Records the exclusion list of a panel takes out of the junction
+    table: the same junction in many patients."""
+    rows = []
+    for number, a, b, patients in ((301, ("ctgB", 41000), ("ctgC", 31000), 7),
+                                   (302, ("ctgB", 41002), ("ctgC", 31001), 7),
+                                   (303, ("ctgA", 9000), ("ctgB", 57000), 4)):
+        row = junction_row(number, "TRA", "+-", a, b, ("Sniffles", "CuteSV"), 3)
+        row.update(reportable="yes",
+                   excluded_reason=f"same coordinates in {patients} of 9 patients: "
+                                   f"{row['gene_a']} x {row['band_b']}; spread 2/1 bp",
+                   excluded_patients=f"{patients} of 9 patients")
+        rows.append(row)
     return rows
 
 
@@ -440,7 +477,7 @@ def write_table(path, columns, rows, notes=()):
 
 
 def make_tables(published, rng):
-    rows = story_rows() + background_rows(rng, 9)
+    rows = story_rows() + background_rows(rng, 10)
     rng.shuffle(rows)
     write_table(published / "t2t" / "fusions" / f"{CASE}.leukemia_annotated.tsv",
                 JUNCTION_COLUMNS, rows, notes=(
@@ -449,6 +486,8 @@ def make_tables(published, rng):
         "strands and orientation: written by the merge tool for the merged "
         "record; the orientation the callers state is in the columns "
         "orientation_<caller>"))
+    write_table(published / "t2t" / "fusions" / f"{CASE}.excluded_junctions.tsv",
+                EXCLUDED_COLUMNS, excluded_rows())
 
     def tandem(position, length, reads, spanning, confidence, note):
         return dict(sample=CASE, gene="GENE5", label="GENE5-ITD", chrom="ctgB",
@@ -557,6 +596,8 @@ def build_report(work, python):
               "--vendor", str(REPO / "assets" / "vendor")]
     run([python, str(REPO / "bin" / "report_builder" / "build_report.py"),
          "--case", CASE, "--panel", PANEL, *common,
+         "--state", f"reference_t2t={REFERENCE}",
+         "--state", f"reference_hg38={REFERENCE}",
          "--outdir", f"built_here/{CASE}"], cwd=work, env=env)
     shutil.move(str(work / "built_here" / CASE), str(work / "report"))
     (work / "built_here").rmdir()

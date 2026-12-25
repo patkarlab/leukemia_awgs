@@ -21,6 +21,8 @@ tests/test_report_builder.py. No patient data.
   4. its versions                                  the builder, the check and
                                                    the viewer
   5. nothing is written into the builder's folder
+     what the run states is handed to the builder   the references the tables
+                                                   are on, in the manifest
   6. a report that does not pass the check         the step fails, and says
                                                    where
   7. a case the builder refuses                    the step fails, no report
@@ -73,6 +75,10 @@ PASSES = 0
 FAILURES = []
 
 
+# What a run states of its references; made up.
+REFERENCES = ("made-up reference one", "made-up reference two")
+
+
 def check(name, ok, detail=""):
     global PASSES
     if ok:
@@ -82,10 +88,12 @@ def check(name, ok, detail=""):
 
 
 def task_script(values):
-    """The script of the step as bash: the text between `script:` and
-    `stub:`, with Nextflow's variables filled in and its escapes undone."""
+    """The script of the step as bash: the text between the quotes that
+    follow `script:` (the lines before them are Groovy: what the step reads
+    from the run), with Nextflow's variables filled in and its escapes
+    undone."""
     text = MODULE.read_text()
-    body = text.split('    script:\n    """\n', 1)[1].split('\n    """\n', 1)[0]
+    body = text.split('    script:\n', 1)[1].split('    """\n', 1)[1].split('\n    """\n', 1)[0]
     body = textwrap.dedent(body)
 
     def fill(found):
@@ -122,7 +130,8 @@ def lay_out(task, inputs, assets, builder=BUILDER):
 def run_step(task, kinds, case=made.CASE):
     script = task_script({"kinds.join(' ')": " ".join(kinds), "meta.id": case,
                           "meta.panel": "made_up_panel", "builder": "report_builder",
-                          "vendor": "vendor", "task.process": "REPORT_CASE"})
+                          "vendor": "vendor", "task.process": "REPORT_CASE",
+                          "t2t_label": REFERENCES[0], "hg38_label": REFERENCES[1]})
     (task / ".command.sh").write_text("#!/bin/bash\n" + script)
     env = dict(os.environ)
     env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), str(REPO / "bin"),
@@ -177,6 +186,10 @@ def main():
             check("1 its tables are built from the files that were handed in",
                   [(t["id"], t["status"]) for t in manifest["tables"]]
                   == [("events", "built"), ("repeats", "built"), ("later", "not run")])
+            check("5 the references the run states are in the manifest, as they were handed over",
+                  manifest.get("stated") == {"reference_t2t": REFERENCES[0],
+                                             "reference_hg38": REFERENCES[1]},
+                  str(manifest.get("stated")))
         versions = (task / "versions.yml").read_text() if (task / "versions.yml").is_file() else ""
         check("4 the versions of the builder, the check and the viewer",
               versions.startswith('"REPORT_CASE":\n')
@@ -277,6 +290,11 @@ def main():
           "tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*')" in module)
     check("10 the builder writes no compiled files into its folder",
           "export PYTHONDONTWRITEBYTECODE=1" in script)
+    check("10 the references of the run are read from its parameters and handed to the builder",
+          "def t2t_label  = params.reference_label_t2t  ?: 'reference not stated'" in script
+          and "def hg38_label = params.reference_label_hg38 ?: 'reference not stated'" in script
+          and '--state   "reference_t2t=${t2t_label}"' in script
+          and '--state   "reference_hg38=${hg38_label}"' in script)
     check("10 the step fails when the check fails", "set -euo pipefail" in script)
     check("10 the outputs: the folder, what the check said, the versions",
           'tuple val(meta), path("${meta.id}"),                  emit: report' in module
@@ -324,7 +342,7 @@ def main():
           and "            report_asset_tables,\n" in block
           and 'file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true)' in workflow
           and 'file("${projectDir}/assets/vendor", checkIfExists: true)' in block)
-    names = re.search(r"\[((?:'[a-z_]+',? ?)+)\]\.collect \{ name ->", workflow)
+    names = re.search(r"\[((?:'[a-z_]+',?\s*)+)\]\.collect \{ name ->", workflow)
     listed = re.findall(r"'([a-z_]+)'", names.group(1)) if names else []
     check("13 every asset table the builder reads is handed in",
           sorted(listed) == sorted(p.name[len("report_"):-len(".tsv")]

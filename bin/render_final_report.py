@@ -12,7 +12,11 @@ saved from.
 The page that comes out needs no script and no other file. It holds the rows
 the reader included, in the order of their tables, with the columns the
 asset tables mark for the final report; the same rows and the same columns
-the page of the report shows under "Final report".
+the page of the report shows under "Final report". A table the report shows
+as events is printed in that form: both sides of each event with start and
+end, its name, its support, and the links to its IGV pages, which lead into
+the folder of the report; above it stand the values of its row of filter
+controls that were in force when the selection was saved.
 
 Every included row is looked up again in the tables of the report. A row
 that is no longer there, a cell that differs from the cell saved with the
@@ -29,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -37,7 +42,7 @@ sys.path.insert(0, str(HERE / "report_builder"))
 import column_store  # noqa: E402
 import final_report  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 def main(argv=None) -> int:
@@ -62,6 +67,20 @@ def main(argv=None) -> int:
         sys.stderr.write(f"render_final_report: {exc}\n")
         return 1
 
+    # A table shown as events is printed in its form. The links of its
+    # cells lead from the page that is written into the folder of the report.
+    prefix = os.path.relpath(args.report.resolve(), args.out.resolve().parent)
+    prefix = "" if prefix == "." else prefix.replace(os.sep, "/") + "/"
+    specs = {t["id"]: t for t in manifest["tables"]}
+    printed = {}
+    for section in model["sections"]:
+        form = specs[section["table"]].get("form") or {}
+        if form.get("shape") == "events":
+            printed[section["table"]] = dict(
+                final_report.printed_form(specs[section["table"]], section,
+                                          manifest["words"], prefix),
+                in_force=form["labels"]["in_force"], nothing=form["nothing"])
+
     from jinja2 import Environment, FileSystemLoader, StrictUndefined
     env = Environment(loader=FileSystemLoader(str(HERE / "report_builder" / "templates")),
                       autoescape=True, undefined=StrictUndefined)
@@ -71,7 +90,8 @@ def main(argv=None) -> int:
         included=final_report.included(selection),
         saved=selection.get("saved") or "not stated",
         selection_build=selection.get("build") or "not stated",
-        sections=model["sections"], missing=model["missing"], changed=model["changed"])
+        sections=model["sections"], missing=model["missing"], changed=model["changed"],
+        printed=printed)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page)
     if args.model:

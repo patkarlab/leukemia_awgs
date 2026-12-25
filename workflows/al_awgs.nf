@@ -191,7 +191,9 @@ workflow AL_AWGS {
 
     // The asset tables of the report of a case, for the steps that read
     // them.
-    def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules'].collect { name ->
+    def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules',
+                               'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
+                               'value_styles'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -312,6 +314,7 @@ workflow AL_AWGS {
     if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track) {
         def report_kinds = [
             junctions               : T2T_TRACK.out.published_junctions,
+            junctions_excluded      : T2T_TRACK.out.excluded_junctions,
             tandem_duplications     : HG38_TRACK.out.focal_dup,
             intragenic_duplications : T2T_TRACK.out.focal_dup,
             igv_junction_pages      : params.skip_igv ? Channel.empty() : IGV_SNAPSHOTS.out.junction_pages,

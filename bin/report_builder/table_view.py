@@ -111,6 +111,107 @@ def passes(filt, cell) -> bool:
     raise ViewError(f"a filter of a kind that is not known: {kind!r}")
 
 
+def _unset(value) -> bool:
+    return value is None or value == ""
+
+
+def _plain(number) -> str:
+    """A number as the page writes it: 3 and not 3.0."""
+    number = float(number)
+    return str(int(number)) if number == int(number) else repr(number)
+
+
+def filter_key(filt) -> str:
+    """A filter as one text, for comparing two of them (filterKey of
+    report_engine.js)."""
+    if not filt:
+        return ""
+    if filt["kind"] == "range":
+        return "range|{}|{}|{}".format(
+            "" if _unset(filt.get("min")) else _plain(filt["min"]),
+            "" if _unset(filt.get("max")) else _plain(filt["max"]),
+            "drop" if filt.get("words") == "drop" else "keep")
+    if filt["kind"] == "contains":
+        return "contains|" + str(filt["text"])
+    return filt["kind"] + "|" + "\u0001".join(str(v) for v in filt["values"])
+
+
+def show_columns(control) -> list:
+    names = []
+    for button in control["buttons"]:
+        for name in button["filters"]:
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def read_controls(controls, filters) -> dict:
+    """What the row of controls of a table shown as events reads from the
+    filters of a state (readControls of report_engine.js)."""
+    out = {"show": -1, "values": {}, "other": []}
+    accounted = set()
+    for control in controls:
+        if control["kind"] == "show":
+            columns = show_columns(control)
+            for i, button in enumerate(control["buttons"]):
+                if all(filter_key(button["filters"].get(n)) == filter_key(filters.get(n))
+                       for n in columns):
+                    out["show"] = i
+                    accounted |= set(columns)
+                    break
+            continue
+        filt = filters.get(control["column"])
+        out["values"][control["name"]] = None
+        if not filt:
+            continue
+        if (filt.get("kind") == "range" and _unset(filt.get("max"))
+                and filt.get("words") != "drop" and not _unset(filt.get("min"))
+                and float(filt["min"]) >= 0
+                and float(filt["min"]) == int(float(filt["min"]))):
+            out["values"][control["name"]] = int(float(filt["min"]))
+            accounted.add(control["column"])
+    out["other"] = [n for n in filters if n not in accounted]
+    return out
+
+
+def filter_text(label, filt) -> str:
+    """A filter in words (filterText of report_engine.js)."""
+    def shown(value):
+        return "(empty)" if value == "" else str(value)
+    if filt["kind"] == "in":
+        return f"{label} is " + " or ".join(shown(v) for v in filt["values"])
+    if filt["kind"] == "not_in":
+        return f"{label} is not " + " or ".join(shown(v) for v in filt["values"])
+    if filt["kind"] == "contains":
+        return f"{label} contains “{filt['text']}”"
+    parts = []
+    if not _unset(filt.get("min")):
+        parts.append("≥ " + _plain(filt["min"]))
+    if not _unset(filt.get("max")):
+        parts.append("≤ " + _plain(filt["max"]))
+    return (f"{label} " + " and ".join(parts)
+            + ("" if filt.get("words") == "drop" else " (rows without a number kept)"))
+
+
+def describe_view(form, filters, labels=None) -> list:
+    """The values in force, in words (describeView of report_engine.js)."""
+    filters = filters or {}
+    read = read_controls(form["controls"], filters)
+    parts = []
+    for control in form["controls"]:
+        if control["kind"] == "show":
+            parts.append(form["labels"]["show"] + ": "
+                         + (control["buttons"][read["show"]]["label"]
+                            if read["show"] >= 0 else form["labels"]["custom"]))
+        else:
+            value = read["values"][control["name"]]
+            parts.append(f"{control['label']} "
+                         + (form["labels"]["any"] if value is None else str(value)))
+    for name in read["other"]:
+        parts.append(filter_text((labels or {}).get(name, name), filters[name]))
+    return parts
+
+
 def ranks(cells, words, descending=False, declared="") -> dict:
     """{distinct value: rank} for a sort."""
     distinct = list(dict.fromkeys(cells))

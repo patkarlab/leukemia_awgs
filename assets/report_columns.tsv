@@ -67,3 +67,133 @@ duplications	confidence	17	Confidence	yes	yes	none	The caller's own grade of the
 duplications	inside_named_gene	18	Inside the named gene	yes	yes	none	Whether the row lies inside the gene it is named for: yes or no, by the interval of the gene in the panel's gene model. The callers search the whole window of the panel that holds the gene, which can be wider than the gene. A fact about the row; it feeds no grade.
 duplications	igv_page	19	IGV	yes	no	pages:igv/duplications; locus:chrom,ref_pos/acceptor_pos; text:open	The IGV page of the window the row lies in: rows that lie close together share one page. Pages are drawn for the rows of the starting view and for the rows that assets/report_page_rules.tsv names; another row gives its position as text. The link opens the page at the position of its row, with the bases of the rules row igv_open_flank_bp on each side.
 duplications	note	20	Note	yes	no	none	The caller's note on the row.
+rearrangement_events	event_id	1	Event	no	no	none	The id of the event: the exchange id for junctions between two chromosomes, the junction id otherwise. Both are written by the pipeline.
+rearrangement_events	event_kind	2	Kind of id	no	no	none	Which id names the event: exchange_id (junctions between two chromosomes, paired into one exchange) or junction_id (one junction within a chromosome).
+rearrangement_events	records	3	Records	yes	yes	none	How many junction records of the callers the event holds.
+rearrangement_events	junctions	4	Junctions	no	no	none	How many junctions (records within the junction distance of each other) the event holds; an exchange can hold two.
+rearrangement_events	event_group	5	Group	no	no	none	The anchor the event stands under: the first anchor the annotator fired on a record of the event. not applicable for an event without an anchor.
+rearrangement_events	group_events	6	Events in the group	no	no	none	How many events of the table stand under the same anchor.
+rearrangement_events	side_a_name	7	Side A	yes	yes	none	The gene or panel window at side A, from the record with the most reads.
+rearrangement_events	side_a_source	8	Side A: source of the name	no	no	none	Where the name of side A comes from: panel (a window of the panel), gene_model (a gene of the gene model) or cytoband (no gene: the band).
+rearrangement_events	side_a_band	9	Band A	yes	yes	none	The cytoband of side A (T2T-CHM13).
+rearrangement_events	side_a_chrom	10	Chr A	yes	yes	none	Chromosome of side A (T2T-CHM13).
+rearrangement_events	side_a_start	11	Start A	yes	yes	none	Lowest start of side A among the records of the event.
+rearrangement_events	side_a_end	12	End A	yes	yes	none	Highest end of side A among the records of the event.
+rearrangement_events	side_b_name	13	Side B	yes	yes	none	The gene or panel window at side B, from the record with the most reads.
+rearrangement_events	side_b_source	14	Side B: source of the name	no	no	none	Where the name of side B comes from: panel, gene_model or cytoband.
+rearrangement_events	side_b_band	15	Band B	yes	yes	none	The cytoband of side B (T2T-CHM13).
+rearrangement_events	side_b_chrom	16	Chr B	yes	yes	none	Chromosome of side B (T2T-CHM13).
+rearrangement_events	side_b_start	17	Start B	yes	yes	none	Lowest start of side B among the records of the event.
+rearrangement_events	side_b_end	18	End B	yes	yes	none	Highest end of side B among the records of the event.
+rearrangement_events	sv_type	19	Type	yes	yes	none	The type of the record with the most reads: DEL, DUP, INV, INS or TRA (between two chromosomes).
+rearrangement_events	sv_len	20	Size (bp)	yes	yes	none	Size of the event within one chromosome, from the record with the most reads; not applicable between two chromosomes.
+rearrangement_events	orientation	21	Orientation	yes	yes	none	The orientation the merge states for the record with the most reads, for an event within one chromosome; not applicable between two chromosomes, where the callers' own orientations are columns of each record.
+rearrangement_events	known_pair	22	Name	yes	yes	none	The name of the event in the dictionary of known rearrangements, from the first record of the event that carries one.
+rearrangement_events	tier	23	Tier	yes	yes	none	The tier the dictionary gives for the name. A question mark: matched in part, by band and not by gene. review: the type of the call differs from the type of the name.
+rearrangement_events	tier_rank	24	Tier, as a rank	no	no	none	The place of the tier in a sort: 1 is defining. An event without a name comes last.
+rearrangement_events	entity	25	Entity	yes	yes	none	The disease entity the dictionary gives for the name.
+rearrangement_events	known_freq	26	Frequency	yes	yes	none	The published frequency the dictionary gives for the name.
+rearrangement_events	match_quality	27	Match	no	no	none	How the record was matched to its name: full, partial_band (one partner by band), type_mismatch (the call is of another type than the name), below_span (too short for the name).
+rearrangement_events	lesion	28	Lesion	no	yes	none	The single-gene lesion a record of the event is, where the panel lists one for the gene.
+rearrangement_events	anchor	29	Anchor	no	no	none	The anchors the annotator fired on a record of the event.
+rearrangement_events	anchor_class	30	Anchor class	no	no	none	The class of each anchor, from the anchor table of the panel.
+rearrangement_events	support_reads	31	Reads	yes	yes	none	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
+rearrangement_events	support_molecules	32	Molecules	yes	yes	none	Molecules that carry the junction, counted once each from the alignments, for the junction of the event with the most. Counted for reportable records; not stated otherwise.
+rearrangement_events	callers_n	33	Callers (number)	yes	yes	none	How many callers report a record of the event.
+rearrangement_events	callers	34	Callers	yes	yes	none	The callers that report a record of the event.
+rearrangement_events	filter_worst	35	Worst filter	yes	yes	none	The worst filter any caller put on the record with the most reads; not stated where no caller's own record was matched.
+rearrangement_events	nanomonsv_confirmed	36	nanomonsv	yes	yes	none	yes where nanomonsv reports a record of the event.
+rearrangement_events	support_nanomonsv	37	nanomonsv reads	yes	yes	none	The most supporting reads nanomonsv gives a record of the event.
+rearrangement_events	filter_nanomonsv	38	nanomonsv filter	yes	yes	none	The filters nanomonsv wrote for the records of the event it saw.
+rearrangement_events	flag	39	Flag	yes	yes	none	yes where the annotator flags a record of the event.
+rearrangement_events	flag_reason	40	Flag: reason	yes	yes	none	The annotator's remark, and on how many of the records of the event it stands.
+rearrangement_events	reportable	41	Reportable	no	no	none	yes where a record of the event touches an anchor, carries a name of the dictionary or is a single-gene lesion.
+rearrangement_events	default_view	42	Default view	no	no	none	yes where the pipeline marks a record of the event for the default view.
+rearrangement_events	default_view_reason	43	Default view: reason	no	yes	none	Why the records of the event are, or are not, in the default view, by the rules of the evidence.
+rearrangement_events	evidence	44	Evidence	no	yes	none	The evidence of the junction in words: molecules and callers.
+rearrangement_events	igv_page_a	45	IGV A	yes	yes	pages:igv/junctions; locus:side_a_chrom,igv_at_a; text:IGV A	The IGV page of side A: the page of the first record of the event that has one. The link opens it at the breakend.
+rearrangement_events	igv_at_a	46	IGV A: position	no	yes	none	The breakend at side A of the record whose page is linked.
+rearrangement_events	igv_page_b	47	IGV B	yes	yes	pages:igv/junctions; locus:side_b_chrom,igv_at_b; text:IGV B	The IGV page of side B, opened the same way.
+rearrangement_events	igv_at_b	48	IGV B: position	no	yes	none	The breakend at side B of the record whose page is linked.
+rearrangement_events	record_rows	49	Records: rows	no	no	none	The rows of the junction table that are the records of the event, counted from 0, the record with the most reads first.
+rearrangement_events	record_sides	50	Records: ends	no	no	none	For each of those records, which of its ends (a or b) lies at side A of the event.
+junctions	sample	30	Sample	no	no	none	The sample the table is of.
+junctions	panel	31	Panel	no	no	none	The panel the sample was run with.
+junctions	sv_id	32	Record	no	no	none	The id of the record as the callers and the merge wrote it.
+junctions	strands	33	Strands	no	no	none	The strands the merge states for the record: two signs, end A then end B.
+junctions	orientation	34	Orientation	no	no	none	The orientation read from the strands of the merged record. Between two chromosomes it is the merge tool's own reading; the callers' orientations are their own columns.
+junctions	filter	35	Filter of the merge	no	no	none	The filter the merge wrote for the record.
+junctions	pos_a	36	Position A	no	no	none	The position of breakend A in the merged record.
+junctions	gene_a	37	Gene A	no	no	none	The gene or panel window at breakend A; a band where there is none.
+junctions	pos_b	38	Position B	no	no	none	The position of breakend B in the merged record.
+junctions	gene_b	39	Gene B	no	no	none	The gene or panel window at breakend B; a band where there is none.
+junctions	lesion	40	Lesion	no	no	none	The single-gene lesion the record is, where the panel lists one for the gene.
+junctions	gene_a_source	41	Gene A: source	no	no	none	Where the name at breakend A comes from: panel, gene_model or cytoband.
+junctions	gene_b_source	42	Gene B: source	no	no	none	Where the name at breakend B comes from: panel, gene_model or cytoband.
+junctions	gene_a_dist	43	Gene A: distance	no	no	none	Distance in bases from breakend A to the gene or window that names it; 0 inside it.
+junctions	gene_b_dist	44	Gene B: distance	no	no	none	Distance in bases from breakend B to the gene or window that names it; 0 inside it.
+junctions	band_a	45	Band A	no	no	none	The cytoband of breakend A (T2T-CHM13).
+junctions	band_b	46	Band B	no	no	none	The cytoband of breakend B (T2T-CHM13).
+junctions	match_flag	47	Flag	no	no	none	The annotator's remark on the name: a partner matched by band and not by gene, or a call whose type differs from the type of the name.
+junctions	known_freq	48	Frequency	no	no	none	The published frequency the dictionary gives for the name.
+junctions	match_quality	49	Match	no	no	none	How the record was matched to its name: full, partial_band, type_mismatch or below_span.
+junctions	anchor	50	Anchor	no	no	none	The anchors the annotator fired on the record: a gene or locus of the anchor table that a breakend lies in, or in whose window it lies.
+junctions	anchor_class	51	Anchor class	no	no	none	The class of each anchor, from the anchor table.
+junctions	anchor_rule	52	Anchor rule	no	no	none	How each anchor fired: the breakend lies in the gene body, or in the window the panel draws around the gene.
+junctions	anchor_dist	53	Anchor distance	no	no	none	Distance in bases from the breakend to each anchor; 0 in the gene body.
+junctions	reportable	54	Reportable	no	no	none	yes where the record touches an anchor, carries a name of the dictionary or is a single-gene lesion.
+junctions	dict_notes	55	Dictionary note	no	no	none	The note of the dictionary on the name, or why a name was not given.
+junctions	n_callers	56	Callers of the record (number)	no	no	none	How many callers were merged into the record.
+junctions	supp_vec	57	Support vector	no	no	none	The merge tool's own record of which callers were merged into the row: one digit per caller, in the order they were given to the merge.
+junctions	named_near_gene	58	Named near its gene	no	no	none	yes where each breakend of a named record lies in the window of its name or within the distance of the rules of the evidence; no, not assessed or not applicable otherwise.
+junctions	named_near_basis	59	Named near its gene: basis	no	no	none	What was measured at each breakend for that, end A first.
+junctions	anchor_side	60	Anchor: end	no	no	none	For each anchor of the record, the end (a or b) the annotator fired it on.
+junctions	support_sniffles	61	Reads: Sniffles	no	no	none	Supporting reads in Sniffles's own record.
+junctions	support_cutesv	62	Reads: cuteSV	no	no	none	Supporting reads in cuteSV's own record.
+junctions	support_severus	63	Reads: Severus	no	no	none	Supporting reads in Severus's own record.
+junctions	filter_sniffles	64	Filter: Sniffles	no	no	none	The filter of Sniffles's own record.
+junctions	filter_cutesv	65	Filter: cuteSV	no	no	none	The filter of cuteSV's own record.
+junctions	filter_severus	66	Filter: Severus	no	no	none	The filter of Severus's own record.
+junctions	filter_worst	67	Worst filter	no	no	none	The filters other than PASS among the callers' own records; PASS where all pass; empty where no caller's own record was matched.
+junctions	support_savana	68	Reads: SAVANA	no	no	none	Supporting reads in SAVANA's own record.
+junctions	filter_savana	69	Filter: SAVANA	no	no	none	The filter of SAVANA's own record.
+junctions	nanomonsv_confirmed	70	nanomonsv	no	no	none	yes where nanomonsv reports the record.
+junctions	junction_rows	71	Rows of the junction	no	no	none	How many rows of the table are the same junction.
+junctions	nearest_junction_bp	72	Nearest junction (bp)	no	no	none	Distance to the nearest other junction between the same two chromosomes.
+junctions	nearest_junction_id	73	Nearest junction	no	no	none	The id of that junction.
+junctions	run_mates_compared	74	Run-mates compared	no	no	none	How many samples of the same run and panel the junction was looked for in. A fact; it feeds no rule and no view.
+junctions	run_mates_with_junction	75	Run-mates with the junction	no	no	none	How many of them carry the junction.
+junctions	run_mates_max_molecules	76	Run-mates: most molecules	no	no	none	The highest molecule count of the junction among them.
+junctions	run_mates_max_reads	77	Run-mates: most reads	no	no	none	The highest read count of the junction among them.
+junctions	stored_patients_compared	78	Stored patients compared	no	no	none	How many patients of the stored set the junction was looked for in. A fact; it feeds no rule and no view.
+junctions	stored_patients_with_junction	79	Stored patients with the junction	no	no	none	How many of them carry the junction.
+junctions_excluded	sv_type	1	Type	yes	yes	none	The type of the record.
+junctions_excluded	chrom_a	2	Chr A	yes	yes	none	Chromosome of breakend A (T2T-CHM13).
+junctions_excluded	pos_a	3	Position A	yes	yes	none	The position of breakend A.
+junctions_excluded	gene_a	4	Gene A	yes	yes	none	The gene or panel window at breakend A; a band where there is none.
+junctions_excluded	chrom_b	5	Chr B	yes	yes	none	Chromosome of breakend B.
+junctions_excluded	pos_b	6	Position B	yes	yes	none	The position of breakend B.
+junctions_excluded	gene_b	7	Gene B	yes	yes	none	The gene or panel window at breakend B; a band where there is none.
+junctions_excluded	callers	8	Callers	yes	yes	none	The callers whose records were merged into the row.
+junctions_excluded	excluded_reason	9	Excluded: reason	yes	yes	none	Why the exclusion list of the panel takes the record out.
+junctions_excluded	excluded_patients	10	Excluded: patients	yes	yes	none	In how many patients of the set the list was made from the same coordinates were seen.
+duplication_rows	row_id	1	Row	no	no	none	The key of the row in the table of the callers.
+duplication_rows	kind	2	Kind	yes	yes	none	Which caller's table the row is from: tandem or intragenic duplications.
+duplication_rows	gene_set	3	Gene set	no	no	none	The gene the caller was run for, from the name of its file.
+duplication_rows	gene	4	Gene	yes	yes	none	The gene the row is named for.
+duplication_rows	label	5	Label	yes	yes	none	The caller's label for duplications of this gene.
+duplication_rows	chrom	6	Chr	yes	yes	none	Chromosome (GRCh38 for tandem rows, T2T-CHM13 for intragenic rows).
+duplication_rows	start	7	Start	yes	yes	none	Tandem: where the duplicated sequence is inserted. Intragenic: the acceptor breakpoint.
+duplication_rows	end	8	End	yes	yes	none	Tandem: the same position. Intragenic: the donor breakpoint.
+duplication_rows	length	9	Length (bp)	yes	yes	none	Tandem: the length of the duplicated sequence. Intragenic: the distance between the two breakpoints.
+duplication_rows	in_frame	10	In frame	yes	yes	none	Tandem: whether the length is a multiple of three. not applicable for intragenic rows.
+duplication_rows	reads	11	Reads	yes	yes	none	Tandem: the reads that carry the duplication. Intragenic: the split reads at the two breakpoints.
+duplication_rows	reads_of	12	Reads: which count	yes	yes	none	Which count the reads are: supporting reads or split reads.
+duplication_rows	confidence	13	Confidence	yes	yes	none	The caller's own grade of the row.
+duplication_rows	confidence_rank	14	Confidence, as a rank	no	no	none	The place of the grade in a sort: 1 is high.
+duplication_rows	inside_named_gene	15	Inside the named gene	no	yes	none	Whether the row lies inside the gene it is named for, by the interval of the gene in the panel's gene model.
+duplication_rows	flag	16	Flag	yes	yes	none	yes where the row lies outside the gene it is named for.
+duplication_rows	flag_reason	17	Flag: reason	yes	yes	none	Why the row is flagged.
+duplication_rows	note	18	Note	yes	yes	none	The caller's own remark on the row.
+duplication_rows	igv_page	19	IGV	yes	yes	pages:igv/duplications; locus:chrom,start; text:IGV	The IGV page of the window the row lies in, opened at the row's position.
+duplication_rows	record_rows	20	Row of the callers' table	no	no	none	The row of the table of all duplication rows this row is, counted from 0.

@@ -52,6 +52,11 @@ process REPORT_CASE {
     path "versions.yml",                                  emit: versions, topic: versions
 
     script:
+    // The references the tables of the case are on, as the run states them:
+    // the report prints them in the header line of a table and has no other
+    // way to know them.
+    def t2t_label  = params.reference_label_t2t  ?: 'reference not stated'
+    def hg38_label = params.reference_label_hg38 ?: 'reference not stated'
     """
     set -euo pipefail
     # The builder's folder is an input of the step: nothing may be written
@@ -68,14 +73,16 @@ process REPORT_CASE {
         done
     done
 
-    # build_report.py with column_store.py, igv_pages.py, report_config.py
-    # and table_view.py of the builder's folder.
+    # build_report.py with column_store.py, event_table.py , igv_pages.py ,
+    # report_config.py and table_view.py of the builder's folder.
     python3 ${builder}/build_report.py \\
         --case    ${meta.id} \\
         --panel   ${meta.panel} \\
         --inputs  inputs.tsv \\
         --assets  report_assets \\
         --vendor  ${vendor} \\
+        --state   "reference_t2t=${t2t_label}" \\
+        --state   "reference_hg38=${hg38_label}" \\
         --outdir  built_here/${meta.id}
 
     # Built in one folder, checked in another.

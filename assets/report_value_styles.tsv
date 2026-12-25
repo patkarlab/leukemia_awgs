@@ -1,0 +1,39 @@
+# How a value of a column is drawn in the tables of the report that are
+# shown as events, and the place it takes in a sort by rank.
+#
+# table     a table of the report: one that is shown as events (shape events
+#           of assets/report_forms.tsv), or the table it is made from, whose
+#           columns the line of a record reads.
+# column    the column.
+# value     a value of it, as the table holds it.
+# shown_as  the words the report shows for it.
+# style     the look of the badge that holds it: strong, warm, good, plain,
+#           or text for words without a badge.
+# rank      its place where the table is sorted by a column made with
+#           "rank" (assets/report_event_columns.tsv): 1 is first. A value
+#           without a row here comes after every listed one; a cell that
+#           states nothing comes last.
+#
+# A value that has no row here is shown as the table holds it, as a plain
+# badge where the cell is a badge. No gene, sample or case is named here.
+table	column	value	shown_as	style	rank
+rearrangement_events	tier	defining	defining	strong	1
+rearrangement_events	tier	defining?	defining?	strong	2
+rearrangement_events	tier	actionable	actionable	warm	3
+rearrangement_events	tier	actionable?	actionable?	warm	4
+rearrangement_events	tier	emerging	emerging	plain	5
+rearrangement_events	tier	emerging?	emerging?	plain	6
+rearrangement_events	tier	review	review	plain	7
+rearrangement_events	nanomonsv_confirmed	yes	confirmed	good	1
+rearrangement_events	nanomonsv_confirmed	no	not confirmed	plain	2
+rearrangement_events	event_kind	exchange_id	exchange	text	1
+rearrangement_events	event_kind	junction_id	junction	text	2
+junctions	nanomonsv_confirmed	yes	confirmed	good	1
+junctions	nanomonsv_confirmed	no	not confirmed	plain	2
+duplication_rows	kind	tandem_duplications	tandem	text	1
+duplication_rows	kind	intragenic_duplications	intragenic	text	2
+duplication_rows	reads_of	support_reads	supporting reads	text	1
+duplication_rows	reads_of	split_read_support	split reads	text	2
+duplication_rows	confidence	high	high	good	1
+duplication_rows	confidence	medium	medium	warm	2
+duplication_rows	confidence	low	low	plain	3

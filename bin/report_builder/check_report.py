@@ -18,6 +18,14 @@ What is checked, without a browser:
                  row can be included; the starting view (filter, sort,
                  columns) is the one the asset tables state, and it shows
                  the rows those rules give
+  made tables    a table made from another table of the report is worked
+                 out again from the cells of that table as the page holds
+                 them, and is the same cell for cell; every row of that
+                 table is in exactly one row of it
+  the forms      the figures, the wording, the cells and the controls of a
+                 table with a form are what the asset tables and the tables
+                 of the report give, worked out again; the header line, the
+                 cards, the keys and the folded line are on the page
   the tabs       every tab of assets/report_tabs.tsv is in the page, in its
                  order
   the pages      every IGV page given is in the report; every link of a
@@ -49,6 +57,7 @@ Usage
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -57,6 +66,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import build_report  # noqa: E402
 import column_store  # noqa: E402
+import event_table  # noqa: E402
 import final_report  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
@@ -72,7 +82,7 @@ try:
 except ImportError:
     igv_page_parts = None
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 ADDRESS = re.compile(r"https?://|ftp://")
 CSS_ADDRESS = re.compile(r"url\(\s*[\"']?\s*//")
@@ -100,11 +110,64 @@ def own_files(report):
         yield rel, path
 
 
+def check_made(tid, cfg, entry, store, held, words, wording, problems):
+    """A table made from another: worked out again from the cells of that
+    table as the page holds them, it is the same cell for cell, and every
+    row of that table is in exactly one of its rows."""
+    form = cfg.forms[tid]
+    source = form["made_from"]
+    if entry.get("made_from") != source:
+        problems.add(tid, f"the asset tables make it from {source}, the report "
+                          f"from {entry.get('made_from')}")
+    if source not in held:
+        problems.add(tid, f"it is made from table {source}, which the report "
+                          f"does not hold")
+        return
+    try:
+        names, cells = build_report.derive_table(tid, cfg, held[source], words, wording)
+    except build_report.BuildError as exc:
+        problems.add(tid, f"it cannot be worked out again from table {source}: {exc}")
+        return
+    if names != entry["columns"]:
+        problems.add(tid, "its columns are not the columns the asset tables make")
+    for name in names:
+        if name in store and store[name] != cells[name]:
+            problems.add(tid, f"column {name}: the cells of the page are not the "
+                              f"cells worked out from table {source}")
+    holds = [name for name, how in form["specs"]
+             if event_table.parse_how(how)[0] == "rows"]
+    if holds and holds[0] in store:
+        try:
+            seen = sorted(int(x) for cell in store[holds[0]] for x in cell.split(","))
+        except ValueError:
+            seen = None
+        if seen != list(range(held[source]["rows"])):
+            problems.add(tid, f"its rows do not hold every row of table {source} "
+                              f"exactly once (column {holds[0]})")
+
+
 def check_tables(report, manifest, cfg, inputs, words, wording, problems):
     entries = {t["id"]: t for t in manifest.get("tables", [])}
     if [t["id"] for t in manifest.get("tables", [])] != [t["id"] for t in cfg.tables]:
         problems.add("tables", f"the report holds {sorted(entries)}, the asset "
                                f"table {[t['id'] for t in cfg.tables]}")
+    by_id = {t["id"]: t for t in cfg.tables}
+    # The tables as the page holds them, read once: a table made from
+    # another and the figures of a form are worked out from these.
+    stores, held = {}, {}
+    for spec in cfg.tables:
+        entry = entries.get(spec["id"])
+        if entry is None or entry.get("status") != "built":
+            continue
+        try:
+            stores[spec["id"]] = column_store.read_columns(
+                Path(report) / "data", spec["id"], entry["files"], entry["rows"])
+        except (column_store.StoreError, OSError, ValueError, KeyError) as exc:
+            problems.add(spec["id"], f"its data files cannot be read: {exc}")
+            continue
+        held[spec["id"]] = build_report.held_table(
+            entry["rows"], list(stores[spec["id"]]), stores[spec["id"]].__getitem__,
+            [s["file"] for s in entry.get("sources") or []])
     for spec in cfg.tables:
         tid = spec["id"]
         entry = entries.get(tid)
@@ -120,20 +183,40 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems):
             problems.add(tid, f"{len(files)} file(s) were given and the table is "
                               f"{entry.get('status')!r}")
             continue
+        if tid not in stores:
+            continue
 
         rows = entry["rows"]
-        try:
-            store = column_store.read_columns(Path(report) / "data", tid,
-                                              entry["files"], rows)
-        except (column_store.StoreError, OSError, ValueError, KeyError) as exc:
-            problems.add(tid, f"its data files cannot be read: {exc}")
-            continue
+        store = stores[tid]
         if list(store) != entry["columns"]:
             problems.add(tid, "the data files and the manifest name different columns")
         added = set(entry.get("added") or [])
+        form = cfg.forms.get(tid)
+        made_from = (form or {}).get("made_from")
 
-        # The rows of the page are the rows of the source files.
+        # The form of the table is what the asset tables and the tables of
+        # the report give.
+        if form:
+            try:
+                want = json.loads(json.dumps(build_report.form_entry(
+                    tid, cfg, held, manifest.get("stated") or {}, words)))
+            except build_report.BuildError as exc:
+                problems.add(tid, f"its form cannot be worked out again: {exc}")
+                want = None
+            if want is not None and entry.get("form") != want:
+                differ = sorted(k for k in set(want) | set(entry.get("form") or {})
+                                if (entry.get("form") or {}).get(k) != want.get(k))
+                problems.add(tid, f"its form is not what the asset tables and the "
+                                  f"tables of the report give ({', '.join(differ)})")
+        elif entry.get("form"):
+            problems.add(tid, "the report gives it a form, the asset tables none")
+
+        # The rows of the page are the rows of the source files; those of a
+        # table made from another are worked out again from that table.
         offset, origin = 0, []
+        if made_from:
+            check_made(tid, cfg, entry, store, held, words, wording, problems)
+            files, offset = [], rows
         for kind, path in files:
             source = column_store.read_source(path)
             origin.extend((path.name, r + 1) for r in range(source.rows))
@@ -185,7 +268,9 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems):
                 problems.add(tid, f"{name} is not what the asset tables state")
         needed = set(spec["default_filters"]) | {s["column"] for s in spec["default_sort"]}
         if needed <= set(store):
-            shown = table_view.evaluate({n: store[n] for n in needed},
+            shown = table_view.evaluate({n: store[n]
+                                         for n in needed | set(spec["key"])
+                                         if n in store},
                                         {"filters": spec["default_filters"],
                                          "sort": spec["default_sort"]}, words)
             if entry.get("default_rows") != len(shown):
@@ -195,25 +280,30 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems):
         else:
             problems.add(tid, "a column of the starting view is not in the page")
 
-        # Pages and links.
-        if spec["pages"]:
-            folder, kind = spec["pages"]
+        # Pages and links. The links of a table made from another lead to
+        # the pages of that table.
+        pages_of = spec["pages"] or (by_id[made_from]["pages"] if made_from else None)
+        if pages_of:
+            folder, kind = pages_of
             given = sorted(p.name for p in inputs.get(kind, []) if p.suffix == ".html")
             there = sorted(p.name for p in (Path(report) / folder).glob("*.html"))
-            if given != there:
+            if spec["pages"] and given != there:
                 problems.add(tid, f"{len(given)} page(s) were given, {len(there)} are "
                                   f"in {folder}")
             for column in listed:
                 link = column["link"]
                 if not link or column["column"] not in store:
                     continue
+                if link["folder"] != folder:
+                    problems.add(tid, f"column {column['column']} links to "
+                                      f"{link['folder']}, the pages are in {folder}")
                 absent = sorted({c for c in store[column["column"]]
                                  if c and c != wording["no_page"] and c not in there})
                 if absent:
                     problems.add(tid, f"column {column['column']} names {len(absent)} "
                                       f"page(s) that are not in the report "
                                       f"(first: {absent[0]})")
-                if column["column"] not in added or len(origin) != rows:
+                if made_from or column["column"] not in added or len(origin) != rows:
                     continue
                 # A link column the builder filled: each cell is the page the
                 # index of the pages gives for that row, or says there is none.
@@ -245,6 +335,28 @@ def check_page(report, manifest, cfg, problems):
         if table.get("status") != "built" and (table.get("reason") or "") not in text:
             problems.add("index.html", f"table {table['id']}: the reason it was not "
                                        f"built is not on the page")
+        form = table.get("form") or {}
+        if table.get("status") != "built" or not form:
+            continue
+        # What the form states is on the page, in the words of the manifest.
+        from markupsafe import escape
+        wanted = []
+        if form.get("folded"):
+            wanted.append(("the line it is folded under",
+                           f'<details class="cr-folded" data-folded="{table["id"]}">'))
+            wanted.append(("the line it is folded under", str(escape(form.get("line", "")))))
+        if form.get("shape") == "events":
+            wanted.append(("its header line", str(escape(form.get("header", "")))))
+            wanted += [(f"the card {card['label']}",
+                        f'<div class="cr-card-label">{escape(card["label"])}</div>'
+                        f'<div class="cr-card-value">{escape(card["value"])}</div>')
+                       for card in form.get("cards", [])]
+            wanted += [(f"the key {name}", f"<summary>{escape(form['titles'][name])}</summary>")
+                       for name in ("read", "columns", "detail")]
+        for what, piece in wanted:
+            if piece not in text:
+                problems.add("index.html", f"table {table['id']}: {what} is not on "
+                                           f"the page")
 
 
 def check_no_network(report, problems):
@@ -392,7 +504,7 @@ def main(argv=None) -> int:
         problems, manifest = check(args.report, args.inputs, args.assets, args.vendor,
                                    args.case)
     except (build_report.BuildError, report_config.ConfigError,
-            column_store.StoreError) as exc:
+            column_store.StoreError, event_table.EventError) as exc:
         sys.stderr.write(f"check_report: {exc}\n")
         return 1
     for problem in problems:

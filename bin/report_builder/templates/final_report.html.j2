@@ -16,7 +16,16 @@
   th, td { border: 1px solid #ced4da; padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }
   th { background: #e9ecef; }
   .warning { border: 1px solid #f1aeb5; background: #f8d7da; color: #58151c; padding: 0.5rem 0.9rem; max-width: 60rem; }
-  .none { color: #6c757d; }
+  .none, .muted { color: #6c757d; }
+  .view { color: #495057; margin: 0.2rem 0 0.4rem; }
+  .small { display: block; color: #6c757d; font-size: 0.85em; }
+  .end { text-align: right; }
+  .badge { display: inline-block; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.8em; font-weight: 600; color: #fff; background: #6c757d; }
+  .badge.strong { background: #dc3545; }
+  .badge.warm { background: #ffc107; color: #212529; }
+  .badge.good { background: #198754; }
+  .badge.text { background: transparent; color: inherit; font-weight: normal; padding: 0; }
+  .flag { display: inline-block; border: 1px solid #ffc107; color: #997404; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.8em; font-weight: 600; }
   @media print { body { margin: 0.5cm; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
 </style>
 </head>
@@ -46,6 +55,26 @@
 {%- endif %}
 {%- for section in sections %}
 <h2>{{ section.title }} ({{ section.rows | length }})</h2>
+{%- if section.table in printed %}
+{%- set form = printed[section.table] %}
+<p class="view" data-table="{{ section.table }}">{{ form.in_force }}: {{ section.view | join(" · ") if section.view else form.nothing }}</p>
+<table data-table="{{ section.table }}" data-form="events">
+  <thead><tr>{% for heading in form.headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+  <tbody>
+{%- for row in form.rows %}
+    <tr data-key="{{ row.key }}">
+{%- for cell in row.cells %}
+      <td data-cell="{{ cell.cell }}"{% if cell.end %} class="end"{% endif %}>
+{%- for part in cell.parts -%}
+{%- if part.kind == "strong" %}<strong>{{ part.text }}</strong> {% elif part.kind == "muted" %}<span class="muted">{{ part.text }}</span> {% elif part.kind == "small" %}<span class="small">{{ part.text }}</span>{% elif part.kind == "code" %}<code>{{ part.text }}</code>{% elif part.kind == "badge" %}<span class="badge {{ part.look }}">{{ part.text }}</span> {% elif part.kind == "flag" %}<span class="flag">{{ part.text }}</span>{% elif part.kind == "link" %}<a href="{{ part.href }}">{{ part.text }}</a>{% else %}{{ part.text }} {% endif %}
+{%- endfor -%}
+      </td>
+{%- endfor %}
+    </tr>
+{%- endfor %}
+  </tbody>
+</table>
+{%- else %}
 <table data-table="{{ section.table }}">
   <thead><tr>{% for column in section.columns %}<th scope="col" title="{{ column.name }}">{{ column.label }}</th>{% endfor %}</tr></thead>
   <tbody>
@@ -54,6 +83,7 @@
 {%- endfor %}
   </tbody>
 </table>
+{%- endif %}
 {%- endfor %}
 </body>
 </html>
