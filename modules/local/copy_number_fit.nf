@@ -51,6 +51,7 @@ process COPY_NUMBER_FIT {
     path  lesions
     path  port_source
     path  refs_table
+    path  level_files
     path  cytobands
     path  iscn_terms
     path  sex_complement
@@ -66,10 +67,21 @@ process COPY_NUMBER_FIT {
     script:
     def blast_arg = blast_percent ? "--blast-percent ${blast_percent}" : ''
     def index_arg = dna_index ? "--dna-index ${dna_index}" : ''
+    // How often the off-target sites of every bin are heterozygous in the
+    // population: with that table every stretch has its own balanced level of
+    // the two-read rate. The table lies in its own folder, checked against its
+    // own checksum table (level_files). No table named: one level per sample.
+    def het_table   = params.copy_number_two_read_heterozygosity
+    def level_check = het_table
+        ? "level_state=\$(check_resource_files.py --folder ${params.copy_number_two_read_level_refs} --table ${level_files})"
+        : "level_state='not given'"
+    def het_arg     = het_table
+        ? "--two-read-heterozygosity ${params.copy_number_two_read_level_refs}/${het_table}" : ''
     """
     set -euo pipefail
 
     refs_state=\$(check_resource_files.py --folder ${params.copy_number_refs} --table ${refs_table})
+    ${level_check}
 
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
@@ -91,7 +103,8 @@ process COPY_NUMBER_FIT {
         --genome-build     ${params.copy_number_genome_build} \\
         --port-source      ${port_source} \\
         --reference-files  "\$refs_state" \\
-        ${blast_arg} ${index_arg} \\
+        --two-read-level-files "\$level_state" \\
+        ${blast_arg} ${index_arg} ${het_arg} \\
         --out-dir          .
 
     cat <<-END_VERSIONS > versions.yml

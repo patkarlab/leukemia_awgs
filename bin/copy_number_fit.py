@@ -88,8 +88,11 @@ Known limits
   - the interval of the purity is statistical only and too narrow: readings that
     the evidence cannot separate differ by more than it;
   - a state of a whole chromosome pays no cost beyond that of its run of bins;
-  - the two-read method uses one balanced level per sample; unchanged arms can
-    lie further from it than their sampling error, and are then flagged;
+  - the balanced level of the two-read rate is the sample's, moved for every
+    stretch by how often its off-target sites are heterozygous in the
+    population (--two-read-heterozygosity; without that table one level holds
+    for the whole sample); unchanged arms can still lie further from it than
+    their sampling error, and are then flagged;
   - the on-target reading of an arm can rest on few bins with heterozygous sites;
   - just above the share below which shares are not read, the share reads low;
   - depth alone cannot tell one copy changed in a share of the cells from two
@@ -145,7 +148,7 @@ from copy_number_engine import (N_STATES, assemble_hypotheses, cn_values, expect
 import copy_number_iscn as iscn  # noqa: E402
 import copy_number_karyotype as karyo  # noqa: E402
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 
 # =========================================================================== data of one sample
@@ -203,6 +206,21 @@ class Sample:
                     self.two_sites[i] = int(r["sites_two_reads"])
                     self.two_diff[i] = int(r["sites_two_reads_differ"])
             self.has_two_read = int(self.two_sites[self.is_auto].sum()) >= rules.i("two_read_min_sample_sites")
+        # off target: how often the sites of every bin are heterozygous in the population, against
+        # the two-read sites of the autosomes of this sample (1 where the table does not say)
+        self.two_het = np.ones(self.n)
+        self.has_two_het = False
+        if args.two_read and getattr(args, "two_read_heterozygosity", None):
+            het = np.full(self.n, np.nan)
+            for r in read_table(args.two_read_heterozygosity):
+                i = index.get((r["chrom"], int(r["start"])))
+                if i is not None and r["mean_expected_heterozygosity"] != "not assessed":
+                    het[i] = float(r["mean_expected_heterozygosity"])
+            ok = np.isfinite(het) & self.is_auto & (self.two_sites > 0)
+            if ok.any():
+                mean = float(np.sum(het[ok] * self.two_sites[ok]) / np.sum(self.two_sites[ok]))
+                self.two_het = np.where(np.isfinite(het), het / mean, 1.0)
+                self.has_two_het = True
         # on target
         self.site_bin = np.zeros(0, dtype=np.int64)
         self.site_window = np.zeros(0, dtype=np.int64)
@@ -247,6 +265,19 @@ class Sample:
         self.exception_chance = None
         self.exception_bins = np.zeros(self.n, dtype=bool)
         self.bin_own_share = np.zeros(self.n)
+
+    def two_read_factor(self, idx) -> float:
+        """
+        How often the two-read sites of the bins idx are heterozygous in the population, against
+        those of the autosomes of the sample. The balanced level of a stretch is the one-parent
+        level plus this times the distance of the sample's balanced level from it. 1 without the
+        table of expected heterozygosity, and for a stretch with no two-read site.
+        """
+        if not self.has_two_het:
+            return 1.0
+        n = self.two_sites[idx]
+        total = float(n.sum())
+        return float(np.sum(n * self.two_het[idx]) / total) if total > 0 else 1.0
 
     def arm_regions(self):
         """Region number of every bin: one per chromosome arm, in genome order."""
@@ -353,7 +384,7 @@ def two_read_anchors(sample: Sample, rules: Rules) -> dict:
             n, d = int(sample.two_sites[m].sum()), int(sample.two_diff[m].sum())
             if n >= min_sites:
                 q = float(cal["arm_share"][k]) if "arm_share" in cal else float(cal["q_region"][k])
-                xs.append(4.0 * q * (1.0 - q))
+                xs.append(sample.two_read_factor(np.where(m)[0]) * 4.0 * q * (1.0 - q))
                 ys.append(d / n - floor)
                 ws.append(n)
         if len(xs) >= 3:
@@ -368,7 +399,10 @@ def two_read_anchors(sample: Sample, rules: Rules) -> dict:
             m = sample.chrom == ch
             n, d = int(sample.two_sites[m].sum()), int(sample.two_diff[m].sum())
             if n >= min_sites:
-                chrom_stats.append((d / n, n, d))
+                # with its own level, a chromosome is held at the rate it would show at the level of the sample
+                k = sample.two_read_factor(np.where(m)[0])
+                at_level = floor + (d / n - floor) / k
+                chrom_stats.append((d / n, n, d) if k == 1.0 else (at_level, n, at_level * n))
         if chrom_stats:
             chrom_stats.sort(reverse=True)
             n_tot, d_tot, used = 0, 0, 0
@@ -536,7 +570,7 @@ class Scorer:
                 idx = np.where(in_arm & (h["states_all"] == st))[0]
                 curves, n_on, n2, d2 = self.evidence(idx)
                 out.append({"idx": idx, "state": int(st), "total": int(round(self.cnv[st])), "curves": curves,
-                            "n_on": n_on, "n2": n2, "d2": d2})
+                            "n_on": n_on, "n2": n2, "d2": d2, "k": self.s.two_read_factor(idx)})
         return out
 
     def region_evidence(self, a, b):
@@ -557,9 +591,16 @@ class Scorer:
             n2, d2 = int(self.s.two_sites[idx].sum()), int(self.s.two_diff[idx].sum())
         return curves, n_on, n2, d2
 
-    def two_read_term(self, n2, d2, q):
+    def level(self, k: float) -> dict:
+        """The two levels of the two-read rate of a stretch whose sites are heterozygous k times as
+        often as those of the sample (Sample.two_read_factor)."""
+        floor = self.anchors["floor"]
+        return {"floor": floor, "balanced": floor + (self.anchors["balanced"] - floor) * k}
+
+    def two_read_term(self, n2, d2, q, k=1.0):
         """Squared distance of the two-read rate from the rate at minor share q, in units of its variance."""
-        pred = alleles.two_read_rate_at_share(q, self.anchors["floor"], self.anchors["balanced"])
+        level = self.level(k)
+        pred = alleles.two_read_rate_at_share(q, level["floor"], level["balanced"])
         var = pred * (1.0 - pred) / n2 + self.rules.f("two_read_extra_sd") ** 2
         return (d2 / n2 - pred) ** 2 / var
 
@@ -584,7 +625,7 @@ class Scorer:
                 q = alleles.minor_share(total, m, f)
                 p_on.append(-2.0 * alleles.at_share(curves, self.q_grid, q)
                             if curves is not None else np.zeros(n_r))
-                p_two.append(self.two_read_term(n2, d2, q) if n2 > 0 else 0.0)
+                p_two.append(self.two_read_term(n2, d2, q, reg["k"]) if n2 > 0 else 0.0)
                 p_cost.append(state_cost if m != total // 2 else 0.0)
                 minors.append(m)
                 shares.append(q)
@@ -918,7 +959,8 @@ ALLELE_SEGMENT_COLUMNS = [
     "on_target_minor_share", "on_target_interval", "minor_share_of_rest_of_arm",
     "start_known_to_within_bp", "end_known_to_within_bp",
     "log2_median", "log2_median_of_rest_of_arm", "log2_difference_from_rest_of_arm",
-    "two_read_sites", "two_read_rate", "two_read_interval", "two_read_rate_of_rest_of_arm",
+    "two_read_sites", "two_read_rate", "two_read_interval", "two_read_balanced_level",
+    "two_read_rate_of_rest_of_arm", "two_read_balanced_level_of_rest_of_arm",
     "two_read_against_rest_of_arm", "cells_of_one_parent_if_two_copies", "statement"]
 
 
@@ -1036,7 +1078,8 @@ def allele_segments(sample: Sample, scorer: Scorer, rules: Rules) -> dict:
             whole = len(pieces) == 1
             rest = idx[(idx < a) | (idx > b)]
             not_part = "not applicable: the whole arm"
-            rest_share = rest_level = rest_diff = rest_two = against = not_part
+            rest_share = rest_level = rest_diff = rest_two = rest_bal = against = not_part
+            own = scorer.level(sample.two_read_factor(np.arange(a, b + 1)))["balanced"]
             if not whole:
                 curves_rest, n_rest, n2_rest, d2_rest = scorer.evidence(rest)
                 rest_share = "not assessed"
@@ -1046,17 +1089,19 @@ def allele_segments(sample: Sample, scorer: Scorer, rules: Rules) -> dict:
                 rest_level = fmt(float(np.median(sample.ratio[rest])), 3)
                 rest_diff = fmt(float(np.median(sample.ratio[a: b + 1]) - np.median(sample.ratio[rest])), 3)
                 least = rules.i("two_read_min_region_sites")
-                rest_two = against = "not assessed"
+                rest_two = rest_bal = against = "not assessed"
                 if sample.has_two_read and n2_rest >= least:
                     rest_two = fmt(d2_rest / n2_rest, 4)
+                    other = scorer.level(sample.two_read_factor(rest))["balanced"]
+                    rest_bal = fmt(other, 4)
                     if ev["two"]:
                         # the off-target sites of the part against those of the rest of the arm: the
-                        # difference of the two rates in units of its spread, counting and the
-                        # spread between arms that the fit allows the rate
+                        # difference of the two rates, each from its own balanced level, in units of
+                        # its spread (counting, and the spread between arms that the fit allows)
                         pooled = (ev["d2"] + d2_rest) / (ev["n2"] + n2_rest)
                         sd = float(np.sqrt(pooled * (1.0 - pooled) * (1.0 / ev["n2"] + 1.0 / n2_rest)
                                            + 2.0 * rules.f("two_read_extra_sd") ** 2))
-                        z = (ev["two"][0] - d2_rest / n2_rest) / sd
+                        z = ((ev["two"][0] - own) - (d2_rest / n2_rest - other)) / sd
                         word = ("lower" if z <= rules.f("two_read_group_z")
                                 else "higher" if z >= -rules.f("two_read_group_z") else "not different")
                         against = f"{word} ({z:+.1f} times the spread of the difference)"
@@ -1085,7 +1130,9 @@ def allele_segments(sample: Sample, scorer: Scorer, rules: Rules) -> dict:
                 "log2_median_of_rest_of_arm": rest_level, "log2_difference_from_rest_of_arm": rest_diff,
                 "two_read_sites": ev["n2"], "two_read_rate": fmt(two[0], 4) if two else "not assessed",
                 "two_read_interval": f"{two[1]:.4f} to {two[2]:.4f}" if two else "not assessed",
-                "two_read_rate_of_rest_of_arm": rest_two, "two_read_against_rest_of_arm": against,
+                "two_read_balanced_level": fmt(own, 4) if sample.has_two_read else "not assessed",
+                "two_read_rate_of_rest_of_arm": rest_two, "two_read_balanced_level_of_rest_of_arm": rest_bal,
+                "two_read_against_rest_of_arm": against,
                 "cells_of_one_parent_if_two_copies": cells,
                 "statement": why if whole else (f"cut where the on-target minor share changes: the "
                                                 f"{len(pieces) - 1} cut(s) of this arm fit better than no cut "
@@ -1139,7 +1186,7 @@ def refine_minor(sample: Sample, scorer: Scorer, h: dict, stretches: dict) -> No
                 for m in range(total // 2, -1, -1):
                     q = alleles.minor_share(total, m, f)
                     v = (-2.0 * float(alleles.at_share(curves[r], scorer.q_grid, q)) if curves is not None else 0.0) \
-                        + (scorer.two_read_term(n2, d2, q) if n2 > 0 else 0.0) \
+                        + (scorer.two_read_term(n2, d2, q, sample.two_read_factor(part)) if n2 > 0 else 0.0) \
                         + (state_cost if m != total // 2 else 0.0)
                     if best is None or v < best[0]:
                         best = (v, m)
@@ -1228,7 +1275,8 @@ SEGMENT_COLUMNS = [
     "two_read_sites", "two_read_rate", "two_read_interval", "two_read_predicted", "two_read_difference",
     "two_read_minor_share", "readings_agree", "state_rests_on", "flags",
     "allele_stretch", "allelic_reading", "allelic_reading_rests_on", "reading_on_target", "reading_two_read",
-    "allelic_ratio_measured", "allelic_ratio_interval", "measured_agrees_with_predicted"]
+    "allelic_ratio_measured", "allelic_ratio_interval", "measured_agrees_with_predicted",
+    "two_read_balanced_level"]
 
 
 def measured(sample: Sample, scorer: Scorer, a: int, b: int, rules: Rules) -> dict:
@@ -1367,6 +1415,8 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, compl
         is_single_x = bool(sample.is_x[a] and sample.male)
         ref_total = karyo.expected_of(sample.chrom[a], base, sample.x_name, x_ref)
         ev = measured(sample, scorer, a, b, rules)
+        # the two levels of the two-read rate of this stretch
+        level = scorer.level(sample.two_read_factor(np.arange(a, b + 1)))
         if is_single_x:
             pred_lin = (1.0 * (1.0 - f) + f * cnv[st]) / (0.5 * (2.0 * (1.0 - f) + f * ploidy))
             q_pred = None
@@ -1387,11 +1437,11 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, compl
         if on and share_known:
             # a share below the limit is not read: the difference is the smallest there can be
             on_diff = (0.0 if q_pred < limit else limit - q_pred) if ev["unread"] else on[0] - q_pred
-        two_pred = alleles.two_read_rate_at_share(q_pred, anchors["floor"], anchors["balanced"]) \
+        two_pred = alleles.two_read_rate_at_share(q_pred, level["floor"], level["balanced"]) \
             if share_known else None
-        two_share = share_from_two_read(two[0], anchors) if two else None
+        two_share = share_from_two_read(two[0], level) if two else None
         if on and two:
-            lo2, hi2 = share_from_two_read(two[1], anchors), share_from_two_read(two[2], anchors)
+            lo2, hi2 = share_from_two_read(two[1], level), share_from_two_read(two[2], level)
             ok = abs(on[0] - two_share) <= agree_max or not (on[2] < lo2 or hi2 < on[1])
             agree = "agree" if ok else "disagree"
         elif on or two:
@@ -1427,7 +1477,7 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, compl
             word_rests = "nothing"
         else:
             word_on = reading_on_target(ev, total, normal, f_read, rules)
-            word_two = (reading_two_read(ev["n2"], ev["d2"], total, normal, f_read, anchors, rules)
+            word_two = (reading_two_read(ev["n2"], ev["d2"], total, normal, f_read, level, rules)
                         if sample.has_two_read else "not assessed: no off-target allele evidence in this sample")
             if on:
                 word, word_rests = word_on, "on-target sites"
@@ -1494,6 +1544,7 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, compl
             "reading_on_target": word_on, "reading_two_read": word_two,
             "allelic_ratio_measured": ratio, "allelic_ratio_interval": ratio_interval,
             "measured_agrees_with_predicted": fits,
+            "two_read_balanced_level": fmt(level["balanced"], 4) if sample.has_two_read else "not assessed",
         }
 
     seg_rows = []
@@ -1565,6 +1616,11 @@ def main(argv=None) -> int:
     ap.add_argument("--sample", required=True)
     ap.add_argument("--bins", required=True, type=Path, help="<sample>.cn_bins.tsv, or any table with its columns")
     ap.add_argument("--two-read", type=Path)
+    ap.add_argument("--two-read-heterozygosity", type=Path,
+                    help="per bin, how often the off-target sites are heterozygous in the population "
+                         "(copy_number_site_heterozygosity.py): every stretch then has its own balanced level")
+    ap.add_argument("--two-read-level-files", default="", help="state of the folder that holds that table, as "
+                                                               "the checksum check wrote it")
     ap.add_argument("--on-target-sites", type=Path)
     ap.add_argument("--excluded-windows", type=Path)
     ap.add_argument("--candidate-bins", type=Path)
@@ -1740,6 +1796,10 @@ def main(argv=None) -> int:
         "on_target_exception_bins": int(sample.exception_bins.sum()),
         "allele_stretch_cuts": cuts,
         "two_read_evidence_used": bool(sample.has_two_read),
+        "two_read_level_per_stretch": bool(sample.has_two_het),
+        "two_read_heterozygosity_table": (args.two_read_heterozygosity.name if args.two_read_heterozygosity
+                                          else "not given"),
+        "two_read_level_files": args.two_read_level_files.strip() or "not given",
         "two_read_anchors": scored["anchors"], "sex": "male" if sample.male else "female or not determined",
         "sex_as_the_bin_step_wrote_it": sample.sex, "sex_source": sample.sex_source,
         "sex_complement_table": args.sex_complement.name,
@@ -1766,6 +1826,46 @@ def calibration_rows(sample: Sample, scored: dict, hyps: list, rules: Rules) -> 
                  "statement": an["floor_source"]})
     rows.append({"item": "two-read balanced level", "value": fmt(an["balanced"], 4), "interval": "not assessed",
                  "statement": an["balanced_source"]})
+    if sample.has_two_read:
+        # the spread of the two-read rate between the arms that the default calls balanced: around
+        # one level, around the level of each arm, and what counting alone gives
+        scorer = scored["scorer"]
+        region_bin, keys = sample.arm_regions()
+        d = scored["default"]
+        one, own, counting, factors = [], [], [], []
+        for k in range(len(keys)):
+            idx = np.where((region_bin == k) & sample.is_auto)[0]
+            n2, d2 = int(sample.two_sites[idx].sum()), int(sample.two_diff[idx].sum())
+            mn = d["minor_all"][idx]
+            tot = scorer.cnv[d["states_all"][idx]].round().astype(int)
+            if n2 < rules.i("two_read_min_region_sites") or not (mn >= 0).any() \
+                    or not np.all(mn[mn >= 0] * 2 == tot[mn >= 0]):
+                continue
+            factor = sample.two_read_factor(idx)
+            rate = d2 / n2
+            one.append(rate - an["balanced"])
+            own.append(rate - scorer.level(factor)["balanced"])
+            counting.append(rate * (1.0 - rate) / n2)
+            factors.append(factor)
+        if sample.has_two_het and len(one) >= 3:
+            rows.append({
+                "item": "two-read balanced level of every stretch", "value": "used", "interval": "not assessed",
+                "statement": (f"the level of a stretch is the one-parent level plus the distance of the balanced "
+                              f"level from it, times how often the off-target sites of the stretch are heterozygous "
+                              f"in the population against those of the sample; over the {len(one)} arms that the "
+                              f"default calls balanced that factor runs from {min(factors):.3f} to {max(factors):.3f}; "
+                              f"their rates spread {float(np.sqrt(np.mean(np.square(one)))):.4f} around one level, "
+                              f"{float(np.sqrt(np.mean(np.square(own)))):.4f} around the level of each arm, and "
+                              f"{float(np.sqrt(np.mean(counting))):.4f} from counting alone")})
+        else:
+            rows.append({
+                "item": "two-read balanced level of every stretch", "value": "not used", "interval": "not assessed",
+                "statement": ("no table of expected heterozygosity was given: one balanced level holds for the "
+                              "whole sample" if not sample.has_two_het else
+                              "fewer than three arms that the default calls balanced: the spread is not measured")
+                             + (f"; over {len(one)} arms that the default calls balanced the rates spread "
+                                f"{float(np.sqrt(np.mean(np.square(one)))):.4f} around the level and "
+                                f"{float(np.sqrt(np.mean(counting))):.4f} from counting alone" if one else "")})
     cal = sample.calibration
     if cal is None:
         rows.append({"item": "on-target calibration", "value": "not assessed", "interval": "not assessed",

@@ -1,0 +1,6 @@
+# Reference table of the balanced level of the two-read rate of every stretch (params.copy_number_two_read_level_refs), set on 25 Dec 2026: per 1 Mb bin, how often the sites of the off-target site list are heterozygous in the population, with the record of how it was made.
+# Made by tools/copy_number_site_heterozygosity.py 0.1.0 from the packed site list of the copy number steps and the sites file of the 1000 Genomes Project, phase 3, release 20130502 (GRCh37): ALL.wgs.phase3_shapeit2_mvncall_integrated_v5c.20130502.sites.vcf.gz, 1,458,224,240 bytes, md5 d9c22df30ea810d5c7d98391e482d1a3 as the project's own index lists it, sha256 381d2eceacd38edbd1c3d11774ec066cc3b4fcbf76a046159adef5446443b7f2, fetched on 25 Dec 2026 from ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/.
+# The record beside the table holds the counts of the join and its check; a second run of the tool gave the same two files, byte for byte.
+path	sha256	bytes
+two_read_bin_heterozygosity.GRCh38.record.json	30450de968adc7666252371d951fef47fe7682acc1046c01ca7148c7d0363f4b	1227
+two_read_bin_heterozygosity.GRCh38.tsv	91dbb351c36d76274a9bf230346220e9cfc7899dd35e460f1f95b62be96a8acb	123622

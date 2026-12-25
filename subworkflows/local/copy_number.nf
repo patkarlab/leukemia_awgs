@@ -70,6 +70,7 @@ workflow COPY_NUMBER {
     exclude     = [file(params.copy_number_exclude,      checkIfExists: true),
                    file(params.copy_number_exclude_bins, checkIfExists: true)]
     refs_table  = file(params.copy_number_reference_files, checkIfExists: true)
+    level_files = file(params.copy_number_two_read_level_files, checkIfExists: true)
     classes     = file(params.karyotype_classes,           checkIfExists: true)
     lesions     = file(params.karyotype_lesions,           checkIfExists: true)
     port_source = file(params.copy_number_port_source,     checkIfExists: true)
@@ -133,7 +134,7 @@ workflow COPY_NUMBER {
                 tuple(meta, bins, two_read, sites, candidates, windows,
                       stated.blast_percent ?: '', stated.dna_index ?: '')
             },
-        rules, classes, lesions, port_source, refs_table, cytobands, iscn_terms, sex_complement
+        rules, classes, lesions, port_source, refs_table, level_files, cytobands, iscn_terms, sex_complement
     )
 
     // One picture per hypothesis: the measured values with what the
