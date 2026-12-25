@@ -204,3 +204,17 @@ germline_gene_sv	detail:2	Support; callers|n_callers|junction_callers|support_*|
 germline_gene_sv	detail:3	Orientation; strands|orientation|orientation_*|caller_orientations_agree	The orientation of the record as each caller states it.
 germline_gene_sv	detail:4	Name and lesion; known_pair|entity|tier|lesion|match_*|anchor*|reportable|default_view*|dict_notes|named_near_*	What the annotation of the junction table says of the record.
 germline_gene_sv	detail:5	Origin; origin_note	What can be said of the origin of the row.
+pharmacogenomics	shape	grid	A plain table with a row of filters; one row per entry and per allele class pending.
+pharmacogenomics	copy_state	cn_hypotheses; parts note,state; label entry in pgx_genes_hg38	The copy state at the interval of each entry, with the sentence on it, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_PHARMACOGENOMICS, whose columns the source table holds for the hypothesis the pipeline selected.
+pharmacogenomics	detail:1	Entry; entry|row_type|allele_class|drug_class|reporting_class*|class_*|status|origin_note|sample	An opened row lists these first: what the row is, its class and its status.
+pharmacogenomics	detail:2	Result; diplotype|phenotype|activity_score|allele_function|not_assessed_reason|phase_statement|engine_phased|engine_effectively_phased|pending_allele_*	What the engine gives for the entry, or why there is no result, and the allele classes pending.
+pharmacogenomics	detail:3	Depth and positions; gene_*|subpanel_*|copies|sex|sex_source|positions_*|no_call_positions	The depth the gates read and the positions of the entry.
+pharmacogenomics	detail:4	The chosen hypothesis of the copy number tab; copy_number_*	What the chosen hypothesis holds at the interval of the entry.
+pharmacogenomics	detail:5	Engine and panel; engine*|allele_definition_date|key_variants|evidence	The engine, its data, and what the panel's table gives for the entry.
+pgx_positions	shape	grid	A plain table with a row of filters; one row per position.
+pgx_positions	copy_state	cn_hypotheses; parts state,allele_fractions; position chrom pos; after allele_fraction	The copy state at each position and the allele fractions predicted for a heterozygous variant, for the hypothesis chosen in the copy number tab, beside the measured fraction. The source table holds none of these columns; the report works them out with the pipeline's own script and rules.
+pgx_positions	detail:1	Position; entry|chrom|pos|id|ref|alt|role|sample	An opened row lists these first: where the position is.
+pgx_positions	detail:2	Call; state|reason|depth|min_depth|copies|genotype_quality|genotype|allele_fraction|phase_set	What the caller gives at the position and what the pipeline reads it as.
+pgx_positions	detail:3	The chosen hypothesis of the copy number tab; predicted_*|copy_number_*	The copies at the position and the predicted fractions under the chosen hypothesis.
+pgx_depth_facts	shape	grid	A plain table with a row of filters; one row per fact.
+pgx_phase_pairs	shape	grid	A plain table.

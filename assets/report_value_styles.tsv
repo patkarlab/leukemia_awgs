@@ -105,3 +105,9 @@ methylation_classifiers	addon	sparsh	SPARSH	text	1
 methylation_classifiers	addon	sparsh_multiome	SPARSH multiome	text	2
 methylation_classifiers	tool_quality_check	passed	passed	good	1
 methylation_classifiers	tool_quality_check	failed	failed	warm	2
+pgx_positions	state	variant	variant	cool	1
+pgx_positions	state	no call	no call	warm	2
+pgx_positions	state	reference	reference	text	3
+pharmacogenomics	reporting_class	prescriptive	prescriptive	cool	1
+pharmacogenomics	reporting_class	informational	informational	plain	2
+pharmacogenomics	reporting_class	research tier	research tier	text	3

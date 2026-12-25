@@ -59,6 +59,13 @@ The tables of the germline tab are written by the scripts of the pipeline
 step, bin/select_sv_by_genes.py) from the made-up variants and junctions
 of the case and a made-up table of four genes.
 
+The tables of the pharmacogenomics tab hold made-up entries, alleles and
+drugs. The table of entries, the positions and the pairs are written here
+cell by cell with the columns of the pipeline's tables and the wording of
+its rules table; the table of entries is then completed by the scripts of
+the pipeline (bin/copy_state.py with the options of its step,
+bin/pgx_depth_facts.py, which also writes the table of depth facts).
+
 Needs minimap2, samtools and create_report (igv-reports) in --tools-bin,
 and numpy and matplotlib in the python that runs the scripts.
 
@@ -1255,6 +1262,191 @@ def make_germline(work, python):
     return rows_of(table), rows_of(records)
 
 
+# The pharmacogenomic tables of the case. Entries, allele classes, drugs,
+# alleles and phenotypes are made up; the status, the notes of the classes
+# and the statement on origin are the words of the repository's rules table.
+# Each entry lies at the interval of one made-up gene, on the made-up contigs
+# (depth, junctions) and on the reference of the copy number section.
+PGX_ENTRIES = (
+    # entry, class, drugs, gene whose interval it has, mean depth, diplotype, phenotype, function of each allele,
+    # reason it is not assessed, defining positions (variant, reference, no call)
+    ("MADEUP_PGX_1", "prescriptive", "made-up drug A", "GENE1", 61.4, "MADEUP*1/MADEUP*2",
+     "made-up intermediate function", "MADEUP*1: made-up normal function; MADEUP*2: made-up no function",
+     ".", (1, 2, 0)),
+    ("MADEUP_PGX_2", "informational", "made-up drug B; made-up drug C", "GENE3", 38.2, "not assessed",
+     "not assessed", ".", "1 of 3 allele-defining positions without a call (listed in no_call_positions)",
+     (0, 2, 1)),
+    ("MADEUP_PGX_3", "research tier", "made-up drug D", "GENE2", 80.9, "MADEUP*1/MADEUP*1",
+     "made-up normal function", "MADEUP*1: made-up normal function", ".", (0, 2, 0)),
+    ("MADEUP_PGX_4", "informational", "made-up drug E", "GENE7", 59.7, "MADEUP*3/MADEUP*3",
+     "made-up poor function", "MADEUP*3: made-up no function", ".", (1, 1, 0)),
+)
+# entry, allele class, whether depth facts are read for it, the entry its depth is compared with
+PGX_PENDING = (
+    ("MADEUP_PGX_2", "made-up class: deletion of the whole entry", "yes", "MADEUP_PGX_1"),
+    ("MADEUP_PGX_4", "made-up class: repeat in the first exon", "no", "not applicable"),
+)
+# entry, id, alleles, state, reason, depth, genotype quality, genotype, allele fraction, phase set; the place
+# is the interval of the entry, one position every 1,000 bases
+PGX_POSITIONS = (
+    ("MADEUP_PGX_1", "madeup_rs1", "C", "T", "variant", "record of the phased call file", 58, 31, "0|1", "0.47", "20300001"),
+    ("MADEUP_PGX_1", "madeup_rs2", "G", "A", "reference", "reference block of the gVCF", 60, 50, "0/0", None, "."),
+    ("MADEUP_PGX_1", "madeup_rs3", "A", "G", "reference", "reference block of the gVCF", 55, 50, "0/0", None, "."),
+    ("MADEUP_PGX_2", "madeup_rs4", "T", "C", "reference", "reference block of the gVCF", 37, 48, "0/0", None, "."),
+    ("MADEUP_PGX_2", "madeup_rs5", "C", "G", "no call", "depth 14 below 20", 14, 22, "0/0", None, "."),
+    ("MADEUP_PGX_2", "madeup_rs6", "G", "T", "reference", "reference block of the gVCF", 39, 50, "0/0", None, "."),
+    ("MADEUP_PGX_3", "madeup_rs7", "A", "C", "reference", "reference block of the gVCF", 81, 50, "0/0", None, "."),
+    ("MADEUP_PGX_3", "madeup_rs8", "T", "G", "reference", "reference block of the gVCF", 78, 50, "0/0", None, "."),
+    ("MADEUP_PGX_4", "madeup_rs9", "G", "C", "variant", "record of the phased call file", 60, 42, "1/1", "0.85", "."),
+    ("MADEUP_PGX_4", "madeup_rs10", "C", "A", "reference", "reference block of the gVCF", 57, 50, "0/0", None, "."),
+)
+PGX_POSITION_COLUMNS = ("sample entry chrom pos id ref alt role state reason depth min_depth copies "
+                        "genotype_quality genotype allele_fraction phase_set").split()
+PGX_PAIR_COLUMNS = "sample entry variant_a variant_b statement".split()
+PGX_INTERVALS_KEY = "pgx_genes_hg38"
+
+
+def read_pairs(path):
+    """{key: value} of a table of two columns of the repository's rules."""
+    with open(path) as fh:
+        lines = [line.rstrip("\n").split("\t") for line in fh if line.strip() and not line.startswith("#")]
+    return {cells[0]: cells[1] for cells in lines[1:]}
+
+
+def make_pharmacogenomics(work, python):
+    """The tables of the pharmacogenomics tab. The table of entries, the
+    positions and the pairs are written here cell by cell with the columns
+    of the pipeline's tables; the table of entries is then completed by the
+    pipeline's own scripts, as its steps do it: the copy state of the
+    selected hypothesis at the interval of each entry (copy_state.py with
+    the options of the step COPY_STATE_PHARMACOGENOMICS) and the depth facts
+    of the allele class the made-up pending table marks (pgx_depth_facts.py,
+    which also writes the table of facts) from the gene-level tables and the
+    junction table of the case. The case is alone in its run: the facts say
+    so. Returns the number of rows of the table of entries, of positions and
+    of facts."""
+    import pgx_table
+    assets = REPO / "assets"
+    rules = read_pairs(assets / "pgx_rules.tsv")
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    scratch = work / "reads" / "pharmacogenomics"
+    scratch.mkdir()
+    out = work / "published" / "hg38" / "calls" / "pharmacogenomics" / CASE
+    out.mkdir(parents=True)
+    contig_of = {gene: (contig, start, end) for contig, genes in GENES.items() for start, end, gene in genes}
+    pending = {}
+    for entry, name, _facts, _with in PGX_PENDING:
+        pending.setdefault(entry, []).append(name)
+    gate = {"prescriptive": rules["gene_min_depth:prescriptive"]}
+    sub_gate = {"prescriptive": rules["subpanel_min_depth:prescriptive"]}
+    rows = []
+    for entry, cls, drugs, gene, depth, diplotype, phenotype, function, reason, (variant, reference, none) in PGX_ENTRIES:
+        mine = [p for p in PGX_POSITIONS if p[0] == entry]
+        base = dict.fromkeys(pgx_table.COLUMNS, pgx_table.EMPTY)
+        base.update(
+            sample=CASE, entry=entry, row_type="entry", drug_class=drugs, reporting_class=cls,
+            reporting_class_design=cls, class_note=rules[f"class_note:{cls}"], diplotype=diplotype,
+            phenotype=phenotype, allele_function=function, not_assessed_reason=reason,
+            engine_phased="yes" if any("|" in p[8] for p in mine) else "no",
+            engine_effectively_phased="yes", gene_mean_depth=f"{depth:.1f}",
+            gene_min_depth=gate.get(cls, rules["gene_min_depth:other"]),
+            gene_mean_depth_calls=f"{depth - 2.3:.1f}", subpanel_mean_depth="60.0",
+            subpanel_min_depth=sub_gate.get(cls, rules["subpanel_min_depth_any"]), copies="2",
+            sex="female", sex_source="sample sheet", positions_defining=variant + reference + none,
+            positions_variant=variant, positions_reference=reference, positions_no_call=none,
+            no_call_positions="; ".join(p[1] for p in mine if p[4] == "no call") or pgx_table.EMPTY,
+            pending_allele_classes="; ".join(f"{name}: {rules['pending']}" for name in pending.get(entry, []))
+            or pgx_table.EMPTY,
+            status=rules["status"], origin_note=rules["origin_note"], copy_number_note=rules["copy_number_note"],
+            engine=rules["engine"], engine_version="made-up version", engine_data_version="made-up data version",
+            allele_definition_date="made-up date", key_variants=f"made-up key variants of {entry}",
+            evidence="made-up evidence")
+        rows.append(base)
+        for name in pending.get(entry, []):
+            rows.append(dict(base, row_type="allele class", allele_class=name, diplotype=rules["pending"],
+                             phenotype=rules["pending"], engine=pgx_table.EMPTY, engine_version=pgx_table.EMPTY,
+                             engine_data_version=pgx_table.EMPTY))
+    made = "constructed example: made-up entries; the status and the notes are the words of pgx_rules.tsv"
+    raw = scratch / f"{CASE}.pharmacogenomics.before_copy_state.tsv"
+    write_table(raw, pgx_table.COLUMNS, rows, notes=(made,))
+
+    positions, at = [], {}
+    for entry, name, ref, alt, state, reason, depth, quality, genotype, fraction, phase in PGX_POSITIONS:
+        cls, gene = next((e[1], e[3]) for e in PGX_ENTRIES if e[0] == entry)
+        chrom, start = REGION_INTERVALS[gene]
+        at[entry] = at.get(entry, 0) + 1
+        positions.append(dict(
+            sample=CASE, entry=entry, chrom=chrom, pos=start + 1000 * at[entry], id=name, ref=ref, alt=alt,
+            role="allele-defining", state=state, reason=reason, depth=depth,
+            min_depth=rules["position_min_depth:prescriptive" if cls == "prescriptive" else "position_min_depth:other"],
+            copies="2", genotype_quality=quality, genotype=genotype,
+            allele_fraction=fraction or "not applicable: no record of the call file at the position",
+            phase_set=phase))
+    write_table(out / f"{CASE}.pgx_positions.tsv", PGX_POSITION_COLUMNS, positions, notes=(made,))
+    write_table(out / f"{CASE}.pgx_phase_pairs.tsv", PGX_PAIR_COLUMNS, [dict(
+        sample=CASE, entry="MADEUP_PGX_1", variant_a="madeup_rs1", variant_b="madeup_rs2",
+        statement="phase not at issue: madeup_rs1 0|1, madeup_rs2 0/0 (1 kb apart)")])
+
+    # The copy state of the selected hypothesis at the interval of each entry.
+    (work / "rules" / f"{PANEL}_pgx_genes_hg38.bed").write_text("".join(
+        "{}\t{}\t{}\t{}\n".format(*REGION_INTERVALS[gene], REGION_INTERVALS[gene][1] + 200_000, entry)
+        for entry, _cls, _drugs, gene, *_rest in PGX_ENTRIES))
+    cn = Path("published") / "hg38" / "calls" / "copy_number" / CASE / CASE
+    stated = scratch / f"{CASE}.pharmacogenomics.tsv"
+    run([python, str(REPO / "bin" / "copy_state.py"), "--sample", CASE,
+         "--table", str(raw.relative_to(work)),
+         "--state-files", f"{cn}.cn_selected.tsv", f"{cn}.cn_selected.segments.tsv",
+         f"{cn}.cn_selected.karyotype.json", f"{cn}.cn_bins.tsv",
+         "--columns", str(assets / "copy_state_columns.tsv"),
+         "--rules", str(assets / "copy_number_rules.tsv"),
+         "--sex-complement", str(assets / "karyotype_sex_complement.tsv"),
+         "--intervals", f"rules/{PANEL}_pgx_genes_hg38.bed",
+         "--parts", "note,state", "--label-column", "entry",
+         "--out", str(stated.relative_to(work))], cwd=work, env=env)
+
+    # The depth facts of the marked allele class: depth files as samtools
+    # bedcov writes them (the sum of the per-base depths), on the made-up
+    # contigs for the gates and on the reference of the calls beside them.
+    bed, gene_depth, call_depth = [], [], []
+    for entry, _cls, _drugs, gene, depth, *_rest in PGX_ENTRIES:
+        contig, start, end = contig_of[gene]
+        bed.append(f"{contig}\t{start}\t{end}\t{entry}\n")
+        low = 0.52 if entry == PGX_PENDING[0][0] else 1.0
+        gene_depth.append(f"{contig}\t{start}\t{end}\t{entry}\t{round(depth * low * (end - start))}\n")
+        chrom, first = REGION_INTERVALS[gene]
+        call_depth.append(f"{chrom}\t{first}\t{first + 200_000}\t{entry}\t{round((depth - 2.3) * low * 200_000)}\n")
+    (scratch / "pgx_genes_t2t.bed").write_text("".join(bed))
+    (scratch / f"{CASE}.pgx_gene_depth.tsv").write_text("".join(gene_depth))
+    (scratch / f"{CASE}.pgx_gene_depth_calls.tsv").write_text("".join(call_depth))
+    (scratch / f"{CASE}.pgx_subpanel_depth.tsv").write_text("".join(
+        f"{contig}\t0\t{length}\tmade_up_part_{n}\t{60 * length}\n" for n, (contig, length) in enumerate(CONTIGS, 1)))
+    write_table(scratch / "pending.tsv", "entry allele_class depth_facts compare_with".split(),
+                [dict(zip("entry allele_class depth_facts compare_with".split(), row)) for row in PGX_PENDING])
+    gene_level = Path("published") / "t2t" / "gene_cnv" / CASE
+    run([python, str(REPO / "bin" / "pgx_depth_facts.py"), "--sample", CASE,
+         "--table", str(stated.relative_to(work)),
+         "--pending-table", str((scratch / "pending.tsv").relative_to(work)),
+         "--wording", str(assets / "pgx_depth_facts_columns.tsv"),
+         "--genes-bed", str((scratch / "pgx_genes_t2t.bed").relative_to(work)),
+         "--gene-depth", str((scratch / f"{CASE}.pgx_gene_depth.tsv").relative_to(work)),
+         "--subpanel-depth", str((scratch / f"{CASE}.pgx_subpanel_depth.tsv").relative_to(work)),
+         "--call-gene-depth", str((scratch / f"{CASE}.pgx_gene_depth_calls.tsv").relative_to(work)),
+         "--gene-table", f"{gene_level}.gene_cnv.tsv", "--segments", f"{gene_level}.gene_cnv_segments.tsv",
+         "--junctions", str(Path("published") / "t2t" / "fusions" / f"{CASE}.leukemia_annotated.tsv"),
+         "--junction-depth", f"{gene_level}.sv_depth_support.tsv",
+         "--depth-source", "made-up alignment over the made-up contigs",
+         "--call-depth-source", "made-up alignment on the reference of the calls",
+         "--out-table", str((out / f"{CASE}.pharmacogenomics.tsv").relative_to(work)),
+         "--out-facts", str((out / f"{CASE}.pgx_depth_facts.tsv").relative_to(work))], cwd=work, env=env)
+    shutil.rmtree(scratch)
+
+    def rows_of(path):
+        return sum(1 for line in open(path) if line.strip() and not line.startswith("#")) - 1
+
+    return (rows_of(out / f"{CASE}.pharmacogenomics.tsv"), len(positions),
+            rows_of(out / f"{CASE}.pgx_depth_facts.tsv"))
+
+
 # The two methylation classifiers of the case. Their names for classes,
 # families, lineages and markers are made up, like everything else here.
 ADDON_FOLDERS = {"sparsh": ("sparsh.nf", "report"),
@@ -1407,13 +1599,13 @@ def collect_inputs(work):
 RULE_FILES = {"copy_state_columns": "copy_state_columns.tsv",
               "copy_number_rules": "copy_number_rules.tsv",
               "karyotype_sex_complement": "karyotype_sex_complement.tsv"}
-INTERVALS_KEY = "hg38"
+INTERVAL_FILES = {"hg38": f"{PANEL}_copy_number_intervals.bed",
+                  PGX_INTERVALS_KEY: f"{PANEL}_pgx_genes_hg38.bed"}
 
 
 def rule_file_arguments():
     out = []
-    for name in list(RULE_FILES) + [INTERVALS_KEY]:
-        file = RULE_FILES.get(name, f"{PANEL}_copy_number_intervals.bed")
+    for name, file in list(RULE_FILES.items()) + list(INTERVAL_FILES.items()):
         out += ["--rule-file", f"{name}=rules/{file}"]
     return out
 
@@ -1545,6 +1737,11 @@ The tables of the germline tab are written by the pipeline's own scripts
 from the made-up variants and junctions and a made-up table of four genes;
 the sentence on every row is that of the pipeline's rules table.
 
+The pharmacogenomic entries, alleles, phenotypes and drugs are made up and
+stand for nothing; the status of every row and the notes are the words of
+the pipeline's rules table, and the copy state and the depth facts were
+written by the pipeline's own scripts.
+
   report/            the report, as the pipeline builds it for a case
   report_check.txt   what the pipeline's check of the report said
   published/         the files the report was built from, laid out as a
@@ -1568,7 +1765,8 @@ repository at REPO:
       --rule-file copy_state_columns=rules/copy_state_columns.tsv \\
       --rule-file copy_number_rules=rules/copy_number_rules.tsv \\
       --rule-file karyotype_sex_complement=rules/karyotype_sex_complement.tsv \\
-      --rule-file hg38=rules/constructed_panel_copy_number_intervals.bed
+      --rule-file hg38=rules/constructed_panel_copy_number_intervals.bed \\
+      --rule-file pgx_genes_hg38=rules/constructed_panel_pgx_genes_hg38.bed
 """
 ZIP_PARTS = ("report", "published", "assets", "rules")
 ZIP_FILES = ("inputs.tsv", "report_check.txt")
@@ -1641,6 +1839,7 @@ def main(argv=None) -> int:
     variants, variant_rows = make_variants(work)
     classifiers = make_methylation(work, python)
     candidates, germline_records = make_germline(work, python)
+    pgx_rows, pgx_positions, pgx_facts = make_pharmacogenomics(work, python)
     kinds = collect_inputs(work)
     said = build_report(work, python)
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
@@ -1648,6 +1847,7 @@ def main(argv=None) -> int:
           f"copy number hypotheses {hypotheses}; gene-level regions {regions} "
           f"with {pictures} pictures; small variants {variants} PASS of {variant_rows}; methylation classifiers {classifiers}; "
           f"germline candidates {candidates}, junction records in those genes {germline_records}; "
+          f"pharmacogenomic rows {pgx_rows}, positions {pgx_positions}, depth facts {pgx_facts}; "
           f"input files {kinds}")
     print(said)
     if args.zip:

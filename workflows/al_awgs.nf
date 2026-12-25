@@ -56,7 +56,7 @@ def filesInside(folder) {
 // panel, and the files of intervals in which a table of the report looks
 // its rows up (rule copy_state of assets/report_forms.tsv).
 def reportRuleFiles(meta) {
-    def report_interval_keys = ['hg38']
+    def report_interval_keys = ['hg38', 'pgx_genes_hg38']
     def panel = params.panels[meta.panel] ?: [:]
     def named = [
         copy_number_rules        : params.copy_number_rules,
@@ -439,6 +439,14 @@ workflow AL_AWGS {
     //     for a panel that names copy_state_columns), the count their step
     //     writes, and the junction records in the germline genes.
     //
+    //     The tables of the pharmacogenomics tab, written while
+    //     params.pharmacogenomics is on: the table of entries as it is
+    //     published (completed by the depth facts step for a panel that
+    //     names pgx_depth_facts_columns, by the copy state step for one that
+    //     names copy_state_columns only, as its own step wrote it for any
+    //     other), the positions, the statement on phase of the pairs, and
+    //     the depth facts.
+    //
     //     The methylation add-ons, each where its switch is on: the status
     //     row of the step, and from the folder of the tool's results its
     //     class table, its markers (the multiome add-on) and its page of
@@ -450,6 +458,16 @@ workflow AL_AWGS {
         def cn_tracks = cn_ran ? COPY_NUMBER.out.tracks  : Channel.empty()
         def multiome_files   = params.sparsh_multiome
             ? SPARSH_MULTIOME.out.results.map { meta, folder -> tuple(meta, filesInside(folder)) } : Channel.empty()
+        def pgx_after_state = pgx_ran
+            ? PGX.out.table
+                  .filter { meta, _table -> !params.panels[meta.panel]?.copy_state_columns }
+                  .mix(COPY_STATE_TABLES.out.pharmacogenomics)
+            : Channel.empty()
+        def pgx_published = pgx_ran
+            ? pgx_after_state
+                  .filter { meta, _table -> !params.panels[meta.panel]?.pgx_depth_facts_columns }
+                  .mix(PGX_DEPTH.out.table)
+            : Channel.empty()
         def classifier_files = params.sparsh
             ? SPARSH.out.results.map { meta, folder -> tuple(meta, filesInside(folder)) } : Channel.empty()
         def report_kinds = [
@@ -492,6 +510,10 @@ workflow AL_AWGS {
                                           .mix(COPY_STATE_TABLES.out.germline_candidates),
             germline_candidate_counts : HG38_TRACK.out.germline_candidate_counts,
             germline_gene_sv        : T2T_TRACK.out.germline_gene_sv,
+            pharmacogenomics        : pgx_published,
+            pgx_positions           : pgx_ran ? PGX.out.positions   : Channel.empty(),
+            pgx_phase_pairs         : pgx_ran ? PGX.out.pairs       : Channel.empty(),
+            pgx_depth_facts         : pgx_ran ? PGX_DEPTH.out.facts : Channel.empty(),
             methylation_status      : params.sparsh_multiome ? SPARSH_MULTIOME.out.status : Channel.empty(),
             methylation_class       : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },
             methylation_markers     : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.markers.tsv')) },

@@ -596,6 +596,11 @@ def drive(report, out_json, shots):
                 page.click(sel(tid, f'[data-control="show"] [data-show="{mine["both"]}"]'))
                 page.wait_for_timeout(200)
                 e["both"] = grid(tid)
+            if not mine["boxes"]:
+                # a table with Show buttons alone: another button, so that
+                # Reset has a view to go back from
+                page.click(sel(tid, f'[data-control="show"] [data-show="{mine["show"][0]}"]'))
+                page.wait_for_timeout(200)
             shot(page, f"tabs_06_{tid}_controls.png")
             page.click(sel(tid, '[data-act="reset"]'))
             page.wait_for_timeout(200)
@@ -892,6 +897,10 @@ def main(argv=None):
                                   if table_view.to_number(c) is not None})
                 free = [n for n in numbers if n not in box["values"] and n > 0]
                 typed = free[len(free) // 2] if free else numbers[-1] + 1
+                if box["kind"] == "highest" and typed >= numbers[-1]:
+                    # a highest value leaves rows out only when it lies
+                    # below the largest value of the column
+                    typed = numbers[-1] / 2
                 quick = next(v for v in box["values"] if v != "any")
                 entry["boxes"].append({"name": box["name"], "kind": box["kind"],
                                        "typed": table_view._plain(typed),

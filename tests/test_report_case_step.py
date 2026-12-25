@@ -87,7 +87,7 @@ NOT_YET = set()
 # A tab that follows a switch of its own (a parameter of the pipeline):
 # every file its tables read is expected only while the switch is on, so
 # that a run with the switch off says so on the tab, with the reason.
-OWN_SWITCH = {"germline": "germline_disclosure"}
+OWN_SWITCH = {"germline": "germline_disclosure", "pharmacogenomics": "pharmacogenomics"}
 
 PASSES = 0
 FAILURES = []

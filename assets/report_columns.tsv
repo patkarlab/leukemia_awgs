@@ -510,15 +510,15 @@ variants_pass|variants_all|germline_candidates	ref	80	Ref	yes	yes	none	The refer
 variants_pass|variants_all|germline_candidates	alt	90	Alt	yes	yes	none	The alternate allele.
 variants_pass|variants_all	Filter	100	Filter	yes	no	none	The Filter of the row, tried in this order: common (highest population frequency above the limit), non-exonic, PASS. No other rule is applied.
 variants_pass|variants_all|germline_candidates	best_allele_fraction	110	Allele fraction	yes	yes	none	The measured fraction of reads with the alternate allele: that of the caller with the most alternate reads.
-variants_pass|variants_all|germline_candidates	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	yes	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
-variants_pass|variants_all|germline_candidates	predicted_under_selected_hypothesis_het_allele_fraction_higher	130	Predicted fraction, higher	yes	yes	none	The same on the copy held more often. Where the two copies are equal the two values are the same.
+variants_pass|variants_all|germline_candidates|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	yes	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
+variants_pass|variants_all|germline_candidates|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_higher	130	Predicted fraction, higher	yes	yes	none	The same on the copy held more often. Where the two copies are equal the two values are the same.
 variants_pass|variants_all|germline_candidates	best_alt_reads	140	Alt reads	yes	yes	none	Reads with the alternate allele, of the caller with the most.
 variants_pass|variants_all|germline_candidates	best_depth	150	Depth	yes	yes	none	Reads at the position, of the same caller.
 variants_pass|variants_all|germline_candidates	n_callers_pass	160	Callers PASS	yes	yes	none	How many of the three callers give the variant their own PASS.
 variants_pass|variants_all|germline_candidates	CALLED_BY	170	Called by	yes	no	none	The callers that wrote the variant, whatever their own filter.
-variants_pass|variants_all|germline_candidates	copy_number_total_copies	180	Total copies (hypothesis)	yes	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the position.
-variants_pass|variants_all|germline_candidates	copy_number_minor_copies	190	Minor copies (hypothesis)	yes	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
-variants_pass|variants_all|germline_candidates	copy_number_change	200	Change (hypothesis)	yes	no	none	The change of the chosen hypothesis that covers the position, in the words of the karyotype line.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_total_copies	180	Total copies (hypothesis)	yes	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the position.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_minor_copies	190	Minor copies (hypothesis)	yes	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_change	200	Change (hypothesis)	yes	no	none	The change of the chosen hypothesis that covers the position, in the words of the karyotype line.
 variants_pass|variants_all	on_panel	210	On panel	yes	no	none	Whether the position lies in a region of the panel.
 variants_pass|variants_all	panel_label	220	Panel region	yes	no	none	The label of the panel region the position lies in.
 variants_pass|variants_all|germline_candidates	max_population_frequency	230	Max population frequency	yes	yes	none	The highest allele frequency among the populations of gnomAD genomes and exomes; no value where gnomAD does not list the variant.
@@ -538,14 +538,14 @@ variants_pass|variants_all|germline_candidates	HGVSg	360	Genomic change	no	no	no
 variants_pass|variants_all|germline_candidates	INTRON	370	Intron	no	no	none	The intron of the transcript and the number of its introns.
 variants_pass|variants_all|germline_candidates	Existing_variation	380	Known identifiers	no	no	none	The identifiers VEP knows the variant by.
 variants_pass|variants_all|germline_candidates	population_status	390	Population status	no	no	none	Whether gnomAD genomes and exomes list the variant, and whether it passes their filters.
-variants_pass|variants_all|germline_candidates	copy_number_hypothesis	400	Hypothesis	no	no	none	The hypothesis of the copy number fit the columns of the copy state are read from.
-variants_pass|variants_all|germline_candidates	copy_number_selected_by	410	Selected by	no	no	none	Who selected that hypothesis: the rule of the fit, the sample sheet, or the reader in this report.
-variants_pass|variants_all|germline_candidates	copy_number_copies_expected	420	Copies expected	no	no	none	The copies a normal cell holds at the position.
-variants_pass|variants_all|germline_candidates	copy_number_change_sequence_based	430	Change, sequence-based	no	no	none	The same change in the words of the sequence-based line.
-variants_pass|variants_all|germline_candidates	copy_number_cell_fraction	440	Cell fraction	no	no	none	The share of the cells that carry that change.
-variants_pass|variants_all|germline_candidates	copy_number_cell_fraction_interval	450	Cell fraction, interval	no	no	none	The interval of the cell fraction.
-variants_pass|variants_all|germline_candidates	copy_number_reading	460	Reading under the hypothesis	no	no	none	How the position lies in the segments of the hypothesis.
-variants_pass|variants_all|germline_candidates	copy_number_resolution	470	Resolution	no	no	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_hypothesis	400	Hypothesis	no	no	none	The hypothesis of the copy number fit the columns of the copy state are read from.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_selected_by	410	Selected by	no	no	none	Who selected that hypothesis: the rule of the fit, the sample sheet, or the reader in this report.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_copies_expected	420	Copies expected	no	no	none	The copies a normal cell holds at the position.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_change_sequence_based	430	Change, sequence-based	no	no	none	The same change in the words of the sequence-based line.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_cell_fraction	440	Cell fraction	no	no	none	The share of the cells that carry that change.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_cell_fraction_interval	450	Cell fraction, interval	no	no	none	The interval of the cell fraction.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_reading	460	Reading under the hypothesis	no	no	none	How the position lies in the segments of the hypothesis.
+variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_resolution	470	Resolution	no	no	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
 variants_pass|variants_all|germline_candidates	sample	480	Sample	no	no	none	The sample of the row.
 variants_pass|variants_all|germline_candidates	CALLERS	490	Callers run	no	no	none	The callers that were run on the sample.
 variants_pass|variants_all|germline_candidates	N_CALLED	500	Callers that wrote it	no	no	none	How many callers wrote the variant, whatever their own filter.
@@ -748,3 +748,86 @@ germline_gene_sv	genes_touched	0	Germline genes touched	yes	yes	none	The genes w
 germline_gene_sv	origin_note	23	Origin	yes	yes	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
 germline_gene_sv	igv_page_a	81	IGV page, end A (name)	no	no	none	The name of the page of end A where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
 germline_gene_sv	igv_page_b	82	IGV page, end B (name)	no	no	none	The name of the page of end B where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
+pharmacogenomics	entry	1	Entry	yes	yes	none	The entry of the panel's pharmacogenomic table, by its name there.
+pharmacogenomics	row_type	2	Row	yes	no	none	entry, or allele class for a row of an allele class that is pending validation.
+pharmacogenomics	allele_class	3	Allele class	yes	yes	none	On a row of an allele class: the class, in the words of the panel's table of pending classes.
+pharmacogenomics	drug_class	4	Drugs	yes	yes	none	The drugs the panel's table gives for the entry.
+pharmacogenomics	reporting_class	5	Class	yes	yes	none	The class in force for the entry: prescriptive, informational or research tier.
+pharmacogenomics	diplotype	6	Diplotype	yes	yes	none	The diplotype as the engine gives it; one allele, with the word hemizygous, where the sample has one copy.
+pharmacogenomics	phenotype	7	Phenotype	yes	yes	none	The phenotype as the engine gives it.
+pharmacogenomics	activity_score	8	Activity score	no	yes	none	The activity score where the engine gives one.
+pharmacogenomics	allele_function	9	Function of each allele	yes	yes	none	The function the engine's data give each allele of the diplotype.
+pharmacogenomics	not_assessed_reason	10	Why not assessed	yes	yes	none	Why the entry has no result: depth below a gate, a defining position without a call, or no diplotype from the engine.
+pharmacogenomics	phase_statement	11	Phase	yes	yes	none	What can be said of the phase of each pair of positions of the entry whose phase matters.
+pharmacogenomics	positions_variant	12	Variant positions	yes	no	none	The number of defining positions of the entry that are a variant.
+pharmacogenomics	positions_no_call	13	Positions without a call	yes	yes	none	The number of defining positions of the entry without a call. One is enough for the entry not to be assessed.
+pharmacogenomics	gene_mean_depth	14	Mean depth	yes	no	none	The mean depth over the interval of the entry, on the alignment and intervals of the run acceptance. This is the depth the gate reads.
+pharmacogenomics	gene_min_depth	15	Depth gate	yes	no	none	The gate of the class of the entry for that depth, from the rules table.
+pharmacogenomics	copies	16	Copies read as	yes	no	none	What the entry was read as: two copies, or one in a sample with one X chromosome for an entry there.
+pharmacogenomics	copy_number_total_copies	20	Total copies (hypothesis)	yes	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the interval of the entry.
+pharmacogenomics	copy_number_minor_copies	21	Minor copies (hypothesis)	yes	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
+pharmacogenomics	copy_number_change	22	Change (hypothesis)	yes	yes	none	The change of the chosen hypothesis that covers the entry, in the words of the karyotype line.
+pharmacogenomics	copy_number_cell_fraction	23	Cell fraction	no	no	none	The share of the cells that carry that change.
+pharmacogenomics	copy_number_note	24	Copy number, in a sentence	no	yes	none	What the chosen hypothesis holds at the entry, as one sentence.
+pharmacogenomics	pending_allele_classes	30	Allele classes pending	yes	yes	none	On the row of an entry: the allele classes of the entry that are pending validation. A result without them is not a complete result.
+pharmacogenomics	pending_allele_depth_facts	31	Depth facts of the allele class	no	no	none	On the row of an allele class that depth could bear on: the depth facts of the table below in one line. They are of the hypothesis the pipeline selected.
+pharmacogenomics	status	40	Status	yes	yes	none	The status of the row, word for word from the rules table.
+pharmacogenomics	origin_note	41	Origin	no	yes	none	The statement on origin: a germline result read from a sample of the leukaemia.
+pharmacogenomics	class_note	42	Note of the class	no	yes	none	What the class of the entry means for the reader, word for word from the rules table.
+pharmacogenomics	class_reason	43	Why this class	no	no	none	Where the class in force differs from the class of the panel design: the reason.
+pharmacogenomics	reporting_class_design	44	Class of the panel design	no	no	none	The class the panel design gives the entry; it sets the gates.
+pharmacogenomics	engine_phased	50	Engine: phased	no	no	none	Whether the engine read the calls of the entry as phased.
+pharmacogenomics	engine_effectively_phased	51	Engine: effectively phased	no	no	none	Whether the engine read them as effectively phased.
+pharmacogenomics	gene_mean_depth_calls	52	Mean depth, alignment of the calls	no	no	none	The same measure on the alignment the calls are made on. It gates nothing.
+pharmacogenomics	subpanel_mean_depth	53	Mean depth, sub-panel	no	no	none	The mean depth over the pharmacogenomic part of the panel.
+pharmacogenomics	subpanel_min_depth	54	Depth gate, sub-panel	no	no	none	The gate for that depth, from the rules table.
+pharmacogenomics	sex	55	Sex	no	no	none	The sex the entry was read with.
+pharmacogenomics	sex_source	56	Sex read from	no	no	none	Where the sex was read from: the sample sheet, otherwise depth.
+pharmacogenomics	positions_defining	57	Defining positions	no	no	none	The number of positions that define the alleles of the entry.
+pharmacogenomics	positions_reference	58	Reference positions	no	no	none	The number of them read as reference.
+pharmacogenomics	no_call_positions	59	The positions without a call	no	no	none	The positions without a call, listed.
+pharmacogenomics	copy_number_hypothesis	60	Hypothesis	no	no	none	The hypothesis of the copy number fit the columns of the copy state are read from.
+pharmacogenomics	copy_number_selected_by	61	Selected by	no	no	none	Who selected that hypothesis: the rule of the fit, the sample sheet, or the reader in this report.
+pharmacogenomics	copy_number_copies_expected	62	Copies expected	no	no	none	The copies a normal cell holds at the interval of the entry.
+pharmacogenomics	copy_number_change_sequence_based	63	Change, sequence-based	no	no	none	The same change in the words of the sequence-based line.
+pharmacogenomics	copy_number_cell_fraction_interval	64	Cell fraction, interval	no	no	none	The interval of the cell fraction.
+pharmacogenomics	copy_number_reading	65	Reading under the hypothesis	no	no	none	How the interval of the entry lies in the segments of the hypothesis.
+pharmacogenomics	copy_number_resolution	66	Resolution	no	no	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
+pharmacogenomics	engine	70	Engine	no	no	none	The star-allele engine.
+pharmacogenomics	engine_version	71	Engine version	no	no	none	Its version.
+pharmacogenomics	engine_data_version	72	Engine data version	no	no	none	The version of its data.
+pharmacogenomics	allele_definition_date	73	Allele definitions of	no	no	none	The date of the allele definitions of the entry in the engine's data.
+pharmacogenomics	engine_notes	74	Notes of the engine	no	no	none	What the engine notes on the entry.
+pharmacogenomics	key_variants	75	Key variants	no	no	none	The key variants the panel's table gives for the entry.
+pharmacogenomics	evidence	76	Evidence	no	no	none	The evidence the panel's table gives for the entry.
+pharmacogenomics	sample	99	Sample	no	no	none	The sample, as the pipeline names it.
+pgx_positions	entry	1	Entry	yes	yes	none	The entry of the panel the position belongs to.
+pgx_positions	chrom	2	Chromosome	yes	yes	none	The chromosome of the position, on the reference the calls are made on.
+pgx_positions	pos	3	Position	yes	yes	none	The position.
+pgx_positions	id	4	Variant id	yes	yes	none	The id the engine's positions file gives the position.
+pgx_positions	ref	5	Ref	yes	yes	none	The reference allele.
+pgx_positions	alt	6	Alt	yes	yes	none	The alternate allele the engine looks for.
+pgx_positions	state	7	State	yes	yes	none	variant, reference, or no call. A position without a call is never read as reference.
+pgx_positions	reason	8	Why	yes	yes	none	Why the position has that state, in the words of the pipeline.
+pgx_positions	depth	9	Depth	yes	yes	none	The depth at the position as the caller gives it: of the record, or the lowest of the reference blocks over it.
+pgx_positions	min_depth	10	Depth gate	yes	no	none	The gate of the class of the entry for that depth, from the rules table.
+pgx_positions	genotype_quality	11	Genotype quality	yes	no	none	The lowest genotype quality of the records over the position.
+pgx_positions	genotype	100	Genotype	yes	yes	none	The genotype of the caller; one allele where the sample has one copy.
+pgx_positions	allele_fraction	110	Allele fraction (measured)	yes	yes	none	The allele fraction the caller gives with that genotype, on a position where the call file has a record. A fact for the reader: no state and no allele is read from it.
+pgx_positions	phase_set	140	Phase set	no	no	none	The phase set of the caller the record lies in.
+pgx_positions	copies	150	Copies read as	no	no	none	What the entry was read as: two copies, or one in a sample with one X chromosome for an entry there.
+pgx_positions	role	160	Role	no	no	none	allele-defining, or a position of interest that defines no allele.
+pgx_positions	sample	990	Sample	no	no	none	The sample, as the pipeline names it.
+pgx_depth_facts	entry	1	Entry	yes	yes	none	The entry of the panel.
+pgx_depth_facts	allele_class	2	Allele class	yes	yes	none	The allele class the facts are for, in the words of the panel's table of pending classes.
+pgx_depth_facts	fact	3	Fact	yes	yes	none	What was read.
+pgx_depth_facts	of	4	Of	yes	yes	none	This sample, or another sample of the run, numbered; a run-mate is a value only and names no sample.
+pgx_depth_facts	value	5	Value	yes	yes	none	What it reads.
+pgx_depth_facts	detail	6	Detail	yes	yes	none	Where and how it was read.
+pgx_depth_facts	status	7	Status	yes	yes	none	The status of the row: a fact, pending validation, informational.
+pgx_depth_facts	sample	99	Sample	no	no	none	The sample, as the pipeline names it.
+pgx_phase_pairs	entry	1	Entry	yes	yes	none	The entry of the panel.
+pgx_phase_pairs	variant_a	2	Position A	yes	yes	none	The first position of the pair, by its id.
+pgx_phase_pairs	variant_b	3	Position B	yes	yes	none	The second position of the pair.
+pgx_phase_pairs	statement	4	Phase	yes	yes	none	What the genotypes and the phase sets say of the pair, in the words of the pipeline.
+pgx_phase_pairs	sample	99	Sample	no	no	none	The sample, as the pipeline names it.

@@ -90,6 +90,7 @@ workflow PGX {
     emit:
     table     = PHARMACOGENOMICS.out.table
     positions = PHARMACOGENOMICS.out.positions
+    pairs     = PHARMACOGENOMICS.out.pairs   // meta, the statement on phase of each pair of positions
     depth     = PHARMACOGENOMICS.out.depth   // meta, depth per entry, of the sub-panel, per entry on the alignment of the calls
     gvcf      = CLAIR3_REFERENCE_CALLS.out.gvcf
 }

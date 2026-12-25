@@ -106,3 +106,21 @@ germline_gene_sv	show	3	show	Other types	not applicable	sv_type = INS | INV | TR
 germline_gene_sv	show	4	show	Reportable in the junction table	not applicable	reportable = yes	no	The records the junction table of the Rearrangements tab holds as reportable: with an anchor, a name or a single-gene lesion.
 germline_gene_sv	min_callers	2	steps	Min callers	n_callers	1|2|3|4	1	The lowest number of callers merged into the record.
 germline_gene_sv	min_reads	3	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+pharmacogenomics	show	1	show	All	not applicable	none	yes	Every entry of the panel and every allele class pending validation.
+pharmacogenomics	show	2	show	Entries	not applicable	row_type = entry	no	The rows of the entries.
+pharmacogenomics	show	3	show	Allele classes pending	not applicable	row_type = allele class	no	The rows of the allele classes that are pending validation.
+pharmacogenomics	show	4	show	Prescriptive	not applicable	reporting_class = prescriptive	no	The rows whose class in force is prescriptive.
+pharmacogenomics	show	5	show	Informational	not applicable	reporting_class = informational	no	The rows whose class in force is informational.
+pharmacogenomics	show	6	show	Research tier	not applicable	reporting_class = research tier	no	The rows whose class in force is the research tier.
+pharmacogenomics	show	7	show	Not assessed	not applicable	not_assessed_reason != .	no	The entries that have a reason for having no result.
+pharmacogenomics	min_depth	2	lowest	Min mean depth	gene_mean_depth	any|20|30|50	any	The lowest mean depth over the interval of the entry. Type any number; the buttons only fill the box.
+pharmacogenomics	min_variant	3	box	Min variant positions	positions_variant	any|1	any	The lowest number of defining positions that are a variant. Type any whole number.
+pharmacogenomics	max_no_call	4	highest	Max positions without a call	positions_no_call	any|0|5	any	The highest number of defining positions without a call. Type any number.
+pgx_positions	show	1	show	All	not applicable	none	yes	Every position the engine needs for an entry of the panel.
+pgx_positions	show	2	show	Variant	not applicable	state = variant	no	The positions read as a variant.
+pgx_positions	show	3	show	No call	not applicable	state = no call	no	The positions without a call.
+pgx_positions	show	4	show	Reference	not applicable	state = reference	no	The positions read as reference.
+pgx_positions	min_depth	2	lowest	Min depth	depth	any|10|20|30	any	The lowest depth at the position. Type any number; the buttons only fill the box.
+pgx_positions	min_quality	3	lowest	Min genotype quality	genotype_quality	any|10|20|30	any	The lowest genotype quality. Type any number.
+pgx_depth_facts	show	1	show	All	not applicable	none	yes	Every fact, of this sample and of the other samples of the run.
+pgx_depth_facts	show	2	show	This sample	not applicable	of = this sample	no	The facts read on this sample.
