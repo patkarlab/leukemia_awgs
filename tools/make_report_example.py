@@ -54,6 +54,11 @@ ran. The status row of each is written by the pipeline's own script
 module of the step, from a made-up summary; the class tables, the markers
 and the page of each are written here, with made-up names.
 
+The tables of the germline tab are written by the scripts of the pipeline
+(bin/germline_candidates.py, bin/copy_state.py with the options of its
+step, bin/select_sv_by_genes.py) from the made-up variants and junctions
+of the case and a made-up table of four genes.
+
 Needs minimap2, samtools and create_report (igv-reports) in --tools-bin,
 and numpy and matplotlib in the python that runs the scripts.
 
@@ -650,7 +655,7 @@ def make_pages(work, bam, fasta, tools, python):
 CN_PURITY = 0.70
 CN_SEED = 20261225
 CN_BUILD = "made-up genome"
-CN_PICTURE_DPI = 75          # the pipeline draws at 150
+CN_PICTURE_DPI = 60          # the pipeline draws at 150; the example is kept small
 MB = 1_000_000
 SEG_HEADER = ["ID", "chrom", "start", "end", "num.mark", "seg.median.logR", "copy.number",
               "call", "subclone.status", "logR_Copy_Number", "Corrected_Copy_Number",
@@ -1051,15 +1056,15 @@ VARIANT_CALLERS = (("clair3", "Clair3"), ("clairs_to", "ClairS-TO"), ("deepsomat
 # changed.
 VARIANTS = (
     ("GENE1", "chr1", 20_310_000, "C", "T", "missense_variant", "MODERATE", "p.(Ala10Val)", "c.29C>T",
-     0.47, 60, 3, 0.0002, True, "VUS", False, False),
+     0.47, 60, 3, 0.0002, True, "VUS", True, False),
     ("GENE2", "chr8", 40_310_000, "G", "A", "stop_gained", "HIGH", "p.(Trp25Ter)", "c.75G>A",
      0.26, 81, 3, None, True, "Oncogenic", False, False),
     ("GENE2", "chr8", 40_350_000, "A", "G", "synonymous_variant", "LOW", "p.(Leu61=)", "c.183A>G",
      0.63, 79, 2, 0.004, True, "VUS", False, False),
     ("GENE3", "chr5", 90_310_000, "T", "C", "missense_variant", "MODERATE", "p.(Ile40Thr)", "c.119T>C",
-     0.77, 39, 3, 0.00003, True, "Likely Oncogenic", False, False),
+     0.77, 39, 3, 0.00003, True, "Likely Oncogenic", True, False),
     ("GENE3", "chr5", 90_380_000, "TG", "T", "frameshift_variant", "HIGH", "p.(Gly88AlafsTer4)", "c.262del",
-     0.08, 38, 1, None, True, "VUS", False, False),
+     0.08, 38, 1, None, True, "VUS", True, False),
     ("GENE4", "chr3", 30_310_000, "G", "T", "missense_variant", "MODERATE", "p.(Gly12Val)", "c.35G>T",
      0.52, 58, 2, 0.0, True, "VUS", True, False),
     ("GENE5", "chr5", 20_310_000, "C", "G", "missense_variant", "MODERATE", "p.(Pro33Arg)", "c.98C>G",
@@ -1175,6 +1180,79 @@ def make_variants(work):
     write_table(Path(f"{name}.small_variants.filter_counts.tsv"), ["Filter", "rows"], counts,
                 notes=(made,))
     return len(passing_rows), len(rows)
+
+
+# The genes of the made-up panel with a role in germline predisposition, in
+# the layout of a panel's table of such genes: the gene, its tier, its
+# roles, its disease context, why it is on the panel, and its body on the
+# two made-up references (that of the variants and that of the junctions).
+GERMLINE_GENE_COLUMNS = ("symbol tier category roles disease_context purpose hg38_chrom "
+                         "hg38_gene_start hg38_gene_end t2t_chrom t2t_gene_start t2t_gene_end").split()
+GERMLINE_GENES = (
+    ("GENE4", 1, "made-up category", "MADEUP_ROLE_A;MADEUP_ROLE_B", "made-up disease context A",
+     "made-up purpose: a gene of the first tier", "chr3", 30_300_000, 30_500_000, "ctgA", 8000, 14000),
+    ("GENE7", 2, "made-up category", "MADEUP_ROLE_A", "made-up disease context B",
+     "made-up purpose: a gene of the second tier", "chr9", 10_300_000, 10_500_000, "ctgC", 22000, 27000),
+    ("GENE1", 1, "made-up category", "MADEUP_ROLE_B", "made-up disease context C",
+     "made-up purpose: a gene of the first tier that also names a fusion", "chr1", 20_300_000, 20_500_000,
+     "ctgA", 26000, 34000),
+    ("GENE3", 2, "made-up category", "MADEUP_ROLE_A;MADEUP_ROLE_C", "made-up disease context D",
+     "made-up purpose: a gene of the second tier with a deletion inside it", "chr5", 90_300_000, 90_500_000,
+     "ctgA", 44000, 53000))
+
+
+def make_germline(work, python):
+    """The tables of the germline tab, written by the pipeline's own
+    scripts from the made-up tables of the case and a made-up table of
+    genes: the candidates among the small variants (germline_candidates.py,
+    then the copy state of the selected hypothesis by copy_state.py with
+    the options of the step COPY_STATE_GERMLINE_CANDIDATES), the count the
+    first of them writes, and the junction records in those genes
+    (select_sv_by_genes.py). The wording on every row is that of the
+    repository's rules table. Returns the number of candidates and of
+    junction records."""
+    assets = REPO / "assets"
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    scratch = work / "reads" / "germline"
+    scratch.mkdir()
+    genes = scratch / "made_up_germline_genes.tsv"
+    write_table(genes, GERMLINE_GENE_COLUMNS,
+                [dict(zip(GERMLINE_GENE_COLUMNS, row)) for row in GERMLINE_GENES])
+    out = work / "published" / "hg38" / "calls" / "germline" / CASE
+    out.mkdir(parents=True)
+    variants = Path("published") / "hg38" / "calls" / "small_variants" / CASE / f"{CASE}.small_variants.all.tsv.gz"
+    raw = scratch / f"{CASE}.germline_candidates.tsv"
+    run([python, str(REPO / "bin" / "germline_candidates.py"), "--table", str(variants),
+         "--rules-table", str(assets / "germline_candidate_rules.tsv"),
+         "--genes-table", str(genes.relative_to(work)),
+         "--callers-table", str(assets / "small_variant_callers.tsv"),
+         "--out", str(raw.relative_to(work)),
+         "--out-counts", str((out / f"{CASE}.germline_candidates.counts.tsv").relative_to(work))],
+        cwd=work, env=env)
+    cn = Path("published") / "hg38" / "calls" / "copy_number" / CASE / CASE
+    table = out / f"{CASE}.germline_candidates.tsv"
+    run([python, str(REPO / "bin" / "copy_state.py"), "--sample", CASE,
+         "--table", str(raw.relative_to(work)),
+         "--state-files", f"{cn}.cn_selected.tsv", f"{cn}.cn_selected.segments.tsv",
+         f"{cn}.cn_selected.karyotype.json", f"{cn}.cn_bins.tsv",
+         "--columns", str(assets / "copy_state_columns.tsv"),
+         "--rules", str(assets / "copy_number_rules.tsv"),
+         "--sex-complement", str(assets / "karyotype_sex_complement.tsv"),
+         "--parts", "state,allele_fractions", "--chrom-column", "chrom", "--pos-column", "pos",
+         "--out", str(table.relative_to(work))], cwd=work, env=env)
+    records = work / "published" / "t2t" / "germline" / CASE / f"{CASE}.germline_gene_sv.tsv"
+    records.parent.mkdir(parents=True)
+    run([python, str(REPO / "bin" / "select_sv_by_genes.py"),
+         "--table", str(Path("published") / "t2t" / "fusions" / f"{CASE}.leukemia_annotated.tsv"),
+         "--genes-table", str(genes.relative_to(work)),
+         "--rules-table", str(assets / "germline_candidate_rules.tsv"),
+         "--out", str(records.relative_to(work))], cwd=work, env=env)
+    shutil.rmtree(scratch)
+
+    def rows_of(path):
+        return sum(1 for line in open(path) if line.strip() and not line.startswith("#")) - 1
+
+    return rows_of(table), rows_of(records)
 
 
 # The two methylation classifiers of the case. Their names for classes,
@@ -1463,6 +1541,10 @@ their classes, families, lineages and markers stand for nothing. The status
 row of each is written by the pipeline's own script from a made-up summary;
 the two pages the report links are two lines of text, not a tool's page.
 
+The tables of the germline tab are written by the pipeline's own scripts
+from the made-up variants and junctions and a made-up table of four genes;
+the sentence on every row is that of the pipeline's rules table.
+
   report/            the report, as the pipeline builds it for a case
   report_check.txt   what the pipeline's check of the report said
   published/         the files the report was built from, laid out as a
@@ -1558,12 +1640,14 @@ def main(argv=None) -> int:
     regions, pictures = make_gene_level(work, python, rng)
     variants, variant_rows = make_variants(work)
     classifiers = make_methylation(work, python)
+    candidates, germline_records = make_germline(work, python)
     kinds = collect_inputs(work)
     said = build_report(work, python)
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
           f"junction pages {pages}; duplication pages {dup_pages}; "
           f"copy number hypotheses {hypotheses}; gene-level regions {regions} "
           f"with {pictures} pictures; small variants {variants} PASS of {variant_rows}; methylation classifiers {classifiers}; "
+          f"germline candidates {candidates}, junction records in those genes {germline_records}; "
           f"input files {kinds}")
     print(said)
     if args.zip:

@@ -167,13 +167,17 @@ GRID = """(q) => {
                 chips: Array.from(root.querySelectorAll('.rt-chips .rt-chip')).map(e => e.getAttribute('data-column')),
                 boxes: Array.from(root.querySelectorAll('tbody tr[data-key]'))
                             .filter(e => e.querySelector('td.rt-include input[type=checkbox]')).length,
-                show: -1, typed: {}, reset_disabled: root.querySelector('[data-act="reset"]').disabled };
+                show: -1, typed: {}, steps: {},
+                reset_disabled: root.querySelector('[data-act="reset"]').disabled };
   root.querySelectorAll('.ev-filters [data-control]').forEach(node => {
     const name = node.getAttribute('data-control');
     if (node.tagName === 'INPUT') { out.typed[name] = node.value; return; }
     const buttons = Array.from(node.children);
     if (buttons.length && buttons[0].hasAttribute('data-show')) {
       out.show = buttons.findIndex(b => b.classList.contains('active'));
+    } else {
+      const active = buttons.findIndex(b => b.classList.contains('active'));
+      out.steps[name] = active < 0 ? null : buttons[active].getAttribute('data-value');
     }
   });
   return out;
@@ -569,6 +573,13 @@ def drive(report, out_json, shots):
                 page.wait_for_timeout(200)
                 e["show"][str(index)] = grid(tid)
             page.click(sel(tid, f'[data-control="show"] [data-show="{mine["show_start"]}"]'))
+            e["steps"] = {}
+            for step in mine["steps"]:
+                page.click(sel(tid, f'[data-control="{step["name"]}"] [data-value="{step["other"]}"]'))
+                page.wait_for_timeout(200)
+                e["steps"][step["name"]] = grid(tid)
+                page.click(sel(tid, f'[data-control="{step["name"]}"] [data-value="{step["start"]}"]'))
+                page.wait_for_timeout(200)
             e["typed"], e["quick"] = {}, {}
             for at, box in enumerate(mine["boxes"]):
                 name = box["name"]
@@ -867,6 +878,9 @@ def main(argv=None):
             start_show = next(i for i, b in enumerate(show["buttons"]) if b["start"])
             entry = {"table": table["id"], "tab": table["tab"], "show_start": start_show,
                      "show": [i for i in range(len(show["buttons"])) if i != start_show],
+                     "steps": [{"name": c["name"], "start": c["start"],
+                                "other": next(v for v in c["values"] if v != c["start"])}
+                               for c in controls if c["kind"] == "steps"],
                      "boxes": [], "both": None}
             for box in boxes:
                 # What is typed: a value of the column that is not a quick
@@ -1297,16 +1311,18 @@ def main(argv=None):
             labels = labels_of(table)
             show = next(c for c in form["controls"] if c["kind"] == "show")
             boxes = [c for c in form["controls"] if c["kind"] in rc.TYPED_KINDS]
+            stepped = [c for c in form["controls"] if c["kind"] == "steps"]
 
             def wanted(index, name=None, value=None):
                 """What the table shows with the Show button `index` and the
-                box `name` holding `value` (a text, as typed); every other
-                box empty."""
+                control `name` holding `value` (for a box a text, as typed;
+                for a row of steps one of its values); every other box
+                empty, every other row of steps on the value it starts on."""
                 filters = dict(table["default_filters"])
                 for column in table_view.show_columns(show):
                     filters.pop(column, None)
                 filters.update(show["buttons"][index]["filters"])
-                for box in boxes:
+                for box in boxes + stepped:
                     if box["name"] == name:
                         filters[box["column"]] = table_view.bound(box, float(value))
                 shown = view_rows(table, start, filters)
@@ -1318,10 +1334,16 @@ def main(argv=None):
                     of = table["following"]["table"]
                     inforce.append(["follows-columns", filled(labels_of(by_id[of])["follows_columns"],
                                                               {"key": start[of]})])
-                inforce.append([show["name"], f"{labels['show']}: {show['buttons'][index]['label']}"])
-                for box in boxes:
-                    inforce.append([box["name"], f"{box['label']} "
-                                    + (value if box["name"] == name else labels["any"])])
+                # the values in force stand in the order of the controls
+                for c in form["controls"]:
+                    if c["kind"] == "show":
+                        inforce.append([c["name"], f"{labels['show']}: {c['buttons'][index]['label']}"])
+                    elif c["kind"] == "steps":
+                        inforce.append([c["name"], f"{c['label']} "
+                                        f"{value if c['name'] == name else c['start']}"])
+                    else:
+                        inforce.append([c["name"], f"{c['label']} "
+                                        + (value if c["name"] == name else labels["any"])])
                 # the sort the table starts on is a value in force as well
                 for s in table["default_sort"]:
                     inforce.append(["sort", f"{labels['sorted']} "
@@ -1329,17 +1351,20 @@ def main(argv=None):
                                     + ("\u25bc" if s["dir"] == "desc" else "\u25b2")])
                 return {"counter": f"showing {len(shown)} of {scope} rows; 0 included",
                         "keys": [key_of(table, r) for r in shown], "inforce": inforce, "show": index,
+                        "steps": {c["name"]: str(value if c["name"] == name else c["start"])
+                                  for c in stepped},
                         "typed": {box["name"]: value if box["name"] == name else "" for box in boxes}}
 
             def same(one, want):
                 return (one["counter"] == want["counter"] and one["keys"] == want["keys"][:len(one["keys"])]
                         and (len(one["keys"]) > 0 or not want["keys"]) and one["inforce"] == want["inforce"]
-                        and one["show"] == want["show"] and one["typed"] == want["typed"] and one["chips"] == [])
+                        and one["show"] == want["show"] and one["typed"] == want["typed"]
+                        and one["steps"] == want["steps"] and one["chips"] == [])
 
             def said(one, want):
-                return (f"{one['counter']} {one['inforce']} show {one['show']} {one['typed']} "
+                return (f"{one['counter']} {one['inforce']} show {one['show']} {one['steps']} {one['typed']} "
                         f"{str(one['keys'])[:100]} -- wanted {want['counter']} {want['inforce']} "
-                        f"show {want['show']} {want['typed']} {str(want['keys'])[:100]}")
+                        f"show {want['show']} {want['steps']} {want['typed']} {str(want['keys'])[:100]}")
 
             begin = wanted(mine["show_start"])
             check(f"13 {tid}: the starting view, its values in force and its controls",
@@ -1350,6 +1375,14 @@ def main(argv=None):
                       same(got["show"][str(index)], want), said(got["show"][str(index)], want))
             check(f"13 {tid}: the Show buttons differ in the rows they show",
                   len({wanted(i)["counter"] for i in range(len(show["buttons"]))}) > 1, tid)
+            for step in mine["steps"]:
+                want = wanted(mine["show_start"], step["name"], str(step["other"]))
+                one = got["steps"][step["name"]]
+                check(f"13 {tid}: the steps {step['name']} at {step['other']}: the rows the table says, "
+                      "and the buttons and the values in force show it", same(one, want)
+                      and one["reset_disabled"] is False, said(one, want))
+                check(f"13 {tid}: the step {step['other']} of {step['name']} leaves rows out",
+                      want["counter"] != begin["counter"], tid)
             for at, box in enumerate(mine["boxes"]):
                 name = box["name"]
                 steps = [("typed", got["typed"][name], box["typed"], mine["show_start"]),

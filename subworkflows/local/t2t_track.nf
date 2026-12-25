@@ -236,6 +236,8 @@ workflow T2T_TRACK {
     // JUNCTION_EVIDENCE otherwise. The report of a case reads this one.
     ch_published_junctions = Channel.empty()
     ch_excluded_junctions  = Channel.empty()
+    // The junction records in the germline genes of the panel, where written.
+    ch_germline_gene_sv    = Channel.empty()
 
     if (!params.skip_sv_calling) {
         SNIFFLES(t2t_bam_bai)
@@ -445,6 +447,7 @@ workflow T2T_TRACK {
                                   file(params.panels[meta.panel].germline_genes, checkIfExists: true)) },
                     file(params.germline_candidate_rules, checkIfExists: true)
                 )
+                ch_germline_gene_sv = GERMLINE_GENE_SV.out.table
             }
         }
     }
@@ -511,4 +514,5 @@ workflow T2T_TRACK {
     translocations= (params.skip_sv_calling || params.skip_fusion_annotation) ? Channel.empty() : MERGE_TRANSLOCATIONS.out.translocations
     published_junctions = ch_published_junctions                                   // meta, the junction table as published
     excluded_junctions  = ch_excluded_junctions                                    // meta, the junctions the exclusion list took out
+    germline_gene_sv    = ch_germline_gene_sv                                      // meta, the junction records in the germline genes
 }

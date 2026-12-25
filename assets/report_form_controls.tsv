@@ -85,14 +85,24 @@ junction_depth_support	show	2	show	Segments at both edges	not applicable	segment
 junction_depth_support	min_reads	2	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
 variants_pass	show	1	show	All	not applicable	none	yes	Every row whose Filter is PASS.
 variants_pass|variants_all	show	5	show	On panel	not applicable	on_panel = yes	no	The rows inside a region of the panel.
-variants_pass|variants_all	show	6	show	High or moderate impact	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
-variants_pass|variants_all	show	7	show	Two callers PASS	not applicable	n_callers_pass >= 2	no	The rows two or three of the callers give their own PASS.
-variants_pass|variants_all	show	8	show	Scored oncogenic	not applicable	oncovi_classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
+variants_pass|variants_all|germline_candidates	show	6	show	High or moderate impact	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
+variants_pass|variants_all|germline_candidates	show	7	show	Two callers PASS	not applicable	n_callers_pass >= 2	no	The rows two or three of the callers give their own PASS.
+variants_pass|variants_all|germline_candidates	show	8	show	Scored oncogenic	not applicable	oncovi_classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
 variants_pass|variants_all	show	9	show	Germline-role gene	not applicable	germline_role_gene = yes	no	The rows in a gene the panel lists with a role in germline predisposition.
-variants_pass|variants_all	min_fraction	2	lowest	Min allele fraction	best_allele_fraction	any|0.05|0.1|0.3	any	The lowest measured allele fraction; type any number from 0 to 1.
-variants_pass|variants_all	min_alt_reads	3	box	Min alt reads	best_alt_reads	any|3|5|10	any	The lowest number of reads with the alternate allele; type any whole number.
-variants_pass|variants_all	max_population	4	highest	Max population frequency	max_population_frequency	any|0.001|0.0001	any	The highest allele frequency in a population of gnomAD; a variant gnomAD does not list is kept.
+variants_pass|variants_all|germline_candidates	min_fraction	2	lowest	Min allele fraction	best_allele_fraction	any|0.05|0.1|0.3	any	The lowest measured allele fraction; type any number from 0 to 1.
+variants_pass|variants_all|germline_candidates	min_alt_reads	3	box	Min alt reads	best_alt_reads	any|3|5|10	any	The lowest number of reads with the alternate allele; type any whole number.
+variants_pass|variants_all|germline_candidates	max_population	4	highest	Max population frequency	max_population_frequency	any|0.001|0.0001	any	The highest allele frequency in a population of gnomAD; a variant gnomAD does not list is kept.
 variants_all	show	1	show	All	not applicable	none	yes	Every row, whatever its Filter.
 variants_all	show	2	show	PASS	not applicable	Filter = PASS	no	The rows whose Filter is PASS: the rows of the tab before.
 variants_all	show	3	show	Common	not applicable	Filter = common	no	The rows whose highest population frequency is above the limit.
 variants_all	show	4	show	Non-exonic	not applicable	Filter = non-exonic	no	The rows whose consequence is not exonic and whose population frequency is not above the limit.
+germline_candidates	show	1	show	All	not applicable	none	yes	Every row of the PASS table that lies in a gene the panel lists with a role in germline predisposition.
+germline_candidates	show	2	show	Tier 1 gene	not applicable	gene_tier = 1	no	The rows in a gene of the first tier of the panel's table of genes.
+germline_candidates	show	3	show	Heterozygous	not applicable	zygosity = heterozygous	no	The rows the caller genotypes as heterozygous.
+germline_candidates	show	4	show	Homozygous	not applicable	zygosity = homozygous	no	The rows the caller genotypes as homozygous; in a sample of the leukaemia a loss of the other allele reads the same.
+germline_gene_sv	show	1	show	All	not applicable	none	yes	Every record with a breakend in a gene with a role in germline predisposition, or spanning one.
+germline_gene_sv	show	2	show	Deletions and duplications	not applicable	sv_type = DEL | DUP	no	The records the callers type as a deletion or a duplication.
+germline_gene_sv	show	3	show	Other types	not applicable	sv_type = INS | INV | TRA	no	The insertions, the inversions and the records between two chromosomes.
+germline_gene_sv	show	4	show	Reportable in the junction table	not applicable	reportable = yes	no	The records the junction table of the Rearrangements tab holds as reportable: with an anchor, a name or a single-gene lesion.
+germline_gene_sv	min_callers	2	steps	Min callers	n_callers	1|2|3|4	1	The lowest number of callers merged into the record.
+germline_gene_sv	min_reads	3	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.

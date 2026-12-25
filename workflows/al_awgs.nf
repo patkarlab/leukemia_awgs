@@ -433,6 +433,12 @@ workflow AL_AWGS {
     //     not run and why (a switch that is off, a key the panel block does
     //     not name), and a tab whose switch is off says so.
     //
+    //     The tables of the germline tab, written while
+    //     params.germline_disclosure is on: the candidates among the small
+    //     variants as they are published (completed by the copy state step
+    //     for a panel that names copy_state_columns), the count their step
+    //     writes, and the junction records in the germline genes.
+    //
     //     The methylation add-ons, each where its switch is on: the status
     //     row of the step, and from the folder of the tool's results its
     //     class table, its markers (the multiome add-on) and its page of
@@ -481,6 +487,11 @@ workflow AL_AWGS {
             variants_pass           : HG38_TRACK.out.small_variants_pass,
             variants_all            : HG38_TRACK.out.small_variants,
             variant_filter_counts   : HG38_TRACK.out.small_variant_counts,
+            germline_candidates     : HG38_TRACK.out.germline_candidates
+                                          .filter { meta, _table -> !params.panels[meta.panel]?.copy_state_columns }
+                                          .mix(COPY_STATE_TABLES.out.germline_candidates),
+            germline_candidate_counts : HG38_TRACK.out.germline_candidate_counts,
+            germline_gene_sv        : T2T_TRACK.out.germline_gene_sv,
             methylation_status      : params.sparsh_multiome ? SPARSH_MULTIOME.out.status : Channel.empty(),
             methylation_class       : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },
             methylation_markers     : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.markers.tsv')) },

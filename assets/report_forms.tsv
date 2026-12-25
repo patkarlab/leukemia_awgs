@@ -180,16 +180,27 @@ chromosome_depth	shape	grid	A plain table.
 chromosome_depth	folded	yes	Folded away until the reader opens it.
 chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
 chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
-variants_pass|variants_all	shape	grid	A plain table with a row of filters; one row per variant.
+variants_pass|variants_all|germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
 variants_pass|variants_all	copy_state	cn_hypotheses; parts state,allele_fractions; position chrom pos; after best_allele_fraction	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant, for the hypothesis chosen in the copy number tab; the source table holds neither, the builder adds them after the measured allele fraction.
 variant_filter_counts	shape	grid	A plain table.
 variant_filter_counts	folded	yes	Kept folded below the table of the variants.
 variant_filter_counts	stat:values	rows variant_filter_counts	The number of Filter values.
-variants_pass|variants_all	detail:1	Variant; SYMBOL|Consequence|IMPACT|chrom|pos|ref|alt|Filter|sample	An opened row lists these first: what the variant is and where.
-variants_pass|variants_all	detail:2	Measured, and the chosen hypothesis of the copy number tab; best_*|n_callers_pass|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
-variants_pass|variants_all	detail:3	Consequence (VEP); Gene|Feature|BIOTYPE|EXON|INTRON|HGVS*|Protein_position|Amino_acids|MANE_*|CANONICAL|Existing_variation	What VEP gives for the consequence shown.
-variants_pass|variants_all	detail:4	VariantValidator; vv_*	What VariantValidator answered.
-variants_pass|variants_all	detail:5	Callers; CALLERS|CALLED_BY|N_CALLED|clair3_*|clairs_to_*|deepsomatic_*	What each caller wrote.
-variants_pass|variants_all	detail:6	Classification by others; clinvar_*|oncovi_*|genebe_*|oncokb_*|mobidetails_*	ClinVar, OncoVI, GeneBe, OncoKB and MobiDetails.
-variants_pass|variants_all	detail:7	Population frequency; max_population_frequency|population_status|gnomad*|kg_*	gnomAD genomes and exomes, and the 1000 Genomes Project.
-variants_pass|variants_all	detail:8	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_selection|selection_reason	Where the position lies on the panel, and what the pipeline noted.
+variants_pass|variants_all|germline_candidates	detail:1	Variant; SYMBOL|Consequence|IMPACT|chrom|pos|ref|alt|Filter|sample	An opened row lists these first: what the variant is and where.
+variants_pass|variants_all|germline_candidates	detail:2	Measured, and the chosen hypothesis of the copy number tab; best_*|n_callers_pass|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
+variants_pass|variants_all|germline_candidates	detail:3	Consequence (VEP); Gene|Feature|BIOTYPE|EXON|INTRON|HGVS*|Protein_position|Amino_acids|MANE_*|CANONICAL|Existing_variation	What VEP gives for the consequence shown.
+variants_pass|variants_all|germline_candidates	detail:4	VariantValidator; vv_*	What VariantValidator answered.
+variants_pass|variants_all|germline_candidates	detail:5	Callers; CALLERS|CALLED_BY|N_CALLED|clair3_*|clairs_to_*|deepsomatic_*	What each caller wrote.
+variants_pass|variants_all|germline_candidates	detail:6	Classification by others; clinvar_*|oncovi_*|genebe_*|oncokb_*|mobidetails_*	ClinVar, OncoVI, GeneBe, OncoKB and MobiDetails.
+variants_pass|variants_all|germline_candidates	detail:7	Population frequency; max_population_frequency|population_status|gnomad*|kg_*	gnomAD genomes and exomes, and the 1000 Genomes Project.
+variants_pass|variants_all|germline_candidates	detail:8	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_selection|selection_reason	Where the position lies on the panel, and what the pipeline noted.
+germline_candidates	copy_state	cn_hypotheses; parts state,allele_fractions; position chrom pos	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_GERMLINE_CANDIDATES, whose columns the source table holds for the hypothesis the pipeline selected.
+germline_candidates	detail:0	Germline; gene_tier|gene_roles|gene_disease_context|gene_purpose|zygosity|phase_set|haplotype|origin_note	An opened row lists these before all others: what the panel says of the gene, the zygosity and the phase, and what can be said of the origin.
+germline_candidate_counts	shape	grid	A plain table.
+germline_candidate_counts	folded	yes	Kept folded below the table of the candidates.
+germline_candidate_counts	stat:lines	rows germline_candidate_counts	The number of lines of the count.
+germline_gene_sv	shape	grid	A plain table with a row of filters; one row per record.
+germline_gene_sv	detail:1	Record; genes_touched|sv_type|sv_len|chrom_a|pos_a|gene_a|band_a|chrom_b|pos_b|gene_b|band_b|sv_id|sample	An opened row lists these first: what the record is and where its ends lie.
+germline_gene_sv	detail:2	Support; callers|n_callers|junction_callers|support_*|filter_*|nanomonsv_*|evidence	The callers of the record and the reads each gives it.
+germline_gene_sv	detail:3	Orientation; strands|orientation|orientation_*|caller_orientations_agree	The orientation of the record as each caller states it.
+germline_gene_sv	detail:4	Name and lesion; known_pair|entity|tier|lesion|match_*|anchor*|reportable|default_view*|dict_notes|named_near_*	What the annotation of the junction table says of the record.
+germline_gene_sv	detail:5	Origin; origin_note	What can be said of the origin of the row.

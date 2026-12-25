@@ -131,8 +131,10 @@ workflow HG38_TRACK {
     ch_small_variants_pass = Channel.empty()
     // How many rows of the table of every variant carry each Filter value.
     ch_small_variant_counts = Channel.empty()
-    // The table of germline candidates, where it is written.
+    // The table of germline candidates, where it is written, and the count
+    // the same step writes beside it.
     ch_germline_candidates = Channel.empty()
+    ch_germline_candidate_counts = Channel.empty()
     if (!params.skip_small_variant_union && !params.skip_clair3_phased) {
         ch_calls = CLAIR3_PHASED.out.merge_output
             .filter { meta, vcf, tbi -> params.panels[meta.panel]?.small_variant_union }
@@ -237,6 +239,7 @@ workflow HG38_TRACK {
                     file(params.hg38_fai,   checkIfExists: true)
                 )
                 ch_germline_candidates = GERMLINE_CANDIDATES.out.table
+                ch_germline_candidate_counts = GERMLINE_CANDIDATES.out.counts
             }
         }
     }
@@ -248,6 +251,7 @@ workflow HG38_TRACK {
     small_variants_pass  = ch_small_variants_pass
     small_variant_counts = ch_small_variant_counts
     germline_candidates  = ch_germline_candidates
+    germline_candidate_counts = ch_germline_candidate_counts
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
     ichorcna_seg         = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.seg
     focal_dup            = ch_tandem_dup

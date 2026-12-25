@@ -84,6 +84,10 @@ import report_config  # noqa: E402
 # Kinds a table of the report reads that the workflow does not hand over yet. None: the
 # pages of the duplications came with the step that makes them. The set stays empty.
 NOT_YET = set()
+# A tab that follows a switch of its own (a parameter of the pipeline):
+# every file its tables read is expected only while the switch is on, so
+# that a run with the switch off says so on the tab, with the reason.
+OWN_SWITCH = {"germline": "germline_disclosure"}
 
 PASSES = 0
 FAILURES = []
@@ -437,6 +441,15 @@ def main():
           read - set(handed) == NOT_YET, str(sorted(read - set(handed))))
     check("12 and nothing is handed over that no table reads",
           set(handed) <= read, str(sorted(set(handed) - read)))
+    for tab, switch in sorted(OWN_SWITCH.items()):
+        kinds = sorted({kind for table in cfg.tables if table["tab"] == tab for kind in table["kinds"]})
+        without = [kind for kind in kinds
+                   if ("parameter", switch, True) not in cfg.inputs[kind]["conditions"]]
+        check(f"12 the tab {tab} follows its own switch: every file its tables read is expected "
+              f"only while {switch} is on", bool(kinds) and not without, str(without or kinds))
+        check(f"12 and {switch} is a parameter of the pipeline",
+              re.search(rf"^\s+{switch}\s+= (true|false)$", (REPO / "nextflow.config").read_text(), re.M)
+              is not None)
     block = workflow.split("case_report_v1", 1)[1].split("// 5. Report.", 1)[0] \
         if "case_report_v1" in workflow else ""
     check("13 the files of a sample are sorted by kind and name before they reach the step",
