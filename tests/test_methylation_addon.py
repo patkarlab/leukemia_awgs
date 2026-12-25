@@ -43,6 +43,12 @@ the classifier steps
      sample runner, which always ends with that step; the status row and the
      versions file say that the step is not run
  18. the switch runs the two steps and no longer stops the run
+the report of a case
+ 22. the classifier's page of the sample stands alone; each step writes the
+     index that names the row of its status table the page belongs to, and
+     names the call, its level and its score for the status row; the
+     workflow hands the report the status row, the class table and the page
+     of each add-on, and the markers
 """
 import json
 import os
@@ -264,6 +270,48 @@ with tempfile.TemporaryDirectory() as tmp:
     check("14 written also when the gate did not pass",
           rc == 0 and row.get("tool_options") == "--made_up_option: one part is skipped", (err, row))
 
+    # 21. the call, its level, its score and further values of the summary
+    called = tmp / "called.summary.json"
+    called.write_text(json.dumps({
+        "check": {"gate": {"ok": True, "text": "enough sites"}},
+        "call": {"fine": "", "broad": "made-up group", "tier": "group", "p_fine": 0.41, "p_broad": 0.9731},
+        "more": {"second": "made-up class B", "shared": False, "nothing": None, "nested": {"a": 1}}}))
+    asked = ["--passed-field", "check.gate.ok", "--message-field", "check.gate.text", "--tool-version", "1.0",
+             "--call-field", "call.fine|call.broad", "--level-field", "call.tier", "--score-field", "call.p_fine",
+             "--score-by-level", "group=call.p_broad",
+             "--fact", "second class=more.second", "--fact", "pileup shared=more.shared",
+             "--fact", "never written=more.nothing", "--fact", "a record=more.nested"]
+    rc, err, row, out = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", called, *asked)
+    check("21 the first path that holds a value is the call",
+          rc == 0 and (row.get("class_call"), row.get("call_level")) == ("made-up group", "group"), (err, row))
+    check("21 the score is the one named for the level", row.get("call_score") == "0.9731", row)
+    check("21 further values in the order given; true and false read yes and no; what is not there says so",
+          row.get("tool_facts") == "second class: made-up class B; pileup shared: no; never written: not stated; "
+                                   "a record: not stated", row)
+    check("21 the four columns stand after the tool's message",
+          list(row)[list(row).index("tool_message") + 1:][:4] == ["class_call", "call_level", "call_score", "tool_facts"],
+          list(row))
+    check("13 no empty cell (call stated)", run(CELLS, "--table", out)[0] == 0)
+    rc, err, row, out = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", called,
+                                   "--passed-field", "check.gate.ok", "--tool-version", "1.0",
+                                   "--call-field", "call.fine", "--score-field", "call.p_fine",
+                                   "--score-by-level", "group=call.p_broad")
+    check("21 no value at the path, no path given: not stated; the other level's score is not taken",
+          rc == 0 and (row.get("class_call"), row.get("call_level"), row.get("call_score"), row.get("tool_facts"))
+          == ("not stated", "not stated", "0.41", "none"), (err, row))
+    rc, err, row, out = status_row("--gate", none, "--call-field", "call.fine", "--fact", "second class=more.second")
+    check("21 the tool did not run: not assessed in all four",
+          rc == 0 and [row.get(c) for c in ("class_call", "call_level", "call_score", "tool_facts")] == ["not assessed"] * 4,
+          (err, row))
+    rc, err, row, out = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", bad, *fields,
+                                   "--call-field", "call.fine")
+    check("21 the tool's quality check failed: not assessed in all four",
+          rc == 0 and [row.get(c) for c in ("class_call", "call_level", "call_score", "tool_facts")] == ["not assessed"] * 4,
+          (err, row))
+    rc, err, row, _ = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", called, *fields[:2],
+                                 "--fact", "no path")
+    check("21 a further value that is not LABEL=PATH: refused", rc != 0 and "NAME=PATH" in err, err)
+
     rc, err, row, _ = status_row("--gate", gate_file("gp.tsv", "assessed"))
     check("12 gate passed without a summary: refused", rc != 0 and "no summary" in err, err)
     rc, err, row, _ = status_row("--gate", gate_file("gp.tsv", "assessed"), "--summary", odd, *fields)
@@ -376,6 +424,38 @@ check("20 the workflow hands the folder over only when both run and the paramete
 check("20 the parameter is on unless a run turns it off",
       [ln.split("=")[1].strip() for ln in config.splitlines()
        if ln.strip().startswith("methylation_shared_pileup")] == ["true"])
+
+# 22. what the report of a case is handed
+check("22 the classifier's page of the sample stands alone: its one link is taken out, any other stops the step",
+      """sed 's#<nav class="nav"><a href="../index.html">All samples</a></nav>##' ${out}/report/cases/*.html""" in classifier
+      and "> ${out}/${meta.id}.report.html" in classifier
+      and """links=\\$(grep -oE '(href|src)="[^"]*"' ${out}/${meta.id}.report.html | grep -cvE '="(#|data:)' || true)""" in classifier
+      and 'if [ "\\$links" != 0 ]; then' in classifier
+      and 'href="report/index.html"' not in classifier)
+check("22 each step writes the index that names the row of its status table its page belongs to",
+      "${meta.id}.sparsh.status.tsv ${meta.id}.report.html" in classifier
+      and "> ${out}/${meta.id}.report.pages.tsv" in classifier
+      and "${meta.id}.sparsh_multiome.status.tsv ${meta.id}.expr_report.html" in module
+      and "> ${meta.id}.sparsh_multiome/${meta.id}.expr_report.pages.tsv" in module)
+for name, text in (("classifier", classifier), ("multiome", module)):
+    check(f"22 the {name} step names the call, its level and its score for the status row, as one list of words",
+          "summary_args=()" in text and "summary_args=(--summary " in text
+          and all(option in text.split("summary_args=(--summary ")[1].split(")\n")[0]
+                  for option in ("--passed-field", "--message-field", "--call-field", "--level-field",
+                                 "--score-field", "--fact "))
+          and '"\\${summary_args[@]}"' in text and "\\$summary_args " not in text)
+check("22 the classifier's score is that of the level it reports the call at",
+      "--score-by-level family=row.family_prob --score-by-level lineage=row.lineage_prob" in classifier)
+handed = workflow.split("def report_kinds = [", 1)[1].split("\n        ]", 1)[0]
+check("22 the workflow hands the report the status row, the class table and the page of each add-on, and the markers",
+      "methylation_status      : params.sparsh_multiome ? SPARSH_MULTIOME.out.status : Channel.empty()," in handed
+      and "sparsh_status           : params.sparsh ? SPARSH.out.status : Channel.empty()," in handed
+      and all(f"{kind} " in handed for kind in ("methylation_class", "methylation_markers", "methylation_page",
+                                                "sparsh_class", "sparsh_page"))
+      and "filesEnding(files, '.expr_report.html') + filesEnding(files, '.expr_report.pages.tsv')" in handed
+      and "filesEnding(files, '.report.html') + filesEnding(files, '.report.pages.tsv')" in handed)
+check("22 and reads the folders of the two tools only where their switches are on",
+      "def multiome_files   = params.sparsh_multiome\n" in workflow and "def classifier_files = params.sparsh\n" in workflow)
 
 # the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
 real = REPO / "assets"

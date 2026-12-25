@@ -40,6 +40,12 @@
 // quality check (the share of the model's sites the reads cover) is written
 // to the status the same way.
 //
+// For the report of a case: the status row carries the tool's call, its
+// level and its score beside the status, and the tool's page of the case is
+// written so that it stands alone (its one link, to the tool's list of the
+// samples of a run, is taken out; any other link stops the step), with a
+// small index that names the row of the status table the page belongs to.
+//
 // Research use: the result is published beside the other results and feeds
 // no classification.
 
@@ -154,7 +160,7 @@ process SPARSH {
     resources_state=\$(check_resource_files.py --folder ${params.sparsh_resources} --table ${weights_table})
     echo "SPARSH: \$tool_state; resources: \$resources_state" >&2
 
-    summary_args=""
+    summary_args=()
     if ! grep -q "not assessed" ${gate}; then
         {
             python ${tool}/scripts/bedmethyl_to_csv.py --bedmethyl ${pileup_folder}/${meta.id}_pileup.bed.gz \\
@@ -171,8 +177,18 @@ process SPARSH {
             echo "ERROR: the tool wrote \$pages pages for ${meta.id}; one is expected" >&2
             exit 1
         fi
-        # the page beside the folder of its report, with its link to the index, as the tool's runner writes it
-        sed 's#href="../index.html"#href="report/index.html"#g' ${out}/report/cases/*.html > ${out}/${meta.id}.report.html
+        # the page of the case beside the folder of the tool's report, standing alone: its one link,
+        # to the tool's list of the samples of a run, is taken out; a page with any other link stops the step
+        sed 's#<nav class="nav"><a href="../index.html">All samples</a></nav>##' ${out}/report/cases/*.html \\
+            > ${out}/${meta.id}.report.html
+        links=\$(grep -oE '(href|src)="[^"]*"' ${out}/${meta.id}.report.html | grep -cvE '="(#|data:)' || true)
+        if [ "\$links" != 0 ]; then
+            echo "ERROR: the tool's page of ${meta.id} holds \$links link(s) the step does not know; it would not stand alone" >&2
+            exit 1
+        fi
+        # which row of the status table the page belongs to, for the report of the case
+        printf 'file\\trow\\tpage\\n%s\\t1\\t%s\\n' ${meta.id}.sparsh.status.tsv ${meta.id}.report.html \\
+            > ${out}/${meta.id}.report.pages.tsv
         # the tool's row of the sample as the pipeline's steps read it; the tool's own verdict is its note
         table_row_record.py --table ${out}/prediction/predictions.csv --drop file \\
             --passed-when-empty note \\
@@ -180,14 +196,22 @@ process SPARSH {
             --also run=${out}/prediction/prediction_info.json \\
             --json ${out}/${meta.id}.summary.json --tsv ${out}/${meta.id}.class_call.tsv
         check_table_cells.py --table ${out}/${meta.id}.class_call.tsv
-        summary_args="--summary ${out}/${meta.id}.summary.json --passed-field check.passed --message-field check.message"
+        # the call as the tool reports it, the level it reports it at, and the score that belongs to that level
+        summary_args=(--summary ${out}/${meta.id}.summary.json --passed-field check.passed --message-field check.message
+                      --call-field row.reported_call --level-field row.reported_level --score-field row.confidence
+                      --score-by-level family=row.family_prob --score-by-level lineage=row.lineage_prob
+                      --fact "most probable class=row.prediction" --fact "its probability=row.confidence"
+                      --fact "second class=row.top2_class" --fact "its probability=row.top2_prob"
+                      --fact "family=row.family" --fact "its probability=row.family_prob"
+                      --fact "lineage=row.lineage" --fact "its probability=row.lineage_prob"
+                      --fact "model's sites covered, per cent=row.coverage_pct" --fact "model=also.run.model_name")
     fi
 
     addon_status.py \\
         --sample          ${meta.id} \\
         --addon           sparsh \\
         --gate            ${gate} \\
-        \$summary_args \\
+        "\${summary_args[@]}" \\
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\

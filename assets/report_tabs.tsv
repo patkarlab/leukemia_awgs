@@ -19,6 +19,6 @@ variants_pass	6	Variants (PASS)	no	No table of this tab was given to the report.
 variants_all	7	Variants (all rows)	no	No table of this tab was given to the report.
 germline	8	Germline candidates	no	This tab is not built yet. It is added in a later step of the report.
 pharmacogenomics	9	Pharmacogenomics	no	This tab is not built yet. It is added in a later step of the report.
-methylation	10	Methylation add-on	no	This tab is not built yet. It is added in a later step of the report.
+methylation	10	Methylation add-on	no	No table of this tab was given to the report.
 igv	11	IGV	no	This tab is not built yet. It is added in a later step of the report.
 files	12	Files	no	This tab is not built yet. It is added in a later step of the report.

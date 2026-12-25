@@ -38,6 +38,12 @@
 // the tool runs as before. Which was done is on the status row and in the
 // versions file.
 //
+// For the report of a case: the status row carries the tool's call, its
+// level and its score beside the status, with the tool's consensus and what
+// it read (the lineage, the pileup, the reference of its positions), and a
+// small index beside the tool's page names the row of the status table the
+// page belongs to.
+//
 // Research use: the result is published beside the other results and feeds
 // no classification.
 
@@ -101,7 +107,7 @@ process SPARSH_MULTIOME {
         pileup_word="the classifier's, of the reads aligned to its reference"
     fi
 
-    summary_args=""
+    summary_args=()
     if ! grep -q "not assessed" methylation_gate.tsv; then
         python ${params.sparsh_multiome_dir}/run_bam.py \\
             --sample       ${meta.id} \\
@@ -122,14 +128,31 @@ process SPARSH_MULTIOME {
             echo "ERROR: the tool wrote no summary for ${meta.id}" >&2
             exit 1
         fi
-        summary_args="--summary \$summary --passed-field qc.qc_gate.passed --message-field qc.qc_gate.message"
+        # the call at the finest level the tool states it, the tier it reports, the probability of that row
+        summary_args=(--summary "\$summary" --passed-field qc.qc_gate.passed --message-field qc.qc_gate.message
+                      --call-field "step4_class_call_row.class|step4_class_call_row.family|step4_class_call_row.lineage"
+                      --level-field step4_class_call_row.reporting_tier --score-field step4_class_call_row.probability
+                      --fact "consensus call=clinical_signatures.consensus_diagnosis.consensus_call"
+                      --fact "its confidence=clinical_signatures.consensus_diagnosis.consensus_confidence"
+                      --fact "its tier=clinical_signatures.consensus_diagnosis.concordance_tier"
+                      --fact "lineage of the call=step4_class_call_row.lineage"
+                      --fact "lineage the tool reads its patterns in=gate_lineage"
+                      --fact "pileup read by=methylation_reader.route"
+                      --fact "pileup settings verified by the tool=methylation_reader.pileup_settings_verified"
+                      --fact "reference of the tool's positions=qc.genome_build")
+        # which row of the status table the tool's page belongs to, for the report of the case
+        page=\$(find ${meta.id}.sparsh_multiome -maxdepth 1 -name '${meta.id}.expr_report.html' | head -1)
+        if [ -n "\$page" ]; then
+            printf 'file\\trow\\tpage\\n%s\\t1\\t%s\\n' ${meta.id}.sparsh_multiome.status.tsv ${meta.id}.expr_report.html \\
+                > ${meta.id}.sparsh_multiome/${meta.id}.expr_report.pages.tsv
+        fi
     fi
 
     addon_status.py \\
         --sample          ${meta.id} \\
         --addon           sparsh_multiome \\
         --gate            methylation_gate.tsv \\
-        \$summary_args \\
+        "\${summary_args[@]}" \\
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\

@@ -101,3 +101,7 @@ variants_pass|variants_all	oncovi_classification	Benign	Benign	text	5
 variants_all	Filter	PASS	PASS	good	1
 variants_all	Filter	common	common	text	2
 variants_all	Filter	non-exonic	non-exonic	text	3
+methylation_classifiers	addon	sparsh	SPARSH	text	1
+methylation_classifiers	addon	sparsh_multiome	SPARSH multiome	text	2
+methylation_classifiers	tool_quality_check	passed	passed	good	1
+methylation_classifiers	tool_quality_check	failed	failed	warm	2

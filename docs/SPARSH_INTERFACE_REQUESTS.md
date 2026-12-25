@@ -62,8 +62,32 @@ Of the classifier, at tag v1.1.0:
    sites and says what is wrong otherwise. The pipeline's status row is
    "assessed" or "not assessed: <that note>". `prediction_info.json` beside
    it.
-8. `report/cases/`: one page per sample, with its link to the index written
-   as `href="../index.html"`.
+8. `report/cases/`: one page per sample that holds everything it shows and
+   has exactly one link, to the tool's list of the samples of a run, written
+   as `<nav class="nav"><a href="../index.html">All samples</a></nav>`. The
+   report of a case carries that page of the one sample alone, so the step
+   takes that link out and stops if the page holds any other link or loads
+   any other file (25 Dec 2026).
+
+For the report of a case (25 Dec 2026), from the two summaries, by these
+names. A name that is missing reads "not stated" in the report; none of them
+stops a run.
+
+- the classifier, in the row of the sample of `prediction/predictions.csv`:
+  `reported_call`, `reported_level` (subtype, no_subtype, family, provisional,
+  lineage, none), `confidence`, `family_prob`, `lineage_prob` (the score shown
+  is the one of the level the call is reported at), `prediction`, `top2_class`,
+  `top2_prob`, `family`, `lineage`, `coverage_pct`; and `model_name` of
+  `prediction/prediction_info.json`.
+- the multiome tool, in `summary.json`: `step4_class_call_row` (`class`,
+  `family`, `lineage`, `reporting_tier`, `probability`),
+  `clinical_signatures.consensus_diagnosis` (`consensus_call`,
+  `consensus_confidence`, `concordance_tier`), `gate_lineage`,
+  `methylation_reader.route`, `methylation_reader.pileup_settings_verified`,
+  `qc.genome_build`; the tables `<sample>.class_call.tsv` and
+  `<sample>.markers.tsv` (shown as the tool wrote them, with (marker, gene)
+  naming one row), and the page `<sample>.expr_report.html`, which loads no
+  other file.
 
 Of the two together (25 Dec 2026):
 

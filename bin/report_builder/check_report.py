@@ -46,8 +46,10 @@ What is checked, without a browser:
                  cells of the source file, cell for cell and in their order
   the tabs       every tab of assets/report_tabs.tsv is in the page, in its
                  order
-  the pages      every IGV page given is in the report; every link of a
-                 table names a page that is there; a page loads its viewer
+  the pages      every page given is in the report (the IGV pages of the
+                 rows of a table, the page a tool wrote for the sample); every
+                 link of a table names a page that is there; a page with the
+                 viewer loads it
                  from the report's own copy and tells it to ask no host for
                  a list of genomes; the header of the reads a page packs
                  holds no program line and no comment line; no text a page
@@ -509,8 +511,10 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         # the pages of that table.
         pages_of = spec["pages"] or (by_id[made_from]["pages"] if made_from else None)
         if pages_of:
-            folder, kind = pages_of
-            given = sorted(p.name for p in inputs.get(kind, []) if p.suffix == ".html")
+            folder = pages_of[0]
+            given_files = [p for kind in report_config.page_kinds(pages_of)
+                           for p in inputs.get(kind, [])]
+            given = sorted(p.name for p in given_files if p.suffix == ".html")
             there = sorted(p.name for p in (Path(report) / folder).glob("*.html"))
             if spec["pages"] and given != there:
                 problems.add(tid, f"{len(given)} page(s) were given, {len(there)} are "
@@ -532,7 +536,7 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
                     continue
                 # A link column the builder filled: each cell is the page the
                 # index of the pages gives for that row, or says there is none.
-                index = build_report.page_index(inputs.get(kind, []))
+                index = build_report.page_index(given_files)
                 if store[column["column"]] != build_report.link_cells(
                         origin, index, wording["no_page"]):
                     problems.add(tid, f"column {column['column']}: its cells are not "
@@ -768,7 +772,7 @@ def main(argv=None) -> int:
           f"{sum(t['rows'] for t in built)} rows equal their sources; "
           f"{sum(1 for f in manifest.get('figures', []) for t in f['tracks'] if t['status'] == 'built')} "
           f"track(s) drawn, {manifest['track_rows_equal']} rows equal their sources; "
-          f"{sum((t['pages'] or {}).get('count', 0) for t in built)} IGV page(s); "
+          f"{sum((t['pages'] or {}).get('count', 0) for t in built)} linked page(s); "
           f"no internet address"
           + (f"; {manifest['columns_followed']} column(s) that follow a choice equal "
              f"what the files of each row give" if manifest["columns_followed"] else ""))

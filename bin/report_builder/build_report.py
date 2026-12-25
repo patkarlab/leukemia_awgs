@@ -628,7 +628,7 @@ def check_form_columns(tid, cfg, table_names, source_names, final):
     for link in (c["link"] for c in cfg.columns[tid]
                  if c["link"] and c["final"] and form["shape"] == "events"):
         problems += [f"a link in the final report needs column {n} in it"
-                     for n in [link["chromosome"]] + link["positions"]
+                     for n in report_config.locus_columns(link)
                      if n not in final]
     if problems:
         raise BuildError(f"table {tid}: its form cannot be drawn: "
@@ -676,8 +676,9 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
     else:
         table, sources, origin, added = source_table(spec, cfg, files, case)
     if spec["pages"]:
-        folder, kind = spec["pages"]
-        given = inputs.get(kind, [])
+        folder = spec["pages"][0]
+        given = [path for kind in report_config.page_kinds(spec["pages"])
+                 for path in inputs.get(kind, [])]
         pages = igv_pages.copy_pages(
             [p for p in given if p.suffix == ".html"], out, folder, viewer)
         index = page_index(given)
@@ -710,7 +711,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
     need([s["column"] for s in spec["default_sort"]], "column of the default sort")
     need([c["column"] for c in listed], "column of report_columns.tsv")
     for name, link in links.items():
-        need([link["chromosome"]] + link["positions"], f"locus column of {name}")
+        need(report_config.locus_columns(link), f"locus column of {name}")
 
     keys = {}
     for r in range(table.rows):

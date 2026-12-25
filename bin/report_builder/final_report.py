@@ -281,8 +281,9 @@ def printed_form(spec: dict, section: dict, words, prefix="") -> dict:
                 link = links.get(name)
                 if not link:
                     continue
-                page, chromosome = get(name), get(link["chromosome"])
-                position = get(link["positions"][0])
+                page = get(name)
+                chromosome = get(link["chromosome"]) if link["chromosome"] else ""
+                position = get(link["positions"][0]) if link["positions"] else ""
                 numbered = re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", position.strip(), re.I)
                 label = link.get("text") or name
                 if page and page != link.get("none") and page not in words:
@@ -294,8 +295,9 @@ def printed_form(spec: dict, section: dict, words, prefix="") -> dict:
                 else:
                     parts.append({"kind": "muted",
                                   "text": f"{label}: {link.get('none') or 'no page built'}"})
-                parts.append({"kind": "small", "text": chromosome
-                              + (f":{thousands(position)}" if numbered else "")})
+                if link["chromosome"]:
+                    parts.append({"kind": "small", "text": chromosome
+                                  + (f":{thousands(position)}" if numbered else "")})
         elif kind == "stack":
             text = get(c[0])
             parts = [{"kind": "muted" if text in words else "text",

@@ -169,7 +169,7 @@ def main():
               bool(said) and done.stdout == said, done.stdout[:200])
         check("4 and it counted rows and pages", re.search(
             r"[1-9]\d* table\(s\) built, 0 not run; \d+ rows equal their sources; "
-            r"(\d+ track\(s\) drawn, \d+ rows equal their sources; )?\d+ IGV page\(s\); "
+            r"(\d+ track\(s\) drawn, \d+ rows equal their sources; )?\d+ linked page\(s\); "
             r"no internet address", said) is not None, said[:200])
 
     # ---- 5 --------------------------------------------------------------------

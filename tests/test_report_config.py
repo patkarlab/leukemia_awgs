@@ -168,6 +168,14 @@ def main():
           rc.parse_link("pages:igv/d; locus:chrom,ref_pos/acceptor_pos; text:open")["positions"]
           == ["ref_pos", "acceptor_pos"])
     check("8 none is no link", rc.parse_link("none") is None)
+    plain = rc.parse_link("pages:addons/pages; locus:none; text:open the tool's page")
+    check("8 a link to a page that shows no place of the genome",
+          plain == {"folder": "addons/pages", "chromosome": None, "positions": [],
+                    "text": "open the tool's page"}, str(plain))
+    check("8 such a link needs no column of its row; a link to a place needs its columns",
+          rc.locus_columns(plain) == [] and rc.locus_columns(link) == ["chrom_a", "pos_a"]
+          and rc.locus_columns(rc.parse_link("pages:igv/d; locus:chrom,ref_pos/acceptor_pos; text:open"))
+          == ["chrom", "ref_pos", "acceptor_pos"])
     for name, cell in (("no locus", "pages:igv/x; text:open"), ("no position", "pages:igv/x; locus:chrom; text:open"),
                        ("a folder above the report", "pages:../x; locus:c,p; text:open"),
                        ("an address", "pages:https://x/y; locus:c,p; text:open"),
@@ -175,8 +183,16 @@ def main():
         check(f"9 {name} is refused", refused(rc.parse_link, cell) is not None)
     check("10 the pages of a table", rc.parse_pages("igv/junctions=igv_junction_pages")
           == ("igv/junctions", "igv_junction_pages") and rc.parse_pages("none") is None)
+    several = rc.parse_pages("addons/pages=first_pages | second_pages")
+    check("10 the pages of a table read from several kinds may come from several kinds",
+          several == ("addons/pages", "first_pages|second_pages")
+          and rc.page_kinds(several) == ["first_pages", "second_pages"]
+          and rc.page_kinds(rc.parse_pages("igv/junctions=igv_junction_pages")) == ["igv_junction_pages"]
+          and rc.page_kinds(None) == [], str(several))
     for name, cell in (("no kind", "igv/junctions"), ("a folder above the report", "../x=kind"),
-                       ("a kind that is not a name", "igv/x=Not A Kind")):
+                       ("a kind that is not a name", "igv/x=Not A Kind"),
+                       ("a kind named twice", "igv/x=one_kind|one_kind"),
+                       ("a kind that is not a name among several", "igv/x=one_kind|Not A Kind")):
         check(f"10 {name} is refused", refused(rc.parse_pages, cell) is not None)
 
     # ---- 11-16 --------------------------------------------------------------
@@ -199,8 +215,9 @@ def main():
         check(f"{where}: key columns are named", table["key"] and all(table["key"]))
         if table["pages"]:
             check(f"{where}: its pages are pages of the inputs, read by its tab",
-                  cfg.inputs[table["pages"][1]]["use"] == "page"
-                  and table["tab"] in cfg.inputs[table["pages"][1]]["tabs"].split(","))
+                  all(cfg.inputs[kind]["use"] == "page"
+                      and table["tab"] in cfg.inputs[kind]["tabs"].split(",")
+                      for kind in rc.page_kinds(table["pages"])))
         listed = cfg.columns[table["id"]]
         names = [c["column"] for c in listed]
         check(f"13 table {table['id']}: columns are listed, none twice",

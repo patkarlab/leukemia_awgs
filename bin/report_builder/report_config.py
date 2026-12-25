@@ -254,7 +254,9 @@ def parse_sort(text, where="default_sort"):
 
 
 def parse_link(text, where="link"):
-    """None, or {folder, chromosome, positions, text} of a link cell."""
+    """None, or {folder, chromosome, positions, text} of a link cell. A
+    link to a page that shows no place of the genome (the page of a tool)
+    says locus:none: its chromosome is None and it has no position."""
     if text.strip() == NONE:
         return None
     parts = {}
@@ -265,16 +267,25 @@ def parse_link(text, where="link"):
         parts[name] = value.strip()
     if sorted(parts) != ["locus", "pages", "text"]:
         raise ConfigError(f"{where}: a link is pages:...; locus:...; text:...")
-    chromosome, comma, positions = parts["locus"].partition(",")
-    if not comma or not positions.strip():
-        raise ConfigError(f"{where}: locus is chromosome column, position "
-                          f"column(s)")
     folder = parts["pages"].strip("/")
     if folder.startswith(".") or "//" in folder or ":" in folder:
         raise ConfigError(f"{where}: pages is a folder under the report")
+    if parts["locus"] == NONE:
+        return {"folder": folder, "chromosome": None, "positions": [],
+                "text": parts["text"]}
+    chromosome, comma, positions = parts["locus"].partition(",")
+    if not comma or not positions.strip():
+        raise ConfigError(f"{where}: locus is chromosome column, position "
+                          f"column(s), or none")
     return {"folder": folder, "chromosome": chromosome.strip(),
             "positions": [p.strip() for p in positions.split("/")],
             "text": parts["text"]}
+
+
+def locus_columns(link):
+    """The columns that give the place a link opens its page at; none for
+    a link to a page that shows no place."""
+    return ([link["chromosome"]] if link["chromosome"] else []) + link["positions"]
 
 
 def parse_cell_sort(text, where="sort"):
@@ -343,15 +354,23 @@ def control_filters(controls):
 
 def parse_pages(text, where="igv_pages"):
     """None, or (folder under the report, kind of file) of an igv_pages
-    cell."""
+    cell. The pages of a table whose rows come from several kinds of file
+    may come from several kinds too, joined by |; page_kinds() lists
+    them."""
     if text.strip() == NONE:
         return None
     folder, equals, kind = text.strip().partition("=")
     folder = folder.strip().strip("/")
-    if (not equals or not NAME.match(kind.strip()) or not folder
-            or folder.startswith(".") or ":" in folder):
+    kinds = [k.strip() for k in kind.split("|")]
+    if (not equals or not all(NAME.match(k) for k in kinds) or len(set(kinds)) != len(kinds)
+            or not folder or folder.startswith(".") or ":" in folder):
         raise ConfigError(f"{where}: folder=kind, not {text!r}")
-    return folder, kind.strip()
+    return folder, "|".join(kinds)
+
+
+def page_kinds(pages):
+    """The kinds of file the pages of a table are read from."""
+    return pages[1].split("|") if pages else []
 
 
 class ReportConfig:
@@ -395,9 +414,10 @@ class ReportConfig:
                     raise ConfigError(f"{where}: no kind {kind} in "
                                       f"report_inputs.tsv")
             pages = parse_pages(r["igv_pages"], f"{where}, igv_pages")
-            if pages and pages[1] not in self.inputs:
-                raise ConfigError(f"{where}: no kind {pages[1]} in "
-                                  f"report_inputs.tsv")
+            for kind in page_kinds(pages):
+                if kind not in self.inputs:
+                    raise ConfigError(f"{where}: no kind {kind} in "
+                                      f"report_inputs.tsv")
             self.tables.append({
                 "id": r["table"], "tab": r["tab"], "title": r["title"],
                 "order": whole(r["order"], f"{where}, order"),

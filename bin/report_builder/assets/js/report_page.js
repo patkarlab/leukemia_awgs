@@ -366,7 +366,7 @@
     if (this.spec.pictures) { names.push(this.spec.pictures.column); }
     state.shown.forEach(function (name) {
       var link = (self.spec.links || {})[name];
-      if (link) { names = names.concat([link.chromosome], link.positions); }
+      if (link) { names = names.concat(link.chromosome ? [link.chromosome] : [], link.positions); }
     });
     ensureColumns(this.spec.id, names, function (problem) {
       if (problem) { self.fail(problem); return; }
@@ -487,7 +487,17 @@
       var cell = table.column(c).cell(row);
       if (position === "" && !isNaN(E.toNumber(cell))) { position = cell; }
     });
-    var chromosome = table.column(link.chromosome).cell(row);
+    /* A link to a page that shows no place of the genome (the page of a
+     * tool) has no locus: the page opens as it is, and a row without a page
+     * says so and nothing more. */
+    var chromosome = link.chromosome ? table.column(link.chromosome).cell(row) : "";
+    if (!link.chromosome) {
+      if (text && text !== link.none) {
+        return el("td", {}, [el("a", { href: link.folder + "/" + encodeURIComponent(text), target: "_blank", rel: "noopener",
+          title: text, text: link.text || "open" })]);
+      }
+      return el("td", { class: "rt-nopage", title: link.none || "no page built", text: link.none || "no page built" });
+    }
     if (text && text !== link.none) {
       /* The page opens at the row: it reads the place after # in its address. */
       var at = position === "" ? "" : "#at=" + encodeURIComponent(chromosome) + ":" + encodeURIComponent(position);

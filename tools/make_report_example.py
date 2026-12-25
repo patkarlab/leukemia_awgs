@@ -48,6 +48,12 @@ simulation of the copy number tests (tests/copy_number_sim.py), and the
 scripts of the pipeline fit, select, draw and cross-check them as they do
 for a sample. Its tables are what those scripts wrote.
 
+The two methylation classifiers of the case are made up as well: no tool
+ran. The status row of each is written by the pipeline's own script
+(bin/addon_status.py) with the options its step gives it, read from the
+module of the step, from a made-up summary; the class tables, the markers
+and the page of each are written here, with made-up names.
+
 Needs minimap2, samtools and create_report (igv-reports) in --tools-bin,
 and numpy and matplotlib in the python that runs the scripts.
 
@@ -61,9 +67,11 @@ from __future__ import annotations
 import argparse
 import base64
 import gzip
+import json
 import os
 import random
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1169,6 +1177,132 @@ def make_variants(work):
     return len(passing_rows), len(rows)
 
 
+# The two methylation classifiers of the case. Their names for classes,
+# families, lineages and markers are made up, like everything else here.
+ADDON_FOLDERS = {"sparsh": ("sparsh.nf", "report"),
+                 "sparsh_multiome": ("sparsh_multiome.nf", "expr_report")}
+CLASSIFIER_CLASSES = ("MADEUP_CLASS_A", "MADEUP_CLASS_B", "MADEUP_CLASS_C", "MADEUP_CLASS_D")
+CLASSIFIER_COLUMNS = ("sample n_columns n_matched n_observed coverage_pct n_repeated_probes "
+                      "prediction confidence top2_class top2_prob top3_class top3_prob callable "
+                      "note family family_prob lineage lineage_prob reported_call "
+                      "reported_level").split() + [f"prob_{name}" for name in CLASSIFIER_CLASSES]
+MULTIOME_CLASS_COLUMNS = ("sample class family lineage probability reporting_tier sub_predictions "
+                          "cpg_coverage_fraction stated_blast_pct marker_flag").split()
+MARKER_COLUMNS = ("sample marker gene predicted_value blast_level_used level_used negative_bound "
+                  "negative_bound_undiluted negative_bound_previous negative_reference "
+                  "boundary_rule negative_bound_frozen").split()
+# marker, gene, predicted value, level used, negative bound, negative reference
+MARKERS = (("MADEUP_MARKER_1", "GENE1", "7.412", "MADEUP_LINEAGE_1", "2.050", "MADEUP_COHORT_1"),
+           ("MADEUP_MARKER_2", "GENE2", "0.318", "MADEUP_LINEAGE_1", "1.400", "MADEUP_COHORT_1"),
+           ("MADEUP_MARKER_3", "GENE5", "3.906", "", "", ""),
+           ("MADEUP_MARKER_3", "GENE7", "0.022", "MADEUP_LINEAGE_1", "0.750", "MADEUP_COHORT_1"))
+
+
+def status_options(module):
+    """The options with which a step of the pipeline asks for the call, its
+    level, its score and further values of the tool's summary in its status
+    row: read from the module of the step, so that a status row of the
+    example carries what a row of a run carries."""
+    text = (REPO / "modules" / "local" / module).read_text()
+    found = re.search(r"summary_args=\(--summary \S+ (.*?)\)\n", text, re.S)
+    if not found:
+        raise SystemExit(f"make_report_example: {module} does not name the fields of the "
+                         f"tool's summary the way this script reads them (summary_args=(--summary ...))")
+    return shlex.split(found.group(1))
+
+
+def tool_page(title, lines):
+    """A made-up page in the place of the page a tool writes for a sample:
+    one file that asks nothing of any other."""
+    body = "".join(f"<p>{line}</p>" for line in lines)
+    return ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+            f"<title>{title}</title></head>\n<body><h1>{title}</h1>{body}</body></html>\n")
+
+
+def make_methylation(work, python):
+    """The two methylation classifiers of the case, laid out as the two
+    add-on steps publish them. The status row of each is written by the
+    pipeline's own script (bin/addon_status.py), with the options its step
+    gives it, from a made-up summary in the layout of the tool's. The class
+    tables, the markers and the page of each tool are written here. Cells
+    are left empty where the tools leave them empty: the report shows a
+    tool's table as the tool wrote it. Returns the number of status rows."""
+    made = "constructed example: this page is made up; no tool wrote it and no patient is behind it"
+    config = (REPO / "nextflow.config").read_text()
+    note = re.search(r"addon_use_note\s*=\s*'([^']+)'", config)
+    if not note:
+        raise SystemExit("make_report_example: nextflow.config does not state addon_use_note")
+    scratch = work / "methylation"
+    scratch.mkdir()
+    gate = scratch / "gate.tsv"
+    gate.write_text("sample\tstatus\treads_examined\treads_with_modified_bases\tfraction\t"
+                    "modifications\trequired_base\n"
+                    f"{CASE}\tassessed\t2000\t1980\t0.9900\tC+h,C+m\tC\n")
+    probabilities = dict(zip(CLASSIFIER_CLASSES, ("0.91200", "0.05100", "0.02400", "0.01300")))
+    classifier = dict(
+        sample=CASE, n_columns=12000, n_matched=11040, n_observed=11040, coverage_pct="92.00000",
+        n_repeated_probes=12, prediction=CLASSIFIER_CLASSES[0], confidence=probabilities[CLASSIFIER_CLASSES[0]],
+        top2_class=CLASSIFIER_CLASSES[1], top2_prob=probabilities[CLASSIFIER_CLASSES[1]],
+        top3_class=CLASSIFIER_CLASSES[2], top3_prob=probabilities[CLASSIFIER_CLASSES[2]],
+        callable="True", note=".", family="MADEUP_FAMILY_1", family_prob="0.96300",
+        lineage="MADEUP_LINEAGE_1", lineage_prob="0.99100", reported_call=CLASSIFIER_CLASSES[0],
+        reported_level="subtype", **{f"prob_{name}": value for name, value in probabilities.items()})
+    multiome_row = dict(
+        sample=CASE, family="MADEUP_FAMILY_1", lineage="MADEUP_LINEAGE_1", probability="0.9480",
+        reporting_tier="MADEUP_TIER_FAMILY", sub_predictions="MADEUP_CLASS_E:0.5210;MADEUP_CLASS_F:0.3890",
+        cpg_coverage_fraction="0.9810", stated_blast_pct="", marker_flag="none")
+    multiome_row["class"] = ""   # the tool reports the family here, and leaves the class empty
+    summaries = {
+        "sparsh": {"check": {"passed": True, "message": "the reads cover 92.0 per cent of the model's sites"},
+                   "row": classifier, "also": {"run": {"model_name": "MADEUP_MODEL_1"}}},
+        "sparsh_multiome": {
+            "qc": {"qc_gate": {"passed": True, "message": "made-up check: enough sites covered"},
+                   "genome_build": "made-up reference"},
+            "step4_class_call_row": multiome_row,
+            "clinical_signatures": {"consensus_diagnosis": {
+                "consensus_call": "MADEUP_FAMILY_1", "consensus_confidence": 0.948,
+                "concordance_tier": "single modality"}},
+            "gate_lineage": "MADEUP_LINEAGE_1",
+            "methylation_reader": {"route": "modkit_pileup_file", "pileup_settings_verified": False}},
+    }
+    options = {
+        "sparsh": "made up: the tool's step scripts, its copy number step not called",
+        "sparsh_multiome": "made up: the tool's own ploidy fit and allele scan skipped; the "
+                           "predictions of the classifier handed to the tool; the pileup of the classifier read",
+    }
+    for addon, (module, page) in ADDON_FOLDERS.items():
+        top = work / "published" / "addons" / addon / CASE
+        folder = top / f"{CASE}.{addon}"
+        folder.mkdir(parents=True)
+        summary = folder / f"{CASE}.summary.json"
+        summary.write_text(json.dumps(summaries[addon], indent=1, sort_keys=True) + "\n")
+        status = top / f"{CASE}.{addon}.status.tsv"
+        run([python, str(REPO / "bin" / "addon_status.py"), "--sample", CASE, "--addon", addon,
+             "--gate", str(gate), "--summary", str(summary), *status_options(module),
+             "--tool-version", "made-up tool 0.0.0", "--tool-state", "made up: no clone was run",
+             "--resources-state", "made up: no weights were read", "--tool-options", options[addon],
+             "--use-note", note.group(1), "--out", str(status)],
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        (folder / f"{CASE}.{page}.html").write_text(tool_page(
+            f"Made-up page of the add-on {addon}", [made, "The report links this page from the row of the add-on."]))
+        (folder / f"{CASE}.{page}.pages.tsv").write_text(
+            f"file\trow\tpage\n{status.name}\t1\t{CASE}.{page}.html\n")
+    out = work / "published" / "addons"
+    write_table(out / "sparsh" / CASE / f"{CASE}.sparsh" / f"{CASE}.class_call.tsv",
+                CLASSIFIER_COLUMNS, [classifier])
+    multiome = out / "sparsh_multiome" / CASE / f"{CASE}.sparsh_multiome"
+    write_table(multiome / f"{CASE}.class_call.tsv", MULTIOME_CLASS_COLUMNS, [multiome_row])
+    rows = []
+    for marker, gene, value, level, bound, reference in MARKERS:
+        row = dict.fromkeys(MARKER_COLUMNS, "")
+        row.update(sample=CASE, marker=marker, gene=gene, predicted_value=value, level_used=level,
+                   negative_bound=bound, negative_reference=reference)
+        rows.append(row)
+    write_table(multiome / f"{CASE}.markers.tsv", MARKER_COLUMNS, rows)
+    shutil.rmtree(scratch)
+    return len(ADDON_FOLDERS)
+
+
 def collect_inputs(work):
     """The inputs file of the builder: every published file with the kind
     assets/report_inputs.tsv gives it, by its path from --work."""
@@ -1306,6 +1440,11 @@ genome. The copies at each variant and the allele fractions a heterozygous
 variant would read there are worked out by the report builder from the
 fitted hypotheses, for every hypothesis.
 
+The results of the two methylation classifiers are made up: the names of
+their classes, families, lineages and markers stand for nothing. The status
+row of each is written by the pipeline's own script from a made-up summary;
+the two pages the report links are two lines of text, not a tool's page.
+
   report/            the report, as the pipeline builds it for a case
   report_check.txt   what the pipeline's check of the report said
   published/         the files the report was built from, laid out as a
@@ -1400,12 +1539,14 @@ def main(argv=None) -> int:
     hypotheses = make_copy_number(work, python)
     regions, pictures = make_gene_level(work, python, rng)
     variants, variant_rows = make_variants(work)
+    classifiers = make_methylation(work, python)
     kinds = collect_inputs(work)
     said = build_report(work, python)
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
           f"junction pages {pages}; duplication pages {dup_pages}; "
           f"copy number hypotheses {hypotheses}; gene-level regions {regions} "
-          f"with {pictures} pictures; small variants {variants} PASS of {variant_rows}; input files {kinds}")
+          f"with {pictures} pictures; small variants {variants} PASS of {variant_rows}; methylation classifiers {classifiers}; "
+          f"input files {kinds}")
     print(said)
     if args.zip:
         count = make_zip(work, args.zip.resolve())

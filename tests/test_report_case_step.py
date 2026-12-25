@@ -377,8 +377,7 @@ def main():
     read = set()
     for table in cfg.tables:
         read.update(table["kinds"])
-        if table["pages"]:
-            read.add(table["pages"][1])
+        read.update(report_config.page_kinds(table["pages"]))
     # the row a choice starts on, the pictures of rows, the tracks of a figure
     for form in cfg.forms.values():
         read.update(link["kind"] for link in (form["choice"], form["pictures"]) if link)

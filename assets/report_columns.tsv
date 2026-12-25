@@ -16,6 +16,8 @@
 #               report>; locus:<two columns, chromosome and position>;
 #               text:<what the link says>. A cell that names no page reads
 #               "no page built" and gives the locus as text to paste into IGV.
+#               locus:none for a page that shows no place of the genome (the
+#               page a tool wrote for the sample): the link opens the page.
 # meaning       what the column says; shown when the pointer rests on the
 #               heading.
 table	column	order	label	shown	final_report	link	meaning
@@ -669,3 +671,61 @@ variants_pass|variants_all	oncokb_highest_prognostic_level	1690	OncoKB prognosti
 variants_pass|variants_all	oncokb_data_version	1700	OncoKB data version	no	no	none	The version of the data of OncoKB that answered.
 variant_filter_counts	Filter	1	Filter	yes	yes	none	The Filter value: PASS, common (highest population frequency above the limit) or non-exonic.
 variant_filter_counts	rows	2	Rows	yes	yes	none	The rows of the table of every variant with that value.
+methylation_classifiers	addon	1	Classifier	yes	yes	none	The classifier: sparsh (the repository patkarlab/sparsh) or sparsh_multiome (patkarlab/sparsh_multiome_dev). Both are pinned and run unedited.
+methylation_classifiers	status	2	Status	yes	yes	none	assessed: the tool ran and wrote a result. Any other word says why there is none (the alignment has no methylation calls, the tool wrote no result).
+methylation_classifiers	class_call	3	Class call	yes	yes	none	The class the tool calls, in the tool's own name, at the finest level it states. The two tools name their classes differently; the report does not translate one into the other.
+methylation_classifiers	call_level	4	Level of the call	yes	yes	none	The level or tier the tool reports the call at, in its own word (for the classifier: subtype, family, lineage and the like; for the multiome add-on: its reporting tier).
+methylation_classifiers	call_score	5	Score	yes	yes	none	The probability the tool gives for the call at that level.
+methylation_classifiers	tool_quality_check	6	Quality gate	yes	yes	none	The tool's own quality check: passed, failed, or not stated by the tool.
+methylation_classifiers	tool_page	7	The tool's page	yes	no	pages:addons/pages; locus:none; text:open the tool's page	The page the tool wrote for the sample, carried in the report as the tool wrote it. A classifier without a page says so.
+methylation_classifiers	use_note	8	Statement of use	yes	yes	none	Research use only: this result does not feed the classification.
+methylation_classifiers	tool_message	9	What the gate says	yes	yes	none	The words of the tool's own quality check.
+methylation_classifiers	tool_facts	10	More of the tool's result	yes	yes	none	Further values of the tool's summary, each with its name: for the classifier its most probable classes, family and lineage with their probabilities and the share of the model's sites the reads cover; for the multiome add-on its consensus, the lineage it reads its patterns in, how it read the pileup and whether it calls the settings of the pileup verified.
+methylation_classifiers	input_gate	11	Input gate	yes	yes	none	The pipeline's gate before the tool: whether the alignment carries methylation calls.
+methylation_classifiers	tool_options	12	How the tool was run	no	yes	none	The options the pipeline ran the tool with, in words: its own copy number steps left out, the predictions of the classifier handed to the multiome add-on, the pileup it read.
+methylation_classifiers	tool_version	13	Version	no	yes	none	The version the tool states, with the commit of its pinned clone.
+methylation_classifiers	reads_examined	14	Reads examined	no	no	none	Reads the input gate looked at.
+methylation_classifiers	reads_with_modified_bases	15	Reads with methylation calls	no	no	none	Reads among them that carry modified-base tags.
+methylation_classifiers	modifications	16	Modifications	no	no	none	The modified bases the tags name.
+methylation_classifiers	tool_state	17	State of the clone	no	no	none	Whether the clone of the tool is at its pinned commit and unedited.
+methylation_classifiers	resources_state	18	State of the weights	no	no	none	Whether the weights and resources match the checksum table of the tool.
+methylation_classifiers	tool_summary	19	Summary file	no	no	none	The name of the tool's summary record, in the folder of its results.
+methylation_class	class	1	Class	yes	yes	none	The class the tool calls; empty where it reports the family or the lineage only.
+methylation_class	family	2	Family	yes	yes	none	The family of the call.
+methylation_class	lineage	3	Lineage	yes	yes	none	The lineage of the call.
+methylation_class	probability	4	Probability	yes	yes	none	The probability of the row at the tier it is reported.
+methylation_class	reporting_tier	5	Reporting tier	yes	yes	none	The tier the tool reports the call at, in its own word.
+methylation_class	sub_predictions	6	Sub-predictions	yes	yes	none	Further predictions the tool writes beside the call.
+methylation_class	cpg_coverage_fraction	7	Share of sites covered	yes	yes	none	The share of the tool's sites the reads cover.
+methylation_class	stated_blast_pct	8	Stated blast per cent	yes	no	none	The blast percentage handed to the tool; empty when none was.
+methylation_class	marker_flag	9	Marker flag	yes	yes	none	The tool's flag from its markers.
+sparsh_class	reported_call	1	Reported call	yes	yes	none	The call the classifier reports, at the level it reports it.
+sparsh_class	reported_level	2	Level	yes	yes	none	subtype, no_subtype, family, provisional, lineage or none, in the classifier's words.
+sparsh_class	prediction	3	Most probable class	yes	yes	none	The class with the highest probability.
+sparsh_class	confidence	4	Its probability	yes	yes	none	The probability of the most probable class.
+sparsh_class	top2_class	5	Second class	yes	yes	none	The class with the second highest probability.
+sparsh_class	top2_prob	6	Its probability	yes	yes	none	The probability of the second class.
+sparsh_class	top3_class	7	Third class	no	no	none	The class with the third highest probability.
+sparsh_class	top3_prob	8	Its probability	no	no	none	The probability of the third class.
+sparsh_class	family	9	Family	yes	yes	none	The family of the most probable class.
+sparsh_class	family_prob	10	Family probability	yes	yes	none	The probability of the family.
+sparsh_class	lineage	11	Lineage	yes	yes	none	The lineage.
+sparsh_class	lineage_prob	12	Lineage probability	yes	yes	none	The probability of the lineage.
+sparsh_class	callable	13	Callable	yes	yes	none	Whether the classifier calls the sample callable (its check of coverage).
+sparsh_class	coverage_pct	14	Model's sites covered, per cent	yes	yes	none	The share of the model's sites the reads cover.
+sparsh_class	note	15	Note	yes	yes	none	The classifier's note on the sample; a dot where it wrote none.
+sparsh_class	n_columns	16	Sites of the model	no	no	none	The sites the model reads.
+sparsh_class	n_matched	17	Sites matched	no	no	none	The sites of the model found in the pileup.
+sparsh_class	n_observed	18	Sites observed	no	no	none	The matched sites with a value.
+sparsh_class	n_repeated_probes	19	Repeated sites	no	no	none	Sites the pileup holds more than once.
+methylation_markers	marker	1	Marker	yes	yes	none	The marker, in the tool's name.
+methylation_markers	gene	2	Gene	yes	yes	none	The gene the marker is read from.
+methylation_markers	predicted_value	3	Predicted value	yes	yes	none	The value the tool predicts for the marker from methylation.
+methylation_markers	level_used	4	Level used	yes	yes	none	The level the tool compares the value at.
+methylation_markers	blast_level_used	5	Blast level used	yes	no	none	The blast level the tool used for the comparison; empty when none was stated.
+methylation_markers	negative_bound	6	Negative bound	yes	yes	none	The boundary of the lineage cohort below which the tool's reference reads negative.
+methylation_markers	negative_reference	7	Negative reference	yes	yes	none	The cohort the boundary is taken from.
+methylation_markers	negative_bound_undiluted	8	Negative bound, undiluted	no	no	none	The boundary before the tool's dilution for the blast level.
+methylation_markers	negative_bound_previous	9	Negative bound, previous	no	no	none	The boundary of the tool's earlier rule.
+methylation_markers	boundary_rule	10	Boundary rule	no	no	none	The rule the boundary was taken under.
+methylation_markers	negative_bound_frozen	11	Negative bound, frozen	no	no	none	The frozen boundary of the tool.

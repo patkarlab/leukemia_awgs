@@ -390,10 +390,20 @@ workflow AL_AWGS {
     //     task whatever order they arrived in. A sample of such a panel
     //     with no file at all still gets its report: every table of it
     //     then reads "not run".
+    //
+    //     The methylation add-ons, each where its switch is on: the status
+    //     row of the step, and from the folder of the tool's results its
+    //     class table, its markers (the multiome add-on) and its page of
+    //     the sample with the index that names the row of the status table
+    //     the page belongs to.
     if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track) {
         def cn_ran    = params.copy_number
         def cn_files  = cn_ran ? COPY_NUMBER.out.results : Channel.empty()
         def cn_tracks = cn_ran ? COPY_NUMBER.out.tracks  : Channel.empty()
+        def multiome_files   = params.sparsh_multiome
+            ? SPARSH_MULTIOME.out.results.map { meta, folder -> tuple(meta, filesInside(folder)) } : Channel.empty()
+        def classifier_files = params.sparsh
+            ? SPARSH.out.results.map { meta, folder -> tuple(meta, filesInside(folder)) } : Channel.empty()
         def report_kinds = [
             junctions               : T2T_TRACK.out.published_junctions,
             junctions_excluded      : T2T_TRACK.out.excluded_junctions,
@@ -429,6 +439,15 @@ workflow AL_AWGS {
             variants_pass           : HG38_TRACK.out.small_variants_pass,
             variants_all            : HG38_TRACK.out.small_variants,
             variant_filter_counts   : HG38_TRACK.out.small_variant_counts,
+            methylation_status      : params.sparsh_multiome ? SPARSH_MULTIOME.out.status : Channel.empty(),
+            methylation_class       : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },
+            methylation_markers     : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.markers.tsv')) },
+            methylation_page        : multiome_files.map { meta, files ->
+                                          tuple(meta, filesEnding(files, '.expr_report.html') + filesEnding(files, '.expr_report.pages.tsv')) },
+            sparsh_status           : params.sparsh ? SPARSH.out.status : Channel.empty(),
+            sparsh_class            : classifier_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },
+            sparsh_page             : classifier_files.map { meta, files ->
+                                          tuple(meta, filesEnding(files, '.report.html') + filesEnding(files, '.report.pages.tsv')) },
         ]
         ch_report_files = Channel.empty()
         report_kinds.each { kind, found ->

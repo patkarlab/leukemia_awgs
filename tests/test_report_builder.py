@@ -51,6 +51,12 @@ The check
 ---------
  13. a report moved to another folder             passes
  14. a report that was changed after the build    fails, and says where
+The page of a tool
+------------------
+ 19. a table joined from two kinds of file,      each row names the page of
+     its pages from two kinds, linked without     its own file, or says there
+     a place of the genome                        is none; the page is carried
+                                                  as it was given
 The final report
 ----------------
  15. the command's rows                           the rows the engine gives the
@@ -864,6 +870,83 @@ def main():
               and warned.index('id="stale"') < warned.index("<h2>"))
         check("18 a cell of a table is text, not markup",
               "<td>ctg&lt;b&gt;C</td>" in final and "ctg<b>C" not in final)
+
+        # ---- 19 ---------------------------------------------------------------
+        # The page a tool wrote: a table joined from two kinds of file, its
+        # pages from two kinds, linked without a place of the genome.
+        tools = tmp / "tools"
+        (tools / "assets").mkdir(parents=True)
+        write_assets(tools / "assets")
+        write_tsv(tools / "assets" / "report_inputs.tsv",
+                  ["kind", "scope", "path", "step", "required", "use", "tabs"], [
+            ["tool_one", "case", "made/{id}.tool_one.tsv", "RUN_ONE", "yes", "table", "events"],
+            ["tool_two", "case", "made/{id}.tool_two.tsv", "RUN_TWO", "yes", "table", "events"],
+            ["tool_one_page", "case", "made/one/{id}.one.*", "RUN_ONE", "no", "page", "events"],
+            ["tool_two_page", "case", "made/two/{id}.two.*", "RUN_TWO", "no", "page", "events"]])
+        write_tsv(tools / "assets" / "report_tables.tsv",
+                  ["table", "tab", "order", "title", "kinds", "key_columns", "default_filter",
+                   "default_sort", "igv_pages", "about"], [
+            ["tools", "events", 1, "Tools", "tool_one|tool_two", "tool", "none", "none",
+             "tools/pages=tool_one_page|tool_two_page", "One row per tool."]])
+        write_tsv(tools / "assets" / "report_columns.tsv",
+                  ["table", "column", "order", "label", "shown", "final_report", "link", "meaning"], [
+            ["tools", "tool", 1, "Tool", "yes", "yes", "none", "The tool."],
+            ["tools", "result", 2, "Result", "yes", "yes", "none", "What it says."],
+            ["tools", "tool_page", 3, "Its page", "yes", "no",
+             "pages:tools/pages; locus:none; text:open the page", "The page the tool wrote."]])
+        made = tools / "made"
+        first = write_tsv(made / f"{CASE}.tool_one.tsv", ["tool", "result"], [["one", "A"]])
+        second = write_tsv(made / f"{CASE}.tool_two.tsv", ["tool", "result"], [["two", "B"]])
+        (made / "one").mkdir()
+        own_page = made / "one" / f"{CASE}.one.html"
+        own_page.write_text("<!DOCTYPE html>\n<html><body><p>The page of a tool.</p></body></html>\n")
+        own_index = write_tsv(made / "one" / f"{CASE}.one.pages.tsv", ["file", "row", "page"],
+                              [[first.name, 1, own_page.name]])
+        given = [("tool_one", first), ("tool_two", second), ("tool_one_page", own_page),
+                 ("tool_one_page", own_index)]
+        write_inputs(tools / "inputs.tsv", given)
+        done = build(tools / "inputs.tsv", tools / "assets", tools / "built" / CASE)
+        check("19 a table whose pages come from two kinds of file, linked without a place, builds",
+              done.returncode == 0, done.stderr[-600:])
+        if done.returncode == 0:
+            checked = gate(tools / "built" / CASE, tools / "inputs.tsv", tools / "assets")
+            check("19 and passes the check", checked.returncode == 0 and "passed" in checked.stdout,
+                  checked.stdout[-600:] + checked.stderr[-300:])
+            built = table_of(final_report.read_manifest(tools / "built" / CASE), "tools")
+            held = column_store.read_columns(tools / "built" / CASE / "data", "tools", built["files"],
+                                             built["rows"])
+            check("19 the row of the tool with a page names it; the row of the tool without one says so",
+                  held["tool"] == ["one", "two"] and held["tool_page"] == [own_page.name, NO_PAGE],
+                  str(held))
+            check("19 the link names its folder and no column of a place",
+                  built["links"]["tool_page"] == {"folder": "tools/pages", "chromosome": None,
+                                                  "positions": [], "text": "open the page",
+                                                  "none": NO_PAGE}, str(built["links"]))
+            copied = tools / "built" / CASE / "tools" / "pages" / own_page.name
+            check("19 the page is in the report as it was given",
+                  copied.is_file() and copied.read_text() == own_page.read_text()
+                  and built["pages"]["count"] == 1 and built["pages"]["names"] == [own_page.name])
+            # the page of the other tool arrives, with an index that names a row of the first tool's file
+            (made / "two").mkdir()
+            other_page = made / "two" / f"{CASE}.two.html"
+            other_page.write_text("<!DOCTYPE html>\n<html><body><p>The page of another tool.</p></body></html>\n")
+            other_index = write_tsv(made / "two" / f"{CASE}.two.pages.tsv", ["file", "row", "page"],
+                                    [[second.name, 1, other_page.name]])
+            write_inputs(tools / "inputs.tsv", given + [("tool_two_page", other_page),
+                                                         ("tool_two_page", other_index)])
+            done = build(tools / "inputs.tsv", tools / "assets", tools / "both" / CASE)
+            both = table_of(final_report.read_manifest(tools / "both" / CASE), "tools") \
+                if done.returncode == 0 else {}
+            held = column_store.read_columns(tools / "both" / CASE / "data", "tools", both["files"],
+                                             both["rows"]) if both else {}
+            check("19 with the pages of both kinds, each row names the page of its own tool",
+                  done.returncode == 0 and held.get("tool_page") == [own_page.name, other_page.name]
+                  and both["pages"]["count"] == 2, done.stderr[-400:] + str(held))
+            write_tsv(made / "two" / f"{CASE}.two.pages.tsv", ["file", "row", "page"],
+                      [[second.name, 2, other_page.name]])
+            done = build(tools / "inputs.tsv", tools / "assets", tools / "stray" / CASE)
+            check("19 refused: an index of the second kind that names a row its file does not have",
+                  done.returncode != 0 and "not in its sources" in done.stderr, done.stderr[-300:])
 
     return finish()
 

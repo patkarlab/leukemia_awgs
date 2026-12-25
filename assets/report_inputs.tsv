@@ -142,19 +142,19 @@ pgx_engine_version	run	hg38/calls/pharmacogenomics/engine/{panel}/engine_version
 pgx_reference_regions	run	hg38/calls/pharmacogenomics/engine/{panel}/{panel}.pgx_reference_regions.bed	PGX_ENGINE_FACTS	pharmacogenomics and not skip_clair3_phased and panel pgx_entries	yes	listed	files	the regions the reference stretches are called in
 #
 # Methylation add-on
-methylation_status	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome.status.tsv	SPARSH_MULTIOME	sparsh_multiome	yes	facts	overview,methylation	whether the add-on ran, and its statement of use
+methylation_status	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome.status.tsv	SPARSH_MULTIOME	sparsh_multiome	yes	table	overview,methylation	whether the add-on ran, its call with level and score, its own quality check, and its statement of use
 methylation_class	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.class_call.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the class the add-on calls
 methylation_markers	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.markers.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the markers the add-on reads
 methylation_summary	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.summary.json	SPARSH_MULTIOME	sparsh_multiome	no	facts	methylation	the summary record of the add-on
 methylation_pictures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/plots/*.png	SPARSH_MULTIOME	sparsh_multiome	no	picture	methylation	the pictures of the add-on
-methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.expr_report.html	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's own page
+methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.expr_report.*	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's own page, and the small index that names the row of the status table it belongs to
 methylation_folder	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/	SPARSH_MULTIOME	sparsh_multiome	no	listed	files	everything the add-on wrote
 #
 # Methylation classifier
-sparsh_status	sample	addons/sparsh/{id}/{id}.sparsh.status.tsv	SPARSH	sparsh	yes	facts	overview,methylation	whether the classifier ran, and its statement of use
+sparsh_status	sample	addons/sparsh/{id}/{id}.sparsh.status.tsv	SPARSH	sparsh	yes	table	overview,methylation	whether the classifier ran, its call with level and score, its own quality check, and its statement of use
 sparsh_class	sample	addons/sparsh/{id}/{id}.sparsh/{id}.class_call.tsv	SPARSH	sparsh	no	table	methylation	the class the classifier calls, with the probability of every class
 sparsh_summary	sample	addons/sparsh/{id}/{id}.sparsh/{id}.summary.json	SPARSH	sparsh	no	facts	methylation	the classifier's row, its own quality check and the record of its run
-sparsh_page	sample	addons/sparsh/{id}/{id}.sparsh/{id}.report.html	SPARSH	sparsh	no	page	methylation	the classifier's own page
+sparsh_page	sample	addons/sparsh/{id}/{id}.sparsh/{id}.report.*	SPARSH	sparsh	no	page	methylation	the classifier's own page of the sample, standing alone, and the small index that names the row of the status table it belongs to
 sparsh_folder	sample	addons/sparsh/{id}/{id}.sparsh/	SPARSH	sparsh	no	listed	files	everything the classifier wrote
 #
 # IGV pages
