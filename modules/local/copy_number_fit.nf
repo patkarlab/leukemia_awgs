@@ -23,6 +23,14 @@
 //   <sample>.cn_calibration.tsv          reference bias and spread of the
 //                                        on-target allele counts
 //   <sample>.cn_fit.json                 the record of the fit
+//   <sample>.cn_allele_segments.tsv      the stretches of one minor share
+//                                        inside every arm, read from the
+//                                        on-target sites alone. They take no
+//                                        part in the choice of the default;
+//                                        where a stretch of one copy state
+//                                        holds more than one, the segment
+//                                        table of every hypothesis has a row
+//                                        for each part
 //
 // The default is a rule's choice and is named as such, with what decided it
 // (depth and alleles, depth alone, or convention). A reader may take any
@@ -52,6 +60,7 @@ process COPY_NUMBER_FIT {
     tuple val(meta), path("${meta.id}.cn_h[0-9]*.*"),       emit: hypotheses
     tuple val(meta), path("${meta.id}.cn_calibration.tsv"), emit: calibration
     tuple val(meta), path("${meta.id}.cn_fit.json"),        emit: record
+    tuple val(meta), path("${meta.id}.cn_allele_segments.tsv"), emit: allele_segments
     path "versions.yml",                                    emit: versions, topic: versions
 
     script:
@@ -97,7 +106,7 @@ process COPY_NUMBER_FIT {
     """
     touch ${meta.id}.cn_hypotheses.tsv ${meta.id}.cn_h1.segments.tsv ${meta.id}.cn_h1.arms.tsv
     touch ${meta.id}.cn_h1.karyotype.json ${meta.id}.cn_h1.karyotype.txt
-    touch ${meta.id}.cn_calibration.tsv ${meta.id}.cn_fit.json
+    touch ${meta.id}.cn_calibration.tsv ${meta.id}.cn_fit.json ${meta.id}.cn_allele_segments.tsv
     echo '"${task.process}": stub' > versions.yml
     """
 }

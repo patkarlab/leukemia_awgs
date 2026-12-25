@@ -74,7 +74,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import chrom_key, die, number, read_table  # noqa: E402
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 CLASS_COLUMNS = ["class", "min_chromosomes", "max_chromosomes", "status", "basis", "source"]
 LESION_COLUMNS = ["lesion", "chrom", "arm", "kind", "part_of_arm_counts", "group", "status", "basis", "source"]
@@ -207,6 +207,10 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
     share_min = rules.f("whole_chromosome_min_share")
     flank = rules.i("centromere_flank_bins")
     min_bins = rules.i("min_segment_bins")
+    # where the minor copies change at a cut of the allele stretches inside an arm (set by the fit)
+    brk = h.get("allele_break")
+    if brk is None:
+        brk = np.zeros(len(total), dtype=bool)
     abn, count, cautions = [], 0, []
 
     def evidence(a, b):
@@ -248,7 +252,7 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
         ta = total[ia]
         run_start = 0
         for j in range(1, len(ia) + 1):
-            if j == len(ia) or ta[j] != ta[run_start] or ia[j] != ia[j - 1] + 1:
+            if j == len(ia) or ta[j] != ta[run_start] or ia[j] != ia[j - 1] + 1 or brk[ia[j]]:
                 ra, rb, rt = int(ia[run_start]), int(ia[j - 1]), int(ta[run_start])
                 rm = modal(minor[ra: rb + 1])
                 span = f"{int(sample.start[ra]) // 1_000_000}-{int(sample.end[rb]) // 1_000_000} Mb"
@@ -308,7 +312,7 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
             labels += [("+" if kind == "gain" else "-") + name] * n
             add(("+" if kind == "gain" else "-") + name, ch, "whole", "whole", kind, copies,
                 modal(minor[idx] if whole else minor[idx][t == copies]), a0, b0, n)
-        elif whole and not single_x and copies >= 2 and modal(minor[idx]) == 0:
+        elif whole and not single_x and copies >= 2 and modal(minor[idx]) == 0 and not brk[idx].any():
             one_parent_whole = True
             labels.append(f"cnLOH({name})")
             add(f"cnLOH({name})", ch, "whole", "whole", "one parent", copies, 0, a0, b0)
@@ -333,7 +337,8 @@ def describe(sample, h: dict, seg_rows: list, scorer, classes: list, lesions: li
                 labels.append(lab)
                 add(lab, ch, "arm", arm, kind, a_mode, modal(minor[ia]), aa, ab, abs(a_mode - copies))
                 parts(ia, name, ch, arm, a_mode, False)
-            elif arm_whole and a_mode == copies and loh and a_mode >= 2 and modal(minor[ia]) == 0:
+            elif arm_whole and a_mode == copies and loh and a_mode >= 2 and modal(minor[ia]) == 0 \
+                    and not brk[ia].any():
                 labels.append(f"cnLOH({name}{arm})")
                 add(f"cnLOH({name}{arm})", ch, "arm", arm, "one parent", a_mode, 0, aa, ab)
                 parts(ia, name, ch, arm, a_mode, False)

@@ -51,13 +51,40 @@ assets/copy_number_port_source.tsv) with a different way of choosing:
                 the minor allele cannot be told from reads in error: such a region is read
                 as of one parent from the deficit of heterozygous sites, and its share is
                 not read.
+  inside an arm the on-target sites of every arm are cut into stretches of one minor share,
+                with no depth and no hypothesis: the cut that fits the read counts best,
+                every cut paying allele_segment_penalty, every stretch holding at least
+                allele_segment_min_bins bins with sites and on_target_min_region_sites
+                sites; neighbouring stretches whose shares differ by less than
+                detection_limit_minor_share are one. The stretches are a table of their
+                own. They take no part in the penalty of a hypothesis, in its purity or
+                in the choice of the default. After the choice, where a stretch of one
+                copy state holds more than one of them, the minor copies of every part
+                are chosen as the allele part chooses them, at the purity of the
+                hypothesis; the segment table then has one row per part, and a part of
+                one parent at unchanged copies is written into the karyotype.
+  readings      every row of the segment and arm tables says, in the words of the
+                engine, how its alleles read: balanced, unequal, one parent, with
+                "two to one not excluded" where the interval holds both, and "acquired
+                or constitutional" for one parent at the copies of a normal cell. One
+                reading is made from the on-target share and one from the two-read rate;
+                both are facts beside the state and decide nothing. Beside them stand
+                the ratio of major to minor in the sample as it was sequenced, from the
+                on-target share, and whether what was measured is what the hypothesis
+                predicts: the predicted share lies in the interval of the measured one or
+                no further from it than detection_limit_minor_share (off target, where
+                no on-target share was read: the predicted rate lies in the interval of
+                the measured one, widened by the spread between arms).
 
 The stated blast percentage and the flow DNA index are written beside the
 result and are passed to no rule.
 
 Known limits
-  - a copy-neutral change of part of an arm is not found: minor copies are read
-    per stretch of one depth state within an arm;
+  - a change of the minor share of part of an arm is found only where bins with
+    on-target sites lie in it, and its ends only as closely as those bins lie;
+    it does not move the purity or the choice of the default;
+  - a hypothesis whose purity is not estimable gives every part its most balanced
+    state: the table shows the measured share beside it, and the reading;
   - the interval of the purity is statistical only and too narrow: readings that
     the evidence cannot separate differ by more than it;
   - a state of a whole chromosome pays no cost beyond that of its run of bins;
@@ -81,6 +108,7 @@ Outputs (one set per hypothesis k, and an index):
   <sample>.cn_h<k>.segments.tsv      <sample>.cn_h<k>.arms.tsv
   <sample>.cn_h<k>.karyotype.json    <sample>.cn_h<k>.karyotype.txt
   <sample>.cn_calibration.tsv        <sample>.cn_fit.json
+  <sample>.cn_allele_segments.tsv    the stretches of one minor share inside every arm
 
 The karyotype of every hypothesis is written three times: the line of
 copy_number_karyotype.py (megabases), and two lines in the notation of ISCN
@@ -117,7 +145,7 @@ from copy_number_engine import (N_STATES, assemble_hypotheses, cn_values, expect
 import copy_number_iscn as iscn  # noqa: E402
 import copy_number_karyotype as karyo  # noqa: E402
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 # =========================================================================== data of one sample
@@ -883,6 +911,313 @@ def score_hypotheses(sample: Sample, hyps: list, rules: Rules) -> dict:
             "have_alleles": have_alleles, "engine_choice": engine_choice(hyps, sample, rules)}
 
 
+# =========================================================================== stretches inside an arm
+ALLELE_SEGMENT_COLUMNS = [
+    "chrom", "arm", "start", "end", "bins", "bins_with_sites", "part", "stretches_in_arm",
+    "on_target_sites", "het_sites_in_band", "het_sites_expected_if_balanced",
+    "on_target_minor_share", "on_target_interval", "minor_share_of_rest_of_arm",
+    "start_known_to_within_bp", "end_known_to_within_bp",
+    "log2_median", "log2_median_of_rest_of_arm", "log2_difference_from_rest_of_arm",
+    "two_read_sites", "two_read_rate", "two_read_interval", "two_read_rate_of_rest_of_arm",
+    "two_read_against_rest_of_arm", "cells_of_one_parent_if_two_copies", "statement"]
+
+
+def segment_arm(curves, sites, unread, penalty, min_sites, min_bins) -> list:
+    """
+    The cut of one arm into stretches of one minor share: the one with the highest sum, over its
+    stretches, of the log-likelihood of each at its own best share, less `penalty` for every cut.
+    `curves` holds one row per bin with sites (log-likelihood over the share grid, in genome
+    order), `sites` the site count of each. A stretch holds at least min_bins such bins and
+    min_sites sites. Returns the stretches as (first row, last row).
+    """
+    m = len(curves)
+    pre = np.vstack([np.zeros((1, curves.shape[1])), np.cumsum(curves, axis=0)])
+    cs = np.concatenate([[0], np.cumsum(sites)])
+    best = np.full(m + 1, -np.inf)
+    best[0] = 0.0
+    back = np.zeros(m + 1, dtype=np.int64)
+    for j in range(1, m + 1):
+        for i in range(j):
+            if not np.isfinite(best[i]) or j - i < min_bins or cs[j] - cs[i] < min_sites:
+                continue
+            v = best[i] + float(level_unread(pre[j] - pre[i], unread).max()) - (penalty if i else 0.0)
+            if v > best[j]:
+                best[j], back[j] = v, i
+    if not np.isfinite(best[m]):
+        return [(0, m - 1)]
+    out, j = [], m
+    while j > 0:
+        out.append((int(back[j]), j - 1))
+        j = int(back[j])
+    return out[::-1]
+
+
+def allele_segments(sample: Sample, scorer: Scorer, rules: Rules) -> dict:
+    """
+    Stretches of one minor share inside every arm, read from the on-target sites alone: no depth
+    and no hypothesis enters. The likelihood is that of the fit (every bin over the share grid,
+    divided by the design effect, a bin allowed to be an exception). Neighbouring stretches whose
+    shares differ by less than the detection limit of the minor share are one; a share below the
+    limit at which it is read counts as that limit. A cut lies between two bins with sites: it
+    is placed half way, and the table says how far apart the outer ends of those two bins are.
+
+    Returns the rows of the table (one per stretch; an arm with no cut is one row); the cuts, each
+    as (first bin, last bin, bin half way) of the bins at which the stretch after the cut may
+    start; and the edges: the first bin of every arm that holds more than one stretch and the bin
+    after such an arm, where a row of the segment table starts as well.
+    """
+    n = sample.n
+    cuts, edges = [], []
+    rows = []
+    region_bin, keys = sample.arm_regions()
+    on = sample.bin_curves is not None
+    limit, min_diff = rules.f("two_groups_min_share"), rules.f("detection_limit_minor_share")
+    penalty, min_bins = rules.f("allele_segment_penalty"), rules.i("allele_segment_min_bins")
+    min_sites = rules.i("on_target_min_region_sites")
+    if on:
+        q_grid = sample.model.q_grid
+        unread = unread_shares(q_grid, rules)
+        bin_curves = sample.bin_curves[sample.spread_calibrated]
+
+    def share_text(ev):
+        if not ev["on"]:
+            return "not assessed", "not assessed"
+        q, lo, hi = ev["on"]
+        return (f"below {limit:.3f}" if ev["unread"] else fmt(q, 3)), f"{lo:.3f} to {hi:.3f}"
+
+    for k, (ch, arm) in enumerate(keys):
+        idx = np.where(region_bin == k)[0]
+        a0, b0 = int(idx.min()), int(idx.max())
+        single_x = bool(ch == sample.x_name and sample.male)
+        with_sites = idx[sample.bin_sites[idx] > 0] if on and not single_x else np.zeros(0, dtype=np.int64)
+        pieces, gain = [(a0, b0, None, None)], None
+        if single_x:
+            why = "a single X has no heterozygous sites: no cut is tried"
+        elif not on:
+            why = "no on-target allele evidence in this sample: no cut is tried"
+        elif len(with_sites) < 2 * min_bins:
+            why = f"fewer than {2 * min_bins} bins with on-target sites: no cut is tried"
+        else:
+            why = "one stretch: no cut fits better by more than its cost"
+            curves = bin_curves[with_sites]
+            parts = segment_arm(curves, sample.bin_sites[with_sites], unread, penalty, min_sites, min_bins)
+
+            def top(i, j, curves=curves):
+                c = level_unread(curves[i: j + 1].sum(axis=0), unread)
+                return max(float(q_grid[int(np.argmax(c))]), limit), float(c.max())
+
+            while len(parts) > 1:
+                shares = [top(i, j)[0] for i, j in parts]
+                gaps = [abs(shares[t + 1] - shares[t]) for t in range(len(parts) - 1)]
+                t = int(np.argmin(gaps))
+                if gaps[t] >= min_diff - 1e-9:
+                    break
+                parts[t: t + 2] = [(parts[t][0], parts[t + 1][1])]
+            if len(parts) > 1:
+                gain = sum(top(i, j)[1] for i, j in parts) - top(0, len(with_sites) - 1)[1]
+                pieces, first, before = [], a0, None
+                for t, (i, j) in enumerate(parts):
+                    if t + 1 < len(parts):
+                        left, right = int(with_sites[j]), int(with_sites[parts[t + 1][0]])
+                        last = left + (right - left - 1) // 2
+                        after = int(sample.end[right]) - int(sample.start[left])
+                        cuts.append((left + 1, right, last + 1))
+                    else:
+                        last, after = b0, None
+                    pieces.append((first, last, before, after))
+                    first, before = last + 1, after
+        if len(pieces) > 1:
+            edges.append(a0)
+            if b0 + 1 < n and sample.chrom[b0 + 1] == ch:
+                edges.append(b0 + 1)
+        for a, b, before, after in pieces:
+            ev = measured(sample, scorer, a, b, rules)
+            share, interval = share_text(ev)
+            whole = len(pieces) == 1
+            rest = idx[(idx < a) | (idx > b)]
+            not_part = "not applicable: the whole arm"
+            rest_share = rest_level = rest_diff = rest_two = against = not_part
+            if not whole:
+                curves_rest, n_rest, n2_rest, d2_rest = scorer.evidence(rest)
+                rest_share = "not assessed"
+                if curves_rest is not None and n_rest >= min_sites:
+                    q_rest = alleles.share_interval(curves_rest[sample.spread_calibrated], q_grid)[0]
+                    rest_share = f"below {limit:.3f}" if q_rest < limit - 1e-9 else fmt(q_rest, 3)
+                rest_level = fmt(float(np.median(sample.ratio[rest])), 3)
+                rest_diff = fmt(float(np.median(sample.ratio[a: b + 1]) - np.median(sample.ratio[rest])), 3)
+                least = rules.i("two_read_min_region_sites")
+                rest_two = against = "not assessed"
+                if sample.has_two_read and n2_rest >= least:
+                    rest_two = fmt(d2_rest / n2_rest, 4)
+                    if ev["two"]:
+                        # the off-target sites of the part against those of the rest of the arm: the
+                        # difference of the two rates in units of its spread, counting and the
+                        # spread between arms that the fit allows the rate
+                        pooled = (ev["d2"] + d2_rest) / (ev["n2"] + n2_rest)
+                        sd = float(np.sqrt(pooled * (1.0 - pooled) * (1.0 / ev["n2"] + 1.0 / n2_rest)
+                                           + 2.0 * rules.f("two_read_extra_sd") ** 2))
+                        z = (ev["two"][0] - d2_rest / n2_rest) / sd
+                        word = ("lower" if z <= rules.f("two_read_group_z")
+                                else "higher" if z >= -rules.f("two_read_group_z") else "not different")
+                        against = f"{word} ({z:+.1f} times the spread of the difference)"
+            cells = "not assessed"
+            if ev["on"]:
+                q, lo, hi = ev["on"]
+                if ev["unread"]:
+                    cells = f"above {1.0 - 2.0 * limit:.2f}"
+                elif 0.5 - q < min_diff:
+                    cells = "not applicable: the share lies within the detection limit of one half"
+                else:
+                    cells = f"{1.0 - 2.0 * q:.2f} ({max(0.0, 1.0 - 2.0 * hi):.2f} to {1.0 - 2.0 * lo:.2f})"
+            two = ev["two"]
+            known = "not applicable: the end of the arm"
+            rows.append({
+                "chrom": ch, "arm": arm, "start": int(sample.start[a]), "end": int(sample.end[b]), "bins": b - a + 1,
+                "bins_with_sites": int((sample.bin_sites[a: b + 1] > 0).sum()),
+                "part": "whole arm" if whole else "part of arm", "stretches_in_arm": len(pieces),
+                "on_target_sites": ev["n_on"], "het_sites_in_band": ev["in_band"],
+                "het_sites_expected_if_balanced": ev["expected"],
+                "on_target_minor_share": share, "on_target_interval": interval,
+                "minor_share_of_rest_of_arm": rest_share,
+                "start_known_to_within_bp": before if before is not None else known,
+                "end_known_to_within_bp": after if after is not None else known,
+                "log2_median": fmt(float(np.median(sample.ratio[a: b + 1])), 3),
+                "log2_median_of_rest_of_arm": rest_level, "log2_difference_from_rest_of_arm": rest_diff,
+                "two_read_sites": ev["n2"], "two_read_rate": fmt(two[0], 4) if two else "not assessed",
+                "two_read_interval": f"{two[1]:.4f} to {two[2]:.4f}" if two else "not assessed",
+                "two_read_rate_of_rest_of_arm": rest_two, "two_read_against_rest_of_arm": against,
+                "cells_of_one_parent_if_two_copies": cells,
+                "statement": why if whole else (f"cut where the on-target minor share changes: the "
+                                                f"{len(pieces) - 1} cut(s) of this arm fit better than no cut "
+                                                f"by {gain:.1f}; each cut costs {penalty:g}"),
+            })
+    return {"rows": rows, "cuts": cuts, "edges": edges}
+
+
+def refine_minor(sample: Sample, scorer: Scorer, h: dict, stretches: dict) -> None:
+    """
+    After the choice: where a stretch of one copy state inside an arm holds more than one allele
+    stretch, the minor copies of every part, chosen as the allele part chooses them for the whole
+    (the most balanced state unless another fits better by more than the log of the part's
+    independent readings), at the purity and the spread of the hypothesis. A hypothesis whose
+    purity is not estimable keeps every part at its most balanced state.
+
+    A cut is known only to lie between two bins with sites. Where the copy state of the hypothesis
+    changes between those two bins, the cut is taken to lie at that change: one event is then one
+    row. Otherwise it lies half way. Sets h["allele_row_start"] (where a row of the segment table
+    starts), h["allele_inner"] (where a stretch other than the first of its arm starts) and
+    h["allele_break"] (where the minor copies change at such a start).
+    """
+    row_start = np.zeros(sample.n, dtype=bool)
+    inner = np.zeros(sample.n, dtype=bool)
+    states = h["states_all"]
+    for first, last, half in stretches["cuts"]:
+        at_change = [b for b in range(first, last + 1) if states[b] != states[b - 1]]
+        c = min(at_change, key=lambda b: abs(b - half)) if at_change else half
+        row_start[c] = inner[c] = True
+    row_start[stretches["edges"]] = True
+    h["allele_row_start"], h["allele_inner"] = row_start, inner
+    h["allele_break"] = np.zeros(sample.n, dtype=bool)
+    if not inner.any():
+        return
+    part_of_bin = np.cumsum(row_start)
+    if not h["flat"] and scorer.on_target:
+        f = h["purity"]
+        r = int(np.argmin(np.abs(np.array(sample.spreads) - h["spread"])))
+        for row in h["assignment"]:
+            ids = part_of_bin[row["idx"]]
+            if len(np.unique(ids)) < 2:
+                continue
+            total = row["total"]
+            for s in np.unique(ids):
+                part = row["idx"][ids == s]
+                curves, n_on, n2, d2 = scorer.evidence(part)
+                readings = (n_on / scorer.c if curves is not None else 0.0) + n2
+                state_cost = float(np.log(max(readings, 2.0))) if readings > 0 else 0.0
+                best = None
+                # the most balanced first: it wins where nothing separates
+                for m in range(total // 2, -1, -1):
+                    q = alleles.minor_share(total, m, f)
+                    v = (-2.0 * float(alleles.at_share(curves[r], scorer.q_grid, q)) if curves is not None else 0.0) \
+                        + (scorer.two_read_term(n2, d2, q) if n2 > 0 else 0.0) \
+                        + (state_cost if m != total // 2 else 0.0)
+                    if best is None or v < best[0]:
+                        best = (v, m)
+                h["minor_all"][part] = best[1]
+    region_bin, _ = sample.arm_regions()
+    for c in np.where(inner)[0]:
+        arm = np.where(region_bin == region_bin[c])[0]
+        left = [int(m) for m in h["minor_all"][arm[arm < c]] if m >= 0]
+        right = [int(m) for m in h["minor_all"][arm[arm >= c]] if m >= 0]
+        h["allele_break"][c] = bool(left and right and left[-1] != right[0])
+
+
+def reading_on_target(ev: dict, total: int, normal: int, purity: float, rules: Rules) -> str:
+    """
+    How the on-target alleles of a region read, with the rule and the words of the engine's
+    reading of the two-read rate (reading_two_read), in minor shares: from the share, its
+    interval, and the shares that one parent, three copies to one and two copies to one give at
+    the purity given. One parent: the share is below the one at which it is read, or the interval
+    lies below the share of three to one and the share is nearer to that of one parent. Balanced:
+    the interval comes within the detection limit of one half; 'two to one not excluded' where it
+    also holds the share of two to one. Unequal: otherwise. One parent at the copies of a normal
+    cell is worded 'acquired or constitutional'.
+    """
+    if ev["on"] is None:
+        return f"too few sites ({ev['n_on']}; fewer than {rules.i('on_target_min_region_sites')})"
+    q, lo, hi = ev["on"]
+    one_parent = "one parent (acquired or constitutional)" if total == normal else "one parent"
+    if ev["unread"]:
+        return one_parent
+    p_lo, p_hi = rules.floats("reading_purity_bounds")
+    tf = float(np.clip(purity, p_lo, p_hi))
+    q_one = alleles.minor_share(max(1, int(total)), 0, tf)
+    q_3to1 = alleles.minor_share(4, 1, tf)
+    if hi < q_3to1 and q <= 0.5 * (q_one + q_3to1):
+        return one_parent
+    if hi >= 0.5 - rules.f("detection_limit_minor_share") - 1e-9:
+        return "balanced (two to one not excluded)" if lo <= alleles.minor_share(3, 1, tf) else "balanced"
+    return "unequal"
+
+
+def reading_two_read(n2: int, d2: int, total: int, normal: int, purity: float, anchors: dict, rules: Rules) -> str:
+    """
+    Ported from evaluation/allele_balance.py (classify_region_allele_balance): how the off-target
+    alleles of a region read, from its two-read rate and the 95% interval of the rate. One parent:
+    the interval lies below the level of three copies to one and in the range of one parent.
+    Unequal: above the range of one parent and below the balanced level. Balanced: above the range
+    of one parent and reaching the balanced level; 'two to one not excluded' where the interval
+    holds both the two-to-one level and the balanced level. Otherwise inconclusive. One parent at
+    the copies of a normal cell is worded 'acquired or constitutional'.
+    Changed: the levels are those of the sample's own anchors; the interval is widened by the
+    spread between arms that the fit allows the rate (two_read_extra_sd); the wording for X is
+    not ported (a single X is not read here).
+    """
+    least = rules.i("two_read_min_region_sites")
+    if n2 < least:
+        return f"too few sites ({n2}; fewer than {least})"
+    floor, bal = anchors["floor"], anchors["balanced"]
+    p_lo, p_hi = rules.floats("reading_purity_bounds")
+    tf = float(np.clip(purity, p_lo, p_hi))
+    d = d2 / n2
+    d_lo, d_hi = wilson_interval(d2, n2)
+    extra = 1.96 * rules.f("two_read_extra_sd")
+    d_lo, d_hi = d_lo - extra, d_hi + extra
+    mu_2to1 = alleles.expected_two_read_rate(2, 1, tf, floor, bal)
+    mu_3to1 = alleles.expected_two_read_rate(3, 1, tf, floor, bal)
+    mu_one = alleles.expected_two_read_rate(max(1, int(total)), 0, tf, floor, bal)
+    spans = d_lo <= mu_2to1 and d_hi >= bal
+    ceiling = min(mu_3to1, max(mu_one + rules.f("two_read_one_parent_margin"), 0.5 * (mu_one + mu_3to1)))
+    above_one_parent = d_lo > min(mu_one, floor + rules.f("two_read_two_parent_min_above_floor"))
+    if d_hi < mu_3to1 and (d_hi <= ceiling or d <= 0.5 * (mu_one + mu_3to1)):
+        return "one parent (acquired or constitutional)" if total == normal else "one parent"
+    if above_one_parent and d_hi < bal:
+        return "unequal"
+    if above_one_parent:
+        return "balanced (two to one not excluded)" if spans else "balanced"
+    return "inconclusive (two to one not excluded)" if spans else "inconclusive"
+
+
 # =========================================================================== tables of one hypothesis
 SEGMENT_COLUMNS = [
     "chrom", "start", "end", "bins", "arms", "total_copies", "minor_copies", "major_to_minor", "altered",
@@ -891,7 +1226,9 @@ SEGMENT_COLUMNS = [
     "on_target_sites", "on_target_minor_share", "on_target_interval", "on_target_predicted", "on_target_difference",
     "two_groups_formed", "het_sites_in_band", "het_sites_expected_if_balanced",
     "two_read_sites", "two_read_rate", "two_read_interval", "two_read_predicted", "two_read_difference",
-    "two_read_minor_share", "readings_agree", "state_rests_on", "flags"]
+    "two_read_minor_share", "readings_agree", "state_rests_on", "flags",
+    "allele_stretch", "allelic_reading", "allelic_reading_rests_on", "reading_on_target", "reading_two_read",
+    "allelic_ratio_measured", "allelic_ratio_interval", "measured_agrees_with_predicted"]
 
 
 def measured(sample: Sample, scorer: Scorer, a: int, b: int, rules: Rules) -> dict:
@@ -1019,7 +1356,13 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, compl
     agree_max = rules.f("agreement_max_difference")
     no_purity = "not assessed: the purity of this hypothesis is not estimable"
 
-    def row_for(a, b, st, long_seg, minor):
+    # the purity at which the readings are made: where it is not estimable, as if every cell held
+    # the state
+    f_read = 1.0 if h["flat"] else f
+    row_start = h.get("allele_row_start")
+    share_tolerance = rules.f("detection_limit_minor_share")
+
+    def row_for(a, b, st, long_seg, minor, part=False):
         total = int(round(cnv[st]))
         is_single_x = bool(sample.is_x[a] and sample.male)
         ref_total = karyo.expected_of(sample.chrom[a], base, sample.x_name, x_ref)
@@ -1076,6 +1419,51 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, compl
             flags.append(f"on-target minor share below {limit:.3f}: too few heterozygous sites to form the two "
                          "groups; one parent is read from their deficit, the share itself is not read")
         arms = sorted(set(sample.arm[a: b + 1]))
+        if part:
+            flags.append("part of a stretch of one copy state, cut where the on-target minor share changes")
+        normal = karyo.expected_of(sample.chrom[a], 2, sample.x_name, 1 if sample.male else 2)
+        if is_single_x:
+            word_on = word_two = word = "not applicable: a single X has no heterozygous sites"
+            word_rests = "nothing"
+        else:
+            word_on = reading_on_target(ev, total, normal, f_read, rules)
+            word_two = (reading_two_read(ev["n2"], ev["d2"], total, normal, f_read, anchors, rules)
+                        if sample.has_two_read else "not assessed: no off-target allele evidence in this sample")
+            if on:
+                word, word_rests = word_on, "on-target sites"
+            elif two:
+                word, word_rests = word_two, "off-target two-read sites"
+            else:
+                word, word_rests = f"too few sites (on target {ev['n_on']}, two-read {ev['n2']})", "nothing"
+        # major to minor in the sample as it was sequenced, normal cells included: from the share
+        ratio = ratio_interval = "not assessed"
+        if on:
+            def to_ratio(q):
+                return (1.0 - q) / q
+            if ev["unread"]:
+                ratio = f"above {to_ratio(limit):.1f}"
+                ratio_interval = f"{to_ratio(on[2]):.2f} or more" if on[2] > 0 else "not assessed"
+            else:
+                ratio = f"{to_ratio(on[0]):.2f}"
+                ratio_interval = (f"{to_ratio(on[2]):.2f} to {to_ratio(on[1]):.2f}" if on[1] > 0
+                                  else f"{to_ratio(on[2]):.2f} or more")
+        # whether what was measured is what the hypothesis predicts, on the evidence the reading
+        # rests on: the predicted share lies in the interval of the measured one, or no further
+        # from it than the method tells two shares apart
+        if is_single_x:
+            fits = "not applicable: a single X has no heterozygous sites"
+        elif not share_known:
+            fits = "not assessed: the hypothesis predicts no share here"
+        elif on:
+            if ev["unread"]:
+                fits = "agree" if q_pred <= limit + share_tolerance else "differ"
+            else:
+                fits = "agree" if on[1] <= q_pred <= on[2] or abs(on[0] - q_pred) <= share_tolerance else "differ"
+        elif two:
+            wide = 1.96 * rules.f("two_read_extra_sd")
+            fits = "agree" if two[1] - wide <= two_pred <= two[2] + wide else "differ"
+        else:
+            fits = f"not assessed: too few sites (on target {ev['n_on']}, two-read {ev['n2']})"
         return {
             "chrom": sample.chrom[a], "start": int(sample.start[a]), "end": int(sample.end[b]), "bins": b - a + 1,
             "arms": "".join(arms), "total_copies": total,
@@ -1101,11 +1489,20 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, compl
             "two_read_difference": fmt(two[0] - two_pred, 4) if two and two_pred is not None else "not assessed",
             "two_read_minor_share": fmt(two_share, 3) if two else "not assessed",
             "readings_agree": agree, "state_rests_on": rests, "flags": "; ".join(flags) if flags else "none",
+            "allele_stretch": "part: cut by the allele stretches of its arm" if part else "whole",
+            "allelic_reading": word, "allelic_reading_rests_on": word_rests,
+            "reading_on_target": word_on, "reading_two_read": word_two,
+            "allelic_ratio_measured": ratio, "allelic_ratio_interval": ratio_interval,
+            "measured_agrees_with_predicted": fits,
         }
 
     seg_rows = []
     for a, b, st in segments_of(h["states_all"], sample.chrom):
-        seg_rows.append(row_for(a, b, st, b - a + 1 >= scorer.min_bins, minor_of(a, b)))
+        long_seg = b - a + 1 >= scorer.min_bins
+        starts = [a] + ([i for i in range(a + 1, b + 1) if row_start[i]] if row_start is not None else [])
+        for t, pa in enumerate(starts):
+            pb = starts[t + 1] - 1 if t + 1 < len(starts) else b
+            seg_rows.append(row_for(pa, pb, st, long_seg, minor_of(pa, pb), part=len(starts) > 1))
     # arms: measured on the whole arm; the state is the one of most of its bins
     arm_rows = []
     region_bin, keys = sample.arm_regions()
@@ -1122,6 +1519,10 @@ def hypothesis_tables(sample: Sample, h: dict, scored: dict, rules: Rules, compl
         row["arms"] = arm
         row["flags"] = ("one state" if share >= share_min
                         else f"mixed: {share:.0%} of the bins are in the state shown")
+        inside = int(h["allele_inner"][idx].sum()) if "allele_inner" in h else 0
+        if inside:
+            row["flags"] += f"; {inside + 1} stretches of one minor share inside this arm: see the segment table"
+        row["allele_stretch"] = "whole arm"
         row["state_rests_on"] = "state of most bins of the arm; measured values are of the whole arm"
         arm_rows.append(row)
     return seg_rows, arm_rows
@@ -1208,7 +1609,9 @@ def main(argv=None) -> int:
     blast = args.blast_percent.strip() or "not given"
     dna_index = args.dna_index.strip() or "not given"
     index_rows = []
+    stretches = allele_segments(sample, scorer, rules)
     for h in hyps:
+        refine_minor(sample, scorer, h, stretches)
         seg_rows, arm_rows = hypothesis_tables(sample, h, scored, rules, complement)
         k = karyo.describe(sample, h, seg_rows, scorer, classes, lesions, rules, complement)
         notes = [f"copy_number_fit.py {__version__}; hypothesis {h['id']} of {len(hyps)}; "
@@ -1301,6 +1704,23 @@ def main(argv=None) -> int:
            else "not written in this run"),
         f"sex chromosomes: the copies of X and of Y expected at each ploidy level are those of "
         f"{args.sex_complement.name}; a gain or a loss of a sex chromosome is written against them"])
+    cuts = len(stretches["cuts"])
+    write_table(f"{pre}.cn_allele_segments.tsv", ALLELE_SEGMENT_COLUMNS, stretches["rows"], notes=[
+        f"copy_number_fit.py {__version__}; stretches of one minor share inside every arm, read from the "
+        "on-target sites alone: no depth and no hypothesis enters, and the stretches take no part in the choice "
+        "of the default",
+        f"{cuts} cut(s) in this sample; a cut pays {rules.f('allele_segment_penalty'):g} in log-likelihood, a "
+        f"stretch holds at least {rules.i('allele_segment_min_bins')} bins with sites and "
+        f"{rules.i('on_target_min_region_sites')} sites, and neighbours whose shares differ by less than "
+        f"{rules.f('detection_limit_minor_share'):g} are one",
+        "cells_of_one_parent_if_two_copies: the share of all cells in which the stretch would be of one "
+        "parent, were its copies two in every cell: one minus twice the minor share. It is a way to read the "
+        "share, not a finding: three copies at two to one give a share of one third in every cell",
+        "start_known_to_within_bp, end_known_to_within_bp: the distance between the outer ends of the two bins "
+        "with sites that the cut lies between; the cut is written half way",
+        "two_read_against_rest_of_arm: the off-target sites are a second reading of the same stretch. A stretch "
+        "of one parent that covers its megabases lowers their rate; a few windows of the panel that read alike "
+        "do not"])
     cal_rows = calibration_rows(sample, scored, hyps, rules)
     write_table(f"{pre}.cn_calibration.tsv", ["item", "value", "interval", "statement"], cal_rows,
                 notes=[f"copy_number_fit.py {__version__}; calibration of the allele evidence of this sample"])
@@ -1318,6 +1738,7 @@ def main(argv=None) -> int:
         "on_target_evidence_used": bool(scorer.on_target),
         "on_target_exception_chance": sample.exception_chance,
         "on_target_exception_bins": int(sample.exception_bins.sum()),
+        "allele_stretch_cuts": cuts,
         "two_read_evidence_used": bool(sample.has_two_read),
         "two_read_anchors": scored["anchors"], "sex": "male" if sample.male else "female or not determined",
         "sex_as_the_bin_step_wrote_it": sample.sex, "sex_source": sample.sex_source,
