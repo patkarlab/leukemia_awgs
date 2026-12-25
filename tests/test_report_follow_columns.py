@@ -317,9 +317,21 @@ def main():
         for tid in tables:
             _notes, source_names, source_rows = source_of(facts[tid]["source"])
             held = cells_at(case / "built_a", tid, facts[tid]["start"])
-            check(f"4 {tid}: for the row the pipeline selected, the columns are those of the table as the "
-                  f"pipeline wrote it", all(n in source_names for n in facts[tid]["names"])
-                  and all(held[n] == [r[n] for r in source_rows] for n in facts[tid]["names"]))
+            # A table of the pipeline holds the columns for the hypothesis
+            # the pipeline selected, or it holds none of them: then the
+            # builder adds them, and 5 holds them to the script for every
+            # row, the selected one too.
+            facts[tid]["in_source"] = any(n in source_names for n in facts[tid]["names"])
+            if facts[tid]["in_source"]:
+                check(f"4 {tid}: for the row the pipeline selected, the columns are those of the table as "
+                      f"the pipeline wrote it", all(n in source_names for n in facts[tid]["names"])
+                      and all(held[n] == [r[n] for r in source_rows] for n in facts[tid]["names"]))
+            else:
+                check(f"4 {tid}: the table of the pipeline holds none of the columns; the report holds "
+                      f"them all, one cell per row",
+                      all(len(held[n]) == len(source_rows) for n in facts[tid]["names"]))
+        check("4 (the example has a table that holds the columns and one the builder adds them to)",
+              {facts[tid]["in_source"] for tid in tables} == {True, False})
 
         # ---- 5 ----------------------------------------------------------------
         for tid in tables:
@@ -335,7 +347,7 @@ def main():
             chose = wording[build_report.CHOSEN_IN_REPORT].replace("{start}", facts[tid]["start"])
             differ, same = [], 0
             for key in facts[tid]["keys"]:
-                if key == facts[tid]["start"]:
+                if key == facts[tid]["start"] and facts[tid]["in_source"]:
                     continue
                 state = tmp / "as_selected" / tid / key
                 state.mkdir(parents=True)
@@ -350,8 +362,9 @@ def main():
                     [dict(row, hypothesis=key) for row in segments])
                 shutil.copyfile(of_key(roles_of["karyotype"]), state / f"{name}.cn_selected.karyotype.json")
                 record = dict(copy_number_tables.read_table(inputs[choice["kind"]][0])[0])
-                record[choice["kind_column"]] = key
-                record["selected_by"] = chose
+                if key != facts[tid]["start"]:
+                    record[choice["kind_column"]] = key
+                    record["selected_by"] = chose
                 copy_number_tables.write_table(state / f"{name}.cn_selected.tsv", list(record), [record])
                 command = [sys.executable, str(REPO / "bin" / "copy_state.py"), "--sample", name,
                            "--table", str(bare), "--out", str(state / "completed.tsv"),
@@ -382,7 +395,9 @@ def main():
                 if wrong:
                     differ.append((key, wrong))
                 same += held != cells_at(case / "built_a", tid, facts[tid]["start"])
-            check(f"5 {tid}: for every other row, the columns are what the script of the pipeline writes "
+            check(f"5 {tid}: for every "
+                  + ("other row" if facts[tid]["in_source"] else "row, the selected one too")
+                  + ", the columns are what the script of the pipeline writes "
                   f"when that row is the selected one, cell for cell",
                   not differ and len(facts[tid]["keys"]) > 1, str(differ)[:400])
             check(f"5 {tid}: (and the rows of the example do not all read the same)", same > 0)
@@ -414,7 +429,7 @@ def main():
                   and said.stdout.startswith("check_report: passed"), (said.stdout + said.stderr)[-400:])
 
         # ---- 7 ----------------------------------------------------------------
-        tid = tables[0]
+        tid = next(t for t in tables if facts[t]["in_source"])
         notes, source_names, source_rows = source_of(facts[tid]["source"])
         first = facts[tid]["names"][0]
         bent_rows = [dict(r) for r in source_rows]

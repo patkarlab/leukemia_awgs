@@ -12,3 +12,4 @@ not run	the step did not run
 not found	looked for and not found
 not_run	the step did not run (older tables)
 none	there is none
+.	the annotation holds no value for the row

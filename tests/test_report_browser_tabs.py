@@ -65,7 +65,10 @@ The figure
 A plain table with a row of controls
 ------------------------------------
  13. each Show button; a number typed       the rows the table says, and
-     into the box; a quick button; both     the values in force say it
+     into each box (a lowest value in       the values in force say it
+     whole numbers or in any number, a
+     highest value); its quick button;
+     a box and a Show button together
  14. Reset                                  the starting view again
 The selection and the final report
 ----------------------------------
@@ -102,6 +105,13 @@ A table whose columns follow the chosen row
                                             the chosen row (in the page,
                                             from the saved file, opened
                                             again, loaded)
+A plain table whose opened row lists its columns in groups
+-----------------------------------------------------------
+ 24. a row is opened, the other columns     the headings of the form in
+     loaded, the row clicked again          their order, every column once
+                                            under the heading the form
+                                            gives, the cells of the row;
+                                            the click closes it
 
 The browser is not part of the pipeline. It lives in an environment of its
 own (docs/REPORT_TESTS.md): REPORT_TEST_ENV, default the environment on the
@@ -110,6 +120,7 @@ laboratory's server. Without it this test fails and says so.
 With --shots DIR the pictures of the page are kept there.
 """
 
+import fnmatch
 import functools
 import html
 import json
@@ -163,6 +174,23 @@ GRID = """(q) => {
     const buttons = Array.from(node.children);
     if (buttons.length && buttons[0].hasAttribute('data-show')) {
       out.show = buttons.findIndex(b => b.classList.contains('active'));
+    }
+  });
+  return out;
+}"""
+
+OPENED = """(q) => {
+  const box = document.querySelector(q + ' .rt-detail');
+  if (!box || box.hidden) { return null; }
+  const out = { head: box.querySelector('strong').textContent, groups: [], cells: {} };
+  let at = null;
+  Array.from(box.querySelector('dl.rt-cells').children).forEach(node => {
+    if (node.classList.contains('rt-cells-group')) {
+      at = [node.getAttribute('data-group'), []]; out.groups.push(at);
+    } else if (node.tagName === 'DT') {
+      if (!at) { at = [null, []]; out.groups.push(at); }
+      at[1].push(node.getAttribute('title'));
+      out.cells[node.getAttribute('title')] = node.nextElementSibling.textContent;
     }
   });
   return out;
@@ -258,6 +286,7 @@ def drive(report, out_json, shots):
     report = Path(report).resolve()
     plan = json.loads(os.environ["REPORT_PLAN"])
     seen = {"tables": {}, "choice": {}, "figures": {}, "controls": {}, "all": {}, "following": {},
+            "detail": {},
             "errors": [], "outside": [], "dialogs": []}
     answer = {"yes": True}
 
@@ -540,14 +569,19 @@ def drive(report, out_json, shots):
                 page.wait_for_timeout(200)
                 e["show"][str(index)] = grid(tid)
             page.click(sel(tid, f'[data-control="show"] [data-show="{mine["show_start"]}"]'))
-            if mine["box"]:
-                name = mine["box"]["name"]
-                page.fill(sel(tid, f'input[data-control="{name}"]'), str(mine["box"]["typed"]))
+            e["typed"], e["quick"] = {}, {}
+            for at, box in enumerate(mine["boxes"]):
+                name = box["name"]
+                page.fill(sel(tid, f'input[data-control="{name}"]'), box["typed"])
                 page.wait_for_timeout(200)
-                e["typed"] = grid(tid)
-                page.click(sel(tid, f'[data-fill="{name}"] [data-value="{mine["box"]["quick"]}"]'))
+                e["typed"][name] = grid(tid)
+                page.click(sel(tid, f'[data-fill="{name}"] [data-value="{box["quick"]}"]'))
                 page.wait_for_timeout(200)
-                e["quick"] = grid(tid)
+                e["quick"][name] = grid(tid)
+                if at + 1 < len(mine["boxes"]):
+                    page.fill(sel(tid, f'input[data-control="{name}"]'), "")
+                    page.wait_for_timeout(200)
+                    continue
                 page.click(sel(tid, f'[data-control="show"] [data-show="{mine["both"]}"]'))
                 page.wait_for_timeout(200)
                 e["both"] = grid(tid)
@@ -555,6 +589,24 @@ def drive(report, out_json, shots):
             page.click(sel(tid, '[data-act="reset"]'))
             page.wait_for_timeout(200)
             e["reset"] = grid(tid)
+
+        # ---- 24: a row opened, its columns under the headings of the form --------
+        for mine in plan["detail"]:
+            tid = mine["table"]
+            go(mine["tab"])
+            e = seen["detail"][tid] = {"key": first_key({"id": tid})}
+            page.click(sel(tid, rows + " td:nth-child(3) >> nth=0"))
+            page.wait_for_timeout(200)
+            e["first"] = page.evaluate(OPENED, sel(tid))
+            if page.query_selector(sel(tid, '.rt-detail [data-act="load-all"]')):
+                page.click(sel(tid, '.rt-detail [data-act="load-all"]'))
+                page.wait_for_function(
+                    "(q) => !document.querySelector(q)", arg=sel(tid, '.rt-detail [data-act="load-all"]'))
+            e["all"] = page.evaluate(OPENED, sel(tid))
+            shot(page, f"tabs_10_{tid}_row_opened.png", full=True)
+            page.click(sel(tid, rows + " td:nth-child(3) >> nth=0"))
+            page.wait_for_timeout(200)
+            e["closed"] = page.evaluate(OPENED, sel(tid)) is None
 
         # ---- 15: another row chosen, one row of every table ticked, saved --------
         for choice in plan["choices"]:
@@ -678,6 +730,7 @@ def main(argv=None):
     sys.path.insert(0, str(BUILDER))
     import column_store
     import final_report
+    import report_config as rc
     import table_view
 
     with tempfile.TemporaryDirectory(prefix="report_browser_tabs_") as tmp:
@@ -808,21 +861,32 @@ def main(argv=None):
             if is_events(table) or not controls:
                 continue
             show = next((c for c in controls if c["kind"] == "show"), None)
-            box = next((c for c in controls if c["kind"] == "box"), None)
+            boxes = [c for c in controls if c["kind"] in rc.TYPED_KINDS]
             if not show:
                 continue
             start_show = next(i for i, b in enumerate(show["buttons"]) if b["start"])
             entry = {"table": table["id"], "tab": table["tab"], "show_start": start_show,
                      "show": [i for i in range(len(show["buttons"])) if i != start_show],
-                     "box": None, "both": None}
-            if box:
-                numbers = sorted({int(number(c)) for c in store[table["id"]][box["column"]]
+                     "boxes": [], "both": None}
+            for box in boxes:
+                # What is typed: a value of the column that is not a quick
+                # button, the middle one, so that it leaves rows out; a box
+                # takes whole numbers, the other kinds any number.
+                whole = box["kind"] not in rc.ANY_NUMBER_KINDS
+                numbers = sorted({int(number(c)) if whole else number(c)
+                                  for c in store[table["id"]][box["column"]]
                                   if table_view.to_number(c) is not None})
                 free = [n for n in numbers if n not in box["values"] and n > 0]
-                entry["box"] = {"name": box["name"], "typed": free[len(free) // 2] if free else numbers[-1] + 1,
-                                "quick": next(v for v in box["values"] if v != "any")}
+                typed = free[len(free) // 2] if free else numbers[-1] + 1
+                quick = next(v for v in box["values"] if v != "any")
+                entry["boxes"].append({"name": box["name"], "kind": box["kind"],
+                                       "typed": table_view._plain(typed),
+                                       "quick": table_view._plain(quick)})
                 entry["both"] = entry["show"][0]
             plan["controls"].append(entry)
+
+        plan["detail"] = [{"table": t["id"], "tab": t["tab"]} for t in built
+                          if (t.get("form") or {}).get("detail") and view_rows(t, start)]
 
         out = tmp / "seen.json"
         if shots:
@@ -1232,15 +1296,19 @@ def main(argv=None):
             form = table["form"]
             labels = labels_of(table)
             show = next(c for c in form["controls"] if c["kind"] == "show")
-            box = next((c for c in form["controls"] if c["kind"] == "box"), None)
+            boxes = [c for c in form["controls"] if c["kind"] in rc.TYPED_KINDS]
 
-            def wanted(index, lowest):
+            def wanted(index, name=None, value=None):
+                """What the table shows with the Show button `index` and the
+                box `name` holding `value` (a text, as typed); every other
+                box empty."""
                 filters = dict(table["default_filters"])
                 for column in table_view.show_columns(show):
                     filters.pop(column, None)
                 filters.update(show["buttons"][index]["filters"])
-                if box and lowest is not None:
-                    filters[box["column"]] = {"kind": "range", "min": lowest, "max": None, "words": "keep"}
+                for box in boxes:
+                    if box["name"] == name:
+                        filters[box["column"]] = table_view.bound(box, float(value))
                 shown = view_rows(table, start, filters)
                 scope = len(rows_of(table, forced(table, start), []))
                 inforce = []
@@ -1251,11 +1319,17 @@ def main(argv=None):
                     inforce.append(["follows-columns", filled(labels_of(by_id[of])["follows_columns"],
                                                               {"key": start[of]})])
                 inforce.append([show["name"], f"{labels['show']}: {show['buttons'][index]['label']}"])
-                if box:
-                    inforce.append([box["name"], f"{box['label']} {labels['any'] if lowest is None else lowest}"])
+                for box in boxes:
+                    inforce.append([box["name"], f"{box['label']} "
+                                    + (value if box["name"] == name else labels["any"])])
+                # the sort the table starts on is a value in force as well
+                for s in table["default_sort"]:
+                    inforce.append(["sort", f"{labels['sorted']} "
+                                    f"{table['labels'].get(s['column'], s['column'])} "
+                                    + ("\u25bc" if s["dir"] == "desc" else "\u25b2")])
                 return {"counter": f"showing {len(shown)} of {scope} rows; 0 included",
                         "keys": [key_of(table, r) for r in shown], "inforce": inforce, "show": index,
-                        "typed": {box["name"]: "" if lowest is None else str(lowest)} if box else {}}
+                        "typed": {box["name"]: value if box["name"] == name else "" for box in boxes}}
 
             def same(one, want):
                 return (one["counter"] == want["counter"] and one["keys"] == want["keys"][:len(one["keys"])]
@@ -1267,27 +1341,73 @@ def main(argv=None):
                         f"{str(one['keys'])[:100]} -- wanted {want['counter']} {want['inforce']} "
                         f"show {want['show']} {want['typed']} {str(want['keys'])[:100]}")
 
-            begin = wanted(mine["show_start"], None)
+            begin = wanted(mine["show_start"])
             check(f"13 {tid}: the starting view, its values in force and its controls",
                   same(got["start"], begin) and got["start"]["reset_disabled"] is True, said(got["start"], begin))
             for index in mine["show"]:
-                want = wanted(index, None)
+                want = wanted(index)
                 check(f"13 {tid}: Show \"{show['buttons'][index]['label']}\": the rows the table says",
                       same(got["show"][str(index)], want), said(got["show"][str(index)], want))
             check(f"13 {tid}: the Show buttons differ in the rows they show",
-                  len({wanted(i, None)["counter"] for i in range(len(show["buttons"]))}) > 1, tid)
-            if mine["box"]:
-                for step, lowest, index in (("typed", mine["box"]["typed"], mine["show_start"]),
-                                            ("quick", mine["box"]["quick"], mine["show_start"]),
-                                            ("both", mine["box"]["quick"], mine["both"])):
-                    want = wanted(index, lowest)
-                    check(f"13 {tid}: the box ({step}, {lowest}): the rows the table says, and the box "
-                          "and the values in force show it", same(got[step], want)
-                          and got[step]["reset_disabled"] is False, said(got[step], want))
-                check(f"13 {tid}: the number typed leaves rows out",
-                      wanted(mine["show_start"], mine["box"]["typed"])["counter"] != begin["counter"], tid)
+                  len({wanted(i)["counter"] for i in range(len(show["buttons"]))}) > 1, tid)
+            for at, box in enumerate(mine["boxes"]):
+                name = box["name"]
+                steps = [("typed", got["typed"][name], box["typed"], mine["show_start"]),
+                         ("quick", got["quick"][name], box["quick"], mine["show_start"])]
+                if at + 1 == len(mine["boxes"]):
+                    steps.append(("both", got["both"], box["quick"], mine["both"]))
+                for step, one, value, index in steps:
+                    want = wanted(index, name, value)
+                    check(f"13 {tid}: the box {name}, a {box['kind']} ({step}, {value}): the rows the "
+                          "table says, and the box and the values in force show it", same(one, want)
+                          and one["reset_disabled"] is False, said(one, want))
+                check(f"13 {tid}: the number typed into {name} leaves rows out",
+                      wanted(mine["show_start"], name, box["typed"])["counter"] != begin["counter"], tid)
             check(f"14 {tid}: Reset: the starting view again, nothing to reset",
                   same(got["reset"], begin) and got["reset"]["reset_disabled"] is True, said(got["reset"], begin))
+
+        # ---- 24: a row opened ----------------------------------------------------------
+        check("(the example has a plain table whose opened row lists its columns in groups)",
+              bool(plan["detail"]))
+        for mine in plan["detail"]:
+            table = by_id[mine["table"]]
+            tid, got = table["id"], seen["detail"][table["id"]]
+            groups = table["form"]["detail"]
+
+            def under(name):
+                """The heading a column stands under: the first group one
+                of whose names it fits, else the last heading."""
+                for group in groups:
+                    if any(fnmatch.fnmatchcase(name, p) for p in group["patterns"]):
+                        return group["heading"]
+                return labels_of(table)["detail_other"]
+
+            order = [g["heading"] for g in groups] + [labels_of(table)["detail_other"]]
+            row = next(r for r in range(table["rows"]) if key_of(table, r) == got["key"])
+            for step in ("first", "all"):
+                one = got[step] or {"head": "", "groups": [], "cells": {}}
+                names = [n for _heading, listed in one["groups"] for n in listed]
+                headings = [heading for heading, _listed in one["groups"]]
+                check(f"24 {tid} ({step}): the headings of the form in their order, none without a column",
+                      headings == [h for h in order if h in headings] and len(set(headings)) == len(headings)
+                      and all(listed for _heading, listed in one["groups"]), str(headings))
+                check(f"24 {tid} ({step}): every column listed once, under the heading the form gives, "
+                      "in the order of the table",
+                      len(set(names)) == len(names) and all(
+                          listed == [n for n in table["columns"] if n in set(names) and under(n) == heading]
+                          for heading, listed in one["groups"]),
+                      str([h for h, listed in one["groups"]
+                           if listed != [n for n in table["columns"] if n in set(names) and under(n) == h]]))
+                check(f"24 {tid} ({step}): the cells are the cells of the row",
+                      bool(names) and all(one["cells"][n] == store[tid][n][row] for n in names),
+                      str([n for n in names if one["cells"][n] != store[tid][n][row]][:5]))
+                check(f"24 {tid} ({step}): the head counts the columns listed",
+                      f"{len(names)} of {len(table['columns'])} columns" in one["head"], one["head"])
+            every = [n for _heading, listed in (got["all"] or {"groups": []})["groups"] for n in listed]
+            check(f"24 {tid}: with the other columns loaded, every column of the table is listed",
+                  sorted(every) == sorted(table["columns"]), f"{len(every)} of {len(table['columns'])}")
+            check(f"24 {tid}: more than one heading holds columns, and a click on the row closes it",
+                  len((got["all"] or {"groups": []})["groups"]) > 1 and got["closed"] is True, str(got["closed"]))
 
         # ---- 15-21: the selection and the final report ----------------------------------
         everything = seen["all"]

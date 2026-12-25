@@ -5,7 +5,8 @@
 # the column chooser of each table lists every column of its source, under
 # its own name.
 #
-# table         the table (assets/report_tables.tsv).
+# table         the table (assets/report_tables.tsv). Several tables that
+#               hold the same column, joined by |: the row stands for each.
 # column        the column, as the source file names it.
 # order         its place in the starting view and in the final report.
 # label         the heading the report shows.
@@ -496,3 +497,175 @@ chromosome_depth	copies_expected_basis	9	Why those copies are expected	yes	no	no
 chromosome_depth	sample	10	Sample	no	no	none	The sample.
 chromosome_depth	reference_kind	11	Reference	no	no	none	The reference of the gene-level tables; this table does not use it.
 chromosome_depth	reference_n	12	Samples in the reference	no	no	none	The number of samples in the reference.
+variants_pass	SYMBOL	10	Gene	yes	yes	none	The gene of the consequence shown: one consequence per variant, the MANE Select transcript first (VEP 113).
+variants_pass	Consequence	20	Consequence	yes	yes	none	The consequence of the variant on that transcript, in the terms of VEP.
+variants_pass	IMPACT	30	Impact	yes	no	none	The impact class VEP gives the consequence: HIGH, MODERATE, LOW or MODIFIER.
+variants_pass	vv_hgvs_p	40	Protein change	yes	yes	none	The protein change as VariantValidator writes it for the transcript it took; in words where the service gave none.
+variants_pass	vv_hgvs_c	50	Coding change	yes	yes	none	The coding change as VariantValidator writes it, with the transcript and its version.
+variants_pass	chrom	60	Chr	yes	yes	none	Chromosome (GRCh38).
+variants_pass	pos	70	Position	yes	yes	none	Position of the variant on GRCh38, as the callers give it.
+variants_pass	ref	80	Ref	yes	yes	none	The reference allele.
+variants_pass	alt	90	Alt	yes	yes	none	The alternate allele.
+variants_pass	Filter	100	Filter	yes	no	none	The Filter of the row, tried in this order: common (highest population frequency above the limit), non-exonic, PASS. No other rule is applied.
+variants_pass	best_allele_fraction	110	Allele fraction	yes	yes	none	The measured fraction of reads with the alternate allele: that of the caller with the most alternate reads.
+variants_pass	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	yes	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
+variants_pass	predicted_under_selected_hypothesis_het_allele_fraction_higher	130	Predicted fraction, higher	yes	yes	none	The same on the copy held more often. Where the two copies are equal the two values are the same.
+variants_pass	best_alt_reads	140	Alt reads	yes	yes	none	Reads with the alternate allele, of the caller with the most.
+variants_pass	best_depth	150	Depth	yes	yes	none	Reads at the position, of the same caller.
+variants_pass	n_callers_pass	160	Callers PASS	yes	yes	none	How many of the three callers give the variant their own PASS.
+variants_pass	CALLED_BY	170	Called by	yes	no	none	The callers that wrote the variant, whatever their own filter.
+variants_pass	copy_number_total_copies	180	Total copies (hypothesis)	yes	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the position.
+variants_pass	copy_number_minor_copies	190	Minor copies (hypothesis)	yes	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
+variants_pass	copy_number_change	200	Change (hypothesis)	yes	no	none	The change of the chosen hypothesis that covers the position, in the words of the karyotype line.
+variants_pass	on_panel	210	On panel	yes	no	none	Whether the position lies in a region of the panel.
+variants_pass	panel_label	220	Panel region	yes	no	none	The label of the panel region the position lies in.
+variants_pass	max_population_frequency	230	Max population frequency	yes	yes	none	The highest allele frequency among the populations of gnomAD genomes and exomes; no value where gnomAD does not list the variant.
+variants_pass	clinvar_CLNSIG	240	ClinVar	yes	yes	none	The germline classification of ClinVar for the variant.
+variants_pass	clinvar_CLNREVSTAT	250	ClinVar review	yes	no	none	The review status of that classification.
+variants_pass	oncovi_classification	260	OncoVI	yes	yes	none	The oncogenicity class OncoVI scores for the variant (ClinGen, CGC and VICC rules).
+variants_pass	oncovi_criteria	270	OncoVI criteria	yes	no	none	The criteria OncoVI found met.
+variants_pass	genebe_acmg_classification	280	GeneBe ACMG	yes	no	none	The ACMG class GeneBe computes for the variant.
+variants_pass	oncokb_oncogenic	290	OncoKB	yes	no	none	What OncoKB states on the oncogenicity of the variant.
+variants_pass	excluded_locus	300	Excluded locus	yes	no	none	Whether the position lies in a locus the panel lists as not read for small variants.
+variants_pass	germline_role_gene	310	Germline-role gene	yes	no	none	Whether the gene is one the panel lists with a role in germline predisposition.
+variants_pass	EXON	320	Exon	no	yes	none	The exon of the transcript and the number of its exons.
+variants_pass	MANE_SELECT	330	Transcript (MANE Select)	no	yes	none	The MANE Select transcript of the consequence shown, where the gene has one.
+variants_pass	HGVSp	340	Protein change (VEP)	no	no	none	The protein change as VEP writes it.
+variants_pass	HGVSc	350	Coding change (VEP)	no	no	none	The coding change as VEP writes it.
+variants_pass	HGVSg	360	Genomic change	no	no	none	The change on the chromosome as VEP writes it.
+variants_pass	INTRON	370	Intron	no	no	none	The intron of the transcript and the number of its introns.
+variants_pass	Existing_variation	380	Known identifiers	no	no	none	The identifiers VEP knows the variant by.
+variants_pass	population_status	390	Population status	no	no	none	Whether gnomAD genomes and exomes list the variant, and whether it passes their filters.
+variants_pass	copy_number_hypothesis	400	Hypothesis	no	no	none	The hypothesis of the copy number fit the columns of the copy state are read from.
+variants_pass	copy_number_selected_by	410	Selected by	no	no	none	Who selected that hypothesis: the rule of the fit, the sample sheet, or the reader in this report.
+variants_pass	copy_number_copies_expected	420	Copies expected	no	no	none	The copies a normal cell holds at the position.
+variants_pass	copy_number_change_sequence_based	430	Change, sequence-based	no	no	none	The same change in the words of the sequence-based line.
+variants_pass	copy_number_cell_fraction	440	Cell fraction	no	no	none	The share of the cells that carry that change.
+variants_pass	copy_number_cell_fraction_interval	450	Cell fraction, interval	no	no	none	The interval of the cell fraction.
+variants_pass	copy_number_reading	460	Reading under the hypothesis	no	no	none	How the position lies in the segments of the hypothesis.
+variants_pass	copy_number_resolution	470	Resolution	no	no	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
+variants_pass	sample	480	Sample	no	no	none	The sample of the row.
+variants_pass	CALLERS	490	Callers run	no	no	none	The callers that were run on the sample.
+variants_pass	N_CALLED	500	Callers that wrote it	no	no	none	How many callers wrote the variant, whatever their own filter.
+variants_pass	Gene	510	Gene (Ensembl)	no	no	none	The Ensembl identifier of the gene.
+variants_pass	Feature	520	Transcript (Ensembl)	no	no	none	The Ensembl transcript of the consequence shown.
+variants_pass	BIOTYPE	530	Biotype	no	no	none	The biotype of that transcript.
+variants_pass	Protein_position	540	Protein position	no	no	none	The position in the protein.
+variants_pass	Amino_acids	550	Amino acids	no	no	none	The reference and the changed amino acid.
+variants_pass	MANE_PLUS_CLINICAL	560	MANE Plus Clinical	no	no	none	The MANE Plus Clinical transcript, where the consequence is on one.
+variants_pass	CANONICAL	570	Canonical	no	no	none	Whether the transcript is the canonical one of Ensembl.
+variants_pass	kg_SAS_AF	580	1000 Genomes, South Asian	no	no	none	The allele frequency among the South Asian samples of the 1000 Genomes Project, from the VEP cache.
+variants_pass	gnomadg_highest_population_AF	590	gnomAD genomes, highest	no	no	none	The highest allele frequency among the populations of gnomAD genomes.
+variants_pass	gnomadg_highest_population	600	gnomAD genomes, highest in	no	no	none	The population with that frequency.
+variants_pass	gnomade_highest_population_AF	610	gnomAD exomes, highest	no	no	none	The highest allele frequency among the populations of gnomAD exomes.
+variants_pass	gnomade_highest_population	620	gnomAD exomes, highest in	no	no	none	The population with that frequency.
+variants_pass	in_selection	630	In the selection	no	no	none	Whether the row was among those scored and sent to the outside services.
+variants_pass	selection_reason	640	Selection reason	no	no	none	Why the row is in that selection or not.
+variants_pass	oncovi_points	650	OncoVI points	no	no	none	The points OncoVI adds up for the variant.
+variants_pass	oncovi_status	660	OncoVI status	no	no	none	Whether OncoVI scored the row.
+variants_pass	clinvar_ID	670	ClinVar ID	no	no	none	The variation identifier of ClinVar.
+variants_pass	clinvar_ALLELEID	680	ClinVar allele ID	no	no	none	The allele identifier of ClinVar.
+variants_pass	clinvar_CLNDN	690	ClinVar condition	no	no	none	The conditions the germline classification is given for.
+variants_pass	clinvar_ONC	700	ClinVar oncogenicity	no	no	none	The oncogenicity classification of ClinVar.
+variants_pass	clinvar_ONCREVSTAT	710	ClinVar oncogenicity review	no	no	none	The review status of the oncogenicity classification.
+variants_pass	clinvar_ONCDN	720	ClinVar oncogenicity condition	no	no	none	The conditions the oncogenicity classification is given for.
+variants_pass	clinvar_SCI	730	ClinVar somatic impact	no	no	none	The classification of clinical impact of a somatic variant in ClinVar.
+variants_pass	clinvar_SCIREVSTAT	740	ClinVar somatic impact review	no	no	none	The review status of that classification.
+variants_pass	clinvar_SCIDN	750	ClinVar somatic impact condition	no	no	none	The conditions that classification is given for.
+variants_pass	clair3_FILTER	760	Clair3 filter	no	no	none	The filter Clair3 itself gives the variant; no value where it did not write it.
+variants_pass	clair3_QUAL	770	Clair3 quality	no	no	none	The quality Clair3 gives the call.
+variants_pass	clair3_GT	780	Clair3 genotype	no	no	none	The genotype Clair3 gives.
+variants_pass	clair3_DP	790	Clair3 depth	no	no	none	Reads at the position as Clair3 counts them.
+variants_pass	clair3_ALT	800	Clair3 alt reads	no	no	none	Reads with the alternate allele as Clair3 counts them.
+variants_pass	clair3_AF	810	Clair3 allele fraction	no	no	none	The allele fraction Clair3 gives.
+variants_pass	clairs_to_FILTER	820	ClairS-TO filter	no	no	none	The filter ClairS-TO itself gives the variant; no value where it did not write it.
+variants_pass	clairs_to_QUAL	830	ClairS-TO quality	no	no	none	The quality ClairS-TO gives the call.
+variants_pass	clairs_to_GT	840	ClairS-TO genotype	no	no	none	The genotype ClairS-TO gives.
+variants_pass	clairs_to_DP	850	ClairS-TO depth	no	no	none	Reads at the position as ClairS-TO counts them.
+variants_pass	clairs_to_ALT	860	ClairS-TO alt reads	no	no	none	Reads with the alternate allele as ClairS-TO counts them.
+variants_pass	clairs_to_AF	870	ClairS-TO allele fraction	no	no	none	The allele fraction ClairS-TO gives.
+variants_pass	deepsomatic_FILTER	880	DeepSomatic filter	no	no	none	The filter DeepSomatic itself gives the variant; no value where it did not write it.
+variants_pass	deepsomatic_QUAL	890	DeepSomatic quality	no	no	none	The quality DeepSomatic gives the call.
+variants_pass	deepsomatic_GT	900	DeepSomatic genotype	no	no	none	The genotype DeepSomatic gives.
+variants_pass	deepsomatic_DP	910	DeepSomatic depth	no	no	none	Reads at the position as DeepSomatic counts them.
+variants_pass	deepsomatic_ALT	920	DeepSomatic alt reads	no	no	none	Reads with the alternate allele as DeepSomatic counts them.
+variants_pass	deepsomatic_AF	930	DeepSomatic allele fraction	no	no	none	The allele fraction DeepSomatic gives.
+variants_pass	gnomadg_FILTER	940	gnomAD genomes filter	no	no	none	The filter of gnomAD genomes for the variant.
+variants_pass	gnomadg_AC	950	gnomAD genomes allele count	no	no	none	Alleles with the variant in gnomAD genomes.
+variants_pass	gnomadg_AN	960	gnomAD genomes alleles read	no	no	none	Alleles read at the position in gnomAD genomes.
+variants_pass	gnomadg_AF	970	gnomAD genomes frequency	no	no	none	The allele frequency in gnomAD genomes, all populations together.
+variants_pass	gnomadg_grpmax	980	gnomAD genomes grpmax population	no	no	none	The population of the grpmax frequency of gnomAD genomes.
+variants_pass	gnomadg_AF_grpmax	990	gnomAD genomes grpmax frequency	no	no	none	The grpmax allele frequency of gnomAD genomes.
+variants_pass	gnomadg_AC_sas	1000	gnomAD genomes allele count, South Asian	no	no	none	Alleles with the variant among the South Asian samples of gnomAD genomes.
+variants_pass	gnomadg_AN_sas	1010	gnomAD genomes alleles read, South Asian	no	no	none	Alleles read among the South Asian samples of gnomAD genomes.
+variants_pass	gnomadg_COVERED	1020	gnomAD genomes covers the position	no	no	none	Whether the extract of gnomAD genomes the pipeline reads covers the position.
+variants_pass	gnomadg_AF_sas	1030	gnomAD genomes frequency, South Asian	no	no	none	The allele frequency among the South Asian samples of gnomAD genomes.
+variants_pass	gnomadg_AF_afr	1040	gnomAD genomes frequency, African	no	no	none	The allele frequency among the African samples of gnomAD genomes.
+variants_pass	gnomadg_AF_amr	1050	gnomAD genomes frequency, Admixed American	no	no	none	The allele frequency among the Admixed American samples of gnomAD genomes.
+variants_pass	gnomadg_AF_asj	1060	gnomAD genomes frequency, Ashkenazi Jewish	no	no	none	The allele frequency among the Ashkenazi Jewish samples of gnomAD genomes.
+variants_pass	gnomadg_AF_eas	1070	gnomAD genomes frequency, East Asian	no	no	none	The allele frequency among the East Asian samples of gnomAD genomes.
+variants_pass	gnomadg_AF_fin	1080	gnomAD genomes frequency, Finnish	no	no	none	The allele frequency among the Finnish samples of gnomAD genomes.
+variants_pass	gnomadg_AF_mid	1090	gnomAD genomes frequency, Middle Eastern	no	no	none	The allele frequency among the Middle Eastern samples of gnomAD genomes.
+variants_pass	gnomadg_AF_nfe	1100	gnomAD genomes frequency, European (non-Finnish)	no	no	none	The allele frequency among the European (non-Finnish) samples of gnomAD genomes.
+variants_pass	gnomadg_AF_ami	1110	gnomAD genomes frequency, Amish	no	no	none	The allele frequency among the Amish samples of gnomAD genomes.
+variants_pass	gnomadg_AF_remaining	1120	gnomAD genomes frequency, remaining	no	no	none	The allele frequency among the remaining samples of gnomAD genomes.
+variants_pass	gnomade_FILTER	1130	gnomAD exomes filter	no	no	none	The filter of gnomAD exomes for the variant.
+variants_pass	gnomade_AC	1140	gnomAD exomes allele count	no	no	none	Alleles with the variant in gnomAD exomes.
+variants_pass	gnomade_AN	1150	gnomAD exomes alleles read	no	no	none	Alleles read at the position in gnomAD exomes.
+variants_pass	gnomade_AF	1160	gnomAD exomes frequency	no	no	none	The allele frequency in gnomAD exomes, all populations together.
+variants_pass	gnomade_grpmax	1170	gnomAD exomes grpmax population	no	no	none	The population of the grpmax frequency of gnomAD exomes.
+variants_pass	gnomade_AF_grpmax	1180	gnomAD exomes grpmax frequency	no	no	none	The grpmax allele frequency of gnomAD exomes.
+variants_pass	gnomade_AC_sas	1190	gnomAD exomes allele count, South Asian	no	no	none	Alleles with the variant among the South Asian samples of gnomAD exomes.
+variants_pass	gnomade_AN_sas	1200	gnomAD exomes alleles read, South Asian	no	no	none	Alleles read among the South Asian samples of gnomAD exomes.
+variants_pass	gnomade_COVERED	1210	gnomAD exomes covers the position	no	no	none	Whether the extract of gnomAD exomes the pipeline reads covers the position.
+variants_pass	gnomade_AF_sas	1220	gnomAD exomes frequency, South Asian	no	no	none	The allele frequency among the South Asian samples of gnomAD exomes.
+variants_pass	gnomade_AF_afr	1230	gnomAD exomes frequency, African	no	no	none	The allele frequency among the African samples of gnomAD exomes.
+variants_pass	gnomade_AF_amr	1240	gnomAD exomes frequency, Admixed American	no	no	none	The allele frequency among the Admixed American samples of gnomAD exomes.
+variants_pass	gnomade_AF_asj	1250	gnomAD exomes frequency, Ashkenazi Jewish	no	no	none	The allele frequency among the Ashkenazi Jewish samples of gnomAD exomes.
+variants_pass	gnomade_AF_eas	1260	gnomAD exomes frequency, East Asian	no	no	none	The allele frequency among the East Asian samples of gnomAD exomes.
+variants_pass	gnomade_AF_fin	1270	gnomAD exomes frequency, Finnish	no	no	none	The allele frequency among the Finnish samples of gnomAD exomes.
+variants_pass	gnomade_AF_mid	1280	gnomAD exomes frequency, Middle Eastern	no	no	none	The allele frequency among the Middle Eastern samples of gnomAD exomes.
+variants_pass	gnomade_AF_nfe	1290	gnomAD exomes frequency, European (non-Finnish)	no	no	none	The allele frequency among the European (non-Finnish) samples of gnomAD exomes.
+variants_pass	gnomade_AF_remaining	1300	gnomAD exomes frequency, remaining	no	no	none	The allele frequency among the remaining samples of gnomAD exomes.
+variants_pass	vv_assumed_transcript	1310	VariantValidator transcript taken	no	no	none	The transcript VariantValidator answered for.
+variants_pass	vv_assumed_consequence	1320	VariantValidator consequence	no	no	none	The consequence VariantValidator states for the variant.
+variants_pass	vv_differs_from_vep	1330	VariantValidator differs from VEP	no	no	none	Whether the consequence of VariantValidator differs from the one VEP gives.
+variants_pass	vv_difference	1340	VariantValidator difference	no	no	none	The difference, in words.
+variants_pass	vv_status	1350	VariantValidator status	no	no	none	Whether VariantValidator answered, and from where: the service or the cache.
+variants_pass	genebe_assumed_transcript	1360	GeneBe transcript taken	no	no	none	The transcript GeneBe answered for.
+variants_pass	genebe_assumed_consequence	1370	GeneBe consequence	no	no	none	The consequence GeneBe states for the variant.
+variants_pass	genebe_differs_from_vep	1380	GeneBe differs from VEP	no	no	none	Whether the consequence of GeneBe differs from the one VEP gives.
+variants_pass	genebe_difference	1390	GeneBe difference	no	no	none	The difference, in words.
+variants_pass	genebe_status	1400	GeneBe status	no	no	none	Whether GeneBe answered, and from where: the service or the cache.
+variants_pass	mobidetails_assumed_transcript	1410	MobiDetails transcript taken	no	no	none	The transcript MobiDetails answered for.
+variants_pass	mobidetails_assumed_consequence	1420	MobiDetails consequence	no	no	none	The consequence MobiDetails states for the variant.
+variants_pass	mobidetails_differs_from_vep	1430	MobiDetails differs from VEP	no	no	none	Whether the consequence of MobiDetails differs from the one VEP gives.
+variants_pass	mobidetails_difference	1440	MobiDetails difference	no	no	none	The difference, in words.
+variants_pass	mobidetails_status	1450	MobiDetails status	no	no	none	Whether MobiDetails answered, and from where: the service or the cache.
+variants_pass	oncokb_assumed_transcript	1460	OncoKB transcript taken	no	no	none	The transcript OncoKB answered for.
+variants_pass	oncokb_assumed_consequence	1470	OncoKB consequence	no	no	none	The consequence OncoKB states for the variant.
+variants_pass	oncokb_differs_from_vep	1480	OncoKB differs from VEP	no	no	none	Whether the consequence of OncoKB differs from the one VEP gives.
+variants_pass	oncokb_difference	1490	OncoKB difference	no	no	none	The difference, in words.
+variants_pass	oncokb_status	1500	OncoKB status	no	no	none	Whether OncoKB answered, and from where: the service or the cache.
+variants_pass	vv_hgvs_g	1510	Genomic change (VariantValidator)	no	no	none	The change on the chromosome as VariantValidator writes it.
+variants_pass	vv_gene	1520	Gene (VariantValidator)	no	no	none	The gene VariantValidator names.
+variants_pass	vv_exon	1530	Exon (VariantValidator)	no	no	none	The exon VariantValidator names.
+variants_pass	vv_flag	1540	VariantValidator flag	no	no	none	The flag of the answer of VariantValidator.
+variants_pass	vv_warnings	1550	VariantValidator warnings	no	no	none	The warnings VariantValidator gives with its answer.
+variants_pass	vv_version	1560	VariantValidator version	no	no	none	The version of VariantValidator that answered.
+variants_pass	genebe_acmg_score	1570	GeneBe ACMG score	no	no	none	The points GeneBe adds up for the ACMG class.
+variants_pass	genebe_acmg_criteria	1580	GeneBe ACMG criteria	no	no	none	The ACMG criteria GeneBe found met.
+variants_pass	genebe_gene	1590	Gene (GeneBe)	no	no	none	The gene GeneBe names.
+variants_pass	genebe_transcript	1600	Transcript (GeneBe)	no	no	none	The transcript GeneBe names.
+variants_pass	mobidetails_id	1610	MobiDetails ID	no	no	none	The identifier of the variant in MobiDetails.
+variants_pass	mobidetails_url	1620	MobiDetails address	no	no	none	The address of the variant in MobiDetails, as text without its scheme: the report holds no address a browser could load.
+variants_pass	oncokb_mutation_effect	1630	OncoKB effect	no	no	none	The effect of the variant OncoKB states.
+variants_pass	oncokb_gene_exists	1640	OncoKB knows the gene	no	no	none	Whether OncoKB lists the gene.
+variants_pass	oncokb_variant_exists	1650	OncoKB knows the variant	no	no	none	Whether OncoKB lists the variant.
+variants_pass	oncokb_highest_sensitive_level	1660	OncoKB sensitivity level	no	no	none	The highest level of evidence of OncoKB for sensitivity to a drug.
+variants_pass	oncokb_highest_resistance_level	1670	OncoKB resistance level	no	no	none	The highest level of evidence of OncoKB for resistance to a drug.
+variants_pass	oncokb_highest_diagnostic_level	1680	OncoKB diagnostic level	no	no	none	The highest diagnostic level of OncoKB.
+variants_pass	oncokb_highest_prognostic_level	1690	OncoKB prognostic level	no	no	none	The highest prognostic level of OncoKB.
+variants_pass	oncokb_data_version	1700	OncoKB data version	no	no	none	The version of the data of OncoKB that answered.
+variant_filter_counts	Filter	1	Filter	yes	yes	none	The Filter value: PASS, common (highest population frequency above the limit) or non-exonic.
+variant_filter_counts	rows	2	Rows	yes	yes	none	The rows of the table of every variant with that value.

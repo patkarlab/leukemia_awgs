@@ -106,6 +106,8 @@ body { background: #fff; margin: 0; }
 .rt-cells { display: grid; grid-template-columns: minmax(10rem, 18rem) 1fr; gap: 0.1rem 1rem; max-height: 22rem; overflow: auto; font-size: 0.85rem; margin: 0; }
 .rt-cells dt { font-weight: 600; color: #495057; }
 .rt-cells dd { margin: 0; word-break: break-word; }
+.rt-cells-group { grid-column: 1 / -1; margin-top: 0.5rem; padding-bottom: 0.1rem; border-bottom: 1px solid #dee2e6; font-weight: 700; color: #212529; }
+.rt-cells-group:first-child { margin-top: 0; }
 
 /* ---- a table shown as events ------------------------------------------- */
 /* The form of the myeloma report's Rearrangements tab: a header line, the

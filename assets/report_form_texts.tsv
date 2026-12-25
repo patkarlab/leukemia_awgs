@@ -122,3 +122,4 @@ cn_crosscheck_summary	folded	1	line	Second method (R ichorCNA): agreement in meg
 cn_crosscheck	folded	1	line	Second method (R ichorCNA): {rows} region(s) where a method reads a change
 gene_regions	label	1	picture	The depth across this region, as the pipeline drew it
 chromosome_depth	folded	1	line	Depth of each chromosome: {rows} chromosomes[, {changed} not read as no change]
+variant_filter_counts	folded	1	line	Rows under each Filter value: {values} values

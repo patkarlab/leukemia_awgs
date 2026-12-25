@@ -129,6 +129,8 @@ workflow HG38_TRACK {
     ch_union = Channel.empty()
     ch_small_variants = Channel.empty()
     ch_small_variants_pass = Channel.empty()
+    // How many rows of the table of every variant carry each Filter value.
+    ch_small_variant_counts = Channel.empty()
     // The table of germline candidates, where it is written.
     ch_germline_candidates = Channel.empty()
     if (!params.skip_small_variant_union && !params.skip_clair3_phased) {
@@ -201,6 +203,7 @@ workflow HG38_TRACK {
             )
             ch_small_variants = LABEL_SMALL_VARIANTS.out.all
             ch_small_variants_pass = LABEL_SMALL_VARIANTS.out.pass
+            ch_small_variant_counts = LABEL_SMALL_VARIANTS.out.counts
 
             // Optional, for any sample: variants the laboratory expects must
             // each be a row of the all-rows table; their labels are reported.
@@ -243,6 +246,7 @@ workflow HG38_TRACK {
     small_variant_union  = ch_union
     small_variants       = ch_small_variants
     small_variants_pass  = ch_small_variants_pass
+    small_variant_counts = ch_small_variant_counts
     germline_candidates  = ch_germline_candidates
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir
     ichorcna_seg         = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.seg

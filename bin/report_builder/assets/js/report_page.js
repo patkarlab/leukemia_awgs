@@ -777,10 +777,27 @@
           });
         } }), head.lastChild);
     }
-    var list = el("dl", { class: "rt-cells" });
+    /* The columns under the headings the form gives (a column under the
+     * first group one of whose names it fits, a * for any text), the rest
+     * under a last heading; without groups, one list. */
+    var groups = (this.form.detail || []).map(function (g) {
+      return { heading: g.heading, names: [], tests: g.patterns.map(function (p) {
+        return new RegExp("^" + p.split("*").map(function (s) { return s.replace(/[^A-Za-z0-9_]/g, "\\$&"); }).join(".*") + "$");
+      }) };
+    });
+    var other = { heading: this.labels.detail_other, names: [] };
     loaded.forEach(function (name) {
-      list.appendChild(el("dt", { title: name, text: self.label(name) }));
-      list.appendChild(el("dd", { text: self.table.column(name).cell(row) }));
+      var mine = groups.filter(function (g) { return g.tests.some(function (t) { return t.test(name); }); })[0] || other;
+      mine.names.push(name);
+    });
+    var list = el("dl", { class: "rt-cells" });
+    groups.concat([other]).forEach(function (g) {
+      if (!g.names.length) { return; }
+      if (groups.length) { list.appendChild(el("div", { class: "rt-cells-group", "data-group": g.heading, text: g.heading })); }
+      g.names.forEach(function (name) {
+        list.appendChild(el("dt", { title: name, text: self.label(name) }));
+        list.appendChild(el("dd", { text: self.table.column(name).cell(row) }));
+      });
     });
     this.detailBox.appendChild(head);
     var picture = this.pictureOf(row);
@@ -823,10 +840,12 @@
         frame.controls[c.name] = { control: c, group: steps };
         return;
       }
-      /* A box: the reader types any whole number; the buttons beside it
-       * only fill the box. An empty box is "any". */
-      var box = el("input", { type: "text", inputmode: "numeric", autocomplete: "off", size: "5", class: "form-control form-control-sm ev-box",
-        "data-control": c.name, "aria-label": c.label, placeholder: labels.any, title: labels.whole_number });
+      /* A box: the reader types a number, a whole one or, for a lowest
+       * and a highest value, any number that is not below zero; the
+       * buttons beside it only fill the box. An empty box is "any". */
+      var box = el("input", { type: "text", inputmode: E.anyNumber(c) ? "decimal" : "numeric", autocomplete: "off", size: "5",
+        class: "form-control form-control-sm ev-box", "data-control": c.name, "aria-label": c.label, placeholder: labels.any,
+        title: E.anyNumber(c) ? (labels.any_number || manifest.labels.any_number) : labels.whole_number });
       box.addEventListener("input", function () { typed(frame, c.name, box); });
       var quick = el("div", { class: "btn-group btn-group-sm", role: "group", "data-fill": c.name });
       c.values.forEach(function (v) {
@@ -841,11 +860,13 @@
     return row;
   }
 
-  /* What a reader typed into a box: empty is any, a whole number is the
-   * lowest value; anything else is marked and changes nothing. */
+  /* What a reader typed into a box: empty is any, a number of the kind
+   * the control takes is its value; anything else is marked and changes
+   * nothing. */
   function typed(frame, name, box) {
-    var text = box.value.trim();
-    if (text !== "" && !/^\d+$/.test(text)) { box.classList.add("is-invalid"); return; }
+    var text = box.value.trim(), control = frame.controls[name].control;
+    var number = E.anyNumber(control) ? /^(\d+\.?\d*|\.\d+)$/ : /^\d+$/;
+    if (text !== "" && !number.test(text)) { box.classList.add("is-invalid"); return; }
     box.classList.remove("is-invalid");
     frame.setControl(name, text === "" ? null : Number(text));
   }
@@ -862,10 +883,13 @@
           b.classList.toggle("active", Number(b.getAttribute("data-value")) === read.values[name]);
         });
       } else {
-        /* A box whose text is not a whole number keeps what was typed,
-         * marked; the line of the values in force says what holds. */
-        var value = read.values[name] === null ? "" : String(read.values[name]);
-        if (!held.box.classList.contains("is-invalid") && held.box.value.trim() !== value) { held.box.value = value; }
+        /* A box whose text is not a number of its kind keeps what was
+         * typed, marked; the line of the values in force says what holds.
+         * A text that reads as the value in force is left as typed ("0."
+         * on the way to "0.5"). */
+        var value = read.values[name] === null ? "" : String(read.values[name]), text = held.box.value.trim();
+        var same = text === value || (text !== "" && value !== "" && Number(text) === Number(value));
+        if (!held.box.classList.contains("is-invalid") && !same) { held.box.value = value; }
       }
     });
   }

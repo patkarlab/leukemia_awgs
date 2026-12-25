@@ -345,11 +345,13 @@ def main():
                   len(show) == 1 and sum(b["start"] for b in show[0]["buttons"]) == 1
                   and show[0]["buttons"][-1]["filters"] == {}, str(show)[:200])
             for control in form["controls"]:
-                if control["kind"] == "box":
+                if control["kind"] in rc.TYPED_KINDS:
+                    whole = control["kind"] not in rc.ANY_NUMBER_KINDS
                     check(f"20 {tid}.{control['name']}: a box offers any, starts on it, and its quick "
-                          f"buttons are whole numbers in their order",
+                          f"buttons are numbers in their order, whole ones where it takes no other",
                           control["values"][0] == rc.ANY and control["start"] == rc.ANY
-                          and all(isinstance(v, int) for v in control["values"][1:])
+                          and all(isinstance(v, int) or (not whole and isinstance(v, float))
+                                  for v in control["values"][1:])
                           and control["values"][1:] == sorted(control["values"][1:]),
                           str(control["values"]))
                 if control["kind"] == "steps":
@@ -361,6 +363,26 @@ def main():
         if form["folded"]:
             check(f"21 {tid}: a table folded away is not the first of its tab, and says what it holds",
                   order_on_tab[table["tab"]][0] != tid and len(form["texts"]["folded"]) == 1)
+        if form["detail"]:
+            # The groups an opened row lists its columns under: every name of
+            # a group fits a listed column, and no name is there twice.
+            import fnmatch
+            listed = [c["column"] for c in cfg.columns[tid]]
+            idle = [f"{g['heading']}: {p}" for g in form["detail"] for p in g["patterns"]
+                    if not fnmatch.filter(listed, p)]
+            every = [p for g in form["detail"] for p in g["patterns"]]
+            check(f"21 {tid}: every name of a group of an opened row fits a listed column, and none "
+                  f"stands twice", not idle and len(set(every)) == len(every), str(idle))
+            first = {}
+            for name in listed:
+                for g in form["detail"]:
+                    if any(fnmatch.fnmatchcase(name, p) for p in g["patterns"]):
+                        first.setdefault(name, g["heading"])
+            check(f"21 {tid}: no group of an opened row is left without a column by the groups before it",
+                  set(first.values()) == {g["heading"] for g in form["detail"]},
+                  str({g["heading"] for g in form["detail"]} - set(first.values())))
+    check("21 the repository has a table whose opened row lists its columns in groups",
+          any(form["detail"] for form in cfg.forms.values()))
 
     # ---- 22-25 --------------------------------------------------------------
     chosen_on = [tid for tid, form in cfg.forms.items() if form["choice"]]
@@ -445,6 +467,12 @@ def main():
         start_cell = next(l.split("\t")[2] for l in (REPO / "assets" / "report_forms.tsv").read_text().split("\n")
                           if l.startswith(start))
         picture = next(tid for tid, form in cfg.forms.items() if form["pictures"])
+        grouped = next(tid for tid, form in cfg.forms.items() if form["detail"])
+        events_table = next(tid for tid, form in cfg.forms.items() if form["shape"] == "events")
+        detail_rows = {l.split("\t")[1]: l.split("\t")[2]
+                       for l in (REPO / "assets" / "report_forms.tsv").read_text().split("\n")
+                       if l.startswith(f"{grouped}\tdetail:")}
+        first_group, second_group = detail_rows["detail:1"], detail_rows["detail:2"]
         fig = cfg.figures[0]
         track = next(t for t in fig["tracks"] if t["overlay"])
         range_cell = "{kind} {low:g} {high:g}".format(**track["range"])
@@ -505,6 +533,22 @@ def main():
                 ("the rows of one figure with two titles",
                  [("report_figures.tsv", line(fig["id"], fig["tab"], fig["order"], fig["title"]),
                    line(fig["id"], fig["tab"], fig["order"], "Another title"))], "differ in"),
+                ("a group of an opened row on a table shown as events",
+                 [("report_forms.tsv", line(grouped, "detail:1"), line(events_table, "detail:1"))],
+                 "shown as a grid"),
+                ("a group of an opened row without its columns",
+                 [("report_forms.tsv", line(grouped, "detail:1", first_group),
+                   line(grouped, "detail:1", first_group.split(";")[0]))], "Heading; COLUMN"),
+                ("a group of an opened row whose column name is not one",
+                 [("report_forms.tsv", line(grouped, "detail:1", first_group),
+                   line(grouped, "detail:1", first_group + "|two words"))], "Heading; COLUMN"),
+                ("two groups of an opened row with one heading",
+                 [("report_forms.tsv", line(grouped, "detail:2", second_group),
+                   line(grouped, "detail:2", first_group.split(";")[0] + ";" + second_group.split(";")[1]))],
+                 "the same heading"),
+                ("a group of an opened row whose order is not a number",
+                 [("report_forms.tsv", line(grouped, "detail:1"), line(grouped, "detail:first"))],
+                 "whole number"),
                 ("two controls on one column of a plain table",
                  [("report_form_controls.tsv", line(follower, "min_sites", 2, "box", "Min sites", "on_target_sites"),
                    line(follower, "least_sites", 3, "steps", "Sites", "on_target_sites", "20|40", 20, "made up")

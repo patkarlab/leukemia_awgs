@@ -15,6 +15,8 @@ label_any	any
 label_custom	a view of its own (no button)
 label_sorted	sorted by
 label_whole_number	a whole number, or empty for any
+label_any_number	a number that is not below zero, or empty for any
+label_detail_other	Other columns
 label_no_filter	no filter: every row of the table is shown
 label_choose	Choose
 label_chosen	Chosen row

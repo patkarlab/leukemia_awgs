@@ -311,11 +311,23 @@
 
   /* A control sets a filter of the table, the same filter a reader could
    * set on the column: a show button the conditions written for it, a
-   * lowest value a range that keeps the rows without a number. So the
-   * state of a table stays its filters and its sort, "reset" returns to
-   * the starting view, and the values in force can always be read back
-   * from the filters. */
+   * lowest or a highest value a range that keeps the rows without a
+   * number. So the state of a table stays its filters and its sort,
+   * "reset" returns to the starting view, and the values in force can
+   * always be read back from the filters. */
   function minimum(number) { return { kind: "range", min: number, max: null, words: "keep" }; }
+
+  /* The side of the range a control with a number sets: a highest value
+   * the upper one, every other kind the lower one. */
+  function side(control) { return control.kind === "highest" ? "max" : "min"; }
+
+  /* A control of the kinds "lowest" and "highest" takes any number that is
+   * not below zero; the kinds "steps" and "box" take whole numbers. */
+  function anyNumber(control) { return control.kind === "lowest" || control.kind === "highest"; }
+
+  function bound(control, number) {
+    return side(control) === "max" ? { kind: "range", min: null, max: number, words: "keep" } : minimum(number);
+  }
 
   function unset(value) { return value === null || value === undefined || value === ""; }
 
@@ -341,8 +353,8 @@
 
   /* What the controls read from the filters of a state: show, the index
    * of the button whose conditions are the ones in force (-1: none);
-   * values, for each lowest value its number (null: any); other, the
-   * columns that carry a filter no control accounts for. */
+   * values, for each lowest or highest value its number (null: any);
+   * other, the columns that carry a filter no control accounts for. */
   function readControls(controls, filters) {
     var out = { show: -1, values: {}, other: [] }, accounted = Object.create(null);
     controls.forEach(function (c) {
@@ -359,9 +371,10 @@
       var f = filters[c.column];
       out.values[c.name] = null;
       if (!f) { return; }
-      if (f.kind === "range" && unset(f.max) && f.words !== "drop" && !unset(f.min) &&
-          Number(f.min) >= 0 && Number(f.min) === Math.floor(Number(f.min))) {
-        out.values[c.name] = Number(f.min);
+      var mine = side(c), other = mine === "min" ? "max" : "min";
+      if (f.kind === "range" && unset(f[other]) && f.words !== "drop" && !unset(f[mine]) &&
+          Number(f[mine]) >= 0 && (anyNumber(c) || Number(f[mine]) === Math.floor(Number(f[mine])))) {
+        out.values[c.name] = Number(f[mine]);
         accounted[c.column] = true;
       }
     });
@@ -370,7 +383,7 @@
   }
 
   /* Sets one control in the filters: for the show buttons the index of a
-   * button, for a lowest value a whole number, or null for any. */
+   * button, for a lowest or a highest value a number, or null for any. */
   function setControl(controls, filters, name, value) {
     controls.forEach(function (c) {
       if (c.name !== name) { return; }
@@ -381,7 +394,7 @@
       } else if (value === null) {
         delete filters[c.column];
       } else {
-        filters[c.column] = minimum(value);
+        filters[c.column] = bound(c, value);
       }
     });
     return filters;
@@ -677,6 +690,7 @@
     columnsNeeded: columnsNeeded,
     evaluate: evaluate,
     minimum: minimum,
+    anyNumber: anyNumber,
     filterKey: filterKey,
     readControls: readControls,
     setControl: setControl,

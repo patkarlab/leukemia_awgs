@@ -26,6 +26,7 @@ from __future__ import annotations
 import functools
 import math
 import re
+from decimal import Decimal
 
 NUMBER = re.compile(r"^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$", re.I)
 DIGITS = re.compile(r"(\d+)")
@@ -116,9 +117,38 @@ def _unset(value) -> bool:
 
 
 def _plain(number) -> str:
-    """A number as the page writes it: 3 and not 3.0."""
+    """A number as the page writes it: 3 and not 3.0, 0.00001 and not
+    1e-05, and below a millionth 1e-7 and not 1e-07."""
     number = float(number)
-    return str(int(number)) if number == int(number) else repr(number)
+    if number == int(number) and abs(number) < 1e21:
+        return str(int(number))
+    text = repr(number)
+    if "e" not in text:
+        return text
+    if 1e-6 <= abs(number) < 1e21:
+        return format(Decimal(text), "f")
+    mantissa, _e, exponent = text.partition("e")
+    return f"{mantissa}e{'+' if int(exponent) > 0 else ''}{int(exponent)}"
+
+
+def control_side(control) -> str:
+    """The side of the range a control with a number sets (side of
+    report_engine.js)."""
+    return "max" if control["kind"] == "highest" else "min"
+
+
+def any_number(control) -> bool:
+    """Whether a control takes any number that is not below zero, or whole
+    numbers only (anyNumber of report_engine.js)."""
+    return control["kind"] in ("lowest", "highest")
+
+
+def bound(control, number) -> dict:
+    """The filter a control with a number sets on its column, rows without
+    a number kept (bound of report_engine.js)."""
+    if control_side(control) == "max":
+        return {"kind": "range", "min": None, "max": number, "words": "keep"}
+    return {"kind": "range", "min": number, "max": None, "words": "keep"}
 
 
 def filter_key(filt) -> str:
@@ -164,11 +194,15 @@ def read_controls(controls, filters) -> dict:
         out["values"][control["name"]] = None
         if not filt:
             continue
-        if (filt.get("kind") == "range" and _unset(filt.get("max"))
-                and filt.get("words") != "drop" and not _unset(filt.get("min"))
-                and float(filt["min"]) >= 0
-                and float(filt["min"]) == int(float(filt["min"]))):
-            out["values"][control["name"]] = int(float(filt["min"]))
+        mine = control_side(control)
+        other = "max" if mine == "min" else "min"
+        if (filt.get("kind") == "range" and _unset(filt.get(other))
+                and filt.get("words") != "drop" and not _unset(filt.get(mine))
+                and float(filt[mine]) >= 0
+                and (any_number(control)
+                     or float(filt[mine]) == int(float(filt[mine])))):
+            value = float(filt[mine])
+            out["values"][control["name"]] = int(value) if value == int(value) else value
             accounted.add(control["column"])
     out["other"] = [n for n in filters if n not in accounted]
     return out
@@ -206,7 +240,7 @@ def describe_view(form, filters, labels=None) -> list:
         else:
             value = read["values"][control["name"]]
             parts.append(f"{control['label']} "
-                         + (form["labels"]["any"] if value is None else str(value)))
+                         + (form["labels"]["any"] if value is None else _plain(value)))
     for name in read["other"]:
         parts.append(filter_text((labels or {}).get(name, name), filters[name]))
     return parts

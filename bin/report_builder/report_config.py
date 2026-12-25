@@ -115,9 +115,19 @@ SHAPES = ("events", "grid")
 CELL_PARTS = ("row", "record")
 CELL_KINDS = ("open", "pages", "side", "breakend", "stack", "named", "number",
               "count", "code", "badge", "flag", "text", "include")
-CONTROL_KINDS = ("show", "steps", "box")
+CONTROL_KINDS = ("show", "steps", "box", "lowest", "highest")
+# The kinds of control a reader types into: a box and a lowest value set the
+# lowest value of their column, a highest value the highest; a box takes
+# whole numbers, the other two any number that is not below zero.
+TYPED_KINDS = ("box", "lowest", "highest")
+ANY_NUMBER_KINDS = ("lowest", "highest")
 STYLES = ("strong", "warm", "good", "cool", "plain", "text")
 TEXT_PARTS = ("header", "card", "read", "title", "label", "unit", "folded")
+# A rule of a table shown as a grid that names one group of the columns of
+# an opened row: detail:ORDER, with the value "Heading; COLUMN|COLUMN", where
+# a * in a column name stands for any text.
+DETAIL = "detail:"
+DETAIL_PATTERN = re.compile(r"[A-Za-z0-9_*]+$")
 ANY = "any"
 # The words the page of a table of events asks for, by name.
 EVENT_TITLES = ("read", "columns", "detail", "records", "other")
@@ -164,6 +174,18 @@ def whole(text, where):
         return int(text)
     except ValueError:
         raise ConfigError(f"{where}: a whole number, not {text!r}") from None
+
+
+def not_below_zero(text, where):
+    """A number that is not below zero: whole numbers as int."""
+    try:
+        number = float(text)
+    except ValueError:
+        number = None
+    if number is None or not 0 <= number < float("inf"):
+        raise ConfigError(f"{where}: a number that is not below zero, not "
+                          f"{text!r}")
+    return int(number) if number == int(number) else number
 
 
 def parse_filter(text, where="default_filter"):
@@ -260,6 +282,37 @@ def minimum(number):
     return {"kind": "range", "min": number, "max": None, "words": "keep"}
 
 
+def maximum(number):
+    """The filter of a highest value, rows without a number kept."""
+    return {"kind": "range", "min": None, "max": number, "words": "keep"}
+
+
+def parse_detail(rules, shape, where):
+    """[{heading, patterns}] of the rules detail:ORDER of a form, in their
+    order: the groups the columns of an opened row are listed under."""
+    groups = []
+    for rule, value in rules.items():
+        if not rule.startswith(DETAIL):
+            continue
+        at = f"{where}, {rule}"
+        if shape != "grid":
+            raise ConfigError(f"{at}: the groups of an opened row stand on a "
+                              f"table shown as a grid")
+        heading, semicolon, columns = value.partition(";")
+        patterns = [c.strip() for c in columns.split("|")]
+        if not semicolon or not heading.strip() or not all(
+                DETAIL_PATTERN.match(p) for p in patterns):
+            raise ConfigError(f"{at}: Heading; COLUMN|COLUMN, a * for any text in "
+                              f"a column name, not {value!r}")
+        groups.append((whole(rule[len(DETAIL):], f"{at}, its order"),
+                       {"heading": heading.strip(), "patterns": patterns}))
+    if len({order for order, _group in groups}) != len(groups) \
+            or len({group["heading"] for _order, group in groups}) != len(groups):
+        raise ConfigError(f"{where}: two groups of an opened row with the same "
+                          f"order or the same heading")
+    return [group for _order, group in sorted(groups, key=lambda g: g[0])]
+
+
 def control_filters(controls):
     """{column: filter}: the filters the controls of a form set when the
     page starts."""
@@ -270,7 +323,9 @@ def control_filters(controls):
             for column, filt in start["filters"].items():
                 filters[column] = dict(filt)
         elif control["start"] != ANY:
-            filters[control["column"]] = minimum(control["start"])
+            filters[control["column"]] = (
+                maximum(control["start"]) if control["kind"] == "highest"
+                else minimum(control["start"]))
     return filters
 
 
@@ -348,17 +403,24 @@ class ReportConfig:
         self.columns = {t: [] for t in ids}
         for r in read_asset(self.files["columns"], COLUMN_COLUMNS):
             where = f"report_columns.tsv, {r['table']}.{r['column']}"
-            if r["table"] not in self.columns:
-                raise ConfigError(f"{where}: no table {r['table']}")
-            if any(c["column"] == r["column"] for c in self.columns[r["table"]]):
-                raise ConfigError(f"{where}: listed twice")
-            self.columns[r["table"]].append({
-                "column": r["column"], "label": r["label"],
-                "order": whole(r["order"], f"{where}, order"),
-                "shown": yes_no(r["shown"], f"{where}, shown"),
-                "final": yes_no(r["final_report"], f"{where}, final_report"),
-                "link": parse_link(r["link"], f"{where}, link"),
-                "meaning": r["meaning"]})
+            # One row may stand for the same column of several tables: their
+            # names with | between them.
+            named = [t.strip() for t in r["table"].split("|")]
+            if len(set(named)) != len(named):
+                raise ConfigError(f"{where}: a table is named twice")
+            for table in named:
+                if table not in self.columns:
+                    raise ConfigError(f"{where}: no table {table}")
+                if any(c["column"] == r["column"] for c in self.columns[table]):
+                    raise ConfigError(f"{where}: listed twice"
+                                      + (f" for {table}" if len(named) > 1 else ""))
+                self.columns[table].append({
+                    "column": r["column"], "label": r["label"],
+                    "order": whole(r["order"], f"{where}, order"),
+                    "shown": yes_no(r["shown"], f"{where}, shown"),
+                    "final": yes_no(r["final_report"], f"{where}, final_report"),
+                    "link": parse_link(r["link"], f"{where}, link"),
+                    "meaning": r["meaning"]})
         for listed in self.columns.values():
             listed.sort(key=lambda c: c["order"])
         self.forms = {}
@@ -448,10 +510,11 @@ class ReportConfig:
                     raise ConfigError(f"{where}: its start {start} is not one "
                                       f"of its values")
             else:
-                values = [v if v == ANY else whole(v, f"{where}, value")
+                number = not_below_zero if r["kind"] in ANY_NUMBER_KINDS else whole
+                values = [v if v == ANY else number(v, f"{where}, value")
                           for v in values]
                 start = r["start"] if r["start"] == ANY \
-                    else whole(r["start"], f"{where}, start")
+                    else number(r["start"], f"{where}, start")
             of[r["control"]] = {"name": r["control"], "kind": r["kind"],
                                 "order": order, "label": r["label"],
                                 "column": r["column"], "values": values,
@@ -512,9 +575,10 @@ class ReportConfig:
                 "shape": shape, "made_from": source,
                 "folded": yes_no(of.get("folded", "no"), f"{where}, folded"),
                 "rules": {k: v for k, v in of.items()
-                          if not k.startswith("stat:")
+                          if not k.startswith("stat:") and not k.startswith(DETAIL)
                           and k not in ("shape", "folded", "made_from", "rows_drawn")
                           and k not in LINK_RULES},
+                "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
                 "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -547,7 +611,7 @@ class ReportConfig:
         of a plain open grid."""
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
-            "choice": None, "follows": None, "pictures": None,
+            "detail": [], "choice": None, "follows": None, "pictures": None,
             "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
             "cells": {part: [] for part in CELL_PARTS}, "controls": [],
@@ -776,7 +840,8 @@ class ReportConfig:
             raise ConfigError(f"{where}: more than one set of show buttons")
         if shown & lowest:
             raise ConfigError(f"{where}: {', '.join(sorted(shown & lowest))} is "
-                              f"both in a show button and in a lowest value")
+                              f"both in a show button and in a lowest or a "
+                              f"highest value")
         start = control_filters(form["controls"])
         if start != spec["default_filters"]:
             raise ConfigError(

@@ -993,6 +993,143 @@ def make_gene_level(work, python, rng):
     return len(regions), len(list(plots.iterdir()))
 
 
+# The table of small variants, in the layout the pipeline writes: the calls
+# of three callers joined and annotated, one row per variant.
+VARIANT_COLUMNS = """sample chrom pos ref alt CALLERS CALLED_BY N_CALLED clair3_FILTER
+clair3_QUAL clair3_GT clair3_DP clair3_ALT clair3_AF clairs_to_FILTER
+clairs_to_QUAL clairs_to_GT clairs_to_DP clairs_to_ALT clairs_to_AF
+deepsomatic_FILTER deepsomatic_QUAL deepsomatic_GT deepsomatic_DP
+deepsomatic_ALT deepsomatic_AF gnomadg_FILTER gnomadg_AC gnomadg_AN
+gnomadg_AF gnomadg_grpmax gnomadg_AF_grpmax gnomadg_AC_sas gnomadg_AN_sas
+gnomadg_AF_sas gnomadg_AF_afr gnomadg_AF_amr gnomadg_AF_asj gnomadg_AF_eas
+gnomadg_AF_fin gnomadg_AF_mid gnomadg_AF_nfe gnomadg_AF_ami
+gnomadg_AF_remaining gnomadg_COVERED gnomade_FILTER gnomade_AC gnomade_AN
+gnomade_AF gnomade_grpmax gnomade_AF_grpmax gnomade_AC_sas gnomade_AN_sas
+gnomade_AF_sas gnomade_AF_afr gnomade_AF_amr gnomade_AF_asj gnomade_AF_eas
+gnomade_AF_fin gnomade_AF_mid gnomade_AF_nfe gnomade_AF_remaining
+gnomade_COVERED clinvar_ID clinvar_ALLELEID clinvar_CLNSIG
+clinvar_CLNREVSTAT clinvar_CLNDN clinvar_ONC clinvar_ONCREVSTAT
+clinvar_ONCDN clinvar_SCI clinvar_SCIREVSTAT clinvar_SCIDN SYMBOL Gene
+Feature BIOTYPE Consequence IMPACT EXON INTRON HGVSc HGVSp HGVSg
+Protein_position Amino_acids MANE_SELECT MANE_PLUS_CLINICAL CANONICAL
+Existing_variation kg_SAS_AF gnomadg_highest_population_AF
+gnomadg_highest_population gnomade_highest_population_AF
+gnomade_highest_population max_population_frequency population_status Filter
+in_selection selection_reason oncovi_points oncovi_classification
+oncovi_criteria oncovi_status vv_hgvs_c vv_hgvs_p vv_hgvs_g vv_gene vv_exon
+vv_flag vv_warnings vv_version vv_assumed_transcript vv_assumed_consequence
+vv_differs_from_vep vv_difference vv_status genebe_acmg_classification
+genebe_acmg_score genebe_acmg_criteria genebe_gene genebe_transcript
+genebe_assumed_transcript genebe_assumed_consequence genebe_differs_from_vep
+genebe_difference genebe_status mobidetails_id mobidetails_url
+mobidetails_assumed_transcript mobidetails_assumed_consequence
+mobidetails_differs_from_vep mobidetails_difference mobidetails_status
+oncokb_oncogenic oncokb_mutation_effect oncokb_gene_exists
+oncokb_variant_exists oncokb_highest_sensitive_level
+oncokb_highest_resistance_level oncokb_highest_diagnostic_level
+oncokb_highest_prognostic_level oncokb_data_version
+oncokb_assumed_transcript oncokb_assumed_consequence oncokb_differs_from_vep
+oncokb_difference oncokb_status panel_label on_panel excluded_locus
+n_callers_pass best_alt_reads best_depth best_allele_fraction
+germline_role_gene""".split()
+VARIANT_CALLERS = (("clair3", "Clair3"), ("clairs_to", "ClairS-TO"), ("deepsomatic", "DeepSomatic"))
+# Made-up variants on the made-up genome of the copy number part: gene,
+# place, alleles, consequence, impact, protein and coding change, measured
+# allele fraction, depth, callers that give their own PASS, the highest
+# population frequency (None: not listed), on the panel, the class of the
+# oncogenicity score, germline-role gene, excluded locus. The fractions
+# are those a variant would read at the made-up purity: on the chromosome
+# gained, in the part lost, in the part of one parent and where nothing is
+# changed.
+VARIANTS = (
+    ("GENE1", "chr1", 20_310_000, "C", "T", "missense_variant", "MODERATE", "p.(Ala10Val)", "c.29C>T",
+     0.47, 60, 3, 0.0002, True, "VUS", False, False),
+    ("GENE2", "chr8", 40_310_000, "G", "A", "stop_gained", "HIGH", "p.(Trp25Ter)", "c.75G>A",
+     0.26, 81, 3, None, True, "Oncogenic", False, False),
+    ("GENE2", "chr8", 40_350_000, "A", "G", "synonymous_variant", "LOW", "p.(Leu61=)", "c.183A>G",
+     0.63, 79, 2, 0.004, True, "VUS", False, False),
+    ("GENE3", "chr5", 90_310_000, "T", "C", "missense_variant", "MODERATE", "p.(Ile40Thr)", "c.119T>C",
+     0.77, 39, 3, 0.00003, True, "Likely Oncogenic", False, False),
+    ("GENE3", "chr5", 90_380_000, "TG", "T", "frameshift_variant", "HIGH", "p.(Gly88AlafsTer4)", "c.262del",
+     0.08, 38, 1, None, True, "VUS", False, False),
+    ("GENE4", "chr3", 30_310_000, "G", "T", "missense_variant", "MODERATE", "p.(Gly12Val)", "c.35G>T",
+     0.52, 58, 2, 0.0, True, "VUS", True, False),
+    ("GENE5", "chr5", 20_310_000, "C", "G", "missense_variant", "MODERATE", "p.(Pro33Arg)", "c.98C>G",
+     0.12, 58, 1, None, True, "VUS", False, False),
+    ("GENE6", "chr2", 50_310_000, "A", "T", "splice_donor_variant", "HIGH", "p.?", "c.210+2A>T",
+     0.03, 66, 0, None, True, "VUS", False, False),
+    ("GENE7", "chr9", 10_310_000, "G", "C", "missense_variant", "MODERATE", "p.(Arg50Pro)", "c.149G>C",
+     0.85, 60, 3, 0.0031, True, "VUS", True, False),
+    ("GENE9", "chr4", 10_000_000, "C", "A", "missense_variant", "MODERATE", "p.(Ser7Tyr)", "c.20C>A",
+     0.5, 50, 2, 0.0011, False, "VUS", False, False),
+    ("GENE10", "chr6", 33_000_000, "T", "A", "synonymous_variant", "LOW", "p.(Thr19=)", "c.57T>A",
+     0.44, 45, 1, 0.0061, False, "VUS", False, True),
+    ("GENE11", "chr7", 5_000_000, "GAAG", "G", "inframe_deletion", "MODERATE", "p.(Lys31del)", "c.91_93del",
+     0.21, 43, 2, None, False, "VUS", False, False),
+)
+# The rows of the table of every variant under each Filter value that is
+# not PASS.
+VARIANT_OTHER_FILTERS = (("common", 2), ("non-exonic", 3))
+
+
+def make_variants(work):
+    """The small variants of the case: a made-up table in the layout the
+    pipeline writes for the rows whose Filter is PASS, and the count of
+    rows under each Filter value. A cell without a value is '.', as the
+    pipeline writes it. Returns the number of rows."""
+    made = ("constructed example: every row of this table is made up; no patient "
+            "and no run is behind it")
+    out = work / "published" / "hg38" / "calls" / "small_variants" / CASE
+    out.mkdir(parents=True)
+    rows = []
+    for number, (gene, chrom, pos, ref, alt, consequence, impact, protein, coding, fraction, depth,
+                 passing, population, on_panel, oncogenic, germline, excluded) in enumerate(VARIANTS, 1):
+        row = dict.fromkeys(VARIANT_COLUMNS, ".")
+        alt_reads = round(fraction * depth)
+        called = VARIANT_CALLERS[:max(passing, 1)]
+        transcript = f"MADEUP_{number:04d}.1"
+        row.update(
+            sample=CASE, chrom=chrom, pos=pos, ref=ref, alt=alt,
+            CALLERS=",".join(name for _key, name in VARIANT_CALLERS),
+            CALLED_BY=",".join(name for _key, name in called), N_CALLED=len(called),
+            SYMBOL=gene, Gene=f"MADEUP_GENE_{number:04d}", Feature=transcript,
+            BIOTYPE="protein_coding", Consequence=consequence, IMPACT=impact,
+            EXON=f"{1 + number % 4}/5", HGVSc=f"{transcript}:{coding}",
+            HGVSp=f"MADEUP_PROTEIN_{number:04d}.1:{protein}",
+            HGVSg=f"{chrom}:g.{pos}{ref}>{alt}", MANE_SELECT=transcript, CANONICAL="YES",
+            max_population_frequency="." if population is None else f"{population:g}",
+            population_status=("absent from the made-up population table" if population is None
+                               else "listed in the made-up population table"),
+            Filter="PASS", in_selection="yes", selection_reason="Filter PASS: kept consequence",
+            oncovi_points={"Oncogenic": 11, "Likely Oncogenic": 7}.get(oncogenic, 1),
+            oncovi_classification=oncogenic, oncovi_criteria="made up", oncovi_status="scored",
+            vv_hgvs_c=f"{transcript}:{coding}", vv_hgvs_p=f"MADEUP_PROTEIN_{number:04d}.1:{protein}",
+            vv_hgvs_g=f"{chrom}:g.{pos}{ref}>{alt}", vv_gene=gene, vv_status="made up",
+            genebe_acmg_classification="Uncertain_significance", genebe_status="made up",
+            mobidetails_status="made up", oncokb_oncogenic="Unknown", oncokb_status="made up",
+            panel_label=gene if on_panel else ".", on_panel="yes" if on_panel else "no",
+            excluded_locus="yes" if excluded else "no", n_callers_pass=passing,
+            best_alt_reads=alt_reads, best_depth=depth, best_allele_fraction=f"{fraction:g}",
+            germline_role_gene="yes" if germline else "no")
+        for at, (key, _name) in enumerate(called):
+            row.update({f"{key}_FILTER": "PASS" if at < passing else "LowQual",
+                        f"{key}_QUAL": f"{20 + 3 * number + at}", f"{key}_GT": "0/1",
+                        f"{key}_DP": depth, f"{key}_ALT": alt_reads, f"{key}_AF": f"{fraction:g}"})
+        rows.append(row)
+    # One cell that is an internet address: the report holds it as text,
+    # without its scheme.
+    rows[0]["mobidetails_url"] = "https://example.invalid/made-up/variant/1"
+    name = out / CASE
+    write_table(Path(f"{name}.small_variants.pass.tsv"), VARIANT_COLUMNS, rows,
+                notes=(made, "a cell without a value is written as '.'; no cell is empty"))
+    counts = ([dict(Filter="PASS", rows=len(rows))]
+              + [dict(Filter=value, rows=n) for value, n in VARIANT_OTHER_FILTERS])
+    counts.append(dict(Filter="all rows", rows=sum(c["rows"] for c in counts)))
+    write_table(Path(f"{name}.small_variants.filter_counts.tsv"), ["Filter", "rows"], counts,
+                notes=(made,))
+    return len(rows)
+
+
 def collect_inputs(work):
     """The inputs file of the builder: every published file with the kind
     assets/report_inputs.tsv gives it, by its path from --work."""
@@ -1124,6 +1261,11 @@ by the pipeline's gene-level step. The columns of the copy number
 hypothesis in the table of regions are added by the pipeline's own script,
 from the fitted hypothesis above and a made-up place for each region.
 
+The table of small variants is made up cell by cell, at made-up places of
+the same genome. The copies at each variant and the allele fractions a
+heterozygous variant would read there are worked out by the report builder
+from the fitted hypotheses, for every hypothesis.
+
   report/            the report, as the pipeline builds it for a case
   report_check.txt   what the pipeline's check of the report said
   published/         the files the report was built from, laid out as a
@@ -1217,12 +1359,13 @@ def main(argv=None) -> int:
     pages, dup_pages = make_pages(work, bam, fasta, tools, python)
     hypotheses = make_copy_number(work, python)
     regions, pictures = make_gene_level(work, python, rng)
+    variants = make_variants(work)
     kinds = collect_inputs(work)
     said = build_report(work, python)
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
           f"junction pages {pages}; duplication pages {dup_pages}; "
           f"copy number hypotheses {hypotheses}; gene-level regions {regions} "
-          f"with {pictures} pictures; input files {kinds}")
+          f"with {pictures} pictures; small variants {variants}; input files {kinds}")
     print(said)
     if args.zip:
         count = make_zip(work, args.zip.resolve())

@@ -105,6 +105,7 @@ LABEL = "label_"
 # The words every table and every figure of the page needs, whatever its
 # form: report_texts.tsv holds each as label_NAME.
 GENERAL_LABELS = ("show", "in_force", "any", "custom", "sorted", "whole_number",
+                  "any_number", "detail_other",
                   "no_filter", "choose", "chosen", "chosen_start", "chosen_other",
                   "copy", "follows", "follows_columns", "chosen_in_report", "change_drops", "not_chosen", "picture",
                   "figure_whole", "figure_measured",
@@ -404,6 +405,7 @@ def form_entry(tid, cfg, held, stated, words, general):
         labels = dict(general)
         labels.update(dict(part("label")))
         entry.update(controls=form["controls"], labels=labels,
+                     detail=form["detail"],
                      cells={name: [] for name in form["cells"]},
                      styles=cfg.styles.get(tid, {}),
                      choice={"column": form["choice"]["column"],

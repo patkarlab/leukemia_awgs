@@ -21,13 +21,18 @@
 #          box    a lowest value for the column, as a box the reader types
 #                 any whole number into; the values listed are quick
 #                 buttons that only fill the box. any: no lowest value
+#          lowest a lowest value as a box that takes any number that is not
+#                 below zero, a decimal too (a fraction, a frequency)
+#          highest  a highest value, as such a box. any: no highest value
+#                 A row without a number in the column is kept by all four.
 # label    the words on the control; for a show row, on the button.
-# column   the column a steps or a box control filters; not applicable for a
-#          show row, whose value names its columns.
-# value    show: the condition. steps and box: the values of the buttons,
+# column   the column a steps control or a box of any kind filters; not
+#          applicable for a show row, whose value names its columns. One
+#          control per column.
+# value    show: the condition. The others: the values of the buttons,
 #          joined by |.
 # start    show: yes on the button the page starts with, no on the others.
-#          steps and box: the value the page starts with.
+#          The others: the value the page starts with.
 # about    what the control does; shown when the pointer rests on it.
 #
 # The values the page starts with must give the starting view of the table
@@ -77,3 +82,12 @@ gene_segments	min_bins	2	box	Min bins	n_bins	any|3|5|10	any	The lowest number of
 junction_depth_support	show	1	show	All	not applicable	none	yes	Every deletion and duplication of the callers that could be read.
 junction_depth_support	show	2	show	Segments at both edges	not applicable	segment_calls != none	no	The junctions that have an end at each edge of a segment of the table above.
 junction_depth_support	min_reads	2	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+variants_pass	show	1	show	All	not applicable	none	yes	Every row whose Filter is PASS.
+variants_pass	show	2	show	On panel	not applicable	on_panel = yes	no	The rows inside a region of the panel.
+variants_pass	show	3	show	High or moderate impact	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
+variants_pass	show	4	show	Two callers PASS	not applicable	n_callers_pass >= 2	no	The rows two or three of the callers give their own PASS.
+variants_pass	show	5	show	Scored oncogenic	not applicable	oncovi_classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
+variants_pass	show	6	show	Germline-role gene	not applicable	germline_role_gene = yes	no	The rows in a gene the panel lists with a role in germline predisposition.
+variants_pass	min_fraction	2	lowest	Min allele fraction	best_allele_fraction	any|0.05|0.1|0.3	any	The lowest measured allele fraction; type any number from 0 to 1.
+variants_pass	min_alt_reads	3	box	Min alt reads	best_alt_reads	any|3|5|10	any	The lowest number of reads with the alternate allele; type any whole number.
+variants_pass	max_population	4	highest	Max population frequency	max_population_frequency	any|0.001|0.0001	any	The highest allele frequency in a population of gnomAD; a variant gnomAD does not list is kept.

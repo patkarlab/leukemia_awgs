@@ -28,8 +28,11 @@ the row as the third value of its call:
 
   data/<table>/at_02/all.js   REPORT_DATA.columns("<table>", {...}, "<key>");
 
-Nothing is changed on the way: every cell of the source file is a cell of
-the store, empty cells included, and the rows keep the order of the file.
+One thing is changed on the way: an internet address in a cell is held
+without its scheme ("https://" and the like), so that no file of the report
+holds an address a browser could load. Every other cell of the source file
+is a cell of the store as it stands, empty cells included, and the rows
+keep the order of the file.
 read_columns() gives the cells back from the files, which is how the check
 of a built report compares the page with its source without a browser.
 """
@@ -50,6 +53,8 @@ CALL = "REPORT_DATA.columns("
 ONE_FILE = "all.js"
 ONE_FILE_CELLS = 2_000_000
 WIDTHS = ((1, "B", 1 << 8), (2, "H", 1 << 16), (4, "I", 1 << 32))
+
+SCHEME = re.compile(r"(?:https?|ftp)://")
 
 csv.field_size_limit(sys.maxsize)
 
@@ -127,6 +132,30 @@ class ColumnTable:
         values = self.values[i]
         return [values[c] for c in self.codes[i]]
 
+    def drop_schemes(self) -> int:
+        """Holds every internet address in a cell without its scheme
+        ("https://" and the like), as a record: no file the report writes
+        then holds an address a browser could load, and the cell still
+        says where. Returns the number of cells changed."""
+        changed = 0
+        for i, values in enumerate(self.values):
+            if not any("://" in value and SCHEME.search(value) for value in values):
+                continue
+            index, kept, codes, new = {}, [], array.array("I"), {}
+            for code in self.codes[i]:
+                if code not in new:
+                    cell = SCHEME.sub("", values[code])
+                    if cell not in index:
+                        index[cell] = len(kept)
+                        kept.append(cell)
+                    new[code] = (index[cell], cell != values[code])
+                at, other = new[code]
+                changed += other
+                codes.append(at)
+            self.values[i], self._index[i], self.codes[i] = kept, index, codes
+        self.schemes_dropped = getattr(self, "schemes_dropped", 0) + changed
+        return changed
+
     def cell(self, name, row):
         i = self.names.index(name)
         return self.values[i][self.codes[i][row]]
@@ -138,12 +167,15 @@ class ColumnTable:
 
 def read_source(path) -> ColumnTable:
     """A tab-separated table, plain or gzipped, read by column. Lines that
-    start with '#' before the header are notes."""
+    start with '#' before the header are notes. An internet address in a
+    cell or in a note is held without its scheme (ColumnTable.drop_schemes):
+    the builder, the check and the final report all read a source here, so
+    they hold the same cell."""
     with open_text(path) as fh:
         notes = []
         for line in fh:
             if line.startswith("#"):
-                notes.append(line.rstrip("\r\n"))
+                notes.append(SCHEME.sub("", line.rstrip("\r\n")))
                 continue
             header = line.rstrip("\r\n").split("\t")
             break
@@ -156,6 +188,7 @@ def read_source(path) -> ColumnTable:
                 table.add_row(cells)
         except StoreError as exc:
             raise StoreError(f"{path}: {exc}") from exc
+    table.drop_schemes()
     return table
 
 

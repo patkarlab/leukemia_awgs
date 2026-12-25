@@ -42,7 +42,9 @@ The selection
      a table the report does not hold
 The data files
 --------------
- 13. written by column and read back               every cell as in the source
+ 13. written by column and read back               every cell as in the source;
+                                                   an internet address in a
+                                                   cell without its scheme
  14. the same files read by the engine             every cell as in the source
  15. a column of one value; of 300; of 70,000      0, 2 and 4 bytes per row
  16. a small table; a large one                    one file; one per column
@@ -439,6 +441,25 @@ def main():
         check("13 a column one source does not have reads not applicable there",
               joined.column("more") == ["not applicable", "not applicable", "m"]
               and joined.column("value") == ["", "x", "not applicable"])
+        # an internet address in a cell is held as a record, without its scheme
+        made_up = "example.invalid/made-up/1"
+        linked = tmp / "linked.tsv"
+        linked.write_text("# a note with https://" + made_up + "\nid\twhere\tplain\n"
+                          f"r1\thttps://{made_up}\tx\nr2\t{made_up}\ty\n"
+                          f"r3\tsee http://{made_up} and ftp://{made_up}\tx\nr4\ta://b\tx\n")
+        table = column_store.read_source(linked)
+        check("13 an internet address in a cell is held without its scheme, wherever it stands in the cell",
+              table.column("where") == [made_up, made_up, f"see {made_up} and {made_up}", "a://b"]
+              and table.column("plain") == ["x", "y", "x", "x"] and table.column("id") == ["r1", "r2", "r3", "r4"],
+              str(table.column("where")))
+        check("13 two cells that read the same without the scheme are one value of the column; the "
+              "table says how many cells it changed",
+              len(table.values[table.names.index("where")]) == 3 and table.schemes_dropped == 2
+              and table.cell("where", 1) == made_up and table.row(0) == ["r1", made_up, "x"],
+              f"{table.values[table.names.index('where')]} {table.schemes_dropped}")
+        check("13 a table without an address is left as it is read",
+              column_store.read_source(src).schemes_dropped == 0)
+        check("13 a note is held the same way", table.notes == ["# a note with " + made_up], str(table.notes))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
