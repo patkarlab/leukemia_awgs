@@ -216,8 +216,15 @@ workflow AL_AWGS {
         if (params.skip_hg38_track) {
             error "--sparsh_multiome reads the hg38 alignment: it cannot run with --skip_hg38_track."
         }
+        // With the classifier in the same run, its results folder goes to
+        // this add-on, which hands the predictions inside it to the tool
+        // (params.sparsh_multiome_predictions). Otherwise the placeholder.
+        def no_classifier = file("${projectDir}/assets/NO_FILE", checkIfExists: true)
+        ch_multiome_input = (params.sparsh && params.sparsh_multiome_predictions)
+            ? HG38_TRACK.out.hg38_bam_bai.join(SPARSH.out.results)
+            : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, bam, bai, no_classifier] }
         SPARSH_MULTIOME(
-            HG38_TRACK.out.hg38_bam_bai,
+            ch_multiome_input,
             file(params.sparsh_multiome_pin,           checkIfExists: true),
             file(params.sparsh_multiome_weights_table, checkIfExists: true)
         )

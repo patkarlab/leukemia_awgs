@@ -65,6 +65,19 @@ Of the classifier, at tag v1.1.0:
 8. `report/cases/`: one page per sample, with its link to the index written
    as `href="../index.html"`.
 
+Of the two together (25 Dec 2026):
+
+9. `run_bam.py --sparsh_predictions <folder>`, where the folder is the
+   `prediction` folder that `scripts/predict.py` of the classifier wrote
+   (`predictions.csv` with its column `sample`, `prediction_info.json`).
+   When both steps run, the pipeline hands the classifier's folder of the
+   same sample to the multiome tool, unless
+   `--sparsh_multiome_predictions false` is given. Tried at the two pins on
+   one real sample: the tool reports "loaded=1/1 samples", takes its lineage
+   from the classifier's call (`gate_lineage`, source SPARSH) and reads its
+   lineage-bound patterns, which without predictions read "not applicable";
+   its class-call row and its consensus did not change.
+
 ## Requests
 
 1. **README and code disagree on the methylation reader.** The README of

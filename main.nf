@@ -80,6 +80,8 @@ def printHelp() {
         --sparsh_multiome_no_ichorcna false  Let that add-on run its own
                                   ploidy fit and allele scan again (skipped
                                   by default: the pipeline has its own)
+        --sparsh_multiome_predictions false  With --sparsh: do not hand the
+                                  classifier's predictions to that add-on
         --sparsh                  The SPARSH classifier, on the reads of the
                                   hg38 alignment aligned to its own
                                   reference (off by default; research use)

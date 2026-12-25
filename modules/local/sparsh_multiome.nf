@@ -20,6 +20,14 @@
 // (params.sparsh_multiome_no_ichorcna, on by default). What was asked of the
 // tool is written on the status row (tool_options) and in the versions file.
 //
+// The classifier: when the SPARSH step ran in the same run, its results
+// folder is an input and the predictions inside it are handed to the tool
+// by the tool's own option --sparsh_predictions. The tool takes its lineage
+// from the classifier's call and reads its lineage-bound patterns with it.
+// Without the classifier the input is the placeholder assets/NO_FILE and
+// the tool runs as before. Which was done is on the status row and in the
+// versions file.
+//
 // Research use: the result is published beside the other results and feeds
 // no classification.
 
@@ -29,7 +37,7 @@ process SPARSH_MULTIOME {
     conda    params.conda_sparsh_multiome
 
     input:
-    tuple val(meta), path(bam), path(bai)
+    tuple val(meta), path(bam), path(bai), path(classifier)
     path  pin_table
     path  weights_table
 
@@ -44,6 +52,7 @@ process SPARSH_MULTIOME {
         ? "--no_ichorcna: the tool's own ploidy fit and allele scan are skipped; copy number is the pipeline's"
         : "the tool's own ploidy fit and allele scan are run (params.sparsh_multiome_no_ichorcna is off)"
     def copy_number_word = params.sparsh_multiome_no_ichorcna ? 'skipped by --no_ichorcna' : 'run'
+    def predictions      = classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${classifier}/prediction"
     """
     set -euo pipefail
     export PYTHONDONTWRITEBYTECODE=1          # nothing is written into the checkout
@@ -58,6 +67,16 @@ process SPARSH_MULTIOME {
     modified_base_gate.py --bam ${bam} --sample ${meta.id} \\
         --reads ${params.methylation_gate_reads} --out methylation_gate.tsv
 
+    # The classifier's predictions, when its step ran and wrote them.
+    predictions_arg=""
+    predictions_note="no predictions of the classifier were handed to the tool"
+    predictions_word="not handed over"
+    if [ -n "${predictions}" ] && [ -s "${predictions}/predictions.csv" ]; then
+        predictions_arg="--sparsh_predictions ${predictions}"
+        predictions_note="--sparsh_predictions: the tool reads the call of the classifier of this run"
+        predictions_word="handed over by --sparsh_predictions"
+    fi
+
     summary_args=""
     if ! grep -q "not assessed" methylation_gate.tsv; then
         python ${params.sparsh_multiome_dir}/run_bam.py \\
@@ -71,6 +90,7 @@ process SPARSH_MULTIOME {
             --threads      ${task.cpus} \\
             --device       cpu \\
             ${copy_number_arg} \\
+            \$predictions_arg \\
             --out_dir      ${meta.id}.sparsh_multiome \\
             > sparsh_multiome.log 2>&1 || { tail -30 sparsh_multiome.log >&2; exit 1; }
         cp sparsh_multiome.log ${meta.id}.sparsh_multiome/
@@ -91,7 +111,7 @@ process SPARSH_MULTIOME {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
-        --tool-options    "${copy_number_note}" \\
+        --tool-options    "${copy_number_note}; \$predictions_note" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh_multiome.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
@@ -100,6 +120,7 @@ process SPARSH_MULTIOME {
     "${task.process}":
         sparsh_multiome: \$(GIT_OPTIONAL_LOCKS=0 git -C ${params.sparsh_multiome_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
         sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}
+        sparsh_multiome predictions of the classifier: \$predictions_word
         modified_base_gate.py: \$(modified_base_gate.py --version | awk '{print \$NF}')
         addon_status.py: \$(addon_status.py --version | awk '{print \$NF}')
         check_pinned_clone.py: \$(check_pinned_clone.py --version | awk '{print \$NF}')

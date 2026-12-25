@@ -275,7 +275,7 @@ config = (REPO / "nextflow.config").read_text()
 check("15 the option is handed only when the parameter says so",
       "params.sparsh_multiome_no_ichorcna ? '--no_ichorcna' : ''" in module
       and module.count("--no_ichorcna") >= 2 and "${copy_number_arg}" in module, "")
-check("15 what was asked is on the status row", '--tool-options    "${copy_number_note}"' in module)
+check("15 what was asked is on the status row", '--tool-options    "${copy_number_note}' in module)
 check("15 and in the versions file",
       "sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}" in module)
 check("15 the parameter is on unless a run turns it off",
@@ -320,6 +320,29 @@ check("18 the switch runs the two steps", "SPARSH_PILEUP(" in workflow and "SPAR
       and workflow.index("if (params.sparsh) {") < workflow.index("SPARSH_PILEUP("))
 check("18 and no longer stops the run", "not wired" not in workflow and "not wired" not in config
       and "not wired" not in (REPO / "main.nf").read_text())
+
+# 19. the classifier's predictions go to the multiome step by the tool's own option
+check("19 the results folder of the classifier is an input, with the placeholder for a run without it",
+      "tuple val(meta), path(bam), path(bai), path(classifier)" in module
+      and "classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : \"${classifier}/prediction\"" in module)
+check("19 the option is handed only when the predictions are there",
+      'if [ -n "${predictions}" ] && [ -s "${predictions}/predictions.csv" ]; then' in module
+      and 'predictions_arg="--sparsh_predictions ${predictions}"' in module
+      and module.index('predictions_arg=""') < module.index("run_bam.py")
+      and "\\$predictions_arg" in module.split("run_bam.py")[1].split("--out_dir")[0])
+check("19 what was done is on the status row and in the versions file",
+      '--tool-options    "${copy_number_note}; \\$predictions_note"' in module
+      and "sparsh_multiome predictions of the classifier: \\$predictions_word" in module
+      and module.count("predictions_note=") == 2 and module.count("predictions_word=") == 2)
+check("19 the workflow joins the two only when both run and the parameter says so",
+      "(params.sparsh && params.sparsh_multiome_predictions)" in workflow
+      and "HG38_TRACK.out.hg38_bam_bai.join(SPARSH.out.results)" in workflow
+      and "[meta, bam, bai, no_classifier]" in workflow and 'assets/NO_FILE", checkIfExists: true)' in workflow)
+check("19 the parameter is on unless a run turns it off",
+      [ln.split("=")[1].strip() for ln in config.splitlines()
+       if ln.strip().startswith("sparsh_multiome_predictions")] == ["true"])
+check("19 the placeholder exists and is empty",
+      (REPO / "assets" / "NO_FILE").is_file() and (REPO / "assets" / "NO_FILE").stat().st_size == 0)
 
 # the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
 real = REPO / "assets"
