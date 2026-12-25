@@ -79,8 +79,6 @@ duplication_rows	reads_of	first_of_name support_reads|split_read_support	Which c
 duplication_rows	confidence	lead confidence	The grade of the caller.
 duplication_rows	confidence_rank	rank confidence	The grade as a number, so that the table sorts on it.
 duplication_rows	inside_named_gene	lead inside_named_gene	The fact column of the callers.
-duplication_rows	flag	flag	Flagged where the row lies outside the gene it is named for.
-duplication_rows	flag_reason	flag_reason	The reason.
 duplication_rows	note	lead note	The caller's own remark on the row.
 duplication_rows	igv_page	lead igv_page	The page that shows the row.
 duplication_rows	record_rows	rows	Where the row is in the table of the callers, for the page.

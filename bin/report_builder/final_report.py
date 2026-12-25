@@ -88,7 +88,16 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         entries = once(selection["tables"].get(spec["id"]) or [])
         if not entries:
             continue
-        names = list(dict.fromkeys(spec["key"] + spec["final_columns"]))
+        # The rows stand in the order of the table in the page: the sort of
+        # the view saved with the selection, the starting sort of the table
+        # where no view is saved. A view saved without a sort is a table
+        # the reader took the sort from: its rows stand as in the table.
+        view = views.get(spec["id"])
+        sort = view["sort"] if view and view.get("sort") is not None \
+            else spec.get("default_sort") or []
+        sort = [s for s in sort if s["column"] in spec["files"]]
+        names = list(dict.fromkeys(spec["key"] + spec["final_columns"]
+                                   + [s["column"] for s in sort]))
         cells_of = column_store.read_columns(Path(report) / "data", spec["id"],
                                              spec["files"], spec["rows"], names)
         row_of = {}
@@ -108,7 +117,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                     changed.append({"table": spec["id"], "key": key, "column": name,
                                     "was": str(saved[name]), "is": cell})
             rows.append((row, key, cells))
-        rows.sort(key=lambda r: r[0])
+        at = {row: n for n, row in enumerate(table_view.sort_rows(
+            [r[0] for r in rows], cells_of, sort, manifest.get("words") or ()))}
+        rows.sort(key=lambda r: at[r[0]])
         labels = spec.get("labels") or {}
         section = {
             "table": spec["id"], "tab": spec["tab"], "title": spec["title"],
@@ -117,9 +128,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             "rows": [{"key": key, "cells": cells} for _row, key, cells in rows]}
         form = spec.get("form") or {}
         if form.get("shape") == "events":
-            view = views.get(spec["id"])
-            section["view"] = table_view.describe_view(
-                form, view.get("filters") or {}, labels) if view else None
+            section["view"] = (table_view.describe_view(
+                form, view.get("filters") or {}, labels)
+                + table_view.describe_sort(form, sort, labels)) if view else None
         sections.append(section)
     known = {spec["id"] for spec in built}
     for table in sorted(selection["tables"]):

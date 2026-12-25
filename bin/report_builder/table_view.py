@@ -212,6 +212,34 @@ def describe_view(form, filters, labels=None) -> list:
     return parts
 
 
+def describe_sort(form, sort, labels=None) -> list:
+    """The sort in force, in words, one entry per column (describeSort of
+    report_engine.js): the heading of the cell that sorts on the column,
+    or the label of the column, and the direction."""
+    parts = []
+    for s in sort or []:
+        cell = next((c for c in form["cells"]["row"]
+                     if c.get("sort") and c["sort"]["column"] == s["column"]), None)
+        name = cell["heading"] if cell else (labels or {}).get(s["column"], s["column"])
+        parts.append(f"{form['labels']['sorted']} {name} "
+                     + ("\u25bc" if s.get("dir") == "desc" else "\u25b2"))
+    return parts
+
+
+def sort_rows(rows, columns, sort, words=()) -> list:
+    """The rows in the order a sort puts them: by the rank of their cells
+    in each column of the sort, then as they stand in the table. `columns`
+    is {name: [cells]} of the whole table; a column of the sort that is not
+    among them is passed over (sortRows of report_engine.js)."""
+    words = set(words) | {""}
+    keys = []
+    for s in sort or []:
+        if s["column"] in columns:
+            cells = columns[s["column"]]
+            keys.append((cells, ranks(cells, words, s.get("dir") == "desc")))
+    return sorted(rows, key=lambda r: tuple(rank[cells[r]] for cells, rank in keys) + (r,))
+
+
 def ranks(cells, words, descending=False, declared="") -> dict:
     """{distinct value: rank} for a sort."""
     distinct = list(dict.fromkeys(cells))

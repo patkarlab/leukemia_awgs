@@ -1019,7 +1019,9 @@ def main(argv=None):
             if not included_rows[tid]:
                 continue
             line = (f"{form['labels']['in_force']}: "
-                    + " · ".join(table_view.describe_view(form, combined[tid], table["labels"])))
+                    + " · ".join(table_view.describe_view(form, combined[tid], table["labels"])
+                                 + table_view.describe_sort(form, table["default_sort"],
+                                                            table["labels"])))
             want_views.append([tid, line])
             if final_page is not None:
                 check(f"17 {tid}: the command line prints the same values in force",
@@ -1037,6 +1039,12 @@ def main(argv=None):
                 check(f"17 {table['id']}: the rows are printed in the form, the rows of the command line",
                       [r[1] for r in page_rows] == [r["key"] for r in printed["rows"]],
                       str([r[1] for r in page_rows]))
+                in_tab = [key_of(table, r) for r in table_view.sort_rows(
+                    sorted(included_rows[table["id"]]), store[table["id"]],
+                    table["default_sort"], words)]
+                check(f"17 {table['id']}: in the order of the table in the page (its sort), "
+                      f"not of the source",
+                      [r[1] for r in page_rows] == in_tab, f"{[r[1] for r in page_rows]} for {in_tab}")
                 unlike = []
                 for page_row, row in zip(page_rows, printed["rows"]):
                     for (cell, text, hrefs), mine in zip(page_row[2], row["cells"]):

@@ -16,13 +16,15 @@
 # wording  the words. A name in braces is filled in: a figure of the table
 #          (stat:NAME of assets/report_forms.tsv), or, in a label, a number
 #          the page counts ({shown}, {rows}, {n}, {m}, {group}, {value}).
+#          Words in square brackets, in a header, a card or a folded line,
+#          are left out when every figure named in them is 0.
 #
 # No gene, sample or case is named here: the names in the report are cells
 # of the tables.
 table	part	order	name	wording
 rearrangement_events	header	1	line	{junctions} junctions in {events} events, from {records} structural variant records · {reference} · {callers}, with nanomonsv for confirmation · source {source}
 rearrangement_events	card	1	Reportable events	{reportable}
-rearrangement_events	card	2	Defining	{defining}
+rearrangement_events	card	2	Defining	{defining}[ and {defining_below} below the default view]
 rearrangement_events	card	3	nanomonsv confirmed	{confirmed}
 rearrangement_events	card	4	Multi-partner groups	{groups}
 rearrangement_events	card	5	Flagged or excluded	{flagged} flagged · {excluded} excluded
@@ -35,7 +37,7 @@ rearrangement_events	read	1	Event	One row is one event: the junction records of 
 rearrangement_events	read	2	Sides	Side A is the end the annotator fired an anchor on. Without an anchor, an end at a gene or a panel window comes before an end known by its band only; otherwise the end that comes first in the genome is side A. Start and end of a side are the lowest start and the highest end among the records of the event.
 rearrangement_events	read	3	Default view	The page starts on the events with a record that the pipeline marks for the default view. The rules of the evidence decide that, record by record, from molecules and callers; the reason is a field of the opened row. The rules describe and remove nothing: every other event is one button away.
 rearrangement_events	read	4	Reportable	An event is reportable when a record of it touches an anchor, carries a name of the dictionary, or is a single-gene lesion. Every other event is in the table too, under All.
-rearrangement_events	read	5	Tier	The tier is the dictionary's, for the name the event carries. A question mark after it means the name was matched in part, by band and not by gene. The tier review is given to a call whose type differs from the type of its name.
+rearrangement_events	read	5	Tier	The tier is the dictionary's, for the name the event carries. A question mark after it means the name was matched in part, by band and not by gene. The tier review is given to a call whose type differs from the type of its name. The card Defining names the events of the defining tier that are in the default view and counts those that are not; they are under Defining only. The table starts sorted by tier, the defining tier first, then by molecules; the final report prints the included rows in the order the table is sorted in.
 rearrangement_events	read	6	Reads, molecules, callers	Reads are those of the record with the most; the callers count the same reads, so records are not added up. Molecules are counted once each at the junction. Callers are those of every record of the event. Min callers, Min reads and Min molecules hide the events below the value; they act on top of the Show button, so a value typed there can hide an event of the default view.
 rearrangement_events	read	7	nanomonsv	nanomonsv is run beside the callers for confirmation. Confirmed means it reports a record of the event; its reads and its filter stand below the badge. It does not enter the default view.
 rearrangement_events	read	8	Flag	A flag is the annotator's own remark on a name: the partner was matched by band and not by gene, or the type of the call differs from the type of the name. A flagged event stays where it is; the flag says what to check.
@@ -65,7 +67,6 @@ junctions_excluded	folded	1	line	Excluded junctions: {records} records that the 
 duplication_rows	header	1	line	{rows} rows of the two duplication callers · tandem rows on {reference_tandem}, intragenic rows on {reference_intragenic} · source {source}
 duplication_rows	card	1	High confidence	{high}
 duplication_rows	card	2	Inside the named gene	{inside}
-duplication_rows	card	3	Flagged	{flagged}
 duplication_rows	title	1	read	How to read this table
 duplication_rows	title	2	columns	Column key
 duplication_rows	title	3	detail	Detail field key: the fields of a row, shown when it is opened
@@ -73,7 +74,7 @@ duplication_rows	title	4	records	Every column of the row
 duplication_rows	title	5	other	Every column of the row
 duplication_rows	read	1	Row	One row is one duplication a caller reports in the interval of the panel that carries the gene it was run for. The tandem caller reads insertions that repeat the bases beside them; the intragenic caller reads split reads inside a gene.
 duplication_rows	read	2	Default view	The page starts on the rows the callers grade as high confidence. The grade describes and removes nothing: every other row is one button away.
-duplication_rows	read	3	Inside the named gene	The interval a caller searches can be far wider than the gene and can carry other genes; every row found in it takes the gene's label. The flag marks a row that lies outside the gene itself, by the gene model of the panel.
+duplication_rows	read	3	Inside the named gene	The interval a caller searches can be far wider than the gene and can carry other genes; every row found in it takes the gene's label. Whether a row lies inside the gene itself, by the gene model of the panel, is a column of the row and a button of the row of controls; it is no flag.
 duplication_rows	read	4	Reads	The reads that support the row: supporting reads of the tandem caller, split reads of the intragenic caller. Min reads hides the rows below the value typed; it acts on top of the Show button.
 duplication_rows	read	5	Include	Include puts a row into the final report, which prints it in this form with the link to its IGV page and the values of the filter row that were in force.
 duplication_rows	label	1	show	Show

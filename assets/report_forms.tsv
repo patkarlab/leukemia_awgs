@@ -63,7 +63,8 @@ rearrangement_events	stat:callers	tokens junctions.callers	The callers that wrot
 rearrangement_events	stat:source	source junctions	The file the records were read from.
 rearrangement_events	stat:reference	stated reference_t2t	The reference the callers were run on, as the step that builds the report is told.
 rearrangement_events	stat:reportable	count reportable = yes	Card.
-rearrangement_events	stat:defining	names known_pair where tier = defining | defining?	Card: by name.
+rearrangement_events	stat:defining	names known_pair where tier = defining | defining?; default_view = yes	Card: the events of the defining tier that are in the default view, by name.
+rearrangement_events	stat:defining_below	count tier = defining | defining?; default_view != yes	Card: the events of the defining tier that are not in the default view, counted. They are under Defining only.
 rearrangement_events	stat:confirmed	count nanomonsv_confirmed = yes	Card.
 rearrangement_events	stat:groups	groups 2	Card: anchors with two partners or more.
 rearrangement_events	stat:flagged	count flag = yes	Card.
@@ -78,13 +79,11 @@ junctions_excluded	stat:records	rows junctions_excluded	For the line the grid is
 duplication_rows	shape	events	One row per duplication, in the same form.
 duplication_rows	made_from	duplications	The rows of the two duplication callers.
 duplication_rows	key	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|acceptor_pos|donor_pos	The key of the source table: each row is its own.
-duplication_rows	flag_if:outside	inside_named_gene = no => the duplication lies outside the gene its row is named for: the caller searches the whole interval of the panel that carries the gene, and every row found there takes the gene's label	The fact column of the callers.
 duplication_rows	nothing	not stated	No cell of the table is empty.
 duplication_rows	rows_drawn	200	A sample has some hundred rows.
 duplication_rows	stat:rows	rows duplication_rows	Rows.
 duplication_rows	stat:high	count confidence = high	Card.
 duplication_rows	stat:inside	count inside_named_gene = yes	Card.
-duplication_rows	stat:flagged	count flag = yes	Card.
 duplication_rows	stat:source	source duplications	The files the rows were read from.
 duplication_rows	stat:reference_tandem	stated reference_hg38	The reference of the tandem rows.
 duplication_rows	stat:reference_intragenic	stated reference_t2t	The reference of the intragenic rows.

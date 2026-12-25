@@ -66,7 +66,7 @@ import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
@@ -78,6 +78,7 @@ NOT_RUN = "not run"
 NOT_STATED = "not stated"
 NONE = "none"
 BRACES = re.compile(r"\{([a-z_]+)\}")
+BRACKETS = re.compile(r"\[([^\[\]]*)\]")
 
 
 class BuildError(Exception):
@@ -301,13 +302,29 @@ def figure(expression, tid, cfg, held, stated, words, where):
 
 
 def fill(wording, figures, where):
-    """The wording with its figures: every name in braces is a figure."""
+    """The wording with its figures: every name in braces is a figure.
+    Words in square brackets are left out when every figure named in them
+    is 0, so that a wording can count what is not shown without saying
+    "and 0 more"."""
     def one(found):
         if found.group(1) not in figures:
             raise BuildError(f"{where}: no figure {found.group(1)} "
                              f"(stat:{found.group(1)} of report_forms.tsv)")
         return figures[found.group(1)]
-    return BRACES.sub(one, wording)
+
+    out, at = [], 0
+    for found in BRACKETS.finditer(wording):
+        out.append(BRACES.sub(one, wording[at:found.start()]))
+        names = BRACES.findall(found.group(1))
+        if not names:
+            raise BuildError(f"{where}: square brackets that name no figure: "
+                             f"{found.group(0)!r}")
+        words = BRACES.sub(one, found.group(1))
+        if any(figures[name] != "0" for name in names):
+            out.append(words)
+        at = found.end()
+    out.append(BRACES.sub(one, wording[at:]))
+    return "".join(out)
 
 
 def form_entry(tid, cfg, held, stated, words):

@@ -192,8 +192,6 @@ duplication_rows	reads_of	12	Reads: which count	yes	yes	none	Which count the rea
 duplication_rows	confidence	13	Confidence	yes	yes	none	The caller's own grade of the row.
 duplication_rows	confidence_rank	14	Confidence, as a rank	no	no	none	The place of the grade in a sort: 1 is high.
 duplication_rows	inside_named_gene	15	Inside the named gene	no	yes	none	Whether the row lies inside the gene it is named for, by the interval of the gene in the panel's gene model.
-duplication_rows	flag	16	Flag	yes	yes	none	yes where the row lies outside the gene it is named for.
-duplication_rows	flag_reason	17	Flag: reason	yes	yes	none	Why the row is flagged.
-duplication_rows	note	18	Note	yes	yes	none	The caller's own remark on the row.
-duplication_rows	igv_page	19	IGV	yes	yes	pages:igv/duplications; locus:chrom,start; text:IGV	The IGV page of the window the row lies in, opened at the row's position.
-duplication_rows	record_rows	20	Row of the callers' table	no	no	none	The row of the table of all duplication rows this row is, counted from 0.
+duplication_rows	note	16	Note	yes	yes	none	The caller's own remark on the row.
+duplication_rows	igv_page	17	IGV	yes	yes	pages:igv/duplications; locus:chrom,start; text:IGV	The IGV page of the window the row lies in, opened at the row's position.
+duplication_rows	record_rows	18	Row of the callers' table	no	no	none	The row of the table of all duplication rows this row is, counted from 0.

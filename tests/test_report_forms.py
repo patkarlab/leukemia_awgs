@@ -45,6 +45,9 @@ The builder
   8. the page                                 holds the header line, the
                                               cards, the three keys and the
                                               line of the folded table
+     words in square brackets of a wording    stay where a figure in them is
+                                              not 0, are left out where every
+                                              one is 0
   9. what the builder refuses                 a cell of a column the table
                                               lacks; a cell of a column that
                                               is not printed in the final
@@ -182,7 +185,9 @@ EXPECTED = {
 }
 HEADER_LINE = (f"4 events from 5 records · {REFERENCE} · one, two, three · "
                f"source {CASE}.records.tsv")
-CARDS = [["Shown", "2"], ["Named top", "t(A;B)"], ["Groups", "1"], ["Removed", "1 removed"]]
+# Words in square brackets stay where a figure in them is not 0 ("of 4") and
+# are left out where every figure in them is 0 (no top event is hidden).
+CARDS = [["Shown", "2 of 4"], ["Named top", "t(A;B)"], ["Groups", "1"], ["Removed", "1 removed"]]
 FOLDED_LINE = "Other records: all 5 records of the table."
 
 SPECS = [
@@ -271,7 +276,10 @@ def write_assets(folder, change=None):
         ["events", "stat:reference", "stated reference_one", "What the run states."],
         ["events", "stat:callers", "tokens records.callers", "The callers."],
         ["events", "stat:shown", "count shown = yes", "Events that start shown."],
-        ["events", "stat:named", "names name where tier = top", "The top names."],
+        ["events", "stat:named", "names name where tier = top; shown = yes",
+         "The top names that start shown."],
+        ["events", "stat:named_hidden", "count tier = top; shown != yes",
+         "The top events that do not start shown."],
         ["events", "stat:groups", "groups 2", "Groups of two or more."],
         ["events", "stat:removed", "rows removed", "Rows of another table."],
         ["records", "shape", "grid", "A plain grid."],
@@ -313,8 +321,8 @@ def write_assets(folder, change=None):
              "Reads at least."]])
     texts = [["events", "header", 1, "line",
               "{events} events from {records} records · {reference} · {callers} · source {source}"],
-             ["events", "card", 1, "Shown", "{shown}"],
-             ["events", "card", 2, "Named top", "{named}"],
+             ["events", "card", 1, "Shown", "{shown}[ of {events}]"],
+             ["events", "card", 2, "Named top", "{named}[ and {named_hidden} not shown]"],
              ["events", "card", 3, "Groups", "{groups}"],
              ["events", "card", 4, "Removed", "{removed} removed"],
              ["events", "read", 1, "Event", "One row per event."],
@@ -607,6 +615,13 @@ def main():
                 ("wording with a figure that is not given",
                  {"form_texts": lambda r: changed(r, ["events", "card", 1], 4, "{no_such_figure}")},
                  "no_such_figure"),
+                ("wording with square brackets that name no figure",
+                 {"form_texts": lambda r: changed(r, ["events", "card", 1], 4, "{shown}[ of all]")},
+                 "square brackets"),
+                ("wording with a figure in square brackets that is not given",
+                 {"form_texts": lambda r: changed(r, ["events", "card", 1], 4,
+                                                  "{shown}[ of {no_such_figure}]")},
+                 "no_such_figure"),
                 ("a way to make a column that is not one",
                  {"event_columns": lambda r: changed(r, ["events", "reads"], 2, "median reads")},
                  "median")):
@@ -667,10 +682,21 @@ def main():
                      "tables": {"events": [{"key": "X1", "cells": {}}, {"key": "J4", "cells": {}}],
                                 "records": [{"key": "R3", "cells": {}}]}}
         no_view = dict(selection, choices={})
+        three = {"events": [{"key": "J4", "cells": {}}, {"key": "X1", "cells": {}},
+                            {"key": "J3", "cells": {}}]}
+        by_reads = dict(selection, tables=three, choices={"views": {"events": {
+            "filters": {}, "sort": [{"column": "reads", "dir": "asc"}]}}})
+        by_tier = dict(selection, tables=three, choices={"views": {"events": {
+            "filters": {}, "sort": [{"column": "tier_rank", "dir": "asc"},
+                                    {"column": "no_such_column", "dir": "asc"}]}}})
+        unsorted = dict(selection, tables=three, choices={"views": {"events": {
+            "filters": {}, "sort": []}}})
+        start_sort = dict(selection, tables=three, choices={})
         asked = tmp / "asked.json"
         asked.write_text(json.dumps({"table": "events", "steps": steps,
                                      "same": [[start, turned], [start, other]],
-                                     "selections": [selection, no_view]}))
+                                     "selections": [selection, no_view, by_reads, by_tier,
+                                                    unsorted, start_sort]}))
         harness = tmp / "harness.js"
         harness.write_text(HARNESS)
         ran = subprocess.run([node or "node", str(harness), str(ENGINE), str(report), str(asked)],
@@ -768,6 +794,32 @@ def main():
         bare = final_report.final_model(manifest, report, no_view)
         check("16 a selection saved without its views: the view is not known, in both",
               bare["sections"][0]["view"] is None and bare == seen["finals"][1])
+
+        # ---- 16b: the order of the rows is the order of the table ------------
+        def final_keys(chosen):
+            model = final_report.final_model(manifest, report, chosen)
+            return model, [r["key"] for r in model["sections"][0]["rows"]]
+
+        ordered = [("the table sorted by reads, lowest first", by_reads, ["J4", "J3", "X1"],
+                    ["sorted by Reads \u25b2"]),
+                   ("the table sorted by tier; a column the table lacks is passed over",
+                    by_tier, ["X1", "J3", "J4"],
+                    ["sorted by Name / tier \u25b2"]),
+                   ("a table the reader took the sort from: the rows as they stand in it",
+                    unsorted, ["X1", "J3", "J4"], [])]
+        for number, (what, chosen, want, words) in enumerate(ordered, 2):
+            model, got = final_keys(chosen)
+            check(f"16b {what}", got == want, f"{got} for {want}")
+            check(f"16b {what}: the sort is said after the values in force",
+                  model["sections"][0]["view"][3:] == words, str(model["sections"][0]["view"]))
+            check(f"16b {what}: the engine gives the same final report",
+                  model == seen["finals"][number],
+                  f"{json.dumps(model)[:300]} / {json.dumps(seen['finals'][number])[:300]}")
+        model, got = final_keys(start_sort)
+        check("16b no view saved: the starting sort of the table (most reads first)",
+              got == ["X1", "J3", "J4"] and model["sections"][0]["view"] is None
+              and model == seen["finals"][5], str(got))
+
         printed = final_report.printed_form(events, section, manifest["words"], "the_report/")
         check("17 the rows are printed in the form: the cells of a row but the controls",
               printed["headings"] == ["IGV", "Side A", "Side B", "Name / tier", "Reads", "Callers",

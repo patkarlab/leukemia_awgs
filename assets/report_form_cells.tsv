@@ -72,5 +72,4 @@ duplication_rows	row	length	5	Length	number	length	length:desc	The length of the
 duplication_rows	row	in_frame	6	In frame	text	in_frame	none	Whether the length keeps the reading frame; stated for tandem rows.
 duplication_rows	row	reads	7	Reads	stack	reads|reads_of	reads:desc	The reads that support the row, and which count that is.
 duplication_rows	row	confidence	8	Confidence	badge	confidence|note	confidence_rank:asc	The grade of the caller, with its own remark on the row.
-duplication_rows	row	flag	9	Flag	flag	flag|flag_reason	none	Present where the row lies outside the gene it is named for. Rest the pointer on it for the reason.
-duplication_rows	row	include	10	Include	include	none	none	Puts the row into the final report.
+duplication_rows	row	include	9	Include	include	none	none	Puts the row into the final report.

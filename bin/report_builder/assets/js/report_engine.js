@@ -416,6 +416,36 @@
     return parts;
   }
 
+  /* The sort in force, in words, one entry per column: the heading of the
+   * cell that sorts on the column, or the label of the column, and the
+   * direction. */
+  function describeSort(form, sort, labels) {
+    return (sort || []).map(function (s) {
+      var cell = ((form.cells || {}).row || []).filter(function (c) { return c.sort && c.sort.column === s.column; })[0];
+      return form.labels.sorted + " " + (cell ? cell.heading : ((labels || {})[s.column] || s.column)) +
+        (s.dir === "desc" ? " \u25BC" : " \u25B2");
+    });
+  }
+
+  /* The rows in the order a sort puts them: by the rank of their cells in
+   * each column of the sort, then as they stand in the table. A column of
+   * the sort that the table does not hold is passed over. */
+  function sortRows(table, rows, sort) {
+    var keys = [];
+    (sort || []).forEach(function (s) {
+      if (!table.has(s.column)) { return; }
+      var column = table.column(s.column);
+      if (column.codes) { keys.push({ codes: column.codes, ranks: column.ranks(s.dir === "desc") }); }
+    });
+    return Array.prototype.slice.call(rows).sort(function (a, b) {
+      for (var k = 0; k < keys.length; k++) {
+        var d = keys[k].ranks[keys[k].codes[a]] - keys[k].ranks[keys[k].codes[b]];
+        if (d) { return d; }
+      }
+      return a - b;
+    });
+  }
+
   /* The rows in the order a table with group headings shows them: as they
    * are sorted, the rows of one group drawn together at the place of the
    * first of them. `column` holds the group of each row; a row whose cell
@@ -527,15 +557,22 @@
    *
    * A table shown as events also says which values of its row of controls
    * were in force: `views` gives the state of each such table, {table:
-   * {filters}}; without it the views saved with the selection are read.
-   * The entry is null where no view is known. */
+   * {filters, sort}}; without it the views saved with the selection are
+   * read. The entry is null where no view is known.
+   *
+   * The rows of a table stand in the order of the table in the page: the
+   * sort of its view, the starting sort of the table where no view is
+   * known. A view without a sort is a table the reader took the sort from:
+   * its rows stand as in the table. */
   function finalReport(tables, specs, selection, views) {
     var sections = [], missing = [], changed = [];
     views = views || (selection.choices || {}).views || {};
     specs.forEach(function (spec) {
       var keys = selection.keys(spec.id);
       if (!keys.length) { return; }
-      var table = tables[spec.id], rows = [];
+      var table = tables[spec.id], rows = [], view = views[spec.id];
+      var sort = ((view && view.sort) ? view.sort : (spec.default_sort || []))
+        .filter(function (s) { return table.has(s.column); });
       keys.forEach(function (key) {
         var row = table.rowOf(key);
         if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
@@ -548,7 +585,9 @@
         });
         rows.push({ row: row, key: key, cells: cells });
       });
-      rows.sort(function (a, b) { return a.row - b.row; });
+      var at = Object.create(null);
+      sortRows(table, rows.map(function (r) { return r.row; }), sort).forEach(function (row, n) { at[row] = n; });
+      rows.sort(function (a, b) { return at[a.row] - at[b.row]; });
       var section = {
         table: spec.id, tab: spec.tab, title: spec.title,
         columns: spec.final_columns.map(function (name) {
@@ -557,8 +596,8 @@
         rows: rows.map(function (r) { return { key: r.key, cells: r.cells }; })
       };
       if (spec.form && spec.form.shape === "events") {
-        var view = views[spec.id];
-        section.view = view ? describeView(spec.form, view.filters || {}, spec.labels) : null;
+        section.view = view ? describeView(spec.form, view.filters || {}, spec.labels)
+          .concat(describeSort(spec.form, sort, spec.labels)) : null;
       }
       sections.push(section);
     });
@@ -585,6 +624,8 @@
     setControl: setControl,
     filterText: filterText,
     describeView: describeView,
+    describeSort: describeSort,
+    sortRows: sortRows,
     groupOrder: groupOrder,
     counterText: counterText,
     startingState: startingState,

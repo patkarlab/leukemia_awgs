@@ -409,6 +409,16 @@ def story_rows():
                        ("Sniffles", "SAVANA"), 3, junction_id="J0009")
     rows.append(view(anchored(row, "GENE1", "a"), 3, "no",
                      "support below the default view", page=False))
+    # 9. A named translocation of the defining tier with two molecules: it
+    #    is named and it is not in the default view, so the card of the
+    #    defining events counts it and does not name it.
+    row = junction_row(111, "TRA", "+-", ("ctgB", 33000), ("ctgC", 41000),
+                       ("SAVANA",), 2)
+    rows.append(view(named(row, "t(B;C)(p5;p1), constructed",
+                           "Constructed entity with a GENE4::GENE9 fusion",
+                           "defining", "in GENE4; in GENE9"),
+                     2, "no", "named near its gene: molecules below the default view",
+                     page=False))
     return rows
 
 

@@ -764,9 +764,10 @@ def main():
                 if done.returncode == 0 else None
 
         sections = models["clean"]["sections"]
-        check("15 the included rows of each table, in the order of the source",
+        check("15 the included rows of each table, in the order of its starting sort "
+              "(most reads first), not of the source",
               [s["table"] for s in sections] == ["events", "repeats"]
-              and [r["key"] for r in sections[0]["rows"]] == ["E1", "E4"]
+              and [r["key"] for r in sections[0]["rows"]] == ["E4", "E1"]
               and [r["key"] for r in sections[1]["rows"]] == ["repeats_two|R1|700"],
               str(sections))
         check("15 with the columns marked for the final report, as the tables hold them now",
@@ -774,7 +775,7 @@ def main():
                                          {"name": "chrom", "label": "Chromosome"},
                                          {"name": "pos", "label": "Position"},
                                          {"name": "reads", "label": "Reads"}]
-              and sections[0]["rows"][0]["cells"] == ["TRA", "ctgA", "1200", "24"])
+              and sections[0]["rows"][1]["cells"] == ["TRA", "ctgA", "1200", "24"])
         check("15 nothing gone, nothing changed",
               models["clean"]["missing"] == [] and models["clean"]["changed"] == [])
         check("15 a selection of no rows gives a report of no rows",

@@ -841,11 +841,8 @@
         if (!held.box.classList.contains("is-invalid") && held.box.value.trim() !== value) { held.box.value = value; }
       }
     });
-    var parts = E.describeView(this.form, this.state.filters, this.spec.labels);
-    this.state.sort.forEach(function (s) {
-      var cell = self.cells.filter(function (c) { return c.sort && c.sort.column === s.column; })[0];
-      parts.push(self.form.labels.sorted + " " + (cell ? cell.heading : self.label(s.column)) + (s.dir === "desc" ? " ▼" : " ▲"));
-    });
+    var parts = E.describeView(this.form, this.state.filters, this.spec.labels)
+      .concat(E.describeSort(this.form, this.state.sort, this.spec.labels));
     this.inForce.textContent = this.form.labels.in_force + ": " + parts.join(" · ");
     this.root.querySelector('[data-act="reset"]').disabled = E.sameState(this.state, E.startingState(this.spec));
   };
@@ -1083,8 +1080,14 @@
       drawFinal(E.finalReport(tables, finalSpecs(), selection, views()));
     }
     if (!left) { show(); return; }
+    /* The columns the rows are printed from, and those their order is
+     * read from: the sort of the table in the page. */
+    var seen = views();
     withRows.forEach(function (t) {
-      ensureColumns(t.id, t.key.concat(t.final_columns), function (problem) {
+      var sort = (seen[t.id] && seen[t.id].sort) || t.default_sort || [];
+      var names = t.key.concat(t.final_columns);
+      sort.forEach(function (s) { if (t.files[s.column] && names.indexOf(s.column) < 0) { names.push(s.column); } });
+      ensureColumns(t.id, names, function (problem) {
         failed = failed || problem;
         if (--left === 0) { show(); }
       });
