@@ -104,14 +104,21 @@ A table whose columns follow the chosen row
                                             its cells as they read for
                                             the chosen row (in the page,
                                             from the saved file, opened
-                                            again, loaded)
+                                            again, loaded). A table shown
+                                            as a browser draws those
+                                            columns in the row that is
+                                            opened, and prints the row in
+                                            the cells of its form
 A plain table whose opened row lists its columns in groups
 -----------------------------------------------------------
  24. a row is opened, the other columns     the headings of the form in
      loaded, the row clicked again          their order, every column once
                                             under the heading the form
                                             gives, the cells of the row;
-                                            the click closes it
+                                            the click closes it. A browser
+                                            heads the row by the title of
+                                            its card and shows the column
+                                            of every transcript as a table
 The pages of tools a tab shows whole
 ------------------------------------
  25. before its tab is opened               the frame holds no page
@@ -421,9 +428,19 @@ def drive(report, out_json, shots):
             go(dep["tab"])
             has_rows({"id": dep["id"]}, 5000)
             page.wait_for_timeout(300)
+            drawn = page.evaluate(DRAWN, sel(dep["id"]))
+            if dep["browser"]:
+                # A browser draws the columns that follow the chosen row
+                # where a row is opened: the first card is opened and read.
+                key = first_key({"id": dep["id"]})
+                page.click(sel(dep["id"], rows + " td:nth-child(3) >> nth=0"))
+                page.wait_for_selector(sel(dep["id"], ".vb-detail-cells dl.rt-cells"))
+                drawn = {"columns": dep["columns"],
+                         "rows": [[key, page.evaluate(OPENED, sel(dep["id"]))["cells"]]]}
+                page.click(sel(dep["id"], '[data-act="detail-close"]'))
             return {"grid": grid(dep["id"]),
                     "held": page.evaluate(HELD, {"id": dep["id"], "columns": dep["columns"]}),
-                    "drawn": page.evaluate(DRAWN, sel(dep["id"]))}
+                    "drawn": drawn}
 
         def dependents(choice):
             found = {dep["id"]: dependent(dep) for dep in choice["dependents"]}
@@ -660,6 +677,12 @@ def drive(report, out_json, shots):
             e = seen["detail"][tid] = {"key": first_key({"id": tid})}
             page.click(sel(tid, rows + " td:nth-child(3) >> nth=0"))
             page.wait_for_timeout(200)
+            if mine["browser"]:
+                # the columns of an opened row of a browser come from its piece of rows
+                page.wait_for_selector(sel(tid, ".vb-detail-cells dl.rt-cells"))
+                e["transcripts"] = page.eval_on_selector_all(
+                    sel(tid, ".vb-transcripts tbody tr"),
+                    "els => els.map(tr => Array.from(tr.children).map(td => td.textContent))")
             e["first"] = page.evaluate(OPENED, sel(tid))
             if page.query_selector(sel(tid, '.rt-detail [data-act="load-all"]')):
                 page.click(sel(tid, '.rt-detail [data-act="load-all"]'))
@@ -810,6 +833,17 @@ def main(argv=None):
         def is_events(table):
             return (table.get("form") or {}).get("shape") == "events"
 
+        def is_browser(table):
+            return (table.get("form") or {}).get("shape") == "browser"
+
+        def by_row(table):
+            """The columns a browser holds by row only, read from its pieces
+            of rows."""
+            pieces = table["pieces"]
+            cells = [r for file in pieces["files"]
+                     for r in column_store.read_piece(report / "data" / file)[2]]
+            return {n: [r[pieces["columns"].index(n)] for r in cells] for n in table["rows_only"]}
+
         def labels_of(table):
             return dict(manifest["labels"], **((table.get("form") or {}).get("labels") or {}))
 
@@ -883,7 +917,8 @@ def main(argv=None):
                 "other": others[0], "third": others[1],
                 "followers": [t["id"] for t in built if follows(t) and follows(t)["table"] == table["id"]
                               and not is_events(t)],
-                "dependents": [{"id": t["id"], "tab": t["tab"], "columns": t["following"]["columns"]}
+                "dependents": [{"id": t["id"], "tab": t["tab"], "columns": t["following"]["columns"],
+                                "browser": is_browser(t)}
                                for t in built if t.get("following")
                                and t["following"]["table"] == table["id"]],
                 "figures": [f["id"] for f in figures if f["tab"] == table["tab"]]})
@@ -958,7 +993,7 @@ def main(argv=None):
                 entry["both"] = entry["show"][0]
             plan["controls"].append(entry)
 
-        plan["detail"] = [{"table": t["id"], "tab": t["tab"]} for t in built
+        plan["detail"] = [{"table": t["id"], "tab": t["tab"], "browser": is_browser(t)} for t in built
                           if (t.get("form") or {}).get("detail") and view_rows(t, start)]
 
         # The views of pages: their pages that are in the report, and the
@@ -1265,9 +1300,25 @@ def main(argv=None):
             row = next(r for r in range(table["rows"]) if key_of(table, r) == row_key)
             mine = [c for c in got["cells"] if c[0] == table["id"] and c[1] == row_key]
             followed = [n for n in table["final_columns"] if n in rule["columns"]]
-            ok = len(mine) == 1 and mine[0][2] == table["final_columns"] and all(
-                cell == (want[name][row] if name in rule["columns"] else store[table["id"]][name][row])
-                for name, cell in zip(mine[0][2], mine[0][3]))
+            if is_browser(table):
+                # A browser prints the row in the cells of its form: what
+                # the command line prints for the cells as they read for
+                # the chosen row. The place of the row and its tier are
+                # the reader's (tests/test_report_browser_variants.py).
+                cells = [want[name][row] if name in rule["columns"] else store[table["id"]][name][row]
+                         for name in table["final_columns"]]
+                printed = final_report.printed_form(
+                    table, {"columns": [{"name": n} for n in table["final_columns"]],
+                            "rows": [{"key": row_key, "cells": cells}]}, words)["rows"][0]["cells"]
+                form = [c for c in table["form"]["cells"]["row"]]
+                ok = len(mine) == 1 and len(mine[0][3]) == len(printed) and all(
+                    cell["kind"] in ("index", "tier")
+                    or "".join(text.split()) == "".join("".join(p["text"] for p in one["parts"]).split())
+                    for cell, text, one in zip(form, mine[0][3], printed))
+            else:
+                ok = len(mine) == 1 and mine[0][2] == table["final_columns"] and all(
+                    cell == (want[name][row] if name in rule["columns"] else store[table["id"]][name][row])
+                    for name, cell in zip(mine[0][2], mine[0][3]))
             check(f"{label}: the final report prints the row of {table['id']} with its columns as they read "
                   f"for the chosen row",
                   bool(followed) and ok, f"{mine[:1]} for {[want[n][row] for n in followed]}")
@@ -1507,11 +1558,28 @@ def main(argv=None):
                 check(f"24 {tid} ({step}): the cells are the cells of the row",
                       bool(names) and all(one["cells"][n] == store[tid][n][row] for n in names),
                       str([n for n in names if one["cells"][n] != store[tid][n][row]][:5]))
-                check(f"24 {tid} ({step}): the head counts the columns listed",
-                      f"{len(names)} of {len(table['columns'])} columns" in one["head"], one["head"])
+                if is_browser(table):
+                    check(f"24 {tid} ({step}): the head names the row by the title of its card",
+                          one["head"] == store[tid][table["form"]["browser"]["card"]["title"]][row], one["head"])
+                else:
+                    check(f"24 {tid} ({step}): the head counts the columns listed",
+                          f"{len(names)} of {len(table['columns'])} columns" in one["head"], one["head"])
             every = [n for _heading, listed in (got["all"] or {"groups": []})["groups"] for n in listed]
-            check(f"24 {tid}: with the other columns loaded, every column of the table is listed",
-                  sorted(every) == sorted(table["columns"]), f"{len(every)} of {len(table['columns'])}")
+            if is_browser(table):
+                listed = table["form"]["browser"]["transcripts"]
+                check(f"24 {tid}: every column of the table is listed but the one of every transcript",
+                      sorted(every) == sorted(n for n in table["columns"] if n != listed),
+                      f"{len(every)} of {len(table['columns'])}")
+                cell = by_row(table)[listed][row]
+                want = [] if cell in words else [
+                    entry.split("|")[:5] + [", ".join(entry.split("|")[5].split("+"))]
+                    for entry in cell.split(";")]
+                check(f"24 {tid}: that column is shown as a table, one line per transcript, its fields in "
+                      f"their cells", bool(want) and got.get("transcripts") == want,
+                      f"{got.get('transcripts')} for {want}")
+            else:
+                check(f"24 {tid}: with the other columns loaded, every column of the table is listed",
+                      sorted(every) == sorted(table["columns"]), f"{len(every)} of {len(table['columns'])}")
             check(f"24 {tid}: more than one heading holds columns, and a click on the row closes it",
                   len((got["all"] or {"groups": []})["groups"]) > 1 and got["closed"] is True, str(got["closed"]))
 

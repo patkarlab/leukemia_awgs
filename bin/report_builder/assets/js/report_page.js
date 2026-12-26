@@ -21,6 +21,12 @@
  * are in the manifest, from the asset tables; nothing here names a gene, a
  * caller or a column.
  *
+ * A table the manifest gives the shape of a browser (BrowserFrame) shows
+ * one card per row beside a panel of filters, and the columns of the row
+ * that is opened beside the cards; a row is included, excluded with a
+ * reason, or neither. Its rows are held by row as well, in pieces, and the
+ * columns of an opened row are read from the piece the row lies in.
+ *
  * A figure (FigureFrame) draws the tracks the manifest gives it on one
  * axis, one under the other, from the values of their data files, and over
  * them the rows of a table of the report that belong to the chosen row.
@@ -53,6 +59,8 @@
   var kept = {};         // table -> key of a row that can be chosen -> column -> what its file holds
   var placed = {};       // table -> column that follows a choice -> the key whose cells the table holds
   var waiting = {};      // file -> [callbacks]
+  var pieceText = {};    // table -> number of a piece of its rows -> the piece as its file holds it
+  var pieceRowsOf = {};  // table -> [{number, rows}]: the pieces that were unpacked last
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -110,6 +118,12 @@
           words: manifest.words
         }));
       });
+    },
+    /* One piece of the rows of a table that is shown as a browser: kept as
+     * its file holds it, and unpacked when a row of it is opened. */
+    piece: function (tableId, number, text) {
+      pieceText[tableId] = pieceText[tableId] || {};
+      pieceText[tableId][number] = text;
     }
   };
 
@@ -455,10 +469,7 @@
     if (this.spec.following) {
       words(filled(labelsOf(specs[this.spec.following.table]).follows_columns, { key: followKey(this.spec) }), "follows-columns");
     }
-    controls.forEach(function (c) {
-      words(c.kind === "show" ? self.labels.show + ": " + (read.show >= 0 ? c.buttons[read.show].label : self.labels.custom)
-                              : c.label + " " + (read.values[c.name] === null ? self.labels.any : read.values[c.name]), c.name);
-    });
+    controls.forEach(function (c) { words(E.controlText(self.viewForm, c, read), c.name); });
     read.other.forEach(function (name) {
       some = true;
       self.chips.appendChild(el("span", { class: "rt-chip", "data-column": name }, [
@@ -787,16 +798,27 @@
           });
         } }), head.lastChild);
     }
-    /* The columns under the headings the form gives (a column under the
-     * first group one of whose names it fits, a * for any text), the rest
-     * under a last heading; without groups, one list. */
-    var groups = (this.form.detail || []).map(function (g) {
+    var list = groupedCells(this.form, this.labels, loaded, function (name) { return self.label(name); },
+      function (name) { return self.table.column(name).cell(row); });
+    this.detailBox.appendChild(head);
+    var picture = this.pictureOf(row);
+    if (picture) { this.detailBox.appendChild(picture); }
+    this.detailBox.appendChild(list);
+    this.drawBlocks(row);
+    this.draw();
+  };
+
+  /* The cells of one row as a list under the headings the form gives (a
+   * column under the first group one of whose names it fits, a * for any
+   * text), the rest under a last heading; without groups, one list. */
+  function groupedCells(form, labels, names, labelOf, valueOf) {
+    var groups = (form.detail || []).map(function (g) {
       return { heading: g.heading, names: [], tests: g.patterns.map(function (p) {
         return new RegExp("^" + p.split("*").map(function (s) { return s.replace(/[^A-Za-z0-9_]/g, "\\$&"); }).join(".*") + "$");
       }) };
     });
-    var other = { heading: this.labels.detail_other, names: [] };
-    loaded.forEach(function (name) {
+    var other = { heading: labels.detail_other, names: [] };
+    names.forEach(function (name) {
       var mine = groups.filter(function (g) { return g.tests.some(function (t) { return t.test(name); }); })[0] || other;
       mine.names.push(name);
     });
@@ -805,17 +827,12 @@
       if (!g.names.length) { return; }
       if (groups.length) { list.appendChild(el("div", { class: "rt-cells-group", "data-group": g.heading, text: g.heading })); }
       g.names.forEach(function (name) {
-        list.appendChild(el("dt", { title: name, text: self.label(name) }));
-        list.appendChild(el("dd", { text: self.table.column(name).cell(row) }));
+        list.appendChild(el("dt", { title: name, text: labelOf(name) }));
+        list.appendChild(el("dd", { text: valueOf(name) }));
       });
     });
-    this.detailBox.appendChild(head);
-    var picture = this.pictureOf(row);
-    if (picture) { this.detailBox.appendChild(picture); }
-    this.detailBox.appendChild(list);
-    this.drawBlocks(row);
-    this.draw();
-  };
+    return list;
+  }
 
   /* What the outside services said of the opened row, one block per
    * service, under its columns. The blocks are loaded when a row is first
@@ -888,47 +905,126 @@
     var row = el("div", { class: "ev-filters" });
     frame.controls = {};
     form.controls.forEach(function (c) {
+      var parts = controlParts(frame, c, labels);
       if (c.kind === "show") {
-        var group = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
-        c.buttons.forEach(function (b, i) {
-          group.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-show": String(i), title: b.about,
-            text: b.label, onclick: function () { frame.setControl(c.name, i); } }));
-        });
         row.appendChild(el("span", { class: "ev-control" }, [
-          el("span", { class: "text-muted", text: labels.show + ":" }), group]));
-        frame.controls[c.name] = { control: c, group: group };
+          el("span", { class: "text-muted", text: labels.show + ":" })].concat(parts)));
         return;
       }
-      var held = el("span", { class: "ev-control ev-gap" }, [el("span", { class: "text-muted", text: c.label, title: c.about })]);
-      row.appendChild(held);
-      if (c.kind === "steps") {
-        var steps = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
-        c.values.forEach(function (v) {
-          steps.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v), text: String(v),
-            onclick: function () { frame.setControl(c.name, v); } }));
-        });
-        held.appendChild(steps);
-        frame.controls[c.name] = { control: c, group: steps };
-        return;
-      }
-      /* A box: the reader types a number, a whole one or, for a lowest
-       * and a highest value, any number that is not below zero; the
-       * buttons beside it only fill the box. An empty box is "any". */
-      var box = el("input", { type: "text", inputmode: E.anyNumber(c) ? "decimal" : "numeric", autocomplete: "off", size: "5",
-        class: "form-control form-control-sm ev-box", "data-control": c.name, "aria-label": c.label, placeholder: labels.any,
-        title: E.anyNumber(c) ? (labels.any_number || manifest.labels.any_number) : labels.whole_number });
-      box.addEventListener("input", function () { typed(frame, c.name, box); });
-      var quick = el("div", { class: "btn-group btn-group-sm", role: "group", "data-fill": c.name });
-      c.values.forEach(function (v) {
-        quick.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v),
-          text: v === "any" ? labels.any : String(v),
-          onclick: function () { box.value = v === "any" ? "" : String(v); typed(frame, c.name, box); } }));
-      });
-      held.appendChild(box);
-      held.appendChild(quick);
-      frame.controls[c.name] = { control: c, box: box };
+      row.appendChild(el("span", { class: "ev-control ev-gap" }, [
+        el("span", { class: "text-muted", text: c.label, title: c.about })].concat(parts)));
     });
     return row;
+  }
+
+  /* The controls of a form as a panel, one under the other, with the
+   * button that returns to the starting view: the panel beside the cards
+   * of a browser. */
+  function controlPanel(frame, form, labels) {
+    var panel = el("aside", { class: "ev-filters vb-panel", "aria-label": labels.filters });
+    frame.controls = {};
+    panel.appendChild(el("div", { class: "vb-panel-head" }, [el("strong", { text: labels.filters }),
+      el("button", { type: "button", class: "btn btn-sm btn-outline-primary", "data-act": "reset", text: "Reset view",
+        title: "Back to the starting view: its rows and its order", onclick: function () { frame.reset(); } })]));
+    form.controls.forEach(function (c) {
+      panel.appendChild(el("div", { class: "vb-control", "data-kind": c.kind }, [
+        el("div", { class: "vb-control-label", title: c.about || null, text: c.kind === "show" ? labels.show : c.label })
+      ].concat(controlParts(frame, c, labels))));
+    });
+    return panel;
+  }
+
+  /* What one control is made of, after its label: the buttons of a set of
+   * show buttons or of steps, the box of a number with the buttons that
+   * fill it, a list of ticks, the box of a text. What was built is kept in
+   * frame.controls. */
+  function controlParts(frame, c, labels) {
+    if (c.kind === "show") {
+      var group = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
+      c.buttons.forEach(function (b, i) {
+        group.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-show": String(i), title: b.about,
+          text: b.label, onclick: function () { frame.setControl(c.name, i); } }));
+      });
+      frame.controls[c.name] = { control: c, group: group };
+      return [group];
+    }
+    if (c.kind === "steps") {
+      var steps = el("div", { class: "btn-group btn-group-sm", role: "group", "data-control": c.name });
+      c.values.forEach(function (v) {
+        steps.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v), text: String(v),
+          onclick: function () { frame.setControl(c.name, v); } }));
+      });
+      frame.controls[c.name] = { control: c, group: steps };
+      return [steps];
+    }
+    if (c.kind === "ticks") {
+      /* A list of ticks holds the values of its column: it is filled once
+       * the column is loaded (fillTicks). */
+      var list = el("div", { class: "vb-ticks", "data-control": c.name });
+      var ticks = { control: c, list: list, boxes: null };
+      frame.controls[c.name] = ticks;
+      return [el("span", { class: "vb-allnone" }, [
+        el("button", { type: "button", class: "btn btn-sm btn-link p-0", "data-act": "ticks-all", text: labels.ticks_all,
+          onclick: function () { frame.setControl(c.name, null); } }), " ",
+        el("button", { type: "button", class: "btn btn-sm btn-link p-0", "data-act": "ticks-none", text: labels.ticks_none,
+          onclick: function () { frame.setControl(c.name, (ticks.boxes || []).map(function (b) { return b.value; })); } })]), list];
+    }
+    if (c.kind === "contains") {
+      var text = el("input", { type: "search", class: "form-control form-control-sm vb-text", "data-control": c.name,
+        "aria-label": c.label, autocomplete: "off" });
+      text.addEventListener("input", function () { frame.setControl(c.name, text.value === "" ? null : text.value); });
+      frame.controls[c.name] = { control: c, text: text };
+      return [text];
+    }
+    /* A box: the reader types a number, a whole one or, for a lowest
+     * and a highest value, any number that is not below zero; the
+     * buttons beside it only fill the box. An empty box is "any". */
+    var box = el("input", { type: "text", inputmode: E.anyNumber(c) ? "decimal" : "numeric", autocomplete: "off", size: "5",
+      class: "form-control form-control-sm ev-box", "data-control": c.name, "aria-label": c.label, placeholder: labels.any,
+      title: E.anyNumber(c) ? (labels.any_number || manifest.labels.any_number) : labels.whole_number });
+    box.addEventListener("input", function () { typed(frame, c.name, box); });
+    var quick = el("div", { class: "btn-group btn-group-sm", role: "group", "data-fill": c.name });
+    c.values.forEach(function (v) {
+      quick.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-value": String(v),
+        text: v === "any" ? labels.any : String(v),
+        onclick: function () { box.value = v === "any" ? "" : String(v); typed(frame, c.name, box); } }));
+    });
+    frame.controls[c.name] = { control: c, box: box };
+    return [box, quick];
+  }
+
+  /* Fills the lists of ticks of a frame whose columns are loaded: one tick
+   * per value of the column, or per term where the cells hold several, each
+   * with the number of rows of the table that carry it, the commonest
+   * first. A list is filled once. */
+  function fillTicks(frame) {
+    Object.keys(frame.controls).forEach(function (name) {
+      var held = frame.controls[name], c = held.control;
+      if (c.kind !== "ticks" || held.boxes || !frame.table.has(c.column)) { return; }
+      var counts = Object.create(null), order = [];
+      frame.table.column(c.column).counts().forEach(function (entry) {
+        var terms = c.split ? entry.value.split(c.split) : [entry.value];
+        terms.forEach(function (term, i) {
+          if (terms.indexOf(term) !== i) { return; }
+          if (!(term in counts)) { counts[term] = 0; order.push(term); }
+          counts[term] += entry.count;
+        });
+      });
+      order.sort(function (a, b) { return counts[b] - counts[a] || E.naturalCompare(a, b); });
+      held.boxes = order.map(function (value) {
+        var box = el("input", { type: "checkbox", "data-value": value });
+        box.value = value;
+        box.checked = true;
+        box.addEventListener("change", function () {
+          var off = held.boxes.filter(function (b) { return !b.checked; }).map(function (b) { return b.value; });
+          frame.setControl(name, off.length ? off : null);
+        });
+        held.list.appendChild(el("label", { class: "vb-tick", title: value }, [box,
+          el("span", { class: "vb-tick-text", text: value === "" ? "(empty)" : shownAs(frame.form.styles, c.column, value) }),
+          el("span", { class: "rt-name", text: thousands(counts[value]) })]));
+        return box;
+      });
+    });
   }
 
   /* What a reader typed into a box: empty is any, a number of the kind
@@ -953,6 +1049,12 @@
         Array.prototype.forEach.call(held.group.children, function (b) {
           b.classList.toggle("active", Number(b.getAttribute("data-value")) === read.values[name]);
         });
+      } else if (c.kind === "ticks") {
+        var off = read.values[name] || [];
+        (held.boxes || []).forEach(function (b) { b.checked = off.indexOf(b.value) < 0; });
+      } else if (c.kind === "contains") {
+        var wanted = read.values[name] === null ? "" : read.values[name];
+        if (held.text.value !== wanted) { held.text.value = wanted; }
       } else {
         /* A box whose text is not a number of its kind keeps what was
          * typed, marked; the line of the values in force says what holds.
@@ -968,6 +1070,7 @@
   function clearBoxes(frame) {
     Object.keys(frame.controls).forEach(function (name) {
       if (frame.controls[name].box) { frame.controls[name].box.classList.remove("is-invalid"); frame.controls[name].box.value = ""; }
+      if (frame.controls[name].text) { frame.controls[name].text.value = ""; }
     });
   }
 
@@ -998,6 +1101,10 @@
       selection.keys(t.id).forEach(function (k) {
         var row = table.rowOf(k);
         if (row >= 0) { selection.set(t.id, k, true, finalCells(t.id, row)); }
+      });
+      selection.excludedKeys(t.id).forEach(function (k) {
+        var row = table.rowOf(k);
+        if (row >= 0) { selection.exclude(t.id, k, true, finalCells(t.id, row), selection.reason(t.id, k)); }
       });
       remember();
       frames[t.id].hideDetail();
@@ -1221,6 +1328,20 @@
         if (ctx.print && c[1]) { td.appendChild(el("div", { class: "small text-muted", text: get(c[1]) })); }
       }
       return td;
+    }
+    if (cell.kind === "index") { return el("td", { class: "text-end", text: String(ctx.index) }); }
+    if (cell.kind === "tier" || cell.kind === "reason") {
+      /* What the reader wrote; a row the reader wrote nothing for says so. */
+      text = ctx[cell.kind] === undefined || ctx[cell.kind] === null ? "" : String(ctx[cell.kind]);
+      return el("td", text === "" ? { class: "small text-muted" } : {}, [text === "" ? ctx.nothing : text]);
+    }
+    if (cell.kind === "first") {
+      /* The first of its columns that states something; where none does,
+       * the first as it reads. */
+      text = "";
+      c.forEach(function (name) { if (text === "" && !isWord(get(name))) { text = get(name); } });
+      if (text === "") { text = get(c[0]); }
+      return el("td", isWord(text) ? { class: "small text-muted" } : {}, [text]);
     }
     text = c.length ? get(c[0]) : "";
     return el("td", isWord(text) ? { class: "small text-muted" } : {}, [withUnit(form, c[0], shownAs(styles, c[0], text))]);
@@ -1881,6 +2002,556 @@
     return parts.join(" · ");
   };
 
+  /* ------------------------------------------------------------------ */
+  /* a table shown as a browser                                          */
+  /* ------------------------------------------------------------------ */
+
+  /* The form follows the variant browser of nf-core-tspipe: a panel of
+   * filters, a menu of sorts, one card per row and, beside the cards, the
+   * row that is opened. A row has one of three states: included, excluded
+   * with a reason, neither. What a card shows, its marks, the links and
+   * the buttons of an opened row and every word of the form are in the
+   * manifest, from the asset tables; nothing here names a column.
+   *
+   * Only the cards in view are in the page. As cards, a table of some
+   * hundred thousand rows is taller than a browser scrolls: beyond SPACE
+   * the frame keeps its own place among the cards (offset) and moves the
+   * bar in proportion, so that the wheel and the keys still move card by
+   * card and the bar still reaches the last row. */
+  var CARD = 100;        // the height of a card in px, as in report.css
+  var CARD_SPARE = 4;    // cards drawn above and below what is in view
+  var SPACE = 6000000;   // the tallest list a browser is given to scroll, in px
+  var PIECES_KEPT = 6;   // the pieces of rows that stay unpacked
+  /* How the column that lists every transcript of a variant is written
+   * (bin/merge_variant_annotations.py, in the form of nf-core-tspipe): its
+   * entries joined by ENTRY, the fields of an entry by FIELD, the flags of
+   * the last field by FLAG. */
+  var ENTRY = ";", FIELD = "|", FLAG = "+";
+
+  /* A cell that states something: not a word of the report that stands
+   * for no value. */
+  function stated(text) { return !isWord(text); }
+
+  /* Whether a row meets the condition of a mark or of a link. */
+  function meets(test, get) {
+    if (!test) { return true; }
+    var text = get(test.column);
+    return test.stated ? stated(text) : E.cellPasses(test.filter, text);
+  }
+
+  function cellsOf(names, get) {
+    var values = {};
+    names.forEach(function (name) { values[name] = get(name); });
+    return values;
+  }
+
+  /* A mark of a row, as a badge with what it means when the pointer rests
+   * on it. */
+  function markNode(mark, get) {
+    return el("span", { class: (LOOK[mark.style] || "vb-mark-text") + " vb-mark", "data-mark": mark.name,
+      title: mark.about || null, text: filled(mark.label, cellsOf(mark.columns, get)) });
+  }
+
+  /* The value of the row of a block that carries the label: null where
+   * the block has no such row or the row states nothing. */
+  function blockLine(block, label, missing) {
+    var found = null;
+    (block.rows || []).forEach(function (r) { if (found === null && r.k === "row" && r.l === label) { found = String(r.v); } });
+    return found === null || found === missing || isWord(found) ? null : found;
+  }
+
+  /* A link out of the report: the address of the asset table, which is
+   * written without its scheme, with the cells of the row in its braces.
+   * The page loads nothing from it; a reader who follows it leaves the
+   * report. */
+  function outLink(link, values) {
+    var address = link.address;
+    Object.keys(values).forEach(function (k) { address = address.split("{" + k + "}").join(encodeURIComponent(values[k])); });
+    return el("a", { class: "btn btn-sm btn-outline-secondary vb-link", "data-link": link.label, target: "_blank",
+      rel: "noopener noreferrer", href: "https:" + "/" + "/" + address, text: link.label });
+  }
+
+  /* The rows of one piece of a table: done(rows), or done(null, file)
+   * where the file of the piece could not be loaded and done(null) where
+   * this browser cannot unpack it. The pieces unpacked last are kept. */
+  function pieceRows(spec, number, done) {
+    var kept = pieceRowsOf[spec.id] = pieceRowsOf[spec.id] || [];
+    for (var i = 0; i < kept.length; i++) { if (kept[i].number === number) { done(kept[i].rows); return; } }
+    loadFile(spec.pieces.files[number], function (problem) {
+      var text = (pieceText[spec.id] || {})[number];
+      if (problem || text === undefined) { done(null, problem || spec.pieces.files[number]); return; }
+      if (typeof DecompressionStream !== "function") { done(null); return; }
+      var raw = window.atob(text), bytes = new Uint8Array(raw.length);
+      for (var b = 0; b < raw.length; b++) { bytes[b] = raw.charCodeAt(b); }
+      new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text().then(function (json) {
+        var rows = JSON.parse(json);
+        kept.push({ number: number, rows: rows });
+        if (kept.length > PIECES_KEPT) { kept.shift(); }
+        done(rows);
+      }, function () { done(null); });
+    });
+  }
+
+  /* Every transcript of a variant as a table, folded. */
+  function transcriptsNode(text, labels) {
+    var entries = stated(text) ? text.split(ENTRY) : [], head = labels.transcript_fields.split("|");
+    return el("details", { class: "vb-transcripts", "data-transcripts": String(entries.length) }, [
+      el("summary", { text: labels.transcripts + " (" + entries.length + ")" }),
+      el("table", { class: "table table-sm rt-block-table" }, [
+        el("thead", {}, [el("tr", {}, head.map(function (h) { return el("th", { scope: "col", text: h }); }))]),
+        el("tbody", {}, entries.map(function (entry) {
+          var fields = entry.split(FIELD);
+          return el("tr", {}, head.map(function (_h, i) {
+            var cell = fields[i] === undefined ? "" : fields[i];
+            return el("td", { text: i === head.length - 1 ? cell.split(FLAG).join(", ") : cell });
+          }));
+        }))])]);
+  }
+
+  function BrowserFrame(root, spec) {
+    this.browser = spec.form.browser;
+    this.offset = 0;       // how far down the cards the view stands, in px of cards
+    this.at = 0;           // where the bar stands for it
+    this.ready = false;    // true once the columns are loaded and the rows worked out
+    Frame.call(this, root, spec);
+  }
+
+  BrowserFrame.prototype = Object.create(Frame.prototype);
+  BrowserFrame.prototype.isBrowser = true;
+
+  BrowserFrame.prototype.build = function () {
+    var self = this, labels = this.labels;
+    this.viewForm.browser = this.browser;
+    this.counter = el("span", { class: "rt-counter", role: "status" });
+    this.excludedCount = el("span", { class: "text-muted vb-excluded-count" });
+    this.message = el("div", { class: "rt-message", hidden: "hidden" });
+    this.chips = el("div", { class: "rt-chips" });
+    this.body = el("tbody");
+    this.cards = el("table", { class: "vb-cards" }, [
+      el("colgroup", {}, [el("col", { class: "vb-col-state" }), el("col"), el("col", { class: "vb-col-side" })]), this.body]);
+    this.space = el("div", { class: "vb-space" }, [this.cards]);
+    this.scroll = el("div", { class: "rt-scroll vb-scroll", tabindex: "0" }, [this.space]);
+    this.detailBox = el("div", { class: "rt-detail vb-detail", hidden: "hidden" });
+    this.split = el("div", { class: "vb-split" }, [this.scroll, this.detailBox]);
+    this.sortMenu = el("select", { class: "form-select form-select-sm vb-sort", "data-act": "sort", "aria-label": labels.sort_by,
+      onchange: function () {
+        self.state.sort = JSON.parse(JSON.stringify(self.browser.sorts[Number(self.sortMenu.value)].sort));
+        self.refresh();
+      } });
+    this.browser.sorts.forEach(function (s, i) { self.sortMenu.appendChild(el("option", { value: String(i), text: s.label })); });
+    this.otherSort = el("option", { value: "-1", text: labels.custom, hidden: "hidden" });
+    this.sortMenu.appendChild(this.otherSort);
+    this.filters = controlPanel(this, this.form, labels);
+    var bar = el("div", { class: "rt-bar" }, [
+      this.counter, this.excludedCount,
+      el("label", { class: "vb-sort-label" }, [el("span", { class: "text-muted", text: labels.sort_by }), this.sortMenu]),
+      el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-shown",
+        text: "Include all shown", onclick: function () { self.includeRows(self.rows); } }),
+      el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
+        text: "Clear included", onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); } })
+    ]);
+    clear(this.root);
+    this.root.appendChild(el("div", { class: "vb" }, [this.filters,
+      el("div", { class: "vb-main" }, [bar, this.message, this.chips, this.split])]));
+    this.scroll.addEventListener("scroll", function () { self.scrolled(); });
+    this.scroll.addEventListener("wheel", function (ev) { self.wheel(ev); }, { passive: false });
+    this.scroll.addEventListener("keydown", function (ev) { self.keys(ev); });
+  };
+
+  /* The columns the frame needs before it can draw: those of its state,
+   * of its controls, of its cards and of the final report. */
+  BrowserFrame.prototype.needed = function () {
+    var names = E.columnsNeeded(this.state).concat(this.spec.key, this.spec.final_columns, this.browser.columns);
+    (this.form.controls || []).forEach(function (c) {
+      if (c.kind === "show") { c.buttons.forEach(function (b) { names = names.concat(Object.keys(b.filters)); }); }
+      else { names.push(c.column); }
+    });
+    var link = this.browser.card.page ? (this.spec.links || {})[this.browser.card.page] : null;
+    if (link) { names = names.concat(link.chromosome ? [link.chromosome] : [], link.positions); }
+    return names;
+  };
+
+  BrowserFrame.prototype.refresh = function () {
+    var self = this, state = this.state;
+    ensureColumns(this.spec.id, this.needed(), function (problem) {
+      if (problem) { self.fail(problem); return; }
+      self.rows = E.evaluate(self.table, self.effective(state));
+      self.scope = self.table.rows;
+      self.ready = true;
+      fillTicks(self);
+      showControls(self, E.readControls(self.viewForm.controls, state.filters));
+      self.drawChips();
+      self.drawCounter();
+      self.offset = 0;
+      self.at = 0;
+      self.scroll.scrollTop = 0;
+      self.draw();
+    });
+  };
+
+  BrowserFrame.prototype.drawCounter = function () {
+    var id = this.spec.id, named = E.namedSort(this.viewForm, this.state.sort);
+    /* A browser can hold hundreds of thousands of rows: its numbers carry
+     * the marks of their thousands. */
+    this.counter.textContent = E.counterText(thousands(this.rows.length), thousands(this.scope), thousands(selection.count(id)));
+    this.excludedCount.textContent = filled(this.labels.excluded_count, { n: thousands(selection.excludedKeys(id).length) });
+    this.root.querySelector('[data-act="reset"]').disabled = E.sameState(this.state, E.startingState(this.spec));
+    this.otherSort.hidden = named >= 0;
+    this.sortMenu.value = String(named);
+  };
+
+  BrowserFrame.prototype.reset = function () {
+    this.state = E.startingState(this.spec);
+    clearBoxes(this);
+    this.hideDetail();
+    this.refresh();
+  };
+
+  /* How tall the cards are and how tall the list the browser scrolls:
+   * scale is how many px of cards one px of the bar stands for. */
+  BrowserFrame.prototype.geometry = function () {
+    var view = this.scroll.clientHeight || 600, full = this.rows.length * CARD;
+    var space = Math.min(full, SPACE);
+    return { view: view, full: full, space: space, last: Math.max(0, full - view),
+             scale: full > space && space > view ? (full - view) / (space - view) : 1 };
+  };
+
+  BrowserFrame.prototype.scrolled = function () {
+    var top = this.scroll.scrollTop;
+    if (Math.abs(top - this.at) >= 1) { this.at = top; this.offset = top * this.geometry().scale; }
+    this.draw();
+  };
+
+  BrowserFrame.prototype.moveTo = function (offset) {
+    var g = this.geometry();
+    this.offset = Math.max(0, Math.min(offset, g.last));
+    this.scroll.scrollTop = this.offset / g.scale;
+    this.at = this.scroll.scrollTop;
+    this.draw();
+  };
+
+  /* Where the list is taller than the browser is given to scroll, the
+   * wheel and the keys move by cards; elsewhere the browser scrolls. */
+  BrowserFrame.prototype.wheel = function (ev) {
+    var g = this.geometry();
+    if (g.scale === 1 || ev.ctrlKey) { return; }
+    ev.preventDefault();
+    this.moveTo(this.offset + (ev.deltaMode === 1 ? ev.deltaY * 40 : ev.deltaMode === 2 ? ev.deltaY * g.view : ev.deltaY));
+  };
+
+  BrowserFrame.prototype.keys = function (ev) {
+    var g = this.geometry(), page = Math.max(CARD, g.view - CARD);
+    if (g.scale === 1 || ev.target !== this.scroll) { return; }
+    var by = { ArrowDown: CARD, ArrowUp: -CARD, PageDown: page, PageUp: -page }[ev.key];
+    if (ev.key === "Home") { ev.preventDefault(); this.moveTo(0); }
+    else if (ev.key === "End") { ev.preventDefault(); this.moveTo(g.last); }
+    else if (by) { ev.preventDefault(); this.moveTo(this.offset + by); }
+  };
+
+  /* Draws the cards that are in view, and no others. */
+  BrowserFrame.prototype.draw = function () {
+    if (!this.ready) { return; }
+    var total = this.rows.length, g = this.geometry();
+    this.space.style.height = (total ? g.space : CARD) + "px";
+    var offset = Math.max(0, Math.min(this.offset, g.last));
+    var first = Math.max(0, Math.floor(offset / CARD) - CARD_SPARE);
+    var last = Math.min(total, Math.ceil((offset + g.view) / CARD) + CARD_SPARE);
+    this.cards.style.top = (this.scroll.scrollTop + first * CARD - offset) + "px";
+    clear(this.body);
+    for (var i = first; i < last; i++) { this.body.appendChild(this.cardNode(this.rows[i])); }
+    if (!total) { this.body.appendChild(el("tr", { class: "rt-none" }, [el("td", { colspan: "3", text: this.labels.none_shown })])); }
+  };
+
+  BrowserFrame.prototype.get = function (row) {
+    var table = this.table;
+    return function (name) { return table.column(name).cell(row); };
+  };
+
+  /* The change a card and an opened row are headed by: the first of the
+   * columns the form names that states something. */
+  BrowserFrame.prototype.mainText = function (get) {
+    var main = "";
+    this.browser.card.main.forEach(function (name) { if (main === "" && stated(get(name))) { main = get(name); } });
+    return main;
+  };
+
+  /* The page of a row, opened at its place; a row without a page says so,
+   * and `long` adds its place. */
+  BrowserFrame.prototype.pageNode = function (get, long) {
+    var card = this.browser.card, link = (this.spec.links || {})[card.page], page = get(card.page), position = "";
+    var chromosome = link.chromosome ? get(link.chromosome) : "";
+    link.positions.forEach(function (c) { if (position === "" && !isNaN(E.toNumber(get(c)))) { position = get(c); } });
+    var place = chromosome + (position === "" ? "" : ":" + position);
+    if (hasPage(link, page)) {
+      return el("a", { class: "btn btn-outline-primary btn-sm py-0 px-2 ev-igv vb-page", target: "_blank", rel: "noopener",
+        href: pageAddress(link, page, chromosome, position), title: page + (place ? " at " + place : ""), text: this.labels.page });
+    }
+    return el("span", { class: "small text-muted vb-nopage", title: place, text: this.labels.no_page + (long && place ? " · " + place : "") });
+  };
+
+  BrowserFrame.prototype.cardNode = function (row) {
+    var self = this, id = this.spec.id, key = this.table.key(row), get = this.get(row);
+    var browser = this.browser, card = browser.card, styles = this.form.styles, labels = this.labels;
+    var included = selection.has(id, key), excluded = selection.isExcluded(id, key);
+    var box = el("input", { type: "checkbox", class: "rt-box", "aria-label": "Include this row in the final report",
+      onchange: function () { self.include(row, key, box.checked); } });
+    box.checked = included;
+    var state = el("td", { class: "rt-include" }, [el("div", { class: "vb-cell" }, [
+      el("label", { class: "vb-include" }, [box, "Include"]),
+      el("button", { type: "button", class: "btn btn-sm py-0 vb-exclude " + (excluded ? "btn-secondary" : "btn-outline-secondary"),
+        "data-act": "exclude", "aria-pressed": excluded ? "true" : "false", text: labels.exclude,
+        onclick: function () { self.exclude(row, key, !selection.isExcluded(id, key)); } })])]);
+
+    var head = [el("strong", { class: "vb-title", text: get(card.title) })];
+    if (card.subtitle && stated(get(card.subtitle))) {
+      head.push(" ", el("span", { class: "vb-subtitle", text: shownAs(styles, card.subtitle, get(card.subtitle)) }));
+    }
+    if (card.badge && stated(get(card.badge))) { head.push(" ", badgeNode(styles, card.badge, get(card.badge))); }
+    browser.marks.forEach(function (mark) {
+      if (mark.places.indexOf("head") >= 0 && meets(mark.test, get)) { head.push(" ", markNode(mark, get)); }
+    });
+    if (card.page) { head.push(" ", this.pageNode(get, false)); }
+    var main = this.mainText(get), l = card.locus;
+    var locus = l.length ? get(l[0]) + ":" + get(l[1]) + " " + get(l[2]) + ">" + get(l[3]) : "";
+    var lines = [el("div", { class: "vb-line vb-head" }, head),
+      el("div", { class: "vb-line", title: (main ? main + " " : "") + locus }, [
+        el("span", { class: "vb-change", text: main }), main ? " " : "", el("span", { class: "text-muted", text: locus })])];
+    if (card.line) {
+      var parts = card.line.columns.map(get).filter(stated);
+      var said = card.line.label + (parts.length ? " " + parts.join(" · ") : ": " + card.line.none);
+      lines.push(el("div", { class: "vb-line small text-muted", title: said, text: said }));
+    }
+    /* The last line of a card is the reader's: the tier of an included
+     * row, the reason of an excluded one. */
+    var own = el("div", { class: "vb-line vb-own" });
+    function ownBox(what, label, length, write) {
+      var input = el("input", { type: "text", class: "form-control form-control-sm vb-" + what, "data-act": what,
+        "aria-label": label, maxlength: String(length), autocomplete: "off" });
+      input.addEventListener("input", function () { write(input.value); remember(); });
+      own.appendChild(el("label", { class: "vb-own-label" }, [el("span", { class: "text-muted", text: label }), input]));
+      return input;
+    }
+    if (included) {
+      ownBox("tier", labels.tier, 60, function (text) { selection.setTier(id, key, text); }).value = selection.tier(id, key) || "";
+    } else if (excluded) {
+      ownBox("reason", labels.reason, 200, function (text) { selection.setReason(id, key, text); }).value = selection.reason(id, key);
+    }
+    lines.push(own);
+
+    var foot = [];
+    browser.marks.forEach(function (mark) {
+      if (mark.places.indexOf("foot") >= 0 && meets(mark.test, get)) { foot.push(markNode(mark, get), " "); }
+    });
+    var side = [el("div", { class: "vb-line vb-foot" }, foot)].concat(card.measures.map(function (m) {
+      /* A measure none of whose cells states anything reads as its first
+       * word and the cell as it is. */
+      var some = m.columns.some(function (n) { return stated(get(n)); });
+      return el("div", { class: "vb-line vb-measure", text: some ? filled(m.wording, cellsOf(m.columns, get))
+        : m.wording.split("{")[0] + get(m.columns[0]) });
+    }));
+
+    var tr = el("tr", { "data-key": key, class: "vb-card" + (included ? " rt-in" : "") + (excluded ? " vb-out" : "") +
+      (row === this.detail ? " rt-open" : "") }, [state,
+      el("td", { class: "vb-body" }, [el("div", { class: "vb-cell" }, lines)]),
+      el("td", { class: "vb-side" }, [el("div", { class: "vb-cell" }, side)])]);
+    tr.addEventListener("click", function (ev) {
+      var tag = ev.target.tagName;
+      if (tag === "INPUT" || tag === "A" || tag === "BUTTON" || tag === "LABEL" || ev.target.parentNode.tagName === "LABEL") { return; }
+      self.showDetail(row);
+    });
+    return tr;
+  };
+
+  /* Includes a row or ends its inclusion. A row that is included for the
+   * first time takes the tier the service of the form answered. */
+  BrowserFrame.prototype.include = function (row, key, on) {
+    var self = this;
+    selection.set(this.spec.id, key, on, on ? finalCells(this.spec.id, row) : null);
+    remember();
+    this.draw();
+    if (on) { this.startTier([row], function () { remember(); self.draw(); }); }
+  };
+
+  /* Excludes a row, with a reason the reader writes on its card, or ends
+   * its exclusion. */
+  BrowserFrame.prototype.exclude = function (row, key, on) {
+    selection.exclude(this.spec.id, key, on, on ? finalCells(this.spec.id, row) : null, "");
+    remember();
+    this.draw();
+    if (!on) { return; }
+    Array.prototype.forEach.call(this.body.children, function (tr) {
+      var input = tr.getAttribute("data-key") === key ? tr.querySelector(".vb-reason") : null;
+      if (input) { input.focus(); }
+    });
+  };
+
+  BrowserFrame.prototype.includeRows = function (rows) {
+    var self = this;
+    Frame.prototype.includeRows.call(this, rows);
+    this.startTier(Array.prototype.slice.call(rows), function () { remember(); self.draw(); });
+  };
+
+  /* The tier of the rows among `rows` that are included and have none
+   * yet: what the service the form names answered for the row, where it
+   * gave a tier. done() is called when a tier was set. */
+  BrowserFrame.prototype.startTier = function (rows, done) {
+    var self = this, from = this.browser.tier, blocks = this.spec.blocks, id = this.spec.id;
+    if (!from || !blocks || blocks.services.indexOf(from.service) < 0) { return; }
+    rows = rows.filter(function (row) { return selection.tier(id, self.table.key(row)) === undefined; });
+    if (!rows.length) { return; }
+    ensureColumns(blocks.id, [from.service], function (problem) {
+      if (problem) { self.fail(problem); return; }
+      var some = false;
+      rows.forEach(function (row) {
+        var key = self.table.key(row);
+        if (!selection.has(id, key) || selection.tier(id, key) !== undefined) { return; }
+        var text = blockLine(JSON.parse(tables[blocks.id].column(from.service).cell(row)), from.label, blocks.missing);
+        if (text !== null) { selection.setTier(id, key, text); some = true; }
+      });
+      if (some) { done(); }
+    });
+  };
+
+  BrowserFrame.prototype.hideDetail = function () {
+    this.detail = -1;
+    this.detailBox.hidden = true;
+    clear(this.detailBox);
+    this.split.classList.remove("vb-opened");
+  };
+
+  /* The row that is opened, beside the cards: the marks that apply, each
+   * with what it means; the page of the row, the links out of the report
+   * and the buttons that copy a cell; every column of the row; every
+   * transcript; what the outside services said. */
+  BrowserFrame.prototype.showDetail = function (row) {
+    var self = this, browser = this.browser, get = this.get(row);
+    if (this.detail === row) { this.hideDetail(); this.draw(); return; }
+    this.detail = row;
+    clear(this.detailBox);
+    this.detailBox.hidden = false;
+    this.split.classList.add("vb-opened");
+    var title = [el("strong", { text: get(browser.card.title) })], main = this.mainText(get);
+    if (main) { title.push(" ", el("span", { class: "vb-change", text: main })); }
+    this.detailBox.appendChild(el("div", { class: "rt-panel-head" }, [
+      el("span", { class: "vb-detail-title", "data-key": this.table.key(row) }, title),
+      el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "detail-close", text: "Close",
+        onclick: function () { self.hideDetail(); self.draw(); } })]));
+    var said = browser.marks.filter(function (mark) { return meets(mark.test, get); });
+    if (said.length) {
+      this.detailBox.appendChild(el("div", { class: "vb-detail-marks" }, said.map(function (mark) {
+        return el("div", {}, [markNode(mark, get), " ", el("span", { class: "text-muted", text: mark.about })]);
+      })));
+    }
+    var tools = el("div", { class: "vb-tools", "aria-label": this.labels.links });
+    this.detailBox.appendChild(tools);
+    this.drawTools(tools, row, get);
+    var cells = el("div", { class: "vb-detail-cells" }, [el("p", { class: "small text-muted", text: this.labels.loading })]);
+    this.detailBox.appendChild(cells);
+    this.drawBlocks(row);
+    this.draw();
+    this.drawCells(cells, row);
+  };
+
+  BrowserFrame.prototype.drawTools = function (tools, row, get) {
+    var self = this, browser = this.browser, blocks = this.spec.blocks;
+    if (browser.card.page) { tools.appendChild(this.pageNode(get, true)); }
+    browser.links.forEach(function (link) {
+      if (!meets(link.test, get)) { return; }
+      var values = cellsOf(link.columns, get);
+      if (!link.blocks.length) { tools.appendChild(outLink(link, values)); return; }
+      /* A link that reads what a service answered is drawn once the
+       * blocks are loaded, and only where the service gave the value. */
+      if (!blocks) { return; }
+      var place = el("span", { class: "vb-link-place" });
+      tools.appendChild(place);
+      ensureColumns(blocks.id, blocks.services, function (problem) {
+        if (problem || self.detail !== row) { return; }
+        var all = link.blocks.every(function (b) {
+          var text = blocks.services.indexOf(b.service) < 0 ? null
+            : blockLine(JSON.parse(tables[blocks.id].column(b.service).cell(row)), b.label, blocks.missing);
+          values[b.service + "/" + b.label] = text;
+          return text !== null;
+        });
+        if (all) { place.appendChild(outLink(link, values)); }
+      });
+    });
+    browser.copies.forEach(function (copy) {
+      var text = get(copy.column);
+      var button = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary vb-copy", "data-copy": copy.column,
+        title: stated(text) ? text : null, disabled: stated(text) ? null : "disabled", text: copy.label,
+        onclick: function () { copyText(text, button); } });
+      tools.appendChild(button);
+    });
+  };
+
+  /* Every column of the opened row, from the piece of rows it lies in;
+   * the columns that follow a choice from their own files, as they read
+   * for the chosen row. */
+  BrowserFrame.prototype.drawCells = function (box, row) {
+    var self = this, spec = this.spec, labels = this.labels, browser = this.browser;
+    var following = spec.following ? spec.following.columns : [];
+    var number = Math.floor(row / spec.pieces.size), place = row % spec.pieces.size;
+    pieceRows(spec, number, function (rows, problem) {
+      ensureColumns(spec.id, following, function (failed) {
+        if (self.detail !== row) { return; }
+        clear(box);
+        if (failed) { self.fail(failed); }
+        var cells = {};
+        if (rows) {
+          spec.pieces.columns.forEach(function (name, i) { cells[name] = rows[place][i]; });
+        } else {
+          /* Without the piece: the columns the table holds, and why the
+           * others are not shown. */
+          box.appendChild(el("p", { class: "rt-message vb-no-rows", text: problem
+            ? "The data file data/" + problem + " could not be loaded." : labels.no_inflate }));
+          spec.columns.forEach(function (name) { if (self.table.has(name)) { cells[name] = self.table.column(name).cell(row); } });
+        }
+        following.forEach(function (name) { if (self.table.has(name)) { cells[name] = self.table.column(name).cell(row); } });
+        var names = spec.columns.filter(function (name) { return name in cells && name !== browser.transcripts; });
+        box.appendChild(groupedCells(self.form, labels, names, function (name) { return self.label(name); },
+          function (name) { return cells[name]; }));
+        if (browser.transcripts && browser.transcripts in cells) { box.appendChild(transcriptsNode(cells[browser.transcripts], labels)); }
+      });
+    });
+  };
+
+  /* The section of a table shown as a browser in the final report: the
+   * values in force, the included rows in the cells of its form, then the
+   * rows that were reviewed and are not reported, each with its reason. */
+  function browserSection(box, spec, section) {
+    var form = spec.form, labels = labelsOf(spec), at = {};
+    section.columns.forEach(function (c, i) { at[c.name] = i; });
+    box.appendChild(el("p", { class: "final-view", "data-table": section.table,
+      text: labels.in_force + ": " + (section.view && section.view.length ? section.view.join(" · ") : labels.no_filter) +
+        (section.columns_of ? " · " + filled(labelsOf(specs[section.columns_of.table]).follows_columns, { key: section.columns_of.key }) : "") }));
+    function drawn(part, rows) {
+      var cells = form.cells[part];
+      return el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": part }, [
+        el("thead", {}, [el("tr", {}, cells.map(function (c) { return el("th", { scope: "col", title: c.about, text: c.heading }); }))]),
+        el("tbody", {}, rows.map(function (r, n) {
+          function get(name) { return r.cells[at[name]]; }
+          var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true,
+                      index: n + 1, tier: r.tier, reason: r.reason, nothing: labels.not_given };
+          return el("tr", { "data-key": r.key }, cells.map(function (c) {
+            var td = formCell(c, get, ctx);
+            td.setAttribute("data-cell", c.cell);
+            form.browser.marks.forEach(function (mark) {
+              if (mark.places.indexOf(c.cell) < 0 || !meets(mark.test, get)) { return; }
+              td.appendChild(document.createTextNode(" "));
+              td.appendChild(markNode(mark, get));
+            });
+            return td;
+          }));
+        }))]);
+    }
+    if (section.rows.length) { box.appendChild(drawn("row", section.rows)); }
+    if ((section.excluded || []).length) {
+      box.appendChild(el("h4", { class: "final-excluded-title", "data-table": section.table,
+        text: labels.excluded + " (" + section.excluded.length + ")" }));
+      box.appendChild(drawn("excluded", section.excluded));
+    }
+  }
+
   function finalSpecs() {
     return manifest.tables.filter(function (t) { return t.status === "built"; });
   }
@@ -1888,7 +2559,9 @@
   function openFinal() {
     /* The tables with included rows, and the tables on which a row is
      * chosen: the chosen row is stated in the report whatever is included. */
-    var withRows = finalSpecs().filter(function (t) { return selection.count(t.id) > 0 || t.choice; });
+    var withRows = finalSpecs().filter(function (t) {
+      return selection.count(t.id) > 0 || selection.excludedKeys(t.id).length > 0 || t.choice;
+    });
     var left = withRows.length, failed = null;
     function show() {
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
@@ -1949,6 +2622,7 @@
       var spec = specs[section.table], form = spec.form && spec.form.shape === "events" ? spec.form : null;
       var table = el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table });
       box.appendChild(el("h3", { text: section.title + " (" + section.rows.length + ")" }));
+      if (spec.form && spec.form.shape === "browser") { browserSection(box, spec, section); return; }
       if (!form) {
         if (spec.form) {
           var words = labelsOf(spec);
@@ -2100,7 +2774,9 @@
     Array.prototype.forEach.call(document.querySelectorAll(".rt[data-table]"), function (root) {
       var spec = specs[root.getAttribute("data-table")];
       if (!spec || spec.status !== "built") { return; }
-      frames[spec.id] = spec.form && spec.form.shape === "events" ? new EventFrame(root, spec) : new Frame(root, spec);
+      var shape = spec.form ? spec.form.shape : "";
+      frames[spec.id] = shape === "events" ? new EventFrame(root, spec)
+        : shape === "browser" ? new BrowserFrame(root, spec) : new Frame(root, spec);
     });
     Array.prototype.forEach.call(document.querySelectorAll(".fig[data-figure]"), function (root) {
       var fig = (manifest.figures || []).filter(function (f) { return f.id === root.getAttribute("data-figure"); })[0];

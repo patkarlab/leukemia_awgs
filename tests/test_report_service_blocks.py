@@ -546,7 +546,8 @@ def main():
           "file, the key columns, and that the file was given",
           {k: v for k, v in held.items() if k != "files"} == {
               "kind": "answers", "id": "calls_blocks", "services": ["Alpha", "Beta"],
-              "key": ["Chr", "Start", "Ref", "Alt"], "given": True, "reason": ""}, held)
+              "key": ["Chr", "Start", "Ref", "Alt"], "given": True, "reason": "",
+              "missing": "."}, held)
     cells = base.column_store.read_columns(report / "data", held["id"], held["files"], table["rows"])
     order = base.column_store.read_columns(report / "data", "calls", table["files"], table["rows"],
                                            ["Chr", "Start", "Ref", "Alt"])

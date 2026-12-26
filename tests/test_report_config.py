@@ -420,6 +420,10 @@ def main():
             ok = all(any(g["heading"] == heading for g in cfg.forms[t]["detail"]) for t in tables)
         elif cells[1] == "shape":
             ok = all(cfg.forms[t]["shape"] == cells[2] for t in tables)
+        elif rc.is_browser_rule(cells[1]):
+            # A rule of a browser is read into the browser of the form
+            # (tests/test_report_variant_browser.py holds each to its row).
+            ok = all(cfg.forms[t]["shape"] == "browser" and cfg.forms[t].get("browser") for t in tables)
         else:
             # A rule the reader keeps as it stands, or one it has read into a
             # part of the form of its own name.

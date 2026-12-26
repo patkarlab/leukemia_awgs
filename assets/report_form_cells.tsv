@@ -30,6 +30,10 @@
 #                      on it
 #            text      a cell in words
 #            include   the Include control of the row
+#            first     the first of its columns that states something
+#            index     the place of the row in the table that is printed
+#            tier      the tier the reader gave the row
+#            reason    the reason the reader gave for not reporting the row
 # columns  the columns the cell reads, joined by |; none for a cell that
 #          reads none. In a record cell, ? stands for the letter of an end:
 #          the cell is drawn for the end that is side A of the event, or
@@ -79,3 +83,32 @@ duplication_rows	row	repeat	11	Simple repeat	text	in_simple_repeat	none	Whether 
 duplication_rows	row	spread	12	Length spread	number	read_length_spread_bp	read_length_spread_bp:desc	The longest length among the reads of the row less the shortest: 0 where the reads agree. A fact for the reader.
 duplication_rows	row	confidence	13	Confidence	badge	confidence|note	confidence_rank:asc	The grade of the caller, with its own remark on the row.
 duplication_rows	row	include	14	Include	include	none	none	Puts the row into the final report.
+# The two variant tables are shown as a browser. Their cells are the two
+# tables the final report prints: part row the included rows, part excluded
+# the rows that were reviewed and are not reported. The columns follow the
+# Reporting table of nf-core-tspipe (commit 1199a60).
+variants_pass|variants_all	row	number	1	#	index	none	none	The place of the row among the included rows of the table.
+variants_pass|variants_all	row	gene	2	Gene	text	Gene	none	The gene of the consequence shown.
+variants_pass	row	genomic	3	Genomic variant	first	VV_HGVSg|HGVSg	none	The genomic description of VariantValidator, or that of VEP where VariantValidator gave none.
+variants_all	row	genomic	3	Genomic variant	first	HGVSg	none	The genomic description of VEP. VariantValidator is asked for the rows of the clinical table only.
+variants_pass	row	protein	4	Protein variant	first	VV_HGVSp|CAVA_HGVSp|HGVSp	none	The protein change of VariantValidator, else that of CAVA, else that of VEP.
+variants_all	row	protein	4	Protein variant	first	CAVA_HGVSp|HGVSp	none	The protein change of CAVA, else that of VEP.
+variants_pass	row	transcript	5	Transcript variant	first	VV_HGVSc|CAVA_HGVSc|HGVSc	none	The coding change of VariantValidator, else that of CAVA, else that of VEP.
+variants_all	row	transcript	5	Transcript variant	first	CAVA_HGVSc|HGVSc	none	The coding change of CAVA, else that of VEP.
+variants_pass|variants_all	row	cava	6	CAVA (MANE RefSeq)	stack	CAVA_HGVSc|CAVA_HGVSp	none	The coding and the protein change CAVA gives on the MANE RefSeq transcript, with a badge where it gives a second alignment and one where its protein change is not that of VEP.
+variants_pass	row	exon	7	Exon	first	VV_Exon|EXON	none	The exon VariantValidator names, else the exon of VEP.
+variants_all	row	exon	7	Exon	text	EXON	none	The exon of VEP.
+variants_pass|variants_all	row	cosmic	8	COSMIC	text	COSMIC_ID	none	The COSMIC identifiers of the variant.
+variants_pass|variants_all	row	fraction	9	Allele fraction, per cent	number	VAF_pct	none	The measured allele fraction in per cent of reads.
+variants_pass|variants_all	row	tier	10	Tier	tier	none	none	The tier the reader gave the row: free text, filled with the tier of CancerVar when a row of the clinical table is first included.
+variants_pass|variants_all	excluded	number	1	#	index	none	none	The place of the row among the excluded rows of the table.
+variants_pass|variants_all	excluded	gene	2	Gene	text	Gene	none	The gene of the consequence shown.
+variants_pass	excluded	genomic	3	Genomic variant	first	VV_HGVSg|HGVSg	none	The genomic description of VariantValidator, or that of VEP.
+variants_all	excluded	genomic	3	Genomic variant	first	HGVSg	none	The genomic description of VEP.
+variants_pass	excluded	protein	4	Protein variant	first	VV_HGVSp|CAVA_HGVSp|HGVSp	none	The protein change of VariantValidator, else that of CAVA, else that of VEP.
+variants_all	excluded	protein	4	Protein variant	first	CAVA_HGVSp|HGVSp	none	The protein change of CAVA, else that of VEP.
+variants_pass	excluded	transcript	5	Transcript variant	first	VV_HGVSc|CAVA_HGVSc|HGVSc	none	The coding change of VariantValidator, else that of CAVA, else that of VEP.
+variants_all	excluded	transcript	5	Transcript variant	first	CAVA_HGVSc|HGVSc	none	The coding change of CAVA, else that of VEP.
+variants_pass	excluded	exon	6	Exon	first	VV_Exon|EXON	none	The exon VariantValidator names, else the exon of VEP.
+variants_all	excluded	exon	6	Exon	text	EXON	none	The exon of VEP.
+variants_pass|variants_all	excluded	reason	7	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.

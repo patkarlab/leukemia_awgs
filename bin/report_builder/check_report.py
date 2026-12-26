@@ -18,6 +18,11 @@ What is checked, without a browser:
                  row can be included; the starting view (filter, sort,
                  columns) is the one the asset tables state, and it shows
                  the rows those rules give
+  rows by row    a table shown as a browser is held by row as well, in
+                 pieces the page loads when a row is opened: the pieces
+                 hold every column that follows no choice, and their cells
+                 are the cells held by column; a column held by row only is
+                 read from the pieces and held to the source like the others
   made tables    a table made from another table of the report is worked
                  out again from the cells of that table as the page holds
                  them, and is the same cell for cell; every row of that
@@ -179,6 +184,59 @@ class StoreTable:
         self.names = list(store)
         self.column = store.__getitem__
         self.rows = rows
+
+
+def with_pieces(report, tid, cfg, entry, store, problems):
+    """The cells of a table as the page holds them, where the page holds
+    the rows by row as well (a table shown as a browser): `store` with the
+    columns that are held by row only, in the order of the manifest. The
+    pieces are read back on the way: each holds its rows of every column
+    that follows no choice, and the cells of a column that is also held by
+    column are the same in both."""
+    form = cfg.form_of(tid)
+    pieces = entry.get("pieces")
+    if form["shape"] != "browser":
+        if pieces or entry.get("rows_only"):
+            problems.add(tid, "it is not shown as a browser, and the report holds "
+                              "its rows by row")
+        return store
+    by_row = form["browser"]["rows_only"]
+    if entry.get("rows_only") != by_row:
+        problems.add(tid, "the columns it holds by row only are not those the "
+                          "asset table names (rows_only)")
+    following = set((entry.get("following") or {}).get("columns") or [])
+    wanted = [n for n in entry["columns"] if n not in following]
+    rows, size = entry["rows"], column_store.PIECE_ROWS
+    if not pieces or pieces.get("columns") != wanted or pieces.get("size") != size \
+            or len(pieces.get("files") or []) != -(-rows // size):
+        problems.add(tid, f"its rows are not held by row as a browser reads them: "
+                          f"every column that follows no choice, {size} rows to "
+                          f"a piece")
+        return store
+    held = {name: [] for name in by_row if name in wanted}
+    differ = {}
+    for number, rel in enumerate(pieces["files"]):
+        try:
+            found, at, cells = column_store.read_piece(Path(report) / "data" / rel)
+        except (column_store.StoreError, OSError) as exc:
+            problems.add(tid, f"a piece of its rows cannot be read: {exc}")
+            return store
+        first = number * size
+        if found != tid or at != number or len(cells) != min(size, rows - first) \
+                or any(len(row) != len(wanted) for row in cells):
+            problems.add(tid, f"{rel} is not piece {number} of its rows")
+            return store
+        for i, name in enumerate(wanted):
+            column = [row[i] for row in cells]
+            if name in held:
+                held[name].extend(column)
+            elif store.get(name, [])[first:first + len(cells)] != column:
+                differ[name] = differ.get(name, 0) + 1
+    for name, n in sorted(differ.items()):
+        problems.add(tid, f"column {name}: the cells its rows hold by row are not "
+                          f"the cells held by column ({n} piece(s))")
+    return {name: held[name] if name in held else store[name]
+            for name in entry["columns"] if name in held or name in store}
 
 
 def check_blocks(report, tid, cfg, entry, store, inputs, problems):
@@ -433,6 +491,8 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         except (column_store.StoreError, OSError, ValueError, KeyError) as exc:
             problems.add(spec["id"], f"its data files cannot be read: {exc}")
             continue
+        stores[spec["id"]] = with_pieces(report, spec["id"], cfg, entry,
+                                         stores[spec["id"]], problems)
         held[spec["id"]] = build_report.held_table(
             entry["rows"], list(stores[spec["id"]]), stores[spec["id"]].__getitem__,
             [s["file"] for s in entry.get("sources") or []])

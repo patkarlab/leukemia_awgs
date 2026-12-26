@@ -84,27 +84,13 @@ gene_segments	min_bins	2	box	Min bins	n_bins	any|3|5|10	any	The lowest number of
 junction_depth_support	show	1	show	All	not applicable	none	yes	Every deletion and duplication of the callers that could be read.
 junction_depth_support	show	2	show	Segments at both edges	not applicable	segment_calls != none	no	The junctions that have an end at each edge of a segment of the table above.
 junction_depth_support	min_reads	2	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
-variants_pass	show	1	show	All	not applicable	none	yes	Every row of the clinical table.
-variants_pass|variants_all	show	20	show	On panel	not applicable	on_panel = yes	no	The rows inside a region of the panel.
-variants_pass|variants_all|germline_candidates	show	21	show	High or moderate impact	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
-variants_pass|germline_candidates	show	22	show	Scored oncogenic	not applicable	OncoVI_Classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
-variants_pass|variants_all	show	23	show	Germline-role gene	not applicable	germline_role_gene = yes	no	The rows in a gene the panel lists with a role in germline predisposition.
-variants_pass|variants_all|germline_candidates	show	24	show	Not in a duplicated region	not applicable	in_duplicated_region = no	no	The rows that do not lie in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
-variants_pass|variants_all|germline_candidates	min_fraction	2	lowest	Min allele fraction, per cent	VAF_pct	any|5|10|30	any	The lowest measured allele fraction in per cent of reads; type any number from 0 to 100.
-variants_pass|variants_all|germline_candidates	min_alt_reads	3	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
-variants_pass|variants_all|germline_candidates	min_callers	4	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.
-variants_pass|variants_all|germline_candidates	max_population	5	highest	Max population frequency	Max_AF	any|0.01|0.001|0.0001	any	The highest allele frequency in any population VEP knows, the value the rule on common variants reads; a variant without a value is kept.
-variants_all	show	1	show	All	not applicable	none	yes	Every row, whatever its Filter.
-variants_all	show	2	show	PASS	not applicable	Filter = PASS	no	The rows no rule names: the rows of the tab before, without the rows the pipeline adds there.
-variants_all	show	3	show	BLACKLIST	not applicable	Filter = BLACKLIST	no	The rows whose Filter is BLACKLIST.
-variants_all	show	4	show	MNV_COMPONENT	not applicable	Filter = MNV_COMPONENT	no	The rows whose Filter is MNV_COMPONENT.
-variants_all	show	5	show	COMMON_POLYMORPHISM	not applicable	Filter = COMMON_POLYMORPHISM	no	The rows whose Filter is COMMON_POLYMORPHISM.
-variants_all	show	6	show	LOW_IMPACT	not applicable	Filter = LOW_IMPACT	no	The rows whose Filter is LOW_IMPACT.
-variants_all	show	7	show	CLINVAR_BENIGN	not applicable	Filter = CLINVAR_BENIGN	no	The rows whose Filter is CLINVAR_BENIGN.
-variants_all	show	8	show	NON_REPORTABLE_CONSEQUENCE	not applicable	Filter = NON_REPORTABLE_CONSEQUENCE	no	The rows whose Filter is NON_REPORTABLE_CONSEQUENCE.
-variants_all	show	9	show	LOW_CALLERS	not applicable	Filter = LOW_CALLERS	no	The rows whose Filter is LOW_CALLERS.
-variants_all	show	10	show	LOW_DEPTH	not applicable	Filter = LOW_DEPTH	no	The rows whose Filter is LOW_DEPTH.
-variants_all	show	11	show	NO_CALLER_INFO	not applicable	Filter = NO_CALLER_INFO	no	The rows whose Filter is NO_CALLER_INFO.
+germline_candidates	show	21	show	High or moderate impact	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
+germline_candidates	show	22	show	Scored oncogenic	not applicable	OncoVI_Classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
+germline_candidates	show	24	show	Not in a duplicated region	not applicable	in_duplicated_region = no	no	The rows that do not lie in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
+germline_candidates	min_fraction	2	lowest	Min allele fraction, per cent	VAF_pct	any|5|10|30	any	The lowest measured allele fraction in per cent of reads; type any number from 0 to 100.
+germline_candidates	min_alt_reads	3	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
+germline_candidates	min_callers	4	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.
+germline_candidates	max_population	5	highest	Max population frequency	Max_AF	any|0.01|0.001|0.0001	any	The highest allele frequency in any population VEP knows, the value the rule on common variants reads; a variant without a value is kept.
 germline_candidates	show	1	show	All	not applicable	none	yes	Every row of the PASS table that lies in a gene the panel lists with a role in germline predisposition.
 germline_candidates	show	2	show	Tier 1 gene	not applicable	gene_tier = 1	no	The rows in a gene of the first tier of the panel's table of genes.
 germline_candidates	show	3	show	Heterozygous	not applicable	zygosity = heterozygous	no	The rows the caller genotypes as heterozygous.
@@ -133,3 +119,15 @@ pgx_positions	min_depth	2	lowest	Min depth	depth	any|10|20|30	any	The lowest dep
 pgx_positions	min_quality	3	lowest	Min genotype quality	genotype_quality	any|10|20|30	any	The lowest genotype quality. Type any number.
 pgx_depth_facts	show	1	show	All	not applicable	none	yes	Every fact, of this sample and of the other samples of the run.
 pgx_depth_facts	show	2	show	This sample	not applicable	of = this sample	no	The facts read on this sample.
+variants_all	filter_status	1	ticks	Filter	Filter	none	any	The Filter of the row: PASS, or the label of the first rule that names it. Untick a label to leave its rows out; the number is the rows that carry it.
+variants_pass|variants_all	impact	2	ticks	Impact	IMPACT	none	any	The impact VEP gives the consequence shown. Untick an impact to leave its rows out.
+variants_pass|variants_all	consequence	3	ticks	Consequence	Consequence	split &	any	The consequence terms of VEP. A row with several terms is kept as long as one of them is ticked; the number is the rows that carry the term.
+variants_pass	oncovi	4	ticks	OncoVI class	OncoVI_Classification	none	any	The class OncoVI scores the row as. It scores the rows of the clinical table.
+variants_pass|variants_all	gene	5	contains	Gene contains	Gene	none	any	The rows whose gene name holds the text, capital and small letters alike.
+variants_pass|variants_all	min_fraction	12	lowest	Min allele fraction, per cent	VAF_pct	any|5|10|30	any	The lowest measured allele fraction in per cent of reads; type any number from 0 to 100.
+variants_pass|variants_all	min_alt_reads	13	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
+variants_pass|variants_all	min_callers	14	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.
+variants_pass|variants_all	max_population	15	highest	Max population frequency	Max_AF	any|0.01|0.001|0.0001	any	The highest allele frequency in any population VEP knows, the value the rule on common variants reads; a variant without a value is kept.
+variants_pass|variants_all	on_panel	20	ticks	On panel	on_panel	none	any	Whether the position lies inside a region of the panel.
+variants_pass|variants_all	duplicated_region	21	ticks	In a duplicated region	in_duplicated_region	none	any	Whether the position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
+variants_pass|variants_all	germline_role	22	ticks	Germline-role gene	germline_role_gene	none	any	Whether the gene is one the panel lists with a role in germline predisposition.

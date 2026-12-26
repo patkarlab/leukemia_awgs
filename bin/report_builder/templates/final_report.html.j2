@@ -1,6 +1,12 @@
 {# final_report.html.j2: the final report of a case as one page that needs
    no script and no other file, to read, print or keep. Written by
    bin/render_final_report.py from a saved selection and a built report. #}
+{#- The parts of one cell of a form. -#}
+{%- macro drawn(cell) -%}
+{%- for part in cell.parts -%}
+{%- if part.kind == "strong" %}<strong>{{ part.text }}</strong> {% elif part.kind == "muted" %}<span class="muted">{{ part.text }}</span> {% elif part.kind == "small" %}<span class="small">{{ part.text }}</span>{% elif part.kind == "code" %}<code>{{ part.text }}</code>{% elif part.kind == "badge" %}<span class="badge {{ part.look }}">{{ part.text }}</span> {% elif part.kind == "flag" %}<span class="flag">{{ part.text }}</span>{% elif part.kind == "link" %}<a href="{{ part.href }}">{{ part.text }}</a>{% else %}{{ part.text }} {% endif %}
+{%- endfor -%}
+{%- endmacro %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,6 +16,7 @@
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #212529; margin: 2rem; font-size: 14px; }
   h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
   h2 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
+  h3 { font-size: 1rem; margin: 1rem 0 0.4rem; }
   p.about { color: #495057; margin: 0.2rem 0; }
   p.statement { border-left: 4px solid #0d6efd; padding: 0.4rem 0.75rem; background: #f8f9fa; max-width: 60rem; }
   table { border-collapse: collapse; margin-bottom: 1rem; }
@@ -80,16 +87,32 @@
 {%- for row in form.rows %}
     <tr data-key="{{ row.key }}">
 {%- for cell in row.cells %}
-      <td data-cell="{{ cell.cell }}"{% if cell.end %} class="end"{% endif %}>
-{%- for part in cell.parts -%}
-{%- if part.kind == "strong" %}<strong>{{ part.text }}</strong> {% elif part.kind == "muted" %}<span class="muted">{{ part.text }}</span> {% elif part.kind == "small" %}<span class="small">{{ part.text }}</span>{% elif part.kind == "code" %}<code>{{ part.text }}</code>{% elif part.kind == "badge" %}<span class="badge {{ part.look }}">{{ part.text }}</span> {% elif part.kind == "flag" %}<span class="flag">{{ part.text }}</span>{% elif part.kind == "link" %}<a href="{{ part.href }}">{{ part.text }}</a>{% else %}{{ part.text }} {% endif %}
-{%- endfor -%}
-      </td>
+      <td data-cell="{{ cell.cell }}"{% if cell.end %} class="end"{% endif %}>{{ drawn(cell) }}</td>
 {%- endfor %}
     </tr>
 {%- endfor %}
   </tbody>
 </table>
+{%- elif section.table in browsers %}
+{%- set form = browsers[section.table] %}
+<p class="view" data-table="{{ section.table }}">{{ form.label }}: {{ section.view | join(" · ") if section.view else form.nothing }}{{ form.columns_of }}</p>
+{%- for piece in form.pieces %}
+{%- if piece.title %}
+<h3 data-table="{{ section.table }}" data-part="{{ piece.part }}">{{ piece.title }} ({{ piece.rows | length }})</h3>
+{%- endif %}
+<table data-table="{{ section.table }}" data-form="browser" data-part="{{ piece.part }}">
+  <thead><tr>{% for heading in piece.headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+  <tbody>
+{%- for row in piece.rows %}
+    <tr data-key="{{ row.key }}">
+{%- for cell in row.cells %}
+      <td data-cell="{{ cell.cell }}"{% if cell.end %} class="end"{% endif %}>{{ drawn(cell) }}</td>
+{%- endfor %}
+    </tr>
+{%- endfor %}
+  </tbody>
+</table>
+{%- endfor %}
 {%- else %}
 {%- if section.table in in_force %}
 <p class="view" data-table="{{ section.table }}">{{ in_force[section.table].label }}: {{ section.view | join(" · ") if section.view else in_force[section.table].nothing }}{{ in_force[section.table].columns_of }}</p>

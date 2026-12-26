@@ -1205,6 +1205,19 @@ def variant_cells(number, fields, label):
         max_population_frequency="." if population is None else f"{population:g}",
         population_status=("absent from the made-up population table" if population is None
                            else "listed in the made-up population table"))
+    # Every transcript of the variant, as the pipeline lists them
+    # (all_transcripts of bin/merge_variant_annotations.py): the reported
+    # one with its flags, then up to two made-up others.
+    listed = ["|".join((transcript, "protein_coding", consequence,
+                        "" if coding == "." else described,
+                        "" if protein == "." else protein_described,
+                        f"REPORTED+MANE:{transcript}+CANONICAL+PICK"))]
+    for extra in range(number % 3):
+        listed.append("|".join((f"MADEUP_{number:04d}_{extra + 2}.1",
+                                ("protein_coding", "retained_intron")[extra],
+                                ("intron_variant", "non_coding_transcript_exon_variant")[extra],
+                                "", "", "")))
+    cells["VEP_Transcripts"] = ";".join(listed)
     for at, (key, _name) in enumerate(called):
         cells.update({f"{key}_FILTER": "PASS" if at < passing else "LowQual",
                       f"{key}_QUAL": f"{20 + 3 * number + at}", f"{key}_GT": "0/1",
@@ -1271,6 +1284,12 @@ def make_variants(work, python):
                Blacklist_Date="made-up date", Blacklist_Assay="made-up assay")
     benign = of("GENE7", 10_330_000, "C")
     benign.update(ClinVar="Benign", clinvar_CLNSIG="Benign", clinvar_CLNREVSTAT="made up")
+    # What CAVA says of two rows: a protein change that is not the one of
+    # VEP, and a second description at the other end of a repeat.
+    differs = of("GENE4", 30_310_000, "G")
+    differs.update(CAVA_HGVSp="p.(Gly12Cys)", CAVA_CSN="c.35G>T_p.(Gly12Cys)", CAVA_HGVSp_Match="DIFFER")
+    repeat = of("GENE3", 90_380_000, "TG")
+    repeat.update(CAVA_AltAnn="c.263del_p.(Gly88AlafsTer4)")
 
     # The two kinds of row the path adds to the clinical table. Each says
     # in the columns of the annotation why they hold nothing.

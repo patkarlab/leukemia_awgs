@@ -28,6 +28,17 @@ the row as the third value of its call:
 
   data/<table>/at_02/all.js   REPORT_DATA.columns("<table>", {...}, "<key>");
 
+A table that is shown as a browser is also written by row, in pieces of
+some hundred rows each: the page shows every column of a row that is
+opened, and reads them from the piece the row lies in. A piece holds its
+rows as lists of cells in the order of the columns the manifest names, as
+JSON that is packed with gzip and written as base64:
+
+  data/<table>/rows/p00000.js   REPORT_DATA.piece("<table>", 0, "<base64>");
+
+A column that is read under an opened row only is left out of the files by
+column and stands in the pieces alone.
+
 One thing is changed on the way: an internet address in a cell is held
 without its scheme ("https://" and the like), so that no file of the report
 holds an address a browser could load. Every other cell of the source file
@@ -50,6 +61,9 @@ import sys
 from pathlib import Path
 
 CALL = "REPORT_DATA.columns("
+PIECE_CALL = "REPORT_DATA.piece("
+PIECE_FOLDER = "rows"
+PIECE_ROWS = 256
 ONE_FILE = "all.js"
 ONE_FILE_CELLS = 2_000_000
 WIDTHS = ((1, "B", 1 << 8), (2, "H", 1 << 16), (4, "I", 1 << 32))
@@ -245,9 +259,10 @@ def file_text(table_id, columns, key=None) -> str:
 
 
 def write_columns(table: ColumnTable, table_id: str, folder: Path,
-                  part=None, key=None) -> dict:
+                  part=None, key=None, skip=()) -> dict:
     """Writes the table under folder/<table_id>/ and returns {column: file},
-    the file of each column relative to `folder`.
+    the file of each column relative to `folder`. The columns named in
+    `skip` are not written and are not in what is returned.
 
     With `part` and `key` the columns are those of the table that follow
     the row chosen in another table, as they read for the row `key`: they
@@ -263,18 +278,76 @@ def write_columns(table: ColumnTable, table_id: str, folder: Path,
     out = folder / under
     out.mkdir(parents=True, exist_ok=True)
     files = {}
+    skip = set(skip)
     if table.rows * len(table.names) <= ONE_FILE_CELLS:
         columns = {name: payload(table.values[i], table.codes[i], table.rows)
-                   for i, name in enumerate(table.names)}
+                   for i, name in enumerate(table.names) if name not in skip}
         (out / ONE_FILE).write_text(file_text(table_id, columns, key))
-        files = {name: f"{under}/{ONE_FILE}" for name in table.names}
+        files = {name: f"{under}/{ONE_FILE}" for name in columns}
     else:
         for i, name in enumerate(table.names):
+            if name in skip:
+                continue
             rel = f"{under}/c{i:04d}.js"
             (folder / rel).write_text(file_text(table_id, {
                 name: payload(table.values[i], table.codes[i], table.rows)}, key))
             files[name] = rel
     return files
+
+
+def piece_text(table_id, number, rows) -> str:
+    """One piece of the rows of a table as the script the page loads: the
+    rows as lists of cells, written as JSON, packed with gzip (without a
+    time, so that the same rows give the same file) and held as base64."""
+    text = json.dumps(rows, ensure_ascii=True, separators=(",", ":"))
+    packed = gzip.compress(text.encode("ascii"), compresslevel=6, mtime=0)
+    return (PIECE_CALL + json.dumps(table_id) + "," + str(number) + ","
+            + json.dumps(base64.b64encode(packed).decode("ascii")) + ");\n")
+
+
+def write_pieces(table: ColumnTable, table_id: str, folder: Path, names,
+                 size=PIECE_ROWS) -> dict:
+    """Writes the rows of the table once more by row, under
+    folder/<table_id>/rows/, `size` rows to a piece, and returns {size,
+    columns, files}: the columns a row of a piece holds, in their order,
+    and the file of each piece relative to `folder`. Row r lies in piece
+    r // size, at place r % size."""
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", table_id):
+        raise StoreError(f"not a table id: {table_id!r}")
+    absent = [n for n in names if n not in table.names]
+    if absent or size < 1:
+        raise StoreError(f"table {table_id}: the pieces of its rows name columns "
+                         f"it does not have ({', '.join(absent)}), or no size")
+    (folder / table_id / PIECE_FOLDER).mkdir(parents=True, exist_ok=True)
+    held = [(table.values[table.names.index(n)], table.codes[table.names.index(n)])
+            for n in names]
+    files = []
+    for number, first in enumerate(range(0, table.rows, size)):
+        columns = [[values[c] for c in codes[first:first + size]]
+                   for values, codes in held]
+        rel = f"{table_id}/{PIECE_FOLDER}/p{number:05d}.js"
+        (folder / rel).write_text(piece_text(table_id, number, list(zip(*columns))))
+        files.append(rel)
+    return {"size": size, "columns": list(names), "files": files}
+
+
+def read_piece(path) -> tuple:
+    """(table id, number, rows) of one piece of the rows of a table; a row
+    is the list of its cells."""
+    text = Path(path).read_text()
+    if not text.startswith(PIECE_CALL) or not text.rstrip().endswith(");"):
+        raise StoreError(f"{path}: not a piece of the rows of a table")
+    try:
+        body = json.loads("[" + text.rstrip()[len(PIECE_CALL):-2] + "]")
+        table_id, number, packed = body
+        rows = json.loads(gzip.decompress(base64.b64decode(packed)).decode("ascii"))
+    except (ValueError, TypeError, OSError, EOFError) as exc:
+        raise StoreError(f"{path}: not a piece of the rows of a table: {exc}") from exc
+    if not isinstance(rows, list) or not all(
+            isinstance(row, list) and all(isinstance(c, str) for c in row)
+            for row in rows):
+        raise StoreError(f"{path}: a piece holds rows of cells that are text")
+    return table_id, number, rows
 
 
 def table_of(names, cells, rows) -> ColumnTable:

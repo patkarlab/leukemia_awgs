@@ -99,6 +99,11 @@ def passes(filt, cell) -> bool:
     if kind == "in":
         return cell in [str(v) for v in filt["values"]]
     if kind == "not_in":
+        # A cell of several terms, joined by the text the filter names
+        # (split): kept when one of its terms is not among the values.
+        if filt.get("split"):
+            values = {str(v) for v in filt["values"]}
+            return any(term not in values for term in cell.split(str(filt["split"])))
         return cell not in [str(v) for v in filt["values"]]
     if kind == "contains":
         return str(filt["text"]).lower() in cell.lower()
@@ -163,7 +168,9 @@ def filter_key(filt) -> str:
             "drop" if filt.get("words") == "drop" else "keep")
     if filt["kind"] == "contains":
         return "contains|" + str(filt["text"])
-    return filt["kind"] + "|" + "\u0001".join(str(v) for v in filt["values"])
+    return (filt["kind"] + "|" + "\u0001".join(str(v) for v in filt["values"])
+            + ("\u0002" + str(filt["split"])
+               if filt["kind"] == "not_in" and filt.get("split") else ""))
 
 
 def show_columns(control) -> list:
@@ -194,6 +201,18 @@ def read_controls(controls, filters) -> dict:
         out["values"][control["name"]] = None
         if not filt:
             continue
+        if control["kind"] == "ticks":
+            # A list of ticks reads the values that are not ticked.
+            if filt.get("kind") == "not_in" \
+                    and (filt.get("split") or "") == (control.get("split") or ""):
+                out["values"][control["name"]] = [str(v) for v in filt["values"]]
+                accounted.add(control["column"])
+            continue
+        if control["kind"] == "contains":
+            if filt.get("kind") == "contains":
+                out["values"][control["name"]] = str(filt["text"])
+                accounted.add(control["column"])
+            continue
         mine = control_side(control)
         other = "max" if mine == "min" else "min"
         if (filt.get("kind") == "range" and _unset(filt.get(other))
@@ -214,6 +233,8 @@ def filter_text(label, filt) -> str:
         return "(empty)" if value == "" else str(value)
     if filt["kind"] == "in":
         return f"{label} is " + " or ".join(shown(v) for v in filt["values"])
+    if filt["kind"] == "not_in" and filt.get("split"):
+        return f"{label} has a term other than " + " or ".join(shown(v) for v in filt["values"])
     if filt["kind"] == "not_in":
         return f"{label} is not " + " or ".join(shown(v) for v in filt["values"])
     if filt["kind"] == "contains":
@@ -227,20 +248,41 @@ def filter_text(label, filt) -> str:
             + ("" if filt.get("words") == "drop" else " (rows without a number kept)"))
 
 
+def control_text(form, control, read) -> str:
+    """One control in words, as `read` reads it back from the filters
+    (controlText of report_engine.js)."""
+    if control["kind"] == "show":
+        return form["labels"]["show"] + ": " + (
+            control["buttons"][read["show"]]["label"]
+            if read["show"] >= 0 else form["labels"]["custom"])
+    value = read["values"][control["name"]]
+    if value is None:
+        return f"{control['label']} {form['labels']['any']}"
+    if control["kind"] == "ticks":
+        return f"{control['label']} {form['labels']['without']} " + ", ".join(value)
+    if control["kind"] == "contains":
+        return f"{control['label']} \u201c{value}\u201d"
+    return f"{control['label']} {_plain(value)}"
+
+
+def named_sort(form, sort) -> int:
+    """The place of a sort among the named sorts of a form
+    (form.browser.sorts), -1 where it is none of them or the form names
+    none (namedSort of report_engine.js)."""
+    def plain(entries):
+        return [(s["column"], "desc" if s.get("dir") == "desc" else "asc")
+                for s in entries or []]
+    for i, entry in enumerate((form.get("browser") or {}).get("sorts") or []):
+        if plain(entry["sort"]) == plain(sort):
+            return i
+    return -1
+
+
 def describe_view(form, filters, labels=None) -> list:
     """The values in force, in words (describeView of report_engine.js)."""
     filters = filters or {}
     read = read_controls(form["controls"], filters)
-    parts = []
-    for control in form["controls"]:
-        if control["kind"] == "show":
-            parts.append(form["labels"]["show"] + ": "
-                         + (control["buttons"][read["show"]]["label"]
-                            if read["show"] >= 0 else form["labels"]["custom"]))
-        else:
-            value = read["values"][control["name"]]
-            parts.append(f"{control['label']} "
-                         + (form["labels"]["any"] if value is None else _plain(value)))
+    parts = [control_text(form, control, read) for control in form["controls"]]
     for name in read["other"]:
         parts.append(filter_text((labels or {}).get(name, name), filters[name]))
     return parts
@@ -250,6 +292,9 @@ def describe_sort(form, sort, labels=None) -> list:
     """The sort in force, in words, one entry per column (describeSort of
     report_engine.js): the heading of the cell that sorts on the column,
     or the label of the column, and the direction."""
+    named = named_sort(form, sort)
+    if named >= 0 and sort:
+        return [f"{form['labels']['sorted']} {form['browser']['sorts'][named]['label']}"]
     parts = []
     for s in sort or []:
         cell = next((c for c in form["cells"]["row"]

@@ -68,6 +68,44 @@ report_forms.tsv):
                 hold them. FILE is the name of a rules file handed to the
                 builder (--rule-file)
 
+A table shown as a browser (shape browser) has one card per row, a panel
+of filters, a menu of sorts and three states per row. Its rules:
+
+  sort:N        one entry of the menu of sorts: `Label; column:asc,
+                column:desc`, or `Label; none` for the order of the file.
+                The starting sort of the table is one of them
+  card_title    the column a card shows first, in bold
+  card_subtitle the column beside it; card_badge the column drawn as a
+                badge after it (its look from report_value_styles.tsv)
+  card_main     COLUMN|COLUMN: the second line of a card shows the first of
+                these that states something
+  card_locus    CHROMOSOME|POSITION|REFERENCE|ALTERNATE: the place and the
+                change, after it on the same line
+  card_line     `Label; COLUMN|COLUMN; words`: the third line, the cells
+                that state something after the label, or the words where
+                none does
+  card_measure:N  wording with {COLUMN}: one entry at the side of a card,
+                left out where a column of it states nothing
+  card_page     the link column whose page a card opens
+  mark:NAME     a badge: `places; label; style; condition`. places are
+                head, foot or the name of a cell of the final report,
+                joined by |; the label may hold {COLUMN}; the condition is
+                `COLUMN stated` or one condition of a default_filter; the
+                about cell of the row is what the pointer shows
+  link:N        a link out of the report: `Label; address; condition`. The
+                address is written without its scheme and may hold {COLUMN}
+                and {SERVICE/label of a row of its block}; the condition is
+                as for a mark, or always. The page makes a link of it when
+                a row is opened and loads nothing from it
+  copy:N        `Label; COLUMN`: a button that copies the cell
+  transcripts   the column that holds every transcript of the row, entries
+                joined by ; and fields by |
+  tier_from     `SERVICE; label of a row of its block`: what the tier of a
+                row is filled with when the row is first included
+  rows_only     COLUMN|COLUMN: columns that are held by row only; they are
+                shown under an opened row and can be neither sorted nor
+                filtered
+
 The starting view of a table is written in words in report_tables.tsv and
 turned here into the form the page works with (report_engine.js):
 
@@ -131,11 +169,35 @@ CONTROL_COLUMNS = ["table", "control", "order", "kind", "label", "column",
                    "value", "start", "about"]
 FORM_TEXT_COLUMNS = ["table", "part", "order", "name", "wording"]
 STYLE_COLUMNS = ["table", "column", "value", "shown_as", "style", "rank"]
-SHAPES = ("events", "grid")
-CELL_PARTS = ("row", "record")
+SHAPES = ("events", "grid", "browser")
+CELL_PARTS = ("row", "record", "excluded")
 CELL_KINDS = ("open", "pages", "side", "breakend", "stack", "named", "number",
-              "count", "code", "badge", "flag", "text", "include")
-CONTROL_KINDS = ("show", "steps", "box", "lowest", "highest")
+              "count", "code", "badge", "flag", "text", "include",
+              "first", "index", "tier", "reason")
+# The kinds of cell a browser prints in the final report: a table of
+# included rows (part row) and one of excluded rows (part excluded).
+PRINT_KINDS = ("stack", "named", "number", "count", "code", "badge", "text",
+               "first", "index", "tier", "reason")
+CONTROL_KINDS = ("show", "steps", "box", "lowest", "highest", "ticks", "contains")
+# The kinds of control that start on every row and take no number: a list
+# of ticks and a text box.
+OPEN_KINDS = ("ticks", "contains")
+# The rules of a table shown as a browser: single rules, and rules with a
+# name or an order after a colon.
+BROWSER_RULES = ("card_title", "card_subtitle", "card_badge", "card_main",
+                 "card_locus", "card_line", "card_page", "transcripts",
+                 "tier_from", "rows_only")
+BROWSER_LISTS = ("sort:", "card_measure:", "mark:", "link:", "copy:")
+MARK_PLACES = ("head", "foot")
+STATED = "stated"
+ALWAYS = "always"
+PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
+ADDRESS = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/[^\s]*$")
+# The words the page of a browser asks for, by name.
+BROWSER_LABELS = ("without", "filters", "sort_by", "ticks_all", "ticks_none",
+                  "exclude", "reason", "tier", "excluded", "excluded_count",
+                  "page", "no_page", "loading", "no_inflate", "transcripts",
+                  "transcript_fields", "none_shown", "links", "not_given")
 # The kinds of control a reader types into: a box and a lowest value set the
 # lowest value of their column, a highest value the highest; a box takes
 # whole numbers, the other two any number that is not below zero.
@@ -355,9 +417,9 @@ def parse_detail(rules, shape, where):
         if not rule.startswith(DETAIL):
             continue
         at = f"{where}, {rule}"
-        if shape != "grid":
+        if shape not in ("grid", "browser"):
             raise ConfigError(f"{at}: the groups of an opened row stand on a "
-                              f"table shown as a grid")
+                              f"table shown as a grid or as a browser")
         heading, semicolon, columns = value.partition(";")
         patterns = [c.strip() for c in columns.split("|")]
         if not semicolon or not heading.strip() or not all(
@@ -371,6 +433,166 @@ def parse_detail(rules, shape, where):
         raise ConfigError(f"{where}: two groups of an opened row with the same "
                           f"order or the same heading")
     return [group for _order, group in sorted(groups, key=lambda g: g[0])]
+
+
+def is_browser_rule(rule):
+    return rule in BROWSER_RULES or rule.startswith(BROWSER_LISTS)
+
+
+def column_name(text, where):
+    name = text.strip()
+    if not COLUMN_NAME.match(name):
+        raise ConfigError(f"{where}: not a column name: {text!r}")
+    return name
+
+
+def column_names(text, where):
+    names = [column_name(part, where) for part in text.split("|")]
+    if len(set(names)) != len(names):
+        raise ConfigError(f"{where}: a column is named twice")
+    return names
+
+
+def parse_test(text, where):
+    """{column, stated} or {column, filter} of the condition of a mark or of
+    a link: `COLUMN stated`, the cell states something, or one condition in
+    the words of a default_filter."""
+    words = text.split()
+    if len(words) == 2 and words[1] == STATED:
+        return {"column": column_name(words[0], where), "stated": True}
+    filters = parse_filter(text, where)
+    if len(filters) != 1:
+        raise ConfigError(f"{where}: one condition, or COLUMN {STATED}, not {text!r}")
+    column, filt = next(iter(filters.items()))
+    return {"column": column, "stated": False, "filter": filt}
+
+
+def placeholders(text):
+    """The names between braces of a wording: columns, and SERVICE/label for
+    a row of the block of a service."""
+    return PLACEHOLDER.findall(text)
+
+
+def parse_browser(rules, where):
+    """What the page needs to draw a table as a browser, from the rules of
+    its form: {sorts, card, marks, links, copies, transcripts, tier,
+    rows_only}."""
+    def ordered(prefix):
+        found = []
+        for rule, value in rules.items():
+            if rule.startswith(prefix):
+                found.append((whole(rule[len(prefix):], f"{where}, {rule}, its order"),
+                              rule, value))
+        if len({order for order, _rule, _value in found}) != len(found):
+            raise ConfigError(f"{where}: two rules {prefix}N with the same order")
+        return [(rule, value) for _order, rule, value in sorted(found)]
+
+    def parts(rule, value, n):
+        got = [p.strip() for p in value.split(";")]
+        if len(got) != n or not all(got):
+            raise ConfigError(f"{where}, {rule}: {n} parts joined by ;, not {value!r}")
+        return got
+
+    def one(rule, required=False):
+        if rule not in rules or rules[rule].strip() == NONE:
+            if required:
+                raise ConfigError(f"{where}: a browser has the rule {rule}")
+            return None
+        return column_name(rules[rule], f"{where}, {rule}")
+
+    sorts = []
+    for rule, value in ordered("sort:"):
+        label, text = parts(rule, value, 2)
+        sorts.append({"label": label, "sort": parse_sort(text, f"{where}, {rule}")})
+    if not sorts or len({s["label"] for s in sorts}) != len(sorts):
+        raise ConfigError(f"{where}: a browser has a menu of sorts (sort:N), each "
+                          f"with a label of its own")
+    card = {"title": one("card_title", True), "subtitle": one("card_subtitle"),
+            "badge": one("card_badge"), "page": one("card_page"),
+            "main": [], "locus": [], "line": None, "measures": []}
+    if "card_main" in rules:
+        card["main"] = column_names(rules["card_main"], f"{where}, card_main")
+    if "card_locus" in rules:
+        card["locus"] = column_names(rules["card_locus"], f"{where}, card_locus")
+        if len(card["locus"]) != 4:
+            raise ConfigError(f"{where}, card_locus: CHROMOSOME|POSITION|REFERENCE|"
+                              f"ALTERNATE, not {rules['card_locus']!r}")
+    if "card_line" in rules:
+        label, columns, none = parts("card_line", rules["card_line"], 3)
+        card["line"] = {"label": label, "none": none,
+                        "columns": column_names(columns, f"{where}, card_line")}
+    for rule, value in ordered("card_measure:"):
+        names = placeholders(value)
+        if not names:
+            raise ConfigError(f"{where}, {rule}: a wording with a {{COLUMN}}, not "
+                              f"{value!r}")
+        card["measures"].append({
+            "wording": value.strip(),
+            "columns": [column_name(n, f"{where}, {rule}") for n in names]})
+    marks = []
+    for rule, value in rules.items():
+        if not rule.startswith("mark:") or "\u0000" in rule:
+            continue
+        name = rule[len("mark:"):]
+        at = f"{where}, {rule}"
+        if not NAME.match(name):
+            raise ConfigError(f"{at}: not a name: {name!r}")
+        places, label, style, test = parts(rule, value, 4)
+        places = [p.strip() for p in places.split("|")]
+        if style not in STYLES or not all(NAME.match(p) for p in places) \
+                or len(set(places)) != len(places):
+            raise ConfigError(f"{at}: places; label; style; condition, with a style "
+                              f"of {', '.join(STYLES)}, not {value!r}")
+        marks.append({"name": name, "places": places, "label": label, "style": style,
+                      "test": parse_test(test, at),
+                      "columns": [column_name(n, at) for n in placeholders(label)],
+                      "about": rules.get(f"{rule}\u0000about", "")})
+    links = []
+    for rule, value in ordered("link:"):
+        at = f"{where}, {rule}"
+        label, address, test = parts(rule, value, 3)
+        if not ADDRESS.match(PLACEHOLDER.sub("x", address)) or "//" in address:
+            raise ConfigError(f"{at}: an address without its scheme, host/path, "
+                              f"not {address!r}")
+        names = placeholders(address)
+        links.append({
+            "label": label, "address": address,
+            "columns": [column_name(n, at) for n in names if "/" not in n],
+            "blocks": [dict(zip(("service", "label"), n.split("/", 1)))
+                       for n in names if "/" in n],
+            "test": None if test == ALWAYS else parse_test(test, at)})
+    copies = []
+    for rule, value in ordered("copy:"):
+        label, column = parts(rule, value, 2)
+        copies.append({"label": label,
+                       "column": column_name(column, f"{where}, {rule}")})
+    tier = None
+    if "tier_from" in rules:
+        service, label = parts("tier_from", rules["tier_from"], 2)
+        tier = {"service": service, "label": label}
+    rows_only = []
+    if "rows_only" in rules and rules["rows_only"].strip() != NONE:
+        rows_only = column_names(rules["rows_only"], f"{where}, rows_only")
+    return {"sorts": sorts, "card": card, "marks": marks, "links": links,
+            "copies": copies, "transcripts": one("transcripts"), "tier": tier,
+            "rows_only": rows_only}
+
+
+def browser_columns(browser):
+    """The columns a card, a mark, a link and a button of a browser read:
+    each has to be a column of the table that is held by column."""
+    card = browser["card"]
+    names = [card["title"], card["subtitle"], card["badge"], card["page"]]
+    names += card["main"] + card["locus"]
+    names += card["line"]["columns"] if card["line"] else []
+    for measure in card["measures"]:
+        names += measure["columns"]
+    for mark in browser["marks"]:
+        names += [mark["test"]["column"]] + mark["columns"]
+    for link in browser["links"]:
+        names += link["columns"] + ([link["test"]["column"]] if link["test"] else [])
+    names += [copy["column"] for copy in browser["copies"]]
+    return list(dict.fromkeys(n for n in names if n))
 
 
 def control_filters(controls):
@@ -542,6 +764,9 @@ class ReportConfig:
                 raise ConfigError(f"report_forms.tsv, table {r['table']}: rule "
                                   f"{r['rule']} twice")
             of[r["rule"]] = r["value"]
+            if r["rule"].startswith("mark:"):
+                # What the pointer shows on a badge is the about cell of its row.
+                of[r["rule"] + "\u0000about"] = r["about"]
         specs = {}
         for r in per_table(read_asset(paths["event_columns"], EVENT_COLUMN_COLUMNS),
                            "report_event_columns.tsv"):
@@ -590,6 +815,23 @@ class ReportConfig:
                 continue
             if r["control"] in of:
                 raise ConfigError(f"{where}: listed twice")
+            if r["kind"] in OPEN_KINDS:
+                # A list of ticks and a text box start on every row. A list
+                # of ticks may read cells of several terms: `split TEXT`
+                # names what joins them.
+                word, _space, text = r["value"].strip().partition(" ")
+                split = text.strip() if r["kind"] == "ticks" and word == "split" else ""
+                if r["start"] != ANY or (r["value"].strip() != NONE and not split):
+                    raise ConfigError(f"{where}: a control of the kind {r['kind']} "
+                                      f"starts on {ANY}; its value is {NONE}"
+                                      + (" or split TEXT" if r["kind"] == "ticks" else ""))
+                of[r["control"]] = {"name": r["control"], "kind": r["kind"],
+                                    "order": order, "label": r["label"],
+                                    "column": r["column"], "values": [],
+                                    "start": ANY, "about": r["about"]}
+                if split:
+                    of[r["control"]]["split"] = split
+                continue
             values = [v.strip() for v in r["value"].split("|")]
             if r["kind"] == "steps":
                 values = [whole(v, f"{where}, value") for v in values]
@@ -661,13 +903,18 @@ class ReportConfig:
             elif table in specs:
                 raise ConfigError(f"{where}: columns in report_event_columns.tsv "
                                   f"and no rule made_from")
+            stray = sorted(k for k in of if is_browser_rule(k)) if shape != "browser" else []
+            if stray:
+                raise ConfigError(f"{where}: {', '.join(stray)}: a rule of a browser "
+                                  f"on a table of the shape {shape}")
             form = {
                 "shape": shape, "made_from": source,
                 "folded": yes_no(of.get("folded", "no"), f"{where}, folded"),
                 "rules": {k: v for k, v in of.items()
                           if not k.startswith("stat:") and not k.startswith(DETAIL)
                           and k not in ("shape", "folded", "made_from", "rows_drawn")
-                          and k not in LINK_RULES},
+                          and k not in LINK_RULES and not is_browser_rule(k)
+                          and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
                 "blocks": None,
@@ -686,7 +933,14 @@ class ReportConfig:
                         raise ConfigError(f"{where}: control {control['name']}: "
                                           f"exactly one button is the start")
             self.read_links(table, of, form, by_id, rules, where)
-            if shape == "events":
+            if shape == "browser":
+                form["browser"] = parse_browser(of, where)
+                self.check_browser(table, form, by_id[table], where)
+            elif form["cells"]["excluded"] or any(
+                    c["kind"] in OPEN_KINDS for c in form["controls"]):
+                raise ConfigError(f"{where}: cells of excluded rows, a list of ticks "
+                                  f"or a text box, and its shape is not browser")
+            elif shape == "events":
                 self.check_events(table, form, by_id[table], where)
             elif form["cells"]["row"]:
                 raise ConfigError(f"{where}: cells, and its shape is not events")
@@ -795,9 +1049,9 @@ class ReportConfig:
                                   f"segments and of the karyotype have one *")
             form["copy_state_files"] = roles
         if "copy_state" in of:
-            if form["shape"] != "grid":
+            if form["shape"] not in ("grid", "browser"):
                 raise ConfigError(f"{where}: copy_state stands on a table shown as "
-                                  f"a grid")
+                                  f"a grid or as a browser")
             form["copy_state"] = self.read_copy_state(table, of["copy_state"], made,
                                                       rules, where)
 
@@ -981,6 +1235,57 @@ class ReportConfig:
         if len(texts.get("header", [])) != 1:
             raise ConfigError(f"report_form_texts.tsv, table {table}: one header "
                               f"line")
+        self.check_controls(form, spec, where)
+
+    def check_browser(self, table, form, spec, where):
+        """A table shown as a browser has the cells of its final report,
+        its words and a menu of sorts that holds its starting sort; a mark
+        stands at the head or the foot of a card or in a cell that is
+        there."""
+        browser = form["browser"]
+        if form["made_from"] or form["choice"] or form["follows"] or form["pictures"]:
+            raise ConfigError(f"{where}: a browser is read from files, and has "
+                              f"neither a choice nor pictures")
+        if not form["cells"]["row"] or form["cells"]["record"]:
+            raise ConfigError(f"{where}: shape browser: the cells of the final "
+                              f"report in report_form_cells.tsv (part row), and "
+                              f"none of the part record")
+        named = set()
+        for part in ("row", "excluded"):
+            for cell in form["cells"][part]:
+                if cell["kind"] not in PRINT_KINDS or cell["sort"]:
+                    raise ConfigError(
+                        f"report_form_cells.tsv, {table}.{part}.{cell['cell']}: a "
+                        f"cell of a browser is one of {', '.join(PRINT_KINDS)} and "
+                        f"has no sort")
+                if cell["kind"] in ("index", "tier", "reason") and cell["columns"] \
+                        or cell["kind"] not in ("index", "tier", "reason") \
+                        and not cell["columns"]:
+                    raise ConfigError(
+                        f"report_form_cells.tsv, {table}.{part}.{cell['cell']}: the "
+                        f"kinds index, tier and reason read no column, every other "
+                        f"kind at least one")
+                named.add(cell["cell"])
+        have = {name for _o, name, _w in form["texts"].get("label", [])}
+        absent = [n for n in BROWSER_LABELS if n not in have]
+        if absent:
+            raise ConfigError(f"report_form_texts.tsv, table {table}: no label "
+                              f"{', '.join(absent)}")
+        if not any(s["sort"] == spec["default_sort"] for s in browser["sorts"]):
+            raise ConfigError(f"{where}: default_sort of report_tables.tsv is none "
+                              f"of the sorts of its menu: the page would not start "
+                              f"on the starting view")
+        for mark in browser["marks"]:
+            stray = [p for p in mark["places"] if p not in MARK_PLACES and p not in named]
+            if stray:
+                raise ConfigError(f"{where}, mark:{mark['name']}: no place "
+                                  f"{', '.join(stray)}: head, foot or a cell of the "
+                                  f"final report")
+        if browser["tier"] and not form["blocks"]:
+            raise ConfigError(f"{where}: tier_from, and the table has no rule blocks")
+        if any(link["blocks"] for link in browser["links"]) and not form["blocks"]:
+            raise ConfigError(f"{where}: a link reads the block of a service, and "
+                              f"the table has no rule blocks")
         self.check_controls(form, spec, where)
 
     def check_controls(self, form, spec, where):

@@ -191,8 +191,16 @@
     if (filter.kind === "in" || filter.kind === "not_in") {
       wanted = Object.create(null);
       for (i = 0; i < filter.values.length; i++) { wanted[String(filter.values[i])] = true; }
+      /* A filter that leaves values out may read a cell of several terms,
+       * joined by the text it names (split): the cell is kept when one of
+       * its terms is not among the values left out. */
+      var split = filter.kind === "not_in" && filter.split ? String(filter.split) : "";
       for (i = 0; i < this.values.length; i++) {
-        pass[i] = (this.values[i] in wanted) === (filter.kind === "in") ? 1 : 0;
+        if (split) {
+          pass[i] = this.values[i].split(split).some(function (term) { return !(term in wanted); }) ? 1 : 0;
+        } else {
+          pass[i] = (this.values[i] in wanted) === (filter.kind === "in") ? 1 : 0;
+        }
       }
     } else if (filter.kind === "contains") {
       var text = String(filter.text).toLowerCase();
@@ -213,6 +221,11 @@
     }
     return pass;
   };
+
+  /* One filter decided for one cell. */
+  function cellPasses(filter, text) {
+    return new Column("", [String(text)], null, 1).passes(filter)[0] === 1;
+  }
 
   function Table(spec) {
     this.id = spec.id;
@@ -339,7 +352,8 @@
         "|" + (f.words === "drop" ? "drop" : "keep");
     }
     if (f.kind === "contains") { return "contains|" + f.text; }
-    return f.kind + "|" + f.values.map(String).join("\u0001");
+    return f.kind + "|" + f.values.map(String).join("\u0001") +
+      (f.kind === "not_in" && f.split ? "\u0002" + f.split : "");
   }
 
   /* The columns the show buttons of a set decide. */
@@ -371,6 +385,18 @@
       var f = filters[c.column];
       out.values[c.name] = null;
       if (!f) { return; }
+      if (c.kind === "ticks") {
+        /* A list of ticks reads the values that are not ticked. */
+        if (f.kind === "not_in" && (f.split || "") === (c.split || "")) {
+          out.values[c.name] = f.values.map(String);
+          accounted[c.column] = true;
+        }
+        return;
+      }
+      if (c.kind === "contains") {
+        if (f.kind === "contains") { out.values[c.name] = String(f.text); accounted[c.column] = true; }
+        return;
+      }
       var mine = side(c), other = mine === "min" ? "max" : "min";
       if (f.kind === "range" && unset(f[other]) && f.words !== "drop" && !unset(f[mine]) &&
           Number(f[mine]) >= 0 && (anyNumber(c) || Number(f[mine]) === Math.floor(Number(f[mine])))) {
@@ -383,7 +409,8 @@
   }
 
   /* Sets one control in the filters: for the show buttons the index of a
-   * button, for a lowest or a highest value a number, or null for any. */
+   * button, for a lowest or a highest value a number, for a list of ticks
+   * the values that are not ticked, for a text box its text; null for any. */
   function setControl(controls, filters, name, value) {
     controls.forEach(function (c) {
       if (c.name !== name) { return; }
@@ -393,6 +420,13 @@
         Object.keys(wanted).forEach(function (n) { filters[n] = JSON.parse(JSON.stringify(wanted[n])); });
       } else if (value === null) {
         delete filters[c.column];
+      } else if (c.kind === "ticks") {
+        if (!value.length) { delete filters[c.column]; return; }
+        filters[c.column] = { kind: "not_in", values: value.map(String) };
+        if (c.split) { filters[c.column].split = c.split; }
+      } else if (c.kind === "contains") {
+        if (String(value) === "") { delete filters[c.column]; return; }
+        filters[c.column] = { kind: "contains", text: String(value) };
       } else {
         filters[c.column] = bound(c, value);
       }
@@ -404,6 +438,7 @@
   function filterText(label, f) {
     function shown(v) { return v === "" ? "(empty)" : String(v); }
     if (f.kind === "in") { return label + " is " + f.values.map(shown).join(" or "); }
+    if (f.kind === "not_in" && f.split) { return label + " has a term other than " + f.values.map(shown).join(" or "); }
     if (f.kind === "not_in") { return label + " is not " + f.values.map(shown).join(" or "); }
     if (f.kind === "contains") { return label + " contains “" + f.text + "”"; }
     var parts = [];
@@ -412,27 +447,50 @@
     return label + " " + parts.join(" and ") + (f.words === "drop" ? "" : " (rows without a number kept)");
   }
 
+  /* One control in words, as `read` reads it back from the filters. */
+  function controlText(form, c, read) {
+    if (c.kind === "show") {
+      return form.labels.show + ": " + (read.show >= 0 ? c.buttons[read.show].label : form.labels.custom);
+    }
+    var value = read.values[c.name];
+    if (value === null) { return c.label + " " + form.labels.any; }
+    if (c.kind === "ticks") { return c.label + " " + form.labels.without + " " + value.join(", "); }
+    if (c.kind === "contains") { return c.label + " \u201c" + value + "\u201d"; }
+    return c.label + " " + value;
+  }
+
   /* The values in force, in words: one entry per control, in their order,
    * then one for every filter no control accounts for. `form` is the form
    * of the table (its controls and its labels), `labels` the labels of
    * its columns. */
   function describeView(form, filters, labels) {
     var read = readControls(form.controls, filters || {}), parts = [];
-    form.controls.forEach(function (c) {
-      if (c.kind === "show") {
-        parts.push(form.labels.show + ": " + (read.show >= 0 ? c.buttons[read.show].label : form.labels.custom));
-      } else {
-        parts.push(c.label + " " + (read.values[c.name] === null ? form.labels.any : read.values[c.name]));
-      }
-    });
+    form.controls.forEach(function (c) { parts.push(controlText(form, c, read)); });
     read.other.forEach(function (n) { parts.push(filterText((labels || {})[n] || n, filters[n])); });
     return parts;
+  }
+
+  /* The place of a sort among the named sorts of a form (form.browser.sorts),
+   * -1 where it is none of them or the form names none. */
+  function namedSort(form, sort) {
+    var menu = (form.browser || {}).sorts || [], wanted = JSON.stringify((sort || []).map(function (s) {
+      return [s.column, s.dir === "desc" ? "desc" : "asc"];
+    }));
+    for (var i = 0; i < menu.length; i++) {
+      var mine = JSON.stringify(menu[i].sort.map(function (s) { return [s.column, s.dir === "desc" ? "desc" : "asc"]; }));
+      if (mine === wanted) { return i; }
+    }
+    return -1;
   }
 
   /* The sort in force, in words, one entry per column: the heading of the
    * cell that sorts on the column, or the label of the column, and the
    * direction. */
   function describeSort(form, sort, labels) {
+    /* A sort that is one of the named sorts of the form is said by its
+     * name. */
+    var named = namedSort(form, sort);
+    if (named >= 0 && (sort || []).length) { return [form.labels.sorted + " " + form.browser.sorts[named].label]; }
     return (sort || []).map(function (s) {
       var cell = ((form.cells || {}).row || []).filter(function (c) { return c.sort && c.sort.column === s.column; })[0];
       return form.labels.sorted + " " + (cell ? cell.heading : ((labels || {})[s.column] || s.column)) +
@@ -499,8 +557,16 @@
 
   /* The selection of a case: the keys of the included rows of each table,
    * with the cells that go into the final report as they were when the row
-   * was included. */
-  function Selection() { this.tables = Object.create(null); }
+   * was included. Beside them, where a table has the three states, the
+   * rows the reader reviewed and does not report (excluded), each with its
+   * cells and the reason, and the tier the reader gives a row (tiers). A
+   * row is in one state: including it ends its exclusion, excluding it its
+   * inclusion. */
+  function Selection() {
+    this.tables = Object.create(null);
+    this.excluded = Object.create(null);
+    this.tiers = Object.create(null);
+  }
 
   Selection.prototype.has = function (table, key) {
     return !!(this.tables[table] && this.tables[table].has(key));
@@ -508,12 +574,57 @@
 
   Selection.prototype.set = function (table, key, included, cells) {
     if (!this.tables[table]) { this.tables[table] = new Map(); }
-    if (included) { this.tables[table].set(key, cells || {}); }
+    if (included) {
+      this.tables[table].set(key, cells || {});
+      if (this.excluded[table]) { this.excluded[table].delete(key); }
+    }
     else { this.tables[table].delete(key); }
   };
 
+  Selection.prototype.isExcluded = function (table, key) {
+    return !!(this.excluded[table] && this.excluded[table].has(key));
+  };
+
+  /* Excludes a row with a reason, or ends its exclusion. */
+  Selection.prototype.exclude = function (table, key, excluded, cells, reason) {
+    if (!this.excluded[table]) { this.excluded[table] = new Map(); }
+    if (excluded) {
+      this.excluded[table].set(key, { cells: cells || {}, reason: reason === undefined || reason === null ? "" : String(reason) });
+      if (this.tables[table]) { this.tables[table].delete(key); }
+    }
+    else { this.excluded[table].delete(key); }
+  };
+
+  Selection.prototype.reason = function (table, key) {
+    return this.isExcluded(table, key) ? this.excluded[table].get(key).reason : "";
+  };
+
+  Selection.prototype.setReason = function (table, key, reason) {
+    if (this.isExcluded(table, key)) { this.excluded[table].get(key).reason = String(reason); }
+  };
+
+  Selection.prototype.excludedKeys = function (table) {
+    return this.excluded[table] ? Array.from(this.excluded[table].keys()) : [];
+  };
+
+  /* The tier of a row: its text, or undefined where none was ever set. */
+  Selection.prototype.tier = function (table, key) {
+    return this.tiers[table] ? this.tiers[table].get(key) : undefined;
+  };
+
+  Selection.prototype.setTier = function (table, key, text) {
+    if (!this.tiers[table]) { this.tiers[table] = new Map(); }
+    if (text === null || text === undefined) { this.tiers[table].delete(key); }
+    else { this.tiers[table].set(key, String(text)); }
+  };
+
+  /* Clears the included rows of a table; without a table, everything. */
   Selection.prototype.clear = function (table) {
-    if (table === undefined) { this.tables = Object.create(null); }
+    if (table === undefined) {
+      this.tables = Object.create(null);
+      this.excluded = Object.create(null);
+      this.tiers = Object.create(null);
+    }
     else { delete this.tables[table]; }
   };
 
@@ -540,6 +651,22 @@
         return { key: e[0], cells: e[1] };
       });
     });
+    /* The excluded rows and the tiers are written where there are some: a
+     * selection without them is the file it always was. */
+    var excluded = {}, tiers = {};
+    Object.keys(this.excluded).sort().forEach(function (t) {
+      if (!self.excluded[t].size) { return; }
+      excluded[t] = Array.from(self.excluded[t].entries()).map(function (e) {
+        return { key: e[0], cells: e[1].cells, reason: e[1].reason };
+      });
+    });
+    Object.keys(this.tiers).sort().forEach(function (t) {
+      if (!self.tiers[t].size) { return; }
+      tiers[t] = {};
+      Array.from(self.tiers[t].keys()).sort().forEach(function (key) { tiers[t][key] = self.tiers[t].get(key); });
+    });
+    if (Object.keys(excluded).length) { out.excluded = excluded; }
+    if (Object.keys(tiers).length) { out.tiers = tiers; }
     return out;
   };
 
@@ -555,6 +682,14 @@
     var selection = new Selection();
     Object.keys(data.tables).forEach(function (t) {
       data.tables[t].forEach(function (entry) { selection.set(t, entry.key, true, entry.cells || {}); });
+    });
+    Object.keys(data.excluded || {}).forEach(function (t) {
+      (data.excluded[t] || []).forEach(function (entry) {
+        if (!selection.has(t, entry.key)) { selection.exclude(t, entry.key, true, entry.cells || {}, entry.reason); }
+      });
+    });
+    Object.keys(data.tiers || {}).forEach(function (t) {
+      Object.keys(data.tiers[t] || {}).forEach(function (key) { selection.setTier(t, key, data.tiers[t][key]); });
     });
     selection.choices = data.choices || {};
     selection.build = data.build;
@@ -588,7 +723,12 @@
    * The rows of a table stand in the order of the table in the page: the
    * sort of its view, the starting sort of the table where no view is
    * known. A view without a sort is a table the reader took the sort from:
-   * its rows stand as in the table. */
+   * its rows stand as in the table.
+   *
+   * A table with excluded rows lists them after its included rows, in the
+   * same order, each with its reason (excluded of its section); an included
+   * row carries its tier where one is set. A table with excluded rows only
+   * has a section without rows. */
   function chosenKeys(specs, selection, chosen) {
     var saved = (selection.choices || {}).chosen || {}, out = {};
     specs.forEach(function (spec) {
@@ -617,9 +757,9 @@
       });
     });
     specs.forEach(function (spec) {
-      var keys = selection.keys(spec.id);
-      if (!keys.length) { return; }
-      var table = tables[spec.id], rows = [], view = views[spec.id];
+      var keys = selection.keys(spec.id), left = selection.excludedKeys(spec.id);
+      if (!keys.length && !left.length) { return; }
+      var table = tables[spec.id], rows = [], out = [], view = views[spec.id];
       var sort = ((view && view.sort) ? view.sort : (spec.default_sort || []))
         .filter(function (s) { return table.has(s.column); });
       var follows = spec.form && spec.form.follows;
@@ -647,21 +787,38 @@
         var file = pictures ? pictures.files[table.column(pictures.column).cell(row)] : null;
         rows.push({ row: row, key: key, cells: cells, picture: file ? pictures.folder + "/" + file : null });
       });
-      if (!rows.length) { return; }
+      left.forEach(function (key) {
+        var row = table.rowOf(key);
+        if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
+        var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
+        var saved = selection.excluded[spec.id].get(key).cells || {};
+        spec.final_columns.forEach(function (name, i) {
+          if (name in saved && String(saved[name]) !== cells[i]) {
+            changed.push({ table: spec.id, key: key, column: name, was: String(saved[name]), is: cells[i] });
+          }
+        });
+        out.push({ row: row, key: key, cells: cells, reason: selection.reason(spec.id, key) });
+      });
+      if (!rows.length && !out.length) { return; }
       var at = Object.create(null);
-      sortRows(table, rows.map(function (r) { return r.row; }), sort).forEach(function (row, n) { at[row] = n; });
+      sortRows(table, rows.concat(out).map(function (r) { return r.row; }), sort).forEach(function (row, n) { at[row] = n; });
       rows.sort(function (a, b) { return at[a.row] - at[b.row]; });
+      out.sort(function (a, b) { return at[a.row] - at[b.row]; });
       var section = {
         table: spec.id, tab: spec.tab, title: spec.title,
         columns: spec.final_columns.map(function (name) {
           return { name: name, label: (spec.labels && spec.labels[name]) || name };
         }),
         rows: rows.map(function (r) {
-          var out = { key: r.key, cells: r.cells };
-          if (spec.pictures) { out.picture = r.picture; }
-          return out;
+          var held = { key: r.key, cells: r.cells }, tier = selection.tier(spec.id, r.key);
+          if (spec.pictures) { held.picture = r.picture; }
+          if (tier !== undefined) { held.tier = tier; }
+          return held;
         })
       };
+      if (out.length) {
+        section.excluded = out.map(function (r) { return { key: r.key, cells: r.cells, reason: r.reason }; });
+      }
       if (spec.form) {
         section.view = view ? describeView(spec.form, view.filters || {}, spec.labels)
           .concat(describeSort(spec.form, sort, spec.labels)) : null;
@@ -678,6 +835,10 @@
       if (held[t]) { return; }
       selection.keys(t).forEach(function (key) { missing.push({ table: t, key: key }); });
     });
+    Object.keys(selection.excluded).sort().forEach(function (t) {
+      if (held[t]) { return; }
+      selection.excludedKeys(t).forEach(function (key) { missing.push({ table: t, key: key }); });
+    });
     return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen };
   }
 
@@ -692,9 +853,12 @@
     minimum: minimum,
     anyNumber: anyNumber,
     filterKey: filterKey,
+    cellPasses: cellPasses,
     readControls: readControls,
     setControl: setControl,
     filterText: filterText,
+    controlText: controlText,
+    namedSort: namedSort,
     describeView: describeView,
     describeSort: describeSort,
     sortRows: sortRows,

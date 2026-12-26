@@ -230,6 +230,91 @@ body.final-open .cr-layout { display: none; }
 .fig-readout { font-size: 0.85rem; color: #212529; min-height: 2.6rem; margin-top: 0.3rem; font-variant-numeric: tabular-nums; }
 .final-choice strong { color: #212529; }
 
+/* ---- a table shown as a browser ---------------------------------------- */
+/* After the variant browser of nf-core-tspipe: a panel of filters, one card
+   per row, and the row that is opened beside the cards. */
+.vb { display: flex; align-items: flex-start; gap: 1rem; }
+.ev-filters.vb-panel {
+  display: block; flex: 0 0 15.5rem; width: 15.5rem; margin: 0; font-size: 0.85rem;
+  border: 1px solid var(--cr-line); border-radius: 0.375rem; padding: 0.6rem 0.7rem; background: var(--cr-muted);
+  max-height: calc(100vh - 72px); overflow-y: auto; position: sticky; top: 60px;
+}
+.vb-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; }
+.vb-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; margin-bottom: 0.75rem; }
+.vb-control-label { flex: 1 1 100%; font-weight: 600; color: #343a40; }
+.vb-control[data-kind="ticks"] .vb-control-label { flex: 1 1 auto; }
+.vb-allnone { font-size: 0.8rem; white-space: nowrap; }
+.vb-allnone .btn { font-size: 0.8rem; vertical-align: baseline; }
+.vb-ticks {
+  flex: 0 0 100%; max-height: 11.5rem; overflow-y: auto; background: #fff;
+  border: 1px solid var(--cr-line); border-radius: 0.25rem; padding: 0.2rem 0.45rem;
+}
+.vb-tick { display: flex; align-items: baseline; gap: 0.35rem; margin: 0; white-space: nowrap; cursor: pointer; }
+.vb-tick-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.vb-text { width: 100%; }
+.vb-main { flex: 1 1 auto; min-width: 0; }
+.vb-excluded-count { margin-right: 0.5rem; font-variant-numeric: tabular-nums; }
+.vb-sort-label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0.3rem 0 0; font-size: 0.875rem; }
+.vb-sort { width: auto; display: inline-block; }
+.vb-split { display: flex; align-items: flex-start; gap: 0.75rem; }
+.vb-scroll { flex: 3 1 0; min-width: 0; overflow-x: hidden; }
+.vb-space { position: relative; }
+.vb-cards {
+  position: absolute; left: 0; top: 0; width: 100%; table-layout: fixed;
+  border-collapse: separate; border-spacing: 0; font-size: 0.85rem; margin: 0;
+}
+.vb-col-state { width: 6.4rem; }
+.vb-col-side { width: 10rem; }
+/* The height of a card; report_page.js uses the same number (CARD). */
+.vb-cards td { height: 100px; padding: 0; vertical-align: top; border-bottom: 1px solid #dee2e6; box-sizing: border-box; }
+.vb-cell { height: 99px; overflow: hidden; padding: 7px 10px; }
+.vb-line { height: 21px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The first line of a card: the title, the badges and the link to the page
+   keep their width; the words between them give way. */
+.vb-head { display: flex; align-items: center; gap: 0.35rem; }
+.vb-head > * { flex: 0 0 auto; }
+.vb-head > .vb-subtitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vb-cards tr.vb-card { cursor: pointer; }
+.vb-cards tr.vb-card:hover td { background: #f8f9fa; }
+.vb-cards tr.rt-in td { background: #d1e7dd; }
+.vb-cards tr.vb-out td { background: #f1f3f5; color: #6c757d; }
+.vb-cards tr.rt-open td { box-shadow: inset 0 2px 0 #0d6efd, inset 0 -2px 0 #0d6efd; }
+.vb-cards tr.rt-none td { height: 100px; padding: 1rem; color: #495057; }
+.vb-cards td.rt-include { border-right: 1px solid #dee2e6; }
+.vb-include { display: flex; align-items: center; gap: 0.35rem; margin: 0 0 0.4rem; font-size: 0.8rem; cursor: pointer; }
+.vb-exclude { font-size: 0.75rem; }
+.vb-side { text-align: right; font-variant-numeric: tabular-nums; }
+.vb-title { font-size: 0.95rem; }
+.vb-subtitle { color: #495057; }
+.vb-change { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.vb-mark-text { color: #6c757d; font-size: 0.78rem; font-style: italic; }
+.vb-nopage { font-size: 0.78rem; }
+.vb-own-label { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; }
+.vb-tier, .vb-reason { height: 20px; min-height: 0; padding: 0 0.3rem; font-size: 0.8rem; }
+.vb-tier { width: 11rem; }
+.vb-reason { flex: 1 1 auto; width: auto; }
+.vb-detail { flex: 2 1 0; min-width: 0; max-height: 68vh; overflow-y: auto; margin: 0; }
+.vb-detail .rt-cells { max-height: none; overflow: visible; grid-template-columns: minmax(7rem, 11rem) 1fr; }
+.vb-detail .rt-panel-head { justify-content: space-between; }
+.vb-detail-title { overflow-wrap: anywhere; }
+.vb-detail-marks { font-size: 0.82rem; margin-bottom: 0.4rem; }
+.vb-detail-marks div { margin-bottom: 0.2rem; }
+.vb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0.3rem 0 0.7rem; }
+.vb-tools .btn { font-size: 0.78rem; padding: 0.1rem 0.45rem; }
+.vb-tools button[data-copied="yes"] { border-color: #198754; color: #198754; }
+.vb-link-place:empty { display: none; }
+.vb-transcripts { margin-top: 0.7rem; font-size: 0.85rem; }
+.vb-transcripts summary { cursor: pointer; font-weight: 600; }
+.vb-transcripts td, .vb-transcripts th { word-break: break-word; }
+.final-excluded-title { font-size: 1rem; margin-top: 1rem; }
+/* A narrow window: the opened row under the cards, which give it room. */
+@media (max-width: 1500px) {
+  .vb-split { flex-direction: column; }
+  .vb-scroll, .vb-detail { flex: 0 0 auto; width: 100%; }
+  .vb-split.vb-opened .vb-scroll { max-height: 34vh; }
+  .vb-detail { max-height: none; }
+}
+
 @media print {
   .cr-header, .cr-layout, .final-bar button, .ev-pair { display: none !important; }
   .final { padding: 0; }

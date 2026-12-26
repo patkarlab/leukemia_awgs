@@ -503,9 +503,16 @@ def form_entry(tid, cfg, held, stated, words, general):
     if form["shape"] != "events":
         labels = dict(general)
         labels.update(dict(part("label")))
+        browser = form["shape"] == "browser"
+        # A browser carries the cells its final report prints, and what its
+        # cards, marks, links and buttons read; a grid has no cells.
+        if browser:
+            entry["browser"] = dict(form["browser"], columns=report_config.
+                                    browser_columns(form["browser"]))
         entry.update(controls=form["controls"], labels=labels,
                      detail=form["detail"],
-                     cells={name: [] for name in form["cells"]},
+                     cells=form["cells"] if browser
+                     else {name: [] for name in ("row", "record")},
                      styles=cfg.styles.get(tid, {}),
                      choice={"column": form["choice"]["column"],
                              "lines": form["choice"]["lines"],
@@ -600,9 +607,11 @@ def row_pictures(tid, cfg, table, inputs, case):
 def row_blocks(tid, cfg, table, inputs, labels, reason=None):
     """What the outside services said of each row of a table that has such
     blocks (rule blocks of report_forms.tsv): {kind, id, services, key,
-    given, reason, cells}. `cells` is {service: [the block of each row, as
-    JSON]}; the builder writes them as the columns of a table of their
-    own and keeps the rest in the manifest.
+    given, reason, missing, cells}. `cells` is {service: [the block of
+    each row, as JSON]}; the builder writes them as the columns of a table
+    of their own and keeps the rest in the manifest. `missing` is the word
+    the answers file writes where a service gave no value: from such a
+    line the page draws no link and fills no tier.
 
     The blocks are drawn from the answers file of the case by the two
     asset tables (service_blocks.py). The key of a row is the cells of the
@@ -634,7 +643,8 @@ def row_blocks(tid, cfg, table, inputs, labels, reason=None):
                                  "note": reason or "", "rows": []})] * rows
                  for service in services}
         return {"kind": rule["kind"], "id": tid + BLOCKS, "services": services,
-                "key": [], "given": False, "reason": reason or "", "cells": cells}
+                "key": [], "given": False, "reason": reason or "", "missing": "",
+                "cells": cells}
     services = [s["service"] for s in held["services"]]
     words = held.get("words") or {}
     absent = [c for c in held["key_columns"] if c not in table.names]
@@ -663,7 +673,65 @@ def row_blocks(tid, cfg, table, inputs, labels, reason=None):
     cells = {service: [drawn[key][service] for key in keys] for service in services}
     return {"kind": rule["kind"], "id": tid + BLOCKS, "services": services,
             "key": list(held["key_columns"]), "given": True, "reason": "",
-            "cells": cells}
+            "missing": words["missing"], "cells": cells}
+
+
+def browser_problems(tid, cfg, table_names, key, final, following):
+    """What stops a table from being drawn as a browser, as a list of
+    sentences: a column its cards, marks, links, buttons, controls or sorts
+    read is not a column of the table, follows a choice (a card is drawn
+    once) or is held by row only; a column that is held by row only is a
+    key column or printed in the final report; a mark that stands in a cell
+    of the final report reads a column that is not printed in it; the page
+    of a card is not a link column; the tier or a link reads a row of the
+    block of a service that the block table does not have."""
+    form = cfg.form_of(tid)
+    browser = form["browser"]
+    by_row = browser["rows_only"]
+    read = set(report_config.browser_columns(browser))
+    read |= {s["column"] for entry in browser["sorts"] for s in entry["sort"]}
+    for control in form["controls"]:
+        read |= {control["column"]} if control["kind"] != "show" else \
+            {c for b in control["buttons"] for c in b["filters"]}
+    problems = [f"the browser reads column {n}, which the table does not have"
+                for n in sorted(read) if n not in table_names]
+    problems += [f"the browser reads column {n}, which follows a choice; a card "
+                 f"is drawn once" for n in sorted(read & set(following))]
+    problems += [f"column {n} is held by row only (rows_only) and a card, a "
+                 f"control or a sort reads it" for n in by_row if n in read]
+    problems += [f"column {n} is held by row only (rows_only) and is a key "
+                 f"column or printed in the final report"
+                 for n in by_row if n in key or n in final]
+    problems += [f"rows_only: no column {n}" for n in by_row if n not in table_names]
+    problems += [f"rows_only: column {n} follows a choice" for n in by_row
+                 if n in following]
+    if browser["transcripts"] and browser["transcripts"] not in table_names:
+        problems.append(f"transcripts: no column {browser['transcripts']}")
+    page = browser["card"]["page"]
+    if page and page not in {c["column"] for c in cfg.columns[tid] if c["link"]}:
+        problems.append(f"card_page: {page} is not a column with a link "
+                        f"(report_columns.tsv)")
+    printed = {c["cell"] for part in ("row", "excluded") for c in form["cells"][part]}
+    for mark in browser["marks"]:
+        if not printed & set(mark["places"]):
+            continue
+        problems += [f"mark {mark['name']} stands in a cell of the final report "
+                     f"and reads column {n}, which is not printed in it"
+                     for n in [mark["test"]["column"]] + mark["columns"]
+                     if n not in final]
+    wanted = [dict(browser["tier"], of="tier_from")] if browser["tier"] else []
+    wanted += [dict(b, of=f"the link {link['label']}")
+               for link in browser["links"] for b in link["blocks"]]
+    if wanted:
+        try:
+            blocks = service_blocks.read_blocks(cfg.files["service_blocks"])
+        except service_blocks.BlockError as exc:
+            raise BuildError(f"table {tid}: {exc}") from exc
+        problems += [f"{b['of']}: the block of {b['service']} has no row "
+                     f"{b['label']!r} (report_service_blocks.tsv)" for b in wanted
+                     if b["label"] not in {r["label"] for r in
+                                           blocks.get(b["service"], [])[1:]}]
+    return problems
 
 
 def read_rule_files(items):
@@ -762,20 +830,28 @@ def follow_table(spec, cfg, table, made, inputs, case, rule_files, wording, adde
     return {"table": of, "columns": names, "start": start, "cells": found["cells"]}
 
 
-def check_form_columns(tid, cfg, table_names, source_names, final):
+def check_form_columns(tid, cfg, table_names, source_names, final, key=(),
+                       following=()):
     """The columns the form of a table reads are there: the cells of a row
-    read columns of the table, each printed in the final report; the cells
-    of a record read columns of the table it is made from; a control
-    filters a column of the table; the lines of a choice are columns."""
+    read columns of the table, each printed in the final report, and so do
+    the cells of an excluded row; the cells of a record read columns of the
+    table it is made from; a control filters a column of the table; the
+    lines of a choice are columns. A table shown as a browser has the
+    columns its cards read (browser_problems); `key` is the key of the
+    table and `following` its columns that follow a choice."""
     form = cfg.form_of(tid)
     problems = []
-    for cell in form["cells"]["row"]:
-        names = cell["columns"] + ([cell["sort"]["column"]] if cell["sort"] else [])
-        problems += [f"cell {cell['cell']}: no column {n}" for n in names
-                     if n not in table_names]
-        problems += [f"cell {cell['cell']}: column {n} is not printed in the "
-                     f"final report (final_report of report_columns.tsv)"
-                     for n in cell["columns"] if n in table_names and n not in final]
+    for part in ("row", "excluded"):
+        for cell in form["cells"][part]:
+            names = cell["columns"] + ([cell["sort"]["column"]] if cell["sort"] else [])
+            problems += [f"cell {cell['cell']}: no column {n}" for n in names
+                         if n not in table_names]
+            problems += [f"cell {cell['cell']}: column {n} is not printed in the "
+                         f"final report (final_report of report_columns.tsv)"
+                         for n in cell["columns"]
+                         if n in table_names and n not in final]
+    if form["shape"] == "browser":
+        problems += browser_problems(tid, cfg, table_names, key, final, following)
     for cell in form["cells"]["record"]:
         for pattern in cell["columns"]:
             ends = event_table.ENDS if "?" in pattern else ("",)
@@ -911,7 +987,8 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         link["none"] = wording["no_page"]
 
     check_form_columns(tid, cfg, table.names, source_names or table.names,
-                       {c["column"] for c in listed if c["final"]})
+                       {c["column"] for c in listed if c["final"]}, spec["key"],
+                       following["columns"] if following else ())
     if form["follows"] and form["follows"]["column"] not in table.names:
         raise BuildError(f"table {tid}: no column {form['follows']['column']} "
                          f"(follows of report_forms.tsv)")
@@ -931,7 +1008,18 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
             column_store.table_of(blocks["services"], blocks.pop("cells"),
                                   table.rows), blocks["id"], out / "data")
 
-    files_of = column_store.write_columns(table, tid, out / "data")
+    # A table shown as a browser is written by row as well, in pieces: the
+    # page reads the columns of an opened row from the piece the row lies
+    # in. The columns that follow a choice are not in the pieces (they read
+    # differently for every row that can be chosen); a column the form holds
+    # by row only is in the pieces alone.
+    by_row = form["browser"]["rows_only"] if form["shape"] == "browser" else []
+    files_of = column_store.write_columns(table, tid, out / "data", skip=by_row)
+    pieces = None
+    if form["shape"] == "browser":
+        follows = set(following["columns"]) if following else set()
+        pieces = column_store.write_pieces(
+            table, tid, out / "data", [n for n in table.names if n not in follows])
     if following:
         # The table as it stands holds the columns of the row the pipeline
         # selected; those of every other row are written beside it.
@@ -963,7 +1051,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         default_columns=[c["column"] for c in listed if c["shown"]],
         final_columns=[c["column"] for c in listed if c["final"]],
         default_rows=len(shown), choice=chosen, pictures=pictures, blocks=blocks,
-        following=following,
+        following=following, pieces=pieces, rows_only=by_row,
         pages={"folder": spec["pages"][0], "count": len(pages),
                "names": sorted(pages),
                "addresses_dropped": sorted({no_scheme(a) for d in pages.values()

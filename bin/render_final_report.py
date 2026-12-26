@@ -16,7 +16,11 @@ the page of the report shows under "Final report". A table the report shows
 as events is printed in that form: both sides of each event with start and
 end, its name, its support, and the links to its IGV pages, which lead into
 the folder of the report; above it stand the values of its row of filter
-controls that were in force when the selection was saved.
+controls that were in force when the selection was saved. A table the
+report shows as a browser is printed in the cells of its form: the included
+rows, each with the tier the reader gave it, then the rows the reader
+excluded, each with the reason; a table of which only rows were excluded is
+printed too.
 
 Every included row is looked up again in the tables of the report. A row
 that is no longer there, a cell that differs from the cell saved with the
@@ -84,7 +88,7 @@ def main(argv=None) -> int:
     prefix = os.path.relpath(args.report.resolve(), args.out.resolve().parent)
     prefix = "" if prefix == "." else prefix.replace(os.sep, "/") + "/"
     specs = {t["id"]: t for t in manifest["tables"]}
-    printed, in_force = {}, {}
+    printed, in_force, browsers = {}, {}, {}
     for section in model["sections"]:
         form = specs[section["table"]].get("form") or {}
         if form:
@@ -100,6 +104,17 @@ def main(argv=None) -> int:
                 final_report.printed_form(specs[section["table"]], section,
                                           manifest["words"], prefix),
                 in_force=form["labels"]["in_force"], nothing=form["nothing"])
+        if form.get("shape") == "browser":
+            # The included rows, then the rows the reader excluded.
+            pieces = [dict(final_report.printed_form(specs[section["table"]], section,
+                                                     manifest["words"], prefix, part),
+                           part=part, title=title)
+                      for part, title, rows in (
+                          ("row", "", section["rows"]),
+                          ("excluded", form["labels"]["excluded"],
+                           section.get("excluded") or []))
+                      if rows]
+            browsers[section["table"]] = dict(in_force[section["table"]], pieces=pieces)
     # The picture of an included row is carried in the page itself, so that
     # the page can be sent or printed without the folder of the report.
     pictures = {}
@@ -146,7 +161,8 @@ def main(argv=None) -> int:
         saved=selection.get("saved") or "not stated",
         selection_build=selection.get("build") or "not stated",
         sections=model["sections"], missing=model["missing"], changed=model["changed"],
-        printed=printed, in_force=in_force, choices=choices, not_chosen=not_chosen,
+        printed=printed, in_force=in_force, browsers=browsers, choices=choices,
+        not_chosen=not_chosen,
         pictures=pictures)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page)

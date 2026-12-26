@@ -549,10 +549,14 @@ variants_pass|variants_all	germline_role_gene	310	Germline-role gene	yes	no	none
 variants_pass|variants_all|germline_candidates	EXON	320	Exon	no	yes	none	Exon of the change and number of exons of the chosen transcript (VEP).
 variants_pass|germline_candidates	VV_Exon	325	Exon (VariantValidator)	no	yes	none	Exon of the change, by VariantValidator.
 variants_pass|variants_all|germline_candidates	MANE_SELECT	330	Transcript (MANE Select)	no	yes	none	MANE Select transcript of the gene, when the chosen transcript is it.
-variants_pass|germline_candidates	HGVSp	340	Protein change (VEP)	no	no	none	Protein change on the chosen transcript (VEP).
-variants_pass|germline_candidates	HGVSc	350	Coding change (VEP)	no	no	none	Coding change on the chosen transcript (VEP).
-variants_pass|germline_candidates	VV_HGVSg	355	Genomic change (VariantValidator)	no	no	none	Genomic change, as VariantValidator writes it.
-variants_pass|variants_all|germline_candidates	HGVSg	360	Genomic change	no	no	none	Genomic change (VEP).
+variants_pass	HGVSp	340	Protein change (VEP)	no	yes	none	Protein change on the chosen transcript (VEP).
+germline_candidates	HGVSp	340	Protein change (VEP)	no	no	none	Protein change on the chosen transcript (VEP).
+variants_pass	HGVSc	350	Coding change (VEP)	no	yes	none	Coding change on the chosen transcript (VEP).
+germline_candidates	HGVSc	350	Coding change (VEP)	no	no	none	Coding change on the chosen transcript (VEP).
+variants_pass	VV_HGVSg	355	Genomic change (VariantValidator)	no	yes	none	Genomic change, as VariantValidator writes it.
+germline_candidates	VV_HGVSg	355	Genomic change (VariantValidator)	no	no	none	Genomic change, as VariantValidator writes it.
+variants_pass|variants_all	HGVSg	360	Genomic change	no	yes	none	Genomic change (VEP).
+germline_candidates	HGVSg	360	Genomic change	no	no	none	Genomic change (VEP).
 variants_pass|variants_all|germline_candidates	INTRON	370	Intron	no	no	none	Intron of the change and number of introns of the chosen transcript (VEP).
 variants_pass|variants_all|germline_candidates	Existing_variation	380	Known identifiers	no	no	none	Identifiers of known variants at the position (VEP).
 variants_pass|variants_all|germline_candidates	population_status	390	Population status	no	no	none	In words: listed in or absent from each source joined by exact allele, or not assessed outside the regions of an extract.
@@ -607,8 +611,10 @@ variants_pass|variants_all|germline_candidates	CAVA_Transcript	659	Transcript (C
 variants_pass|variants_all|germline_candidates	CAVA_Class	660	CAVA class	no	no	none	CAVA's class of the change.
 variants_pass|variants_all|germline_candidates	CAVA_SO	661	CAVA term	no	no	none	CAVA's sequence ontology term.
 variants_pass|variants_all|germline_candidates	CAVA_Impact	662	CAVA impact	no	no	none	CAVA's impact.
-variants_pass|variants_all|germline_candidates	CAVA_AltAnn	663	CAVA, other end of a repeat	no	no	none	CAVA's description at the other end of a repeat, when an insertion or deletion can be written at either end.
-variants_pass|variants_all|germline_candidates	CAVA_HGVSp_Match	664	CAVA and VEP agree on the protein change	no	no	none	Whether CAVA's protein change and VEP's are the same.
+variants_pass|variants_all	CAVA_AltAnn	663	CAVA, other end of a repeat	no	yes	none	CAVA's description at the other end of a repeat, when an insertion or deletion can be written at either end.
+germline_candidates	CAVA_AltAnn	663	CAVA, other end of a repeat	no	no	none	CAVA's description at the other end of a repeat, when an insertion or deletion can be written at either end.
+variants_pass|variants_all	CAVA_HGVSp_Match	664	CAVA and VEP agree on the protein change	no	yes	none	Whether CAVA's protein change and VEP's are the same.
+germline_candidates	CAVA_HGVSp_Match	664	CAVA and VEP agree on the protein change	no	no	none	Whether CAVA's protein change and VEP's are the same.
 variants_pass|variants_all|germline_candidates	VEP_Transcripts	666	Every transcript (VEP)	no	no	none	Every transcript VEP reports for the allele, each with gene, consequence, coding and protein change.
 variants_pass|variants_all|germline_candidates	clinvar_ID	670	ClinVar ID	no	no	none	The variation identifier of ClinVar.
 variants_pass|variants_all|germline_candidates	clinvar_ALLELEID	680	ClinVar allele ID	no	no	none	The allele identifier of ClinVar.
