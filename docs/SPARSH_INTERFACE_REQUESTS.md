@@ -194,6 +194,49 @@ Of the two together (25 Dec 2026):
    the same. Please either bring the two commands to one threshold, or let
    the multiome tool accept the classifier's documented command as a named,
    verified setting.
+14. **An option that skips the single-read hotspot check** (26 Dec 2026).
+   At commit 0617b88 (`VERSION` 0.6.5, branch wip/hotspot-reads-25dec)
+   `--run_hotspot_only` runs the check alone; no option leaves it out.
+   Request 9 stands as written: no option leaves the split-read screen out
+   either. The pipeline calls small variants and junctions itself, so both
+   are work done twice. On the one sample tried the screen took about 4
+   minutes 20 seconds of a 13 minute run, and the hotspot check under 2
+   seconds.
+15. **Signature readings with a pileup read from a file** (26 Dec 2026). At
+   0.6.5 `evaluation/signature_rows.py` gives the transcriptomic signature
+   readings only for the extraction route `modkit`. A run given
+   `--modkit_pileup` has the route `modkit_pileup_file`, whether or not the
+   pileup's settings are verified, and every row reads "not assessed: this
+   run's methylation input is not the one these readings were checked on":
+   32 of 32 rows on the one sample tried, where the tool's own extraction
+   reads 13 of the 32. So the one pileup shared with the classifier
+   (requests 7 and 13) now costs the signature readings. Please say whether
+   a pileup made with the tool's own settings, and shown to match them, may
+   count as the checked input.
+16. **The marrow population view on GRCh38** (26 Dec 2026). With reads on
+   GRCh38 the view is left out ("the marrow reference uses hg19
+   coordinates, and coordinates are not converted"). The pipeline's own
+   alignment is GRCh38. The view is computed here only when the classifier's
+   GRCh37 alignment is kept and handed over.
+17. **Stated values in the log** (26 Dec 2026). The line `[MarrowViewCheck]`
+   writes the stated blast percentage, and its difference from the summed
+   shares, to the log. The laboratory keeps stated clinical values out of
+   log lines, so the pipeline has to strike them from the tool's log before
+   the log is kept. Please leave them out, or put them behind an option.
+18. **The age only through a sample sheet** (26 Dec 2026). `--blast_pct`
+   exists for one sample. The age can be given only as a column of
+   `--sample_sheet`, which is the cohort form: a batch page, cohort tables,
+   and the sample's results one folder down. An option beside
+   `--blast_pct`, or a small file for both values, would let one sample be
+   run with both stated and neither on a command line.
+19. **Paths of the server in the result files** (26 Dec 2026). The summary
+   holds absolute paths of its inputs and of its own outputs (17 lines on
+   the one sample tried). So do the marrow population file, the cohort
+   summary of the predictions, the batch page and the lists under
+   `classifiers/`. On this server such a path holds the sample's label. The
+   pipeline will publish copies with the paths struck out; relative paths,
+   or an option, would make that unnecessary. The sample's own report page
+   holds none.
 
 ## Findings on the ploidy and allele engine (23 Dec 2026)
 
