@@ -1,0 +1,113 @@
+# Rules of the small-variant path: every threshold, word and term list that
+# the joining of neighbours, the filter and the rescue read. No such value is
+# a constant in code.
+#
+# The rules follow the filter of the targeted pipeline (patkarlab/nf-core-tspipe,
+# bin/variant_filter.py at commit 1199a60 of 27 Nov 2026). Where that pipeline's
+# documents and its code disagree, the code is followed.
+#
+# rule, key: what the value is for. A key that stands on several rows is a
+#   list; the order of the rows is kept.
+# value: the value this pipeline uses.
+# tspipe_value: the value in the targeted pipeline's code; "." when that
+#   pipeline has no such value.
+# note: why a value differs from the targeted pipeline's, or what it means.
+#
+# The Filter label of a row is that of the first rule that applies, in the
+# order of the "label" rows below:
+#   BLACKLIST                   the allele, or an insertion or deletion inside a
+#                               listed region, is in the blacklist
+#   MNV_COMPONENT               the row is a component of a joined record
+#   (a joined record takes BLACKLIST from any component that has it, and
+#    COMMON_POLYMORPHISM when every component is common)
+#   COMMON_POLYMORPHISM         Max_AF above the value
+#   LOW_IMPACT                  the impact is the word and no consequence term
+#                               contains the splice word
+#   CLINVAR_BENIGN              ClinVar reads benign and none of the other
+#                               words; not at a hotspot residue
+#   NON_REPORTABLE_CONSEQUENCE  no reportable consequence term; not when
+#                               ClinVar reads pathogenic; not at a hotspot
+#                               residue
+#   LOW_CALLERS                 fewer calling callers than the value
+#   LOW_DEPTH                   fewer alternate reads than the value
+#   NO_CALLER_INFO              the row has no caller count
+#   PASS                        none of the above
+# A caller counts when its record is a call, whatever its own germline or
+# somatic verdict; no rule reads a caller's own verdict (laboratory, 26 Dec
+# 2026). LOW_CALLERS and LOW_DEPTH do not apply at a hotspot residue unless
+# the consequence contains the word of the row hotspot_exempt, and never at a
+# residue whose row of the hotspot table reads Always_Exempt yes.
+#
+# No row is removed by any rule: the all-rows table holds every row with its
+# label and the clinical table holds the PASS rows.
+rule	key	value	tspipe_value	note
+label	blacklist	BLACKLIST	BLACKLIST	.
+label	mnv_component	MNV_COMPONENT	MNV_COMPONENT	.
+label	common_polymorphism	COMMON_POLYMORPHISM	COMMON_POLYMORPHISM	.
+label	low_impact	LOW_IMPACT	LOW_IMPACT	.
+label	clinvar_benign	CLINVAR_BENIGN	CLINVAR_BENIGN	.
+label	non_reportable_consequence	NON_REPORTABLE_CONSEQUENCE	NON_REPORTABLE_CONSEQUENCE	.
+label	low_callers	LOW_CALLERS	LOW_CALLERS	.
+label	low_depth	LOW_DEPTH	LOW_DEPTH	.
+label	no_caller_info	NO_CALLER_INFO	NO_CALLER_INFO	.
+label	pass	PASS	PASS	.
+missing	value	.	-1	This pipeline writes "." where there is no value; the targeted pipeline writes "-1", which reads as a number, and also takes an empty cell, ".", "nan" and "NA" as no value.
+missing	prefix	not assessed	.	A cell that begins with these words says a tool could not answer, with the reason; the rules read it as no value.
+common_polymorphism	max_af_above	0.01	0.01	Read from the column Max_AF, VEP's highest population frequency, as in the targeted pipeline. A row without a frequency is never common.
+low_impact	impact	MODIFIER	MODIFIER	.
+low_impact	unless_consequence_contains	splice	splice	.
+clinvar_benign	contains	benign	benign	Compared in lower case with the column ClinVar.
+clinvar_benign	not_contains	conflicting	conflicting	.
+clinvar_benign	not_contains	pathogenic	pathogenic	.
+clinvar_benign	not_contains	uncertain	uncertain	.
+clinvar_pathogenic	contains	pathogenic	pathogenic	Compared in lower case with the column ClinVar.
+clinvar_pathogenic	not_contains	conflicting	conflicting	.
+reportable_consequence	term	missense_variant	missense_variant	.
+reportable_consequence	term	stop_gained	stop_gained	.
+reportable_consequence	term	stop_lost	stop_lost	.
+reportable_consequence	term	start_lost	start_lost	.
+reportable_consequence	term	frameshift_variant	frameshift_variant	.
+reportable_consequence	term	inframe_insertion	inframe_insertion	.
+reportable_consequence	term	inframe_deletion	inframe_deletion	.
+reportable_consequence	term	protein_altering_variant	protein_altering_variant	.
+reportable_consequence	term	coding_sequence_variant	coding_sequence_variant	.
+reportable_consequence	term	incomplete_terminal_codon_variant	incomplete_terminal_codon_variant	.
+reportable_consequence	term	transcript_ablation	transcript_ablation	.
+reportable_consequence	term	splice_acceptor_variant	splice_acceptor_variant	.
+reportable_consequence	term	splice_donor_variant	splice_donor_variant	.
+reportable_consequence	term	synonymous_variant	synonymous_variant	.
+low_callers	callers_below	1	2	The targeted pipeline has eight short-read callers at about 1,000 times coverage; this one has three long-read callers, two of which rarely call insertions and deletions. The rule keeps the logic of the targeted pipeline; only the value differs (laboratory, 26 Dec 2026).
+low_depth	alt_reads_below	2	10	The targeted pipeline has eight short-read callers at about 1,000 times coverage; this one has three long-read callers, two of which rarely call insertions and deletions. The rule keeps the logic of the targeted pipeline; only the value differs (laboratory, 26 Dec 2026).
+hotspot_exempt	unless_consequence_contains	synonymous	synonymous	.
+variant_class	nonsynonymous	missense_variant	missense_variant	The class of a row is that of the first key, in the order of these rows, of which the row has a consequence term.
+variant_class	nonsynonymous	stop_gained	stop_gained	.
+variant_class	nonsynonymous	stop_lost	stop_lost	.
+variant_class	nonsynonymous	start_lost	start_lost	.
+variant_class	nonsynonymous	frameshift_variant	frameshift_variant	.
+variant_class	nonsynonymous	inframe_insertion	inframe_insertion	.
+variant_class	nonsynonymous	inframe_deletion	inframe_deletion	.
+variant_class	nonsynonymous	protein_altering_variant	protein_altering_variant	.
+variant_class	nonsynonymous	incomplete_terminal_codon_variant	incomplete_terminal_codon_variant	.
+variant_class	nonsynonymous	transcript_ablation	transcript_ablation	.
+variant_class	splice	splice_acceptor_variant	splice_acceptor_variant	.
+variant_class	splice	splice_donor_variant	splice_donor_variant	.
+variant_class	synonymous	synonymous_variant	synonymous_variant	.
+variant_class_otherwise	class	other	other	.
+duplicates	weight_consequence	1000	1000	Of several rows of one position, allele and gene the best-annotated is kept: this weight for a row with a consequence, the next for a row with callers, and one for every filled cell.
+duplicates	weight_callers	100	100	.
+blacklist	insertion_pad_bases	1	1	An insertion is taken one base wider on either side, so that the same event written from the left or from the right still meets a listed region.
+blacklist	evidence_characters	80	80	The reason written to the row is gene, reason and the first characters of the evidence.
+blacklist	inherited_reason_prefix	MNV|INHERITED_FROM_COMPONENT|	MNV|INHERITED_FROM_COMPONENT|	The reason a joined record carries when a component is in the blacklist, followed by the component's reason.
+overlap	start_distance_max	10	10	Two rows of one gene are noted as probably one event when their starts lie this near, at least one is an insertion or deletion, their callers are the same, and the two values below hold.
+overlap	allele_fraction_points_max	2.0	2.0	Difference of the two allele fractions, in per cent of reads.
+overlap	alt_reads_relative_max	0.20	0.20	Difference of the two alternate-read counts, as a share of their mean.
+overlap	note	MANUAL_REVIEW: overlapping {consequence}s in {gene}, same VAF/callers, likely single event - verify exact breakpoints in IGV	MANUAL_REVIEW: overlapping {consequence}s in {gene}, same VAF/callers, likely single event - verify exact breakpoints in IGV	The text of the targeted pipeline, written to both rows; {consequence} is the first term of the first row, with spaces.
+mnv	position_difference_max	2	2	Single-base neighbours are candidates for joining when their positions differ by at most this: next to each other, or with one base between them.
+mnv	reads_with_all_min	2	.	Neighbours are joined on the reads: at least this many reads carry every alternate base. The targeted pipeline joins on a caller's own multi-base record or a shared phase tag; with long reads the molecules themselves are read, and those two are written as added evidence when present (laboratory, 26 Dec 2026).
+mnv	share_of_rarer_min	0.9	.	Of the reads that carry the rarer alternate base, at least this share carries the others too.
+mnv	joined_note_prefix	MNV of	MNV of	The note of a joined record: these words, the positions, and the evidence in brackets.
+mnv	component_note_prefix	component of	component of	The note of a component: these words and the joined record.
+paralogue_rescue	depth_min	20	20	A row is written for a listed position, one that has a copy elsewhere in the reference, when the reads counted for it reach these three values.
+paralogue_rescue	allele_fraction_min	0.01	0.01	.
+paralogue_rescue	alt_reads_min	3	3	.
+caller_read_counts	differ_by_more_than_reads	5	.	Every run reports the rows whose calling callers' alternate-read counts differ by more than this. A fact for the reader; it feeds no rule and no label (laboratory, 26 Dec 2026).

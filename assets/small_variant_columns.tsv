@@ -1,0 +1,81 @@
+# Columns of the small-variant tables, in order. The names and the order of
+# the first columns are those of the targeted pipeline (patkarlab/nf-core-tspipe
+# at commit 1199a60 of 27 Nov 2026): its all-rows table of 46 columns and its
+# clinical table of 62. This pipeline's own columns stand after them. No
+# column name is a constant in code: the steps that write the tables take the
+# names and the order from here.
+#
+# column: the name in the tables.
+# all_rows: place of the column in the all-rows table; "." when the column is
+#   not in it.
+# clinical: place of the column in the clinical table; "." when not in it.
+# origin: "tspipe" for a column of the targeted pipeline, "own" for one of
+#   this pipeline.
+# tspipe_name: the name in the targeted pipeline when it differs; "." when
+#   the name is the same or the column is this pipeline's own.
+# written_by: the step that fills the column.
+# meaning: what the column holds. A cell without a value reads "."; a cell a
+#   tool could not answer reads "not assessed" with the reason.
+column	all_rows	clinical	origin	tspipe_name	written_by	meaning
+Sample	1	1	tspipe	.	callers	The sample.
+Chr	2	2	tspipe	.	callers	Chromosome.
+Start	3	3	tspipe	.	callers	Position of the record, as the callers write it.
+End	4	4	tspipe	.	callers	Start plus the length of the reference allele, less one.
+Ref	5	5	tspipe	.	callers	Reference allele.
+Alt	6	6	tspipe	.	callers	Alternate allele.
+Gene	7	7	tspipe	.	annotation	Gene of the chosen transcript (VEP).
+Consequence	8	8	tspipe	.	annotation	Consequence terms of the chosen transcript (VEP), joined by &.
+HGVSc	9	9	tspipe	.	annotation	Coding change on the chosen transcript (VEP).
+HGVSp	10	10	tspipe	.	annotation	Protein change on the chosen transcript (VEP).
+IMPACT	11	21	tspipe	.	annotation	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
+VariantCaller_Count	12	22	tspipe	.	callers	Number of callers whose record of this allele is a call, whatever the caller's own germline or somatic verdict.
+Callers	13	23	tspipe	.	callers	The callers that call the allele.
+REF_COUNT	14	24	tspipe	.	callers	Reference reads, from the calling caller with the most alternate reads.
+ALT_COUNT	15	25	tspipe	.	callers	Alternate reads, from the calling caller with the most alternate reads.
+VAF_pct	16	26	tspipe	.	callers	Allele fraction in per cent of reads, from the same caller as the two read counts.
+Caller_Verdicts	17	27	tspipe	SomaticSeq_Verdict	callers	Each calling caller's own verdict. No rule reads it. The targeted pipeline has the verdict of its consensus tool in this place.
+COSMIC_ID	18	28	tspipe	.	annotation	COSMIC identifiers: ANNOVAR's when it gives one, otherwise those among VEP's existing variation.
+ClinVar	19	29	tspipe	.	annotation	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
+SIFT	20	30	tspipe	.	annotation	SIFT prediction and score (VEP).
+PolyPhen	21	31	tspipe	.	annotation	PolyPhen prediction and score (VEP).
+gnomAD_exome_AF	22	32	tspipe	.	annotation	gnomAD exomes allele frequency (VEP).
+gnomAD_genome_AF	23	33	tspipe	.	annotation	gnomAD genomes allele frequency (VEP).
+AF_1KG	24	34	tspipe	.	annotation	1000 Genomes allele frequency (VEP).
+Max_AF	25	35	tspipe	.	annotation	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
+rsID	26	36	tspipe	.	annotation	dbSNP identifier.
+MANE_SELECT	27	37	tspipe	.	annotation	MANE Select transcript of the gene, when the chosen transcript is it.
+Canonical	28	38	tspipe	.	annotation	Whether the chosen transcript is the canonical one (VEP).
+HGVSg	29	11	tspipe	.	annotation	Genomic change (VEP).
+Existing_variation	30	39	tspipe	.	annotation	Identifiers of known variants at the position (VEP).
+MNV_Note	31	42	tspipe	.	joining	On a joined record: MNV of, the positions, and the evidence in brackets. On a component: component of, and the joined record.
+CAVA_CSN	32	43	tspipe	.	annotation	CAVA's description of the change on the MANE RefSeq transcript.
+CAVA_HGVSc	33	44	tspipe	.	annotation	Coding change by CAVA.
+CAVA_HGVSp	34	45	tspipe	.	annotation	Protein change by CAVA.
+CAVA_Transcript	35	46	tspipe	.	annotation	The RefSeq transcript CAVA describes the change on.
+CAVA_Class	36	47	tspipe	.	annotation	CAVA's class of the change.
+CAVA_SO	37	48	tspipe	.	annotation	CAVA's sequence ontology term.
+CAVA_Impact	38	49	tspipe	.	annotation	CAVA's impact.
+CAVA_AltAnn	39	50	tspipe	.	annotation	CAVA's description at the other end of a repeat, when an insertion or deletion can be written at either end.
+CAVA_HGVSp_Match	40	51	tspipe	.	annotation	Whether CAVA's protein change and VEP's are the same.
+VEP_Transcripts	41	52	tspipe	.	annotation	Every transcript VEP reports for the allele, each with gene, consequence, coding and protein change.
+Blacklist_Reason	42	53	tspipe	.	filter	On a blacklist hit: gene, reason and evidence of the blacklist row.
+Blacklist_Date	43	54	tspipe	.	filter	On a blacklist hit: the date the blacklist row was added.
+Dedup_Note	44	40	tspipe	.	filter	A note when two neighbouring rows of one gene are probably one event.
+Variant_Class	45	55	tspipe	.	filter	nonsynonymous, splice, synonymous or other, by the consequence terms.
+Filter	46	41	tspipe	.	filter	The label of the first rule that applies, PASS when none does.
+VV_HGVSc	.	12	tspipe	.	VariantValidator	Coding change, as VariantValidator writes it.
+VV_HGVSp	.	13	tspipe	.	VariantValidator	Protein change, as VariantValidator writes it.
+VV_HGVSg	.	14	tspipe	.	VariantValidator	Genomic change, as VariantValidator writes it.
+VV_Transcript	.	15	tspipe	.	VariantValidator	The transcript VariantValidator describes the change on.
+VV_Valid	.	16	tspipe	.	VariantValidator	Whether VariantValidator accepts the description.
+VV_Warnings	.	17	tspipe	.	VariantValidator	VariantValidator's warnings.
+VV_Version	.	18	tspipe	.	VariantValidator	Version of VariantValidator.
+VVTA_Version	.	19	tspipe	.	VariantValidator	Version of VariantValidator's transcript archive.
+VV_Cached	.	20	tspipe	.	VariantValidator	Whether the answer came from the cache.
+Rescue_Note	.	56	tspipe	.	rescue	On a row written by the rescue of a position that has a copy elsewhere in the reference: the reads at both places.
+VV_Exon	.	57	tspipe	.	VariantValidator	Exon of the change, by VariantValidator.
+OncoVI_Score	.	58	tspipe	.	OncoVI	OncoVI's points.
+OncoVI_Classification	.	59	tspipe	.	OncoVI	OncoVI's class of oncogenicity.
+OncoVI_Criteria	.	60	tspipe	.	OncoVI	The criteria OncoVI found met.
+HGVS_ITD	.	61	tspipe	.	duplication rows	On a duplication row: the genomic description of the duplication, when the reads at the commonest length agree on one sequence.
+Confirmed_by_duplication_caller	.	62	tspipe	Confirmed_by_FLT3_ITD_ensemble	duplication rows	On a row of the general callers: whether it lies inside a duplication the duplication caller found. The targeted pipeline names one gene in this column's name.

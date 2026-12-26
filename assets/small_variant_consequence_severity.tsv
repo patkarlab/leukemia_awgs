@@ -1,0 +1,58 @@
+# Severity order of the consequence terms, most severe first. Of the
+# transcripts VEP reports for a variant one is chosen: the MANE Select
+# transcript when there is one, then the most severe consequence by this
+# order, then VEP's own pick, then the order of VEP's output. A term that is
+# not listed ranks after every listed one.
+# The order is that of the targeted pipeline (Ensembl's own order of
+# severity), taken over as it stands.
+#
+# source_repository: patkarlab/nf-core-tspipe
+# source_path: bin/annotate.py
+# source_commit: 1199a6001868abc6de87e9b50c62adbeae8adccd (2026-11-27)
+# source_last_changed: a2640de (2026-09-10)
+# source_md5: d9de536f9c27214111efb9486f147049
+# taken_over: 2026-12-26
+# source_lines: 398 to 441
+# terms_md5: da9565c0795a41b9e2c52e18549f83a2
+rank	term
+0	transcript_ablation
+1	splice_acceptor_variant
+2	splice_donor_variant
+3	stop_gained
+4	frameshift_variant
+5	stop_lost
+6	start_lost
+7	transcript_amplification
+8	feature_elongation
+9	feature_truncation
+10	inframe_insertion
+11	inframe_deletion
+12	missense_variant
+13	protein_altering_variant
+14	splice_donor_5th_base_variant
+15	splice_region_variant
+16	splice_donor_region_variant
+17	splice_polypyrimidine_tract_variant
+18	incomplete_terminal_codon_variant
+19	start_retained_variant
+20	stop_retained_variant
+21	synonymous_variant
+22	coding_sequence_variant
+23	mature_miRNA_variant
+24	5_prime_UTR_variant
+25	3_prime_UTR_variant
+26	non_coding_transcript_exon_variant
+27	intron_variant
+28	NMD_transcript_variant
+29	non_coding_transcript_variant
+30	coding_transcript_variant
+31	upstream_gene_variant
+32	downstream_gene_variant
+33	TFBS_ablation
+34	TFBS_amplification
+35	TF_binding_site_variant
+36	regulatory_region_ablation
+37	regulatory_region_amplification
+38	regulatory_region_variant
+39	intergenic_variant
+40	sequence_variant
