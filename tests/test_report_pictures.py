@@ -3,7 +3,8 @@
 test_report_pictures.py
 
 The pictures of the report that the repository keeps are one of every tab of
-the constructed example, one of its final report and one of an IGV page, and
+the constructed example, one more of a tab whose table is shown as cards
+(with a card opened), one of its final report and one of an IGV page, and
 nothing else; and the tool that takes them cannot be pointed at any other
 report.
 
@@ -16,7 +17,9 @@ Checks
 ------
  1. the folder of the repository agrees with the example: --check exits 0
  2. the pictures are named after the tabs of the example's own manifest, in
-    the order of the page, with the final report and the IGV page after them
+    the order of the page, a tab whose table is shown as cards followed by
+    its picture with a card opened, with the final report and the IGV page
+    after them
  3. the folder holds no other file than the pictures and their table
  4. every picture is a PNG file with a width and a height
  5. the table of the pictures names the example it was taken of and has a
@@ -98,11 +101,19 @@ def main() -> int:
             text = zf.read("constructed_case/report/data/manifest.js").decode()
         manifest = json.loads(text[text.index("{"):text.rindex("}") + 1])
         tabs = [t["id"] for t in manifest["tabs"]]
-        want = [f"tab_{n:02d}_{tab}.png" for n, tab in enumerate(tabs, start=1)]
+        cards = {t["tab"] for t in manifest["tables"] if t.get("status") == "built"
+                 and (t.get("form") or {}).get("shape") == "browser"}
+        want = []
+        for n, tab in enumerate(tabs, start=1):
+            want.append(f"tab_{n:02d}_{tab}.png")
+            if tab in cards:
+                want.append(f"tab_{n:02d}_{tab}_opened.png")
         want += ["final_report.png", "igv_page.png"]
         have = sorted(f.name for f in PICTURES.iterdir())
-        check("2. one picture of every tab of the example, the final report and an IGV page",
-              bool(tabs) and all(n in have for n in want), f"missing {[n for n in want if n not in have]}")
+        check("2. one picture of every tab of the example, one more of a tab of cards with a card opened, "
+              "the final report and an IGV page",
+              bool(tabs) and bool(cards) and all(n in have for n in want),
+              f"missing {[n for n in want if n not in have]}")
         check("3. the folder holds no other file than the pictures and their table",
               sorted(have) == sorted(want + [TABLE]), f"{sorted(set(have) - set(want + [TABLE]))}")
 

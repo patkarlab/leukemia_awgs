@@ -3,7 +3,8 @@
 report_pictures.py
 
 Takes the pictures of the report that the repository keeps: one of every tab,
-one of the final report and one of an IGV page.
+one more of a tab whose table is shown as cards, with a card opened, one of
+the final report and one of an IGV page.
 
 A maintainer's tool, not a pipeline step: it lives in tools/, which is not
 on the path of any task, and it needs the test browser of docs/REPORT_TESTS.md,
@@ -21,8 +22,15 @@ What it takes
 -------------
   tab_NN_ID.png     every tab of the report, in the order of the page, as it
                     opens: the whole of the tab, nothing clicked
+  tab_NN_ID_opened.png
+                    a tab with a table shown as a browser (cards beside a
+                    panel of filters), once more, with the first card of the
+                    table opened: the marks, the links and buttons, every
+                    column of the row, the answers of the services
   final_report.png  the final report after the first row that every table
-                    shows was included; nothing enters it by itself
+                    shows was included, and the second row of each table
+                    shown as a browser excluded with a made-up reason;
+                    nothing enters it by itself
   igv_page.png      the first IGV page that the open report links, by the
                     order of the page; where no link is drawn until a row is
                     opened, the first page of the report's igv folder by name
@@ -64,7 +72,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 REPO = Path(__file__).resolve().parent.parent
 ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
 PICTURES = REPO / "tests" / "constructed_case" / "pictures"
@@ -75,6 +83,7 @@ COLUMNS = ["picture", "shows", "width", "height", "bytes"]
 FINAL = "final_report.png"
 IGV = "igv_page.png"
 PNG = b"\x89PNG\r\n\x1a\n"
+REASON = "a reason the reader wrote (made up for this picture)"
 
 
 def fail(message, status=2):
@@ -100,13 +109,33 @@ def zip_manifest():
         return manifest_of(zf.read(f"{TOP}/report/data/manifest.js").decode())
 
 
+def browsers_of(manifest, tab):
+    """The tables of a tab that are shown as a browser, as the manifest
+    lists them."""
+    return [t["id"] for t in manifest["tables"]
+            if t.get("tab") == tab and t.get("status") == "built"
+            and (t.get("form") or {}).get("shape") == "browser"]
+
+
+def tab_name(number, tab):
+    return f"tab_{number:02d}_{tab}.png"
+
+
+def opened_name(number, tab):
+    return f"tab_{number:02d}_{tab}_opened.png"
+
+
 def expected(manifest):
     """The pictures of one example, in order: (file name, what it shows)."""
     out = []
     for number, tab in enumerate(manifest["tabs"], start=1):
-        out.append((f"tab_{number:02d}_{tab['id']}.png",
+        out.append((tab_name(number, tab["id"]),
                     f"the tab \"{tab['label']}\" as it opens"))
-    out.append((FINAL, "the final report after the first row that every table shows was included"))
+        if browsers_of(manifest, tab["id"]):
+            out.append((opened_name(number, tab["id"]),
+                        f"the tab \"{tab['label']}\" with the first card of its table opened"))
+    out.append((FINAL, "the final report after the first row that every table shows was included, and "
+                       "the second row of each table shown as a browser excluded with a made-up reason"))
     out.append((IGV, "an IGV page that the report links"))
     return out
 
@@ -140,7 +169,6 @@ def drive(report, out_dir, scale, width):
 
     report, out_dir = Path(report).resolve(), Path(out_dir)
     manifest = manifest_of((report / "data" / "manifest.js").read_text())
-    names = expected(manifest)
     errors, outside = [], []
     base = "file://" + str(report)
     with sync_playwright() as p:
@@ -159,10 +187,17 @@ def drive(report, out_dir, scale, width):
             page.wait_for_selector(f'section.cr-tab[data-tab="{tab}"]:not([hidden])')
             page.wait_for_timeout(1500)      # frames have their page, figures are drawn
 
-        # ---- every tab as it opens ----------------------------------------
-        for (name, _), tab in zip(names, manifest["tabs"]):
+        # ---- every tab as it opens; a tab of cards once more, a card opened --
+        for number, tab in enumerate(manifest["tabs"], start=1):
             open_tab(tab["id"])
-            page.screenshot(path=str(out_dir / name), full_page=True)
+            page.screenshot(path=str(out_dir / tab_name(number, tab["id"])), full_page=True)
+            for table in browsers_of(manifest, tab["id"])[:1]:
+                root = f'.rt[data-table="{table}"] '
+                page.click(root + "tr.vb-card >> nth=0 >> td.vb-body")
+                page.wait_for_selector(root + ".vb-detail-cells dl.rt-cells")
+                page.wait_for_timeout(1000)      # the answers of the services are drawn
+                page.screenshot(path=str(out_dir / opened_name(number, tab["id"])), full_page=True)
+                page.click(root + '[data-act="detail-close"]')
 
         # ---- the first IGV page the open report links -----------------------
         links = page.eval_on_selector_all(
@@ -185,8 +220,9 @@ def drive(report, out_dir, scale, width):
         igv.screenshot(path=str(out_dir / IGV), full_page=True)
         igv.close()
 
-        # ---- the final report: the first row every table shows --------------
-        included = 0
+        # ---- the final report: the first row every table shows; of a table
+        # with three states per row, the second row excluded with a reason ----
+        included, excluded = 0, 0
         for tab in manifest["tabs"]:
             open_tab(tab["id"])
             included += page.evaluate(
@@ -203,13 +239,20 @@ def drive(report, out_dir, scale, width):
                     });
                     return n;
                 }""", tab["id"])
+            for table in browsers_of(manifest, tab["id"]):
+                second = f'.rt[data-table="{table}"] tr.vb-card >> nth=1'
+                page.wait_for_timeout(500)       # the cards are drawn again with the included row
+                if page.locator(second).count():
+                    page.click(second + ' >> [data-act="exclude"]')
+                    page.keyboard.type(REASON)
+                    excluded += 1
         page.click("#final-open")
         page.wait_for_selector("#final-report:not([hidden])")
         page.wait_for_timeout(800)
         page.screenshot(path=str(out_dir / FINAL), full_page=True)
         browser.close()
     print(json.dumps({"errors": errors, "outside": sorted(set(outside)), "included": included,
-                      "igv": links[0]}))
+                      "excluded": excluded, "igv": links[0]}))
     return 1 if errors or outside or not included else 0
 
 
@@ -308,8 +351,10 @@ def main(argv=None):
             print(f"report_pictures: {problem}", file=sys.stderr)
         if problems:
             return fail(f"{len(problems)} problem(s) in {folder}", 1)
+        opened = sum(1 for name in want if name.endswith("_opened.png"))
         print(f"report_pictures: {len(want)} picture(s) of the constructed example: "
-              f"one of each of its {len(want) - 2} tab(s), the final report and an IGV page")
+              f"one of each of its {len(want) - 2 - opened} tab(s), {opened} of a tab with the first card "
+              f"of its table opened, the final report and an IGV page")
         return 0
 
     env_dir = Path(args.env)
@@ -349,7 +394,8 @@ def main(argv=None):
         total += size
         print(f"report_pictures: {name}\t{w} x {h}\t{size} bytes")
     print(f"report_pictures: {len(want)} picture(s), {total} bytes; {seen['included']} row(s) included "
-          f"for the final report; IGV page {seen['igv']}; 0 page errors, 0 requests outside the example")
+          f"and {seen['excluded']} excluded with a made-up reason for the final report; "
+          f"IGV page {seen['igv']}; 0 page errors, 0 requests outside the example")
     return 0
 
 

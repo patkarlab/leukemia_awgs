@@ -1,16 +1,18 @@
-# report_pictures.py 0.1.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 cba5038ad259d0f300f1e94261382d401a9a5c9cd4685b0718a3910098e80409, build fc11597eb536; page 1500 pixels wide, 2 device pixels per page pixel
+# report_pictures.py 0.2.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 51810d126c1a38d3a797549f1e9aaaf2823d1a6ccf7b2dbcf69c36cb403f4237, build 666b871714ad; page 1500 pixels wide, 2 device pixels per page pixel
 picture	shows	width	height	bytes
-tab_01_overview.png	the tab "Overview" as it opens	3000	2000	167394
-tab_02_quality_control.png	the tab "Quality control" as it opens	3000	2000	168690
-tab_03_rearrangements.png	the tab "Rearrangements" as it opens	3000	4466	1019194
-tab_04_copy_number.png	the tab "Copy number and karyotype" as it opens	3000	10004	2269688
-tab_05_gene_copy_number.png	the tab "Gene-level copy number" as it opens	3000	2856	721319
-tab_06_variants_pass.png	the tab "Variants (PASS)" as it opens	3000	2104	671343
-tab_07_variants_all.png	the tab "Variants (all rows)" as it opens	3000	2184	670291
-tab_08_germline.png	the tab "Germline candidates" as it opens	3000	3078	879606
-tab_09_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	3000	4826	1292432
-tab_10_methylation.png	the tab "Methylation add-on" as it opens	3000	8596	1791299
-tab_11_igv.png	the tab "IGV" as it opens	3000	2000	165279
-tab_12_files.png	the tab "Files" as it opens	3000	2000	165184
-final_report.png	the final report after the first row that every table shows was included	4440	17202	3493302
-igv_page.png	an IGV page that the report links	3000	2000	102252
+tab_01_overview.png	the tab "Overview" as it opens	3000	2000	167818
+tab_02_quality_control.png	the tab "Quality control" as it opens	3000	2000	169134
+tab_03_rearrangements.png	the tab "Rearrangements" as it opens	3000	4394	1001735
+tab_04_copy_number.png	the tab "Copy number and karyotype" as it opens	3000	10004	2270087
+tab_05_gene_copy_number.png	the tab "Gene-level copy number" as it opens	3000	2856	721771
+tab_06_variants_pass.png	the tab "Variants (PASS)" as it opens	3000	3046	920206
+tab_06_variants_pass_opened.png	the tab "Variants (PASS)" with the first card of its table opened	3000	16134	2571411
+tab_07_variants_all.png	the tab "Variants (all rows)" as it opens	3000	2756	798802
+tab_07_variants_all_opened.png	the tab "Variants (all rows)" with the first card of its table opened	3000	12374	1948313
+tab_08_germline.png	the tab "Germline candidates" as it opens	3000	3216	913479
+tab_09_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	3000	4826	1292925
+tab_10_methylation.png	the tab "Methylation add-on" as it opens	3000	8596	1791766
+tab_11_igv.png	the tab "IGV" as it opens	3000	2000	165771
+tab_12_files.png	the tab "Files" as it opens	3000	2000	165681
+final_report.png	the final report after the first row that every table shows was included, and the second row of each table shown as a browser excluded with a made-up reason	6068	17772	3812047
+igv_page.png	an IGV page that the report links	3000	2000	101387

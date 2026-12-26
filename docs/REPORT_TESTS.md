@@ -22,7 +22,7 @@ The tests below cover it. None of them is part of a pipeline run.
 | a table shown as a browser (cards beside a panel of controls; the two variant tabs): what the asset tables may say and what the reader refuses; the rows a list of ticks, a text and a typed number leave, by the page's engine and by Python on made-up states; the three states of a row (included, excluded with a reason, neither) and the tier in the selection; the pieces of rows an opened row is read from, and the check of a built report catching a piece that was bent or is missing; the final report in the cells of the form, the excluded rows with their reasons, by the engine and by the command line; no address with a scheme in any file of the report | `tests/test_report_variant_browser.py` builds a constructed case with such a table | Python, node |
 | the browser shape in the page, on both variant tabs of the constructed example: every control of the panel (each list of ticks with the number of rows per value, a text, each typed number and its quick button, two together, Reset), each sort of the menu, every card (title, change and place, marks, measures, the link to its IGV page or the words that it has none), every row opened (marks with their meaning, links out built from the asset table, copy buttons, the blocks of the services), a row included, its tier, unticked and ticked again, a row excluded with a reason, the three states, "Include all shown" under a filter, "Clear included", the final report cell for cell against the command line, the page opened again. Then the same report built with a made-up table of 290,000 rows in the place of the table of every variant: the rows left by a tick, a text and a number, a sort, the last row, the wheel, a row opened, the number of cards in the page, and how long each took (it prints the times, and fails on a step slower than 20 s) | `tests/test_report_browser_variants.py` | the test environment |
 | the constructed example the repository carries (it still passes the pipeline's check after being unpacked elsewhere; nothing of a patient or of a machine is in it) | `tests/test_constructed_case.py` | Python only |
-| the pictures the repository keeps (one of every tab of the constructed example, one of its final report, one of an IGV page, and nothing else; the table beside them describes each file; the tool that takes them has no option that names a report, so it cannot be pointed at any other) | `tests/test_report_pictures.py` runs the comparison of `tools/report_pictures.py` on the folder and on changed copies of it | Python only |
+| the pictures the repository keeps (one of every tab of the constructed example, one more of a tab of cards with a card opened, one of its final report, one of an IGV page, and nothing else; the table beside them describes each file; the tool that takes them has no option that names a report, so it cannot be pointed at any other) | `tests/test_report_pictures.py` runs the comparison of `tools/report_pictures.py` on the folder and on changed copies of it | Python only |
 
 A test that cannot find what it needs **fails and says what is missing**. It
 does not pass in silence: a control that no test clicks looks exactly like one
@@ -63,9 +63,12 @@ have moved on since it was made.
 
 `tests/constructed_case/pictures/` holds pictures of the example as the test
 browser draws it, and nothing else: one of every tab as it opens
-(`tab_NN_ID.png`, in the order of the page), one of the final report after the
-first row that every table shows was included (`final_report.png`), and one of
-an IGV page the report links (`igv_page.png`). `pictures.tsv` beside them says
+(`tab_NN_ID.png`, in the order of the page); one more of a tab whose table is
+shown as cards (the two variant tabs), with its first card opened
+(`tab_NN_ID_opened.png`); one of the final report after the first row that
+every table shows was included and the second row of each table of cards was
+excluded with a made-up reason (`final_report.png`); and one of an IGV page
+the report links (`igv_page.png`). `pictures.tsv` beside them says
 what each shows, its size, and the zip and the build of the example they were
 taken of. They are of the constructed example only; no picture of a patient's
 report is ever taken. One tool takes them:
