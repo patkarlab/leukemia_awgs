@@ -1,5 +1,6 @@
 # Rules of the small-variant path: every threshold, word and term list that
-# the joining of neighbours, the annotation, the filter and the rescue read.
+# the joining of neighbours, the annotation, the filter, the rescue and the
+# questions to VariantValidator read.
 # No such value is a constant in code.
 #
 # The rules follow the filter of the targeted pipeline (patkarlab/nf-core-tspipe,
@@ -135,3 +136,35 @@ paralogue_rescue	depth_min	20	20	A row is written for a listed position, one tha
 paralogue_rescue	allele_fraction_min	0.01	0.01	.
 paralogue_rescue	alt_reads_min	3	3	.
 caller_read_counts	differ_by_more_than_reads	5	.	Every run reports the rows whose calling callers' alternate-read counts differ by more than this. A fact for the reader; it feeds no rule and no label (laboratory, 26 Dec 2026).
+variantvalidator	endpoint	https://rest.variantvalidator.org	https://rest.variantvalidator.org	Address of VariantValidator: the public service. The run parameter variant_service_endpoints replaces it without a code change, so that a local service can take its place.
+variantvalidator	genome	GRCh38	GRCh38	The assembly named in every question.
+variantvalidator	select	mane_select	mane_select	The transcript set asked for first.
+variantvalidator	select_when_no_entry	refseq_select	all	The question is put once more for this set when the answer for the first set names no transcript: it holds no entry, or it carries the flag of the next row. The targeted pipeline asks the set all, and not after that flag. The public service refuses the set all for a question by chromosome, position and alleles (HTTP 404, seen 26 Dec 2026), and it gives that flag whenever no transcript of the set asked lies at the position, so a coding change in a gene without a MANE Select transcript there would read as lying between genes. This value is one of the sets the service documents.
+variantvalidator	flag_intergenic	intergenic	intergenic	The flag of an answer that names no transcript of the set asked.
+variantvalidator	timeout_s	120	120	Seconds a request may take.
+variantvalidator	pause_s	1.0	1.0	Pause after every request, answered or not.
+variantvalidator	wait_too_many_requests_s	5	5	Seconds waited before a question is put again after the service says there were too many requests (HTTP 429); a longer wait the service states is kept. After the last wait the question is given up.
+variantvalidator	wait_too_many_requests_s	10	10	.
+variantvalidator	wait_too_many_requests_s	20	20	.
+variantvalidator	wait_too_many_requests_s	40	40	.
+variantvalidator	wait_too_many_requests_s	60	60	.
+variantvalidator	wait_server_error_s	10	10	Seconds waited before a question is put again after a server error (HTTP 5xx).
+variantvalidator	wait_server_error_s	20	20	.
+variantvalidator	wait_unreachable_s	5	5	Seconds waited before a question is put again after no answer at all (no connection, or the time of the row timeout_s ran out).
+variantvalidator	wait_unreachable_s	10	10	.
+variantvalidator	wait_unreachable_s	20	20	.
+variantvalidator	failures_in_a_row_max	5	.	After this many questions in a row that the service did not answer, it is taken as down and the remaining rows read "not assessed" without being asked. The targeted pipeline goes on asking.
+variantvalidator	yes	True	True	The words of VV_Valid and VV_Cached.
+variantvalidator	no	False	False	.
+variantvalidator_warning	corrected	CORRECTED: {query} -> {answer}	CORRECTED: {query} -> {answer}	Words of VV_Warnings, put before the service's own warnings or in their place. Here: the service describes the change otherwise than it was asked.
+variantvalidator_warning	transcript_version	TRANSCRIPT_VERSION: {query} -> {answer}	TRANSCRIPT_VERSION: {query} -> {answer}	The service answers on another version of the transcript.
+variantvalidator_warning	second_set	SECOND_SET: no transcript of the set {first} here; described for the set {second}	.	The description comes from the second transcript set (row variantvalidator select_when_no_entry). The targeted pipeline has no such word.
+variantvalidator_warning	not_queried	NOT_QUERIED: {reason}	NOT_QUERIED: {reason}	The row was not asked; the reason is one of the rows variantvalidator_reason.
+variantvalidator_warning	api_error	API_ERROR: {reason}	API_ERROR: {reason}	The service gave no usable answer.
+variantvalidator_warning	from_cache	{text} (cached)	{text} (cached)	An answer of that kind read from the cache.
+variantvalidator_warning	no_result	NO_RESULT: flag={flag}	NO_RESULT: flag={flag}	The answer holds no entry.
+variantvalidator_warning	intergenic	INTERGENIC: variant maps to intergenic region	INTERGENIC: variant maps to intergenic region	No transcript of the service lies at the position, in the first set or in the second. The words are the targeted pipeline's.
+variantvalidator_warning	no_match	NO_MATCH: flag={flag}	NO_MATCH: flag={flag}	No entry of the answer describes the change on a transcript.
+variantvalidator_reason	no_hgvsc	no_hgvsc	no_hgvsc	Why a row is not asked: it has no coding description.
+variantvalidator_reason	noncoding_transcript	noncoding_transcript	noncoding_transcript	Its description is on a non-coding transcript.
+variantvalidator_reason	no_query_form	no_query_form	no_query_form	None of the three forms of a question can be built from the row.

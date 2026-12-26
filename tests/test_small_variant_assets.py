@@ -43,9 +43,9 @@ The tables of the repository
                      the order of the targeted pipeline
  12. rules           the caller floor is 1 and the alternate-read floor 2;
                      both rows say why they differ from the targeted
-                     pipeline; these two, the missing word and the column
-                     ClinVar is read from are the only rows that differ
-                     from it
+                     pipeline; these two, the missing word, the column
+                     ClinVar is read from and the second transcript set of
+                     VariantValidator are the only rows that differ from it
  13. rules           every term of the term lists is in the severity order
  14. hotspots        read without error; the rows read and not read add up;
                      two rows say Always_Exempt yes; no row is changed here;
@@ -296,15 +296,18 @@ def repository_checks():
     notes = {(row["rule"], row["key"]): row["note"] for row in rules.rows}
     why = "eight short-read callers"
     check("12 the caller floor is 1 and the alternate-read floor 2; both rows say why they "
-          "differ; these two, the missing word and the column ClinVar is read from are "
-          "the only rows that differ from the targeted pipeline",
+          "differ; these two, the missing word, the column ClinVar is read from and the "
+          "second transcript set of VariantValidator are the only rows that differ from the "
+          "targeted pipeline",
           rules.integer("low_callers", "callers_below") == 1
           and rules.integer("low_depth", "alt_reads_below") == 2
           and why in notes[("low_callers", "callers_below")]
           and why in notes[("low_depth", "alt_reads_below")]
           and differ == [("annotation", "clinvar_column"), ("low_callers", "callers_below"),
-                         ("low_depth", "alt_reads_below"), ("missing", "value")]
+                         ("low_depth", "alt_reads_below"), ("missing", "value"),
+                         ("variantvalidator", "select_when_no_entry")]
           and "D2" in notes[("annotation", "clinvar_column")]
+          and "refuses" in notes[("variantvalidator", "select_when_no_entry")]
           and Rules(ASSETS / "small_variant_rules.tsv",
                     column="tspipe_value").integer("low_callers", "callers_below") == 2
           and Rules(ASSETS / "small_variant_rules.tsv",
