@@ -3,12 +3,13 @@
 # these tables list the calls in the genes that carry the germline role of
 # the panel design. They prove no origin and interpret nothing.
 #
-# gene_column   column of the all-rows small-variant table that marks those
-#               genes (written by the label step from the panel's gene table)
+# gene_column   column of the clinical small-variant table that marks those
+#               genes (written by the last step of the small-variant path
+#               from the panel's gene table)
 # caller        the caller whose genotype and phase are read (zygosity,
 #               phase set, haplotype); it decides nothing about which rows
-#               enter: those are the PASS rows of the two rules in the
-#               genes of gene_column
+#               enter: those are the rows of the clinical table whose
+#               Filter reads PASS, in the genes of gene_column
 # origin_note   written on every row, word for word
 # sv_span_types structural-variant types that enter the structural table
 #               when they span a gene without a breakend inside it; every

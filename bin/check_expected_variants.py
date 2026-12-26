@@ -23,9 +23,9 @@ import gzip
 import sys
 from pathlib import Path
 
-__version__ = "0.3.0"
-SHOW = ["chrom", "pos", "ref", "alt", "SYMBOL", "HGVSp", "Consequence", "CALLED_BY",
-        "best_alt_reads", "best_depth", "best_allele_fraction", "Filter"]
+__version__ = "0.4.0"
+SHOW = ["Chr", "Start", "Ref", "Alt", "Gene", "HGVSp", "Consequence", "Callers",
+        "ALT_COUNT", "REF_COUNT", "VAF_pct", "Filter"]
 
 
 def main(argv=None) -> int:
@@ -52,11 +52,11 @@ def main(argv=None) -> int:
             p = (e.get("protein") or "").strip()
             if (e.get("chrom") or "").strip():
                 name = f"{e['chrom']}:{e['pos']} {e['ref']}>{e['alt']}"
-                hits = [r for r in rows if (r["chrom"], r["pos"], r["ref"], r["alt"]) ==
+                hits = [r for r in rows if (r["Chr"], r["Start"], r["Ref"], r["Alt"]) ==
                         (e["chrom"].strip(), e["pos"].strip(), e["ref"].strip(), e["alt"].strip())]
             else:
                 name = f"{g} {p}".strip()
-                hits = [r for r in rows if r.get("SYMBOL") == g and
+                hits = [r for r in rows if r.get("Gene") == g and
                         (not p or r.get("HGVSp", "").replace("%3D", "=").endswith(":" + p))]
                 if not p:
                     name += " (any call in the gene)"

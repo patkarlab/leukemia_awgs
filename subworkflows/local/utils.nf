@@ -145,3 +145,21 @@ def focalTargets(String reference, String mode) {
             row.mode?.toLowerCase() == mode
         }
 }
+
+/*
+ * The files ANNOVAR reads, as its pin lists them
+ * (params.annovar_files_table): its scripts lie in the folder of ANNOVAR
+ * itself, its tables in the folder humandb under it. Returns the files of
+ * one kind, 'scripts' or 'tables', under params.annovar_dir. A listed file
+ * that is not there stops the run.
+ */
+def annovarFiles(String kind) {
+    def listed = file(params.annovar_files_table, checkIfExists: true).readLines()
+        .findAll { line -> line && !line.startsWith('#') }
+        .drop(1)
+        .collect { line -> line.split('\t')[0] }
+    def wanted = kind == 'scripts'
+        ? listed.findAll { name -> !name.contains('/') }
+        : listed.findAll { name -> name.startsWith('humandb/') }
+    return wanted.collect { name -> file("${params.annovar_dir}/${name}", checkIfExists: true) }
+}

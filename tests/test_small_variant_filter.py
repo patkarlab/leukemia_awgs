@@ -416,10 +416,26 @@ def main():
     with open(work / "short_row.tsv", "w") as handle:
         handle.write("\t".join(names) + "\n" + "\t".join(["x"] * (len(names) - 1)) + "\n")
     text = COLUMNS.read_text()
+    # The added column takes the place after the last column of each table.
     (work / "columns_more.tsv").write_text(
-        text + "Another_Column\t64\t80\town\t.\tfilter\tA column the script does not write.\n")
-    (work / "columns_fewer.tsv").write_text(
-        "\n".join(line for line in text.split("\n") if not line.startswith("Blacklist_Assay\t")))
+        text + "Another_Column\t%d\t%d\town\t.\tfilter\tA column the script does not write.\n"
+        % (len(column_table.order("all_rows")) + 1, len(column_table.order("clinical")) + 1))
+    # A column taken out, the places after it in each table moved up by one,
+    # so that the column table still reads and the filter is reached.
+    gone = next(line.split("\t")[1:3] for line in text.split("\n")
+                if line.startswith("Blacklist_Assay\t"))
+    fewer = []
+    for line in text.split("\n"):
+        cells = line.split("\t")
+        if cells[0] == "Blacklist_Assay":
+            continue
+        if not line.startswith("#") and len(cells) > 2:
+            for at in (1, 2):
+                if cells[at].isdigit() and gone[at - 1].isdigit() \
+                        and int(cells[at]) > int(gone[at - 1]):
+                    cells[at] = str(int(cells[at]) - 1)
+        fewer.append("\t".join(cells))
+    (work / "columns_fewer.tsv").write_text("\n".join(fewer))
     check("12 the script stops with a message: a column it reads is missing; a row of "
           "another width; the column table gives the step a column it does not write, or "
           "lacks one it writes; the blacklist cannot be read",

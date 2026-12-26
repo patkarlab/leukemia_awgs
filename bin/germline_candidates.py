@@ -3,11 +3,12 @@
 germline_candidates.py
 
 Writes the germline candidates table of a tumour sample: the rows of the
-all-rows small-variant table whose Filter reads PASS (the same two rules as
-the PASS table: population frequency and exonic consequence) and that lie in
+clinical small-variant table whose Filter reads PASS (the rules of the
+filter of the small-variant path; a row written for a call of the
+duplication caller carries another label and is not taken) and that lie in
 a gene with the germline role of the panel design. Every column of the
-all-rows table is kept. No other rule is applied and nothing is interpreted:
-the reader decides.
+clinical table is kept. No other rule is applied and nothing is
+interpreted: the reader decides.
 
 Columns added
 -------------
@@ -35,7 +36,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 ADDED = ["gene_tier", "gene_roles", "gene_disease_context", "gene_purpose",
          "zygosity", "phase_set", "haplotype", "origin_note"]
 GENE_COLUMNS = {"gene_tier": "tier", "gene_roles": "roles",
@@ -101,7 +102,7 @@ def phase_cells(key, phase, why_none):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--table", required=True, type=Path, help="all-rows small-variant table (plain or compressed)")
+    ap.add_argument("--table", required=True, type=Path, help="the clinical small-variant table (plain or compressed)")
     ap.add_argument("--rules-table", required=True, type=Path)
     ap.add_argument("--genes-table", required=True, type=Path)
     ap.add_argument("--callers-table", required=True, type=Path)
@@ -133,7 +134,7 @@ def main(argv=None) -> int:
             notes.append(line)
             line = fh.readline()
         head = line.rstrip("\n").split("\t")
-        for need in (rules["gene_column"], gt_column, "Filter", "SYMBOL", "chrom", "pos", "ref", "alt"):
+        for need in (rules["gene_column"], gt_column, "Filter", "Gene", "Chr", "Start", "Ref", "Alt"):
             if need not in head:
                 raise SystemExit(f"germline_candidates: the table lacks column '{need}'")
         for n in notes:
@@ -147,12 +148,12 @@ def main(argv=None) -> int:
         for row in csv.DictReader(fh, fieldnames=head, delimiter="\t"):
             if row[rules["gene_column"]] != "yes" or row["Filter"] != "PASS":
                 continue
-            gene = genes.get(row["SYMBOL"].upper(), {})
+            gene = genes.get(row["Gene"].upper(), {})
             for column, source in GENE_COLUMNS.items():
                 row[column] = gene.get(source) or "."
             row["zygosity"] = zygosity(row[gt_column])
             row["phase_set"], row["haplotype"] = phase_cells(
-                (row["chrom"], row["pos"], row["ref"], row["alt"]), phase, why_none)
+                (row["Chr"], row["Start"], row["Ref"], row["Alt"]), phase, why_none)
             row["origin_note"] = rules["origin_note"]
             w.writerow(row)
             counts["rows"] += 1

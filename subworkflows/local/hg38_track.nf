@@ -6,7 +6,8 @@
  *   ichorCNA    large CNV from off-target reads
  *   Clair3      phased germline, feeding VEP and the panel filter
  *   FLT3-ITD    dedicated caller; general-purpose callers under-call these
- *   DeepSomatic and the small-variant union, on panels that ask for them
+ *   DeepSomatic and the small-variant union, on panels that ask for them,
+ *   and on the union the small-variant path of the targeted pipeline
  *
  * Input:  [meta, minknow_bam]
  */
@@ -21,14 +22,23 @@ include { FOCAL_TANDEM_DUP    } from '../../modules/local/focal_tandem_dup.nf'
 include { DUPLICATION_EVIDENCE as TANDEM_DUP_EVIDENCE } from '../../modules/local/duplication_evidence.nf'
 include { DEEPSOMATIC         } from '../../modules/local/deepsomatic.nf'
 include { UNION_SMALL_VARIANTS } from '../../modules/local/union_small_variants.nf'
-include { ANNOTATE_SMALL_VARIANTS } from '../../modules/local/annotate_small_variants.nf'
-include { SCORE_ONCOVI        } from '../../modules/local/score_oncovi.nf'
-include { QUERY_VARIANT_SERVICES } from '../../modules/local/query_variant_services.nf'
-include { LABEL_SMALL_VARIANTS } from '../../modules/local/label_small_variants.nf'
+include { JOIN_ADJACENT_VARIANTS } from '../../modules/local/join_adjacent_variants.nf'
+include { VEP_SMALL_VARIANTS   } from '../../modules/local/vep_small_variants.nf'
+include { CHECK_ANNOVAR_FILES  } from '../../modules/local/check_annovar_files.nf'
+include { ANNOVAR_SMALL_VARIANTS } from '../../modules/local/annovar_small_variants.nf'
+include { CAVA_SMALL_VARIANTS  } from '../../modules/local/cava_small_variants.nf'
+include { MERGE_VARIANT_ANNOTATIONS } from '../../modules/local/merge_variant_annotations.nf'
+include { FILTER_SMALL_VARIANTS } from '../../modules/local/filter_small_variants.nf'
+include { RESCUE_SMALL_VARIANTS } from '../../modules/local/rescue_small_variants.nf'
+include { VARIANTVALIDATOR_SMALL_VARIANTS } from '../../modules/local/variantvalidator_small_variants.nf'
+include { ONCOVI_SMALL_VARIANTS } from '../../modules/local/oncovi_small_variants.nf'
+include { DUPLICATION_ROWS_SMALL_VARIANTS } from '../../modules/local/duplication_rows_small_variants.nf'
+include { FACTS_SMALL_VARIANTS } from '../../modules/local/facts_small_variants.nf'
 include { CHECK_EXPECTED_VARIANTS } from '../../modules/local/check_expected_variants.nf'
 include { GERMLINE_CANDIDATES } from '../../modules/local/germline_candidates.nf'
 include { panelPath           } from './utils.nf'
 include { focalTargets        } from './utils.nf'
+include { annovarFiles        } from './utils.nf'
 
 workflow HG38_TRACK {
 
@@ -172,47 +182,136 @@ workflow HG38_TRACK {
         )
         ch_union = UNION_SMALL_VARIANTS.out.vcf
 
-        // Every row annotated; none removed. Frequencies and ClinVar are
-        // joined by exact allele and self-tested inside the step.
+        // The path of the targeted pipeline on the records of the union,
+        // step after step as there: single-base neighbours on the same
+        // molecules joined; VEP, ANNOVAR and CAVA on the joined records,
+        // and their answers in one table; the filter with its labels;
+        // rows for listed alleles at a locus that has a copy in the
+        // reference; VariantValidator's names and OncoVI's points on the
+        // clinical table; rows for the calls of the tandem-duplication
+        // caller; and the facts of place on both tables as they are
+        // published. Every threshold and word is a row of
+        // params.small_variant_rules, and the columns with their order
+        // are params.small_variant_columns. No step removes a row of the
+        // table of every row.
         if (!params.skip_small_variant_annotation) {
-            ANNOTATE_SMALL_VARIANTS(
-                ch_union.map { meta, vcf, tbi ->
+            def no_file = file("${projectDir}/assets/NO_FILE", checkIfExists: true)
+            def rules   = file(params.small_variant_rules,   checkIfExists: true)
+            def columns = file(params.small_variant_columns, checkIfExists: true)
+            def callers = file(params.small_variant_callers, checkIfExists: true)
+            def sources = file(params.variant_sources,       checkIfExists: true)
+            def fasta   = file(params.hg38_fasta, checkIfExists: true)
+            def fai     = file(params.hg38_fai,   checkIfExists: true)
+            ch_reads = with_bed.map { meta, bam, bai, _bed -> tuple(meta, bam, bai) }
+
+            // Neighbours joined on the evidence of the reads. The phased
+            // calls of the sample add evidence where it has them.
+            JOIN_ADJACENT_VARIANTS(
+                ch_union.join(ch_reads, by: 0)
+                    .join(CLAIR3_PHASED.out.phased, by: 0, remainder: true)
+                    .filter { row -> row[1] != null }
+                    .map { row ->
+                        def phased = row.size() > 6 && row[5] ? [row[5], row[6]] : [no_file, []]
+                        tuple(row[0], row[1], row[2], row[3], row[4], phased[0], phased[1])
+                    },
+                rules, callers, fasta, fai
+            )
+            ch_joined = JOIN_ADJACENT_VARIANTS.out.vcf
+
+            // The three annotation tools on the joined records. The files
+            // of ANNOVAR are those its pin lists; they are looked up, and
+            // compared with the pin once, only in a run that has a sample
+            // on such a panel.
+            VEP_SMALL_VARIANTS(
+                ch_joined.map { meta, vcf, tbi ->
                     tuple(meta, vcf, tbi, file(panelPath(meta, 'hg38'), checkIfExists: true)) },
-                file(params.variant_sources,         checkIfExists: true),
-                file(params.small_variant_filters,   checkIfExists: true)
+                sources
             )
-            ch_small_variants = ANNOTATE_SMALL_VARIANTS.out.table
+            ch_annovar_scripts = ch_joined.first().map { _row -> annovarFiles('scripts') }
+            ch_annovar_tables  = ch_joined.first().map { _row -> annovarFiles('tables') }
+            CHECK_ANNOVAR_FILES(ch_annovar_scripts, ch_annovar_tables,
+                                file(params.annovar_files_table, checkIfExists: true))
+            ANNOVAR_SMALL_VARIANTS(ch_joined, ch_annovar_scripts, ch_annovar_tables,
+                                   CHECK_ANNOVAR_FILES.out.checked)
+            CAVA_SMALL_VARIANTS(ch_joined, file(params.cava_dir, checkIfExists: true), fasta, fai)
+            MERGE_VARIANT_ANNOTATIONS(
+                VEP_SMALL_VARIANTS.out.vcf
+                    .join(ANNOVAR_SMALL_VARIANTS.out.table,  by: 0)
+                    .join(ANNOVAR_SMALL_VARIANTS.out.tables, by: 0)
+                    .join(CAVA_SMALL_VARIANTS.out.vcf,       by: 0),
+                callers, sources, rules,
+                file(params.small_variant_consequence_severity, checkIfExists: true),
+                columns
+            )
 
-            // Oncogenicity scoring of the selected rows; the others read
-            // "not scored" with the reason.
+            // The filter: duplicates, blacklist, overlap note, variant
+            // class, and the Filter label of every row. The clinical table
+            // is the rows whose label begins with PASS.
+            FILTER_SMALL_VARIANTS(
+                MERGE_VARIANT_ANNOTATIONS.out.table, rules,
+                file(params.small_variant_hotspots,  checkIfExists: true),
+                file(params.small_variant_blacklist, checkIfExists: true),
+                columns
+            )
+
+            // Rows added to the clinical table, and the names and points
+            // on it. A step that is switched off is left out; the facts
+            // step then writes its columns as "not assessed".
+            RESCUE_SMALL_VARIANTS(
+                FILTER_SMALL_VARIANTS.out.clinical.join(ch_reads, by: 0),
+                fasta, fai,
+                file(params.small_variant_paralogue_positions, checkIfExists: true),
+                rules, columns
+            )
+            ch_clinical = RESCUE_SMALL_VARIANTS.out.table
+            if (!params.skip_variantvalidator) {
+                VARIANTVALIDATOR_SMALL_VARIANTS(ch_clinical, rules, columns)
+                ch_clinical = VARIANTVALIDATOR_SMALL_VARIANTS.out.table
+            }
             if (!params.skip_oncovi) {
-                SCORE_ONCOVI(ch_small_variants,
-                             file(params.oncovi_input_columns, checkIfExists: true),
-                             file(params.oncovi_pin, checkIfExists: true))
-                ch_small_variants = SCORE_ONCOVI.out.table
+                ONCOVI_SMALL_VARIANTS(ch_clinical, rules, columns,
+                                      file(params.small_variant_oncovi_input, checkIfExists: true),
+                                      file(params.oncovi_pin, checkIfExists: true))
+                ch_clinical = ONCOVI_SMALL_VARIANTS.out.table
             }
 
-            // Outside services for the selected rows: position and alleles
-            // only, through the shared cache.
-            if (!params.skip_variant_services) {
-                QUERY_VARIANT_SERVICES(ch_small_variants,
-                                       file(params.variant_services, checkIfExists: true))
-                ch_small_variants = QUERY_VARIANT_SERVICES.out.table
-            }
-
-            // Filter label on every row; all-rows table and PASS table.
-            LABEL_SMALL_VARIANTS(
-                ch_small_variants.map { meta, tsv ->
-                    tuple(meta, tsv, file(panelPath(meta, 'hg38'), checkIfExists: true),
-                          file(params.panels[meta.panel]?.germline_genes ?: "${projectDir}/assets/NO_FILE",
-                               checkIfExists: true)) },
-                file(params.small_variant_callers,   checkIfExists: true),
-                file(params.gene_aliases,            checkIfExists: true),
-                file(params.excluded_loci,           checkIfExists: true)
+            // Rows for the calls of the tandem-duplication caller: the
+            // tables of the sample, however many; a sample without one
+            // keeps its table as it is.
+            DUPLICATION_ROWS_SMALL_VARIANTS(
+                ch_clinical.join(ch_reads, by: 0)
+                    .join(ch_tandem_dup.groupTuple(by: 0), by: 0, remainder: true)
+                    .filter { row -> row[1] != null }
+                    .map { row ->
+                        tuple(row[0], row[1], row[2], row[3], row.size() > 4 && row[4] ? row[4] : [no_file])
+                    },
+                fasta, fai,
+                file(params.focal_dup_targets, checkIfExists: true),
+                'hg38', rules, columns
             )
-            ch_small_variants = LABEL_SMALL_VARIANTS.out.all
-            ch_small_variants_pass = LABEL_SMALL_VARIANTS.out.pass
-            ch_small_variant_counts = LABEL_SMALL_VARIANTS.out.counts
+
+            // The two tables as they are published: completed to the
+            // columns of the column table, with the facts of place on
+            // every row. The table of duplicated regions of the reference
+            // is a run parameter; without it its two columns say so.
+            FACTS_SMALL_VARIANTS(
+                FILTER_SMALL_VARIANTS.out.all
+                    .join(DUPLICATION_ROWS_SMALL_VARIANTS.out.table, by: 0)
+                    .map { meta, all_rows, clinical ->
+                        tuple(meta, all_rows, clinical,
+                              file(panelPath(meta, 'hg38'), checkIfExists: true),
+                              file(params.panels[meta.panel]?.germline_genes ?: "${projectDir}/assets/NO_FILE",
+                                   checkIfExists: true)) },
+                file(params.gene_aliases,  checkIfExists: true),
+                file(params.excluded_loci, checkIfExists: true),
+                file(params.small_variant_duplicated_regions         ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                file(params.small_variant_duplicated_regions_schema  ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                file(params.small_variant_duplicated_regions_version ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                rules, columns
+            )
+            ch_small_variants = FACTS_SMALL_VARIANTS.out.all
+            ch_small_variants_pass = FACTS_SMALL_VARIANTS.out.pass
+            ch_small_variant_counts = FACTS_SMALL_VARIANTS.out.counts
 
             // Optional, for any sample: variants the laboratory expects must
             // each be a row of the all-rows table; their labels are reported.
@@ -222,15 +321,16 @@ workflow HG38_TRACK {
             }
 
             // Germline candidates, for a panel whose block names
-            // germline_genes: the rows of the all-rows table in those genes
-            // that the germline caller calls, with zygosity and phase. A
+            // germline_genes: the rows of the clinical table whose Filter
+            // reads PASS, in those genes, that the germline caller calls,
+            // with zygosity and phase. A
             // tumour sample with no matched normal: the table proves no
             // origin and says so on every row. Written only while
             // params.germline_disclosure is true. A sample without a phased
             // call file keeps its table; the phase cells say why.
             if (params.germline_disclosure) {
                 GERMLINE_CANDIDATES(
-                    ch_small_variants
+                    ch_small_variants_pass
                         .join(CLAIR3_PHASED.out.phased, by: 0, remainder: true)
                         .filter { row -> row[1] != null && params.panels[row[0].panel]?.germline_genes }
                         .map { row ->

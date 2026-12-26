@@ -708,7 +708,7 @@ check("the table of germline candidates: one process of its own name, read by po
       "params.skip_hg38_track ? Channel.empty() : HG38_TRACK.out.germline_candidates" in top)
 germ = block("COPY_STATE_GERMLINE_CANDIDATES")
 check("it takes the state and the predicted allele fractions, by the position of the row; no sentence",
-      "ext.args   = '--parts state,allele_fractions --chrom-column chrom --pos-column pos'" in germ)
+      "ext.args   = '--parts state,allele_fractions --chrom-column Chr --pos-column Start'" in germ)
 check("it publishes the table where it always was",
       'path: { "${params.outdir}/hg38/calls/germline/${meta.id}" }' in germ and
       "pattern: '*.germline_candidates.tsv'" in germ)
@@ -719,7 +719,7 @@ check("the step that wrote the table no longer publishes it for such a panel; it
       "pattern: '*.germline_candidates*.tsv'" in block("GERMLINE_CANDIDATES"))
 candidates = (REPO / "bin" / "germline_candidates.py").read_text()
 check("the columns of the position are those the table of germline candidates holds",
-      '"chrom"' in candidates and '"pos"' in candidates)
+      '"Chr"' in candidates and '"Start"' in candidates)
 check("the step that selects the rows does not read the copy state",
       "copy_state" not in candidates and "cn_selected" not in candidates)
 

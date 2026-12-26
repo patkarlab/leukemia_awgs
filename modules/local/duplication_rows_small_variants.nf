@@ -46,7 +46,9 @@ process DUPLICATION_ROWS_SMALL_VARIANTS {
     script:
     def given    = (params.variant_service_endpoints ?: [:]).VariantValidator
     def endpoint = given ? "--endpoint '${given}'" : ''
-    def offline  = params.variant_services_offline ? '--offline' : ''
+    // Nothing is sent when the run forbids the network, or when the step
+    // that asks VariantValidator for the other rows is switched off.
+    def offline  = (params.variant_services_offline || params.skip_variantvalidator) ? '--offline' : ''
     """
     set -euo pipefail
 

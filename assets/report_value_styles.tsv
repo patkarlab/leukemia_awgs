@@ -93,14 +93,21 @@ variants_pass|variants_all|germline_candidates	IMPACT	HIGH	HIGH	strong	1
 variants_pass|variants_all|germline_candidates	IMPACT	MODERATE	MODERATE	warm	2
 variants_pass|variants_all|germline_candidates	IMPACT	LOW	LOW	text	3
 variants_pass|variants_all|germline_candidates	IMPACT	MODIFIER	MODIFIER	text	4
-variants_pass|variants_all|germline_candidates	oncovi_classification	Oncogenic	Oncogenic	strong	1
-variants_pass|variants_all|germline_candidates	oncovi_classification	Likely Oncogenic	Likely Oncogenic	warm	2
-variants_pass|variants_all|germline_candidates	oncovi_classification	VUS	VUS	text	3
-variants_pass|variants_all|germline_candidates	oncovi_classification	Likely Benign	Likely Benign	text	4
-variants_pass|variants_all|germline_candidates	oncovi_classification	Benign	Benign	text	5
+variants_pass|germline_candidates	OncoVI_Classification	Oncogenic	Oncogenic	strong	1
+variants_pass|germline_candidates	OncoVI_Classification	Likely Oncogenic	Likely Oncogenic	warm	2
+variants_pass|germline_candidates	OncoVI_Classification	VUS	VUS	text	3
+variants_pass|germline_candidates	OncoVI_Classification	Likely Benign	Likely Benign	text	4
+variants_pass|germline_candidates	OncoVI_Classification	Benign	Benign	text	5
 variants_all	Filter	PASS	PASS	good	1
-variants_all	Filter	common	common	text	2
-variants_all	Filter	non-exonic	non-exonic	text	3
+variants_all	Filter	BLACKLIST	BLACKLIST	text	2
+variants_all	Filter	MNV_COMPONENT	MNV_COMPONENT	text	3
+variants_all	Filter	COMMON_POLYMORPHISM	COMMON_POLYMORPHISM	text	4
+variants_all	Filter	LOW_IMPACT	LOW_IMPACT	text	5
+variants_all	Filter	CLINVAR_BENIGN	CLINVAR_BENIGN	text	6
+variants_all	Filter	NON_REPORTABLE_CONSEQUENCE	NON_REPORTABLE_CONSEQUENCE	text	7
+variants_all	Filter	LOW_CALLERS	LOW_CALLERS	text	8
+variants_all	Filter	LOW_DEPTH	LOW_DEPTH	text	9
+variants_all	Filter	NO_CALLER_INFO	NO_CALLER_INFO	text	10
 methylation_classifiers	addon	sparsh	SPARSH	text	1
 methylation_classifiers	addon	sparsh_multiome	SPARSH multiome	text	2
 methylation_classifiers	tool_quality_check	passed	passed	good	1

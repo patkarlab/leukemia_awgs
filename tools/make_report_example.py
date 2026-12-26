@@ -1057,180 +1057,319 @@ def make_gene_level(work, python, rng):
     return len(regions), len(list(plots.iterdir()))
 
 
-# The table of small variants, in the layout the pipeline writes: the calls
-# of three callers joined and annotated, one row per variant.
-VARIANT_COLUMNS = """sample chrom pos ref alt CALLERS CALLED_BY N_CALLED clair3_FILTER
-clair3_QUAL clair3_GT clair3_DP clair3_ALT clair3_AF clairs_to_FILTER
-clairs_to_QUAL clairs_to_GT clairs_to_DP clairs_to_ALT clairs_to_AF
-deepsomatic_FILTER deepsomatic_QUAL deepsomatic_GT deepsomatic_DP
-deepsomatic_ALT deepsomatic_AF gnomadg_FILTER gnomadg_AC gnomadg_AN
-gnomadg_AF gnomadg_grpmax gnomadg_AF_grpmax gnomadg_AC_sas gnomadg_AN_sas
-gnomadg_AF_sas gnomadg_AF_afr gnomadg_AF_amr gnomadg_AF_asj gnomadg_AF_eas
-gnomadg_AF_fin gnomadg_AF_mid gnomadg_AF_nfe gnomadg_AF_ami
-gnomadg_AF_remaining gnomadg_COVERED gnomade_FILTER gnomade_AC gnomade_AN
-gnomade_AF gnomade_grpmax gnomade_AF_grpmax gnomade_AC_sas gnomade_AN_sas
-gnomade_AF_sas gnomade_AF_afr gnomade_AF_amr gnomade_AF_asj gnomade_AF_eas
-gnomade_AF_fin gnomade_AF_mid gnomade_AF_nfe gnomade_AF_remaining
-gnomade_COVERED clinvar_ID clinvar_ALLELEID clinvar_CLNSIG
-clinvar_CLNREVSTAT clinvar_CLNDN clinvar_ONC clinvar_ONCREVSTAT
-clinvar_ONCDN clinvar_SCI clinvar_SCIREVSTAT clinvar_SCIDN SYMBOL Gene
-Feature BIOTYPE Consequence IMPACT EXON INTRON HGVSc HGVSp HGVSg
-Protein_position Amino_acids MANE_SELECT MANE_PLUS_CLINICAL CANONICAL
-Existing_variation kg_SAS_AF gnomadg_highest_population_AF
-gnomadg_highest_population gnomade_highest_population_AF
-gnomade_highest_population max_population_frequency population_status Filter
-in_selection selection_reason oncovi_points oncovi_classification
-oncovi_criteria oncovi_status vv_hgvs_c vv_hgvs_p vv_hgvs_g vv_gene vv_exon
-vv_flag vv_warnings vv_version vv_assumed_transcript vv_assumed_consequence
-vv_differs_from_vep vv_difference vv_status genebe_acmg_classification
-genebe_acmg_score genebe_acmg_criteria genebe_gene genebe_transcript
-genebe_assumed_transcript genebe_assumed_consequence genebe_differs_from_vep
-genebe_difference genebe_status mobidetails_id mobidetails_url
-mobidetails_assumed_transcript mobidetails_assumed_consequence
-mobidetails_differs_from_vep mobidetails_difference mobidetails_status
-oncokb_oncogenic oncokb_mutation_effect oncokb_gene_exists
-oncokb_variant_exists oncokb_highest_sensitive_level
-oncokb_highest_resistance_level oncokb_highest_diagnostic_level
-oncokb_highest_prognostic_level oncokb_data_version
-oncokb_assumed_transcript oncokb_assumed_consequence oncokb_differs_from_vep
-oncokb_difference oncokb_status panel_label on_panel excluded_locus
-n_callers_pass best_alt_reads best_depth best_allele_fraction
-germline_role_gene""".split()
+# The small variants. The rows are made up in the columns the steps of the
+# small-variant path write before its last step; the last step itself
+# (bin/small_variant_facts.py) then writes the published tables from them,
+# as in a run, so that the example has the columns of the column table
+# (assets/small_variant_columns.tsv) in its order. The groups of that table
+# are spelled out here: the fields of each caller, and the columns of the
+# sources joined by exact allele.
 VARIANT_CALLERS = (("clair3", "Clair3"), ("clairs_to", "ClairS-TO"), ("deepsomatic", "DeepSomatic"))
+VARIANT_GROUPS = {
+    "{caller}_{field}": [f"{key}_{field}" for key, _name in VARIANT_CALLERS
+                         for field in "FILTER QUAL GT DP ALT AF".split()],
+    "{source}_{field}": """gnomadg_FILTER gnomadg_AC gnomadg_AN gnomadg_AF gnomadg_grpmax
+gnomadg_AF_grpmax gnomadg_AC_sas gnomadg_AN_sas gnomadg_AF_sas gnomadg_AF_afr
+gnomadg_AF_amr gnomadg_AF_asj gnomadg_AF_eas gnomadg_AF_fin gnomadg_AF_mid
+gnomadg_AF_nfe gnomadg_AF_ami gnomadg_AF_remaining gnomadg_COVERED
+gnomadg_highest_population_AF gnomadg_highest_population gnomade_FILTER
+gnomade_AC gnomade_AN gnomade_AF gnomade_grpmax gnomade_AF_grpmax
+gnomade_AC_sas gnomade_AN_sas gnomade_AF_sas gnomade_AF_afr gnomade_AF_amr
+gnomade_AF_asj gnomade_AF_eas gnomade_AF_fin gnomade_AF_mid gnomade_AF_nfe
+gnomade_AF_remaining gnomade_COVERED gnomade_highest_population_AF
+gnomade_highest_population clinvar_ID clinvar_ALLELEID clinvar_CLNSIG
+clinvar_CLNREVSTAT clinvar_CLNDN clinvar_ONC clinvar_ONCREVSTAT clinvar_ONCDN
+clinvar_SCI clinvar_SCIREVSTAT clinvar_SCIDN""".split(),
+}
 # Made-up variants on the made-up genome of the copy number part: gene,
 # place, alleles, consequence, impact, protein and coding change, measured
-# allele fraction, depth, callers that give their own PASS, the highest
-# population frequency (None: not listed), on the panel, the class of the
-# oncogenicity score, germline-role gene, excluded locus. The fractions
+# allele fraction, depth, callers that give their own PASS (the first of
+# them calls the row even when none does), the highest population frequency
+# (None: not listed), the class of the oncogenicity score. The fractions
 # are those a variant would read at the made-up purity: on the chromosome
 # gained, in the part lost, in the part of one parent and where nothing is
-# changed.
+# changed. These are the rows no rule of the filter names: Filter PASS.
 VARIANTS = (
     ("GENE1", "chr1", 20_310_000, "C", "T", "missense_variant", "MODERATE", "p.(Ala10Val)", "c.29C>T",
-     0.47, 60, 3, 0.0002, True, "VUS", True, False),
+     0.47, 60, 3, 0.0002, "VUS"),
     ("GENE2", "chr8", 40_310_000, "G", "A", "stop_gained", "HIGH", "p.(Trp25Ter)", "c.75G>A",
-     0.26, 81, 3, None, True, "Oncogenic", False, False),
+     0.26, 81, 3, None, "Oncogenic"),
     ("GENE2", "chr8", 40_350_000, "A", "G", "synonymous_variant", "LOW", "p.(Leu61=)", "c.183A>G",
-     0.63, 79, 2, 0.004, True, "VUS", False, False),
+     0.63, 79, 2, 0.004, "VUS"),
     ("GENE3", "chr5", 90_310_000, "T", "C", "missense_variant", "MODERATE", "p.(Ile40Thr)", "c.119T>C",
-     0.77, 39, 3, 0.00003, True, "Likely Oncogenic", True, False),
+     0.77, 39, 3, 0.00003, "Likely Oncogenic"),
     ("GENE3", "chr5", 90_380_000, "TG", "T", "frameshift_variant", "HIGH", "p.(Gly88AlafsTer4)", "c.262del",
-     0.08, 38, 1, None, True, "VUS", True, False),
+     0.08, 38, 1, None, "VUS"),
     ("GENE4", "chr3", 30_310_000, "G", "T", "missense_variant", "MODERATE", "p.(Gly12Val)", "c.35G>T",
-     0.52, 58, 2, 0.0, True, "VUS", True, False),
+     0.52, 58, 2, 0.0, "VUS"),
     ("GENE5", "chr5", 20_310_000, "C", "G", "missense_variant", "MODERATE", "p.(Pro33Arg)", "c.98C>G",
-     0.12, 58, 1, None, True, "VUS", False, False),
+     0.12, 58, 1, None, "VUS"),
     ("GENE6", "chr2", 50_310_000, "A", "T", "splice_donor_variant", "HIGH", "p.?", "c.210+2A>T",
-     0.03, 66, 0, None, True, "VUS", False, False),
+     0.03, 66, 0, None, "VUS"),
     ("GENE7", "chr9", 10_310_000, "G", "C", "missense_variant", "MODERATE", "p.(Arg50Pro)", "c.149G>C",
-     0.85, 60, 3, 0.0031, True, "VUS", True, False),
+     0.85, 60, 3, 0.0031, "VUS"),
     ("GENE9", "chr4", 10_000_000, "C", "A", "missense_variant", "MODERATE", "p.(Ser7Tyr)", "c.20C>A",
-     0.5, 50, 2, 0.0011, False, "VUS", False, False),
+     0.5, 50, 2, 0.0011, "VUS"),
     ("GENE10", "chr6", 33_000_000, "T", "A", "synonymous_variant", "LOW", "p.(Thr19=)", "c.57T>A",
-     0.44, 45, 1, 0.0061, False, "VUS", False, True),
+     0.44, 45, 1, 0.0061, "VUS"),
     ("GENE11", "chr7", 5_000_000, "GAAG", "G", "inframe_deletion", "MODERATE", "p.(Lys31del)", "c.91_93del",
-     0.21, 43, 2, None, False, "VUS", False, False),
+     0.21, 43, 2, None, "VUS"),
+    # two single-base neighbours on the same molecules, joined into one record
+    ("GENE1", "chr1", 20_340_000, "CG", "AT", "missense_variant", "MODERATE", "p.(Arg21Met)", "c.61_62delinsAT",
+     0.4, 50, 3, None, "VUS"),
 )
-# The rows of the table of every variant whose Filter is not PASS: the same
-# fields, then the Filter the pipeline would give (common: the highest
-# population frequency is above the limit; non-exonic).
+# The rows of the table of every variant that a rule of the filter names:
+# the same fields, then the label of the rule, which is the Filter of the
+# row.
 VARIANTS_NOT_PASS = (
     ("GENE2", "chr8", 40_390_000, "C", "T", "missense_variant", "MODERATE", "p.(Ala90Val)", "c.269C>T",
-     0.49, 80, 3, 0.31, True, ".", False, False, "common"),
+     0.49, 80, 3, 0.31, ".", "COMMON_POLYMORPHISM"),
     ("GENE12", "chr6", 60_000_000, "A", "G", "synonymous_variant", "LOW", "p.(Ser5=)", "c.15A>G",
-     1.0, 41, 3, 0.9992, False, ".", False, False, "common"),
+     1.0, 41, 3, 0.9992, ".", "COMMON_POLYMORPHISM"),
     ("GENE3", "chr5", 90_345_000, "G", "A", "intron_variant", "MODIFIER", ".", "c.200+900G>A",
-     0.51, 37, 3, 0.002, True, ".", False, False, "non-exonic"),
+     0.51, 37, 3, 0.002, ".", "LOW_IMPACT"),
     ("GENE13", "chr2", 15_000_000, "T", "C", "intergenic_variant", "MODIFIER", ".", ".",
-     0.07, 44, 1, None, False, ".", False, False, "non-exonic"),
+     0.07, 44, 1, None, ".", "LOW_IMPACT"),
     ("GENE9", "chr4", 10_050_000, "CT", "C", "intron_variant", "MODIFIER", ".", "c.60-40del",
-     0.33, 52, 2, None, False, ".", False, False, "non-exonic"),
+     0.33, 52, 2, None, ".", "LOW_IMPACT"),
+    ("GENE4", "chr3", 30_320_000, "A", "G", "missense_variant", "MODERATE", "p.(Lys20Arg)", "c.59A>G",
+     0.02, 55, 1, None, ".", "LOW_DEPTH"),
+    ("GENE5", "chr5", 20_330_000, "G", "A", "missense_variant", "MODERATE", "p.(Arg41His)", "c.122G>A",
+     0.3, 60, 3, None, ".", "BLACKLIST"),
+    ("GENE7", "chr9", 10_330_000, "C", "T", "missense_variant", "MODERATE", "p.(Pro60Leu)", "c.179C>T",
+     0.48, 61, 3, 0.004, ".", "CLINVAR_BENIGN"),
+    # the two components of the joined record
+    ("GENE1", "chr1", 20_340_000, "C", "A", "missense_variant", "MODERATE", "p.(Arg21Ser)", "c.61C>A",
+     0.4, 50, 3, None, ".", "MNV_COMPONENT"),
+    ("GENE1", "chr1", 20_340_001, "G", "T", "missense_variant", "MODERATE", "p.(Arg21Leu)", "c.62G>T",
+     0.4, 50, 3, None, ".", "MNV_COMPONENT"),
 )
-VARIANT_POPULATION_LIMIT = 0.01
+VARIANT_CLASSES = {"missense_variant": "nonsynonymous", "stop_gained": "nonsynonymous",
+                   "frameshift_variant": "nonsynonymous", "inframe_deletion": "nonsynonymous",
+                   "splice_donor_variant": "splice", "synonymous_variant": "synonymous"}
+# What the last step is told of the made-up panel: the genes of its
+# regions, a prefix of gene names that marks an excluded locus, and one
+# region of the made-up genome that has a copy elsewhere in it.
+VARIANT_PANEL_GENES = ("GENE1", "GENE2", "GENE3", "GENE4", "GENE5", "GENE6", "GENE7")
+VARIANT_EXCLUDED_PREFIX = "GENE10"
+VARIANT_DUPLICATED_REGION = ("chr7", 4_990_000, 5_020_000, "chr7", 9_000_000, 9_030_000, "0.981")
 
 
-def make_variants(work):
-    """The small variants of the case: made-up tables in the layout the
-    pipeline writes: the rows whose Filter is PASS, every row with its
-    Filter (compressed and in the order of the genome, as the pipeline
-    writes it), and the count of rows under each Filter value. A cell
-    without a value is '.', as the pipeline writes it. Returns the number
-    of rows whose Filter is PASS and the number of all rows."""
+def variant_header(columns, table):
+    """The columns of a small-variant table before the last step of the
+    path, in the order of the column table, its groups spelled out."""
+    facts = set(columns.written_by("facts"))
+    header = []
+    for name in columns.order(table):
+        if name in facts:
+            continue
+        if "{" in name and name not in VARIANT_GROUPS:
+            raise SystemExit(f"make_report_example: the column table has the group {name}; "
+                             f"VARIANT_GROUPS does not spell it out")
+        header.extend(VARIANT_GROUPS.get(name, [name]))
+    return header
+
+
+def variant_cells(number, fields, label):
+    """The made-up cells of one variant, by column name."""
+    (gene, chrom, pos, ref, alt, consequence, impact, protein, coding, fraction, depth,
+     passing, population, oncogenic) = fields
+    alt_reads = round(fraction * depth)
+    called = VARIANT_CALLERS[:max(passing, 1)]
+    names = ",".join(name for _key, name in called)
+    transcript = f"MADEUP_{number:04d}.1"
+    described = "." if coding == "." else f"{transcript}:{coding}"
+    protein_described = "." if protein == "." else f"MADEUP_PROTEIN_{number:04d}.1:{protein}"
+    genomic = f"{chrom}:g.{pos}{ref}>{alt}"
+    cells = dict(
+        Sample=CASE, Chr=chrom, Start=pos, End=pos + len(ref) - 1, Ref=ref, Alt=alt, Gene=gene,
+        Consequence=consequence, HGVSc=described, HGVSp=protein_described, IMPACT=impact,
+        VariantCaller_Count=len(called), Callers=names, REF_COUNT=depth - alt_reads,
+        ALT_COUNT=alt_reads, VAF_pct=f"{fraction * 100:g}",
+        Caller_Verdicts=",".join(f"{name}={'PASS' if at < passing else 'LowQual'}"
+                                 for at, (_key, name) in enumerate(called)),
+        Max_AF="." if population is None else f"{population:g}",
+        MANE_SELECT=transcript, Canonical="YES", HGVSg=genomic,
+        CAVA_CSN="." if coding == "." else f"{coding}_{protein}", CAVA_HGVSc=coding, CAVA_HGVSp=protein,
+        CAVA_Transcript=transcript, CAVA_SO=consequence,
+        CAVA_HGVSp_Match="NA" if protein == "." else "MATCH",
+        Variant_Class=VARIANT_CLASSES.get(consequence, "other"), Filter=label,
+        Callers_With_Record=names, Counts_From=called[0][1], Alt_Reads_Spread=0,
+        Feature=transcript, BIOTYPE="protein_coding", EXON=f"{1 + number % 4}/5",
+        max_population_frequency="." if population is None else f"{population:g}",
+        population_status=("absent from the made-up population table" if population is None
+                           else "listed in the made-up population table"))
+    for at, (key, _name) in enumerate(called):
+        cells.update({f"{key}_FILTER": "PASS" if at < passing else "LowQual",
+                      f"{key}_QUAL": f"{20 + 3 * number + at}", f"{key}_GT": "0/1",
+                      f"{key}_DP": depth, f"{key}_ALT": alt_reads, f"{key}_AF": f"{fraction:g}"})
+    if label == "PASS":
+        # The names and the points stand on the rows of the clinical table.
+        cells.update(
+            VV_HGVSc=described, VV_HGVSp=protein_described, VV_HGVSg=genomic, VV_Transcript=transcript,
+            VV_Valid="True", VV_Version="made up", VVTA_Version="made up", VV_Cached="False",
+            VV_Exon=str(1 + number % 4),
+            OncoVI_Score={"Oncogenic": 11, "Likely Oncogenic": 7}.get(oncogenic, 1),
+            OncoVI_Classification=oncogenic, OncoVI_Criteria="made up")
+    return cells
+
+
+def make_variants(work, python):
+    """The small variants of the case. The rows are made up in the columns
+    of the steps of the path: the rows no rule names, the rows a rule
+    names, a record joined from two neighbours with its two components,
+    and the two kinds of row the path adds to the clinical table (a row
+    for a listed allele at a locus that has a copy in the reference, and a
+    row for a call of the tandem-duplication caller). The last step of the
+    path (small_variant_facts.py) then writes the tables a run publishes:
+    the clinical table, every row with its Filter (compressed, as the
+    pipeline writes it), and the count of rows under each Filter value. A
+    cell without a value is '.', as the pipeline writes it. Returns the
+    number of rows of the clinical table and the number of all rows."""
+    from small_variant_assets import Columns, Rules
+    assets = REPO / "assets"
+    columns = Columns(assets / "small_variant_columns.tsv")
+    rules = Rules(assets / "small_variant_rules.tsv")
+    missing = rules.value("missing", "value")
+    not_assessed = rules.values("missing", "prefix")[0]
+    header_all = variant_header(columns, "all_rows")
+    header_clinical = variant_header(columns, "clinical")
     made = ("constructed example: every row of this table is made up; no patient "
             "and no run is behind it")
+    notes = (made, "a cell without a value is written as '.'; no cell is empty")
+
+    every = [fields + ("PASS",) for fields in VARIANTS] + list(VARIANTS_NOT_PASS)
+    rows = []
+    for number, fields in enumerate(every, 1):
+        cells = variant_cells(number, fields[:-1], fields[-1])
+        unknown = sorted(set(cells) - set(header_clinical))
+        if unknown:
+            raise SystemExit(f"make_report_example: the column table has no column {', '.join(unknown)}")
+        rows.append(cells)
+
+    def of(gene, start, ref):
+        return next(r for r in rows if (r["Gene"], r["Start"], r["Ref"]) == (gene, start, ref))
+
+    # What the steps note on single rows: the joined record and its
+    # components, the blacklist hit, the benign classification.
+    joined = of("GENE1", 20_340_000, "CG")
+    parts = [of("GENE1", 20_340_000, "C"), of("GENE1", 20_340_001, "G")]
+    reads = joined["ALT_COUNT"]
+    joined["MNV_Note"] = (f"{rules.value('mnv', 'joined_note_prefix')} "
+                          f"{','.join(str(p['Start']) for p in parts)} (READS({reads} of {reads}))")
+    for part in parts:
+        part["MNV_Note"] = (f"{rules.value('mnv', 'component_note_prefix')} "
+                            f"{joined['Chr']}:{joined['Start']}:{joined['Ref']}:{joined['Alt']}")
+    hit = of("GENE5", 20_330_000, "G")
+    hit.update(Blacklist_Reason="GENE5|MADEUP_REASON|made-up evidence of a made-up blacklist row",
+               Blacklist_Date="made-up date", Blacklist_Assay="made-up assay")
+    benign = of("GENE7", 10_330_000, "C")
+    benign.update(ClinVar="Benign", clinvar_CLNSIG="Benign", clinvar_CLNREVSTAT="made up")
+
+    # The two kinds of row the path adds to the clinical table. Each says
+    # in the columns of the annotation why they hold nothing.
+    def added(why, steps, **cells):
+        earlier = set()
+        for step in steps:
+            earlier.update(columns.written_by(step, "clinical"))
+        row = {name: f"{not_assessed}: {why}" if name in earlier else missing for name in header_clinical}
+        unknown = sorted(set(cells) - set(header_clinical))
+        if unknown:
+            raise SystemExit(f"make_report_example: the column table has no column {', '.join(unknown)}")
+        row.update(cells)
+        return row
+
+    rescue_gene, copy_place = "GENE6", "chr2:70310000"
+    rescue = added(
+        rules.value("paralogue_rescue", "not_annotated"), ("annotation",),
+        Sample=CASE, Chr="chr2", Start=50_320_000, End=50_320_000, Ref="G", Alt="A", Gene=rescue_gene,
+        Consequence="missense_variant", HGVSp="p.(Ser34Phe)", IMPACT="MODERATE",
+        VariantCaller_Count=rules.value("paralogue_rescue", "caller_count"),
+        Callers=rules.value("paralogue_rescue", "callers_template").format(gene=rescue_gene),
+        REF_COUNT=57, ALT_COUNT=5, VAF_pct="8.06",
+        Caller_Verdicts=rules.value("paralogue_rescue", "verdict_word"),
+        Variant_Class="nonsynonymous", Filter=rules.value("paralogue_rescue", "filter_word"),
+        VV_HGVSg="chr2:g.50320000G>A", VV_Valid="True", VV_Version="made up", VVTA_Version="made up",
+        VV_Cached="False", OncoVI_Score=1, OncoVI_Classification="VUS", OncoVI_Criteria="made up",
+        Rescue_Note=rules.value("paralogue_rescue", "note_rescued").format(
+            gene=rescue_gene, alt_locus=2, depth_locus=30, alt_copy=3, depth_copy=32,
+            copy_chrom=copy_place.split(":")[0], copy_pos=copy_place.split(":")[1], alt=5, depth=62))
+    length, support, spanning = 36, 16, 40
+    duplication = added(
+        rules.value("duplication_rows", "not_annotated"), ("annotation", "filter", "rescue", "OncoVI"),
+        Sample=CASE, Chr="chr8", Start=40_320_000, End=40_320_000 + length,
+        Ref=rules.value("duplication_rows", "ref_word"), Alt=rules.value("duplication_rows", "alt_word"),
+        Gene="GENE2", Consequence=rules.value("duplication_rows", "consequence_in_frame"),
+        IMPACT=rules.value("duplication_rows", "impact"), VariantCaller_Count=1,
+        Callers="made_up_tandem_caller", Caller_Verdicts="made up",
+        REF_COUNT=spanning - support, ALT_COUNT=support, VAF_pct=f"{support / spanning * 100:g}",
+        Filter=rules.value("duplication_rows", "filter_template").format(label="GENE2_ITD"),
+        HGVS_ITD=f"chr8:g.{40_320_001}_{40_320_000 + length}dup",
+        Confirmed_by_duplication_caller="made_up_tandem_caller",
+        VV_HGVSg=f"chr8:g.{40_320_001}_{40_320_000 + length}dup", VV_Valid="True",
+        VV_Version="made up", VVTA_Version="made up", VV_Cached="False")
+
+    def number_of(chrom):
+        return int(chrom[3:])
+
+    ordered = sorted(rows, key=lambda r: (number_of(r["Chr"]), r["Start"], len(r["Ref"])))
+    passing = lambda r: str(r["Filter"]).startswith(rules.label("pass"))    # noqa: E731
+    clinical = [r for r in ordered if passing(r)] + [rescue, duplication]
+    scratch = work / "reads" / "variants"
+    scratch.mkdir(parents=True)
+    write_table(scratch / "all_rows.tsv", header_all,
+                [{name: r.get(name, missing) for name in header_all} for r in ordered], notes=notes)
+    write_table(scratch / "clinical.tsv", header_clinical,
+                [{name: r.get(name, missing) for name in header_clinical} for r in clinical], notes=notes)
+
+    # What the last step is told of the panel and of the reference.
+    (scratch / "panel.bed").write_text("".join(
+        f"chr{1 + at}\t{1000 * at}\t{1000 * at + 500}\t{gene}\n" for at, gene in enumerate(VARIANT_PANEL_GENES)))
+    (scratch / "aliases.tsv").write_text("alias\tsymbol\tnote\nMADEUP_OLD_NAME\tGENE1\tmade up\n")
+    (scratch / "excluded.tsv").write_text(f"prefix\treason\n{VARIANT_EXCLUDED_PREFIX}\tmade up\n")
+    genes = scratch / "made_up_germline_genes.tsv"
+    write_table(genes, GERMLINE_GENE_COLUMNS,
+                [dict(zip(GERMLINE_GENE_COLUMNS, row)) for row in GERMLINE_GENES])
+    region_names = ["bin", "chrom", "chromStart", "chromEnd", "name", "otherChrom", "otherStart",
+                    "otherEnd", "fracMatch"]
+    (scratch / "regions.sql").write_text(
+        "CREATE TABLE `madeUpRegions` (\n" + "".join(f"  `{name}` int NOT NULL,\n" for name in region_names)
+        + "  KEY `chrom` (`chrom`(8),`bin`)\n) ENGINE=MyISAM;\n")
+    chrom, start, end, other, other_start, other_end, identity = VARIANT_DUPLICATED_REGION
+    with open(scratch / "regions.txt.gz", "wb") as raw:
+        with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as fh:
+            fh.write(("\t".join(map(str, (1, chrom, start, end, "made_up_region", other, other_start,
+                                          other_end, identity))) + "\n").encode())
+    (scratch / "VERSION.tsv").write_text("version\tmade-up regions of the made-up genome\n"
+                                         "downloaded\tnot downloaded: made up\n")
+
     out = work / "published" / "hg38" / "calls" / "small_variants" / CASE
     out.mkdir(parents=True)
-    rows = []
-    every = [fields + ("PASS",) for fields in VARIANTS] + list(VARIANTS_NOT_PASS)
-    for number, (gene, chrom, pos, ref, alt, consequence, impact, protein, coding, fraction, depth,
-                 passing, population, on_panel, oncogenic, germline, excluded, label) in enumerate(every, 1):
-        row = dict.fromkeys(VARIANT_COLUMNS, ".")
-        alt_reads = round(fraction * depth)
-        called = VARIANT_CALLERS[:max(passing, 1)]
-        transcript = f"MADEUP_{number:04d}.1"
-        row.update(
-            sample=CASE, chrom=chrom, pos=pos, ref=ref, alt=alt,
-            CALLERS=",".join(name for _key, name in VARIANT_CALLERS),
-            CALLED_BY=",".join(name for _key, name in called), N_CALLED=len(called),
-            SYMBOL=gene, Gene=f"MADEUP_GENE_{number:04d}", Feature=transcript,
-            BIOTYPE="protein_coding", Consequence=consequence, IMPACT=impact,
-            EXON=f"{1 + number % 4}/5", HGVSc="." if coding == "." else f"{transcript}:{coding}",
-            HGVSp="." if protein == "." else f"MADEUP_PROTEIN_{number:04d}.1:{protein}",
-            HGVSg=f"{chrom}:g.{pos}{ref}>{alt}", MANE_SELECT=transcript, CANONICAL="YES",
-            max_population_frequency="." if population is None else f"{population:g}",
-            population_status=("absent from the made-up population table" if population is None
-                               else "listed in the made-up population table"),
-            Filter="PASS", in_selection="yes", selection_reason="Filter PASS: kept consequence",
-            oncovi_points={"Oncogenic": 11, "Likely Oncogenic": 7}.get(oncogenic, 1),
-            oncovi_classification=oncogenic, oncovi_criteria="made up", oncovi_status="scored",
-            vv_hgvs_c=f"{transcript}:{coding}", vv_hgvs_p=f"MADEUP_PROTEIN_{number:04d}.1:{protein}",
-            vv_hgvs_g=f"{chrom}:g.{pos}{ref}>{alt}", vv_gene=gene, vv_status="made up",
-            genebe_acmg_classification="Uncertain_significance", genebe_status="made up",
-            mobidetails_status="made up", oncokb_oncogenic="Unknown", oncokb_status="made up",
-            panel_label=gene if on_panel else ".", on_panel="yes" if on_panel else "no",
-            excluded_locus="yes" if excluded else "no", n_callers_pass=passing,
-            best_alt_reads=alt_reads, best_depth=depth, best_allele_fraction=f"{fraction:g}",
-            germline_role_gene="yes" if germline else "no")
-        for at, (key, _name) in enumerate(called):
-            row.update({f"{key}_FILTER": "PASS" if at < passing else "LowQual",
-                        f"{key}_QUAL": f"{20 + 3 * number + at}", f"{key}_GT": "0/1",
-                        f"{key}_DP": depth, f"{key}_ALT": alt_reads, f"{key}_AF": f"{fraction:g}"})
-        if label != "PASS":
-            # A row that is not PASS is outside the selection: it is neither
-            # scored nor sent to a service, and its row says so.
-            why = (f"Filter common: max_population_frequency {population:g} above {VARIANT_POPULATION_LIMIT:g}"
-                   if label == "common" else "Filter non-exonic: no kept consequence")
-            outside = f"not in the selection ({why})"
-            row.update(
-                Filter=label, in_selection="no", selection_reason=why,
-                oncovi_points=".", oncovi_classification=".", oncovi_criteria=".",
-                oncovi_status=f"not scored: {outside}",
-                vv_hgvs_c=".", vv_hgvs_p=".", vv_hgvs_g=".", vv_gene=".", vv_status=f"not queried: {outside}",
-                genebe_acmg_classification=".", genebe_status=f"not queried: {outside}",
-                mobidetails_status=f"not queried: {outside}",
-                oncokb_oncogenic=".", oncokb_status=f"not queried: {outside}")
-        rows.append(row)
-    # One cell that is an internet address: the report holds it as text,
-    # without its scheme.
-    rows[0]["mobidetails_url"] = "https://example.invalid/made-up/variant/1"
     name = out / CASE
-    notes = (made, "a cell without a value is written as '.'; no cell is empty")
-    passing_rows = [r for r in rows if r["Filter"] == "PASS"]
-    write_table(Path(f"{name}.small_variants.pass.tsv"), VARIANT_COLUMNS, passing_rows, notes=notes)
-    # Every row, in the order of the genome, compressed; the same bytes
-    # whenever it is made.
-    ordered = sorted(rows, key=lambda r: (int(r["chrom"][3:]), r["pos"]))
-    lines = [f"# {note}\n" for note in notes] + ["\t".join(VARIANT_COLUMNS) + "\n"] \
-        + ["\t".join(str(r[c]) for c in VARIANT_COLUMNS) + "\n" for r in ordered]
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    plain = scratch / "every_row.tsv"
+    run([python, str(REPO / "bin" / "small_variant_facts.py"),
+         "--all-rows", str((scratch / "all_rows.tsv").relative_to(work)),
+         "--clinical", str((scratch / "clinical.tsv").relative_to(work)),
+         "--panel-bed", str((scratch / "panel.bed").relative_to(work)),
+         "--aliases", str((scratch / "aliases.tsv").relative_to(work)),
+         "--excluded-loci", str((scratch / "excluded.tsv").relative_to(work)),
+         "--gene-list", f"germline_role_gene={genes.relative_to(work)}",
+         "--duplicated-regions", str((scratch / "regions.txt.gz").relative_to(work)),
+         "--duplicated-regions-schema", str((scratch / "regions.sql").relative_to(work)),
+         "--duplicated-regions-version", str((scratch / "VERSION.tsv").relative_to(work)),
+         "--rules", str(assets / "small_variant_rules.tsv"),
+         "--columns", str(assets / "small_variant_columns.tsv"),
+         "--out-all", str(plain.relative_to(work)),
+         "--out-clinical", str(Path(f"{name}.small_variants.pass.tsv").relative_to(work)),
+         "--out-counts", str(Path(f"{name}.small_variants.filter_counts.tsv").relative_to(work))],
+        cwd=work, env=env)
+    # Every row, compressed; the same bytes whenever it is made.
     with open(f"{name}.small_variants.all.tsv.gz", "wb") as raw:
         with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as fh:
-            fh.write("".join(lines).encode())
-    counts = [dict(Filter=value, rows=sum(1 for r in rows if r["Filter"] == value))
-              for value in ("PASS", "common", "non-exonic")]
-    counts.append(dict(Filter="all rows", rows=len(rows)))
-    write_table(Path(f"{name}.small_variants.filter_counts.tsv"), ["Filter", "rows"], counts,
-                notes=(made,))
-    return len(passing_rows), len(rows)
+            fh.write(plain.read_bytes())
+    shutil.rmtree(scratch)
+    return len(clinical), len(ordered)
 
 
 # The genes of the made-up panel with a role in germline predisposition, in
@@ -1255,7 +1394,8 @@ GERMLINE_GENES = (
 def make_germline(work, python):
     """The tables of the germline tab, written by the pipeline's own
     scripts from the made-up tables of the case and a made-up table of
-    genes: the candidates among the small variants (germline_candidates.py,
+    genes: the candidates among the rows of the clinical table of small
+    variants whose Filter reads PASS (germline_candidates.py,
     then the copy state of the selected hypothesis by copy_state.py with
     the options of the step COPY_STATE_GERMLINE_CANDIDATES), the count the
     first of them writes, and the junction records in those genes
@@ -1271,7 +1411,7 @@ def make_germline(work, python):
                 [dict(zip(GERMLINE_GENE_COLUMNS, row)) for row in GERMLINE_GENES])
     out = work / "published" / "hg38" / "calls" / "germline" / CASE
     out.mkdir(parents=True)
-    variants = Path("published") / "hg38" / "calls" / "small_variants" / CASE / f"{CASE}.small_variants.all.tsv.gz"
+    variants = Path("published") / "hg38" / "calls" / "small_variants" / CASE / f"{CASE}.small_variants.pass.tsv"
     raw = scratch / f"{CASE}.germline_candidates.tsv"
     run([python, str(REPO / "bin" / "germline_candidates.py"), "--table", str(variants),
          "--rules-table", str(assets / "germline_candidate_rules.tsv"),
@@ -1289,7 +1429,7 @@ def make_germline(work, python):
          "--columns", str(assets / "copy_state_columns.tsv"),
          "--rules", str(assets / "copy_number_rules.tsv"),
          "--sex-complement", str(assets / "karyotype_sex_complement.tsv"),
-         "--parts", "state,allele_fractions", "--chrom-column", "chrom", "--pos-column", "pos",
+         "--parts", "state,allele_fractions", "--chrom-column", "Chr", "--pos-column", "Start",
          "--out", str(table.relative_to(work))], cwd=work, env=env)
     records = work / "published" / "t2t" / "germline" / CASE / f"{CASE}.germline_gene_sv.tsv"
     records.parent.mkdir(parents=True)
@@ -1836,11 +1976,14 @@ by the pipeline's gene-level step. The columns of the copy number
 hypothesis in the table of regions are added by the pipeline's own script,
 from the fitted hypothesis above and a made-up place for each region.
 
-The tables of small variants (the rows whose Filter is PASS, and every row
-with its Filter) are made up cell by cell, at made-up places of the same
-genome. The copies at each variant and the allele fractions a heterozygous
-variant would read there are worked out by the report builder from the
-fitted hypotheses, for every hypothesis.
+The tables of small variants (the clinical table, and every row with its
+Filter) are written by the last step of the pipeline's small-variant path
+(bin/small_variant_facts.py) from rows made up, cell by cell, in the
+columns of the steps before it, at made-up places of the same genome; the
+panel, the gene list and the duplicated region that step is told of are
+made up too. The copies at each variant and the allele fractions a
+heterozygous variant would read there are worked out by the report builder
+from the fitted hypotheses, for every hypothesis.
 
 The results of the two methylation classifiers are made up: the names of
 their classes, families, lineages and markers stand for nothing. The status
@@ -1950,7 +2093,7 @@ def main(argv=None) -> int:
     pages, dup_pages = make_pages(work, bam, fasta, tools, python)
     hypotheses = make_copy_number(work, python)
     regions, pictures = make_gene_level(work, python, rng)
-    variants, variant_rows = make_variants(work)
+    variants, variant_rows = make_variants(work, python)
     classifiers = make_methylation(work, python)
     candidates, germline_records = make_germline(work, python)
     pgx_rows, pgx_positions, pgx_facts = make_pharmacogenomics(work, python)
@@ -1959,7 +2102,7 @@ def main(argv=None) -> int:
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
           f"junction pages {pages}; duplication pages {dup_pages}; "
           f"copy number hypotheses {hypotheses}; gene-level regions {regions} "
-          f"with {pictures} pictures; small variants {variants} PASS of {variant_rows}; methylation classifiers {classifiers}; "
+          f"with {pictures} pictures; small variants {variants} in the clinical table of {variant_rows}; methylation classifiers {classifiers}; "
           f"germline candidates {candidates}, junction records in those genes {germline_records}; "
           f"pharmacogenomic rows {pgx_rows}, positions {pgx_positions}, depth facts {pgx_facts}; "
           f"input files {kinds}")

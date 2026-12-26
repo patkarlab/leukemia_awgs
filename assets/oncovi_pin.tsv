@@ -1,4 +1,4 @@
-# Pin of the OncoVI clone used by SCORE_ONCOVI (params.oncovi_dir), checked at
+# Pin of the OncoVI clone used by ONCOVI_SMALL_VARIANTS (params.oncovi_dir), checked at
 # the start of the step by bin/check_pinned_clone.py. The step fails unless
 # the installed copy is the commit below with nothing changed, or that commit
 # plus exactly the added files below with these checksums.

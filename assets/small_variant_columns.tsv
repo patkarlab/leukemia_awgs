@@ -7,8 +7,10 @@
 #
 # column: the name in the tables. A name in braces stands for a group of
 #   columns that another table gives: {caller}_{field} for the callers
-#   table, {source}_{field} for the sources table; the step that writes the
-#   table puts the group's columns in this place.
+#   table, {source}_{field} for the sources table, {gene_list} for the gene
+#   lists of the panel block (one column per list, under the name of the
+#   list); the step that writes the table puts the group's columns in this
+#   place.
 # all_rows: place of the column in the all-rows table; "." when the column is
 #   not in it.
 # clinical: place of the column in the clinical table; "." when not in it.
@@ -99,3 +101,9 @@ COSMIC_ANNOVAR	59	75	own	.	annotation	The cell of ANNOVAR's COSMIC table for the
 max_population_frequency	61	77	own	.	annotation	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
 population_status	62	78	own	.	annotation	In words: listed in or absent from each source joined by exact allele, or not assessed outside the regions of an extract.
 Blacklist_Assay	63	79	own	.	filter	The assay whose samples the blacklist row that was hit was derived from (column derived_from_assay of the blacklist). A fact for the reader: a row derived from another assay says what was seen there.
+panel_label	64	80	own	.	facts	The label of the panel region the gene of the row belongs to; the missing word for a gene that is not on the panel. A fact about the place of the row; it feeds no rule, no filter and no label.
+on_panel	65	81	own	.	facts	yes or no: the gene of the row is a gene of the panel BED, aliases resolved.
+excluded_locus	66	82	own	.	facts	yes or no: the gene of the row starts with a prefix of the table of excluded loci (the immunoglobulin and T-cell receptor loci, which are on the panel as partners of rearrangements). A fact; the row keeps its Filter.
+{gene_list}	67	83	own	.	facts	One column per gene list of the panel block, under the name of the list: yes or no, the gene of the row is in the list. Today one list, germline_role_gene: the genes the panel design gives a role in germline predisposition.
+in_duplicated_region	68	84	own	.	facts	yes or no: the bases of the row, from Start to End, overlap a region of the table of duplicated regions of the reference (the table genomicSuperDups of the UCSC Genome Browser: copies of at least 1,000 bases that agree in 90 per cent of their bases or more). A gene family whose members are less alike is not in that table and reads no. "not assessed" when the run was given no such table. A fact for the reader; it feeds no rule, no filter and no label.
+duplicated_region_copy	69	85	own	.	facts	For a row in a duplicated region: the number of rows of that table it overlaps, and the copy most alike, with its place in bases and the share of bases in which the two agree. The missing word for a row in no such region.

@@ -511,45 +511,50 @@ chromosome_depth	copies_expected_basis	9	Why those copies are expected	yes	no	no
 chromosome_depth	sample	10	Sample	no	no	none	The sample.
 chromosome_depth	reference_kind	11	Reference	no	no	none	The reference of the gene-level tables; this table does not use it.
 chromosome_depth	reference_n	12	Samples in the reference	no	no	none	The number of samples in the reference.
-variants_pass|variants_all|germline_candidates	SYMBOL	10	Gene	yes	yes	none	The gene of the consequence shown: one consequence per variant, the MANE Select transcript first (VEP 113).
-variants_pass|variants_all|germline_candidates	Consequence	20	Consequence	yes	yes	none	The consequence of the variant on that transcript, in the terms of VEP.
-variants_pass|variants_all|germline_candidates	IMPACT	30	Impact	yes	no	none	The impact class VEP gives the consequence: HIGH, MODERATE, LOW or MODIFIER.
-variants_pass|variants_all|germline_candidates	vv_hgvs_p	40	Protein change	yes	yes	none	The protein change as VariantValidator writes it for the transcript it took; in words where the service gave none.
-variants_pass|variants_all|germline_candidates	vv_hgvs_c	50	Coding change	yes	yes	none	The coding change as VariantValidator writes it, with the transcript and its version.
-variants_pass|variants_all|germline_candidates	chrom	60	Chr	yes	yes	none	Chromosome (GRCh38).
-variants_pass|variants_all|germline_candidates	pos	70	Position	yes	yes	none	Position of the variant on GRCh38, as the callers give it.
-variants_pass|variants_all|germline_candidates	ref	80	Ref	yes	yes	none	The reference allele.
-variants_pass|variants_all|germline_candidates	alt	90	Alt	yes	yes	none	The alternate allele.
-variants_pass|variants_all	Filter	100	Filter	yes	no	none	The Filter of the row, tried in this order: common (highest population frequency above the limit), non-exonic, PASS. No other rule is applied.
-variants_pass|variants_all|germline_candidates	best_allele_fraction	110	Allele fraction	yes	yes	none	The measured fraction of reads with the alternate allele: that of the caller with the most alternate reads.
+variants_pass|variants_all|germline_candidates	Gene	10	Gene	yes	yes	none	Gene of the chosen transcript (VEP).
+variants_pass|variants_all|germline_candidates	Consequence	20	Consequence	yes	yes	none	Consequence terms of the chosen transcript (VEP), joined by &.
+variants_pass|variants_all|germline_candidates	IMPACT	30	Impact	yes	no	none	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
+variants_pass|germline_candidates	VV_HGVSp	40	Protein change	yes	yes	none	Protein change, as VariantValidator writes it.
+variants_all	HGVSp	42	Protein change (VEP)	yes	yes	none	Protein change on the chosen transcript (VEP).
+variants_pass|germline_candidates	VV_HGVSc	50	Coding change	yes	yes	none	Coding change, as VariantValidator writes it.
+variants_all	HGVSc	52	Coding change (VEP)	yes	yes	none	Coding change on the chosen transcript (VEP).
+variants_pass|variants_all|germline_candidates	Chr	60	Chr	yes	yes	none	Chromosome.
+variants_pass|variants_all|germline_candidates	Start	70	Position	yes	yes	none	Position of the record, as the callers write it.
+variants_pass|variants_all|germline_candidates	Ref	80	Ref	yes	yes	none	Reference allele.
+variants_pass|variants_all|germline_candidates	Alt	90	Alt	yes	yes	none	Alternate allele.
+variants_pass|variants_all	Filter	100	Filter	yes	no	none	The label of the first rule that applies, PASS when none does. A row written for a call of the duplication caller reads PASS_ and the label of its target.
+variants_pass|variants_all|germline_candidates	VAF_pct	110	Allele fraction, per cent	yes	yes	none	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
 variants_pass|variants_all|germline_candidates|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	yes	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
 variants_pass|variants_all|germline_candidates|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_higher	130	Predicted fraction, higher	yes	yes	none	The same on the copy held more often. Where the two copies are equal the two values are the same.
-variants_pass|variants_all|germline_candidates	best_alt_reads	140	Alt reads	yes	yes	none	Reads with the alternate allele, of the caller with the most.
-variants_pass|variants_all|germline_candidates	best_depth	150	Depth	yes	yes	none	Reads at the position, of the same caller.
-variants_pass|variants_all|germline_candidates	n_callers_pass	160	Callers PASS	yes	yes	none	How many of the three callers give the variant their own PASS.
-variants_pass|variants_all|germline_candidates	CALLED_BY	170	Called by	yes	no	none	The callers that wrote the variant, whatever their own filter.
+variants_pass|variants_all|germline_candidates	ALT_COUNT	140	Alt reads	yes	yes	none	Alternate reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that carry the allele. On a row written for a call of the duplication caller: the reads that support the duplication.
+variants_pass|variants_all|germline_candidates	REF_COUNT	150	Ref reads	yes	yes	none	Reference reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that do not carry the allele. On a row written for a call of the duplication caller: the reads that span the place and do not support the duplication.
+variants_pass|variants_all|germline_candidates	VariantCaller_Count	160	Callers	yes	yes	none	Number of callers whose record of this allele is a call, whatever the caller's own germline or somatic verdict. On a row the rescue writes: 0, since no caller calls the allele. On a duplication row: the number of duplication callers of the duplications table.
+variants_pass|variants_all|germline_candidates	Callers	170	Called by	yes	no	none	The callers that call the allele. On a row the rescue writes: the gene and the word of the rules for the rescue. On a duplication row: the callers of the duplications table.
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_total_copies	180	Total copies (hypothesis)	yes	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the position.
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_minor_copies	190	Minor copies (hypothesis)	yes	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_change	200	Change (hypothesis)	yes	no	none	The change of the chosen hypothesis that covers the position, in the words of the karyotype line.
-variants_pass|variants_all	on_panel	210	On panel	yes	no	none	Whether the position lies in a region of the panel.
-variants_pass|variants_all	panel_label	220	Panel region	yes	no	none	The label of the panel region the position lies in.
-variants_pass|variants_all|germline_candidates	max_population_frequency	230	Max population frequency	yes	yes	none	The highest allele frequency among the populations of gnomAD genomes and exomes; no value where gnomAD does not list the variant.
-variants_pass|variants_all|germline_candidates	clinvar_CLNSIG	240	ClinVar	yes	yes	none	The germline classification of ClinVar for the variant.
+variants_pass|variants_all	on_panel	210	On panel	yes	no	none	yes or no: the gene of the row is a gene of the panel BED, aliases resolved.
+variants_pass|variants_all	panel_label	220	Panel region	yes	no	none	The label of the panel region the gene of the row belongs to; the missing word for a gene that is not on the panel. A fact about the place of the row; it feeds no rule, no filter and no label.
+variants_pass|variants_all|germline_candidates	Max_AF	225	Max frequency (VEP)	yes	yes	none	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
+variants_pass|variants_all|germline_candidates	max_population_frequency	230	Max frequency (gnomAD, exact allele)	yes	yes	none	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
+variants_pass|variants_all|germline_candidates	ClinVar	240	ClinVar	yes	yes	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
+variants_pass|variants_all|germline_candidates	clinvar_CLNSIG	245	ClinVar classification (source file)	no	no	none	The germline classification of ClinVar for the variant.
 variants_pass|variants_all|germline_candidates	clinvar_CLNREVSTAT	250	ClinVar review	yes	no	none	The review status of that classification.
-variants_pass|variants_all|germline_candidates	oncovi_classification	260	OncoVI	yes	yes	none	The oncogenicity class OncoVI scores for the variant (ClinGen, CGC and VICC rules).
-variants_pass|variants_all|germline_candidates	oncovi_criteria	270	OncoVI criteria	yes	no	none	The criteria OncoVI found met.
-variants_pass|variants_all|germline_candidates	genebe_acmg_classification	280	GeneBe ACMG	yes	no	none	The ACMG class GeneBe computes for the variant.
-variants_pass|variants_all|germline_candidates	oncokb_oncogenic	290	OncoKB	yes	no	none	What OncoKB states on the oncogenicity of the variant.
-variants_pass|variants_all	excluded_locus	300	Excluded locus	yes	no	none	Whether the position lies in a locus the panel lists as not read for small variants.
+variants_pass|germline_candidates	OncoVI_Classification	260	OncoVI	yes	yes	none	OncoVI's class of oncogenicity.
+variants_pass|germline_candidates	OncoVI_Criteria	270	OncoVI criteria	yes	no	none	The criteria OncoVI found met.
+variants_pass|variants_all|germline_candidates	in_duplicated_region	280	In a duplicated region	yes	no	none	yes or no: the bases of the row, from Start to End, overlap a region of the table of duplicated regions of the reference (the table genomicSuperDups of the UCSC Genome Browser: copies of at least 1,000 bases that agree in 90 per cent of their bases or more). A gene family whose members are less alike is not in that table and reads no. "not assessed" when the run was given no such table. A fact for the reader; it feeds no rule, no filter and no label.
+variants_pass|variants_all	excluded_locus	300	Excluded locus	yes	no	none	yes or no: the gene of the row starts with a prefix of the table of excluded loci (the immunoglobulin and T-cell receptor loci, which are on the panel as partners of rearrangements). A fact; the row keeps its Filter.
 variants_pass|variants_all	germline_role_gene	310	Germline-role gene	yes	no	none	Whether the gene is one the panel lists with a role in germline predisposition.
-variants_pass|variants_all|germline_candidates	EXON	320	Exon	no	yes	none	The exon of the transcript and the number of its exons.
-variants_pass|variants_all|germline_candidates	MANE_SELECT	330	Transcript (MANE Select)	no	yes	none	The MANE Select transcript of the consequence shown, where the gene has one.
-variants_pass|variants_all|germline_candidates	HGVSp	340	Protein change (VEP)	no	no	none	The protein change as VEP writes it.
-variants_pass|variants_all|germline_candidates	HGVSc	350	Coding change (VEP)	no	no	none	The coding change as VEP writes it.
-variants_pass|variants_all|germline_candidates	HGVSg	360	Genomic change	no	no	none	The change on the chromosome as VEP writes it.
-variants_pass|variants_all|germline_candidates	INTRON	370	Intron	no	no	none	The intron of the transcript and the number of its introns.
-variants_pass|variants_all|germline_candidates	Existing_variation	380	Known identifiers	no	no	none	The identifiers VEP knows the variant by.
-variants_pass|variants_all|germline_candidates	population_status	390	Population status	no	no	none	Whether gnomAD genomes and exomes list the variant, and whether it passes their filters.
+variants_pass|variants_all|germline_candidates	EXON	320	Exon	no	yes	none	Exon of the change and number of exons of the chosen transcript (VEP).
+variants_pass|germline_candidates	VV_Exon	325	Exon (VariantValidator)	no	yes	none	Exon of the change, by VariantValidator.
+variants_pass|variants_all|germline_candidates	MANE_SELECT	330	Transcript (MANE Select)	no	yes	none	MANE Select transcript of the gene, when the chosen transcript is it.
+variants_pass|germline_candidates	HGVSp	340	Protein change (VEP)	no	no	none	Protein change on the chosen transcript (VEP).
+variants_pass|germline_candidates	HGVSc	350	Coding change (VEP)	no	no	none	Coding change on the chosen transcript (VEP).
+variants_pass|germline_candidates	VV_HGVSg	355	Genomic change (VariantValidator)	no	no	none	Genomic change, as VariantValidator writes it.
+variants_pass|variants_all|germline_candidates	HGVSg	360	Genomic change	no	no	none	Genomic change (VEP).
+variants_pass|variants_all|germline_candidates	INTRON	370	Intron	no	no	none	Intron of the change and number of introns of the chosen transcript (VEP).
+variants_pass|variants_all|germline_candidates	Existing_variation	380	Known identifiers	no	no	none	Identifiers of known variants at the position (VEP).
+variants_pass|variants_all|germline_candidates	population_status	390	Population status	no	no	none	In words: listed in or absent from each source joined by exact allele, or not assessed outside the regions of an extract.
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_hypothesis	400	Hypothesis	no	no	none	The hypothesis of the copy number fit the columns of the copy state are read from.
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_selected_by	410	Selected by	no	no	none	Who selected that hypothesis: the rule of the fit, the sample sheet, or the reader in this report.
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_copies_expected	420	Copies expected	no	no	none	The copies a normal cell holds at the position.
@@ -558,25 +563,52 @@ variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_cell_fr
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_cell_fraction_interval	450	Cell fraction, interval	no	no	none	The interval of the cell fraction.
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_reading	460	Reading under the hypothesis	no	no	none	How the position lies in the segments of the hypothesis.
 variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_resolution	470	Resolution	no	no	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
-variants_pass|variants_all|germline_candidates	sample	480	Sample	no	no	none	The sample of the row.
-variants_pass|variants_all|germline_candidates	CALLERS	490	Callers run	no	no	none	The callers that were run on the sample.
-variants_pass|variants_all|germline_candidates	N_CALLED	500	Callers that wrote it	no	no	none	How many callers wrote the variant, whatever their own filter.
-variants_pass|variants_all|germline_candidates	Gene	510	Gene (Ensembl)	no	no	none	The Ensembl identifier of the gene.
-variants_pass|variants_all|germline_candidates	Feature	520	Transcript (Ensembl)	no	no	none	The Ensembl transcript of the consequence shown.
-variants_pass|variants_all|germline_candidates	BIOTYPE	530	Biotype	no	no	none	The biotype of that transcript.
-variants_pass|variants_all|germline_candidates	Protein_position	540	Protein position	no	no	none	The position in the protein.
-variants_pass|variants_all|germline_candidates	Amino_acids	550	Amino acids	no	no	none	The reference and the changed amino acid.
-variants_pass|variants_all|germline_candidates	MANE_PLUS_CLINICAL	560	MANE Plus Clinical	no	no	none	The MANE Plus Clinical transcript, where the consequence is on one.
-variants_pass|variants_all|germline_candidates	CANONICAL	570	Canonical	no	no	none	Whether the transcript is the canonical one of Ensembl.
-variants_pass|variants_all|germline_candidates	kg_SAS_AF	580	1000 Genomes, South Asian	no	no	none	The allele frequency among the South Asian samples of the 1000 Genomes Project, from the VEP cache.
+variants_pass|variants_all|germline_candidates	Sample	480	Sample	no	no	none	The sample.
+variants_pass|variants_all|germline_candidates	Callers_With_Record	490	Callers with a record	no	no	none	Every caller that wrote a record at this allele, whether its record is a call or not.
+variants_pass|variants_all|germline_candidates	Caller_Verdicts	495	Callers' own verdicts	no	no	none	Each calling caller's own verdict. No rule reads it. The targeted pipeline has the verdict of its consensus tool in this place. On a row the rescue writes: the word of the rules. On a duplication row: the confidence the duplications table gives the call.
+variants_pass|variants_all|germline_candidates	Counts_From	500	Counts taken from	no	no	none	The caller whose record gives REF_COUNT, ALT_COUNT and VAF_pct: the calling caller with the most alternate reads.
+variants_pass|variants_all|germline_candidates	Alt_Reads_Spread	505	Alt reads, spread among the callers	no	no	none	Largest less smallest count of alternate reads among the calling callers; no value with fewer than two. A fact for the reader; it feeds no rule and no label.
+variants_pass|variants_all|germline_candidates	End	510	End	no	no	none	Start plus the length of the reference allele, less one.
+variants_pass|variants_all|germline_candidates	Feature	520	Transcript (Ensembl)	no	no	none	The chosen transcript (VEP).
+variants_pass|variants_all|germline_candidates	BIOTYPE	530	Biotype	no	no	none	Biotype of the chosen transcript (VEP).
+variants_pass|variants_all|germline_candidates	Protein_position	540	Protein position	no	no	none	Position of the change in the protein (VEP).
+variants_pass|variants_all|germline_candidates	Amino_acids	550	Amino acids	no	no	none	Reference and changed amino acids (VEP).
+variants_pass|variants_all|germline_candidates	MANE_PLUS_CLINICAL	560	MANE Plus Clinical	no	no	none	The matching RefSeq transcript when the chosen transcript is MANE Plus Clinical (VEP).
+variants_pass|variants_all|germline_candidates	Canonical	570	Canonical	no	no	none	Whether the chosen transcript is the canonical one (VEP).
+variants_pass|variants_all|germline_candidates	rsID	572	dbSNP	no	no	none	dbSNP identifier.
+variants_pass|variants_all|germline_candidates	COSMIC_ID	574	COSMIC	no	yes	none	COSMIC identifiers: ANNOVAR's when it gives one, otherwise those among VEP's existing variation.
+variants_pass|variants_all|germline_candidates	SIFT	576	SIFT	no	no	none	SIFT prediction and score (VEP).
+variants_pass|variants_all|germline_candidates	PolyPhen	578	PolyPhen	no	no	none	PolyPhen prediction and score (VEP).
+variants_pass|variants_all|germline_candidates	AF_1KG	580	1000 Genomes (VEP)	no	no	none	1000 Genomes allele frequency (VEP).
+variants_pass|variants_all|germline_candidates	gnomAD_exome_AF	582	gnomAD exomes (VEP)	no	no	none	gnomAD exomes allele frequency (VEP).
+variants_pass|variants_all|germline_candidates	gnomAD_genome_AF	584	gnomAD genomes (VEP)	no	no	none	gnomAD genomes allele frequency (VEP).
 variants_pass|variants_all|germline_candidates	gnomadg_highest_population_AF	590	gnomAD genomes, highest	no	no	none	The highest allele frequency among the populations of gnomAD genomes.
 variants_pass|variants_all|germline_candidates	gnomadg_highest_population	600	gnomAD genomes, highest in	no	no	none	The population with that frequency.
 variants_pass|variants_all|germline_candidates	gnomade_highest_population_AF	610	gnomAD exomes, highest	no	no	none	The highest allele frequency among the populations of gnomAD exomes.
 variants_pass|variants_all|germline_candidates	gnomade_highest_population	620	gnomAD exomes, highest in	no	no	none	The population with that frequency.
-variants_pass|variants_all|germline_candidates	in_selection	630	In the selection	no	no	none	Whether the row was among those scored and sent to the outside services.
-variants_pass|variants_all|germline_candidates	selection_reason	640	Selection reason	no	no	none	Why the row is in that selection or not.
-variants_pass|variants_all|germline_candidates	oncovi_points	650	OncoVI points	no	no	none	The points OncoVI adds up for the variant.
-variants_pass|variants_all|germline_candidates	oncovi_status	660	OncoVI status	no	no	none	Whether OncoVI scored the row.
+variants_pass|variants_all|germline_candidates	Variant_Class	630	Variant class	no	no	none	nonsynonymous, splice, synonymous or other, by the consequence terms.
+variants_pass|variants_all|germline_candidates	MNV_Note	632	Joined record	no	no	none	On a joined record: MNV of, the positions, and the evidence in brackets. On a component: component of, and the joined record.
+variants_pass|variants_all|germline_candidates	Dedup_Note	634	Overlap note	no	no	none	A note when two neighbouring rows of one gene are probably one event.
+variants_pass|variants_all|germline_candidates	Blacklist_Reason	636	Blacklist reason	no	no	none	On a blacklist hit: gene, reason and evidence of the blacklist row.
+variants_pass|variants_all|germline_candidates	Blacklist_Date	638	Blacklist date	no	no	none	On a blacklist hit: the date the blacklist row was added.
+variants_pass|variants_all|germline_candidates	Blacklist_Assay	640	Blacklist assay	no	no	none	The assay whose samples the blacklist row that was hit was derived from (column derived_from_assay of the blacklist). A fact for the reader: a row derived from another assay says what was seen there.
+variants_pass|germline_candidates	Rescue_Note	642	Rescue note	no	no	none	On a row written by the rescue of a position that has a copy elsewhere in the reference, and on a row of the callers that is an allele listed for such a position: the reads at the position, at its copy and together.
+variants_pass|germline_candidates	HGVS_ITD	644	Duplication, genomic description	no	yes	none	On a duplication row: the genomic description of the duplication, when the reads at the commonest length agree on one sequence.
+variants_pass|germline_candidates	Confirmed_by_duplication_caller	646	Confirmed by the duplication caller	no	no	none	On the row written for a call of the duplications table: its callers. On a row of the general callers that describes the same duplication: those callers, then the label, place and length of the duplication row it is the same event as, so that the two rows read as one event. The targeted pipeline names one gene in this column's name.
+variants_pass|variants_all|germline_candidates	duplicated_region_copy	648	Duplicated region, the copy	no	no	none	For a row in a duplicated region: the number of rows of that table it overlaps, and the copy most alike, with its place in bases and the share of bases in which the two agree. The missing word for a row in no such region.
+variants_pass|germline_candidates	OncoVI_Score	650	OncoVI points	no	no	none	OncoVI's points.
+variants_pass|variants_all|germline_candidates	ClinVar_ANNOVAR	652	ClinVar (ANNOVAR's table)	no	no	none	Classification in ANNOVAR's ClinVar table, the value the targeted pipeline reads for ClinVar. No rule reads it here.
+variants_pass|variants_all|germline_candidates	COSMIC_ANNOVAR	654	COSMIC (ANNOVAR's table)	no	no	none	The cell of ANNOVAR's COSMIC table for the allele, as ANNOVAR writes it.
+variants_pass|variants_all|germline_candidates	CAVA_CSN	656	CAVA description	no	no	none	CAVA's description of the change on the MANE RefSeq transcript.
+variants_pass|variants_all|germline_candidates	CAVA_HGVSc	657	Coding change (CAVA)	no	yes	none	Coding change by CAVA.
+variants_pass|variants_all|germline_candidates	CAVA_HGVSp	658	Protein change (CAVA)	no	yes	none	Protein change by CAVA.
+variants_pass|variants_all|germline_candidates	CAVA_Transcript	659	Transcript (CAVA)	no	yes	none	The RefSeq transcript CAVA describes the change on.
+variants_pass|variants_all|germline_candidates	CAVA_Class	660	CAVA class	no	no	none	CAVA's class of the change.
+variants_pass|variants_all|germline_candidates	CAVA_SO	661	CAVA term	no	no	none	CAVA's sequence ontology term.
+variants_pass|variants_all|germline_candidates	CAVA_Impact	662	CAVA impact	no	no	none	CAVA's impact.
+variants_pass|variants_all|germline_candidates	CAVA_AltAnn	663	CAVA, other end of a repeat	no	no	none	CAVA's description at the other end of a repeat, when an insertion or deletion can be written at either end.
+variants_pass|variants_all|germline_candidates	CAVA_HGVSp_Match	664	CAVA and VEP agree on the protein change	no	no	none	Whether CAVA's protein change and VEP's are the same.
+variants_pass|variants_all|germline_candidates	VEP_Transcripts	666	Every transcript (VEP)	no	no	none	Every transcript VEP reports for the allele, each with gene, consequence, coding and protein change.
 variants_pass|variants_all|germline_candidates	clinvar_ID	670	ClinVar ID	no	no	none	The variation identifier of ClinVar.
 variants_pass|variants_all|germline_candidates	clinvar_ALLELEID	680	ClinVar allele ID	no	no	none	The allele identifier of ClinVar.
 variants_pass|variants_all|germline_candidates	clinvar_CLNDN	690	ClinVar condition	no	no	none	The conditions the germline classification is given for.
@@ -641,46 +673,12 @@ variants_pass|variants_all|germline_candidates	gnomade_AF_fin	1270	gnomAD exomes
 variants_pass|variants_all|germline_candidates	gnomade_AF_mid	1280	gnomAD exomes frequency, Middle Eastern	no	no	none	The allele frequency among the Middle Eastern samples of gnomAD exomes.
 variants_pass|variants_all|germline_candidates	gnomade_AF_nfe	1290	gnomAD exomes frequency, European (non-Finnish)	no	no	none	The allele frequency among the European (non-Finnish) samples of gnomAD exomes.
 variants_pass|variants_all|germline_candidates	gnomade_AF_remaining	1300	gnomAD exomes frequency, remaining	no	no	none	The allele frequency among the remaining samples of gnomAD exomes.
-variants_pass|variants_all|germline_candidates	vv_assumed_transcript	1310	VariantValidator transcript taken	no	no	none	The transcript VariantValidator answered for.
-variants_pass|variants_all|germline_candidates	vv_assumed_consequence	1320	VariantValidator consequence	no	no	none	The consequence VariantValidator states for the variant.
-variants_pass|variants_all|germline_candidates	vv_differs_from_vep	1330	VariantValidator differs from VEP	no	no	none	Whether the consequence of VariantValidator differs from the one VEP gives.
-variants_pass|variants_all|germline_candidates	vv_difference	1340	VariantValidator difference	no	no	none	The difference, in words.
-variants_pass|variants_all|germline_candidates	vv_status	1350	VariantValidator status	no	no	none	Whether VariantValidator answered, and from where: the service or the cache.
-variants_pass|variants_all|germline_candidates	genebe_assumed_transcript	1360	GeneBe transcript taken	no	no	none	The transcript GeneBe answered for.
-variants_pass|variants_all|germline_candidates	genebe_assumed_consequence	1370	GeneBe consequence	no	no	none	The consequence GeneBe states for the variant.
-variants_pass|variants_all|germline_candidates	genebe_differs_from_vep	1380	GeneBe differs from VEP	no	no	none	Whether the consequence of GeneBe differs from the one VEP gives.
-variants_pass|variants_all|germline_candidates	genebe_difference	1390	GeneBe difference	no	no	none	The difference, in words.
-variants_pass|variants_all|germline_candidates	genebe_status	1400	GeneBe status	no	no	none	Whether GeneBe answered, and from where: the service or the cache.
-variants_pass|variants_all|germline_candidates	mobidetails_assumed_transcript	1410	MobiDetails transcript taken	no	no	none	The transcript MobiDetails answered for.
-variants_pass|variants_all|germline_candidates	mobidetails_assumed_consequence	1420	MobiDetails consequence	no	no	none	The consequence MobiDetails states for the variant.
-variants_pass|variants_all|germline_candidates	mobidetails_differs_from_vep	1430	MobiDetails differs from VEP	no	no	none	Whether the consequence of MobiDetails differs from the one VEP gives.
-variants_pass|variants_all|germline_candidates	mobidetails_difference	1440	MobiDetails difference	no	no	none	The difference, in words.
-variants_pass|variants_all|germline_candidates	mobidetails_status	1450	MobiDetails status	no	no	none	Whether MobiDetails answered, and from where: the service or the cache.
-variants_pass|variants_all|germline_candidates	oncokb_assumed_transcript	1460	OncoKB transcript taken	no	no	none	The transcript OncoKB answered for.
-variants_pass|variants_all|germline_candidates	oncokb_assumed_consequence	1470	OncoKB consequence	no	no	none	The consequence OncoKB states for the variant.
-variants_pass|variants_all|germline_candidates	oncokb_differs_from_vep	1480	OncoKB differs from VEP	no	no	none	Whether the consequence of OncoKB differs from the one VEP gives.
-variants_pass|variants_all|germline_candidates	oncokb_difference	1490	OncoKB difference	no	no	none	The difference, in words.
-variants_pass|variants_all|germline_candidates	oncokb_status	1500	OncoKB status	no	no	none	Whether OncoKB answered, and from where: the service or the cache.
-variants_pass|variants_all|germline_candidates	vv_hgvs_g	1510	Genomic change (VariantValidator)	no	no	none	The change on the chromosome as VariantValidator writes it.
-variants_pass|variants_all|germline_candidates	vv_gene	1520	Gene (VariantValidator)	no	no	none	The gene VariantValidator names.
-variants_pass|variants_all|germline_candidates	vv_exon	1530	Exon (VariantValidator)	no	no	none	The exon VariantValidator names.
-variants_pass|variants_all|germline_candidates	vv_flag	1540	VariantValidator flag	no	no	none	The flag of the answer of VariantValidator.
-variants_pass|variants_all|germline_candidates	vv_warnings	1550	VariantValidator warnings	no	no	none	The warnings VariantValidator gives with its answer.
-variants_pass|variants_all|germline_candidates	vv_version	1560	VariantValidator version	no	no	none	The version of VariantValidator that answered.
-variants_pass|variants_all|germline_candidates	genebe_acmg_score	1570	GeneBe ACMG score	no	no	none	The points GeneBe adds up for the ACMG class.
-variants_pass|variants_all|germline_candidates	genebe_acmg_criteria	1580	GeneBe ACMG criteria	no	no	none	The ACMG criteria GeneBe found met.
-variants_pass|variants_all|germline_candidates	genebe_gene	1590	Gene (GeneBe)	no	no	none	The gene GeneBe names.
-variants_pass|variants_all|germline_candidates	genebe_transcript	1600	Transcript (GeneBe)	no	no	none	The transcript GeneBe names.
-variants_pass|variants_all|germline_candidates	mobidetails_id	1610	MobiDetails ID	no	no	none	The identifier of the variant in MobiDetails.
-variants_pass|variants_all|germline_candidates	mobidetails_url	1620	MobiDetails address	no	no	none	The address of the variant in MobiDetails, as text without its scheme: the report holds no address a browser could load.
-variants_pass|variants_all|germline_candidates	oncokb_mutation_effect	1630	OncoKB effect	no	no	none	The effect of the variant OncoKB states.
-variants_pass|variants_all|germline_candidates	oncokb_gene_exists	1640	OncoKB knows the gene	no	no	none	Whether OncoKB lists the gene.
-variants_pass|variants_all|germline_candidates	oncokb_variant_exists	1650	OncoKB knows the variant	no	no	none	Whether OncoKB lists the variant.
-variants_pass|variants_all|germline_candidates	oncokb_highest_sensitive_level	1660	OncoKB sensitivity level	no	no	none	The highest level of evidence of OncoKB for sensitivity to a drug.
-variants_pass|variants_all|germline_candidates	oncokb_highest_resistance_level	1670	OncoKB resistance level	no	no	none	The highest level of evidence of OncoKB for resistance to a drug.
-variants_pass|variants_all|germline_candidates	oncokb_highest_diagnostic_level	1680	OncoKB diagnostic level	no	no	none	The highest diagnostic level of OncoKB.
-variants_pass|variants_all|germline_candidates	oncokb_highest_prognostic_level	1690	OncoKB prognostic level	no	no	none	The highest prognostic level of OncoKB.
-variants_pass|variants_all|germline_candidates	oncokb_data_version	1700	OncoKB data version	no	no	none	The version of the data of OncoKB that answered.
+variants_pass|germline_candidates	VV_Transcript	1310	Transcript (VariantValidator)	no	yes	none	The transcript VariantValidator describes the change on.
+variants_pass|germline_candidates	VV_Valid	1320	VariantValidator accepts the description	no	no	none	Whether VariantValidator accepts the description.
+variants_pass|germline_candidates	VV_Warnings	1330	VariantValidator warnings	no	no	none	VariantValidator's warnings.
+variants_pass|germline_candidates	VV_Version	1340	VariantValidator version	no	no	none	Version of VariantValidator.
+variants_pass|germline_candidates	VVTA_Version	1350	VariantValidator transcript archive	no	no	none	Version of VariantValidator's transcript archive.
+variants_pass|germline_candidates	VV_Cached	1360	VariantValidator answer from the cache	no	no	none	Whether the answer came from the cache.
 variant_filter_counts	Filter	1	Filter	yes	yes	none	The Filter value: PASS, common (highest population frequency above the limit) or non-exonic.
 variant_filter_counts	rows	2	Rows	yes	yes	none	The rows of the table of every variant with that value.
 methylation_classifiers	addon	1	Classifier	yes	yes	none	The classifier: sparsh (the repository patkarlab/sparsh) or sparsh_multiome (patkarlab/sparsh_multiome_dev). Both are pinned and run unedited.
@@ -795,10 +793,10 @@ methylation_populations	share	4	share	yes	yes	none	The tool's own words (refs/ma
 methylation_populations	lower_95	5	lower_95	yes	yes	none	The tool's own words (refs/marrow_view_v010/read_level_deconvolution.py:68; refs/marrow_view_v010/read_level_deconvolution.py:286): Bootstrap rounds for the 95 percent interval. ... Bootstrap over reads to show how much the estimate moves by chance.What its code writes, as this pipeline read it (not the tool's wording): the 2.5th percentile of the bootstrap estimates, rounded to 4 decimals (evaluation/marrow_population_view.py:445, 463).
 methylation_populations	upper_95	6	upper_95	yes	yes	none	The tool's own words (refs/marrow_view_v010/read_level_deconvolution.py:68; refs/marrow_view_v010/read_level_deconvolution.py:286): Bootstrap rounds for the 95 percent interval. ... Bootstrap over reads to show how much the estimate moves by chance.What its code writes, as this pipeline read it (not the tool's wording): the 97.5th percentile of the bootstrap estimates, rounded to 4 decimals (evaluation/marrow_population_view.py:446, 464).
 methylation_populations	informative_reads	7	informative_reads	yes	yes	none	The tool gives a label only (evaluation/marrow_and_final_report_html.py:224): Informative reads:What its code writes, as this pipeline read it (not the tool's wording): the number of reads entering the estimate, the sum of the pattern weights, 'weights: number of reads showing each pattern' (refs/marrow_view_v010/read_level_deconvolution.py:105).
-germline_candidates	Filter	100	Filter	no	no	none	The Filter of the row, tried in this order: common (highest population frequency above the limit), non-exonic, PASS. No other rule is applied.
-germline_candidates	on_panel	210	On panel	no	no	none	Whether the position lies in a region of the panel.
-germline_candidates	panel_label	220	Panel region	no	no	none	The label of the panel region the position lies in.
-germline_candidates	excluded_locus	300	Excluded locus	no	no	none	Whether the position lies in a locus the panel lists as not read for small variants.
+germline_candidates	Filter	100	Filter	no	no	none	The label of the first rule that applies, PASS when none does. A row written for a call of the duplication caller reads PASS_ and the label of its target.
+germline_candidates	on_panel	210	On panel	no	no	none	yes or no: the gene of the row is a gene of the panel BED, aliases resolved.
+germline_candidates	panel_label	220	Panel region	no	no	none	The label of the panel region the gene of the row belongs to; the missing word for a gene that is not on the panel. A fact about the place of the row; it feeds no rule, no filter and no label.
+germline_candidates	excluded_locus	300	Excluded locus	no	no	none	yes or no: the gene of the row starts with a prefix of the table of excluded loci (the immunoglobulin and T-cell receptor loci, which are on the panel as partners of rearrangements). A fact; the row keeps its Filter.
 germline_candidates	germline_role_gene	310	Germline-role gene	no	no	none	Whether the gene is one the panel lists with a role in germline predisposition.
 germline_candidates	gene_tier	12	Gene tier	yes	yes	none	The tier the panel gives the gene in its table of genes with a role in germline predisposition.
 germline_candidates	gene_roles	14	Roles of the gene	yes	yes	none	The roles the panel gives the gene, as its table of genes writes them, joined by ;.
