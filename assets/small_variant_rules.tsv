@@ -110,6 +110,18 @@ duplicates	weight_callers	100	100	.
 blacklist	insertion_pad_bases	1	1	An insertion is taken one base wider on either side, so that the same event written from the left or from the right still meets a listed region.
 blacklist	evidence_characters	80	80	The reason written to the row is gene, reason and the first characters of the evidence.
 blacklist	inherited_reason_prefix	MNV|INHERITED_FROM_COMPONENT|	MNV|INHERITED_FROM_COMPONENT|	The reason a joined record carries when a component is in the blacklist, followed by the component's reason.
+blacklist_from_list	reason	ARTIFACT	ARTIFACT	The reason written on a row made from a hand list of alleles (bin/blacklist_gen.py of the targeted pipeline).
+blacklist_from_list	evidence	Imported from artefact list	Imported from artefact list	.
+blacklist_from_normals	share_of_normals_min	0.10	0.10	An allele is looked at when at least this share of the normal samples carry it, and never fewer than two. Value of the targeted pipeline (tools/build_variant_pon_blacklist.py), kept until the laboratory sets this assay's own. The builder of blacklist rows from normal samples is ported and tested, and is not run until the laboratory says this assay has enough normal samples (26 Dec 2026).
+blacklist_from_normals	low_fraction_below_pct	25.0	25.0	Median allele fraction, in per cent, below which a recurrent allele is read as an artefact.
+blacklist_from_normals	germline_fraction_from_pct	35.0	35.0	Median allele fraction, in per cent, from which a recurrent allele is read as a polymorphism of the local population. Between the two values no row is written.
+blacklist_from_normals	callers_min	2	2	A call of a normal sample supports the low-fraction reason when at least this many callers made it.
+blacklist_from_normals	ubiquitous_share	0.50	0.50	An allele in at least this share of the normal samples is blacklisted at any allele fraction.
+blacklist_from_normals	ubiquitous_single_caller_share	0.75	0.75	An allele at low fraction in at least this share of the normal samples is blacklisted also when single callers made the calls.
+blacklist_from_normals	reason_ubiquitous	UBIQUITOUS_IN_NORMALS	UBIQUITOUS_IN_NORMALS	.
+blacklist_from_normals	reason_ubiquitous_single_caller	UBIQUITOUS_SINGLE_CALLER	UBIQUITOUS_SINGLE_CALLER	.
+blacklist_from_normals	reason_low_fraction	RECURRENT_IN_NORMALS_LOWVAF	RECURRENT_IN_NORMALS_LOWVAF	.
+blacklist_from_normals	reason_polymorphism	POPULATION_POLYMORPHISM_LOCAL	POPULATION_POLYMORPHISM_LOCAL	.
 overlap	start_distance_max	10	10	Two rows of one gene are noted as probably one event when their starts lie this near, at least one is an insertion or deletion, their callers are the same, and the two values below hold.
 overlap	allele_fraction_points_max	2.0	2.0	Difference of the two allele fractions, in per cent of reads.
 overlap	alt_reads_relative_max	0.20	0.20	Difference of the two alternate-read counts, as a share of their mean.

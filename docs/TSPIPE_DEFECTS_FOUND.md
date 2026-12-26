@@ -7,13 +7,17 @@ disagree, this pipeline follows the code).
 
 - **Commit read:** `1199a60` (27 Nov 2026), in a reading clone, read-only. Every line number
   below is of that commit.
-- **How found:** by reading the code. Nothing of nf-core-tspipe was run for this file, so each
-  entry says what the code does by its text, not what a run was seen to do. Every entry of
-  sections 1 and 2 was read again, line by line, on the day this file was written.
+- **How found:** by reading the code, so each entry says what the code does by its text, not
+  what a run was seen to do. Every entry of sections 1 and 2 was read again, line by line, on
+  the day it was written. One script was run later, unchanged and on constructed rows only:
+  `bin/variant_filter.py`, for the parity test of the port (`tests/filter_parity/`). Entries
+  1.17 to 1.22 were found while the port was written; 1.17 and 1.20 were then seen in a run
+  of that script on six constructed rows.
 - **Not read:** the folder `references/blacklist_input/` (see section 4), and no sample sheet,
   log or result of the laboratory's working clone.
 - **"Here"** says what this pipeline does, or will do when the part is built, in place of the
-  defect. The small-variant part is not built yet.
+  defect. The small-variant part is being built step by step; an entry whose part is not
+  built yet says what will be done.
 
 ## 1. The variant path
 
@@ -35,6 +39,12 @@ disagree, this pipeline follows the code).
 | 1.14 | `bin/annotate.py:881, 906` | The rows are the union of the keys of the VCF, VEP and ANNOVAR tables. A key that only ANNOVAR has gives a row without caller information. | Rows that no caller called can stand in the table, labelled NO_CALLER_INFO unless an earlier rule applies. | Rows come from the callers' records only. |
 | 1.15 | `bin/annotate.py:939`; no line of `bin/variant_filter.py` | The verdict of the consensus tool is copied into a column and read by no rule. | A record the consensus tool marks REJECT can be PASS. | Stated for the maintainers' decision; here there is no consensus tool, and each caller's own verdict is a column. |
 | 1.16 | `bin/mnv_merge.py:231-242` | For a run of three or more records that is not merged whole, every adjacent pair is tried, and two pairs that share a record can both be merged. The shared record's `MNV_PARENT` is written twice and keeps the second. | Two merged records stand for overlapping bases. The first of them is named by one component only, so the filter's inheritance for it (blacklist, common polymorphism) reads one component. | A record that is part of a joined record is not used again. A run is tried whole, then its parts from the longest to pairs, from the left. |
+| 1.17 | `bin/variant_filter.py:351-357` | The overlap note compares the gene cell of two rows as text, and their positions. The chromosome is not compared. Rows without a gene all carry the same missing word, so they count as one gene. | Two rows on different chromosomes, or two rows outside any gene, whose positions lie within ten bases get the note "likely single event". | Rows are paired only within one gene on one chromosome. A row without a gene gets no note. |
+| 1.18 | `bin/variant_filter.py:351` | For the overlap note every row is compared with every later row of the table. | The time grows with the square of the number of rows: not noticed on the rows of a targeted panel, about 4 x 10^10 comparisons on a table of 290,000 rows. | Rows are grouped by chromosome and gene and compared inside a window of positions. The pairs, and the order in which the note is written, are the same. |
+| 1.19 | `bin/variant_filter.py:222` | Of several rows of one allele and gene the row with the highest score is kept. Among rows of equal score the choice is left to a sort that does not keep the order of the rows. | Which of two equally annotated rows stays is not defined by the code. | Among equals the first row of the table is kept. |
+| 1.20 | `bin/variant_filter.py:630` | The gene-named exemption (1.11) tests whether the protein change contains one of four pieces of text: two residues, each in three-letter and one-letter form. A residue number that begins with the same digits contains the text too. | A change of that gene at a residue ten times higher (a third digit after the two, a fourth after the three) is exempt as if it were at the hotspot. | The residue number is read from the protein change and compared as a number, as for every other row of the hotspot table. |
+| 1.21 | `tools/build_variant_pon_blacklist.py:56, 68`; `bin/variant_filter.py:475-479, 489-494` | The builder of blacklist rows and the filter read the hotspot table differently. The builder takes every row whose `Hotspot` begins with a number, whatever its `Match_Type`, and does not read a range that is written in `Match_Type`; its pattern for the protein change does not accept the bracketed form. | A residue the filter exempts as a hotspot can be blacklisted by the builder, and the reverse. | One reader of the hotspot table serves the filter and the builder. |
+| 1.22 | `tools/build_variant_pon_blacklist.py:182` | The evidence text of a blacklist row takes the protein change, "or" the first consequence term. A missing protein change is the text "-1", which counts as present. | The evidence of a row without a protein change ends in "-1" and does not say what the allele is. | The consequence term is written when the protein change is missing. |
 
 ## 2. The report (dashboard builder)
 
@@ -145,3 +155,9 @@ So that a later reader does not take these for oversights of the port.
 | An ANNOVAR row whose record cannot be found is keyed by ANNOVAR's own coordinates and becomes a row without callers (`bin/annotate.py:654-660`) | such a row stops the ANNOVAR step | this pipeline's rule that a gate fails rather than a table silently loses a join |
 | ClinVar from the ANNOVAR table of March 2022 | from the NCBI file of 15 Dec 2026, ANNOVAR's value beside it | D2 |
 | Paralogue rescue for reads of mapping quality 0 | in a long-read form: the listed alleles counted at the locus and at its copy in the reference | D11 |
+| The clinical table sorted by gene, chromosome and position as text (`bin/variant_filter.py:855`) | in the order of the all-rows table, which is the order of the call file; the report sorts on request | as for the all-rows table |
+| A line of the blacklist that cannot be read is skipped with a message (`bin/apply_blacklist.py:80, 98`) | stops the filter: the blacklist is an asset table, and a row that silently does nothing is a wrong table | this pipeline's rule that a gate fails |
+| The blacklist has 11 columns | 12: `derived_from_assay` says which assay's samples a row was derived from. Every row taken over reads "short-read targeted panel (nf-core-tspipe)". The filter writes it beside the reason (`Blacklist_Assay`), and every run lists the rows with a blacklist reason and the label each would have without it | laboratory, 26 Dec 2026 |
+| When two rows of one allele are compared, the filled cells of every column are counted | the filled cells of the targeted pipeline's columns only. The table here is wider than 100 columns, the weight the score gives to a caller count, so the cells of this pipeline's own columns would otherwise outweigh it | port; the order among the targeted pipeline's columns is unchanged |
+| The builder of blacklist rows has a list of coding terms of its own, which lacks `transcript_ablation` (`tools/build_variant_pon_blacklist.py:54`) | the filter's list of reportable terms serves the builder too | one list for one meaning |
+| The builder's thresholds are defaults of its command line; the rows it wrote are found again by a tag in their evidence | the thresholds and reasons are rows of the rules table; the rows are found again by their assay and reason. The builder is ported and tested and is not run on this assay | laboratory, 26 Dec 2026: not before this assay has enough normal samples |

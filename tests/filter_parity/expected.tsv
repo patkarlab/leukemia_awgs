@@ -1,0 +1,132 @@
+Chr	Start	Ref	Alt	Gene	Blacklist_Reason	Blacklist_Date	Dedup_Note	Variant_Class	Filter
+chr10	1000	A	G	GENE077				nonsynonymous	LOW_DEPTH
+chr10	1100	A	G	GENE078				nonsynonymous	PASS
+chr10	1200	A	G	GENE079				nonsynonymous	LOW_DEPTH
+chr10	1300	A	G	GENE080				nonsynonymous	LOW_DEPTH
+chr10	1400	A	G	GENE081				nonsynonymous	LOW_DEPTH
+chr10	1500	A	G	GENE082				nonsynonymous	PASS
+chr10	1600	A	G	GENEA				nonsynonymous	PASS
+chr10	1700	A	G	GENEA				synonymous	LOW_DEPTH
+chr11	1000	A	G	GENE085				nonsynonymous	NO_CALLER_INFO
+chr11	1100	A	G	GENEA				nonsynonymous	NO_CALLER_INFO
+chr11	1200	A	G	GENEX				nonsynonymous	PASS
+chr11	1300	A	G	GENEX				nonsynonymous	PASS
+chr11	1400	A	G	GENEX				synonymous	PASS
+chr11	1500	A	G	GENEX				nonsynonymous	LOW_CALLERS
+chr11	1600	A	G	GENEX				nonsynonymous	PASS
+chr1	1000	A	G	GENE001				nonsynonymous	PASS
+chr1	1100	C	A	GENE003				nonsynonymous	PASS
+chr1	1100	C	T	GENE002	GENE002|ARTIFACT|exact row of the fixture	2026-01-01		nonsynonymous	BLACKLIST
+chr1	1198	A	AT	GENE007				nonsynonymous	PASS
+chr1	1199	A	AT	GENE006	.|ARTIFACT|region of the fixture, with an evidence text that is longer than the eighty char	2026-01-01		nonsynonymous	BLACKLIST
+chr1	1202	ACG	A	GENE004	.|ARTIFACT|region of the fixture, with an evidence text that is longer than the eighty char	2026-01-01		nonsynonymous	BLACKLIST
+chr1	1203	G	T	GENE005				nonsynonymous	PASS
+chr1	1204	AC	GT	GENE008	.|ARTIFACT|region of the fixture, with an evidence text that is longer than the eighty char	2026-01-01		nonsynonymous	BLACKLIST
+chr1	1232	TCA	T	GENE009	GENE009|REGION_FIRST|region row that stands before the exact row	2026-01-01		nonsynonymous	BLACKLIST
+chr1	1262	TCA	T	GENE010	GENE010|EXACT_FIRST|exact row that stands before the region row	2026-01-01		nonsynonymous	BLACKLIST
+chr1	1300	-	T	GENE011				nonsynonymous	PASS
+chr1	1400	C	T	GENE012	GENE012|POLYMORPHISM|exact row of the common row	2026-01-01		nonsynonymous	BLACKLIST
+chr2	2000	A	G	GENEJ2000				nonsynonymous	MNV_COMPONENT
+chr2	2000	AC	GT	GENEJ2000				nonsynonymous	PASS
+chr2	2001	C	T	GENEJ2000				nonsynonymous	MNV_COMPONENT
+chr2	2100	A	G	GENEJ2100	GENEJ2100|ARTIFACT|component|with a bar in its evidence	2026-01-01		nonsynonymous	BLACKLIST
+chr2	2100	AC	GT	GENEJ2100	MNV|INHERITED_FROM_COMPONENT|GENEJ2100/ARTIFACT/component/with a bar in its evidence			nonsynonymous	BLACKLIST
+chr2	2101	C	T	GENEJ2100				nonsynonymous	MNV_COMPONENT
+chr2	2200	A	G	GENEJ2200				nonsynonymous	MNV_COMPONENT
+chr2	2200	AC	GT	GENEJ2200				nonsynonymous	COMMON_POLYMORPHISM
+chr2	2201	C	T	GENEJ2200				nonsynonymous	MNV_COMPONENT
+chr2	2300	A	G	GENEJ2300				nonsynonymous	MNV_COMPONENT
+chr2	2300	AC	GT	GENEJ2300				nonsynonymous	PASS
+chr2	2301	C	T	GENEJ2300				nonsynonymous	MNV_COMPONENT
+chr2	2400	A	G	GENEJ2400				nonsynonymous	MNV_COMPONENT
+chr2	2400	AC	GT	GENEJ2400				nonsynonymous	PASS
+chr2	2401	C	T	GENEJ2400				nonsynonymous	MNV_COMPONENT
+chr2	2500	A	G	GENEJ2500				nonsynonymous	MNV_COMPONENT
+chr2	2500	AC	GT	GENEJ2500	GENEJ2500|ARTIFACT|the joined record itself	2026-01-01		nonsynonymous	BLACKLIST
+chr2	2501	C	T	GENEJ2500				nonsynonymous	MNV_COMPONENT
+chr2	2600	A	G	GENE031				nonsynonymous	MNV_COMPONENT
+chr3	3000	A	G	GENED1				nonsynonymous	PASS
+chr3	3100	A	G	GENED2				nonsynonymous	PASS
+chr3	3200	A	G	GENED3				nonsynonymous	PASS
+chr3	3300	A	AT	GENED4				nonsynonymous	PASS
+chr3	3400	AT	-	GENED5				other	NON_REPORTABLE_CONSEQUENCE
+chr3	3500	A	G	GENED6				nonsynonymous	PASS
+chr3	3500	A	G	GENED7				nonsynonymous	PASS
+chr3	3600	-	T	GENED8				nonsynonymous	PASS
+chr3	3600	A	AT	GENED8				nonsynonymous	PASS
+chr4	-1	C	T	GENEO15				nonsynonymous	PASS
+chr4	4000	ACT	A	GENEO1			MANUAL_REVIEW: overlapping frameshift variants in GENEO1, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4005	C	T	GENEO1			MANUAL_REVIEW: overlapping frameshift variants in GENEO1, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4100	A	G	GENEO2				nonsynonymous	PASS
+chr4	4103	C	T	GENEO2				nonsynonymous	PASS
+chr4	4200	ACT	A	GENEO3				nonsynonymous	PASS
+chr4	4211	C	T	GENEO3				nonsynonymous	PASS
+chr4	4300	ACT	A	GENEO4			MANUAL_REVIEW: overlapping frameshift variants in GENEO4, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4310	C	T	GENEO4			MANUAL_REVIEW: overlapping frameshift variants in GENEO4, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4400	ACT	A	GENEO5				nonsynonymous	PASS
+chr4	4405	C	T	GENEO5				nonsynonymous	PASS
+chr4	4500	ACT	A	GENEO6			MANUAL_REVIEW: overlapping frameshift variants in GENEO6, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4505	C	T	GENEO6			MANUAL_REVIEW: overlapping frameshift variants in GENEO6, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4600	ACT	A	GENEO7				nonsynonymous	PASS
+chr4	4605	C	T	GENEO7				nonsynonymous	PASS
+chr4	4700	ACT	A	GENEO8			MANUAL_REVIEW: overlapping frameshift variants in GENEO8, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4705	C	T	GENEO8			MANUAL_REVIEW: overlapping frameshift variants in GENEO8, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4800	ACT	A	GENEO9				nonsynonymous	PASS
+chr4	4805	C	T	GENEO9				nonsynonymous	PASS
+chr4	4900	ACT	A	GENEO10			MANUAL_REVIEW: overlapping frameshift variants in GENEO10, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	4905	C	T	GENEO10			MANUAL_REVIEW: overlapping frameshift variants in GENEO10, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	LOW_DEPTH
+chr4	5000	ACT	A	GENEO11				nonsynonymous	PASS
+chr4	5005	C	T	GENEO11				nonsynonymous	PASS
+chr4	5100	ACT	A	GENEO12				nonsynonymous	PASS
+chr4	5105	C	T	GENEO12				nonsynonymous	NO_CALLER_INFO
+chr4	5200	ACT	A	GENEO13			MANUAL_REVIEW: overlapping frameshift variants in GENEO13, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	5203	C	T	GENEO13			MANUAL_REVIEW: overlapping missense variants in GENEO13, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	5206	G	GTTT	GENEO13			MANUAL_REVIEW: overlapping missense variants in GENEO13, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	5300	ACT	A	GENEO14			MANUAL_REVIEW: overlapping frameshift variants in GENEO14, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	5305	C	T	GENEO14			MANUAL_REVIEW: overlapping frameshift variants in GENEO14, same VAF/callers, likely single event - verify exact breakpoints in IGV	nonsynonymous	PASS
+chr4	5400	ACT	A	GENEO15				nonsynonymous	PASS
+chr5	1000	A	G	GENE032				nonsynonymous	COMMON_POLYMORPHISM
+chr5	1100	A	G	GENE033				nonsynonymous	PASS
+chr5	1200	A	G	GENE034				nonsynonymous	COMMON_POLYMORPHISM
+chr5	1300	A	G	GENE035				nonsynonymous	PASS
+chr5	1400	A	G	GENE036				nonsynonymous	PASS
+chr5	1500	A	G	GENE037				nonsynonymous	PASS
+chr6	1000	A	G	GENE038				other	LOW_IMPACT
+chr6	1100	A	G	GENE039				other	NON_REPORTABLE_CONSEQUENCE
+chr6	1200	A	G	GENE040				other	NON_REPORTABLE_CONSEQUENCE
+chr6	1300	A	G	GENE041				other	LOW_IMPACT
+chr6	1400	A	G	GENEA				other	LOW_IMPACT
+chr7	1000	A	G	GENE043				nonsynonymous	CLINVAR_BENIGN
+chr7	1100	A	G	GENE044				nonsynonymous	CLINVAR_BENIGN
+chr7	1200	A	G	GENE045				nonsynonymous	CLINVAR_BENIGN
+chr7	1300	A	G	GENE046				nonsynonymous	CLINVAR_BENIGN
+chr7	1400	A	G	GENE047				nonsynonymous	PASS
+chr7	1500	A	G	GENE048				nonsynonymous	PASS
+chr7	1600	A	G	GENE049				nonsynonymous	PASS
+chr7	1700	A	G	GENE050				nonsynonymous	PASS
+chr7	1800	A	G	GENEA				nonsynonymous	PASS
+chr7	1900	A	G	GENEA				synonymous	PASS
+chr8	1000	A	G	GENE053				other	NON_REPORTABLE_CONSEQUENCE
+chr8	1100	A	G	GENE054				other	PASS
+chr8	1200	A	G	GENE055				other	PASS
+chr8	1300	A	G	GENE056				other	NON_REPORTABLE_CONSEQUENCE
+chr8	1400	A	G	GENEA				other	PASS
+chr8	1500	A	G	GENE058				synonymous	PASS
+chr8	1600	A	G	GENE059				splice	PASS
+chr8	1700	A	G	GENE060				other	NON_REPORTABLE_CONSEQUENCE
+chr8	1800	A	G	GENE061				other	PASS
+chr8	1900	A	G	GENE062				synonymous	PASS
+chr9	1000	A	G	GENE063				nonsynonymous	LOW_CALLERS
+chr9	1100	A	G	GENEA				nonsynonymous	PASS
+chr9	1200	A	G	GENEA				synonymous	LOW_CALLERS
+chr9	1300	A	G	GENE066				nonsynonymous	LOW_CALLERS
+chr9	1400	A	G	GENE067				nonsynonymous	LOW_CALLERS
+chr9	1500	A	G	GENE068				nonsynonymous	PASS
+chr9	1600	A	G	GENEB				nonsynonymous	PASS
+chr9	1700	A	G	GENEB				nonsynonymous	LOW_CALLERS
+chr9	1800	A	G	GENEA				nonsynonymous	PASS
+chr9	1900	A	G	GENE072				nonsynonymous	PASS
+chr9	2000	A	G	GENE073				nonsynonymous	LOW_CALLERS
+chr9	2100	A	G	GENEA				nonsynonymous	PASS
+chr9	2200	A	G	GENEA				nonsynonymous	PASS
+chr9	2300	A	G	GENEC				nonsynonymous	LOW_CALLERS

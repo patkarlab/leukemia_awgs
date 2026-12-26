@@ -1,0 +1,7 @@
+Gene	Hotspot	Match_Type	Disease_Context	Tier	Therapy_Level	Reference	Notes	Always_Exempt	Changed_Here
+GENEA	R132	residue	.	.	.	.	.	no	no
+GENEA	V617F	specific_aa	.	.	.	.	.	no	no
+GENEB	domain	residue_590_610	.	.	.	.	.	no	no
+GENEC	exon16_R683	residue	.	.	.	.	.	no	no
+GENEX	S34	residue	.	.	.	.	.	yes	no
+GENEX	Q157	residue	.	.	.	.	.	yes	no
