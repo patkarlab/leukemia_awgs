@@ -74,5 +74,8 @@ duplication_rows	row	in_frame	6	In frame (stated)	text	in_frame	none	Whether the
 duplication_rows	row	commonest	7	Most reads carry	stack	commonest_length_bp|reads_at_commonest_length	commonest_length_bp:desc	The length most reads of a tandem row carry and, small beside it, how many reads carry it. The stated length need not be the length of any read.
 duplication_rows	row	in_frame_commonest	8	In frame (most reads)	text	in_frame_commonest_length	none	Whether the length most reads carry keeps the reading frame; stated for tandem rows.
 duplication_rows	row	reads	9	Reads	stack	reads|reads_of	reads:desc	The reads that support the row, and which count that is.
-duplication_rows	row	confidence	10	Confidence	badge	confidence|note	confidence_rank:asc	The grade of the caller, with its own remark on the row.
-duplication_rows	row	include	11	Include	include	none	none	Puts the row into the final report.
+duplication_rows	row	exon	10	Coding exon	text	exon_overlap	none	Whether the row overlaps coding exon sequence of the reference transcript of its gene. The starting view holds the rows that do.
+duplication_rows	row	repeat	11	Simple repeat	text	in_simple_repeat	none	Whether the site of the row lies in a simple repeat of the reference. A fact for the reader.
+duplication_rows	row	spread	12	Length spread	number	read_length_spread_bp	read_length_spread_bp:desc	The longest length among the reads of the row less the shortest: 0 where the reads agree. A fact for the reader.
+duplication_rows	row	confidence	13	Confidence	badge	confidence|note	confidence_rank:asc	The grade of the caller, with its own remark on the row.
+duplication_rows	row	include	14	Include	include	none	none	Puts the row into the final report.

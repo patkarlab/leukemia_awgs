@@ -75,10 +75,12 @@
 # caller) have a default view of their own, written by
 # bin/duplication_evidence.py in the column default_view: a duplication is in
 # it when it lies inside the gene its row is named for (the callers' column
-# inside_named_gene) and its reads are min_molecules or more, the supporting
-# reads of the tandem caller and the split reads of the intragenic caller.
-# The grade the caller gives a row is not read; it stays a column. Nothing
-# here gates a duplication either. (Laboratory, 25 Dec 2026.)
+# inside_named_gene), its reads are min_molecules or more, the supporting
+# reads of the tandem caller and the split reads of the intragenic caller,
+# and it overlaps coding exon sequence of the reference transcript of that
+# gene (the callers' column exon_overlap, from the panel's table of coding
+# exons). The grade the caller gives a row is not read; it stays a column.
+# Nothing here gates a duplication either. (Laboratory, 25 and 26 Dec 2026.)
 #   duplication_length_tolerance_pct   counts nothing and feeds no view: two
 #       rows named for one gene by one caller are the same duplication when
 #       their lengths differ by no more than this share of the longer one.

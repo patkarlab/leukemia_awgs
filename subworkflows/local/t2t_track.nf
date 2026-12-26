@@ -110,17 +110,24 @@ workflow T2T_TRACK {
                     target.disease == meta.disease_scope
             }
             // duplication_facts: a panel whose block says so hands the
-            // caller its gene model on this reference; any other panel
-            // hands it nothing and its table is what it always was.
+            // caller its gene model on this reference, and its table of
+            // coding exons on this reference where the block names one;
+            // any other panel hands it nothing and its table is what it
+            // always was.
             .map { meta, bam, bai, bed, target ->
+                def block = params.panels[meta.panel]
                 tuple(meta, bam, bai, bed, target,
-                      file(params.panels[meta.panel]?.duplication_facts
+                      file(block?.duplication_facts
                                ? panelPath(meta, 'gene_model_t2t')
+                               : "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                      file(block?.duplication_facts && block?.coding_exons_t2t
+                               ? panelPath(meta, 'coding_exons_t2t')
                                : "${projectDir}/assets/NO_FILE", checkIfExists: true))
             }
         FOCAL_INTRAGENIC_DUP(
             intragenic_in,
-            file(params.focal_dup_exon_bed_t2t ?: "${projectDir}/assets/NO_FILE")
+            file(params.focal_dup_exon_bed_t2t ?: "${projectDir}/assets/NO_FILE"),
+            file(params.focal_dup_simple_repeat_bed_t2t ?: "${projectDir}/assets/NO_FILE", checkIfExists: true)
         )
 
         // The tables as they are published and as the steps after this one

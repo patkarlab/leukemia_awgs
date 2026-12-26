@@ -65,6 +65,8 @@ def printHelp() {
         --focal_dup_targets       TSV of ITD/PTD targets [assets/focal_duplication_targets.tsv]
         --focal_dup_hotspot_bed_hg38  Optional BED of named annotation windows
         --focal_dup_exon_bed_t2t      Optional exon BED for the PTD coverage signal
+        --focal_dup_simple_repeat_bed_hg38  BED of the simple repeats of GRCh38, for the column in_simple_repeat
+        --focal_dup_simple_repeat_bed_t2t   The same for T2T-CHM13
 
     TRACK TOGGLES
         --skip_t2t_track --skip_hg38_track

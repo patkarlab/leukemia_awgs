@@ -55,10 +55,11 @@ rearrangement_events	show	5	show	All	not applicable	none	no	Every event of the s
 rearrangement_events	min_callers	2	steps	Min callers	callers_n	1|2|3|4	1	The lowest number of callers that report the event.
 rearrangement_events	min_reads	3	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
 rearrangement_events	min_molecules	4	box	Min molecules	support_molecules	any|3|5|10	any	The lowest number of molecules. Type any whole number; the buttons only fill the box.
-duplication_rows	show	1	show	Default view	not applicable	default_view = yes	yes	The rows inside the gene they are named for whose reads meet the read condition of the default view. The grade of the caller is not read.
+duplication_rows	show	1	show	Default view	not applicable	default_view = yes	yes	The rows inside the gene they are named for whose reads meet the read condition of the default view and that overlap coding exon sequence of the reference transcript of the gene. The grade of the caller is not read.
 duplication_rows	show	2	show	Inside the named gene	not applicable	inside_named_gene = yes	no	The rows that lie inside the gene they are named for, whatever their reads and their grade.
-duplication_rows	show	3	show	High confidence	not applicable	confidence = high	no	The rows the callers grade as high confidence, wherever they lie.
-duplication_rows	show	4	show	All	not applicable	none	no	Every row of the two callers.
+duplication_rows	show	3	show	Exon overlap	not applicable	exon_overlap = yes	no	The rows that overlap coding exon sequence of the reference transcript of the gene they are named for, whatever their reads and their grade.
+duplication_rows	show	4	show	High confidence	not applicable	confidence = high	no	The rows the callers grade as high confidence, wherever they lie.
+duplication_rows	show	5	show	All	not applicable	none	no	Every row of the two callers.
 duplication_rows	min_reads	2	box	Min reads	reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
 cn_segments	show	1	show	All	not applicable	none	yes	Every segment of the chosen hypothesis.
 cn_segments	show	2	show	Changed	not applicable	state_against_expected = loss | gain | one parent	no	The segments whose state differs from the copies expected: loss, gain or one parent.

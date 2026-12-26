@@ -72,18 +72,20 @@ junctions_excluded	folded	1	line	Excluded junctions: {records} records that the 
 duplication_rows	header	1	line	{rows} rows of the two duplication callers · tandem rows on {reference_tandem}, intragenic rows on {reference_intragenic} · source {source}
 duplication_rows	card	1	Default view	{default}
 duplication_rows	card	2	Inside the named gene	{inside}
-duplication_rows	card	3	High confidence	{high}
+duplication_rows	card	3	Exon overlap	{exon}
+duplication_rows	card	4	High confidence	{high}
 duplication_rows	title	1	read	How to read this table
 duplication_rows	title	2	columns	Column key
 duplication_rows	title	3	detail	Detail field key: the fields of a row, shown when it is opened
 duplication_rows	title	4	records	Every column of the row
 duplication_rows	title	5	other	Every column of the row
 duplication_rows	read	1	Row	One row is one duplication a caller reports in the interval of the panel that carries the gene it was run for. The tandem caller reads insertions that repeat the bases beside them; the intragenic caller reads split reads inside a gene.
-duplication_rows	read	2	Default view	The page starts on the rows that lie inside the gene they are named for and whose reads meet the read condition of the default view, a row of the evidence rules. The grade a caller gives a row is not read: it is a column and a button. Nothing is removed: every other row is one button away, and the reason a row is or is not in the default view is a field of the opened row.
+duplication_rows	read	2	Default view	The page starts on the rows that lie inside the gene they are named for, whose reads meet the read condition of the default view, a row of the evidence rules, and that overlap coding exon sequence of the reference transcript of the gene. The grade a caller gives a row is not read: it is a column and a button. Nothing is removed: every other row is one button away, and the reason a row is or is not in the default view is a field of the opened row.
 duplication_rows	read	3	Inside the named gene	The interval a caller searches can be far wider than the gene and can carry other genes; every row found in it takes the gene's label. Whether a row lies inside the gene itself, by the gene model of the panel, is a column of the row and a button of the row of controls; it is no flag.
-duplication_rows	read	4	Reads	The reads that support the row: supporting reads of the tandem caller, split reads of the intragenic caller. Min reads hides the rows below the value typed; it acts on top of the Show button.
-duplication_rows	read	5	Other samples	An opened row says how many other samples of the run, and how many patients of the stored set where one was given, carry a duplication of the same gene, from the same caller, of the same length within the tolerance of the evidence rules; the position is not compared. These are facts for the reader: no rule and no view reads them.
-duplication_rows	read	6	Include	Include puts a row into the final report, which prints it in this form with the link to its IGV page and the values of the filter row that were in force.
+duplication_rows	read	4	Exon, repeat, spread	Three facts of a row. Coding exon: whether the row overlaps coding exon sequence of the reference transcript of its gene, by the panel's table of coding exons; a tandem row covers the bases its insertion repeats and an intragenic row the stretch between its two positions. A row that overlaps none is not in the starting view and is one button away. Simple repeat: whether the site of the row lies in a simple repeat of the reference; an insertion that repeats the bases beside it is also what a read error in a simple repeat looks like. Length spread: the longest length among the reads of the row less the shortest. The last two are facts for the reader; no view reads them.
+duplication_rows	read	5	Reads	The reads that support the row: supporting reads of the tandem caller, split reads of the intragenic caller. Min reads hides the rows below the value typed; it acts on top of the Show button.
+duplication_rows	read	6	Other samples	An opened row says how many other samples of the run, and how many patients of the stored set where one was given, carry a duplication of the same gene, from the same caller, of the same length within the tolerance of the evidence rules; the position is not compared. These are facts for the reader: no rule and no view reads them.
+duplication_rows	read	7	Include	Include puts a row into the final report, which prints it in this form with the link to its IGV page and the values of the filter row that were in force.
 duplication_rows	label	1	show	Show
 duplication_rows	label	2	include_shown	Include all shown
 duplication_rows	label	3	clear	Clear included
@@ -102,6 +104,7 @@ duplication_rows	label	15	sorted	sorted by
 duplication_rows	label	16	whole_number	a whole number, or empty for any
 duplication_rows	label	17	custom	a view of its own (no button)
 duplication_rows	unit	1	length	bp
+duplication_rows	unit	2	read_length_spread_bp	bp
 duplications	folded	1	line	All duplication rows as the callers wrote them: {records} rows, every column of both callers, with sort, filter and the column chooser.
 cn_hypotheses	label	1	chosen	Chosen hypothesis
 cn_hypotheses	label	2	chosen_start	the hypothesis the pipeline selected

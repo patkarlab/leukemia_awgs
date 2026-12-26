@@ -53,6 +53,17 @@ two or three signals agree on a duplication of plausible size within the gene.
 Confirm with an orthogonal assay before clinical reporting; the intended use
 here is triage and MRD-target identification.
 
+WHAT A PANEL MAY ASK TO BE ADDED
+--------------------------------
+--gene-model adds the column inside_named_gene and --no-empty-cells writes
+the reason in words into a cell that has nothing to say. --site-facts adds
+where a row lies and how its reads agree: whether the stretch between its
+two positions overlaps coding exon sequence of the reference transcript of
+the gene (--coding-exons), whether one of its two positions lies in a simple
+repeat of the reference (--simple-repeats), and the spread of the spans its
+split reads give. Without these options the table is what it always was
+(bin/duplication_facts.py).
+
 Dependencies: pysam (present in the awgs_sv conda env).
 """
 
@@ -78,7 +89,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 BAM_CINS, BAM_CSOFT_CLIP, BAM_CHARD_CLIP = 1, 4, 5
 CONSUMES_QUERY = {0, 1, 4, 7, 8}
@@ -92,6 +103,7 @@ class Junction:
     acceptor: int
     donor: int
     reads: List[str] = field(default_factory=list)
+    spans: List[int] = field(default_factory=list)   # donor less acceptor, read by read
 
     @property
     def span(self) -> int:
@@ -180,10 +192,11 @@ def collect_split_junctions(bam, chrom, start, end, min_mapq, tol
         for c in clusters:
             if abs(a - c.acceptor) <= tol and abs(b - c.donor) <= tol:
                 c.reads.append(name)
+                c.spans.append(b - a)
                 placed = True
                 break
         if not placed:
-            clusters.append(Junction(acceptor=a, donor=b, reads=[name]))
+            clusters.append(Junction(acceptor=a, donor=b, reads=[name], spans=[b - a]))
     return clusters
 
 
@@ -307,6 +320,26 @@ def main() -> int:
                          "and not only inside the panel interval searched "
                          "(bin/duplication_facts.py). Without it the table "
                          "has no such column.")
+    ap.add_argument("--site-facts", action="store_true",
+                    help="Adds three columns: whether the row overlaps "
+                         "coding exon sequence of the reference transcript "
+                         "of the gene (exon_overlap), whether its site lies "
+                         "in a simple repeat of the reference "
+                         "(in_simple_repeat) and the longest length among "
+                         "its reads less the shortest "
+                         "(read_length_spread_bp) "
+                         "(bin/duplication_facts.py). Without it the table "
+                         "has no such columns.")
+    ap.add_argument("--coding-exons", type=Path, default=None,
+                    help="Table of the coding exons of the panel on this "
+                         "reference (bin/derive_coding_exons.py), read for "
+                         "exon_overlap. Without it the column reads "
+                         "'not assessed'.")
+    ap.add_argument("--simple-repeats", type=Path, default=None,
+                    help="BED of the simple repeats of this reference "
+                         "(chromosome, start, end), plain or gzip, read "
+                         "for in_simple_repeat. Without it the column "
+                         "reads 'not assessed'.")
     ap.add_argument("--no-empty-cells", action="store_true",
                     help="A cell with nothing to say holds the reason in "
                          "words. Without it such a cell is empty, as it "
@@ -383,6 +416,8 @@ def main() -> int:
                 "confidence": "high" if n_sig >= 2 else "low",
                 "note": "confirm with an orthogonal assay before reporting",
             })
+            if args.site_facts:
+                rows[-1][duplication_facts.SPREAD_COLUMN] = duplication_facts.length_spread(j.spans)
     elif cov_call == "yes":
         # Coverage alone. Emitted so the finding is visible, but flagged as
         # the weakest possible evidence: no junction was observed.
@@ -408,6 +443,24 @@ def main() -> int:
         for r in rows:
             r[duplication_facts.INSIDE_COLUMN] = duplication_facts.inside(
                 gene, r["chrom"], [r["acceptor_pos"], r["donor_pos"]])
+    if args.site_facts:
+        # Where each row lies: it covers the stretch between its two
+        # positions; its site, for the simple repeats, is the two positions
+        # themselves. A row without a junction has no position and no read:
+        # it is not assessed, and the spread does not apply to it. Facts;
+        # they feed no grade.
+        exons = duplication_facts.coding_exons(args.coding_exons, args.gene)
+        repeats = duplication_facts.simple_repeats(args.simple_repeats, chrom)
+        columns.extend(duplication_facts.SITE_COLUMNS)
+        for r in rows:
+            covered = duplication_facts.junction_stretch(r["acceptor_pos"], r["donor_pos"])
+            ends = [duplication_facts.junction_stretch(r[c], r[c])
+                    for c in ("acceptor_pos", "donor_pos")]
+            r[duplication_facts.EXON_COLUMN] = duplication_facts.exon_overlap(
+                exons, r["chrom"], covered)
+            r[duplication_facts.REPEAT_COLUMN] = duplication_facts.in_simple_repeat(
+                repeats, ends)
+            r.setdefault(duplication_facts.SPREAD_COLUMN, duplication_facts.NOT_APPLICABLE)
     if args.no_empty_cells:
         # A row without a junction has no breakpoints, and a junction that
         # no insertion corroborates has no insertion length. The exons were

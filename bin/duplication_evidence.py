@@ -7,22 +7,30 @@ call_intragenic_dup.py) for the default view of a report, and says how many
 other samples carry the same duplication. It gates nothing: no row is added
 or removed and no cell the caller wrote is changed. Evidence is filtered by
 the reader of the report. (Laboratory, 25 Dec 2026: the grade of a caller
-is not what puts a duplication into the starting view.)
+is not what puts a duplication into the starting view. 26 Dec 2026: a
+duplication enters the starting view when it lies inside its named gene,
+meets the read condition, and overlaps coding exon sequence of the gene's
+reference transcript.)
 
 annotate: columns added to the table
 ------------------------------------
   default_view          "yes" where the row lies inside the gene it is
                         named for (the caller's column inside_named_gene is
-                        "yes") and its reads are min_molecules or more, the
+                        "yes"), its reads are min_molecules or more, the
                         read condition of the default view of the evidence
-                        rules (assets/al_evidence_rules.tsv). Otherwise
-                        "no". The reads are the supporting reads of the
-                        tandem caller and the split reads of the intragenic
-                        caller. The caller's grade (confidence) is not read.
+                        rules (assets/al_evidence_rules.tsv), and it
+                        overlaps coding exon sequence of the reference
+                        transcript of that gene (the caller's column
+                        exon_overlap is "yes"). Otherwise "no". The reads
+                        are the supporting reads of the tandem caller and
+                        the split reads of the intragenic caller. The
+                        caller's grade (confidence) is not read.
   default_view_reason   why: "inside the named gene; reads at the default
-                        view", or what is missing: "outside the named
-                        gene", "inside the named gene: not assessed",
-                        "reads below the default view", "reads not stated",
+                        view; coding exon sequence overlapped", or what is
+                        missing: "outside the named gene", "inside the
+                        named gene: not assessed", "reads below the default
+                        view", "reads not stated", "no coding exon sequence
+                        overlapped", "coding exon sequence: not assessed",
                         joined by "; "
   run_mates_compared    the number of run-mate tables given: the tables of
                         the same caller for the same gene, of the other
@@ -95,7 +103,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 COLUMNS = ["default_view", "default_view_reason", "run_mates_compared",
            "run_mates_with_duplication", "run_mates_max_reads",
@@ -109,6 +117,7 @@ COMMONEST_COLUMN = "commonest_length_bp"
 READS_COLUMNS = ("support_reads", "split_read_support")
 GENE_COLUMN = "gene"
 INSIDE_COLUMN = "inside_named_gene"
+EXON_COLUMN = "exon_overlap"
 READS_RULE = "min_molecules"
 TOLERANCE_RULE = "duplication_length_tolerance_pct"
 YES, NO = "yes", "no"
@@ -116,11 +125,14 @@ NOT_ASSESSED = "not assessed"
 NOT_APPLICABLE = "not applicable"
 NOT_STATED = "not stated"
 NONE = "none"
-IN_VIEW = "inside the named gene; reads at the default view"
+IN_VIEW = ("inside the named gene; reads at the default view; "
+           "coding exon sequence overlapped")
 OUTSIDE = "outside the named gene"
 INSIDE_UNKNOWN = "inside the named gene: not assessed"
 READS_BELOW = "reads below the default view"
 READS_UNKNOWN = "reads not stated"
+NO_EXON = "no coding exon sequence overlapped"
+EXON_UNKNOWN = "coding exon sequence: not assessed"
 CATALOGUE_COLUMNS = ["patient", "gene", "length_column", "length", "reads"]
 
 
@@ -178,6 +190,11 @@ def view_of(row, reads_column, min_reads):
         missing.append(READS_UNKNOWN)
     elif reads < min_reads:
         missing.append(READS_BELOW)
+    exon = (row.get(EXON_COLUMN) or "").strip()
+    if exon == NO:
+        missing.append(NO_EXON)
+    elif exon != YES:
+        missing.append(EXON_UNKNOWN)
     if missing:
         return NO, "; ".join(missing)
     return YES, IN_VIEW
@@ -201,7 +218,7 @@ def annotate(args) -> int:
     for name in COLUMNS:
         if name in columns:
             raise DuplicationError(f"{args.table} already has the column {name}")
-    for name in (GENE_COLUMN, INSIDE_COLUMN):
+    for name in (GENE_COLUMN, INSIDE_COLUMN, EXON_COLUMN):
         if name not in columns:
             raise DuplicationError(f"{args.table} has no column {name}")
     length_column = one_of(args.table, columns, LENGTH_COLUMNS, "the length")
@@ -271,7 +288,8 @@ def annotate(args) -> int:
         writer.writerows(rows)
     sys.stderr.write(
         f"duplication_evidence: {len(rows)} row(s); {in_view} in the default view "
-        f"(inside the named gene and {reads_column} >= {min_reads}); "
+        f"(inside the named gene, {reads_column} >= {min_reads}, coding exon "
+        f"sequence overlapped); "
         f"{len(mates)} run-mate table(s); stored set "
         f"{'given' if stored is not None else 'not given'}; lengths within "
         f"{tolerance} per cent are one duplication; run-mates compared by "

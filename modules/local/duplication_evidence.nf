@@ -6,9 +6,11 @@
  * duplication (duplication_evidence_v1, laboratory, 25 Dec 2026).
  *
  * The default view: a duplication is in it when it lies inside the gene
- * its row is named for (the caller's column inside_named_gene) and its
- * reads meet the read condition of the default view of the panel's
- * evidence rules. The grade of the caller is not read: it stays a column.
+ * its row is named for (the caller's column inside_named_gene), its reads
+ * meet the read condition of the default view of the panel's evidence
+ * rules, and it overlaps coding exon sequence of the reference transcript
+ * of that gene (the caller's column exon_overlap; laboratory, 26 Dec
+ * 2026). The grade of the caller is not read: it stays a column.
  *
  * The other samples: the run-mates (the tables of the same caller for the
  * same gene of the other samples of the run on the same panel) and the

@@ -51,8 +51,13 @@ WHAT A PANEL MAY ASK TO BE ADDED
 the gene itself. The interval searched is the panel interval that carries the
 gene, which on a panel of enrichment windows is far wider than the gene, and
 every call found in it takes the gene's label. --no-empty-cells writes the
-reason in words into a cell that has nothing to say. Without the two options
-the table is what it always was (bin/duplication_facts.py).
+reason in words into a cell that has nothing to say. --read-lengths adds
+what the reads of a row carry beside the length the caller states.
+--site-facts adds where a row lies and how its reads agree: whether it
+overlaps coding exon sequence of the reference transcript of the gene
+(--coding-exons), whether its site lies in a simple repeat of the reference
+(--simple-repeats), and the spread of the lengths its reads carry. Without
+these options the table is what it always was (bin/duplication_facts.py).
 
 Dependencies: pysam (present in the awgs_sv conda env).
 """
@@ -77,7 +82,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 # CIGAR operation codes as used by pysam.
 BAM_CMATCH, BAM_CINS, BAM_CDEL, BAM_CREF_SKIP = 0, 1, 2, 3
@@ -441,6 +446,26 @@ def main() -> int:
                          "(in_frame_commonest_length). dup_length_bp and "
                          "in_frame stay what they are. Without it the "
                          "table has no such columns.")
+    ap.add_argument("--site-facts", action="store_true",
+                    help="Adds three columns: whether the row overlaps "
+                         "coding exon sequence of the reference transcript "
+                         "of the gene (exon_overlap), whether its site lies "
+                         "in a simple repeat of the reference "
+                         "(in_simple_repeat) and the longest length among "
+                         "its reads less the shortest "
+                         "(read_length_spread_bp) "
+                         "(bin/duplication_facts.py). Without it the table "
+                         "has no such columns.")
+    ap.add_argument("--coding-exons", type=Path, default=None,
+                    help="Table of the coding exons of the panel on this "
+                         "reference (bin/derive_coding_exons.py), read for "
+                         "exon_overlap. Without it the column reads "
+                         "'not assessed'.")
+    ap.add_argument("--simple-repeats", type=Path, default=None,
+                    help="BED of the simple repeats of this reference "
+                         "(chromosome, start, end), plain or gzip, read "
+                         "for in_simple_repeat. Without it the column "
+                         "reads 'not assessed'.")
     ap.add_argument("--no-empty-cells", action="store_true",
                     help="A cell with nothing to say holds the reason in "
                          "words. Without it such a cell is empty, as it "
@@ -527,6 +552,8 @@ def main() -> int:
         })
         if args.read_lengths:
             rows[-1].update(duplication_facts.read_length_cells(c.lengths, c.length))
+        if args.site_facts:
+            rows[-1][duplication_facts.SPREAD_COLUMN] = duplication_facts.length_spread(c.lengths)
 
     columns = list(COLUMNS)
     if args.gene_model:
@@ -541,6 +568,20 @@ def main() -> int:
         # What the reads of each cluster carry, beside the length the
         # caller states. Facts; they feed no grade.
         columns.extend(duplication_facts.READ_LENGTH_COLUMNS)
+    if args.site_facts:
+        # Where each row lies: what it covers is the bases the insertion
+        # repeats, on the side of the point the check against the reference
+        # found them. Facts; they feed no grade.
+        exons = duplication_facts.coding_exons(args.coding_exons, args.gene)
+        repeats = duplication_facts.simple_repeats(args.simple_repeats, chrom)
+        columns.extend(duplication_facts.SITE_COLUMNS)
+        for r in rows:
+            covered = duplication_facts.tandem_stretch(
+                r["ref_pos"], r["dup_length_bp"], r["duplicated_side"])
+            r[duplication_facts.EXON_COLUMN] = duplication_facts.exon_overlap(
+                exons, r["chrom"], covered)
+            r[duplication_facts.REPEAT_COLUMN] = duplication_facts.in_simple_repeat(
+                repeats, [covered])
     if args.no_empty_cells:
         # A call outside every hotspot window lands in none; without a BED
         # of windows the position was not assessed. A call with no remark

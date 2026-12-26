@@ -449,7 +449,8 @@ def main() -> int:
               "path(gene_model, stageAs: 'gene_model/*')" in text
               and "def facts = gene_model.toString().tokenize('/').last() != 'NO_FILE'" in text
               and re.search(r'facts \? "--gene-model \$\{gene_model\}( --read-lengths)? '
-                            r'--no-empty-cells" : \'\'', text) is not None
+                            r'--no-empty-cells --site-facts \$\{exons_arg\} \$\{repeats_arg\}" : \'\'',
+                            text) is not None
               and "${facts_arg}" in text)
         if script == "call_tandem_dup.py":
             check(f"{name}: with the gene model the caller is asked for the "
@@ -467,9 +468,10 @@ def main() -> int:
         check(f"{name}: the gene model of the panel ({key}) is handed over "
               "when the panel block says duplication_facts, and nothing "
               "otherwise",
-              re.search(r"params\.panels\[meta\.panel\]\?\.duplication_facts\s*"
-                        r"\?\s*panelPath\(meta, '" + key + r"'\)\s*"
-                        r":\s*\"\$\{projectDir\}/assets/NO_FILE\"", text)
+              "def block = params.panels[meta.panel]" in text
+              and re.search(r"block\?\.duplication_facts\s*"
+                            r"\?\s*panelPath\(meta, '" + key + r"'\)\s*"
+                            r":\s*\"\$\{projectDir\}/assets/NO_FILE\"", text)
               is not None)
     names, having = panel_blocks_with("duplication_facts")
     check("conf/panels.config: at least two panel blocks are found, one says "

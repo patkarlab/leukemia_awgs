@@ -268,6 +268,32 @@ for hg38 in `assets/focal_duplication_targets.tsv` are called by
 intragenic duplications listed for T2T are called by
 `bin/call_intragenic_dup.py`. Both report evidence, not a diagnosis.
 
+On `AL_v2` every row of the two callers says three more things about its
+site (`bin/duplication_facts.py`): whether it overlaps coding exon sequence
+of the reference transcript of its gene (`exon_overlap`), whether it lies in
+a simple repeat of the reference (`in_simple_repeat`), and how far the
+lengths its reads carry lie apart (`read_length_spread_bp`). They are facts
+for the reader. One of them takes part in where the Rearrangements tab
+opens: a duplication is in the default view when it lies inside its named
+gene, has the reads of the default view, and overlaps coding exon sequence
+(laboratory, 26 Dec 2026). Every other row stays in the table and is shown
+when the filter is changed. The simple repeat and the spread take part in
+nothing.
+
+| Key of the block | File | What it holds |
+|---|---|---|
+| `coding_exons_hg38` | `aWGS_AL_v2_coding_exons_hg38.tsv` | The stretches of GRCh38 on which the coding sequence of each reference transcript of the panel (`gene_transcripts`) lies. Read by the tandem caller. |
+| `coding_exons_t2t` | `aWGS_AL_v2_coding_exons_t2t.tsv` | The same on T2T-CHM13v2.0, where the transcripts are found by their accession. Read by the intragenic caller. |
+
+Both are written by `bin/derive_coding_exons.py`; the head of each names the
+annotation it was derived from, with its checksum, and the transcripts table.
+When the transcripts table changes, derive both again:
+`tests/test_derive_coding_exons.py` fails until the head names the table as
+it stands. A gene whose transcript the annotation does not hold reads
+"not assessed". The simple repeats are not part of the panel: they belong
+to the reference and are parameters of the run
+(`focal_dup_simple_repeat_bed_hg38`, `focal_dup_simple_repeat_bed_t2t`).
+
 Single-gene deletions that are findings in their own right (IKZF1, CDKN2A
 and the others in `assets/al_lesion_targets.tsv`) are named by the fusion
 annotator from that table.

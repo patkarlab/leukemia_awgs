@@ -20,6 +20,10 @@ The default view
   5. the read condition                             the row of the rules
                                                     table; no value in the
                                                     script
+  5a. coding exon sequence of the reference         no: not in the view, and
+      transcript not overlapped; not assessed       the reason says which;
+                                                    with the other reasons
+                                                    where several apply
 The other samples
 -----------------
   6. a run-mate with a row of the same gene and a   carries it
@@ -94,10 +98,12 @@ PASSES = 0
 FAILURES = []
 
 TANDEM = ["sample", "gene", "label", "chrom", "ref_pos", "dup_length_bp", "in_frame",
-          "support_reads", "spanning_reads", "confidence", "note", "inside_named_gene"]
+          "support_reads", "spanning_reads", "confidence", "note", "inside_named_gene",
+          "exon_overlap"]
 INTRAGENIC = ["sample", "gene", "label", "chrom", "acceptor_pos", "donor_pos",
               "duplication_span_bp", "split_read_support", "confidence", "note",
-              "inside_named_gene"]
+              "inside_named_gene", "exon_overlap"]
+IN_VIEW = "inside the named gene; reads at the default view; coding exon sequence overlapped"
 
 
 def check(name, ok, detail=""):
@@ -111,18 +117,20 @@ def check(name, ok, detail=""):
 
 
 def tandem(position, length, reads, inside="yes", confidence="low", gene="GENE1",
-           sample="SAMPLE_ONE"):
+           sample="SAMPLE_ONE", exon="yes"):
     return {"sample": sample, "gene": gene, "label": f"{gene}-dup", "chrom": "ctgA",
             "ref_pos": str(position), "dup_length_bp": str(length), "in_frame": "yes",
             "support_reads": str(reads), "spanning_reads": "40", "confidence": confidence,
-            "note": "none", "inside_named_gene": inside}
+            "note": "none", "inside_named_gene": inside, "exon_overlap": exon}
 
 
-def intragenic(acceptor, donor, reads, inside="yes", gene="GENE2", sample="SAMPLE_ONE"):
+def intragenic(acceptor, donor, reads, inside="yes", gene="GENE2", sample="SAMPLE_ONE",
+               exon="yes"):
     return {"sample": sample, "gene": gene, "label": f"{gene}-dup", "chrom": "ctgB",
             "acceptor_pos": str(acceptor), "donor_pos": str(donor),
             "duplication_span_bp": str(donor - acceptor), "split_read_support": str(reads),
-            "confidence": "high", "note": "none", "inside_named_gene": inside}
+            "confidence": "high", "note": "none", "inside_named_gene": inside,
+            "exon_overlap": exon}
 
 
 def write(path, header, rows):
@@ -172,7 +180,7 @@ def main() -> int:
             return finish()
         view = [(r["default_view"], r["default_view_reason"]) for r in rows]
         check("1 inside the named gene with reads at the read condition: in the default view",
-              view[0] == ("yes", "inside the named gene; reads at the default view"), str(view[0]))
+              view[0] == ("yes", IN_VIEW) and de.IN_VIEW == IN_VIEW, str(view[0]))
         check("2 one read below it: not in the view, and the reason says so",
               view[1] == ("no", "reads below the default view"), str(view[1]))
         check("2 outside the gene, whatever its reads and its grade: not in the view",
@@ -197,6 +205,23 @@ def main() -> int:
               done2.returncode == 0 and rows2[0]["default_view"] == "no"
               and rows2[0]["default_view_reason"] == "reads below the default view",
               str(rows2[0] if rows2 else done2.stderr[-200:]))
+        exons = [tandem(100, 30, floor + 4, exon="no", confidence="high"),      # 0 no exon
+                 tandem(200, 30, floor + 4, exon="not assessed"),               # 1 not assessed
+                 tandem(300, 30, floor - 1, inside="no", exon="no"),            # 2 all three
+                 tandem(400, 30, floor, exon="yes")]                            # 3 in the view
+        done3, (_c, rows3) = annotate(write(tmp / "SAMPLE_ONE.GENE3.tandem_dup.tsv", TANDEM, exons),
+                                      tmp / "exons.tsv")
+        view3 = [(r["default_view"], r["default_view_reason"]) for r in rows3]
+        check("5a inside the gene with the reads, over no coding exon sequence of the "
+              "reference transcript: not in the view, whatever its grade, and the reason says so",
+              done3.returncode == 0 and view3[0] == ("no", "no coding exon sequence overlapped"),
+              str(view3[:1] or done3.stderr[-200:]))
+        check("5a coding exon sequence not assessed: not in the view, and says so",
+              view3[1] == ("no", "coding exon sequence: not assessed"), str(view3[1:2]))
+        check("5a every reason that applies is given, in the order of the conditions",
+              view3[2] == ("no", "outside the named gene; reads below the default view; "
+                                 "no coding exon sequence overlapped"), str(view3[2:3]))
+        check("5a the three conditions met: in the view", view3[3] == ("yes", IN_VIEW), str(view3[3:4]))
 
         print("The other samples")
         # lengths: 100 is within the tolerance of 100 +/- tolerance per cent of the longer
@@ -361,12 +386,13 @@ def main() -> int:
               columns_split == INTRAGENIC + de.COLUMNS
               and rows_split[0]["default_view"] == ("yes" if 4 >= floor else "no"),
               str(rows_split[0]))
-        bare = write(tmp / "bare.tsv", TANDEM[:-1],
-                     [{k: v for k, v in own[0].items() if k != "inside_named_gene"}])
-        stopped, _ = annotate(bare, tmp / "bare_out.tsv")
-        check("20 a table without the fact column stops the script",
-              stopped.returncode != 0 and "inside_named_gene" in stopped.stderr,
-              stopped.stderr[-200:])
+        for missing in ("inside_named_gene", "exon_overlap"):
+            bare = write(tmp / f"bare_{missing}.tsv", [c for c in TANDEM if c != missing],
+                         [{k: v for k, v in own[0].items() if k != missing}])
+            stopped, _ = annotate(bare, tmp / f"bare_{missing}_out.tsv")
+            check(f"20 a table without the fact column {missing} stops the script",
+                  stopped.returncode != 0 and f"no column {missing}" in stopped.stderr,
+                  stopped.stderr[-200:])
         twice, _ = annotate(tmp / "whole.tsv", tmp / "twice.tsv")
         check("20 a table that is already annotated stops the script",
               twice.returncode != 0 and "already has" in twice.stderr, twice.stderr[-200:])

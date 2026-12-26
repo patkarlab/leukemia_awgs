@@ -3,8 +3,9 @@ process FOCAL_INTRAGENIC_DUP {
     label 'process_low'
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), val(target), path(gene_model, stageAs: 'gene_model/*')
+    tuple val(meta), path(bam), path(bai), path(panel_bed), val(target), path(gene_model, stageAs: 'gene_model/*'), path(coding_exons, stageAs: 'coding_exons/*')
     path exon_bed
+    path simple_repeats, stageAs: 'simple_repeats/*'
 
     output:
     tuple val(meta), path("${meta.id}.${target.gene}.intragenic_dup.tsv"), emit: tsv
@@ -19,10 +20,19 @@ process FOCAL_INTRAGENIC_DUP {
     // duplication_facts: a sample whose panel block says so comes with the
     // panel's gene model. Its table says whether both breakpoints lie
     // inside the gene itself and has no empty cell, which the step then
-    // tests. Any other sample comes with NO_FILE and its table is what it
-    // always was.
+    // tests. It also says where each row lies and how its reads agree
+    // (--site-facts): whether the stretch between its two positions overlaps
+    // coding exon sequence of the reference transcript of the gene, from
+    // the panel's table of coding exons on this reference; whether one of
+    // the two positions lies in a simple repeat of the reference, from the
+    // BED of the run; and the spread of the spans its split reads give. A
+    // table or a BED that is not given comes as NO_FILE and its column
+    // reads "not assessed". Any other sample comes with NO_FILE and its
+    // table is what it always was.
     def facts = gene_model.toString().tokenize('/').last() != 'NO_FILE'
-    def facts_arg = facts ? "--gene-model ${gene_model} --no-empty-cells" : ''
+    def exons_arg   = coding_exons.toString().tokenize('/').last() != 'NO_FILE' ? "--coding-exons ${coding_exons}" : ''
+    def repeats_arg = simple_repeats.toString().tokenize('/').last() != 'NO_FILE' ? "--simple-repeats ${simple_repeats}" : ''
+    def facts_arg = facts ? "--gene-model ${gene_model} --no-empty-cells --site-facts ${exons_arg} ${repeats_arg}" : ''
     def cells_check = facts ? "check_table_cells.py --table ${meta.id}.${target.gene}.intragenic_dup.tsv" : ''
     """
     # Scripts that the command below imports. Named here so that a change in

@@ -132,12 +132,27 @@ TANDEM_COLUMNS = """sample gene label chrom ref_pos dup_length_bp in_frame
 support_reads spanning_reads allelic_ratio tandem_verified tandem_identity
 duplicated_side hotspot confidence callers note inside_named_gene
 commonest_length_bp reads_at_commonest_length
-in_frame_commonest_length""".split()
+in_frame_commonest_length exon_overlap in_simple_repeat
+read_length_spread_bp""".split()
 
 INTRAGENIC_COLUMNS = """sample gene label chrom acceptor_pos donor_pos
 duplication_span_bp split_read_support insertion_support insertion_length_bp
 coverage_ratio_call elevated_exons max_exon_ratio n_signals confidence
-note inside_named_gene""".split()
+note inside_named_gene exon_overlap in_simple_repeat
+read_length_spread_bp""".split()
+
+# Made-up stretches of the made-up references: where the coding sequence of
+# the made-up transcripts lies, and where a simple repeat lies. A real run
+# reads them from the panel's tables of coding exons and from the simple
+# repeats of each reference.
+EXAMPLE_CODING = {"ctgB": [(39950, 40250)], "ctgC": [(30400, 30700), (32300, 32600)]}
+EXAMPLE_REPEATS = {"ctgB": [(39150, 39600), (45000, 45400)], "ctgC": [(31150, 31250)]}
+
+
+def example_overlap(stretches, chrom, start, end):
+    """yes where the positions start to end share a base with a made-up
+    stretch of the chromosome, otherwise no."""
+    return "yes" if any(a < end and start <= b for a, b in stretches[chrom]) else "no"
 
 CALLERS = ("Sniffles", "CuteSV", "Severus", "SAVANA")
 ORIENTATION = {"+-": "tail-to-head (deletion-like)",
@@ -555,7 +570,13 @@ def make_tables(published, rng):
                     inside_named_gene=inside_gene("GENE5", "ctgB", position),
                     commonest_length_bp=commonest,
                     reads_at_commonest_length=at_commonest,
-                    in_frame_commonest_length="yes" if commonest % 3 == 0 else "no")
+                    in_frame_commonest_length="yes" if commonest % 3 == 0 else "no",
+                    # the row covers the bases after the point (downstream)
+                    exon_overlap=example_overlap(EXAMPLE_CODING, "ctgB", position, position + length),
+                    in_simple_repeat=example_overlap(EXAMPLE_REPEATS, "ctgB", position, position + length),
+                    # the reads of the first row carry 60 to 68 bases; the
+                    # others differ by what their position gives, 0 to 4
+                    read_length_spread_bp=2 * abs(commonest - length) if most else position % 5)
 
     low = "few reads; seen once in the reads of the gene"
     # The caller states 60 bases, in frame; seven of the ten reads carry 64.
@@ -571,6 +592,9 @@ def make_tables(published, rng):
                    for _ in range(8)]]
     # Inside the gene with fewer reads than the default view asks for.
     tandems.append(tandem(40030, 18, 2, 30, "low", low))
+    # Inside the gene with the reads of the default view, in a simple repeat
+    # and over no coding exon: not in the default view, one button away.
+    tandems.append(tandem(39400, 24, 5, 33, "low", low))
     write_table(published / "hg38" / "focal_dup" / f"{CASE}.GENE5.tandem_dup.tsv",
                 TANDEM_COLUMNS, tandems)
     write_table(published / "hg38" / "focal_dup" / f"{CASE}.GENE2.tandem_dup.tsv",
@@ -584,7 +608,13 @@ def make_tables(published, rng):
                     coverage_ratio_call="not_run", elevated_exons="not assessed",
                     max_exon_ratio="not assessed", n_signals=1,
                     confidence=confidence, note=note,
-                    inside_named_gene=inside_gene("GENE8", "ctgC", acceptor, donor))
+                    inside_named_gene=inside_gene("GENE8", "ctgC", acceptor, donor),
+                    exon_overlap=example_overlap(EXAMPLE_CODING, "ctgC", acceptor, donor),
+                    # the site of an intragenic row is its two positions
+                    in_simple_repeat="yes" if "yes" in (
+                        example_overlap(EXAMPLE_REPEATS, "ctgC", acceptor, acceptor),
+                        example_overlap(EXAMPLE_REPEATS, "ctgC", donor, donor)) else "no",
+                    read_length_spread_bp=(donor - acceptor) % 7)
 
     write_table(published / "t2t" / "focal_dup" / f"{CASE}.GENE8.intragenic_dup.tsv",
                 INTRAGENIC_COLUMNS,
@@ -611,7 +641,8 @@ def complete_duplications(work, python):
                     tandem_identity="1.000", duplicated_side="downstream",
                     hotspot="none", confidence="low", callers="call_tandem_dup",
                     note="few reads; seen once in the reads of the gene",
-                    inside_named_gene="yes")
+                    inside_named_gene="yes", exon_overlap="no",
+                    in_simple_repeat="no", read_length_spread_bp=0)
     write_table(mate, TANDEM_COLUMNS, [
         dict(template, ref_pos=position, dup_length_bp=length,
              in_frame="yes" if length % 3 == 0 else "no", support_reads=reads,

@@ -271,11 +271,12 @@ def main():
     check("12 every table of the duplication callers has the columns of the default view and "
           "of the other samples", bool(dup_rows) and bare == [], str(bare))
     in_view = [r for r in dup_rows if r.get("default_view") == "yes"]
-    check("12 the default view: the rows inside the gene they are named for with the reads of "
-          "the rules row, and no other",
+    check("12 the default view: the rows inside the gene they are named for, with the reads of "
+          "the rules row, over coding exon sequence, and no other",
           bool(in_view) and all(
               (r.get("default_view") == "yes")
               == (r["inside_named_gene"] == "yes"
+                  and r.get("exon_overlap") == "yes"
                   and int(r.get("support_reads") or r.get("split_read_support"))
                   >= evidence_rules.load(REPO / "assets" / "al_evidence_rules.tsv")["min_molecules"])
               for r in dup_rows))
@@ -287,6 +288,14 @@ def main():
                   and r["inside_named_gene"] == "no" for r in dup_rows)
           and any(r["inside_named_gene"] == "yes" and r["default_view"] == "no"
                   for r in dup_rows))
+    check("12 a row inside its gene with the reads of the rules row and over no coding exon is "
+          "not in the view; the example holds rows in a simple repeat and rows outside one, and "
+          "a spread of lengths on every row",
+          any(r["inside_named_gene"] == "yes" and r.get("exon_overlap") == "no"
+              and r["default_view_reason"] == "no coding exon sequence overlapped"
+              for r in dup_rows)
+          and {"yes", "no"} <= {r.get("in_simple_repeat") for r in dup_rows}
+          and all((r.get("read_length_spread_bp") or "").isdigit() for r in dup_rows))
     check("12 the other samples: a made-up run-mate carries some rows and not others; where "
           "no run-mate has a table, and for the stored set, the cells read not assessed",
           {"0", "1"} <= {r["run_mates_with_duplication"] for r in dup_rows}
