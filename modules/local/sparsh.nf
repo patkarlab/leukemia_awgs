@@ -21,9 +21,10 @@
 // methylation), written here as one stream so that no second copy of the
 // reads is kept on disk. The pileup is what the next step reads. The
 // alignment is removed once the pileup is made, unless the multiome add-on
-// of the same run reads the same pileup (params.methylation_shared_pileup):
-// that tool checks a pileup against the alignment it was made from, so the
-// alignment then stays beside the pileup, in the work folder only.
+// of the same run reads the same alignment
+// (params.methylation_shared_alignment): that tool makes its own methylation
+// extraction from these reads, so the alignment then stays beside the
+// pileup, in the work folder only.
 //
 // SPARSH. The tool's own step scripts on that pileup: bedmethyl_to_csv.py,
 // ont_coverage.py, predict.py and report.py.
@@ -65,7 +66,7 @@ process SPARSH_PILEUP {
 
     script:
     def reference = "${params.sparsh_resources}/${params.sparsh_reference}"
-    def keep_alignment = (params.sparsh_multiome && params.methylation_shared_pileup) ? 'yes' : 'no'
+    def keep_alignment = (params.sparsh_multiome && params.methylation_shared_alignment) ? 'yes' : 'no'
     """
     set -euo pipefail
     export PYTHONDONTWRITEBYTECODE=1          # nothing is written into the checkout
@@ -99,7 +100,7 @@ process SPARSH_PILEUP {
             ${meta.id}.grch37.bam ${meta.id}.sparsh_input/${meta.id}_pileup.bed
         gzip ${meta.id}.sparsh_input/${meta.id}_pileup.bed
         if [ "${keep_alignment}" = "yes" ]; then
-            # the multiome add-on of this run reads the same pileup, with this alignment
+            # the multiome add-on of this run makes its own extraction from this alignment
             mv ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai ${meta.id}.sparsh_input/
         else
             rm ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai

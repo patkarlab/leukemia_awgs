@@ -1461,8 +1461,11 @@ def make_pharmacogenomics(work, python):
 
 # The two methylation classifiers of the case. Their names for classes,
 # families, lineages and markers are made up, like everything else here.
-ADDON_FOLDERS = {"sparsh": ("sparsh.nf", "report"),
-                 "sparsh_multiome": ("sparsh_multiome.nf", "expr_report")}
+# The third word says where the tool writes the files of the sample: beside
+# its other files ("") or, when it is given a sample sheet, in a folder of the
+# sample's name inside its results folder ("sample").
+ADDON_FOLDERS = {"sparsh": ("sparsh.nf", "report", ""),
+                 "sparsh_multiome": ("sparsh_multiome.nf", "expr_report", "sample")}
 CLASSIFIER_CLASSES = ("MADEUP_CLASS_A", "MADEUP_CLASS_B", "MADEUP_CLASS_C", "MADEUP_CLASS_D")
 CLASSIFIER_COLUMNS = ("sample n_columns n_matched n_observed coverage_pct n_repeated_probes "
                       "prediction confidence top2_class top2_prob top3_class top3_prob callable "
@@ -1545,16 +1548,18 @@ def make_methylation(work, python):
                 "consensus_call": "MADEUP_FAMILY_1", "consensus_confidence": 0.948,
                 "concordance_tier": "single modality"}},
             "gate_lineage": "MADEUP_LINEAGE_1",
-            "methylation_reader": {"route": "modkit_pileup_file", "pileup_settings_verified": False}},
+            "methylation_reader": {"route": "modkit", "pileup_settings_verified": True}},
     }
     options = {
         "sparsh": "made up: the tool's step scripts, its copy number step not called",
         "sparsh_multiome": "made up: the tool's own ploidy fit and allele scan skipped; the "
-                           "predictions of the classifier handed to the tool; the pileup of the classifier read",
+                           "predictions of the classifier handed to the tool; the tool's own extraction "
+                           "from the reads aligned to the classifier's reference; stated to the tool: "
+                           "nothing; not stated: blast percentage, age in years",
     }
-    for addon, (module, page) in ADDON_FOLDERS.items():
+    for addon, (module, page, where) in ADDON_FOLDERS.items():
         top = work / "published" / "addons" / addon / CASE
-        folder = top / f"{CASE}.{addon}"
+        folder = top / f"{CASE}.{addon}" / (CASE if where == "sample" else "")
         folder.mkdir(parents=True)
         summary = folder / f"{CASE}.summary.json"
         summary.write_text(json.dumps(summaries[addon], indent=1, sort_keys=True) + "\n")
@@ -1572,7 +1577,7 @@ def make_methylation(work, python):
     out = work / "published" / "addons"
     write_table(out / "sparsh" / CASE / f"{CASE}.sparsh" / f"{CASE}.class_call.tsv",
                 CLASSIFIER_COLUMNS, [classifier])
-    multiome = out / "sparsh_multiome" / CASE / f"{CASE}.sparsh_multiome"
+    multiome = out / "sparsh_multiome" / CASE / f"{CASE}.sparsh_multiome" / CASE
     write_table(multiome / f"{CASE}.class_call.tsv", MULTIOME_CLASS_COLUMNS, [multiome_row])
     rows = []
     for marker, gene, value, level, bound, reference in MARKERS:

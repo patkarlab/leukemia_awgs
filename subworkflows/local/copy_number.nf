@@ -61,7 +61,7 @@ workflow COPY_NUMBER {
     hg38_bam_bai    // meta, bam, bai
     sheet_sex       // meta, sex as the sample sheet gives it: male, female or ''
     sample_sex      // meta, the one-line table of SAMPLE_SEX; empty in a run without the T2T alignment
-    stated_values   // meta, [blast_percent: '..', dna_index: '..'] as the sample sheet gives them
+    stated_values   // meta, [blast_percent: '..', dna_index: '..', age_years: '..'] as the sample sheet gives them
     reader_choice   // meta, the hypothesis the reader names in the sample sheet ('3', 'h3') or ''
     ichorcna_seg    // meta, segment file of R ichorCNA; empty where it was not run
 
@@ -131,8 +131,9 @@ workflow COPY_NUMBER {
             .combine(stated_of)
             .map { _panel, meta, bins, two_read, sites, candidates, windows, values ->
                 def stated = values[meta.id] ?: [:]
+                // the blast percentage goes to the step's environment; '.' stands for no value
                 tuple(meta, bins, two_read, sites, candidates, windows,
-                      stated.blast_percent ?: '', stated.dna_index ?: '')
+                      stated.blast_percent ?: '.', stated.dna_index ?: '')
             },
         rules, classes, lesions, port_source, refs_table, level_files, cytobands, iscn_terms, sex_complement
     )

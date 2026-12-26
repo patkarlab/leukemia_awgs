@@ -42,7 +42,8 @@
  *   blast_percent
  *                Optional. The stated blast percentage, a number from 0 to
  *                100. Written beside the copy number result; passed to no
- *                rule, and it sets or rejects no fit.
+ *                rule, and it sets or rejects no fit. Handed also to the
+ *                multiome add-on, which takes it.
  *   dna_index    Optional. The flow DNA index (1.00 for a normal DNA
  *                content). Written beside the copy number result with the
  *                readings it is consistent with; passed to no rule.
@@ -54,10 +55,19 @@
  *                reaches the selection step alone, so naming a hypothesis
  *                and resuming runs that step and its readers again, and no
  *                other.
+ *   age_years    Optional. The age in years, a number from 0 to 130. Handed
+ *                to the multiome add-on, which takes it; no step of the
+ *                pipeline computes with it.
+ *
+ * The stated values of a sample (blast_percent, dna_index, age_years) are
+ * no part of meta. blast_percent and age_years reach a step through its
+ * environment, never on a command line, and no message of this file
+ * repeats one.
  *
  * Emits also [meta, minknow_report], with the NO_FILE placeholder where the
  * sheet gives none, [meta, sex] with '' where the sheet gives none, and
- * [meta, [blast_percent, dna_index]] with '' for a value not given, and
+ * [meta, [blast_percent, dna_index, age_years]] with '' for a value not
+ * given, and
  * [meta, copy_number_hypothesis] with '' where the sheet names none.
  */
 
@@ -168,11 +178,19 @@ workflow PREPARE_INPUT {
             // Stated values: written beside the copy number result, passed
             // to no rule. A value that is not a number stops the run here.
             def stated = [blast_percent: (row.blast_percent ?: '').trim(),
-                          dna_index    : (row.dna_index ?: '').trim()]
+                          dna_index    : (row.dna_index ?: '').trim(),
+                          age_years    : (row.age_years ?: '').trim()]
+            // The messages for blast_percent and age_years do not repeat
+            // the cell: a stated value of a sample is written to no log.
             if (stated.blast_percent && !(stated.blast_percent ==~ /\d+(\.\d+)?/ &&
                                           (stated.blast_percent as BigDecimal) <= 100)) {
-                error "Sample '${row.sample_id}': blast_percent is '${row.blast_percent}'. Give a number from 0 " +
-                      "to 100, or leave the cell empty."
+                error "Sample '${row.sample_id}': blast_percent is not a number from 0 to 100. Give one, " +
+                      "or leave the cell empty."
+            }
+            if (stated.age_years && !(stated.age_years ==~ /\d+(\.\d+)?/ &&
+                                      (stated.age_years as BigDecimal) <= 130)) {
+                error "Sample '${row.sample_id}': age_years is not a number from 0 to 130. Give one, " +
+                      "or leave the cell empty."
             }
             if (stated.dna_index && !(stated.dna_index ==~ /\d+(\.\d+)?/ &&
                                       (stated.dna_index as BigDecimal) > 0)) {

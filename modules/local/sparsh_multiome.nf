@@ -1,6 +1,8 @@
 // SPARSH multiome as an optional add-on (params.sparsh_multiome, off by
-// default): methylation-based virtual expression, signatures and subtype of
-// the hg38 alignment, which keeps the modified-base tags of the reads.
+// default): methylation-based virtual expression, signatures and subtype,
+// from the modified-base tags of the reads. The tool is run as its own
+// documentation of the pinned version says, with a sample sheet, and makes
+// everything it computes except its copy number.
 //
 // The tool is a pinned external dependency and nothing of it is edited:
 //   - the checkout (params.sparsh_multiome_dir) must be the commit of the pin
@@ -20,15 +22,26 @@
 // (params.sparsh_multiome_no_ichorcna, on by default). What was asked of the
 // tool is written on the status row (tool_options) and in the versions file.
 //
-// One pileup: when the SPARSH step ran in the same run and kept its
-// alignment (params.methylation_shared_pileup), the tool does not make a
-// pileup of its own. It reads the classifier's pileup by its own option
-// --modkit_pileup, together with the reads aligned to the classifier's
-// reference (--bam_build hg19), because it checks a pileup against the
-// alignment it was made from. The tool marks such a pileup as coming from
-// outside with settings it cannot verify; that is in its summary. Its
-// positions are then on the classifier's reference. Otherwise the input is
-// the placeholder and the tool piles up the hg38 alignment itself.
+// One alignment, the tool's own extraction: when the SPARSH step ran in the
+// same run and kept its alignment (params.methylation_shared_alignment), the
+// tool reads the reads aligned to the classifier's reference (--bam_build
+// hg19) and makes its own methylation extraction from them. It does not
+// read the classifier's pileup: at the pinned version the tool gives its
+// signature readings only for an extraction it made itself, and its marrow
+// population view only for reads on that reference. Its positions are then
+// on the classifier's reference. Otherwise the input is the placeholder and
+// the tool makes its extraction from the hg38 alignment; its marrow
+// population view is then left out by the tool, and the status row says so.
+//
+// The stated values of the sample: the tool takes the blast percentage and
+// the age in years, where the pipeline's sample sheet states them, and only
+// through a sample sheet of its own. Both reach this step through the
+// environment and are written to a one-row sheet inside the task, which is
+// removed when the tool has ended. Where one is absent the tool is told
+// nothing, and the status row says which is not stated. Neither is on a
+// command line, in the task script, in a log line or in a file name: the
+// tool's output is piped through mask_stated_values.py before the log is
+// kept. The tool's own tables and its page show the value it was given.
 //
 // The classifier: when the SPARSH step ran in the same run, its results
 // folder is an input and the predictions inside it are handed to the tool
@@ -53,9 +66,10 @@ process SPARSH_MULTIOME {
     conda    params.conda_sparsh_multiome
 
     input:
-    tuple val(meta), path(bam), path(bai), path(shared, stageAs: 'shared_pileup/*'), path(classifier, stageAs: 'classifier/*')
+    tuple val(meta), path(bam), path(bai), path(shared, stageAs: 'shared_alignment/*'), path(classifier, stageAs: 'classifier/*'), env('STATED_BLAST_PERCENT'), env('STATED_AGE_YEARS')
     path  pin_table
     path  weights_table
+    path  log_masks
 
     output:
     tuple val(meta), path("${meta.id}.sparsh_multiome.status.tsv"), emit: status
@@ -95,23 +109,33 @@ process SPARSH_MULTIOME {
         predictions_word="handed over by --sparsh_predictions"
     fi
 
-    # The alignment and the pileup the tool reads: its own pileup of the
-    # hg38 alignment, or the classifier's pileup with the alignment it was
-    # made from, when the classifier's step of this run kept both.
-    input_args="--bam ${bam} --bam_build hg38 --reference ${params.hg38_fasta}"
-    pileup_note="the tool makes its own pileup of the hg38 alignment"
-    pileup_word="its own, of the hg38 alignment"
-    if [ -n "${shared_folder}" ] && [ -s "${shared_folder}/${meta.id}_pileup.bed.gz" ] && [ -s "${shared_folder}/${meta.id}.grch37.bam" ]; then
-        input_args="--bam ${shared_folder}/${meta.id}.grch37.bam --bam_build hg19 --reference ${shared_reference} --modkit_pileup ${shared_folder}/${meta.id}_pileup.bed.gz"
-        pileup_note="--modkit_pileup: the tool reads the pileup of the classifier's step, with the reads aligned to that tool's reference (--bam_build hg19)"
-        pileup_word="the classifier's, of the reads aligned to its reference"
+    # The reads the tool makes its own extraction from: the hg38 alignment,
+    # or the reads aligned to the classifier's reference, when the
+    # classifier's step of this run kept them.
+    reads="${bam}"
+    reads_args="--bam_build hg38 --reference ${params.hg38_fasta}"
+    reads_note="the tool makes its own extraction from the hg38 alignment; its marrow population view needs reads on the classifier's reference and is left out by the tool"
+    reads_word="its own, of the hg38 alignment"
+    if [ -n "${shared_folder}" ] && [ -s "${shared_folder}/${meta.id}.grch37.bam" ]; then
+        reads="${shared_folder}/${meta.id}.grch37.bam"
+        reads_args="--bam_build hg19 --reference ${shared_reference}"
+        reads_note="the tool makes its own extraction from the reads aligned to the classifier's reference, which the classifier's step of this run kept (--bam_build hg19)"
+        reads_word="its own, of the reads aligned to the classifier's reference"
     fi
 
     summary_args=()
+    stated_note="the tool was not run"
     if ! grep -q "not assessed" methylation_gate.tsv; then
+        # The tool's own sample sheet, one row. The stated values come from
+        # the environment; the line printed names which were stated, by name.
+        stated_note=\$(addon_sample_sheet.py \\
+            --column "sample=${meta.id}" --column "bam=\$reads" \\
+            --stated "blast_pct=STATED_BLAST_PERCENT=blast percentage" \\
+            --stated "age_years=STATED_AGE_YEARS=age in years" \\
+            --out ${meta.id}.tsv)
         python ${params.sparsh_multiome_dir}/run_bam.py \\
-            --sample       ${meta.id} \\
-            \$input_args \\
+            --sample_sheet ${meta.id}.tsv \\
+            \$reads_args \\
             --weights_root ${params.sparsh_multiome_weights} \\
             --modkit_bin   ${params.sparsh_multiome_modkit} \\
             --samtools_bin ${params.conda_awgs_sv}/bin/samtools \\
@@ -120,7 +144,9 @@ process SPARSH_MULTIOME {
             ${copy_number_arg} \\
             \$predictions_arg \\
             --out_dir      ${meta.id}.sparsh_multiome \\
-            > sparsh_multiome.log 2>&1 || { tail -30 sparsh_multiome.log >&2; exit 1; }
+            2>&1 | mask_stated_values.py --rules ${log_masks} --addon sparsh_multiome \\
+            > sparsh_multiome.log || { rm -f ${meta.id}.tsv; tail -30 sparsh_multiome.log >&2; exit 1; }
+        rm -f ${meta.id}.tsv                                                   # the sheet held the stated values
         cp sparsh_multiome.log ${meta.id}.sparsh_multiome/
         rmdir ${meta.id}.sparsh_multiome/bam_staging 2>/dev/null || true      # the tool's empty staging folder
         summary=\$(find ${meta.id}.sparsh_multiome -name '${meta.id}.summary.json' | head -1)
@@ -137,14 +163,15 @@ process SPARSH_MULTIOME {
                       --fact "its tier=clinical_signatures.consensus_diagnosis.concordance_tier"
                       --fact "lineage of the call=step4_class_call_row.lineage"
                       --fact "lineage the tool reads its patterns in=gate_lineage"
-                      --fact "pileup read by=methylation_reader.route"
-                      --fact "pileup settings verified by the tool=methylation_reader.pileup_settings_verified"
+                      --fact "methylation read by=methylation_reader.route"
+                      --fact "extraction settings verified by the tool=methylation_reader.pileup_settings_verified"
                       --fact "reference of the tool's positions=qc.genome_build")
-        # which row of the status table the tool's page belongs to, for the report of the case
-        page=\$(find ${meta.id}.sparsh_multiome -maxdepth 1 -name '${meta.id}.expr_report.html' | head -1)
+        # which row of the status table the tool's page belongs to, for the report of the case;
+        # with a sample sheet the tool writes the sample's files into a folder of the sample's name
+        page=\$(find ${meta.id}.sparsh_multiome -name '${meta.id}.expr_report.html' | head -1)
         if [ -n "\$page" ]; then
             printf 'file\\trow\\tpage\\n%s\\t1\\t%s\\n' ${meta.id}.sparsh_multiome.status.tsv ${meta.id}.expr_report.html \\
-                > ${meta.id}.sparsh_multiome/${meta.id}.expr_report.pages.tsv
+                > "\$(dirname "\$page")/${meta.id}.expr_report.pages.tsv"
         fi
     fi
 
@@ -156,7 +183,7 @@ process SPARSH_MULTIOME {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
-        --tool-options    "${copy_number_note}; \$predictions_note; \$pileup_note" \\
+        --tool-options    "${copy_number_note}; \$predictions_note; \$reads_note; \$stated_note" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh_multiome.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
@@ -166,8 +193,10 @@ process SPARSH_MULTIOME {
         sparsh_multiome: \$(GIT_OPTIONAL_LOCKS=0 git -C ${params.sparsh_multiome_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
         sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}
         sparsh_multiome predictions of the classifier: \$predictions_word
-        sparsh_multiome pileup: \$pileup_word
+        sparsh_multiome methylation extraction: \$reads_word
         modified_base_gate.py: \$(modified_base_gate.py --version | awk '{print \$NF}')
+        addon_sample_sheet.py: \$(addon_sample_sheet.py --version | awk '{print \$NF}')
+        mask_stated_values.py: \$(mask_stated_values.py --version | awk '{print \$NF}')
         addon_status.py: \$(addon_status.py --version | awk '{print \$NF}')
         check_pinned_clone.py: \$(check_pinned_clone.py --version | awk '{print \$NF}')
         check_resource_files.py: \$(check_resource_files.py --version | awk '{print \$NF}')

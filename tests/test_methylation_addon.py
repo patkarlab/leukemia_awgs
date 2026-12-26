@@ -319,6 +319,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
 # 15. the multiome step and the tool's own copy number
 module = (REPO / "modules" / "local" / "sparsh_multiome.nf").read_text()
+commands_of_module = "\n".join(ln for ln in module.splitlines()
+                               if not ln.strip().startswith("//") and not ln.strip().startswith("#"))
 config = (REPO / "nextflow.config").read_text()
 check("15 the option is handed only when the parameter says so",
       "params.sparsh_multiome_no_ichorcna ? '--no_ichorcna' : ''" in module
@@ -377,7 +379,7 @@ check("19 the option is handed only when the predictions are there",
       'if [ -n "${predictions}" ] && [ -s "${predictions}/predictions.csv" ]; then' in module
       and 'predictions_arg="--sparsh_predictions ${predictions}"' in module
       and module.index('predictions_arg=""') < module.index("run_bam.py")
-      and "\\$predictions_arg" in module.split("run_bam.py")[1].split("--out_dir")[0])
+      and "\\$predictions_arg" in module.split("run_bam.py \\\\")[1].split("--out_dir")[0])
 check("19 what was done is on the status row and in the versions file",
       '--tool-options    "${copy_number_note}; \\$predictions_note' in module
       and "sparsh_multiome predictions of the classifier: \\$predictions_word" in module
@@ -392,38 +394,41 @@ check("19 the parameter is on unless a run turns it off",
 check("19 the placeholder exists and is empty",
       (REPO / "assets" / "NO_FILE").is_file() and (REPO / "assets" / "NO_FILE").stat().st_size == 0)
 
-# 20. one pileup for both tools
-check("20 the classifier's step keeps its alignment only for a multiome step that reads the same pileup",
-      "def keep_alignment = (params.sparsh_multiome && params.methylation_shared_pileup) ? 'yes' : 'no'" in pileup
+# 20. one alignment for both tools, the multiome tool's own extraction from it
+check("20 the classifier's step keeps its alignment only for a multiome step that reads the same alignment",
+      "def keep_alignment = (params.sparsh_multiome && params.methylation_shared_alignment) ? 'yes' : 'no'" in pileup
       and 'if [ "${keep_alignment}" = "yes" ]; then' in pileup
       and "mv ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai ${meta.id}.sparsh_input/" in pileup
       and pileup.count("rm ${meta.id}.grch37.bam ${meta.id}.grch37.bam.bai") == 1
       and pileup.index("gzip ${meta.id}.sparsh_input/${meta.id}_pileup.bed") < pileup.index('if [ "${keep_alignment}"'))
 check("20 and says so in its versions file", "sparsh alignment kept for the multiome add-on: ${keep_alignment}" in pileup)
 check("20 the folder is an input of the multiome step, with the placeholder, apart from the other placeholder",
-      "path(shared, stageAs: 'shared_pileup/*')" in module
+      "path(shared, stageAs: 'shared_alignment/*')" in module
       and "shared.toString().tokenize('/').last() == 'NO_FILE' ? '' : \"${shared}\"" in module)
-check("20 the tool's own pileup of the hg38 alignment unless both the pileup and its alignment are there",
-      'input_args="--bam ${bam} --bam_build hg38 --reference ${params.hg38_fasta}"' in module
-      and 'if [ -n "${shared_folder}" ] && [ -s "${shared_folder}/${meta.id}_pileup.bed.gz" ] '
-          '&& [ -s "${shared_folder}/${meta.id}.grch37.bam" ]; then' in module
-      and 'input_args="--bam ${shared_folder}/${meta.id}.grch37.bam --bam_build hg19 --reference ${shared_reference} '
-          '--modkit_pileup ${shared_folder}/${meta.id}_pileup.bed.gz"' in module
-      and "\\$input_args" in module.split("run_bam.py")[1].split("--out_dir")[0]
-      and "--bam_build    hg38" not in module)
+call = module.split("run_bam.py \\\\")[1].split("--out_dir")[0]
+check("20 the reads of the hg38 alignment unless the classifier's alignment is there",
+      'reads="${bam}"\n    reads_args="--bam_build hg38 --reference ${params.hg38_fasta}"' in module
+      and 'if [ -n "${shared_folder}" ] && [ -s "${shared_folder}/${meta.id}.grch37.bam" ]; then' in module
+      and 'reads="${shared_folder}/${meta.id}.grch37.bam"\n        reads_args="--bam_build hg19 --reference ${shared_reference}"'
+          in module
+      and "\\$reads_args" in call and "--bam_build    hg38" not in module)
+check("20 the tool makes its own extraction: the classifier's pileup is handed to it nowhere",
+      "--modkit_pileup" not in commands_of_module and "_pileup.bed.gz" not in commands_of_module)
 check("20 the reference of the shared alignment is the classifier's",
       'def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"' in module)
-check("20 which pileup was read is on the status row and in the versions file",
-      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$pileup_note"' in module
-      and "sparsh_multiome pileup: \\$pileup_word" in module
-      and module.count("pileup_note=") == 2 and module.count("pileup_word=") == 2)
+check("20 which reads the extraction was made from is on the status row and in the versions file",
+      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$reads_note; \\$stated_note"' in module
+      and "sparsh_multiome methylation extraction: \\$reads_word" in module
+      and module.count("reads_note=") == 2 and module.count("reads_word=") == 2)
 check("20 the workflow hands the folder over only when both run and the parameter says so",
-      "ch_shared_pileup = (params.sparsh && params.methylation_shared_pileup)\n"
+      "ch_shared_alignment = (params.sparsh && params.methylation_shared_alignment)\n"
       "            ? SPARSH_PILEUP.out.input.map { meta, gate, folder -> [meta, folder] }\n" in workflow
-      and "HG38_TRACK.out.hg38_bam_bai.join(ch_shared_pileup).join(ch_classifier_results)" in workflow)
-check("20 the parameter is on unless a run turns it off",
+      and "HG38_TRACK.out.hg38_bam_bai.join(ch_shared_alignment).join(ch_classifier_results)" in workflow)
+check("20 the parameter is on unless a run turns it off, and the old name is gone",
       [ln.split("=")[1].strip() for ln in config.splitlines()
-       if ln.strip().startswith("methylation_shared_pileup")] == ["true"])
+       if ln.strip().startswith("methylation_shared_alignment")] == ["true"]
+      and all("methylation_shared_pileup" not in text
+              for text in (config, module, classifier, workflow, (REPO / "main.nf").read_text())))
 
 # 22. what the report of a case is handed
 check("22 the classifier's page of the sample stands alone: its one link is taken out, any other stops the step",
@@ -436,7 +441,7 @@ check("22 each step writes the index that names the row of its status table its 
       "${meta.id}.sparsh.status.tsv ${meta.id}.report.html" in classifier
       and "> ${out}/${meta.id}.report.pages.tsv" in classifier
       and "${meta.id}.sparsh_multiome.status.tsv ${meta.id}.expr_report.html" in module
-      and "> ${meta.id}.sparsh_multiome/${meta.id}.expr_report.pages.tsv" in module)
+      and '> "\\$(dirname "\\$page")/${meta.id}.expr_report.pages.tsv"' in module)
 for name, text in (("classifier", classifier), ("multiome", module)):
     check(f"22 the {name} step names the call, its level and its score for the status row, as one list of words",
           "summary_args=()" in text and "summary_args=(--summary " in text
@@ -456,6 +461,105 @@ check("22 the workflow hands the report the status row, the class table and the 
       and "filesEnding(files, '.report.html') + filesEnding(files, '.report.pages.tsv')" in handed)
 check("22 and reads the folders of the two tools only where their switches are on",
       "def multiome_files   = params.sparsh_multiome\n" in workflow and "def classifier_files = params.sparsh\n" in workflow)
+check("22 the multiome tool's files are read with the folder of the sample's name inside its results",
+      "SPARSH_MULTIOME.out.results.map { meta, folder -> tuple(meta, filesBelow(folder)) }" in workflow
+      and "folder.eachFileRecurse" in workflow)
+
+# 23. the stated values of the sample: through the environment, into the tool's own sheet, masked in its log
+SHEET = REPO / "bin" / "addon_sample_sheet.py"
+MASK = REPO / "bin" / "mask_stated_values.py"
+MASKS = REPO / "assets" / "addon_log_masks.tsv"
+prepare = (REPO / "subworkflows" / "local" / "prepare_input.nf").read_text()
+fit_module = (REPO / "modules" / "local" / "copy_number_fit.nf").read_text()
+check("23 the blast percentage and the age are inputs of the step's environment, not values of its script",
+      "env('STATED_BLAST_PERCENT'), env('STATED_AGE_YEARS')" in module
+      and "${blast" not in commands_of_module and "${age" not in commands_of_module
+      and "--blast_pct" not in commands_of_module)
+check("23 the tool is run with a sheet of one row, written inside the task and removed when the tool has ended",
+      "--sample_sheet ${meta.id}.tsv" in call
+      and '--column "sample=${meta.id}" --column "bam=\\$reads"' in module
+      and '--stated "blast_pct=STATED_BLAST_PERCENT=blast percentage"' in module
+      and '--stated "age_years=STATED_AGE_YEARS=age in years"' in module
+      and module.count("rm -f ${meta.id}.tsv") == 2 and "--sample       ${meta.id}" not in module)
+check("23 the tool's output goes through the mask before any log is written, and the tail on failure is of the masked log",
+      "2>&1 | mask_stated_values.py --rules ${log_masks} --addon sparsh_multiome" in module
+      and "> sparsh_multiome.log || { rm -f ${meta.id}.tsv; tail -30 sparsh_multiome.log >&2; exit 1; }" in module
+      and "path  log_masks" in module and "set -euo pipefail" in module)
+check("23 which value was not stated is on the status row",
+      "stated_note=\\$(addon_sample_sheet.py" in module and 'stated_note="the tool was not run"' in module)
+check("23 the workflow hands the two values over by sample, with the sign for no value, and the table of masks",
+      ".map { meta, values -> [meta.id, values.blast_percent ?: '.', values.age_years ?: '.'] }" in workflow
+      and ".join(ch_stated_for_addon)" in workflow
+      and "file(params.addon_log_masks,               checkIfExists: true)" in workflow
+      and 'addon_log_masks           = "${projectDir}/assets/addon_log_masks.tsv"' in config)
+check("23 the copy number fit reads the blast percentage from its environment too",
+      "env('STATED_BLAST_PERCENT'), val(dna_index)" in fit_module
+      and "def blast_arg = '--blast-percent-env STATED_BLAST_PERCENT'" in fit_module
+      and "val(blast_percent)" not in fit_module and "${blast_percent}" not in fit_module)
+check("23 the sample sheet has an optional age, and no message repeats a stated cell",
+      "age_years    : (row.age_years ?: '').trim()]" in prepare
+      and "blast_percent is not a number from 0 to 100" in prepare
+      and "age_years is not a number from 0 to 130" in prepare
+      and "${row.blast_percent}" not in prepare and "${row.age_years}" not in prepare
+      and (REPO / "assets" / "sample_sheet_template.csv").read_text().splitlines()[0].endswith(",age_years"))
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+
+    def with_env(script, values, *args, stdin=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("MADE_UP_")}
+        env.update(values)
+        p = subprocess.run([PY, str(script), *map(str, args)], capture_output=True, text=True, env=env, input=stdin)
+        return p.returncode, p.stdout, p.stderr
+
+    sheet = tmp / "one.tsv"
+    words = ("--column", "sample=S1", "--column", "bam=reads/S1.bam",
+             "--stated", "pct=MADE_UP_ONE=first value", "--stated", "years=MADE_UP_TWO=second value", "--out", sheet)
+    rc, out, err = with_env(SHEET, {"MADE_UP_ONE": "41.5", "MADE_UP_TWO": "."}, *words)
+    check("23 sheet: a stated value is a column, one that is not stated is left out",
+          rc == 0 and sheet.read_text() == "sample\tbam\tpct\nS1\treads/S1.bam\t41.5\n", (err, sheet.read_text() if rc == 0 else ""))
+    check("23 sheet: the line printed names what was stated and what was not, and holds no value",
+          out.strip() == "stated to the tool: first value; not stated: second value" and "41.5" not in out + err, out)
+    rc, out, err = with_env(SHEET, {}, *words)
+    check("23 sheet: nothing stated (a variable that is not set)",
+          rc == 0 and sheet.read_text() == "sample\tbam\nS1\treads/S1.bam\n"
+          and out.strip() == "stated to the tool: nothing; not stated: first value, second value", out)
+    rc, out, err = with_env(SHEET, {"MADE_UP_ONE": "41,5x"}, *words)
+    check("23 sheet: a value that is no plain number stops the step, and the message does not repeat it",
+          rc != 0 and "first value is not a plain number" in err and "41,5x" not in out + err, err)
+    rc, out, err = with_env(SHEET, {}, "--stated", "pct=MADE_UP_ONE", "--column", "sample=S1", "--out", sheet)
+    check("23 sheet: a stated column needs its variable and its label", rc != 0 and "NAME=VARIABLE=LABEL" in err, err)
+
+    lines = ("t | [MarrowViewCheck] sample=S1 | stated_blasts=41.5% | total=58.0% | diff=+16.5pp | warned=False\n"
+             "blast_pct: 41.5 at level 40\n"
+             "the blasts were 41.50 per cent of 141.5 reads, 41.55 on average\n"
+             "age_years=7; coverage=7\n"
+             "no such word here: 41.5 and 7\n")
+    rc, out, err = with_env(MASK, {"STATED_BLAST_PERCENT": "41.5", "STATED_AGE_YEARS": "7"},
+                            "--rules", MASKS, "--addon", "sparsh_multiome", stdin=lines)
+    got = out.splitlines()
+    check("23 mask: the tool's line with the stated value and the difference it follows from",
+          rc == 0 and got[0] == "t | [MarrowViewCheck] sample=S1 | stated_blasts=masked | total=58.0% | diff=masked | warned=False",
+          got[:1])
+    check("23 mask: a name with its value; in a line that speaks of it every number equal to the value, and no other",
+          got[1] == "blast_pct: masked at level 40"
+          and got[2] == "the blasts were masked per cent of 141.5 reads, 41.55 on average"
+          and got[3] == "age_years=masked; coverage=masked", got[1:4])
+    check("23 mask: a line that speaks of neither is left as it is", got[4] == "no such word here: 41.5 and 7", got[4:])
+    check("23 mask: the count on standard error holds no value",
+          "6 value(s) masked in 4 line(s)" in err and "41.5" not in err, err)
+    rc, out, err = with_env(MASK, {"STATED_BLAST_PERCENT": "."}, "--rules", MASKS, "--addon", "another_addon", stdin=lines)
+    check("23 mask: another add-on has the rows written for every add-on, and a value that is not stated masks nothing more",
+          rc == 0 and "stated_blasts=masked%" in out and "diff=+16.5pp" in out and "blast_pct: masked" in out
+          and "the blasts were 41.50" in out, out)
+    bad = tmp / "bad.tsv"
+    bad.write_text("addon\tkind\tmatch\twith\tnote\n*\tpattern\t(\tx\tno expression\n")
+    rc, out, err = with_env(MASK, {}, "--rules", bad, "--addon", "x", stdin="a\n")
+    check("23 mask: a row that is no regular expression stops the step", rc != 0 and "no regular expression" in err, err)
+check("23 the table of masks: header, no empty cell, known kinds",
+      run(CELLS, "--table", MASKS)[0] == 0
+      and all(ln.split("\t")[1] in ("pattern", "value") for ln in MASKS.read_text().splitlines()
+              if ln and not ln.startswith("#") and not ln.startswith("addon\t")))
 
 # the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
 real = REPO / "assets"

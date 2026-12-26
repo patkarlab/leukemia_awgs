@@ -37,7 +37,8 @@
 // other hypothesis: its files are complete.
 //
 // The stated blast percentage and the flow DNA index of the sample sheet
-// are written beside the result. They are passed to no rule.
+// are written beside the result. They are passed to no rule. The blast
+// percentage reaches the step through its environment.
 
 process COPY_NUMBER_FIT {
     tag      "${meta.id} [${meta.panel}]"
@@ -45,7 +46,7 @@ process COPY_NUMBER_FIT {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(bins), path(two_read), path(sites), path(candidate_bins), path(excluded_windows), val(blast_percent), val(dna_index)
+    tuple val(meta), path(bins), path(two_read), path(sites), path(candidate_bins), path(excluded_windows), env('STATED_BLAST_PERCENT'), val(dna_index)
     path  rules
     path  classes
     path  lesions
@@ -65,7 +66,10 @@ process COPY_NUMBER_FIT {
     path "versions.yml",                                    emit: versions, topic: versions
 
     script:
-    def blast_arg = blast_percent ? "--blast-percent ${blast_percent}" : ''
+    // The stated blast percentage reaches the step through its environment
+    // and the script reads it there: it is on no command line and in no
+    // task script. "." stands for a value that was not stated.
+    def blast_arg = '--blast-percent-env STATED_BLAST_PERCENT'
     def index_arg = dna_index ? "--dna-index ${dna_index}" : ''
     // How often the off-target sites of every bin are heterozygous in the
     // population: with that table every stretch has its own balanced level of

@@ -39,12 +39,18 @@ trials on a real sample.
 
 ## What the pipeline relies on (please keep stable, or tell us before it changes)
 
-1. `run_bam.py --sample --bam --bam_build hg38 --reference --weights_root
-   --modkit_bin --samtools_bin --threads --device cpu --out_dir`, and
-   `--no_ichorcna` (25 Dec 2026): the pipeline has its own copy number
-   steps, so the add-on skips the tool's ploidy fit and allele scan unless
-   `--sparsh_multiome_no_ichorcna false` is given.
-2. `<out_dir>/<sample>.summary.json` with `qc.qc_gate.passed` (true or false)
+1. `run_bam.py --sample_sheet <one row> --bam_build --reference
+   --weights_root --modkit_bin --samtools_bin --threads --device cpu
+   --out_dir` (26 Dec 2026, at 0.6.5), and `--no_ichorcna` (25 Dec 2026):
+   the pipeline has its own copy number steps, so the add-on skips the
+   tool's ploidy fit and allele scan unless `--sparsh_multiome_no_ichorcna
+   false` is given. The sheet is tab-separated with the columns `sample`,
+   `bam` and, where the pipeline's sample sheet states them, `blast_pct` and
+   `age_years`; a value that is not stated has no column. The sheet is
+   written inside the task from the step's environment and removed when the
+   tool has ended (request 18).
+2. `<out_dir>/<sample>/<sample>.summary.json` (the sheet form puts the
+   sample's files one folder down) with `qc.qc_gate.passed` (true or false)
    and `qc.qc_gate.message`. The pipeline's status row is "assessed" or
    "not assessed: <that message>".
 3. Exit code 0 when the methylation check fails (the pipeline does not pass
@@ -110,17 +116,21 @@ Of the two together (25 Dec 2026):
    from the classifier's call (`gate_lineage`, source SPARSH) and reads its
    lineage-bound patterns, which without predictions read "not applicable";
    its class-call row and its consensus did not change.
-10. `run_bam.py --modkit_pileup <pileup> --bam <alignment> --bam_build hg19
-   --reference <GRCh37>`: one pileup per sample when both steps run. The
-   classifier cannot read the multiome tool's pileup (GRCh38, the tool's
-   targets only, strands combined); the multiome tool can read the
-   classifier's (GRCh37, genome-wide, strands apart: its reader combines the
-   strands and keeps its targets), but only with the alignment the pileup
-   was made from. So the classifier's step keeps that alignment in the work
-   folder and the multiome step reads both, unless
-   `--methylation_shared_pileup false` is given. The tool then marks the
-   pileup "from outside, settings not verified" (request 13), and its
-   positions, its split-read screen and its cover are on GRCh37.
+10. `run_bam.py --bam_build hg19 --reference <GRCh37>` on the reads the
+   classifier's step aligned to its reference (26 Dec 2026): one alignment
+   per sample when both steps run, and the multiome tool's own extraction
+   from it. The classifier's step keeps that alignment in the work folder
+   and the multiome step reads it, unless `--methylation_shared_alignment
+   false` is given. The tool's positions, its split-read screen, its cover
+   and its marrow population view are then on GRCh37. Until 26 Dec 2026 the
+   multiome step read the classifier's pileup as well (`--modkit_pileup`);
+   at 0.6.5 that costs every signature reading (request 15), so the
+   laboratory decided for the tool's own extraction. Requests 13 and 15
+   stay open: one pileup could serve both tools again once the tool gives
+   its readings for a pileup it can verify.
+11. The tool's log on standard output and standard error only, line by
+   line: the pipeline pipes it through a mask for the stated values before
+   any log is written (request 17).
 
 ## Requests
 

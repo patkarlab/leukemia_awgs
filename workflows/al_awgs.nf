@@ -48,6 +48,14 @@ def filesInside(folder) {
     return (folder.listFiles() as List).findAll { one -> one.isFile() }.sort { one -> one.name }
 }
 
+// The same, with the files of the folders inside it: a tool that is given a
+// sample sheet writes the files of a sample into a folder of its name.
+def filesBelow(folder) {
+    def found = []
+    folder.eachFileRecurse { one -> if (one.isFile()) { found << one } }
+    return found.sort { one -> one.toString() }
+}
+
 // The rules files of the pipeline that the report of a case is handed, as
 // pairs of name and file, sorted by name. The name is that of the
 // parameter, or of the key of the panel block, that names the file. They
@@ -254,22 +262,33 @@ workflow AL_AWGS {
         }
         // With the classifier in the same run, two things of it go to this
         // add-on, each on its own parameter and each replaced by the
-        // placeholder otherwise: the folder with its pileup and the
-        // alignment that pileup was made from, so that one pileup serves
-        // both tools (params.methylation_shared_pileup), and its results
-        // folder, whose predictions are handed to the tool
+        // placeholder otherwise: the folder with the reads aligned to the
+        // classifier's reference, from which the tool makes its own
+        // extraction, so that one alignment serves both tools
+        // (params.methylation_shared_alignment), and its results folder,
+        // whose predictions are handed to the tool
         // (params.sparsh_multiome_predictions).
         def no_classifier = file("${projectDir}/assets/NO_FILE", checkIfExists: true)
-        ch_shared_pileup = (params.sparsh && params.methylation_shared_pileup)
+        ch_shared_alignment = (params.sparsh && params.methylation_shared_alignment)
             ? SPARSH_PILEUP.out.input.map { meta, gate, folder -> [meta, folder] }
             : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, no_classifier] }
         ch_classifier_results = (params.sparsh && params.sparsh_multiome_predictions)
             ? SPARSH.out.results
             : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, no_classifier] }
+        // The stated blast percentage and age of the sample sheet, which the
+        // tool takes: by sample, into the environment of the step ('.' for a
+        // value that is not stated). They are no part of meta.
+        ch_stated_for_addon = PREPARE_INPUT.out.stated_values
+            .map { meta, values -> [meta.id, values.blast_percent ?: '.', values.age_years ?: '.'] }
         SPARSH_MULTIOME(
-            HG38_TRACK.out.hg38_bam_bai.join(ch_shared_pileup).join(ch_classifier_results),
+            HG38_TRACK.out.hg38_bam_bai.join(ch_shared_alignment).join(ch_classifier_results)
+                .map { meta, bam, bai, shared, classifier -> [meta.id, meta, bam, bai, shared, classifier] }
+                .join(ch_stated_for_addon)
+                .map { _id, meta, bam, bai, shared, classifier, blast, age ->
+                    [meta, bam, bai, shared, classifier, blast, age] },
             file(params.sparsh_multiome_pin,           checkIfExists: true),
-            file(params.sparsh_multiome_weights_table, checkIfExists: true)
+            file(params.sparsh_multiome_weights_table, checkIfExists: true),
+            file(params.addon_log_masks,               checkIfExists: true)
         )
     }
 
@@ -457,7 +476,7 @@ workflow AL_AWGS {
         def cn_files  = cn_ran ? COPY_NUMBER.out.results : Channel.empty()
         def cn_tracks = cn_ran ? COPY_NUMBER.out.tracks  : Channel.empty()
         def multiome_files   = params.sparsh_multiome
-            ? SPARSH_MULTIOME.out.results.map { meta, folder -> tuple(meta, filesInside(folder)) } : Channel.empty()
+            ? SPARSH_MULTIOME.out.results.map { meta, folder -> tuple(meta, filesBelow(folder)) } : Channel.empty()
         def pgx_after_state = pgx_ran
             ? PGX.out.table
                   .filter { meta, _table -> !params.panels[meta.panel]?.copy_state_columns }

@@ -143,11 +143,11 @@ pgx_reference_regions	run	hg38/calls/pharmacogenomics/engine/{panel}/{panel}.pgx
 #
 # Methylation add-on
 methylation_status	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome.status.tsv	SPARSH_MULTIOME	sparsh_multiome	yes	table	overview,methylation	whether the add-on ran, its call with level and score, its own quality check, and its statement of use
-methylation_class	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.class_call.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the class the add-on calls
-methylation_markers	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.markers.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the markers the add-on reads
-methylation_summary	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.summary.json	SPARSH_MULTIOME	sparsh_multiome	no	facts	methylation	the summary record of the add-on
-methylation_pictures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/plots/*.png	SPARSH_MULTIOME	sparsh_multiome	no	picture	methylation	the pictures of the add-on
-methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}.expr_report.*	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's own page, and the small index that names the row of the status table it belongs to
+methylation_class	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.class_call.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the class the add-on calls
+methylation_markers	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.markers.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the markers the add-on reads
+methylation_summary	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.summary.json	SPARSH_MULTIOME	sparsh_multiome	no	facts	methylation	the summary record of the add-on
+methylation_pictures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/plots/*.png	SPARSH_MULTIOME	sparsh_multiome	no	picture	methylation	the pictures of the add-on
+methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.expr_report.*	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's own page, and the small index that names the row of the status table it belongs to
 methylation_folder	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/	SPARSH_MULTIOME	sparsh_multiome	no	listed	files	everything the add-on wrote
 #
 # Methylation classifier

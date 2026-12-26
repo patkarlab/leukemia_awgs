@@ -24,6 +24,7 @@ of depth and alleles, the default and what decided it.
      preferred over a reading with no change, by convention, and stays listed
 """
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -173,6 +174,25 @@ with tempfile.TemporaryDirectory() as tmp:
     check("blast percentage and DNA index: shown beside",
           all(r["stated_blast_percent"] == "20" and r["flow_dna_index"] == "1.50" for r in beside),
           beside[0]["stated_blast_percent"] + " " + beside[0]["flow_dna_index"])
+    # the pipeline hands the blast percentage over through the environment, not on the command line
+    os.environ["MADE_UP_STATED_VALUE"] = "20"
+    from_env = sim.run_fit(tmp, "c46_beside", paths,
+                           extra=["--blast-percent-env", "MADE_UP_STATED_VALUE", "--dna-index", "1.50"])
+    check("blast percentage read from the environment: the same index as from the command line", from_env == beside)
+    os.environ["MADE_UP_STATED_VALUE"] = "."
+    no_value = sim.run_fit(tmp, "c46_beside", paths, extra=["--blast-percent-env", "MADE_UP_STATED_VALUE"])
+    del os.environ["MADE_UP_STATED_VALUE"]
+    not_set = sim.run_fit(tmp, "c46_beside", paths, extra=["--blast-percent-env", "MADE_UP_STATED_VALUE"])
+    check("the sign for no value, and a variable that is not set: not given, and the index of a run without it",
+          no_value == plain and not_set == plain and plain[0]["stated_blast_percent"] == "not given",
+          plain[0]["stated_blast_percent"])
+    try:
+        sim.run_fit(tmp, "c46_beside", paths, extra=["--blast-percent", "20", "--blast-percent-env", "MADE_UP_STATED_VALUE"])
+        refused = False
+    except RuntimeError as exc:
+        refused = "not both" in str(exc)
+    check("both ways at once: refused", refused)
+    sim.run_fit(tmp, "c46_beside", paths, extra=["--blast-percent", "20", "--dna-index", "1.50"])   # the files the next check reads
     summary = json.loads((tmp / "c46_beside.cn_fit.json").read_text())
     check("the summary names what decided", bool(summary.get("what_decided_the_default")), str(list(summary)[:12]))
 

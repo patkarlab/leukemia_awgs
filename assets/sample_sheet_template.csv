@@ -1,6 +1,6 @@
-sample_id,minknow_bam,panel,timepoint,notes,enrichment_bed_md5,enrichment_bed,minknow_report,sex,blast_percent,dna_index,copy_number_hypothesis
-AL_001,/goast/al_awgs/runs/20261201_AL/barcode01,AL_v2,full,,07636853,aWGS_AL_v2_t2t_NC_forMaskedY.bed,,male,85,1.16,
-AL_002,/goast/al_awgs/runs/20261201_AL/barcode02,AL_v2,full,ETP phenotype on flow; the reader takes hypothesis 3 of the copy number fit,07636853,aWGS_AL_v2_t2t_NC_forMaskedY.bed,/goast/al_awgs/runs/20261201_AL/report_FLOWCELL.json,female,,,h3
-AL_002_18h,/goast/al_awgs/runs/20261201_AL/barcode02_18h,AL_v2,18h,early snapshot of AL_002,07636853,,,female,,,
-AL_OLD_001,/goast/al_awgs/runs/20260910_AL/barcode05,AL_v2,full,run started with the rev 5.1 target BED; sex left empty: read from depth,4297f09f,,,,,,
-AML_LEGACY_001,/goast/al_awgs/runs/20260801_AML/AML_001/bam_pass,AML,full,legacy AML panel: reanalysis only,,,,,,,
+sample_id,minknow_bam,panel,timepoint,notes,enrichment_bed_md5,enrichment_bed,minknow_report,sex,blast_percent,dna_index,copy_number_hypothesis,age_years
+AL_001,/goast/al_awgs/runs/20261201_AL/barcode01,AL_v2,full,,07636853,aWGS_AL_v2_t2t_NC_forMaskedY.bed,,male,85,1.16,,34
+AL_002,/goast/al_awgs/runs/20261201_AL/barcode02,AL_v2,full,ETP phenotype on flow; the reader takes hypothesis 3 of the copy number fit,07636853,aWGS_AL_v2_t2t_NC_forMaskedY.bed,/goast/al_awgs/runs/20261201_AL/report_FLOWCELL.json,female,,,h3,
+AL_002_18h,/goast/al_awgs/runs/20261201_AL/barcode02_18h,AL_v2,18h,early snapshot of AL_002,07636853,,,female,,,,
+AL_OLD_001,/goast/al_awgs/runs/20260910_AL/barcode05,AL_v2,full,run started with the rev 5.1 target BED; sex left empty: read from depth,4297f09f,,,,,,,
+AML_LEGACY_001,/goast/al_awgs/runs/20260801_AML/AML_001/bam_pass,AML,full,legacy AML panel: reanalysis only,,,,,,,,

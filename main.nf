@@ -30,10 +30,13 @@ def printHelp() {
         --sample_sheet   CSV: sample_id,minknow_bam,panel,timepoint,notes,
                          enrichment_bed_md5,enrichment_bed,minknow_report,sex
                          and, optional, blast_percent,dna_index,
-                         copy_number_hypothesis
+                         copy_number_hypothesis,age_years
                          (see assets/sample_sheet_template.csv).
                          blast_percent and dna_index are written beside the
                          copy number result and are passed to no rule.
+                         blast_percent and age_years are handed to the
+                         multiome add-on (--sparsh_multiome), which takes
+                         both; no step of the pipeline computes with them.
                          copy_number_hypothesis names the hypothesis of the
                          copy number fit that later steps read (3 or h3,
                          from the sample's index); empty: the default of
@@ -82,8 +85,10 @@ def printHelp() {
                                   by default: the pipeline has its own)
         --sparsh_multiome_predictions false  With --sparsh: do not hand the
                                   classifier's predictions to that add-on
-        --methylation_shared_pileup false  With --sparsh: that add-on makes
-                                  its own pileup of the hg38 alignment
+        --methylation_shared_alignment false  With --sparsh: that add-on
+                                  reads the hg38 alignment and not the
+                                  reads aligned to the classifier's
+                                  reference (no marrow population view)
         --sparsh                  The SPARSH classifier, on the reads of the
                                   hg38 alignment aligned to its own
                                   reference (off by default; research use)

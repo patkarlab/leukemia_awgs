@@ -77,7 +77,9 @@ assets/copy_number_port_source.tsv) with a different way of choosing:
                 the measured one, widened by the spread between arms).
 
 The stated blast percentage and the flow DNA index are written beside the
-result and are passed to no rule.
+result and are passed to no rule. In the pipeline the blast percentage is
+read from the environment (--blast-percent-env names the variable), so that
+it is on no command line and in no task script.
 
 Known limits
   - a change of the minor share of part of an arm is found only where bins with
@@ -134,6 +136,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -148,7 +151,7 @@ from copy_number_engine import (N_STATES, assemble_hypotheses, cn_values, expect
 import copy_number_iscn as iscn  # noqa: E402
 import copy_number_karyotype as karyo  # noqa: E402
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 
 
 # =========================================================================== data of one sample
@@ -1634,6 +1637,9 @@ def main(argv=None) -> int:
     ap.add_argument("--iscn-terms", type=Path, help="assets/karyotype_iscn_terms.tsv")
     ap.add_argument("--genome-build", default="", help="name of the genome build as the sequence-based line gives it")
     ap.add_argument("--blast-percent", default="", help="stated blast percentage; shown beside, passed to no rule")
+    ap.add_argument("--blast-percent-env", default="", metavar="VARIABLE",
+                    help="name of the environment variable that holds the stated blast percentage, in place of "
+                         "--blast-percent: the value is then on no command line. Not set, empty or '.': not given")
     ap.add_argument("--dna-index", default="", help="flow DNA index; shown beside, passed to no rule")
     ap.add_argument("--port-source", type=Path, help="assets/copy_number_port_source.tsv: its commit is written "
                                                      "into the record of the fit")
@@ -1662,7 +1668,13 @@ def main(argv=None) -> int:
         die("the two ISCN lines need --cytobands, --iscn-terms and --genome-build together")
     iscn_terms = iscn.read_terms(args.iscn_terms) if args.iscn_terms else None
     cytobands = iscn.read_cytobands(args.cytobands) if args.cytobands else None
-    blast = args.blast_percent.strip() or "not given"
+    blast = args.blast_percent.strip()
+    if args.blast_percent_env:
+        if blast:
+            sys.exit("ERROR: give --blast-percent or --blast-percent-env, not both")
+        blast = os.environ.get(args.blast_percent_env, "").strip()
+        blast = "" if blast == "." else blast
+    blast = blast or "not given"
     dna_index = args.dna_index.strip() or "not given"
     index_rows = []
     stretches = allele_segments(sample, scorer, rules)
