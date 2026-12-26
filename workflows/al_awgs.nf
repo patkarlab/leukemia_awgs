@@ -25,6 +25,7 @@ include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { SPARSH_PILEUP; SPARSH } from '../modules/local/sparsh.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_CASE   } from '../modules/local/report_case.nf'
+include { REPORT_VARIANT_SERVICES } from '../modules/local/report_variant_services.nf'
 include { IGV_DUPLICATION_PAGES } from '../modules/local/igv_duplication_pages.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
 include { DASHBOARD            } from '../modules/local/dashboard.nf'
@@ -98,6 +99,23 @@ def reportConditionNames() {
         }
     }
     return names.unique().sort()
+}
+
+// The switches of the outside services the report asks, as NAME=true or
+// NAME=false: one for every row of the services table, by the run
+// parameter that row names. A row that names a parameter the run does not
+// have stops the run: a service would otherwise be off without a word.
+def serviceSwitches(table) {
+    def lines = file(table, checkIfExists: true).readLines()
+        .findAll { line -> line && !line.startsWith('#') }
+    def at = (lines[0].split('\t') as List).indexOf('parameter')
+    return lines.drop(1).collect { line ->
+        def name = (line.split('\t') as List)[at]
+        if (at < 0 || !params.containsKey(name)) {
+            error "${table}: no run parameter ${name} (column parameter)"
+        }
+        "${name}=${params[name] ? 'true' : 'false'}"
+    }
 }
 
 // What the report of a case is told of the run: for each of those names
@@ -306,7 +324,8 @@ workflow AL_AWGS {
     // them.
     def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules',
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
-                               'value_styles', 'figures', 'page_views'].collect { name ->
+                               'value_styles', 'figures', 'page_views',
+                               'service_blocks', 'service_values'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -491,6 +510,21 @@ workflow AL_AWGS {
             : Channel.empty()
         def classifier_files = params.sparsh
             ? SPARSH.out.results.map { meta, folder -> tuple(meta, filesInside(folder)) } : Channel.empty()
+        // What four outside services say of the rows of the clinical table
+        // of small variants is asked here, when the report of a case is
+        // built, for the samples that get one. Each service has its own
+        // switch; the answers of a case are kept under the output folder,
+        // where the step reads them before it asks. The answers file is one
+        // of the files of the report; a service that gave no answer says so
+        // there, and the step does not fail.
+        REPORT_VARIANT_SERVICES(
+            HG38_TRACK.out.small_variants_pass.filter { meta, _table -> hasCaseReport(meta) },
+            file(params.small_variant_services,      checkIfExists: true),
+            file(params.small_variant_service_rules, checkIfExists: true),
+            file(params.small_variant_rules,         checkIfExists: true),
+            serviceSwitches(params.small_variant_services),
+            file("${params.outdir}/annotation_cache").toAbsolutePath().toString()
+        )
         def report_kinds = [
             junctions               : T2T_TRACK.out.published_junctions,
             junctions_excluded      : T2T_TRACK.out.excluded_junctions,
@@ -524,6 +558,7 @@ workflow AL_AWGS {
             chromosome_depth        : T2T_TRACK.out.chrom_cnv,
             gene_plots              : T2T_TRACK.out.gene_cnv_plots.map { meta, folder -> tuple(meta, filesInside(folder)) },
             variants_pass           : HG38_TRACK.out.small_variants_pass,
+            variant_services        : REPORT_VARIANT_SERVICES.out.answers,
             variants_all            : HG38_TRACK.out.small_variants,
             variant_filter_counts   : HG38_TRACK.out.small_variant_counts,
             germline_candidates     : HG38_TRACK.out.germline_candidates

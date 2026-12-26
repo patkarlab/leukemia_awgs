@@ -813,8 +813,69 @@
     var picture = this.pictureOf(row);
     if (picture) { this.detailBox.appendChild(picture); }
     this.detailBox.appendChild(list);
+    this.drawBlocks(row);
     this.draw();
   };
+
+  /* What the outside services said of the opened row, one block per
+   * service, under its columns. The blocks are loaded when a row is first
+   * opened. */
+  Frame.prototype.drawBlocks = function (row) {
+    var self = this, blocks = this.spec.blocks;
+    if (!blocks) { return; }
+    var box = el("div", { class: "rt-blocks", "data-blocks": blocks.id }, [
+      el("div", { class: "rt-cells-group", text: this.labels.blocks })]);
+    this.detailBox.appendChild(box);
+    ensureColumns(blocks.id, blocks.services, function (problem) {
+      if (problem) { self.fail(problem); return; }
+      if (self.detail !== row) { return; }
+      blocks.services.forEach(function (service) {
+        box.appendChild(blockOf(service, JSON.parse(tables[blocks.id].column(service).cell(row)), self.labels));
+      });
+    });
+  };
+
+  /* A value of a block: in its style where it has one. Every text of a
+   * block is written as text, never as markup. */
+  function blockValue(text, style) {
+    return style && LOOK[style] ? el("span", { class: LOOK[style], text: text }) : document.createTextNode(text);
+  }
+
+  /* The block of one service for one row: its rows, or, where the service
+   * gave no answer, the state and the reason. */
+  function blockOf(service, block, labels) {
+    var node = el("section", { class: "rt-block", "data-service": service, "data-state": block.state }, [
+      el("div", { class: "rt-block-head", text: block.heading })]);
+    if (!block.rows.length) {
+      node.appendChild(el("p", { class: "rt-block-state",
+        text: block.state + (block.note && !isWord(block.note) ? ": " + block.note : "") }));
+      return node;
+    }
+    var list = el("dl", { class: "rt-cells rt-block-rows" });
+    block.rows.forEach(function (r) {
+      if (r.k === "row") {
+        list.appendChild(el("dt", { text: r.l }));
+        list.appendChild(el("dd", {}, [blockValue(r.v, r.s)].concat(
+          r.t ? [el("span", { class: "rt-block-after", text: " " + r.t })] : [])));
+      } else if (r.k === "para") {
+        list.appendChild(el("dt", { text: r.l }));
+        list.appendChild(el("dd", { class: "rt-block-para", text: r.v }));
+      } else if (r.k === "fold") {
+        var head = r.h.length ? r.h : [labels.blocks_field, labels.blocks_value];
+        list.appendChild(el("dd", { class: "rt-block-fold" }, [el("details", {}, [
+          el("summary", { text: r.l }),
+          el("table", { class: "table table-sm rt-block-table" }, [
+            el("thead", {}, [el("tr", {}, head.map(function (h) { return el("th", { text: h }); }))]),
+            el("tbody", {}, r.r.map(function (cells) {
+              return el("tr", {}, cells.map(function (c) { return el("td", {}, [blockValue(c.v, c.s)]); }));
+            }))])])]));
+      } else if (r.k === "foot") {
+        list.appendChild(el("dd", { class: "rt-block-foot", text: r.v }));
+      }
+    });
+    node.appendChild(list);
+    return node;
+  }
 
   /* ------------------------------------------------------------------ */
   /* the row of controls of a form, and the chosen row                   */
@@ -2013,6 +2074,12 @@
       specs[spec.id] = spec;
       if (spec.status === "built") {
         tables[spec.id] = new E.Table({ id: spec.id, rows: spec.rows, columns: spec.columns, key: spec.key });
+        /* What the outside services said of each row is held like a table
+         * of its own: one column per service, row for row. */
+        if (spec.blocks) {
+          specs[spec.blocks.id] = { id: spec.blocks.id, files: spec.blocks.files };
+          tables[spec.blocks.id] = new E.Table({ id: spec.blocks.id, rows: spec.rows, columns: spec.blocks.services, key: [] });
+        }
       }
     });
     /* The values of the tracks of the figures are held like tables. */

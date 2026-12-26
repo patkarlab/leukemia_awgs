@@ -11,7 +11,7 @@ config, or plain lines). Each name becomes an environment variable in upper
 case (oncokb_token -> ONCOKB_TOKEN). The values are never printed, never put
 on a command line and never written anywhere: they exist only in the
 environment of the command, which Nextflow's local executor passes on to its
-tasks. Scripts read them from the environment (bin/query_variant_services.py).
+tasks. Scripts read them from the environment (bin/report_variant_services.py).
 
 Without a file, or with a file that names no value, the command runs all the
 same; the services that need a credential then report "not assessed".

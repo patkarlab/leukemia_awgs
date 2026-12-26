@@ -1,0 +1,87 @@
+# How the report shows what an outside service said about a variant: one
+# block per service under the opened row of the clinical table.
+#
+# After the variant browser of patkarlab/nf-core-tspipe at commit 1199a60
+# (27 Nov 2026), bin/dashboard_builder/assets/js/variant-browser.js: the
+# blocks, their rows and their order are that page's. Where a row differs
+# the column about says so. The answers themselves come from
+# bin/report_variant_services.py; a block of a row that has no answer says
+# its state and the reason instead of rows.
+#
+# service  a service of assets/small_variant_services.tsv; its blocks stand
+#          in the order of that table.
+# order    the place of the row in the block.
+# label    what stands before the value. In a row of the form fetched it is
+#          the line itself, with {fetched_at} for the minute of the answer.
+# form     heading    the label is the heading of the block.
+#          text       the value as it stands.
+#          number N   the value as a number with N decimals; a value that is
+#                     no number as it stands.
+#          largest N  the largest of the fields, with N decimals.
+#          named      the fields that have a value, each as "NAME: value".
+#          words      for each field, the word the values table gives its
+#                     value; those found, joined by a comma.
+#          rows       the field is a list of records: a folded table, one
+#                     line per record.
+#          every      every value under the field, a folded table of name
+#                     and value.
+#          paragraph  the value as a paragraph.
+#          fetched    the last line of the block.
+# field    where the value stands: answer.<name> in what the service said,
+#          derived.<name> in what the step worked out from it, names joined
+#          by a point. "a+b": the two values with a space between. "a else
+#          b": b where a has no value. Several fields are joined by |; in the
+#          form named each is NAME=field.
+# with     text, number: a second field, shown after the value in brackets;
+#          "words=field" puts words before it. rows: the columns of the
+#          table, HEADING=name joined by |; "@name" is the text the values
+#          table gives the value of name. every: the groups shown first, in
+#          this order. fetched: a field shown after the line in brackets.
+# empty    shown: a row without a value reads the missing word. left out:
+#          the row is not drawn.
+# about    where the row comes from, or how it differs.
+#
+# A value takes the style, the wording and the text that
+# assets/report_service_values.tsv gives it, whatever the form of its row.
+service	order	label	form	field	with	empty	about
+GeneBe	1	GeneBe	heading	.	.	shown	The targeted pipeline heads the block "External annotation (GeneBe, build-time)".
+GeneBe	2	ACMG classification	text	answer.acmg_classification	.	shown	variant-browser.js 1389-1450, rows in its order.
+GeneBe	3	ACMG criteria	text	answer.acmg_criteria	score=answer.acmg_score	shown	.
+GeneBe	4	ClinVar	text	answer.clinvar_classification	answer.clinvar_review_status	shown	.
+GeneBe	5	ClinVar disease	text	answer.clinvar_disease	.	shown	.
+GeneBe	6	gnomAD exome AF	number 6	answer.gnomad_exomes_af	.	shown	.
+GeneBe	7	gnomAD genome AF	number 6	answer.gnomad_genomes_af	.	shown	.
+GeneBe	8	REVEL	number 3	answer.revel_score	.	shown	.
+GeneBe	9	AlphaMissense	text	answer.alphamissense_prediction	.	shown	.
+GeneBe	10	SpliceAI max	number 3	answer.spliceai_max_score	.	shown	.
+GeneBe	11	Fetched {fetched_at} from GeneBe	fetched	.	.	shown	.
+CancerVar	1	CancerVar	heading	.	.	shown	The targeted pipeline heads the block "External annotation (CancerVar, build-time)"; its pipeline never asks the service.
+CancerVar	2	AMP/ASCO/CAP tier	text	derived.tier else derived.tier_as_received	.	shown	variant-browser.js 1452-1553. The tier and its description are rows of the values table.
+CancerVar	3	OPAI (oncogenic pathogenicity score of CancerVar, 0 to 1)	number 2	answer.OPAI	.	shown	.
+CancerVar	4	Gene	text	answer.Gene	.	shown	.
+CancerVar	5	The criteria behind the tier, with their scores	rows	derived.criteria	Criterion=id|Score=score|What the criterion is=@id	shown	The targeted pipeline folds them under "Show 12 CBP criteria scores".
+CancerVar	6	Fetched {fetched_at} from CancerVar	fetched	.	answer.Build	shown	.
+OncoKB	1	OncoKB	heading	.	.	shown	The targeted pipeline heads the block "External annotation (OncoKB, build-time)".
+OncoKB	2	Oncogenic	text	answer.oncogenic	.	shown	variant-browser.js 1555-1637.
+OncoKB	3	Mutation effect	text	answer.mutationEffect.knownEffect	.	shown	.
+OncoKB	4	Hotspot	words	answer.hotspot	.	shown	.
+OncoKB	5	Evidence level	named	Sensitivity=answer.highestSensitiveLevel|Resistance=answer.highestResistanceLevel|Diagnostic=answer.highestDiagnosticImplicationLevel|Prognostic=answer.highestPrognosticImplicationLevel	.	shown	The targeted pipeline writes "no FDA/CLIA level" where none is given; here the row reads the missing word.
+OncoKB	6	Treatments	rows	derived.treatments	Drugs=drugs|Level=level|Kind of cancer=cancer_type|Articles (PubMed numbers)=pmids	shown	The targeted pipeline lists the first five and prints the kind of cancer from a field that holds a record, not a name; here every treatment is a line of a folded table.
+OncoKB	7	What OncoKB says of the variant	paragraph	answer.variantSummary	.	left out	.
+OncoKB	8	Fetched {fetched_at} from OncoKB	fetched	.	data version=answer.dataVersion	shown	.
+MobiDetails	1	MobiDetails	heading	.	.	shown	The targeted pipeline heads the block "MobiDetails (build-time)".
+MobiDetails	2	Number of the variant in MobiDetails	text	answer.mobidetails_id	.	shown	Not a row of the targeted pipeline, which uses the number in its link only.
+MobiDetails	3	ClinVar	text	answer.record.frequenciesDatabases.clinvarClinsig	answer.record.frequenciesDatabases.clinvarClinRevStat	left out	variant-browser.js 1295-1321: the curated rows, a row without a value left out.
+MobiDetails	4	gnomAD v4 exome	text	answer.record.frequenciesDatabases.gnomADv4Exome	.	left out	.
+MobiDetails	5	gnomAD v4 genome	text	answer.record.frequenciesDatabases.gnomADv4Genome	.	left out	.
+MobiDetails	6	dbSNP	text	answer.record.frequenciesDatabases.dbSNPrsid	.	left out	.
+MobiDetails	7	REVEL	text	answer.record.missensePredictions.revelScore	answer.record.missensePredictions.revelPred	left out	.
+MobiDetails	8	AlphaMissense	text	answer.record.missensePredictions.amScore	answer.record.missensePredictions.amPred	left out	.
+MobiDetails	9	CADD (Phred)	text	answer.record.overallPredictions.caddPhred	.	left out	.
+MobiDetails	10	SpliceAI (the largest of the four scores)	largest 2	answer.record.splicingPredictions.spliceai_DS_AG|answer.record.splicingPredictions.spliceai_DS_AL|answer.record.splicingPredictions.spliceai_DS_DG|answer.record.splicingPredictions.spliceai_DS_DL	.	left out	.
+MobiDetails	11	MPA	text	answer.record.overallPredictions.mpaImpact	answer.record.overallPredictions.mpaScore	left out	.
+MobiDetails	12	Role of the gene	words	answer.record.gene.isOncogene|answer.record.gene.isTumorSuppressor	.	left out	.
+MobiDetails	13	ClinGen criteria	text	answer.record.gene.clingenCriteriaSpec	.	left out	.
+MobiDetails	14	Where the variant lies	text	answer.record.positions.segmentStartType+answer.record.positions.segmentStartNumber else answer.record.positions.variantLocation	.	left out	.
+MobiDetails	15	Every field of the record	every	answer.record	gene|nomenclatures|VCF|frequenciesDatabases|overallPredictions|missensePredictions|splicingPredictions|nonCodingPredictions|miRNATargetSitesPredictions|positions|functionalStudies|morfeedb|sequences|admin	left out	The targeted pipeline folds them under "Show all MobiDetails fields", in this order of the groups.
+MobiDetails	16	Fetched {fetched_at} from MobiDetails	fetched	.	.	shown	The targeted pipeline draws no such line for this service.

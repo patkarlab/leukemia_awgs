@@ -1,0 +1,38 @@
+# The outside services asked about the rows of the clinical small-variant
+# table when the report of a case is built (bin/report_variant_services.py).
+#
+# After the dashboard builder of patkarlab/nf-core-tspipe at commit 1199a60
+# (27 Nov 2026): bin/dashboard_builder/parsers/genebe.py, cancervar.py,
+# oncokb.py and mobidetails.py. The column tspipe says where a row differs
+# from that code.
+#
+# What leaves the server: chromosome, position, reference and alternate of
+# a row, or the genomic description VariantValidator gave it. Never a
+# sample label. Credentials are read from the environment only.
+#
+# order      the services are asked, and their blocks shown, in this order.
+# service    its name; its cache file (<service>.cache.json) and its block
+#            carry it.
+# parameter  the run parameter that switches it on or off. Off: every row
+#            reads "not assessed" with that reason.
+# endpoint   its address. The run parameter variant_service_endpoints
+#            replaces it without a code change.
+# timeout_s  seconds a request may take.
+# pause_s    pause after every request, answered or not.
+# batch      rows per request, for a service that takes a list.
+# credentials  names of the environment variables that hold them, joined
+#            by |; "." when the service takes none.
+# credentials_as  basic: two names, the account and then its key. bearer:
+#            one name, a token. "." with no credential.
+# credentials_needed  yes: without them nothing is asked and the rows read
+#            "not assessed". no: the service is asked without them.
+# needs_column  a column of the clinical table by which the service is
+#            asked; a row without a value there is not asked. "." when the
+#            service is asked by chromosome, position and alleles.
+# tspipe     how the targeted pipeline asks, where it differs.
+# note       what the service is.
+order	service	parameter	endpoint	timeout_s	pause_s	batch	credentials	credentials_as	credentials_needed	needs_column	tspipe	note
+1	GeneBe	variant_service_genebe	https://api.genebe.net/cloud/api-public/v1/variants	60	0.5	100	GENEBE_USER|GENEBE_KEY	basic	no	.	same request, batch, time limit and pause; pairs the answers with the rows by their place in the list, where this pipeline pairs them by the coordinates each answer holds; takes the account from the builder's command line	ACMG classification with its criteria, ClinVar, population frequencies and predictions, by chromosome, position and alleles.
+2	CancerVar	variant_service_cancervar	https://cancervar.wglab.org/api_new.php	30	0.5	1	.	.	no	.	same request, time limit and pause; its pipeline has no parameter that switches the service on, so it is never asked there	AMP/ASCO/CAP tier of a somatic variant with the twelve criteria behind it, by chromosome, position and alleles.
+3	OncoKB	variant_service_oncokb	https://www.oncokb.org/api/v1/annotate/mutations/byGenomicChange	30	0.2	1	ONCOKB_TOKEN	bearer	yes	.	same request, time limit and pause; names as the last base start + the longer allele - 1, where this pipeline names the last base of the reference (start + reference - 1); takes the token from the builder's command line	Oncogenic effect, levels of evidence and treatments, by genomic change.
+4	MobiDetails	variant_service_mobidetails	https://mobidetails.chu-montpellier.fr/api	30	0.2	1	.	.	no	VV_HGVSg	same two requests, time limit and pause; keeps a record that could not be read as 'no record' for ever, where this pipeline does not keep it and asks again	The record MobiDetails holds of the variant, with frequencies, predictions and splicing scores, by the genomic description of VariantValidator.

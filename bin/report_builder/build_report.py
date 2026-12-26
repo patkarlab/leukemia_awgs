@@ -22,6 +22,9 @@ tables, the IGV pages of the case and one copy of the IGV viewer.
                               column as well
   <outdir>/pictures/<table>/  the pictures of the rows of a table that has
                               them (rule pictures of assets/report_forms.tsv)
+  <outdir>/data/<table>_blocks/  what the outside services said of each row
+                              of a table that has such blocks (rule blocks),
+                              one column per service, row for row
   <outdir>/igv/viewer/        the IGV viewer, once per case
   <outdir>/igv/<folder>/      the IGV pages, rewritten to load that copy
 
@@ -86,9 +89,10 @@ import event_table  # noqa: E402
 import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
+import service_blocks  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
@@ -108,9 +112,11 @@ GENERAL_LABELS = ("show", "in_force", "any", "custom", "sorted", "whole_number",
                   "any_number", "detail_other",
                   "no_filter", "choose", "chosen", "chosen_start", "chosen_other",
                   "copy", "follows", "follows_columns", "chosen_in_report", "change_drops", "not_chosen", "picture",
+                  "blocks", "blocks_field", "blocks_value", "blocks_not_assessed",
                   "figure_whole", "figure_measured",
                   "figure_predicted", "figure_nothing", "figure_place")
 PICTURES = "pictures"
+BLOCKS = "_blocks"
 # The label that says who chose a row that is not the one the pipeline
 # selected ({start}: the pipeline's): that of the table the row is chosen
 # in, or the general one.
@@ -591,6 +597,75 @@ def row_pictures(tid, cfg, table, inputs, case):
             "folder": f"{PICTURES}/{tid}", "files": dict(sorted(files.items()))}
 
 
+def row_blocks(tid, cfg, table, inputs, labels, reason=None):
+    """What the outside services said of each row of a table that has such
+    blocks (rule blocks of report_forms.tsv): {kind, id, services, key,
+    given, reason, cells}. `cells` is {service: [the block of each row, as
+    JSON]}; the builder writes them as the columns of a table of their
+    own and keeps the rest in the manifest.
+
+    The blocks are drawn from the answers file of the case by the two
+    asset tables (service_blocks.py). The key of a row is the cells of the
+    columns the answers file names, joined by a colon. An entry of the
+    file that belongs to no row, or a row without an entry, stops the
+    builder. A report that was handed no answers file says so in every
+    block, with `reason`: why the run wrote none."""
+    rule = cfg.form_of(tid)["blocks"]
+    files = inputs.get(rule["kind"], [])
+    if len(files) > 1:
+        raise BuildError(f"table {tid}: {len(files)} files of the kind "
+                         f"{rule['kind']}; a case has one")
+    try:
+        blocks = service_blocks.read_blocks(cfg.files["service_blocks"])
+        values = service_blocks.read_values(cfg.files["service_values"], blocks)
+        held = service_blocks.read_answers(files[0]) if files else None
+    except service_blocks.BlockError as exc:
+        raise BuildError(f"table {tid}: {exc}") from exc
+    rows = len(table.column(table.names[0])) if table.names else 0
+
+    def cell(block):
+        return column_store.SCHEME.sub("", json.dumps(
+            block, ensure_ascii=True, sort_keys=True, separators=(",", ":")))
+
+    if held is None:
+        services = list(blocks)
+        cells = {service: [cell({"heading": blocks[service][0]["label"],
+                                 "state": labels["blocks_not_assessed"],
+                                 "note": reason or "", "rows": []})] * rows
+                 for service in services}
+        return {"kind": rule["kind"], "id": tid + BLOCKS, "services": services,
+                "key": [], "given": False, "reason": reason or "", "cells": cells}
+    services = [s["service"] for s in held["services"]]
+    words = held.get("words") or {}
+    absent = [c for c in held["key_columns"] if c not in table.names]
+    if absent or not isinstance(words.get("answer"), str) \
+            or not isinstance(words.get("missing"), str):
+        raise BuildError(f"table {tid}: the answers file {files[0].name} names "
+                         f"key columns the table does not have "
+                         f"({', '.join(absent)}), or not its words")
+    columns = [table.column(c) for c in held["key_columns"]]
+    keys = [":".join(column[r] for column in columns) for r in range(rows)]
+    stray = sorted(set(held["variants"]) - set(keys))
+    lacking = sorted(set(keys) - set(held["variants"]))
+    if stray or lacking:
+        raise BuildError(f"table {tid}: the answers file {files[0].name} holds "
+                         f"{len(stray)} entry(ies) that belong to no row and "
+                         f"lacks {len(lacking)} row(s) (first: "
+                         f"{(stray + lacking)[0]})")
+    draw = service_blocks.Blocks(blocks, values, words["missing"])
+    try:
+        drawn = {key: {service: cell(draw.block(service, entries[service],
+                                                words["answer"]))
+                       for service in services}
+                 for key, entries in held["variants"].items()}
+    except service_blocks.BlockError as exc:
+        raise BuildError(f"table {tid}: {exc}") from exc
+    cells = {service: [drawn[key][service] for key in keys] for service in services}
+    return {"kind": rule["kind"], "id": tid + BLOCKS, "services": services,
+            "key": list(held["key_columns"]), "given": True, "reason": "",
+            "cells": cells}
+
+
 def read_rule_files(items):
     """{name: path} of the rules files handed to the builder."""
     out = {}
@@ -846,6 +921,15 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         (out / pictures["folder"]).mkdir(parents=True, exist_ok=True)
         for path in inputs.get(pictures["kind"], []):
             shutil.copyfile(path, out / pictures["folder"] / path.name)
+    blocks = None
+    if form["blocks"]:
+        blocks = row_blocks(
+            tid, cfg, table, inputs, general_labels(wording),
+            None if inputs.get(form["blocks"]["kind"]) else why_no_file(
+                [form["blocks"]["kind"]], cfg, wording, run_state))
+        blocks["files"] = column_store.write_columns(
+            column_store.table_of(blocks["services"], blocks.pop("cells"),
+                                  table.rows), blocks["id"], out / "data")
 
     files_of = column_store.write_columns(table, tid, out / "data")
     if following:
@@ -878,7 +962,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         default_sort=spec["default_sort"],
         default_columns=[c["column"] for c in listed if c["shown"]],
         final_columns=[c["column"] for c in listed if c["final"]],
-        default_rows=len(shown), choice=chosen, pictures=pictures,
+        default_rows=len(shown), choice=chosen, pictures=pictures, blocks=blocks,
         following=following,
         pages={"folder": spec["pages"][0], "count": len(pages),
                "names": sorted(pages),
@@ -1116,6 +1200,9 @@ def build(args) -> int:
         if table.get("pictures"):
             for cell, name in table["pictures"]["files"].items():
                 digest.update(f"{table['id']}\t{cell}\t{column_store.sha256_file(out / table['pictures']['folder'] / name)}\n".encode())
+        if table.get("blocks"):
+            for rel in sorted(set(table["blocks"]["files"].values())):
+                digest.update(f"{table['blocks']['id']}\t{rel}\t{column_store.sha256_file(out / 'data' / rel)}\n".encode())
     for name in sorted(cfg.files):
         digest.update(column_store.sha256_file(cfg.files[name]).encode())
     for rel in sorted(carried):

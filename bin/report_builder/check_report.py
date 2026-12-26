@@ -94,6 +94,7 @@ import event_table  # noqa: E402
 import final_report  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
+import service_blocks  # noqa: E402
 import table_view  # noqa: E402
 
 # igv_page_parts.py is a script of bin/, the folder above the builder's. The
@@ -180,10 +181,49 @@ class StoreTable:
         self.rows = rows
 
 
+def check_blocks(report, tid, cfg, entry, store, inputs, problems):
+    """What the outside services said of the rows of a table is what the
+    answers file of the case and the two asset tables state, block for
+    block and row for row; a report that was handed no answers file says
+    so in every block."""
+    held = entry.get("blocks")
+    if not held:
+        problems.add(tid, "the asset tables give it blocks, the report none")
+        return
+    try:
+        want = build_report.row_blocks(
+            tid, cfg, StoreTable(store), inputs,
+            build_report.general_labels(build_report.texts(cfg)), held.get("reason"))
+    except (build_report.BuildError, service_blocks.BlockError, KeyError) as exc:
+        problems.add(tid, f"its blocks cannot be worked out again: {exc}")
+        return
+    cells = want.pop("cells")
+    if {k: v for k, v in held.items() if k != "files"} != want:
+        problems.add(tid, "its blocks are not of the services, the key and the "
+                          "answers file the asset tables and the files given state")
+        return
+    try:
+        there = column_store.read_columns(Path(report) / "data", held["id"],
+                                          held["files"], entry["rows"])
+    except (column_store.StoreError, KeyError, OSError, ValueError) as exc:
+        problems.add(tid, f"its blocks cannot be read back: {exc}")
+        return
+    for service in want["services"]:
+        differ = sum(1 for a, b in zip(there.get(service, []), cells[service]) if a != b)
+        if differ or len(there.get(service, [])) != len(cells[service]):
+            problems.add(tid, f"the blocks of {service} differ from what the "
+                              f"answers file states in {differ} row(s)")
+
+
 def check_links(report, tid, cfg, entry, store, stores, inputs, case, problems):
-    """The choice, the table a table follows and the pictures of its rows
-    are what the asset tables and the files given state."""
+    """The choice, the table a table follows, the pictures of its rows and
+    what the outside services said of them are what the asset tables and
+    the files given state."""
     form = cfg.form_of(tid)
+    if form["blocks"]:
+        check_blocks(report, tid, cfg, entry, store, inputs, problems)
+    elif entry.get("blocks"):
+        problems.add(tid, "the report gives it blocks, the asset tables none")
     for name, work in (("choice", build_report.choice_start),
                        ("pictures", build_report.row_pictures)):
         if not form[name]:

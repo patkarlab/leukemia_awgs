@@ -198,6 +198,17 @@ body.final-open .cr-layout { display: none; }
 .cr-choice-rerun { font-size: 0.85rem; margin: 0.2rem 0 0; }
 .cr-choice-picture { margin-top: 0.4rem; font-size: 0.875rem; }
 .cr-picture { display: block; max-width: 100%; height: auto; margin: 0.4rem 0; border: 1px solid #dee2e6; }
+/* What the outside services said of an opened row: one block per service. */
+.rt-blocks { margin-top: 0.6rem; font-size: 0.85rem; }
+.rt-block { margin: 0.4rem 0; padding: 0.4rem 0.6rem; background: #f8f9fa; border-left: 3px solid #6c757d; }
+.rt-block-head { margin: 0 0 0.25rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: #495057; }
+.rt-block-state { margin: 0; color: #495057; }
+.rt-block-rows { max-height: none; overflow: visible; }
+.rt-block-after { color: #495057; }
+.rt-block-fold, .rt-block-foot { grid-column: 1 / -1; }
+.rt-block-foot { color: #495057; font-size: 0.8rem; }
+.rt-block-table { width: auto; font-size: 0.8rem; margin: 0.25rem 0 0; }
+.rt-block-table td, .rt-block-table th { word-break: break-word; }
 .cr-copy-area { position: fixed; left: -100rem; top: 0; }
 
 /* a figure: tracks on one axis */

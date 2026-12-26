@@ -40,6 +40,10 @@ label_chosen_in_report	the reader, in this report (the pipeline selected {start}
 label_change_drops	{n} included row(s) of the tables that follow this one belong to {key}. Choosing another row takes them out of the selection. Go on?
 label_not_chosen	Table {table}: the included row {key} belongs to {belongs}; the row chosen in the table "{title}" is {chosen}. It is not in this report.
 label_picture	The picture of this row
+label_blocks	What outside services say of this variant
+label_blocks_field	Field
+label_blocks_value	Value
+label_blocks_not_assessed	not assessed
 label_figure_whole	Whole genome
 label_figure_measured	measured
 label_figure_predicted	predicted by {key}

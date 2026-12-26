@@ -430,9 +430,11 @@ def main():
     for table in cfg.tables:
         read.update(table["kinds"])
         read.update(report_config.page_kinds(table["pages"]))
-    # the row a choice starts on, the pictures of rows, the tracks of a figure
+    # the row a choice starts on, the pictures of rows, what the outside
+    # services said of the rows, the tracks of a figure
     for form in cfg.forms.values():
-        read.update(link["kind"] for link in (form["choice"], form["pictures"]) if link)
+        read.update(link["kind"] for link in (form["choice"], form["pictures"], form["blocks"])
+                    if link)
         # the files the copy state under each row of a choice is worked out from
         read.update((form["copy_state_files"] or {}).values())
     for figure in cfg.figures:

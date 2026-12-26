@@ -38,6 +38,11 @@
 #             selection when another row is chosen; the page asks first.
 # pictures    KIND by COLUMN: a picture for each row, from the files of that
 #             kind; the * of its path stands for the cell of COLUMN.
+# blocks      KIND: under the columns of an opened row, what the outside
+#             services said of it, one block per service. KIND is the
+#             answers file of the case; the rows of a block are
+#             assets/report_service_blocks.tsv, the wording and the style
+#             of its values assets/report_service_values.tsv.
 # copy_state_files
 #             on the table of the hypotheses of the copy number fit, which
 #             has a choice: the kinds of the files of one hypothesis,
@@ -183,6 +188,7 @@ chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
 chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
 variants_pass|variants_all|germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
 variants_pass|variants_all	copy_state	cn_hypotheses; parts state,allele_fractions; position Chr Start; after VAF_pct	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant, for the hypothesis chosen in the copy number tab; the source table holds neither, the builder adds them after the measured allele fraction.
+variants_pass	blocks	variant_services	What GeneBe, CancerVar, OncoKB and MobiDetails said of each row of the clinical table. They are asked when the report is built, each behind its own switch; a service that gave no answer says so in its block, with the reason.
 variant_filter_counts	shape	grid	A plain table.
 variant_filter_counts	folded	yes	Kept folded below the table of the variants.
 variant_filter_counts	stat:values	rows variant_filter_counts	The number of Filter values.

@@ -59,6 +59,12 @@ The tables of the germline tab are written by the scripts of the pipeline
 step, bin/select_sv_by_genes.py) from the made-up variants and junctions
 of the case and a made-up table of four genes.
 
+What the outside services say of the rows of the clinical table is made up
+in the form each service answers in, and handed to the step of the pipeline
+(bin/report_variant_services.py) as the answers kept for the case. The step
+is told to send nothing; it writes the answers file the report reads, the
+status line of each service and the answers kept per service.
+
 The tables of the pharmacogenomics tab hold made-up entries, alleles and
 drugs. The table of entries, the positions and the pairs are written here
 cell by cell with the columns of the pipeline's tables and the wording of
@@ -1180,7 +1186,7 @@ def variant_cells(number, fields, label):
     transcript = f"MADEUP_{number:04d}.1"
     described = "." if coding == "." else f"{transcript}:{coding}"
     protein_described = "." if protein == "." else f"MADEUP_PROTEIN_{number:04d}.1:{protein}"
-    genomic = f"{chrom}:g.{pos}{ref}>{alt}"
+    genomic = made_up_description(chrom, f"{pos}{ref}>{alt}")
     cells = dict(
         Sample=CASE, Chr=chrom, Start=pos, End=pos + len(ref) - 1, Ref=ref, Alt=alt, Gene=gene,
         Consequence=consequence, HGVSc=described, HGVSp=protein_described, IMPACT=impact,
@@ -1289,7 +1295,8 @@ def make_variants(work, python):
         REF_COUNT=57, ALT_COUNT=5, VAF_pct="8.06",
         Caller_Verdicts=rules.value("paralogue_rescue", "verdict_word"),
         Variant_Class="nonsynonymous", Filter=rules.value("paralogue_rescue", "filter_word"),
-        VV_HGVSg="chr2:g.50320000G>A", VV_Valid="True", VV_Version="made up", VVTA_Version="made up",
+        VV_HGVSg=made_up_description("chr2", "50320000G>A"), VV_Valid="True", VV_Version="made up",
+        VVTA_Version="made up",
         VV_Cached="False", OncoVI_Score=1, OncoVI_Classification="VUS", OncoVI_Criteria="made up",
         Rescue_Note=rules.value("paralogue_rescue", "note_rescued").format(
             gene=rescue_gene, alt_locus=2, depth_locus=30, alt_copy=3, depth_copy=32,
@@ -1306,7 +1313,7 @@ def make_variants(work, python):
         Filter=rules.value("duplication_rows", "filter_template").format(label="GENE2_ITD"),
         HGVS_ITD=f"chr8:g.{40_320_001}_{40_320_000 + length}dup",
         Confirmed_by_duplication_caller="made_up_tandem_caller",
-        VV_HGVSg=f"chr8:g.{40_320_001}_{40_320_000 + length}dup", VV_Valid="True",
+        VV_HGVSg=made_up_description("chr8", f"{40_320_001}_{40_320_000 + length}dup"), VV_Valid="True",
         VV_Version="made up", VVTA_Version="made up", VV_Cached="False")
 
     def number_of(chrom):
@@ -1370,6 +1377,144 @@ def make_variants(work, python):
             fh.write(plain.read_bytes())
     shutil.rmtree(scratch)
     return len(clinical), len(ordered)
+
+
+def made_up_description(chrom, change):
+    """A genomic description in the form VariantValidator writes, on a
+    made-up accession of the made-up genome: no sequence has version 99."""
+    name = chrom[3:]
+    return f"NC_{({'X': 23, 'Y': 24}.get(name) or int(name)):06d}.99:g.{change}"
+
+
+# What the outside services say of the rows of the clinical table is made
+# up too: nothing is asked. The answers below are in the form each service
+# gives; the step of the pipeline (bin/report_variant_services.py) is handed
+# them as the cache of the case and told to send nothing, so that a row the
+# cache holds reads an answer or "no record", and any other row "not
+# assessed" with the reason. The minute every answer is said to be of.
+SERVICE_MINUTE = "2026-12-24 09:00 UTC"
+SERVICE_CLASSES = ("Pathogenic", "Likely_pathogenic", "Uncertain_significance",
+                   "Likely_benign", "Benign")
+SERVICE_TIERS = ("9#Tier_II_potential", "11#Tier_I_strong", "5#Tier_III_Uncertain",
+                 "2#Tier_IV_benign")
+SERVICE_EFFECTS = (("Oncogenic", "Gain-of-function", True), ("Likely Oncogenic", "Likely Loss-of-function", False),
+                   ("Unknown", "Unknown", False), ("Likely Neutral", "Likely Neutral", False))
+
+
+def made_up_answers(rows):
+    """{service: {key: (found, answer)}} for the rows of the clinical table
+    (dicts with Chr, Start, Ref, Alt, Gene, VV_HGVSg). Of every service
+    some rows are left out, and one has no record."""
+    out = {"GeneBe": {}, "CancerVar": {}, "OncoKB": {}, "MobiDetails": {}}
+    for n, row in enumerate(rows):
+        key = ":".join(str(row[c]) for c in ("Chr", "Start", "Ref", "Alt"))
+        bases = set(row["Ref"] + row["Alt"]) <= set("ACGT")
+        if bases and n % 7 != 6:
+            out["GeneBe"][key] = (True, {
+                "chr": row["Chr"][3:], "pos": int(row["Start"]), "ref": row["Ref"], "alt": row["Alt"],
+                "gene_symbol": row["Gene"], "effect": "made_up_effect",
+                "acmg_classification": SERVICE_CLASSES[n % len(SERVICE_CLASSES)],
+                "acmg_criteria": ("PVS1,PM2", "PM2,PP3", "PM2", "BP4,BP7", "BA1")[n % 5],
+                "acmg_score": (10, 6, 2, -3, -8)[n % 5],
+                "clinvar_classification": None if n % 3 else "Conflicting classifications (made up)",
+                "clinvar_disease": None if n % 3 else "made-up disease",
+                "clinvar_review_status": None if n % 3 else "criteria provided, conflicting (made up)",
+                "gnomad_exomes_af": None if n % 4 == 0 else round(0.00001 * (n + 1), 8),
+                "gnomad_genomes_af": None if n % 4 == 0 else round(0.00002 * (n + 1), 8),
+                "revel_score": round(0.05 + 0.07 * (n % 13), 3) if n % 2 == 0 else None,
+                "alphamissense_prediction": ("Pathogenic", None, "Benign", "Ambiguous")[n % 4],
+                "spliceai_max_score": round(0.01 * (n % 9), 2)})
+        if bases and n < 10:
+            out["CancerVar"][key] = (False, {}) if n == 8 else (True, dict(
+                {"Cancervar": SERVICE_TIERS[n % len(SERVICE_TIERS)], "Build": "hg38",
+                 "Gene": row["Gene"], "OPAI": round(0.95 - 0.11 * (n % 8), 2)},
+                **{f"CBP_{i}": (n + i) % 3 for i in range(1, 13)}))
+        if bases and n % 3 != 2:
+            status, effect, hotspot = SERVICE_EFFECTS[n % len(SERVICE_EFFECTS)]
+            treatments = [] if n % 4 else [
+                {"drugs": [{"drugName": "Made-up drug A"}, {"drugName": "Made-up drug B"}],
+                 "level": "LEVEL_1", "pmids": ["10000001", "10000002"],
+                 "levelAssociatedCancerType": {"mainType": {"name": "Made-up leukaemia"}},
+                 "description": "A made-up treatment, described at https://example.org/made-up/treatment."},
+                {"drugs": [{"drugName": "Made-up drug C"}], "level": "LEVEL_R1", "pmids": ["10000003"],
+                 "levelAssociatedCancerType": {"mainType": {"name": "Made-up leukaemia"}}}]
+            out["OncoKB"][key] = (True, {
+                "query": {"hugoSymbol": row["Gene"]}, "geneExist": True, "variantExist": n % 4 == 0,
+                "oncogenic": status, "mutationEffect": {"knownEffect": effect, "description": "made up"},
+                "hotspot": hotspot, "vus": status == "Unknown",
+                "highestSensitiveLevel": "LEVEL_1" if treatments else None,
+                "highestResistanceLevel": "LEVEL_R1" if treatments else None,
+                "highestDiagnosticImplicationLevel": "LEVEL_Dx2" if n % 4 == 1 else None,
+                "highestPrognosticImplicationLevel": None, "treatments": treatments,
+                "variantSummary": f"A made-up sentence on this variant of {row['Gene']}: {status.lower()}.",
+                "dataVersion": "made up"})
+        if row["VV_HGVSg"].startswith("NC_") and n % 2 == 0:
+            number = 7000 + n
+            out["MobiDetails"][key] = (False, {
+                "mobidetails_warning": "made up: the variant is not in the made-up collection"}) \
+                if n == 4 else (True, {
+                    "mobidetails_id": number, "url": f"https://example.org/made-up/variant/{number}",
+                    "record": {
+                        "gene": {"symbol": row["Gene"], "isOncogene": n % 4 == 0,
+                                 "isTumorSuppressor": n % 4 == 2, "clingenCriteriaSpec": None},
+                        "nomenclatures": {"hg38gName": row["VV_HGVSg"], "cName": "made up"},
+                        "VCF": {"hg38": f"{row['Chr'][3:]}-{row['Start']}-{row['Ref']}-{row['Alt']}"},
+                        "frequenciesDatabases": {
+                            "clinvarClinsig": "No match in the made-up ClinVar", "clinvarClinRevStat": None,
+                            "gnomADv4Exome": f"{0.0001 * (n + 1):.4f}", "gnomADv4Genome": "No match in gnomADv4 Genome",
+                            "dbSNPrsid": f"rs{900000 + n}"},
+                        "overallPredictions": {"caddPhred": f"{12 + n}.50", "mpaImpact": "Moderate missense",
+                                               "mpaScore": 6 + n % 3},
+                        "missensePredictions": {"revelScore": round(0.2 + 0.05 * n, 3), "revelPred": "Damaging",
+                                                "amScore": round(0.3 + 0.04 * n, 3), "amPred": "Ambiguous"},
+                        "splicingPredictions": {"spliceai_DS_AG": "0.00", "spliceai_DS_AL": f"{0.01 * n:.2f}",
+                                                "spliceai_DS_DG": "0.02", "spliceai_DS_DL": "0.00"},
+                        "positions": {"segmentStartType": "exon", "segmentStartNumber": 2 + n,
+                                      "variantLocation": "exon"},
+                        "admin": {"creationDate": "2026-12-24", "seeAlso": "https://example.org/made-up/help"}}})
+    return out
+
+
+def make_services(work, python):
+    """What the outside services say of the rows of the clinical table: the
+    answers file the report reads, the status line of each service and the
+    answers kept per service, written by the step of the pipeline
+    (bin/report_variant_services.py) from a made-up cache. Returns the
+    number of rows of the clinical table and how many of the states
+    "answer", "no record" and "not assessed" the file holds."""
+    import report_variant_services as step
+    from small_variant_assets import Rules
+    assets = REPO / "assets"
+    name = work / "published" / "hg38" / "calls" / "small_variants" / CASE / f"{CASE}.small_variants.pass.tsv"
+    rows = step.read_table(name, ["Chr", "Start", "Ref", "Alt", "Gene", "VV_HGVSg"])
+    scratch = work / "reads" / "services"
+    scratch.mkdir(parents=True)
+    for service, answers in made_up_answers(rows).items():
+        cache = step.Cache(service)
+        cache.entries = {key: {"found": found, "fetched_at": SERVICE_MINUTE, "answer": answer}
+                         for key, (found, answer) in answers.items()}
+        cache.write(scratch)
+    out = work / "published" / "annotation_cache" / CASE
+    out.mkdir(parents=True)
+    services = step.read_services(assets / "small_variant_services.tsv")
+    run([python, str(REPO / "bin" / "report_variant_services.py"),
+         "--table", str(name.relative_to(work)),
+         "--services", str(assets / "small_variant_services.tsv"),
+         "--service-rules", str(assets / "small_variant_service_rules.tsv"),
+         "--rules", str(assets / "small_variant_rules.tsv"),
+         "--cache-in", str(scratch.relative_to(work)),
+         "--cache-out", str(out.relative_to(work)),
+         "--offline",
+         "--out-answers", str((out / f"{CASE}.variant_services.json").relative_to(work)),
+         "--out-status", str((out / f"{CASE}.variant_services.status.tsv").relative_to(work))]
+        + [part for row in services for part in ("--parameter", f"{row['parameter']}=true")],
+        cwd=work, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    shutil.rmtree(scratch)
+    held = json.loads((out / f"{CASE}.variant_services.json").read_text())
+    words = Rules(assets / "small_variant_service_rules.tsv")
+    states = [entry["state"] for entries in held["variants"].values() for entry in entries.values()]
+    counted = [states.count(words.value("services", key)) for key in ("state_answer", "state_no_record")]
+    return len(held["variants"]), counted[0], counted[1], len(states) - sum(counted)
 
 
 # The genes of the made-up panel with a role in germline predisposition, in
@@ -2094,6 +2239,7 @@ def main(argv=None) -> int:
     hypotheses = make_copy_number(work, python)
     regions, pictures = make_gene_level(work, python, rng)
     variants, variant_rows = make_variants(work, python)
+    service_rows, service_answers, service_none, service_not = make_services(work, python)
     classifiers = make_methylation(work, python)
     candidates, germline_records = make_germline(work, python)
     pgx_rows, pgx_positions, pgx_facts = make_pharmacogenomics(work, python)
@@ -2102,7 +2248,9 @@ def main(argv=None) -> int:
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
           f"junction pages {pages}; duplication pages {dup_pages}; "
           f"copy number hypotheses {hypotheses}; gene-level regions {regions} "
-          f"with {pictures} pictures; small variants {variants} in the clinical table of {variant_rows}; methylation classifiers {classifiers}; "
+          f"with {pictures} pictures; small variants {variants} in the clinical table of {variant_rows}; "
+          f"outside services over {service_rows} rows: {service_answers} answers, {service_none} with no record, "
+          f"{service_not} not assessed; methylation classifiers {classifiers}; "
           f"germline candidates {candidates}, junction records in those genes {germline_records}; "
           f"pharmacogenomic rows {pgx_rows}, positions {pgx_positions}, depth facts {pgx_facts}; "
           f"input files {kinds}")

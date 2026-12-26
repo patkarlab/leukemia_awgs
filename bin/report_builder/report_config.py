@@ -47,6 +47,13 @@ report_forms.tsv):
   pictures      KIND by COLUMN: each row has the picture of that kind whose
                 file name holds the cell of COLUMN where the path of the
                 kind has its *
+  blocks        KIND: each row has, under its columns when it is opened,
+                what the outside services said of it, one block per
+                service. KIND is the answers file of the case
+                (bin/report_variant_services.py), which names the columns
+                whose cells are the key of a row; how a block is drawn is
+                assets/report_service_blocks.tsv and
+                assets/report_service_values.tsv (service_blocks.py)
   copy_state_files  on a table with a choice whose rows are the hypotheses
                 of the copy number fit: the kinds of the files of one
                 hypothesis, `segments KIND; karyotype KIND; bins KIND`. The
@@ -111,7 +118,8 @@ CHOICE_START = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*) else "
                           r"([A-Za-z_][A-Za-z0-9_]*) = (.+)$")
 BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
-              "pictures", "copy_state", "copy_state_files")
+              "pictures", "blocks", "copy_state", "copy_state_files")
+BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
 FIGURE_PREFIX = "figure_"
@@ -662,6 +670,7 @@ class ReportConfig:
                           and k not in LINK_RULES},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
+                "blocks": None,
                 "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
                 "rows_drawn": whole(of.get("rows_drawn", "200"), f"{where}, rows_drawn"),
@@ -694,6 +703,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
+            "blocks": None,
             "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
             "cells": {part: [] for part in CELL_PARTS}, "controls": [],
@@ -753,6 +763,19 @@ class ReportConfig:
                 raise ConfigError(f"{where}: pictures {kind}: a kind of "
                                   f"report_inputs.tsv whose path has one *")
             form["pictures"] = {"kind": kind, "column": column}
+        if "blocks" in of:
+            kind = of["blocks"].strip()
+            if made or kind not in self.inputs or "*" in self.inputs[kind]["path"]:
+                raise ConfigError(f"{where}: blocks is KIND, a kind of "
+                                  f"report_inputs.tsv with one file for a case, on "
+                                  f"a table read from files")
+            for name in BLOCK_FILES:
+                path = self.assets / f"report_{name}.tsv"
+                if not path.is_file():
+                    raise ConfigError(f"{where}: blocks, and no {path.name} "
+                                      f"among the asset tables")
+                self.files[name] = path
+            form["blocks"] = {"kind": kind}
         if "copy_state_files" in of:
             roles = {}
             for item in of["copy_state_files"].split(";"):
