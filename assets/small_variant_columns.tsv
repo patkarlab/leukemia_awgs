@@ -5,7 +5,10 @@
 # column name is a constant in code: the steps that write the tables take the
 # names and the order from here.
 #
-# column: the name in the tables.
+# column: the name in the tables. A name in braces stands for a group of
+#   columns that another table gives: {caller}_{field} for the callers
+#   table, {source}_{field} for the sources table; the step that writes the
+#   table puts the group's columns in this place.
 # all_rows: place of the column in the all-rows table; "." when the column is
 #   not in it.
 # clinical: place of the column in the clinical table; "." when not in it.
@@ -79,3 +82,19 @@ OncoVI_Classification	.	59	tspipe	.	OncoVI	OncoVI's class of oncogenicity.
 OncoVI_Criteria	.	60	tspipe	.	OncoVI	The criteria OncoVI found met.
 HGVS_ITD	.	61	tspipe	.	duplication rows	On a duplication row: the genomic description of the duplication, when the reads at the commonest length agree on one sequence.
 Confirmed_by_duplication_caller	.	62	tspipe	Confirmed_by_FLT3_ITD_ensemble	duplication rows	On a row of the general callers: whether it lies inside a duplication the duplication caller found. The targeted pipeline names one gene in this column's name.
+Callers_With_Record	47	63	own	.	callers	Every caller that wrote a record at this allele, whether its record is a call or not.
+{caller}_{field}	48	64	own	.	callers	A group of columns: for each caller of the callers table the fields of its record as the union carries them (its own verdict, quality, genotype, depth, alternate reads and allele fraction), one column per caller and field under the name <prefix>_<field>.
+Counts_From	49	65	own	.	callers	The caller whose record gives REF_COUNT, ALT_COUNT and VAF_pct: the calling caller with the most alternate reads.
+Alt_Reads_Spread	50	66	own	.	callers	Largest less smallest count of alternate reads among the calling callers; no value with fewer than two. A fact for the reader; it feeds no rule and no label.
+Feature	51	67	own	.	annotation	The chosen transcript (VEP).
+BIOTYPE	52	68	own	.	annotation	Biotype of the chosen transcript (VEP).
+EXON	53	69	own	.	annotation	Exon of the change and number of exons of the chosen transcript (VEP).
+INTRON	54	70	own	.	annotation	Intron of the change and number of introns of the chosen transcript (VEP).
+Protein_position	55	71	own	.	annotation	Position of the change in the protein (VEP).
+Amino_acids	56	72	own	.	annotation	Reference and changed amino acids (VEP).
+MANE_PLUS_CLINICAL	57	73	own	.	annotation	The matching RefSeq transcript when the chosen transcript is MANE Plus Clinical (VEP).
+ClinVar_ANNOVAR	58	74	own	.	annotation	Classification in ANNOVAR's ClinVar table, the value the targeted pipeline reads for ClinVar. No rule reads it here.
+COSMIC_ANNOVAR	59	75	own	.	annotation	The cell of ANNOVAR's COSMIC table for the allele, as ANNOVAR writes it.
+{source}_{field}	60	76	own	.	annotation	A group of columns: for each source of the sources table that is joined by exact allele (population frequencies, ClinVar) the fields that table names, under the name <prefix>_<field>, and for a source with frequencies the highest frequency of a single population and that population.
+max_population_frequency	61	77	own	.	annotation	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
+population_status	62	78	own	.	annotation	In words: listed in or absent from each source joined by exact allele, or not assessed outside the regions of an extract.

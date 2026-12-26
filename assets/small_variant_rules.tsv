@@ -1,6 +1,6 @@
 # Rules of the small-variant path: every threshold, word and term list that
-# the joining of neighbours, the filter and the rescue read. No such value is
-# a constant in code.
+# the joining of neighbours, the annotation, the filter and the rescue read.
+# No such value is a constant in code.
 #
 # The rules follow the filter of the targeted pipeline (patkarlab/nf-core-tspipe,
 # bin/variant_filter.py at commit 1199a60 of 27 Nov 2026). Where that pipeline's
@@ -53,6 +53,18 @@ label	no_caller_info	NO_CALLER_INFO	NO_CALLER_INFO	.
 label	pass	PASS	PASS	.
 missing	value	.	-1	This pipeline writes "." where there is no value; the targeted pipeline writes "-1", which reads as a number, and also takes an empty cell, ".", "nan" and "NA" as no value.
 missing	prefix	not assessed	.	A cell that begins with these words says a tool could not answer, with the reason; the rules read it as no value.
+annotation	clinvar_column	clinvar_CLNSIG	CLNSIG	The column ClinVar is the classification of the ClinVar file that is joined by exact allele (a column of the sources table). The targeted pipeline reads the classification of ANNOVAR's ClinVar table, which is of March 2022; that value stands beside it in the column ClinVar_ANNOVAR (laboratory, decision D2 of 26 Dec 2026).
+annotation	annovar_clinvar_column	CLNSIG	CLNSIG	Column of ANNOVAR's answer with the classification of its ClinVar table.
+annotation	annovar_cosmic_column	cosmic103	cosmic103	Column of ANNOVAR's answer for its COSMIC table. Its cell is taken as the COSMIC identifier only when it begins with one of the prefixes below; otherwise the identifiers are those of VEP's existing variation.
+annotation	annovar_rsid_column	avsnp150	avsnp150	Column of ANNOVAR's answer with the dbSNP identifier.
+annotation	annovar_gene_column	Gene.refGene	Gene.refGene	Read for Gene only when VEP gave the record no consequence at all.
+annotation	annovar_consequence_column	ExonicFunc.refGene	ExonicFunc.refGene	Read for Consequence only when VEP gave the record no consequence at all.
+annotation	cosmic_prefix	COSV	COSV	.
+annotation	cosmic_prefix	COSM	COSM	.
+annotation	cosmic_prefix	COSN	COSN	.
+annotation	hgvsp_match	MATCH	MATCH	CAVA_HGVSp_Match: the protein change of VEP and that of CAVA are the same once the accession, "p." and brackets are taken off.
+annotation	hgvsp_differ	DIFFER	DIFFER	They are not the same.
+annotation	hgvsp_not_compared	NA	NA	One of the two is missing.
 common_polymorphism	max_af_above	0.01	0.01	Read from the column Max_AF, VEP's highest population frequency, as in the targeted pipeline. A row without a frequency is never common.
 low_impact	impact	MODIFIER	MODIFIER	.
 low_impact	unless_consequence_contains	splice	splice	.

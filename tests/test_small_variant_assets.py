@@ -43,8 +43,9 @@ The tables of the repository
                      the order of the targeted pipeline
  12. rules           the caller floor is 1 and the alternate-read floor 2;
                      both rows say why they differ from the targeted
-                     pipeline; these two and the missing word are the only
-                     rows that differ from it
+                     pipeline; these two, the missing word and the column
+                     ClinVar is read from are the only rows that differ
+                     from it
  13. rules           every term of the term lists is in the severity order
  14. hotspots        read without error; the rows read and not read add up;
                      two rows say Always_Exempt yes; no row is changed here;
@@ -56,9 +57,11 @@ The tables of the repository
                      region row a region; every row names the assay it was
                      derived from
  16. severity        41 terms, ranked from 0
- 17. columns         46 columns in the all-rows table, 62 in the clinical
-                     table; the first ten of both are the same; every
-                     all-rows column but one is in the clinical table too
+ 17. columns         the targeted pipeline's 46 columns of the all-rows
+                     table and 62 of the clinical table; the first ten of
+                     both are the same; every all-rows column is in the
+                     clinical table too; this pipeline's own columns stand
+                     after them in both
  18. taken over      the check of the tool passes: the rows of the hotspot
                      table and of the blacklist, the terms of the severity
                      order and the files of CAVA are what was taken over
@@ -293,14 +296,15 @@ def repository_checks():
     notes = {(row["rule"], row["key"]): row["note"] for row in rules.rows}
     why = "eight short-read callers"
     check("12 the caller floor is 1 and the alternate-read floor 2; both rows say why they "
-          "differ; these two and the missing word are the only rows that differ from the "
-          "targeted pipeline",
+          "differ; these two, the missing word and the column ClinVar is read from are "
+          "the only rows that differ from the targeted pipeline",
           rules.integer("low_callers", "callers_below") == 1
           and rules.integer("low_depth", "alt_reads_below") == 2
           and why in notes[("low_callers", "callers_below")]
           and why in notes[("low_depth", "alt_reads_below")]
-          and differ == [("low_callers", "callers_below"), ("low_depth", "alt_reads_below"),
-                         ("missing", "value")]
+          and differ == [("annotation", "clinvar_column"), ("low_callers", "callers_below"),
+                         ("low_depth", "alt_reads_below"), ("missing", "value")]
+          and "D2" in notes[("annotation", "clinvar_column")]
           and Rules(ASSETS / "small_variant_rules.tsv",
                     column="tspipe_value").integer("low_callers", "callers_below") == 2
           and Rules(ASSETS / "small_variant_rules.tsv",
@@ -346,12 +350,19 @@ def repository_checks():
           len(severity.rank) == 41 and sorted(severity.rank.values()) == list(range(41)))
 
     columns = Columns(ASSETS / "small_variant_columns.tsv")
-    all_rows, clinical = columns.order("all_rows"), columns.order("clinical")
-    check("17 the column table: 46 columns in the all-rows table, 62 in the clinical table; "
-          "the first ten of both are the same; every all-rows column is in the clinical table",
+    origin = {row["column"]: row["origin"] for row in columns.rows}
+    every_all, every_clinical = columns.order("all_rows"), columns.order("clinical")
+    all_rows = [name for name in every_all if origin[name] == "tspipe"]
+    clinical = [name for name in every_clinical if origin[name] == "tspipe"]
+    check("17 the column table: the targeted pipeline's 46 columns of the all-rows table "
+          "and 62 of the clinical table; the first ten of both are the same; every all-rows "
+          "column is in the clinical table; this pipeline's own columns stand after them in "
+          "both",
           len(all_rows) == 46 and len(clinical) == 62 and all_rows[:10] == clinical[:10]
-          and not set(all_rows) - set(clinical) and all_rows[-1] == "Filter",
-          f"{len(all_rows)} and {len(clinical)}")
+          and not set(every_all) - set(every_clinical) and all_rows[-1] == "Filter"
+          and every_all[:46] == all_rows and every_clinical[:62] == clinical
+          and every_all[46:] == every_clinical[62:],
+          f"{len(all_rows)} and {len(clinical)} of {len(every_all)} and {len(every_clinical)}")
 
 
 def run(args, cwd=None):

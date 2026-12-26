@@ -135,9 +135,13 @@ So that a later reader does not take these for oversights of the port.
 
 | nf-core-tspipe | Here | Decided |
 |---|---|---|
-| LOW_DEPTH below 10 alternate reads | below 2 | laboratory, 26 Dec 2026: the one value that differs |
+| LOW_DEPTH below 10 alternate reads | below 2 | laboratory, 26 Dec 2026 |
+| LOW_CALLERS below 2 callers | below 1: a variant that one caller calls is not labelled for that | laboratory, 26 Dec 2026 (ruling on a variant only one caller calls): that pipeline has eight short-read callers at about 1,000 times coverage, this one three long-read callers, two of which rarely call insertions and deletions. The logic of the rule is unchanged; both thresholds are rows of the rules table |
 | "-1" for a missing value | "." and "not assessed: reason" | D7 of the plan of item 10 |
 | Neighbouring variants joined on a caller's own record or one caller's phase tag | joined on the reads themselves | D9 |
 | VEP 105 with a cache of 2021 | VEP 113 with the present cache, the same options and the same choice of consequence | D4 |
+| A cache of Ensembl transcripts only | The cache on the server is the merged one (Ensembl and RefSeq). VEP is kept to the Ensembl transcripts by its option `--transcript_filter`, and to the allele of the record by `--use_given_ref`; without the first, VEP's own pick, which decides among equally severe consequences, falls on a RefSeq transcript for part of the records | D4 ("among Ensembl transcripts") |
+| Rows of the annotated table sorted as text (`bin/annotate.py:906`), so that position 1000 stands before 200 | in the order of the call file, so that the all-rows table can be indexed by position | laboratory, tool-outputs phase: the all-rows table is written compressed and indexed by position |
+| An ANNOVAR row whose record cannot be found is keyed by ANNOVAR's own coordinates and becomes a row without callers (`bin/annotate.py:654-660`) | such a row stops the ANNOVAR step | this pipeline's rule that a gate fails rather than a table silently loses a join |
 | ClinVar from the ANNOVAR table of March 2022 | from the NCBI file of 15 Dec 2026, ANNOVAR's value beside it | D2 |
 | Paralogue rescue for reads of mapping quality 0 | in a long-read form: the listed alleles counted at the locus and at its copy in the reference | D11 |
