@@ -53,6 +53,16 @@ what is published
  24. both steps strike the paths of the server from the files they publish
      (server_paths.py), write the table of what was done beside them and
      then read the folder again as a gate, before the status row is written
+the tab of the report
+ 25. the tab starts with one row per classifier (call, level, score, quality
+     gate, status line), then shows the pages of the two tools whole, then
+     the tool's own tables; the line on what the pipeline's own tabs hold
+     and the statement of use stand above the pages
+ 26. the tool's tables are shown as the tool wrote them: every column of its
+     files in its order under its own name, with the meaning the tool gives
+     it (tools/addon_column_meanings.py --check); a meaning changed by hand,
+     words read at a commit that is not the pin, and a column without words
+     are each refused
 """
 import json
 import os
@@ -585,6 +595,146 @@ for name, text, kept in (("multiome", module, "--never-edit '*.expr_report.html'
 check("24 multiome: the tool's page of the sample is never rewritten; the batch page as written stays in the work folder only",
       "-name '*_batch_report.html' -exec cp {} as_written/" in module and "as_written" not in module[module.find("output:"):module.find("script:")]
       and "find ${meta.id}.sparsh_multiome -type d -name bam_staging -empty -delete" in module)
+
+# 25. the tab of the report
+sys.path.insert(0, str(REPO / "bin" / "report_builder"))
+import report_config  # noqa: E402
+
+cfg = report_config.ReportConfig(REPO / "assets")
+on_tab = sorted([(t["order"], "table", t["id"]) for t in cfg.tables if t["tab"] == "methylation"]
+                + [(v["order"], "view", v["id"]) for v in cfg.page_views if v["tab"] == "methylation"])
+check("25 the tab starts with the table of the classifiers, then the pages of the tools, then tables",
+      [kind for _o, kind, _i in on_tab[:3]] == ["table", "view", "table"]
+      and on_tab[0][2] == "methylation_classifiers" and len({o for o, _k, _i in on_tab}) == len(on_tab),
+      on_tab)
+shown = [c["column"] for c in cfg.columns["methylation_classifiers"] if c["shown"]]
+check("25 a row per classifier shows the call, its level, its score, the quality gate and the status line",
+      shown[:1] == ["addon"]
+      and [c for c in shown if c in ("class_call", "call_level", "call_score", "tool_quality_check",
+                                     "tool_message", "tool_options")]
+      == ["class_call", "call_level", "call_score", "tool_quality_check", "tool_message", "tool_options"],
+      shown)
+check("25 and each of those is a column the status row of a step holds",
+      all(f'"{c}"' in (REPO / "bin" / "addon_status.py").read_text() for c in shown), shown)
+views = [v for v in cfg.page_views if v["tab"] == "methylation"]
+check("25 one view shows the pages: the multiome tool's page of the sample first, its page of the batch, "
+      "the classifier's page",
+      len(views) == 1 and [p["kind"] for p in views[0]["pages"]]
+      == ["methylation_page", "methylation_batch_page", "sparsh_page"], views)
+if views:
+    about = views[0]["about"]
+    check("25 above the pages: copy number, rearrangements and variants are read from the pipeline's own tabs",
+          "Copy number, rearrangements and variants are read from this pipeline's own tabs" in about, about)
+    check("25 and the statement of use of the two add-ons",
+          "esearch use only" in about and "feed the classification" in about, about)
+    sample, batch = views[0]["pages"][0], views[0]["pages"][1]
+    check("25 the two pages of the multiome tool lie as the tool laid them, so that their links hold",
+          sample["folder"] == batch["folder"] + "/{case}"
+          and cfg.inputs["methylation_page"]["path"].rsplit("/", 2)[0]
+          == cfg.inputs["methylation_batch_page"]["path"].rsplit("/", 1)[0],
+          (sample["folder"], batch["folder"]))
+    check("25 the tab says when the page of the batch is left out",
+          "left out" in batch["about"] and "status line" in batch["about"], batch["about"])
+
+# 26. the tool's tables as the tool wrote them
+import importlib.util  # noqa: E402
+
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module_ = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module_)
+    return module_
+
+meanings = load(REPO / "tools" / "addon_column_meanings.py", "addon_column_meanings")
+example = load(REPO / "tools" / "make_report_example.py", "make_report_example")
+done = run(REPO / "tools" / "addon_column_meanings.py", "--check")
+check("26 the labels and the meanings of the tool's tables are the tool's words (--check)",
+      done[0] == 0 and "carry the tool's words" in done[1], done[1] + done[2])
+described = meanings.read_descriptions(REPO / "assets")
+by_table = {}
+for row in described:
+    by_table.setdefault(row["table"], []).append(row)
+written = {"methylation_class": example.MULTIOME_CLASS_COLUMNS, "methylation_markers": example.MARKER_COLUMNS,
+           "methylation_signatures": example.SIGNATURE_COLUMNS,
+           "methylation_expression": example.EXPRESSION_COLUMNS,
+           "methylation_hotspot_reads": example.HOTSPOT_COLUMNS,
+           "methylation_populations": example.POPULATION_COLUMNS}
+check("26 the tables of the report that read a table of the multiome tool are the ones described",
+      sorted(by_table) == sorted(written)
+      and sorted(t["id"] for t in cfg.tables if t["tab"] == "methylation"
+                 and t["id"] not in ("methylation_classifiers", "sparsh_class")) == sorted(written),
+      sorted(by_table))
+for table, header in sorted(written.items()):
+    listed = sorted(cfg.columns.get(table, []), key=lambda c: c["order"])
+    check(f"26 {table}: every column of the tool's file, in its order, under its own name",
+          [c["column"] for c in listed] == list(header) == [c["label"] for c in listed]
+          == [r["column"] for r in by_table.get(table, [])], [c["column"] for c in listed])
+    check(f"26 {table}: every meaning opens in one of the four ways, and names file and line where "
+          f"the tool has words",
+          all(c["meaning"].startswith(("The tool's own words (", "The tool gives a label only (",
+                                       "The tool describes the value where it is given, not as a "
+                                       "column of this table (",
+                                       "The tool gives no description of this column."))
+              for c in listed)
+          and all((":" in r["source"]) for r in by_table.get(table, [])))
+    check(f"26 {table}: a column that carries a stated value is not printed in the final report",
+          not [c["column"] for c in listed if c["final"] and "stated" in c["column"]])
+check("26 the words were read at the pin of the tool",
+      {r["commit"] for r in described} == {meanings.pinned_commit(REPO / "assets", "sparsh_multiome")[:12]},
+      {r["commit"] for r in described})
+with tempfile.TemporaryDirectory(prefix="addon_meanings_") as tmp_dir:
+    import shutil  # noqa: E402
+
+    def copy_assets(name):
+        folder = Path(tmp_dir) / name
+        folder.mkdir()
+        for file_name in ("report_columns.tsv", "addon_column_descriptions.tsv", "sparsh_multiome_pin.tsv"):
+            shutil.copy(REPO / "assets" / file_name, folder / file_name)
+        return folder
+
+    def change(folder, file_name, old, new):
+        text = (folder / file_name).read_text()
+        assert text.count(old) >= 1, (file_name, old)
+        (folder / file_name).write_text(text.replace(old, new, 1))
+
+    one = by_table["methylation_populations"][2]
+    folder = copy_assets("meaning")
+    change(folder, "report_columns.tsv", meanings.meaning_of(one), "A meaning written by hand.")
+    done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
+    check("26 a meaning changed by hand fails the check, which names the column",
+          done[0] == 1 and f"methylation_populations.{one['column']}" in done[2], done[2])
+    done = run(REPO / "tools" / "addon_column_meanings.py", "--write", "--assets", folder)
+    check("26 --write puts the tool's words back, and nothing else changes",
+          done[0] == 0 and "1 written" in done[1]
+          and (folder / "report_columns.tsv").read_bytes() == (REPO / "assets" / "report_columns.tsv").read_bytes(),
+          done[1] + done[2])
+    folder = copy_assets("pin")
+    pin = meanings.pinned_commit(REPO / "assets", "sparsh_multiome")
+    change(folder, "sparsh_multiome_pin.tsv", pin, "0" * 40)
+    done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
+    check("26 words read at a commit that is not the pin are refused: they are collected again",
+          done[0] == 2 and "collect the tool's words again at the pin" in done[2], done[2])
+    folder = copy_assets("lacking")
+    line = next(ln for ln in (folder / "addon_column_descriptions.tsv").read_text().split("\n")
+                if f"\tmethylation_populations\t{one['column']}\t" in ln)
+    change(folder, "addon_column_descriptions.tsv", line + "\n", "")
+    done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
+    check("26 a column of such a table without words of the tool is refused",
+          done[0] == 2 and "has no row in addon_column_descriptions.tsv" in done[2], done[2])
+    folder = copy_assets("unlisted")
+    line = next(ln for ln in (folder / "report_columns.tsv").read_text().split("\n")
+                if ln.startswith(f"methylation_populations\t{one['column']}\t"))
+    change(folder, "report_columns.tsv", line + "\n", "")
+    done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
+    check("26 a described column that the columns table does not list is refused",
+          done[0] == 2 and f"no row for methylation_populations.{one['column']}" in done[2],
+          done[2])
+    folder = copy_assets("form")
+    change(folder, "addon_column_descriptions.tsv", f"\tmethylation_populations\t{one['column']}\t{one['describes']}\t",
+           f"\tmethylation_populations\t{one['column']}\tsomething\t")
+    done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
+    check("26 a row that does not say what the tool's words describe is refused",
+          done[0] == 2 and "describes is one of" in done[2], done[2])
 
 # the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
 real = REPO / "assets"

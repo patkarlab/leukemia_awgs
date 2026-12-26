@@ -112,6 +112,18 @@ A plain table whose opened row lists its columns in groups
                                             under the heading the form
                                             gives, the cells of the row;
                                             the click closes it
+The pages of tools a tab shows whole
+------------------------------------
+ 25. before its tab is opened               the frame holds no page
+     the tab is opened                      the frame holds the first page
+                                            of the view, from the report's
+                                            own folder
+     each button                            the frame holds that page, the
+                                            button is the marked one, and
+                                            the link beside the buttons
+                                            opens the same page
+     a link of one page to another page     followed inside the frame
+     of the view
 
 The browser is not part of the pipeline. It lives in an environment of its
 own (docs/REPORT_TESTS.md): REPORT_TEST_ENV, default the environment on the
@@ -290,7 +302,7 @@ def drive(report, out_json, shots):
     report = Path(report).resolve()
     plan = json.loads(os.environ["REPORT_PLAN"])
     seen = {"tables": {}, "choice": {}, "figures": {}, "controls": {}, "all": {}, "following": {},
-            "detail": {},
+            "detail": {}, "views": {},
             "errors": [], "outside": [], "dialogs": []}
     answer = {"yes": True}
 
@@ -433,6 +445,41 @@ def drive(report, out_json, shots):
 
         page.goto(report.as_uri() + "/index.html")
         opened()
+
+        # ---- 25: the pages of tools a tab shows whole -----------------------------
+        def frame_of(vid):
+            node = page.query_selector(f"#view-{vid} iframe.pv-frame")
+            return node.content_frame() if node else None
+
+        def frame_state(vid):
+            page.wait_for_timeout(500)
+            frame = frame_of(vid)
+            return {"url": frame.url if frame else None,
+                    "title": frame.title() if frame else None,
+                    "open": page.get_attribute(f"#view-{vid} a.pv-open", "href"),
+                    "marked": page.eval_on_selector_all(
+                        f"#view-{vid} button.pv-pick",
+                        "els => els.filter(e => e.classList.contains('active') && "
+                        "e.getAttribute('aria-pressed') === 'true').map(e => e.getAttribute('data-page'))")}
+
+        for view in plan["views"]:
+            vid = view["id"]
+            e = seen["views"][vid] = {"pages": {}, "followed": []}
+            e["before"] = page.get_attribute(f"#view-{vid} iframe.pv-frame", "src")
+            go(view["tab"])
+            e["start"] = frame_state(vid)
+            e["buttons"] = page.eval_on_selector_all(
+                f"#view-{vid} button.pv-pick", "els => els.map(e => [e.getAttribute('data-page'), e.innerText])")
+            for file in view["pages"]:
+                page.click(f'#view-{vid} button.pv-pick[data-page="{file}"]')
+                e["pages"][file] = frame_state(vid)
+            for link in view["links"]:
+                page.click(f'#view-{vid} button.pv-pick[data-page="{link["from"]}"]')
+                page.wait_for_timeout(500)
+                frame_of(vid).click(f'a[href="{link["href"]}"]')
+                page.wait_for_timeout(700)
+                e["followed"].append(frame_of(vid).url)
+            shot(page, f"tabs_00_pages_{vid}.png")
 
         # ---- 1-4: every table of every tab ---------------------------------------
         for tab in plan["tabs"]:
@@ -910,6 +957,20 @@ def main(argv=None):
 
         plan["detail"] = [{"table": t["id"], "tab": t["tab"]} for t in built
                           if (t.get("form") or {}).get("detail") and view_rows(t, start)]
+
+        # The views of pages: their pages that are in the report, and the
+        # links of one page to another page of the same view.
+        page_views = [v for v in manifest.get("page_views") or [] if v["status"] == "built"]
+        plan["views"] = []
+        for view in page_views:
+            files = [p["file"] for p in view["pages"] if p["status"] == "built"]
+            links = []
+            for file in files:
+                for href in re.findall(r'<a\b[^>]*\bhref="([^"#?$]+)"', (report / file).read_text()):
+                    target = (report / file).parent / href
+                    if target.resolve() in [(report / other).resolve() for other in files if other != file]:
+                        links.append({"from": file, "href": href, "to": target.resolve().as_uri()})
+            plan["views"].append({"id": view["id"], "tab": view["tab"], "pages": files, "links": links})
 
         out = tmp / "seen.json"
         if shots:
@@ -1602,6 +1663,44 @@ def main(argv=None):
         check("21 those rows are in no section of the report",
               not any(r[0] in {f for c in plan["choices"] for f in c["followers"]}
                       for r in everything["bent_final"]["rows"]), str(everything["bent_final"]["rows"])[:200])
+
+        # ---- 25: the pages of tools a tab shows whole ----------------------------------
+        first_tab = (next((t for t in manifest["tabs"] if t.get("first")), None) or manifest["tabs"][0])["id"]
+        check("25 every view of pages of the report was reached",
+              sorted(seen["views"]) == sorted(v["id"] for v in page_views), str(sorted(seen["views"])))
+        for view, handed in zip(page_views, plan["views"]):
+            vid = view["id"]
+            got = seen["views"].get(vid)
+            if got is None:
+                continue
+            address = lambda file: (report / file).resolve().as_uri()
+            title = lambda file: html.unescape(
+                (re.search(r"<title>(.*?)</title>", (report / file).read_text(), re.S) or [None, ""])[1]).strip()
+            shown = [p for p in view["pages"] if p["status"] == "built"]
+            check(f"25 {vid}: before its tab is opened the frame holds no page",
+                  got["before"] is None or view["tab"] == first_tab, str(got["before"]))
+            check(f"25 {vid}: its tab opened, the frame holds the first page of the view, from the "
+                  f"report's own folder",
+                  got["start"]["url"] == address(shown[0]["file"])
+                  and got["start"]["title"] == title(shown[0]["file"])
+                  and got["start"]["marked"] == [shown[0]["file"]]
+                  and got["start"]["open"] == shown[0]["file"], str(got["start"]))
+            check(f"25 {vid}: one button per page that is in the report, with its words, in the order "
+                  f"of the asset table",
+                  got["buttons"] == [[p["file"], p["label"]] for p in shown], str(got["buttons"]))
+            for page_ in shown:
+                state_ = got["pages"].get(page_["file"]) or {}
+                check(f"25 {vid}: the button of {page_['id']} puts that page into the frame, is the one "
+                      f"marked, and the link beside the buttons opens the same page",
+                      state_.get("url") == address(page_["file"])
+                      and state_.get("title") == title(page_["file"])
+                      and state_.get("marked") == [page_["file"]] and state_.get("open") == page_["file"],
+                      str(state_))
+            check(f"25 {vid}: a link of one page to another page of the view is followed inside the frame",
+                  got["followed"] == [link["to"] for link in handed["links"]],
+                  f"{got['followed']} for {handed['links']}")
+        check("(the example has a view of pages with two pages that link each other)",
+              any(len(h["links"]) >= 2 for h in plan["views"]), str(plan["views"]))
 
         # ---- 22 --------------------------------------------------------------------------
         check("22 nothing is asked of any host: every request is to a file of the report",

@@ -147,7 +147,12 @@ methylation_class	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{
 methylation_markers	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.markers.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the markers the add-on reads
 methylation_summary	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.summary.json	SPARSH_MULTIOME	sparsh_multiome	no	facts	methylation	the summary record of the add-on
 methylation_pictures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/plots/*.png	SPARSH_MULTIOME	sparsh_multiome	no	picture	methylation	the pictures of the add-on
-methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.expr_report.*	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's own page, and the small index that names the row of the status table it belongs to
+methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.expr_report.*	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's own page of the sample, and the small index that names the row of the status table it belongs to
+methylation_batch_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}_batch_report.html	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's page of the batch, which is the one sample of the sheet the pipeline gives the tool; the page of the sample links it
+methylation_signatures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/cohort_signature_rows.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the transcriptomic signature readings of the add-on, one row per signature
+methylation_expression	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.virtual_rnaseq_tpm.tsv.gz	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the expression the add-on predicts from methylation, one row per gene
+methylation_hotspot_reads	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.hotspot_reads.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	what the add-on's single-read check found at each of its hotspot sites
+methylation_populations	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.populations.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the shares of the marrow populations the add-on reads from single reads
 methylation_folder	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/	SPARSH_MULTIOME	sparsh_multiome	no	listed	files	everything the add-on wrote
 #
 # Methylation classifier

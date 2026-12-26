@@ -88,7 +88,7 @@ import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
@@ -204,7 +204,8 @@ def why_no_file(kinds, cfg, wording, run_state):
 
 
 def kinds_of(item):
-    """The kinds of file a table or a figure of the manifest reads."""
+    """The kinds of file a table, a view of pages or a figure of the
+    manifest reads."""
     return item["kinds"] if "kinds" in item else [t["kind"] for t in item["tracks"]]
 
 
@@ -969,6 +970,51 @@ def build_figure(figure, cfg, inputs, out, wording, entries, run_state=None):
     return entry
 
 
+def build_page_view(view, cfg, inputs, out, case, wording, run_state=None):
+    """Copies the pages of one view into the report and returns its entry
+    of the manifest. A page is the file another tool wrote for the sample:
+    it is copied byte for byte into the folder report_page_views.tsv names,
+    so that pages that link each other lie as their tool laid them, and the
+    report shows it whole in a frame. The index of pages that may come with
+    a kind is not a page. A page whose kind has no file is "not run" with
+    the reason."""
+    entry = {"id": view["id"], "tab": view["tab"], "title": view["title"],
+             "order": view["order"], "about": view["about"], "pages": [],
+             "kinds": [page["kind"] for page in view["pages"]]}
+    for page in view["pages"]:
+        where = f"view {view['id']}, page {page['id']}"
+        item = {"id": page["id"], "label": page["label"], "about": page["about"],
+                "kind": page["kind"]}
+        given = [f for f in inputs.get(page["kind"], [])
+                 if not f.name.endswith(PAGE_INDEX_SUFFIX)]
+        if not given:
+            item.update(status="not run",
+                        reason=why_no_file([page["kind"]], cfg, wording, run_state))
+            entry["pages"].append(item)
+            continue
+        if len(given) != 1:
+            raise BuildError(f"{where}: {len(given)} files of kind "
+                             f"{page['kind']}; a view shows one page of a kind")
+        folder = Path(page["folder"].replace("{case}", case))
+        if folder.is_absolute() or ".." in folder.parts:
+            raise BuildError(f"{where}: the folder leaves the report ({folder})")
+        target = out / folder / given[0].name
+        if target.exists():
+            raise BuildError(f"{where}: two pages would be {folder / given[0].name}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(given[0], target)
+        item.update(status="built", file=(folder / given[0].name).as_posix(),
+                    source={"kind": page["kind"], "file": given[0].name,
+                            "bytes": target.stat().st_size,
+                            "sha256": column_store.sha256_file(target)})
+        entry["pages"].append(item)
+    built = [p for p in entry["pages"] if p["status"] == "built"]
+    entry["status"] = "built" if built else "not run"
+    if not built:
+        entry["reason"] = why_no_file(entry["kinds"], cfg, wording, run_state)
+    return entry
+
+
 def build(args) -> int:
     from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
@@ -1027,6 +1073,8 @@ def build(args) -> int:
                                        general)
     figures = [build_figure(figure, cfg, inputs, out, wording, entries, run_state)
                for figure in cfg.figures]
+    views = [build_page_view(view, cfg, inputs, out, args.case, wording, run_state)
+             for view in cfg.page_views]
 
     for sub in ("css", "js"):
         (out / "assets" / sub).mkdir(parents=True, exist_ok=True)
@@ -1059,6 +1107,11 @@ def build(args) -> int:
                 digest.update(f"{figure['id']}\t{track['id']}\t"
                               f"{track['source']['file']}\t"
                               f"{track['source']['sha256']}\n".encode())
+    for view in views:
+        for shown in view["pages"]:
+            if shown["status"] == "built":
+                digest.update(f"{view['id']}\t{shown['id']}\t{shown['file']}\t"
+                              f"{shown['source']['sha256']}\n".encode())
     for table in tables:
         if table.get("pictures"):
             for cell, name in table["pictures"]["files"].items():
@@ -1080,10 +1133,11 @@ def build(args) -> int:
 
     tabs = [{"id": t["id"], "label": t["label"], "first": t["first"],
              "empty": t["empty"],
-             "absent": why_no_table([x for x in tables + figures if x["tab"] == t["id"]],
-                                    cfg, wording, run_state),
+             "absent": why_no_table([x for x in tables + figures + views
+                                     if x["tab"] == t["id"]], cfg, wording, run_state),
              "tables": [x["id"] for x in tables if x["tab"] == t["id"]],
-             "figures": [x["id"] for x in figures if x["tab"] == t["id"]]}
+             "figures": [x["id"] for x in figures if x["tab"] == t["id"]],
+             "page_views": [x["id"] for x in views if x["tab"] == t["id"]]}
             for t in cfg.tabs]
     if any(t["absent"] for t in tabs) and "nothing_of_tab" not in wording:
         raise BuildError("report_texts.tsv: no text nothing_of_tab")
@@ -1097,19 +1151,21 @@ def build(args) -> int:
         "viewer": {"file": viewer_rel, "version": viewer["version"],
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
-        "tables": tables, "figures": figures}
+        "tables": tables, "figures": figures, "page_views": views}
     (out / "data").mkdir(exist_ok=True)
     (out / "data" / "manifest.js").write_text(
         MANIFEST_CALL + json.dumps(manifest, ensure_ascii=True, indent=1) + ");\n")
 
     env = Environment(loader=FileSystemLoader(str(HERE / "templates")),
                       autoescape=True, undefined=StrictUndefined)
-    # A tab shows its tables and its figures in one order (order of
-    # report_tables.tsv and of report_figures.tsv).
+    # A tab shows its tables, its figures and its views of pages in one
+    # order (order of report_tables.tsv, of report_figures.tsv and of
+    # report_page_views.tsv).
     items = {t["id"]: sorted(
-        [dict(x, is_figure=False) for x in tables if x["tab"] == t["id"]]
-        + [dict(x, is_figure=True) for x in figures if x["tab"] == t["id"]],
-        key=lambda x: (x["order"], x["is_figure"])) for t in tabs}
+        [dict(x, is_figure=False, is_view=False) for x in tables if x["tab"] == t["id"]]
+        + [dict(x, is_figure=True, is_view=False) for x in figures if x["tab"] == t["id"]]
+        + [dict(x, is_figure=False, is_view=True) for x in views if x["tab"] == t["id"]],
+        key=lambda x: (x["order"], x["is_figure"], x["is_view"])) for t in tabs}
     page = env.get_template("index.html.j2").render(
         case=args.case, panel=args.panel, build=build_id,
         final_statement=wording["final_statement"],
@@ -1119,6 +1175,10 @@ def build(args) -> int:
         tabs=[dict(t, tables=items[t["id"]]) for t in tabs])
     (out / "index.html").write_text(page)
 
+    for view in views:
+        sys.stderr.write(f"build_report: view {view['id']}: " + "; ".join(
+            f"{p['id']} {p['source']['bytes']} bytes" if p["status"] == "built"
+            else f"{p['id']} {p['status']}" for p in view["pages"]) + "\n")
     for figure in figures:
         sys.stderr.write(f"build_report: figure {figure['id']}: " + "; ".join(
             f"{t['id']} {t['data']['rows']} rows" if t["status"] == "built"

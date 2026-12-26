@@ -62,6 +62,10 @@ What is checked, without a browser:
   carried files  the scripts, the stylesheets and the viewer in the report
                  have the checksums the manifest records, and those are the
                  checksums of the repository's files
+  pages of tools the pages another tool wrote for the sample, which a tab
+                 shows whole: each is in the folder the asset table names,
+                 byte for byte the file the report was handed, holds no
+                 path of this machine, and links nothing outside the report
 
 The check reads the report through the same data files the page loads; it
 does not read anything the builder kept in memory. Run on a folder other
@@ -102,7 +106,7 @@ try:
 except ImportError:
     igv_page_parts = None
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 ADDRESS = re.compile(r"https?://|ftp://")
 CSS_ADDRESS = re.compile(r"url\(\s*[\"']?\s*//")
@@ -570,7 +574,8 @@ def check_page(report, manifest, cfg, problems):
             problems.add("index.html", f"no section for tab {tab['id']}")
     # A tab none of whose tables and figures is in the report says so once,
     # with the reason; a tab that holds one of them does not.
-    held = manifest.get("tables", []) + manifest.get("figures", [])
+    held = manifest.get("tables", []) + manifest.get("figures", []) \
+        + manifest.get("page_views", [])
     for tab in manifest.get("tabs", []):
         items = [x for x in held if x.get("tab") == tab.get("id")]
         nothing = bool(items) and not any(x.get("status") == "built" for x in items)
@@ -591,6 +596,22 @@ def check_page(report, manifest, cfg, problems):
         if figure.get("status") != "built" and (figure.get("reason") or "") not in text:
             problems.add("index.html", f"figure {figure['id']}: the reason it was "
                                        f"not drawn is not on the page")
+    for view in manifest.get("page_views", []):
+        frame = f'<div class="pv" data-view="{view["id"]}">'
+        if (frame in text) != (view.get("status") == "built"):
+            problems.add("index.html", f"view {view['id']} is {view.get('status')} "
+                                       f"and its frame is {'there' if frame in text else 'not there'}")
+        if view.get("status") != "built" and (view.get("reason") or "") not in text:
+            problems.add("index.html", f"view {view['id']}: the reason none of its "
+                                       f"pages is shown is not on the page")
+        for shown in view.get("pages", []):
+            if shown.get("status") == "built":
+                if f'data-page="{shown.get("file")}"' not in text:
+                    problems.add("index.html", f"view {view['id']}: no button for the "
+                                               f"page {shown.get('id')}")
+            elif (shown.get("reason") or "") not in text:
+                problems.add("index.html", f"view {view['id']}, page {shown.get('id')}: the "
+                                           f"reason it is not shown is not on the page")
     for table in manifest.get("tables", []):
         frame = f'<div class="rt" data-table="{table["id"]}">'
         if (frame in text) != (table.get("status") == "built"):
@@ -641,6 +662,9 @@ def check_no_network(report, problems):
         for target in REFERENCE.findall(text):
             if target.startswith(("#", "data:", "javascript:")) or target == "":
                 continue
+            if "${" in target:
+                # the text of a script that writes a link when it runs, not a link
+                continue
             plain = target.split("#", 1)[0].split("?", 1)[0]
             if re.match(r"[A-Za-z][A-Za-z0-9+.\-]*:", plain) or plain.startswith("/"):
                 problems.add(rel, f"refers to {target!r}, which is not a path inside the report")
@@ -650,6 +674,63 @@ def check_no_network(report, problems):
                 problems.add(rel, f"refers to {target!r}, which is outside the report")
             elif not resolved.exists():
                 problems.add(rel, f"refers to {target!r}, which is not there")
+
+
+def check_page_views(report, manifest, cfg, inputs, problems):
+    """The pages another tool wrote, which a tab shows whole: the views of
+    the manifest are the asset table's; each page that is shown lies in the
+    folder the asset table names and is byte for byte the file the report
+    was handed; none holds a path of this machine. That a page links
+    nothing outside the report is the check of every page of the report
+    (check_no_network)."""
+    report = Path(report)
+    case = manifest.get("case") or ""
+    views = {view.get("id"): view for view in manifest.get("page_views", [])}
+    if list(views) != [view["id"] for view in cfg.page_views]:
+        problems.add("manifest", f"its views of pages are {list(views)}, the asset "
+                                 f"table's {[view['id'] for view in cfg.page_views]}")
+        return
+    roots = igv_page_parts.machine_roots() if igv_page_parts else []
+    for wanted in cfg.page_views:
+        view = views[wanted["id"]]
+        pages = {shown.get("id"): shown for shown in view.get("pages", [])}
+        if view.get("tab") != wanted["tab"] or list(pages) != [p["id"] for p in wanted["pages"]]:
+            problems.add("manifest", f"view {wanted['id']}: its tab or its pages are "
+                                     f"not the asset table's")
+            continue
+        for page in wanted["pages"]:
+            shown = pages[page["id"]]
+            where = f"view {wanted['id']}, page {page['id']}"
+            given = [f for f in inputs.get(page["kind"], [])
+                     if not f.name.endswith(build_report.PAGE_INDEX_SUFFIX)]
+            if (shown.get("status") == "built") != (len(given) == 1):
+                problems.add("manifest", f"{where}: it is {shown.get('status')} and the "
+                                         f"report was handed {len(given)} file(s) of kind "
+                                         f"{page['kind']}")
+                continue
+            if shown.get("status") != "built":
+                continue
+            rel = (Path(page["folder"].replace("{case}", case)) / given[0].name).as_posix()
+            path = report / rel
+            if shown.get("file") != rel or not path.is_file():
+                problems.add(rel, f"{where}: the page is not where the asset table puts it")
+                continue
+            sha = column_store.sha256_file(path)
+            if sha != column_store.sha256_file(given[0]) \
+                    or sha != (shown.get("source") or {}).get("sha256"):
+                problems.add(rel, f"{where}: not byte for byte the page the report was handed")
+            if igv_page_parts is None:
+                problems.add(rel, "igv_page_parts.py of bin/ was not found: the page was "
+                                  "not searched for paths of the machine")
+                continue
+            try:
+                found = igv_page_parts.server_paths(path.read_text(), roots)
+            except UnicodeDecodeError:
+                problems.add(rel, "not a text file")
+                continue
+            if found:
+                problems.add(rel, f"holds a path of the machine ({len(found)} of them); "
+                                  f"the step that published the page should have stopped")
 
 
 def check_packed(rel, text, roots, problems):
@@ -758,6 +839,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
         problems.add("manifest", "the words every table has are not the asset table's")
     manifest["track_rows_equal"] = check_figures(report, manifest, cfg, inputs,
                                                  wording, problems)
+    check_page_views(report, manifest, cfg, inputs, problems)
     check_page(report, manifest, cfg, problems)
     check_no_network(report, problems)
     check_pages(report, manifest, problems)

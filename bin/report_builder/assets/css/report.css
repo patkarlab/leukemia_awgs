@@ -202,6 +202,11 @@ body.final-open .cr-layout { display: none; }
 
 /* a figure: tracks on one axis */
 .fig { max-width: 100rem; }
+/* A view of pages: the pages another tool wrote, one at a time in a frame. */
+.pv { max-width: 100rem; }
+.pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
+.pv-open { font-size: 0.85rem; margin-left: 0.6rem; }
+.pv-frame { width: 100%; height: 82vh; border: 1px solid #ced4da; border-radius: 0.25rem; background: #fff; }
 .fig-pager { margin-bottom: 0.4rem; }
 .fig-pager .btn { padding: 0.1rem 0.45rem; font-size: 0.8rem; }
 .fig-legend { display: flex; flex-wrap: wrap; gap: 0.9rem; font-size: 0.8rem; color: #343a40; margin-bottom: 0.2rem; }

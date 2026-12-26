@@ -13,7 +13,12 @@
 
    A figure (assets/report_figures.tsv) stands among the tables of its tab
    at the place its order gives it: a frame that report_page.js draws the
-   tracks into, from the data files of the figure. #}
+   tracks into, from the data files of the figure.
+
+   A view of pages (assets/report_page_views.tsv) stands there the same
+   way: the pages another tool wrote for the sample, copied into the report
+   as they were written and shown whole in a frame, one at a time. The
+   frame is given its page when its tab is first opened. #}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,7 +66,43 @@
       <p class="cr-empty cr-tab-absent">{{ nothing_of_tab }}: {{ tab.absent }}</p>
 {%- endif %}
 {%- for table in tab.tables %}
-{%- if table.is_figure %}
+{%- if table.is_view %}
+      <section class="cr-table cr-pageview" id="view-{{ table.id }}">
+        <h3>{{ table.title }}</h3>
+        <p class="cr-about">{{ table.about }}</p>
+{%- if table.status == "built" %}
+{%- set shown = table.pages | selectattr("status", "equalto", "built") | list %}
+        <details class="cr-source">
+          <summary>Source: {{ shown | length }} of {{ table.pages | length }} page{{ "" if table.pages | length == 1 else "s" }}, each as its tool wrote it</summary>
+          <ul>
+{%- for page in table.pages %}
+{%- if page.status == "built" %}
+            <li>{{ page.label }}: <code>{{ page.source.file }}</code> ({{ page.kind }}), {{ page.source.bytes }} bytes, sha256 <code>{{ page.source.sha256 }}</code>. {{ page.about }}</li>
+{%- else %}
+            <li>{{ page.label }}: {{ page.status }}: {{ page.reason }}. {{ page.about }}</li>
+{%- endif %}
+{%- endfor %}
+          </ul>
+        </details>
+{%- for page in table.pages %}
+{%- if page.status != "built" %}
+        <p class="cr-empty cr-absent" data-kind="{{ page.kind }}">{{ page.label }}: {{ page.status }}: {{ page.reason }}. {{ page.about }}</p>
+{%- endif %}
+{%- endfor %}
+        <div class="pv" data-view="{{ table.id }}">
+          <div class="pv-bar">
+{%- for page in shown %}
+            <button type="button" class="btn btn-sm btn-outline-secondary pv-pick" data-page="{{ page.file }}" title="{{ page.about }}">{{ page.label }}</button>
+{%- endfor %}
+            <a class="pv-open" target="_blank" rel="noopener" href="{{ shown[0].file }}">Open this page in a window of its own</a>
+          </div>
+          <iframe class="pv-frame" title="{{ table.title }}" data-src="{{ shown[0].file }}"></iframe>
+        </div>
+{%- else %}
+        <p class="cr-empty" data-status="{{ table.status }}">{{ table.status }}: {{ table.reason }}</p>
+{%- endif %}
+      </section>
+{%- elif table.is_figure %}
       <section class="cr-table cr-figure" id="figure-{{ table.id }}">
         <h3>{{ table.title }}</h3>
         <p class="cr-about">{{ table.about }}</p>

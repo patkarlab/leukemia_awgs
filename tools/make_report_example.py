@@ -80,6 +80,7 @@ import argparse
 import base64
 import gzip
 import json
+import math
 import os
 import random
 import re
@@ -1477,6 +1478,29 @@ MARKER_COLUMNS = ("sample marker gene predicted_value blast_level_used level_use
                   "negative_bound_undiluted negative_bound_previous negative_reference "
                   "boundary_rule negative_bound_frozen").split()
 # marker, gene, predicted value, level used, negative bound, negative reference
+# The other tables the multiome add-on writes for a sample, in the tool's own
+# columns; every name and every number is made up.
+SIGNATURE_COLUMNS = ("sample signature gate_lineage status value reference_used percentile category_word "
+                     "stated_blast_pct level row_marked diluted_status diluted_percentile "
+                     "diluted_category_word").split()
+# signature, status, value, reference used, percentile, category word
+SIGNATURES = (("MADEUP_SIGNATURE_1", "report", "1.204", "MADEUP_COHORT_1 (n=40)", "81.0", "high | high"),
+              ("MADEUP_SIGNATURE_2", "caution", "-0.310", "MADEUP_COHORT_1 (n=40)", "38.5", "indeterminate | indeterminate"),
+              ("MADEUP_SIGNATURE_3", "not assessed", "", "", "", ""))
+EXPRESSION_COLUMNS = ("gene_id predicted_log2_tpm1 fold_std predicted_tpm pseudo_counts_20m rnaseq_class "
+                      "coding_tpm coding_log2_tpm1 ref_mean_log2_tpm1 log2fc_vs_ref zscore_vs_ref").split()
+HOTSPOT_COLUMNS = ("sample build site gene status spanning_reads mutant_reads other_net_change_reads "
+                   "low_base_quality_reads indel_in_codon_reads more_than_one_change_reads "
+                   "synonymous_change_reads changes_or_types display_changes base_qualities strands "
+                   "read_names").split()
+# site, gene, spanning reads, mutant reads
+HOTSPOTS = (("MADEUP_SITE_1", "GENE1", "31", "0"), ("MADEUP_SITE_2", "GENE2", "28", "0"),
+            ("MADEUP_SITE_3", "GENE2", "17", "0"))
+POPULATION_COLUMNS = "sample cell_type lineage share lower_95 upper_95 informative_reads".split()
+# cell type, lineage, share, lower bound, upper bound
+POPULATIONS = (("MADEUP_CELL_TYPE_1", "MADEUP_LINEAGE_1", "0.6120", "0.5840", "0.6390"),
+               ("MADEUP_CELL_TYPE_2", "MADEUP_LINEAGE_2", "0.2710", "0.2480", "0.2950"),
+               ("MADEUP_CELL_TYPE_3", "MADEUP_LINEAGE_2", "0.1170", "0.1010", "0.1340"))
 MARKERS = (("MADEUP_MARKER_1", "GENE1", "7.412", "MADEUP_LINEAGE_1", "2.050", "MADEUP_COHORT_1"),
            ("MADEUP_MARKER_2", "GENE2", "0.318", "MADEUP_LINEAGE_1", "1.400", "MADEUP_COHORT_1"),
            ("MADEUP_MARKER_3", "GENE5", "3.906", "", "", ""),
@@ -1496,10 +1520,13 @@ def status_options(module):
     return shlex.split(found.group(1))
 
 
-def tool_page(title, lines):
+def tool_page(title, lines, link=None):
     """A made-up page in the place of the page a tool writes for a sample:
-    one file that asks nothing of any other."""
+    one file that asks nothing of any other, or that links one page beside
+    it the way the tool's pages link each other (link: address, words)."""
     body = "".join(f"<p>{line}</p>" for line in lines)
+    if link:
+        body += f"<p><a href=\"{link[0]}\">{link[1]}</a></p>"
     return ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             f"<title>{title}</title></head>\n<body><h1>{title}</h1>{body}</body></html>\n")
 
@@ -1570,8 +1597,15 @@ def make_methylation(work, python):
              "--resources-state", "made up: no weights were read", "--tool-options", options[addon],
              "--use-note", note.group(1), "--out", str(status)],
             env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        # The multiome tool writes a page of the batch beside the folder of the
+        # sample; the page of the sample links it and it links that page back.
+        batch = (f"../{CASE}_batch_report.html", "Made-up link to the page of the batch") if where == "sample" else None
         (folder / f"{CASE}.{page}.html").write_text(tool_page(
-            f"Made-up page of the add-on {addon}", [made, "The report links this page from the row of the add-on."]))
+            f"Made-up page of the add-on {addon}", [made, "The report shows this page whole, in a frame of the tab."], batch))
+        if batch:
+            (folder.parent / f"{CASE}_batch_report.html").write_text(tool_page(
+                f"Made-up page of the batch of the add-on {addon}", [made, "The batch is the one sample of the sheet."],
+                (f"{CASE}/{CASE}.{page}.html", "Made-up link to the page of the sample")))
         (folder / f"{CASE}.{page}.pages.tsv").write_text(
             f"file\trow\tpage\n{status.name}\t1\t{CASE}.{page}.html\n")
     out = work / "published" / "addons"
@@ -1586,6 +1620,38 @@ def make_methylation(work, python):
                    negative_bound=bound, negative_reference=reference)
         rows.append(row)
     write_table(multiome / f"{CASE}.markers.tsv", MARKER_COLUMNS, rows)
+    rows = []
+    for signature, status, value, reference, percentile, word in SIGNATURES:
+        row = dict.fromkeys(SIGNATURE_COLUMNS, "")
+        row.update(sample=CASE, signature=signature, gate_lineage="MADEUP_LINEAGE_1", status=status, value=value,
+                   reference_used=reference, percentile=percentile, category_word=word, level="not stated",
+                   row_marked="no" if value else "", diluted_status="not assessed")
+        rows.append(row)
+    write_table(multiome.parent / "cohort_signature_rows.tsv", SIGNATURE_COLUMNS, rows)
+    rows = []
+    for number in range(1, 13):
+        tpm = round(0.4 * number * number, 3)
+        log2 = round(math.log2(tpm + 1), 4)
+        rows.append(dict(zip(EXPRESSION_COLUMNS, (
+            f"GENE{number}", f"{log2:.4f}", "0.2100", f"{tpm:.3f}", str(round(tpm * 14)),
+            "nuclear_protein_coding" if number % 4 else "noncoding_rna", f"{tpm:.3f}", f"{log2:.4f}",
+            "2.5000", f"{log2 - 2.5:.4f}", f"{(log2 - 2.5) / 1.2:.4f}"))))
+    plain = multiome / f"{CASE}.virtual_rnaseq_tpm.tsv"
+    write_table(plain, EXPRESSION_COLUMNS, rows)
+    with open(plain, "rb") as fh, gzip.GzipFile(str(plain) + ".gz", "wb", mtime=0) as packed:
+        packed.write(fh.read())
+    plain.unlink()
+    rows = []
+    for site, gene, spanning, mutant in HOTSPOTS:
+        row = dict.fromkeys(HOTSPOT_COLUMNS, "")
+        row.update(sample=CASE, build="made-up reference", site=site, gene=gene, status="ok", spanning_reads=spanning,
+                   mutant_reads=mutant, other_net_change_reads="0", low_base_quality_reads="1",
+                   indel_in_codon_reads="0", more_than_one_change_reads="0", synonymous_change_reads="0")
+        rows.append(row)
+    write_table(multiome / f"{CASE}.hotspot_reads.tsv", HOTSPOT_COLUMNS, rows)
+    write_table(multiome / f"{CASE}.populations.tsv", POPULATION_COLUMNS,
+                [dict(zip(POPULATION_COLUMNS, (CASE, cell, lineage, share, low, high, "5200")))
+                 for cell, lineage, share, low, high in POPULATIONS])
     shutil.rmtree(scratch)
     return len(ADDON_FOLDERS)
 

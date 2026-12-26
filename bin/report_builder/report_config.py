@@ -24,6 +24,10 @@ and, where the report draws a figure in its page:
 
   assets/report_figures.tsv        the tracks of each figure
 
+and, where a tab shows the pages another tool wrote, whole:
+
+  assets/report_page_views.tsv     the pages of each view
+
 A form also says how the tables of a report hang together (rules of
 report_forms.tsv):
 
@@ -96,6 +100,9 @@ FORM_FILES = ("forms", "event_columns", "form_cells", "form_controls",
 FIGURE_COLUMNS = ["figure", "tab", "order", "title", "about", "track",
                   "track_order", "track_title", "kind", "chrom", "start", "end",
                   "value", "low", "high", "range", "overlay", "track_about"]
+PAGE_VIEW_COLUMNS = ["view", "tab", "order", "title", "about", "page", "page_order",
+                     "kind", "folder", "label", "page_about"]
+PAGE_FOLDER = re.compile(r"^[A-Za-z0-9_{}-][A-Za-z0-9_.{}-]*(/[A-Za-z0-9_{}-][A-Za-z0-9_.{}-]*)*$")
 RANGES = ("fixed", "symmetric", "from_zero")
 OVERLAY = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)( mirror)? at "
                      r"([A-Za-z_][A-Za-z0-9_]*),([A-Za-z_][A-Za-z0-9_]*),"
@@ -496,6 +503,8 @@ class ReportConfig:
         self.read_forms(ids)
         self.figures = []
         self.read_figures(names, ids)
+        self.page_views = []
+        self.read_page_views(names, ids + [f["id"] for f in self.figures])
 
     def read_forms(self, ids):
         """self.forms: {table: form} for the tables that have a row in
@@ -878,6 +887,60 @@ class ReportConfig:
             figure["tracks"].sort(key=lambda t: t["order"])
         self.figures = sorted(figures.values(),
                               key=lambda f: (tabs.index(f["tab"]), f["order"]))
+
+    def read_page_views(self, tabs, taken):
+        """self.page_views: the views that show pages another tool wrote,
+        whole and from the report's own folder, each with its pages, from
+        report_page_views.tsv where the folder holds it. A page is the one
+        file of its kind that is no index of pages; the folder says where
+        the report keeps it ({case} is the case), so that two pages that
+        link each other lie as their tool laid them."""
+        path = self.assets / "report_page_views.tsv"
+        if not path.is_file():
+            return
+        self.files["page_views"] = path
+        views, places = {}, set()
+        for r in read_asset(path, PAGE_VIEW_COLUMNS):
+            where = f"report_page_views.tsv, {r['view']}.{r['page']}"
+            if not NAME.match(r["view"]) or not NAME.match(r["page"]):
+                raise ConfigError(f"{where}: not a name")
+            if r["view"] in taken:
+                raise ConfigError(f"{where}: a table or a figure has that name")
+            if r["tab"] not in tabs:
+                raise ConfigError(f"{where}: no tab {r['tab']}")
+            if r["kind"] not in self.inputs:
+                raise ConfigError(f"{where}: no kind {r['kind']} in "
+                                  f"report_inputs.tsv")
+            if self.inputs[r["kind"]]["use"] != "page":
+                raise ConfigError(f"{where}: the kind {r['kind']} is not a page "
+                                  f"in report_inputs.tsv")
+            folder = r["folder"].strip()
+            if not PAGE_FOLDER.match(folder) or folder.replace("{case}", "").count("{") \
+                    or folder.replace("{case}", "").count("}"):
+                raise ConfigError(f"{where}: folder is a path below the report, "
+                                  f"with {{case}} for the case, not {folder!r}")
+            view = views.setdefault(r["view"], {
+                "id": r["view"], "tab": r["tab"], "title": r["title"],
+                "order": whole(r["order"], f"{where}, order"),
+                "about": r["about"], "pages": []})
+            if (view["tab"], view["title"], view["about"]) != \
+                    (r["tab"], r["title"], r["about"]) or \
+                    view["order"] != whole(r["order"], f"{where}, order"):
+                raise ConfigError(f"{where}: the rows of one view differ in "
+                                  f"tab, order, title or about")
+            if any(p["id"] == r["page"] for p in view["pages"]):
+                raise ConfigError(f"{where}: listed twice")
+            if r["kind"] in places:
+                raise ConfigError(f"{where}: the kind {r['kind']} is shown twice")
+            places.add(r["kind"])
+            view["pages"].append({
+                "id": r["page"], "order": whole(r["page_order"], f"{where}, page_order"),
+                "kind": r["kind"], "folder": folder, "label": r["label"],
+                "about": r["page_about"]})
+        for view in views.values():
+            view["pages"].sort(key=lambda p: p["order"])
+        self.page_views = sorted(views.values(),
+                                 key=lambda v: (tabs.index(v["tab"]), v["order"]))
 
     def check_events(self, table, form, spec, where):
         """A table shown as events has its cells and its words, and its

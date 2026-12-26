@@ -99,10 +99,7 @@ stops a run.
   `clinical_signatures.consensus_diagnosis` (`consensus_call`,
   `consensus_confidence`, `concordance_tier`), `gate_lineage`,
   `methylation_reader.route`, `methylation_reader.pileup_settings_verified`,
-  `qc.genome_build`; the tables `<sample>.class_call.tsv` and
-  `<sample>.markers.tsv` (shown as the tool wrote them, with (marker, gene)
-  naming one row), and the page `<sample>.expr_report.html`, which loads no
-  other file.
+  `qc.genome_build`; the tables and the pages of point 13.
 
 Of the two together (25 Dec 2026):
 
@@ -146,6 +143,31 @@ Of the two together (25 Dec 2026):
    compared in a browser before and after (the page as written stays in the
    work folder of the step): on 26 Dec 2026, at 0617b88, it reads the same,
    with no error and no request to anything outside.
+13. For the Methylation tab of the report of a case (26 Dec 2026, at
+   0617b88). The tab shows the tool's pages whole, in a frame, from the
+   report's own folder, and below them the tool's tables as the tool wrote
+   them.
+   - The pages: `<out_dir>/<sample>/<sample>.expr_report.html` and
+     `<out_dir>/<sheet stem>_batch_report.html`. Each is one file that loads
+     no other. They link each other by `../<sheet stem>_batch_report.html`
+     and `<sample>/<sample>.expr_report.html`; the report keeps the two
+     files in the same two folders, so the links hold inside the report and
+     without a network. Any other link to a file, and any internet address,
+     fails the check of the report. The text of a script that writes a link
+     when it runs (`<a href="${href}">`) is not taken for a link. The
+     classifier's page of the sample (point 8) is the third page of the
+     frame.
+   - The tables, each with the columns that name one row:
+     `<sample>.class_call.tsv` (class, family, lineage),
+     `<sample>.markers.tsv` (marker, gene), `cohort_signature_rows.tsv`
+     (signature), `<sample>.virtual_rnaseq_tpm.tsv.gz` (gene_id),
+     `<sample>.hotspot_reads.tsv` (site, gene) and
+     `<sample>.populations.tsv` (cell_type). A row must stay named by those
+     columns; a column may be added without notice, and is then listed in
+     the report under its own name.
+   - The meaning the report gives each column is the tool's own wording,
+     with file and line (`assets/addon_column_descriptions.tsv`), read at
+     the pin. Request 20 asks for one file that says it.
 
 ## Requests
 
@@ -274,6 +296,42 @@ Of the two together (25 Dec 2026):
    The sample's own report page holds none. The classifier does the same in
    `prediction/prediction_info.json` (the folder of the model and two files
    of it) and in its log.
+20. **A description of the columns of each table** (26 Dec 2026). The case
+   report shows six tables of the tool as the tool wrote them and gives each
+   column the tool's own description. No file of the tool describes the
+   columns, so the words were collected from its documents, the help of its
+   options, the comments of its code and the headings of its page: 71
+   columns, of which 49 have a sentence that describes the column, 6 have a
+   heading or a label only, 7 are described only where the value is given
+   to the tool (`sample`, `stated_blast_pct`), and 9 have no words at all:
+   `negative_bound_undiluted` and `negative_bound_previous` of the markers,
+   `rnaseq_class` and `coding_tpm` of the predicted expression,
+   `marker_flag` of the class call, `gene`, `strands` and `read_names` of
+   the hotspot reads, and `cell_type` of the populations. A table of
+   columns and meanings beside the code (one row per table and column)
+   would let the report read them at each pin without anyone reading code.
+21. **Places where a document or comment and the code say different
+   things** (26 Dec 2026, read at 0617b88; the pipeline changes nothing for
+   any of them and shows the tool's cells as written):
+   - signature rows per sample: "28 per sample" in the docstring of the
+     writer (`run_bam.py:2386`), "30 expression + Jung84 + Borssén CIMP =
+     32" in the row builder (`evaluation/signature_rows.py:3362`); the
+     table holds 32;
+   - `row_marked` of the signature rows: the rule is given in a docstring
+     (`evaluation/signature_rows.py:2340`), and every row is built unmarked
+     (the same file, lines 3227 and 3260), so the cell always reads "no";
+   - `marker_flag` of the class call is always written empty
+     (`run_bam.py:1445`);
+   - the populations table "for the report's Marrow population view panel"
+     (`evaluation/marrow_population_view.py:12`), and "Marrow Population
+     View is omitted from the HTML report"
+     (`evaluation/integrated_report_html.py:23`);
+   - `negative_bound_frozen` of the markers: "filled on every row"
+     (`evaluation/constants.py:2004`), and `None` for a marker without a
+     line (the same file, line 1057); read in the code, not seen in an
+     output;
+   - `fold_std` of the predicted expression is written as zeros when the
+     table is made again from stored predictions (`run_bam.py:3614`).
 
 ## Findings on the ploidy and allele engine (23 Dec 2026)
 

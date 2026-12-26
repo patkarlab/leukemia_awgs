@@ -1980,7 +1980,28 @@
     });
     Object.keys(frames).forEach(function (t) { if (specs[t].tab === id) { frames[t].draw(); } });
     Object.keys(figures).forEach(function (f) { if (figures[f].fig.tab === id) { figures[f].draw(); } });
+    /* A view of pages is given its page when its tab is first opened. */
+    Array.prototype.forEach.call(document.querySelectorAll('.cr-tab[data-tab="' + id + '"] .pv[data-view]'), function (view) {
+      var frame = view.querySelector("iframe.pv-frame");
+      if (frame && !frame.getAttribute("src")) { showPage(view, frame.getAttribute("data-src")); }
+    });
     try { window.history.replaceState(null, "", "#tab=" + id); } catch (e) { /* a page that cannot keep its place */ }
+  }
+
+  /* One page of a view of pages in its frame: the page another tool wrote,
+   * from the report's own folder. The button of the page is marked and the
+   * link beside the buttons opens the same page in a window of its own. */
+  function showPage(view, file) {
+    var frame = view.querySelector("iframe.pv-frame");
+    var open = view.querySelector("a.pv-open");
+    frame.setAttribute("src", file);
+    frame.setAttribute("data-shown", file);
+    if (open) { open.setAttribute("href", file); }
+    Array.prototype.forEach.call(view.querySelectorAll("button.pv-pick"), function (button) {
+      var on = button.getAttribute("data-page") === file;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
 
   function start() {
@@ -2017,6 +2038,11 @@
     Array.prototype.forEach.call(document.querySelectorAll(".fig[data-figure]"), function (root) {
       var fig = (manifest.figures || []).filter(function (f) { return f.id === root.getAttribute("data-figure"); })[0];
       if (fig && fig.status === "built") { figures[fig.id] = new FigureFrame(root, fig); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".pv[data-view]"), function (view) {
+      Array.prototype.forEach.call(view.querySelectorAll("button.pv-pick"), function (button) {
+        button.addEventListener("click", function () { showPage(view, button.getAttribute("data-page")); });
+      });
     });
     /* A table that starts folded away is drawn again when it is unfolded:
      * what is in view can only be worked out once it has a height. */

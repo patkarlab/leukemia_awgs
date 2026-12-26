@@ -437,6 +437,9 @@ def main():
         read.update((form["copy_state_files"] or {}).values())
     for figure in cfg.figures:
         read.update(track["kind"] for track in figure["tracks"])
+    # the pages of tools a tab shows whole
+    for view in cfg.page_views:
+        read.update(page["kind"] for page in view["pages"])
     check("12 every kind a table of the report reads is handed to the step",
           read - set(handed) == NOT_YET, str(sorted(read - set(handed))))
     check("12 and nothing is handed over that no table reads",

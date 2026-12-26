@@ -306,7 +306,7 @@ workflow AL_AWGS {
     // them.
     def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules',
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
-                               'value_styles', 'figures'].collect { name ->
+                               'value_styles', 'figures', 'page_views'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -468,9 +468,11 @@ workflow AL_AWGS {
     //
     //     The methylation add-ons, each where its switch is on: the status
     //     row of the step, and from the folder of the tool's results its
-    //     class table, its markers (the multiome add-on) and its page of
-    //     the sample with the index that names the row of the status table
-    //     the page belongs to.
+    //     class table and its page of the sample with the index that names
+    //     the row of the status table the page belongs to; of the multiome
+    //     add-on also its page of the batch and its own tables as it wrote
+    //     them (markers, signature readings, predicted expression, the
+    //     single-read check of its hotspot sites, the marrow populations).
     if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track) {
         def cn_ran    = params.copy_number
         def cn_files  = cn_ran ? COPY_NUMBER.out.results : Channel.empty()
@@ -538,6 +540,11 @@ workflow AL_AWGS {
             methylation_markers     : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.markers.tsv')) },
             methylation_page        : multiome_files.map { meta, files ->
                                           tuple(meta, filesEnding(files, '.expr_report.html') + filesEnding(files, '.expr_report.pages.tsv')) },
+            methylation_batch_page  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '_batch_report.html')) },
+            methylation_signatures  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, 'cohort_signature_rows.tsv')) },
+            methylation_expression  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.virtual_rnaseq_tpm.tsv.gz')) },
+            methylation_hotspot_reads : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.hotspot_reads.tsv')) },
+            methylation_populations : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.populations.tsv')) },
             sparsh_status           : params.sparsh ? SPARSH.out.status : Channel.empty(),
             sparsh_class            : classifier_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },
             sparsh_page             : classifier_files.map { meta, files ->
