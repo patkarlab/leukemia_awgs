@@ -10,8 +10,10 @@ where the pinned checkout is present.
   3. every function of ours that says it is ported has a row
   4. every script that holds a ported function names the table in its header
   5. with the pinned checkout (params.sparsh_multiome_dir, or the environment
-     variable SPARSH_MULTIOME_DIR): the checkout is at the commit of the table,
-     and the lines of every row lie inside the source function named
+     variable SPARSH_MULTIOME_DIR): the checkout holds the commit of the table,
+     and the lines of every row lie inside the source function named, read at
+     that commit. The pin of the add-on may have moved on since the port: the
+     source is read from the history of the checkout, not from its files.
 """
 import ast
 import os
@@ -91,13 +93,17 @@ if not pinned:
     m = re.search(r"sparsh_multiome_dir\s*=\s*'([^']+)'", (REPO / "nextflow.config").read_text())
     pinned = m.group(1) if m else ""
 if pinned and (Path(pinned) / "evaluation").is_dir():
-    head = subprocess.run(["git", "-C", pinned, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    check("the pinned checkout is at the commit of the table", head in commits, head)
+    def git(*words):
+        return subprocess.run(["git", "-C", pinned, *words], capture_output=True, text=True,
+                              env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
+    commit = sorted(commits)[0] if commits else ""
+    held = git("cat-file", "-t", commit).stdout.strip() == "commit"
+    check("the pinned checkout holds the commit of the table", held, commit)
     cache = {}
     for r in rows:
-        src = Path(pinned) / r["source_file"]
         if r["source_file"] not in cache:
-            cache[r["source_file"]] = src.read_text().split("\n") if src.is_file() else None
+            shown = git("show", f"{commit}:{r['source_file']}") if held else None
+            cache[r["source_file"]] = shown.stdout.split("\n") if shown is not None and shown.returncode == 0 else None
         text = cache[r["source_file"]]
         name = f"{r['source_file']}::{r['source_function']} {r['source_lines']}"
         check(f"{r['source_file']} is in the checkout", text is not None)

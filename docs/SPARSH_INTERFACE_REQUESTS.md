@@ -28,6 +28,15 @@ threads, of which 18 in the alignment to GRCh37, 3 in the pileup, 3 in the
 conversion and under one in the prediction; nothing written into the
 checkout.
 
+State on 26 Dec 2026: the pin of the multiome tool moved, at the laboratory's
+request, from tag v0.5.9 to commit 0617b884 (the head of the branch
+`wip/hotspot-reads-25dec` on that day, the newest commit whose `VERSION`
+reads 0.6.5). It carries no tag, so request 3 stands. A new checkout was made
+beside the old one; the weights folder was made again for it by the tool's
+own `scripts/setup_weights.py` (131 files, 2.6 GB) and has its own checksum
+table. Nothing was written into the checkout or the weights folder by three
+trials on a real sample.
+
 ## What the pipeline relies on (please keep stable, or tell us before it changes)
 
 1. `run_bam.py --sample --bam --bam_build hg38 --reference --weights_root

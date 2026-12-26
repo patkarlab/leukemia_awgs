@@ -3,13 +3,19 @@
 # bin/check_pinned_clone.py. The step fails unless the checkout is the commit
 # below with no tracked file changed and no file added.
 #
-# The commit is the repository's tag v0.5.9 (20 Dec 2026). The checkout is a
-# separate clone made for this pipeline under the reference folder; the
-# maintainer's working clone on the same server changes by the hour and is
-# neither used nor touched. The model weights are not part of the repository:
-# they are checked against assets/sparsh_multiome_weights.tsv.
+# The commit is the newest one whose VERSION file reads 0.6.5: the head of
+# the branch wip/hotspot-reads-25dec on 26 Dec 2026. It carries no tag
+# (docs/SPARSH_INTERFACE_REQUESTS.md, request 3). The pin was moved to it on
+# 26 Dec 2026 from tag v0.5.9 (commit 785c7d7e), at the laboratory's request:
+# the case report shows the tool's own page, signature rows, marrow
+# population view and single-read hotspot check of version 0.6.5. The
+# checkout is a separate clone made for this pipeline under the reference
+# folder, beside the one of the earlier pin; the maintainer's working clone
+# on the same server changes by the hour and is neither used nor touched.
+# The model weights are not part of the repository: they are checked against
+# assets/sparsh_multiome_weights.tsv.
 #
 # To move the pin: change the commit row through a patch script, with the
 # reason, and write the weights table again if the weights changed.
 kind	path	sha256	bytes	note
-commit	.	785c7d7e869034434199af582bc117e977107a2f	.	tag v0.5.9, 20 Dec 2026
+commit	.	0617b884d5e6c2c871dd1a8df28408fa2c85c78d	.	VERSION 0.6.5, branch wip/hotspot-reads-25dec, 26 Dec 2026; no tag
