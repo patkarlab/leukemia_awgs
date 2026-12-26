@@ -41,6 +41,13 @@
 // quality check (the share of the model's sites the reads cover) is written
 // to the status the same way.
 //
+// Paths of the server: the tool writes the folders of its model and of the
+// task into its record of the run and its log. The files that are published
+// are passed through server_paths.py, which strikes the folders of every
+// such path and writes a table of what it did beside them; the tool's pages
+// are never rewritten. The same script then reads the folder again as a
+// gate: a file that still holds such a path stops the step.
+//
 // For the report of a case: the status row carries the tool's call, its
 // level and its score beside the status, and the tool's page of the case is
 // written so that it stands alone (its one link, to the tool's list of the
@@ -150,6 +157,8 @@ process SPARSH {
     def manifest  = "${params.sparsh_resources}/${params.sparsh_manifest}"
     def out       = "${meta.id}.sparsh"
     def asked     = "the tool's step scripts on reads aligned to its own reference; its copy number step is not run"
+    def places    = [tool, params.sparsh_resources, params.conda_sparsh, params.conda_awgs_sv]
+                        .collect { "--location ${it}" }.join(' ')
     """
     set -euo pipefail
     export PYTHONDONTWRITEBYTECODE=1          # nothing is written into the checkout
@@ -162,6 +171,7 @@ process SPARSH {
     echo "SPARSH: \$tool_state; resources: \$resources_state" >&2
 
     summary_args=()
+    paths_note="paths of the server: no file of the tool"
     if ! grep -q "not assessed" ${gate}; then
         {
             python ${tool}/scripts/bedmethyl_to_csv.py --bedmethyl ${pileup_folder}/${meta.id}_pileup.bed.gz \\
@@ -197,6 +207,11 @@ process SPARSH {
             --also run=${out}/prediction/prediction_info.json \\
             --json ${out}/${meta.id}.summary.json --tsv ${out}/${meta.id}.class_call.tsv
         check_table_cells.py --table ${out}/${meta.id}.class_call.tsv
+        # Paths of the server are struck from what is published; then the gate reads the folder again.
+        paths_note=\$(server_paths.py --folder ${out} --strip --never-edit '*.html' ${places} \\
+            --report ${out}/${meta.id}.server_paths.tsv)
+        check_table_cells.py --table ${out}/${meta.id}.server_paths.tsv
+        server_paths.py --folder ${out} --check ${places} --report server_paths.check.tsv >&2
         # the call as the tool reports it, the level it reports it at, and the score that belongs to that level
         summary_args=(--summary ${out}/${meta.id}.summary.json --passed-field check.passed --message-field check.message
                       --call-field row.reported_call --level-field row.reported_level --score-field row.confidence
@@ -216,7 +231,7 @@ process SPARSH {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
-        --tool-options    "${asked}" \\
+        --tool-options    "${asked}; \$paths_note" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh.status.tsv
@@ -228,6 +243,7 @@ process SPARSH {
         python: \$(python --version | awk '{print \$2}')
         torch: \$(python -c 'import torch; print(torch.__version__)')
         table_row_record.py: \$(table_row_record.py --version | awk '{print \$NF}')
+        server_paths.py: \$(server_paths.py --version | awk '{print \$NF}')
         addon_status.py: \$(addon_status.py --version | awk '{print \$NF}')
         check_table_cells.py: \$(check_table_cells.py --version | awk '{print \$NF}')
         check_pinned_clone.py: \$(check_pinned_clone.py --version | awk '{print \$NF}')

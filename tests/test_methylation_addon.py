@@ -49,6 +49,10 @@ the report of a case
      names the call, its level and its score for the status row; the
      workflow hands the report the status row, the class table and the page
      of each add-on, and the markers
+what is published
+ 24. both steps strike the paths of the server from the files they publish
+     (server_paths.py), write the table of what was done beside them and
+     then read the folder again as a gate, before the status row is written
 """
 import json
 import os
@@ -363,7 +367,7 @@ check("16 the tool's verdict is read from its own row",
 check("17 no command names the tool's copy number script or its sample runner",
       "karyotype" not in commands and "run_sample" not in commands and "--panel" not in commands)
 check("17 the status row and the versions file say so",
-      "its copy number step is not run" in classify and '--tool-options    "${asked}"' in classify
+      "its copy number step is not run" in classify and '--tool-options    "${asked}; \\$paths_note"' in classify
       and "sparsh own copy number step: not run" in classify)
 workflow = (REPO / "workflows" / "al_awgs.nf").read_text()
 check("18 the switch runs the two steps", "SPARSH_PILEUP(" in workflow and "SPARSH(\n            SPARSH_PILEUP.out.input" in workflow
@@ -417,7 +421,7 @@ check("20 the tool makes its own extraction: the classifier's pileup is handed t
 check("20 the reference of the shared alignment is the classifier's",
       'def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"' in module)
 check("20 which reads the extraction was made from is on the status row and in the versions file",
-      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$reads_note; \\$stated_note"' in module
+      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$reads_note; \\$stated_note; \\$paths_note"' in module
       and "sparsh_multiome methylation extraction: \\$reads_word" in module
       and module.count("reads_note=") == 2 and module.count("reads_word=") == 2)
 check("20 the workflow hands the folder over only when both run and the parameter says so",
@@ -560,6 +564,27 @@ check("23 the table of masks: header, no empty cell, known kinds",
       run(CELLS, "--table", MASKS)[0] == 0
       and all(ln.split("\t")[1] in ("pattern", "value") for ln in MASKS.read_text().splitlines()
               if ln and not ln.startswith("#") and not ln.startswith("addon\t")))
+
+# 24. paths of the server: struck from what both steps publish, then the gate reads the folder again
+#     (what the script does is the subject of test_server_paths.py)
+for name, text, kept in (("multiome", module, "--never-edit '*.expr_report.html' --leave-out '*_batch_report.html'"),
+                         ("classifier", classifier, "--never-edit '*.html'")):
+    strip_at = text.find("server_paths.py --folder")
+    check_at = text.find("--check", strip_at)
+    status_at = text.find("\n    addon_status.py ", strip_at)
+    check(f"24 {name}: the paths are struck after the tool has written its files, the gate follows, the status row after both",
+          0 < strip_at < check_at < status_at and "--strip" in text[strip_at:check_at] and kept in text[strip_at:check_at]
+          and text.count("server_paths.py --folder") == 2, (strip_at, check_at, status_at))
+    check(f"24 {name}: the table of what was done lies beside the published files, the gate's own table does not",
+          ".server_paths.tsv)" in text[strip_at:check_at] and "--report server_paths.check.tsv" in text[check_at:status_at]
+          and "check_table_cells.py --table" in text[strip_at:check_at])
+    check(f"24 {name}: the places the step uses are named to the script, and its line is on the status row",
+          'collect { "--location ${it}" }' in text and text.count("${places}") == 2
+          and '\\$paths_note"' in text[status_at:] and 'paths_note="paths of the server: no file of the tool"' in text
+          and "server_paths.py: " in text[status_at:])
+check("24 multiome: the tool's page of the sample is never rewritten; the batch page as written stays in the work folder only",
+      "-name '*_batch_report.html' -exec cp {} as_written/" in module and "as_written" not in module[module.find("output:"):module.find("script:")]
+      and "find ${meta.id}.sparsh_multiome -type d -name bam_staging -empty -delete" in module)
 
 # the pipeline's own tables: a full commit id in each pin, a well-formed checksum table
 real = REPO / "assets"

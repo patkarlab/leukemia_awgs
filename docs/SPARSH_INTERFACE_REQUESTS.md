@@ -131,6 +131,21 @@ Of the two together (25 Dec 2026):
 11. The tool's log on standard output and standard error only, line by
    line: the pipeline pipes it through a mask for the stated values before
    any log is written (request 17).
+12. Paths in the result files only as values of data: in the summaries, the
+   lists, the log, and the data object of the batch page. The pipeline
+   strikes the folders of every absolute path from the copies it publishes
+   (`bin/server_paths.py`; request 19): a path inside the output folder
+   becomes the path from that folder, any other keeps its last name. Three
+   things follow for the tools. The sample's own page
+   (`<sample>.expr_report.html`, and every page of the classifier) is never
+   rewritten, so a path in it stops the step. The batch page is rewritten
+   only where the text between its tags stays as it is; if a path ever
+   stood in its wording, the page would be left out of what is published
+   and the status row would say so. A path inside a binary table or an
+   archive also stops the step. At each change of a pin the batch page is
+   compared in a browser before and after (the page as written stays in the
+   work folder of the step): on 26 Dec 2026, at 0617b88, it reads the same,
+   with no error and no request to anything outside.
 
 ## Requests
 
@@ -161,8 +176,9 @@ Of the two together (25 Dec 2026):
    internet access, which this server does not have from the pipeline's
    account. Please build one from the tag, or tell us which existing
    environment is the reference.
-6. **Empty `bam_staging` folder** is left in the output folder; the pipeline
-   removes it. Not needed when the input is one indexed file.
+6. **Empty `bam_staging` folder** is left in the output folder (with a
+   sample sheet, in the folder of the sample); the pipeline removes it. Not
+   needed when the input is one indexed file.
 7. **Run time.** The modkit extraction is the long step (29 minutes of 49).
    If a pileup restricted to the model's CpGs can be passed in
    (`--modkit_pileup` exists), please state the exact modkit command and
@@ -253,9 +269,11 @@ Of the two together (25 Dec 2026):
    the one sample tried). So do the marrow population file, the cohort
    summary of the predictions, the batch page and the lists under
    `classifiers/`. On this server such a path holds the sample's label. The
-   pipeline will publish copies with the paths struck out; relative paths,
-   or an option, would make that unnecessary. The sample's own report page
-   holds none.
+   pipeline publishes copies with the paths struck out (point 12 of the
+   list above); relative paths, or an option, would make that unnecessary.
+   The sample's own report page holds none. The classifier does the same in
+   `prediction/prediction_info.json` (the folder of the model and two files
+   of it) and in its log.
 
 ## Findings on the ploidy and allele engine (23 Dec 2026)
 

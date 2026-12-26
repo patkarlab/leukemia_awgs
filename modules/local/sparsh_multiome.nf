@@ -43,6 +43,17 @@
 // tool's output is piped through mask_stated_values.py before the log is
 // kept. The tool's own tables and its page show the value it was given.
 //
+// Paths of the server: the tool writes the work folder of the task, and with
+// it the sample, into its summary, its lists and the data of its batch page.
+// The files that are published are passed through server_paths.py, which
+// strikes the folders of every such path and writes a table of what it did
+// beside them. The tool's page of the sample is never rewritten. The batch
+// page is rewritten only where its wording stays as it is; otherwise it is
+// left out, and the status row says so. The same script then reads the
+// folder again as a gate: a file that still holds such a path stops the
+// step. The batch page as the tool wrote it stays in the work folder only,
+// so that what a reader sees can be compared before and after.
+//
 // The classifier: when the SPARSH step ran in the same run, its results
 // folder is an input and the predictions inside it are handed to the tool
 // by the tool's own option --sparsh_predictions. The tool takes its lineage
@@ -85,6 +96,9 @@ process SPARSH_MULTIOME {
     def predictions      = classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${classifier}/prediction"
     def shared_folder    = shared.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${shared}"
     def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"
+    def places           = [params.sparsh_multiome_dir, params.sparsh_multiome_weights, params.sparsh_multiome_modkit,
+                            params.conda_sparsh_multiome, params.conda_awgs_sv, params.hg38_fasta, shared_reference]
+                               .collect { "--location ${it}" }.join(' ')
     """
     set -euo pipefail
     export PYTHONDONTWRITEBYTECODE=1          # nothing is written into the checkout
@@ -125,6 +139,7 @@ process SPARSH_MULTIOME {
 
     summary_args=()
     stated_note="the tool was not run"
+    paths_note="paths of the server: no file of the tool"
     if ! grep -q "not assessed" methylation_gate.tsv; then
         # The tool's own sample sheet, one row. The stated values come from
         # the environment; the line printed names which were stated, by name.
@@ -148,7 +163,7 @@ process SPARSH_MULTIOME {
             > sparsh_multiome.log || { rm -f ${meta.id}.tsv; tail -30 sparsh_multiome.log >&2; exit 1; }
         rm -f ${meta.id}.tsv                                                   # the sheet held the stated values
         cp sparsh_multiome.log ${meta.id}.sparsh_multiome/
-        rmdir ${meta.id}.sparsh_multiome/bam_staging 2>/dev/null || true      # the tool's empty staging folder
+        find ${meta.id}.sparsh_multiome -type d -name bam_staging -empty -delete   # the tool's empty staging folder
         summary=\$(find ${meta.id}.sparsh_multiome -name '${meta.id}.summary.json' | head -1)
         if [ -z "\$summary" ]; then
             echo "ERROR: the tool wrote no summary for ${meta.id}" >&2
@@ -173,6 +188,15 @@ process SPARSH_MULTIOME {
             printf 'file\\trow\\tpage\\n%s\\t1\\t%s\\n' ${meta.id}.sparsh_multiome.status.tsv ${meta.id}.expr_report.html \\
                 > "\$(dirname "\$page")/${meta.id}.expr_report.pages.tsv"
         fi
+        # Paths of the server are struck from what is published; then the gate reads the folder again.
+        mkdir -p as_written
+        find ${meta.id}.sparsh_multiome -maxdepth 1 -name '*_batch_report.html' -exec cp {} as_written/ \\;
+        paths_note=\$(server_paths.py --folder ${meta.id}.sparsh_multiome --strip \\
+            --never-edit '*.expr_report.html' --leave-out '*_batch_report.html' \\
+            ${places} \\
+            --report ${meta.id}.sparsh_multiome/${meta.id}.server_paths.tsv)
+        check_table_cells.py --table ${meta.id}.sparsh_multiome/${meta.id}.server_paths.tsv
+        server_paths.py --folder ${meta.id}.sparsh_multiome --check ${places} --report server_paths.check.tsv >&2
     fi
 
     addon_status.py \\
@@ -183,7 +207,7 @@ process SPARSH_MULTIOME {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
-        --tool-options    "${copy_number_note}; \$predictions_note; \$reads_note; \$stated_note" \\
+        --tool-options    "${copy_number_note}; \$predictions_note; \$reads_note; \$stated_note; \$paths_note" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh_multiome.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
@@ -197,6 +221,7 @@ process SPARSH_MULTIOME {
         modified_base_gate.py: \$(modified_base_gate.py --version | awk '{print \$NF}')
         addon_sample_sheet.py: \$(addon_sample_sheet.py --version | awk '{print \$NF}')
         mask_stated_values.py: \$(mask_stated_values.py --version | awk '{print \$NF}')
+        server_paths.py: \$(server_paths.py --version | awk '{print \$NF}')
         addon_status.py: \$(addon_status.py --version | awk '{print \$NF}')
         check_pinned_clone.py: \$(check_pinned_clone.py --version | awk '{print \$NF}')
         check_resource_files.py: \$(check_resource_files.py --version | awk '{print \$NF}')
