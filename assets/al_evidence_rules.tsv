@@ -70,6 +70,12 @@
 #       (bin/igv_snapshots.py, bin/igv_table_pages.py; laboratory, 24 Dec
 #       2026). Only those steps need the row: a table without it is read as
 #       before by every other step.
+#   igv_variant_open_flank_bp   the same for the pages of the rows of the
+#       clinical table of small variants (bin/igv_table_pages.py, asked for
+#       by the step IGV_VARIANT_PAGES): a base change is read at a closer
+#       view than a breakend. Such a page holds half of
+#       params.igv_variant_flanking on each side of its window. Only that
+#       step needs the row.
 #
 # Duplications inside a gene (the tables of the tandem and of the intragenic
 # caller) have a default view of their own, written by
@@ -103,4 +109,5 @@ junction_tolerance_bp	200	bp	rows this close on both breakends are one junction
 exchange_pairing_bp	5000	bp	junctions between two chromosomes this close on both breakends are paired into one exchange (the merged translocation table)
 named_gene_fallback_bp	100000	bp	default view only: a breakend of a named junction is at its gene within this distance, for a gene without a row in the anchor windows table
 igv_open_flank_bp	1000	bp	IGV pages of a case report only: a page opens with this many bases on each side of its site, and a link from a row opens it with as many on each side of the row's position
+igv_variant_open_flank_bp	50	bp	IGV pages of the rows of the clinical table of small variants only: a page opens with this many bases on each side of its window, and a link from a row opens it with as many on each side of the row's position
 duplication_length_tolerance_pct	15	per cent	fact columns only: rows of one gene and one caller whose lengths differ by no more than this share of the longer one are the same duplication, for the counts of run-mates and stored patients that carry it

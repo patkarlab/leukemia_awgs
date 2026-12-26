@@ -78,6 +78,10 @@ ACCESSION = re.compile(rb"[0-9]{2}NGS[0-9]{4}")
 # The bases on each side a page opens with: the repository's rules row.
 OPEN_FLANK = evidence_rules.needed(evidence_rules.load(REPO / "assets" / "al_evidence_rules.tsv"),
                                    "igv_open_flank_bp")
+# The pages of the rows of the clinical table of small variants open by a
+# row of their own, and lie on the made-up genome of the copy number part.
+VARIANT_FLANK = evidence_rules.needed(evidence_rules.load(REPO / "assets" / "al_evidence_rules.tsv"),
+                                      maker.VARIANT_PAGE_RULE)
 ADDRESS = re.compile(rb"https?://")
 DRAWN = (".png", ".jpg", ".jpeg")
 
@@ -230,8 +234,16 @@ def main():
     check("11 (the zip holds IGV pages with reads, as drawn and inside the report)",
           len([n for n in pages if n.startswith(f"{TOP}/published/")]) >= 4
           and len([n for n in pages if n.startswith(f"{TOP}/report/")]) >= 4, str(len(pages)))
+    of_variants = [n for n in pages if "/variants/" in n]
+    check("11 (among them the pages of the rows of the clinical table of small variants, as "
+          "drawn and inside the report)",
+          len([n for n in of_variants if n.startswith(f"{TOP}/published/igv_pages/")]) >= 2
+          and len([n for n in of_variants if n.startswith(f"{TOP}/report/igv/variants/")]) >= 2
+          and VARIANT_FLANK != OPEN_FLANK, str(len(of_variants)))
     lines, unclipped, unmarked, unnamed, narrow = [], [], [], [], []
     for name, text in pages.items():
+        flank = VARIANT_FLANK if name in of_variants else OPEN_FLANK
+        reference = maker.CN_BUILD if name in of_variants else maker.REFERENCE
         for _session, _track, header in igv_page_parts.alignment_headers(text):
             lines += [f"{name}: {line[:3]}" for line in header.split("\n")
                       if line.startswith(("@PG", "@CO"))]
@@ -241,17 +253,18 @@ def main():
                 unclipped.append(f"{name} session {number}")
             found = igv_page_parts.LOCUS.match(session.get("locus", "").split(" ")[0])
             if not found or not found.group(3) \
-                    or int(found.group(3)) - int(found.group(2)) < 2 * OPEN_FLANK:
+                    or int(found.group(3)) - int(found.group(2)) < 2 * flank:
                 narrow.append(f"{name} session {number}: {session.get('locus')}")
-        if igv_page_parts.OPEN_AT_MARK not in text or f"var flank = {OPEN_FLANK};" not in text:
+        if igv_page_parts.OPEN_AT_MARK not in text or f"var flank = {flank};" not in text:
             unmarked.append(name)
-        if f"[{maker.REFERENCE}]" not in text:
+        if f"[{reference}]" not in text:
             unnamed.append(name)
     check("11 no program line and no comment line in the header of any packed reads",
           lines == [], str(lines[:3]))
     check("11 every alignment track shows the soft-clipped bases", unclipped == [],
           str(unclipped[:3]))
-    check("11 every session opens with the bases of the repository's rules row on each side",
+    check("11 every session opens with the bases of its row of the repository's rules table on "
+          "each side: the pages of small variants by their own row",
           narrow == [], str(narrow[:3]))
     check("11 every page opens at the place a link names, with the same number of bases",
           unmarked == [], str(unmarked[:3]))

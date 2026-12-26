@@ -27,6 +27,7 @@ include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { REPORT_CASE   } from '../modules/local/report_case.nf'
 include { REPORT_VARIANT_SERVICES } from '../modules/local/report_variant_services.nf'
 include { IGV_DUPLICATION_PAGES } from '../modules/local/igv_duplication_pages.nf'
+include { IGV_VARIANT_PAGES     } from '../modules/local/igv_variant_pages.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
 include { DASHBOARD            } from '../modules/local/dashboard.nf'
 include { EMBED_REPORT_ASSETS  } from '../modules/local/embed_report_assets.nf'
@@ -392,6 +393,36 @@ workflow AL_AWGS {
             file(params.hg38_fai,   checkIfExists: true)
         )
 
+        // igv_variant_pages_v1. The pages of the rows of the clinical
+        // table of small variants of a sample that gets the report of a
+        // case: one page per window, on the hg38 alignment, and the
+        // index that says which page shows which row. A sample without
+        // the table still runs the step, which then writes an index
+        // without rows. The rules table of the panel says with how many
+        // bases on each side a page opens; a panel without one reaches
+        // the step with the placeholder, and the step stops and says
+        // which rule it lacks.
+        if (!params.skip_case_report) {
+            ch_variant_pages = HG38_TRACK.out.hg38_bam_bai
+                .filter { row -> hasCaseReport(row[0]) }
+                .join(HG38_TRACK.out.small_variants_pass, by: 0, remainder: true)
+                // the table of a sample that does not get the report
+                .filter { row -> row[1] != null }
+                .map { meta, hbam, hbai, clinical ->
+                    tuple(meta, clinical ?: [], hbam, hbai,
+                          params.panels[meta.panel]?.evidence_rules
+                              ? file(params.panels[meta.panel].evidence_rules, checkIfExists: true)
+                              : file("${projectDir}/assets/NO_FILE"))
+                }
+            IGV_VARIANT_PAGES(
+                ch_variant_pages,
+                file(params.hg38_fasta, checkIfExists: true),
+                file(params.hg38_fai,   checkIfExists: true),
+                file("${projectDir}/bin/report_builder", checkIfExists: true),
+                report_asset_tables
+            )
+        }
+
         // igv_duplication_pages_v1. The pages of the duplications of a
         // sample that gets the report of a case: one page per window, and
         // the index that says which page shows which row. The tables of a
@@ -533,6 +564,7 @@ workflow AL_AWGS {
             igv_junction_pages      : params.skip_igv ? Channel.empty() : IGV_SNAPSHOTS.out.junction_pages,
             igv_duplication_pages   : (params.skip_igv || params.skip_focal_dup)
                                           ? Channel.empty() : IGV_DUPLICATION_PAGES.out.pages,
+            igv_variant_table_pages : params.skip_igv ? Channel.empty() : IGV_VARIANT_PAGES.out.pages,
             cn_hypotheses           : cn_ran ? COPY_NUMBER.out.hypotheses         : Channel.empty(),
             cn_selected             : cn_ran ? COPY_NUMBER.out.selected           : Channel.empty(),
             cn_hypothesis_segments  : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.segments.tsv')) },

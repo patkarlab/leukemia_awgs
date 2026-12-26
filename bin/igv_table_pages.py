@@ -33,8 +33,9 @@ drawn on the reads of another, and each page states the reference it is on,
 in its title and in the column REFERENCE of its table.
 
 Each page is finished after it is drawn (igv_page_parts.py): it opens with
-the bases of the rules row igv_open_flank_bp (--rules, the rules table of
-the panel) on each side of its window, its alignment track shows the
+the bases of a row of the rules table of the panel (--rules) on each side
+of its window: the row igv_open_flank_bp, or the row --open-rule names
+(the pages of small variants open closer). Its alignment track shows the
 soft-clipped bases, the header of the reads it packs loses its program and
 comment lines, and it opens at the place a link names after # in its
 address (at=chromosome:position), with the same number of bases on each
@@ -58,7 +59,8 @@ Usage
   igv_table_pages.py --sample ID --table TABLE --assets DIR --out-dir DIR \\
       --source KIND=FILE [--source KIND=FILE ...] \\
       --alignment KIND=BAM,FASTA,REFERENCE [--alignment ...] \\
-      --rules RULES.tsv [--flanking 5000] [--max-rows 200] [--builder DIR]
+      --rules RULES.tsv [--open-rule NAME] [--flanking 5000] [--max-rows 200] \\
+      [--builder DIR]
 """
 
 from __future__ import annotations
@@ -74,7 +76,7 @@ from pathlib import Path
 import evidence_rules
 import igv_page_parts
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 INDEX_COLUMNS = ("file", "row", "page")
 OPEN_FLANK_RULE = "igv_open_flank_bp"
@@ -220,8 +222,11 @@ def main(argv=None) -> int:
                          "of that reference as the pages state it")
     ap.add_argument("--rules", required=True, type=Path,
                     help="the rules table of the panel (assets/al_evidence_rules.tsv): "
-                         "its row igv_open_flank_bp is the number of bases on each side "
-                         "a page opens with")
+                         "one of its rows is the number of bases on each side a page "
+                         "opens with")
+    ap.add_argument("--open-rule", default=OPEN_FLANK_RULE,
+                    help="the row of the rules table that says with how many bases "
+                         "on each side a page opens (default: %(default)s)")
     ap.add_argument("--flanking", type=int, default=5000)
     ap.add_argument("--max-rows", type=int, default=200,
                     help="rows drawn at most; 0: no limit")
@@ -256,9 +261,9 @@ def main(argv=None) -> int:
         link = links[0]["link"]
         also = page_rules(args.assets, report_config, cfg).get(args.table, [])
         open_flank = evidence_rules.needed(evidence_rules.load(args.rules),
-                                           OPEN_FLANK_RULE, args.rules)
+                                           args.open_rule, args.rules)
         if 2 * open_flank > args.flanking:
-            raise PagesError(f"{OPEN_FLANK_RULE} is {open_flank} bases on each side; a "
+            raise PagesError(f"{args.open_rule} is {open_flank} bases on each side; a "
                              f"page holds {args.flanking // 2} (--flanking {args.flanking})")
 
         given = {}
@@ -339,7 +344,7 @@ def main(argv=None) -> int:
         f"({counts['view_chosen']} of the starting view; limit "
         f"{args.max_rows or 'none'}), {counts['placed']} with a position; "
         f"{len(drawn)} page(s), {total} bytes; each opens with {open_flank} bases on "
-        f"each side ({OPEN_FLANK_RULE}); {counts['lines_dropped']} program or comment "
+        f"each side ({args.open_rule}); {counts['lines_dropped']} program or comment "
         f"line(s) dropped from the headers of the packed reads\n")
     for name, kind, chrom, first, last, rows in drawn:
         sys.stderr.write(f"igv_table_pages:   {name}\t{kind}\t{chrom}:{first}-{last}\t"
