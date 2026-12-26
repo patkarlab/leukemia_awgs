@@ -1,6 +1,6 @@
 # Rules of the small-variant path: every threshold, word and term list that
 # the joining of neighbours, the annotation, the filter, the rescue and the
-# questions to VariantValidator read.
+# questions to VariantValidator and the duplication rows read.
 # No such value is a constant in code.
 #
 # The rules follow the filter of the targeted pipeline (patkarlab/nf-core-tspipe,
@@ -135,6 +135,31 @@ mnv	component_note_prefix	component of	component of	The note of a component: the
 paralogue_rescue	depth_min	20	20	A row is written for a listed position, one that has a copy elsewhere in the reference, when the reads counted for it reach these three values.
 paralogue_rescue	allele_fraction_min	0.01	0.01	.
 paralogue_rescue	alt_reads_min	3	3	.
+paralogue_rescue	thresholds_apply_to	together	locus	Which reads the three values above are applied to: those of the position and of its copy together, or those of the position alone (locus). The targeted pipeline applies them to the position alone: there the reads have mapping quality 0 and are counted where the aligner happens to put them. With long reads part of the reads of the gene are placed on the copy, and the variant with them, so both places are counted (decision D11 of 26 Dec 2026).
+paralogue_rescue	base_quality_min	20	20	A read is counted when its base at the position has at least this quality.
+paralogue_rescue	mapping_quality_min	0	0	Reads of every mapping quality are counted, as in the targeted pipeline; the reads of mapping quality 0 are counted beside the depth.
+paralogue_rescue	flank_bases	200	.	Before anything is counted the reference is read around each position and around its copy, this many bases to each side.
+paralogue_rescue	flank_identity_min	0.95	.	The two stretches must agree in at least this share of their bases, and the base of the positions table must stand at both places; otherwise the step stops: the positions table does not fit the reference.
+paralogue_rescue	caller_count	0	PILEUP_RESCUE	The cells of a row the rescue writes: VariantCaller_Count. No caller calls the allele, so the count is 0. The targeted pipeline writes a word into this column of numbers (docs/TSPIPE_DEFECTS_FOUND.md, 1.13); that the row comes from the rescue is said in Callers and in Rescue_Note.
+paralogue_rescue	callers_template	{gene}_PileupRescue	{gene}_PileupRescue	Callers; {gene} is the gene of the positions table. The targeted pipeline writes the word with its one gene.
+paralogue_rescue	verdict_word	RESCUED	RESCUED	Caller_Verdicts.
+paralogue_rescue	filter_word	PASS	PASS	Filter.
+paralogue_rescue	note_rescued	{gene}_GRCh38_rescue: {alt_locus} of {depth_locus} reads at the position, {alt_copy} of {depth_copy} at its copy {copy_chrom}:{copy_pos}, together {alt} of {depth}	{gene}_GRCh38_rescue: pileup-based detection bypassing MQ0 artifact	Rescue_Note of a row the rescue writes. The targeted pipeline's sentence names the cause in its short reads; here the note gives the reads counted at both places.
+paralogue_rescue	note_called	listed allele with a copy in the reference, called by the callers: {alt_locus} of {depth_locus} reads at the position, {alt_copy} of {depth_copy} at its copy {copy_chrom}:{copy_pos}, together {alt} of {depth}	.	Rescue_Note of a row of the callers that is a listed allele: the same counts. The row is not replaced.
+paralogue_rescue	not_annotated	the row was written by the rescue, after the annotation, and no tool was asked about it	.	The reason in the annotation columns of a row the rescue writes, after the words for not assessed.
+duplication_rows	ref_word	.	.	The cells of a row written for a call of the tandem-duplication caller: Ref.
+duplication_rows	alt_word	<ITD>	<ITD>	Alt.
+duplication_rows	consequence_in_frame	inframe_duplication	inframe_duplication	Consequence when the length most reads carry is a multiple of three.
+duplication_rows	consequence_not_in_frame	frameshift_variant	inframe_insertion	Consequence when it is not. The targeted pipeline writes inframe_insertion for such a length (docs/TSPIPE_DEFECTS_FOUND.md).
+duplication_rows	impact	HIGH	HIGH	IMPACT.
+duplication_rows	filter_template	PASS_{label}	PASS_{label}	Filter; {label} is the label of the duplication targets table with every run of other characters than letters and digits written as one underscore. For the targeted pipeline's one target this gives its word.
+duplication_rows	match_position_within_bp	5	5	A row of the general callers is marked as the same duplication when it is an insertion of the same length in the same gene and chromosome and starts within this many bases of the call, or when its protein description names the same duplicated residues.
+duplication_rows	mark_template	{callers}: {label} at {chrom}:{pos}, {length} bp	{callers}	Confirmed_by_duplication_caller of a row of the general callers that is marked: the callers of the duplications table, then the label, place and commonest length of the duplication row it is the same event as. The targeted pipeline writes the callers alone, so that the row does not say which duplication row it belongs to (docs/TSPIPE_DEFECTS_FOUND.md, 1.4). The duplication row itself reads the callers, as there.
+duplication_rows	read_position_within_bp	20	.	HGVS_ITD: the reads of a call are looked for again within this many bases of its position. The value is the tandem-duplication caller's own tolerance for the reads of one call.
+duplication_rows	window_margin_bp	50	.	The stretch of the reference that is read reaches that tolerance, three times the length and this many bases to each side of the call.
+duplication_rows	sequence_reads_min	2	.	HGVS_ITD is written when one sequence is carried by at least this many of the reads at the commonest length
+duplication_rows	sequence_share_above	0.5	.	and by more than this share of them. Otherwise the cell reads not assessed, with the numbers.
+duplication_rows	not_annotated	the row was written from the table of the tandem-duplication caller, after the steps that fill this column	.	The reason in the columns of the steps before, on a row written for a call, after the words for not assessed.
 caller_read_counts	differ_by_more_than_reads	5	.	Every run reports the rows whose calling callers' alternate-read counts differ by more than this. A fact for the reader; it feeds no rule and no label (laboratory, 26 Dec 2026).
 variantvalidator	endpoint	https://rest.variantvalidator.org	https://rest.variantvalidator.org	Address of VariantValidator: the public service. The run parameter variant_service_endpoints replaces it without a code change, so that a local service can take its place.
 variantvalidator	genome	GRCh38	GRCh38	The assembly named in every question.

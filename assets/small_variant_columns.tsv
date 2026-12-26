@@ -31,12 +31,12 @@ Consequence	8	8	tspipe	.	annotation	Consequence terms of the chosen transcript (
 HGVSc	9	9	tspipe	.	annotation	Coding change on the chosen transcript (VEP).
 HGVSp	10	10	tspipe	.	annotation	Protein change on the chosen transcript (VEP).
 IMPACT	11	21	tspipe	.	annotation	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
-VariantCaller_Count	12	22	tspipe	.	callers	Number of callers whose record of this allele is a call, whatever the caller's own germline or somatic verdict.
-Callers	13	23	tspipe	.	callers	The callers that call the allele.
-REF_COUNT	14	24	tspipe	.	callers	Reference reads, from the calling caller with the most alternate reads.
-ALT_COUNT	15	25	tspipe	.	callers	Alternate reads, from the calling caller with the most alternate reads.
-VAF_pct	16	26	tspipe	.	callers	Allele fraction in per cent of reads, from the same caller as the two read counts.
-Caller_Verdicts	17	27	tspipe	SomaticSeq_Verdict	callers	Each calling caller's own verdict. No rule reads it. The targeted pipeline has the verdict of its consensus tool in this place.
+VariantCaller_Count	12	22	tspipe	.	callers	Number of callers whose record of this allele is a call, whatever the caller's own germline or somatic verdict. On a row the rescue writes: 0, since no caller calls the allele. On a duplication row: the number of duplication callers of the duplications table.
+Callers	13	23	tspipe	.	callers	The callers that call the allele. On a row the rescue writes: the gene and the word of the rules for the rescue. On a duplication row: the callers of the duplications table.
+REF_COUNT	14	24	tspipe	.	callers	Reference reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that do not carry the allele. On a row written for a call of the duplication caller: the reads that span the place and do not support the duplication.
+ALT_COUNT	15	25	tspipe	.	callers	Alternate reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that carry the allele. On a row written for a call of the duplication caller: the reads that support the duplication.
+VAF_pct	16	26	tspipe	.	callers	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
+Caller_Verdicts	17	27	tspipe	SomaticSeq_Verdict	callers	Each calling caller's own verdict. No rule reads it. The targeted pipeline has the verdict of its consensus tool in this place. On a row the rescue writes: the word of the rules. On a duplication row: the confidence the duplications table gives the call.
 COSMIC_ID	18	28	tspipe	.	annotation	COSMIC identifiers: ANNOVAR's when it gives one, otherwise those among VEP's existing variation.
 ClinVar	19	29	tspipe	.	annotation	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
 SIFT	20	30	tspipe	.	annotation	SIFT prediction and score (VEP).
@@ -65,7 +65,7 @@ Blacklist_Reason	42	53	tspipe	.	filter	On a blacklist hit: gene, reason and evid
 Blacklist_Date	43	54	tspipe	.	filter	On a blacklist hit: the date the blacklist row was added.
 Dedup_Note	44	40	tspipe	.	filter	A note when two neighbouring rows of one gene are probably one event.
 Variant_Class	45	55	tspipe	.	filter	nonsynonymous, splice, synonymous or other, by the consequence terms.
-Filter	46	41	tspipe	.	filter	The label of the first rule that applies, PASS when none does.
+Filter	46	41	tspipe	.	filter	The label of the first rule that applies, PASS when none does. A row written for a call of the duplication caller reads PASS_ and the label of its target.
 VV_HGVSc	.	12	tspipe	.	VariantValidator	Coding change, as VariantValidator writes it.
 VV_HGVSp	.	13	tspipe	.	VariantValidator	Protein change, as VariantValidator writes it.
 VV_HGVSg	.	14	tspipe	.	VariantValidator	Genomic change, as VariantValidator writes it.
@@ -75,13 +75,13 @@ VV_Warnings	.	17	tspipe	.	VariantValidator	VariantValidator's warnings.
 VV_Version	.	18	tspipe	.	VariantValidator	Version of VariantValidator.
 VVTA_Version	.	19	tspipe	.	VariantValidator	Version of VariantValidator's transcript archive.
 VV_Cached	.	20	tspipe	.	VariantValidator	Whether the answer came from the cache.
-Rescue_Note	.	56	tspipe	.	rescue	On a row written by the rescue of a position that has a copy elsewhere in the reference: the reads at both places.
+Rescue_Note	.	56	tspipe	.	rescue	On a row written by the rescue of a position that has a copy elsewhere in the reference, and on a row of the callers that is an allele listed for such a position: the reads at the position, at its copy and together.
 VV_Exon	.	57	tspipe	.	VariantValidator	Exon of the change, by VariantValidator.
 OncoVI_Score	.	58	tspipe	.	OncoVI	OncoVI's points.
 OncoVI_Classification	.	59	tspipe	.	OncoVI	OncoVI's class of oncogenicity.
 OncoVI_Criteria	.	60	tspipe	.	OncoVI	The criteria OncoVI found met.
 HGVS_ITD	.	61	tspipe	.	duplication rows	On a duplication row: the genomic description of the duplication, when the reads at the commonest length agree on one sequence.
-Confirmed_by_duplication_caller	.	62	tspipe	Confirmed_by_FLT3_ITD_ensemble	duplication rows	On a row of the general callers: whether it lies inside a duplication the duplication caller found. The targeted pipeline names one gene in this column's name.
+Confirmed_by_duplication_caller	.	62	tspipe	Confirmed_by_FLT3_ITD_ensemble	duplication rows	On the row written for a call of the duplications table: its callers. On a row of the general callers that describes the same duplication: those callers, then the label, place and length of the duplication row it is the same event as, so that the two rows read as one event. The targeted pipeline names one gene in this column's name.
 Callers_With_Record	47	63	own	.	callers	Every caller that wrote a record at this allele, whether its record is a call or not.
 {caller}_{field}	48	64	own	.	callers	A group of columns: for each caller of the callers table the fields of its record as the union carries them (its own verdict, quality, genotype, depth, alternate reads and allele fraction), one column per caller and field under the name <prefix>_<field>.
 Counts_From	49	65	own	.	callers	The caller whose record gives REF_COUNT, ALT_COUNT and VAF_pct: the calling caller with the most alternate reads.

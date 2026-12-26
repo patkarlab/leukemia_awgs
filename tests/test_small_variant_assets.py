@@ -44,8 +44,10 @@ The tables of the repository
  12. rules           the caller floor is 1 and the alternate-read floor 2;
                      both rows say why they differ from the targeted
                      pipeline; these two, the missing word, the column
-                     ClinVar is read from and the second transcript set of
-                     VariantValidator are the only rows that differ from it
+                     ClinVar is read from, the second transcript set of
+                     VariantValidator, three rows of the rescue and two of
+                     the duplication rows are the only rows that differ
+                     from it
  13. rules           every term of the term lists is in the severity order
  14. hotspots        read without error; the rows read and not read add up;
                      two rows say Always_Exempt yes; no row is changed here;
@@ -296,16 +298,23 @@ def repository_checks():
     notes = {(row["rule"], row["key"]): row["note"] for row in rules.rows}
     why = "eight short-read callers"
     check("12 the caller floor is 1 and the alternate-read floor 2; both rows say why they "
-          "differ; these two, the missing word, the column ClinVar is read from and the "
-          "second transcript set of VariantValidator are the only rows that differ from the "
-          "targeted pipeline",
+          "differ; these two, the missing word, the column ClinVar is read from, the "
+          "second transcript set of VariantValidator, three rows of the rescue and two of the "
+          "duplication rows are the only rows that differ from the targeted pipeline",
           rules.integer("low_callers", "callers_below") == 1
           and rules.integer("low_depth", "alt_reads_below") == 2
           and why in notes[("low_callers", "callers_below")]
           and why in notes[("low_depth", "alt_reads_below")]
-          and differ == [("annotation", "clinvar_column"), ("low_callers", "callers_below"),
+          and differ == [("annotation", "clinvar_column"),
+                         ("duplication_rows", "consequence_not_in_frame"),
+                         ("duplication_rows", "mark_template"),
+                         ("low_callers", "callers_below"),
                          ("low_depth", "alt_reads_below"), ("missing", "value"),
+                         ("paralogue_rescue", "caller_count"),
+                         ("paralogue_rescue", "note_rescued"),
+                         ("paralogue_rescue", "thresholds_apply_to"),
                          ("variantvalidator", "select_when_no_entry")]
+          and "D11" in notes[("paralogue_rescue", "thresholds_apply_to")]
           and "D2" in notes[("annotation", "clinvar_column")]
           and "refuses" in notes[("variantvalidator", "select_when_no_entry")]
           and Rules(ASSETS / "small_variant_rules.tsv",
