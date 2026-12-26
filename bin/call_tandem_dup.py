@@ -77,7 +77,7 @@ except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 # CIGAR operation codes as used by pysam.
 BAM_CMATCH, BAM_CINS, BAM_CDEL, BAM_CREF_SKIP = 0, 1, 2, 3
@@ -102,6 +102,10 @@ class ItdCluster:
     length: int
     reads: List[str] = field(default_factory=list)
     seqs: List[str] = field(default_factory=list)
+    # The length each read of the cluster carries, in the order of `reads`.
+    # `length` above is what the caller states: a running mean, cut to a
+    # whole number at each read.
+    lengths: List[int] = field(default_factory=list)
 
     @property
     def n_support(self) -> int:
@@ -219,6 +223,7 @@ def cluster_insertions(raws: List[RawInsertion], pos_tol: int,
                 c.ref_pos = int((c.ref_pos * n + r.ref_pos) / (n + 1))
                 c.length = int((c.length * n + r.length) / (n + 1))
                 c.reads.append(r.read_name)
+                c.lengths.append(r.length)
                 if r.seq:
                     c.seqs.append(r.seq)
                 placed = True
@@ -226,7 +231,8 @@ def cluster_insertions(raws: List[RawInsertion], pos_tol: int,
         if not placed:
             clusters.append(ItdCluster(ref_pos=r.ref_pos, length=r.length,
                                        reads=[r.read_name],
-                                       seqs=[r.seq] if r.seq else []))
+                                       seqs=[r.seq] if r.seq else [],
+                                       lengths=[r.length]))
     return clusters
 
 
@@ -427,6 +433,14 @@ def main() -> int:
                          "whether the call lies inside --gene itself and "
                          "not only inside the panel interval searched. "
                          "Without it the table has no such column.")
+    ap.add_argument("--read-lengths", action="store_true",
+                    help="Adds three columns, last: the length most reads "
+                         "of the cluster carry (commonest_length_bp), how "
+                         "many reads carry it (reads_at_commonest_length) "
+                         "and whether that length is a multiple of three "
+                         "(in_frame_commonest_length). dup_length_bp and "
+                         "in_frame stay what they are. Without it the "
+                         "table has no such columns.")
     ap.add_argument("--no-empty-cells", action="store_true",
                     help="A cell with nothing to say holds the reason in "
                          "words. Without it such a cell is empty, as it "
@@ -511,6 +525,8 @@ def main() -> int:
             "callers": "call_tandem_dup",
             "note": why if verified else "failed tandem check; not a called duplication",
         })
+        if args.read_lengths:
+            rows[-1].update(duplication_facts.read_length_cells(c.lengths, c.length))
 
     columns = list(COLUMNS)
     if args.gene_model:
@@ -521,6 +537,10 @@ def main() -> int:
         for r in rows:
             r[duplication_facts.INSIDE_COLUMN] = duplication_facts.inside(
                 gene, r["chrom"], [r["ref_pos"]])
+    if args.read_lengths:
+        # What the reads of each cluster carry, beside the length the
+        # caller states. Facts; they feed no grade.
+        columns.extend(duplication_facts.READ_LENGTH_COLUMNS)
     if args.no_empty_cells:
         # A call outside every hotspot window lands in none; without a BED
         # of windows the position was not assessed. A call with no remark

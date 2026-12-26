@@ -267,6 +267,37 @@ def main() -> int:
               wrong.returncode != 0 and "not a table of the caller" in wrong.stderr,
               wrong.stderr[-200:])
 
+        print("The length the run-mates are compared by")
+        with_commonest = TANDEM + ["commonest_length_bp"]
+        (tmp / "mine2").mkdir()
+        # the caller states `far` where most reads carry 100, and 100 where most carry `far`
+        mine2 = write(tmp / "mine2" / "SAMPLE_ONE.GENE1.tandem_dup.tsv", with_commonest, [
+            dict(tandem(100, far, 5), commonest_length_bp="100"),                 # 0
+            dict(tandem(100, 100, 5), commonest_length_bp=str(far)),              # 1
+            dict(tandem(100, 100, 5), commonest_length_bp="not assessed")])       # 2
+        mate2 = write(tmp / "SAMPLE_FIVE.GENE1.tandem_dup.tsv", with_commonest, [
+            dict(tandem(9000, far, 7, sample="SAMPLE_FIVE"), commonest_length_bp="100")])
+        done3, (_c3, rows3) = annotate(mine2, tmp / "mates2.tsv", "--run-mate", mate2)
+        check("a table that states the length most reads carry is compared with its "
+              "run-mates by that length, on both sides",
+              done3.returncode == 0 and rows3[0]["run_mates_with_duplication"] == "1"
+              and rows3[0]["run_mates_max_reads"] == "7"
+              and rows3[1]["run_mates_with_duplication"] == "0"
+              and "run-mates compared by commonest_length_bp" in done3.stderr,
+              str(rows3 if rows3 else done3.stderr[-300:]))
+        check("a row whose commonest length is not a number: not assessed",
+              done3.returncode == 0
+              and rows3[2]["run_mates_with_duplication"] == "not assessed", str(rows3))
+        check("the length the caller states is left as it is",
+              done3.returncode == 0 and rows3[0]["dup_length_bp"] == str(far)
+              and rows3[1]["dup_length_bp"] == "100")
+        lacking, _ = annotate(mine2, tmp / "lacking.tsv", "--run-mate", mate_one)
+        check("a run-mate table that does not state it stops the script",
+              lacking.returncode != 0 and "commonest_length_bp" in lacking.stderr,
+              lacking.stderr[-200:])
+        check("a table without the column is compared by the stated length, as before",
+              "run-mates compared by dup_length_bp" in done.stderr, done.stderr[-200:])
+
         print("The stored set (catalogue)")
         stored_tables = [
             write(tmp / "LABEL_B_first.tandem_dup.tsv", TANDEM, [

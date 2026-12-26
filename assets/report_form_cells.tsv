@@ -69,8 +69,10 @@ duplication_rows	row	open	1	#	open	none	none	Click a row to open it: every colum
 duplication_rows	row	igv	2	IGV	pages	igv_page	none	Opens the IGV page that shows the row, at its position. Pages are built for the rows of the starting view, for the rows inside the gene they are named for and for the rows of high confidence.
 duplication_rows	row	gene	3	Gene	side	gene|label|chrom|start|end	none	The gene the row is named for in bold, its label, then the position of the duplication. Tandem rows are on GRCh38 and intragenic rows on T2T-CHM13; each IGV page states its reference.
 duplication_rows	row	kind	4	Kind	text	kind	none	Tandem: an insertion that repeats the bases beside it. Intragenic: a duplication inside a gene, read from split reads.
-duplication_rows	row	length	5	Length	number	length	length:desc	The length of the duplication.
-duplication_rows	row	in_frame	6	In frame	text	in_frame	none	Whether the length keeps the reading frame; stated for tandem rows.
-duplication_rows	row	reads	7	Reads	stack	reads|reads_of	reads:desc	The reads that support the row, and which count that is.
-duplication_rows	row	confidence	8	Confidence	badge	confidence|note	confidence_rank:asc	The grade of the caller, with its own remark on the row.
-duplication_rows	row	include	9	Include	include	none	none	Puts the row into the final report.
+duplication_rows	row	length	5	Length	number	length	length:desc	The length of the duplication. For a tandem row it is the length the caller states: a running mean over the reads of the row, cut to a whole number.
+duplication_rows	row	in_frame	6	In frame (stated)	text	in_frame	none	Whether the stated length keeps the reading frame; stated for tandem rows.
+duplication_rows	row	commonest	7	Most reads carry	stack	commonest_length_bp|reads_at_commonest_length	commonest_length_bp:desc	The length most reads of a tandem row carry and, small beside it, how many reads carry it. The stated length need not be the length of any read.
+duplication_rows	row	in_frame_commonest	8	In frame (most reads)	text	in_frame_commonest_length	none	Whether the length most reads carry keeps the reading frame; stated for tandem rows.
+duplication_rows	row	reads	9	Reads	stack	reads|reads_of	reads:desc	The reads that support the row, and which count that is.
+duplication_rows	row	confidence	10	Confidence	badge	confidence|note	confidence_rank:asc	The grade of the caller, with its own remark on the row.
+duplication_rows	row	include	11	Include	include	none	none	Puts the row into the final report.

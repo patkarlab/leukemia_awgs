@@ -129,7 +129,9 @@ EXCLUDED_COLUMNS = (JUNCTION_COLUMNS[:JUNCTION_COLUMNS.index("anchor_side") + 1]
 
 TANDEM_COLUMNS = """sample gene label chrom ref_pos dup_length_bp in_frame
 support_reads spanning_reads allelic_ratio tandem_verified tandem_identity
-duplicated_side hotspot confidence callers note inside_named_gene""".split()
+duplicated_side hotspot confidence callers note inside_named_gene
+commonest_length_bp reads_at_commonest_length
+in_frame_commonest_length""".split()
 
 INTRAGENIC_COLUMNS = """sample gene label chrom acceptor_pos donor_pos
 duplication_span_bp split_read_support insertion_support insertion_length_bp
@@ -537,7 +539,10 @@ def make_tables(published, rng):
     write_table(published / "t2t" / "fusions" / f"{CASE}.excluded_junctions.tsv",
                 EXCLUDED_COLUMNS, excluded_rows())
 
-    def tandem(position, length, reads, spanning, confidence, note):
+    def tandem(position, length, reads, spanning, confidence, note, most=None):
+        # most: (the length most reads carry, how many carry it); without it
+        # every read carries the length the caller states
+        commonest, at_commonest = most or (length, reads)
         return dict(sample=CASE, gene="GENE5", label="GENE5-ITD", chrom="ctgB",
                     ref_pos=position, dup_length_bp=length,
                     in_frame="yes" if length % 3 == 0 else "no",
@@ -546,10 +551,15 @@ def make_tables(published, rng):
                     tandem_verified="yes", tandem_identity="1.000",
                     duplicated_side="downstream", hotspot="none",
                     confidence=confidence, callers="call_tandem_dup", note=note,
-                    inside_named_gene=inside_gene("GENE5", "ctgB", position))
+                    inside_named_gene=inside_gene("GENE5", "ctgB", position),
+                    commonest_length_bp=commonest,
+                    reads_at_commonest_length=at_commonest,
+                    in_frame_commonest_length="yes" if commonest % 3 == 0 else "no")
 
     low = "few reads; seen once in the reads of the gene"
-    tandems = [tandem(40060, 60, 10, 31, "high", "duplication verified on the reads")]
+    # The caller states 60 bases, in frame; seven of the ten reads carry 64.
+    tandems = [tandem(40060, 60, 10, 31, "high", "duplication verified on the reads",
+                      most=(64, 7))]
     # The callers search the window of the panel that holds the gene, which
     # is wider than the gene: some rows of low confidence lie inside the
     # gene, most outside it.
@@ -604,7 +614,9 @@ def complete_duplications(work, python):
     write_table(mate, TANDEM_COLUMNS, [
         dict(template, ref_pos=position, dup_length_bp=length,
              in_frame="yes" if length % 3 == 0 else "no", support_reads=reads,
-             allelic_ratio=f"{reads / 30:.3f}")
+             allelic_ratio=f"{reads / 30:.3f}", commonest_length_bp=length,
+             reads_at_commonest_length=reads,
+             in_frame_commonest_length="yes" if length % 3 == 0 else "no")
         for position, length, reads in ((39650, 15, 4), (40410, 24, 3))])
     done = 0
     for folder in ("hg38", "t2t"):

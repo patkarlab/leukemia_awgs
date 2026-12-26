@@ -131,6 +131,14 @@ def panel_blocks_with(key):
     return names, out
 
 
+def _with_lengths(run, base, windows, model, tmp):
+    """The table of the first alignment with every option of the panel."""
+    out = tmp / "t.lengths.tsv"
+    run("call_tandem_dup.py", *base, "--hotspot-bed", windows, "--gene-model",
+        model, "--read-lengths", "--no-empty-cells", "--output", out)
+    return out
+
+
 def main() -> int:
     print("The reading")
     with tempfile.TemporaryDirectory() as tmp:
@@ -329,6 +337,71 @@ def main() -> int:
               and {r[facts.INSIDE_COLUMN] for r in rows_other} == {"not assessed"},
               str(rc_other))
 
+        print("The length most reads of a call carry")
+        check("the commonest length is the one most reads carry, with their "
+              "number",
+              facts.commonest_length([28, 32, 32, 36, 32], 30) == (32, 3))
+        check("equally many reads at several lengths: the one nearest the "
+              "stated length, and of two equally near the shorter",
+              facts.commonest_length([30, 30, 36, 36, 40], 35) == (36, 2)
+              and facts.commonest_length([30, 30, 36, 36], 33) == (30, 2))
+        check("no read: nothing is stated, and the cells say not assessed",
+              facts.commonest_length([], 30) == (None, 0)
+              and set(facts.read_length_cells([], 30).values()) == {"not assessed"})
+        # One site inside the gene: three reads carry 28 bases, eight carry
+        # 30 and five carry none. The caller states a running mean cut to a
+        # whole number at each read, shortest first: 28.
+        records.clear()
+        site = 25_000
+        for i, n in enumerate([28] * 3 + [30] * 8 + [0] * 5):
+            s, e = site - 400, site + 400
+            if n:
+                read(f"len_{n}_{i}", s, [(0, site - s), (1, n), (0, e - site)],
+                     seq[s:site] + seq[site - n:site] + seq[site:e])
+            else:
+                read(f"len_plain_{i}", s, [(0, e - s)], seq[s:e])
+        bam_lengths = tmp / "lengths.bam"
+        with pysam.AlignmentFile(str(bam_lengths), "wb", header=header) as out:
+            for a in records:
+                out.write(a)
+        pysam.index(str(bam_lengths))
+        lbase = ["--bam", bam_lengths, "--fasta", fasta, "--gene", "GENEA",
+                 "--label", "GENEA-dup", "--panel-bed", panel,
+                 "--sample", "made_up", "--min-len", 12]
+        lplain, lwith = tmp / "l.plain.tsv", tmp / "l.with.tsv"
+        rc_lp = run("call_tandem_dup.py", *lbase, "--output", lplain)
+        rc_lw = run("call_tandem_dup.py", *lbase, "--gene-model", model,
+                    "--read-lengths", "--no-empty-cells", "--output", lwith)
+        cols_lp, rows_lp = table(lplain)
+        cols_lw, rows_lw = table(lwith)
+        check("the caller runs with and without --read-lengths, and finds "
+              "one call of eleven reads",
+              rc_lp[0] == 0 and rc_lw[0] == 0 and len(rows_lp) == 1
+              and len(rows_lw) == 1 and rows_lp[0]["support_reads"] == "11",
+              f"{rc_lp} {rc_lw} {rows_lp}"[:400])
+        check("with it the table has three more columns, last, after the "
+              "column of the gene model",
+              cols_lw == cols_lp + [facts.INSIDE_COLUMN] + facts.READ_LENGTH_COLUMNS,
+              str(cols_lw))
+        check("without it the table has the columns it always had",
+              not set(facts.READ_LENGTH_COLUMNS) & set(cols_lp)
+              and facts.INSIDE_COLUMN not in cols_lp, str(cols_lp))
+        check("the caller states 28 bases, not in frame; most reads carry "
+              "30: eight reads, in frame",
+              rows_lw and rows_lw[0]["dup_length_bp"] == "28"
+              and rows_lw[0]["in_frame"] == "no"
+              and [rows_lw[0][c] for c in facts.READ_LENGTH_COLUMNS]
+              == ["30", "8", "yes"], str(rows_lw)[:400])
+        check("the caller's own cells are what they are without the option",
+              rows_lw and all(rows_lw[0][c] == rows_lp[0][c] or rows_lp[0][c] == ""
+                              for c in cols_lp))
+        check("on the first alignment every read of a call carries the "
+              "stated length: the three cells repeat it",
+              rc_both[0] == 0 and [
+                  [r[c] for c in facts.READ_LENGTH_COLUMNS]
+                  for r in table(_with_lengths(run, base, windows, model, tmp))[1]]
+              == [["30", "6", "yes"], ["30", "6", "yes"]])
+
         print("The intragenic caller")
         ibase = ["--bam", bam, "--gene", "GENEA", "--label", "GENEA-PTD",
                  "--panel-bed", panel, "--sample", "made_up",
@@ -375,8 +448,14 @@ def main() -> int:
               "it is a file",
               "path(gene_model, stageAs: 'gene_model/*')" in text
               and "def facts = gene_model.toString().tokenize('/').last() != 'NO_FILE'" in text
-              and 'facts ? "--gene-model ${gene_model} --no-empty-cells" : \'\''
-              in text and "${facts_arg}" in text)
+              and re.search(r'facts \? "--gene-model \$\{gene_model\}( --read-lengths)? '
+                            r'--no-empty-cells" : \'\'', text) is not None
+              and "${facts_arg}" in text)
+        if script == "call_tandem_dup.py":
+            check(f"{name}: with the gene model the caller is asked for the "
+                  "length most reads carry",
+                  re.search(r"facts\s*\?\s*\"[^\"]*--read-lengths[^\"]*\"\s*:\s*''",
+                            text) is not None)
         check(f"{name}: the table is then tested for empty cells, and the "
               "script the caller imports is named for resume",
               'facts ? "check_table_cells.py --table ${meta.id}.${target.gene}.'

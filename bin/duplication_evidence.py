@@ -50,6 +50,15 @@ duplication_length_tolerance_pct per cent of the longer of the two, a row
 of the evidence rules. The position is not compared: the rule of the
 laboratory is gene, kind and length.
 
+Which length. A table that states the length most reads of a row carry
+(commonest_length_bp, written by the tandem caller when a panel asks for
+it) is compared with its run-mates by that length, on both sides: the
+length a caller states for a cluster of reads need not be the length of any
+of its reads (laboratory, 26 Dec 2026). A run-mate table of such a table
+must state it too. A table without the column is compared by the length the
+caller states, as before. The stored set holds the stated length only, so a
+row is compared with the stored set by its stated length.
+
 Without a run-mate the first count reads 0 and the next two "not assessed";
 without a stored set, or with one that holds no table of the caller for the
 gene, the fourth reads 0 and the fifth "not assessed". A row whose length
@@ -86,7 +95,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMNS = ["default_view", "default_view_reason", "run_mates_compared",
            "run_mates_with_duplication", "run_mates_max_reads",
@@ -94,6 +103,9 @@ COLUMNS = ["default_view", "default_view_reason", "run_mates_compared",
 # The columns the two callers state a length and a read count in; a table
 # has one of each.
 LENGTH_COLUMNS = ("dup_length_bp", "duplication_span_bp")
+# The length most reads of a row carry, where a table states it: the length
+# its rows are compared with their run-mates by.
+COMMONEST_COLUMN = "commonest_length_bp"
 READS_COLUMNS = ("support_reads", "split_read_support")
 GENE_COLUMN = "gene"
 INSIDE_COLUMN = "inside_named_gene"
@@ -194,6 +206,7 @@ def annotate(args) -> int:
             raise DuplicationError(f"{args.table} has no column {name}")
     length_column = one_of(args.table, columns, LENGTH_COLUMNS, "the length")
     reads_column = one_of(args.table, columns, READS_COLUMNS, "the reads")
+    mate_column = COMMONEST_COLUMN if COMMONEST_COLUMN in columns else length_column
 
     mates = []
     for path in args.run_mate or []:
@@ -204,7 +217,10 @@ def annotate(args) -> int:
                 or one_of(path, mate_columns, READS_COLUMNS, "the reads") != reads_column):
             raise DuplicationError(f"{path} is not a table of the caller that "
                                    f"wrote {args.table}")
-        mates.append([(gene_of(r), number(r.get(length_column)),
+        if mate_column not in mate_columns:
+            raise DuplicationError(f"{path} has no column {mate_column}, the length "
+                                   f"{args.table} is compared with its run-mates by")
+        mates.append([(gene_of(r), number(r.get(mate_column)),
                        number(r.get(reads_column))) for r in mate_rows])
 
     stored = None
@@ -226,12 +242,13 @@ def annotate(args) -> int:
                                                                   min_reads)
         in_view += row["default_view"] == YES
         gene, length = gene_of(row), number(row.get(length_column))
+        mate_length = number(row.get(mate_column))
         row["run_mates_compared"] = str(len(mates))
-        if not mates or length is None:
+        if not mates or mate_length is None:
             row["run_mates_with_duplication"] = NOT_ASSESSED
             row["run_mates_max_reads"] = NOT_ASSESSED
         else:
-            found = [carried(gene, length, mate, tolerance) for mate in mates]
+            found = [carried(gene, mate_length, mate, tolerance) for mate in mates]
             hits = [x for one in found for x in one]
             row["run_mates_with_duplication"] = str(sum(1 for one in found if one))
             reads = [x[2] for x in hits if x[2] is not None]
@@ -257,7 +274,8 @@ def annotate(args) -> int:
         f"(inside the named gene and {reads_column} >= {min_reads}); "
         f"{len(mates)} run-mate table(s); stored set "
         f"{'given' if stored is not None else 'not given'}; lengths within "
-        f"{tolerance} per cent are one duplication\n")
+        f"{tolerance} per cent are one duplication; run-mates compared by "
+        f"{mate_column}\n")
     return 0
 
 

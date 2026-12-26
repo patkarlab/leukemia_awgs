@@ -76,6 +76,9 @@ duplication_rows	start	first_of ref_pos|acceptor_pos	Where the duplication start
 duplication_rows	end	first_of ref_pos|donor_pos	Where it ends; a tandem row states one position.
 duplication_rows	length	first_of dup_length_bp|duplication_span_bp	The length, whichever caller states it.
 duplication_rows	in_frame	lead in_frame	Stated by the tandem caller only.
+duplication_rows	commonest_length_bp	lead commonest_length_bp	Stated by the tandem caller only: the length most reads of the row carry.
+duplication_rows	reads_at_commonest_length	lead reads_at_commonest_length	Stated by the tandem caller only: how many reads carry it.
+duplication_rows	in_frame_commonest_length	lead in_frame_commonest_length	Stated by the tandem caller only: whether that length is a multiple of three.
 duplication_rows	reads	first_of support_reads|split_read_support	The reads that support the row, whichever caller counts them.
 duplication_rows	reads_of	first_of_name support_reads|split_read_support	Which count that is.
 duplication_rows	confidence	lead confidence	The grade of the caller.

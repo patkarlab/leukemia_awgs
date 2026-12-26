@@ -21,10 +21,12 @@ process FOCAL_TANDEM_DUP {
     def hotspot_arg = hotspot_bed.name != 'NO_FILE' ? "--hotspot-bed ${hotspot_bed}" : ''
     // duplication_facts: a sample whose panel block says so comes with the
     // panel's gene model. Its table says whether each call lies inside the
-    // gene itself and has no empty cell, which the step then tests. Any
-    // other sample comes with NO_FILE and its table is what it always was.
+    // gene itself, states the length most reads of each call carry beside
+    // the length the caller states (--read-lengths), and has no empty cell,
+    // which the step then tests. Any other sample comes with NO_FILE and
+    // its table is what it always was.
     def facts = gene_model.toString().tokenize('/').last() != 'NO_FILE'
-    def facts_arg = facts ? "--gene-model ${gene_model} --no-empty-cells" : ''
+    def facts_arg = facts ? "--gene-model ${gene_model} --read-lengths --no-empty-cells" : ''
     def cells_check = facts ? "check_table_cells.py --table ${meta.id}.${target.gene}.tandem_dup.tsv" : ''
     """
     # Scripts that the command below imports. Named here so that a change in

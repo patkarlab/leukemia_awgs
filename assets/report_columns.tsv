@@ -56,27 +56,30 @@ duplications	gene	3	Gene	yes	yes	none	The gene the duplication lies in.
 duplications	label	4	Label	yes	yes	none	The caller's label for duplications of this gene.
 duplications	chrom	5	Chr	yes	yes	none	Chromosome (GRCh38 for tandem duplications, T2T-CHM13 for intragenic ones).
 duplications	ref_pos	6	Position	yes	yes	none	Tandem duplication: where the duplicated sequence is inserted.
-duplications	dup_length_bp	7	Length (bp)	yes	yes	none	Tandem duplication: length of the duplicated sequence.
-duplications	in_frame	8	In frame	yes	yes	none	Tandem duplication: whether its length is a multiple of three.
-duplications	support_reads	9	Reads	yes	yes	none	Tandem duplication: reads that carry it.
-duplications	spanning_reads	10	Spanning reads	yes	no	none	Tandem duplication: reads that span the position.
-duplications	allelic_ratio	11	Allelic ratio	yes	yes	none	Tandem duplication: reads that carry it over reads that span the position.
-duplications	acceptor_pos	12	Acceptor	yes	yes	none	Intragenic duplication: the acceptor breakpoint.
-duplications	donor_pos	13	Donor	yes	yes	none	Intragenic duplication: the donor breakpoint.
-duplications	duplication_span_bp	14	Span (bp)	yes	yes	none	Intragenic duplication: the distance between the two breakpoints.
-duplications	split_read_support	15	Split reads	yes	yes	none	Intragenic duplication: split reads at the two breakpoints.
-duplications	insertion_support	16	Insertion reads	yes	no	none	Intragenic duplication: reads that carry the duplicated sequence as an insertion.
-duplications	confidence	17	Confidence	yes	yes	none	The caller's own grade of the row.
-duplications	inside_named_gene	18	Inside the named gene	yes	yes	none	Whether the row lies inside the gene it is named for: yes or no, by the interval of the gene in the panel's gene model. The callers search the whole window of the panel that holds the gene, which can be wider than the gene. A fact about the row; it feeds no grade.
-duplications	default_view	19	Default view	no	no	none	yes where the duplication lies inside the gene its row is named for and its reads meet the read condition of the default view (min_molecules of the evidence rules); no otherwise. The grade of the caller is not read.
-duplications	default_view_reason	20	Default view: reason	no	yes	none	Why the row is, or is not, in the default view: what it meets, or what is missing.
-duplications	run_mates_compared	21	Run-mates compared	no	no	none	How many other samples of the same run and panel have a table of the same caller for the same gene. A fact; it feeds no rule and no view.
-duplications	run_mates_with_duplication	22	Run-mates with the duplication	no	no	none	How many of them carry it: a row of the same gene whose length differs by no more than the tolerance of the evidence rules. The position is not compared. A fact; it feeds no rule and no view.
-duplications	run_mates_max_reads	23	Run-mates: most reads	no	no	none	The highest read count of the duplication among them. A fact; it feeds no rule and no view.
-duplications	stored_patients_compared	24	Stored patients compared	no	no	none	How many patients of the stored set have a table of the same caller for the same gene; 0 where no stored set was given. A fact; it feeds no rule and no view.
-duplications	stored_patients_with_duplication	25	Stored patients with the duplication	no	no	none	How many of them carry it. A fact; it feeds no rule and no view.
-duplications	igv_page	26	IGV	yes	no	pages:igv/duplications; locus:chrom,ref_pos/acceptor_pos; text:open	The IGV page of the window the row lies in: rows that lie close together share one page. Pages are drawn for the rows of the starting view and for the rows that assets/report_page_rules.tsv names; another row gives its position as text. The link opens the page at the position of its row, with the bases of the rules row igv_open_flank_bp on each side.
-duplications	note	27	Note	yes	no	none	The caller's note on the row.
+duplications	dup_length_bp	7	Stated length (bp)	yes	yes	none	Tandem duplication: the length of the duplicated sequence as the caller states it: a running mean over the reads of the row, cut to a whole number. It need not be the length of any read; the commonest length is beside it.
+duplications	in_frame	8	In frame, stated length	yes	yes	none	Tandem duplication: whether the stated length is a multiple of three.
+duplications	commonest_length_bp	9	Commonest length (bp)	yes	yes	none	Tandem duplication: the length most reads of the row carry. Of lengths carried by equally many reads: the one nearest the stated length, and of two equally near the shorter. A fact: no grade reads it. The run-mates are compared by this length.
+duplications	reads_at_commonest_length	10	Reads at the commonest length	yes	yes	none	Tandem duplication: how many of the row's reads carry the commonest length.
+duplications	in_frame_commonest_length	11	In frame, commonest length	yes	yes	none	Tandem duplication: whether the commonest length is a multiple of three.
+duplications	support_reads	12	Reads	yes	yes	none	Tandem duplication: reads that carry it.
+duplications	spanning_reads	13	Spanning reads	yes	no	none	Tandem duplication: reads that span the position.
+duplications	allelic_ratio	14	Allelic ratio	yes	yes	none	Tandem duplication: reads that carry it over reads that span the position.
+duplications	acceptor_pos	15	Acceptor	yes	yes	none	Intragenic duplication: the acceptor breakpoint.
+duplications	donor_pos	16	Donor	yes	yes	none	Intragenic duplication: the donor breakpoint.
+duplications	duplication_span_bp	17	Span (bp)	yes	yes	none	Intragenic duplication: the distance between the two breakpoints.
+duplications	split_read_support	18	Split reads	yes	yes	none	Intragenic duplication: split reads at the two breakpoints.
+duplications	insertion_support	19	Insertion reads	yes	no	none	Intragenic duplication: reads that carry the duplicated sequence as an insertion.
+duplications	confidence	20	Confidence	yes	yes	none	The caller's own grade of the row.
+duplications	inside_named_gene	21	Inside the named gene	yes	yes	none	Whether the row lies inside the gene it is named for: yes or no, by the interval of the gene in the panel's gene model. The callers search the whole window of the panel that holds the gene, which can be wider than the gene. A fact about the row; it feeds no grade.
+duplications	default_view	22	Default view	no	no	none	yes where the duplication lies inside the gene its row is named for and its reads meet the read condition of the default view (min_molecules of the evidence rules); no otherwise. The grade of the caller is not read.
+duplications	default_view_reason	23	Default view: reason	no	yes	none	Why the row is, or is not, in the default view: what it meets, or what is missing.
+duplications	run_mates_compared	24	Run-mates compared	no	no	none	How many other samples of the same run and panel have a table of the same caller for the same gene. A fact; it feeds no rule and no view.
+duplications	run_mates_with_duplication	25	Run-mates with the duplication	no	no	none	How many of them carry it: a row of the same gene whose length differs by no more than the tolerance of the evidence rules. The position is not compared. A fact; it feeds no rule and no view.
+duplications	run_mates_max_reads	26	Run-mates: most reads	no	no	none	The highest read count of the duplication among them. A fact; it feeds no rule and no view.
+duplications	stored_patients_compared	27	Stored patients compared	no	no	none	How many patients of the stored set have a table of the same caller for the same gene; 0 where no stored set was given. A fact; it feeds no rule and no view.
+duplications	stored_patients_with_duplication	28	Stored patients with the duplication	no	no	none	How many of them carry it. A fact; it feeds no rule and no view.
+duplications	igv_page	29	IGV	yes	no	pages:igv/duplications; locus:chrom,ref_pos/acceptor_pos; text:open	The IGV page of the window the row lies in: rows that lie close together share one page. Pages are drawn for the rows of the starting view and for the rows that assets/report_page_rules.tsv names; another row gives its position as text. The link opens the page at the position of its row, with the bases of the rules row igv_open_flank_bp on each side.
+duplications	note	30	Note	yes	no	none	The caller's note on the row.
 rearrangement_events	event_id	1	Event	no	no	none	The id of the event: the exchange id for junctions between two chromosomes, the junction id otherwise. Both are written by the pipeline.
 rearrangement_events	event_kind	2	Kind of id	no	no	none	Which id names the event: exchange_id (junctions between two chromosomes, paired into one exchange) or junction_id (one junction within a chromosome).
 rearrangement_events	records	3	Records	yes	yes	none	How many junction records of the callers the event holds.
@@ -197,23 +200,26 @@ duplication_rows	label	5	Label	yes	yes	none	The caller's label for duplications 
 duplication_rows	chrom	6	Chr	yes	yes	none	Chromosome (GRCh38 for tandem rows, T2T-CHM13 for intragenic rows).
 duplication_rows	start	7	Start	yes	yes	none	Tandem: where the duplicated sequence is inserted. Intragenic: the acceptor breakpoint.
 duplication_rows	end	8	End	yes	yes	none	Tandem: the same position. Intragenic: the donor breakpoint.
-duplication_rows	length	9	Length (bp)	yes	yes	none	Tandem: the length of the duplicated sequence. Intragenic: the distance between the two breakpoints.
-duplication_rows	in_frame	10	In frame	yes	yes	none	Tandem: whether the length is a multiple of three. not applicable for intragenic rows.
-duplication_rows	reads	11	Reads	yes	yes	none	Tandem: the reads that carry the duplication. Intragenic: the split reads at the two breakpoints.
-duplication_rows	reads_of	12	Reads: which count	yes	yes	none	Which count the reads are: supporting reads or split reads.
-duplication_rows	confidence	13	Confidence	yes	yes	none	The caller's own grade of the row.
-duplication_rows	confidence_rank	14	Confidence, as a rank	no	no	none	The place of the grade in a sort: 1 is high.
-duplication_rows	inside_named_gene	15	Inside the named gene	no	yes	none	Whether the row lies inside the gene it is named for, by the interval of the gene in the panel's gene model.
-duplication_rows	default_view	16	Default view	no	no	none	yes where the duplication lies inside the gene its row is named for and its reads meet the read condition of the default view (min_molecules of the evidence rules); no otherwise. The grade of the caller is not read.
-duplication_rows	default_view_reason	17	Default view: reason	no	yes	none	Why the row is, or is not, in the default view: what it meets, or what is missing.
-duplication_rows	run_mates_compared	18	Run-mates compared	no	no	none	How many other samples of the same run and panel have a table of the same caller for the same gene. A fact; it feeds no rule and no view.
-duplication_rows	run_mates_with_duplication	19	Run-mates with the duplication	no	no	none	How many of them carry it: a row of the same gene whose length differs by no more than the tolerance of the evidence rules. The position is not compared. A fact; it feeds no rule and no view.
-duplication_rows	run_mates_max_reads	20	Run-mates: most reads	no	no	none	The highest read count of the duplication among them. A fact; it feeds no rule and no view.
-duplication_rows	stored_patients_compared	21	Stored patients compared	no	no	none	How many patients of the stored set have a table of the same caller for the same gene; 0 where no stored set was given. A fact; it feeds no rule and no view.
-duplication_rows	stored_patients_with_duplication	22	Stored patients with the duplication	no	no	none	How many of them carry it. A fact; it feeds no rule and no view.
-duplication_rows	note	23	Note	yes	yes	none	The caller's own remark on the row.
-duplication_rows	igv_page	24	IGV	yes	yes	pages:igv/duplications; locus:chrom,start; text:IGV	The IGV page of the window the row lies in, opened at the row's position.
-duplication_rows	record_rows	25	Row of the callers' table	no	no	none	The row of the table of all duplication rows this row is, counted from 0.
+duplication_rows	length	9	Length (bp)	yes	yes	none	Tandem: the length of the duplicated sequence as the caller states it, a running mean over the reads of the row, cut to a whole number. Intragenic: the distance between the two breakpoints.
+duplication_rows	in_frame	10	In frame, stated length	yes	yes	none	Tandem: whether the stated length is a multiple of three. not applicable for intragenic rows.
+duplication_rows	commonest_length_bp	11	Commonest length (bp)	yes	yes	none	Tandem: the length most reads of the row carry. Of lengths carried by equally many reads: the one nearest the stated length, and of two equally near the shorter. A fact: no grade reads it. The run-mates are compared by this length. not applicable for intragenic rows.
+duplication_rows	reads_at_commonest_length	12	Reads at the commonest length	yes	yes	none	Tandem: how many of the row's reads carry the commonest length. not applicable for intragenic rows.
+duplication_rows	in_frame_commonest_length	13	In frame, commonest length	yes	yes	none	Tandem: whether the commonest length is a multiple of three. not applicable for intragenic rows.
+duplication_rows	reads	14	Reads	yes	yes	none	Tandem: the reads that carry the duplication. Intragenic: the split reads at the two breakpoints.
+duplication_rows	reads_of	15	Reads: which count	yes	yes	none	Which count the reads are: supporting reads or split reads.
+duplication_rows	confidence	16	Confidence	yes	yes	none	The caller's own grade of the row.
+duplication_rows	confidence_rank	17	Confidence, as a rank	no	no	none	The place of the grade in a sort: 1 is high.
+duplication_rows	inside_named_gene	18	Inside the named gene	no	yes	none	Whether the row lies inside the gene it is named for, by the interval of the gene in the panel's gene model.
+duplication_rows	default_view	19	Default view	no	no	none	yes where the duplication lies inside the gene its row is named for and its reads meet the read condition of the default view (min_molecules of the evidence rules); no otherwise. The grade of the caller is not read.
+duplication_rows	default_view_reason	20	Default view: reason	no	yes	none	Why the row is, or is not, in the default view: what it meets, or what is missing.
+duplication_rows	run_mates_compared	21	Run-mates compared	no	no	none	How many other samples of the same run and panel have a table of the same caller for the same gene. A fact; it feeds no rule and no view.
+duplication_rows	run_mates_with_duplication	22	Run-mates with the duplication	no	no	none	How many of them carry it: a row of the same gene whose length differs by no more than the tolerance of the evidence rules. The position is not compared. A fact; it feeds no rule and no view.
+duplication_rows	run_mates_max_reads	23	Run-mates: most reads	no	no	none	The highest read count of the duplication among them. A fact; it feeds no rule and no view.
+duplication_rows	stored_patients_compared	24	Stored patients compared	no	no	none	How many patients of the stored set have a table of the same caller for the same gene; 0 where no stored set was given. A fact; it feeds no rule and no view.
+duplication_rows	stored_patients_with_duplication	25	Stored patients with the duplication	no	no	none	How many of them carry it. A fact; it feeds no rule and no view.
+duplication_rows	note	26	Note	yes	yes	none	The caller's own remark on the row.
+duplication_rows	igv_page	27	IGV	yes	yes	pages:igv/duplications; locus:chrom,start; text:IGV	The IGV page of the window the row lies in, opened at the row's position.
+duplication_rows	record_rows	28	Row of the callers' table	no	no	none	The row of the table of all duplication rows this row is, counted from 0.
 cn_hypotheses	hypothesis	1	Hypothesis	yes	yes	none	The number of the hypothesis in the list of the fit.
 cn_hypotheses	default	2	Default of the rule	yes	no	none	yes on the hypothesis that the rule of the fit makes the default; no on the others.
 cn_hypotheses	karyotype	3	Karyotype line	yes	yes	none	The changes of the hypothesis in the words of the pipeline, with its notes in square brackets.
