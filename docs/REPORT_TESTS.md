@@ -20,6 +20,7 @@ The tests below cover it. None of them is part of a pipeline run.
 | the columns of a table that follow the row chosen in another (the copy state under every hypothesis of the copy number fit): the two rules of the asset tables and what the reader refuses; for the row the pipeline selected the columns are the table's own, for any other row what the script of the pipeline writes when that row is the selected one, cell for cell; a table without the columns gains them; a table that differs, a rules file not handed over, the scripts of the pipeline not found stop the build; a case without a copy number result; the check of a built report (a bent cell, a changed rules file); the files of a chosen row in the store; the final report of the command line | `tests/test_report_follow_columns.py` builds from the constructed example | Python only |
 | the pages another tool wrote that a tab shows whole (`assets/report_page_views.tsv`): what the reader of the asset table refuses; each page copied byte for byte into the folder the table names, so that two pages of a tool that link each other still do; a page whose kind has no file reads "not run" with the reason; the check of a built report fails a page that was changed, that holds a path of the machine, that links a file outside the report or loads from an internet address | `tests/test_report_page_views.py` builds a constructed case with the pages of two made-up tools | Python only |
 | the constructed example the repository carries (it still passes the pipeline's check after being unpacked elsewhere; nothing of a patient or of a machine is in it) | `tests/test_constructed_case.py` | Python only |
+| the pictures the repository keeps (one of every tab of the constructed example, one of its final report, one of an IGV page, and nothing else; the table beside them describes each file; the tool that takes them has no option that names a report, so it cannot be pointed at any other) | `tests/test_report_pictures.py` runs the comparison of `tools/report_pictures.py` on the folder and on changed copies of it | Python only |
 
 A test that cannot find what it needs **fails and says what is missing**. It
 does not pass in silence: a control that no test clicks looks exactly like one
@@ -59,24 +60,31 @@ The example is made again at the stops of a phase, not with every commit:
 have moved on since it was made.
 
 `tests/constructed_case/pictures/` holds pictures of the example as the test
-browser draws it: the page as it opens, another Show button with the heading
-of an event group, buttons and boxes set together, an opened row with its
-records, the two IGV pages of an event side by side, a folded table opened,
-the column chooser, the final report, the IGV page of a record and of a
-duplication row, a key opened. They are of the constructed example only; no
-picture of a patient's report is ever taken. They are made again with the zip:
+browser draws it, and nothing else: one of every tab as it opens
+(`tab_NN_ID.png`, in the order of the page), one of the final report after the
+first row that every table shows was included (`final_report.png`), and one of
+an IGV page the report links (`igv_page.png`). `pictures.tsv` beside them says
+what each shows, its size, and the zip and the build of the example they were
+taken of. They are of the constructed example only; no picture of a patient's
+report is ever taken. One tool takes them:
 
 ```bash
-REPORT_TEST_ENV=/path/to/report_test python3 tests/test_report_browser.py \
-    --shots tests/constructed_case/pictures
-REPORT_TEST_ENV=/path/to/report_test python3 tests/test_report_browser_tabs.py \
-    --shots tests/constructed_case/pictures
+REPORT_TEST_ENV=/path/to/report_test python3 tools/report_pictures.py
+python3 tools/report_pictures.py --check     # no browser: is the set right?
 ```
 
-The second command adds the pictures whose names begin with `tabs_`: the
-other tabs, the figure over the whole genome and over one chromosome, the
-chosen row, the controls of a plain table, and the final report with the
-chosen row and the pictures of the included rows.
+The tool has no option that names a report: it unpacks the zip of its own
+checkout and opens that copy, so it cannot be pointed at any other report. It
+removes from the folder every file that is not one of the set, so a picture of
+a tab that no longer exists does not stay. The pictures are taken again at the
+stops of a phase, as the zip is; `--check` says, without failing, when the zip
+has been made again since.
+
+The two browser tests can keep a picture of each of their steps with
+`--shots DIR`. That is for looking at a step that fails: the folder is one of
+the maintainer's choice outside the repository, and
+`tests/test_report_pictures.py` fails when a file that is not one of the set
+lies in the repository's folder.
 
 ## The test environment
 
