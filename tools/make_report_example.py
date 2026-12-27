@@ -1055,6 +1055,18 @@ CHROMOSOME_SEGMENTS = {
     "GENE14": [(2, 8, 0.45, "shown by the sample's own depth",
                 ("ID_124_1", "DUP", "both edges", "150;90", 12, 12, "Sniffles,CuteSV,SAVANA"))],
     "GENE19": [(4, 5, 0.38, "mirror of a change in a run-mate", None)],
+    # with these there are more changes with a junction at both edges than a
+    # report has buttons for
+    "GENE11": [(2, 3, -0.58, "shown by the sample's own depth",
+                ("ID_141_1", "DEL", "both edges", "160;140", 9, 9, "Sniffles,CuteSV"))],
+    "GENE12": [(5, 7, -0.61, "shown by the sample's own depth",
+                ("ID_142_1", "DEL", "both edges", "160;140", 11, 11, "Sniffles,CuteSV"))],
+    "GENE17": [(3, 4, 0.44, "shown by the sample's own depth",
+                ("ID_143_1", "DUP", "both edges", "160;140", 8, 8, "Sniffles,CuteSV"))],
+    "GENE18": [(9, 12, -0.6, "shown by the sample's own depth",
+                ("ID_144_1", "DEL", "both edges", "160;140", 10, 10, "Sniffles,CuteSV"))],
+    "GENE15": [(2, 4, 0.47, "shown by the sample's own depth",
+                ("ID_145_1", "DUP", "both edges", "160;140", 7, 7, "Sniffles,CuteSV"))],
 }
 BIN_COLUMNS = """region chrom start end depth covered depth_over_autosomal_median log2_own reference_value
 reference_used log2_reference_adjusted run_mate_1 run_mate_2 reference_kind reference_n""".split()
@@ -1073,6 +1085,13 @@ def panel_intervals(reference):
     name, chrom, start, size = ARRAY_REGION
     start += SHIFT if reference == "hg38" else 0
     return out + [(chrom, start, start + size, name)]
+
+
+def numbered(gene, first, last):
+    """The exons of a stretch by their numbers on the transcript: the stretch is
+    given in the order of the reference."""
+    _chrom, _start, strand, count, *_rest = CHROMOSOME_GENES[gene]
+    return f"{first}-{last}" if strand == "+" else f"{count + 1 - last}-{count + 1 - first}"
 
 
 def make_gene_level(work, python, rng):
@@ -1102,7 +1121,7 @@ def make_gene_level(work, python, rng):
         exons, first_base = made_exons(gene, "t2t"), made_exons(gene, "t2t")[0][0] - REGION_MARGIN
         def bin_of(base):
             return (base - first_base) // REGION_BIN
-        inside_of[gene] = [(bin_of(exons[a - 1][0]), bin_of(exons[b - 1][1] - 1) - bin_of(exons[a - 1][0]) + 1, departure, own, f"{a}-{b}", junction) for a, b, departure, own, junction in held]
+        inside_of[gene] = [(bin_of(exons[a - 1][0]), bin_of(exons[b - 1][1] - 1) - bin_of(exons[a - 1][0]) + 1, departure, own, numbered(gene, a, b), junction) for a, b, departure, own, junction in held]
     for contig, genes in places.items():
         levels = []
         for start, end, gene in genes:
@@ -2629,10 +2648,31 @@ def run_state_arguments(work):
     return [part for name in sorted(stated) for part in ("--run-state", f"{name}={stated[name]}")]
 
 
+# The asset tables whose rows name genes or lesions of the real panel. The example
+# has genes of its own, so it is built with rows of its own in their place: the
+# same columns, made-up content.
+MADE_ASSETS = {
+    "report_classifier_gaps.tsv": [
+        ("classifier", "lesion", "table", "where", "at_least", "only_where", "basis"),
+        ("sparsh", "a made-up lesion of GENE1", "rearrangement_events", "side_a_name ~ GENE1", 1, "none", "made up"),
+        ("sparsh", "a made-up lesion of chromosome 5", "cn_changes", "change ~ del(5q", 1, "class_call ~ MADEUP", "made up"),
+        ("sparsh", "a made-up lesion that is not found", "rearrangement_events", "side_a_name ~ NO_SUCH_GENE", 1, "none", "made up"),
+        ("sparsh_multiome", "a made-up lesion found once and asked for twice", "cn_changes", "change = +8", 2, "none", "made up")],
+}
+
+
+def made_assets(work):
+    """Writes the example's own rows over the asset tables that name genes."""
+    for name, rows in MADE_ASSETS.items():
+        (work / "assets" / name).write_text(
+            "# made up for the constructed example\n" + "\n".join("\t".join(str(c) for c in row) for row in rows) + "\n")
+
+
 def build_report(work, python):
     """Built in one folder, moved, and checked where it was moved to, as
     the step of the pipeline does. Returns what the check said."""
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    made_assets(work)
     for file in RULE_FILES.values():
         shutil.copyfile(REPO / "assets" / file, work / "rules" / file)
     common = ["--inputs", "inputs.tsv", "--assets", "assets",

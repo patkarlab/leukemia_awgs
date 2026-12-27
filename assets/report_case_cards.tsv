@@ -20,7 +20,7 @@
 # Read by bin/report_builder/tab_parts.py. The report leaves no row out: every
 # row is on its tab.
 card	order	side	title	table	where	columns	most	none	also	also_where
-events	1	left	Rearrangements	rearrangement_events	none	known_pair or side_a_name and side_b_name=Event|sv_type=Type|support_molecules=Molecules|support_reads=Reads|callers_n=Callers|nanomonsv_state=nanomonsv	6	No event is in the starting view.	none	none
+events	1	left	Rearrangements	rearrangement_events	none	event_name=Event|sv_type=Type|support_molecules=Molecules|support_reads=Reads|callers_n=Callers|nanomonsv_state=nanomonsv	6	No event is in the starting view.	none	none
 variants	2	left	Small variants	variants_pass	none	Gene=Gene|VV_HGVSp=Protein change|VAF_pct=Allele fraction, %|ALT_COUNT=Reads|OncoVI_Classification=OncoVI|ClinVar=ClinVar	6	No variant is in the starting view.	none	none
 methylation	1	right	Methylation class	methylation_classifiers	none	class_call=Class|addon=Classifier|call_score=Score|tool_quality_check=Quality gate	6	No methylation classifier ran.	none	none
 germline	2	right	Germline candidates	germline_candidates	none	Gene=Gene|VV_HGVSp=Protein change|zygosity=Zygosity|VAF_pct=Allele fraction, %|ClinVar=ClinVar	6	No candidate is in the starting view.	none	none

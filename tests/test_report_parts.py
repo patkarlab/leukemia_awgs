@@ -26,16 +26,26 @@ Three small parts of the report builder, each on made-up data:
                                               the drawings, by the order of the
                                               tabs; one the file does not carry
                                               is named
+ 6. the name of an event                      that of the dictionary, else its
+     (event_table.py, called)                 genes once, or its bands, and the
+                                              kind of change; never a word for
+                                              nothing
+  7. a sentence that is not printed           no table, script or example of the
+                                              report holds "Not validated on
+                                              adaptive sampling data."
 """
 
 import json
+import re
 import sys
+import zipfile
 import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin" / "report_builder"))
 import change_table  # noqa: E402
+import event_table  # noqa: E402
 import final_report  # noqa: E402
 import tab_parts  # noqa: E402
 
@@ -183,6 +193,34 @@ def drawings():
     check("5 a selection without drawings", none["count"] == 0 and not none["rest"] and not none["row"] and not none["choice"], str(none))
 
 
+def names():
+    columns = ["id", "name", "gene_a", "gene_b", "band_a", "band_b", "chrom_a", "chrom_b", "kind", "reads"]
+    rows = [["1", "not stated", "G1", "G1", "p1", "p1", "A", "A", "DEL", "9"], ["2", "not stated", "G1,G2", "G2", "p1", "p2", "A", "A", "DUP", "8"],
+            ["3", "not stated", "G1", "G3", "p1", "q2", "A", "B", "TRA", "7"], ["4", "not stated", "not stated", "not stated", "Ap1", "Bq2", "A", "B", "TRA", "6"],
+            ["5", "t(A;B)", "G1", "G3", "p1", "q2", "A", "B", "TRA", "5"], ["6", "not stated", "G1", "not stated", "p1", "Aq3", "A", "A", "INV", "4"],
+            ["7", "not stated", "G1", "G4", "p1", "p1", "A", "A", "ODD", "3"]]
+    held = {c: [r[n] for r in rows] for n, c in enumerate(columns)}
+    rules = {"key": "id", "lead": "reads:desc", "sides": "chrom_?", "side_a": "first:chrom_?", "name": "name", "nothing": "not stated"}
+    specs = [("row", "key"), ("called", "called name; gene_?; band_?; kind; DEL=deletion, DUP=duplication, INV=inversion, TRA=translocation")]
+    try:
+        made = event_table.derive(held, len(rows), rules, specs, words=("not stated",))
+        got = dict(zip(made[1]["row"], made[1]["called"]))
+    except Exception as exc:                 # said by the check below
+        got = repr(exc)
+    check("6 a name of the dictionary, genes once, two chromosomes apart, bands where there is no gene, an unknown kind as it is",
+          got == {"1": "G1 deletion", "2": "G1, G2 duplication", "3": "G1 / G3 translocation", "4": "Ap1 / Bq2 translocation", "5": "t(A;B)", "6": "G1, Aq3 inversion", "7": "G1, G4 ODD"}, str(got))
+
+
+def sentence():
+    wrong = re.compile(rb"not validated on adaptive", re.I)
+    there = [p for folder in ("assets", "bin", "modules", "workflows") for p in (REPO / folder).rglob("*")
+             if p.is_file() and p.suffix in (".tsv", ".py", ".js", ".j2", ".nf", ".css", ".html") and wrong.search(p.read_bytes())]
+    with zipfile.ZipFile(REPO / "tests" / "constructed_case" / "constructed_case.zip") as zf:
+        there += [n for n in zf.namelist() if wrong.search(zf.read(n))]
+    check("7 the sentence stands nowhere", not there, str(there[:3]))
+    check("7 the statement of use stays", "Research use only: this result does not feed the classification." in (REPO / "assets" / "report_columns.tsv").read_text())
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="report_parts_") as tmp:
         for name, part in (("parts", parts), ("cards", cards), ("changes", changes)):
@@ -190,6 +228,8 @@ def main():
             folder.mkdir()
             part(folder)
     drawings()
+    names()
+    sentence()
     for failure in FAILURES:
         print(f"FAIL  {failure}")
     print(f"test_report_parts: {PASSES} passed, {len(FAILURES)} failed")

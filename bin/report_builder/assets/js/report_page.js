@@ -379,6 +379,7 @@
       el("table", { class: "rt-grid" }, [this.colgroup, el("thead", {}, [this.headRow]), this.body])
     ]);
     this.detailBox = el("div", { class: "rt-detail", hidden: "hidden" });
+    this.moreColumns = el("span", { class: "rt-more-columns", role: "status" });
     this.columnsButton = linkButton("columns", manifest.labels.columns, function () { self.toggleChooser(); });
     this.choiceBox = this.spec.choice ? el("div", { class: "cr-choice", "data-choice": this.spec.id }) : null;
     if (this.form.findings) {
@@ -390,6 +391,7 @@
       menuButton("include-shown", "Include all shown", function () { self.includeRows(self.rows); }),
       menuButton("include-none", "Clear included", function () { selection.clear(self.spec.id); remember(); self.draw(); self.drawChoice(); }),
       this.clearButton], [
+      this.moreColumns,
       linkButton("reset", manifest.labels.reset, function () { self.reset(); }, "Back to the starting view: its rows, its columns and its order"),
       this.columnsButton]);
     clear(this.root);
@@ -397,7 +399,7 @@
       if (n) { self.root.appendChild(n); }
     });
     inForceBox(this.spec.id).appendChild(this.chips);
-    this.scroll.addEventListener("scroll", function () { self.draw(); });
+    this.scroll.addEventListener("scroll", function () { self.draw(); self.sayMore(); });
     window.addEventListener("resize", function () { if (self.headRow && self.root.offsetParent) { self.drawHead(); } });
   };
 
@@ -466,19 +468,32 @@
     var self = this, shown = this.state.shown, room = this.scroll.clientWidth - this.stateWidth() - (this.spec.choice ? 74 : 0) - 2;
     this.fitted = null;
     if (room < 200 || !shown.length) { return; }
-    var own = shown.map(function (n) { return self.width(n); }), total = own.reduce(function (a, b) { return a + b; }, 0), out = {};
+    var own = shown.map(function (n) { return self.width(n); }), out = {}, longest = 0, held = this.table.has(shown[0]) ? this.table.column(shown[0]) : null;
+    /* the first column names the row: it takes the room its longest name needs */
+    for (var i = 0; held && i < Math.min(200, this.rows.length); i++) { longest = Math.max(longest, shownAs(this.form.styles, shown[0], held.cell(this.rows[i])).length); }
+    own[0] = Math.max(own[0], Math.min(Math.max(360, Math.round(room * 0.45)), Math.round(longest * 8 + 30)));
+    var total = own.reduce(function (a, b) { return a + b; }, 0);
     if (total <= room) {
+      if (total <= room * 0.45) { out[shown[0]] = own[0]; this.fitted = out; }
       if (total > room * 0.45) { shown.forEach(function (n, i) { out[n] = Math.floor(own[i] * room / total); }); this.fitted = out; }
       return;
     }
     var start = E.startingState(this.spec).shown;
     if (shown.length > start.length || shown.some(function (n) { return start.indexOf(n) < 0; })) { return; }
-    var least = shown.map(function (n, i) { return Math.min(own[i], Math.max(84, Math.round(self.label(n).length * 7.6 + 44))); });
+    var least = shown.map(function (n, i) { return i ? Math.min(own[i], Math.max(84, Math.round(self.label(n).length * 7.6 + 44))) : own[0]; });
     var give = total - room, spare = own.reduce(function (a, w, i) { return a + w - least[i]; }, 0);
     if (spare <= 0) { return; }
     var part = Math.min(1, give / spare);
     shown.forEach(function (n, i) { out[n] = Math.floor(own[i] - (own[i] - least[i]) * part); });
     this.fitted = out;
+  };
+
+  /* How many columns lie to the right of what is in view: said on the line of
+   * the controls, so that none is overlooked. */
+  Frame.prototype.sayMore = function () {
+    var edge = this.scroll.getBoundingClientRect().right, n = 0;
+    if (edge) { Array.prototype.forEach.call(this.headRow.children, function (th) { if (th.getBoundingClientRect().right > edge + 6) { n++; } }); }
+    this.moreColumns.textContent = n ? filled(manifest.labels.more_columns, { n: n }) : "";
   };
 
   Frame.prototype.drawHead = function () {
@@ -507,6 +522,7 @@
       ]));
     });
     this.scroll.querySelector("table").style.width = total + "px";
+    this.sayMore();
   };
 
   Frame.prototype.filterText = function (name) {
@@ -3102,6 +3118,7 @@
         drawnEvents("excluded", section.excluded, el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": "excluded" }));
       }
     });
+    finalGaps(box);
     if (report.filters.length) {
       box.appendChild(el("div", { class: "final-part", "data-part": "filters" }, [
         el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_filters }),
@@ -3119,6 +3136,20 @@
     document.body.classList.add("final-open");
     document.getElementById("final-report").hidden = false;
     window.scrollTo(0, 0);
+  }
+
+  /* Under the printed classifiers: what each has no class for. */
+  function finalGaps(box) {
+    gaps(function (found) {
+      var after = box.querySelector('.final-table[data-table="' + GAPS_OF + '"]');
+      if (!after) { return; }
+      Object.keys(found).sort().forEach(function (name) {
+        var row = tables[GAPS_OF].rowOf(name);
+        if (row < 0 || !selection.has(GAPS_OF, name)) { return; }
+        after.parentNode.insertBefore(el("p", { class: "final-gap", "data-gap-of": name, text: shownAs((specs[GAPS_OF].form || {}).styles, GAPS_NAME, name) + ": " +
+          filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }) }), after.nextSibling);
+      });
+    });
   }
 
   function closeFinal() {
@@ -3279,6 +3310,32 @@
     });
   }
 
+  /* What a methylation classifier cannot say (report_classifier_gaps.tsv):
+   * done({classifier: [lesion]}), the lesions found in the sample, under the
+   * hypothesis that is chosen, that it has no class for. The printer without a
+   * browser works out the same (classifier_gaps.py). */
+  var GAPS_OF = "methylation_classifiers", GAPS_NAME = "addon";
+  function gaps(done) {
+    var list = manifest.classifier_gaps || [], out = {}, left = list.length, of = specs[GAPS_OF];
+    if (!left || !of || of.status !== "built") { done(out); return; }
+    var found = list.map(function () { return false; });
+    function end() {
+      list.forEach(function (g, i) {
+        if (found[i] && (out[g.classifier] || []).indexOf(g.lesion) < 0) { (out[g.classifier] = out[g.classifier] || []).push(g.lesion); }
+      });
+      done(out);
+    }
+    list.forEach(function (g, i) {
+      var beside = merged(g.only, {});
+      beside[GAPS_NAME] = { kind: "in", values: [g.classifier] };
+      ensureColumns(GAPS_OF, Object.keys(beside), function (problem) {
+        var there = !problem && E.evaluate(tables[GAPS_OF], { filters: beside, sort: [] }).length;
+        if (!there || !specs[g.table] || specs[g.table].status !== "built") { if (--left === 0) { end(); } return; }
+        startingRows(specs[g.table], g.filters, [], function (rows) { found[i] = !!rows && rows.length >= g.at_least; if (--left === 0) { end(); } });
+      });
+    });
+  }
+
   /* One page of a view of pages in its frame: the page another tool wrote,
    * from the report's own folder. The button of the page is marked and the
    * link beside the buttons opens the same page in a window of its own. */
@@ -3335,7 +3392,7 @@
     var page = {
       manifest: manifest, E: E, el: el, clear: clear, filled: filled, thousands: thousands, tables: tables, specs: specs, frames: frames, charts: drawnCharts,
       selection: function () { return selection; }, remember: remember, finalCells: finalCells, ensureColumns: ensureColumns, loadFile: loadFile, drawn: drawn,
-      chosenKey: chosenKey, choose: setChoice, showTab: showTab, showPart: showPart, partWith: partWith, startingRows: startingRows, stateNodes: stateNodes,
+      chosenKey: chosenKey, choose: setChoice, breakLong: breakLong, gaps: gaps, gapsName: GAPS_NAME, gapsOf: GAPS_OF, showTab: showTab, showPart: showPart, partWith: partWith, startingRows: startingRows, stateNodes: stateNodes,
       noteField: noteField, shownAs: shownAs, styleOf: styleOf, isWord: isWord, pageAddress: pageAddress, hasPage: hasPage, labelsOf: labelsOf, frameOf: frameOf,
       drawChart: function (holder, chart, done) { return new ChartFrame(holder, chart, done); }
     };

@@ -135,3 +135,6 @@ outside_classifiers	status	not run	not run	plain	3
 cn_changes	state	loss	loss	cool	1
 cn_changes	state	gain	gain	strong	2
 cn_changes	state	one parent	one parent	good	3
+rearrangement_events	known_pair	not stated	no name in the dictionary	text	9
+junctions	known_pair	not stated	no name in the dictionary	text	9
+germline_gene_sv	known_pair	not stated	no name in the dictionary	text	9

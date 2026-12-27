@@ -1,0 +1,36 @@
+# The lesions for which a methylation classifier has no class. Where such a lesion
+# is found in the sample, the report says so beside the result of that classifier:
+# its answer cannot name the lesion. The statement is about the classifier and
+# changes no call.
+#
+# classifier  the name of the tool in the table of the classifiers (column addon).
+# lesion      as the report prints it.
+# table       where the lesion is looked for: a table of the report, the rows of
+#             its starting view (under the chosen hypothesis, where the table
+#             follows one).
+# where       the condition a row of it meets, written as default_filter of
+#             report_tables.tsv.
+# at_least    how many rows have to meet it.
+# only_where  a condition on the row of the classifier, or none. A myeloid lesion
+#             is looked for only beside a class of a myeloid lineage: the same
+#             changes are common in the lymphoblastic leukaemias, where the
+#             lesion has no meaning.
+# basis       where the row is from.
+#
+# A lesion with several rows is found where one of them is. Read by
+# bin/report_builder/classifier_gaps.py and by the page.
+classifier	lesion	table	where	at_least	only_where	basis
+sparsh	AML with MECOM rearrangement	rearrangement_events	side_a_name ~ MECOM	1	none	SPARSH 1.1.0 was trained without it (the laboratory)
+sparsh	AML with MECOM rearrangement	rearrangement_events	side_b_name ~ MECOM	1	none	SPARSH 1.1.0 was trained without it (the laboratory)
+sparsh_multiome	AML with MECOM rearrangement	rearrangement_events	side_a_name ~ MECOM	1	none	no MECOM class in its methylation model (the laboratory)
+sparsh_multiome	AML with MECOM rearrangement	rearrangement_events	side_b_name ~ MECOM	1	none	no MECOM class in its methylation model (the laboratory)
+sparsh	AML, myelodysplasia-related	cn_changes	change = -7 | -5	1	class_call ~ AML	SPARSH 1.1.0 was trained without it (the laboratory); changes that define it: WHO classification, 5th edition
+sparsh	AML, myelodysplasia-related	cn_changes	change ~ del(5q	1	class_call ~ AML	as above
+sparsh	AML, myelodysplasia-related	cn_changes	change ~ del(7q	1	class_call ~ AML	as above
+sparsh	AML, myelodysplasia-related	cn_changes	change ~ del(11q	1	class_call ~ AML	as above
+sparsh	AML, myelodysplasia-related	cn_changes	change ~ del(12p	1	class_call ~ AML	as above
+sparsh	AML, myelodysplasia-related	cn_changes	change = -13	1	class_call ~ AML	as above
+sparsh	AML, myelodysplasia-related	cn_changes	change ~ del(13q	1	class_call ~ AML	as above
+sparsh	AML, myelodysplasia-related	cn_changes	change ~ del(17p	1	class_call ~ AML	as above
+sparsh	AML, myelodysplasia-related	cn_changes	found_in ~ GRCh38; state = gain | loss	3	class_call ~ AML	complex karyotype, three changes or more; as above
+sparsh	AML, myelodysplasia-related	variants_pass	Gene = ASXL1 | BCOR | EZH2 | SF3B1 | SRSF2 | STAG2 | U2AF1 | ZRSR2; OncoVI_Classification = Oncogenic | Likely Oncogenic	1	class_call ~ AML	the eight genes that define it: WHO classification, 5th edition

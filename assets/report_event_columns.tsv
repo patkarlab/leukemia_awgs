@@ -36,6 +36,7 @@ rearrangement_events	side_b_end	side_b_max end_?	As for side A.
 rearrangement_events	sv_type	lead sv_type	The type of the lead record.
 rearrangement_events	sv_len	within sv_len	A size is stated for an event on one chromosome only.
 rearrangement_events	orientation	within orientation	Between two chromosomes the cell of the records is the merge tool's default, not what the callers state, so it is not shown for such an event.
+rearrangement_events	event_name	called known_pair; gene_?; band_?; sv_type; DEL=deletion, DUP=duplication, INV=inversion, INS=insertion, TRA=translocation, BND=junction	The name in the dictionary; an event without one is named from its genes, or its bands, and the kind of change.
 rearrangement_events	known_pair	named known_pair	The name of the first record that carries one.
 rearrangement_events	tier	named tier	Its tier.
 rearrangement_events	tier_rank	rank tier	The tier as a number, so that the table sorts on it (assets/report_value_styles.tsv).

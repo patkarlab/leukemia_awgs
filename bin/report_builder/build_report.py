@@ -90,6 +90,7 @@ import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
 import change_table  # noqa: E402
 import charts  # noqa: E402
+import classifier_gaps  # noqa: E402
 import drawings  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
@@ -1294,7 +1295,10 @@ def build(args) -> int:
         parts = tab_parts.read(cfg, tab_blocks)
         cards = tab_parts.read_cards(cfg)
         tab_parts.check_cards(cards, entries)
-    except (overview.OverviewError, tab_parts.PartError) as exc:
+        gaps = classifier_gaps.read(cfg)
+        classifier_gaps.check(gaps, entries)
+    except (overview.OverviewError, tab_parts.PartError, classifier_gaps.GapError,
+            report_config.ConfigError) as exc:
         raise BuildError(str(exc)) from exc
     if tab_blocks is not None:
         cfg.files["tab_blocks"] = args.assets / overview.TAB_FILE
@@ -1385,7 +1389,7 @@ def build(args) -> int:
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
         "tables": tables, "page_views": views,
-        "drawings": drawn, "case_cards": cards,
+        "drawings": drawn, "case_cards": cards, "classifier_gaps": gaps,
         "published": published}
     try:
         manifest["tab_blocks"] = overview.build(

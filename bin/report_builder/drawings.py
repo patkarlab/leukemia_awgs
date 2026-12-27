@@ -46,7 +46,7 @@ RULES_COLUMNS = ["rule", "value", "note"]
 FOLDER = "drawing"
 CALL = "REPORT_DATA.drawing("
 UNITS = 10000
-WHOLE_RULES = ("sites_columns", "sites_levels", "events_per_file", "event_spread_bp", "genes_named", "edge_near_bp")
+WHOLE_RULES = ("sites_columns", "sites_levels", "events_per_file", "event_spread_bp", "genes_named", "edge_near_bp", "arc_names", "changes_shown")
 NUMBER_RULES = ("depth_low", "depth_high", "gene_depth_low", "gene_depth_high")
 OF = ("colour", "label", "word", "call")
 # The files of the rules and references the drawings read, by the names the
@@ -93,13 +93,13 @@ def read_rules(assets):
                          for c in value.split("|")]
                 if any(not c["column"] or not c["heading"] for c in value):
                     raise DrawingError(f"{RULES_FILE}, {name}: COLUMN=HEADING joined by |")
-            elif name not in ("orientation_columns", "hg38_part"):
+            elif name not in ("orientation_columns", "hg38_part", "junction_both"):
                 raise DrawingError(f"{RULES_FILE}: no rule {name}")
         if name in held:
             raise DrawingError(f"{RULES_FILE}, {row['rule']}: listed twice")
         held[name] = value
-    absent = [n for n in WHOLE_RULES + NUMBER_RULES + ("element_classes", "orientation_columns", "arm_columns", "hg38_part")
-              if n not in out]
+    absent = [n for n in WHOLE_RULES + NUMBER_RULES + ("element_classes", "orientation_columns", "arm_columns", "hg38_part",
+                                                      "junction_both") if n not in out]
     unknown = sorted(set(out["call"].values()) - set(out["colour"]))
     if absent or unknown:
         raise DrawingError(f"{RULES_FILE}: no rule {', '.join(absent)}" if absent
@@ -293,17 +293,17 @@ def events_of(held, exons, rules, words, known) -> tuple:
     if EVENTS in held and RECORDS in held and "t2t" in exons:
         table, source = held[EVENTS], held[RECORDS]
         callers, names = record_columns(source["names"], rules)
-        absent = [n for n in ("record_rows", "record_sides", "event_id", "known_pair", "side_a_name", "side_b_name")
+        absent = [n for n in ("record_rows", "record_sides", "event_id", "event_name", "side_a_name", "side_b_name")
                   if n not in table["names"]]
         if absent:
             raise DrawingError(f"table {EVENTS} has no column {', '.join(absent)}")
-        columns_of = {n: table["column"](n) for n in ("record_rows", "record_sides", "event_id", "known_pair")}
+        columns_of = {n: table["column"](n) for n in ("record_rows", "record_sides", "event_id", "event_name")}
         records = {"columns": {n: source["column"](n) for n in names}}
         at[EVENTS] = {}
         for row in range(table["rows"]):
             key = columns_of["event_id"][row]
             at[EVENTS][key] = len(models)
-            own, name = event_records(records, row, columns_of), columns_of["known_pair"][row]
+            own, name = event_records(records, row, columns_of), columns_of["event_name"][row]
             models.append(event_drawings.event_model(key, name, own, callers, exons["t2t"], rules, words, "t2t")
                           if all(r[s][0] in known["t2t"] for r in own for s in ("a", "b"))
                           else {"key": key, "name": name, "reference": "t2t", "kind": "not drawn", "settled": False,
@@ -397,11 +397,11 @@ def make(cfg, inputs, held, rule_files, case):
     entry["files"]["chrom"], entry["files"]["genes"] = {}, {}
     for chrom in [c["name"] for c in bands["hg38"]]:
         places, shares = sites.get(chrom, ([], []))
-        if places or chrom in bins or chrom in two_read:
-            files[f"{chrom}.js"] = (f"chrom:{chrom}", {
-                "sites": {"pos": steps(places), "share": shares}, "bins": bins.get(chrom, {}),
-                "two_read": two_read.get(chrom, [])})
-            entry["files"]["chrom"][chrom] = f"{chrom}.js"
+        # every chromosome opens: one without data says so in its place
+        files[f"{chrom}.js"] = (f"chrom:{chrom}", {
+            "sites": {"pos": steps(places), "share": shares}, "bins": bins.get(chrom, {}),
+            "two_read": two_read.get(chrom, [])})
+        entry["files"]["chrom"][chrom] = f"{chrom}.js"
         if chrom in genes:
             files[f"genes_{chrom}.js"] = (f"genes:{chrom}", dict(sorted(genes[chrom].items())))
             entry["files"]["genes"][chrom] = f"genes_{chrom}.js"

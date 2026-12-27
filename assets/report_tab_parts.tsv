@@ -28,7 +28,7 @@ germline	structural	2	Structural records	germline_gene_sv
 pharmacogenomics	entries	1	Entries	pharmacogenomics
 pharmacogenomics	positions	2	Positions and phase	pgx_positions|pgx_phase_pairs
 pharmacogenomics	depth	3	Depth facts	pgx_depth_facts
-methylation	classifiers	1	Classifiers	methylation_classifiers|outside_classifiers
+methylation	classifiers	1	Classifiers	methylation_classifiers|panel:gaps|outside_classifiers
 methylation	pages	2	Pages of the two tools	methylation_pages
 methylation	tables	3	Tables of the two tools	sparsh_class|methylation_class|methylation_markers|methylation_signatures|methylation_expression|methylation_hotspot_reads|methylation_populations
 quality	figures	1	Depth and fragments	qc_raised|qc_cards|qc_regions|qc_depth|qc_lengths|qc_quality|qc_way|qc_region_depth

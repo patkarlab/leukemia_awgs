@@ -178,6 +178,9 @@
   </tbody>
 </table>
 {%- endif %}
+{%- for name, said in gaps.get(section.table, []) %}
+<p class="gap" data-gap-of="{{ name }}">{{ name }}: {{ said }}</p>
+{%- endfor %}
 {%- if section.table in left_out %}
 {%- set left = left_out[section.table] %}
 <h3 data-table="{{ section.table }}" data-part="excluded">{{ left.title }} ({{ left.rows | length }})</h3>

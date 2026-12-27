@@ -318,7 +318,7 @@ def main():
 
     # ---- 10 -------------------------------------------------------------------
     stale = sorted(p.name for p in (REPO / "assets").glob("report_*.tsv")
-                   if files.get(f"{TOP}/assets/{p.name}") != p.read_bytes())
+                   if p.name not in maker.MADE_ASSETS and files.get(f"{TOP}/assets/{p.name}") != p.read_bytes())
     if stale:
         print("note  the example was made with earlier asset tables than this commit's "
               f"({', '.join(stale)}); tools/make_report_example.py makes it again")

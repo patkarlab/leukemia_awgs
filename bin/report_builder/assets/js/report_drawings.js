@@ -140,9 +140,21 @@
     v.chroms.forEach(function (c) { at[c.name] = { x: x, c: c }; x += c.length * perBase + gap; });
     function X(chrom, place) { return at[chrom].x + place * perBase; }
     var arcs = (v.arcs || []).filter(function (a) { return at[a.a.chrom] && at[a.b.chrom]; });
-    var out = "", y = 4, arcTop = 44;
+    var out = "", y = 4, arcTop = 44, lanes = [], named_ = arcs.length && (v.print || arcs.length <= rules.arc_names);
+    /* the names of the arcs stand over them, on as many lines as keep them apart */
+    if (named_) {
+      arcs.forEach(function (a) {
+        var half = wide(a.short, 11) / 2 + 5, m = (X(a.a.chrom, atShare(at[a.a.chrom].c, a.a)) + X(a.b.chrom, atShare(at[a.b.chrom].c, a.b))) / 2, row = 0;
+        m = Math.min(right - half, Math.max(left + half, m));
+        while ((lanes[row] || []).some(function (o) { return Math.abs(o[0] - m) < o[1] + half; })) { row++; }
+        (lanes[row] = lanes[row] || []).push([m, half]);
+        a.nameAt = [m, row];
+      });
+      y += lanes.length * 13;
+    }
     if (arcs.length) {
       var base = y + arcTop;
+      if (named_) { arcs.forEach(function (a) { out += tag("g", { "data-go": "event:" + a.key, "class": "dr-go" }, text(a.nameAt[0], 13 + a.nameAt[1] * 13, a.short, { size: 11, anchor: "middle", weight: 600, fill: rules.colour.event, part: "arc-name" })); }); }
       arcs.forEach(function (a) {
         var xa = X(a.a.chrom, atShare(at[a.a.chrom].c, a.a)), xb = X(a.b.chrom, atShare(at[a.b.chrom].c, a.b));
         var lift = Math.min(arcTop * 1.25, 14 + Math.abs(xb - xa) / 9);
@@ -317,8 +329,13 @@
       var x0 = left + g.start * per, w = Math.max(3, (g.end - g.start) * per), colour = colourOf(rules, g.state);
       out += rect(x0, geneY, w, 12, g.state === "unchanged" ? LINE : colour, { "data-go": "gene:" + g.name, "class": "dr-go", "data-region": g.name, title: g.name.split(",").join(", ") + (g.call ? ": " + g.call : "") });
       out += line(x0 + w / 2, d[0], x0 + w / 2, geneY, g.state === "unchanged" ? "transparent" : colour, 1, { opacity: 0.25 });
+      /* a change inside the region, whatever the region reads as a whole */
+      if ((g.inner || []).length) {
+        out += tag("path", { d: "M" + n1(x0 + w / 2 - 4) + " " + n1(geneY + 21) + "h8l-4 -7z", fill: colourOf(rules, g.inner[0].state), "data-inner": g.name, "data-go": "gene:" + g.name, "class": "dr-go" },
+          title(g.inner.map(function (c) { return c.text; }).join("; ")));
+      }
     });
-    var foot = geneY + 26, step = niceStep(c.length / 1e6, 10);
+    var foot = geneY + 36, step = niceStep(c.length / 1e6, 10);
     for (var m = 0; m * 1e6 <= c.length; m += step) { out += text(left + m * 1e6 * per, foot, m + (m ? "" : " Mb"), { size: 10.5, fill: SOFT, anchor: m ? "middle" : "start" }); }
     return { svg: whole(W, foot + 8, v.title || "", out, { "data-drawing": "chromosome", "data-chrom": c.name, "data-chosen": v.key }), left: left, right: right, perBase: per,
              tracks: { depth: d, share: s, twoRead: t } };

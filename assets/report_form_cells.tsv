@@ -51,7 +51,7 @@
 table	part	cell	order	heading	kind	columns	sort	about
 rearrangement_events	row	include	1	Include	include	none	none	Puts the event into the final report.
 rearrangement_events	row	open	2	#	open	records	none	Click a row to open it: every junction record of the event is listed under it. The number is how many records the event holds.
-rearrangement_events	row	name	3	Event	named	known_pair|tier	tier_rank:asc	The name the dictionary gives the event, with its tier. A tier with a question mark was matched in part (by band, not by gene). The entity and its frequency stand among the fields of the opened event.
+rearrangement_events	row	name	3	Event	named	event_name|tier	tier_rank:asc	The name the dictionary gives the event, with its tier; an event without one is named from its genes, or its bands, and the kind of change. A tier with a question mark was matched in part (by band, not by gene). The entity and its frequency stand among the fields of the opened event.
 rearrangement_events	row	side_a	4	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end: the gene or panel window in bold, its band, then the chromosome with the lowest start and the highest end among the records of the event (T2T-CHM13).
 rearrangement_events	row	side_b	5	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end, written the same way.
 rearrangement_events	row	type	6	Type, size	stack	sv_type|sv_len	none	The type of the lead record; the size in bases for an event on one chromosome. The orientation stands among the fields of the opened event.
@@ -61,17 +61,15 @@ rearrangement_events	row	callers	9	Callers	number	callers_n	callers_n:desc	How m
 rearrangement_events	row	nanomonsv	10	nanomonsv	badge	nanomonsv_state	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Its reads and its filter stand among the fields of the opened event.
 rearrangement_events	row	igv	11	IGV	pages	igv_page_a|igv_page_b	none	Opens the IGV page of side A or of side B at the breakend. Pages are built for the records of the default view and for named records; an event without a page says so, and every record of it gives its position when the row is opened.
 rearrangement_events	row	flag	12	Flag	flag	flag|flag_reason	none	Present where the annotator flags a record of the event. Rest the pointer on it for the reason.
-rearrangement_events	final	igv	1	IGV	pages	igv_page_a|igv_page_b	none	Opens the IGV page of side A or of side B at the breakend. Pages are built for the records of the default view and for named records; an event without a page says so, and every record of it gives its position when the row is opened.
+rearrangement_events	final	name	1	Event	named	event_name|tier|entity|known_freq	none	The name of the event: that of the dictionary, with its tier, entity and frequency, or its genes or bands and the kind of change. A tier with a question mark was matched in part (by band, not by gene).
 rearrangement_events	final	side_a	2	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end: the gene or panel window in bold, its band, then the chromosome with the lowest start and the highest end among the records of the event (T2T-CHM13).
 rearrangement_events	final	side_b	3	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end, written the same way.
 rearrangement_events	final	type	4	Type · size · orientation	stack	sv_type|sv_len|orientation	none	The type of the lead record. Size in bases and orientation are given for an event on one chromosome; between two chromosomes the callers' own orientations are columns of the records.
-rearrangement_events	final	name	5	Named pair / tier	named	known_pair|tier|entity|known_freq	none	The name the dictionary gives the event, with its tier, entity and frequency. A tier with a question mark was matched in part (by band, not by gene).
+rearrangement_events	final	molecules	5	Molecules	number	support_molecules	none	Molecules that carry the junction, counted once each, for the junction of the event with the most.
 rearrangement_events	final	reads	6	Reads	number	support_reads	none	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
-rearrangement_events	final	molecules	7	Molecules	number	support_molecules	none	Molecules that carry the junction, counted once each, for the junction of the event with the most.
-rearrangement_events	final	callers	8	Callers	count	callers_n|callers	none	How many callers report the event, and which.
-rearrangement_events	final	filter	9	Worst filter	code	filter_worst	none	The worst filter any caller put on the lead record.
-rearrangement_events	final	nanomonsv	10	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Below it, the reads nanomonsv gives it and nanomonsv's own filter.
-rearrangement_events	final	flag	11	Flag	flag	flag|flag_reason	none	Present where the annotator flags a record of the event. Rest the pointer on it for the reason.
+rearrangement_events	final	callers	7	Callers	count	callers_n|callers	none	How many callers report the event, and which.
+rearrangement_events	final	filter	8	Worst filter	code	filter_worst	none	The worst filter any caller put on the lead record.
+rearrangement_events	final	nanomonsv	9	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Below it, the reads nanomonsv gives it and nanomonsv's own filter.
 duplication_rows	row	include	1	Include	include	none	none	Puts the row into the final report.
 duplication_rows	row	open	2	#	open	none	none	Click a row to open it: every column of the row is listed under it.
 duplication_rows	row	igv	3	IGV	pages	igv_page	none	Opens the IGV page that shows the row, at its position. Pages are built for the rows of the starting view, for the rows inside the gene they are named for and for the rows of high confidence.
@@ -124,10 +122,10 @@ variants_all	excluded	transcript	5	Transcript variant	first	CAVA_HGVSc|HGVSc	non
 variants_pass	excluded	exon	6	Exon	first	VV_Exon|EXON	none	The exon VariantValidator names, else the exon of VEP.
 variants_all	excluded	exon	6	Exon	text	EXON	none	The exon of VEP.
 variants_pass|variants_all	excluded	reason	7	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.
-rearrangement_events	excluded	side_a	1	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end.
-rearrangement_events	excluded	side_b	2	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end.
-rearrangement_events	excluded	type	3	Type · size · orientation	stack	sv_type|sv_len|orientation	none	The type of the lead record, its size and orientation.
-rearrangement_events	excluded	name	4	Named pair / tier	named	known_pair|tier|entity|known_freq	none	The name the dictionary gives the event, with its tier.
+rearrangement_events	excluded	name	1	Event	named	event_name|tier|entity|known_freq	none	The name of the event: that of the dictionary, with its tier, entity and frequency, or its genes or bands and the kind of change. A tier with a question mark was matched in part (by band, not by gene).
+rearrangement_events	excluded	side_a	2	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end.
+rearrangement_events	excluded	side_b	3	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end.
+rearrangement_events	excluded	type	4	Type · size · orientation	stack	sv_type|sv_len|orientation	none	The type of the lead record, its size and orientation.
 rearrangement_events	excluded	reads	5	Reads	number	support_reads	none	Supporting reads.
 rearrangement_events	excluded	callers	6	Callers	count	callers_n|callers	none	How many callers report the event, and which.
 rearrangement_events	excluded	reason	7	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.

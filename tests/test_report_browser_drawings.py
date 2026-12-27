@@ -89,6 +89,28 @@ The switches
      switches
  21. another hypothesis                     an included genome names it
  22. nothing is asked of any host           and no error of the page
+The corrections
+---------------
+ 23. a gene with a change inside            its finding is that change, by
+                                            its name, and never the neutral
+                                            region; the change is marked on
+                                            the chromosome
+ 24. changes with a junction at both edges  a button each under the genome, six
+                                            at the most, then "All N"
+ 25. a tick, an exclusion in a table        shows at once in the panel below,
+                                            and the other way round
+ 26. an event without a dictionary name     is named from itself, in the table,
+                                            on the card, over the genome, in
+                                            print; the arcs carry their names
+ 27. the printed events                     begin with the event; no IGV and no
+                                            Flag column
+ 28. the chromosome without data            opens and says why
+ 29. 1280 and 1440 points                   no column of a table of findings is
+                                            out of view, no name is cut; any
+                                            other table says how many columns
+                                            lie to the right
+ 30. a lesion a classifier has no class for stands beside its result: on the
+                                            card, on the tab, in print
 
 The browser lives in an environment of its own (docs/REPORT_TESTS.md):
 REPORT_TEST_ENV, default the environment on the laboratory's server. Without it
@@ -168,6 +190,8 @@ FINAL = """() => {
                         : f.closest('.final-part') ? ['section', f.closest('.final-part').dataset.part] : null,
                       svg: svg.length, images: f.querySelectorAll('img, canvas').length, width: Math.max(...svg.map(r => r.width)),
                       height: f.getBoundingClientRect().height, cut: getComputedStyle(f).breakInside, words: f.querySelector('figcaption').textContent }; }),
+           events: Array.from(body.querySelectorAll('.final-table[data-table="rearrangement_events"] thead th')).map(h => h.textContent),
+           arcs: Array.from(body.querySelectorAll('[data-part="arc-name"]')).map(t => t.textContent),
            count: body.dataset.drawings, pictures: body.querySelectorAll('svg, img, canvas, figure').length };
 }"""
 
@@ -367,6 +391,69 @@ def drive(report, out_json):
         page.wait_for_timeout(500)
         tab("copy_number")
         seen["levels"].append(levels())
+
+        # ---- 23-25, 28 -------------------------------------------------------------
+        region, name = plan["inner_neutral"]
+        page.evaluate("(c) => REPORT_PAGE.panels.openChromosome(c, false)", name)
+        page.wait_for_timeout(500)
+        c = seen["corrections"] = {"inner": [region, page.eval_on_selector_all(panel("chromosome", "copy_number", "[data-inner]"), "els => els.map(e => e.dataset.inner)")]}
+        page.click(panel("chromosome", "copy_number", f'.cr-genes [data-region="{region}"]'))
+        page.wait_for_timeout(600)
+        found = panel("gene", "copy_number", ".cr-findings")
+        c["finding"] = page.eval_on_selector_all(found + " [data-state-of]", "els => els.map(e => [e.dataset.stateOf, e.dataset.stateKey])")
+        c["finding_text"] = page.inner_text(found)
+        states = """([t, k]) => { const f = e => e ? [!!(e.querySelector('input[type=checkbox]') || {}).checked, (e.querySelector('[data-act=\"exclude\"]') || {getAttribute: () => null}).getAttribute('aria-pressed')] : null;
+          const row = document.querySelector('.rt[data-table="' + t + '"] tr[data-key="' + k + '"]'), p = document.querySelector('.cr-panel [data-state-of="' + t + '"][data-state-key="' + k + '"]');
+          return [f(row), f(p)]; }"""
+        c["states"] = []
+        for table, key, where in (["cn_changes", plan["inner_key"], "copy_number"], [EVENTS, plan["end"][1], "rearrangements"]):
+            if table == EVENTS:
+                page.evaluate("([t, k]) => REPORT_PAGE.panels.openEvent(t, k)", [table, key])
+                page.wait_for_timeout(600)
+            row = f'.rt[data-table="{table}"] tr[data-key={json.dumps(key)}]'
+            place = f'.cr-panel [data-state-of="{table}"][data-state-key={json.dumps(key)}]'
+            got = [page.evaluate(states, [table, key])]
+            for act in (row + " input[type=checkbox]", place + " input[type=checkbox]", place + ' [data-act="exclude"]', row + ' [data-act="exclude"]'):
+                page.click(act)
+                page.wait_for_timeout(250)
+                got.append(page.evaluate(states, [table, key]))
+            c["states"].append([table, got])
+        tab("copy_number")
+        buttons = panel("genome", "copy_number", "[data-change-in]")
+        c["buttons"] = [page.eval_on_selector_all(buttons, "els => els.map(e => e.textContent)")]
+        more_inside = page.query_selector(panel("genome", "copy_number", '[data-act="all-changes"]'))
+        c["all_words"] = more_inside.inner_text() if more_inside else None
+        if more_inside:
+            more_inside.click()
+            page.wait_for_timeout(500)
+            c["buttons"].append(page.eval_on_selector_all(buttons, "els => els.map(e => e.textContent)"))
+        page.click(buttons + " >> nth=0")
+        page.wait_for_timeout(600)
+        c["button_opens"] = page.get_attribute(panel("gene", "copy_number", "h3"), "data-gene")
+        c["empty_hit"] = click_in(panel("genome", "copy_number", f'[data-go="chrom:{plan["no_data"]}"]'))
+        c["empty"] = [page.get_attribute(panel("chromosome", "copy_number", "h3"), "data-chrom"), page.inner_text(panel("chromosome", "copy_number", '[data-status="no data"]'))]
+        c["arc_names"] = page.eval_on_selector_all(panel("genome", "copy_number", '[data-part="arc-name"]'), "els => els.map(e => e.textContent)")
+        tab("methylation")
+        c["gaps"] = page.eval_on_selector_all('.cr-tab[data-tab="methylation"] .cr-gap', "els => els.map(e => [e.dataset.gapOf, e.textContent])")
+        tab("case")
+        c["gaps_case"] = page.eval_on_selector_all('.cr-tab[data-tab="case"] .cr-gap', "els => els.map(e => [e.dataset.gapOf, e.textContent])")
+        c["card_names"] = page.eval_on_selector_all(f'[data-card-of="{EVENTS}"] tbody th', "els => els.map(e => e.textContent)")
+        # ---- 29 --------------------------------------------------------------------
+        c["widths"] = {}
+        for wide in (1280, 1440):
+            page.set_viewport_size({"width": wide, "height": HIGH})
+            page.wait_for_timeout(300)
+            seen_at = c["widths"][str(wide)] = []
+            for name_, parts in plan["tabs"]:
+                for part in parts:
+                    page.evaluate("([t, p]) => { REPORT_PAGE.showTab(t, p); }", [name_, part])
+                    page.wait_for_timeout(450)
+                    seen_at += page.evaluate("""() => Array.from(document.querySelectorAll('.cr-tab:not([hidden]) > .cr-part:not([hidden]) .rt[data-table]')).filter(r => r.offsetParent).map(r => {
+                      const s = r.querySelector('.rt-scroll'), q = r.querySelector('.rt-grid'), e = r.querySelector('.ev-scroll'), t = r.querySelector('.ev-table'), m = r.querySelector('.rt-more-columns');
+                      return [r.dataset.table, q && s ? q.offsetWidth - s.clientWidth : t && e ? t.offsetWidth - e.clientWidth : 0,
+                              Array.from(r.querySelectorAll('tbody tr[data-key] > :nth-child(2)')).filter(x => x.scrollWidth > x.clientWidth + 1).length, m ? m.textContent : '']; })""")
+                page.evaluate("([t, p]) => { REPORT_PAGE.showTab(t, p); }", [name_, parts[0]])
+        page.set_viewport_size({"width": WIDE, "height": HIGH})
 
         # ---- 11-13 -------------------------------------------------------------------
         ctx.close()
@@ -644,6 +731,11 @@ def main(argv=None):
                 "event_part": part_of[EVENTS], "repeat_part": part_of[REPEATS], "repeats": list(index[REPEATS])[:2],
                 "repeats_widest": of_repeats.index(max(of_repeats)), "switches": switches, "captions": captions,
                 "chart_part": [chart[0]["tab"], part_of[chart[0]["id"]]], "ticks": [["cn_changes", gene_row], [EVENTS, end_key]]}
+        regions_ = cells("gene_regions")
+        inner_row = next(r for r in range(len(change_keys)) if change_cells["region"][r] in in_both
+                         and rules["call"][regions_["call"][keys("gene_regions").index(change_cells["region"][r])]] == "unchanged")
+        plan.update(inner_neutral=[change_cells["region"][inner_row], by_place[change_cells["region"][inner_row]]["hg38"][0]], inner_key=change_keys[inner_row],
+                    no_data=next(c["name"] for c in base["references"]["hg38"] if not of(arms, start, c["name"])))
         out = tmp / "seen.json"
         done = subprocess.run([str(python), str(Path(__file__).resolve()), "--drive", str(report), str(out)], capture_output=True, text=True, timeout=1500,
                               env=dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(env_dir / "browsers"), REPORT_PLAN=json.dumps(plan)))
@@ -857,6 +949,43 @@ def main(argv=None):
               and seen["final_old"]["drawings"] == [] and seen["final_old"]["pictures"] == 0, (seen["head"][6], seen["old"]))
         now = {d["id"]: d["words"] for d in seen["final_other"]["drawings"]}
         check("21 under another hypothesis the included genome and chromosome are of it, and say so", all(f": {other} (" in now.get(s, "") for s in (switches[0], switches[2])), now)
+
+        # ---- 23-30 --------------------------------------------------------------------------------
+        c = seen["corrections"]
+        region = plan["inner_neutral"][0]
+        check("23 (the region reads no change as a whole)", rules["call"][cells("gene_regions")["call"][keys("gene_regions").index(region)]] == "unchanged")
+        check("23 the finding of the gene is the change inside it, by its name, never the region", c["finding"] == [["cn_changes", plan["inner_key"]]]
+              and change_cells["change"][change_keys.index(plan["inner_key"])] in c["finding_text"], (c["finding"], c["finding_text"]))
+        check("23 the change is marked on its chromosome", region in c["inner"][1], c["inner"])
+        both = [change_cells["change"][r] for r in sorted(range(len(change_keys)), key=lambda r: int(change_cells["place"][r])) if change_cells["junction"][r] == rules["junction_both"]]
+        most = rules["changes_shown"]
+        check("24 a button for each change with a junction at both edges, six at the most, then all of them", len(both) > most and c["buttons"] == [both[:most], both]
+              and c["all_words"] == words["all_n"].replace("{n}", str(len(both))), (c["buttons"], c["all_words"], both))
+        check("24 a click opens its gene", bool(c["button_opens"]), c["button_opens"])
+        for table, got in c["states"]:
+            want = [[False, "false"], [True, "false"], [False, "false"], [False, "true"], [False, "false"]]
+            check(f"25 {table}: a tick and an exclusion show in the table and in the panel at once, set in either", got == [[w, w] for w in want], got)
+        named = ev["event_name"]
+        check("26 every event has a name of its own", all(n and n not in manifest["words"] and "not stated" not in n for n in named)
+              and any(k in manifest["words"] for k in ev["known_pair"]), named[:5])
+        check("26 the card and the arcs over the genome carry it", c["card_names"] == [named[event_keys.index(k)] for k in in_view[:len(c["card_names"])]]
+              and sorted(c["arc_names"]) == sorted(named[event_keys.index(k)] for k in between), (c["card_names"], c["arc_names"]))
+        check("26 in print the arcs carry their names", sorted(seen["final_on"]["arcs"]) == sorted(named[event_keys.index(k)] for k in between), seen["final_on"]["arcs"])
+        heads = seen["final_on"]["events"]
+        check("27 the printed events begin with the event, without IGV and Flag", heads and heads[0] == "Event" and not {"IGV", "Flag"} & set(heads), heads)
+        check("28 the chromosome without data opens on a click and says why", c["empty_hit"] and c["empty"] == [plan["no_data"], words["chromosome_no_data"]], c["empty"])
+        FINDINGS = {EVENTS, REPEATS, "cn_changes", "variants_pass", "variants_all", "germline_candidates", "pharmacogenomics", "methylation_classifiers"}
+        for wide, listed in c["widths"].items():
+            bad = [x for x in listed if x[0] in FINDINGS and (x[1] > 2 or x[2])]
+            check(f"29 at {wide} points no column of a table of findings is out of view and no name is cut", not bad and FINDINGS <= {x[0] for x in listed}, bad)
+            bad = [x for x in listed if x[1] > 12 and not x[3] and x[0] not in FINDINGS]
+            check(f"29 at {wide} points any other table says how many columns lie to the right", not bad, bad)
+        import classifier_gaps
+        gaps = {k: words["no_class_for"].replace("{lesion}", "; ".join(v)) for k, v in classifier_gaps.found(manifest, report, {HYP: start}).items()}
+        check("30 (a classifier without a class for a lesion that is found, and rows that are not met)", len(gaps) == 1 and len(next(iter(gaps.values())).split(";")) == 2
+              and len({g["lesion"] for g in manifest["classifier_gaps"]}) == 4, gaps)
+        check("30 the page says so beside the result, on the tab and on the card", [[k, t] for k, t in c["gaps_case"]] == [[k, v] for k, v in gaps.items()]
+              and len(c["gaps"]) == 1 and c["gaps"][0][0] in gaps and c["gaps"][0][1].endswith(gaps[c["gaps"][0][0]]), (c["gaps"], c["gaps_case"]))
 
         # ---- 22 -----------------------------------------------------------------------------------
         check("22 nothing is asked of any host", seen["outside"] == [], seen["outside"][:3])

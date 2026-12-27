@@ -114,3 +114,10 @@ label_by_caller	Reads by caller
 label_all_fields	All {n} fields of this event
 label_shown_of	{n} of {m} shown
 label_more_rows	{n} more, open the tab
+label_no_finding_here	No change is found inside this gene, and it reads none as a whole.
+label_changes_in_genes	Inside genes, with a junction at both edges
+label_all_n	All {n}
+label_show_fewer	Show fewer
+label_chromosome_no_data	No data: the copy number step has no bin on this chromosome, so no depth and no allele share is drawn. Its regions of the panel are read by the gene-level step and open below.
+label_no_class_for	This classifier has no class for: {lesion}
+label_more_columns	{n} more columns to the right

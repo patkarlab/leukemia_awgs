@@ -55,6 +55,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "report_builder"))
 import column_store  # noqa: E402
+import classifier_gaps  # noqa: E402
 import final_report  # noqa: E402
 import table_view  # noqa: E402
 from markupsafe import Markup, escape  # noqa: E402
@@ -66,6 +67,12 @@ def filled(wording, **values):
     for name, value in values.items():
         wording = wording.replace("{" + name + "}", str(value))
     return wording
+
+
+def shown_as(specs, table, column, value):
+    """A value in the words of the report (report_value_styles.tsv)."""
+    styles = (specs[table].get("form") or {}).get("styles") or {}
+    return ((styles.get(column) or {}).get(value) or {}).get("shown_as", value)
 
 
 def broken(text):
@@ -170,7 +177,11 @@ def main(argv=None) -> int:
         not_chosen=not_chosen, final=manifest.get("final"), filters=model["filters"],
         labels=manifest.get("labels") or {}, tab_labels={t["id"]: t["label"] for t in manifest["tabs"]},
         no_filter={t["id"]: ((t.get("form") or {}).get("labels") or {}).get("no_filter", "") for t in manifest["tables"]},
-        drawings=drawings)
+        drawings=drawings, gaps={classifier_gaps.OF: [
+            (shown_as(specs, classifier_gaps.OF, classifier_gaps.NAME, name), filled(general["no_class_for"], lesion="; ".join(lesions)))
+            for name, lesions in sorted(classifier_gaps.found(manifest, args.report, chosen_keys).items())
+            if any(r["key"] == name for s in model["sections"] if s["table"] == classifier_gaps.OF for r in s["rows"])]}
+            if "no_class_for" in general else {})
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page)
     if args.model:

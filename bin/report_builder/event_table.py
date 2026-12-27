@@ -68,6 +68,15 @@ How a column is worked out (report_event_columns.tsv, column `how`)
   lead COLUMN              the cell of the lead record
   stated COLUMN            the first stated cell, in lead order
   named COLUMN             the cell of the first record that states `name`
+  called COLUMN; P; B; T; KIND=WORD, ...
+                           the name of the row in words, never empty: the cell
+                           of the first record that states COLUMN (`name`);
+                           where none does, its two ends by their names (the
+                           pattern P) or, where an end has none, by its band
+                           (the pattern B), and the word for the kind of change
+                           in column T of the lead record. Ends that share a
+                           name are named once; ends on two chromosomes are
+                           joined by " / "
   first_of A|B             the first stated cell of the lead record among
                            these columns
   first_of_name A|B        the name of that column
@@ -387,6 +396,31 @@ class Deriver:
         return [(n, c) for n, c in ((self.number(c), c) for c in cells)
                 if n is not None]
 
+    def called(self, arg, rows, ends, one_chromosome):
+        """The name of a row: its name in the dictionary, else its ends and
+        the kind of change."""
+        parts = [p.strip() for p in arg.split(";")]
+        if len(parts) != 5 or not all(parts):
+            raise EventError(f"{self.where}: called is COLUMN; NAME_PATTERN; BAND_PATTERN; "
+                             f"KIND_COLUMN; KIND=WORD, ...: {arg!r}")
+        column, name, band, kind, words = parts
+        for r in rows:
+            if self.stated(self.cell(column, r)):
+                return self.cell(column, r)
+        lead, found = rows[0], []
+        for which in ENDS:
+            letter = self.side_letter(which, ends, lead)
+            cells = [self.cell(sided(p, letter), lead) for p in (name, band)]
+            found.append(next(([t.strip() for t in c.split(",")] for c in cells if self.stated(c)), []))
+        word = dict(tuple(x.strip() for x in w.split("=", 1)) for w in words.split(",") if "=" in w) \
+            .get(self.cell(kind, lead), self.cell(kind, lead))
+        first, second = found
+        if set(first) <= set(second) or set(second) <= set(first) or one_chromosome:
+            shown = ", ".join(dict.fromkeys(first + second))
+        else:
+            shown = f"{', '.join(first)} / {', '.join(second)}"
+        return f"{shown} {word}".strip()
+
     def make(self, how, arg, key, by, rows, ends, one_chromosome, group,
              flagged, made):
         lead = rows[0]
@@ -413,6 +447,8 @@ class Deriver:
                 if self.stated(self.cell(self.name, r)):
                     return self.cell(arg, r)
             return None
+        if how == "called":
+            return self.called(arg, rows, ends, one_chromosome)
         if how in ("first_of", "first_of_name"):
             for column in (c.strip() for c in arg.split("|")):
                 if self.stated(self.cell(column, lead)):

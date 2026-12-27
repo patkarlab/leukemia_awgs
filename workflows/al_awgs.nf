@@ -376,7 +376,8 @@ workflow AL_AWGS {
                                'value_styles', 'page_views',
                                'service_blocks', 'service_values',
                                'final', 'tab_blocks', 'charts',
-                               'drawing_rules', 'tab_parts', 'case_cards'].collect { name ->
+                               'drawing_rules', 'tab_parts', 'case_cards',
+                               'classifier_gaps'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table

@@ -17,6 +17,9 @@ event_spread_bp	100000	Ends of the records of one event further apart than this 
 genes_named	24	At most this many genes of a stretch are named in a drawing; the drawing says how many there are.
 element_classes	enhancer_hijack,enhancer_target	Classes of an anchor (al_fusion_anchors) whose partner is an element: the drawing shows the gene, the element and the distance, and no joined gene.
 orientation_columns	orientation_	The columns of the junction table that hold what each caller states begin with this.
+arc_names	12	On the screen the arcs over the genome carry their names when there are at most this many; in print always.
+changes_shown	6	So many changes inside genes have a button under the genome; the others stand behind "All".
+junction_both	at both edges	The cell of the column junction of the table of the changes that gives a change such a button.
 edge_near_bp	2000	A page of the alignments whose place lies this close to an exon is offered at the exon.
 colour.gain	#B4530A	Gain against the copies expected.
 colour.loss	#1B5A9E	Loss.

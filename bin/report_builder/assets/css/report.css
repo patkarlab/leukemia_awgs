@@ -102,9 +102,18 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .cr-arms, .cr-rows { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
 .cr-arms th, .cr-arms td, .cr-rows th, .cr-rows td { padding: 5px 10px 5px 0; border-bottom: 1px solid #e6eaee; text-align: left; vertical-align: middle; }
 .cr-arms thead th, .cr-rows thead th { font-size: 12px; font-weight: 500; color: var(--cr-soft); padding-top: 2px; }
-.cr-rows { table-layout: fixed; }
 .cr-rows th:first-child, .cr-rows td:first-child { width: 28px; }
-.cr-rows tbody th, .cr-rows tbody td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-rows tbody th, .cr-rows tbody td { vertical-align: top; }   /* a name is never cut, and breaks at its marks only */
+.cr-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.cr-states { display: inline-flex; gap: 6px; align-items: center; }
+.cr-states .rt-reason { width: 15rem; }
+.cr-findings { gap: 4px 18px; flex-wrap: wrap; }
+.cr-finding { display: inline-flex; gap: 6px; align-items: center; }
+.rt-more-columns:empty { display: none; }
+.rt-more-columns { color: #7a4b00; font-size: 12.5px; }
+.cr-gap { margin: 2px 0 6px; font-weight: 400; font-size: 13px; color: #7a4b00; }
+.final-gap { margin: 2px 0 6px; font-size: 12px; }
+.cr-inner { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 5px; vertical-align: 1px; }
 .cr-rows tbody tr { cursor: pointer; }
 .cr-rows tbody tr:hover > * { background: #f3f5f7; }
 .cr-arms tbody th, .cr-rows tbody th { font-weight: 600; }
@@ -227,6 +236,16 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .ev-table td.ev-named { min-width: 10rem; }
 .ev-table tbody strong { overflow-wrap: anywhere; }   /* a long name of an event or a gene wraps, so every column stays in view */
 .ev-table .ev-igv { margin-top: 0.15rem; }
+/* on a narrower window the events and their circle still stand side by side */
+@media (max-width: 1399px) {
+  .ev-body > .cr-panel { flex-basis: 200px; }
+  .ev-table { font-size: 12px; }
+  .ev-table thead th .rt-sort { white-space: normal; }
+  .ev-table td.ev-side { min-width: 6.2rem; }
+  .ev-table td.ev-named { min-width: 7rem; }
+  .ev-table .btn-sm, .ev-table .badge { padding-left: 0.3rem; padding-right: 0.3rem; }
+  .ev-table > :not(caption) > * > * { padding-left: 0.3rem; padding-right: 0.3rem; }
+}
 .ev-table .small { line-height: 1.25; }
 .ev-detail-box { background: #fff; padding: 0.5rem 0 0.2rem; }
 .ev-detail-title { font-size: 0.9rem; font-weight: 600; margin: 0.8rem 0 0.3rem; }
