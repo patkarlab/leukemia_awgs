@@ -15,6 +15,10 @@
 #              state             what the hypothesis holds at the interval
 #              allele_fractions  the allele fractions that a heterozygous
 #                                variant is expected to show under that state
+#              leukaemia_fractions  the allele fractions that a variant
+#                                present in every leukaemia cell, and in no
+#                                normal cell, is expected to show under that
+#                                state
 #              mean_copies       mean copies over all cells: what the
 #                                hypothesis expects, what depth measured, and
 #                                the difference
@@ -29,6 +33,8 @@ column	note	copy_number_note	note	One sentence: the change at the interval of th
 column	hypothesis	copy_number_hypothesis	state	The hypothesis of the copy number fit that the columns beside were read from, and how many the fit lists
 column	het_fraction_lower	predicted_under_selected_hypothesis_het_allele_fraction_lower	allele_fractions	The lower of the two allele fractions that a heterozygous variant of the normal cells is expected to show at the interval, under the hypothesis of the column before and at its purity: the variant lies on the copy that the state holds less often. Computed, not measured
 column	het_fraction_higher	predicted_under_selected_hypothesis_het_allele_fraction_higher	allele_fractions	The higher of the two: the variant lies on the copy that the state holds more often. Computed, not measured
+column	leukaemia_fraction_one_copy	predicted_under_selected_hypothesis_leukaemia_variant_fraction_one_copy	leukaemia_fractions	The allele fraction that a variant present in every leukaemia cell, and in no normal cell, is expected to show at the interval when it lies on one copy, under the hypothesis of the column before and at its purity. Computed, not measured
+column	leukaemia_fraction_major_copies	predicted_under_selected_hypothesis_leukaemia_variant_fraction_every_major_copy	leukaemia_fractions	The same when the variant lies on every copy of the parental copy that the state holds more often: it was there before those copies were gained. Where that copy is held once, the two values are the same. Computed, not measured
 column	selected_by	copy_number_selected_by	state	Who selected the hypothesis: the rule of the fit, or the reader in the sample sheet
 column	total_copies	copy_number_total_copies	state	Copies that the cells carrying the state hold at the interval
 column	minor_copies	copy_number_minor_copies	state	Copies of the parental copy held less often, where the fit assessed it
@@ -70,6 +76,7 @@ wording	note_piece	{chrom}:{start}-{end}: {change}, total copies {total}	.	One s
 wording	note_no_bin_used	{note}; no bin at the interval took part in the fit, the state is that of the segment around it	.	Added to the sentence where every bin at the interval was left out of the fit
 wording	note_partly_outside	{note}; part of the interval lies outside the segments of the fit	.	Added to the sentence where a segment covers only part of the interval
 wording	het_not_applicable	not applicable: copies in the normal cells of this sample here: {normal}; a heterozygous variant needs two	.	Predicted allele fractions on a chromosome that the normal cells of the sample do not hold twice
+wording	leukaemia_not_applicable	not applicable: the state holds no copy here, so no leukaemia cell can carry a variant	.	Predicted allele fractions of a variant of the leukaemia where the state holds no copy
 wording	not_assessed_minor	not assessed: the fit did not assess the minor copies of the segment	.	Predicted allele fractions where the state has no minor copies
 wording	not_assessed_no_purity	not assessed: the hypothesis has no purity estimate and the value depends on it	.	A predicted or measured value that needs the purity, under a hypothesis without one
 wording	not_assessed_no_copies	not assessed: the hypothesis expects no copy in any cell here	.	Predicted allele fractions where no cell holds a copy

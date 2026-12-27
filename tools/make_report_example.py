@@ -1715,7 +1715,7 @@ def make_germline(work, python):
          "--columns", str(assets / "copy_state_columns.tsv"),
          "--rules", str(assets / "copy_number_rules.tsv"),
          "--sex-complement", str(assets / "karyotype_sex_complement.tsv"),
-         "--parts", "state,allele_fractions", "--chrom-column", "Chr", "--pos-column", "Start",
+         "--parts", "state,allele_fractions,leukaemia_fractions", "--chrom-column", "Chr", "--pos-column", "Start",
          "--out", str(table.relative_to(work))], cwd=work, env=env)
     records = work / "published" / "t2t" / "germline" / CASE / f"{CASE}.germline_gene_sv.tsv"
     records.parent.mkdir(parents=True)

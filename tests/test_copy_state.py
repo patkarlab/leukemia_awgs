@@ -278,6 +278,10 @@ def het(row):
     return row[NAME["het_fraction_lower"]], row[NAME["het_fraction_higher"]]
 
 
+def leukaemia(row):
+    return row[NAME["leukaemia_fraction_one_copy"]], row[NAME["leukaemia_fraction_major_copies"]]
+
+
 # ---------------------------------------------------------------------------
 # 2. the state at a position
 # ---------------------------------------------------------------------------
@@ -441,6 +445,40 @@ check("two copies of one parent: 0.100 and 0.900", het(by["one_parent"]) == ("0.
 ONE = WORD["het_not_applicable"].format(normal=1)
 check("the single X of a male: not applicable, the normal cells hold one copy",
       het(by["single_x"]) == (ONE, ONE) and het(by["gain_on_x"]) == (ONE, ONE), str(het(by["single_x"])))
+
+# A variant that every leukaemia cell carries and no normal cell, at a purity of 0.80.
+out_l = tmp / "leukaemia.out.tsv"
+r_l = run(table, out_l, "state,allele_fractions,leukaemia_fractions", more=("--insert-after", "copy_number_note"))
+check("the step runs with the fractions of a variant of the leukaemia", r_l.returncode == 0, r_l.stderr[-300:])
+notes_l, header_l, rows_l = read(out_l)
+leu = {row["name"]: row for row in rows_l}
+at_l = header_l.index(NAME["het_fraction_higher"])
+check("the two columns stand beside the fractions of a heterozygous variant of the normal cells, named as "
+      "predicted under the selected hypothesis, and the note line on computed values stands above the table",
+      header_l[at_l + 1:at_l + 3] == [NAME["leukaemia_fraction_one_copy"], NAME["leukaemia_fraction_major_copies"]] and
+      all(n.startswith("predicted_under_selected_hypothesis_leukaemia_variant_fraction_") for n in
+          header_l[at_l + 1:at_l + 3]) and any("computed, not measured" in n for n in notes_l), str(header_l))
+check("the columns that were there do not change with them",
+      all(leu[name][c] == by[name][c] for name in by for c in names("state", "allele_fractions")))
+check("two copies, one of each parent: half the purity, on one copy and on every copy of the major allele",
+      leukaemia(leu["unchanged"]) == ("0.400", "0.400"), str(leukaemia(leu["unchanged"])))
+check("one copy left: 0.8 of the 1.2 copies", leukaemia(leu["loss"]) == ("0.667", "0.667"), str(leukaemia(leu["loss"])))
+check("three copies, two of one parent: 0.8 and 1.6 of the 2.8 copies",
+      leukaemia(leu["gained_chromosome"]) == ("0.286", "0.571"), str(leukaemia(leu["gained_chromosome"])))
+check("two copies of one parent: 0.8 and 1.6 of the 2.0 copies", leukaemia(leu["one_parent"]) == ("0.400", "0.800"),
+      str(leukaemia(leu["one_parent"])))
+check("the single X of a male: a variant of the leukaemia lies on it, 0.8 of the one copy; where the fit gives no "
+      "minor copies the second value is not assessed",
+      leukaemia(leu["single_x"]) == ("0.800", WORD["not_assessed_minor"]) and
+      leukaemia(leu["gain_on_x"]) == ("0.444", WORD["not_assessed_minor"]),
+      f"{leukaemia(leu['single_x'])} {leukaemia(leu['gain_on_x'])}")
+gone = write_state(tmp / "gone", segments=[("chrA", 1, 100, 0, "0", "yes", "0.80", "0.78 to 0.82")], changes=[])
+out_g = tmp / "gone.out.tsv"
+run(table, out_g, "leukaemia_fractions", state=gone)
+_n, _h, rows_g = read(out_g)
+none_left = next(row for row in rows_g if row["name"] == "unchanged")
+check("no copy left: not applicable, and why", leukaemia(none_left) == (WORD["leukaemia_not_applicable"],) * 2,
+      str(leukaemia(none_left)))
 female = write_state(tmp / "female", sex="female", x_expected=2,
                      segments=[("chrS", 3, 90, 2, "not assessed", "no", "not applicable", "not applicable")],
                      changes=[])
@@ -507,12 +545,15 @@ check("no purity: inside a change the predicted mean is not assessed, and so is 
       means(nop["inside_loss"]) == (WORD["not_assessed_no_purity"], "1.20", WORD["not_assessed_no_difference"]),
       str(means(nop["inside_loss"])))
 out_n2 = tmp / "flat.positions.tsv"
-run(table, out_n2, "state,allele_fractions", state=flat)
+run(table, out_n2, "state,allele_fractions,leukaemia_fractions", state=flat)
 _n, _h, rows_n2 = read(out_n2)
 nop2 = {row["name"]: row for row in rows_n2}
 check("no purity: allele fractions of a balanced state need none; those of a loss are not assessed",
       het(nop2["unchanged"]) == ("0.500", "0.500") and het(nop2["loss"]) == (WORD["not_assessed_no_purity"],) * 2,
       str(het(nop2["loss"])))
+check("no purity: the fractions of a variant of the leukaemia are not assessed, balanced state or not",
+      leukaemia(nop2["unchanged"]) == (WORD["not_assessed_no_purity"],) * 2 == leukaemia(nop2["loss"]),
+      str(leukaemia(nop2["unchanged"])))
 doubled_flat = write_state(tmp / "doubled_flat", purity=NO_PURITY, baseline=4, x_expected=2, y_expected=2,
                            segments=[("chrA", 1, 100, 4, "2", "no", "not applicable", "not applicable")], changes=[])
 out_df = tmp / "doubled_flat.out.tsv"
@@ -616,7 +657,7 @@ check("every note line the script writes is a row of the table, and every row is
       noted == {r[1] for r in TABLE if r[0] == "note"})
 check("the handles the script fills are the columns of the table, each in one part",
       sorted(NAME) == sorted(re.findall(r'"([a-z_]+)"', re.search(r"HANDLES = \((.*?)\)", code, re.S).group(1))) and
-      set(PART.values()) == {"note", "state", "allele_fractions", "mean_copies"})
+      set(PART.values()) == {"note", "state", "allele_fractions", "leukaemia_fractions", "mean_copies"})
 check("the script holds no wording of a cell", not re.search(r"not assessed|not applicable|no change|took part", code))
 check("the script names no chromosome", not re.search(r"chr[0-9XYM]|\"X\"|\"Y\"", code))
 check("no column is a verdict", not any(re.search(r"verdict|interpret|classif|germline_or|somatic", n)
@@ -708,7 +749,7 @@ check("the table of germline candidates: one process of its own name, read by po
       "params.skip_hg38_track ? Channel.empty() : HG38_TRACK.out.germline_candidates" in top)
 germ = block("COPY_STATE_GERMLINE_CANDIDATES")
 check("it takes the state and the predicted allele fractions, by the position of the row; no sentence",
-      "ext.args   = '--parts state,allele_fractions --chrom-column Chr --pos-column Start'" in germ)
+      "ext.args   = '--parts state,allele_fractions,leukaemia_fractions --chrom-column Chr --pos-column Start'" in germ)
 check("it publishes the table where it always was",
       'path: { "${params.outdir}/hg38/calls/germline/${meta.id}" }' in germ and
       "pattern: '*.germline_candidates.tsv'" in germ)

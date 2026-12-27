@@ -41,6 +41,10 @@ parts (--parts; the columns table says which column belongs to which)
                     cells, how the state was read, the size of the bins
   allele_fractions  the two allele fractions that a heterozygous variant of
                     the normal cells is expected to show under that state
+  leukaemia_fractions  the allele fractions that a variant present in every
+                    leukaemia cell, and in no normal cell, is expected to
+                    show under that state: on one copy, and on every copy of
+                    the parental copy held more often
   mean_copies       mean copies over all cells that the hypothesis expects,
                     mean copies that the depth of the row gives
                     (--measured-log2-column, --measured-expected-column), and
@@ -66,12 +70,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import Rules, die, number, read_table  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 COLUMN_TABLE = ["kind", "key", "value", "part", "description"]
-PARTS = ("note", "state", "allele_fractions", "mean_copies")
+PARTS = ("note", "state", "allele_fractions", "leukaemia_fractions", "mean_copies")
 # The handles this script fills. The columns table must hold exactly these.
-HANDLES = ("note", "hypothesis", "het_fraction_lower", "het_fraction_higher", "selected_by", "total_copies",
+HANDLES = ("note", "hypothesis", "het_fraction_lower", "het_fraction_higher", "leukaemia_fraction_one_copy",
+           "leukaemia_fraction_major_copies", "selected_by", "total_copies",
            "minor_copies", "copies_expected", "change", "change_sequence_based", "cell_fraction",
            "cell_fraction_interval", "mean_predicted", "mean_measured", "mean_difference", "reading", "resolution")
 # The files of a sample's copy number result, by the end of their names.
@@ -321,6 +326,21 @@ class Answer:
             return (cols.w("not_assessed_no_copies"),) * 2
         return (f"{(p * piece.minor + (1 - p) * each) / cells:.3f}", f"{(p * major + (1 - p) * each) / cells:.3f}")
 
+    def _leukaemia_fractions(self, cols: Columns, piece: Piece) -> tuple:
+        """The two allele fractions of a variant that every leukaemia cell carries and no normal
+        cell: a share p of the cells holds the state, with the variant on one of its copies, or on
+        every copy of the parental copy held more often; the others are normal cells without it."""
+        s = self.state
+        if piece.total == 0:
+            return (cols.w("leukaemia_not_applicable"),) * 2
+        if s.purity is None:
+            return (cols.w("not_assessed_no_purity"),) * 2
+        p, cells = s.purity, s.purity * piece.total + (1 - s.purity) * s.normal_at(self.chrom)
+        if cells <= 0:
+            return (cols.w("not_assessed_no_copies"),) * 2
+        major = cols.w("not_assessed_minor") if piece.minor is None else f"{p * (piece.total - piece.minor) / cells:.3f}"
+        return f"{p / cells:.3f}", major
+
     def mean_predicted(self):
         """Mean copies over all cells that the hypothesis expects over the part of the interval
         its segments cover; None where that needs a purity the hypothesis does not have."""
@@ -339,7 +359,7 @@ class Answer:
 
     # -- the cells of the row -------------------------------------------------
     def cells(self, cols: Columns) -> dict:
-        """Handle -> text, for the parts note, state and allele_fractions."""
+        """Handle -> text, for the parts note, state, allele_fractions and leukaemia_fractions."""
         s = self.state
         bin_mb = f"{s.bin_size / 1e6:g}"
         out = {"hypothesis": cols.w("hypothesis", hypothesis=s.hypothesis, listed=s.listed),
@@ -347,7 +367,8 @@ class Answer:
         expected = s.expected_at(self.chrom)
         if not self.pieces:
             missing = cols.w("not_assessed_no_segment")
-            out.update({h: missing for h in cols.handles(("note", "state", "allele_fractions")) if h not in out})
+            out.update({h: missing for h in cols.handles(
+                ("note", "state", "allele_fractions", "leukaemia_fractions")) if h not in out})
             if self.nearest:
                 piece, distance = self.nearest
                 change = self._change(cols, piece)
@@ -363,12 +384,15 @@ class Answer:
             return out
         changes = [self._change(cols, p) for p in self.pieces]
         fractions = [self._het_fractions(cols, p) for p in self.pieces]
+        leukaemia = [self._leukaemia_fractions(cols, p) for p in self.pieces]
         out.update({
             "total_copies": cols.joined("states_separator", [p.total for p in self.pieces]),
             "minor_copies": cols.joined("states_separator", [p.minor_text for p in self.pieces]),
             "copies_expected": str(expected),
             "het_fraction_lower": cols.joined("states_separator", [f[0] for f in fractions]),
             "het_fraction_higher": cols.joined("states_separator", [f[1] for f in fractions]),
+            "leukaemia_fraction_one_copy": cols.joined("states_separator", [f[0] for f in leukaemia]),
+            "leukaemia_fraction_major_copies": cols.joined("states_separator", [f[1] for f in leukaemia]),
         })
         for h in ("change", "change_sequence_based", "cell_fraction", "cell_fraction_interval"):
             out[h] = cols.joined("states_separator", [c[h] for c in changes])
@@ -596,7 +620,7 @@ def main(argv=None) -> int:
             karyotype=state.karyotype, purity=state.purity_text))
         out_notes.append("# " + cols.note("head_columns", first=shown[0], last=shown[-1], interval_source=source,
                                           bin_mb=bin_mb))
-        if "allele_fractions" in parts or measured:
+        if "allele_fractions" in parts or "leukaemia_fractions" in parts or measured:
             out_notes.append("# " + cols.note("head_predicted"))
         if measured:
             autosomal = state.mean_autosomal()
