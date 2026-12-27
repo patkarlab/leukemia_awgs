@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>The case on one screen: drawing of the report, invented case</title>
+<style>
+body{margin:0;background:#F3F5F7}
+a{color:#1B5A9E;text-decoration:none}a:hover{color:#0E3C6E;text-decoration:underline}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;table-layout:fixed}
+.t th,.t td{text-align:left;vertical-align:middle;padding:8px 10px;border-bottom:1px solid #E6EAEE}
+.t thead th{font-size:12px;font-weight:500;color:#5B6773;padding:4px 10px 6px}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.t input{width:18px;height:18px;margin:0;accent-color:#1B5A9E;display:block}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<template id="source">
+<div style="min-height: 100%; background: #F3F5F7; color: #17212B; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #DCE1E6">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 32px 0">
+<h1 style="margin: 0; font-size: 18px; font-weight: 700">Invented case</h1>
+<span style="color: #5B6773">Bone marrow, male, panel aWGS_AL_v2</span>
+<div style="margin-left: auto; display: flex; gap: 8px; align-items: center">
+<button type="button" style="height: 36px; padding: 0 12px; font: inherit; background: #FFFFFF; color: #17212B; border: 1px solid #C3CBD3; border-radius: 6px; cursor: pointer">Load</button>
+<button type="button" style="height: 36px; padding: 0 12px; font: inherit; background: #FFFFFF; color: #17212B; border: 1px solid #C3CBD3; border-radius: 6px; cursor: pointer">Save</button>
+<button type="button" style="height: 36px; padding: 0 16px; font: inherit; font-weight: 600; background: #1B5A9E; color: #FFFFFF; border: 0; border-radius: 6px; cursor: pointer">{{total}}</button>
+</div>
+</div>
+<nav aria-label="Tabs of the report" style="display: flex; flex-wrap: wrap; gap: 0 26px; padding: 6px 32px 0; font-weight: 500">
+<a href="1_case.html" aria-current="page" style="color: #17212B; padding: 10px 0 9px; border-bottom: 3px solid #1B5A9E">Case</a>
+<a href="2_rearrangements.html" style="color: #45515D; padding: 10px 0 12px">Rearrangements <span style="color: #5B6773; font-weight: 400">3</span></a>
+<a href="3_copy_number.html" style="color: #45515D; padding: 10px 0 12px">Copy number <span style="color: #5B6773; font-weight: 400">3</span></a>
+<a href="#variants" style="color: #45515D; padding: 10px 0 12px">Variants <span style="color: #5B6773; font-weight: 400">4</span></a>
+<a href="#germline" style="color: #45515D; padding: 10px 0 12px">Germline <span style="color: #5B6773; font-weight: 400">1</span></a>
+<a href="#pgx" style="color: #45515D; padding: 10px 0 12px">Pharmacogenomics <span style="color: #5B6773; font-weight: 400">3</span></a>
+<a href="#methylation" style="color: #45515D; padding: 10px 0 12px">Methylation</a>
+<a href="#quality" style="color: #45515D; padding: 10px 0 12px">Quality</a>
+<a href="#files" style="color: #45515D; padding: 10px 0 12px">Files</a>
+</nav>
+</header>
+
+<main style="padding: 14px 32px 28px; display: flex; flex-direction: column; gap: 14px">
+
+<div style="display: flex; flex-wrap: wrap; gap: 6px 30px; align-items: baseline; color: #45515D">
+<span><strong style="color: #17212B">34x</strong> median depth</span>
+<span><strong style="color: #17212B">98.6%</strong> of the panel at 15x or more</span>
+<span><strong style="color: #17212B">5.9 kb</strong> median fragment</span>
+<span><strong style="color: #17212B">8.4 kb</strong> N50</span>
+<span><strong style="color: #9A4300">2 regions</strong> below 15x</span>
+<span style="margin-left: auto">All 125 pipeline checks passed</span>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #DCE1E6; border-radius: 8px; padding: 14px 18px 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px">
+<input type="checkbox" aria-label="Include the karyotype" checked="{{inc.k}}" onChange="{{tog.k}}" style="width: 18px; height: 18px; margin: 0; accent-color: #1B5A9E">
+<h2 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">47,XY,+8,del(17)(p13.3p11.2)</h2>
+<span style="color: #45515D">purity <strong style="color: #17212B">0.82</strong></span>
+<span style="color: #45515D">ploidy <strong style="color: #17212B">2.04</strong></span>
+<div style="margin-left: auto"><div role="group" aria-label="Drawing in the final report: genome" style="display: flex; align-items: center; gap: 8px; color: #45515D; font-size: 13px">Drawing<div style="display: flex; background: #E3E8EC; border-radius: 7px; padding: 2px"><button type="button" aria-pressed="{{dg.yes}}" onClick="{{dg.put}}" style="height: 30px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; border: 0; border-radius: 5px; cursor: pointer; background: {{dg.b1}}; color: {{dg.c1}}">Include</button><button type="button" aria-pressed="{{dg.no}}" onClick="{{dg.drop}}" style="height: 30px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; border: 0; border-radius: 5px; cursor: pointer; background: {{dg.b0}}; color: {{dg.c0}}">Exclude</button></div></div></div>
+<label style="color: #45515D; display: flex; align-items: center; gap: 8px">Hypothesis
+<select style="height: 34px; font: inherit; color: #17212B; background: #FFFFFF; border: 1px solid #C3CBD3; border-radius: 6px; padding: 0 8px"><option>1, 47 chromosomes (pipeline)</option><option>2, 94 chromosomes</option><option>3, 71 chromosomes</option></select></label>
+</div>
+<div style="position: relative; margin-top: 8px">
+<svg viewBox="0 -46 1340 242" role="img" aria-label="Depth and B-allele frequency along the genome, with the translocation drawn as an arc. Chromosome 8 is gained and 17p is lost." style="display: block; width: 100%; height: auto">
+<path d="{{bands}}" fill="#F3F5F7"></path>
+<path d="M76 48H1336M76 146H1336" stroke="#C3CBD3" stroke-width="1"></path>
+<path d="{{dots}}" stroke="#9AA6B2" stroke-width="2.2" stroke-linecap="round" fill="none"></path>
+<path d="{{flat}}" stroke="#17212B" stroke-width="2.4" fill="none"></path>
+<path d="{{arc}}" stroke="#17212B" stroke-width="3" fill="none"></path>
+<path d="{{gain}}" stroke="#C24A00" stroke-width="4" fill="none"></path>
+<path d="{{loss}}" stroke="#1B5A9E" stroke-width="4" fill="none"></path>
+<g font-family="Inter, sans-serif" font-size="12" fill="#45515D">
+<text x="0" y="52">Depth</text>
+<text x="0" y="142">B-allele</text>
+<text x="0" y="157">frequency</text>
+</g>
+</svg>
+<div style="position: relative; height: 18px; font-size: 12px; color: #45515D">
+<sc-for list="{{chrs}}" as="c" hint-placeholder-count="23"><span style="position: absolute; top: 0; left: {{c.left}}; transform: translateX(-50%)">{{c.name}}</span></sc-for>
+</div>
+<a href="2_rearrangements.html" style="position: absolute; top: 0; left: {{arcLeft}}; font-weight: 700; color: #17212B"><span style="font-style: italic">KMT2A::MLLT3</span></a>
+<span style="position: absolute; top: 19px; left: {{gainLeft}}; transform: translateX(-50%); font-weight: 700; color: #A83F00">+8</span>
+<span style="position: absolute; top: 19px; left: {{lossLeft}}; font-weight: 700; color: #1B5A9E">del(17p)</span>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start">
+
+<div style="flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+
+<section style="background: #FFFFFF; border: 1px solid #DCE1E6; border-radius: 8px; padding: 12px 8px 4px">
+<div style="display: flex; align-items: baseline; gap: 10px; padding: 0 10px 4px"><h2 style="margin: 0; font-size: 16px">Rearrangements</h2><a href="2_rearrangements.html">3 of 73 shown</a></div>
+<div style="overflow-x: auto"><table class="t" style="min-width: 600px">
+<thead><tr><th scope="col" style="width: 5%"><br></th><th scope="col" style="width: 37%">Event</th><th scope="col" style="width: 26%">Position</th><th scope="col" style="width: 12%">Molecules</th><th scope="col" style="width: 11%">Callers</th><th scope="col" style="width: 9%"><br></th></tr></thead>
+<tbody>
+<tr><td><input type="checkbox" aria-label="Include KMT2A::MLLT3" checked="{{inc.r1}}" onChange="{{tog.r1}}"></td><th scope="row"><span style="font-style: italic">KMT2A::MLLT3</span> <span style="font-size: 12px; font-weight: 600; background: #17212B; color: #FFFFFF; border-radius: 4px; padding: 2px 6px; margin-left: 4px">defining</span></th><td>t(9;11)(p21.3;q23.3)</td><td>27</td><td>4 of 4</td><td><a href="#igv">IGV</a></td></tr>
+<tr><td><input type="checkbox" aria-label="Include NF1 deletion" checked="{{inc.r2}}" onChange="{{tog.r2}}"></td><th scope="row"><span style="font-style: italic">NF1</span> <span style="font-weight: 400">deletion, exons 15 to 28</span></th><td>17q11.2</td><td>14</td><td>3 of 4</td><td><a href="#igv">IGV</a></td></tr>
+<tr><td><input type="checkbox" aria-label="Include CUX1 inversion" checked="{{inc.r3}}" onChange="{{tog.r3}}"></td><th scope="row"><span style="font-style: italic">CUX1</span> <span style="font-weight: 400">inversion, 1.2 Mb</span></th><td>7q22.1</td><td>6</td><td>1 of 4</td><td><a href="#igv">IGV</a></td></tr>
+</tbody></table></div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #DCE1E6; border-radius: 8px; padding: 12px 8px 4px">
+<div style="display: flex; align-items: baseline; gap: 10px; padding: 0 10px 4px"><h2 style="margin: 0; font-size: 16px">Small variants</h2><a href="#variants">4 of 212 shown</a></div>
+<div style="overflow-x: auto"><table class="t" style="min-width: 600px">
+<thead><tr><th scope="col" style="width: 5%"><br></th><th scope="col" style="width: 37%">Variant</th><th scope="col" style="width: 26%">OncoVI class</th><th scope="col" style="width: 12%">Fraction</th><th scope="col" style="width: 11%">Reads</th><th scope="col" style="width: 9%"><br></th></tr></thead>
+<tbody>
+<tr><td><input type="checkbox" aria-label="Include KRAS p.Gly12Asp" checked="{{inc.v1}}" onChange="{{tog.v1}}"></td><th scope="row"><span style="font-style: italic">KRAS</span> p.Gly12Asp</th><td>Oncogenic</td><td>42%</td><td>31 of 74</td><td><a href="#igv">IGV</a></td></tr>
+<tr><td><input type="checkbox" aria-label="Include FLT3 p.Asp835Tyr" checked="{{inc.v2}}" onChange="{{tog.v2}}"></td><th scope="row"><span style="font-style: italic">FLT3</span> p.Asp835Tyr</th><td>Oncogenic</td><td>15%</td><td>9 of 61</td><td><a href="#igv">IGV</a></td></tr>
+<tr><td><input type="checkbox" aria-label="Include TP53 p.Arg248Gln" checked="{{inc.v3}}" onChange="{{tog.v3}}"></td><th scope="row"><span style="font-style: italic">TP53</span> p.Arg248Gln</th><td>Oncogenic</td><td>69%</td><td>38 of 55</td><td><a href="#igv">IGV</a></td></tr>
+<tr><td><input type="checkbox" aria-label="Include NUP98 p.Ile812Val" checked="{{inc.v4}}" onChange="{{tog.v4}}"></td><th scope="row"><span style="font-style: italic">NUP98</span> p.Ile812Val</th><td>Uncertain</td><td>51%</td><td>35 of 69</td><td><a href="#igv">IGV</a></td></tr>
+</tbody></table></div>
+</section>
+</div>
+
+<div style="flex: 1 1 540px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+
+<section style="background: #FFFFFF; border: 1px solid #DCE1E6; border-radius: 8px; padding: 12px 8px 4px">
+<div style="display: flex; align-items: baseline; gap: 10px; padding: 0 10px 4px"><h2 style="margin: 0; font-size: 16px">Methylation class</h2><span style="font-size: 12px; color: #5B6773">research use only, not part of the classification</span></div>
+<table class="t">
+<tbody>
+<tr><td style="width: 8%"><input type="checkbox" aria-label="Include SPARSH multiome" checked="{{inc.m1}}" onChange="{{tog.m1}}"></td><th scope="row" style="width: 32%; font-weight: 400">SPARSH multiome</th><td style="width: 46%; font-weight: 600">AML, KMT2A rearranged</td><td style="width: 14%">0.94</td></tr>
+<tr><td><input type="checkbox" aria-label="Include SPARSH" checked="{{inc.m2}}" onChange="{{tog.m2}}"></td><th scope="row" style="font-weight: 400">SPARSH</th><td>No class called</td><td><br></td></tr>
+<tr><td><input type="checkbox" aria-label="Include AMLmapR" checked="{{inc.m3}}" onChange="{{tog.m3}}"></td><th scope="row" style="font-weight: 400">AMLmapR</th><td style="font-weight: 600">KMT2A</td><td>0.91</td></tr>
+</tbody></table>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #DCE1E6; border-radius: 8px; padding: 12px 8px 4px">
+<div style="display: flex; align-items: baseline; gap: 10px; padding: 0 10px 4px"><h2 style="margin: 0; font-size: 16px">Germline candidate</h2><span style="font-size: 12px; color: #5B6773">no matched normal, origin not proven</span></div>
+<table class="t">
+<tbody>
+<tr><td style="width: 8%"><input type="checkbox" aria-label="Include DDX41 p.Met1Ile" checked="{{inc.g1}}" onChange="{{tog.g1}}"></td><th scope="row" style="width: 32%"><span style="font-style: italic">DDX41</span> p.Met1Ile</th><td style="width: 46%">Heterozygous, ClinVar pathogenic</td><td style="width: 14%">47%</td></tr>
+</tbody></table>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #DCE1E6; border-radius: 8px; padding: 12px 8px 4px">
+<div style="display: flex; align-items: baseline; gap: 10px; padding: 0 10px 4px"><h2 style="margin: 0; font-size: 16px">Pharmacogenomics</h2><a href="#pgx">3 of 26 differ from normal</a></div>
+<table class="t">
+<tbody>
+<tr><td style="width: 8%"><input type="checkbox" aria-label="Include TPMT" checked="{{inc.p1}}" onChange="{{tog.p1}}"></td><th scope="row" style="width: 32%"><span style="font-style: italic">TPMT</span> *1/*3A</th><td style="width: 60%">Intermediate, mercaptopurine</td></tr>
+<tr><td><input type="checkbox" aria-label="Include CYP2C19" checked="{{inc.p2}}" onChange="{{tog.p2}}"></td><th scope="row"><span style="font-style: italic">CYP2C19</span> *1/*2</th><td>Intermediate, voriconazole</td></tr>
+<tr><td><input type="checkbox" aria-label="Include UGT1A1" checked="{{inc.p3}}" onChange="{{tog.p3}}"></td><th scope="row"><span style="font-style: italic">UGT1A1</span> *1/*28</th><td>Intermediate, nilotinib</td></tr>
+</tbody></table>
+</section>
+</div>
+</div>
+</main>
+</div>
+</template>
+<script>
+/* A small stand-in that shows these drawings in any browser without a network: it fills the {{places}}, repeats, conditions and clicks of the page. Not for the pipeline. */
+class DCLogic { constructor(p) { this.props = p || {}; } setState(u) { Object.assign(this.state, typeof u === 'function' ? u(this.state) : u); draw(); } }
+const get = (path, sc) => path === 'true' ? true : path === 'false' ? false : path.split('.').reduce((o, k) => o == null ? undefined : o[k], sc);
+const fill = (s, sc) => s.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, p) => { const v = get(p, sc); return v == null ? '' : v; });
+function make(n, sc) {
+  if (n.nodeType === 3) return [document.createTextNode(fill(n.data, sc))];
+  if (n.nodeType !== 1) return [];
+  const tag = n.localName, kids = s => [...n.childNodes].flatMap(k => make(k, s)), whole = v => { const m = /^\{\{\s*([^}]+?)\s*\}\}$/.exec(v || ''); return m ? get(m[1], sc) : v; };
+  if (tag === 'sc-if') return whole(n.getAttribute('value')) ? kids(sc) : [];
+  if (tag === 'sc-for') return (whole(n.getAttribute('list')) || []).flatMap(item => kids({ ...sc, [n.getAttribute('as')]: item }));
+  const e = n.cloneNode(false);
+  for (const a of [...n.attributes]) {
+    if (/^on[a-z]+$/i.test(a.name) && a.value.startsWith('{{')) { e.removeAttribute(a.name); e.addEventListener(a.name.slice(2).toLowerCase(), whole(a.value)); }
+    else if (a.name === 'checked') { e.removeAttribute('checked'); e.checked = !!whole(a.value); }
+    else if (a.value.includes('{{')) e.setAttribute(a.name, fill(a.value, sc));
+  }
+  e.append(...kids(sc)); return [e];
+}
+let page, root, source;
+function draw() { const sc = page.renderVals(); root.replaceChildren(...[...source.content.childNodes].flatMap(k => make(k, sc))); }
+function start(C) { source = document.getElementById('source'); root = document.getElementById('root'); page = new C({}); draw(); }
+
+
+const sw = (me, k) => { const on = !!me.state.draw[k], set = v => () => me.setState(s => ({ draw: { ...s.draw, [k]: v } })); return { yes: on, no: !on, put: set(true), drop: set(false), b1: on ? '#1B5A9E' : 'transparent', c1: on ? '#FFFFFF' : '#45515D', b0: on ? 'transparent' : '#FFFFFF', c0: on ? '#45515D' : '#17212B' }; };
+const count = (n, d) => `Final report: ${n} findings, ${d} ${d === 1 ? 'drawing' : 'drawings'}`;
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { draw: { genome: true }, inc: { k: true, r1: true, r2: true, r3: false, v1: true, v2: true, v3: true, v4: false, m1: false, m2: false, m3: false, g1: true, p1: true, p2: false, p3: false } };
+    this.g = this.genome();
+  }
+  genome() {
+    const L = [248,242,198,190,182,171,159,145,138,134,135,133,114,107,102,90,83,80,59,64,47,51,156];
+    const total = L.reduce((a, b) => a + b, 0), W = 1260, X0 = 76;
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const nrm = () => (rnd() + rnd() + rnd() + rnd() - 2) * 0.9;
+    let bands = '', dots = '', flat = '', gain = '', loss = '', pos = 0; const chrs = []; let gx = 0, lx = 0, j1 = 0, j2 = 0;
+    const yd = v => 48 - v * 40, yb = v => 188 - v * 84;
+    L.forEach((len, i) => {
+      const n = i + 1, a = X0 + pos / total * W, w = len / total * W; pos += len;
+      if (i % 2 === 0) bands += `M${a.toFixed(1)} 4h${w.toFixed(1)}V192h-${w.toFixed(1)}Z`;
+      chrs.push({ name: n === 23 ? 'X' : String(n), left: ((a + w / 2) / 1340 * 100).toFixed(2) + '%' });
+      if (n === 8) gx = a + w / 2; if (n === 9) j1 = a + 20.4 / len * w; if (n === 11) j2 = a + 118.5 / len * w;
+      const segs = n === 17 ? [[0, 22, -1], [26, 83, 0]] : [[0, len, n === 8 ? 1 : 0]];
+      segs.forEach(([p, q, st]) => {
+        const x1 = a + p / len * w, x2 = a + q / len * w, d = st === 1 ? 0.5 : st === -1 ? -0.76 : 0;
+        const bf = st === 1 ? [0.645, 0.355] : st === -1 ? [0.847, 0.153] : [0.5];
+        if (st === -1) lx = x2;
+        for (let x = x1 + 1; x < x2 - 0.5; x += 1.25) {
+          dots += `M${x.toFixed(1)} ${yd(d + nrm() * 0.16).toFixed(1)}h.01`;
+          if (n !== 23) dots += `M${x.toFixed(1)} ${yb(bf[Math.floor(rnd() * bf.length)] + nrm() * 0.09).toFixed(1)}h.01`;
+        }
+        const line = `M${x1.toFixed(1)} ${yd(d)}H${x2.toFixed(1)}` + (n === 23 ? '' : bf.map(v => `M${x1.toFixed(1)} ${yb(v).toFixed(1)}H${x2.toFixed(1)}`).join(''));
+        if (st === 1) gain += line; else if (st === -1) loss += line; else flat += line;
+      });
+    });
+    const arc = `M${j1.toFixed(1)} 2C${j1.toFixed(1)} -34 ${j2.toFixed(1)} -34 ${j2.toFixed(1)} 2`, arcLeft = ((j2 + 10) / 1340 * 100).toFixed(2) + '%';
+    return { arc, arcLeft, bands, dots, flat, gain, loss, chrs, gainLeft: (gx / 1340 * 100).toFixed(2) + '%', lossLeft: ((lx + 4) / 1340 * 100).toFixed(2) + '%' };
+  }
+  renderVals() {
+    const inc = this.state.inc, tog = {};
+    Object.keys(inc).forEach(k => { tog[k] = () => this.setState(p => ({ inc: { ...p.inc, [k]: !p.inc[k] } })); });
+    return { ...this.g, inc, tog, dg: sw(this, 'genome'), total: count(Object.values(inc).filter(Boolean).length, 3 + (this.state.draw.genome ? 1 : 0)) };
+  }
+}
+
+start(Component);
+</script>
+</body>
+</html>
