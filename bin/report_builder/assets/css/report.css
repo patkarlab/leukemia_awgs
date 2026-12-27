@@ -195,6 +195,22 @@ body { background: #fff; margin: 0; }
 .final-bar h2 { font-size: 1.4rem; margin: 0 1rem 0 0; }
 .final-about { color: #495057; margin-bottom: 0.3rem; }
 .final-warning { background: #fff3cd; border: 1px solid #ffe69c; padding: 0.75rem 1rem; margin: 0.75rem 0; }
+/* The three states of a row of a table of findings. */
+.rt-states { display: flex; align-items: center; gap: 0.35rem; }
+.rt-states .rt-box { flex: 0 0 auto; margin: 0; }
+.rt-exclude { font-size: 0.72rem; line-height: 1.2; flex: 0 0 auto; }
+.rt-reason { height: 1.45rem; min-height: 0; padding: 0 0.35rem; font-size: 0.78rem; min-width: 0; }
+.ev-table .rt-states { flex-wrap: wrap; justify-content: center; gap: 0.2rem; width: 4.6rem; }
+.ev-table tr.rt-out .rt-states { width: 5.4rem; }
+.ev-table .rt-reason { flex: 1 1 100%; width: 100%; }
+tr.rt-out > td { color: #6c757d; background: #f8f9fa; }
+.rt-excluded-count { font-size: 0.85rem; }
+/* What the reader writes in the final report. */
+.final-note { margin: 0.2rem 0; font-size: 9pt; }
+.final-note-label { color: #495057; font-weight: 600; }
+.final-note-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.final-note-box { font-size: 9pt; resize: vertical; overflow: hidden; }
+.final-note-row > td { background: #fcfcfd; }
 /* The final report has the width of a printed page (A4 less its margins) on
    the screen too: what the reader sees is what is printed. */
 #final-body { max-width: 190mm; }
@@ -361,6 +377,9 @@ body.final-open .cr-layout { display: none; }
 
 @page { size: A4; margin: 10mm; }
 @media print {
+  .final-note-box { display: none; }
+  .final-note-text { display: inline; }
+  .final-note.is-empty, .final-note-row.is-empty { display: none; }
   .final-table tr { break-inside: avoid; }
   /* a badge keeps its colour on paper, and a heading its table */
   .final .badge, .final-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -566,6 +566,10 @@
     this.tables = Object.create(null);
     this.excluded = Object.create(null);
     this.tiers = Object.create(null);
+    /* What the reader wrote of an included finding, and of the case. The
+     * pipeline never writes here. */
+    this.interpretations = Object.create(null);
+    this.caseInterpretation = "";
   }
 
   Selection.prototype.has = function (table, key) {
@@ -618,31 +622,46 @@
     else { this.tiers[table].set(key, String(text)); }
   };
 
+  Selection.prototype.interpretation = function (table, key) {
+    var text = this.interpretations[table] ? this.interpretations[table].get(key) : undefined;
+    return text === undefined ? "" : text;
+  };
+
+  Selection.prototype.setInterpretation = function (table, key, text) {
+    if (!this.interpretations[table]) { this.interpretations[table] = new Map(); }
+    if (String(text).trim() === "") { this.interpretations[table].delete(key); }
+    else { this.interpretations[table].set(key, String(text)); }
+  };
+
   /* Clears the included rows of a table; without a table, everything. */
   Selection.prototype.clear = function (table) {
     if (table === undefined) {
       this.tables = Object.create(null);
       this.excluded = Object.create(null);
       this.tiers = Object.create(null);
+      this.interpretations = Object.create(null);
+      this.caseInterpretation = "";
     }
     else { delete this.tables[table]; }
   };
 
   /* Clears all the reader's triage of the tables named: the included rows,
-   * the excluded rows with their reasons, the tiers. */
+   * the excluded rows with their reasons, the tiers, the interpretations.
+   * What was written of the case stays. */
   Selection.prototype.clearTriage = function (names) {
     var self = this;
-    names.forEach(function (t) { delete self.tables[t]; delete self.excluded[t]; delete self.tiers[t]; });
+    names.forEach(function (t) { delete self.tables[t]; delete self.excluded[t]; delete self.tiers[t]; delete self.interpretations[t]; });
   };
 
   /* How much there is to clear in the tables named: {included, excluded,
    * tiers}, the tiers that hold a text. */
   Selection.prototype.triage = function (names) {
-    var self = this, out = { included: 0, excluded: 0, tiers: 0 };
+    var self = this, out = { included: 0, excluded: 0, tiers: 0, interpretations: 0 };
     names.forEach(function (t) {
       out.included += self.count(t);
       out.excluded += self.excludedKeys(t).length;
       if (self.tiers[t]) { self.tiers[t].forEach(function (text) { if (text !== "") { out.tiers++; } }); }
+      if (self.interpretations[t]) { out.interpretations += self.interpretations[t].size; }
     });
     return out;
   };
@@ -686,6 +705,14 @@
     });
     if (Object.keys(excluded).length) { out.excluded = excluded; }
     if (Object.keys(tiers).length) { out.tiers = tiers; }
+    var written = {};
+    Object.keys(this.interpretations).sort().forEach(function (t) {
+      if (!self.interpretations[t].size) { return; }
+      written[t] = {};
+      Array.from(self.interpretations[t].keys()).sort().forEach(function (key) { written[t][key] = self.interpretations[t].get(key); });
+    });
+    if (Object.keys(written).length) { out.interpretations = written; }
+    if (this.caseInterpretation.trim() !== "") { out.case_interpretation = this.caseInterpretation; }
     return out;
   };
 
@@ -710,6 +737,10 @@
     Object.keys(data.tiers || {}).forEach(function (t) {
       Object.keys(data.tiers[t] || {}).forEach(function (key) { selection.setTier(t, key, data.tiers[t][key]); });
     });
+    Object.keys(data.interpretations || {}).forEach(function (t) {
+      Object.keys(data.interpretations[t] || {}).forEach(function (key) { selection.setInterpretation(t, key, data.interpretations[t][key]); });
+    });
+    selection.caseInterpretation = String(data.case_interpretation || "");
     selection.choices = data.choices || {};
     selection.build = data.build;
     return selection;
@@ -861,6 +892,8 @@
           var held = { key: r.key, cells: r.cells }, tier = selection.tier(spec.id, r.key);
           if (spec.pictures) { held.picture = r.picture; }
           if (tier !== undefined) { held.tier = tier; }
+          var written = spec.form && spec.form.findings ? selection.interpretation(spec.id, r.key) : "";
+          if (written !== "") { held.interpretation = written; }
           return held;
         })
       };
@@ -887,11 +920,21 @@
       if (held[t]) { return; }
       selection.excludedKeys(t).forEach(function (key) { missing.push({ table: t, key: key }); });
     });
-    /* The values in force of every filter: of the tables the asset table
-     * names, whether or not a row of them is included. Without a view of
-     * its own a table stands as the report starts it. */
-    var filters = [];
-    ((final || {}).filters || []).forEach(function (id) {
+    /* The values in force of every filter, once: of the tables the asset
+     * table names, whether or not a row of them is included, then of any
+     * other table with a row in this report and controls or a starting
+     * filter. Without a view of its own a table stands as the report starts
+     * it. */
+    var filters = [], named = final ? (final.filters || []).slice() : [];
+    if (final) {
+      sections.forEach(function (section) {
+        var spec = specs.filter(function (s) { return s.id === section.table; })[0];
+        if (named.indexOf(spec.id) < 0 && spec.form && ((spec.form.controls || []).length || Object.keys((views[spec.id] || {}).filters || spec.default_filters || {}).length)) {
+          named.push(spec.id);
+        }
+      });
+    }
+    named.forEach(function (id) {
       var spec = specs.filter(function (s) { return s.id === id; })[0], view = views[id];
       if (!spec) { return; }
       var at = view ? view.filters || {} : spec.default_filters || {};
@@ -901,7 +944,7 @@
                      included: selection.count(id), excluded: selection.excludedKeys(id).length });
     });
     return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen,
-             filters: filters };
+             filters: filters, case_interpretation: selection.caseInterpretation.trim() === "" ? "" : selection.caseInterpretation };
   }
 
   return {

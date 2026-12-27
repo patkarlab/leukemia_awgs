@@ -294,11 +294,11 @@ FINAL = """() => {
   return { sections: Array.from(body.querySelectorAll('h3')).map(e => e.textContent),
            views: Array.from(body.querySelectorAll('p.final-view[data-table]')).map(p =>
              [p.getAttribute('data-table'), p.textContent]),
-           cells: Array.from(body.querySelectorAll('table.final-table tbody tr')).map(tr =>
+           cells: Array.from(body.querySelectorAll('table.final-table tbody tr[data-key]')).map(tr =>
              [tr.parentNode.parentNode.getAttribute('data-table'), tr.getAttribute('data-key'),
               Array.from(tr.parentNode.parentNode.querySelectorAll('thead th')).map(th => th.getAttribute('title')),
               Array.from(tr.children).map(td => td.textContent)]),
-           rows: Array.from(body.querySelectorAll('table.final-table tbody tr')).map(tr =>
+           rows: Array.from(body.querySelectorAll('table.final-table tbody tr[data-key]')).map(tr =>
              [tr.parentNode.parentNode.getAttribute('data-table'), tr.getAttribute('data-key')]),
            choices: Array.from(body.querySelectorAll('p.final-choice')).map(p => [p.getAttribute('data-choice'), p.textContent]),
            pictures: Array.from(body.querySelectorAll('figure.final-picture')).map(f => [f.getAttribute('data-table'),
@@ -1342,8 +1342,9 @@ def main(argv=None):
                   bool(followed) and ok, f"{mine[:1]} for {[want[n][row] for n in followed]}")
             line = filled(labels_of(by_id[rule["table"]])["follows_columns"], {"key": key})
             views = [text for tid, text in got["views"] if tid == table["id"]]
-            check(f"{label}: and says which row they are of",
-                  len(views) == 1 and views[0].endswith(" · " + line), f"{views} for {line}")
+            said = [text for tid, text in got["choices"] if tid == rule["table"]]
+            check(f"{label}: the head of the report says which row they are of; the section only where it is another",
+                  views == [] and len(said) == 1 and f": {key} (" in said[0], f"{views} {said} for {line}")
 
         def snapshot_checks(label, mine, got, chosen, included=None, picture=True):
             table = by_id[mine["table"]]
@@ -1725,13 +1726,8 @@ def main(argv=None):
                      re.findall(r'<p class="view" data-choice="([^"]+)">(.*?)</p>', page, flags=re.S)]
             check("17 it prints the same line of the chosen row", plain == everything["final"]["choices"],
                   f"{plain} for {everything['final']['choices']}")
-            for mine, table in following:
-                line = filled(labels_of(by_id[mine["table"]])["follows_columns"], {"key": mine["other"]})
-                views = [html.unescape(re.sub(r"<[^>]+>", "", p)).strip() for t, p in
-                         re.findall(r'<p class="view" data-table="([^"]+)">(.*?)</p>', page, flags=re.S)
-                         if t == table["id"]]
-                check(f"23 {table['id']}: the command line says which row its columns are of",
-                      len(views) == 1 and views[0].endswith(" · " + line), f"{views} for {line}")
+            check("23 the command line says it at the head too, and above no table",
+                  not re.findall(r'<p class="view" data-table=', page) and len(plain) == len(plan["choices"]), str(plain))
             check("17 the same sections with the same rows",
                   all(f"{s['title']} ({len(s['rows'])})" in html.unescape(page) for s in model["sections"])
                   and len(re.findall(r'<tr data-key="', page)) == total, str(len(re.findall(r'<tr data-key="', page))))

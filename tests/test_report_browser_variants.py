@@ -244,14 +244,15 @@ OPENED_CELLS = """(id) => {
 FINAL = """() => {
   const body = document.getElementById('final-body');
   return { sections: Array.from(body.querySelectorAll('h3')).map(e => e.textContent),
-           views: Array.from(body.querySelectorAll('p.final-view[data-table]')).map(p =>
-             [p.getAttribute('data-table'), p.textContent]),
+           above: Array.from(body.querySelectorAll('p.final-view[data-table]')).map(p => p.textContent),
+           views: Array.from(body.querySelectorAll('dd[data-filters-of]')).map(p =>
+             [p.getAttribute('data-filters-of'), p.textContent]),
            titles: Array.from(body.querySelectorAll('.final-excluded-title')).map(h =>
              [h.getAttribute('data-table'), h.textContent]),
            tables: Array.from(body.querySelectorAll('table.final-table[data-part]')).map(t => ({
              table: t.getAttribute('data-table'), part: t.getAttribute('data-part'),
              headings: Array.from(t.querySelectorAll('thead th')).map(th => th.textContent),
-             rows: Array.from(t.querySelectorAll('tbody tr')).map(tr => [tr.getAttribute('data-key'),
+             rows: Array.from(t.querySelectorAll('tbody tr[data-key]')).map(tr => [tr.getAttribute('data-key'),
                Array.from(tr.children).map(td => [td.getAttribute('data-cell'), td.textContent])]) })) };
 }"""
 
@@ -1264,9 +1265,9 @@ def main(argv=None):
                           f"of the form, the marks, the tier or the reason",
                           not unlike and bool(page_part["rows"]), "; ".join(unlike[:3]))
                 said = [text for t_id, text in seen["final"]["views"] if t_id == tid]
-                line = f"{labels_of(table)['in_force']}: " + " · ".join(section.get("view") or [])
-                check(f"15 {tid}: above them the values that were in force", len(said) == 1
-                      and said[0].startswith(line), f"{said} for {line}")
+                line = " · ".join(section.get("view") or [])
+                check(f"15 {tid}: the values that were in force stand in the closing section, once", len(said) == 1
+                      and said[0].startswith(line) and not seen["final"]["above"], f"{said} for {line}")
             done = subprocess.run(
                 [sys.executable, str(REPO / "bin" / "render_final_report.py"), "--report", str(report),
                  "--selection", str(saved), "--out", str(tmp / "final.html"), "--strict"],

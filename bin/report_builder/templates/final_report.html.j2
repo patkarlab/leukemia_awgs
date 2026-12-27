@@ -15,6 +15,12 @@
 {%- endfor %}
 </dl>
 {%- endmacro %}
+{#- What the reader wrote of a finding, under its row; nothing where nothing was written. -#}
+{%- macro note(row, width) %}
+{%- if row.get("interpretation") %}
+    <tr class="note-row"><td colspan="{{ width }}"><span class="note-label">{{ labels.interpretation }}:</span> <span class="note" data-interpretation>{{ row.interpretation }}</span></td></tr>
+{%- endif %}
+{%- endmacro %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -46,6 +52,9 @@
   figure.picture figcaption { font-size: 0.8rem; color: #495057; margin-top: 0.2rem; }
   .badge.text { background: transparent; color: inherit; font-weight: normal; padding: 0; }
   .flag { display: inline-block; border: 1px solid #ffc107; color: #997404; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.8em; font-weight: 600; }
+  .note { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .note-label { color: #495057; font-weight: 600; }
+  .case-note { margin: 0.6rem 0; }
   .heading { font-size: 1.1rem; font-weight: 600; margin: 1.1rem 0 0.35rem; border-bottom: 1px solid #adb5bd; break-after: avoid; }
   dl.items { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: 0.1rem 0.8rem; font-size: 9pt; margin: 0 0 0.5rem; }
   dl.items dt { color: #495057; }
@@ -64,6 +73,9 @@
 <p class="statement">{{ final_statement }}</p>
 {%- if selection_build != build %}
 <div class="warning" id="other-build">The selection was made on report build {{ selection_build }}; this report is build {{ build }}. Every included row was looked up again in the tables of this build.</div>
+{%- endif %}
+{%- if case_interpretation %}
+<p class="case-note" id="case-interpretation"><span class="note-label">{{ labels.case_interpretation }}:</span> <span class="note">{{ case_interpretation }}</span></p>
 {%- endif %}
 {%- if final and final.sample %}
 <div class="part" data-part="sample"><div class="heading" role="heading" aria-level="2">{{ labels.final_sample }}</div>
@@ -118,29 +130,16 @@
 <div class="heading tab" role="heading" aria-level="2" data-tab-of="{{ section.tab }}">{{ tab_labels[section.tab] }}</div>
 {%- endif %}
 <h2>{{ section.title }} ({{ section.rows | length }})</h2>
+{%- if section.table in columns_of %}
+<p class="view" data-table="{{ section.table }}">{{ columns_of[section.table] }}</p>
+{%- endif %}
 {%- if section.table in printed %}
 {%- set form = printed[section.table] %}
-<p class="view" data-table="{{ section.table }}">{{ form.in_force }}: {{ section.view | join(" · ") if section.view else form.nothing }}</p>
-<table data-table="{{ section.table }}" data-form="events">
-  <thead><tr>{% for heading in form.headings %}<th scope="col">{{ heading | broken }}</th>{% endfor %}</tr></thead>
-  <tbody>
-{%- for row in form.rows %}
-    <tr data-key="{{ row.key }}">
-{%- for cell in row.cells %}
-      <td data-cell="{{ cell.cell }}"{% if cell.end %} class="end"{% endif %}>{{ drawn(cell) }}</td>
-{%- endfor %}
-    </tr>
-{%- endfor %}
-  </tbody>
-</table>
-{%- elif section.table in browsers %}
-{%- set form = browsers[section.table] %}
-<p class="view" data-table="{{ section.table }}">{{ form.label }}: {{ section.view | join(" · ") if section.view else form.nothing }}{{ form.columns_of }}</p>
 {%- for piece in form.pieces %}
 {%- if piece.title %}
 <h3 data-table="{{ section.table }}" data-part="{{ piece.part }}">{{ piece.title }} ({{ piece.rows | length }})</h3>
 {%- endif %}
-<table data-table="{{ section.table }}" data-form="browser" data-part="{{ piece.part }}">
+<table data-table="{{ section.table }}" data-form="{{ form.shape }}" data-part="{{ piece.part }}">
   <thead><tr>{% for heading in piece.headings %}<th scope="col">{{ heading | broken }}</th>{% endfor %}</tr></thead>
   <tbody>
 {%- for row in piece.rows %}
@@ -149,22 +148,23 @@
       <td data-cell="{{ cell.cell }}"{% if cell.end %} class="end"{% endif %}>{{ drawn(cell) }}</td>
 {%- endfor %}
     </tr>
+{{- note(row, piece.headings | length) }}
 {%- endfor %}
   </tbody>
 </table>
 {%- endfor %}
 {%- else %}
-{%- if section.table in in_force %}
-<p class="view" data-table="{{ section.table }}">{{ in_force[section.table].label }}: {{ section.view | join(" · ") if section.view else in_force[section.table].nothing }}{{ in_force[section.table].columns_of }}</p>
-{%- endif %}
+{%- if section.rows %}
 <table data-table="{{ section.table }}">
   <thead><tr>{% for column in section.columns %}<th scope="col" title="{{ column.name }}">{{ column.label | broken }}</th>{% endfor %}</tr></thead>
   <tbody>
 {%- for row in section.rows %}
     <tr data-key="{{ row.key }}">{% for cell in row.cells %}<td>{{ cell | broken }}</td>{% endfor %}</tr>
+{{- note(row, section.columns | length) }}
 {%- endfor %}
   </tbody>
 </table>
+{%- endif %}
 {%- for row in section.rows if (section.table, row.key) in pictures %}
 {%- set picture = pictures[(section.table, row.key)] %}
 <figure class="picture" data-table="{{ section.table }}" data-key="{{ row.key }}">
@@ -172,6 +172,18 @@
   <figcaption>{{ picture.said }}</figcaption>
 </figure>
 {%- endfor %}
+{%- if section.table in left_out %}
+{%- set left = left_out[section.table] %}
+<h3 data-table="{{ section.table }}" data-part="excluded">{{ left.title }} ({{ left.rows | length }})</h3>
+<table data-table="{{ section.table }}" data-part="excluded">
+  <thead><tr>{% for heading in left.headings %}<th scope="col">{{ heading | broken }}</th>{% endfor %}</tr></thead>
+  <tbody>
+{%- for row in left.rows %}
+    <tr data-key="{{ row.key }}">{% for cell in row.cells %}<td>{{ cell | broken }}</td>{% endfor %}<td data-cell="reason">{{ row.reason }}</td></tr>
+{%- endfor %}
+  </tbody>
+</table>
+{%- endif %}
 {%- endif %}
 {%- endfor %}
 {%- if filters %}

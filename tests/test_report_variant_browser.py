@@ -473,8 +473,8 @@ def main():
                 ("a list of ticks on a plain table", "form_controls", ticks_on(grid),
                  "its shape is not browser"),
                 ("a word of a browser that is missing", "form_texts",
-                 lambda lines: [ln for ln in lines if ln.split("\t")[1:4:2] != ["label", "not_given"]],
-                 "no label not_given")):
+                 lambda lines: [ln for ln in lines if ln.split("\t")[1:4:2] != ["label", "loading"]],
+                 "no label loading")):
             said = refused(file, change)
             check(f"5 {label} is refused, and said", want in said, said[-220:] or "(read without a word)")
 
@@ -905,9 +905,8 @@ def main():
                   f'<h2>{two["title"]} (0)</h2>' in page and printed(two["id"], "row") is None
                   and printed(two["id"], "excluded") is not None
                   and two["form"]["labels"]["not_given"] in printed(two["id"], "excluded"))
-            check("14 above each table the values that were in force",
-                  all(f'<p class="view" data-table="{t["id"]}">{t["form"]["labels"]["in_force"]}: ' in page
-                      for t in shown))
+            check("14 the values that were in force do not stand above a table",
+                  not any(f'<p class="view" data-table="{t["id"]}">' in page for t in shown))
             check("14 the page holds no address with its scheme", not SCHEME.search(page))
 
         # ---- 15 ---------------------------------------------------------------

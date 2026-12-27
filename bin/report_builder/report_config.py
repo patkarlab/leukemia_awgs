@@ -81,6 +81,14 @@ report_forms.tsv):
                 report prints, in this order, in the place of those marked
                 final_report in report_columns.tsv: a printed page has room
                 for about twelve
+  findings      yes: a row of the table is a finding. The reader includes it,
+                excludes it with a reason, or leaves it; an included row has a
+                field for the reader's interpretation in the final report. A
+                table shown as a browser is always one of findings
+  excluded_columns  COLUMN|COLUMN: the columns the final report prints of an
+                excluded row of a plain table of findings, before the reason;
+                a table shown as events has cells of the part excluded
+                (report_form_cells.tsv)
   file_links    COLUMN: the cell is a path under the output folder of the
                 run; the page draws it as a link where the builder was told
                 the way there (--published)
@@ -184,7 +192,7 @@ CHOICE_START = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*) else "
 BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "index_of",
-              "file_links", "report_columns")
+              "file_links", "report_columns", "findings", "excluded_columns")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -227,10 +235,9 @@ PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 ADDRESS = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/[^\s]*$")
 # The words the page of a browser asks for, by name.
 BROWSER_LABELS = ("without", "filters", "sort_by", "ticks_all", "ticks_none",
-                  "exclude", "reason", "tier", "excluded", "excluded_count",
+                  "tier",
                   "page", "no_page", "loading", "no_inflate", "transcripts",
-                  "transcript_fields", "none_shown", "links", "not_given",
-                  "clear_triage", "clear_triage_sure")
+                  "transcript_fields", "none_shown", "links")
 # The kinds of control a reader types into: a box and a lowest value set the
 # lowest value of their column, a highest value the highest; a box takes
 # whole numbers, the other two any number that is not below zero.
@@ -974,6 +981,7 @@ class ReportConfig:
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
                 "blocks": None, "index_of": None, "file_links": None, "report_columns": None,
+                "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
                 "rows_drawn": whole(of.get("rows_drawn", "200"), f"{where}, rows_drawn"),
@@ -992,10 +1000,12 @@ class ReportConfig:
             if shape == "browser":
                 form["browser"] = parse_browser(of, where)
                 self.check_browser(table, form, by_id[table], where)
-            elif form["cells"]["excluded"] or any(
-                    c["kind"] in OPEN_KINDS for c in form["controls"]):
-                raise ConfigError(f"{where}: cells of excluded rows, a list of ticks "
-                                  f"or a text box, and its shape is not browser")
+            elif any(c["kind"] in OPEN_KINDS for c in form["controls"]):
+                raise ConfigError(f"{where}: a list of ticks or a text box, and its "
+                                  f"shape is not browser")
+            elif form["cells"]["excluded"] and not (form["findings"] and shape == "events"):
+                raise ConfigError(f"{where}: cells of excluded rows, and it is neither a "
+                                  f"browser nor events that are findings")
             elif shape == "events":
                 self.check_events(table, form, by_id[table], where)
             elif form["cells"]["row"]:
@@ -1018,6 +1028,7 @@ class ReportConfig:
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
             "blocks": None, "index_of": None, "file_links": None, "report_columns": None,
+            "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
             "cells": {part: [] for part in CELL_PARTS}, "controls": [],
@@ -1114,6 +1125,20 @@ class ReportConfig:
                 raise ConfigError(f"{where}: report_columns stands on a plain table and names columns of "
                                   f"report_columns.tsv" + (f"; not there: {', '.join(unknown)}" if unknown else ""))
             form["report_columns"] = names
+        form["findings"] = form["shape"] == "browser" \
+            or yes_no(of.get("findings", "no"), f"{where}, findings")
+        if "excluded_columns" in of:
+            names = column_names(of["excluded_columns"], f"{where}, excluded_columns")
+            printed = form["report_columns"] or [c["column"] for c in self.columns.get(table, []) if c["final"]]
+            absent = [n for n in names if n not in printed]
+            if form["shape"] != "grid" or not form["findings"] or absent:
+                raise ConfigError(f"{where}: excluded_columns stands on a plain table of findings and names columns "
+                                  f"it prints" + (f"; not printed: {', '.join(absent)}" if absent else ""))
+            form["excluded_columns"] = names
+        elif form["shape"] == "grid" and form["findings"]:
+            raise ConfigError(f"{where}: findings, and no excluded_columns")
+        elif form["shape"] == "events" and form["findings"] and not form["cells"]["excluded"]:
+            raise ConfigError(f"{where}: findings, and no cells of the part excluded in report_form_cells.tsv")
         if "file_links" in of:
             if made or form["shape"] != "grid":
                 raise ConfigError(f"{where}: file_links stands on a grid read from files")
@@ -1334,6 +1359,11 @@ class ReportConfig:
         if not form["cells"]["row"]:
             raise ConfigError(f"{where}: shape events, and no cell in "
                               f"report_form_cells.tsv")
+        for cell in form["cells"]["excluded"]:
+            if cell["kind"] in ("open", "pages", "include", "index", "tier") or cell["sort"] \
+                    or (cell["kind"] == "reason") == bool(cell["columns"]):
+                raise ConfigError(f"report_form_cells.tsv, {table}.excluded.{cell['cell']}: a cell of an excluded "
+                                  f"event is printed, has no sort, and reads columns unless it is the reason")
         texts = form["texts"]
         for part, names in (("title", EVENT_TITLES), ("label", EVENT_LABELS)):
             have = {name for _o, name, _w in texts.get(part, [])}

@@ -71,6 +71,7 @@
       else if (attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false) { node.setAttribute(k, attrs[k]); }
     });
     (children || []).forEach(function (c) {
+      if (c === null) { return; }
       node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
     });
     return node;
@@ -380,6 +381,12 @@
       el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
         text: "Clear included", onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); self.drawChoice(); } })
     ]);
+    if (this.form.findings) {
+      this.excludedCount = el("span", { class: "text-muted rt-excluded-count" });
+      this.clearButton = clearTriageButton(this);
+      bar.insertBefore(this.excludedCount, this.counter.nextSibling);
+      bar.appendChild(this.clearButton);
+    }
     clear(this.root);
     [bar, this.controlsRow, this.message, this.chips, this.panel, this.scroll, this.choiceBox, this.detailBox].forEach(function (n) {
       if (n) { self.root.appendChild(n); }
@@ -435,6 +442,7 @@
 
   Frame.prototype.drawCounter = function () {
     this.counter.textContent = E.counterText(this.rows.length, this.scope, selection.count(this.spec.id));
+    if (this.excludedCount) { drawTriage(this); }
     this.columnsButton.textContent = "Columns (" + this.state.shown.length + " of " + this.spec.columns.length + ")";
     var reset = this.root.querySelector('[data-act="reset"]');
     reset.disabled = E.sameState(this.state, E.startingState(this.spec));
@@ -446,9 +454,9 @@
     var self = this, sort = {};
     this.state.sort.forEach(function (s, i) { sort[s.column] = (s.dir === "desc" ? "▼" : "▲") + (self.state.sort.length > 1 ? String(i + 1) : ""); });
     clear(this.colgroup); clear(this.headRow);
-    this.colgroup.appendChild(el("col", { style: "width:74px" }));
+    var total = this.stateWidth();
+    this.colgroup.appendChild(el("col", { style: "width:" + total + "px" }));
     this.headRow.appendChild(el("th", { class: "rt-include", scope: "col", text: "Include" }));
-    var total = 74;
     if (this.spec.choice) {
       total += 74;
       this.colgroup.appendChild(el("col", { style: "width:74px" }));
@@ -550,6 +558,78 @@
       text: (link.none || "no page built") + " · " + locus });
   };
 
+  /* A row of a table of findings has one of three states: included, excluded
+   * with a reason, or neither. The nodes of the cell that holds them: the
+   * box, the button, and for an excluded row the field of its reason. */
+  function stateNodes(frame, key, row) {
+    var id = frame.spec.id, labels = labelsOf(frame.spec), excluded = selection.isExcluded(id, key);
+    var box = el("input", { type: "checkbox", class: "form-check-input rt-box", "aria-label": "Include this row in the final report",
+      onchange: function () {
+        selection.set(id, key, box.checked, box.checked ? finalCells(id, row) : null);
+        remember(); frame.redraw();
+      } });
+    box.checked = selection.has(id, key);
+    var nodes = [box, el("button", { type: "button", class: "btn btn-sm py-0 rt-exclude " + (excluded ? "btn-secondary" : "btn-outline-secondary"),
+      "data-act": "exclude", "aria-pressed": excluded ? "true" : "false", text: labels.exclude,
+      onclick: function (ev) {
+        ev.stopPropagation();
+        var on = !selection.isExcluded(id, key);
+        selection.exclude(id, key, on, on ? finalCells(id, row) : null, "");
+        remember(); frame.redraw();
+        if (!on) { return; }
+        Array.prototype.forEach.call(frame.body.children, function (tr) {
+          var input = tr.getAttribute("data-key") === key ? tr.querySelector(".rt-reason") : null;
+          if (input) { input.focus(); }
+        });
+      } })];
+    if (excluded) {
+      var reason = el("input", { type: "text", class: "form-control form-control-sm rt-reason", "data-act": "reason", maxlength: "200",
+        "aria-label": labels.reason, placeholder: labels.reason, title: labels.reason, autocomplete: "off" });
+      reason.value = selection.reason(id, key);
+      reason.addEventListener("input", function () { selection.setReason(id, key, reason.value); remember(); });
+      nodes.push(reason);
+    }
+    return nodes;
+  }
+
+  /* The tables of the tab a frame stands on. */
+  function tablesOfTab(frame) {
+    return manifest.tables.filter(function (t) { return t.tab === frame.spec.tab && t.status === "built"; }).map(function (t) { return t.id; });
+  }
+
+  /* Clears what the reader decided on a tab, after one question: the included
+   * rows, the excluded rows with their reasons, the tiers, the
+   * interpretations. */
+  function clearTriage(frame) {
+    var names = tablesOfTab(frame), n = selection.triage(names);
+    if (!window.confirm(filled(labelsOf(frame.spec).clear_triage_sure, n))) { return; }
+    selection.clearTriage(names);
+    remember();
+    names.forEach(function (id) { if (frames[id]) { frames[id].redraw(); } });
+  }
+
+  function clearTriageButton(frame) {
+    return el("button", { type: "button", class: "btn btn-sm btn-outline-danger", "data-act": "clear-triage",
+      text: labelsOf(frame.spec).clear_triage, onclick: function () { clearTriage(frame); } });
+  }
+
+  function drawTriage(frame) {
+    var held = selection.triage(tablesOfTab(frame));
+    frame.excludedCount.textContent = filled(labelsOf(frame.spec).excluded_count, { n: thousands(selection.excludedKeys(frame.spec.id).length) });
+    frame.clearButton.disabled = !(held.included || held.excluded || held.tiers || held.interpretations);
+  }
+
+  Frame.prototype.redraw = function () {
+    if (this.form.findings && this.headRow) { this.drawHead(); }
+    this.draw(); this.drawChoice();
+  };
+
+  /* The width of the first column: room for the box; for the button too on a
+   * table of findings; for the reasons where a row is excluded. */
+  Frame.prototype.stateWidth = function () {
+    return !this.form.findings ? 74 : selection.excludedKeys(this.spec.id).length ? 330 : 116;
+  };
+
   /* Draws the rows that are in view, and no others. */
   Frame.prototype.draw = function () {
     var self = this, total = this.rows.length, shown = this.state.shown;
@@ -569,7 +649,10 @@
           } });
         box.checked = selection.has(self.spec.id, key);
         var tr = el("tr", { "data-key": key, class: (box.checked ? "rt-in" : "") + (row === self.detail ? " rt-open" : "") +
-          (key === picked ? " rt-chosen" : "") }, [el("td", { class: "rt-include" }, [box])]);
+          (selection.isExcluded(self.spec.id, key) ? " rt-out" : "") +
+          (key === picked ? " rt-chosen" : "") }, [self.form.findings
+            ? el("td", { class: "rt-include rt-state" }, [el("div", { class: "rt-states" }, stateNodes(self, key, row))])
+            : el("td", { class: "rt-include" }, [box])]);
         if (self.spec.choice) {
           var radio = el("input", { type: "radio", class: "rt-radio", name: "choose-" + self.spec.id, "aria-label": self.labels.choose + " " + key,
             onchange: function () { if (radio.checked) { setChoice(self.spec.id, key); } } });
@@ -578,7 +661,7 @@
         }
         shown.forEach(function (name) { tr.appendChild(self.cellNode(name, row)); });
         tr.addEventListener("click", function (ev) {
-          if (ev.target.tagName === "INPUT" || ev.target.tagName === "A") { return; }
+          if (ev.target.tagName === "INPUT" || ev.target.tagName === "A" || ev.target.tagName === "BUTTON") { return; }
           self.showDetail(row);
         });
         self.body.appendChild(tr);
@@ -687,8 +770,7 @@
       selection.set(this.spec.id, this.table.key(rows[i]), true, finalCells(this.spec.id, rows[i]));
     }
     remember();
-    this.draw();
-    this.drawChoice();
+    this.redraw();
   };
 
   Frame.prototype.includeDefault = function () {
@@ -1410,7 +1492,13 @@
     row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-primary", "data-act": "reset",
       text: form.labels.reset, title: "Back to the starting view: its rows and its order", onclick: function () { self.reset(); } }));
     this.counter = el("span", { class: "text-muted ev-count", role: "status" });
+    if (form.findings) {
+      this.excludedCount = el("span", { class: "text-muted rt-excluded-count" });
+      this.clearButton = clearTriageButton(this);
+      row.appendChild(this.clearButton);
+    }
     row.appendChild(this.counter);
+    if (this.excludedCount) { row.appendChild(this.excludedCount); }
     this.inForce = el("div", { class: "ev-inforce" });
     this.message = el("div", { class: "rt-message", hidden: "hidden" });
     this.headRow = el("tr");
@@ -1456,7 +1544,10 @@
     this.root.querySelector('[data-act="reset"]').disabled = E.sameState(this.state, E.startingState(this.spec));
   };
 
+  EventFrame.prototype.redraw = function () { this.draw(); };
+
   EventFrame.prototype.drawCounter = function () {
+    if (this.excludedCount) { drawTriage(this); }
     this.counter.textContent = this.words("count", { shown: this.rows.length, rows: this.table.rows,
       included: selection.count(this.spec.id) });
   };
@@ -1536,7 +1627,7 @@
   EventFrame.prototype.rowNode = function (row) {
     var self = this, table = this.table, key = table.key(row);
     function get(name) { return table.column(name).cell(row); }
-    var tr = el("tr", { class: "ev-row" + (selection.has(this.spec.id, key) ? " rt-in" : "") + (this.opened[key] ? " ev-open" : ""),
+    var tr = el("tr", { class: "ev-row" + (selection.has(this.spec.id, key) ? " rt-in" : "") + (selection.isExcluded(this.spec.id, key) ? " rt-out" : "") + (this.opened[key] ? " ev-open" : ""),
       "data-key": key });
     var ctx = this.context(row);
     this.cells.forEach(function (cell) {
@@ -1545,6 +1636,8 @@
         tr.appendChild(el("td", { class: "text-nowrap ev-toggle" }, [el("button", { type: "button", class: "btn btn-sm btn-link p-0",
           "data-act": "open", "aria-expanded": self.opened[key] ? "true" : "false",
           text: (self.opened[key] ? "▼" : "▶") + (n === "" ? "" : " " + n) })]));
+      } else if (cell.kind === "include" && self.form.findings) {
+        tr.appendChild(el("td", { class: "text-center rt-include rt-state" }, [el("div", { class: "rt-states" }, stateNodes(self, key, row))]));
       } else if (cell.kind === "include") {
         var box = el("input", { type: "checkbox", class: "form-check-input rt-box", "aria-label": "Include this row in the final report",
           onchange: function () {
@@ -2179,8 +2272,7 @@
     this.otherSort = el("option", { value: "-1", text: labels.custom, hidden: "hidden" });
     this.sortMenu.appendChild(this.otherSort);
     this.filters = controlPanel(this, this.form, labels);
-    this.clearButton = el("button", { type: "button", class: "btn btn-sm btn-outline-danger", "data-act": "clear-triage",
-      text: labels.clear_triage, onclick: function () { self.clearTriage(); } });
+    this.clearButton = clearTriageButton(this);
     var bar = el("div", { class: "rt-bar" }, [
       this.counter].concat(this.leftOut ? [this.leftOut] : [], [this.excludedCount,
       el("label", { class: "vb-sort-label" }, [el("span", { class: "text-muted", text: labels.sort_by }), this.sortMenu]),
@@ -2234,21 +2326,7 @@
     }
   };
 
-  /* The tables of the tab the frame stands on. */
-  BrowserFrame.prototype.ofTab = function () {
-    var tab = this.spec.tab;
-    return manifest.tables.filter(function (t) { return t.tab === tab && t.status === "built"; }).map(function (t) { return t.id; });
-  };
-
-  /* Clears what the reader decided on this tab, after one question: the
-   * included rows, the excluded rows with their reasons, the tiers. */
-  BrowserFrame.prototype.clearTriage = function () {
-    var names = this.ofTab(), n = selection.triage(names);
-    if (!window.confirm(filled(this.labels.clear_triage_sure, n))) { return; }
-    selection.clearTriage(names);
-    remember();
-    names.forEach(function (id) { if (frames[id]) { frames[id].draw(); if (frames[id].drawChoice) { frames[id].drawChoice(); } } });
-  };
+  BrowserFrame.prototype.redraw = function () { this.draw(); };
 
   /* The columns the frame needs before it can draw: those of its state,
    * of its controls, of its cards and of the final report. */
@@ -2287,9 +2365,7 @@
     /* A browser can hold hundreds of thousands of rows: its numbers carry
      * the marks of their thousands. */
     this.counter.textContent = E.counterText(thousands(this.rows.length), thousands(this.scope), thousands(selection.count(id)));
-    this.excludedCount.textContent = filled(this.labels.excluded_count, { n: thousands(selection.excludedKeys(id).length) });
-    var held = selection.triage(this.ofTab());
-    this.clearButton.disabled = !(held.included || held.excluded || held.tiers);
+    drawTriage(this);
     this.root.querySelector('[data-act="reset"]').disabled = E.sameState(this.state, E.startingState(this.spec));
     this.otherSort.hidden = named >= 0;
     this.sortMenu.value = String(named);
@@ -2617,9 +2693,6 @@
   function browserSection(box, spec, section) {
     var form = spec.form, labels = labelsOf(spec), at = {};
     section.columns.forEach(function (c, i) { at[c.name] = i; });
-    box.appendChild(el("p", { class: "final-view", "data-table": section.table,
-      text: labels.in_force + ": " + (section.view && section.view.length ? section.view.join(" · ") : labels.no_filter) +
-        (section.columns_of ? " · " + filled(labelsOf(specs[section.columns_of.table]).follows_columns, { key: section.columns_of.key }) : "") }));
     function drawn(part, rows) {
       var cells = form.cells[part];
       return el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": part }, [
@@ -2628,7 +2701,7 @@
           function get(name) { return r.cells[at[name]]; }
           var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true,
                       index: n + 1, tier: r.tier, reason: r.reason, nothing: labels.not_given };
-          return el("tr", { "data-key": r.key }, cells.map(function (c) {
+          var tr = el("tr", { "data-key": r.key }, cells.map(function (c) {
             var td = formCell(c, get, ctx);
             td.setAttribute("data-cell", c.cell);
             form.browser.marks.forEach(function (mark) {
@@ -2638,14 +2711,48 @@
             });
             return td;
           }));
-        }))]);
+          return part === "row" ? [tr, interpretationRow(spec, r, cells.length)] : [tr];
+        }).reduce(joined, []))]);
     }
     if (section.rows.length) { box.appendChild(drawn("row", section.rows)); }
     if ((section.excluded || []).length) {
-      box.appendChild(el("h4", { class: "final-excluded-title", "data-table": section.table,
-        text: labels.excluded + " (" + section.excluded.length + ")" }));
+      box.appendChild(excludedTitle(spec, section));
       box.appendChild(drawn("excluded", section.excluded));
     }
+  }
+
+  function joined(a, b) { return a.concat(b); }
+
+  function excludedTitle(spec, section) {
+    return el("h4", { class: "final-excluded-title", "data-table": section.table,
+      text: labelsOf(spec).excluded + " (" + section.excluded.length + ")" });
+  }
+
+  /* A field the reader writes into: on the screen a box that grows with its
+   * text, on paper the text alone, and nothing where it is empty. */
+  function noteField(label, text, attributes, write) {
+    var said = el("div", { class: "final-note-text", text: text });
+    var area = el("textarea", { class: "form-control form-control-sm final-note-box", rows: "1", "aria-label": label, placeholder: label });
+    Object.keys(attributes).forEach(function (n) { area.setAttribute(n, attributes[n]); });
+    area.value = text;
+    function grow() { area.style.height = "auto"; if (area.scrollHeight) { area.style.height = area.scrollHeight + 2 + "px"; } }
+    area.addEventListener("input", function () {
+      write(area.value); said.textContent = area.value; node.classList.toggle("is-empty", area.value.trim() === ""); grow(); remember();
+    });
+    var node = el("div", { class: "final-note" + (text.trim() === "" ? " is-empty" : "") }, [
+      el("span", { class: "final-note-label", text: label + ": " }), said, area]);
+    window.setTimeout(grow, 0);
+    return node;
+  }
+
+  /* Under an included finding: the field for what the reader makes of it. */
+  function interpretationRow(spec, r, width) {
+    if (!spec.form || !spec.form.findings) { return null; }
+    var labels = labelsOf(spec), field = noteField(labels.interpretation, r.interpretation || "",
+      { "data-interpretation-of": spec.id, "data-row": r.key },
+      function (text) { selection.setInterpretation(spec.id, r.key, text); });
+    return el("tr", { class: "final-note-row" + (field.classList.contains("is-empty") ? " is-empty" : ""),
+      oninput: function () { this.classList.toggle("is-empty", field.classList.contains("is-empty")); } }, [el("td", { colspan: width }, [field])]);
   }
 
   function finalSpecs() {
@@ -2715,6 +2822,8 @@
     box.appendChild(el("p", { class: "final-about", text: manifest.final_statement }));
     box.appendChild(el("p", { class: "final-about", text: "Case " + manifest.case + " · panel " + manifest.panel +
       " · report build " + manifest.build + " · " + selection.count() + " rows included" }));
+    box.appendChild(noteField(general.case_interpretation, report.case_interpretation || "", { id: "case-interpretation" },
+      function (text) { selection.caseInterpretation = text; }));
     if (always && always.sample.length) {
       box.appendChild(el("div", { class: "final-part", "data-part": "sample" }, [
         el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_sample }), statedList(always.sample, "data-item")]));
@@ -2767,19 +2876,21 @@
       var spec = specs[section.table], form = spec.form && spec.form.shape === "events" ? spec.form : null;
       var table = el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table });
       box.appendChild(el("h3", { text: section.title + " (" + section.rows.length + ")" }));
+      /* The columns that follow the chosen row are said to be of another row
+       * only where they are. */
+      if (section.columns_of && shownChoice[section.columns_of.table] !== section.columns_of.key) {
+        box.appendChild(el("p", { class: "final-view", "data-table": section.table,
+          text: filled(labelsOf(specs[section.columns_of.table]).follows_columns, { key: section.columns_of.key }) }));
+      }
       if (spec.form && spec.form.shape === "browser") { browserSection(box, spec, section); return; }
+      var at = {}, words = labelsOf(spec);
+      section.columns.forEach(function (c, i) { at[c.name] = i; });
       if (!form) {
-        if (spec.form) {
-          var words = labelsOf(spec);
-          box.appendChild(el("p", { class: "final-view", "data-table": section.table,
-            text: words.in_force + ": " + (section.view && section.view.length ? section.view.join(" · ") : words.no_filter) +
-              (section.columns_of ? " · " + filled(labelsOf(specs[section.columns_of.table]).follows_columns, { key: section.columns_of.key }) : "") }));
-        }
         table.appendChild(el("thead", {}, [el("tr", {}, section.columns.map(function (c) { return el("th", { scope: "col", title: c.name, text: c.label }); }))]));
         table.appendChild(el("tbody", {}, section.rows.map(function (r) {
-          return el("tr", { "data-key": r.key }, r.cells.map(function (c) { return el("td", { text: c }); }));
-        })));
-        box.appendChild(table);
+          return [el("tr", { "data-key": r.key }, r.cells.map(function (c) { return el("td", { text: c }); })), interpretationRow(spec, r, section.columns.length)];
+        }).reduce(joined, [])));
+        if (section.rows.length) { box.appendChild(table); }
         section.rows.forEach(function (r) {
           /* the picture of the chosen row stands above, with its lines */
           if (!r.picture || shownChoice[section.table] === r.key) { return; }
@@ -2788,26 +2899,41 @@
             el("img", { src: r.picture.split("/").map(encodeURIComponent).join("/"), alt: said }),
             el("figcaption", { text: said })]));
         });
+        if ((section.excluded || []).length) {
+          var names = spec.form.excluded_columns;
+          box.appendChild(excludedTitle(spec, section));
+          box.appendChild(el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": "excluded" }, [
+            el("thead", {}, [el("tr", {}, names.map(function (n) { return el("th", { scope: "col", title: n, text: section.columns[at[n]].label }); })
+              .concat([el("th", { scope: "col", text: words.reason })]))]),
+            el("tbody", {}, section.excluded.map(function (r) {
+              return el("tr", { "data-key": r.key }, names.map(function (n) { return el("td", { text: r.cells[at[n]] }); })
+                .concat([el("td", { "data-cell": "reason", text: r.reason || words.not_given })]));
+            }))]));
+        }
         return;
       }
       /* A table shown as events is printed in its form: the cells of the
-       * row, without its controls, and the values that were in force. */
-      box.appendChild(el("p", { class: "final-view", "data-table": section.table,
-        text: form.labels.in_force + ": " + (section.view ? section.view.join(" · ") : form.nothing) }));
-      var cells = form.cells.row.filter(function (c) { return c.kind !== "open" && c.kind !== "include"; });
-      var at = {};
-      section.columns.forEach(function (c, i) { at[c.name] = i; });
-      var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true };
-      table.appendChild(el("thead", {}, [el("tr", {}, cells.map(function (c) { return el("th", { scope: "col", title: c.about, text: c.heading }); }))]));
-      table.appendChild(el("tbody", {}, section.rows.map(function (r) {
-        function get(name) { return r.cells[at[name]]; }
-        return el("tr", { "data-key": r.key }, cells.map(function (c) {
-          var td = formCell(c, get, ctx);
-          td.setAttribute("data-cell", c.cell);
-          return td;
-        }));
-      })));
-      box.appendChild(table);
+       * row, without its controls; then the rows the reader excluded. */
+      function drawnEvents(part, rows, into) {
+        var cells = form.cells[part].filter(function (c) { return c.kind !== "open" && c.kind !== "include"; });
+        into.appendChild(el("thead", {}, [el("tr", {}, cells.map(function (c) { return el("th", { scope: "col", title: c.about, text: c.heading }); }))]));
+        into.appendChild(el("tbody", {}, rows.map(function (r) {
+          function get(name) { return r.cells[at[name]]; }
+          var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true, reason: r.reason, nothing: words.not_given };
+          var tr = el("tr", { "data-key": r.key }, cells.map(function (c) {
+            var td = formCell(c, get, ctx);
+            td.setAttribute("data-cell", c.cell);
+            return td;
+          }));
+          return part === "row" ? [tr, interpretationRow(spec, r, cells.length)] : [tr];
+        }).reduce(joined, [])));
+        box.appendChild(into);
+      }
+      if (section.rows.length) { drawnEvents("row", section.rows, table); }
+      if ((section.excluded || []).length) {
+        box.appendChild(excludedTitle(spec, section));
+        drawnEvents("excluded", section.excluded, el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": "excluded" }));
+      }
     });
     if (report.filters.length) {
       box.appendChild(el("div", { class: "final-part", "data-part": "filters" }, [
@@ -2822,7 +2948,7 @@
       box.appendChild(el("div", { class: "final-part", "data-part": "versions" }, [
         el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_versions }), statedList(always.versions, "data-item")]));
     }
-    Array.prototype.forEach.call(box.querySelectorAll(".final-table thead, .final-table tbody, .final-items dd"), breakLong);
+    Array.prototype.forEach.call(box.querySelectorAll(".final-table thead, .final-table tbody tr[data-key], .final-items dd"), breakLong);
     document.body.classList.add("final-open");
     document.getElementById("final-report").hidden = false;
     window.scrollTo(0, 0);

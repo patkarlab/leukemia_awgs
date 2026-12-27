@@ -15,12 +15,12 @@ asset tables mark for the final report; the same rows and the same columns
 the page of the report shows under "Final report". A table the report shows
 as events is printed in that form: both sides of each event with start and
 end, its name, its support, and the links to its IGV pages, which lead into
-the folder of the report; above it stand the values of its row of filter
-controls that were in force when the selection was saved. A table the
-report shows as a browser is printed in the cells of its form: the included
-rows, each with the tier the reader gave it, then the rows the reader
-excluded, each with the reason; a table of which only rows were excluded is
-printed too.
+the folder of the report. A table the report shows as a browser is printed
+in the cells of its form, each row with the tier the reader gave it. Under
+the included rows of a table of findings stand the rows the reader excluded,
+each with the reason; a table of which only rows were excluded is printed
+too. What the reader wrote of a finding stands under its row, what the reader
+wrote of the case at the head; an empty field prints nothing.
 
 Every included row is looked up again in the tables of the report. A row
 that is no longer there, a cell that differs from the cell saved with the
@@ -54,7 +54,7 @@ import final_report  # noqa: E402
 import table_view  # noqa: E402
 from markupsafe import Markup, escape  # noqa: E402
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 # The kinds of picture a report holds, by the ending of the file.
 MEDIA = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
@@ -116,33 +116,36 @@ def main(argv=None) -> int:
     prefix = os.path.relpath(args.report.resolve(), args.out.resolve().parent)
     prefix = "" if prefix == "." else prefix.replace(os.sep, "/") + "/"
     specs = {t["id"]: t for t in manifest["tables"]}
-    printed, in_force, browsers = {}, {}, {}
+    columns_of, left_out, printed = {}, {}, {}
+    general = manifest.get("labels") or {}
+    chosen_keys = {choice["table"]: choice["key"] for choice in model["choices"]}
     for section in model["sections"]:
         form = specs[section["table"]].get("form") or {}
-        if form:
-            in_force[section["table"]] = {"label": form["labels"]["in_force"],
-                                          "nothing": form["nothing"], "columns_of": ""}
-            of = section.get("columns_of")
-            if of:
-                in_force[section["table"]]["columns_of"] = " · " + filled(
-                    specs[of["table"]]["form"]["labels"]["follows_columns"],
-                    key=of["key"])
-        if form.get("shape") == "events":
-            printed[section["table"]] = dict(
-                final_report.printed_form(specs[section["table"]], section,
-                                          manifest["words"], prefix),
-                in_force=form["labels"]["in_force"], nothing=form["nothing"])
-        if form.get("shape") == "browser":
+        words = dict(general, **(form.get("labels") or {}))
+        # The columns that follow the chosen row are said to be of another row
+        # only where they are.
+        of = section.get("columns_of")
+        if of and chosen_keys.get(of["table"]) != of["key"]:
+            columns_of[section["table"]] = filled(
+                specs[of["table"]]["form"]["labels"]["follows_columns"], key=of["key"])
+        if form.get("shape", "grid") == "grid" and section.get("excluded"):
+            at = {c["name"]: n for n, c in enumerate(section["columns"])}
+            names = form["excluded_columns"]
+            left_out[section["table"]] = {
+                "title": words["excluded"], "headings": [section["columns"][at[n]]["label"] for n in names] + [words["reason"]],
+                "rows": [{"key": row["key"], "cells": [row["cells"][at[n]] for n in names],
+                          "reason": row["reason"] or words["not_given"]} for row in section["excluded"]]}
+        if form.get("shape") in ("browser", "events"):
             # The included rows, then the rows the reader excluded.
             pieces = [dict(final_report.printed_form(specs[section["table"]], section,
-                                                     manifest["words"], prefix, part),
+                                                     manifest["words"], prefix, part, words["not_given"]),
                            part=part, title=title)
                       for part, title, rows in (
                           ("row", "", section["rows"]),
-                          ("excluded", form["labels"]["excluded"],
+                          ("excluded", words["excluded"],
                            section.get("excluded") or []))
                       if rows]
-            browsers[section["table"]] = dict(in_force[section["table"]], pieces=pieces)
+            printed[section["table"]] = {"pieces": pieces, "shape": form["shape"]}
     # The picture of an included row is carried in the page itself, so that
     # the page can be sent or printed without the folder of the report.
     pictures = {}
@@ -194,7 +197,8 @@ def main(argv=None) -> int:
         saved=selection.get("saved") or "not stated",
         selection_build=selection.get("build") or "not stated",
         sections=model["sections"], missing=model["missing"], changed=model["changed"],
-        printed=printed, in_force=in_force, browsers=browsers, choices=choices,
+        printed=printed, columns_of=columns_of, left_out=left_out, choices=choices,
+        case_interpretation=model["case_interpretation"],
         not_chosen=not_chosen, final=manifest.get("final"), filters=model["filters"],
         labels=manifest.get("labels") or {}, tab_labels={t["id"]: t["label"] for t in manifest["tabs"]},
         no_filter={t["id"]: ((t.get("form") or {}).get("labels") or {}).get("no_filter", "") for t in manifest["tables"]},

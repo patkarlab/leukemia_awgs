@@ -57,3 +57,12 @@ label_final_filters	Values in force of every filter
 label_final_filters_about	What each table of findings showed when this report was made. A row outside these values was not in view; it is not a negative result.
 label_final_counts	{included} included, {excluded} excluded
 label_final_versions	Versions
+label_exclude	Exclude
+label_reason	Reason not reported
+label_excluded	Excluded: reviewed, not reported
+label_excluded_count	{n} excluded
+label_not_given	not stated
+label_clear_triage	Clear all triage
+label_clear_triage_sure	Clear all triage of this tab? {included} included and {excluded} excluded row(s), the reasons written, {tiers} tier(s) and {interpretations} interpretation(s) are removed. This cannot be undone.
+label_interpretation	Interpretation of this finding
+label_case_interpretation	Interpretation of the case

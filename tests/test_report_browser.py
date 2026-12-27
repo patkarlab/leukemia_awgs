@@ -172,7 +172,7 @@ def drive(report, out_json, shots):
         page.on("console", lambda m: seen["errors"].append(f"{m.type}: {m.text}")
                 if m.type in ("error", "warning") else None)
         page.on("pageerror", lambda e: seen["errors"].append(f"pageerror: {e}"))
-        page.goto(report.as_uri() + "/index.html")
+        page.goto(report.as_uri() + "/index.html#tab=" + plan["tab"])
 
         def sel(table, rest=""):
             return f'.rt[data-table="{table}"] {rest}'.strip()
@@ -447,11 +447,12 @@ def drive(report, out_json, shots):
             "#final-body h3", "els => els.map(e => e.textContent)")
         seen["final_rows"] = page.eval_on_selector_all(
             "#final-body table", "els => els.map(e => [e.getAttribute('data-table'), "
-                                 "e.querySelectorAll('tbody tr').length])")
+                                 "e.querySelectorAll('tbody tr[data-key]').length])")
         seen["final_views"] = page.eval_on_selector_all(
-            "#final-body p.final-view", "els => els.map(e => [e.getAttribute('data-table'), e.textContent])")
+            "#final-body dd[data-filters-of]", "els => els.map(e => [e.getAttribute('data-filters-of'), e.textContent])")
+        seen["final_above"] = page.eval_on_selector_all("#final-body p.final-view[data-table]", "els => els.map(e => e.textContent)")
         seen["final_cells"] = page.eval_on_selector_all(
-            "#final-body table tbody tr",
+            "#final-body table tbody tr[data-key]",
             "els => els.map(tr => [tr.parentNode.parentNode.getAttribute('data-table'), "
             "tr.getAttribute('data-key'), Array.from(tr.children).map(td => "
             "[td.getAttribute('data-cell'), td.textContent, "
@@ -542,7 +543,9 @@ def main(argv=None):
         # The tables of the tab the report opens on. The tables of the other
         # tabs, the row a reader chooses and the figures have a test of their
         # own (tests/test_report_browser_tabs.py).
-        opens_on = next(tab["id"] for tab in manifest["tabs"] if tab["first"])
+        # the first tab with a table shown as events
+        opens_on = next((tab["id"] for tab in manifest["tabs"] for t in manifest["tables"] if t["tab"] == tab["id"]
+                         and (t.get("form") or {}).get("shape") == "events"), manifest["tabs"][0]["id"])
         built = [t for t in manifest["tables"] if t["status"] == "built" and t["tab"] == opens_on]
         by_id = {t["id"]: t for t in built}
         store = {t["id"]: column_store.read_columns(report / "data", t["id"], t["files"], t["rows"])
@@ -636,7 +639,7 @@ def main(argv=None):
                     f"{want['boxes']} rows {str(want['rows'])[:160]}")
 
         # ---- what the test clicks on and types, chosen from the tables themselves ----
-        plan = {"events": {}, "grid": None}
+        plan = {"events": {}, "grid": None, "tab": opens_on}
         handed = []
         for table in built:
             form = table.get("form") or {}
@@ -1026,32 +1029,34 @@ def main(argv=None):
             tid, form = table["id"], table["form"]
             if not included_rows[tid]:
                 continue
-            line = (f"{form['labels']['in_force']}: "
-                    + " · ".join(table_view.describe_view(form, combined[tid], table["labels"])
-                                 + table_view.describe_sort(form, table["default_sort"],
-                                                            table["labels"])))
+            line = " · ".join(table_view.describe_view(form, combined[tid], table["labels"])
+                              + table_view.describe_sort(form, table["default_sort"], table["labels"]))
             want_views.append([tid, line])
             if final_page is not None:
                 check(f"17 {tid}: the command line prints the same values in force",
-                      line in final_page, line)
-        events_seen = [v for v in seen["final_views"] if v[0] in {t["id"] for t in event_tables}]
-        check("17 a table of events prints the values that were in force",
-              events_seen == want_views, f"{events_seen} for {want_views}")
+                      line in final_page.replace("<wbr>", ""), line)
+        events_seen = [[v[0], v[1].rsplit(" (", 1)[0]] for v in seen["final_views"] if v[0] in {t["id"] for t in event_tables}]
+        check("17 the closing section prints the values that were in force on a table of events",
+              all(v in events_seen for v in want_views), f"{events_seen} for {want_views}")
+        check("17 and they stand there once: no line of them above a table",
+              seen["final_above"] == [] and len({v[0] for v in seen["final_views"]}) == len(seen["final_views"]),
+              str(seen["final_above"])[:300])
         if selection:
             model = final_report.final_model(manifest, report, selection)
-            # A plain table prints the values in force too: the page says what
-            # the same rules say in Python.
+            # So does a plain table with a row in the report and controls: the
+            # page says what the same rules say in Python.
             for section in model["sections"]:
                 table = by_id[section["table"]]
                 if table in event_tables:
                     continue
-                labels = table["form"]["labels"]
-                line = f"{labels['in_force']}: " + (" · ".join(section["view"]) if section["view"]
-                                                    else labels["no_filter"])
-                check(f"17 {table['id']}: a plain table prints the values that were in force",
-                      [table["id"], line] in seen["final_views"], line)
+                line = " · ".join(section["view"] or [])
+                stated = [v[1].rsplit(" (", 1)[0] for v in seen["final_views"] if v[0] == table["id"]]
+                if not table["form"]["controls"] and not stated:
+                    continue
+                check(f"17 {table['id']}: a plain table's values that were in force stand in the closing section",
+                      stated == [line], f"{stated} for {line}")
                 if final_page is not None:
-                    check(f"17 {table['id']}: the command line prints the same", line in final_page, line)
+                    check(f"17 {table['id']}: the command line prints the same", line in final_page.replace("<wbr>", ""), line)
             for section in model["sections"]:
                 table = by_id[section["table"]]
                 if table not in event_tables:

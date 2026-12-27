@@ -199,7 +199,7 @@ def main():
     cfg = rc.ReportConfig(REPO / "assets")
     check("11 twelve tabs in their order",
           [t["order"] for t in cfg.tabs] == list(range(1, 13)), str([t["id"] for t in cfg.tabs]))
-    check("11 one tab is first", [t["id"] for t in cfg.tabs if t["first"]] == ["rearrangements"])
+    check("11 one tab is first", [t["id"] for t in cfg.tabs if t["first"]] == ["overview"])
     tabs = {t["id"] for t in cfg.tabs}
     by_id = {t["id"]: t for t in cfg.tables}
     check("12 there are tables", len(cfg.tables) >= 2)
@@ -294,7 +294,7 @@ def main():
                 ("a tab named twice",
                  ("report_tabs.tsv", "files\t12\t", "igv\t12\t"), "twice"),
                 ("two first tabs",
-                 ("report_tabs.tsv", "Overview\tno\t", "Overview\tyes\t"), "first"),
+                 ("report_tabs.tsv", "Files\tno\t", "Files\tyes\t"), "first"),
                 ("a starting filter that is not one",
                  ("report_tables.tsv", "default_view = yes", "default_view is yes"), "default_filter"),
                 ("a row of controls that does not start on the starting view",

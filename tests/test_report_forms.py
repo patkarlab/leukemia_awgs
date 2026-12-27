@@ -858,9 +858,8 @@ def main():
               (done.stdout + done.stderr)[-400:])
         if out.is_file():
             text = out.read_text()
-            check("17 the page of the command prints the values in force",
-                  "In force: Show: a view of its own · Min callers 2 · Min reads 3 · Shown is no"
-                  in text,
+            check("17 the values in force do not stand above the table: they are in the closing section, where the report has one",
+                  "In force:" not in text,
                   text[text.find("In force"):][:160])
             check("17 and the rows in the form, with links that hold from where it was written",
                   'data-form="events"' in text and "ctgA:98-132" in text.replace("<wbr>", "")

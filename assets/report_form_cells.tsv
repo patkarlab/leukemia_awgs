@@ -112,3 +112,15 @@ variants_all	excluded	transcript	5	Transcript variant	first	CAVA_HGVSc|HGVSc	non
 variants_pass	excluded	exon	6	Exon	first	VV_Exon|EXON	none	The exon VariantValidator names, else the exon of VEP.
 variants_all	excluded	exon	6	Exon	text	EXON	none	The exon of VEP.
 variants_pass|variants_all	excluded	reason	7	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.
+rearrangement_events	excluded	side_a	1	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end.
+rearrangement_events	excluded	side_b	2	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end.
+rearrangement_events	excluded	type	3	Type · size · orientation	stack	sv_type|sv_len|orientation	none	The type of the lead record, its size and orientation.
+rearrangement_events	excluded	name	4	Named pair / tier	named	known_pair|tier|entity|known_freq	none	The name the dictionary gives the event, with its tier.
+rearrangement_events	excluded	reads	5	Reads	number	support_reads	none	Supporting reads.
+rearrangement_events	excluded	callers	6	Callers	count	callers_n|callers	none	How many callers report the event, and which.
+rearrangement_events	excluded	reason	7	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.
+duplication_rows	excluded	gene	1	Gene	side	gene|label|chrom|start|end	none	The gene the row is named for, and the position.
+duplication_rows	excluded	kind	2	Kind	text	kind	none	Tandem or intragenic.
+duplication_rows	excluded	length	3	Length	number	length	none	The stated length.
+duplication_rows	excluded	reads	4	Reads	stack	reads|reads_of	none	The reads that support the row.
+duplication_rows	excluded	reason	5	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.

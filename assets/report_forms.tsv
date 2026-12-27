@@ -338,3 +338,38 @@ methylation_signatures	report_columns	signature|status|value|reference_used|perc
 methylation_hotspot_reads	report_columns	site|gene|status|spanning_reads|mutant_reads|other_net_change_reads|display_changes	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 methylation_expression	report_columns	gene_id|predicted_log2_tpm1|predicted_tpm|rnaseq_class|ref_mean_log2_tpm1|log2fc_vs_ref|zscore_vs_ref	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 junction_depth_support	report_columns	sv_type|region|chrom|start|end|span_bp|support_reads|callers|depth_inside_over_beside|run_mate_depth_inside_over_beside	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+junctions	findings	yes	A row is included, excluded with a reason, or left.
+junctions	excluded_columns	known_pair|gene_a|gene_b|sv_type|chrom_a|start_a|chrom_b|start_b|support_reads	What the final report prints of an excluded row, before the reason.
+junctions_excluded	findings	yes	A row is included, excluded with a reason, or left.
+junctions_excluded	excluded_columns	sv_type|chrom_a|pos_a|gene_a|chrom_b|pos_b|gene_b	What the final report prints of an excluded row, before the reason.
+duplications	findings	yes	A row is included, excluded with a reason, or left.
+duplications	excluded_columns	gene|label|chrom|ref_pos|acceptor_pos|donor_pos|dup_length_bp|duplication_span_bp|support_reads	What the final report prints of an excluded row, before the reason.
+cn_segments	findings	yes	A row is included, excluded with a reason, or left.
+cn_segments	excluded_columns	chrom|start|end|total_copies|major_to_minor|state_against_expected	What the final report prints of an excluded row, before the reason.
+cn_arms	findings	yes	A row is included, excluded with a reason, or left.
+cn_arms	excluded_columns	chrom|start|end|total_copies|major_to_minor|state_against_expected	What the final report prints of an excluded row, before the reason.
+cn_stretches	findings	yes	A row is included, excluded with a reason, or left.
+cn_stretches	excluded_columns	chrom|arm|start|end|part|on_target_minor_share	What the final report prints of an excluded row, before the reason.
+gene_regions	findings	yes	A row is included, excluded with a reason, or left.
+gene_regions	excluded_columns	region|chrom|start|end|copy_number|call	What the final report prints of an excluded row, before the reason.
+gene_segments	findings	yes	A row is included, excluded with a reason, or left.
+gene_segments	excluded_columns	region|chrom|start|end|copy_number|call	What the final report prints of an excluded row, before the reason.
+junction_depth_support	findings	yes	A row is included, excluded with a reason, or left.
+junction_depth_support	excluded_columns	sv_type|region|chrom|start|end|support_reads	What the final report prints of an excluded row, before the reason.
+chromosome_depth	findings	yes	A row is included, excluded with a reason, or left.
+chromosome_depth	excluded_columns	chrom|median_log2|copy_number|call|copies_expected	What the final report prints of an excluded row, before the reason.
+germline_candidates	findings	yes	A row is included, excluded with a reason, or left.
+germline_candidates	excluded_columns	Gene|VV_HGVSc|VV_HGVSp|Chr|Start|VAF_pct	What the final report prints of an excluded row, before the reason.
+germline_gene_sv	findings	yes	A row is included, excluded with a reason, or left.
+germline_gene_sv	excluded_columns	genes_touched|sv_type|chrom_a|start_a|chrom_b|start_b|support_reads	What the final report prints of an excluded row, before the reason.
+pharmacogenomics	findings	yes	A row is included, excluded with a reason, or left.
+pharmacogenomics	excluded_columns	entry|drug_class|diplotype|phenotype|status	What the final report prints of an excluded row, before the reason.
+methylation_classifiers	findings	yes	A row is included, excluded with a reason, or left.
+methylation_classifiers	excluded_columns	addon|status|class_call|call_level|call_score	What the final report prints of an excluded row, before the reason.
+sparsh_class	findings	yes	A row is included, excluded with a reason, or left.
+sparsh_class	excluded_columns	reported_call|reported_level|prediction|confidence	What the final report prints of an excluded row, before the reason.
+methylation_class	shape	grid	A plain table.
+methylation_class	findings	yes	A row is included, excluded with a reason, or left.
+methylation_class	excluded_columns	class|family|lineage|probability|reporting_tier|sub_predictions|cpg_coverage_fraction	What the final report prints of an excluded row, before the reason.
+rearrangement_events	findings	yes	A row is included, excluded with a reason, or left.
+duplication_rows	findings	yes	A row is included, excluded with a reason, or left.

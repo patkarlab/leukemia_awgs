@@ -593,6 +593,7 @@ def form_entry(tid, cfg, held, stated, words, general):
                        for name, w in part("card")]}
     if form["folded"]:
         entry["line"] = fill(part("folded")[0][1], figures, f"{where}, folded")
+    entry.update(findings=form["findings"], excluded_columns=form["excluded_columns"])
     if form["shape"] != "events":
         labels = dict(general)
         labels.update(dict(part("label")))

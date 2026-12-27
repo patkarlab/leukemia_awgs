@@ -144,6 +144,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             "lines": [{"name": n, "label": labels.get(n, n), "text": cells_of[n][row]}
                       for n in lines]})
     tiers = selection.get("tiers") or {}
+    written = selection.get("interpretations") or {}
     for spec in built:
         entries = once(selection["tables"].get(spec["id"]) or [])
         # The rows the reader reviewed and does not report: a row that is
@@ -222,6 +223,8 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         rows.sort(key=lambda r: at[r[0]])
         out.sort(key=lambda r: at[r[0]])
         tier_of = tiers.get(spec["id"]) or {}
+        said_of = {k: str(v) for k, v in (written.get(spec["id"]) or {}).items() if str(v).strip()} \
+            if (spec.get("form") or {}).get("findings") else {}
         labels = spec.get("labels") or {}
         section = {
             "table": spec["id"], "tab": spec["tab"], "title": spec["title"],
@@ -229,7 +232,8 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                         for n in spec["final_columns"]],
             "rows": [dict({"key": key, "cells": cells},
                           **({"picture": picture} if pictures else {}),
-                          **({"tier": str(tier_of[key])} if key in tier_of else {}))
+                          **({"tier": str(tier_of[key])} if key in tier_of else {}),
+                          **({"interpretation": said_of[key]} if key in said_of else {}))
                      for _row, key, cells, picture in rows]}
         if out:
             section["excluded"] = [{"key": key, "cells": cells, "reason": reason}
@@ -254,12 +258,22 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             for entry in once(selection["excluded"][table] or []):
                 if entry["key"] not in taken:
                     missing.append({"table": table, "key": entry["key"]})
-    # The values in force of every filter: of the tables the asset table
-    # names, whether or not a row of them is included. Without a view of its
-    # own a table stands as the report starts it.
+    # The values in force of every filter, once: of the tables the asset table
+    # names, whether or not a row of them is included, then of any other table
+    # with a row in this report and controls or a starting filter. Without a
+    # view of its own a table stands as the report starts it.
     filters = []
-    for spec in (next((s for s in built if s["id"] == name), None)
-                 for name in (manifest.get("final") or {}).get("filters") or []):
+    named = list((manifest.get("final") or {}).get("filters") or [])
+    by_id = {s["id"]: s for s in built}
+    if manifest.get("final"):
+        for section in sections:
+            spec = by_id[section["table"]]
+            view = views.get(spec["id"])
+            at = (view or {}).get("filters")
+            at = at if at is not None else spec.get("default_filters") or {}
+            if spec["id"] not in named and spec.get("form") and (spec["form"].get("controls") or at):
+                named.append(spec["id"])
+    for spec in (by_id.get(name) for name in named):
         if spec is None:
             continue
         view = views.get(spec["id"])
@@ -272,7 +286,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                         + table_view.describe_sort(spec["form"], sort, spec.get("labels") or {}),
                         "included": len(taken), "excluded": len(left - taken)})
     return {"choices": choices, "sections": sections, "missing": missing,
-            "changed": changed, "not_chosen": not_chosen, "filters": filters}
+            "changed": changed, "not_chosen": not_chosen, "filters": filters,
+            "case_interpretation": str(selection.get("case_interpretation") or "")
+            if str(selection.get("case_interpretation") or "").strip() else ""}
 
 
 def thousands(text) -> str:
@@ -284,7 +300,7 @@ def thousands(text) -> str:
     return re.sub(r"\B(?=([0-9]{3})+(?![0-9]))", ",", t)
 
 
-def printed_form(spec: dict, section: dict, words, prefix="", part="row") -> dict:
+def printed_form(spec: dict, section: dict, words, prefix="", part="row", not_given="") -> dict:
     """The rows of a section of a table shown as events or as a browser, as
     its form draws them: {headings, rows: [{key, cells: [{cell, end,
     parts}]}]}. A part is one piece of a cell, {kind, text} with a look for
@@ -292,7 +308,7 @@ def printed_form(spec: dict, section: dict, words, prefix="", part="row") -> dic
     small, code, badge, flag and link. `prefix` leads from the page that is
     written to the folder of the report, so that the links to the IGV pages
     hold. `part` is the part of the form that is drawn: "row", the included
-    rows, or, for a browser, "excluded", the rows the reader reviewed and
+    rows, or "excluded", the rows the reader reviewed and
     does not report. The marks of a browser stand in the cells its form
     places them in. It draws what formCell() and browserSection() of
     report_page.js draw for the final report."""
@@ -303,7 +319,7 @@ def printed_form(spec: dict, section: dict, words, prefix="", part="row") -> dic
     at = {c["name"]: i for i, c in enumerate(section["columns"])}
     cells = [c for c in form["cells"][part] if c["kind"] not in ("open", "include")]
     marks = (form.get("browser") or {}).get("marks") or []
-    nothing = (form.get("labels") or {}).get("not_given", "")
+    nothing = (form.get("labels") or {}).get("not_given") or not_given
 
     def style_of(column, value):
         return (styles.get(column) or {}).get(value)
@@ -433,7 +449,8 @@ def printed_form(spec: dict, section: dict, words, prefix="", part="row") -> dic
                     one["parts"].append({"kind": "badge", "text": label,
                                          "look": mark["style"]})
             drawn.append(one)
-        rows.append({"key": row["key"], "cells": drawn})
+        rows.append(dict({"key": row["key"], "cells": drawn},
+                         **({"interpretation": row["interpretation"]} if row.get("interpretation") else {})))
     return {"headings": [c["heading"] for c in cells], "rows": rows}
 
 
