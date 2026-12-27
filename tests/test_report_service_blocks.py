@@ -215,7 +215,6 @@ def write_assets(folder, blocks=BLOCK_ROWS, values=VALUE_ROWS):
     tsv(folder / "report_form_controls.tsv", report_config.CONTROL_COLUMNS, [])
     tsv(folder / "report_form_texts.tsv", report_config.FORM_TEXT_COLUMNS, [])
     tsv(folder / "report_value_styles.tsv", report_config.STYLE_COLUMNS, [])
-    tsv(folder / "report_figures.tsv", report_config.FIGURE_COLUMNS, [])
     tables(folder, blocks, values)
     return folder
 

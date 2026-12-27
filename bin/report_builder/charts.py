@@ -16,7 +16,7 @@ One row of the asset table is one part of a chart:
           classes    one or two panels of columns, one column per class
   part    data       the table the chart is drawn from; every chart has one
           a column of that table (which parts a shape has: PARTS below)
-          a value it marks (VALUES): written as in report_overview.tsv, with
+          a value it marks (VALUES): written as in report_tab_blocks.tsv, with
           the words that name it in the column label
           lost       TABLE by COLUMN where COLUMN below COLUMN: a row whose name
                      is in that table with the first number below the second is

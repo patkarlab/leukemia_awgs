@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""
+test_report_parts.py
+
+Three small parts of the report builder, each on made-up data:
+
+  1. the parts of the tabs (tab_parts.py)     every table, chart, view and
+                                              block stands in one part; what
+                                              stands in none, in two, or on
+                                              another tab is refused by name;
+                                              without the asset table each tab
+                                              has one part with all it has
+  2. the cards of the case                    read as written; a column the
+                                              table does not have is refused
+  3. the table of the changes                 one row for every change of every
+     (change_table.py)                        hypothesis and one for every
+                                              segment inside a gene in its
+                                              default view; what was not
+                                              measured says so
+  4. the drawings of a saved selection        written anew from shapes and
+     (final_report.safe_drawing)              words; anything that loads, links
+                                              or runs is refused
+  5. where a saved drawing is printed         under the chosen row, under the
+     (final_report.drawings_of)               first of its findings that is in
+                                              the report, or in the section of
+                                              the drawings, by the order of the
+                                              tabs; one the file does not carry
+                                              is named
+"""
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "bin" / "report_builder"))
+import change_table  # noqa: E402
+import final_report  # noqa: E402
+import tab_parts  # noqa: E402
+
+PASSES = 0
+FAILURES = []
+
+
+def check(name, ok, detail=""):
+    global PASSES
+    if ok:
+        PASSES += 1
+    else:
+        FAILURES.append(f"{name} {detail}".strip()[:500])
+
+
+def refused(call, error, *words):
+    try:
+        call()
+    except error as exc:
+        return all(w in str(exc) for w in words) or str(exc)
+    return "nothing was refused"
+
+
+class Settings:
+    """What tab_parts reads of the settings of a report."""
+
+    def __init__(self, folder):
+        self.assets, self.files = Path(folder), {}
+        self.tabs = [{"id": "one", "label": "First"}, {"id": "two", "label": "Second"}]
+        self.tables = [{"id": "a", "tab": "one", "order": 2}, {"id": "b", "tab": "one", "order": 1}, {"id": "c", "tab": "two", "order": 1}]
+        self.page_views = [{"id": "v", "tab": "two", "order": 2}]
+        self.charts = [{"id": "h", "tab": "two", "order": 3}]
+
+
+def tsv(path, columns, rows):
+    path.write_text("\n".join("\t".join(str(c) for c in row) for row in [columns] + rows) + "\n")
+
+
+def parts(folder):
+    cfg = Settings(folder)
+    got = tab_parts.read(cfg, [])
+    check("1 without the asset table: one part for each tab, with all it has in its order",
+          [(p["tab"], p["items"]) for p in got] == [("one", [("table", "b"), ("table", "a")]), ("two", [("table", "c"), ("view", "v"), ("chart", "h")])], str(got))
+    block = {"id": "k", "shape": "line", "order": 1, "items": [{"tab": "two"}]}
+    good = [["two", "all", 1, "All", "panel:genome|k|c|v|h"], ["one", "rest", 2, "Rest", "a"], ["one", "first", 1, "First", "b"]]
+
+    def read(rows, blocks=(block,)):
+        tsv(cfg.assets / tab_parts.FILE, tab_parts.COLUMNS, rows)
+        return tab_parts.read(Settings(folder), list(blocks))
+    got = read(good)
+    check("1 the parts in the order of the tabs and of the table", [(p["tab"], p["id"]) for p in got] == [("one", "first"), ("one", "rest"), ("two", "all")], str(got))
+    check("1 what each holds, from the top", got[2]["items"] == [("panel", "genome"), ("block", "k"), ("table", "c"), ("view", "v"), ("chart", "h")], str(got[2]))
+    for name, rows, words in (
+            ("a table in no part", [r if r[0] != "one" or r[1] != "rest" else ["one", "rest", 2, "Rest", "panel:gene"] for r in good], ["in no part", "a"]),
+            ("a table in two parts", good + [["one", "third", 3, "Third", "b"]], ["b", "too"]),
+            ("a table of another tab", [["two", "all", 1, "All", "k|c|v|h|a"], good[1], good[2]], ["a"]),
+            ("a panel that is none", [["two", "all", 1, "All", "panel:nothing|k|c|v|h"], good[1], good[2]], ["nothing"]),
+            ("a tab that is none", good + [["three", "x", 1, "X", "a"]], ["three"]),
+            ("a tab without a part", [["one", "first", 1, "First", "a|b"]], ["c"]),
+            ("a part listed twice", good + [["one", "first", 3, "First", "panel:gene"]], ["twice"]),
+            ("a block in no part", [["two", "all", 1, "All", "c|v|h"], good[1], good[2]], ["k"])):
+        said = refused(lambda rows=rows: read(rows), tab_parts.PartError, *words)
+        check(f"1 {name} is refused, by name", said is True, str(said))
+
+
+def cards(folder):
+    cfg = Settings(folder)
+    row = ["shown", 1, "left", "Shown", "a", "state = gain", "name or left_end and right_end=Name|size", 6, "none here", "{n} more", "state = lost"]
+    tsv(cfg.assets / tab_parts.CARDS_FILE, tab_parts.CARD_COLUMNS, [row])
+    got = tab_parts.read_cards(cfg)
+    check("2 a card as it is written", len(got) == 1 and got[0]["tab"] == "one" and got[0]["most"] == 6
+          and got[0]["columns"] == [{"column": "name", "heading": "Name", "else": ["left_end", "right_end"]}, {"column": "size", "heading": "", "else": []}], str(got))
+    entry = {"a": {"status": "built", "columns": ["name", "left_end", "right_end", "size", "state"]}}
+    check("2 its columns are columns of its table", tab_parts.check_cards(got, entry) is None)
+    entry["a"]["columns"].remove("right_end")
+    said = refused(lambda: tab_parts.check_cards(got, entry), tab_parts.PartError, "right_end")
+    check("2 a column the table does not have is refused, by name", said is True, str(said))
+    check("2 a table that was not built is left alone", tab_parts.check_cards(got, {"a": {"status": "not run", "columns": []}}) is None)
+    for name, n, value in (("a table that is none", 4, "z"), ("a side that is none", 2, "middle"), ("columns that cannot be read", 6, "a b c")):
+        wrong = list(row)
+        wrong[n] = value
+        tsv(cfg.assets / tab_parts.CARDS_FILE, tab_parts.CARD_COLUMNS, [wrong])
+        said = refused(lambda: tab_parts.read_cards(cfg), tab_parts.PartError)
+        check(f"2 {name} is refused", said is True, str(said))
+
+
+def changes(folder):
+    def change(label, **more):
+        return dict({"label": label, "kind": "loss", "start": 1_000_000, "end": 3_500_000, "chrom": "ctgA", "total_copies": 1, "copies_against": 2, "minor_copies": 0,
+                     "cell_fraction": "0.6", "cell_fraction_interval": "0.5 to 0.7", "evidence": {"on_target_minor_share": "0.2", "on_target_sites": 12}}, **more)
+    files = []
+    for h, listed in ((1, [change("del(A)"), change("+A", kind="gain", total_copies=3, minor_copies="not assessed", evidence={})]), (2, [change("del(A)")])):
+        files.append(Path(folder) / f"h{h}.json")
+        files[-1].write_text(json.dumps({"hypothesis": h, "abnormalities": listed, "iscn_terms_of_changes": [
+            {"label": "del(A)", "karyotype_style": "del(A)(p1)", "sequence_based": "Ap1x1"}]}))
+    held = {"region": ["R1", "R1", "R2"], "chrom": ["ctgB"] * 3, "start": ["1000", "5000", "100"], "end": ["2500", "6000", "900"], "call": ["GAIN", "LOSS", "LOSS"],
+            "copy_number": ["3.0", "1.1", "1.0"], "copies_expected": ["2"] * 3, "exons": ["2-4", "7", "none"], "junction_match": ["none", "a junction at both edges", "none"],
+            "junctions": ["none", "J1", "none"], "junction_reads": ["none", "9", "none"], "junction_molecules": ["none", "8", "none"], "default_view": ["yes", "yes", "no"]}
+    segments = {"rows": 3, "column": lambda n: held[n]}
+    names, cells = change_table.make(files, segments)
+    rows = [dict(zip(names, r)) for r in zip(*(cells[n] for n in names))]
+    check("3 a row for every change of every hypothesis, then the segments of the default view, a junction at both edges first",
+          [r["change_id"] for r in rows] == ["1:del(A)", "1:+A", "2:del(A)", "R1:5000-6000", "R1:1000-2500"], str([r["change_id"] for r in rows]))
+    check("3 a change with its size, its copies and its cells", (rows[0]["size"], rows[0]["copies"], rows[0]["major_minor"], rows[0]["cells"], rows[0]["allele_share"], rows[0]["iscn_karyotype"])
+          == ("2.5 Mb", "1", "1:0", "0.6", "0.2", "del(A)(p1)"), str(rows[0]))
+    check("3 what was not measured says so", (rows[1]["major_minor"], rows[1]["allele_share"], rows[1]["iscn_karyotype"]) == ("not assessed", "not assessed", "not stated"), str(rows[1]))
+    check("3 a segment inside a gene belongs to every hypothesis and names its exons",
+          rows[3]["hypothesis"] == change_table.EVERY and rows[3]["change"] == "R1 loss, exon 7" and rows[4]["change"] == "R1 gain, exons 2-4" and rows[3]["junction"] == "at both edges"
+          and rows[4]["size"] == "1.5 kb", str(rows[3:]))
+    check("3 without the table of segments: the genome alone", len(change_table.make(files, None)[1]["change_id"]) == 3)
+    files[0].write_text(json.dumps({"hypothesis": 1, "abnormalities": [{"label": "x"}]}))
+    said = refused(lambda: change_table.make(files, None), change_table.ChangeError)
+    check("3 a record that cannot be read is refused", said is True, str(said))
+
+
+GOOD = '<svg class="dr" viewBox="0 0 10 10" width="100%" data-drawing="x"><g data-go="event:1"><title>a &lt; b</title><path d="M0 0L5 5" stroke="#000"/></g><text x="1" y="2">words &amp; more</text></svg>'
+
+
+def drawings():
+    again = final_report.safe_drawing(GOOD, "here")
+    check("4 a drawing is written anew with its marks and its words", again.startswith("<svg") and "words &amp; more" in again and "a &lt; b" in again and 'd="M0 0L5 5"' in again, again)
+    check("4 two drawings in one text", final_report.safe_drawing(GOOD + GOOD, "here").count("<svg") == 2)
+    for name, text in (
+            ("a script", GOOD.replace("<g ", "<script>1</script><g ")), ("a click", GOOD.replace("<g ", '<g onclick="x()" ')), ("a style", GOOD.replace("<g ", "<style>*{}</style><g ")),
+            ("a style of an element", GOOD.replace("<g ", '<g style="background:url(x)" ')), ("a picture", GOOD.replace("<g ", '<image href="x.png"/><g ')),
+            ("a link", GOOD.replace("<g ", '<a href="x">y</a><g ')), ("a use", GOOD.replace("<g ", '<use href="#x"/><g ')), ("another document", GOOD.replace("<g ", "<foreignObject><p>x</p></foreignObject><g ")),
+            ("an address in a fill", GOOD.replace('stroke="#000"', 'fill="url(http://x)"')), ("a name space", GOOD.replace("<svg ", '<svg xmlns:q="http://x" q:href="y" ')),
+            ("an entity", '<!DOCTYPE x [<!ENTITY y "z">]>' + GOOD), ("no drawing", "<p>words</p>"), ("nothing", ""), ("half a drawing", GOOD[:-8])):
+        said = refused(lambda text=text: final_report.safe_drawing(text, "drawing q"), final_report.FinalError, "drawing q")
+        check(f"4 {name} is refused, with the name of the drawing", said is True, str(said))
+
+    manifest = {"tabs": [{"id": "one"}, {"id": "two"}]}
+    model = {"sections": [{"table": "a", "rows": [{"key": "k2"}]}], "choices": [{"table": "c"}]}
+
+    def one(name, **more):
+        return dict({"id": name, "svg": GOOD, "title": name, "tab": "two"}, **more)
+    got = final_report.drawings_of(manifest, model, {"drawings": [
+        one("late"), one("early", tab="one"), one("found", findings=[["a", "k1"], ["a", "k2"]], caption="<b>"), one("gone", findings=[["a", "k1"]]),
+        one("chosen", under_choice="c"), {"id": "bare"}]})
+    check("5 under the chosen row, and under the first of its findings that is in the report",
+          [d["id"] for d in got["choice"]["c"]] == ["chosen"] and [d["id"] for d in got["row"][("a", "k2")]] == ["found"] and got["row"][("a", "k2")][0]["caption"] == "<b>", str(got)[:300])
+    check("5 the others in the order of the tabs", [d["id"] for d in got["rest"]] == ["early", "late", "gone"], str([d["id"] for d in got["rest"]]))
+    check("5 one the file does not carry is named, and none is counted for it", got["lacking"] == ["bare"] and got["count"] == 5, str(got["lacking"]))
+    none = final_report.drawings_of(manifest, model, {})
+    check("5 a selection without drawings", none["count"] == 0 and not none["rest"] and not none["row"] and not none["choice"], str(none))
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="report_parts_") as tmp:
+        for name, part in (("parts", parts), ("cards", cards), ("changes", changes)):
+            folder = Path(tmp) / name
+            folder.mkdir()
+            part(folder)
+    drawings()
+    for failure in FAILURES:
+        print(f"FAIL  {failure}")
+    print(f"test_report_parts: {PASSES} passed, {len(FAILURES)} failed")
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

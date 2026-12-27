@@ -14,6 +14,8 @@
 #          of one control.
 # order    the place of the control in the row; for the buttons of one
 #          control, their order.
+# place    line: on the one line of controls above the table. more: behind
+#          "More filters". A panel of filters beside cards shows every control.
 # kind     show   one of a set of buttons; each sets the rows the table
 #                 shows, by the condition in value (written as in
 #                 default_filter of assets/report_tables.tsv; none: every
@@ -48,107 +50,111 @@
 # a lowest value here is applied on top of the button, and would hide an
 # event that the rules put into the default view by another way (a named
 # junction at its genes, whose caller condition is waived).
-table	control	order	kind	label	column	value	start	about
-rearrangement_events	show	1	show	Default view	not applicable	default_view = yes	yes	The events the pipeline marks for the default view: a record of the event meets the rules of the evidence (the reason is a column of the event).
-rearrangement_events	show	2	show	Reportable	not applicable	reportable = yes	no	The events with an anchor, a name or a single-gene lesion, whatever their support.
-rearrangement_events	show	3	show	Defining only	not applicable	tier = defining | defining?	no	The named events of the defining tier, those matched in part included.
-rearrangement_events	show	4	show	nanomonsv confirmed	not applicable	nanomonsv_state = confirmed	no	The events nanomonsv reports.
-rearrangement_events	show	5	show	All	not applicable	none	no	Every event of the sample.
-rearrangement_events	min_callers	2	steps	Min callers	callers_n	1|2|3|4	1	The lowest number of callers that report the event.
-rearrangement_events	min_reads	3	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
-rearrangement_events	min_molecules	4	box	Min molecules	support_molecules	any|3|5|10	any	The lowest number of molecules. Type any whole number; the buttons only fill the box.
-duplication_rows	show	1	show	Default view	not applicable	default_view = yes	yes	The rows inside the gene they are named for whose reads meet the read condition of the default view and that overlap coding exon sequence of the reference transcript of the gene. The grade of the caller is not read.
-duplication_rows	show	2	show	Inside the named gene	not applicable	inside_named_gene = yes	no	The rows that lie inside the gene they are named for, whatever their reads and their grade.
-duplication_rows	show	3	show	Exon overlap	not applicable	exon_overlap = yes	no	The rows that overlap coding exon sequence of the reference transcript of the gene they are named for, whatever their reads and their grade.
-duplication_rows	show	4	show	High confidence	not applicable	confidence = high	no	The rows the callers grade as high confidence, wherever they lie.
-duplication_rows	show	5	show	All	not applicable	none	no	Every row of the two callers.
-duplication_rows	min_reads	2	box	Min reads	reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
-cn_segments	show	1	show	All	not applicable	none	yes	Every segment of the chosen hypothesis.
-cn_segments	show	2	show	Changed	not applicable	state_against_expected = loss | gain | one parent	no	The segments whose state differs from the copies expected: loss, gain or one parent.
-cn_segments	show	3	show	Measured and predicted differ	not applicable	measured_agrees_with_predicted = differ	no	The segments whose measured minor share and the share the hypothesis predicts differ.
-cn_segments	min_sites	2	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
-cn_arms	show	1	show	All	not applicable	none	yes	Every arm under the chosen hypothesis.
-cn_arms	show	2	show	Changed	not applicable	state_against_expected = loss | gain | one parent	no	The arms whose state differs from the copies expected: loss, gain or one parent.
-cn_arms	show	3	show	Measured and predicted differ	not applicable	measured_agrees_with_predicted = differ	no	The arms whose measured minor share and the share the hypothesis predicts differ.
-cn_arms	min_sites	2	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
-cn_stretches	show	1	show	All	not applicable	none	yes	Every arm, cut or not.
-cn_stretches	show	2	show	Part of an arm	not applicable	part = part of arm	no	The stretches of the arms that have a cut.
-cn_stretches	min_sites	2	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
-gene_regions	show	1	show	Changed	not applicable	call = GAIN | LOSS | HOMOZYGOUS_LOSS	yes	The regions whose call over the whole region is a change.
-gene_regions	show	2	show	Segment inside	not applicable	default_view_segments >= 1	no	The regions that hold a segment of the default view of the table below, whatever their own call.
-gene_regions	show	3	show	All	not applicable	none	no	Every region of the panel.
-gene_regions	min_bins	2	box	Min bins	n_bins	any|5|20	any	The lowest number of bins of the region. Type any whole number; the buttons only fill the box.
-gene_segments	show	1	show	Default view	not applicable	default_view = yes	yes	The segments the pipeline marks for the default view; the column beside it gives the reason for every other row.
-gene_segments	show	2	show	With a junction	not applicable	junction_match = a junction at one edge | a junction at both edges	no	The segments with a junction of the structural callers at an edge, whatever else is read of them.
-gene_segments	show	3	show	Shown by own depth	not applicable	own_depth_reading = shown by the sample's own depth	no	The segments that the sample's own depth shows, the reference not used.
-gene_segments	show	4	show	All	not applicable	none	no	Every segment of the sample.
-gene_segments	min_bins	2	box	Min bins	n_bins	any|3|5|10	any	The lowest number of bins of the segment. Type any whole number; the buttons only fill the box.
-junction_depth_support	show	1	show	All	not applicable	none	yes	Every deletion and duplication of the callers that could be read.
-junction_depth_support	show	2	show	Segments at both edges	not applicable	segment_calls != none	no	The junctions that have an end at each edge of a segment of the table above.
-junction_depth_support	min_reads	2	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
-germline_candidates	show	21	show	High or moderate impact	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
-germline_candidates	show	22	show	Scored oncogenic	not applicable	OncoVI_Classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
-germline_candidates	show	24	show	Not in a duplicated region	not applicable	in_duplicated_region = no	no	The rows that do not lie in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
-germline_candidates	min_fraction	2	lowest	Min allele fraction, per cent	VAF_pct	any|5|10|30	any	The lowest measured allele fraction in per cent of reads; type any number from 0 to 100.
-germline_candidates	min_alt_reads	3	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
-germline_candidates	min_callers	4	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.
-germline_candidates	max_population	5	highest	Max population frequency	Max_AF	any|0.01|0.001|0.0001	any	The highest allele frequency in any population VEP knows, the value the rule on common variants reads; a variant without a value is kept.
-germline_candidates	show	1	show	All	not applicable	none	yes	Every row of the PASS table that lies in a gene the panel lists with a role in germline predisposition.
-germline_candidates	show	2	show	Tier 1 gene	not applicable	gene_tier = 1	no	The rows in a gene of the first tier of the panel's table of genes.
-germline_candidates	show	3	show	Heterozygous	not applicable	zygosity = heterozygous	no	The rows the caller genotypes as heterozygous.
-germline_candidates	show	4	show	Homozygous	not applicable	zygosity = homozygous	no	The rows the caller genotypes as homozygous; in a sample of the leukaemia a loss of the other allele reads the same.
-germline_gene_sv	show	1	show	All	not applicable	none	yes	Every record with a breakend in a gene with a role in germline predisposition, or spanning one.
-germline_gene_sv	show	2	show	Deletions and duplications	not applicable	sv_type = DEL | DUP	no	The records the callers type as a deletion or a duplication.
-germline_gene_sv	show	3	show	Other types	not applicable	sv_type = INS | INV | TRA	no	The insertions, the inversions and the records between two chromosomes.
-germline_gene_sv	show	4	show	Reportable in the junction table	not applicable	reportable = yes	no	The records the junction table of the Rearrangements tab holds as reportable: with an anchor, a name or a single-gene lesion.
-germline_gene_sv	min_callers	2	steps	Min callers	n_callers	1|2|3|4	1	The lowest number of callers merged into the record.
-germline_gene_sv	min_reads	3	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
-pharmacogenomics	show	1	show	All	not applicable	none	yes	Every entry of the panel and every allele class pending validation.
-pharmacogenomics	show	2	show	Entries	not applicable	row_type = entry	no	The rows of the entries.
-pharmacogenomics	show	3	show	Allele classes pending	not applicable	row_type = allele class	no	The rows of the allele classes that are pending validation.
-pharmacogenomics	show	4	show	Prescriptive	not applicable	reporting_class = prescriptive	no	The rows whose class in force is prescriptive.
-pharmacogenomics	show	5	show	Informational	not applicable	reporting_class = informational	no	The rows whose class in force is informational.
-pharmacogenomics	show	6	show	Research tier	not applicable	reporting_class = research tier	no	The rows whose class in force is the research tier.
-pharmacogenomics	show	7	show	Not assessed	not applicable	not_assessed_reason != .	no	The entries that have a reason for having no result.
-pharmacogenomics	min_depth	2	lowest	Min mean depth	gene_mean_depth	any|20|30|50	any	The lowest mean depth over the interval of the entry. Type any number; the buttons only fill the box.
-pharmacogenomics	min_variant	3	box	Min variant positions	positions_variant	any|1	any	The lowest number of defining positions that are a variant. Type any whole number.
-pharmacogenomics	max_no_call	4	highest	Max positions without a call	positions_no_call	any|0|5	any	The highest number of defining positions without a call. Type any number.
-pgx_positions	show	1	show	All	not applicable	none	yes	Every position the engine needs for an entry of the panel.
-pgx_positions	show	2	show	Variant	not applicable	state = variant	no	The positions read as a variant.
-pgx_positions	show	3	show	No call	not applicable	state = no call	no	The positions without a call.
-pgx_positions	show	4	show	Reference	not applicable	state = reference	no	The positions read as reference.
-pgx_positions	min_depth	2	lowest	Min depth	depth	any|10|20|30	any	The lowest depth at the position. Type any number; the buttons only fill the box.
-pgx_positions	min_quality	3	lowest	Min genotype quality	genotype_quality	any|10|20|30	any	The lowest genotype quality. Type any number.
-pgx_depth_facts	show	1	show	All	not applicable	none	yes	Every fact, of this sample and of the other samples of the run.
-pgx_depth_facts	show	2	show	This sample	not applicable	of = this sample	no	The facts read on this sample.
-variants_all	show	0	show	All rows	not applicable	none	yes	Every row, whatever its Filter.
-variants_all	show	1	show	Common by VEP only	not applicable	exact_allele_not_common = yes | no record	no	The rows labelled COMMON_POLYMORPHISM by the highest frequency VEP gives whose exact allele is listed in gnomAD v4.1 at or below the same value (yes), or is not listed there (no record).
-variants_all	filter_status	1	ticks	Filter	Filter	none	any	The Filter of the row: PASS, or the label of the first rule that names it. Untick a label to leave its rows out; the number is the rows that carry it.
-variants_pass|variants_all	impact	2	ticks	Impact	IMPACT	none	any	The impact VEP gives the consequence shown. Untick an impact to leave its rows out.
-variants_pass|variants_all	consequence	3	ticks	Consequence	Consequence	split &	any	The consequence terms of VEP. A row with several terms is kept as long as one of them is ticked; the number is the rows that carry the term.
-variants_pass	oncovi	4	ticks	OncoVI class	OncoVI_Classification	none	any	The class OncoVI scores the row as. It scores the rows of the clinical table.
-variants_pass|variants_all	gene	5	contains	Gene contains	Gene	none	any	The rows whose gene name holds the text, capital and small letters alike.
-variants_pass|variants_all	min_fraction	12	lowest	Min allele fraction, per cent	VAF_pct	any|5|10|30	any	The lowest measured allele fraction in per cent of reads; type any number from 0 to 100.
-variants_pass|variants_all	min_alt_reads	13	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
-variants_pass|variants_all	min_callers	14	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.
-variants_pass|variants_all	max_population	15	highest	Max population frequency	Max_AF	any|0.01|0.001|0.0001	any	The highest allele frequency in any population VEP knows, the value the rule on common variants reads; a variant without a value is kept.
-variants_pass	on_panel	20	ticks	On panel	on_panel	none	without no	Whether the gene of the row is a gene of the panel. The clinical tab starts on the genes of the panel: a starting state, not a rule. The line of the counter says how many rows are off panel and shows them.
-variants_all	on_panel	20	ticks	On panel	on_panel	none	any	Whether the gene of the row is a gene of the panel.
-variants_pass|variants_all	duplicated_region	21	ticks	In a duplicated region	in_duplicated_region	none	any	Whether the position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
-variants_pass|variants_all	germline_role	22	ticks	Germline-role gene	germline_role_gene	none	any	Whether the gene is one the panel lists with a role in germline predisposition.
-pipeline_checks	show	1	show	All	not applicable	none	yes	Every check.
-pipeline_checks	show	2	show	Failed	not applicable	status = failed	no	The checks that failed.
-pipeline_checks	show	3	show	Passed	not applicable	status = passed	no	The checks that passed.
-pipeline_checks	show	4	show	Neither	not applicable	status = nothing written | not expected | written later | noted	no	The kinds that are not expected, were not written, or are written later.
-published_files	show	1	show	All	not applicable	none	yes	Every file of the case and of the run.
-published_files	show	2	show	This case	not applicable	scope = this case	no	The files of this case.
-published_files	show	3	show	The run	not applicable	scope = the run	no	The files of the run.
-published_files	show	4	show	Tables	not applicable	path ~ .tsv	no	The files whose path holds .tsv.
-published_files	show	5	show	Call files	not applicable	path ~ .vcf	no	The files whose path holds .vcf.
-published_files	show	6	show	Service answers	not applicable	path ~ annotation_cache/	no	What the outside services answered.
-published_files	show	7	show	No kind	not applicable	kind = no kind	no	The files no kind describes.
-igv_index	show	1	show	All	not applicable	none	yes	Every page.
-igv_index	show	2	show	Rearrangements	not applicable	page_of = Rearrangements	no	The pages of the junction records.
-igv_index	show	3	show	Duplications	not applicable	page_of = Duplications	no	The pages of the duplications.
-igv_index	show	4	show	Variants	not applicable	page_of = Variants (PASS)	no	The pages of the variants.
-qc_region_depth	max_depth	1	highest	Max mean depth	mean_depth	any|15|30	any	The regions with at most this mean depth.
+table	control	order	place	kind	label	column	value	start	about
+rearrangement_events	show	1	line	show	Default view	not applicable	default_view = yes	yes	The events the pipeline marks for the default view: a record of the event meets the rules of the evidence (the reason is a column of the event).
+rearrangement_events	show	2	line	show	Reportable	not applicable	reportable = yes	no	The events with an anchor, a name or a single-gene lesion, whatever their support.
+rearrangement_events	show	3	line	show	Defining	not applicable	tier = defining | defining?	no	The named events of the defining tier, those matched in part included.
+rearrangement_events	show	4	line	show	Confirmed	not applicable	nanomonsv_state = confirmed	no	The events nanomonsv reports.
+rearrangement_events	show	5	line	show	All	not applicable	none	no	Every event of the sample.
+rearrangement_events	min_callers	2	line	steps	Min callers	callers_n	1|2|3|4	1	The lowest number of callers that report the event.
+rearrangement_events	min_reads	3	line	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+rearrangement_events	min_molecules	4	line	box	Min molecules	support_molecules	any|3|5|10	any	The lowest number of molecules. Type any whole number; the buttons only fill the box.
+duplication_rows	show	1	line	show	Default view	not applicable	default_view = yes	yes	The rows inside the gene they are named for whose reads meet the read condition of the default view and that overlap coding exon sequence of the reference transcript of the gene. The grade of the caller is not read.
+duplication_rows	show	2	line	show	Inside the named gene	not applicable	inside_named_gene = yes	no	The rows that lie inside the gene they are named for, whatever their reads and their grade.
+duplication_rows	show	3	line	show	Exon overlap	not applicable	exon_overlap = yes	no	The rows that overlap coding exon sequence of the reference transcript of the gene they are named for, whatever their reads and their grade.
+duplication_rows	show	4	line	show	High confidence	not applicable	confidence = high	no	The rows the callers grade as high confidence, wherever they lie.
+duplication_rows	show	5	line	show	All	not applicable	none	no	Every row of the two callers.
+duplication_rows	min_reads	2	line	box	Min reads	reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+cn_segments	show	1	line	show	All	not applicable	none	yes	Every segment of the chosen hypothesis.
+cn_segments	show	2	line	show	Changed	not applicable	state_against_expected = loss | gain | one parent	no	The segments whose state differs from the copies expected: loss, gain or one parent.
+cn_segments	show	3	line	show	Measured and predicted differ	not applicable	measured_agrees_with_predicted = differ	no	The segments whose measured minor share and the share the hypothesis predicts differ.
+cn_segments	min_sites	2	line	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
+cn_arms	show	1	line	show	All	not applicable	none	yes	Every arm under the chosen hypothesis.
+cn_arms	show	2	line	show	Changed	not applicable	state_against_expected = loss | gain | one parent	no	The arms whose state differs from the copies expected: loss, gain or one parent.
+cn_arms	show	3	line	show	Measured and predicted differ	not applicable	measured_agrees_with_predicted = differ	no	The arms whose measured minor share and the share the hypothesis predicts differ.
+cn_arms	min_sites	2	line	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
+cn_stretches	show	1	line	show	All	not applicable	none	yes	Every arm, cut or not.
+cn_stretches	show	2	line	show	Part of an arm	not applicable	part = part of arm	no	The stretches of the arms that have a cut.
+cn_stretches	min_sites	2	line	box	Min sites	on_target_sites	any|40|200	any	The lowest number of on-target sites. Type any whole number; the buttons only fill the box.
+gene_regions	show	1	line	show	Changed	not applicable	call = GAIN | LOSS | HOMOZYGOUS_LOSS	yes	The regions whose call over the whole region is a change.
+gene_regions	show	2	line	show	Segment inside	not applicable	default_view_segments >= 1	no	The regions that hold a segment of the default view of the table below, whatever their own call.
+gene_regions	show	3	line	show	All	not applicable	none	no	Every region of the panel.
+gene_regions	min_bins	2	line	box	Min bins	n_bins	any|5|20	any	The lowest number of bins of the region. Type any whole number; the buttons only fill the box.
+gene_segments	show	1	line	show	Default view	not applicable	default_view = yes	yes	The segments the pipeline marks for the default view; the column beside it gives the reason for every other row.
+gene_segments	show	2	line	show	With a junction	not applicable	junction_match = a junction at one edge | a junction at both edges	no	The segments with a junction of the structural callers at an edge, whatever else is read of them.
+gene_segments	show	3	line	show	Shown by own depth	not applicable	own_depth_reading = shown by the sample's own depth	no	The segments that the sample's own depth shows, the reference not used.
+gene_segments	show	4	line	show	All	not applicable	none	no	Every segment of the sample.
+gene_segments	min_bins	2	line	box	Min bins	n_bins	any|3|5|10	any	The lowest number of bins of the segment. Type any whole number; the buttons only fill the box.
+junction_depth_support	show	1	line	show	All	not applicable	none	yes	Every deletion and duplication of the callers that could be read.
+junction_depth_support	show	2	line	show	Segments at both edges	not applicable	segment_calls != none	no	The junctions that have an end at each edge of a segment of the table above.
+junction_depth_support	min_reads	2	line	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+germline_candidates	show	21	line	show	High or moderate	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
+germline_candidates	show	22	line	show	Scored oncogenic	not applicable	OncoVI_Classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
+germline_candidates	show	24	line	show	Not in a duplicated region	not applicable	in_duplicated_region = no	no	The rows that do not lie in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
+germline_candidates	min_fraction	2	more	lowest	Min allele fraction, per cent	VAF_pct	any|5|10|30	any	The lowest measured allele fraction in per cent of reads; type any number from 0 to 100.
+germline_candidates	min_alt_reads	3	more	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
+germline_candidates	min_callers	4	more	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.
+germline_candidates	max_population	5	more	highest	Max population frequency	Max_AF	any|0.01|0.001|0.0001	any	The highest allele frequency in any population VEP knows, the value the rule on common variants reads; a variant without a value is kept.
+germline_candidates	show	1	line	show	All	not applicable	none	yes	Every row of the PASS table that lies in a gene the panel lists with a role in germline predisposition.
+germline_candidates	show	2	line	show	Tier 1 gene	not applicable	gene_tier = 1	no	The rows in a gene of the first tier of the panel's table of genes.
+germline_candidates	show	3	line	show	Heterozygous	not applicable	zygosity = heterozygous	no	The rows the caller genotypes as heterozygous.
+germline_candidates	show	4	line	show	Homozygous	not applicable	zygosity = homozygous	no	The rows the caller genotypes as homozygous; in a sample of the leukaemia a loss of the other allele reads the same.
+germline_gene_sv	show	1	line	show	All	not applicable	none	yes	Every record with a breakend in a gene with a role in germline predisposition, or spanning one.
+germline_gene_sv	show	2	line	show	DEL and DUP	not applicable	sv_type = DEL | DUP	no	The records the callers type as a deletion or a duplication.
+germline_gene_sv	show	3	line	show	Other types	not applicable	sv_type = INS | INV | TRA	no	The insertions, the inversions and the records between two chromosomes.
+germline_gene_sv	show	4	line	show	Reportable	not applicable	reportable = yes	no	The records the junction table of the Rearrangements tab holds as reportable: with an anchor, a name or a single-gene lesion.
+germline_gene_sv	min_callers	2	line	steps	Min callers	n_callers	1|2|3|4	1	The lowest number of callers merged into the record.
+germline_gene_sv	min_reads	3	line	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+pharmacogenomics	show	1	line	show	All	not applicable	none	yes	Every entry of the panel and every allele class pending validation.
+pharmacogenomics	show	2	line	show	Entries	not applicable	row_type = entry	no	The rows of the entries.
+pharmacogenomics	show	3	line	show	Allele classes pending	not applicable	row_type = allele class	no	The rows of the allele classes that are pending validation.
+pharmacogenomics	show	4	line	show	Prescriptive	not applicable	reporting_class = prescriptive	no	The rows whose class in force is prescriptive.
+pharmacogenomics	show	5	line	show	Informational	not applicable	reporting_class = informational	no	The rows whose class in force is informational.
+pharmacogenomics	show	6	line	show	Research tier	not applicable	reporting_class = research tier	no	The rows whose class in force is the research tier.
+pharmacogenomics	show	7	line	show	Not assessed	not applicable	not_assessed_reason != .	no	The entries that have a reason for having no result.
+pharmacogenomics	min_depth	2	more	lowest	Min mean depth	gene_mean_depth	any|20|30|50	any	The lowest mean depth over the interval of the entry. Type any number; the buttons only fill the box.
+pharmacogenomics	min_variant	3	more	box	Min variant positions	positions_variant	any|1	any	The lowest number of defining positions that are a variant. Type any whole number.
+pharmacogenomics	max_no_call	4	more	highest	Max positions without a call	positions_no_call	any|0|5	any	The highest number of defining positions without a call. Type any number.
+pgx_positions	show	1	line	show	All	not applicable	none	yes	Every position the engine needs for an entry of the panel.
+pgx_positions	show	2	line	show	Variant	not applicable	state = variant	no	The positions read as a variant.
+pgx_positions	show	3	line	show	No call	not applicable	state = no call	no	The positions without a call.
+pgx_positions	show	4	line	show	Reference	not applicable	state = reference	no	The positions read as reference.
+pgx_positions	min_depth	2	line	lowest	Min depth	depth	any|10|20|30	any	The lowest depth at the position. Type any number; the buttons only fill the box.
+pgx_positions	min_quality	3	line	lowest	Min genotype quality	genotype_quality	any|10|20|30	any	The lowest genotype quality. Type any number.
+pgx_depth_facts	show	1	line	show	All	not applicable	none	yes	Every fact, of this sample and of the other samples of the run.
+pgx_depth_facts	show	2	line	show	This sample	not applicable	of = this sample	no	The facts read on this sample.
+variants_all	show	0	line	show	All rows	not applicable	none	yes	Every row, whatever its Filter.
+variants_all	show	1	line	show	Common by VEP only	not applicable	exact_allele_not_common = yes | no record	no	The rows labelled COMMON_POLYMORPHISM by the highest frequency VEP gives whose exact allele is listed in gnomAD v4.1 at or below the same value (yes), or is not listed there (no record).
+variants_all	filter_status	1	line	ticks	Filter	Filter	none	any	The Filter of the row: PASS, or the label of the first rule that names it. Untick a label to leave its rows out; the number is the rows that carry it.
+variants_pass|variants_all	impact	2	line	ticks	Impact	IMPACT	none	any	The impact VEP gives the consequence shown. Untick an impact to leave its rows out.
+variants_pass|variants_all	consequence	3	line	ticks	Consequence	Consequence	split &	any	The consequence terms of VEP. A row with several terms is kept as long as one of them is ticked; the number is the rows that carry the term.
+variants_pass	oncovi	4	line	ticks	OncoVI class	OncoVI_Classification	none	any	The class OncoVI scores the row as. It scores the rows of the clinical table.
+variants_pass|variants_all	gene	5	line	contains	Gene contains	Gene	none	any	The rows whose gene name holds the text, capital and small letters alike.
+variants_pass|variants_all	min_fraction	12	more	lowest	Min allele fraction, per cent	VAF_pct	any|5|10|30	any	The lowest measured allele fraction in per cent of reads; type any number from 0 to 100.
+variants_pass|variants_all	min_alt_reads	13	more	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
+variants_pass|variants_all	min_callers	14	more	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.
+variants_pass|variants_all	max_population	15	more	highest	Max population frequency	Max_AF	any|0.01|0.001|0.0001	any	The highest allele frequency in any population VEP knows, the value the rule on common variants reads; a variant without a value is kept.
+variants_pass	on_panel	20	line	ticks	On panel	on_panel	none	without no	Whether the gene of the row is a gene of the panel. The clinical tab starts on the genes of the panel: a starting state, not a rule. The line of the counter says how many rows are off panel and shows them.
+variants_all	on_panel	20	line	ticks	On panel	on_panel	none	any	Whether the gene of the row is a gene of the panel.
+variants_pass|variants_all	duplicated_region	21	more	ticks	In a duplicated region	in_duplicated_region	none	any	Whether the position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
+variants_pass|variants_all	germline_role	22	more	ticks	Germline-role gene	germline_role_gene	none	any	Whether the gene is one the panel lists with a role in germline predisposition.
+pipeline_checks	show	1	line	show	All	not applicable	none	yes	Every check.
+pipeline_checks	show	2	line	show	Failed	not applicable	status = failed	no	The checks that failed.
+pipeline_checks	show	3	line	show	Passed	not applicable	status = passed	no	The checks that passed.
+pipeline_checks	show	4	line	show	Neither	not applicable	status = nothing written | not expected | written later | noted	no	The kinds that are not expected, were not written, or are written later.
+published_files	show	1	line	show	All	not applicable	none	yes	Every file of the case and of the run.
+published_files	show	2	line	show	This case	not applicable	scope = this case	no	The files of this case.
+published_files	show	3	line	show	The run	not applicable	scope = the run	no	The files of the run.
+published_files	show	4	line	show	Tables	not applicable	path ~ .tsv	no	The files whose path holds .tsv.
+published_files	show	5	line	show	Call files	not applicable	path ~ .vcf	no	The files whose path holds .vcf.
+published_files	show	6	line	show	Service answers	not applicable	path ~ annotation_cache/	no	What the outside services answered.
+published_files	show	7	line	show	No kind	not applicable	kind = no kind	no	The files no kind describes.
+igv_index	show	1	line	show	All	not applicable	none	yes	Every page.
+igv_index	show	2	line	show	Rearrangements	not applicable	page_of = Rearrangements	no	The pages of the junction records.
+igv_index	show	3	line	show	Duplications	not applicable	page_of = Duplications	no	The pages of the duplications.
+igv_index	show	4	line	show	Variants	not applicable	page_of = Variants (PASS)	no	The pages of the variants.
+qc_region_depth	max_depth	1	line	highest	Max mean depth	mean_depth	any|15|30	any	The regions with at most this mean depth.
+cn_changes	show	1	line	show	All	not applicable	none	yes	The changes of the chosen hypothesis and the segments inside genes.
+cn_changes	show	2	line	show	Genome	not applicable	region = not applicable	no	The changes of the chosen hypothesis.
+cn_changes	show	3	line	show	Inside genes	not applicable	region != not applicable	no	The segments inside genes.
+cn_changes	show	4	line	show	With a junction	not applicable	junction ~ edge	no	The segments with a junction of the structural callers at an edge.

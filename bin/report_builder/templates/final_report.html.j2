@@ -21,6 +21,15 @@
     <tr class="note-row"><td colspan="{{ width }}"><span class="note-label">{{ labels.interpretation }}:</span> <span class="note" data-interpretation>{{ row.interpretation }}</span></td></tr>
 {%- endif %}
 {%- endmacro %}
+{#- An included drawing: vector graphics, its title, what it was drawn under, and the reader's caption. -#}
+{%- macro drawing(d) %}
+<figure class="drawing" data-drawing-of="{{ d.id }}">{{ d.svg | safe }}<figcaption><strong>{{ d.title }}</strong>{% for text in d.said %}. {{ text }}{% endfor %}{% if d.caption %}. <span class="caption">{{ d.caption }}</span>{% endif %}</figcaption></figure>
+{%- endmacro %}
+{%- macro drawings_under(table, row, width) %}
+{%- for d in drawings.row.get((table, row.key), []) %}
+    <tr class="drawing-row"><td colspan="{{ width }}">{{ drawing(d) }}</td></tr>
+{%- endfor %}
+{%- endmacro %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -47,9 +56,11 @@
   .badge.warm { background: #ffc107; color: #212529; }
   .badge.good { background: #198754; }
   .badge.cool { background: #0d6efd; }
-  figure.picture { margin: 0.6rem 0 1rem; break-inside: avoid; }
-  figure.picture img { display: block; max-width: 100%; height: auto; border: 1px solid #dee2e6; }
-  figure.picture figcaption { font-size: 0.8rem; color: #495057; margin-top: 0.2rem; }
+  figure.drawing { margin: 0.5rem 0 0.7rem; break-inside: avoid; }
+  figure.drawing svg { display: block; width: 100%; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  figure.drawing[data-drawing-of="circle"] svg { width: 62%; }
+  figure.drawing figcaption { font-size: 8.5pt; color: #495057; margin-top: 0.2rem; }
+  figure.drawing .caption { color: #212529; }
   .badge.text { background: transparent; color: inherit; font-weight: normal; padding: 0; }
   .flag { display: inline-block; border: 1px solid #ffc107; color: #997404; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.8em; font-weight: 600; }
   .note { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -68,7 +79,7 @@
 </head>
 <body>
 <h1>Final report: {{ case }}</h1>
-<p class="about">Panel {{ panel }} &middot; report build {{ build }} &middot; {{ included }} row{{ "" if included == 1 else "s" }} included</p>
+<p class="about">Panel {{ panel }} &middot; report build {{ build }} &middot; {{ included }} row{{ "" if included == 1 else "s" }} included{% if drawings.count %} &middot; {{ drawings.count }} drawing{{ "" if drawings.count == 1 else "s" }}{% endif %}</p>
 <p class="about">Selection saved: {{ saved }}{% if selection_build != build %} &middot; made on report build {{ selection_build }}{% endif %}</p>
 <p class="statement">{{ final_statement }}</p>
 {%- if selection_build != build %}
@@ -93,9 +104,9 @@
   <dt>{{ line.label }}</dt><dd data-line="{{ line.name }}">{{ line.text | broken }}</dd>
 {%- endfor %}
 </dl>
-{%- if choice.data %}
-<figure class="picture chosen"><img src="{{ choice.data }}" alt="{{ choice.picture_said }}"><figcaption>{{ choice.picture_said }}</figcaption></figure>
-{%- endif %}
+{%- for d in drawings.choice.get(choice.table, []) %}
+{{- drawing(d) }}
+{%- endfor %}
 </div>
 {%- endfor %}
 {%- if not_chosen %}
@@ -149,6 +160,7 @@
 {%- endfor %}
     </tr>
 {{- note(row, piece.headings | length) }}
+{%- if piece.part == "row" %}{{ drawings_under(section.table, row, piece.headings | length) }}{% endif %}
 {%- endfor %}
   </tbody>
 </table>
@@ -161,17 +173,11 @@
 {%- for row in section.rows %}
     <tr data-key="{{ row.key }}">{% for cell in row.cells %}<td>{{ cell | broken }}</td>{% endfor %}</tr>
 {{- note(row, section.columns | length) }}
+{{- drawings_under(section.table, row, section.columns | length) }}
 {%- endfor %}
   </tbody>
 </table>
 {%- endif %}
-{%- for row in section.rows if (section.table, row.key) in pictures %}
-{%- set picture = pictures[(section.table, row.key)] %}
-<figure class="picture" data-table="{{ section.table }}" data-key="{{ row.key }}">
-  <img src="{{ picture.data }}" alt="{{ picture.said }}">
-  <figcaption>{{ picture.said }}</figcaption>
-</figure>
-{%- endfor %}
 {%- if section.table in left_out %}
 {%- set left = left_out[section.table] %}
 <h3 data-table="{{ section.table }}" data-part="excluded">{{ left.title }} ({{ left.rows | length }})</h3>
@@ -186,6 +192,13 @@
 {%- endif %}
 {%- endif %}
 {%- endfor %}
+{%- if drawings.rest %}
+<div class="part" data-part="drawings"><div class="heading" role="heading" aria-level="2">{{ labels.drawings }}</div>
+{%- for d in drawings.rest %}
+{{- drawing(d) }}
+{%- endfor %}
+</div>
+{%- endif %}
 {%- if filters %}
 <div class="part" data-part="filters"><div class="heading" role="heading" aria-level="2">{{ labels.final_filters }}</div>
 <p class="view">{{ labels.final_filters_about }}</p>

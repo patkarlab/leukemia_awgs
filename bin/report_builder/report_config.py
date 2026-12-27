@@ -20,10 +20,6 @@ and, for the tables that have a form (all six, or none):
   assets/report_form_texts.tsv     its wording
   assets/report_value_styles.tsv   how a value is shown, and its rank
 
-and, where the report draws a figure in its page:
-
-  assets/report_figures.tsv        the tracks of each figure
-
 and, where a tab shows the pages another tool wrote, whole:
 
   assets/report_page_views.tsv     the pages of each view
@@ -31,6 +27,9 @@ and, where a tab shows the pages another tool wrote, whole:
 and, where a tab shows pictures that belong to no row of a table:
 
   assets/report_charts.tsv         the charts of each tab (charts.py)
+  assets/report_tab_parts.tsv      what stands in which part of a tab
+                                   (tab_parts.py)
+  assets/report_case_cards.tsv     the cards of the tab of the case
 
 A form also says how the tables of a report hang together (rules of
 report_forms.tsv):
@@ -47,7 +46,12 @@ report_forms.tsv):
                 above those lines, joined by |
   follows       on another table: TABLE by COLUMN. The table shows the rows
                 whose cell in COLUMN names the row chosen in TABLE; COLUMN
-                is one of its key columns
+                is one of its key columns, or the key names it. TABLE by
+                COLUMN or WORD: the rows whose cell is WORD belong to every
+                row that can be chosen
+  changes_of    KIND|TABLE: the rows are the changes of copy number, from the
+                karyotype records of that kind and the segments of that table
+                (change_table.py)
   pictures      KIND by COLUMN: each row has the picture of that kind whose
                 file name holds the cell of COLUMN where the path of the
                 kind has its *
@@ -177,26 +181,20 @@ INPUT_COLUMNS = ["kind", "scope", "path", "step", "required", "use", "tabs"]
 EXPECTED = "expected"
 FORM_FILES = ("forms", "event_columns", "form_cells", "form_controls",
               "form_texts", "value_styles")
-FIGURE_COLUMNS = ["figure", "tab", "order", "title", "about", "track",
-                  "track_order", "track_title", "kind", "chrom", "start", "end",
-                  "value", "low", "high", "range", "overlay", "track_about"]
 PAGE_VIEW_COLUMNS = ["view", "tab", "order", "title", "about", "page", "page_order",
                      "kind", "folder", "label", "page_about"]
 PAGE_FOLDER = re.compile(r"^[A-Za-z0-9_{}-][A-Za-z0-9_.{}-]*(/[A-Za-z0-9_{}-][A-Za-z0-9_.{}-]*)*$")
-RANGES = ("fixed", "symmetric", "from_zero")
-OVERLAY = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)( mirror)? at "
-                     r"([A-Za-z_][A-Za-z0-9_]*),([A-Za-z_][A-Za-z0-9_]*),"
-                     r"([A-Za-z_][A-Za-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 CHOICE_START = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*) else "
                           r"([A-Za-z_][A-Za-z0-9_]*) = (.+)$")
 BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
+BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?$")
+PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
-              "pictures", "blocks", "copy_state", "copy_state_files", "index_of",
+              "pictures", "blocks", "copy_state", "copy_state_files", "index_of", "changes_of",
               "file_links", "report_columns", "findings", "excluded_columns")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
-FIGURE_PREFIX = "figure_"
 FORM_COLUMNS = ["table", "rule", "value", "about"]
 INDEX_OF = re.compile(r"^([a-z][a-z0-9_]*) as (.+?) label ([A-Za-z0-9_|]+)$")
 EVENT_COLUMN_COLUMNS = ["table", "column", "how", "about"]
@@ -207,7 +205,7 @@ CONTROL_COLUMNS = ["table", "control", "order", "kind", "label", "column",
 FORM_TEXT_COLUMNS = ["table", "part", "order", "name", "wording"]
 STYLE_COLUMNS = ["table", "column", "value", "shown_as", "style", "rank"]
 SHAPES = ("events", "grid", "browser")
-CELL_PARTS = ("row", "record", "excluded")
+CELL_PARTS = ("row", "record", "excluded", "final")
 CELL_KINDS = ("open", "pages", "side", "breakend", "stack", "named", "number",
               "count", "code", "badge", "flag", "text", "include",
               "first", "index", "tier", "reason")
@@ -715,7 +713,7 @@ class ReportConfig:
             self.tabs.append({"id": r["tab"], "label": r["title"],
                               "order": whole(r["order"], f"tab {r['tab']}, order"),
                               "first": yes_no(r["first"], f"tab {r['tab']}, first"),
-                              "empty": r["empty"]})
+                              "empty": r["empty"], "count": (r.get("count") or NONE).strip()})
         self.tabs.sort(key=lambda t: t["order"])
         names = [t["id"] for t in self.tabs]
         if len(set(names)) != len(names):
@@ -726,10 +724,8 @@ class ReportConfig:
         self.tables = []
         for r in read_asset(self.files["tables"], TABLE_COLUMNS):
             where = f"report_tables.tsv, table {r['table']}"
-            if not NAME.match(r["table"]) or r["table"].startswith(FIGURE_PREFIX):
-                raise ConfigError(f"{where}: not a table name (a name that begins "
-                                  f"with {FIGURE_PREFIX} is kept for the data of "
-                                  f"the figures)")
+            if not NAME.match(r["table"]):
+                raise ConfigError(f"{where}: not a table name")
             if r["tab"] not in names:
                 raise ConfigError(f"{where}: no tab {r['tab']}")
             kinds = [k.strip() for k in r["kinds"].split("|")]
@@ -784,10 +780,8 @@ class ReportConfig:
         self.forms = {}
         self.styles = {}
         self.read_forms(ids)
-        self.figures = []
-        self.read_figures(names, ids)
         self.page_views = []
-        self.read_page_views(names, ids + [f["id"] for f in self.figures])
+        self.read_page_views(names, ids)
         # it reads this module, so it is read here and not at the head
         import charts
         try:
@@ -859,9 +853,12 @@ class ReportConfig:
                 raise ConfigError(f"{where}: no kind {r['kind']!r}")
             of = controls.setdefault(table_of(r, "report_form_controls.tsv"), {})
             order = whole(r["order"], f"{where}, order")
+            place = (r.get("place") or PLACES[0]).strip()
+            if place not in PLACES:
+                raise ConfigError(f"{where}: place is one of {', '.join(PLACES)}")
             if r["kind"] == "show":
                 control = of.setdefault(r["control"], {
-                    "name": r["control"], "kind": "show", "order": order,
+                    "name": r["control"], "kind": "show", "order": order, "place": place,
                     "buttons": []})
                 if control["kind"] != "show":
                     raise ConfigError(f"{where}: listed twice")
@@ -892,7 +889,7 @@ class ReportConfig:
                                       + f"; its value is {NONE}"
                                       + (" or split TEXT" if r["kind"] == "ticks" else ""))
                 of[r["control"]] = {"name": r["control"], "kind": r["kind"],
-                                    "order": order, "label": r["label"],
+                                    "order": order, "place": place, "label": r["label"],
                                     "column": r["column"], "values": [],
                                     "start": off or ANY, "about": r["about"]}
                 if split:
@@ -912,7 +909,7 @@ class ReportConfig:
                 start = r["start"] if r["start"] == ANY \
                     else number(r["start"], f"{where}, start")
             of[r["control"]] = {"name": r["control"], "kind": r["kind"],
-                                "order": order, "label": r["label"],
+                                "order": order, "place": place, "label": r["label"],
                                 "column": r["column"], "values": values,
                                 "start": start, "about": r["about"]}
         texts = {}
@@ -983,7 +980,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "file_links": None, "report_columns": None,
+                "blocks": None, "index_of": None, "changes_of": None, "file_links": None, "report_columns": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1030,7 +1027,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "file_links": None, "report_columns": None,
+            "blocks": None, "index_of": None, "changes_of": None, "file_links": None, "report_columns": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1065,15 +1062,15 @@ class ReportConfig:
             raise ConfigError(f"{where}: choice_start, choice_lines or "
                               f"choice_cards, and no rule choice")
         if "follows" in of:
-            found = BY.match(of["follows"].strip())
+            found = BY_OR.match(of["follows"].strip())
             if not found or made:
                 raise ConfigError(f"{where}: follows is TABLE by COLUMN, on a "
                                   f"table read from files")
-            source, column = found.groups()
+            source, column, every = found.groups()
             if "choice" not in rules.get(source, {}) or source == table:
                 raise ConfigError(f"{where}: follows {source}: that table has no "
                                   f"rule choice")
-            if column not in by_id[table]["key"]:
+            if column not in by_id[table]["key"] and "changes_of" not in of:
                 raise ConfigError(f"{where}: follows by {column}: the column is "
                                   f"not one of the key columns of the table, so a "
                                   f"row would not say which choice it belongs to")
@@ -1081,6 +1078,8 @@ class ReportConfig:
                 raise ConfigError(f"{where}: follows by {column}, and the "
                                   f"starting view filters that column as well")
             form["follows"] = {"table": source, "column": column}
+            if every:
+                form["follows"]["every"] = every.strip()
         if "pictures" in of:
             found = BY.match(of["pictures"].strip())
             if not found or made:
@@ -1104,6 +1103,13 @@ class ReportConfig:
                                       f"among the asset tables")
                 self.files[name] = path
             form["blocks"] = {"kind": kind}
+        if "changes_of" in of:
+            kind, _bar, source = of["changes_of"].partition("|")
+            if made or kind not in self.inputs or source not in by_id or source == table \
+                    or by_id[table]["kinds"] != [kind] + by_id[source]["kinds"]:
+                raise ConfigError(f"{where}: changes_of is KIND|TABLE, and the kinds of the table are "
+                                  f"that kind and those of {source}")
+            form["changes_of"] = {"kind": kind, "table": source}
         if "index_of" in of:
             listed = []
             for item in of["index_of"].split(";"):
@@ -1212,75 +1218,6 @@ class ReportConfig:
                               f"copy_state_files")
         return rule
 
-    def read_figures(self, tabs, ids):
-        """self.figures: the figures drawn in the page, each with its tracks,
-        from report_figures.tsv where the folder holds it."""
-        path = self.assets / "report_figures.tsv"
-        if not path.is_file():
-            return
-        self.files["figures"] = path
-        figures = {}
-        for r in read_asset(path, FIGURE_COLUMNS):
-            where = f"report_figures.tsv, {r['figure']}.{r['track']}"
-            if not NAME.match(r["figure"]) or not NAME.match(r["track"]):
-                raise ConfigError(f"{where}: not a name")
-            if r["figure"] in ids:
-                raise ConfigError(f"{where}: a table has that name")
-            if r["tab"] not in tabs:
-                raise ConfigError(f"{where}: no tab {r['tab']}")
-            if r["kind"] not in self.inputs:
-                raise ConfigError(f"{where}: no kind {r['kind']} in "
-                                  f"report_inputs.tsv")
-            figure = figures.setdefault(r["figure"], {
-                "id": r["figure"], "tab": r["tab"], "title": r["title"],
-                "order": whole(r["order"], f"{where}, order"),
-                "about": r["about"], "tracks": []})
-            if (figure["tab"], figure["title"], figure["about"]) != \
-                    (r["tab"], r["title"], r["about"]) or \
-                    figure["order"] != whole(r["order"], f"{where}, order"):
-                raise ConfigError(f"{where}: the rows of one figure differ in "
-                                  f"tab, order, title or about")
-            if any(t["id"] == r["track"] for t in figure["tracks"]):
-                raise ConfigError(f"{where}: listed twice")
-            words = r["range"].split()
-            try:
-                numbers = [float(w) for w in words[1:]]
-            except ValueError:
-                numbers = []
-            if not words or words[0] not in RANGES or len(numbers) != 2 \
-                    or numbers[0] >= numbers[1]:
-                raise ConfigError(f"{where}: range is one of {', '.join(RANGES)} "
-                                  f"and two rising numbers, not {r['range']!r}")
-            overlay = None
-            if r["overlay"].strip() != NONE:
-                found = OVERLAY.match(r["overlay"].strip())
-                if not found or found.group(1) not in ids:
-                    raise ConfigError(f"{where}: overlay is TABLE.COLUMN [mirror] "
-                                      f"at CHROM,START,END by STATE, of a table of "
-                                      f"the report, or none")
-                overlay = {"table": found.group(1), "value": found.group(2),
-                           "mirror": bool(found.group(3)),
-                           "chrom": found.group(4), "start": found.group(5),
-                           "end": found.group(6), "state": found.group(7)}
-
-            def column(name):
-                return None if r[name].strip() == NONE else r[name].strip()
-
-            if (column("low") is None) != (column("high") is None):
-                raise ConfigError(f"{where}: low and high are given together")
-            figure["tracks"].append({
-                "id": r["track"], "order": whole(r["track_order"], f"{where}, track_order"),
-                "title": r["track_title"], "kind": r["kind"],
-                "chrom": r["chrom"].strip(), "start": r["start"].strip(),
-                "end": column("end"), "value": r["value"].strip(),
-                "low": column("low"), "high": column("high"),
-                "range": {"kind": words[0], "low": numbers[0], "high": numbers[1]},
-                "overlay": overlay, "about": r["track_about"]})
-        for figure in figures.values():
-            figure["tracks"].sort(key=lambda t: t["order"])
-        self.figures = sorted(figures.values(),
-                              key=lambda f: (tabs.index(f["tab"]), f["order"]))
-
     def read_page_views(self, tabs, taken):
         """self.page_views: the views that show pages another tool wrote,
         whole and from the report's own folder, each with its pages, from
@@ -1298,7 +1235,7 @@ class ReportConfig:
             if not NAME.match(r["view"]) or not NAME.match(r["page"]):
                 raise ConfigError(f"{where}: not a name")
             if r["view"] in taken:
-                raise ConfigError(f"{where}: a table or a figure has that name")
+                raise ConfigError(f"{where}: a table has that name")
             if r["tab"] not in tabs:
                 raise ConfigError(f"{where}: no tab {r['tab']}")
             if r["kind"] not in self.inputs:

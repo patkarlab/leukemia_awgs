@@ -461,7 +461,7 @@ def main():
         check("6 and the page says so", later["reason"] in page
               and '<div class="rt" data-table="later">' not in page)
         check("6 every tab is in the tab bar, in its order",
-              re.findall(r'<a class="nav-link" href="#tab=([a-z_]+)"', page) == ["events", "notes"])
+              re.findall(r'<a class="cr-tablink" href="#tab=([a-z_]+)"', page) == ["events", "notes"])
         check("6 a tab without a table says what the asset table gives it to say",
               "This tab holds no table yet." in page)
         check("6 a built table has its frame", '<div class="rt" data-table="events">' in page
@@ -678,7 +678,7 @@ def main():
                  lambda c: change_manifest(c, lambda m: m["tables"].pop()), "tables: the report holds")
         tampered("a tab is left out of the page",
                  lambda c: (c / "index.html").write_text((c / "index.html").read_text().replace(
-                     '<a class="nav-link" href="#tab=notes"', '<a class="nav-link" href="#tab=gone"')),
+                     '<a class="cr-tablink" href="#tab=notes"', '<a class="cr-tablink" href="#tab=gone"')),
                  "its tab bar is")
         tampered("the page holds an internet address",
                  lambda c: (c / "index.html").write_text((c / "index.html").read_text().replace(
@@ -1059,7 +1059,7 @@ def main():
         check("20 a tab none of whose tables is in the report says so once, for all the kinds it reads",
               of_tab.get("events") == whole and of_tab.get("notes") == "", str(of_tab))
         check("20 at the top of the tab",
-              done.returncode == 0 and f'<h2>Events</h2>\n      <p class="cr-empty cr-tab-absent">'
+              done.returncode == 0 and f'<h2 class="cr-hidden">Events</h2>\n    <p class="cr-empty cr-tab-absent">'
               f'Nothing of this tab: {whole}</p>' in (target / "index.html").read_text())
         checked = gate(target, no_file, stated)
         check("20 and the report passes the check", checked.returncode == 0 and "passed" in checked.stdout,

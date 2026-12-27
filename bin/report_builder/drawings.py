@@ -54,13 +54,12 @@ OF = ("colour", "label", "word", "call")
 REFERENCES = {"hg38": {"bands": "copy_number_cytobands", "regions": "hg38", "exons": "transcript_exons_hg38"},
               "t2t": {"bands": "cytoband_bed_t2t", "regions": "t2t_chr", "exons": "transcript_exons_t2t"}}
 SITES, BINS, KARYOTYPES = "cn_track_on_target", "gene_bins", "cn_hypothesis_karyotype"
+TWO_READ = "cn_track_two_read"
 MATE = re.compile(r"^run_mate_\d+$")
 CHROMOSOME = re.compile(r"^chr([0-9]+|[A-Z])$")
 # The tables of the report whose rows are drawn as events, and the table that
 # holds the records of the first.
 EVENTS, RECORDS, DUPLICATIONS = "rearrangement_events", "junctions", "duplication_rows"
-# The part of the duplication table that lies on GRCh38; the others lie on T2T.
-ON_HG38 = "tandem_duplications"
 
 DrawingError = event_drawings.DrawingError
 
@@ -89,12 +88,18 @@ def read_rules(assets):
                 value = number
             elif name == "element_classes":
                 value = [v.strip() for v in value.split(",") if v.strip()]
-            elif name != "orientation_columns":
+            elif name == "arm_columns":
+                value = [dict(zip(("column", "heading"), (c.partition("=")[0].strip(), c.partition("=")[2].strip())))
+                         for c in value.split("|")]
+                if any(not c["column"] or not c["heading"] for c in value):
+                    raise DrawingError(f"{RULES_FILE}, {name}: COLUMN=HEADING joined by |")
+            elif name not in ("orientation_columns", "hg38_part"):
                 raise DrawingError(f"{RULES_FILE}: no rule {name}")
         if name in held:
             raise DrawingError(f"{RULES_FILE}, {row['rule']}: listed twice")
         held[name] = value
-    absent = [n for n in WHOLE_RULES + NUMBER_RULES + ("element_classes", "orientation_columns") if n not in out]
+    absent = [n for n in WHOLE_RULES + NUMBER_RULES + ("element_classes", "orientation_columns", "arm_columns", "hg38_part")
+              if n not in out]
     unknown = sorted(set(out["call"].values()) - set(out["colour"]))
     if absent or unknown:
         raise DrawingError(f"{RULES_FILE}: no rule {', '.join(absent)}" if absent
@@ -171,6 +176,21 @@ def sites_of(inputs) -> dict:
     for name, sites in held.items():
         sites.sort()
         out[name] = ([p for p, _ in sites], [v for _, v in sites])
+    return out
+
+
+def two_read_of(inputs) -> dict:
+    """{chrom: [[start, end, rate, low, high], ...]} of the off-target rate."""
+    table = one_file(inputs, TWO_READ)
+    if table is None:
+        return {}
+    cells = [table.column(n) for n in ("chrom", "start", "end", "rate", "interval_low", "interval_high")]
+    out = {}
+    for r in range(table.rows):
+        rate = table_view.to_number(cells[3][r])
+        if rate is not None:
+            out.setdefault(cells[0][r], []).append(
+                [int(cells[1][r]), int(cells[2][r]), rate] + [table_view.to_number(c[r]) for c in cells[4:]])
     return out
 
 
@@ -293,7 +313,7 @@ def events_of(held, exons, rules, words, known) -> tuple:
         cells = {n: table["column"](n) for n in ("row_id", "kind", "gene", "chrom", "start", "end", "length")}
         at[DUPLICATIONS] = {}
         for row in range(table["rows"]):
-            reference = "hg38" if cells["kind"][row] == ON_HG38 else "t2t"
+            reference = "hg38" if cells["kind"][row] == rules["hg38_part"] else "t2t"
             start, end, length = (table_view.to_number(cells[n][row]) for n in ("start", "end", "length"))
             if reference not in exons or start is None or cells["chrom"][row] not in known[reference]:
                 continue
@@ -366,7 +386,7 @@ def make(cfg, inputs, held, rule_files, case):
         exons[name] = event_drawings.Exons(rule_files[files["exons"]])
     if len(bands) != len(REFERENCES):
         return dict(entry, status="not run", rules=rules), {}
-    sites, bins = sites_of(inputs), bins_of(inputs)
+    sites, bins, two_read = sites_of(inputs), bins_of(inputs), two_read_of(inputs)
     models, at = events_of(held, exons, rules, rules["word"],
                            {name: {c["name"] for c in held_bands} for name, held_bands in bands.items()})
     files = {"base.js": ("base", {
@@ -377,9 +397,10 @@ def make(cfg, inputs, held, rule_files, case):
     entry["files"]["chrom"], entry["files"]["genes"] = {}, {}
     for chrom in [c["name"] for c in bands["hg38"]]:
         places, shares = sites.get(chrom, ([], []))
-        if places or chrom in bins:
+        if places or chrom in bins or chrom in two_read:
             files[f"{chrom}.js"] = (f"chrom:{chrom}", {
-                "sites": {"pos": steps(places), "share": shares}, "bins": bins.get(chrom, {})})
+                "sites": {"pos": steps(places), "share": shares}, "bins": bins.get(chrom, {}),
+                "two_read": two_read.get(chrom, [])})
             entry["files"]["chrom"][chrom] = f"{chrom}.js"
         if chrom in genes:
             files[f"genes_{chrom}.js"] = (f"genes:{chrom}", dict(sorted(genes[chrom].items())))

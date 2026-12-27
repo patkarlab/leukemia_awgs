@@ -1,7 +1,7 @@
 # What every final report of a case states beside the rows the reader
 # included: the sample, the values in force of every filter, the versions.
 # The chosen row of a table on which the reader chooses one stands there too,
-# with its lines and its picture (choice of assets/report_forms.tsv).
+# with its lines (choice of assets/report_forms.tsv).
 #
 # part    sample: one line per item, at the head of the report.
 #         filters: one item; its value names the tables, joined by |, whose
@@ -9,7 +9,7 @@
 #         versions: one line per item, at the end.
 # order   the place of the item in its part.
 # label   its name in the report; none for the filters.
-# value   a value of the grammar of report_overview.tsv; also
+# value   a value of the grammar of bin/report_builder/overview.py; also
 #         pairs TABLE COLUMN|COLUMN [where CONDITION]: the cells of the rows
 #         that meet the condition, side by side, each pair once.
 # under   a second value after the first, or none.

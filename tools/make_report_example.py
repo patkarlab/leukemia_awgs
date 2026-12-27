@@ -877,6 +877,17 @@ def make_copy_number(work, python):
     sim.write_inputs(out, CASE, bins, counts, male, two)
     # 70 sites in a window: more than the rules ask of a window that is read
     sites = sim.on_target_rows(bins, cn, minor, male, CN_PURITY, CN_SEED + 2, per_window=70)
+    # Three sites in every other exon of two of the made-up genes, so that the
+    # drawing of a gene has sites; each reads as both parents in equal number.
+    for gene in ("GENE13", "GENE14"):
+        chrom = CHROMOSOME_GENES[gene][0]
+        for n, (start, end) in enumerate(made_exons(gene, "hg38")[::2]):
+            for k in range(3):
+                alternate = 14 + (n * 7 + k * 5) % 13
+                sites.append(dict(sites[0], chrom=chrom, pos=start + 20 + 30 * k, window=gene, arm="q",
+                                  ref_reads=40 - alternate, alt_reads=alternate))
+    order = {c: n for n, c in enumerate(dict.fromkeys(bins["chrom"]))}
+    sites.sort(key=lambda r: (order[r["chrom"]], r["pos"]))
     columns = list(sites[0])
     with open(out / f"{CASE}.cn_on_target_sites.tsv.gz", "wb") as raw:
         with gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as fh:
@@ -1089,8 +1100,9 @@ def make_gene_level(work, python, rng):
     inside_of = dict(REGION_SEGMENTS)
     for gene, held in CHROMOSOME_SEGMENTS.items():
         exons, first_base = made_exons(gene, "t2t"), made_exons(gene, "t2t")[0][0] - REGION_MARGIN
-        inside_of[gene] = [((exons[a - 1][0] - first_base) // REGION_BIN, (exons[b - 1][1] - exons[a - 1][0]) // REGION_BIN + 1,
-                            departure, own, f"{a}-{b}", junction) for a, b, departure, own, junction in held]
+        def bin_of(base):
+            return (base - first_base) // REGION_BIN
+        inside_of[gene] = [(bin_of(exons[a - 1][0]), bin_of(exons[b - 1][1] - 1) - bin_of(exons[a - 1][0]) + 1, departure, own, f"{a}-{b}", junction) for a, b, departure, own, junction in held]
     for contig, genes in places.items():
         levels = []
         for start, end, gene in genes:

@@ -163,7 +163,6 @@ rearrangement_events	stat:groups	groups 2	Card: anchors with two partners or mor
 rearrangement_events	stat:flagged	count flag = yes	Card.
 rearrangement_events	stat:excluded	rows junctions_excluded	Card: records the exclusion list of the panel took out of the junction table.
 junctions	shape	grid	Every record, every column.
-junctions	folded	yes	Below the events, as "Other junctions" of the myeloma report.
 junctions	stat:records	rows junctions	For the line the grid is folded under.
 junctions	stat:shown	count reportable != yes	For the line the grid is folded under.
 junctions_excluded	shape	grid	The records the exclusion list took out, so that none is out of reach.
@@ -191,7 +190,7 @@ cn_hypotheses	choice_start	cn_selected.hypothesis else default = yes	The page st
 cn_hypotheses	choice_lines	karyotype|iscn_karyotype|iscn_sequence_based	The karyotype line and both ISCN lines of the chosen hypothesis stand under the table, each with a button that copies it, and are saved with the selection.
 cn_hypotheses	choice_cards	ploidy|chromosomes|purity|purity_interval|altered_segments|dna_index_of_hypothesis	The figures of the chosen hypothesis that a reader looks for first, as cards.
 cn_hypotheses	copy_state_files	segments cn_hypothesis_segments; karyotype cn_hypothesis_karyotype; bins cn_bins	The files of one hypothesis, from which the columns of the copy state in the other tabs are worked out for the hypothesis that is chosen.
-cn_hypotheses	pictures	cn_hypothesis_picture by hypothesis	The picture the pipeline drew of each hypothesis for print. It is shown under the chosen hypothesis and printed in the final report where the row is included.
+cn_hypotheses	pictures	cn_hypothesis_picture by hypothesis	The picture the pipeline drew of each hypothesis for print. It is shown under the chosen hypothesis. The final report prints the drawing of the genome where the reader includes it.
 cn_segments	shape	grid	A plain table with a row of controls.
 cn_segments	follows	cn_hypotheses by source_label	The rows of the chosen hypothesis: the number in the name of the file a row is from.
 cn_arms	shape	grid	A plain table with a row of controls.
@@ -211,7 +210,6 @@ cn_calibration	shape	grid	A plain table.
 cn_calibration	folded	yes	Folded away until the reader opens it.
 cn_calibration	stat:rows	rows cn_calibration	The number of items.
 cn_crosscheck_summary	shape	grid	A plain table.
-cn_crosscheck_summary	folded	yes	Folded away until the reader opens it.
 cn_crosscheck_summary	stat:rows	rows cn_crosscheck	The regions where a method reads a change.
 cn_crosscheck	shape	grid	A plain table.
 cn_crosscheck	folded	yes	Folded away until the reader opens it.
@@ -378,8 +376,14 @@ outside_classifiers	excluded_columns	tool|result|status|call|score	What the fina
 pipeline_checks	stat:noted	count status = noted	The rows that note something.
 pipeline_checks	folded	yes	One line of counts at the end of the tab; what failed or is noted stands open at its head (report_tab_blocks.tsv).
 qc_region_depth|qc_figures|qc_depth_curve|qc_length_histogram|qc_quality_histogram	shape	grid	A plain table.
-qc_figures|qc_depth_curve|qc_length_histogram|qc_quality_histogram	folded	yes	Folded under one line.
+qc_depth_curve|qc_length_histogram|qc_quality_histogram	folded	yes	Folded under one line.
 qc_figures	stat:rows	rows qc_figures	The rows.
 qc_depth_curve	stat:rows	rows qc_depth_curve	The rows.
 qc_length_histogram	stat:rows	rows qc_length_histogram	The rows.
 qc_quality_histogram	stat:rows	rows qc_quality_histogram	The rows.
+cn_changes	shape	grid	A plain table with a row of controls.
+cn_changes	changes_of	cn_hypothesis_karyotype|gene_segments	The changes in the genome by the karyotype record of each hypothesis; the segments inside genes from the table of segments.
+cn_changes	follows	cn_hypotheses by hypothesis or every hypothesis	The changes of the chosen hypothesis; a segment inside a gene belongs to every hypothesis.
+cn_changes	findings	yes	A row is included, excluded with a reason, or left.
+cn_changes	excluded_columns	change|size|copies|state|chrom|start|end	What the final report prints of an excluded row, before the reason.
+cn_changes	report_columns	change|size|copies|major_minor|state|cells|allele_share|junction|chrom|start|end	What the final report prints of an included row: a printed A4 page has room for about twelve columns.

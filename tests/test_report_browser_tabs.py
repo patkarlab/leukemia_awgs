@@ -14,7 +14,8 @@ of a patient is ever opened by this test.
 
 tests/test_report_browser.py uses the tables of the tab the report opens on
 in depth. This test uses every table of every tab once, the row a reader
-chooses, the tables that follow that row, and the figures.
+chooses and the tables that follow that row. The drawings are held by
+tests/test_report_browser_drawings.py.
 
 Before anything is ticked
 -------------------------
@@ -23,7 +24,7 @@ Before anything is ticked
                                             the versions stand there
 Every table of every tab
 ------------------------
-  1. its tab is shown, the table unfolded   it has rows, an Include box on
+  1. its tab and its part are shown         it has rows, an Include box on
                                             each, "Include all shown" and
                                             "Clear included"
   2. the box of one row is ticked           the header counts one more; the
@@ -52,21 +53,6 @@ A table on which the reader chooses one row
      included, then another row chosen      row and the choice stay. "Yes":
                                             the row leaves the selection
                                             and the choice changes
-The figure
-----------
-  9. the whole genome                       every track draws every value
-                                            of its source; over each track
-                                            the lines of the chosen row;
-                                            the scale the asset table gives
- 10. one chromosome, by its button          the values and the lines of
-                                            that chromosome and no other;
-                                            the key names the states in view
- 11. the pointer over a track               the place, and for each track
-                                            the value measured there and
-                                            what the chosen row says there;
-                                            the pointer away: nothing read
- 12. another row is chosen                  the measured values stay; the
-                                            lines are those of that row
 A plain table with a row of controls
 ------------------------------------
  13. each Show button; a number typed       the rows the table says, and
@@ -83,12 +69,12 @@ The selection and the final report
                                             lines
  16. the final report in the page           the chosen row as a value in
                                             force, how a rerun follows it,
-                                            one section per table, and the
-                                            picture of an included row
-                                            that has one, drawn
+                                            one section per table; no
+                                            picture and no drawing that
+                                            was not included
  17. the command line                       the same sections, the same
-                                            line of the chosen row, the
-                                            pictures inside the file
+                                            line of the chosen row, no
+                                            picture either
  18. the page is opened again               the choice and the selection
                                             are kept
  19. the storage cleared, opened again      the row the report starts on;
@@ -148,7 +134,6 @@ import fnmatch
 import functools
 import html
 import json
-import math
 import os
 import re
 import subprocess
@@ -185,16 +170,17 @@ def check(name, ok, detail=""):
 
 GRID = """(q) => {
   const root = document.querySelector(q);
-  const out = { counter: root.querySelector('.rt-counter').textContent,
+  const held = document.querySelector('[data-inforce="' + root.getAttribute('data-table') + '"]');
+  const out = { counter: root.querySelector('.rt-counter').title,
                 keys: Array.from(root.querySelectorAll('tbody tr[data-key]')).map(e => e.getAttribute('data-key')),
-                inforce: Array.from(root.querySelectorAll('.rt-chips .rt-inforce'))
+                inforce: Array.from(held.querySelectorAll('.rt-inforce'))
                               .map(e => [e.getAttribute('data-part'), e.textContent]),
-                chips: Array.from(root.querySelectorAll('.rt-chips .rt-chip')).map(e => e.getAttribute('data-column')),
+                chips: Array.from(held.querySelectorAll('.rt-chip')).map(e => e.getAttribute('data-column')),
                 boxes: Array.from(root.querySelectorAll('tbody tr[data-key]'))
                             .filter(e => e.querySelector('td.rt-include input[type=checkbox]')).length,
                 show: -1, typed: {}, steps: {},
                 reset_disabled: root.querySelector('[data-act="reset"]').disabled };
-  root.querySelectorAll('.ev-filters [data-control]').forEach(node => {
+  root.querySelectorAll('.cr-controls [data-control]').forEach(node => {
     const name = node.getAttribute('data-control');
     if (node.tagName === 'INPUT') { out.typed[name] = node.value; return; }
     const buttons = Array.from(node.children);
@@ -240,31 +226,6 @@ STRIP = """(id) => {
            rerun: rerun ? rerun.textContent : null, picture: img ? img.getAttribute('src') : null };
 }"""
 
-FIGURE = """(id) => {
-  const held = window.REPORT_PAGE.figures[id];
-  const root = document.querySelector('.fig[data-figure="' + id + '"]');
-  function inked(canvas) {
-    /* read from a copy made for reading, so that the page's own canvas is left as it is */
-    const copy = document.createElement('canvas');
-    copy.width = canvas.width; copy.height = canvas.height;
-    const g = copy.getContext('2d', { willReadFrequently: true });
-    g.drawImage(canvas, 0, 0);
-    const data = g.getImageData(0, 0, copy.width, copy.height).data;
-    let n = 0;
-    for (let i = 3; i < data.length; i += 4) { if (data[i]) { n++; } }
-    return n;
-  }
-  return { drawn: JSON.parse(JSON.stringify(held.drawn)),
-           pager: Array.from(root.querySelectorAll('.fig-pager button')).map(b => [b.getAttribute('data-view'),
-             b.textContent, b.classList.contains('active')]),
-           key: Array.from(root.querySelectorAll('.fig-legend .fig-key')).map(k => [k.getAttribute('data-state'),
-             k.getAttribute('data-chosen'), k.textContent.trim()]),
-           readout: root.querySelector('.fig-readout').textContent,
-           tracks: Array.from(root.querySelectorAll('.fig-track')).map(t => [t.getAttribute('data-track'),
-             t.querySelector('.fig-title strong').textContent, inked(t.querySelector('canvas'))]),
-           not_run: Array.from(root.querySelectorAll('.fig-notrun')).map(p => p.getAttribute('data-track')) };
-}"""
-
 HELD = """(arg) => {
   /* the columns of a table as the page holds them, row by row; null for a column not loaded */
   const table = window.REPORT_PAGE.tables[arg.id], out = {};
@@ -301,17 +262,14 @@ FINAL = """() => {
            rows: Array.from(body.querySelectorAll('table.final-table tbody tr[data-key]')).map(tr =>
              [tr.parentNode.parentNode.getAttribute('data-table'), tr.getAttribute('data-key')]),
            choices: Array.from(body.querySelectorAll('p.final-choice')).map(p => [p.getAttribute('data-choice'), p.textContent]),
-           pictures: Array.from(body.querySelectorAll('figure.final-picture')).map(f => [f.getAttribute('data-table'),
-             f.getAttribute('data-key'), f.querySelector('img').getAttribute('src'), f.querySelector('img').naturalWidth,
-             f.querySelector('figcaption').textContent]),
+           pictures: body.querySelectorAll('img, figure, svg').length,
            not_chosen: Array.from(body.querySelectorAll('#final-not-chosen li')).map(li => li.textContent),
            chosen: Array.from(body.querySelectorAll('.final-chosen')).map(d => [d.getAttribute('data-choice-of'),
              Array.from(d.querySelectorAll('[data-card]')).map(c => [c.getAttribute('data-card'), c.querySelector('strong').textContent]),
-             Array.from(d.querySelectorAll('dd[data-line]')).map(l => [l.getAttribute('data-line'), l.textContent]),
-             d.querySelector('img') && d.querySelector('img').naturalWidth ? d.querySelector('img').getAttribute('src') : null]),
+             Array.from(d.querySelectorAll('dd[data-line]')).map(l => [l.getAttribute('data-line'), l.textContent])]),
            filters: Array.from(body.querySelectorAll('dd[data-filters-of]')).map(d => [d.getAttribute('data-filters-of'), d.textContent]),
            always: Array.from(body.querySelectorAll('dd[data-item]')).map(d => [d.getAttribute('data-item'), d.textContent]),
-           widest: Array.from(body.querySelectorAll('table, figure img, dl')).map(t =>
+           widest: Array.from(body.querySelectorAll('table, dl')).map(t =>
              [t.getAttribute('data-table') || t.className || t.tagName, t.getBoundingClientRect().width]),
            none: !!body.querySelector('.final-none') };
 }"""
@@ -322,7 +280,7 @@ def drive(report, out_json, shots):
 
     report = Path(report).resolve()
     plan = json.loads(os.environ["REPORT_PLAN"])
-    seen = {"tables": {}, "choice": {}, "figures": {}, "controls": {}, "all": {}, "following": {},
+    seen = {"tables": {}, "choice": {}, "controls": {}, "all": {}, "following": {},
             "detail": {}, "views": {},
             "errors": [], "outside": [], "dialogs": []}
     answer = {"yes": True}
@@ -362,14 +320,23 @@ def drive(report, out_json, shots):
             page.wait_for_timeout(300)
 
         def go(tab):
-            page.click(f'.nav-link[data-tab="{tab}"]')
+            page.evaluate("(t) => { window.REPORT_PAGE.showTab(t); }", tab)
             page.wait_for_timeout(200)
+
+        def view(table_id):
+            """The table as a reader reaches it: its tab, its part, unfolded."""
+            page.evaluate("(id) => { window.REPORT_PAGE.showTable(id); }", table_id)
+            page.wait_for_timeout(200)
+
+        def menu(table_id, act):
+            page.click(sel(table_id, ".cr-menu > summary"))
+            page.click(sel(table_id, f'[data-act="{act}"]'))
 
         def header():
             return page.inner_text("#final-open")
 
         def counter(table):
-            return page.inner_text(sel(table["id"], ".ev-count" if table["events"] else ".rt-counter"))
+            return page.get_attribute(sel(table["id"], ".ev-count" if table["events"] else ".rt-counter"), "title")
 
         def has_rows(table, wait):
             try:
@@ -384,18 +351,18 @@ def drive(report, out_json, shots):
             if table["events"]:
                 page.click(sel(table["id"], f'[data-control="show"] [data-show="{table["widest"]}"]'))
             else:
-                while page.query_selector(sel(table["id"], ".rt-chip button")):
-                    page.click(sel(table["id"], ".rt-chip button >> nth=0"))
+                chip = f'[data-inforce="{table["id"]}"] .rt-chip button'
+                if page.is_hidden(f'#how-{table["id"]}'):
+                    page.click(sel(table["id"], '[data-act="how"]'))
+                while page.query_selector(chip):
+                    page.click(chip + " >> nth=0")
+                    page.wait_for_timeout(150)
             return has_rows(table, 3000)
 
         def final(picture=None):
             page.click("#final-open")
             page.wait_for_selector("#final-report:not([hidden])")
-            try:
-                page.wait_for_function("() => Array.from(document.querySelectorAll('#final-body img'))"
-                                       ".every(i => i.complete)", timeout=20000)
-            except Exception as exc:
-                seen["errors"].append(f"a picture of the final report did not load: {str(exc)[:160]}")
+            page.wait_for_selector("#final-body[data-drawings]", state="attached")
             got = page.evaluate(FINAL)
             if picture:
                 shot(page, picture, True)
@@ -410,9 +377,6 @@ def drive(report, out_json, shots):
 
         def grid(table_id):
             return page.evaluate(GRID, sel(table_id))
-
-        def figure(fig_id):
-            return page.evaluate(FIGURE, fig_id)
 
         def choose(table_id, key):
             page.click(sel(table_id, f"tbody tr[data-key={json.dumps(key)}] .rt-radio"))
@@ -439,7 +403,7 @@ def drive(report, out_json, shots):
             """A table whose columns follow the chosen row, on its own tab:
             what it shows, the columns as the page holds them, the cells
             that are drawn."""
-            go(dep["tab"])
+            view(dep["id"])
             has_rows({"id": dep["id"]}, 5000)
             page.wait_for_timeout(300)
             drawn = page.evaluate(DRAWN, sel(dep["id"]))
@@ -452,6 +416,19 @@ def drive(report, out_json, shots):
                 drawn = {"columns": dep["columns"],
                          "rows": [[key, page.evaluate(OPENED, sel(dep["id"]))["cells"]]]}
                 page.click(sel(dep["id"], '[data-act="detail-close"]'))
+            elif not set(dep["columns"]) & set(drawn["columns"]):
+                # none of those columns is among the ones in view: the first
+                # row is opened, which lists every column, and read
+                key, cell = first_key({"id": dep["id"]}), sel(dep["id"], rows + " td:nth-child(3) >> nth=0")
+                page.click(cell)
+                load = sel(dep["id"], '.rt-detail [data-act="load-all"]')
+                page.wait_for_selector(sel(dep["id"], ".rt-detail:not([hidden]) dl.rt-cells"))
+                if page.query_selector(load):
+                    page.click(load)
+                    page.wait_for_function("(q) => !document.querySelector(q)", arg=load)
+                drawn = {"columns": dep["columns"],
+                         "rows": [[key, page.evaluate(OPENED, sel(dep["id"]))["cells"]]]}
+                page.click(cell)
             return {"grid": grid(dep["id"]),
                     "held": page.evaluate(HELD, {"id": dep["id"], "columns": dep["columns"]}),
                     "drawn": drawn}
@@ -459,7 +436,16 @@ def drive(report, out_json, shots):
         def dependents(choice):
             found = {dep["id"]: dependent(dep) for dep in choice["dependents"]}
             if found:
-                go(choice["tab"])
+                view(choice["table"])
+            return found
+
+        def follower(table_id):
+            view(table_id)
+            return grid(table_id)
+
+        def followers(choice):
+            found = {f: follower(f) for f in choice["followers"]}
+            view(choice["table"])
             return found
 
         def snapshot(choice):
@@ -470,8 +456,7 @@ def drive(report, out_json, shots):
                         sel(cid, rows),
                         "els => els.filter(e => e.querySelector('.rt-radio') && "
                         "e.querySelector('.rt-radio').checked).map(e => e.getAttribute('data-key'))"),
-                    "followers": {f: grid(f) for f in choice["followers"]},
-                    "figures": {f: figure(f) for f in choice["figures"]},
+                    "followers": followers(choice),
                     "header": header(), "picture_width": picture_drawn(cid)}
 
         page.goto(report.as_uri() + "/index.html")
@@ -496,18 +481,21 @@ def drive(report, out_json, shots):
                         "els => els.filter(e => e.classList.contains('active') && "
                         "e.getAttribute('aria-pressed') === 'true').map(e => e.getAttribute('data-page'))")}
 
-        for view in plan["views"]:
-            vid = view["id"]
+        for pages in plan["views"]:
+            vid = pages["id"]
             e = seen["views"][vid] = {"pages": {}, "followed": []}
             e["before"] = page.get_attribute(f"#view-{vid} iframe.pv-frame", "src")
-            go(view["tab"])
+            # a reader's way: the button of the tab, then the button of its part
+            page.click(f'.cr-tablink[data-tab="{pages["tab"]}"]')
+            page.click(f'.cr-tab[data-tab="{pages["tab"]}"] .cr-parts [data-part="{pages["part"]}"]')
+            page.wait_for_timeout(200)
             e["start"] = frame_state(vid)
             e["buttons"] = page.eval_on_selector_all(
                 f"#view-{vid} button.pv-pick", "els => els.map(e => [e.getAttribute('data-page'), e.innerText])")
-            for file in view["pages"]:
+            for file in pages["pages"]:
                 page.click(f'#view-{vid} button.pv-pick[data-page="{file}"]')
                 e["pages"][file] = frame_state(vid)
-            for link in view["links"]:
+            for link in pages["links"]:
                 page.click(f'#view-{vid} button.pv-pick[data-page="{link["from"]}"]')
                 page.wait_for_timeout(500)
                 frame_of(vid).click(f'a[href="{link["href"]}"]')
@@ -520,6 +508,7 @@ def drive(report, out_json, shots):
             go(tab["id"])
             for table in tab["tables"]:
                 tid = table["id"]
+                view(tid)
                 e = seen["tables"][tid] = {"widened": False, "row": True}
                 if not has_rows(table, 8000):
                     e["widened"] = True
@@ -529,7 +518,7 @@ def drive(report, out_json, shots):
                 e["buttons"] = {}
                 for act in ("include-shown", "include-none"):
                     node = page.query_selector(sel(tid, f'[data-act="{act}"]'))
-                    e["buttons"][act] = node.inner_text() if node else None
+                    e["buttons"][act] = node.text_content() if node else None
                 e["drawn"] = len(page.query_selector_all(sel(tid, rows)))
                 e["boxes"] = len(page.query_selector_all(sel(tid, rows + " td.rt-include input[type=checkbox]")))
                 e["before"], e["counter_before"] = header(), counter(table)
@@ -540,67 +529,37 @@ def drive(report, out_json, shots):
                 page.uncheck(first_box(table))
                 e["unticked"] = header()
                 e["final_unticked"] = final()
-                page.click(sel(tid, '[data-act="include-shown"]'))
+                menu(tid, "include-shown")
                 e["all"], e["counter_all"] = header(), counter(table)
-                page.click(sel(tid, '[data-act="include-none"]'))
+                menu(tid, "include-none")
                 e["none"], e["counter_none"] = header(), counter(table)
                 if e["widened"]:
                     page.click(sel(tid, '[data-act="reset"]'))
         shot(page, "tabs_01_last_tab.png")
 
-        # ---- 9-11: the figures, under the row the report starts on ---------------
-        for fig in plan["figures"]:
-            fid = fig["id"]
-            go(fig["tab"])
-            root = f'.fig[data-figure="{fid}"]'
-            page.wait_for_function("(id) => window.REPORT_PAGE.figures[id] && "
-                                   "Object.keys(window.REPORT_PAGE.figures[id].drawn).length > 0", arg=fid)
-            e = seen["figures"][fid] = {"whole": figure(fid), "views": {}}
-            shot(page, f"tabs_02_{fid}_whole.png")
-
-            def pointed(at):
-                canvas = root + " .fig-track canvas >> nth=0"
-                box = page.locator(canvas).bounding_box()
-                page.hover(canvas, position={"x": box["width"] * at, "y": box["height"] / 2})
-                page.wait_for_timeout(150)
-                text = page.inner_text(root + " .fig-readout")
-                crosses = page.eval_on_selector_all(root + " .fig-cross", "els => els.filter(c => !c.hidden).length")
-                page.mouse.move(2, 2)
-                page.wait_for_timeout(150)
-                return {"at": at, "width": box["width"], "text": text, "crosses": crosses,
-                        "away": page.inner_text(root + " .fig-readout")}
-
-            e["whole_pointed"] = [pointed(at) for at in fig["points"]]
-            for name in fig["views"]:
-                page.click(root + f" .fig-pager button[data-view={json.dumps(name)}]")
-                page.wait_for_timeout(250)
-                view = figure(fid)
-                view["pointed"] = [pointed(at) for at in fig["points"]]
-                e["views"][name] = view
-            shot(page, f"tabs_03_{fid}_one_chromosome.png")
-            page.click(root + ' .fig-pager button[data-view=""]')
-            page.wait_for_timeout(250)
-            e["whole_again"] = figure(fid)
-
-        # ---- 5-8, 12: the row a reader chooses -----------------------------------
+        # ---- 5-8: the row a reader chooses ---------------------------------------
         for choice in plan["choices"]:
             cid = choice["table"]
-            go(choice["tab"])
+            view(choice["table"])
             e = seen["choice"][cid] = {"start": snapshot(choice)}
             shot(page, f"tabs_04_{cid}_start.png")
             choose(cid, choice["other"])
             e["other"] = snapshot(choice)
             shot(page, f"tabs_05_{cid}_other.png")
             if choice["followers"]:
-                follower = {"id": choice["followers"][0], "events": False}
-                e["held_key"] = first_key(follower)
-                page.check(first_box(follower))
+                held = {"id": choice["followers"][0], "events": False}
+                view(held["id"])
+                e["held_key"] = first_key(held)
+                page.check(first_box(held))
                 e["held_header"] = header()
+                view(cid)
                 answer["yes"], at = False, len(seen["dialogs"])
                 choose(cid, choice["third"])
                 e["refused"] = snapshot(choice)
                 e["refused_dialogs"] = seen["dialogs"][at:]
-                e["refused_held"] = page.is_checked(first_box(follower))
+                view(held["id"])
+                e["refused_held"] = page.is_checked(first_box(held))
+                view(cid)
                 answer["yes"], at = True, len(seen["dialogs"])
                 choose(cid, choice["third"])
                 e["accepted"] = snapshot(choice)
@@ -614,7 +573,7 @@ def drive(report, out_json, shots):
             for dep in choice["dependents"]:
                 e = seen["following"][dep["id"]] = {}
                 table = {"id": dep["id"], "events": False}
-                go(dep["tab"])
+                view(dep["id"])
                 e["row"] = has_rows(table, 5000)
                 e["widened"] = False
                 if not e["row"]:
@@ -626,18 +585,20 @@ def drive(report, out_json, shots):
                 e["header"] = header()
                 e["final_start"] = final()
                 at = len(seen["dialogs"])
-                go(choice["tab"])
+                view(choice["table"])
                 choose(cid, choice["other"])
                 e["other"] = dependent(dep)
                 e["dialogs"] = seen["dialogs"][at:]
                 e["header_other"] = header()
+                view(dep["id"])
                 e["held_other"] = page.is_checked(box_of(dep["id"], key))
                 shot(page, f"tabs_09_{dep['id']}_other_row.png")
                 e["final_other"] = final()
-                go(choice["tab"])
+                view(choice["table"])
                 choose(cid, choice["start"])
                 e["back"] = dependent(dep)
                 e["final_back"] = final()
+                view(dep["id"])
                 page.uncheck(box_of(dep["id"], key))
                 e["header_end"] = header()
                 if e["widened"]:
@@ -647,7 +608,10 @@ def drive(report, out_json, shots):
         # ---- 13, 14: a plain table with a row of controls ------------------------
         for mine in plan["controls"]:
             tid = mine["table"]
-            go(mine["tab"])
+            view(tid)
+            # what has no room on the line stands behind "More filters"
+            if page.query_selector(sel(tid, '[data-act="more-filters"]')):
+                page.click(sel(tid, '[data-act="more-filters"]'))
             e = seen["controls"][tid] = {"start": grid(tid), "show": {}}
             for index in mine["show"]:
                 page.click(sel(tid, f'[data-control="show"] [data-show="{index}"]'))
@@ -667,7 +631,11 @@ def drive(report, out_json, shots):
                 page.fill(sel(tid, f'input[data-control="{name}"]'), box["typed"])
                 page.wait_for_timeout(200)
                 e["typed"][name] = grid(tid)
-                page.click(sel(tid, f'[data-fill="{name}"] [data-value="{box["quick"]}"]'))
+                # a box on the one line of controls has no buttons beside it
+                if page.query_selector(sel(tid, f'[data-fill="{name}"]')):
+                    page.click(sel(tid, f'[data-fill="{name}"] [data-value="{box["quick"]}"]'))
+                else:
+                    page.fill(sel(tid, f'input[data-control="{name}"]'), box["quick"])
                 page.wait_for_timeout(200)
                 e["quick"][name] = grid(tid)
                 if at + 1 < len(mine["boxes"]):
@@ -690,7 +658,7 @@ def drive(report, out_json, shots):
         # ---- 24: a row opened, its columns under the headings of the form --------
         for mine in plan["detail"]:
             tid = mine["table"]
-            go(mine["tab"])
+            view(tid)
             e = seen["detail"][tid] = {"key": first_key({"id": tid})}
             page.click(sel(tid, rows + " td:nth-child(3) >> nth=0"))
             page.wait_for_timeout(200)
@@ -713,7 +681,7 @@ def drive(report, out_json, shots):
 
         # ---- 15: another row chosen, one row of every table ticked, saved --------
         for choice in plan["choices"]:
-            go(choice["tab"])
+            view(choice["table"])
             choose(choice["table"], choice["other"])
         ticked = {}
         for tab in plan["tabs"]:
@@ -721,12 +689,13 @@ def drive(report, out_json, shots):
             for table in tab["tables"]:
                 if not seen["tables"][table["id"]]["row"]:
                     continue
+                view(table["id"])
                 if seen["tables"][table["id"]]["widened"]:
                     widen(table)
                 ticked[table["id"]] = [first_key(table)]
                 page.check(first_box(table))
         for choice in plan["choices"]:
-            go(choice["tab"])
+            view(choice["table"])
             strip = f'.cr-choice[data-choice="{choice["table"]}"] [data-act="include-chosen"]'
             if not page.is_checked(strip):
                 page.check(strip)
@@ -750,7 +719,7 @@ def drive(report, out_json, shots):
         page.reload()
         opened()
         for choice in plan["choices"]:
-            go(choice["tab"])
+            view(choice["table"])
         everything["reloaded"] = state()
 
         # ---- 19: the storage cleared, opened again -------------------------------
@@ -758,7 +727,7 @@ def drive(report, out_json, shots):
         page.reload()
         opened()
         for choice in plan["choices"]:
-            go(choice["tab"])
+            view(choice["table"])
         everything["cleared"] = state()
 
         # ---- 20: the file loaded -------------------------------------------------
@@ -845,7 +814,6 @@ def main(argv=None):
         by_id = {t["id"]: t for t in built}
         store = {t["id"]: column_store.read_columns(report / "data", t["id"], t["files"], t["rows"])
                  for t in built}
-        figures = [f for f in manifest.get("figures") or [] if f["status"] == "built"]
 
         def is_events(table):
             return (table.get("form") or {}).get("shape") == "events"
@@ -887,7 +855,8 @@ def main(argv=None):
         def forced(table, chosen):
             """The filter a table that follows another always carries."""
             rule = follows(table)
-            return {rule["column"]: {"kind": "in", "values": [chosen[rule["table"]]]}} if rule else {}
+            return {rule["column"]: {"kind": "in", "values": [chosen[rule["table"]]] + [
+                v for v in [rule.get("every")] if v]}} if rule else {}
 
         def view_rows(table, chosen, filters=None):
             start = table["default_filters"] if filters is None else filters
@@ -900,15 +869,15 @@ def main(argv=None):
         choice_tables = [t for t in built if t.get("choice")]
         start = {t["id"]: t["choice"]["start"] for t in choice_tables}
         check("(the example has a table on which a row is chosen, tables that follow it, a table whose "
-              "columns follow it, a figure, and tables on more than one tab)",
-              bool(choice_tables) and any(follows(t) for t in built) and bool(figures)
+              "columns follow it, and tables on more than one tab)",
+              bool(choice_tables) and any(follows(t) for t in built)
               and any(t.get("following") for t in built)
               and len({t["tab"] for t in built}) > 1, str([t["id"] for t in built]))
         if FAILURES:
             return stop()
 
         # ---- what the test clicks on, chosen from the tables themselves ------------
-        plan = {"tabs": [], "choices": [], "figures": [], "controls": []}
+        plan = {"tabs": [], "choices": [], "controls": []}
         for tab in manifest["tabs"]:
             mine = [t for t in built if t["tab"] == tab["id"]]
             if not mine:
@@ -937,40 +906,8 @@ def main(argv=None):
                 "dependents": [{"id": t["id"], "tab": t["tab"], "columns": t["following"]["columns"],
                                 "browser": is_browser(t)}
                                for t in built if t.get("following")
-                               and t["following"]["table"] == table["id"]],
-                "figures": [f["id"] for f in figures if f["tab"] == table["tab"]]})
+                               and t["following"]["table"] == table["id"]]})
 
-        track_cells = {}
-        axis = {}
-        for fig in figures:
-            names = set()
-            for track in fig["tracks"]:
-                if track["status"] != "built":
-                    continue
-                data = track["data"]
-                cells = column_store.read_columns(report / "data", data["id"], data["files"], data["rows"])
-                track_cells[(fig["id"], track["id"])] = cells
-                names.update(cells[track["roles"]["chrom"]])
-                if track["overlay"]:
-                    names.update(store[track["overlay"]["table"]][track["overlay"]["chrom"]])
-            axis[fig["id"]] = sorted(names, key=functools.cmp_to_key(table_view.natural_compare))
-            # the chromosomes looked at one by one: those the lines of a row
-            # that can be chosen change on, and one more
-            changed = []
-            for track in fig["tracks"]:
-                over = track.get("overlay") if track["status"] == "built" else None
-                if not over:
-                    continue
-                cells = store[over["table"]]
-                for row in range(by_id[over["table"]]["rows"]):
-                    style = (((fig.get("styles") or {}).get(over["table"]) or {}).get(over["state"]) or {}) \
-                        .get(cells[over["state"]][row])
-                    if style and style["style"] != "text" and cells[over["chrom"]][row] not in changed:
-                        changed.append(cells[over["chrom"]][row])
-            views = [n for n in axis[fig["id"]] if n in changed][:3]
-            views += [n for n in axis[fig["id"]] if n not in views][:1]
-            plan["figures"].append({"id": fig["id"], "tab": fig["tab"], "views": views,
-                                    "points": [0.31, 0.62]})
         for table in built:
             controls = (table.get("form") or {}).get("controls") or []
             # the controls of a browser are held by test_report_browser_variants.py
@@ -1026,7 +963,8 @@ def main(argv=None):
                     target = (report / file).parent / href
                     if target.resolve() in [(report / other).resolve() for other in files if other != file]:
                         links.append({"from": file, "href": href, "to": target.resolve().as_uri()})
-            plan["views"].append({"id": view["id"], "tab": view["tab"], "pages": files, "links": links})
+            part = next(p["id"] for t in manifest["tabs"] for p in t["parts"] if ["view", view["id"]] in p["items"])
+            plan["views"].append({"id": view["id"], "tab": view["tab"], "part": part, "pages": files, "links": links})
 
         out = tmp / "seen.json"
         if shots:
@@ -1043,7 +981,10 @@ def main(argv=None):
         seen = json.loads(out.read_text())
 
         def counted(n):
-            return f"Final report ({n} included)"
+            words_of = manifest["labels"]
+            findings = words_of["one_finding"] if n == 1 else words_of["n_findings"].replace("{n}", f"{n:,}")
+            return words_of["final_button"].replace("{findings}", findings) \
+                .replace("{drawings}", words_of["n_drawings"].replace("{n}", "0"))
 
         # ---- 1-4: every table of every tab -----------------------------------------
         check("1 every built table of the report was reached, on its own tab",
@@ -1100,7 +1041,7 @@ def main(argv=None):
                       any(d[0] == "confirm" and str(len(shown)) in d[1] for d in seen["dialogs"]),
                       str(seen["dialogs"])[:300])
 
-        # ---- the chosen row: what the strip, the followers and the figure must show --
+        # ---- the chosen row: what the strip and the followers must show --------------
         def strip_wanted(table, key):
             labels, cells = labels_of(table), store[table["id"]]
             row = next(r for r in range(table["rows"]) if key_of(table, r) == key)
@@ -1133,160 +1074,7 @@ def main(argv=None):
                     and (len(got["keys"]) > 0 or not want["keys"])
                     and got["inforce"][:1] == [want["follows"]])
 
-        def overlay_lines(fig, track, chosen, view=None):
-            over = track["overlay"]
-            if not over:
-                return []
-            table = by_id[over["table"]]
-            cells, rule, out = store[over["table"]], follows(table), []
-            for row in range(table["rows"]):
-                if rule and cells[rule["column"]][row] != chosen[rule["table"]]:
-                    continue
-                value, a, b = (number(cells[over[n]][row]) for n in ("value", "start", "end"))
-                if math.isnan(value) or math.isnan(a) or math.isnan(b):
-                    continue
-                if view is None or cells[over["chrom"]][row] == view:
-                    out.append({"chrom": cells[over["chrom"]][row], "start": a, "end": b, "value": value,
-                                "state": cells[over["state"]][row]})
-            return out
-
-        def state_text(fig, track, state):
-            over = track["overlay"]
-            style = (((fig.get("styles") or {}).get(over["table"]) or {}).get(over["state"]) or {}).get(state)
-            return style["shown_as"] if style else state
-
-        def drawn_wanted(fig, track, chosen, view=None):
-            cells, roles = track_cells[(fig["id"], track["id"])], track["roles"]
-            rows = [r for r in range(track["data"]["rows"]) if view is None or cells[roles["chrom"]][r] == view]
-            values = [number(cells[roles["value"]][r]) for r in rows]
-            lines = overlay_lines(fig, track, chosen, view)
-            reach = [v for v in values if not math.isnan(v)]
-            for role in ("low", "high"):
-                if roles.get(role):
-                    reach += [v for v in (number(cells[roles[role]][r]) for r in rows) if not math.isnan(v)]
-            reach += [line["value"] for line in lines]
-            rng = track["range"]
-            if rng["kind"] == "fixed":
-                scale = [rng["low"], rng["high"]]
-            elif rng["kind"] == "symmetric":
-                most = max(abs(min(reach)), abs(max(reach))) if reach else float("inf")
-                most = rng["low"] if math.isinf(most) else min(rng["high"], max(rng["low"], most * 1.05))
-                scale = [-most, most]
-            else:
-                scale = [0, min(rng["high"], max(rng["low"], max(reach) * 1.05)) if reach else rng["low"]]
-            owner = next((follows(by_id[t["overlay"]["table"]])["table"] for t in fig["tracks"]
-                          if t["status"] == "built" and t.get("overlay")
-                          and follows(by_id[t["overlay"]["table"]])), None)
-            return {"points": sum(1 for v in values if not math.isnan(v)), "lines": len(lines),
-                    "scale": scale, "view": view, "chosen": chosen[owner] if owner else None}
-
-        def drawn_same(got, want):
-            return (got is not None and got["points"] == want["points"] and got["lines"] == want["lines"]
-                    and got["view"] == want["view"] and got["chosen"] == want["chosen"]
-                    and all(abs(a - b) < 1e-9 for a, b in zip(got["scale"], want["scale"])))
-
-        def key_wanted(fig, chosen, view=None):
-            states = {}
-            for track in fig["tracks"]:
-                if track["status"] != "built":
-                    continue
-                for line in overlay_lines(fig, track, chosen, view):
-                    states[line["state"]] = state_text(fig, track, line["state"])
-            return [[s, states[s]] for s in sorted(states)]
-
-        def figure_checks(label, fig, got, chosen, view=None):
-            for track in fig["tracks"]:
-                if track["status"] != "built":
-                    continue
-                want = drawn_wanted(fig, track, chosen, view)
-                check(f"{label}: track {track['id']} draws the values of its source and the lines of the chosen row",
-                      drawn_same(got["drawn"].get(track["id"]), want),
-                      f"{got['drawn'].get(track['id'])} for {want}")
-            check(f"{label}: the key names the measured values, the chosen row and the states in view",
-                  [[k[0], k[2]] for k in got["key"] if k[0] is not None] == key_wanted(fig, chosen, view)
-                  and len(got["key"]) >= 1 and got["key"][0][2] == manifest["labels"]["figure_measured"],
-                  f"{got['key']} for {key_wanted(fig, chosen, view)}")
-            check(f"{label}: every track is drawn on its canvas",
-                  [t[0] for t in got["tracks"]] == [t["id"] for t in fig["tracks"] if t["status"] == "built"]
-                  and all(t[2] > 0 for t in got["tracks"])
-                  and [t[1] for t in got["tracks"]] == [t["title"] for t in fig["tracks"] if t["status"] == "built"],
-                  str(got["tracks"]))
-            active = [b[0] for b in got["pager"] if b[2]]
-            check(f"{label}: the button of the view is the one marked", active == ["" if view is None else view],
-                  str(active))
-
-        def readout_checks(label, fig, pointed, chosen, view=None):
-            away = manifest["labels"]["figure_place"]
-            built_tracks = [t for t in fig["tracks"] if t["status"] == "built"]
-            owner = next((follows(by_id[t["overlay"]["table"]])["table"] for t in built_tracks
-                          if t.get("overlay") and follows(by_id[t["overlay"]["table"]])), None)
-            words_of = labels_of(by_id[owner]) if owner else manifest["labels"]
-            for one in pointed:
-                parts = one["text"].split(" · ")
-                place = re.fullmatch(r"(.+):([0-9,]+)", parts[0])
-                check(f"{label}: the pointer at {one['at']} reads a place of the axis, and a line marks it on "
-                      "every track", bool(place) and place.group(1) in axis[fig["id"]]
-                      and (view is None or place.group(1) == view) and one["crosses"] == len(built_tracks)
-                      and len(parts) == 1 + len(built_tracks), one["text"][:200])
-                check(f"{label}: the pointer away, nothing is read", one["away"] == away, one["away"][:120])
-                if not place or len(parts) != 1 + len(built_tracks):
-                    continue
-                name, at = place.group(1), int(place.group(2).replace(",", ""))
-                for track, part in zip(built_tracks, parts[1:]):
-                    cells, roles = track_cells[(fig["id"], track["id"])], track["roles"]
-                    said = part[len(track["title"]) + 2:].split("; ") if part.startswith(track["title"] + ": ") else None
-                    check(f"{label}: at {one['at']} track {track['id']} speaks under its title", said is not None,
-                          part[:120])
-                    if said is None:
-                        continue
-                    ends = [number(c) for c, n in zip(cells[roles["end"] or roles["start"]], cells[roles["chrom"]])
-                            if n == name]
-                    reach = max(ends) if ends else 0.0
-                    near = reach / 40 if view is not None else reach / 4
-                    measured = {as_the_page_writes(number(cells[roles["value"]][r]))
-                                for r in range(track["data"]["rows"])
-                                if cells[roles["chrom"]][r] == name
-                                and not math.isnan(number(cells[roles["value"]][r]))
-                                and number(cells[roles["start"]][r]) - near <= at
-                                <= number(cells[roles["end"] or roles["start"]][r]) + near}
-                    first = said[0]
-                    check(f"{label}: at {one['at']} track {track['id']} reads a value measured near that place, "
-                          "or says there is none",
-                          first == words_of["figure_nothing"]
-                          or (first.startswith(words_of["figure_measured"] + " ")
-                              and first[len(words_of["figure_measured"]) + 1:] in measured),
-                          f"{first} at {name}:{at}")
-                    want = [filled(words_of["figure_predicted"], {"key": chosen[owner] if owner else ""}).strip()
-                            + f" {as_the_page_writes(line['value'])} ({state_text(fig, track, line['state'])})"
-                            for line in overlay_lines(fig, track, chosen, name)
-                            if line["start"] <= at <= line["end"]]
-                    check(f"{label}: at {one['at']} track {track['id']} reads what the chosen row says there",
-                          said[1:] == want, f"{said[1:]} for {want} at {name}:{at}")
-
-        # ---- 9-11: the figures ------------------------------------------------------
-        for fig in figures:
-            got = seen["figures"].get(fig["id"])
-            check(f"9 {fig['id']}: the figure was drawn", got is not None)
-            if got is None:
-                continue
-            mine = next(f for f in plan["figures"] if f["id"] == fig["id"])
-            figure_checks(f"9 {fig['id']}, the whole genome", fig, got["whole"], start)
-            check(f"9 {fig['id']}: one button for the whole genome and one for each chromosome, in their order",
-                  [[b[0], b[1]] for b in got["whole"]["pager"]]
-                  == [["", manifest["labels"]["figure_whole"]]]
-                  + [[n, re.sub(r"^chr", "", n)] for n in axis[fig["id"]]], str(got["whole"]["pager"])[:300])
-            check(f"9 {fig['id']}: a track that was not run says so",
-                  got["whole"]["not_run"] == [t["id"] for t in fig["tracks"] if t["status"] != "built"],
-                  str(got["whole"]["not_run"]))
-            readout_checks(f"11 {fig['id']}, the whole genome", fig, got["whole_pointed"], start)
-            for name in mine["views"]:
-                figure_checks(f"10 {fig['id']}, {name}", fig, got["views"][name], start, name)
-                readout_checks(f"11 {fig['id']}, {name}", fig, got["views"][name]["pointed"], start, name)
-            check(f"10 {fig['id']}: the chromosomes looked at differ in what is drawn over them",
-                  len({json.dumps(key_wanted(fig, start, n)) for n in mine["views"]}) > 1, str(mine["views"]))
-            figure_checks(f"10 {fig['id']}, the whole genome again", fig, got["whole_again"], start)
-
-        # ---- 5-8, 12: the row a reader chooses ---------------------------------------
+        # ---- 5-8: the row a reader chooses -------------------------------------------
         def following_checks(label, table, got, key):
             """A table whose columns follow the chosen row: the columns the
             page holds, the cells it draws and the value in force are those
@@ -1328,7 +1116,7 @@ def main(argv=None):
                 printed = final_report.printed_form(
                     table, {"columns": [{"name": n} for n in table["final_columns"]],
                             "rows": [{"key": row_key, "cells": cells}]}, words)["rows"][0]["cells"]
-                form = [c for c in table["form"]["cells"]["row"]]
+                form = [c for c in table["form"]["cells"].get("final") or table["form"]["cells"]["row"]]
                 ok = len(mine) == 1 and len(mine[0][3]) == len(printed) and all(
                     cell["kind"] in ("index", "tier")
                     or "".join(text.split()) == "".join("".join(p["text"] for p in one["parts"]).split())
@@ -1366,9 +1154,6 @@ def main(argv=None):
                       f"{got['followers'][fid]['counter']} {got['followers'][fid]['inforce'][:1]} "
                       f"{str(got['followers'][fid]['keys'])[:120]} for {wanted['counter']} {wanted['follows']} "
                       f"{str(wanted['keys'])[:120]}")
-            for fid in mine["figures"]:
-                fig = next(f for f in figures if f["id"] == fid)
-                figure_checks(f"{label}, figure {fid}", fig, got["figures"][fid], chosen)
 
         for mine in plan["choices"]:
             cid = mine["table"]
@@ -1380,14 +1165,6 @@ def main(argv=None):
             check(f"7 {cid}: the rows that follow changed with the choice",
                   all(got["start"]["followers"][f]["keys"] != got["other"]["followers"][f]["keys"]
                       for f in mine["followers"]), str(mine["followers"]))
-            for fid in mine["figures"]:
-                fig = next(f for f in figures if f["id"] == fid)
-                check(f"12 {cid}, figure {fid}: the measured values stay, the lines are those of the row chosen",
-                      all(got["start"]["figures"][fid]["drawn"][t]["points"]
-                          == got["other"]["figures"][fid]["drawn"][t]["points"]
-                          for t in got["start"]["figures"][fid]["drawn"])
-                      and any(overlay_lines(fig, t, start) != overlay_lines(fig, t, other)
-                              for t in fig["tracks"] if t["status"] == "built"), fid)
             if mine["followers"]:
                 held = mine["followers"][0]
                 check(f"8 {cid}: a row of {held} is included", got["held_header"] == counted(1)
@@ -1659,12 +1436,9 @@ def main(argv=None):
                                  else ". " + filled(labels["rerun"], {"key": one["key"]}))])
             check(f"{label}: the chosen row is a value in force of the report, with how a rerun follows it",
                   got["choices"] == lines, f"{got['choices']} for {lines}")
-            # the picture of the chosen row stands with its lines, once
-            chosen_of = {one["table"]: one["key"] for one in model["choices"]}
-            check(f"{label}: the chosen row with its cards, its lines and its picture",
+            check(f"{label}: the chosen row with its cards and its lines",
                   got["chosen"] == [[one["table"], [[c["name"], c["text"]] for c in one["cards"]],
-                                     [[c["name"], c["text"]] for c in one["lines"]],
-                                     "/".join(quote(p, safe=SAFE) for p in one["picture"].split("/"))]
+                                     [[c["name"], c["text"]] for c in one["lines"]]]
                                     for one in model["choices"]], str(got["chosen"])[:400])
             check(f"{label}: the values in force of every filter, whether or not a row is included",
                   got["filters"] == [[f["table"], " · ".join(f["view"]) + f" ({f['included']} included, "
@@ -1676,19 +1450,13 @@ def main(argv=None):
                   str(got["always"])[:400])
             check(f"{label}: no section is wider than a printed A4 page",
                   got["widest"] and max(w for _t, w in got["widest"]) <= A4 + 0.5, str(got["widest"])[:500])
-            pictures = [[s["table"], r["key"], "/".join(quote(p, safe=SAFE) for p in r["picture"].split("/"))]
-                        for s in model["sections"] for r in s["rows"] if r.get("picture")
-                        and r["key"] != chosen_of.get(s["table"])]
-            check(f"{label}: the picture of every included row that has one, drawn, under its own words",
-                  [p[:3] for p in got["pictures"]] == pictures and all(p[3] > 0 for p in got["pictures"])
-                  and all(p[4] == f"{labels_of(by_id[p[0]])['picture']} ({p[1]})" for p in got["pictures"]),
-                  f"{got['pictures']} for {pictures}")
+            check(f"{label}: no picture and no drawing the reader did not include", got["pictures"] == 0,
+                  str(got["pictures"]))
             wanted = [filled(labels_of(by_id[n["of"]])["not_chosen"], n) for n in model["not_chosen"]]
             check(f"{label}: the included rows that belong to a row that is not chosen are said, row by row",
                   got["not_chosen"] == wanted, f"{got['not_chosen']} for {wanted}")
-            return pictures
 
-        pictures = final_checks("16 the final report in the page", everything["final"], model)
+        final_checks("16 the final report in the page", everything["final"], model)
         following = [(mine, by_id[dep["id"]]) for mine in plan["choices"] for dep in mine["dependents"]
                      if dep["id"] in ticked]
         for mine, table in following:
@@ -1706,8 +1474,8 @@ def main(argv=None):
                   and [r["cells"] for r in section["rows"]] == [want]
                   and not [c for c in model["changed"] if c["table"] == tid],
                   f"{section and section.get('columns_of')} {[c for c in model['changed'] if c['table'] == tid][:2]}")
-        check("16 a row with a picture is among the included rows, and every table has its section",
-              bool(pictures) and [s["table"] for s in model["sections"]]
+        check("16 (a row whose table has pictures is among the included rows), and every table has its section",
+              any(by_id[tid].get("pictures") for tid in ticked) and [s["table"] for s in model["sections"]]
               == [t["id"] for t in built if t["id"] in ticked], str(len(model["sections"])))
 
         # ---- 17: the command line ----------------------------------------------------
@@ -1716,7 +1484,7 @@ def main(argv=None):
                                "--out", str(tmp / "final.html"), "--strict"], capture_output=True, text=True)
         fresh = seen["untouched"]
         check("0 nothing is in the final report before the reader includes it",
-              fresh["none"] and fresh["sections"] == [] and fresh["rows"] == [] and fresh["pictures"] == []
+              fresh["none"] and fresh["sections"] == [] and fresh["rows"] == [] and fresh["pictures"] == 0
               and len(fresh["chosen"]) == len(plan["choices"]) and fresh["always"], str(fresh)[:300])
         check("17 the command line makes the final report from the saved file, every row found",
               done.returncode == 0 and (tmp / "final.html").is_file(), (done.stdout + done.stderr)[-300:])
@@ -1736,10 +1504,7 @@ def main(argv=None):
                    re.findall(r'<dd data-filters-of="([^"]+)">(.*?)</dd>', page, flags=re.S)] == everything["final"]["filters"]
                   and [[t, html.unescape(re.sub(r"<[^>]+>", "", d)).strip()] for t, d in
                        re.findall(r'<dd data-item="([^"]+)">(.*?)</dd>', page, flags=re.S)] == everything["final"]["always"])
-            inside = re.findall(r'<figure class="picture" data-table="([^"]+)" data-key="([^"]+)">\s*'
-                                r'<img src="(data:image/[a-z+]+;base64,)', page)
-            check("17 and carries the pictures inside the file",
-                  [[t, html.unescape(k)] for t, k, _ in inside] == [p[:2] for p in pictures], str(inside)[:300])
+            check("17 and no picture either", "<img" not in page and "<figure" not in page and "<svg" not in page)
 
         # ---- 18-21 ---------------------------------------------------------------------
         def state_checks(label, got, chosen, count, included):

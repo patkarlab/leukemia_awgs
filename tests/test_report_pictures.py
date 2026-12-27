@@ -108,10 +108,19 @@ def main() -> int:
             want.append(f"tab_{n:02d}_{tab}.png")
             if tab in cards:
                 want.append(f"tab_{n:02d}_{tab}_opened.png")
-        want += ["final_report.png", "igv_page.png"]
+        want += ["copy_number_chromosome.png", "copy_number_gene.png", "copy_number_region.png"]
+        sys.path.insert(0, str(TOOL.parent))
+        import report_pictures
+        events = [name for name, _key, _shows in report_pictures.events_of(report_pictures.zip_drawings())]
+        check("2. one picture of every kind of event: between two chromosomes and inside one, a deletion, a "
+              "duplication, an inversion, an insertion, at an element, with a reciprocal junction, not settled",
+              all(any(part in name for name in events) for part in (
+                  "between", "within", "deletion", "duplication", "inversion", "insertion", "element", "reciprocal",
+                  "not_settled", "more_than_two")), str(events))
+        want += events + ["final_report.png", "igv_page.png"]
         have = sorted(f.name for f in PICTURES.iterdir())
         check("2. one picture of every tab of the example, one more of a tab of cards with a card opened, "
-              "the final report and an IGV page",
+              "the levels under the genome, the final report and an IGV page",
               bool(tabs) and bool(cards) and all(n in have for n in want),
               f"missing {[n for n in want if n not in have]}")
         check("3. the folder holds no other file than the pictures and their table",

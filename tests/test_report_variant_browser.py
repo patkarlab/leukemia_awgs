@@ -411,8 +411,8 @@ def main():
         def ticks_on(table):
             """One more row of the controls: a list of ticks on a table."""
             def change(lines):
-                cells = next(ln for ln in lines if ln.split("\t")[3:4] == ["ticks"]).split("\t")
-                cells[0], cells[1], cells[5] = table, "made_up", cfg.columns[table][0]["column"]
+                cells = next(ln for ln in lines if ln.split("\t")[4:5] == ["ticks"]).split("\t")
+                cells[0], cells[1], cells[6] = table, "made_up", cfg.columns[table][0]["column"]
                 return lines + ["\t".join(cells)]
             return change
         check("5 the asset tables of the repository are read as they stand",
@@ -427,7 +427,7 @@ def main():
                 for ln in lines:
                     cells = ln.split("\t")
                     if cells[:2] == [left_table, left_rule["control"]]:
-                        cells[7] = text
+                        cells[8] = text
                     out.append("\t".join(cells))
                 return out
             return change

@@ -1,0 +1,993 @@
+/* report_panels.js
+ *
+ * The panels of a case report: the cards of the case, the genome, a
+ * chromosome, a gene with its exons, the circle and an event. A panel reads
+ * the tables of the page and the files under data/drawing/, asks
+ * report_drawings.js for the drawing, and listens to the reader. Each drawing
+ * has a switch of its own that takes it into the final report; the switch of a
+ * drawing and the tick of a finding know nothing of each other.
+ *
+ * A drawing has a name: genome, circle, chromosome:CHROM, gene:REGION|GENE,
+ * event:TABLE|KEY, chart:NAME. The same name on two tabs is one drawing with
+ * one switch. From its name alone a drawing can be made again (make), so a
+ * selection that is loaded, the final report and the saved file do not depend
+ * on what the reader opened before.
+ *
+ * Which columns, limits, colours and words there are is in the manifest, from
+ * the asset tables; nothing here names a gene, a caller or a sample.
+ */
+(function (root) {
+  "use strict";
+
+  root.ReportPanels = function (P) {
+    var D = root.ReportDrawings, el = P.el, clear = P.clear, manifest = P.manifest, words = manifest.labels;
+    var drawings = manifest.drawings || { status: "not run", files: {}, missing: [], rules: null }, rules = drawings.rules;
+    var ready = !!rules && drawings.status === "built";
+    var PRINT = 960;                       /* the width a drawing is made at for the final report, in px */
+    var UNITS = 10000;
+    var chrom = null, gene = null, exon = null, openedRow = {};
+    var HYP = "cn_hypotheses", ARMS = "cn_arms", SEGMENTS = "cn_segments", BINS = "cn_bins", REGIONS = "gene_regions",
+        INNER = "gene_segments", CHANGES = "cn_changes", EVENTS = "rearrangement_events", REPEATS = "duplication_rows";
+
+    function built(id) { return P.specs[id] && P.specs[id].status === "built"; }
+    function num(text) { var n = P.E.toNumber(text); return isNaN(n) ? null : n; }
+    function fill(text, values) { return D.filled(text, values); }
+    function column(id, name) { return P.tables[id].column(name); }
+
+    /* ---------------------------------------------------- the files */
+
+    var baseIndex = null;
+    function base() {
+      if (!baseIndex) {
+        var b = P.drawn.base;
+        baseIndex = { hg38: {}, t2t: {}, regions: b.regions };
+        ["hg38", "t2t"].forEach(function (r) { b.references[r].forEach(function (c) { baseIndex[r][c.name] = c; }); });
+      }
+      return baseIndex;
+    }
+
+    /* Loads files of the drawings by name, then calls done(problem). */
+    function load(names, done) {
+      var need = names.filter(function (n) { return n && !P.drawn[n[0]]; }), left = need.length, failed = null;
+      if (!left) { done(null); return; }
+      need.forEach(function (n) { P.loadFile("drawing/" + n[1], function (problem) { failed = failed || problem; if (--left === 0) { done(failed); } }); });
+    }
+    function fileOf(kind, name) {
+      var file = kind === "base" || kind === "index" ? drawings.files[kind] : (drawings.files[kind] || {})[name];
+      return file ? [kind === "base" || kind === "index" ? kind : kind + ":" + name, file] : null;
+    }
+    function columnsOf(id, names, done) { if (!built(id)) { done(null); return; } P.ensureColumns(id, P.specs[id].key.concat(names), done); }
+    /* Several loads, then done(first problem). */
+    function all(tasks, done) {
+      var left = tasks.length, failed = null;
+      if (!left) { done(null); return; }
+      tasks.forEach(function (task) { task(function (problem) { failed = failed || problem; if (--left === 0) { done(failed); } }); });
+    }
+
+    /* ---------------------------------------------- what is under the choice */
+
+    function key() { return built(HYP) ? P.chosenKey(HYP) : null; }
+    var ARM_COLUMNS = ["source_label", "chrom", "start", "end", "arms", "log2_median", "log2_predicted", "on_target_minor_share", "on_target_predicted", "state_against_expected"];
+
+    function rowsOfChoice(id, only) {
+      if (!built(id)) { return []; }
+      var t = P.tables[id], by = t.column("source_label"), where = t.column("chrom"), k = key(), out = [];
+      for (var r = 0; r < t.rows; r++) { if (by.cell(r) === k && (!only || where.cell(r) === only)) { out.push(r); } }
+      return out;
+    }
+    function armRows(only) {
+      return rowsOfChoice(ARMS, only).map(function (r) {
+        return { row: r, chrom: column(ARMS, "chrom").cell(r), arm: column(ARMS, "arms").cell(r), start: num(column(ARMS, "start").cell(r)), end: num(column(ARMS, "end").cell(r)),
+                 depth: num(column(ARMS, "log2_median").cell(r)), share: num(column(ARMS, "on_target_minor_share").cell(r)) };
+      });
+    }
+    function segmentRows(only) {
+      return rowsOfChoice(SEGMENTS, only).map(function (r) {
+        return { row: r, chrom: column(SEGMENTS, "chrom").cell(r), start: num(column(SEGMENTS, "start").cell(r)), end: num(column(SEGMENTS, "end").cell(r)),
+                 depth: num(column(SEGMENTS, "log2_predicted").cell(r)), share: num(column(SEGMENTS, "on_target_predicted").cell(r)),
+                 state: column(SEGMENTS, "state_against_expected").cell(r) };
+      });
+    }
+    function depthBins(only) {
+      if (!built(BINS)) { return []; }
+      var c = ["chrom", "start", "end", "log2_ratio", "panel_bp", "used"].map(function (n) { return column(BINS, n); }), out = [];
+      for (var r = 0; r < P.tables[BINS].rows; r++) {
+        if (c[5].cell(r) !== "yes" || (only && c[0].cell(r) !== only)) { continue; }
+        out.push({ chrom: c[0].cell(r), start: num(c[1].cell(r)), end: num(c[2].cell(r)), value: num(c[3].cell(r)), panel: num(c[4].cell(r)) > 0 });
+      }
+      return out;
+    }
+    function changesNow() { return (P.drawn.base.changes || {})[key()] || []; }
+
+    function genomeData(done) {
+      all([function (d) { load([fileOf("base")], d); }, function (d) { columnsOf(ARMS, ARM_COLUMNS, d); }, function (d) { columnsOf(SEGMENTS, ARM_COLUMNS, d); },
+           function (d) { columnsOf(BINS, ["chrom", "start", "end", "log2_ratio", "panel_bp", "used"], d); },
+           function (d) { columnsOf(HYP, ["chromosomes", "iscn_karyotype", "purity", "ploidy"], d); }, viewData], done);
+    }
+
+    /* ------------------------------------------------------- events in view */
+
+    var SIDES = ["event_id", "known_pair", "side_a_name", "side_b_name", "side_a_chrom", "side_a_start", "side_b_chrom", "side_b_start", "sv_type"];
+    function viewData(done) { columnsOf(EVENTS, SIDES, function (problem) {
+      if (problem || !built(EVENTS)) { done(problem); return; }
+      if (P.frames[EVENTS] && P.frames[EVENTS].ready) { done(null); return; }
+      P.startingRows(P.specs[EVENTS], {}, SIDES, function (rows) { startRows = rows || []; done(null); });
+    }); }
+    var startRows = [];
+    /* The events in the present view: those the table shows, or those it starts
+     * on while it was never seen. */
+    function viewRows() {
+      if (!built(EVENTS)) { return []; }
+      var frame = P.frames[EVENTS];
+      return Array.prototype.slice.call(frame && frame.ready ? frame.rows : startRows);
+    }
+    function eventName(id, r) {
+      function get(n) { return column(id, n).cell(r); }
+      if (id === EVENTS) { return P.isWord(get("known_pair")) ? get("side_a_name") + (get("side_a_name") === get("side_b_name") ? "" : " / " + get("side_b_name")) : get("known_pair"); }
+      return get("gene");
+    }
+    /* An end of a junction by its share of the arm: it lies on T2T-CHM13. */
+    function shareAt(name, place) { var c = base().t2t[name]; return c && place !== null ? Object.assign({ chrom: name }, D.shareOf(c, place)) : null; }
+    function eventsInView(between) {
+      return viewRows().map(function (r) {
+        function get(n) { return column(EVENTS, n).cell(r); }
+        var a = shareAt(get("side_a_chrom"), num(get("side_a_start"))), b = shareAt(get("side_b_chrom"), num(get("side_b_start")));
+        return { key: P.tables[EVENTS].key(r), name: eventName(EVENTS, r) + ", " + get("sv_type"), a: a, b: b, between: get("side_a_chrom") !== get("side_b_chrom") };
+      }).filter(function (e) { return e.a && e.b && base().hg38[e.a.chrom] && base().hg38[e.b.chrom] && (!between || e.between); });
+    }
+
+    /* --------------------------------------------------- making a drawing */
+
+    function chosenWords() {
+      var k = key(), start = P.specs[HYP].choice.start, labels = P.labelsOf(P.specs[HYP]);
+      return labels.chosen + ": " + k + " (" + (k === start ? labels.chosen_start : fill(labels.chosen_other, { start: start })) + ")";
+    }
+
+    /* What a drawing is by its name: {kind, tab, title, findings, follows}; null
+     * where the report cannot make it. findings are the rows it may stand under in
+     * the final report, the first that is included counts. */
+    function about(id) {
+      var at = id.indexOf(":"), kind = at < 0 ? id : id.slice(0, at), rest = at < 0 ? "" : id.slice(at + 1), bar = rest.indexOf("|");
+      if (kind === "chart") {
+        var chart = (manifest.charts || []).filter(function (c) { return c.id === rest && c.status === "built"; })[0];
+        return chart ? { kind: kind, name: rest, tab: chart.tab, title: chart.title, findings: [] } : null;
+      }
+      if (!ready) { return null; }
+      if (kind === "genome" && built(HYP)) { return { kind: kind, tab: "copy_number", title: words.drawing_genome, findings: [], under_choice: HYP, follows: true }; }
+      if (kind === "circle" && built(EVENTS)) { return { kind: kind, tab: "rearrangements", title: words.drawing_circle, findings: [], follows: built(HYP) }; }
+      if (kind === "chromosome" && drawings.files.chrom[rest]) {
+        return { kind: kind, name: rest, tab: "copy_number", title: fill(words.drawing_chromosome, { name: rest.replace(/^chr/, "") }), follows: true, findings: onChromosome(rest) };
+      }
+      if (kind === "gene" && bar >= 0) {
+        var region = rest.slice(0, bar), one = rest.slice(bar + 1);
+        return { kind: kind, name: region, gene: one, tab: "copy_number", title: one || region, findings: ofRegion(region) };
+      }
+      if (kind === "event" && bar >= 0) {
+        var table = rest.slice(0, bar), row = rest.slice(bar + 1);
+        return built(table) ? { kind: kind, name: row, table: table, tab: P.specs[table].tab, title: "", findings: [[table, row]] } : null;
+      }
+      return null;
+    }
+    /* The findings of a chromosome: its changes, arms and segments under the
+     * chosen hypothesis, as far as their tables are loaded. */
+    function onChromosome(name) {
+      var out = [];
+      [CHANGES, ARMS, SEGMENTS].forEach(function (id) {
+        if (!built(id) || !P.tables[id].has("chrom") || !P.specs[id].key.every(function (k) { return P.tables[id].has(k); })) { return; }
+        P.selection().keys(id).forEach(function (k) {
+          var r = P.tables[id].rowOf(k);
+          if (r >= 0 && column(id, "chrom").cell(r) === name && !(id === CHANGES && !P.isWord(column(id, "region").cell(r)))) { out.push([id, k]); }
+        });
+      });
+      return out;
+    }
+    function ofRegion(region) {
+      var out = [];
+      [CHANGES, REGIONS, INNER].forEach(function (id) {
+        if (!built(id) || !P.tables[id].has("region")) { return; }
+        P.selection().keys(id).forEach(function (k) { var r = P.tables[id].rowOf(k); if (r >= 0 && column(id, "region").cell(r) === region) { out.push([id, k]); } });
+      });
+      return out;
+    }
+
+    function prepare(id, done) {
+      var a = about(id);
+      if (!a) { done("nothing"); return; }
+      if (a.kind === "chart") { done(null); return; }
+      if (a.kind === "genome" || a.kind === "circle") { genomeData(done); return; }
+      if (a.kind === "chromosome") { chromosomeData(a.name, done); return; }
+      if (a.kind === "gene") { geneData(a.name, done); return; }
+      eventData(a.table, a.name, done);
+    }
+
+    /* The text of a drawing at a width, once its data are loaded. */
+    function make(id, width, extra) {
+      var a = about(id);
+      if (a.kind === "genome") { return genomeDrawing(width, extra).svg; }
+      if (a.kind === "circle") { return circleDrawing(Math.min(width, 560), extra).svg; }
+      if (a.kind === "chromosome") { return chromosomeDrawing(a.name, width).svg; }
+      if (a.kind === "gene") { return geneDrawings(a.name, a.gene, width, null).map(function (d) { return d.svg; }).join(""); }
+      return eventDrawing(a.table, a.name, width).svg;
+    }
+
+    function genomeDrawing(width, extra) {
+      return D.genome({ chroms: P.drawn.base.references.hg38, rules: rules, width: width, key: key(), title: words.drawing_genome + ". " + chosenWords(),
+        depth: depthBins(), arms: armRows().filter(function (a) { return a.arm === "p" || a.arm === "q"; }), segments: segmentRows(), sites: P.drawn.base.sites,
+        changes: changesNow().map(function (c) { return Object.assign({}, c); }), arcs: eventsInView(true), chosen: (extra || {}).chosen });
+    }
+    function circleDrawing(width, extra) {
+      return D.circle({ chroms: P.drawn.base.references.hg38, rules: rules, width: width, title: words.drawing_circle, events: eventsInView(false),
+        segments: built(SEGMENTS) ? segmentRows() : [], chosen: (extra || {}).chosen });
+    }
+
+    /* ---------------------------------------------------------- the switch */
+
+    /* The switch of a drawing with the field of its caption. Every switch of
+     * the same drawing shows the same state (changed). */
+    function drawingSwitch(id) {
+      var box = el("div", { class: "cr-switch", "data-switch": id, role: "group", "aria-label": words.drawing + ", " + ((about(id) || {}).title || "") });
+      function put(on) { P.selection().setDrawing(id, on); P.remember(); }
+      box.appendChild(el("span", { text: words.drawing }));
+      box.appendChild(el("span", { class: "cr-segment" }, [
+        el("button", { type: "button", "data-act": "drawing-yes", text: words.drawing_yes, onclick: function () { put(true); } }),
+        el("button", { type: "button", "data-act": "drawing-no", text: words.drawing_no, onclick: function () { put(false); } })]));
+      var caption = el("input", { type: "text", class: "cr-caption", "data-act": "caption", maxlength: "300", placeholder: words.caption, "aria-label": words.caption, autocomplete: "off" });
+      caption.addEventListener("input", function () { P.selection().setCaption(id, caption.value); P.remember(); });
+      box.appendChild(caption);
+      showSwitch(box);
+      return box;
+    }
+    function showSwitch(box) {
+      var id = box.getAttribute("data-switch"), on = P.selection().hasDrawing(id), caption = box.querySelector(".cr-caption");
+      box.querySelector('[data-act="drawing-yes"]').setAttribute("aria-pressed", on ? "true" : "false");
+      box.querySelector('[data-act="drawing-no"]').setAttribute("aria-pressed", on ? "false" : "true");
+      caption.hidden = !on;
+      if (caption !== document.activeElement) { caption.value = P.selection().caption(id); }
+    }
+
+    /* The box of a row: the same tick as in its table. */
+    function tickOf(id, row, label) {
+      var k = P.tables[id].key(row);
+      var box = el("input", { type: "checkbox", class: "rt-box", "data-tick-of": id, "data-tick-key": k, "aria-label": label || words.tick,
+        onclick: function (ev) { ev.stopPropagation(); },
+        onchange: function () {
+          var on = box.checked;
+          P.ensureColumns(id, P.specs[id].key.concat(P.specs[id].final_columns), function (problem) {
+            if (problem) { return; }
+            P.selection().set(id, k, on, on ? P.finalCells(id, row) : null);
+            /* the frame of the table is what follows a change of the hypothesis */
+            var frame = P.frameOf(id);
+            P.remember();
+            if (frame && frame.rows) { frame.redraw(); }
+          });
+        } });
+      box.checked = P.selection().has(id, k);
+      return box;
+    }
+
+    function panel(name) { return Array.prototype.slice.call(document.querySelectorAll('.cr-panel[data-panel="' + name + '"]')); }
+    /* A panel that is empty takes no room: whether it is in view is asked of its part. */
+    function visible(node) { return !!node.closest(".cr-part") && node.closest(".cr-part").offsetParent !== null; }
+    function svgBox(text) { var box = el("div", { class: "dr-box" }); box.innerHTML = text; return box; }
+    function missing() {
+      return drawings.rules ? (drawings.missing || []).map(function (m) { return m.reference + ": " + m.files.join(", "); }).join("; ") : "";
+    }
+    function nothing(node, why) { clear(node); node.appendChild(el("p", { class: "cr-empty", "data-status": "not run", text: why })); }
+    function whyNot(id) { return P.specs[id] ? P.specs[id].status + ": " + P.specs[id].reason : words.drawing_no_data; }
+
+    /* What is clicked in a drawing. */
+    function go(node, act) {
+      node.addEventListener("click", function (ev) {
+        var at = ev.target.closest ? ev.target.closest("[data-go]") : null;
+        if (!at || !node.contains(at)) { return; }
+        var text = at.getAttribute("data-go"), i = text.indexOf(":");
+        act(text.slice(0, i), text.slice(i + 1));
+      });
+    }
+    function open(what, name) {
+      if (what === "chrom") { openChromosome(name, true); }
+      else if (what === "gene") { openGene(name, null, true); }
+      else if (what === "exon") { exon = Number(name) === exon ? null : Number(name); drawGene(); }
+      else if (what === "event") { openEvent(EVENTS, name); }
+      else if (what === "change") { openChange(changesNow().filter(function (c) { return c.name === name; })[0]); }
+    }
+    function into(name) {
+      P.showTab("copy_number", P.partWith("copy_number", name));
+      var node = panel(name)[0];
+      if (node) { node.scrollIntoView({ block: "start", behavior: "instant" }); }
+    }
+
+    /* ---------------------------------------------------------- the genome */
+
+    function drawGenome() {
+      panel("genome").forEach(function (node) {
+        if (!visible(node)) { return; }
+        if (!built(HYP)) { nothing(node, whyNot(HYP)); return; }
+        if (!ready) { nothing(node, words.drawing_no_data + " " + missing()); return; }
+        genomeData(function (problem) {
+          if (problem) { nothing(node, "data/" + problem); return; }
+          var t = P.tables[HYP], k = key(), row = t.rowOf(k);
+          function get(n) { return t.column(n).cell(row); }
+          clear(node);
+          var menu = el("select", { class: "cr-select", "data-act": "hypothesis", "aria-label": words.hypothesis, onchange: function () { P.choose(HYP, menu.value); } });
+          for (var r = 0; r < t.rows; r++) {
+            var other = t.key(r);
+            menu.appendChild(el("option", { value: other, text: hypothesisText(other, t.column("chromosomes").cell(r)) }));
+          }
+          menu.value = k;
+          node.appendChild(el("div", { class: "cr-line" }, [tickOf(HYP, row, words.tick_karyotype), el("h3", { class: "cr-karyotype", text: get("iscn_karyotype") }),
+            el("span", {}, [words.purity + " ", el("strong", { text: get("purity") })]), el("span", {}, [words.ploidy + " ", el("strong", { text: get("ploidy") })]),
+            el("span", { class: "cr-right" }, [drawingSwitch("genome"), el("label", { class: "cr-field" }, [words.hypothesis + " ", menu])])]));
+          var box = svgBox(genomeDrawing(width(node), { chosen: node.closest('[data-tab="copy_number"]') ? chrom : null }).svg);
+          go(box, open);
+          node.appendChild(box);
+          var changes = changesNow();
+          node.appendChild(el("div", { class: "cr-line cr-changes" }, [el("span", { class: "text-muted", text: words.changes })].concat(
+            changes.length ? changes.map(function (c) {
+              return el("button", { type: "button", class: "cr-button", "data-change": c.name, "data-state": c.kind, style: "color:" + (rules.colour[c.kind] || ""), text: c.name, onclick: function () { openChange(c); } });
+            }) : [el("span", { text: words.no_changes })], [el("span", { class: "text-muted cr-right", text: words.genome_hint })])));
+          node.appendChild(legend());
+        });
+      });
+    }
+    function hypothesisText(k, n) {
+      var entry = fill(words.hypothesis_entry, { key: k, n: n });
+      return k === P.specs[HYP].choice.start ? fill(words.hypothesis_start, { entry: entry }) : entry;
+    }
+    function legend() {
+      var states = {};
+      segmentRows().forEach(function (s) { states[s.state] = 1; });
+      return el("div", { class: "cr-legend" }, [["measured_on", rules.label.on_panel], ["measured_off", rules.label.off_panel]].map(function (m) {
+        return el("span", {}, [el("i", { style: "background:" + rules.colour[m[0]] }), m[1]]); }).concat(
+        [el("span", {}, [el("i", { class: "dr-thin", style: "background:" + rules.colour.median }), rules.label.arm_median])],
+        [el("span", { text: fill(rules.label.predicted, { key: key() }) + ":" })],
+        Object.keys(states).sort().map(function (s) { return el("span", { "data-state": s }, [el("i", { class: "dr-broad", style: "background:" + (rules.colour[s] || rules.colour["not assessed"]) }), s]); })));
+    }
+    function width(node) { return Math.max(640, node.clientWidth - 30); }
+
+    function openChange(c) {
+      if (!c) { return; }
+      openChromosome(c.chrom, true);
+    }
+
+    /* ----------------------------------------------------- one chromosome */
+
+    function chromosomeData(name, done) {
+      all([genomeData, function (d) { load([fileOf("chrom", name)], d); }, function (d) { columnsOf(REGIONS, ["region", "call", "copy_number"], d); },
+           function (d) { columnsOf(CHANGES, ["chrom", "region"], d); }, function (d) { columnsOf(ARMS, armCells().map(function (c) { return c.column; }).concat(P.specs[ARMS] && built(ARMS) ? P.specs[ARMS].final_columns : []), d); }], done);
+    }
+    function armCells() {
+      return (rules.arm_columns || []);
+    }
+    var sitesHeld = {};
+    function sitesOn(name) {
+      if (!sitesHeld[name]) {
+        var held = (P.drawn["chrom:" + name] || {}).sites || { pos: [], share: [] }, at = 0;
+        sitesHeld[name] = held.pos.map(function (step, i) { at += step; return { pos: at, share: held.share[i] / UNITS }; });
+      }
+      return sitesHeld[name];
+    }
+    function callOf(region) {
+      if (!built(REGIONS) || !P.tables[REGIONS].has("call")) { return null; }
+      var r = P.tables[REGIONS].rowOf(region);
+      return r < 0 ? null : column(REGIONS, "call").cell(r);
+    }
+    function stateOf(region) { var c = callOf(region); return c === null ? "not assessed" : rules.call[c] || "not assessed"; }
+    function regionsOn(name, reference) {
+      return base().regions.filter(function (g) { return g[reference] && g[reference][0] === name; });
+    }
+    /* The regions of a chromosome in the order of the genome: a region counts by
+     * its place on either reference. */
+    function regionsOf(name) {
+      return base().regions.filter(function (g) { return (g.hg38 || g.t2t)[0] === name || (g.t2t || g.hg38)[0] === name; });
+    }
+    function chromosomeDrawing(name, w) {
+      var c = base().hg38[name], arms = armRows(name), ends = [];
+      eventsInView(false).forEach(function (e) { [e.a, e.b].forEach(function (s) { if (s.chrom === name) { ends.push({ key: e.key, name: e.name, place: s }); } }); });
+      var there = {};
+      arms.forEach(function (a) { if (a.arm === "p" || a.arm === "q") { there[a.arm] = true; } });
+      return D.chromosome({ chrom: c, rules: rules, width: w, key: key(), title: fill(words.drawing_chromosome, { name: name.replace(/^chr/, "") }) + ". " + chosenWords(),
+        depth: depthBins(name), arms: arms.filter(function (a) { return a.arm === "p" || a.arm === "q"; }), segments: segmentRows(name), sites: sitesOn(name),
+        twoRead: ((P.drawn["chrom:" + name] || {}).two_read || []).map(function (b) { return { start: b[0], end: b[1], value: b[2], low: b[3], high: b[4] }; }),
+        regions: regionsOn(name, "hg38").map(function (g) { return { name: g.name, start: g.hg38[1], end: g.hg38[2], state: stateOf(g.name), call: callOf(g.name) }; }),
+        ends: ends, empty: ["p", "q"].filter(function (a) { return !there[a]; }) });
+    }
+    function openChromosome(name, scroll) {
+      if (!drawings.files.chrom || !drawings.files.chrom[name]) { return; }
+      var other = chrom !== name;
+      chrom = name;
+      if (other) { gene = null; exon = null; }
+      if (scroll) { into("chromosome"); }
+      drawGenome(); drawChromosome(); drawGene();
+    }
+    function drawChromosome() {
+      panel("chromosome").forEach(function (node) {
+        if (!visible(node)) { return; }
+        if (!built(HYP) || !ready) { clear(node); return; }
+        if (!chrom) { chrom = firstChromosome(); }
+        var name = chrom;
+        chromosomeData(name, function (problem) {
+          if (problem) { nothing(node, "data/" + problem); return; }
+          if (name !== chrom) { return; }
+          clear(node);
+          var names = P.drawn.base.references.hg38.map(function (c) { return c.name; }).filter(function (n) { return drawings.files.chrom[n]; }), at = names.indexOf(name);
+          function step(by) { openChromosome(names[(at + by + names.length) % names.length], false); }
+          node.appendChild(el("div", { class: "cr-line" }, [el("h3", { "data-chrom": name, text: fill(words.drawing_chromosome, { name: name.replace(/^chr/, "") }) }),
+            el("span", { class: "text-muted", text: chosenWords() }),
+            el("span", { class: "cr-right" }, [drawingSwitch("chromosome:" + name),
+              el("button", { type: "button", class: "cr-button", "data-act": "previous", text: words.previous, onclick: function () { step(-1); } }),
+              el("button", { type: "button", class: "cr-button", "data-act": "next", text: words.next, onclick: function () { step(1); } })])]));
+          node.appendChild(armTable(name));
+          var made = chromosomeDrawing(name, width(node)), box = svgBox(made.svg);
+          go(box, open);
+          node.appendChild(box);
+          node.appendChild(reader(box, made, name));
+          node.appendChild(el("div", { class: "cr-genes", role: "group", "aria-label": words.genes_here }, regionsOf(name).map(function (g) {
+            return el("button", { type: "button", "data-region": g.name, "data-state": stateOf(g.name), "aria-pressed": g.name === (gene || {}).region ? "true" : "false",
+              style: "border-color:" + (stateOf(g.name) === "unchanged" ? "" : rules.colour[stateOf(g.name)]) + ";color:" + (stateOf(g.name) === "unchanged" ? "" : rules.colour[stateOf(g.name)]),
+              title: callOf(g.name) || words.not_read, text: g.name.split(",").join(", "), onclick: function () { openGene(g.name, null, true); } }); })));
+        });
+      });
+    }
+    function firstChromosome() {
+      var c = (P.drawn.base && changesNow()[0]) || null, names = Object.keys(drawings.files.chrom || {});
+      return c && drawings.files.chrom[c.chrom] ? c.chrom : names[0] || null;
+    }
+    /* One row for each arm: its cells under the chosen hypothesis. */
+    function armTable(name) {
+      var cells = armCells(), rows = armRows(name), body = ["p", "q"].map(function (arm) {
+        var held = rows.filter(function (a) { return a.arm === arm; })[0];
+        if (!held) {
+          return el("tr", { "data-arm": arm, class: "cr-none" }, [el("td"), el("th", { scope: "row", text: name.replace(/^chr/, "") + arm }), el("td", { colspan: cells.length, text: rules.label.arm_not_assessed })]);
+        }
+        var state = column(ARMS, "state_against_expected").cell(held.row);
+        return el("tr", { "data-arm": arm, "data-state": state }, [el("td", {}, [tickOf(ARMS, held.row)]), el("th", { scope: "row", text: name.replace(/^chr/, "") + arm })].concat(
+          cells.map(function (c, i) {
+            var td = el("td", { "data-column": c.column, title: (P.specs[ARMS].meanings || {})[c.column] || "", text: column(ARMS, c.column).cell(held.row) });
+            if (!i && state !== "unchanged") { td.style.color = rules.colour[state] || ""; td.style.fontWeight = "600"; td.textContent += ", " + state; }
+            return td;
+          })));
+      });
+      return el("table", { class: "cr-arms" }, [el("thead", {}, [el("tr", {}, [el("th"), el("th", { scope: "col", text: words.arm })].concat(cells.map(function (c) { return el("th", { scope: "col", text: c.heading }); })))]), el("tbody", {}, body)]);
+    }
+    /* The place under the pointer and what was measured there. */
+    function reader(box, made, name) {
+      var line = el("p", { class: "cr-readout", role: "status", text: words.read_hint }), svg = box.firstChild;
+      var bins = depthBins(name), sites = sitesOn(name), bands = base().hg38[name].bands;
+      function near(list, at, place) {
+        var best = null, far = Infinity;
+        list.forEach(function (x) { var d = Math.abs(at(x) - place); if (d < far) { far = d; best = x; } });
+        return best && far * made.perBase < 6 ? best : null;
+      }
+      box.addEventListener("mousemove", function (ev) {
+        var frame = svg.getBoundingClientRect(), scale = Number(svg.getAttribute("data-width")) / frame.width, x = (ev.clientX - frame.left) * scale;
+        if (x < made.left || x > made.right) { line.textContent = words.read_hint; return; }
+        var place = (x - made.left) / made.perBase, b = near(bins, function (v) { return (v.start + v.end) / 2; }, place), s = near(sites, function (v) { return v.pos; }, place);
+        var band = bands.filter(function (v) { return place >= v[0] && place < v[1]; })[0];
+        line.textContent = name + ":" + D.thousands(place) + (band ? ", " + name.replace(/^chr/, "") + band[2] : "") + "; " + rules.label.depth + " " + (b ? b.value : words.nothing_here) + "; " +
+          rules.label.share + " " + (s ? s.share + " at " + D.thousands(s.pos) : words.nothing_here);
+      });
+      box.addEventListener("mouseleave", function () { line.textContent = words.read_hint; });
+      return line;
+    }
+
+    /* ----------------------------------------------------------- one gene */
+
+    var INNER_COLUMNS = ["region", "chrom", "start", "end", "call", "copy_number", "exons", "transcript_gene", "junction_match", "junction_reads", "junction_molecules", "default_view", "outside_default_view_because"];
+    var REPEAT_COLUMNS = ["row_id", "kind", "gene", "chrom", "start", "end", "length", "reads", "default_view"];
+    function placeOf(region) { return base().regions.filter(function (g) { return g.name === region; })[0] || null; }
+    function geneData(region, done) {
+      load([fileOf("base"), fileOf("index")], function (problem) {
+        var g = problem ? null : placeOf(region), t = g && g.t2t ? g.t2t[0] : null, h = g && g.hg38 ? g.hg38[0] : t;
+        if (!g) { done(problem || region); return; }
+        all([function (d) { load([fileOf("chrom", t || h), fileOf("genes", t || h), fileOf("chrom", h), fileOf("genes", h)], d); },
+             function (d) { columnsOf(REGIONS, ["region", "chrom", "start", "end", "call", "copy_number", "copies_expected", "median_log2"].concat(built(REGIONS) ? P.specs[REGIONS].final_columns : []), d); },
+             function (d) { columnsOf(CHANGES, ["region", "chrom"], d); },
+             function (d) { columnsOf(INNER, INNER_COLUMNS, d); }, function (d) { columnsOf(REPEATS, REPEAT_COLUMNS, d); }, pageData], done);
+      });
+    }
+    /* The genes of a region: those its name names that have exons there, or
+     * every gene with exons there where it names none. */
+    function genesOf(region) {
+      var g = placeOf(region);
+      if (!g || !g.t2t) { return []; }
+      var held = P.drawn["genes:" + g.t2t[0]] || {}, tokens = region.toUpperCase().split(/[\/+,_]/);
+      var there = Object.keys(held).filter(function (n) {
+        var e = held[n].t2t;
+        return e && Math.min.apply(null, e.starts) < g.t2t[2] && Math.max.apply(null, e.ends) > g.t2t[1];
+      }).sort(function (a, b) { return Math.min.apply(null, held[a].t2t.starts) - Math.min.apply(null, held[b].t2t.starts); });
+      var named = there.filter(function (n) { return tokens.indexOf(n.toUpperCase()) >= 0; });
+      return named.length ? named : [];
+    }
+    function neighbours(region) {
+      var g = placeOf(region), held = P.drawn["genes:" + g.t2t[0]] || {};
+      return Object.keys(held).filter(function (n) { var e = held[n].t2t; return e && Math.min.apply(null, e.starts) < g.t2t[2] && Math.max.apply(null, e.ends) > g.t2t[1]; })
+        .map(function (n) { return Object.assign({ name: n }, held[n].t2t); });
+    }
+    function binsOf(region) {
+      var g = placeOf(region), held = g && g.t2t ? ((P.drawn["chrom:" + g.t2t[0]] || {}).bins || {})[region] : null, at = 0;
+      if (!held) { return []; }
+      return held.start.map(function (step, i) {
+        at += step;
+        function value(list) { var v = list[i]; return v === null || v === undefined ? null : v / UNITS; }
+        return { start: at, end: at + held.size[held.size.length === 1 ? 0 : i], own: value(held.own), against: value(held.against), depth: held.depth[i] === null ? null : held.depth[i] / 100,
+                 mates: held.mates.map(value) };
+      });
+    }
+    function overlap(a, b) { return a.start < b.end && a.end > b.start; }
+
+    /* The brackets of a region: its segments, and the duplications the callers
+     * found in it on the same reference. */
+    function bracketsOf(region, only) {
+      var out = [], g = placeOf(region), r;
+      function get(id, n) { return column(id, n).cell(r); }
+      if (built(INNER)) {
+        for (r = 0; r < P.tables[INNER].rows; r++) {
+          if (get(INNER, "region") !== region || (get(INNER, "default_view") !== "yes" && !only)) { continue; }
+          var state = rules.call[get(INNER, "call")] || "not assessed", junction = get(INNER, "junction_match"), shown = get(INNER, "default_view") === "yes";
+          out.push({ start: num(get(INNER, "start")), end: num(get(INNER, "end")), state: state, shown: shown,
+            label: state + ", " + get(INNER, "copy_number") + " " + words.copies + (P.isWord(junction) ? "" : ", " + junction + ", " + get(INNER, "junction_reads") + " " + words.reads),
+            title: get(INNER, "region") + ": " + state + ", exons " + get(INNER, "exons") + "; " + words.copies + " " + get(INNER, "copy_number") + "; junction: " + junction + ", reads " + get(INNER, "junction_reads") +
+              ", molecules " + get(INNER, "junction_molecules") + (shown ? "" : "; " + get(INNER, "outside_default_view_because")) });
+        }
+      }
+      if (built(REPEATS)) {
+        for (r = 0; r < P.tables[REPEATS].rows; r++) {
+          var index = ((P.drawn.index || {})[REPEATS] || {})[P.tables[REPEATS].key(r)];
+          if (index === undefined || get(REPEATS, "default_view") !== "yes" || !g.t2t || get(REPEATS, "chrom") !== g.t2t[0] || get(REPEATS, "kind") === rules.hg38_part) { continue; }
+          var from = num(get(REPEATS, "start")) - 1, to = num(get(REPEATS, "end"));
+          if (to === null || to <= from) { to = from + (num(get(REPEATS, "length")) || 1); }
+          if (overlap({ start: from, end: to }, { start: g.t2t[1], end: g.t2t[2] })) {
+            out.push({ start: from, end: to, state: "gain", shown: true, label: words.duplication + ", " + D.bases(to - from) + ", " + get(REPEATS, "reads") + " " + words.reads,
+                       title: words.duplication + ", " + D.bases(to - from) + ", " + get(REPEATS, "reads") + " " + words.reads });
+          }
+        }
+      }
+      return out;
+    }
+
+    function exonModel(region, name) {
+      var g = placeOf(region), both = (P.drawn["genes:" + g.t2t[0]] || {})[name], on = both.t2t, other = both.hg38, bins = binsOf(region), brackets = bracketsOf(region);
+      var same = !!other && other.starts.length === on.starts.length, sites = same ? sitesOn(other.chrom) : [];
+      var exons = on.starts.map(function (start, i) {
+        var e = { n: i + 1, start: start, end: on.ends[i], size: on.ends[i] - start };
+        e.bins = bins.filter(function (b) { return overlap(b, e); });
+        e.short = e.bins.length > 0 && e.size < e.bins[0].end - e.bins[0].start;
+        e.sites = same ? sites.filter(function (s) { return s.pos > other.starts[i] && s.pos <= other.ends[i]; }) : [];
+        var over = brackets.filter(function (b) { return overlap(b, e); })[0];
+        e.state = over ? over.state : "unchanged";
+        e.own = D.median(e.bins.map(function (b) { return b.own; }));
+        var mates = e.bins.length ? e.bins[0].mates.map(function (_m, k) { return D.median(e.bins.map(function (b) { return b.mates[k]; })); }) : [];
+        e.title = fill(rules.label.exon, { n: e.n }) + ", " + D.bases(e.size) + "; " + rules.label.depth + " " + (e.own === null ? rules.label.no_bin : Math.round(e.own * 1000) / 1000) +
+          (e.short ? " (" + rules.label.exon_short + ")" : "") + "; " + rules.label.run_mates + " " + (mates.map(function (m) { return m === null ? "none" : Math.round(m * 100) / 100; }).join(", ") || "none") +
+          "; " + (e.sites.length ? e.sites.length + " " + words.allele_sites : rules.label.no_sites);
+        return e;
+      });
+      brackets.forEach(function (b) {
+        var hit = exons.filter(function (e) { return overlap(b, e); }).map(function (e) { return e.n; });
+        if (hit.length) { b.from = Math.min.apply(null, hit); b.to = Math.max.apply(null, hit); b.label = (b.from === b.to ? fill(rules.label.exon, { n: b.from }) : fill(rules.label.exons, { from: b.from, to: b.to })) + ", " + b.label; }
+      });
+      return { on: on, other: other, same: same, exons: exons, brackets: brackets };
+    }
+
+    /* The drawings of a gene: exon by exon at equal width, then at true scale; a
+     * region without a gene at true scale by its bins. */
+    function geneDrawings(region, name, w, picked) {
+      var g = placeOf(region), bins = binsOf(region), out = [];
+      if (!g.t2t) { return [D.stretch({ start: g.hg38[1], end: g.hg38[2], bins: [], genes: [], none: rules.label.no_bins, reference: "GRCh38", rules: rules, width: w, title: region })]; }
+      if (!name) {
+        return [D.stretch({ start: g.t2t[1], end: g.t2t[2], bins: bins, genes: neighbours(region), brackets: bracketsOf(region), none: rules.label.no_bins, reference: "T2T-CHM13",
+          rules: rules, width: w, title: region, tall: true })];
+      }
+      var m = exonModel(region, name), low = Math.min.apply(null, m.on.starts), high = Math.max.apply(null, m.on.ends), around = Math.max(1000, (high - low) * 0.02);
+      out.push(D.geneExons({ name: name, gene: m.on, rules: rules, width: w, title: name + ", " + m.on.transcript, chosen: picked, exons: m.exons, brackets: m.brackets.filter(function (b) { return b.from; }) }));
+      out.push(D.stretch({ start: low - around, end: high + around, bins: bins.filter(function (b) { return overlap(b, { start: low - around, end: high + around }); }), genes: [Object.assign({ name: name }, m.on)],
+        brackets: m.brackets, reference: "T2T-CHM13", rules: rules, width: w, title: name }));
+      return out;
+    }
+
+    function openGene(region, name, scroll) {
+      var g = placeOf(region);
+      if (!g) { return; }
+      var at = (g.hg38 || g.t2t)[0];
+      gene = { region: region, name: name };
+      exon = null;
+      if (scroll) { into("gene"); }
+      if (at !== chrom && drawings.files.chrom[at]) { chrom = at; drawGenome(); }
+      drawChromosome();
+      drawGene(scroll);
+    }
+    function drawGene(scroll) {
+      panel("gene").forEach(function (node) {
+        if (!visible(node)) { return; }
+        if (!gene || !ready) { clear(node); node.classList.add("cr-shut"); return; }
+        var want = gene;
+        geneData(want.region, function (problem) {
+          if (problem) { nothing(node, "data/" + problem); return; }
+          if (want !== gene) { return; }
+          node.classList.remove("cr-shut");
+          var region = want.region, names = genesOf(region), name = want.name || names[0] || "", row = built(REGIONS) ? P.tables[REGIONS].rowOf(region) : -1, g = placeOf(region);
+          want.name = name;
+          var id = "gene:" + region + "|" + name, m = name ? exonModel(region, name) : null;
+          clear(node);
+          var call = row < 0 ? words.not_read : column(REGIONS, "call").cell(row) + ", " + column(REGIONS, "copy_number").cell(row) + " " + words.copies;
+          node.appendChild(el("div", { class: "cr-line" }, [el("h3", { "data-gene": name || region }, [el("em", { text: name || region.split(",").join(", ") })]),
+            el("span", { class: "text-muted", text: m ? fill(words.gene_line, { transcript: m.on.transcript, n: m.on.starts.length, strand: m.on.strand }) : rules.label.no_gene }),
+            el("span", { text: words.region_call + " " + call }),
+            el("span", { class: "cr-right" }, [row < 0 ? null : el("label", { class: "cr-field" }, [words.finding + " ", tickOf(REGIONS, row)]), drawingSwitch(id)])]));
+          if (names.length > 1) {
+            node.appendChild(el("div", { class: "cr-genes" }, names.map(function (n) {
+              return el("button", { type: "button", "data-gene-pick": n, "aria-pressed": n === name ? "true" : "false", text: n, onclick: function () { openGene(region, n, false); } }); })));
+          }
+          geneDrawings(region, name, width(node), exon).forEach(function (d) { var box = svgBox(d.svg); go(box, open); node.appendChild(box); });
+          if (m) {
+            node.appendChild(el("p", { class: "cr-about", text: m.same ? rules.label.sites_by_number : fill(rules.label.sites_not_given, { t2t: m.on.starts.length, hg38: m.other ? m.other.starts.length : 0 }) }));
+            node.appendChild(exonLine(m, g.t2t[0], region));
+          }
+          if (scroll) { node.scrollIntoView({ block: "start", behavior: "instant" }); }
+        });
+      });
+    }
+    /* The line of an exon that was clicked. */
+    function exonLine(m, name, region) {
+      var e = m.exons.filter(function (x) { return x.n === exon; })[0];
+      if (!e) { return el("p", { class: "cr-exon text-muted", text: words.exon_hint }); }
+      var over = m.brackets.filter(function (b) { return overlap(b, e); }).map(function (b) { return b.label; });
+      var depth = D.median(e.bins.map(function (b) { return b.depth; })), pages = pagesNear(name, e);
+      var row = P.tables[REGIONS] && built(REGIONS) ? P.tables[REGIONS].rowOf(region) : -1;
+      return el("div", { class: "cr-exon", "data-exon": e.n }, [el("strong", { text: fill(rules.label.exon, { n: e.n }) }), el("span", { text: name + ":" + D.thousands(e.start + 1) + "-" + D.thousands(e.end) + " (T2T-CHM13)" }),
+        el("span", { text: D.bases(e.size) }), el("span", {}, [words.depth + " ", el("strong", { text: depth === null ? rules.label.no_bin : String(depth) })]),
+        el("span", {}, ["log2 ", el("strong", { text: e.own === null ? rules.label.no_bin : String(Math.round(e.own * 1000) / 1000) })]),
+        el("span", { text: over.length ? over.join("; ") : words.copies + " " + (row < 0 ? words.not_read : column(REGIONS, "copy_number").cell(row)) + " " + words.of_region }),
+        el("span", { text: e.sites.length ? e.sites.length + " " + words.allele_sites + ": " + e.sites.slice(0, 12).map(function (s) { return s.share; }).join(", ") : rules.label.no_sites })]
+        .concat(pages.length ? pages.map(function (p) { return el("a", { href: p.href, target: "_blank", rel: "noopener", "data-act": "igv", text: words.igv + " (" + p.of + ")" }); }) : [el("span", { class: "text-muted", text: words.no_igv })]));
+    }
+
+    /* ------------------------------------------------------- pages of the rows */
+
+    var pageRows = null;
+    function linksOf(id) { return Object.keys((P.specs[id] || {}).links || {}).map(function (n) { return [n, P.specs[id].links[n]]; }); }
+    var PAGES = ["junctions"];
+    function pageData(done) {
+      all(PAGES.filter(built).map(function (id) {
+        var names = [];
+        linksOf(id).forEach(function (l) { names = names.concat([l[0]], l[1].chromosome ? [l[1].chromosome] : [], l[1].positions); });
+        return function (d) { columnsOf(id, names, d); };
+      }), done);
+    }
+    /* The pages of the alignments whose place lies in an exon or close to it;
+     * junctions lie on T2T-CHM13, as the exons drawn do. */
+    function pagesNear(name, e) {
+      if (!pageRows) {
+        pageRows = [];
+        PAGES.filter(built).forEach(function (id) {
+          linksOf(id).forEach(function (l) {
+            var page = column(id, l[0]), where = l[1].chromosome ? column(id, l[1].chromosome) : null;
+            for (var r = 0; where && r < P.tables[id].rows; r++) {
+              if (!P.hasPage(l[1], page.cell(r))) { continue; }
+              var place = l[1].positions.map(function (c) { return num(column(id, c).cell(r)); }).filter(function (x) { return x !== null; })[0];
+              pageRows.push({ chrom: where.cell(r), pos: place, href: P.pageAddress(l[1], page.cell(r), where.cell(r), String(place)), of: P.tables[id].key(r) });
+            }
+          });
+        });
+      }
+      return pageRows.filter(function (p) { return p.chrom === name && p.pos >= e.start - rules.edge_near_bp && p.pos <= e.end + rules.edge_near_bp; }).slice(0, 4);
+    }
+
+    /* ---------------------------------------------------------- the circle */
+
+    function drawCircle() {
+      panel("circle").forEach(function (node) {
+        if (!visible(node)) { return; }
+        if (!built(EVENTS)) { clear(node); node.classList.add("cr-shut"); return; }
+        if (!ready) { nothing(node, words.drawing_no_data + " " + missing()); return; }
+        genomeData(function (problem) {
+          if (problem) { nothing(node, "data/" + problem); return; }
+          /* it stands beside the rows of the events, under their one line of controls */
+          if (P.frames[EVENTS] && P.frames[EVENTS].besides !== node.parentNode) { P.frames[EVENTS].besides.insertBefore(node, P.frames[EVENTS].besides.firstChild); }
+          var frame = P.frames[EVENTS], made = circleDrawing(340, { chosen: frame ? frame.picked : null }), n = viewRows().length, on = eventsInView(false).length;
+          clear(node);
+          node.appendChild(drawingSwitch("circle"));
+          var box = svgBox(made.svg);
+          go(box, open);
+          node.appendChild(box);
+          node.appendChild(el("p", { class: "cr-about", text: fill(words.circle_count, { n: P.thousands(on), m: P.thousands(n) }) }));
+        });
+      });
+    }
+
+    /* ----------------------------------------------------------- an event */
+
+    function modelOf(table, k) {
+      var n = ((P.drawn.index || {})[table] || {})[k];
+      return n === undefined ? null : P.drawn["events:" + Math.floor(n / rules.events_per_file)][n % rules.events_per_file];
+    }
+    function eventData(table, k, done) {
+      load([fileOf("base"), fileOf("index")], function (problem) {
+        var n = problem ? undefined : ((P.drawn.index || {})[table] || {})[k];
+        if (n === undefined) { done(problem || (table === EVENTS ? "nothing" : null)); return; }
+        var file = Math.floor(n / rules.events_per_file);
+        load([["events:" + file, drawings.files.events[file]]], function (failed) {
+          if (failed) { done(failed); return; }
+          var where = {};
+          modelOf(table, k).ends.forEach(function (e) { where[e.chrom] = 1; });
+          all([function (d) { load(Object.keys(where).map(function (c) { return fileOf("genes", c); }).filter(Boolean), d); },
+               function (d) { columnsOf(table, table === EVENTS ? SIDES : REPEAT_COLUMNS, d); }], done);
+        });
+      });
+    }
+    function eventDrawing(table, k, w) {
+      var m = modelOf(table, k), genes = {};
+      m.ends.forEach(function (e) {
+        var held = P.drawn["genes:" + e.chrom] || {};
+        genes[e.chrom] = {};
+        Object.keys(held).forEach(function (n) { if (held[n][m.reference]) { genes[e.chrom][n] = held[n][m.reference]; } });
+      });
+      return D.event({ model: m, chroms: base()[m.reference], genes: genes, rules: rules, width: w, title: eventTitle(table, k) });
+    }
+    function eventTitle(table, k) { return eventName(table, P.tables[table].rowOf(k)); }
+
+    function eventPanel(frame) {
+      var part = frame.root.closest(".cr-part");
+      return part ? part.querySelector('.cr-panel[data-panel="event"]') : null;
+    }
+    /* The row of a table of events that was opened: its drawing, its molecules by
+     * caller, every field, and what the reader writes of it. */
+    function openRow(frame, row) {
+      var node = eventPanel(frame), id = frame.spec.id, k = P.tables[id].key(row);
+      openedRow[id] = k;
+      if (id === EVENTS) { drawCircle(); }
+      if (!node) { return; }
+      eventData(id, k, function (problem) {
+        if (openedRow[id] !== k) { return; }
+        clear(node);
+        node.setAttribute("data-row", k);
+        function get(n) { return column(id, n).cell(row); }
+        var model = !problem && ready ? modelOf(id, k) : null, drawn = model && model.kind !== "not drawn";
+        node.appendChild(el("div", { class: "cr-line" }, [el("h3", {}, [el("em", { text: eventName(id, row) })]),
+          el("span", { class: "text-muted", text: lineOf(id, get) }),
+          el("span", { class: "cr-right" }, [drawn ? drawingSwitch("event:" + id + "|" + k) : null,
+            el("span", { class: "cr-field" }, [words.finding + " "].concat(P.stateNodes(frame, k, row)))])]));
+        if (drawn) { var box = svgBox(eventDrawing(id, k, width(node)).svg); go(box, open); node.appendChild(box); }
+        else { node.appendChild(el("p", { class: "cr-empty", text: model ? model.why : words.drawing_no_data })); }
+        var callers = support(id, k, row);
+        if (callers.length) { node.appendChild(el("div", { class: "cr-support" }, [el("span", { class: "text-muted", text: words.by_caller })].concat(callers.map(function (c) { return el("span", {}, [c[0] + " ", el("strong", { text: c[1] })]); })))); }
+        var fold = el("details", { class: "cr-fields" }, [el("summary", { text: fill(words.all_fields, { n: frame.spec.columns.length }) })]), filled = false;
+        fold.addEventListener("toggle", function () { if (fold.open && !filled) { filled = true; fold.appendChild(frame.detailNode(row)); } });
+        node.appendChild(fold);
+        node.appendChild(P.noteField(words.interpretation, P.selection().interpretation(id, k), { "data-interpretation-of": id, "data-row": k }, function (text) { P.selection().setInterpretation(id, k, text); }));
+      });
+    }
+    function lineOf(id, get) {
+      if (id !== EVENTS) { return get("chrom") + ":" + P.thousands(get("start")) + ", " + P.thousands(get("length")) + " bases"; }
+      return get("sv_type") + ", " + get("side_a_chrom") + ":" + P.thousands(get("side_a_start")) + " and " + get("side_b_chrom") + ":" + P.thousands(get("side_b_start"));
+    }
+    /* What each caller counts, from the records of the event. */
+    function support(id, k, row) {
+      var form = P.specs[id].form, source = form.made_from, from = source && P.tables[source], rows = form.columns.rows;
+      if (id !== EVENTS || !from || !rows || !P.tables[id].has(rows)) { return []; }
+      var records = column(id, rows).cell(row).split(",").map(Number), out = [];
+      P.specs[source].columns.forEach(function (n) {
+        var found = /^support_(.+)$/.exec(n);
+        if (!found || !from.has(n) || !P.specs[source].columns.some(function (c) { return c === "filter_" + found[1]; })) { return; }
+        var best = records.map(function (r) { return num(from.column(n).cell(r)); }).filter(function (x) { return x !== null; });
+        out.push([found[1], best.length ? String(Math.max.apply(null, best)) : "0"]);
+      });
+      return out;
+    }
+    function openEvent(table, k) {
+      P.showTab(P.specs[table].tab, P.partWith(P.specs[table].tab, table));
+      var frame = P.frameOf(table), row = frame && frame.ready ? P.tables[table].rowOf(k) : -1;
+      if (frame && (row >= 0 || !frame.ready)) {
+        if (frame.ready) { frame.toggle(row); } else { frame.wanted = k; }
+        var node = eventPanel(frame);
+        if (node) { node.scrollIntoView({ block: "nearest", behavior: "instant" }); }
+      }
+    }
+    /* A table of events has worked out its rows: the first is opened when it
+     * is first seen; the circle and the arcs follow the view. */
+    function viewed(frame) {
+      var id = frame.spec.id, row;
+      if (frame.wanted) { row = P.tables[id].rowOf(frame.wanted); frame.wanted = null; }
+      else if (frame.picked === null && frame.order.length) { row = frame.order[0].rows[0]; }
+      if (row !== undefined && row >= 0) { frame.toggle(row); }
+      if (id === EVENTS) { drawCircle(); }
+    }
+
+    /* ------------------------------------------------------ the cards of the case */
+
+    function drawCards() {
+      panel("cards").forEach(function (node) {
+        if (!visible(node)) { return; }
+        var sides = { left: el("div", { class: "cr-side" }), right: el("div", { class: "cr-side" }) };
+        (manifest.case_cards || []).forEach(function (card) {
+          var box = el("section", { class: "cr-card-box", "data-card-of": card.table });
+          sides[card.side].appendChild(box);
+          fillCard(box, card);
+        });
+        clear(node);
+        node.appendChild(sides.left); node.appendChild(sides.right);
+      });
+    }
+    function fillCard(box, card) {
+      var spec = P.specs[card.table], names = [];
+      card.columns.forEach(function (c) { names = names.concat([c.column], c["else"]); });
+      function head(extra) { return el("div", { class: "cr-line" }, [el("h3", { text: card.title }), extra || null]); }
+      function goTab() { P.showTab(card.tab, P.partWith(card.tab, card.table)); window.scrollTo(0, 0); }
+      if (!spec || spec.status !== "built") { box.appendChild(head()); box.appendChild(el("p", { class: "cr-empty", text: whyNot(card.table) })); return; }
+      names = names.concat(Object.keys(card.also_filters || {}));
+      P.startingRows(spec, card.filters, names, function (rows) {
+        clear(box);
+        if (rows === null) { box.appendChild(head()); return; }
+        var table = P.tables[card.table], shown = Math.min(card.most, rows.length);
+        /* A cell; where it states nothing, the cells of the columns that stand for it. */
+        function cellText(c, row) {
+          var text = table.column(c.column).cell(row);
+          if (!c["else"].length || !P.isWord(text)) { return text; }
+          return c["else"].map(function (n) { return table.column(n).cell(row); }).filter(function (x, n, list) { return list.indexOf(x) === n; }).join(" / ");
+        }
+        box.appendChild(head(el("span", { class: "text-muted", text: rows.length > shown ? fill(words.shown_of, { n: shown, m: P.thousands(rows.length) }) : "" })));
+        if (!rows.length) { box.appendChild(el("p", { class: "text-muted", text: card.none })); }
+        else {
+          /* a column takes its share of the width by the longest text it holds */
+          var share = card.columns.map(function (c) {
+            var most = 0;
+            Array.prototype.forEach.call(rows.slice(0, shown), function (row) { most = Math.max(most, String(P.shownAs((spec.form || {}).styles, c.column, cellText(c, row))).length); });
+            return Math.max(8, Math.min(30, most));
+          }), whole = share.reduce(function (a, b) { return a + b; }, 0);
+          box.appendChild(el("table", { class: "cr-rows" }, [
+            el("colgroup", {}, [el("col", { style: "width:28px" })].concat(share.map(function (s) { return el("col", { style: "width:" + (100 * s / whole).toFixed(1) + "%" }); }))),
+            el("thead", {}, [el("tr", {}, [el("th")].concat(card.columns.map(function (c) { return el("th", { scope: "col", text: c.heading || (spec.labels || {})[c.column] || c.column }); })))]),
+            el("tbody", {}, Array.prototype.slice.call(rows, 0, shown).map(function (row) {
+              var tr = el("tr", { "data-key": table.key(row) }, [el("td", {}, [tickOf(card.table, row)])].concat(card.columns.map(function (c, i) {
+                var text = cellText(c, row), said = P.shownAs((spec.form || {}).styles, c.column, text);
+                return el(i ? "td" : "th", { scope: i ? null : "row", title: text, class: P.isWord(text) ? "text-muted" : null, text: said });
+              })));
+              tr.addEventListener("click", function (ev) { if (ev.target.tagName !== "INPUT") { goTab(); if (P.frameOf(card.table).isEvents) { openEvent(card.table, table.key(row)); } } });
+              return tr;
+            }))]));
+        }
+        if (rows.length > shown) { box.appendChild(el("button", { type: "button", class: "cr-link", "data-act": "more-rows", text: fill(words.more_rows, { n: P.thousands(rows.length - shown) }), onclick: goTab })); }
+        if (card.also) {
+          var n = P.E.evaluate(table, { filters: card.also_filters, sort: [] }).length;
+          if (n) { box.appendChild(el("p", { class: "text-muted cr-also", text: fill(card.also, { n: n }) })); }
+        }
+      });
+    }
+
+    /* ----------------------------------------------------- the final report */
+
+    /* The look of the words of a chart, written into them: the printed page has
+     * no stylesheet of the charts. */
+    var CHART_WORDS = { "ch-axis": { "font-size": "10.5", fill: "#666666" }, "ch-text": { "font-size": "11", fill: "#191919" } };
+    function chartText(id, done) {
+      var chart = (manifest.charts || []).filter(function (c) { return c.id === id; })[0];
+      function take(from) {
+        var out = "", legend = from.querySelector(".ch-legend");
+        Array.prototype.forEach.call(from.querySelectorAll("svg"), function (svg) {
+          if (legend && legend.contains(svg)) { return; }
+          var copy = svg.cloneNode(true);
+          Object.keys(CHART_WORDS).forEach(function (c) { Array.prototype.forEach.call(copy.querySelectorAll("." + c), function (t) { Object.keys(CHART_WORDS[c]).forEach(function (a) { t.setAttribute(a, CHART_WORDS[c][a]); }); }); });
+          if (!copy.getAttribute("viewBox")) { copy.setAttribute("viewBox", "0 0 " + svg.getAttribute("width") + " " + svg.getAttribute("height")); }
+          copy.setAttribute("class", "dr"); copy.setAttribute("font-family", "system-ui, sans-serif");
+          out += copy.outerHTML;
+        });
+        done(out + (legend && out ? keyRows(legend) : ""), "");
+      }
+      /* The key of a chart as a drawing of its own: each sign with its words, in
+       * as many rows as it takes. */
+      function keyRows(legend) {
+        var x = 0, y = 0, inner = "";
+        Array.prototype.forEach.call(legend.querySelectorAll(".ch-key"), function (one) {
+          var said = one.textContent.trim(), sign = one.querySelector("svg"), w = 26 + said.length * 5.7 + 16;
+          if (x && x + w > PRINT) { x = 0; y += 18; }
+          inner += '<g transform="translate(' + x + " " + y + ')">' + Array.prototype.map.call(sign ? sign.children : [], function (n) { return n.outerHTML; }).join("") +
+            '<text x="24" y="11" font-size="11" fill="#495057">' + D.escape(said) + "</text></g>";
+          x += w;
+        });
+        return inner ? '<svg class="dr" font-family="system-ui, sans-serif" width="' + PRINT + '" height="' + (y + 18) + '" viewBox="0 0 ' + PRINT + " " + (y + 18) + '">' + inner + "</svg>" : "";
+      }
+      if (!chart) { done("", ""); return; }
+      var holder = el("div", { class: "cr-offstage" });
+      document.body.appendChild(holder);
+      P.drawChart(holder, chart, function () { take(holder); document.body.removeChild(holder); });
+    }
+
+    /* Every included drawing, made for paper: [{id, title, caption, note, tab, findings,
+     * under_choice, hypothesis, svg}] in the order of the tabs. */
+    function printed(done) {
+      var ids = P.selection().drawingIds(), order = manifest.tabs.map(function (t) { return t.id; }), out = [], left = ids.length;
+      function end() { out.sort(function (a, b) { return order.indexOf(a.tab) - order.indexOf(b.tab) || ids.indexOf(a.id) - ids.indexOf(b.id); }); done(out); }
+      if (!left) { end(); return; }
+      ids.forEach(function (id) {
+        var a = about(id);
+        function one(svg, note) {
+          if (svg) {
+            a = about(id);
+            out.push({ id: id, title: a.kind === "event" ? eventTitle(a.table, a.name) : a.title, caption: P.selection().caption(id), note: note || "", tab: a.tab,
+                       findings: a.findings, under_choice: a.under_choice || null, hypothesis: a.follows ? key() : null, chosen: a.follows ? chosenWords() : "", svg: svg });
+          }
+          if (--left === 0) { end(); }
+        }
+        if (!a) { one(null); return; }
+        if (a.kind === "chart") { chartText(a.name, one); return; }
+        prepare(id, function (problem) { one(problem ? null : make(id, PRINT), a.kind === "circle" ? rules.label.placed_by_share_circle : ""); });
+      });
+    }
+    function figureOf(d) {
+      var box = el("figure", { class: "final-drawing", "data-drawing-of": d.id });
+      box.innerHTML = d.svg;
+      box.appendChild(el("figcaption", {}, [el("strong", { text: d.title }), [d.chosen, d.note].filter(Boolean).map(function (t) { return ". " + t; }).join(""), d.caption ? el("span", { class: "final-caption", text: ". " + d.caption }) : null]));
+      return box;
+    }
+    /* Puts the included drawings into the final report: under their finding
+     * where it is in the report, else in a section of their own. */
+    function final(box) {
+      printed(function (list) {
+        var rest = [];
+        list.forEach(function (d) {
+          var chosen = d.under_choice ? box.querySelector('.final-chosen[data-choice-of="' + d.under_choice + '"]') : null, row = null;
+          if (chosen) { chosen.appendChild(figureOf(d)); return; }
+          d.findings.forEach(function (f) {
+            if (row) { return; }
+            Array.prototype.forEach.call(box.querySelectorAll('.final-table[data-table="' + f[0] + '"]:not([data-part="excluded"]) tr[data-key]'), function (tr) { if (tr.getAttribute("data-key") === f[1]) { row = row || tr; } });
+          });
+          if (!row) { rest.push(d); return; }
+          var after = row.nextSibling;
+          while (after && !after.hasAttribute("data-key")) { after = after.nextSibling; }
+          row.parentNode.insertBefore(el("tr", { class: "final-drawing-row" }, [el("td", { colspan: row.children.length }, [figureOf(d)])]), after);
+        });
+        if (rest.length) {
+          var part = el("div", { class: "final-part", "data-part": "drawings" }, [el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: words.drawings })].concat(rest.map(figureOf)));
+          box.insertBefore(part, box.querySelector('.final-part[data-part="filters"]') || box.querySelector('.final-part[data-part="versions"]') || null);
+        }
+        box.setAttribute("data-drawings", String(list.length));
+      });
+    }
+    /* Gives the drawings of a saved file what the printer without a browser
+     * needs of them. */
+    function carry(list, done) {
+      printed(function (made) {
+        list.forEach(function (one) {
+          made.forEach(function (d) {
+            if (d.id === one.id) { ["title", "note", "tab", "findings", "under_choice", "hypothesis", "chosen", "svg"].forEach(function (n) { one[n] = d[n]; }); }
+          });
+        });
+        done();
+      });
+    }
+
+    /* ------------------------------------------------------ what the page calls */
+
+    /* A click on a row of the table of changes opens its place. */
+    function rowClicked(frame, row) {
+      if (frame.spec.id !== CHANGES || !ready) { return false; }
+      var region = column(CHANGES, "region").cell(row);
+      if (P.isWord(region)) { openChromosome(column(CHANGES, "chrom").cell(row), true); } else { openGene(region, null, true); }
+      return true;
+    }
+    function shown(node) {
+      if (node.querySelector('[data-panel="genome"]')) { drawGenome(); }
+      if (node.querySelector('[data-panel="cards"]')) { drawCards(); }
+      if (node.querySelector('[data-panel="chromosome"]')) { load(ready ? [fileOf("base")] : [], function () { drawChromosome(); drawGene(); }); }
+      if (node.querySelector('[data-panel="circle"]')) { drawCircle(); }
+      Array.prototype.forEach.call(node.querySelectorAll(".cr-switch[data-drawing]"), function (place) {
+        if (about(place.getAttribute("data-drawing"))) { place.parentNode.replaceChild(drawingSwitch(place.getAttribute("data-drawing")), place); }
+      });
+    }
+    /* A tick, a switch or a caption changed somewhere on the page. */
+    function changed() {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-switch]"), showSwitch);
+      Array.prototype.forEach.call(document.querySelectorAll("input[data-tick-of]"), function (box) { box.checked = P.selection().has(box.getAttribute("data-tick-of"), box.getAttribute("data-tick-key")); });
+    }
+    function chosen(id) { if (id === HYP) { drawGenome(); drawChromosome(); drawGene(); drawCircle(); } }
+    var timer = null;
+    window.addEventListener("resize", function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () { drawGenome(); drawChromosome(); drawGene(); drawCircle(); Object.keys(openedRow).forEach(function (id) { if (P.frames[id]) { openRow(P.frames[id], P.tables[id].rowOf(openedRow[id])); } }); }, 150);
+    });
+
+    return { shown: shown, changed: changed, chosen: chosen, viewed: viewed, openRow: openRow, rowClicked: rowClicked, final: final, carry: carry, loaded: changed, printed: printed,
+             openChromosome: openChromosome, openGene: openGene, openEvent: openEvent, state: function () { return { chrom: chrom, gene: gene, exon: exon, opened: openedRow }; } };
+  };
+})(window);

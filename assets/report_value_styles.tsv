@@ -9,9 +9,8 @@
 # value     a value of it, as the table holds it.
 # shown_as  the words the report shows for it.
 # style     the look of the badge that holds it: strong, warm, good, cool,
-#           plain, or text for words without a badge. A line that a figure
-#           draws for a row (assets/report_figures.tsv) takes the colour of
-#           the style.
+#           plain, or text for words without a badge. What a drawing of
+#           the page shows of a row takes the colour of the style.
 # rank      its place where the table is sorted by a column made with
 #           "rank" (assets/report_event_columns.tsv): 1 is first. A value
 #           without a row here comes after every listed one; a cell that
@@ -133,3 +132,6 @@ sample_sex_readings	against_sex_followed	disagrees	disagrees	strong	1
 outside_classifiers	status	assessed	assessed	good	1
 outside_classifiers	status	not assessed	not assessed	warm	2
 outside_classifiers	status	not run	not run	plain	3
+cn_changes	state	loss	loss	cool	1
+cn_changes	state	gain	gain	strong	2
+cn_changes	state	one parent	one parent	good	3

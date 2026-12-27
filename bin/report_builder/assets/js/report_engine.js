@@ -536,6 +536,10 @@
     return "showing " + shown + " of " + total + " rows; " + included + " included";
   }
 
+  /* The same on the one line above a table: the rows in view of those there
+   * are, and how many are included where some are. */
+  function shortCounter(shown, total, included) { return shown + " of " + total + (included ? ", " + included + " included" : ""); }
+
   /* The starting state of a table, as the asset tables give it: a copy, so
    * that "reset" always returns to the same state. */
   function startingState(spec) {
@@ -570,7 +574,18 @@
      * pipeline never writes here. */
     this.interpretations = Object.create(null);
     this.caseInterpretation = "";
+    /* The drawings the reader takes into the final report: {id: caption}. A
+     * drawing starts outside it, and including a finding includes none. */
+    this.drawings = Object.create(null);
   }
+
+  Selection.prototype.hasDrawing = function (id) { return id in this.drawings; };
+  Selection.prototype.setDrawing = function (id, on) {
+    if (!on) { delete this.drawings[id]; } else if (!(id in this.drawings)) { this.drawings[id] = ""; }
+  };
+  Selection.prototype.caption = function (id) { return this.drawings[id] || ""; };
+  Selection.prototype.setCaption = function (id, text) { if (id in this.drawings) { this.drawings[id] = String(text); } };
+  Selection.prototype.drawingIds = function () { return Object.keys(this.drawings); };
 
   Selection.prototype.has = function (table, key) {
     return !!(this.tables[table] && this.tables[table].has(key));
@@ -641,6 +656,7 @@
       this.tiers = Object.create(null);
       this.interpretations = Object.create(null);
       this.caseInterpretation = "";
+      this.drawings = Object.create(null);
     }
     else { delete this.tables[table]; }
   };
@@ -713,6 +729,7 @@
     });
     if (Object.keys(written).length) { out.interpretations = written; }
     if (this.caseInterpretation.trim() !== "") { out.case_interpretation = this.caseInterpretation; }
+    if (this.drawingIds().length) { out.drawings = this.drawingIds().map(function (id) { return { id: id, caption: self.drawings[id] }; }); }
     return out;
   };
 
@@ -741,6 +758,7 @@
       Object.keys(data.interpretations[t] || {}).forEach(function (key) { selection.setInterpretation(t, key, data.interpretations[t][key]); });
     });
     selection.caseInterpretation = String(data.case_interpretation || "");
+    (data.drawings || []).forEach(function (d) { selection.setDrawing(String(d.id), true); selection.setCaption(String(d.id), d.caption || ""); });
     selection.choices = data.choices || {};
     selection.build = data.build;
     return selection;
@@ -818,11 +836,6 @@
         return { name: name, label: (spec.labels && spec.labels[name]) || name, text: table.column(name).cell(row) };
       });
     }
-    function pictureAt(spec, table, row) {
-      var pictures = spec.pictures && table.has(spec.pictures.column) ? spec.pictures : null;
-      var file = pictures ? pictures.files[table.column(pictures.column).cell(row)] : null;
-      return file ? pictures.folder + "/" + file : null;
-    }
     specs.forEach(function (spec) { titles[spec.id] = spec.title; });
     specs.forEach(function (spec) {
       if (!spec.choice) { return; }
@@ -831,8 +844,7 @@
       choices.push({
         table: spec.id, tab: spec.tab, title: spec.title, key: key, start: spec.choice.start,
         cards: stated(spec, table, row, spec.form.choice.cards || []),
-        lines: stated(spec, table, row, spec.form.choice.lines),
-        picture: pictureAt(spec, table, row)
+        lines: stated(spec, table, row, spec.form.choice.lines)
       });
     });
     specs.forEach(function (spec) {
@@ -842,15 +854,12 @@
       var sort = ((view && view.sort) ? view.sort : (spec.default_sort || []))
         .filter(function (s) { return table.has(s.column); });
       var follows = spec.form && spec.form.follows;
-      /* A table whose rows have pictures: the picture of an included row
-       * belongs to the report, by its path in the folder of the report. */
-      var pictures = spec.pictures && table.has(spec.pictures.column) ? spec.pictures : null;
       keys.forEach(function (key) {
         var row = table.rowOf(key);
         if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
         if (follows && follows.table in chosen) {
           var belongs = table.column(follows.column).cell(row);
-          if (belongs !== chosen[follows.table]) {
+          if (belongs !== chosen[follows.table] && belongs !== follows.every) {
             notChosen.push({ table: spec.id, key: key, belongs: belongs, of: follows.table,
                              title: titles[follows.table] || follows.table, chosen: chosen[follows.table] });
             return;
@@ -863,13 +872,13 @@
             changed.push({ table: spec.id, key: key, column: name, was: String(saved[name]), is: cells[i] });
           }
         });
-        var file = pictures ? pictures.files[table.column(pictures.column).cell(row)] : null;
-        rows.push({ row: row, key: key, cells: cells, picture: file ? pictures.folder + "/" + file : null });
+        rows.push({ row: row, key: key, cells: cells });
       });
       left.forEach(function (key) {
         var row = table.rowOf(key);
         if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
-        if (follows && follows.table in chosen && table.column(follows.column).cell(row) !== chosen[follows.table]) {
+        if (follows && follows.table in chosen && table.column(follows.column).cell(row) !== chosen[follows.table] &&
+            table.column(follows.column).cell(row) !== follows.every) {
           notChosen.push({ table: spec.id, key: key, belongs: table.column(follows.column).cell(row), of: follows.table,
                            title: titles[follows.table] || follows.table, chosen: chosen[follows.table] });
           return;
@@ -895,7 +904,6 @@
         }),
         rows: rows.map(function (r) {
           var held = { key: r.key, cells: r.cells }, tier = selection.tier(spec.id, r.key);
-          if (spec.pictures) { held.picture = r.picture; }
           if (tier !== undefined) { held.tier = tier; }
           var written = spec.form && spec.form.findings ? selection.interpretation(spec.id, r.key) : "";
           if (written !== "") { held.interpretation = written; }
@@ -975,6 +983,7 @@
     sortRows: sortRows,
     groupOrder: groupOrder,
     counterText: counterText,
+    shortCounter: shortCounter,
     startingState: startingState,
     sameState: sameState,
     Selection: Selection,

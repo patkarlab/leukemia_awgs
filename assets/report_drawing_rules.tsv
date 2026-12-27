@@ -102,3 +102,15 @@ word.both_keep_end	both ends keep the end of their gene	none
 word.break_outside	a break lies outside the exons of its gene	none
 word.partner_element	the partner is an element or a place without a gene	none
 word.no_chromosome	an end lies on a sequence that is no chromosome	none
+arm_columns	total_copies=Copies|major_to_minor=Major and minor|log2_median=Depth, log2|on_target_minor_share=Allele share measured|on_target_predicted=Predicted|cell_fraction_from_depth=Cells|on_target_sites=Allele sites	The columns of the row of an arm, of the table cn_arms: COLUMN=HEADING. The first carries the state.
+hg38_part	tandem_duplications	The part of the table of duplications whose rows lie on GRCh38; the others lie on T2T-CHM13.
+label.chromosome	chromosome {name}	none
+label.exons	exons {from} to {to}	none
+label.n_genes	{n} genes	none
+label.gene_title	{gene}, {transcript}, {n} exons, strand {strand}	none
+label.to	to {place}, {size}	none
+label.centromere	centromere	none
+label.kind_deletion	deletion	What is lost, repeated, turned or put in, named in a drawing.
+label.kind_duplication	duplication	none
+label.kind_inversion	inversion	none
+label.kind_insertion	insertion	none

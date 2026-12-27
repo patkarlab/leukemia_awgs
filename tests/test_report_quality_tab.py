@@ -100,20 +100,23 @@ def drive(report, out_json):
         page.on("pageerror", lambda e: seen["errors"].append(str(e)))
         page.goto(report.as_uri() + "/index.html")
         page.wait_for_function("() => window.REPORT_PAGE")
-        page.evaluate("() => window.REPORT_PAGE.showTab('quality_control')")
-        page.wait_for_selector("#chart-qc_quality svg")
+        page.evaluate("() => window.REPORT_PAGE.showTab('quality')")
+        page.wait_for_selector("#chart-qc_quality .ch svg")
         page.wait_for_timeout(500)
-        seen["order"] = page.evaluate("""() => Array.from(document.querySelector('section.cr-tab[data-tab="quality_control"]').children)
-            .filter(n => n.id).map(n => n.id)""")
+        seen["order"] = page.evaluate("""() => Array.from(document.querySelectorAll('section.cr-tab[data-tab="quality"] > .cr-part')).map(p =>
+            [p.dataset.part, Array.from(p.children).filter(n => n.id).map(n => n.id)])""")
         seen["raised"] = page.inner_text("#block-qc_raised")
         seen["cards"] = page.eval_on_selector_all("#block-qc_cards .ov-card", "e => e.map(c => [c.dataset.item, c.querySelector('.ov-value').textContent])")
         seen["folded"] = page.evaluate("() => { const d = document.querySelector('#table-pipeline_checks details.cr-folded'); return [d.open, d.querySelector('summary').innerText]; }")
+        page.evaluate("() => window.REPORT_PAGE.showTab('quality', 'run')")
         page.click("#table-pipeline_checks .cr-unfold")
         page.wait_for_timeout(200)
         seen["unfolded"] = [page.evaluate("() => document.querySelector('#table-pipeline_checks details').open"),
                             page.locator('.rt[data-table="pipeline_checks"] tbody tr[data-key]').count(),
                             page.inner_text("#table-pipeline_checks .cr-unfold")]
         page.click("#table-pipeline_checks .cr-unfold")
+        page.evaluate("() => window.REPORT_PAGE.showTab('quality', 'figures')")
+        page.wait_for_timeout(200)
         seen["regions"] = page.evaluate(REGIONS)
 
         def point(name):
@@ -135,7 +138,7 @@ def drive(report, out_json):
         page.mouse.click(*point(last))
         page.wait_for_timeout(400)
         seen["clicked"] = [last, page.evaluate(landed)]
-        page.click('.rt[data-table="qc_region_depth"] [data-fill="max_depth"] [data-value="15"]')
+        page.fill('.rt[data-table="qc_region_depth"] [data-control="max_depth"]', "15")
         page.wait_for_timeout(300)
         seen["filtered"] = page.evaluate("() => window.REPORT_PAGE.frames.qc_region_depth.rows.length")
         first = seen["regions"]["dots"][1][0]
@@ -149,9 +152,11 @@ def drive(report, out_json):
                        Array.from(s.querySelectorAll('.ch-mast')).map(g => [g.dataset.dashed, g.querySelector('text').textContent, +g.querySelector('line').getAttribute('x1')]),
                        Array.from(s.querySelectorAll('.ch-mast text')).map(t => { const b = t.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; }), +s.getAttribute('width')]),
                      beyond: (c.querySelector('.ch-beyond') || {}).textContent || null }; })""")
-        seen["graphics"] = page.evaluate("""() => { const t = document.querySelector('section.cr-tab[data-tab="quality_control"]');
+        seen["graphics"] = page.evaluate("""() => { const t = document.querySelector('section.cr-tab[data-tab="quality"]');
             return [t.querySelectorAll('img, canvas').length, Array.from(t.querySelectorAll('.ch svg')).map(s => s.outerHTML).join('')]; }""")
         # another hypothesis
+        page.evaluate("() => window.REPORT_PAGE.frameOf('gene_regions')")
+        page.wait_for_timeout(300)
         page.evaluate("() => window.REPORT_PAGE.choose('cn_hypotheses', window.REPORT_PAGE.tables.cn_hypotheses.column('hypothesis').cell(2))")
         page.wait_for_timeout(900)
         seen["other"] = [page.evaluate("() => window.REPORT_PAGE.chosen().cn_hypotheses"), page.evaluate(REGIONS)["dots"],
@@ -162,8 +167,8 @@ def drive(report, out_json):
         page.emulate_media(media="print")
         page.set_viewport_size({"width": 718, "height": 1000})
         page.wait_for_timeout(300)
-        seen["paper"] = page.evaluate("""() => [Array.from(document.querySelectorAll('section.cr-tab[data-tab="quality_control"] .ch svg[role="img"]')).map(s => s.getBoundingClientRect().width),
-            getComputedStyle(document.querySelector('.cr-sidebar') || document.querySelector('.cr-header')).display, document.querySelector('#chart-qc_regions').offsetHeight > 0, document.documentElement.scrollWidth]""")
+        seen["paper"] = page.evaluate("""() => [Array.from(document.querySelectorAll('section.cr-tab[data-tab="quality"] .ch svg[role="img"]')).map(s => s.getBoundingClientRect().width),
+            getComputedStyle(document.querySelector('.cr-header')).display, document.querySelector('#chart-qc_regions').offsetHeight > 0, document.documentElement.scrollWidth]""")
         page.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
         page.emulate_media(media="screen")
         page.set_viewport_size({"width": 1500, "height": 950})
@@ -195,7 +200,7 @@ def asset_table(tmp):
     import report_config
     cfg = report_config.ReportConfig(REPO / "assets")
     check("1 the table of the repository loads, four charts on one tab",
-          len(cfg.charts) == 4 and {c["tab"] for c in cfg.charts} == {"quality_control"})
+          len(cfg.charts) == 4 and {c["tab"] for c in cfg.charts} == {"quality"})
     lines = (REPO / "assets" / charts.FILE).read_text().splitlines()
     at = next(ln for ln in lines if not ln.startswith("#")).split("\t")
     for what, part, column, value, said in (
@@ -250,9 +255,12 @@ def main(argv=None):
         check("2 the eight cards, in their order, are the published figures",
               [(i["id"], i["value"]["text"]) for i in block["items"]] == [(k, figures[v]) for k, v in want.items()], block["items"][:2])
         line = figures["in_one_line"]
-        check("2 the Overview and the final report carry the line",
-              any(i.get("value", {}).get("text") == line for b in manifest["overview"] for i in b["items"])
-              and any(i["text"] == line for i in manifest["final"]["sample"]))
+        quality_line = {i["id"]: i["value"]["text"] for b in manifest["tab_blocks"] if b["id"] == "quality_line" for i in b["items"]}
+        check("2 the tab of the case carries the figures on one line, the final report the published line",
+              all(quality_line[k] == figures[v] for k, v in dict(
+                  median_depth="median_depth_per_base", share_at_15="share_at_15", fragment_median="fragment_median",
+                  fragment_n50="fragment_n50", quality="median_read_quality", below="regions_below_threshold").items())
+              and any(i["text"] == line for i in manifest["final"]["sample"]), quality_line)
         check("2 the values the charts mark are the published figures", {c["id"]: c["values"] for c in manifest["charts"]} == {
             "qc_regions": {"solid": figures["median_of_region_means"], "dashed": figures["depth_threshold"]},
             "qc_depth": {"solid": figures["median_depth_per_base"], "dashed": figures["depth_threshold"]},
@@ -264,8 +272,9 @@ def main(argv=None):
         held = json.loads(path.read_text().strip()[len(final_report.MANIFEST_CALL):-2])
         held["charts"][0]["values"]["dashed"] = "5"
         path.write_text(f"{final_report.MANIFEST_CALL}{json.dumps(held)});\n")
-        names = {"constructed_panel_copy_number_intervals.bed": "hg38", "constructed_panel_pgx_genes_hg38.bed": "pgx_genes_hg38"}
-        rules = [p for f in sorted((top / "rules").iterdir()) for p in ("--rule-file", f"{names.get(f.name, f.stem)}=rules/{f.name}")]
+        sys.path.insert(0, str(REPO / "tools"))
+        import make_report_example
+        rules = make_report_example.rule_file_arguments()
         done = subprocess.run([sys.executable, "-B", str(REPO / "bin" / "check_report_interactive.py"), "--case-report", str(bent),
                                "--inputs", "inputs.tsv", "--assets", "assets", "--vendor", str(REPO / "assets" / "vendor"),
                                "--case", CASE, *rules], cwd=top, capture_output=True, text=True)
@@ -286,11 +295,15 @@ def main(argv=None):
         seen = json.loads(out.read_text())
 
         # ---- 4 ---------------------------------------------------------------------------
-        order = seen["order"]
-        wanted = ["block-qc_raised", "block-qc_cards", "chart-qc_regions", "chart-qc_depth", "chart-qc_lengths", "chart-qc_quality",
-                  "table-qc_region_depth", "table-enrichment_status", "table-sample_sex", "table-xy_window", "table-software_versions",
-                  "table-panel_consistency", "table-code_symbols", "table-pipeline_checks"]
-        check("4 the order of the tab", [x for x in order if x in wanted] == wanted and order[-1] == wanted[-1], order)
+        order = dict(seen["order"])
+        check("4 the first part of the tab: what failed, the cards, the charts, the depth of each region",
+              seen["order"][0][0] == "figures" and order["figures"] == [
+                  "block-qc_raised", "block-qc_cards", "chart-qc_regions", "chart-qc_depth", "chart-qc_lengths",
+                  "chart-qc_quality", "block-qc_way", "table-qc_region_depth"], order["figures"])
+        check("4 the other parts: enrichment and sex, then the run with its versions, gates and checks",
+              order["enrichment"][0] == "table-enrichment_status" and {"table-sample_sex", "table-xy_window"} <= set(order["enrichment"])
+              and order["run"][-4:] == ["table-software_versions", "table-panel_consistency", "table-code_symbols", "table-pipeline_checks"]
+              and "table-sample_sheet" in order["run"], order)
         checks = rows_of(next((top / "published" / "pipeline_info" / "checks").rglob("*.pipeline_checks.tsv")))
         failed = [r["check"] for r in checks if r["status"] in ("failed", "noted")]
         check("4 what failed or notes something stands open at the head", failed and all(c in seen["raised"] for c in failed), seen["raised"])

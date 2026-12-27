@@ -608,12 +608,12 @@ check("25 the tab starts with the table of the classifiers, then the pages of th
       and on_tab[0][2] == "methylation_classifiers" and len({o for o, _k, _i in on_tab}) == len(on_tab),
       on_tab)
 shown = [c["column"] for c in cfg.columns["methylation_classifiers"] if c["shown"]]
-check("25 a row per classifier shows the call, its level, its score, the quality gate and the status line",
-      shown[:1] == ["addon"]
-      and [c for c in shown if c in ("class_call", "call_level", "call_score", "tool_quality_check",
-                                     "tool_message", "tool_options")]
-      == ["class_call", "call_level", "call_score", "tool_quality_check", "tool_message", "tool_options"],
-      shown)
+check("25 a row per classifier shows its name, the class, the score and the quality gate, and nothing more",
+      shown == ["addon", "class_call", "call_score", "tool_quality_check"], shown)
+behind = [c["column"] for c in cfg.columns["methylation_classifiers"] if not c["shown"]]
+check("25 the level, the message and the status line stand behind Columns and in the final report",
+      {"status", "call_level", "tool_message", "tool_options"} <= set(behind)
+      and {"status", "call_level", "tool_message", "tool_options"} <= set(cfg.final_columns("methylation_classifiers")), behind)
 check("25 and each of those is a column the status row of a step holds",
       all(f'"{c}"' in (REPO / "bin" / "addon_status.py").read_text() for c in shown), shown)
 views = [v for v in cfg.page_views if v["tab"] == "methylation"]

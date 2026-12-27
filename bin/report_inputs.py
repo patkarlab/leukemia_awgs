@@ -63,8 +63,9 @@ _WORDS = ("always", "and", "not", "panel")
 _PLACEHOLDER = re.compile(r"\{[^}]*\}")
 
 
-def _rows(path, columns):
-    """The rows of a table with comment lines, as (line number, dict)."""
+def _rows(path, columns, may=()):
+    """The rows of a table with comment lines, as (line number, dict). The
+    columns named in `may` may stand after the others."""
     header = None
     with open(path) as handle:
         for number, line in enumerate(handle, 1):
@@ -73,7 +74,7 @@ def _rows(path, columns):
                 continue
             cells = line.split("\t")
             if header is None:
-                if tuple(cells) != tuple(columns):
+                if tuple(cells) not in (tuple(columns), tuple(columns) + tuple(may)):
                     raise ValueError(
                         "%s line %d: the columns are %s, expected %s"
                         % (path, number, ", ".join(cells), ", ".join(columns)))
@@ -99,7 +100,7 @@ def load_tabs(path):
     says while no table of it is in the report.
     """
     tabs, seen, orders = [], set(), set()
-    for number, row in _rows(path, TAB_COLUMNS):
+    for number, row in _rows(path, TAB_COLUMNS, may=("count",)):
         where = "%s line %d" % (path, number)
         if not _NAME.match(row["tab"]):
             raise ValueError("%s: tab %r is not a key" % (where, row["tab"]))

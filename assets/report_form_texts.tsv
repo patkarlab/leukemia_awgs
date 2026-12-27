@@ -67,7 +67,6 @@ rearrangement_events	label	16	whole_number	a whole number, or empty for any
 rearrangement_events	label	17	custom	a view of its own (no button)
 rearrangement_events	unit	1	support_nanomonsv	reads
 rearrangement_events	unit	2	sv_len	bp
-junctions	folded	1	line	Other junctions: {shown} records that are not reportable (no anchor, no name, no single-gene lesion), of {records} records in the table. Every record and every one of its columns is here, one filter away.
 junctions_excluded	folded	1	line	Excluded junctions: {records} records that the exclusion list of the panel took out of the junction table, each with the reason.
 duplication_rows	header	1	line	{rows} rows of the two duplication callers · tandem rows on {reference_tandem}, intragenic rows on {reference_intragenic} · source {source}
 duplication_rows	card	1	Default view	{default}
@@ -114,7 +113,6 @@ cn_hypotheses	label	5	change_drops	{n} included or excluded row(s) of the alleli
 cn_hypotheses	label	6	not_chosen	Table {table}: the row {key} belongs to hypothesis {belongs}; the chosen hypothesis is {chosen}. It is not in this report.
 cn_hypotheses	label	7	rerun	To make a rerun of the pipeline read hypothesis {key}, write {key} in the column copy_number_hypothesis of the sample sheet
 cn_hypotheses	label	8	picture	The genome under this hypothesis, as the pipeline drew it for print
-cn_hypotheses	label	9	figure_predicted	predicted by hypothesis {key}
 cn_hypotheses	label	10	choose	Choose
 cn_hypotheses	label	11	follows_columns	copy state columns: hypothesis {key}, chosen in the table of hypotheses
 cn_hypotheses	label	12	chosen_in_report	the reader, in this report (the pipeline selected hypothesis {start})
@@ -122,7 +120,6 @@ cn_windows	folded	1	line	Panel windows: {rows} windows, {assessed} read
 cn_two_read_bins	folded	1	line	Off-target two-read sites: {rows} bins
 cn_bins	folded	1	line	Depth of every bin: {rows} bins
 cn_calibration	folded	1	line	Calibration: {rows} items measured in this sample
-cn_crosscheck_summary	folded	1	line	Second method (R ichorCNA): agreement in megabases
 cn_crosscheck	folded	1	line	Second method (R ichorCNA): {rows} region(s) where a method reads a change
 gene_regions	label	1	picture	The depth across this region, as the pipeline drew it
 chromosome_depth	folded	1	line	Depth of each chromosome: {rows} chromosomes[, {changed} not read as no change]
@@ -150,7 +147,6 @@ code_symbols	folded	1	line	Code of the pipeline: findings of the gate, {rows} ro
 pipeline_checks	folded	1	line	Pipeline checks: {passed} passed, {failed} failed, {noted} noted, {other} not expected, not written or written later
 pipeline_checks	folded	2	show	Show all checks
 pipeline_checks	folded	3	hide	Fold them again
-qc_figures	folded	1	line	Every quality figure, with its definition: {rows} figures
 qc_depth_curve	folded	1	line	The numbers behind the second picture: the panel bases at each depth, {rows} rows
 qc_length_histogram	folded	1	line	The numbers behind the third picture: the lengths of the reads, {rows} classes
 qc_quality_histogram	folded	1	line	The numbers behind the fourth picture: the qualities of the reads, {rows} classes

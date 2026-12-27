@@ -4,11 +4,11 @@ test_report_links.py
 
 Tests what ties the tables of a report of a case together: a table on which
 the reader chooses one row, the tables that follow that choice, the pictures
-of rows, and the figures drawn in the page (bin/report_builder).
+of rows, and the parts of a tab (bin/report_builder).
 
 Every value is made up: a case that never was, with three "guesses", the
-"parts" each guess is made of, a drawing of two of the guesses and two
-tracks of "marks". No patient data.
+"parts" each guess is made of, a part that belongs to every guess, and a
+drawing of two of the guesses. No patient data.
 
 The builder
 -----------
@@ -23,17 +23,16 @@ The builder
   5. the pictures of rows                 copied into the report, named by
                                           the cell of their row; a row
                                           without a picture has none
-  6. a figure                             its tracks hold the values of
-                                          their source files; what is drawn
-                                          over them is named; the colours
-                                          are the styles of the table
-  7. a track whose file was not given     is "not run", and the page says so
+  6. the parts of the tab                 each table stands in its part, the
+                                          first part in view; a table in no
+                                          part, or in two, is refused
+  7. a file of a later kind not given     is "not run", and the page says so
 The check
 ---------
   8. the report as built                  passes
-  9. a starting row, a picture, a         each fails the check, which says
-     value of a track or a figure that    where
-     were changed after the build
+  9. a starting row, a picture or a       each fails the check, which says
+     part that were changed after the     where
+     build
  10. a part that belongs to no guess      fails the check
 The final report
 ----------------
@@ -44,13 +43,14 @@ The final report
                                           belonging to another choice
  13. another row chosen in the selection  it is the one stated, beside the
                                           row the report started on
- 14. an included row with a picture       carries the path of its picture
+ 14. an included row with a picture       names no picture: including a row
+                                          does not include what is drawn of it
  15. a chosen row that is gone            is listed as missing
  16. the engine of the page (node)        gives the same model as Python
  17. the command line                     prints the choice, what a rerun
-                                          needs, the rows of another choice
-                                          and the picture; --strict fails on
-                                          rows of another choice
+                                          needs and the rows of another
+                                          choice, and no picture; --strict
+                                          fails on rows of another choice
 
 node is taken from REPORT_TEST_ENV/bin (default: the environment on the
 laboratory's server) or from the path. Without node this test fails and says
@@ -76,6 +76,7 @@ BUILDER = base.BUILDER
 sys.path.insert(0, str(BUILDER))
 import final_report  # noqa: E402
 import report_config  # noqa: E402
+import tab_parts  # noqa: E402
 
 CASE = "CASE_TWO"
 PASSES = 0
@@ -96,7 +97,7 @@ def check(name, ok, detail=""):
         print(f"FAIL  {name}  {detail}")
 
 
-def write_assets(folder):
+def write_assets(folder, parts=None):
     folder.mkdir(parents=True)
     tsv = base.write_tsv
     tsv(folder / "report_tabs.tsv", report_config.TAB_COLUMNS, [
@@ -106,8 +107,7 @@ def write_assets(folder):
         ["guess_taken", "case", "made/{id}.guess_taken.tsv", "TAKE_GUESS", "yes", "facts", "states"],
         ["guess_parts", "case", "made/{id}.g*.parts.tsv", "MAKE_GUESSES", "yes", "table", "states"],
         ["guess_drawing", "case", "made/{id}.g*.drawing.png", "DRAW_GUESSES", "no", "picture", "states"],
-        ["marks", "case", "made/{id}.marks.tsv", "DRAW_GUESSES", "no", "drawn", "states"],
-        ["spans", "case", "made/{id}.spans.tsv", "DRAW_GUESSES", "no", "drawn", "states"],
+        ["marks", "case", "made/{id}.marks.tsv", "DRAW_GUESSES", "no", "table", "states"],
         ["others", "case", "made/{id}.others.tsv", "MAKE_OTHERS", "no", "table", "states"]])
     tsv(folder / "report_words.tsv", report_config.WORD_COLUMNS, [
         ["not assessed", "the step could not judge"],
@@ -122,7 +122,9 @@ def write_assets(folder):
         ["parts", "states", 3, "Parts", "guess_parts", "source_label|chrom|start", "none", "none",
          "none", "The parts of the chosen guess."],
         ["others", "states", 4, "Others", "others", "name", "none", "none", "none",
-         "A table that follows nothing."]])
+         "A table that follows nothing."],
+        ["marks", "states", 5, "Marks", "marks", "chrom|pos", "none", "none", "none",
+         "What was measured."]])
     tsv(folder / "report_columns.tsv", report_config.COLUMN_COLUMNS, [
         ["guesses", "guess", 1, "Guess", "yes", "yes", "none", "The number of the guess."],
         ["guesses", "best", 2, "Best", "yes", "no", "none", "yes on the best guess."],
@@ -135,7 +137,9 @@ def write_assets(folder):
         ["parts", "end", 4, "End", "yes", "yes", "none", "Where it ends."],
         ["parts", "level", 5, "Level", "yes", "yes", "none", "The level the guess gives it."],
         ["parts", "state", 6, "State", "yes", "yes", "none", "up, down or same."],
-        ["others", "name", 1, "Name", "yes", "yes", "none", "The name of the row."]])
+        ["others", "name", 1, "Name", "yes", "yes", "none", "The name of the row."],
+        ["marks", "chrom", 1, "Contig", "yes", "yes", "none", "Where the mark lies."],
+        ["marks", "pos", 2, "Place", "yes", "yes", "none", "Its place."]])
     tsv(folder / "report_forms.tsv", report_config.FORM_COLUMNS, [
         ["guesses", "shape", "grid", "A plain table on which one row is chosen."],
         ["guesses", "choice", "guess", "The reader chooses a guess."],
@@ -144,7 +148,7 @@ def write_assets(folder):
         ["guesses", "choice_cards", "weight", "One card."],
         ["guesses", "pictures", "guess_drawing by guess", "The drawing of a guess."],
         ["parts", "shape", "grid", "A plain table."],
-        ["parts", "follows", "guesses by source_label", "The parts of the chosen guess."]])
+        ["parts", "follows", "guesses by source_label or all", "The parts of the chosen guess, and those of every guess."]])
     tsv(folder / "report_event_columns.tsv", report_config.EVENT_COLUMN_COLUMNS, [])
     tsv(folder / "report_form_cells.tsv", report_config.CELL_COLUMNS, [])
     tsv(folder / "report_form_controls.tsv", report_config.CONTROL_COLUMNS, [
@@ -162,13 +166,8 @@ def write_assets(folder):
         ["parts", "state", "up", "up", "strong", 1],
         ["parts", "state", "down", "down", "cool", 2],
         ["parts", "state", "same", "same", "text", 3]])
-    tsv(folder / "report_figures.tsv", report_config.FIGURE_COLUMNS, [
-        ["tracks", "states", 2, "Marks and spans", "What was measured, and the chosen guess over it.",
-         "marks", 1, "Marks", "marks", "chrom", "pos", "none", "share", "none", "none",
-         "fixed 0 1", "parts.level mirror at chrom,start,end by state", "One mark per place."],
-        ["tracks", "states", 2, "Marks and spans", "What was measured, and the chosen guess over it.",
-         "spans", 2, "Spans", "spans", "chrom", "start", "end", "rate", "rate_low", "rate_high",
-         "from_zero 0.2 1", "parts.level at chrom,start,end by state", "One line per span."]])
+    tsv(folder / "report_tab_parts.tsv", tab_parts.COLUMNS, parts or [
+        ["states", "first", 1, "Guesses", "guesses|parts"], ["states", "second", 2, "The rest", "others|marks"]])
 
 
 GUESS_HEADER = ["guess", "best", "line_one", "line_two", "weight", "remark"]
@@ -179,16 +178,14 @@ PART_HEADER = ["chrom", "start", "end", "level", "state"]
 PARTS = {"1": [["ctgA", "0", "500", "0.5", "same"], ["ctgA", "500", "900", "0.25", "down"],
                ["ctgB", "0", "400", "0.5", "same"]],
          "2": [["ctgA", "0", "900", "0.4", "up"], ["ctgB", "0", "400", "not applicable", "same"]],
-         "3": [["ctgA", "0", "900", "0.5", "same"]]}
+         "3": [["ctgA", "0", "900", "0.5", "same"]],
+         # the parts that belong to every guess
+         "all": [["ctgC", "0", "80", "0.5", "same"]]}
 MARK_HEADER = ["chrom", "pos", "share", "reads"]
 MARKS = [["ctgA", str(40 + 60 * n), f"{(n * 37 % 100) / 100:.2f}", str(20 + n)] for n in range(14)] + \
         [["ctgB", str(30 + 90 * n), f"{(n * 53 % 100) / 100:.2f}", str(9 + n)] for n in range(4)]
-SPAN_HEADER = ["chrom", "start", "end", "rate", "rate_low", "rate_high"]
-SPANS = [["ctgA", "0", "300", "0.10", "0.05", "0.16"], ["ctgA", "300", "900", "0.31", "0.22", "0.40"],
-         ["ctgB", "0", "400", "0.12", "0.07", "0.18"]]
 
-
-def write_case(root, taken="2", guesses=GUESSES, parts=PARTS, spans=True):
+def write_case(root, taken="2", guesses=GUESSES, parts=PARTS, marks=True):
     """The files of the case and the inputs file that names them."""
     made = root / "made"
     made.mkdir(parents=True)
@@ -206,9 +203,8 @@ def write_case(root, taken="2", guesses=GUESSES, parts=PARTS, spans=True):
     for guess, data in (("1", PNG_ONE), ("2", PNG_ONE + b"\n")):
         (made / f"{CASE}.g{guess}.drawing.png").write_bytes(data)
         inputs.append(("guess_drawing", made / f"{CASE}.g{guess}.drawing.png"))
-    table("marks", f"{CASE}.marks.tsv", MARK_HEADER, MARKS)
-    if spans:
-        table("spans", f"{CASE}.spans.tsv", SPAN_HEADER, SPANS)
+    if marks:
+        table("marks", f"{CASE}.marks.tsv", MARK_HEADER, MARKS)
     table("others", f"{CASE}.others.tsv", ["name"], [["O1"], ["O2"]])
     return base.write_inputs(root / "inputs.tsv", inputs)
 
@@ -285,7 +281,7 @@ def main():
               str(guesses["form"]["labels"])[:300])
         check("4 the table that follows holds the rows of every file",
               parts["rows"] == sum(len(rows) for rows in PARTS.values())
-              and parts["form"]["follows"] == {"table": "guesses", "column": "source_label"},
+              and parts["form"]["follows"] == {"table": "guesses", "column": "source_label", "every": "all"},
               f"{parts['rows']} {parts['form']['follows']}")
         cells = base.column_store.read_columns(report / "data", "parts", parts["files"], parts["rows"],
                                                ["source_label", "chrom", "start"])
@@ -305,50 +301,25 @@ def main():
               (report / "pictures" / "guesses" / f"{CASE}.g1.drawing.png").read_bytes() == PNG_ONE
               and (report / "pictures" / "guesses" / f"{CASE}.g2.drawing.png").read_bytes()
               == PNG_ONE + b"\n")
-        figure = manifest["figures"][0]
-        marks, spans = figure["tracks"]
-        check("6 the figure is of its tab, built, with its tracks in their order",
-              (figure["id"], figure["tab"], figure["status"], figure["order"]) == ("tracks", "states", "built", 2)
-              and [t["id"] for t in figure["tracks"]] == ["marks", "spans"], str(figure)[:200])
-        check("6 the tab lists it beside its tables",
-              manifest["tabs"][0]["figures"] == ["tracks"]
-              and manifest["tabs"][0]["tables"] == ["guesses", "parts", "others"])
-        check("6 a track of points: its columns by what they are",
-              marks["roles"] == {"chrom": "chrom", "start": "pos", "end": None, "value": "share",
-                                 "low": None, "high": None}, str(marks["roles"]))
-        check("6 a track of spans with an interval",
-              spans["roles"] == {"chrom": "chrom", "start": "start", "end": "end", "value": "rate",
-                                 "low": "rate_low", "high": "rate_high"}, str(spans["roles"]))
-        held = base.column_store.read_columns(report / "data", marks["data"]["id"], marks["data"]["files"],
-                                              marks["data"]["rows"], ["chrom", "pos", "share"])
-        check("6 the values of a track are the cells of its source file, row for row",
-              marks["data"]["rows"] == len(MARKS)
-              and list(zip(held["chrom"], held["pos"], held["share"])) == [tuple(r[:3]) for r in MARKS])
-        check("6 only the columns that are drawn are carried",
-              sorted(marks["data"]["files"]) == ["chrom", "pos", "share"], str(sorted(marks["data"]["files"])))
-        check("6 what is drawn over a track: the column of the table, mirrored or not, and the column "
-              "that colours it",
-              marks["overlay"] == {"table": "parts", "value": "level", "mirror": True, "chrom": "chrom",
-                                   "start": "start", "end": "end", "state": "state"}
-              and spans["overlay"]["mirror"] is False, str(marks["overlay"]))
-        check("6 the scales as the table of figures gives them",
-              marks["range"] == {"kind": "fixed", "low": 0.0, "high": 1.0}
-              and spans["range"] == {"kind": "from_zero", "low": 0.2, "high": 1.0})
-        check("6 the colours are the styles of the column that names the state",
-              figure["styles"]["parts"]["state"]["down"]["style"] == "cool"
-              and figure["styles"]["parts"]["state"]["up"]["style"] == "strong", str(figure["styles"]))
         page = (report / "index.html").read_text()
-        check("6 the page has the figure between the tables of its tab, in the order of the asset tables",
-              page.index('data-table="guesses"') < page.index('data-figure="tracks"')
-              < page.index('data-table="parts"'))
+        check("6 the manifest and the page have the parts of the tab with what stands in them",
+              [[p["id"], [i[1] for i in p["items"]]] for p in manifest["tabs"][0]["parts"]]
+              == [["first", ["guesses", "parts"]], ["second", ["others", "marks"]]]
+              and page.index('data-part="first">') < page.index('data-table="guesses"') < page.index('data-table="parts"')
+              < page.index('data-part="second" hidden>') < page.index('data-table="others"') < page.index('data-table="marks"'))
+        for name, rows, word in (
+                ("a table in no part", [["states", "first", 1, "Guesses", "guesses|parts|others"]], "in no part of a tab: marks"),
+                ("a table in two parts", [["states", "first", 1, "Guesses", "guesses|parts|marks"],
+                                          ["states", "second", 2, "The rest", "others|marks"]], "too"),
+                ("a panel that is not one", [["states", "first", 1, "Guesses", "guesses|parts|others|marks|panel:nothing"]], "a panel is one of")):
+            folder = tmp / ("parts_" + name.replace(" ", "_"))
+            write_assets(folder, rows)
+            done = base.build(inputs, folder, tmp / "refused" / name.replace(" ", "_") / CASE, CASE)
+            check(f"6 {name} is refused", done.returncode != 0 and word in done.stderr, done.stderr[-300:])
         said = base.gate(report, inputs, assets, CASE)
         check("8 the report as built passes its check", said.returncode == 0, said.stdout[-900:])
-        check("8 the check counts the tracks and the rows it held against their sources",
-              f"2 track(s) drawn, {len(MARKS) + len(SPANS)} rows equal their sources" in said.stdout,
-              said.stdout[-300:])
-
         # ---- 2, 3, 7 --------------------------------------------------------
-        inputs_b = write_case(tmp / "case_b", taken=None, spans=False)
+        inputs_b = write_case(tmp / "case_b", taken=None, marks=False)
         report_b = tmp / "built_b" / CASE
         done = base.build(inputs_b, assets, report_b, CASE)
         check("2 a case without the one-row file builds", done.returncode == 0, done.stderr[-600:])
@@ -357,10 +328,10 @@ def main():
             start = base.table_of(manifest_b, "guesses")["choice"]
             check("2 and starts on the row that meets the condition of the rule",
                   start["start"] == "2" and "best = yes" in start["by"], str(start))
-            track = manifest_b["figures"][0]["tracks"][1]
-            check("7 a track whose file was not given is not run, with the reason",
-                  track["status"] == "not run" and "no file" in track["reason"], str(track)[:200])
-            check("7 the other track is drawn", manifest_b["figures"][0]["tracks"][0]["status"] == "built")
+            marks_b = base.table_of(manifest_b, "marks")
+            check("7 a table whose file was not given is not run, with the reason, and the page says so",
+                  marks_b["status"] == "not run" and "no file" in marks_b["reason"]
+                  and marks_b["reason"] in (report_b / "index.html").read_text(), str(marks_b)[:200])
             said_b = base.gate(report_b, inputs_b, assets, CASE)
             check("7 and the report passes its check", said_b.returncode == 0, said_b.stdout[-600:])
         for name, rows in (("no row meets the condition", [[g[0], "no"] + g[2:] for g in GUESSES]),
@@ -391,24 +362,13 @@ def main():
         def picture_gone(copy):
             (copy / "pictures" / "guesses" / f"{CASE}.g2.drawing.png").unlink()
 
-        def value_changed(copy):
-            file = copy / "data" / marks["data"]["files"]["share"]
-            text = file.read_text()
-            assert MARKS[0][2] in text
-            file.write_text(text.replace(MARKS[0][2], "0.99", 1))
-
-        def scale_changed(copy):
-            base.change_manifest(copy, lambda m: m["figures"][0]["tracks"][0]["range"].update(high=2.0))
-
-        def figure_gone(copy):
-            base.change_manifest(copy, lambda m: m["figures"].clear())
+        def part_changed(copy):
+            base.change_manifest(copy, lambda m: m["tabs"][0]["parts"].pop())
 
         for name, change, word in (("the row the report starts on", start_changed, "guesses"),
                                    ("a picture", picture_changed, "picture"),
                                    ("a picture taken away", picture_gone, "picture"),
-                                   ("a value of a track", value_changed, "marks"),
-                                   ("the scale of a track", scale_changed, "tracks"),
-                                   ("the figure taken out of the manifest", figure_gone, "figure")):
+                                   ("a part of the tab taken out", part_changed, "parts of a tab")):
             said = bent(name.replace(" ", "_"), change)
             check(f"9 {name}, changed after the build: the check fails and says where",
                   said.returncode != 0 and word in said.stdout, said.stdout[-400:])
@@ -425,12 +385,14 @@ def main():
         key = lambda guess, row: f"{guess}|{row[0]}|{row[1]}"
         of_one = [key("1", r) for r in PARTS["1"]]
         of_two = [key("2", r) for r in PARTS["2"]]
+        of_every = [key("all", r) for r in PARTS["all"]]
         asked = [
             selection(manifest, {}),
             selection(manifest, {"parts": of_one[:2] + of_two}),
             selection(manifest, {"parts": of_one[:2] + of_two}, chosen={"guesses": "1"}),
             selection(manifest, {"guesses": ["2", "3"]}),
             selection(manifest, {"parts": of_two}, chosen={"guesses": "9"}),
+            selection(manifest, {"parts": of_one[:1] + of_every}, chosen={"guesses": "3"}),
         ]
         models = []
         for n, data in enumerate(asked):
@@ -438,7 +400,7 @@ def main():
             path.write_text(json.dumps(data))
             models.append(final_report.final_model(
                 manifest, report, final_report.read_selection(path, CASE)))
-        none, two, one, with_picture, gone = models
+        none, two, one, with_picture, gone, every = models
         check("11 nothing included: the chosen row is stated, with the row the report started on",
               [(c["table"], c["key"], c["start"]) for c in none["choices"]] == [("guesses", "2", "2")]
               and none["sections"] == [], str(none)[:300])
@@ -459,12 +421,12 @@ def main():
               [(c["key"], c["start"]) for c in one["choices"]] == [("1", "2")]
               and sorted(r["key"] for r in one["sections"][0]["rows"]) == sorted(of_one[:2])
               and sorted(n["key"] for n in one["not_chosen"]) == sorted(of_two), str(one)[:300])
-        rows = with_picture["sections"][0]["rows"]
-        check("14 an included row with a picture carries its path in the report; one without, none",
-              [(r["key"], r["picture"]) for r in rows]
-              == [("2", f"pictures/guesses/{CASE}.g2.drawing.png"), ("3", None)], str(rows))
-        check("14 a table without pictures has no such cell",
-              all("picture" not in r for r in two["sections"][0]["rows"]))
+        check("13 a part that belongs to every guess is printed whatever is chosen, one of another guess is not",
+              [r["key"] for r in every["sections"][0]["rows"]] == of_every
+              and [n["key"] for n in every["not_chosen"]] == of_one[:1], str(every)[:300])
+        check("14 an included row whose table has pictures names none: including a row does not include what is "
+              "drawn of it", [r["key"] for r in with_picture["sections"][0]["rows"]] == ["2", "3"]
+              and "picture" not in json.dumps(with_picture), str(with_picture["sections"])[:300])
         check("15 a chosen row that the table does not hold is listed as missing, and nothing is "
               "printed under it",
               {"table": "guesses", "key": "9"} in gone["missing"] and gone["choices"] == [],
@@ -483,7 +445,7 @@ def main():
                       got["model"] == want, json.dumps(got["model"])[:400] + " | " + json.dumps(want)[:400])
             check("16 the chosen rows as the engine reads them: the saved one, else the starting one",
                   [o["chosen"] for o in out] == [{"guesses": "2"}, {"guesses": "2"}, {"guesses": "1"},
-                                                 {"guesses": "2"}, {"guesses": "9"}],
+                                                 {"guesses": "2"}, {"guesses": "9"}, {"guesses": "3"}],
                   str([o["chosen"] for o in out]))
 
         # ---- 17 -------------------------------------------------------------
@@ -504,13 +466,16 @@ def main():
         check("17 the rows of another choice are listed, each with the guess it belongs to",
               'id="not-chosen"' in text
               and all(f"row {k} belongs to guess 2, not to guess 1" in text for k in of_two))
+        (tmp / "other_chosen.json").write_text(json.dumps(selection(manifest, {"guesses": ["2"]}, chosen={"guesses": "1"})))
         ran, text = render(1)
         check("17 on the starting row no rerun is spoken of", "For a rerun" not in text
               and "the row the pipeline selected" in text)
         ran, text = render(3)
-        check("17 the picture of an included row is carried in the page itself",
-              text.count("<figure") == 1 and "data:image/png;base64," in text
-              and "The drawing of the guess</figcaption>" in text and "pictures/guesses" not in text)
+        check("17 the final report holds no picture the reader did not include, of the chosen row or of an "
+              "included one", ran.returncode == 0 and "<figure" not in text and "image/png" not in text
+              and "pictures/guesses" not in text)
+        ran, text = render(0, "--selection", tmp / "other_chosen.json")
+        check("17 nor under another choice", "<figure" not in text and "image/png" not in text)
         check("17 the lines of the chosen row stand under it", "data-choice-of=" in text and "data-line=" in text)
         ran, _text = render(1, "--strict")
         check("17 --strict fails where a row belongs to another choice", ran.returncode == 1,

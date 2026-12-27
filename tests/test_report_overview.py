@@ -2,21 +2,22 @@
 """
 test_report_overview.py
 
-The Overview, the index of IGV pages and the links to published files, in the
-report of a case. The report
-is the constructed example (tests/constructed_case/constructed_case.zip): a
-made up report that no patient ever was.
+The blocks of figures, the index of IGV pages and the links to published
+files, in the report of a case. The report is the constructed example
+(tests/constructed_case/constructed_case.zip): a made up report that no
+patient ever was.
 
-The asset table of the Overview (assets/report_overview.tsv)
+The asset table of the blocks (assets/report_tab_blocks.tsv)
 ------------------------------------------------------------
-   1. the table of the repository            loads; every tab with a table is
-                                             in the block of tabs
+   1. the table of the repository            loads, with a line of quality
+                                             figures, lines, cards, rows, and
+                                             the rows of every tab
    2. a row that does not hold               refused, with the reason
 What the report states
 ----------------------
-   3. every figure of the Overview           is what the published files say,
+   3. every figure of the blocks             is what the published files say,
                                              read here by code of its own
-   4. a run whose commit is not known        the Overview says so, drawn as
+   4. a run whose commit is not known        the block says so, drawn as
                                              the asset table asks
    5. the index of IGV pages                 one row per page of the report;
                                              a row that says it is opened by
@@ -26,17 +27,16 @@ What the report states
 The check of a report
 ---------------------
    7. as built                               passes
-   8. a figure of the Overview changed       fails
+   8. a figure of a block changed            fails
 In the browser
 --------------
-   9. every link of the Overview             opens the tab that holds what it
+   9. every link of a block                  opens the tab that holds what it
                                              states
-  10. another hypothesis is chosen           the lines of the Overview are
-                                             those of that hypothesis
-  11. a row is included                      the Overview counts it on its tab
+  10. another hypothesis is chosen           the card of the genome states the
+                                             karyotype and purity of that one
+  11. a row is included                      the rows of each tab count it
   12. a page of the index is opened          it draws; a file link is the file
-  13. the tab                                fits a window of 1500 by 1080; no
-                                             error, and nothing from outside
+  13. the page                               no error, and nothing from outside
 
 What every final report states (assets/report_final.tsv)
 --------------------------------------------------------
@@ -80,7 +80,7 @@ def drive(report, out_json):
     from playwright.sync_api import sync_playwright
     report = Path(report).resolve()
     seen = {"errors": [], "outside": [], "links": []}
-    state = """() => ({ chosen: Array.from(document.querySelectorAll('[data-chosen-column]')).map(n => [n.getAttribute('data-chosen-column'), n.textContent]),
+    state = """() => ({ karyotype: Array.from(document.querySelectorAll('.cr-tab[data-tab="case"] [data-panel="genome"] .cr-karyotype, .cr-tab[data-tab="case"] [data-panel="genome"] .cr-line strong')).map(n => n.textContent),
         included: Array.from(document.querySelectorAll('[data-included-tab]')).map(n => [n.getAttribute('data-included-tab'), n.textContent]) })"""
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -89,34 +89,33 @@ def drive(report, out_json):
         page = ctx.new_page()
         page.on("console", lambda m: seen["errors"].append(m.text) if m.type in ("error", "warning") else None)
         page.on("pageerror", lambda e: seen["errors"].append(str(e)))
-        page.goto(f"file://{report}/index.html#tab=overview")
-        page.wait_for_selector(".ov-block")
-        page.wait_for_timeout(500)
-        seen["height"] = page.evaluate("() => document.documentElement.scrollHeight")
+        page.goto(f"file://{report}/index.html#tab=case")
+        page.wait_for_selector('.cr-tab[data-tab="case"] [data-panel="genome"] .cr-karyotype')
         seen["start"] = page.evaluate(state)
-        count = page.locator("#overview [data-goto]").count()
-        for n in range(count):
-            page.evaluate("() => window.REPORT_PAGE.showTab('overview')")
-            link = page.locator("#overview [data-goto]").nth(n)
+        links = page.evaluate("""() => Array.from(document.querySelectorAll('.ov [data-goto]')).map(n =>
+            [n.closest('.cr-tab').dataset.tab, n.closest('.cr-part').dataset.part])""")
+        for n, (tab, part) in enumerate(links):
+            page.evaluate("([t, p]) => window.REPORT_PAGE.showTab(t, p)", [tab, part])
+            link = page.locator(".ov [data-goto]").nth(n)
             wanted = link.get_attribute("data-goto")
             link.click()
             seen["links"].append([wanted, page.evaluate(
                 "(tab) => !document.querySelector('section.cr-tab[data-tab=\"' + tab + '\"]').hidden", wanted)])
-        page.evaluate("() => window.REPORT_PAGE.showTab('copy_number')")
-        radios = page.locator('.rt[data-table="cn_hypotheses"] input.rt-radio')
-        radios.nth(1).click()
+        page.evaluate("() => window.REPORT_PAGE.showTab('copy_number', 'hypotheses')")
+        page.locator('.rt[data-table="cn_hypotheses"] input.rt-radio').nth(1).click()
         page.wait_for_timeout(500)
         seen["key"] = page.evaluate("() => window.REPORT_PAGE.chosen()")
-        page.evaluate("() => window.REPORT_PAGE.showTab('igv')")
+        page.evaluate("() => window.REPORT_PAGE.showTab('files', 'igv')")
         page.wait_for_selector('.rt[data-table="igv_index"] tbody tr[data-key]')
-        page.locator('.rt[data-table="igv_index"] tbody td.rt-include input').nth(1).check()
         href = page.locator('.rt[data-table="igv_index"] tbody a').nth(1).get_attribute("href")
-        page.evaluate("() => window.REPORT_PAGE.showTab('files')")
+        page.evaluate("() => window.REPORT_PAGE.showTab('files', 'files')")
         page.wait_for_selector('.rt[data-table="published_files"] tbody tr[data-key]')
         seen["files"] = page.evaluate("""() => Array.from(document.querySelectorAll('.rt[data-table="published_files"] tbody a'))
             .map(a => [a.textContent, a.href])""")
-        page.evaluate("() => window.REPORT_PAGE.showTab('overview')")
-        page.wait_for_timeout(300)
+        page.evaluate("() => window.REPORT_PAGE.showTab('germline')")
+        page.locator('.rt[data-table="germline_candidates"] tbody .rt-include input').nth(1).check()
+        page.evaluate("() => window.REPORT_PAGE.showTab('case')")
+        page.wait_for_timeout(500)
         seen["after"] = page.evaluate(state)
         page.goto(f"file://{report}/{href}")
         page.wait_for_function("() => typeof igvBrowser !== 'undefined' && igvBrowser && [].concat(igvBrowser.currentLoci()).length > 0",
@@ -139,8 +138,8 @@ def asset_table(tmp):
     blocks = overview.read(REPO / "assets", cfg)
     check("1 the table of the repository loads", bool(blocks))
     kinds = {b["shape"] for b in blocks}
-    check("1 it has lines, rows and the tabs", {"lines", "rows", "tabs"} <= kinds, kinds)
-    head = (REPO / "assets" / overview.FILE).read_text().splitlines()
+    check("1 it has every shape", kinds == set(overview.SHAPES), kinds)
+    head = (REPO / "assets" / overview.TAB_FILE).read_text().splitlines()
     head = [ln for ln in head if not ln.startswith("#")]
     at = {name: n for n, name in enumerate(head[0].split("\t"))}
     assets = tmp / "assets"
@@ -153,7 +152,7 @@ def asset_table(tmp):
             if cells[at["item"]] == item:
                 cells[at[column]] = value
             lines.append("\t".join(cells))
-        (assets / overview.FILE).write_text("\n".join(lines) + "\n")
+        (assets / overview.TAB_FILE).write_text("\n".join(lines) + "\n")
         try:
             overview.read(assets, cfg)
         except (overview.OverviewError, report_config.ConfigError) as exc:
@@ -222,8 +221,8 @@ def main(argv=None):
             t = by_id[tid]
             return column_store.read_columns(report / "data", tid, t["files"], t["rows"])
 
-        blocks = {b["id"]: b for b in manifest["overview"]}
-        items = {(b["id"], i["id"]): i for b in manifest["overview"] for i in b["items"]}
+        blocks = {b["id"]: b for b in manifest["tab_blocks"]}
+        items = {(b["id"], i["id"]): i for b in manifest["tab_blocks"] for i in b["items"]}
 
         # ---- 3: against the published files, read here ---------------------------
         def one(path):
@@ -235,39 +234,34 @@ def main(argv=None):
         failed = [r["check"] for r in checks if r["status"] == "failed"]
         commit = [r["version"] for r in versions if r["tool"] == "pipeline commit"][0]
         for (block, item), want in {
-                ("quality", "sex"): sex["sex"], ("quality", "sex_depth"): sex["sex_from_depth"],
-                ("quality", "enrichment"): status["depth_check"],
-                ("quality", "not_assessed"): str(len(one("t2t/qc/*/*.not_assessed.tsv"))),
-                ("depth", "line"): reads["in_one_line"], ("quality", "below"): reads["regions_below_threshold"],
-                ("checks", "failed"): str(len(failed)), ("checks", "which"): ", ".join(failed) or "none",
-                ("checks", "passed"): str(sum(r["status"] == "passed" for r in checks)),
-                ("checks", "commit"): commit, ("checks", "builder"): manifest["builder"]}.items():
+                ("qc_sample", "sex"): sex["sex"], ("qc_sample", "sex_depth"): sex["sex_from_depth"],
+                ("qc_sample", "enrichment"): status["depth_check"], ("case_facts", "sex"): sex["sex"],
+                ("quality_line", "not_assessed"): str(len(one("t2t/qc/*/*.not_assessed.tsv"))),
+                ("quality_line", "below"): reads["regions_below_threshold"],
+                ("quality_line", "median_depth"): reads["median_depth_per_base"],
+                ("quality_line", "share_at_15"): reads["share_at_15"],
+                ("quality_line", "fragment_median"): reads["fragment_median"],
+                ("quality_line", "fragment_n50"): reads["fragment_n50"],
+                ("quality_line", "quality"): reads["median_read_quality"],
+                ("quality_line", "passed"): str(sum(r["status"] == "passed" for r in checks)),
+                ("qc_run", "failed"): str(len(failed)), ("qc_run", "which"): ", ".join(failed) or "none",
+                ("qc_run", "passed"): str(sum(r["status"] == "passed" for r in checks)),
+                ("qc_run", "commit"): commit, ("qc_run", "builder"): manifest["builder"]}.items():
             check(f"3 {block}.{item} is what the published file says",
                   items[(block, item)]["value"]["text"] == want, (items[(block, item)]["value"], want))
-        sheet = [[r["item"], r["value"]] for r in one("pipeline_info/cases/*/*.sample_sheet.tsv")
-                 if r["value"] != "not stated"]
-        check("3 the sample sheet: what it states and no more", blocks["sheet"]["items"][0]["rows"] == sheet)
-        events = cells("rearrangement_events")
-        first = blocks["events"]["items"][0]
-        start = [n for n, v in enumerate(events["default_view"]) if v == "yes"]
-        check("3 the events are those of the default view",
-              sorted(first["rows"]) == sorted([events[c][n] for c in first["columns"]] for n in start)
-              and len(start) > 0, first["rows"])
-        chosen = items[("copy_number", "iscn_k")]["value"]
+        check("3 a check that failed stands at the head of the tab of the case, and no other check",
+              [r[0] for r in blocks["raised"]["items"][0]["rows"]] == failed and len(failed) > 0)
         hypotheses = cells("cn_hypotheses")
-        check("3 the lines of the chosen hypothesis, and of each that can be chosen",
-              chosen["texts"] == dict(zip(hypotheses["hypothesis"], hypotheses["iscn_karyotype"]))
-              and chosen["text"] == chosen["texts"][by_id["cn_hypotheses"]["choice"]["start"]])
-        said = {t["tab"]: t["tables"] for t in blocks["tabs"]["items"][0]["tabs"]}
+        said = {t["tab"]: t["tables"] for t in blocks["rows_of_tabs"]["items"][0]["tabs"]}
         check("3 every tab with a table is counted, with the rows its tables start on and hold",
-              set(said) == {t["tab"] for t in manifest["tables"]} and
+              set(said) == {t["tab"] for t in manifest["tables"]} - {"quality", "files"} and
               all((x["start"], x["rows"]) == (by_id[x["id"]]["default_rows"], by_id[x["id"]]["rows"])
                   for tables in said.values() for x in tables), said)
 
         # ---- 4 ---------------------------------------------------------------------
         check("4 a run whose commit is not known: failed, and drawn so",
-              "pipeline_commit" in failed and items[("checks", "commit")]["under"]["text"] == "failed"
-              and items[("checks", "commit")]["style"] == "strong" and items[("checks", "failed")]["style"] == "strong")
+              "pipeline_commit" in failed and items[("qc_run", "commit")]["under"]["text"] == "failed"
+              and items[("qc_run", "commit")]["style"] == "strong" and items[("qc_run", "failed")]["style"] == "strong")
 
         # ---- 5 ---------------------------------------------------------------------
         index = cells("igv_index")
@@ -290,10 +284,11 @@ def main(argv=None):
               and [p for p in files if not (report / manifest["published"] / p).exists()] == [], manifest["published"])
 
         # ---- 7, 8 --------------------------------------------------------------------
+        sys.path.insert(0, str(REPO / "tools"))
+        import make_report_example
+
         def checked(target):
-            rules = [part for file in sorted((top / "rules").iterdir()) for part in ("--rule-file", {
-                "constructed_panel_copy_number_intervals.bed": "hg38", "constructed_panel_pgx_genes_hg38.bed":
-                "pgx_genes_hg38"}.get(file.name, file.stem) + f"=rules/{file.name}")]
+            rules = make_report_example.rule_file_arguments()
             return subprocess.run([sys.executable, str(REPO / "bin" / "check_report_interactive.py"), "--case-report",
                                    str(target), "--inputs", "inputs.tsv", "--assets", "assets", "--vendor",
                                    str(REPO / "assets" / "vendor"), "--case", CASE, *rules], cwd=top,
@@ -305,14 +300,14 @@ def main(argv=None):
         path = bent / "data" / "manifest.js"
         text = path.read_text()
         held = json.loads(text.strip()[len(final_report.MANIFEST_CALL):-2])
-        for block in held["overview"]:
+        for block in held["tab_blocks"]:
             for item in block["items"]:
-                if (block["id"], item["id"]) == ("checks", "failed"):
+                if (block["id"], item["id"]) == ("qc_run", "failed"):
                     item["value"]["text"] = "0"
         path.write_text(f"{final_report.MANIFEST_CALL}{json.dumps(held)});\n")
         done = checked(bent)
-        check("8 a figure of the Overview that the tables do not say fails",
-              done.returncode != 0 and "overview" in done.stdout + done.stderr, done.stdout[-500:])
+        check("8 a figure of a block that the tables do not say fails",
+              done.returncode != 0 and "blocks of a tab" in done.stdout + done.stderr, done.stdout[-500:])
         held = json.loads(text.strip()[len(final_report.MANIFEST_CALL):-2])
         held["final"]["versions"][0]["text"] = "another commit"
         path.write_text(f"{final_report.MANIFEST_CALL}{json.dumps(held)});\n")
@@ -332,23 +327,22 @@ def main(argv=None):
             check("the browser went through the page", done.returncode == 0, done.stderr[-900:])
             if done.returncode == 0:
                 seen = json.loads(out.read_text())
-                check("9 every link of the Overview opens its tab", len(seen["links"]) >= len(items)
+                check("9 every link of a block opens its tab", len(seen["links"]) >= 14
                       and all(ok for _tab, ok in seen["links"]), seen["links"])
                 key = seen["key"]["cn_hypotheses"]
                 key = key if isinstance(key, str) else key["key"]
                 n = hypotheses["hypothesis"].index(key)
-                check("10 the lines are those of the hypothesis chosen",
-                      key != chosen["text"] and len(seen["after"]["chosen"]) >= 5 and
-                      all(text == hypotheses[column][n] for column, text in seen["after"]["chosen"]) and
-                      seen["after"]["chosen"] != seen["start"]["chosen"], seen["after"]["chosen"])
+                check("10 the card of the genome states the hypothesis chosen",
+                      key != by_id["cn_hypotheses"]["choice"]["start"]
+                      and seen["after"]["karyotype"] == [hypotheses[c][n] for c in ("iscn_karyotype", "purity", "ploidy")]
+                      and seen["after"]["karyotype"] != seen["start"]["karyotype"], (seen["start"], seen["after"]))
                 check("11 an included row is counted on its tab",
-                      dict(seen["start"]["included"])["igv"] == "0" and dict(seen["after"]["included"])["igv"] == "1"
-                      and dict(seen["after"]["included"])["files"] == "0", seen["after"]["included"])
+                      dict(seen["start"]["included"])["germline"] == "0" and dict(seen["after"]["included"])["germline"] == "1"
+                      and dict(seen["after"]["included"])["methylation"] == "0", seen["after"]["included"])
                 check("12 a page of the index draws", len(seen["igv"]) > 0, seen["igv"])
                 check("12 a file link is the file", len(seen["files"]) > 5 and all(
                     Path(unquote(href[len("file://"):])).is_file() and unquote(href).endswith("/" + text)
                     for text, href in seen["files"]), seen["files"][:3])
-                check("13 the tab fits one screen", seen["height"] <= 1080, seen["height"])
                 check("13 no error, and nothing from outside", not seen["errors"] and not seen["outside"],
                       seen["errors"] + seen["outside"])
     print(f"test_report_overview: {PASSES} passed, {len(FAILURES)} failed")

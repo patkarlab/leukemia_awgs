@@ -3,8 +3,9 @@
 report_pictures.py
 
 Takes the pictures of the report that the repository keeps: one of every tab,
-one more of a tab whose table is shown as cards, with a card opened, one of
-the final report and one of an IGV page.
+one more of a tab whose table is shown as cards, with a card opened, one of a
+chromosome, of a gene and of a region without a gene, one of every kind of
+event, one of the printed final report and one of an IGV page.
 
 A maintainer's tool, not a pipeline step: it lives in tools/, which is not
 on the path of any task, and it needs the test browser of docs/REPORT_TESTS.md,
@@ -27,10 +28,18 @@ What it takes
                     panel of filters), once more, with the first card of the
                     table opened: the marks, the links and buttons, every
                     column of the row, the answers of the services
-  final_report.png  the final report after the first row that every table
-                    shows was included, and the second row of each table
-                    shown as a browser excluded with a made-up reason;
-                    nothing enters it by itself
+  copy_number_chromosome.png, copy_number_gene.png, copy_number_region.png
+                    the three levels under the genome: the chromosome of a
+                    gene with a change inside, that gene with an exon opened,
+                    and a region that has no gene
+  event_KIND.png    the drawing of one event of every kind the example holds:
+                    between two chromosomes, inside one, a deletion, a
+                    duplication, an inversion, an insertion; with an element,
+                    with a reciprocal junction, and not settled
+  final_report.png  the printed final report, its A4 pages side by side: two
+                    rows of the starting view of every table with a card on
+                    the tab of the case, one row excluded with a made-up
+                    reason, and drawings with captions
   igv_page.png      the first IGV page that the open report links, by the
                     order of the page; where no link is drawn until a row is
                     opened, the first page of the report's igv folder by name
@@ -56,7 +65,7 @@ Options
   --pictures DIR   folder of the pictures (tests/constructed_case/pictures)
   --env DIR        the test environment (REPORT_TEST_ENV, or the one of gandalf)
   --scale N        device pixels per page pixel (2)
-  --width N        width of the page in page pixels (1500)
+  --width N        width of the page in page pixels (1440)
   --check          compare only; take nothing
 
 Exit status: 0 done or in agreement, 1 not in agreement, 2 cannot run.
@@ -65,6 +74,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -72,7 +82,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 REPO = Path(__file__).resolve().parent.parent
 ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
 PICTURES = REPO / "tests" / "constructed_case" / "pictures"
@@ -83,6 +93,10 @@ COLUMNS = ["picture", "shows", "width", "height", "bytes"]
 FINAL = "final_report.png"
 IGV = "igv_page.png"
 PNG = b"\x89PNG\r\n\x1a\n"
+LEVELS = (("copy_number_chromosome.png", "one chromosome: its arms, both tracks, the bands and the regions of the panel"),
+          ("copy_number_gene.png", "one gene exon by exon and at true scale, with an exon opened"),
+          ("copy_number_region.png", "a region without a gene, at true scale by its bins"))
+EVENTS = "rearrangement_events"
 REASON = "a reason the reader wrote (made up for this picture)"
 
 
@@ -117,6 +131,41 @@ def browsers_of(manifest, tab):
             and (t.get("form") or {}).get("shape") == "browser"]
 
 
+def called(text):
+    """The value a file under data/drawing/ hands to the page."""
+    return json.loads(text[text.index(",") + 1:text.rindex(")")])
+
+
+def zip_drawings():
+    """{key: model} of the events, and the file of the regions, of the example."""
+    with zipfile.ZipFile(ZIP) as zf:
+        at = f"{TOP}/report/data/drawing/"
+        index = called(zf.read(at + "index.js").decode()).get(EVENTS) or {}
+        models = [m for n in sorted(x for x in zf.namelist() if x.startswith(at + "events_"))
+                  for m in called(zf.read(n).decode())]
+    return {key: models[n] for key, n in index.items()}
+
+
+def events_of(models):
+    """One event of every kind: [(file name, key, what it shows)]. Of several of a
+    kind the one with the most to draw is taken."""
+    found = {}
+    for key, m in models.items():
+        settled, element, both = m["settled"], bool(m.get("element")), len(m.get("junctions") or []) > 1
+        if m["kind"] == "not drawn":
+            continue
+        name = "event_" + m["kind"] + ("" if settled else "_not_settled") + ("_element" if element else "") + ("_reciprocal" if both else "")
+        if not settled and len({(e["chrom"], e["pos"]) for e in m["ends"]}) > 2:
+            name = "event_more_than_two_places"
+        weight = len(json.dumps(m)) + 100000 * bool((m.get("stretch") or {}).get("inside", {}).get("frame")) \
+            + 1000 * len((m.get("stretch") or {}).get("touched") or [])
+        shows = f"an event of the kind \"{m['kind']}\"" + ("" if settled else f", not settled: {m['why']}") \
+            + (", at an enhancer, a locus or no gene" if element else "") + (", with its reciprocal junction" if both else "")
+        if name not in found or weight > found[name][0]:
+            found[name] = (weight, key, shows)
+    return [(name + ".png", key, shows) for name, (_w, key, shows) in sorted(found.items())]
+
+
 def tab_name(number, tab):
     return f"tab_{number:02d}_{tab}.png"
 
@@ -125,7 +174,7 @@ def opened_name(number, tab):
     return f"tab_{number:02d}_{tab}_opened.png"
 
 
-def expected(manifest):
+def expected(manifest, models):
     """The pictures of one example, in order: (file name, what it shows)."""
     out = []
     for number, tab in enumerate(manifest["tabs"], start=1):
@@ -134,10 +183,38 @@ def expected(manifest):
         if browsers_of(manifest, tab["id"]):
             out.append((opened_name(number, tab["id"]),
                         f"the tab \"{tab['label']}\" with the first card of its table opened"))
-    out.append((FINAL, "the final report after the first row that every table shows was included, and "
-                       "the second row of each table shown as a browser excluded with a made-up reason"))
+    out += LEVELS
+    out += [(name, shows) for name, _key, shows in events_of(models)]
+    out.append((FINAL, "the printed final report, page by page: findings of every tab, one row excluded with a "
+                       "made-up reason, and included drawings with captions"))
     out.append((IGV, "an IGV page that the report links"))
     return out
+
+
+def plan_of(report, manifest, models):
+    """What is opened and drawn, chosen from the example itself: a gene with a
+    change inside it and a junction, a region of the panel without a gene, one event
+    of every kind, and what the final report is made of."""
+    sys.path.insert(0, str(REPO / "bin" / "report_builder"))
+    import column_store
+    data = report / "data"
+    specs = {t["id"]: t for t in manifest["tables"]}
+    spec = specs["cn_changes"]
+    cells = column_store.read_columns(data, spec["id"], spec["files"], spec["rows"])
+    base = called((data / "drawing" / "base.js").read_text())
+    genes = {}
+    for file in manifest["drawings"]["files"]["genes"].values():
+        genes.update(called((data / "drawing" / Path(file).name).read_text()))
+    placed = {r["name"]: r for r in base["regions"] if r["t2t"] and r["hg38"]}
+    row = next(r for r in range(spec["rows"]) if cells["region"][r] in genes and cells["region"][r] in placed)
+    gene, events = cells["region"][row], events_of(models)
+    exons = [int(n) for n in cells["exons"][row].split("-")]
+    fused = next(k for n, k, _s in events if n.startswith("event_between") and "element" not in n and "settled" not in n)
+    return {"gene": gene, "exon": sum(exons) // len(exons), "region": next(n for n in placed if n not in genes),
+            "events": [[n, k] for n, k, _s in events], "change": "|".join(cells[k][row] for k in spec["key"]),
+            "drawings": [["genome", "A caption the reader wrote (made up for this picture)"], ["circle", ""], [f"event:{EVENTS}|{fused}", ""],
+                         [f"gene:{gene}|{gene}", "The exons that are missing"]]
+            + [["chart:" + c["id"], ""] for c in manifest["charts"][:1] if c["status"] == "built"]}
 
 
 def png_size(path):
@@ -168,12 +245,13 @@ def drive(report, out_dir, scale, width):
     from playwright.sync_api import sync_playwright
 
     report, out_dir = Path(report).resolve(), Path(out_dir)
+    plan = json.loads(os.environ["REPORT_PICTURES"])
     manifest = manifest_of((report / "data" / "manifest.js").read_text())
     errors, outside = [], []
     base = "file://" + str(report)
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx = browser.new_context(viewport={"width": width, "height": 1000},
+        ctx = browser.new_context(viewport={"width": width, "height": 820},
                                   device_scale_factor=scale)
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(str(e)[:200]))
@@ -183,7 +261,7 @@ def drive(report, out_dir, scale, width):
         page.wait_for_selector("section.cr-tab:not([hidden])")
 
         def open_tab(tab):
-            page.click(f'a.nav-link[data-tab="{tab}"]')
+            page.click(f'.cr-tablink[data-tab="{tab}"]')
             page.wait_for_selector(f'section.cr-tab[data-tab="{tab}"]:not([hidden])')
             page.wait_for_timeout(1500)      # frames have their page, figures are drawn
 
@@ -196,6 +274,7 @@ def drive(report, out_dir, scale, width):
                 page.click(root + "tr.vb-card >> nth=0 >> td.vb-body")
                 page.wait_for_selector(root + ".vb-detail-cells dl.rt-cells")
                 page.wait_for_timeout(1000)      # the answers of the services are drawn
+                page.evaluate("() => window.scrollTo(0, 0)")
                 page.screenshot(path=str(out_dir / opened_name(number, tab["id"])), full_page=True)
                 page.click(root + '[data-act="detail-close"]')
 
@@ -220,36 +299,64 @@ def drive(report, out_dir, scale, width):
         igv.screenshot(path=str(out_dir / IGV), full_page=True)
         igv.close()
 
-        # ---- the final report: the first row every table shows; of a table
-        # with three states per row, the second row excluded with a reason ----
+        # ---- under the genome: a chromosome, a gene, a region without one -----
+        def panel(name, tab):
+            return page.locator(f'.cr-tab[data-tab="{tab}"] .cr-part:not([hidden]) .cr-panel[data-panel="{name}"]').first
+
+        open_tab("copy_number")
+        page.evaluate("(r) => window.REPORT_PAGE.panels.openGene(r, null, true)", plan["gene"])
+        page.wait_for_timeout(900)
+        panel("chromosome", "copy_number").screenshot(path=str(out_dir / LEVELS[0][0]))
+        page.evaluate("""(n) => document.querySelector('.cr-tab[data-tab="copy_number"] [data-go="exon:' + n + '"]')
+                         .dispatchEvent(new MouseEvent('click', { bubbles: true }))""", plan["exon"])
+        page.wait_for_timeout(600)
+        panel("gene", "copy_number").screenshot(path=str(out_dir / LEVELS[1][0]))
+        page.evaluate("(r) => window.REPORT_PAGE.panels.openGene(r, null, true)", plan["region"])
+        page.wait_for_timeout(900)
+        panel("gene", "copy_number").screenshot(path=str(out_dir / LEVELS[2][0]))
+
+        # ---- one event of every kind ------------------------------------------
+        open_tab("rearrangements")
+        for name, key in plan["events"]:
+            page.evaluate("([t, k]) => window.REPORT_PAGE.panels.openEvent(t, k)", [EVENTS, key])
+            page.wait_for_selector(f'.cr-panel[data-panel="event"][data-row={json.dumps(key)}]')
+            page.wait_for_timeout(400)
+            panel("event", "rearrangements").screenshot(path=str(out_dir / name))
+
+        # ---- the final report: two rows of every table with a card, one row
+        # excluded with a reason, drawings with captions, printed -------------
         included, excluded = 0, 0
-        for tab in manifest["tabs"]:
-            open_tab(tab["id"])
-            included += page.evaluate(
-                """tab => {
-                    let n = 0;
-                    const section = document.querySelector('section.cr-tab[data-tab="' + tab + '"]');
-                    const seen = new Set();
-                    section.querySelectorAll('td.rt-include input[type="checkbox"]').forEach(box => {
-                        const table = box.closest('table');
-                        if (seen.has(table) || !box.getClientRects().length) { return; }
-                        seen.add(table);
-                        if (!box.checked) { box.click(); }
-                        n += 1;
-                    });
-                    return n;
-                }""", tab["id"])
-            for table in browsers_of(manifest, tab["id"]):
-                second = f'.rt[data-table="{table}"] tr.vb-card >> nth=1'
-                page.wait_for_timeout(500)       # the cards are drawn again with the included row
-                if page.locator(second).count():
-                    page.click(second + ' >> [data-act="exclude"]')
-                    page.keyboard.type(REASON)
-                    excluded += 1
+        for card in manifest["case_cards"]:
+            box = f'.rt[data-table="{card["table"]}"] '
+            page.evaluate("(id) => { window.REPORT_PAGE.showTable(id); }", card["table"])
+            page.wait_for_timeout(700)
+            for n in range(min(2, page.locator(box + "tr[data-key] input.rt-box").count())):
+                page.check(box + f"tr[data-key] input.rt-box >> nth={n}")
+                page.wait_for_timeout(200)
+                included += 1
+            if not excluded and page.locator(box + 'tr.vb-card >> nth=2 >> [data-act="exclude"]').count():
+                page.click(box + 'tr.vb-card >> nth=2 >> [data-act="exclude"]')
+                page.keyboard.type(REASON)
+                excluded += 1
+        page.evaluate("(id) => { window.REPORT_PAGE.showTable(id); }", "cn_changes")
+        page.wait_for_timeout(700)
+        page.check(f'.rt[data-table="cn_changes"] tr[data-key={json.dumps(plan["change"])}] input.rt-box')
+        included += 1
+        page.evaluate("""(list) => { const s = window.REPORT_PAGE.selection();
+          list.forEach(d => { s.setDrawing(d[0], true); s.setCaption(d[0], d[1]); }); }""", plan["drawings"])
         page.click("#final-open")
-        page.wait_for_selector("#final-report:not([hidden])")
+        page.wait_for_selector("#final-body[data-drawings]", state="attached")
         page.wait_for_timeout(800)
-        page.screenshot(path=str(out_dir / FINAL), full_page=True)
+        page.pdf(path=str(out_dir / "final.pdf"), format="A4", prefer_css_page_size=True, print_background=True)
+        subprocess.run(["pdftoppm", "-png", "-r", "96", str(out_dir / "final.pdf"), str(out_dir / "page")], check=True)
+        sheets = sorted(out_dir.glob("page-*.png"))
+        pages = browser.new_context(viewport={"width": 3 * 794 + 80, "height": 1123}, device_scale_factor=1).new_page()
+        (out_dir / "sheets.html").write_text(
+            "<body style='margin:20px;background:#8a8f94;display:flex;flex-wrap:wrap;gap:20px'>"
+            + "".join(f"<img src='{f.name}' width='794'>" for f in sheets))
+        pages.goto((out_dir / "sheets.html").as_uri())
+        pages.wait_for_timeout(500)
+        pages.screenshot(path=str(out_dir / FINAL), full_page=True)
         browser.close()
     print(json.dumps({"errors": errors, "outside": sorted(set(outside)), "included": included,
                       "excluded": excluded, "igv": links[0]}))
@@ -290,7 +397,7 @@ def read_table(folder):
 def compare(folder):
     """Problems of the folder against the example of the zip, and notes."""
     problems, notes = [], []
-    names = expected(zip_manifest())
+    names = expected(zip_manifest(), zip_drawings())
     want = [n for n, _ in names]
     have = sorted(f.name for f in folder.iterdir()) if folder.is_dir() else []
     for name in want:
@@ -335,7 +442,7 @@ def main(argv=None):
     ap.add_argument("--env", default=os.environ.get("REPORT_TEST_ENV", DEFAULT_ENV),
                     help="the test environment of docs/REPORT_TESTS.md")
     ap.add_argument("--scale", type=int, default=2, help="device pixels per page pixel")
-    ap.add_argument("--width", type=int, default=1500, help="width of the page in page pixels")
+    ap.add_argument("--width", type=int, default=1440, help="width of the page in page pixels")
     ap.add_argument("--check", action="store_true", help="compare only; take nothing")
     ap.add_argument("--version", action="version", version=f"report_pictures.py {VERSION}")
     args = ap.parse_args(argv)
@@ -351,10 +458,13 @@ def main(argv=None):
             print(f"report_pictures: {problem}", file=sys.stderr)
         if problems:
             return fail(f"{len(problems)} problem(s) in {folder}", 1)
-        opened = sum(1 for name in want if name.endswith("_opened.png"))
+        def count(start, end=""):
+            return sum(1 for name in want if name.startswith(start) and name.endswith(end + ".png"))
+        opened = count("tab_", "_opened")
         print(f"report_pictures: {len(want)} picture(s) of the constructed example: "
-              f"one of each of its {len(want) - 2 - opened} tab(s), {opened} of a tab with the first card "
-              f"of its table opened, the final report and an IGV page")
+              f"one of each of its {count('tab_') - opened} tab(s), {opened} of a tab with the first card "
+              f"of its table opened, {len(LEVELS)} of the levels under the genome, {count('event_')} of the kinds of "
+              f"events, the printed final report and an IGV page")
         return 0
 
     env_dir = Path(args.env)
@@ -362,15 +472,20 @@ def main(argv=None):
     if not python.is_file() or not (env_dir / "browsers").is_dir():
         return fail(f"the test environment is not there: {env_dir} (docs/REPORT_TESTS.md says how it is made)")
     manifest = zip_manifest()
-    names = expected(manifest)
+    if shutil.which("pdftoppm") is None:
+        return fail("pdftoppm is not there; it makes the pages of the printed report into a picture")
+    models = zip_drawings()
+    names = expected(manifest, models)
     with tempfile.TemporaryDirectory(prefix="report_pictures_") as tmp:
         report = unzip(Path(tmp))
         taken = Path(tmp) / "taken"
         taken.mkdir()
+        plan = plan_of(report, manifest, models)
         done = subprocess.run([str(python), str(Path(__file__).resolve()), "--drive", str(report),
                                str(taken), str(args.scale), str(args.width)],
                               capture_output=True, text=True, timeout=900,
-                              env=dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(env_dir / "browsers")))
+                              env=dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(env_dir / "browsers"),
+                                       REPORT_PICTURES=json.dumps(plan)))
         missing = [n for n, _ in names if png_size(taken / n) is None]
         if done.returncode != 0 or missing:
             return fail("the browser did not take the pictures; nothing was changed: "

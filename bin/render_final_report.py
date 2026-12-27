@@ -31,8 +31,14 @@ no longer matches its tables.
 
 Beside the rows it states what every final report of the case states
 (assets/report_final.tsv): the sample, the row chosen in a table on which the
-reader chooses one with its lines and its picture, the values in force of
-every filter, and the versions. It is as wide as a printed A4 page.
+reader chooses one with its lines, the values in force of every filter, and
+the versions. It is as wide as a printed A4 page.
+
+The drawings the reader included stand where the page of the report prints
+them: under the chosen row, under their finding, or in a section of their own.
+The file of the selection carries each as vector graphics, as it was drawn
+when the selection was saved; a drawing that holds anything but marks and words
+is refused.
 
 The report proposes; the selection is the reader's. This script chooses no
 row.
@@ -41,7 +47,6 @@ row.
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import os
 import sys
@@ -54,28 +59,13 @@ import final_report  # noqa: E402
 import table_view  # noqa: E402
 from markupsafe import Markup, escape  # noqa: E402
 
-__version__ = "0.6.0"
-
-# The kinds of picture a report holds, by the ending of the file.
-MEDIA = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
-         ".jpeg": "image/jpeg"}
-
+__version__ = "0.7.0"
 
 def filled(wording, **values):
     """The wording with each {name} replaced by its value."""
     for name, value in values.items():
         wording = wording.replace("{" + name + "}", str(value))
     return wording
-
-
-def carried(report, file):
-    """A picture of the report as an address that holds the picture itself,
-    or None."""
-    path = report / file
-    kind = MEDIA.get(path.suffix.lower())
-    if kind is None or not path.is_file():
-        return None
-    return f"data:{kind};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
 
 
 def broken(text):
@@ -107,6 +97,7 @@ def main(argv=None) -> int:
         manifest = final_report.read_manifest(args.report)
         selection = final_report.read_selection(args.selection, manifest["case"])
         model = final_report.final_model(manifest, args.report, selection)
+        drawings = final_report.drawings_of(manifest, model, selection)
     except (final_report.FinalError, column_store.StoreError) as exc:
         sys.stderr.write(f"render_final_report: {exc}\n")
         return 1
@@ -146,24 +137,6 @@ def main(argv=None) -> int:
                            section.get("excluded") or []))
                       if rows]
             printed[section["table"]] = {"pieces": pieces, "shape": form["shape"]}
-    # The picture of an included row is carried in the page itself, so that
-    # the page can be sent or printed without the folder of the report.
-    pictures = {}
-    chosen_of = {choice["table"]: choice["key"] for choice in model["choices"]}
-    for section in model["sections"]:
-        words = (specs[section["table"]].get("form") or {}).get("labels") or {}
-        for row in section["rows"]:
-            # the picture of the chosen row stands above, with its lines
-            if not row.get("picture") or chosen_of.get(section["table"]) == row["key"]:
-                continue
-            data = carried(args.report, row["picture"])
-            if data is None:
-                sys.stderr.write(f"render_final_report: table {section['table']}, row "
-                                 f"{row['key']}: no picture {row['picture']}\n")
-                return 1
-            pictures[(section["table"], row["key"])] = {
-                "said": f"{words.get('picture', 'Picture')} ({row['key']})", "data": data}
-
     # The row chosen in a table on which the reader chooses one is a value
     # in force of the report: every included row of the tables that follow
     # it was read under it. Its own cells are in the report where the
@@ -172,13 +145,8 @@ def main(argv=None) -> int:
     for choice in model["choices"]:
         labels = specs[choice["table"]]["form"]["labels"]
         same = choice["key"] == choice["start"]
-        data = carried(args.report, choice["picture"]) if choice["picture"] else None
-        if choice["picture"] and data is None:
-            sys.stderr.write(f"render_final_report: table {choice['table']}, row {choice['key']}: "
-                             f"no picture {choice['picture']}\n")
-            return 1
         choices.append(dict(
-            choice, chosen=labels["chosen"], data=data, picture_said=labels.get("picture", "Picture"),
+            choice, chosen=labels["chosen"],
             by=labels["chosen_start"] if same
             else filled(labels["chosen_other"], start=choice["start"]),
             rerun="" if same or not labels.get("rerun")
@@ -202,7 +170,7 @@ def main(argv=None) -> int:
         not_chosen=not_chosen, final=manifest.get("final"), filters=model["filters"],
         labels=manifest.get("labels") or {}, tab_labels={t["id"]: t["label"] for t in manifest["tabs"]},
         no_filter={t["id"]: ((t.get("form") or {}).get("labels") or {}).get("no_filter", "") for t in manifest["tables"]},
-        pictures=pictures)
+        drawings=drawings)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page)
     if args.model:
@@ -223,6 +191,9 @@ def main(argv=None) -> int:
                          f"{c['column']}: was {c['was']!r}, is now {c['is']!r}\n")
     for line in not_chosen:
         sys.stderr.write(f"render_final_report: {line}\n")
+    for name in drawings["lacking"]:
+        sys.stderr.write(f"render_final_report: the drawing {name} is included and the file does not carry it; "
+                         f"save the selection again in the page of the report\n")
     if args.strict and (model["missing"] or model["changed"] or model["not_chosen"]):
         return 1
     return 0

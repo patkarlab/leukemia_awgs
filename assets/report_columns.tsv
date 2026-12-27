@@ -21,30 +21,52 @@
 # meaning       what the column says; shown when the pointer rests on the
 #               heading.
 table	column	order	label	shown	final_report	link	meaning
-junctions|germline_gene_sv	sv_type	1	Type	yes	yes	none	The type of the record: DEL, DUP, INV, INS or TRA (between two chromosomes).
-junctions|germline_gene_sv	chrom_a	2	Chr A	yes	yes	none	Chromosome of breakend A (T2T-CHM13).
-junctions|germline_gene_sv	start_a	3	Start A	yes	yes	none	Lowest position of breakend A among the records merged into the row.
-junctions|germline_gene_sv	end_a	4	End A	yes	no	none	Highest position of breakend A among the records merged into the row.
-junctions|germline_gene_sv	chrom_b	5	Chr B	yes	yes	none	Chromosome of breakend B.
-junctions|germline_gene_sv	start_b	6	Start B	yes	yes	none	Lowest position of breakend B among the records merged into the row.
-junctions|germline_gene_sv	end_b	7	End B	yes	no	none	Highest position of breakend B among the records merged into the row.
-junctions|germline_gene_sv	sv_len	8	Size (bp)	yes	yes	none	Size of the event within one chromosome; empty between two chromosomes.
-junctions|germline_gene_sv	orientation_sniffles	9	Orient. Sniffles	yes	no	none	The orientation Sniffles states for the row: two signs, end A then end B.
-junctions|germline_gene_sv	orientation_cutesv	10	Orient. cuteSV	yes	no	none	The orientation cuteSV states for the row.
-junctions|germline_gene_sv	orientation_severus	11	Orient. Severus	yes	no	none	The orientation Severus states for the row.
-junctions|germline_gene_sv	orientation_savana	12	Orient. SAVANA	yes	no	none	The orientation SAVANA states for the row.
-junctions|germline_gene_sv	caller_orientations_agree	13	Orientations agree	yes	yes	none	Whether the callers that state an orientation state the same one.
-junctions|germline_gene_sv	known_pair	14	Name	yes	yes	none	The name of the junction in the dictionary of known rearrangements, where it has one.
-junctions|germline_gene_sv	entity	15	Lesion	yes	yes	none	The disease entity the dictionary gives for the name.
-junctions|germline_gene_sv	tier	16	Tier	yes	yes	none	The tier the dictionary gives for the name.
-junctions|germline_gene_sv	callers	17	Callers of the record	yes	no	none	The callers whose records were merged into this row.
-junctions|germline_gene_sv	junction_callers	18	Callers of the junction	yes	yes	none	The callers of every row of the junction (column junction_id).
-junctions|germline_gene_sv	support_reads	19	Reads	yes	yes	none	Supporting reads as the callers report them for the row.
-junctions|germline_gene_sv	support_molecules	20	Molecules	yes	yes	none	Distinct molecules at the junction, counted from the alignments; counted for reportable rows.
-junctions|germline_gene_sv	support_nanomonsv	21	nanomonsv reads	yes	yes	none	Supporting reads of the nanomonsv record matched to the row.
-junctions|germline_gene_sv	filter_nanomonsv	22	nanomonsv filter	yes	no	none	The filter nanomonsv wrote for its record.
-junctions	igv_page_a	23	IGV A	yes	no	pages:igv/junctions; locus:chrom_a,pos_a; text:open	The IGV page of breakend A. Pages are built for rows of the default view and for named rows. The link opens the page at the breakend, with the bases of the rules row igv_open_flank_bp on each side.
-junctions	igv_page_b	24	IGV B	yes	no	pages:igv/junctions; locus:chrom_b,pos_b; text:open	The IGV page of breakend B, opened the same way.
+junctions	sv_type	2	Type	yes	yes	none	The type of the record: DEL, DUP, INV, INS or TRA (between two chromosomes).
+germline_gene_sv	sv_type	2	Type	yes	yes	none	The type of the record: DEL, DUP, INV, INS or TRA (between two chromosomes).
+junctions	chrom_a	5	Chr A	yes	yes	none	Chromosome of breakend A (T2T-CHM13).
+germline_gene_sv	chrom_a	4	Chr A	yes	yes	none	Chromosome of breakend A (T2T-CHM13).
+junctions	start_a	6	Start A	yes	yes	none	Lowest position of breakend A among the records merged into the row.
+germline_gene_sv	start_a	5	Start A	yes	yes	none	Lowest position of breakend A among the records merged into the row.
+junctions	end_a	204	End A	no	no	none	Highest position of breakend A among the records merged into the row.
+germline_gene_sv	end_a	204	End A	no	no	none	Highest position of breakend A among the records merged into the row.
+junctions	chrom_b	7	Chr B	yes	yes	none	Chromosome of breakend B.
+germline_gene_sv	chrom_b	6	Chr B	yes	yes	none	Chromosome of breakend B.
+junctions	start_b	8	Start B	yes	yes	none	Lowest position of breakend B among the records merged into the row.
+germline_gene_sv	start_b	7	Start B	yes	yes	none	Lowest position of breakend B among the records merged into the row.
+junctions	end_b	207	End B	no	no	none	Highest position of breakend B among the records merged into the row.
+germline_gene_sv	end_b	207	End B	no	no	none	Highest position of breakend B among the records merged into the row.
+junctions	sv_len	9	Size (bp)	yes	yes	none	Size of the event within one chromosome; empty between two chromosomes.
+germline_gene_sv	sv_len	8	Size (bp)	yes	yes	none	Size of the event within one chromosome; empty between two chromosomes.
+junctions	orientation_sniffles	209	Orient. Sniffles	no	no	none	The orientation Sniffles states for the row: two signs, end A then end B.
+germline_gene_sv	orientation_sniffles	209	Orient. Sniffles	no	no	none	The orientation Sniffles states for the row: two signs, end A then end B.
+junctions	orientation_cutesv	210	Orient. cuteSV	no	no	none	The orientation cuteSV states for the row.
+germline_gene_sv	orientation_cutesv	210	Orient. cuteSV	no	no	none	The orientation cuteSV states for the row.
+junctions	orientation_severus	211	Orient. Severus	no	no	none	The orientation Severus states for the row.
+germline_gene_sv	orientation_severus	211	Orient. Severus	no	no	none	The orientation Severus states for the row.
+junctions	orientation_savana	212	Orient. SAVANA	no	no	none	The orientation SAVANA states for the row.
+germline_gene_sv	orientation_savana	212	Orient. SAVANA	no	no	none	The orientation SAVANA states for the row.
+junctions	caller_orientations_agree	213	Orientations agree	no	yes	none	Whether the callers that state an orientation state the same one.
+germline_gene_sv	caller_orientations_agree	13	Orientations agree	no	yes	none	Whether the callers that state an orientation state the same one.
+junctions	known_pair	1	Name	yes	yes	none	The name of the junction in the dictionary of known rearrangements, where it has one.
+germline_gene_sv	known_pair	3	Name	yes	yes	none	The name of the junction in the dictionary of known rearrangements, where it has one.
+junctions	entity	15	Lesion	no	yes	none	The disease entity the dictionary gives for the name.
+germline_gene_sv	entity	15	Lesion	no	yes	none	The disease entity the dictionary gives for the name.
+junctions	tier	16	Tier	no	yes	none	The tier the dictionary gives for the name.
+germline_gene_sv	tier	16	Tier	no	yes	none	The tier the dictionary gives for the name.
+junctions	callers	17	Callers of the record	no	no	none	The callers whose records were merged into this row.
+germline_gene_sv	callers	17	Callers of the record	no	no	none	The callers whose records were merged into this row.
+junctions	junction_callers	12	Callers of the junction	yes	yes	none	The callers of every row of the junction (column junction_id).
+germline_gene_sv	junction_callers	11	Callers of the junction	yes	yes	none	The callers of every row of the junction (column junction_id).
+junctions	support_reads	10	Reads	yes	yes	none	Supporting reads as the callers report them for the row.
+germline_gene_sv	support_reads	9	Reads	yes	yes	none	Supporting reads as the callers report them for the row.
+junctions	support_molecules	11	Molecules	yes	yes	none	Distinct molecules at the junction, counted from the alignments; counted for reportable rows.
+germline_gene_sv	support_molecules	10	Molecules	yes	yes	none	Distinct molecules at the junction, counted from the alignments; counted for reportable rows.
+junctions	support_nanomonsv	21	nanomonsv reads	no	yes	none	Supporting reads of the nanomonsv record matched to the row.
+germline_gene_sv	support_nanomonsv	21	nanomonsv reads	no	yes	none	Supporting reads of the nanomonsv record matched to the row.
+junctions	filter_nanomonsv	22	nanomonsv filter	no	no	none	The filter nanomonsv wrote for its record.
+germline_gene_sv	filter_nanomonsv	22	nanomonsv filter	no	no	none	The filter nanomonsv wrote for its record.
+junctions	igv_page_a	13	IGV A	yes	no	pages:igv/junctions; locus:chrom_a,pos_a; text:open	The IGV page of breakend A. Pages are built for rows of the default view and for named rows. The link opens the page at the breakend, with the bases of the rules row igv_open_flank_bp on each side.
+junctions	igv_page_b	14	IGV B	yes	no	pages:igv/junctions; locus:chrom_b,pos_b; text:open	The IGV page of breakend B, opened the same way.
 junctions|germline_gene_sv	default_view	25	Default view	no	no	none	yes on the rows the pipeline marks for the starting view; empty on rows that are not reportable.
 junctions|germline_gene_sv	default_view_reason	26	Default view: reason	no	yes	none	Why the row is, or is not, in the default view.
 junctions|germline_gene_sv	evidence	27	Evidence	no	yes	none	The evidence of the junction in words: molecules and callers.
@@ -141,9 +163,11 @@ junctions|germline_gene_sv	strands	33	Strands	no	no	none	The strands the merge s
 junctions|germline_gene_sv	orientation	34	Orientation	no	no	none	The orientation read from the strands of the merged record. Between two chromosomes it is the merge tool's own reading; the callers' orientations are their own columns.
 junctions|germline_gene_sv	filter	35	Filter of the merge	no	no	none	The filter the merge wrote for the record.
 junctions|germline_gene_sv	pos_a	36	Position A	no	no	none	The position of breakend A in the merged record.
-junctions|germline_gene_sv	gene_a	37	Gene A	no	no	none	The gene or panel window at breakend A; a band where there is none.
+junctions	gene_a	3	Gene A	yes	no	none	The gene or panel window at breakend A; a band where there is none.
+germline_gene_sv	gene_a	37	Gene A	no	no	none	The gene or panel window at breakend A; a band where there is none.
 junctions|germline_gene_sv	pos_b	38	Position B	no	no	none	The position of breakend B in the merged record.
-junctions|germline_gene_sv	gene_b	39	Gene B	no	no	none	The gene or panel window at breakend B; a band where there is none.
+junctions	gene_b	4	Gene B	yes	no	none	The gene or panel window at breakend B; a band where there is none.
+germline_gene_sv	gene_b	39	Gene B	no	no	none	The gene or panel window at breakend B; a band where there is none.
 junctions|germline_gene_sv	lesion	40	Lesion	no	no	none	The single-gene lesion the record is, where the panel lists one for the gene.
 junctions|germline_gene_sv	gene_a_source	41	Gene A: source	no	no	none	Where the name at breakend A comes from: panel, gene_model or cytoband.
 junctions|germline_gene_sv	gene_b_source	42	Gene B: source	no	no	none	Where the name at breakend B comes from: panel, gene_model or cytoband.
@@ -392,26 +416,26 @@ cn_bins	used	7	Used	yes	yes	none	yes where the fit used the bin, or why it did n
 cn_bins	log2_ratio	8	Depth log2	yes	yes	none	The log2 ratio of the bin after the corrections, against the median of the sample.
 cn_bins	x_normal_copies	9	Copies in a normal genome	no	no	none	The copies a genome without change holds here at the sex of the sample.
 gene_regions	region	1	Region	yes	yes	none	The region of the panel, by its label.
-gene_regions	chrom	2	Chr	yes	yes	none	The chromosome of the region, on the reference the depth is read on.
-gene_regions	start	3	Start	yes	yes	none	The first position of the region.
-gene_regions	end	4	End	yes	yes	none	The last position of the region.
-gene_regions	n_bins	5	Bins	yes	no	none	The number of bins of the region.
-gene_regions	log2_vs_panel	6	Depth log2 (on-target)	yes	yes	none	The depth of the region against the depth its expected copies give on target, as a logarithm to base 2.
-gene_regions	copy_number	7	Copy number	yes	yes	none	The copies the depth of the region reads as, counted from the copies expected.
-gene_regions	call	8	Call	yes	yes	none	What the level reads as over the whole region.
-gene_regions	copies_expected	9	Copies expected	yes	yes	none	The copies the sample is expected to hold at the region: two on an autosome, on a sex chromosome what the table of the sample's sex gives.
-gene_regions	covered_share	10	Covered share	yes	no	none	The share of the bins of the region that are covered.
-gene_regions	default_view_segments	11	Segments in default view	yes	yes	none	The number of rows of the table of segments that lie in the region and are in its default view. Nothing is decided by this column.
-gene_regions	run_mate_calls	12	Run-mates' calls	yes	no	none	The call of each run-mate's own table at the region; the order names no sample.
-gene_regions	same_reading_in_run	13	Same call in the run	yes	no	none	Whether every sample of the run has the call of the row.
-gene_regions	candidate_artefact_in_run	14	Candidate artefact in the run	yes	yes	none	A call other than no change that is the same in every sample of the run and equally strong is a candidate artefact. Nothing is decided by this column.
-gene_regions	copy_number_total_copies	15	Total copies (hypothesis)	yes	yes	none	The total copies the selected hypothesis of the copy number tab holds at the region.
-gene_regions	copy_number_minor_copies	16	Minor copies (hypothesis)	yes	yes	none	The copies of the less frequent parental copy under the selected hypothesis: with the total copies, the allelic state.
-gene_regions	copy_number_change	17	Change (hypothesis)	yes	yes	none	The change of the selected hypothesis that covers the region, in the words of the karyotype line.
-gene_regions	copy_number_cell_fraction	18	Cell fraction	yes	yes	none	The share of the cells that carry that change.
-gene_regions	mean_copies_predicted_under_selected_hypothesis	19	Mean copies predicted	yes	no	none	The mean copies over all cells that the hypothesis expects at its purity. Computed, not measured.
-gene_regions	mean_copies_measured_from_depth	20	Mean copies measured	yes	no	none	The mean copies the depth of the region gives.
-gene_regions	mean_copies_measured_minus_predicted	21	Measured less predicted	yes	no	none	The difference of the two. No verdict on the row.
+gene_regions	chrom	12	Chr	yes	yes	none	The chromosome of the region, on the reference the depth is read on.
+gene_regions	start	13	Start	yes	yes	none	The first position of the region.
+gene_regions	end	14	End	yes	yes	none	The last position of the region.
+gene_regions	n_bins	205	Bins	no	no	none	The number of bins of the region.
+gene_regions	log2_vs_panel	5	Depth log2 (on-target)	yes	yes	none	The depth of the region against the depth its expected copies give on target, as a logarithm to base 2.
+gene_regions	copy_number	3	Copy number	yes	yes	none	The copies the depth of the region reads as, counted from the copies expected.
+gene_regions	call	2	Call	yes	yes	none	What the level reads as over the whole region.
+gene_regions	copies_expected	4	Copies expected	yes	yes	none	The copies the sample is expected to hold at the region: two on an autosome, on a sex chromosome what the table of the sample's sex gives.
+gene_regions	covered_share	210	Covered share	no	no	none	The share of the bins of the region that are covered.
+gene_regions	default_view_segments	6	Segments in default view	yes	yes	none	The number of rows of the table of segments that lie in the region and are in its default view. Nothing is decided by this column.
+gene_regions	run_mate_calls	11	Run-mates' calls	yes	no	none	The call of each run-mate's own table at the region; the order names no sample.
+gene_regions	same_reading_in_run	213	Same call in the run	no	no	none	Whether every sample of the run has the call of the row.
+gene_regions	candidate_artefact_in_run	214	Candidate artefact in the run	no	yes	none	A call other than no change that is the same in every sample of the run and equally strong is a candidate artefact. Nothing is decided by this column.
+gene_regions	copy_number_total_copies	7	Total copies (hypothesis)	yes	yes	none	The total copies the selected hypothesis of the copy number tab holds at the region.
+gene_regions	copy_number_minor_copies	8	Minor copies (hypothesis)	yes	yes	none	The copies of the less frequent parental copy under the selected hypothesis: with the total copies, the allelic state.
+gene_regions	copy_number_change	9	Change (hypothesis)	yes	yes	none	The change of the selected hypothesis that covers the region, in the words of the karyotype line.
+gene_regions	copy_number_cell_fraction	10	Cell fraction	yes	yes	none	The share of the cells that carry that change.
+gene_regions	mean_copies_predicted_under_selected_hypothesis	19	Mean copies predicted	no	no	none	The mean copies over all cells that the hypothesis expects at its purity. Computed, not measured.
+gene_regions	mean_copies_measured_from_depth	20	Mean copies measured	no	no	none	The mean copies the depth of the region gives.
+gene_regions	mean_copies_measured_minus_predicted	21	Measured less predicted	no	no	none	The difference of the two. No verdict on the row.
 gene_regions	copy_number_reading	22	Reading under the hypothesis	no	no	none	How the interval of the region lies in the segments of the hypothesis.
 gene_regions	sample	23	Sample	no	no	none	The sample.
 gene_regions	median_log2	24	Median log2 against the run-mates	no	no	none	The median over the bins of the region of the depth divided by the reference, as a logarithm to base 2.
@@ -436,26 +460,26 @@ gene_regions	copy_number_change_sequence_based	42	Change, sequence-based	no	no	n
 gene_regions	copy_number_cell_fraction_interval	43	Cell fraction, interval	no	no	none	The interval of the cell fraction.
 gene_regions	copy_number_resolution	44	Resolution	no	no	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
 gene_segments	region	1	Region	yes	yes	none	The region of the panel the segment lies in.
-gene_segments	chrom	2	Chr	yes	yes	none	The chromosome.
-gene_segments	start	3	Start	yes	yes	none	The fitted first position of the segment.
-gene_segments	end	4	End	yes	yes	none	The fitted last position of the segment.
-gene_segments	span_bp	5	Size (bp)	yes	yes	none	The length of the segment.
-gene_segments	n_bins	6	Bins	yes	no	none	The number of bins of the segment.
-gene_segments	call	7	Call	yes	yes	none	Loss or gain against the level of the region.
-gene_segments	copy_number	8	Copy number	yes	yes	none	The copies the level of the segment reads as.
-gene_segments	copies_expected	9	Copies expected	yes	no	none	The copies the sample is expected to hold at the region.
-gene_segments	departure_log2	10	Departure (log2)	yes	yes	none	The level of the segment against the level of its own region, read on depth divided by the reference.
-gene_segments	z	11	z	yes	no	none	The departure times the root of the number of bins, over the spread of the bins of the region. Neighbouring bins share reads, so it is larger than a z of independent values.
-gene_segments	own_depth_reading	12	The sample's own depth	yes	yes	none	Whether the sample's own depth shows the change, or the change is the mirror of a change in a run-mate.
-gene_segments	exons	13	Exons	yes	yes	none	The exons the segment covers, numbered on the transcript named in the column transcript.
-gene_segments	exon_support	14	Exon support	yes	no	none	Whether the segment covers an exon and whether an edge lies near an exon boundary.
-gene_segments	junction_match	15	Junction at the edges	yes	yes	none	Whether a junction of the structural callers has an end at one edge or at both edges of the segment.
-gene_segments	junction_types	16	Junction types	yes	no	none	The type of each such junction.
-gene_segments	junction_reads	17	Junction reads	yes	yes	none	The supporting reads of each such junction.
-gene_segments	junction_molecules	18	Junction molecules	yes	no	none	The molecules of each such junction.
-gene_segments	junction_callers	19	Junction callers	yes	no	none	The callers of each such junction.
-gene_segments	default_view	20	Default view	yes	no	none	Whether the pipeline puts the row into the default view.
-gene_segments	outside_default_view_because	21	Outside the default view because	yes	no	none	Why a row is outside the default view; none for a row inside it.
+gene_segments	chrom	202	Chr	no	yes	none	The chromosome.
+gene_segments	start	203	Start	no	yes	none	The fitted first position of the segment.
+gene_segments	end	204	End	no	yes	none	The fitted last position of the segment.
+gene_segments	span_bp	3	Size (bp)	yes	yes	none	The length of the segment.
+gene_segments	n_bins	206	Bins	no	no	none	The number of bins of the segment.
+gene_segments	call	2	Call	yes	yes	none	Loss or gain against the level of the region.
+gene_segments	copy_number	4	Copy number	yes	yes	none	The copies the level of the segment reads as.
+gene_segments	copies_expected	209	Copies expected	no	no	none	The copies the sample is expected to hold at the region.
+gene_segments	departure_log2	6	Departure (log2)	yes	yes	none	The level of the segment against the level of its own region, read on depth divided by the reference.
+gene_segments	z	211	z	no	no	none	The departure times the root of the number of bins, over the spread of the bins of the region. Neighbouring bins share reads, so it is larger than a z of independent values.
+gene_segments	own_depth_reading	7	The sample's own depth	yes	yes	none	Whether the sample's own depth shows the change, or the change is the mirror of a change in a run-mate.
+gene_segments	exons	5	Exons	yes	yes	none	The exons the segment covers, numbered on the transcript named in the column transcript.
+gene_segments	exon_support	14	Exon support	no	no	none	Whether the segment covers an exon and whether an edge lies near an exon boundary.
+gene_segments	junction_match	8	Junction at the edges	yes	yes	none	Whether a junction of the structural callers has an end at one edge or at both edges of the segment.
+gene_segments	junction_types	16	Junction types	no	no	none	The type of each such junction.
+gene_segments	junction_reads	9	Junction reads	yes	yes	none	The supporting reads of each such junction.
+gene_segments	junction_molecules	10	Junction molecules	yes	no	none	The molecules of each such junction.
+gene_segments	junction_callers	19	Junction callers	no	no	none	The callers of each such junction.
+gene_segments	default_view	11	Default view	yes	no	none	Whether the pipeline puts the row into the default view.
+gene_segments	outside_default_view_because	12	Outside the default view because	yes	no	none	Why a row is outside the default view; none for a row inside it.
 gene_segments	note	22	Note	no	yes	none	What the reader should keep in mind for the row.
 gene_segments	sample	23	Sample	no	no	none	The sample.
 gene_segments	region_level_log2	24	Level of the region (log2)	no	no	none	The level of the whole region, which the departure is read against.
@@ -481,23 +505,23 @@ gene_segments	junction_edges	43	Junction edges	no	no	none	The edge or edges each
 gene_segments	junction_distances_bp	44	Junction distances (bp)	no	no	none	The distance of each junction end from the edge.
 gene_segments	reference_kind	45	Reference	no	no	none	What the depth is divided by.
 gene_segments	reference_n	46	Samples in the reference	no	no	none	The number of samples in the reference.
-junction_depth_support	sv_id	1	Junction	yes	yes	none	The junction, by the id of its record in the table of junctions.
+junction_depth_support	sv_id	201	Junction	no	yes	none	The junction, by the id of its record in the table of junctions.
 junction_depth_support	sv_type	2	Type	yes	yes	none	The type the callers give the junction.
-junction_depth_support	region	3	Region	yes	yes	none	The region of the panel the junction lies in.
-junction_depth_support	chrom	4	Chr	yes	yes	none	The chromosome.
-junction_depth_support	start	5	Start	yes	yes	none	The first end of the junction.
-junction_depth_support	end	6	End	yes	yes	none	The second end of the junction.
-junction_depth_support	span_bp	7	Size (bp)	yes	yes	none	The distance between the two ends.
-junction_depth_support	support_reads	8	Reads	yes	yes	none	The supporting reads of the junction.
-junction_depth_support	support_molecules	9	Molecules	yes	no	none	The molecules of the junction.
-junction_depth_support	callers	10	Callers	yes	yes	none	The callers that report the junction.
-junction_depth_support	depth_inside_over_beside	11	Depth inside over beside	yes	yes	none	The median depth of the whole bins between the ends over the median depth of the bins of the region beside them, in the sample's own depth.
-junction_depth_support	log2_depth_inside_over_beside	12	The same, log2	yes	no	none	That ratio as a logarithm to base 2.
-junction_depth_support	run_mate_depth_inside_over_beside	13	The same in the run-mates	yes	yes	none	The same ratio in each run-mate's own depth, one value per run-mate.
-junction_depth_support	segments_at_both_edges	14	Segments at both edges	yes	yes	none	The segments of the table above that the junction has an end at each edge of.
-junction_depth_support	segment_calls	15	Calls of those segments	yes	no	none	The call of each such segment.
-junction_depth_support	segment_departures_log2	16	Departures of those segments	yes	no	none	The departure of each such segment.
-junction_depth_support	structural_default_view	17	In the default view of Rearrangements	yes	no	none	Whether the junction is in the default view of the table of junctions; not assessed where that table does not say.
+junction_depth_support	region	1	Region	yes	yes	none	The region of the panel the junction lies in.
+junction_depth_support	chrom	10	Chr	yes	yes	none	The chromosome.
+junction_depth_support	start	11	Start	yes	yes	none	The first end of the junction.
+junction_depth_support	end	12	End	yes	yes	none	The second end of the junction.
+junction_depth_support	span_bp	3	Size (bp)	yes	yes	none	The distance between the two ends.
+junction_depth_support	support_reads	4	Reads	yes	yes	none	The supporting reads of the junction.
+junction_depth_support	support_molecules	5	Molecules	yes	no	none	The molecules of the junction.
+junction_depth_support	callers	210	Callers	no	yes	none	The callers that report the junction.
+junction_depth_support	depth_inside_over_beside	6	Depth inside over beside	yes	yes	none	The median depth of the whole bins between the ends over the median depth of the bins of the region beside them, in the sample's own depth.
+junction_depth_support	log2_depth_inside_over_beside	212	The same, log2	no	no	none	That ratio as a logarithm to base 2.
+junction_depth_support	run_mate_depth_inside_over_beside	7	The same in the run-mates	yes	yes	none	The same ratio in each run-mate's own depth, one value per run-mate.
+junction_depth_support	segments_at_both_edges	8	Segments at both edges	yes	yes	none	The segments of the table above that the junction has an end at each edge of.
+junction_depth_support	segment_calls	9	Calls of those segments	yes	no	none	The call of each such segment.
+junction_depth_support	segment_departures_log2	16	Departures of those segments	no	no	none	The departure of each such segment.
+junction_depth_support	structural_default_view	17	In the default view of Rearrangements	no	no	none	Whether the junction is in the default view of the table of junctions; not assessed where that table does not say.
 junction_depth_support	strands	18	Strands	no	no	none	The strands of the two ends.
 junction_depth_support	bins_inside	19	Bins inside	no	no	none	The whole bins between the ends.
 junction_depth_support	bins_beside	20	Bins beside	no	no	none	The bins of the region beside the junction.
@@ -517,45 +541,71 @@ chromosome_depth	copies_expected_basis	9	Why those copies are expected	yes	no	no
 chromosome_depth	sample	10	Sample	no	no	none	The sample.
 chromosome_depth	reference_kind	11	Reference	no	no	none	The reference of the gene-level tables; this table does not use it.
 chromosome_depth	reference_n	12	Samples in the reference	no	no	none	The number of samples in the reference.
-variants_pass|variants_all|germline_candidates	Gene	10	Gene	yes	yes	none	Gene of the chosen transcript (VEP).
-variants_pass|variants_all|germline_candidates	Consequence	20	Consequence	yes	yes	none	Consequence terms of the chosen transcript (VEP), joined by &.
-variants_pass|variants_all|germline_candidates	IMPACT	30	Impact	yes	no	none	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
-variants_pass|germline_candidates	VV_HGVSp	40	Protein change	yes	yes	none	Protein change, as VariantValidator writes it.
+germline_candidates	Gene	1	Gene	yes	yes	none	Gene of the chosen transcript (VEP).
+variants_pass|variants_all	Gene	10	Gene	yes	yes	none	Gene of the chosen transcript (VEP).
+germline_candidates	Consequence	20	Consequence	no	yes	none	Consequence terms of the chosen transcript (VEP), joined by &.
+variants_pass|variants_all	Consequence	20	Consequence	yes	yes	none	Consequence terms of the chosen transcript (VEP), joined by &.
+germline_candidates	IMPACT	30	Impact	no	no	none	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
+variants_pass|variants_all	IMPACT	30	Impact	yes	no	none	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
+germline_candidates	VV_HGVSp	2	Protein change	yes	yes	none	Protein change, as VariantValidator writes it.
+variants_pass	VV_HGVSp	40	Protein change	yes	yes	none	Protein change, as VariantValidator writes it.
 variants_all	HGVSp	42	Protein change (VEP)	yes	yes	none	Protein change on the chosen transcript (VEP).
-variants_pass|germline_candidates	VV_HGVSc	50	Coding change	yes	yes	none	Coding change, as VariantValidator writes it.
+germline_candidates	VV_HGVSc	50	Coding change	no	yes	none	Coding change, as VariantValidator writes it.
+variants_pass	VV_HGVSc	50	Coding change	yes	yes	none	Coding change, as VariantValidator writes it.
 variants_all	HGVSc	52	Coding change (VEP)	yes	yes	none	Coding change on the chosen transcript (VEP).
-variants_pass|variants_all|germline_candidates	Chr	60	Chr	yes	yes	none	Chromosome.
-variants_pass|variants_all|germline_candidates	Start	70	Position	yes	yes	none	Position of the record, as the callers write it.
-variants_pass|variants_all|germline_candidates	Ref	80	Ref	yes	yes	none	Reference allele.
-variants_pass|variants_all|germline_candidates	Alt	90	Alt	yes	yes	none	Alternate allele.
+germline_candidates	Chr	60	Chr	no	yes	none	Chromosome.
+variants_pass|variants_all	Chr	60	Chr	yes	yes	none	Chromosome.
+germline_candidates	Start	70	Position	no	yes	none	Position of the record, as the callers write it.
+variants_pass|variants_all	Start	70	Position	yes	yes	none	Position of the record, as the callers write it.
+germline_candidates	Ref	80	Ref	no	yes	none	Reference allele.
+variants_pass|variants_all	Ref	80	Ref	yes	yes	none	Reference allele.
+germline_candidates	Alt	90	Alt	no	yes	none	Alternate allele.
+variants_pass|variants_all	Alt	90	Alt	yes	yes	none	Alternate allele.
 variants_pass	igv_page	95	IGV	yes	no	pages:igv/variants; locus:Chr,Start; text:IGV	The IGV page of the window the row lies in, on the hg38 alignment: rows that lie close together share one page, and the link opens it at the row's position. Pages are drawn for the rows of the starting view, in its order, up to the limit of the run (params.igv_max_events). A row without a page says so and gives its position.
 variants_pass|variants_all	Filter	100	Filter	yes	no	none	The label of the first rule that applies, PASS when none does. A row written for a call of the duplication caller reads PASS_ and the label of its target.
-variants_pass|variants_all|germline_candidates	VAF_pct	110	Allele fraction, per cent	yes	yes	none	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
-variants_pass|variants_all|germline_candidates|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	yes	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
-variants_pass|variants_all|germline_candidates|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_higher	130	Predicted fraction, higher	yes	yes	none	The same on the copy held more often. Where the two copies are equal the two values are the same.
+germline_candidates	VAF_pct	4	Allele fraction, per cent	yes	yes	none	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
+variants_pass|variants_all	VAF_pct	110	Allele fraction, per cent	yes	yes	none	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
+germline_candidates	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	no	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
+variants_pass|variants_all|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	yes	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
+germline_candidates	predicted_under_selected_hypothesis_het_allele_fraction_higher	130	Predicted fraction, higher	no	yes	none	The same on the copy held more often. Where the two copies are equal the two values are the same.
+variants_pass|variants_all|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_higher	130	Predicted fraction, higher	yes	yes	none	The same on the copy held more often. Where the two copies are equal the two values are the same.
 variants_pass|variants_all	predicted_under_selected_hypothesis_leukaemia_variant_fraction_one_copy	132	Predicted, leukaemia variant on one copy	no	no	none	The allele fraction that a variant present in every leukaemia cell, and in no normal cell, is expected to show at the interval when it lies on one copy, under the hypothesis of the column before and at its purity. Computed, not measured. Shown beside the predicted fractions of a heterozygous variant of the normal cells; a fact for the reader that feeds no rule, no filter and no label.
 variants_pass|variants_all	predicted_under_selected_hypothesis_leukaemia_variant_fraction_every_major_copy	134	Predicted, leukaemia variant on every major copy	no	no	none	The same when the variant lies on every copy of the parental copy that the state holds more often: it was there before those copies were gained. Where that copy is held once, the two values are the same. Computed, not measured. Shown beside the predicted fractions of a heterozygous variant of the normal cells; a fact for the reader that feeds no rule, no filter and no label.
-germline_candidates	predicted_under_selected_hypothesis_leukaemia_variant_fraction_one_copy	132	Predicted, leukaemia variant on one copy	yes	yes	none	The allele fraction that a variant present in every leukaemia cell, and in no normal cell, is expected to show at the interval when it lies on one copy, under the hypothesis of the column before and at its purity. Computed, not measured. Shown beside the predicted fractions of a heterozygous variant of the normal cells; a fact for the reader that feeds no rule, no filter and no label.
-germline_candidates	predicted_under_selected_hypothesis_leukaemia_variant_fraction_every_major_copy	134	Predicted, leukaemia variant on every major copy	yes	yes	none	The same when the variant lies on every copy of the parental copy that the state holds more often: it was there before those copies were gained. Where that copy is held once, the two values are the same. Computed, not measured. Shown beside the predicted fractions of a heterozygous variant of the normal cells; a fact for the reader that feeds no rule, no filter and no label.
-variants_pass|variants_all|germline_candidates	ALT_COUNT	140	Alt reads	yes	yes	none	Alternate reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that carry the allele. On a row written for a call of the duplication caller: the reads that support the duplication.
-variants_pass|variants_all|germline_candidates	REF_COUNT	150	Ref reads	yes	yes	none	Reference reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that do not carry the allele. On a row written for a call of the duplication caller: the reads that span the place and do not support the duplication.
-variants_pass|variants_all|germline_candidates	VariantCaller_Count	160	Callers	yes	yes	none	Number of callers whose record of this allele is a call, whatever the caller's own germline or somatic verdict. On a row the rescue writes: 0, since no caller calls the allele. On a duplication row: the number of duplication callers of the duplications table.
-variants_pass|variants_all|germline_candidates	Callers	170	Called by	yes	no	none	The callers that call the allele. On a row the rescue writes: the gene and the word of the rules for the rescue. On a duplication row: the callers of the duplications table.
-variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_total_copies	180	Total copies (hypothesis)	yes	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the position.
-variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_minor_copies	190	Minor copies (hypothesis)	yes	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
-variants_pass|variants_all|germline_candidates|pgx_positions	copy_number_change	200	Change (hypothesis)	yes	no	none	The change of the chosen hypothesis that covers the position, in the words of the karyotype line.
+germline_candidates	predicted_under_selected_hypothesis_leukaemia_variant_fraction_one_copy	132	Predicted, leukaemia variant on one copy	no	yes	none	The allele fraction that a variant present in every leukaemia cell, and in no normal cell, is expected to show at the interval when it lies on one copy, under the hypothesis of the column before and at its purity. Computed, not measured. Shown beside the predicted fractions of a heterozygous variant of the normal cells; a fact for the reader that feeds no rule, no filter and no label.
+germline_candidates	predicted_under_selected_hypothesis_leukaemia_variant_fraction_every_major_copy	134	Predicted, leukaemia variant on every major copy	no	yes	none	The same when the variant lies on every copy of the parental copy that the state holds more often: it was there before those copies were gained. Where that copy is held once, the two values are the same. Computed, not measured. Shown beside the predicted fractions of a heterozygous variant of the normal cells; a fact for the reader that feeds no rule, no filter and no label.
+germline_candidates	ALT_COUNT	5	Alt reads	yes	yes	none	Alternate reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that carry the allele. On a row written for a call of the duplication caller: the reads that support the duplication.
+variants_pass|variants_all	ALT_COUNT	140	Alt reads	yes	yes	none	Alternate reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that carry the allele. On a row written for a call of the duplication caller: the reads that support the duplication.
+germline_candidates	REF_COUNT	150	Ref reads	no	yes	none	Reference reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that do not carry the allele. On a row written for a call of the duplication caller: the reads that span the place and do not support the duplication.
+variants_pass|variants_all	REF_COUNT	150	Ref reads	yes	yes	none	Reference reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that do not carry the allele. On a row written for a call of the duplication caller: the reads that span the place and do not support the duplication.
+germline_candidates	VariantCaller_Count	160	Callers	no	yes	none	Number of callers whose record of this allele is a call, whatever the caller's own germline or somatic verdict. On a row the rescue writes: 0, since no caller calls the allele. On a duplication row: the number of duplication callers of the duplications table.
+variants_pass|variants_all	VariantCaller_Count	160	Callers	yes	yes	none	Number of callers whose record of this allele is a call, whatever the caller's own germline or somatic verdict. On a row the rescue writes: 0, since no caller calls the allele. On a duplication row: the number of duplication callers of the duplications table.
+germline_candidates	Callers	170	Called by	no	no	none	The callers that call the allele. On a row the rescue writes: the gene and the word of the rules for the rescue. On a duplication row: the callers of the duplications table.
+variants_pass|variants_all	Callers	170	Called by	yes	no	none	The callers that call the allele. On a row the rescue writes: the gene and the word of the rules for the rescue. On a duplication row: the callers of the duplications table.
+germline_candidates	copy_number_total_copies	180	Total copies (hypothesis)	no	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the position.
+variants_pass|variants_all|pgx_positions	copy_number_total_copies	180	Total copies (hypothesis)	yes	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the position.
+germline_candidates	copy_number_minor_copies	190	Minor copies (hypothesis)	no	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
+variants_pass|variants_all|pgx_positions	copy_number_minor_copies	190	Minor copies (hypothesis)	yes	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
+germline_candidates	copy_number_change	200	Change (hypothesis)	no	no	none	The change of the chosen hypothesis that covers the position, in the words of the karyotype line.
+variants_pass|variants_all|pgx_positions	copy_number_change	200	Change (hypothesis)	yes	no	none	The change of the chosen hypothesis that covers the position, in the words of the karyotype line.
 variants_pass|variants_all	on_panel	210	On panel	yes	no	none	yes or no: the gene of the row is a gene of the panel BED, aliases resolved.
 variants_pass|variants_all	panel_label	220	Panel region	yes	no	none	The label of the panel region the gene of the row belongs to; the missing word for a gene that is not on the panel. A fact about the place of the row; it feeds no rule, no filter and no label.
-variants_pass|variants_all|germline_candidates	Max_AF	225	Max frequency (VEP)	yes	yes	none	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
+germline_candidates	Max_AF	6	Max frequency (VEP)	yes	yes	none	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
+variants_pass|variants_all	Max_AF	225	Max frequency (VEP)	yes	yes	none	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
 variants_pass|variants_all|germline_candidates	Max_AF_Populations	226	Population of that frequency (VEP)	no	no	none	The population or populations Max_AF is the frequency of, as VEP names them, joined by &. A fact for the reader; it feeds no rule and no label.
-variants_pass|variants_all|germline_candidates	max_population_frequency	230	Max frequency (gnomAD, exact allele)	yes	yes	none	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
+germline_candidates	max_population_frequency	230	Max frequency (gnomAD, exact allele)	no	yes	none	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
+variants_pass|variants_all	max_population_frequency	230	Max frequency (gnomAD, exact allele)	yes	yes	none	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
 variants_pass|variants_all|germline_candidates	exact_allele_not_common	232	Labelled common, exact allele not common	no	no	none	On a row whose Filter is COMMON_POLYMORPHISM by its own Max_AF: whether the exact allele is common in the sources joined by exact allele (max_population_frequency), at the same value of the rules table. yes: listed there at or below the value; no: above it; no record: those sources do not list the allele. The missing word on every other row. A fact for the reader; the label stays as the rule gives it.
-variants_pass|variants_all|germline_candidates	ClinVar	240	ClinVar	yes	yes	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
+germline_candidates	ClinVar	7	ClinVar	yes	yes	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
+variants_pass|variants_all	ClinVar	240	ClinVar	yes	yes	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
 variants_pass|variants_all|germline_candidates	clinvar_CLNSIG	245	ClinVar classification (source file)	no	no	none	The germline classification of ClinVar for the variant.
-variants_pass|variants_all|germline_candidates	clinvar_CLNREVSTAT	250	ClinVar review	yes	no	none	The review status of that classification.
-variants_pass|germline_candidates	OncoVI_Classification	260	OncoVI	yes	yes	none	OncoVI's class of oncogenicity.
-variants_pass|germline_candidates	OncoVI_Criteria	270	OncoVI criteria	yes	no	none	The criteria OncoVI found met.
-variants_pass|variants_all|germline_candidates	in_duplicated_region	280	In a duplicated region	yes	no	none	yes or no: the bases of the row, from Start to End, overlap a region of the table of duplicated regions of the reference (the table genomicSuperDups of the UCSC Genome Browser: copies of at least 1,000 bases that agree in 90 per cent of their bases or more). A gene family whose members are less alike is not in that table and reads no. "not assessed" when the run was given no such table. A fact for the reader; it feeds no rule, no filter and no label.
+germline_candidates	clinvar_CLNREVSTAT	250	ClinVar review	no	no	none	The review status of that classification.
+variants_pass|variants_all	clinvar_CLNREVSTAT	250	ClinVar review	yes	no	none	The review status of that classification.
+germline_candidates	OncoVI_Classification	8	OncoVI	yes	yes	none	OncoVI's class of oncogenicity.
+variants_pass	OncoVI_Classification	260	OncoVI	yes	yes	none	OncoVI's class of oncogenicity.
+germline_candidates	OncoVI_Criteria	270	OncoVI criteria	no	no	none	The criteria OncoVI found met.
+variants_pass	OncoVI_Criteria	270	OncoVI criteria	yes	no	none	The criteria OncoVI found met.
+germline_candidates	in_duplicated_region	280	In a duplicated region	no	no	none	yes or no: the bases of the row, from Start to End, overlap a region of the table of duplicated regions of the reference (the table genomicSuperDups of the UCSC Genome Browser: copies of at least 1,000 bases that agree in 90 per cent of their bases or more). A gene family whose members are less alike is not in that table and reads no. "not assessed" when the run was given no such table. A fact for the reader; it feeds no rule, no filter and no label.
+variants_pass|variants_all	in_duplicated_region	280	In a duplicated region	yes	no	none	yes or no: the bases of the row, from Start to End, overlap a region of the table of duplicated regions of the reference (the table genomicSuperDups of the UCSC Genome Browser: copies of at least 1,000 bases that agree in 90 per cent of their bases or more). A gene family whose members are less alike is not in that table and reads no. "not assessed" when the run was given no such table. A fact for the reader; it feeds no rule, no filter and no label.
 variants_pass|variants_all	excluded_locus	300	Excluded locus	yes	no	none	yes or no: the gene of the row starts with a prefix of the table of excluded loci (the immunoglobulin and T-cell receptor loci, which are on the panel as partners of rearrangements). A fact; the row keeps its Filter.
 variants_pass|variants_all	germline_role_gene	310	Germline-role gene	yes	no	none	Whether the gene is one the panel lists with a role in germline predisposition.
 variants_pass|variants_all|germline_candidates	EXON	320	Exon	no	yes	none	Exon of the change and number of exons of the chosen transcript (VEP).
@@ -701,14 +751,14 @@ variants_pass|germline_candidates	VV_Cached	1360	VariantValidator answer from th
 variant_filter_counts	Filter	1	Filter	yes	yes	none	The Filter value: PASS, common (highest population frequency above the limit) or non-exonic.
 variant_filter_counts	rows	2	Rows	yes	yes	none	The rows of the table of every variant with that value.
 methylation_classifiers	addon	1	Classifier	yes	yes	none	The classifier: sparsh (the repository patkarlab/sparsh) or sparsh_multiome (patkarlab/sparsh_multiome_dev). Both are pinned and run unedited.
-methylation_classifiers	status	2	Status	yes	yes	none	assessed: the tool ran and wrote a result. Any other word says why there is none (the alignment has no methylation calls, the tool wrote no result).
-methylation_classifiers	class_call	3	Class call	yes	yes	none	The class the tool calls, in the tool's own name, at the finest level it states. The two tools name their classes differently; the report does not translate one into the other.
-methylation_classifiers	call_level	4	Level of the call	yes	yes	none	The level or tier the tool reports the call at, in its own word (for the classifier: subtype, family, lineage and the like; for the multiome add-on: its reporting tier).
-methylation_classifiers	call_score	5	Score	yes	yes	none	The probability the tool gives for the call at that level.
-methylation_classifiers	tool_quality_check	6	Quality gate	yes	yes	none	The tool's own quality check: passed, failed, or not stated by the tool.
-methylation_classifiers	tool_message	7	What the gate says	yes	yes	none	The words of the tool's own quality check.
-methylation_classifiers	tool_options	8	Status line: how the tool was run	yes	yes	none	The status line of the step, in words: the tool's own copy number steps left out, the predictions of the classifier handed to the multiome add-on, the reads the add-on made its own extraction from, which of the stated values of the sample (blast percentage, age in years) were stated to the tool and which were not, and what was done with the paths of the server in the tool's files before they were published.
-methylation_classifiers	use_note	9	Statement of use	yes	yes	none	Research use only: this result does not feed the classification.
+methylation_classifiers	status	102	Status	no	yes	none	assessed: the tool ran and wrote a result. Any other word says why there is none (the alignment has no methylation calls, the tool wrote no result).
+methylation_classifiers	class_call	2	Class call	yes	yes	none	The class the tool calls, in the tool's own name, at the finest level it states. The two tools name their classes differently; the report does not translate one into the other.
+methylation_classifiers	call_level	104	Level of the call	no	yes	none	The level or tier the tool reports the call at, in its own word (for the classifier: subtype, family, lineage and the like; for the multiome add-on: its reporting tier).
+methylation_classifiers	call_score	3	Score	yes	yes	none	The probability the tool gives for the call at that level.
+methylation_classifiers	tool_quality_check	4	Quality gate	yes	yes	none	The tool's own quality check: passed, failed, or not stated by the tool.
+methylation_classifiers	tool_message	7	What the gate says	no	yes	none	The words of the tool's own quality check.
+methylation_classifiers	tool_options	8	Status line: how the tool was run	no	yes	none	The status line of the step, in words: the tool's own copy number steps left out, the predictions of the classifier handed to the multiome add-on, the reads the add-on made its own extraction from, which of the stated values of the sample (blast percentage, age in years) were stated to the tool and which were not, and what was done with the paths of the server in the tool's files before they were published.
+methylation_classifiers	use_note	9	Statement of use	no	yes	none	Research use only: this result does not feed the classification.
 methylation_classifiers	tool_facts	10	More of the tool's result	no	yes	none	Further values of the tool's summary, each with its name: for the classifier its most probable classes, family and lineage with their probabilities and the share of the model's sites the reads cover; for the multiome add-on its consensus, the lineage it reads its patterns in, how it read the pileup and whether it calls the settings of the pileup verified.
 methylation_classifiers	input_gate	11	Input gate	no	yes	none	The pipeline's gate before the tool: whether the alignment carries methylation calls.
 methylation_classifiers	tool_version	13	Version	no	yes	none	The version the tool states, with the commit of its pinned clone.
@@ -817,44 +867,44 @@ germline_candidates	on_panel	210	On panel	no	no	none	yes or no: the gene of the 
 germline_candidates	panel_label	220	Panel region	no	no	none	The label of the panel region the gene of the row belongs to; the missing word for a gene that is not on the panel. A fact about the place of the row; it feeds no rule, no filter and no label.
 germline_candidates	excluded_locus	300	Excluded locus	no	no	none	yes or no: the gene of the row starts with a prefix of the table of excluded loci (the immunoglobulin and T-cell receptor loci, which are on the panel as partners of rearrangements). A fact; the row keeps its Filter.
 germline_candidates	germline_role_gene	310	Germline-role gene	no	no	none	Whether the gene is one the panel lists with a role in germline predisposition.
-germline_candidates	gene_tier	12	Gene tier	yes	yes	none	The tier the panel gives the gene in its table of genes with a role in germline predisposition.
-germline_candidates	gene_roles	14	Roles of the gene	yes	yes	none	The roles the panel gives the gene, as its table of genes writes them, joined by ;.
-germline_candidates	zygosity	102	Zygosity	yes	yes	none	heterozygous or homozygous, from the genotype of the caller the rules table names; not genotyped where that caller gives the row no genotype. In a sample of the leukaemia a loss of the other allele reads as homozygous: read it against the copies of the row.
+germline_candidates	gene_tier	12	Gene tier	no	yes	none	The tier the panel gives the gene in its table of genes with a role in germline predisposition.
+germline_candidates	gene_roles	14	Roles of the gene	no	yes	none	The roles the panel gives the gene, as its table of genes writes them, joined by ;.
+germline_candidates	zygosity	3	Zygosity	yes	yes	none	heterozygous or homozygous, from the genotype of the caller the rules table names; not genotyped where that caller gives the row no genotype. In a sample of the leukaemia a loss of the other allele reads as homozygous: read it against the copies of the row.
 germline_candidates	phase_set	104	Phase set	no	no	none	The phase set of the caller the row lies in; not phased where it has none.
 germline_candidates	haplotype	106	Haplotype	no	no	none	1 or 2 within the phase set: two heterozygous rows of one gene on different haplotypes of one phase set lie on different copies.
-germline_candidates	gene_disease_context	312	Disease context of the gene	yes	yes	none	The disease context the panel's table of genes gives the gene.
-germline_candidates	origin_note	314	Origin	yes	yes	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
+germline_candidates	gene_disease_context	312	Disease context of the gene	no	yes	none	The disease context the panel's table of genes gives the gene.
+germline_candidates	origin_note	314	Origin	no	yes	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
 germline_candidates	gene_purpose	316	Why the gene is on the panel	no	no	none	The purpose the panel's table of genes gives the gene.
 germline_candidate_counts	what	1	What was counted	yes	yes	none	The line of the count: the rows kept, or one of their zygosities, or phased and not phased.
 germline_candidate_counts	rows	2	Rows	yes	yes	none	The number of rows.
-germline_gene_sv	genes_touched	0	Germline genes touched	yes	yes	none	The genes with a role in germline predisposition that the record has a breakend in, or that a deletion or duplication spans, joined by ;.
-germline_gene_sv	origin_note	23	Origin	yes	yes	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
+germline_gene_sv	genes_touched	1	Germline genes touched	yes	yes	none	The genes with a role in germline predisposition that the record has a breakend in, or that a deletion or duplication spans, joined by ;.
+germline_gene_sv	origin_note	12	Origin	yes	yes	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
 germline_gene_sv	igv_page_a	81	IGV page, end A (name)	no	no	none	The name of the page of end A where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
 germline_gene_sv	igv_page_b	82	IGV page, end B (name)	no	no	none	The name of the page of end B where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
 pharmacogenomics	entry	1	Entry	yes	yes	none	The entry of the panel's pharmacogenomic table, by its name there.
-pharmacogenomics	row_type	2	Row	yes	no	none	entry, or allele class for a row of an allele class that is pending validation.
-pharmacogenomics	allele_class	3	Allele class	yes	yes	none	On a row of an allele class: the class, in the words of the panel's table of pending classes.
+pharmacogenomics	row_type	102	Row	no	no	none	entry, or allele class for a row of an allele class that is pending validation.
+pharmacogenomics	allele_class	103	Allele class	no	yes	none	On a row of an allele class: the class, in the words of the panel's table of pending classes.
 pharmacogenomics	drug_class	4	Drugs	yes	yes	none	The drugs the panel's table gives for the entry.
 pharmacogenomics	reporting_class	5	Class	yes	yes	none	The class in force for the entry: prescriptive, informational or research tier.
-pharmacogenomics	diplotype	6	Diplotype	yes	yes	none	The diplotype as the engine gives it; one allele, with the word hemizygous, where the sample has one copy.
-pharmacogenomics	phenotype	7	Phenotype	yes	yes	none	The phenotype as the engine gives it.
+pharmacogenomics	diplotype	2	Diplotype	yes	yes	none	The diplotype as the engine gives it; one allele, with the word hemizygous, where the sample has one copy.
+pharmacogenomics	phenotype	3	Phenotype	yes	yes	none	The phenotype as the engine gives it.
 pharmacogenomics	activity_score	8	Activity score	no	yes	none	The activity score where the engine gives one.
-pharmacogenomics	allele_function	9	Function of each allele	yes	yes	none	The function the engine's data give each allele of the diplotype.
-pharmacogenomics	not_assessed_reason	10	Why not assessed	yes	yes	none	Why the entry has no result: depth below a gate, a defining position without a call, or no diplotype from the engine.
-pharmacogenomics	phase_statement	11	Phase	yes	yes	none	What can be said of the phase of each pair of positions of the entry whose phase matters.
-pharmacogenomics	positions_variant	12	Variant positions	yes	no	none	The number of defining positions of the entry that are a variant.
-pharmacogenomics	positions_no_call	13	Positions without a call	yes	yes	none	The number of defining positions of the entry without a call. One is enough for the entry not to be assessed.
-pharmacogenomics	gene_mean_depth	14	Mean depth	yes	no	none	The mean depth over the interval of the entry, on the alignment and intervals of the run acceptance. This is the depth the gate reads.
-pharmacogenomics	gene_min_depth	15	Depth gate	yes	no	none	The gate of the class of the entry for that depth, from the rules table.
-pharmacogenomics	copies	16	Copies read as	yes	no	none	What the entry was read as: two copies, or one in a sample with one X chromosome for an entry there.
-pharmacogenomics	copy_number_total_copies	20	Total copies (hypothesis)	yes	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the interval of the entry.
-pharmacogenomics	copy_number_minor_copies	21	Minor copies (hypothesis)	yes	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
-pharmacogenomics	copy_number_change	22	Change (hypothesis)	yes	yes	none	The change of the chosen hypothesis that covers the entry, in the words of the karyotype line.
+pharmacogenomics	allele_function	9	Function of each allele	no	yes	none	The function the engine's data give each allele of the diplotype.
+pharmacogenomics	not_assessed_reason	10	Why not assessed	no	yes	none	Why the entry has no result: depth below a gate, a defining position without a call, or no diplotype from the engine.
+pharmacogenomics	phase_statement	11	Phase	no	yes	none	What can be said of the phase of each pair of positions of the entry whose phase matters.
+pharmacogenomics	positions_variant	12	Variant positions	no	no	none	The number of defining positions of the entry that are a variant.
+pharmacogenomics	positions_no_call	13	Positions without a call	no	yes	none	The number of defining positions of the entry without a call. One is enough for the entry not to be assessed.
+pharmacogenomics	gene_mean_depth	14	Mean depth	no	no	none	The mean depth over the interval of the entry, on the alignment and intervals of the run acceptance. This is the depth the gate reads.
+pharmacogenomics	gene_min_depth	15	Depth gate	no	no	none	The gate of the class of the entry for that depth, from the rules table.
+pharmacogenomics	copies	16	Copies read as	no	no	none	What the entry was read as: two copies, or one in a sample with one X chromosome for an entry there.
+pharmacogenomics	copy_number_total_copies	20	Total copies (hypothesis)	no	yes	none	The total copies the chosen hypothesis of the copy number tab holds at the interval of the entry.
+pharmacogenomics	copy_number_minor_copies	21	Minor copies (hypothesis)	no	yes	none	The copies of the parental copy held less often under that hypothesis: with the total copies, the allelic state.
+pharmacogenomics	copy_number_change	22	Change (hypothesis)	no	yes	none	The change of the chosen hypothesis that covers the entry, in the words of the karyotype line.
 pharmacogenomics	copy_number_cell_fraction	23	Cell fraction	no	no	none	The share of the cells that carry that change.
 pharmacogenomics	copy_number_note	24	Copy number, in a sentence	no	yes	none	What the chosen hypothesis holds at the entry, as one sentence.
-pharmacogenomics	pending_allele_classes	30	Allele classes pending	yes	yes	none	On the row of an entry: the allele classes of the entry that are pending validation. A result without them is not a complete result.
+pharmacogenomics	pending_allele_classes	30	Allele classes pending	no	yes	none	On the row of an entry: the allele classes of the entry that are pending validation. A result without them is not a complete result.
 pharmacogenomics	pending_allele_depth_facts	31	Depth facts of the allele class	no	no	none	On the row of an allele class that depth could bear on: the depth facts of the table below in one line. They are of the hypothesis the pipeline selected.
-pharmacogenomics	status	40	Status	yes	yes	none	The status of the row, word for word from the rules table.
+pharmacogenomics	status	40	Status	no	yes	none	The status of the row, word for word from the rules table.
 pharmacogenomics	origin_note	41	Origin	no	yes	none	The statement on origin: a germline result read from a sample of the leukaemia.
 pharmacogenomics	class_note	42	Note of the class	no	yes	none	What the class of the entry means for the reader, word for word from the rules table.
 pharmacogenomics	class_reason	43	Why this class	no	no	none	Where the class in force differs from the class of the panel design: the reason.
@@ -1069,3 +1119,28 @@ qc_length_histogram	on_axis	7	Drawn	yes	no	none	Whether the picture draws the cl
 qc_quality_histogram	quality_from	1	From (Q)	yes	yes	none	The lowest quality of the class.
 qc_quality_histogram	quality_below	2	Below (Q)	yes	yes	none	The class ends below this quality.
 qc_quality_histogram	reads	3	Reads	yes	yes	none	Reads of the class.
+cn_changes	change	1	Change	yes	yes	none	The name of the change: the short notation of the pipeline, or the gene with the exons the segment covers.
+cn_changes	size	2	Size	yes	yes	none	The length of the change.
+cn_changes	copies	3	Copies	yes	yes	none	The total number of copies under the chosen hypothesis; for a segment inside a gene, what its depth reads as.
+cn_changes	major_minor	4	Major : minor	yes	yes	none	The copies of the one parent and of the other.
+cn_changes	cells	5	Cells	yes	yes	none	The share of cells that carry the change, read from depth.
+cn_changes	allele_share	6	Allele share	yes	yes	none	The measured share of the rarer allele at the sites of the change; one half where both parents are present in equal number.
+cn_changes	junction	7	Junction	yes	yes	none	Whether a junction of the structural callers ends at the edges of the change.
+cn_changes	state	8	State	no	yes	none	Gain, loss, or two copies of one parent, against the copies expected.
+cn_changes	junction_reads	9	Junction reads	no	yes	none	The reads of that junction.
+cn_changes	junction_molecules	10	Junction molecules	no	no	none	The molecules of that junction.
+cn_changes	copies_expected	11	Copies expected	no	yes	none	The copies the change is read against.
+cn_changes	chrom	12	Chromosome	no	yes	none	The chromosome.
+cn_changes	start	13	Start	no	yes	none	Where it starts, on the reference that found_in names.
+cn_changes	end	14	End	no	yes	none	Where it ends.
+cn_changes	found_in	15	Found in	no	yes	none	The bins that show it, and their reference.
+cn_changes	region	16	Region	no	no	none	The region of the panel a segment lies in.
+cn_changes	exons	17	Exons	no	no	none	The exons a segment covers.
+cn_changes	cells_interval	18	Cells, interval	no	no	none	The interval of the share of cells.
+cn_changes	allele_sites	19	Allele sites	no	no	none	How many sites the allele share was read at.
+cn_changes	iscn_karyotype	20	ISCN, karyotype style	no	no	none	The term of the change in the ISCN line in karyotype style.
+cn_changes	iscn_sequence_based	21	ISCN, sequence based	no	no	none	The term of the change in the sequence-based ISCN line.
+cn_changes	hypothesis	22	Hypothesis	no	no	none	The hypothesis a change of the genome belongs to; a segment inside a gene belongs to every hypothesis.
+cn_changes	size_bp	23	Size, bases	no	no	none	The length in bases, for sorting.
+cn_changes	change_id	24	Key	no	no	none	The key of the row.
+cn_changes	place	25	Order	no	no	none	The place of the row in the starting order.

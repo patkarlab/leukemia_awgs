@@ -75,7 +75,7 @@ The forms of the repository
                                           quick buttons are whole numbers
  21. a table folded away                  is not the first table of its
                                           tab, and says what it holds
-Rows that are chosen, tables that follow, pictures and figures
+Rows that are chosen, tables that follow, pictures, and the parts of tabs
 --------------------------------------------------------------
  22. a table on which a row is chosen     its key is the column that names
                                           the row; the row it starts on is
@@ -87,12 +87,11 @@ Rows that are chosen, tables that follow, pictures and figures
  23. a table that follows a choice        by one of its key columns, which
                                           its starting view does not filter
  24. the pictures of rows                 of a kind whose path has one *
- 25. a figure                             is on a tab, beside no table of
-                                          its order; its tracks read kinds
-                                          that are drawn; what is drawn
-                                          over a track is a column of a
-                                          table of the report, coloured by
-                                          a column that has styles
+ 25. a tab                                has parts; every table, chart, view and
+                                           block stands in one of them and in
+                                           no other; a panel stands somewhere;
+                                           the cards of the case read listed
+                                           columns; a control has its place
  26. rules of these kinds that are        refused, each with what is wrong
      wrong
 """
@@ -197,17 +196,19 @@ def main():
 
     # ---- 11-16 --------------------------------------------------------------
     cfg = rc.ReportConfig(REPO / "assets")
-    check("11 twelve tabs in their order",
-          [t["order"] for t in cfg.tabs] == list(range(1, 13)), str([t["id"] for t in cfg.tabs]))
-    check("11 one tab is first", [t["id"] for t in cfg.tabs if t["first"]] == ["overview"])
+    check("11 nine tabs in their order",
+          [t["order"] for t in cfg.tabs] == list(range(1, 10)), str([t["id"] for t in cfg.tabs]))
+    check("11 one tab is first", [t["id"] for t in cfg.tabs if t["first"]] == ["case"])
     tabs = {t["id"] for t in cfg.tabs}
     by_id = {t["id"]: t for t in cfg.tables}
     check("12 there are tables", len(cfg.tables) >= 2)
     for table in cfg.tables:
         where = f"12 table {table['id']}"
         check(f"{where}: on a tab", table["tab"] in tabs)
+        changes = (cfg.forms.get(table["id"]) or {}).get("changes_of")
         check(f"{where}: its kinds are tables of the inputs",
-              all(cfg.inputs[k]["use"] == ("page" if (cfg.forms.get(table["id"]) or {}).get("index_of") else "table")
+              all(cfg.inputs[k]["use"] == ("page" if (cfg.forms.get(table["id"]) or {}).get("index_of")
+                                           else "facts" if changes and k == changes["kind"] else "table")
                   for k in table["kinds"]),
               str([(k, cfg.inputs[k]["use"]) for k in table["kinds"]]))
         check(f"{where}: its kinds are read by its tab",
@@ -289,10 +290,10 @@ def main():
                  ("report_tables.tsv", "\tOther junctions\tjunctions\t",
                   "\tOther junctions\tno_such_kind\t"), "no_such_kind"),
                 ("a column of a table that is not there",
-                 ("report_columns.tsv", "junctions|germline_gene_sv\tsv_type\t", "no_such_table\tsv_type\t"),
+                 ("report_columns.tsv", "junctions\tsv_type\t", "no_such_table\tsv_type\t"),
                  "no_such_table"),
                 ("a tab named twice",
-                 ("report_tabs.tsv", "files\t12\t", "igv\t12\t"), "twice"),
+                 ("report_tabs.tsv", "files\t9\t", "quality\t9\t"), "twice"),
                 ("two first tabs",
                  ("report_tabs.tsv", "Files\tno\t", "Files\tyes\t"), "first"),
                 ("a starting filter that is not one",
@@ -487,39 +488,41 @@ def main():
         form, table = cfg.forms[tid], by_id[tid]
         follows = form["follows"]
         check(f"23 {tid}: it follows a table on which a row is chosen, by one of its key columns",
-              follows["table"] in chosen_on and follows["column"] in table["key"], str(follows))
+              follows["table"] in chosen_on and (follows["column"] in table["key"] or form["changes_of"]), str(follows))
         check(f"23 {tid}: its starting view does not filter that column",
               follows["column"] not in table["default_filters"])
         check(f"23 {tid}: the column is listed, and printed in the final report",
-              follows["column"] in {c["column"] for c in cfg.columns[tid] if c["final"]})
+              follows["column"] in {c["column"] for c in cfg.columns[tid] if c["final"] or form["changes_of"]})
     for tid, form in cfg.forms.items():
         if form["pictures"]:
             kind = cfg.inputs[form["pictures"]["kind"]]
             check(f"24 {tid}: its pictures are of a kind of pictures whose path has one *",
                   kind["use"] == "picture" and kind["path"].count("*") == 1, kind["path"])
-    check("25 the repository has a figure", len(cfg.figures) > 0)
-    for figure in cfg.figures:
-        fid = figure["id"]
-        orders = [t["order"] for t in cfg.tables if t["tab"] == figure["tab"]]
-        check(f"25 {fid}: no table of its tab has its order", figure["order"] not in orders,
-              f"{figure['order']} {orders}")
-        check(f"25 {fid}: its tracks are in their order, each named once",
-              [t["order"] for t in figure["tracks"]] == sorted({t["order"] for t in figure["tracks"]}))
-        for track in figure["tracks"]:
-            where = f"25 {fid}.{track['id']}"
-            check(f"{where}: it reads a kind that is drawn", cfg.inputs[track["kind"]]["use"] == "drawn",
-                  track["kind"])
-            over = track["overlay"]
-            if over:
-                names = {c["column"] for c in cfg.columns[over["table"]]}
-                needed = [over[k] for k in ("value", "chrom", "start", "end", "state")]
-                check(f"{where}: what is drawn over it reads listed columns of {over['table']}",
-                      all(n in names for n in needed), str([n for n in needed if n not in names]))
-                check(f"{where}: the column that colours it has styles",
-                      over["state"] in cfg.styles.get(over["table"], {}), over["state"])
-                check(f"{where}: a mirrored line is drawn on a scale from 0 to 1",
-                      not over["mirror"] or (track["range"]["kind"] == "fixed"
-                                             and (track["range"]["low"], track["range"]["high"]) == (0, 1)))
+    # ---- 25: what stands on a tab
+    import overview
+    import tab_parts
+    blocks = overview.read(REPO / "assets", cfg)
+    parts = tab_parts.read(cfg, blocks)
+    placed = [name for part in parts for what, name in part["items"] if what != "panel"]
+    check("25 every table, chart, view and block stands in one part and in no other",
+          sorted(placed) == sorted([t["id"] for t in cfg.tables] + [c["id"] for c in cfg.charts] + [v["id"] for v in cfg.page_views]
+                                   + [b["id"] for b in blocks if b["shape"] != "facts"]), str(placed))
+    check("25 the parts of a tab are in their order, and every tab has one",
+          {p["tab"] for p in parts} == {t["id"] for t in cfg.tabs}
+          and all([p["order"] for p in parts if p["tab"] == t["id"]] == sorted({p["order"] for p in parts if p["tab"] == t["id"]})
+                  for t in cfg.tabs))
+    check("25 every panel stands somewhere", {n for p in parts for w, n in p["items"] if w == "panel"} == set(tab_parts.PANELS))
+    cards = tab_parts.read_cards(cfg)
+    listed = {t: {c["column"] for c in cols} for t, cols in cfg.columns.items()}
+    check("25 a card shows a table of findings with a tick, at most six rows, by listed columns",
+          bool(cards) and all(c["most"] == 6 and cfg.form_of(c["table"])["findings"] or c["table"].startswith("variants")
+                              for c in cards)
+          and all(x["column"] in listed[c["table"]] for c in cards for x in c["columns"]))
+    counted = {t["count"] for t in cfg.tabs if t["count"] != "none"}
+    check("25 what a tab counts is a table of the report", counted <= set(by_id), str(counted))
+    check("25 a control stands on the line or behind More filters, the show buttons on the line",
+          all(c["place"] in ("line", "more") and (c["kind"] != "show" or c["place"] == "line")
+              for f in cfg.forms.values() for c in f["controls"]))
 
     # ---- 26 -----------------------------------------------------------------
     tmp = Path(tempfile.mkdtemp(prefix="report_config_"))
@@ -553,9 +556,6 @@ def main():
         first_group, second_group = detail_rows["detail:1"], detail_rows["detail:2"]
         grouped = detail_lines[0][0]
         several = next(cells[0] for cells in detail_lines if "|" in cells[0])
-        fig = cfg.figures[0]
-        track = next(t for t in fig["tracks"] if t["overlay"])
-        range_cell = "{kind} {low:g} {high:g}".format(**track["range"])
         line = lambda *cells: "\t".join(str(c) for c in cells)
         for name, changes, word in (
                 ("a choice by a column that is not the key of the table",
@@ -586,33 +586,12 @@ def main():
                 ("pictures of a kind whose path names one file",
                  [("report_forms.tsv", line(picture, "pictures", cfg.forms[picture]["pictures"]["kind"] + " by "),
                    line(picture, "pictures", choice["kind"] + " by "))], "pictures"),
-                ("a table whose name starts like the data of a figure",
-                 [("report_tables.tsv", line(follower, by_id[follower]["tab"]),
-                   line("figure_" + follower, by_id[follower]["tab"]))], "figure_"),
-                ("a figure on a tab that is not there",
-                 [("report_figures.tsv", line(fig["id"], fig["tab"], fig["order"]),
-                   line(fig["id"], "no_such_tab", fig["order"]))], "no_such_tab"),
-                ("a figure with the name of a table",
-                 [("report_figures.tsv", line(fig["id"], fig["tab"], fig["order"]),
-                   line(one, fig["tab"], fig["order"]))], "a table has that name"),
-                ("a track of a kind that is not one",
-                 [("report_figures.tsv", line(track["title"], track["kind"]), line(track["title"], "no_such_kind"))],
-                 "no_such_kind"),
-                ("a scale that is not one",
-                 [("report_figures.tsv", line(range_cell, track["overlay"]["table"] + "."),
-                   line("wide 0 1", track["overlay"]["table"] + "."))], "range is one of"),
-                ("a scale that does not rise",
-                 [("report_figures.tsv", line(range_cell, track["overlay"]["table"] + "."),
-                   line(track["range"]["kind"] + " 2 1", track["overlay"]["table"] + "."))], "two rising numbers"),
-                ("lines drawn from a table that is not there",
-                 [("report_figures.tsv", line(range_cell, track["overlay"]["table"] + "."),
-                   line(range_cell, "no_such_table."))], "of a table of"),
-                ("an interval with one end",
-                 [("report_figures.tsv", line("interval_low", "interval_high"), line("interval_low", "none"))],
-                 "low and high are given together"),
-                ("the rows of one figure with two titles",
-                 [("report_figures.tsv", line(fig["id"], fig["tab"], fig["order"], fig["title"]),
-                   line(fig["id"], fig["tab"], fig["order"], "Another title"))], "differ in"),
+                ("a control in a place that is not one",
+                 [("report_form_controls.tsv", line(follower, "min_sites", 2, "line"), line(follower, "min_sites", 2, "above"))],
+                 "place is one of"),
+                ("changes of a kind that is not one",
+                 [("report_forms.tsv", line("cn_changes", "changes_of", "cn_hypothesis_karyotype|"),
+                   line("cn_changes", "changes_of", "no_such_kind|"))], "changes_of is KIND|TABLE"),
                 ("a group of an opened row on a table shown as events",
                  [("report_forms.tsv", line(grouped, "detail:1"), line(events_table, "detail:1"))],
                  "shown as a grid"),
@@ -636,9 +615,9 @@ def main():
                  [("report_forms.tsv", line(grouped, "detail:1"), line(grouped, "detail:first"))],
                  "whole number"),
                 ("two controls on one column of a plain table",
-                 [("report_form_controls.tsv", line(follower, "min_sites", 2, "box", "Min sites", "on_target_sites"),
-                   line(follower, "least_sites", 3, "steps", "Sites", "on_target_sites", "20|40", 20, "made up")
-                   + "\n" + line(follower, "min_sites", 2, "box", "Min sites", "on_target_sites"))],
+                 [("report_form_controls.tsv", line(follower, "min_sites", 2, "line", "box", "Min sites", "on_target_sites"),
+                   line(follower, "least_sites", 3, "line", "steps", "Sites", "on_target_sites", "20|40", 20, "made up")
+                   + "\n" + line(follower, "min_sites", 2, "line", "box", "Min sites", "on_target_sites"))],
                  "on_target_sites")):
             got = changed(name.replace(" ", "_"), changes)
             check(f"26 {name} is refused", got is not None and word in got, str(got))

@@ -373,10 +373,10 @@ workflow AL_AWGS {
     // them.
     def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules',
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
-                               'value_styles', 'figures', 'page_views',
+                               'value_styles', 'page_views',
                                'service_blocks', 'service_values',
-                               'overview', 'final', 'tab_blocks', 'charts',
-                               'drawing_rules'].collect { name ->
+                               'final', 'tab_blocks', 'charts',
+                               'drawing_rules', 'tab_parts', 'case_cards'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -691,7 +691,6 @@ workflow AL_AWGS {
             cn_hypothesis_arms      : cn_ran ? COPY_NUMBER.out.arms               : Channel.empty(),
             cn_hypothesis_karyotype : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.karyotype.json')) },
             cn_hypothesis_picture   : cn_ran ? COPY_NUMBER.out.plots              : Channel.empty(),
-            cn_track_depth          : cn_tracks.map { meta, depth, _sites, _blocks -> tuple(meta, depth) },
             cn_track_on_target      : cn_tracks.map { meta, _depth, sites, _blocks -> tuple(meta, sites) },
             cn_track_two_read       : cn_tracks.map { meta, _depth, _sites, blocks -> tuple(meta, blocks) },
             cn_allele_segments      : cn_ran ? COPY_NUMBER.out.allele_segments    : Channel.empty(),

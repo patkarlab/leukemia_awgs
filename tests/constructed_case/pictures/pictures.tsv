@@ -1,18 +1,31 @@
-# report_pictures.py 0.2.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 8dcaa4735c058475727fe911a218e6613bbbd0fb143e7a84c821df88244f862e, build 4606c1195498; page 1500 pixels wide, 2 device pixels per page pixel
+# report_pictures.py 0.3.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 0ff2f70a56ce99be1544eca641ca717f3c6fe5dd64aeb49f89c3155954262ec2, build fe553ee5b69a; page 1440 pixels wide, 2 device pixels per page pixel
 picture	shows	width	height	bytes
-tab_01_overview.png	the tab "Overview" as it opens	3000	2000	550016
-tab_02_quality_control.png	the tab "Quality control" as it opens	3000	11946	2159939
-tab_03_rearrangements.png	the tab "Rearrangements" as it opens	3000	4244	1022986
-tab_04_copy_number.png	the tab "Copy number and karyotype" as it opens	3000	9802	2411702
-tab_05_gene_copy_number.png	the tab "Gene-level copy number" as it opens	3000	2926	703027
-tab_06_variants_pass.png	the tab "Variants (PASS)" as it opens	3000	2604	715032
-tab_06_variants_pass_opened.png	the tab "Variants (PASS)" with the first card of its table opened	3000	2604	766951
-tab_07_variants_all.png	the tab "Variants (all rows)" as it opens	3000	2522	645900
-tab_07_variants_all_opened.png	the tab "Variants (all rows)" with the first card of its table opened	3000	2522	732830
-tab_08_germline.png	the tab "Germline candidates" as it opens	3000	3076	836542
-tab_09_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	3000	4632	1165716
-tab_10_methylation.png	the tab "Methylation add-on" as it opens	3000	9560	1884823
-tab_11_igv.png	the tab "IGV" as it opens	3000	2244	668166
-tab_12_files.png	the tab "Files" as it opens	3000	2244	791646
-final_report.png	the final report after the first row that every table shows was included, and the second row of each table shown as a browser excluded with a made-up reason	3000	23056	3913892
-igv_page.png	an IGV page that the report links	3000	2000	101387
+tab_01_case.png	the tab "Case" as it opens	2880	2764	797788
+tab_02_rearrangements.png	the tab "Rearrangements" as it opens	2880	2420	570034
+tab_03_copy_number.png	the tab "Copy number" as it opens	2880	3194	702338
+tab_04_variants.png	the tab "Variants" as it opens	2880	1998	531114
+tab_04_variants_opened.png	the tab "Variants" with the first card of its table opened	2880	1998	619527
+tab_05_germline.png	the tab "Germline" as it opens	2880	1640	265428
+tab_06_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	2880	1640	247424
+tab_07_methylation.png	the tab "Methylation" as it opens	2880	1640	342877
+tab_08_quality.png	the tab "Quality" as it opens	2880	5270	805225
+tab_09_files.png	the tab "Files" as it opens	2880	1640	566182
+copy_number_chromosome.png	one chromosome: its arms, both tracks, the bands and the regions of the panel	2768	1390	159017
+copy_number_gene.png	one gene exon by exon and at true scale, with an exon opened	2768	1250	170847
+copy_number_region.png	a region without a gene, at true scale by its bins	2768	538	54273
+event_between.png	an event of the kind "between"	2768	944	98792
+event_between_element.png	an event of the kind "between", at an enhancer, a locus or no gene	2768	940	127737
+event_between_not_settled.png	an event of the kind "between", not settled: the callers do not agree on the orientation	2768	650	91907
+event_between_reciprocal.png	an event of the kind "between", with its reciprocal junction	2768	1120	149036
+event_deletion.png	an event of the kind "deletion"	2768	740	121857
+event_deletion_element.png	an event of the kind "deletion", at an enhancer, a locus or no gene	2768	784	105979
+event_duplication.png	an event of the kind "duplication"	2768	740	102509
+event_duplication_element.png	an event of the kind "duplication", at an enhancer, a locus or no gene	2768	784	103092
+event_insertion.png	an event of the kind "insertion"	2768	732	95702
+event_inversion.png	an event of the kind "inversion"	2768	852	117976
+event_inversion_element.png	an event of the kind "inversion", at an enhancer, a locus or no gene	2768	964	138169
+event_inversion_element_reciprocal.png	an event of the kind "inversion", at an enhancer, a locus or no gene, with its reciprocal junction	2768	924	133552
+event_more_than_two_places.png	an event of the kind "between", not settled: the event joins more than two places	2768	650	99954
+event_within_not_settled.png	an event of the kind "within", not settled: the callers do not say what kind of change it is	2768	606	87306
+final_report.png	the printed final report, page by page: findings of every tab, one row excluded with a made-up reason, and included drawings with captions	2462	2306	837633
+igv_page.png	an IGV page that the report links	2880	1640	99684

@@ -136,7 +136,7 @@ STATE = """(arg) => {
   const root = document.querySelector('.rt[data-table="' + arg.id + '"]');
   const frame = window.REPORT_PAGE.frames[arg.id], table = window.REPORT_PAGE.tables[arg.id];
   const rows = frame.rows, none = root.querySelector('.rt-none');
-  return { counter: root.querySelector('.rt-counter').textContent,
+  return { counter: root.querySelector('.rt-counter').title,
            excluded: root.querySelector('.vb-excluded-count').textContent,
            drawn: Array.from(root.querySelectorAll('tr.vb-card')).map(e => e.getAttribute('data-key')),
            rows: arg.all ? Array.from(rows).map(r => table.key(r)) : null,
@@ -145,7 +145,7 @@ STATE = """(arg) => {
            none: none ? none.textContent : null,
            reset_disabled: root.querySelector('[data-act="reset"]').disabled,
            sort: root.querySelector('select[data-act="sort"]').value,
-           inforce: Array.from(root.querySelectorAll('.rt-chips .rt-inforce'))
+           inforce: Array.from(document.querySelectorAll('[data-inforce="' + arg.id + '"] .rt-inforce'))
                          .map(e => [e.getAttribute('data-part'), e.textContent]) };
 }"""
 
@@ -222,17 +222,25 @@ PLACES = """(id) => {
            scrolled: window.pageYOffset };
 }"""
 
-# How many lines each introduction takes, and what is folded under it.
-INTRODUCTIONS = """() => Array.from(document.querySelectorAll('.cr-tab')).map(tab => {
-  const hidden = tab.hidden; tab.hidden = false;
-  tab.querySelectorAll('details[data-folded]').forEach(d => { d.open = true; });
-  const out = Array.from(tab.querySelectorAll('section.cr-table')).map(s => {
-    const a = s.querySelector('.cr-about'), h = s.querySelector('details.cr-how');
-    return { id: s.id, lines: Math.round(a.getBoundingClientRect().height / parseFloat(getComputedStyle(a).lineHeight)),
-             folded: h ? [h.open, h.querySelector('summary').textContent, h.querySelector('p').textContent] : null }; });
-  tab.hidden = hidden;
-  return [tab.getAttribute('data-tab'), out];
+# What stands behind "How to read this" of each table: closed at the start, and
+# opened by the link on the line of its controls.
+INTRODUCTIONS = """(ids) => ids.map(id => {
+  window.REPORT_PAGE.showTable(id);
+  const box = document.getElementById('how-' + id), root = document.querySelector('.rt[data-table="' + id + '"]');
+  const button = root.querySelector('[data-act="how"]'), was = box.hidden;
+  if (button) { button.click(); }
+  const now = box.hidden;
+  if (button) { button.click(); }
+  return { id: id, link: button ? button.textContent : null, was: was, now: now, again: box.hidden,
+           texts: Array.from(box.querySelectorAll('.cr-about')).map(p => p.textContent) };
 })"""
+
+# The first row of a table of another tab, ticked by its box.
+TICK_ONE = """(id) => {
+  window.REPORT_PAGE.showTable(id);
+  const box = document.querySelector('.rt[data-table="' + id + '"] input.rt-box');
+  box.click();
+}"""
 
 OPENED_CELLS = """(id) => {
   const out = {};
@@ -255,6 +263,11 @@ FINAL = """() => {
              rows: Array.from(t.querySelectorAll('tbody tr[data-key]')).map(tr => [tr.getAttribute('data-key'),
                Array.from(tr.children).map(td => [td.getAttribute('data-cell'), td.textContent])]) })) };
 }"""
+
+
+def included_in(words):
+    """The number of findings the button of the final report states."""
+    return int(re.search(r"\d+", words).group(0))
 
 
 def drive(report, large, out_json):
@@ -284,8 +297,8 @@ def drive(report, large, out_json):
                           ".forEach(d => { d.open = true; })")
             page.wait_for_timeout(300)
 
-        def go(tab):
-            page.click(f'.nav-link[data-tab="{tab}"]')
+        def go(table):
+            page.evaluate("(id) => { window.REPORT_PAGE.showTable(id); }", table)
             page.wait_for_timeout(200)
 
         def state(table, every=True):
@@ -311,17 +324,22 @@ def drive(report, large, out_json):
         def header():
             return page.inner_text("#final-open")
 
+        def menu(table, act):
+            """A choice of the menu that takes rows into the final report."""
+            page.click(sel(table, ".cr-menu > summary"))
+            page.click(sel(table, f'[data-act="{act}"]'))
+
         asked = []
         page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
 
         page.goto(Path(report).as_uri() + "/index.html")
         opened()
-        seen["introductions"] = page.evaluate(INTRODUCTIONS)
+        seen["introductions"] = page.evaluate(INTRODUCTIONS, plan["introductions"])
 
         for mine in plan["browsers"]:
             tid = mine["id"]
             e = seen["tables"][tid] = {}
-            go(mine["tab"])
+            go(mine["id"])
             page.wait_for_selector(sel(tid, "tr.vb-card"))
             e["start"] = state(tid)
             e["panel"] = page.evaluate(PANEL, tid)
@@ -466,12 +484,12 @@ def drive(report, large, out_json):
             name = mine["ticks"][0]
             page.uncheck(ticked(name))
             page.wait_for_timeout(150)
-            page.click(sel(tid, '[data-act="include-shown"]'))
+            menu(tid, "include-shown")
             page.wait_for_timeout(500)
             t["all_shown"] = {"state": state(tid), "header": header(),
                               "keys": page.evaluate("(id) => window.REPORT_PAGE.selection().keys(id)", tid),
                               "out": page.evaluate("(id) => window.REPORT_PAGE.selection().excludedKeys(id)", tid)}
-            page.click(sel(tid, '[data-act="include-none"]'))
+            menu(tid, "include-none")
             t["cleared"] = {"state": state(tid), "header": header(),
                             "out": page.evaluate("(id) => window.REPORT_PAGE.selection().excludedKeys(id)", tid)}
             page.click(sel(tid, '[data-act="reset"]'))
@@ -486,15 +504,28 @@ def drive(report, large, out_json):
             held = "(t) => { const s = window.REPORT_PAGE.selection().toJSON({}); " \
                    "return [(s.tables[t] || []).length, ((s.excluded || {})[t] || []).length, " \
                    "Object.keys((s.tiers || {})[t] || {}).length]; }"
-            others = "(t) => { const s = window.REPORT_PAGE.selection(); return Object.keys(s.tables)" \
-                     ".filter(n => n !== t).map(n => s.count(n)).reduce((x, y) => x + y, 0); }"
-            t["before_clear"] = [page.evaluate(held, tid), page.evaluate(others, tid)]
+            others = "(t) => window.REPORT_PAGE.selection().count(t)"
+            page.evaluate(TICK_ONE, plan["elsewhere"])
+            page.wait_for_timeout(300)
+            go(tid)
+            t["before_clear"] = [page.evaluate(held, tid), page.evaluate(others, plan["elsewhere"])]
             asked.clear()
-            page.click(sel(tid, '[data-act="clear-triage"]'))
+            menu(tid, "clear-triage")
             page.wait_for_timeout(200)
             t["clear_all"] = {"asked": list(asked), "held": page.evaluate(held, tid),
-                              "others": page.evaluate(others, tid), "state": state(tid),
+                              "others": page.evaluate(others, plan["elsewhere"]), "state": state(tid),
                               "off": page.is_disabled(sel(tid, '[data-act="clear-triage"]'))}
+            page.evaluate(TICK_ONE, plan["elsewhere"])     # its box once more: out again
+            page.wait_for_timeout(200)
+
+        # The browsers stand on one tab, and "Clear all triage" clears the tab:
+        # what is saved is chosen after it was pressed on the last of them.
+        for mine in plan["browsers"]:
+            tid, (a, b) = mine["id"], mine["rows"][:2]
+            t = seen["tables"][tid]["triage"]
+            go(tid)
+            page.wait_for_selector(sel(tid, "tr.vb-card"))
+            to_row(tid, 0)
             # what is saved: the first row included with a tier, the second excluded
             # with a reason, a third included without a word of the reader
             page.check(card(tid, a, "input.rt-box"))
@@ -520,7 +551,7 @@ def drive(report, large, out_json):
         opened()
         seen["again"] = {}
         for mine in plan["browsers"]:
-            go(mine["tab"])
+            go(mine["id"])
             page.wait_for_selector(sel(mine["id"], "tr.vb-card"))
             seen["again"][mine["id"]] = {"cards": cards(mine["id"]), "state": state(mine["id"])}
         seen["again_header"] = header()
@@ -538,18 +569,17 @@ def drive(report, large, out_json):
             times[name] = round(time.perf_counter() - started, 3)
 
         counter = sel(tid, ".rt-counter")
-        changed = "(a) => document.querySelector(a.q) && document.querySelector(a.q).textContent !== a.was"
+        changed = "(a) => document.querySelector(a.q) && document.querySelector(a.q).title !== a.was"
 
         def was():
-            return {"q": counter, "was": page.inner_text(counter)}
+            return {"q": counter, "was": page.get_attribute(counter, "title")}
 
         started = time.perf_counter()
         page.goto(Path(large).as_uri() + "/index.html")
-        page.wait_for_function("(id) => window.REPORT_PAGE && window.REPORT_PAGE.frames[id] "
-                               "&& window.REPORT_PAGE.frames[id].ready", arg=tid, timeout=120000)
-        times["the page opened, the table ready"] = round(time.perf_counter() - started, 3)
+        page.wait_for_function("() => window.REPORT_PAGE && window.REPORT_PAGE.selection()", timeout=120000)
+        times["the page opened"] = round(time.perf_counter() - started, 3)
         opened()
-        timed("the tab opened", lambda: page.click(f'.nav-link[data-tab="{mine["tab"]}"]'),
+        timed("the tab opened", lambda: go(tid),
               "(q) => !!document.querySelector(q)", sel(tid, "tr.vb-card"))
         big["start"] = state(tid, False)
         big["panel"] = page.evaluate(PANEL, tid)
@@ -570,7 +600,7 @@ def drive(report, large, out_json):
               changed, was())
         sort_said = "(a) => { const e = document.querySelector(a.q); return !!e && e.textContent === a.text; }"
         timed("a sort chosen", lambda: page.select_option(sel(tid, 'select[data-act="sort"]'), str(mine["sort"][0])),
-              sort_said, {"q": sel(tid, '.rt-inforce[data-part="sort"]'), "text": mine["sort"][1]})
+              sort_said, {"q": f'[data-inforce="{tid}"] .rt-inforce[data-part="sort"]', "text": mine["sort"][1]})
         big["sorted"] = state(tid, False)
         page.focus(sel(tid, ".vb-scroll"))
         last = "(a) => { const c = document.querySelectorAll(a.q); return c.length && c[c.length - 1].getAttribute('data-key') === a.key; }"
@@ -819,6 +849,10 @@ def main(argv=None):
                           if table_view.to_number(v) is not None})
         big_sort = next(i for i, s in enumerate(big_form["browser"]["sorts"])
                         if s["sort"] and s["sort"] != big["default_sort"] and s["sort"][0].get("dir") == "desc")
+        plan["elsewhere"] = next(t["id"] for t in manifest["tables"] if t["status"] == "built" and t["default_rows"]
+                                 and (t.get("form") or {}).get("shape") != "browser"
+                                 and t["tab"] not in {b["tab"] for b in shown})
+        plan["introductions"] = [t["id"] for t in manifest["tables"] if t["status"] == "built"]
         plan["large"] = {"id": big["id"], "tab": big["tab"], "tick": big_tick["name"],
                          "text": [big_text["name"], part_of(big_cells[big_text["column"]])],
                          "number": [big_number["name"], table_view._plain(int(numbers[len(numbers) // 2]))],
@@ -872,7 +906,7 @@ def main(argv=None):
             check(f"1 {tid}: the rows of the starting state are shown, none included, none excluded, and Reset "
                   f"has nothing to do",
                   got["start"]["total"] == table["default_rows"] and got["start"]["counter"].endswith("; 0 included")
-                  and got["start"]["excluded"] == filled(labels["excluded_count"], {"n": 0})
+                  and got["start"]["excluded"] == ""
                   and got["start"]["reset_disabled"] is True, f"{got['start']['counter']} {got['start']['excluded']}")
 
             # ---- 2 ----------------------------------------------------------------
@@ -1111,10 +1145,10 @@ def main(argv=None):
             # ---- 9-14 -------------------------------------------------------------
             t = got["triage"]
             a, b = mine["rows"][0], mine["rows"][1]
-            base = int(re.search(r"\((\d+) included\)", t["base"]).group(1))
+            base = included_in(t["base"])
 
             def header_says(text, more):
-                return text == f"Final report ({base + more} included)"
+                return included_in(text) == base + more
 
             tier = None
             if browser["tier"] and table.get("blocks"):
@@ -1168,7 +1202,7 @@ def main(argv=None):
                   and [r[0] for r in part(one["final"], "row")["rows"]] == [a], str(out_rows)[:300])
             check(f"13 {tid}: the excluded row, included, is no longer excluded",
                   t["excluded_included"]["card"]["included"] and not t["excluded_included"]["card"]["excluded"]
-                  and t["excluded_included"]["state"]["excluded"] == filled(labels["excluded_count"], {"n": 0})
+                  and t["excluded_included"]["state"]["excluded"] == ""
                   and t["excluded_included"]["state"]["counter"].endswith("; 2 included"),
                   t["excluded_included"]["state"]["counter"])
             check(f"13 {tid}: the included row, excluded, is no longer included",
@@ -1177,7 +1211,7 @@ def main(argv=None):
                   t["included_excluded"]["state"]["counter"])
             check(f"13 {tid}: its button pressed once more, it is neither; excluded anew, its reason starts empty",
                   not t["neither"]["card"]["excluded"] and not t["neither"]["card"]["included"]
-                  and t["neither"]["state"]["excluded"] == filled(labels["excluded_count"], {"n": 0})
+                  and t["neither"]["state"]["excluded"] == ""
                   and t["excluded_again"]["excluded"] and t["excluded_again"]["reason"] == "",
                   str(t["excluded_again"]["reason"]))
             name = mine["ticks"][0]
@@ -1201,24 +1235,21 @@ def main(argv=None):
                   and str(before[0]) in one["asked"][0] and str(before[1]) in one["asked"][0]
                   and one["held"] == [0, 0, 0] and one["off"] is True
                   and one["state"]["counter"].endswith("; 0 included")
-                  and one["state"]["excluded"] == filled(labels["excluded_count"], {"n": 0})
+                  and one["state"]["excluded"] == ""
                   and one["state"]["total"] == table["default_rows"], str(one)[:400])
-            check(f"14 {tid}: what the other tabs hold stays", one["others"] == elsewhere,
+            check(f"14 {tid}: what the other tabs hold stays", one["others"] == elsewhere == 1,
                   f"{one['others']} for {elsewhere}")
 
         # ---- the introductions -------------------------------------------------------
-        on_variants = {t["tab"] for t in shown}
-        long = [f"{tab}, {s['id']}: {s['lines']} lines" for tab, sections in seen["introductions"]
-                for s in sections if s["lines"] > (2 if tab in on_variants else 3)]
-        check("the introduction of a table is no longer than three lines of the page, two on the tabs of the "
-              "variants", not long and sum(len(s) for _t, s in seen["introductions"]) > 10, "; ".join(long))
-        folded = {s["id"]: s["folded"] for _t, sections in seen["introductions"] for s in sections if s["folded"]}
-        want = {f"table-{t['id']}": t["how_to_read"] for t in manifest["tables"] if t.get("how_to_read")}
-        check("the rest of it stands under it, folded away, under words of the asset table",
-              {k: v[2] for k, v in folded.items()} == want and want
-              and all(v[0] is False and v[1].startswith("How to read this") for v in folded.values())
-              and all(folded[f"table-{t['id']}"][1] == "How to read this tab" for t in shown),
-              str(sorted(set(want) ^ set(folded))))
+        link = manifest["labels"]["how"]
+        wrong = [e["id"] for e in seen["introductions"]
+                 if (e["was"], e["now"], e["again"], e["link"]) != (True, False, True, link)]
+        check("what a table is and how it is read stands behind one link: closed at the start, opened and closed "
+              "by it", not wrong and len(seen["introductions"]) > 10, "; ".join(wrong))
+        about = {t["id"]: [t[k] for k in ("about", "how_to_read") if t.get(k)] for t in manifest["tables"]}
+        wrong = [e["id"] for e in seen["introductions"] if e["texts"] != about[e["id"]]]
+        check("behind it stand the words of the asset table", not wrong
+              and any(len(e["texts"]) == 2 for e in seen["introductions"]), "; ".join(wrong))
 
         # ---- 15 ---------------------------------------------------------------------
         saved = out.with_name("saved.selection.json")
@@ -1299,7 +1330,7 @@ def main(argv=None):
                   and after["state"]["excluded"] == before["state"]["excluded"],
                   f"{states(after['cards'])} for {states(before['cards'])}")
         check("16 and the header counts the included rows of every table",
-              seen["again_header"] == seen["header"] and f"({2 * len(shown)} included)" in seen["header"],
+              seen["again_header"] == seen["header"] and included_in(seen["header"]) == 2 * len(shown),
               f"{seen['again_header']} {seen['header']}")
 
         # ---- 17 ---------------------------------------------------------------------
@@ -1345,7 +1376,7 @@ def main(argv=None):
               and all(got["opened_cells"].get(n) == held[n] for n in needed),
               str([n for n in needed if got["opened_cells"].get(n) != held[n]][:3]))
         check("17 a row of it is included like any other",
-              "1 included" in got["included"][0] and got["included"][1].endswith("; 1 included"), str(got["included"]))
+              included_in(got["included"][0]) == 1 and got["included"][1].endswith("; 1 included"), str(got["included"]))
         slow = {name: seconds for name, seconds in times.items() if seconds > SLOW}
         check(f"17 no step of the reader takes longer than {SLOW:g} s", not slow, str(slow))
         print(f"  times on {MANY:,} rows (s): the report built {build_seconds:.1f}; "

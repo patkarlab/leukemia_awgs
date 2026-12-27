@@ -14,7 +14,7 @@ second tool with one page. No patient data.
 The asset table
 ---------------
   1. the table of the repository          loads; every view is on a tab, has
-                                          a name no table and no figure has,
+                                          a name no table has,
                                           and shows kinds that are pages
   2. a row that does not hold             refused, with the reason: a tab or
                                           a kind that is not one, a kind that
@@ -190,15 +190,14 @@ def main():
         # ---- 1 ------------------------------------------------------------
         cfg = report_config.ReportConfig(REPO / "assets")
         check("1 the repository has a view of pages", len(cfg.page_views) > 0)
-        taken = {t["id"] for t in cfg.tables} | {f["id"] for f in cfg.figures}
+        taken = {t["id"] for t in cfg.tables}
         tabs = {t["id"] for t in cfg.tabs}
         for view in cfg.page_views:
             vid = view["id"]
-            check(f"1 {vid}: on a tab, under a name no table and no figure has",
+            check(f"1 {vid}: on a tab, under a name no table has",
                   view["tab"] in tabs and vid not in taken, view["tab"])
-            orders = [t["order"] for t in cfg.tables if t["tab"] == view["tab"]] \
-                + [f["order"] for f in cfg.figures if f["tab"] == view["tab"]]
-            check(f"1 {vid}: no table and no figure of its tab has its order",
+            orders = [t["order"] for t in cfg.tables if t["tab"] == view["tab"]]
+            check(f"1 {vid}: no table of its tab has its order",
                   view["order"] not in orders, f"{view['order']} {orders}")
             check(f"1 {vid}: its pages are in the order of the table, each of a kind that is a page",
                   [p["order"] for p in view["pages"]] == sorted(p["order"] for p in view["pages"])
@@ -236,7 +235,7 @@ def main():
                 ("a folder with another placeholder", changed("holder", cell(folder="tools/{run}")),
                  "folder is a path below the report"),
                 ("a view with the name of a table", changed("name", cell(view="listing")),
-                 "a table or a figure has that name"),
+                 "a table has that name"),
                 ("rows of one view with two titles", changed("title", cell(title="Another title")),
                  "differ in"),
                 ("an order that is not a number", changed("order", cell(order="second")), "whole number"),

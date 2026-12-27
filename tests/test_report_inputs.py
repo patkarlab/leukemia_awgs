@@ -43,7 +43,7 @@ The reader of the publishing rules, on constructed text
      know; a step included under another name
 The tables of the repository against the pipeline
 -------------------------------------------------
- 14. both tables                                    load; twelve tabs
+ 14. both tables                                    load; nine tabs
  15. a kind that is listed                          names the one tab that
                                                     lists files, and no kind
                                                     that is read names it
@@ -535,8 +535,8 @@ process {
     tabs = ri.load_tabs(str(REPO / "assets" / "report_tabs.tsv"))
     keys = [t["tab"] for t in tabs]
     rows = ri.load(str(REPO / "assets" / "report_inputs.tsv"), keys)
-    check("14 twelve tabs, numbered from 1",
-          [t["order"] for t in tabs] == [str(n) for n in range(1, 13)],
+    check("14 nine tabs, numbered from 1",
+          [t["order"] for t in tabs] == [str(n) for n in range(1, 10)],
           str([t["order"] for t in tabs]))
     check("14 the table of inputs has rows", len(rows) > 50, str(len(rows)))
     named = {tab for row in rows for tab in row["tab_list"]}
@@ -550,13 +550,14 @@ process {
     files_tab = next(iter(listing))[0] if len(listing) == 1 else None
     wrong = [row["kind"] for row in rows
              if row["use"] != ri.LISTED and files_tab in row["tab_list"]]
-    # the list itself is the one table of that tab
+    # beside the list itself stands the index of the IGV pages of the case
     with open(REPO / "assets" / "report_tables.tsv") as fh:
         cells = [line.rstrip("\n").split("\t") for line in fh if not line.startswith("#")]
     at = {name: n for n, name in enumerate(cells[0])}
     the_list = [kind for row in cells[1:] if row[at["tab"]] == files_tab for kind in row[at["kinds"]].split("|")]
-    check("15 no kind that is read names the tab of the list, but the list itself",
-          wrong == the_list and len(the_list) == 1, str((wrong, the_list)))
+    check("15 no kind that is read names the tab of the list, but the list itself and the IGV pages",
+          set(the_list) <= set(wrong) and all(k in the_list or k.startswith("igv_") for k in wrong)
+          and [k for k in the_list if not k.startswith("igv_")] == ["published_files"], str((wrong, the_list)))
 
     # ---- 16, 17: steps and publishing rules ---------------------------------
     flow = "\n".join(path.read_text() for path in

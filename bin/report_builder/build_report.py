@@ -5,8 +5,8 @@ build_report.py
 Builds the report of one case: a folder that holds a page, the data of its
 tables, the IGV pages of the case and one copy of the IGV viewer.
 
-  <outdir>/index.html         the page: the tab bar and a frame per table
-  <outdir>/assets/            the stylesheets and the two scripts of the page,
+  <outdir>/index.html         the page: the row of tabs and a frame per table
+  <outdir>/assets/            the stylesheets and the scripts of the page,
                               with the licences of the files of other projects
   <outdir>/data/manifest.js   what the report holds: tabs, tables, columns,
                               starting views, sources with their checksums
@@ -20,9 +20,6 @@ tables, the IGV pages of the case and one copy of the IGV viewer.
   <outdir>/data/drawing/      what the page draws the genome, the chromosomes,
                               the genes and the rearrangements from
                               (drawings.py)
-  <outdir>/data/figure_*/     the values of each track of each figure the
-                              page draws (assets/report_figures.tsv), by
-                              column as well
   <outdir>/pictures/<table>/  the pictures of the rows of a table that has
                               them (rule pictures of assets/report_forms.tsv)
   <outdir>/data/<table>_blocks/  what the outside services said of each row
@@ -60,8 +57,8 @@ Rules the builder keeps:
     and from nothing else (event_table.py): the report groups rows by the
     ids the pipeline wrote and does no grouping of its own;
   - a table on which the reader chooses a row (rule choice) starts on the
-    row the pipeline's own file names; a figure draws the values of its
-    source files, every row of them, and works nothing out;
+    row the pipeline's own file names; a drawing is made in the page from
+    published values (drawings.py), and works out no finding of its own;
   - the columns of a table that follow the row chosen in another table
     (rule copy_state) are worked out for every such row with the
     pipeline's own script and rules; for the row the pipeline selected
@@ -91,14 +88,16 @@ import column_store  # noqa: E402
 import event_table  # noqa: E402
 import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
+import change_table  # noqa: E402
 import charts  # noqa: E402
 import drawings  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
+import tab_parts  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
@@ -107,8 +106,6 @@ PAGE_INDEX_SUFFIX = ".pages.tsv"
 INDEX_COLUMNS = ("file", "row", "page")
 INCLUDE_WIDTH = 74
 NOT_RUN = "not run"
-# The tab that states the case on one screen (assets/report_overview.tsv).
-OVERVIEW_TAB = "overview"
 # The class of a style of report_value_styles.tsv on the page.
 LOOKS = {"strong": "ov-strong", "warm": "ov-warm", "good": "ov-good", "cool": "ov-cool",
          "plain": "", "text": ""}
@@ -123,9 +120,7 @@ GENERAL_LABELS = ("show", "in_force", "any", "custom", "sorted", "whole_number",
                   "any_number", "detail_other",
                   "no_filter", "choose", "chosen", "chosen_start", "chosen_other",
                   "copy", "follows", "follows_columns", "chosen_in_report", "change_drops", "not_chosen", "picture",
-                  "blocks", "blocks_field", "blocks_value", "blocks_not_assessed",
-                  "figure_whole", "figure_measured",
-                  "figure_predicted", "figure_nothing", "figure_place")
+                  "blocks", "blocks_field", "blocks_value", "blocks_not_assessed",)
 PICTURES = "pictures"
 # The columns of a table that lists the pages of other tables (rule index_of).
 INDEX_OF_COLUMNS = ("page", "page_of", "shows", "rows", "chromosome", "position", "file")
@@ -231,14 +226,14 @@ def why_no_file(kinds, cfg, wording, run_state):
 
 
 def kinds_of(item):
-    """The kinds of file a table, a view of pages or a figure of the
-    manifest reads."""
-    return item["kinds"] if "kinds" in item else [t["kind"] for t in item["tracks"]]
+    """The kinds of file a table or a view of pages of the manifest
+    reads."""
+    return item["kinds"]
 
 
 def why_no_table(items, cfg, wording, run_state):
     """Why a tab holds nothing: the reason for all the kinds of file its
-    tables and figures read, said once. Empty where the tab has no table,
+    tables and views read, said once. Empty where the tab has no table,
     or where one of them is in the report."""
     if not items or any(item["status"] == "built" for item in items):
         return ""
@@ -438,6 +433,15 @@ def index_rows(tid, cfg, entries, held, wording):
             out["position"].append(rows[0][3] if rows and rows[0][3] else "not applicable")
             out["file"].append(page)
     return list(INDEX_OF_COLUMNS), out
+
+
+def changes_table(form, inputs, held):
+    """(names, {name: [cells]}) of the table of the changes of copy number."""
+    rule = form["changes_of"]
+    try:
+        return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]))
+    except change_table.ChangeError as exc:
+        raise BuildError(str(exc)) from exc
 
 
 def marked_thousands(text):
@@ -927,7 +931,7 @@ def check_form_columns(tid, cfg, table_names, source_names, final, key=(),
     table and `following` its columns that follow a choice."""
     form = cfg.form_of(tid)
     problems = []
-    for part in ("row", "excluded"):
+    for part in ("row", "excluded", "final"):
         for cell in form["cells"][part]:
             names = cell["columns"] + ([cell["sort"]["column"]] if cell["sort"] else [])
             problems += [f"cell {cell['cell']}: no column {n}" for n in names
@@ -1010,6 +1014,15 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
             pages_folder = source_entry["pages"]["folder"]
             pages = {name: () for name in source_entry["pages"]["names"]}
         entry["made_from"] = form["made_from"]
+    elif form["changes_of"]:
+        # The changes of copy number, from the records of the hypotheses and
+        # the table of segments of the report.
+        names, cells = changes_table(form, inputs, {t: h for t, (_e, h) in made.items()})
+        table = column_store.table_of(names, cells, len(cells[names[0]]))
+        sources = [{"kind": kind, "file": path.name, "rows": 0, "columns": [],
+                    "sha256": column_store.sha256_file(path)} for kind, path in files]
+        origin, added = [], list(names)
+        entry["changes_of"] = form["changes_of"]["table"]
     elif form["index_of"]:
         # A table that lists the pages of other tables: no source of its own.
         names, cells = index_rows(tid, cfg, {t: e for t, (e, _h) in made.items()},
@@ -1157,88 +1170,6 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
     return entry
 
 
-def track_columns(track):
-    """The columns of its source that a track draws, in the order the page
-    reads them."""
-    return [track[role] for role in ("chrom", "start", "end", "value", "low", "high")
-            if track[role]]
-
-
-def figure_data_id(figure, track):
-    return f"{report_config.FIGURE_PREFIX}{figure}_{track}"
-
-
-def build_figure(figure, cfg, inputs, out, wording, entries, run_state=None):
-    """Writes the values of the tracks of one figure and returns its entry
-    of the manifest. A track draws the rows of one file, all of them, from
-    the columns report_figures.tsv names; a track whose kind has no file is
-    "not run" with the reason. `entries` holds the tables of the report:
-    what a track draws over its values is read from one of them."""
-    entry = {"id": figure["id"], "tab": figure["tab"], "title": figure["title"],
-             "order": figure["order"], "about": figure["about"], "tracks": []}
-    for track in figure["tracks"]:
-        where = f"figure {figure['id']}, track {track['id']}"
-        item = {"id": track["id"], "title": track["title"], "about": track["about"],
-                "kind": track["kind"], "range": track["range"],
-                "overlay": track["overlay"],
-                "roles": {role: track[role] for role in
-                          ("chrom", "start", "end", "value", "low", "high")}}
-        overlay = track["overlay"]
-        if overlay:
-            table = entries[overlay["table"]]
-            if table["status"] == "built":
-                absent = [overlay[c] for c in ("value", "chrom", "start", "end", "state")
-                          if overlay[c] not in table["columns"]]
-                if absent:
-                    raise BuildError(f"{where}: table {overlay['table']} has no "
-                                     f"column {', '.join(absent)}")
-            else:
-                item["overlay"] = None
-        given = inputs.get(track["kind"], [])
-        if not given:
-            item.update(status="not run",
-                        reason=why_no_file([track["kind"]], cfg, wording, run_state))
-            entry["tracks"].append(item)
-            continue
-        if len(given) != 1:
-            raise BuildError(f"{where}: {len(given)} files of kind "
-                             f"{track['kind']}; a track draws one")
-        source = column_store.read_source(given[0])
-        names = track_columns(track)
-        absent = [n for n in names if n not in source.names]
-        if absent:
-            raise BuildError(f"{where}: {given[0].name} has no column "
-                             f"{', '.join(absent)}")
-        drawn = column_store.ColumnTable(names)
-        for i, name in enumerate(names):
-            at = source.names.index(name)
-            drawn.values[i], drawn.codes[i] = source.values[at], source.codes[at]
-        drawn.rows = source.rows
-        data_id = figure_data_id(figure["id"], track["id"])
-        item.update(
-            status="built", notes=source.notes,
-            data={"id": data_id, "rows": drawn.rows, "columns": names,
-                  "files": column_store.write_columns(drawn, data_id, out / "data")},
-            source={"kind": track["kind"], "file": given[0].name,
-                    "rows": source.rows,
-                    "sha256": column_store.sha256_file(given[0])})
-        entry["tracks"].append(item)
-    built = [t for t in entry["tracks"] if t["status"] == "built"]
-    entry["status"] = "built" if built else "not run"
-    if not built:
-        entry["reason"] = why_no_file([t["kind"] for t in entry["tracks"]], cfg,
-                                      wording, run_state)
-    # How the states of what is drawn over the tracks are shown: the styles
-    # of the state column of the table it is read from.
-    entry["styles"] = {}
-    for item in entry["tracks"]:
-        overlay = item["overlay"]
-        if overlay:
-            entry["styles"].setdefault(overlay["table"], {})[overlay["state"]] = \
-                cfg.styles.get(overlay["table"], {}).get(overlay["state"], {})
-    return entry
-
-
 def build_page_view(view, cfg, inputs, out, case, wording, run_state=None):
     """Copies the pages of one view into the report and returns its entry
     of the manifest. A page is the file another tool wrote for the sample:
@@ -1335,7 +1266,7 @@ def build(args) -> int:
     for turn in (0, 1, 2, 3):
         for spec in cfg.tables:
             form = cfg.form_of(spec["id"])
-            if (3 if form["index_of"] else 2 if form["made_from"]
+            if (3 if form["index_of"] else 2 if form["made_from"] or form["changes_of"]
                     else 0 if form["choice"] else 1) == turn:
                 entries[spec["id"]] = build_table(
                     spec, cfg, inputs, args.case, out, viewer, words, wording, made,
@@ -1348,8 +1279,6 @@ def build(args) -> int:
         if table["status"] == "built":
             table["form"] = form_entry(table["id"], cfg, held, stated, words,
                                        general)
-    figures = [build_figure(figure, cfg, inputs, out, wording, entries, run_state)
-               for figure in cfg.figures]
     views = [build_page_view(view, cfg, inputs, out, args.case, wording, run_state)
              for view in cfg.page_views]
     try:
@@ -1360,13 +1289,13 @@ def build(args) -> int:
         cfg.files["drawing_rules"] = args.assets / drawings.RULES_FILE
         drawings.write(drawing_files, out)
     try:
-        blocks = overview.read(args.assets, cfg)
-        tab_blocks = overview.read(args.assets, cfg, overview.TAB_FILE)
+        tab_blocks = overview.read(args.assets, cfg)
         final = overview.read_final(args.assets, cfg)
-    except overview.OverviewError as exc:
+        parts = tab_parts.read(cfg, tab_blocks)
+        cards = tab_parts.read_cards(cfg)
+        tab_parts.check_cards(cards, entries)
+    except (overview.OverviewError, tab_parts.PartError) as exc:
         raise BuildError(str(exc)) from exc
-    if blocks is not None:
-        cfg.files["overview"] = args.assets / overview.FILE
     if tab_blocks is not None:
         cfg.files["tab_blocks"] = args.assets / overview.TAB_FILE
     if final is not None:
@@ -1375,7 +1304,8 @@ def build(args) -> int:
     for sub in ("css", "js"):
         (out / "assets" / sub).mkdir(parents=True, exist_ok=True)
     carried = {}
-    for rel in ("css/report.css", "js/report_engine.js", "js/report_drawings.js", "js/report_page.js"):
+    for rel in ("css/report.css", "js/report_engine.js", "js/report_drawings.js", "js/report_panels.js",
+                "js/report_page.js"):
         shutil.copyfile(HERE / "assets" / rel, out / "assets" / rel)
         carried["assets/" + rel] = column_store.sha256_file(out / "assets" / rel)
     style = carried_rows["bootstrap css"]
@@ -1397,12 +1327,6 @@ def build(args) -> int:
     for table in tables:
         for source in table.get("sources", []):
             digest.update(f"{table['id']}\t{source['file']}\t{source['sha256']}\n".encode())
-    for figure in figures:
-        for track in figure["tracks"]:
-            if track["status"] == "built":
-                digest.update(f"{figure['id']}\t{track['id']}\t"
-                              f"{track['source']['file']}\t"
-                              f"{track['source']['sha256']}\n".encode())
     for view in views:
         for shown in view["pages"]:
             if shown["status"] == "built":
@@ -1439,11 +1363,13 @@ def build(args) -> int:
 
     tabs = [{"id": t["id"], "label": t["label"], "first": t["first"],
              "empty": t["empty"],
-             "absent": why_no_table([x for x in tables + figures + views
+             "absent": why_no_table([x for x in tables + views
                                      if x["tab"] == t["id"]], cfg, wording, run_state),
+             "count": None if t["count"] == NONE else t["count"],
+             "parts": [{"id": p["id"], "title": p["title"], "items": [list(i) for i in p["items"]]}
+                       for p in parts if p["tab"] == t["id"]],
              "charts": [c["id"] for c in cfg.charts if c["tab"] == t["id"]],
              "tables": [x["id"] for x in tables if x["tab"] == t["id"]],
-             "figures": [x["id"] for x in figures if x["tab"] == t["id"]],
              "page_views": [x["id"] for x in views if x["tab"] == t["id"]]}
             for t in cfg.tabs]
     if any(t["absent"] for t in tabs) and "nothing_of_tab" not in wording:
@@ -1458,16 +1384,13 @@ def build(args) -> int:
         "viewer": {"file": viewer_rel, "version": viewer["version"],
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
-        "tables": tables, "figures": figures, "page_views": views,
-        "drawings": drawn,
+        "tables": tables, "page_views": views,
+        "drawings": drawn, "case_cards": cards,
         "published": published}
     try:
-        manifest["overview"] = overview.build(
-            blocks, cfg, held, entries, stated, report_values(manifest),
-            words) if blocks is not None else None
         manifest["tab_blocks"] = overview.build(
             tab_blocks, cfg, held, entries, stated, report_values(manifest),
-            words, overview.TAB_FILE) if tab_blocks is not None else None
+            words) if tab_blocks is not None else None
         manifest["charts"] = charts.build(cfg.charts, held, entries, stated, report_values(manifest))
         manifest["final"] = overview.build_final(
             final, held, entries, stated, report_values(manifest)) if final is not None else None
@@ -1480,15 +1403,17 @@ def build(args) -> int:
     env = Environment(loader=FileSystemLoader(str(HERE / "templates")),
                       autoescape=True, undefined=StrictUndefined)
     env.filters["marked"] = marked_thousands
-    # A tab shows its tables, its figures and its views of pages in one
-    # order (order of report_tables.tsv, of report_figures.tsv, of
-    # report_page_views.tsv, of report_charts.tsv, and block_order of
-    # report_tab_blocks.tsv).
-    items = {t["id"]: sorted(
-        [dict(x, what=what) for what, listed in (("table", tables), ("figure", figures), ("view", views),
-                                                 ("block", manifest["tab_blocks"] or []), ("chart", manifest["charts"]))
-         for x in listed if x["tab"] == t["id"]],
-        key=lambda x: (x["order"], x["what"])) for t in tabs}
+    # What stands on a tab, part by part (report_tab_parts.tsv). A block of the
+    # shape rows is left out while it has no row.
+    there = {}
+    for what, listed in (("table", tables), ("view", views),
+                         ("block", manifest["tab_blocks"] or []), ("chart", manifest["charts"])):
+        there.update({(what, x["id"]): dict(x, what=what) for x in listed})
+    laid = []
+    for tab in tabs:
+        laid.append(dict(tab, parts=[dict(part, items=[
+            there.get((what, name)) or {"what": what, "id": name} for what, name in part["items"]])
+            for part in tab["parts"]]))
     page = env.get_template("index.html.j2").render(
         case=args.case, panel=args.panel, build=build_id,
         final_statement=wording["final_statement"],
@@ -1496,19 +1421,14 @@ def build(args) -> int:
         nothing_of_tab=wording.get("nothing_of_tab", ""),
         how_titles=[wording.get(name, "") for name in HOW_TEXTS],
         titles={t["id"]: t["title"] for t in tables},
-        overview=manifest["overview"], overview_tab=OVERVIEW_TAB, styles=LOOKS,
-        tab_labels={t["id"]: t["label"] for t in tabs},
-        tabs=[dict(t, tables=items[t["id"]]) for t in tabs])
+        facts=[b for b in manifest["tab_blocks"] or [] if b["shape"] == "facts"], styles=LOOKS,
+        tab_labels={t["id"]: t["label"] for t in tabs}, tabs=laid)
     (out / "index.html").write_text(page)
 
     for view in views:
         sys.stderr.write(f"build_report: view {view['id']}: " + "; ".join(
             f"{p['id']} {p['source']['bytes']} bytes" if p["status"] == "built"
             else f"{p['id']} {p['status']}" for p in view["pages"]) + "\n")
-    for figure in figures:
-        sys.stderr.write(f"build_report: figure {figure['id']}: " + "; ".join(
-            f"{t['id']} {t['data']['rows']} rows" if t["status"] == "built"
-            else f"{t['id']} {t['status']}" for t in figure["tracks"]) + "\n")
     for table in tables:
         if table["status"] == "built":
             sys.stderr.write(

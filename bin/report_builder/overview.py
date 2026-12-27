@@ -2,11 +2,12 @@
 """
 overview.py
 
-The tab that states the case on one screen, from assets/report_overview.tsv.
+The blocks of figures of the report, from assets/report_tab_blocks.tsv: what
+stands in which part of a tab is report_tab_parts.tsv.
 
-Every figure on it is read from a table of the report, by the rules written
+Every figure in them is read from a table of the report, by the rules written
 here, and links to the tab that holds the table. Nothing is worked out that
-the tables do not say, so the tab states nothing its other tabs do not show.
+the tables do not say, so a block states nothing its table does not show.
 The check of a built report works every figure out again from the tables as
 the page holds them (check_report.py).
 
@@ -15,6 +16,8 @@ A row of the asset table is one item of a block:
   block, block_order, block_title   the block and its place
   shape     cards   one card per item: the label, the value, a small line
             lines   one line per item, the label before the value
+            line    the items side by side on one line, each with its label
+            facts   values without labels, beside the name of the case
             rows    the rows of a table, as a small table; the block has one
                     item, whose value says which rows and which columns
             tabs    one row per tab of the report: the rows its tables start
@@ -47,9 +50,7 @@ A row of the asset table is one item of a block:
 
 An item whose table is not in the report reads "not run".
 
-The blocks of any other tab (assets/report_tab_blocks.tsv) have the same
-columns and rules; block_order is their place among the tables of the tab, and
-a block of the shape rows is left out of the page while no row meets it.
+A block of the shape rows is left out of the page while no row meets it.
 
 What every final report of a case states beside the included rows is worked
 out by the same rules, from assets/report_final.tsv (read_final, build_final).
@@ -66,11 +67,10 @@ NONE = "none"
 NOT_RUN = "not run"
 NOT_APPLICABLE = "not applicable"
 NOT_STATED = "not stated"
-FILE = "report_overview.tsv"
 TAB_FILE = "report_tab_blocks.tsv"
 COLUMNS = ["block", "block_order", "block_title", "shape", "width", "item", "order", "label",
            "value", "under", "look", "tab", "about"]
-SHAPES = ("cards", "lines", "rows", "tabs")
+SHAPES = ("cards", "lines", "line", "facts", "rows", "tabs")
 CELL = re.compile(r"^(cell|chosen) ([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)(?: where (.+))?$")
 PAIRS = re.compile(r"^pairs ([a-z][a-z0-9_]*) ([A-Za-z0-9_]+(?:\|[A-Za-z0-9_]+)*)(?: where (.+))?$")
 COUNT = re.compile(r"^count ([a-z][a-z0-9_]*)(?: where (.+))?$")
@@ -118,7 +118,7 @@ def parse_value(text, tables, where) -> dict:
     return out
 
 
-def read(assets, cfg, file=FILE):
+def read(assets, cfg, file=TAB_FILE):
     """The blocks of the asset table, or None where the folder has none."""
     path = assets / file
     if not path.is_file():
@@ -166,8 +166,6 @@ def read(assets, cfg, file=FILE):
             # What an item states stands in the tab it links to.
             if table and table["tab"] != row["tab"]:
                 raise OverviewError(f"{where}: it links to {row['tab']}, and {table['id']} is on {table['tab']}")
-        if file == TAB_FILE and any(i["tab"] != row["tab"] for i in block["items"]):
-            raise OverviewError(f"{where}: a block stands on one tab")
         if row["shape"] in ("rows", "tabs") and block["items"]:
             raise OverviewError(f"{where}: a block of the shape {row['shape']} has one item")
         if any(i["id"] == item["id"] for i in block["items"]):
@@ -235,13 +233,12 @@ def looked(item, text):
     return "plain" if not look or text == look["unless"] else look["style"]
 
 
-def build(blocks, cfg, held, entries, stated, about, words, file=FILE) -> list:
+def build(blocks, cfg, held, entries, stated, about, words, file=TAB_FILE) -> list:
     """The blocks as the page shows them, for the manifest."""
     out = []
     for block in blocks:
         entry = {name: block[name] for name in ("id", "title", "shape", "width")}
-        if file == TAB_FILE:
-            entry.update(tab=block["items"][0]["tab"], order=block["order"])
+        entry["order"] = block["order"]
         entry["items"] = []
         for item in block["items"]:
             where = f"{file}, {block['id']}.{item['id']}"

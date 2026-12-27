@@ -27,9 +27,8 @@
  * reason, or neither. Its rows are held by row as well, in pieces, and the
  * columns of an opened row are read from the piece the row lies in.
  *
- * A figure (FigureFrame) draws the tracks the manifest gives it on one
- * axis, one under the other, from the values of their data files, and over
- * them the rows of a table of the report that belong to the chosen row.
+ * The genome, the chromosomes, the genes and the events are drawn by
+ * report_panels.js, which this file hands what it needs (page, in start).
  *
  * The data of a table sit beside the page as script files (data/). A page
  * opened from a disk may load scripts but may not read files, so each file
@@ -52,7 +51,6 @@
   var tables = {};       // id -> E.Table
   var specs = {};        // id -> the table's entry of the manifest
   var frames = {};       // id -> Frame
-  var figures = {};      // the figures of the page, by name
   var drawnCharts = {};          // {chart: the frame that draws it}
   var chosen = {};       // id of a table on which a row is chosen -> the key of that row
   var selection = new E.Selection();
@@ -62,6 +60,9 @@
   var waiting = {};      // file -> [callbacks]
   var pieceText = {};    // table -> number of a piece of its rows -> the piece as its file holds it
   var pieceRowsOf = {};  // table -> [{number, rows}]: the pieces that were unpacked last
+  var drawn = {};        // name of a file of the drawings -> what it holds
+  var savedViews = {};   // table -> the view saved with a selection, until its frame is made
+  var panels = null;     // report_panels.js, once the page has started
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -121,6 +122,8 @@
         }));
       });
     },
+    /* What the drawings are made from (data/drawing/). */
+    drawing: function (name, payload) { drawn[name] = payload; },
     /* One piece of the rows of a table that is shown as a browser: kept as
      * its file holds it, and unpacked when a row of it is opened. */
     piece: function (tableId, number, text) {
@@ -179,10 +182,15 @@
    * done(file) with the first file that could not be loaded. A column that
    * follows a choice is loaded as it reads for the chosen row; where
    * another row was chosen while its file was on its way, the columns of
-   * that row are loaded before done is called. */
+   * that row are loaded before done is called. The columns of that kind the
+   * table holds already are brought to the chosen row with them, so a table
+   * never holds cells of two rows. */
   function ensureColumns(tableId, names, done) {
     var table = tables[tableId], spec = specs[tableId], need = [];
     var key = spec.following ? followKey(spec) : null;
+    if (spec.following) {
+      names = names.concat(Object.keys(placed[tableId] || {}).filter(function (name) { return placed[tableId][name] !== key && names.indexOf(name) < 0; }));
+    }
     names.forEach(function (name) {
       var file = spec.files[name];
       if (isFollowing(spec, name)) {
@@ -219,8 +227,10 @@
    * final report can print them. */
   function views() {
     var out = {};
-    Object.keys(frames).forEach(function (id) {
-      out[id] = { filters: frames[id].state.filters, sort: frames[id].state.sort };
+    manifest.tables.forEach(function (t) {
+      if (t.status !== "built") { return; }
+      var state = frames[t.id] ? frames[t.id].state : savedViews[t.id] || E.startingState(t);
+      out[t.id] = { filters: state.filters || {}, sort: state.sort || [] };
     });
     return out;
   }
@@ -271,20 +281,25 @@
     try { window.localStorage.setItem(storageKey(), JSON.stringify(selection.toJSON(about()))); }
     catch (e) { /* a browser that keeps nothing: the selection lives until the page is closed */ }
     var button = document.getElementById("final-open");
-    if (button) { button.textContent = "Final report (" + selection.count() + " included)"; }
-    drawOverview();
+    if (button) {
+      var n = selection.count(), d = selection.drawingIds().length, words = manifest.labels;
+      button.textContent = filled(words.final_button, { findings: filled(n === 1 ? words.one_finding : words.n_findings, { n: thousands(n) }),
+        drawings: filled(d === 1 ? words.one_drawing : words.n_drawings, { n: d }) });
+    }
+    drawBlocks();
     Object.keys(frames).forEach(function (id) { frames[id].drawCounter(); });
+    if (panels) { panels.changed(); }
   }
 
-  /* What the Overview states of the reader's work: the rows included on each
-   * tab, and the cells of the row that is chosen in a table. */
-  function drawOverview() {
+  /* What the blocks of figures state of the reader's work: the rows included
+   * on each tab, and the cells of the row that is chosen in a table. */
+  function drawBlocks() {
     Array.prototype.forEach.call(document.querySelectorAll("[data-included-tab]"), function (cell) {
       var tab = cell.getAttribute("data-included-tab"), n = 0;
       manifest.tables.forEach(function (t) { if (t.tab === tab) { n += selection.count(t.id); } });
       cell.textContent = String(n);
     });
-    (manifest.overview || []).forEach(function (block) {
+    (manifest.tab_blocks || []).forEach(function (block) {
       block.items.forEach(function (item) {
         ["value", "under"].forEach(function (part) {
           var value = item[part];
@@ -342,7 +357,7 @@
   Frame.prototype.forced = function () {
     var follows = this.form.follows, out = {};
     if (follows && specs[follows.table] && specs[follows.table].status === "built") {
-      out[follows.column] = { kind: "in", values: [chosenKey(follows.table)] };
+      out[follows.column] = { kind: "in", values: [chosenKey(follows.table)].concat(follows.every ? [follows.every] : []) };
     }
     return out;
   };
@@ -364,35 +379,26 @@
       el("table", { class: "rt-grid" }, [this.colgroup, el("thead", {}, [this.headRow]), this.body])
     ]);
     this.detailBox = el("div", { class: "rt-detail", hidden: "hidden" });
-    this.columnsButton = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "columns",
-      onclick: function () { self.toggleChooser(); } });
-    this.controlsRow = (this.form.controls || []).length ? controlRow(this, this.form, this.labels) : null;
+    this.columnsButton = linkButton("columns", manifest.labels.columns, function () { self.toggleChooser(); });
     this.choiceBox = this.spec.choice ? el("div", { class: "cr-choice", "data-choice": this.spec.id }) : null;
-    var bar = el("div", { class: "rt-bar" }, [
-      this.counter,
-      el("button", { type: "button", class: "btn btn-sm btn-outline-primary", "data-act": "reset", text: "Reset view",
-        title: "Back to the starting view: its rows, its columns and its order",
-        onclick: function () { self.reset(); } }),
-      this.columnsButton,
-      el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-default",
-        text: "Include the default view", title: "Includes every row of the starting view of this table",
-        onclick: function () { self.includeDefault(); } }),
-      el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-shown",
-        text: "Include all shown", onclick: function () { self.includeRows(self.rows); } }),
-      el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
-        text: "Clear included", onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); self.drawChoice(); } })
-    ]);
     if (this.form.findings) {
       this.excludedCount = el("span", { class: "text-muted rt-excluded-count" });
       this.clearButton = clearTriageButton(this);
-      bar.insertBefore(this.excludedCount, this.counter.nextSibling);
-      bar.appendChild(this.clearButton);
     }
+    var line = controlLine(this, this.form.controls || [], this.labels, [
+      menuButton("include-default", "Include the default view", function () { self.includeDefault(); }, "Includes every row of the starting view of this table"),
+      menuButton("include-shown", "Include all shown", function () { self.includeRows(self.rows); }),
+      menuButton("include-none", "Clear included", function () { selection.clear(self.spec.id); remember(); self.draw(); self.drawChoice(); }),
+      this.clearButton], [
+      linkButton("reset", manifest.labels.reset, function () { self.reset(); }, "Back to the starting view: its rows, its columns and its order"),
+      this.columnsButton]);
     clear(this.root);
-    [bar, this.controlsRow, this.message, this.chips, this.panel, this.scroll, this.choiceBox, this.detailBox].forEach(function (n) {
+    [line, this.message, this.panel, this.scroll, this.choiceBox, this.detailBox].forEach(function (n) {
       if (n) { self.root.appendChild(n); }
     });
+    inForceBox(this.spec.id).appendChild(this.chips);
     this.scroll.addEventListener("scroll", function () { self.draw(); });
+    window.addEventListener("resize", function () { if (self.headRow && self.root.offsetParent) { self.drawHead(); } });
   };
 
   Frame.prototype.fail = function (file) {
@@ -442,17 +448,42 @@
   };
 
   Frame.prototype.drawCounter = function () {
-    this.counter.textContent = E.counterText(this.rows.length, this.scope, selection.count(this.spec.id));
+    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.scope), selection.count(this.spec.id));
+    this.counter.title = E.counterText(this.rows.length, this.scope, selection.count(this.spec.id));
     if (this.excludedCount) { drawTriage(this); }
-    this.columnsButton.textContent = "Columns (" + this.state.shown.length + " of " + this.spec.columns.length + ")";
+    this.columnsButton.title = this.state.shown.length + " of " + this.spec.columns.length + " columns are shown";
     var reset = this.root.querySelector('[data-act="reset"]');
     reset.disabled = E.sameState(this.state, E.startingState(this.spec));
   };
 
-  Frame.prototype.width = function (name) { return (this.spec.widths || {})[name] || 140; };
+  Frame.prototype.width = function (name) { return (this.fitted || {})[name] || (this.spec.widths || {})[name] || 140; };
+
+  /* The columns a table starts with stand side by side in the room there is:
+   * the wide ones give way, none below the room its heading takes. Columns
+   * that leave room are given it. A reader who adds columns gets them at their
+   * own width, and the table scrolls. */
+  Frame.prototype.fit = function () {
+    var self = this, shown = this.state.shown, room = this.scroll.clientWidth - this.stateWidth() - (this.spec.choice ? 74 : 0) - 2;
+    this.fitted = null;
+    if (room < 200 || !shown.length) { return; }
+    var own = shown.map(function (n) { return self.width(n); }), total = own.reduce(function (a, b) { return a + b; }, 0), out = {};
+    if (total <= room) {
+      if (total > room * 0.45) { shown.forEach(function (n, i) { out[n] = Math.floor(own[i] * room / total); }); this.fitted = out; }
+      return;
+    }
+    var start = E.startingState(this.spec).shown;
+    if (shown.length > start.length || shown.some(function (n) { return start.indexOf(n) < 0; })) { return; }
+    var least = shown.map(function (n, i) { return Math.min(own[i], Math.max(84, Math.round(self.label(n).length * 7.6 + 44))); });
+    var give = total - room, spare = own.reduce(function (a, w, i) { return a + w - least[i]; }, 0);
+    if (spare <= 0) { return; }
+    var part = Math.min(1, give / spare);
+    shown.forEach(function (n, i) { out[n] = Math.floor(own[i] - (own[i] - least[i]) * part); });
+    this.fitted = out;
+  };
 
   Frame.prototype.drawHead = function () {
     var self = this, sort = {};
+    this.fit();
     this.state.sort.forEach(function (s, i) { sort[s.column] = (s.dir === "desc" ? "▼" : "▲") + (self.state.sort.length > 1 ? String(i + 1) : ""); });
     clear(this.colgroup); clear(this.headRow);
     var total = this.stateWidth();
@@ -616,7 +647,8 @@
 
   function drawTriage(frame) {
     var held = selection.triage(tablesOfTab(frame));
-    frame.excludedCount.textContent = filled(labelsOf(frame.spec).excluded_count, { n: thousands(selection.excludedKeys(frame.spec.id).length) });
+    var out = selection.excludedKeys(frame.spec.id).length;
+    frame.excludedCount.textContent = out ? filled(labelsOf(frame.spec).excluded_count, { n: thousands(out) }) : "";
     frame.clearButton.disabled = !(held.included || held.excluded || held.tiers || held.interpretations);
   }
 
@@ -663,6 +695,7 @@
         shown.forEach(function (name) { tr.appendChild(self.cellNode(name, row)); });
         tr.addEventListener("click", function (ev) {
           if (ev.target.tagName === "INPUT" || ev.target.tagName === "A" || ev.target.tagName === "BUTTON") { return; }
+          if (panels && panels.rowClicked(self, row)) { return; }
           self.showDetail(row);
         });
         self.body.appendChild(tr);
@@ -1029,23 +1062,63 @@
   /* the row of controls of a form, and the chosen row                   */
   /* ------------------------------------------------------------------ */
 
-  /* The controls of a form as one row: the show buttons, the steps and
-   * the boxes. `frame` sets a control with setControl(name, value); what
-   * was built is kept in frame.controls. */
-  function controlRow(frame, form, labels) {
-    var row = el("div", { class: "ev-filters" });
-    frame.controls = {};
-    form.controls.forEach(function (c) {
-      var parts = controlParts(frame, c, labels);
-      if (c.kind === "show") {
-        row.appendChild(el("span", { class: "ev-control" }, [
-          el("span", { class: "text-muted", text: labels.show + ":" })].concat(parts)));
-        return;
-      }
-      row.appendChild(el("span", { class: "ev-control ev-gap" }, [
-        el("span", { class: "text-muted", text: c.label, title: c.about })].concat(parts)));
+  function linkButton(act, words, click, title) {
+    return el("button", { type: "button", class: "cr-link", "data-act": act, title: title || null, text: words, onclick: click });
+  }
+  function menuButton(act, words, click, title) {
+    return el("button", { type: "button", class: "cr-menu-item", "data-act": act, title: title || null, text: words, onclick: click });
+  }
+
+  /* The place behind "How to read this" where a table says which values are
+   * in force. */
+  function inForceBox(id) { return document.querySelector('[data-inforce="' + id + '"]') || el("div"); }
+
+  /* The link that opens what a table is, how it is read, where it is from and
+   * the values in force. */
+  function howButton(id) {
+    var box = document.getElementById("how-" + id);
+    if (!box) { return null; }
+    var button = linkButton("how", manifest.labels.how, function () {
+      box.hidden = !box.hidden;
+      button.setAttribute("aria-expanded", box.hidden ? "false" : "true");
+      window.dispatchEvent(new Event("resize"));
     });
-    return row;
+    button.setAttribute("aria-expanded", "false");
+    return button;
+  }
+
+  /* The menu that takes rows into the final report or out of it. */
+  function selectMenu(choices) {
+    var menu = el("details", { class: "cr-menu" }, [el("summary", { text: manifest.labels.select }), el("div", { class: "cr-menu-box" }, choices.filter(Boolean))]);
+    menu.addEventListener("click", function (ev) { if (ev.target.tagName === "BUTTON") { menu.open = false; } });
+    return menu;
+  }
+
+  /* The one line above the rows of a table: its controls, those with no room
+   * behind "More filters"; at the right the counter, the menu that takes rows
+   * into the final report, and the links. `frame` sets a control with
+   * setControl(name, value); what was built is kept in frame.controls. */
+  function controlLine(frame, controls, labels, choices, links) {
+    var words = manifest.labels, more = null, rest = controls.filter(function (c) { return c.place === "more"; });
+    frame.controls = {};
+    var line = el("div", { class: "cr-line" }, controlNodes(frame, controls.filter(function (c) { return c.place !== "more"; }), labels));
+    if (rest.length) {
+      more = el("div", { class: "cr-more", hidden: "hidden" }, controlNodes(frame, rest, labels));
+      var button = el("button", { type: "button", class: "cr-button", "data-act": "more-filters", "aria-expanded": "false", text: words.more_filters,
+        onclick: function () { more.hidden = !more.hidden; button.setAttribute("aria-expanded", more.hidden ? "false" : "true"); } });
+      line.appendChild(button);
+    }
+    line.appendChild(el("span", { class: "cr-right" }, [frame.counter, frame.excludedCount || null, selectMenu(choices)].concat(links, [howButton(frame.spec.id)])));
+    return el("div", { class: "cr-controls" }, [line, more]);
+  }
+
+  /* The controls of a form, each with its words before it. */
+  function controlNodes(frame, controls, labels) {
+    return controls.map(function (c) {
+      var parts = controlParts(frame, c, labels);
+      if (c.kind === "show") { return el("span", { class: "ev-control", title: labels.show }, parts); }
+      return el("span", { class: "ev-control" }, [el("span", { class: "text-muted", text: c.label, title: c.about })].concat(parts));
+    });
   }
 
   /* The controls of a form as a panel, one under the other, with the
@@ -1121,7 +1194,7 @@
         onclick: function () { box.value = v === "any" ? "" : String(v); typed(frame, c.name, box); } }));
     });
     frame.controls[c.name] = { control: c, box: box };
-    return [box, quick];
+    return c.place === "more" ? [box, quick] : [box];
   }
 
   /* Fills the lists of ticks of a frame whose columns are loaded: one tick
@@ -1258,26 +1331,27 @@
       var table = tables[t.id], column = t.form.follows.column;
       selection.keys(t.id).forEach(function (k) {
         var row = table.rowOf(k);
-        if (row >= 0 && table.column(column).cell(row) !== key) { drop.push([t.id, k]); }
+        if (row >= 0 && table.column(column).cell(row) !== key && table.column(column).cell(row) !== t.form.follows.every) { drop.push([t.id, k]); }
       });
       selection.excludedKeys(t.id).forEach(function (k) {
         var row = table.rowOf(k);
-        if (row >= 0 && table.column(column).cell(row) !== key) { drop.push([t.id, k, true]); }
+        if (row >= 0 && table.column(column).cell(row) !== key && table.column(column).cell(row) !== t.form.follows.every) { drop.push([t.id, k, true]); }
       });
     });
     if (drop.length && !window.confirm(filled(labels.change_drops, { n: drop.length, key: old }))) {
-      frames[tableId].draw();
+      if (frames[tableId]) { frames[tableId].draw(); }
+      if (panels) { panels.changed(); }
       return false;
     }
     drop.forEach(function (d) { if (d[2]) { selection.exclude(d[0], d[1], false); } else { selection.set(d[0], d[1], false); } });
     chosen[tableId] = key;
     remember();
-    frames[tableId].draw();
-    frames[tableId].drawChoice();
+    if (frames[tableId]) { frames[tableId].draw(); frames[tableId].drawChoice(); }
     followers(tableId).forEach(function (t) { frames[t.id].hideDetail(); frames[t.id].refresh(); });
     dependents(tableId).forEach(followChoice);
-    Object.keys(figures).forEach(function (id) { figures[id].draw(); });
     lostAgain();
+    drawCounts();
+    if (panels) { panels.chosen(tableId); }
     return true;
   }
 
@@ -1498,7 +1572,7 @@
     this.rows = new Uint32Array(0);
     this.order = [];
     this.limit = this.form.rows_drawn;
-    this.opened = {};          // key -> true: the rows whose records are shown
+    this.picked = null;        // the key of the row that is opened under the table
     this.cells = this.form.cells.row;
     this.ready = false;        // true once the columns are loaded and the rows worked out
     this.build();
@@ -1514,32 +1588,30 @@
   };
 
   EventFrame.prototype.build = function () {
-    var self = this, form = this.form, row = controlRow(this, form, form.labels);
-    row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-primary ev-gap", "data-act": "include-shown",
-      text: form.labels.include_shown, onclick: function () { self.includeRows(self.rows); } }));
-    row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
-      text: form.labels.clear, onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); } }));
-    row.appendChild(el("button", { type: "button", class: "btn btn-sm btn-outline-primary", "data-act": "reset",
-      text: form.labels.reset, title: "Back to the starting view: its rows and its order", onclick: function () { self.reset(); } }));
+    var self = this, form = this.form;
     this.counter = el("span", { class: "text-muted ev-count", role: "status" });
     if (form.findings) {
       this.excludedCount = el("span", { class: "text-muted rt-excluded-count" });
       this.clearButton = clearTriageButton(this);
-      row.appendChild(this.clearButton);
     }
-    row.appendChild(this.counter);
-    if (this.excludedCount) { row.appendChild(this.excludedCount); }
+    var row = controlLine(this, form.controls, form.labels, [
+      menuButton("include-shown", form.labels.include_shown, function () { self.includeRows(self.rows); }),
+      menuButton("include-none", form.labels.clear, function () { selection.clear(self.spec.id); remember(); self.draw(); }),
+      this.clearButton], [
+      linkButton("reset", manifest.labels.reset, function () { self.reset(); }, "Back to the starting view: its rows and its order")]);
     this.inForce = el("div", { class: "ev-inforce" });
+    inForceBox(this.spec.id).appendChild(this.inForce);
     this.message = el("div", { class: "rt-message", hidden: "hidden" });
     this.headRow = el("tr");
     this.body = el("tbody");
     this.more = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary ev-more", "data-act": "more", hidden: "hidden",
       onclick: function () { self.limit += self.form.rows_drawn; self.draw(); } });
     clear(this.root);
-    [row, this.inForce, this.message,
-     el("div", { class: "table-responsive" }, [el("table", { class: "table table-sm table-hover align-middle ev-table" },
-       [el("thead", {}, [this.headRow]), this.body])]),
-     this.more].forEach(function (n) { self.root.appendChild(n); });
+    /* The rows stand in a frame of their own, so that the opened event is in
+     * view under them; the circle of the genome stands beside it. */
+    this.besides = el("div", { class: "ev-body" }, [el("div", { class: "ev-scroll", tabindex: "0" }, [el("table", { class: "table table-sm table-hover align-middle ev-table" },
+      [el("thead", {}, [this.headRow]), this.body]), this.more])]);
+    [row, this.message, this.besides].forEach(function (n) { self.root.appendChild(n); });
   };
 
   EventFrame.prototype.fail = Frame.prototype.fail;
@@ -1562,6 +1634,7 @@
       self.drawHead();
       self.draw();
       remember();
+      if (panels) { panels.viewed(self); }
     });
   };
 
@@ -1578,8 +1651,8 @@
 
   EventFrame.prototype.drawCounter = function () {
     if (this.excludedCount) { drawTriage(this); }
-    this.counter.textContent = this.words("count", { shown: this.rows.length, rows: this.table.rows,
-      included: selection.count(this.spec.id) });
+    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.table.rows), selection.count(this.spec.id));
+    this.counter.title = this.words("count", { shown: this.rows.length, rows: this.table.rows, included: selection.count(this.spec.id) });
   };
 
   EventFrame.prototype.drawHead = function () {
@@ -1619,7 +1692,6 @@
   EventFrame.prototype.reset = function () {
     this.state = E.startingState(this.spec);
     this.limit = this.form.rows_drawn;
-    this.opened = {};
     this.clearBoxes();
     this.refresh();
   };
@@ -1628,7 +1700,7 @@
 
   EventFrame.prototype.drawChoice = function () { /* a table shown as events has no chosen row */ };
 
-  EventFrame.prototype.hideDetail = function () { this.opened = {}; };
+  EventFrame.prototype.hideDetail = function () { /* the opened row stands in its own panel */ };
 
   /* Takes over a view that was saved with a selection. */
   EventFrame.prototype.take = function (view) {
@@ -1657,15 +1729,15 @@
   EventFrame.prototype.rowNode = function (row) {
     var self = this, table = this.table, key = table.key(row);
     function get(name) { return table.column(name).cell(row); }
-    var tr = el("tr", { class: "ev-row" + (selection.has(this.spec.id, key) ? " rt-in" : "") + (selection.isExcluded(this.spec.id, key) ? " rt-out" : "") + (this.opened[key] ? " ev-open" : ""),
+    var tr = el("tr", { class: "ev-row" + (selection.has(this.spec.id, key) ? " rt-in" : "") + (selection.isExcluded(this.spec.id, key) ? " rt-out" : "") + (this.picked === key ? " ev-open" : ""),
       "data-key": key });
     var ctx = this.context(row);
     this.cells.forEach(function (cell) {
       if (cell.kind === "open") {
         var n = cell.columns.length ? get(cell.columns[0]) : "";
         tr.appendChild(el("td", { class: "text-nowrap ev-toggle" }, [el("button", { type: "button", class: "btn btn-sm btn-link p-0",
-          "data-act": "open", "aria-expanded": self.opened[key] ? "true" : "false",
-          text: (self.opened[key] ? "▼" : "▶") + (n === "" ? "" : " " + n) })]));
+          "data-act": "open", "aria-pressed": self.picked === key ? "true" : "false",
+          text: (self.picked === key ? "▼" : "▶") + (n === "" ? "" : " " + n) })]));
       } else if (cell.kind === "include" && self.form.findings) {
         tr.appendChild(el("td", { class: "text-center rt-include rt-state" }, [el("div", { class: "rt-states" }, stateNodes(self, key, row))]));
       } else if (cell.kind === "include") {
@@ -1690,14 +1762,16 @@
     return tr;
   };
 
+  /* Opens a row: it is marked in the table, and the panel under the table
+   * draws it and holds its fields. */
   EventFrame.prototype.toggle = function (row) {
-    var self = this, key = this.table.key(row), source = this.form.made_from;
-    if (this.opened[key]) { delete this.opened[key]; this.draw(); return; }
-    this.opened[key] = true;
-    if (!source) { this.draw(); return; }
+    var self = this, source = this.form.made_from;
+    this.picked = this.table.key(row);
+    function open() { self.draw(); if (panels) { panels.openRow(self, row); } }
+    if (!source) { open(); return; }
     ensureColumns(source, specs[source].columns, function (problem) {
       if (problem) { self.fail(problem); return; }
-      self.draw();
+      open();
     });
   };
 
@@ -1723,9 +1797,8 @@
     this.cells.forEach(function (cell) { if (cell.kind !== "flag") { cell.columns.forEach(function (c) { drawn[c] = true; }); } });
     var held = [form.columns.rows, form.columns.sides];
     var rest = this.spec.columns.filter(function (name) { return !drawn[name] && held.indexOf(name) < 0; });
-    var box = el("td", { colspan: this.cells.length, class: "ev-detail-box" }, [cellList(this.spec, rest, get, form.styles)]);
-    var tr = el("tr", { class: "ev-detail", "data-detail": table.key(row) }, [box]);
-    if (!source || !form.columns.rows || !tables[source]) { return tr; }
+    var box = el("div", { class: "ev-detail-box", "data-detail": table.key(row) }, [cellList(this.spec, rest, get, form.styles)]);
+    if (!source || !form.columns.rows || !tables[source]) { return box; }
     var from = tables[source], fromSpec = specs[source];
     var records = get(form.columns.rows).split(",").map(Number);
     var sides = form.columns.sides ? get(form.columns.sides).split(",") : [];
@@ -1766,7 +1839,7 @@
       if (cells.length) { lines.appendChild(el("tr", { class: "ev-record-other" }, [el("td", { colspan: cells.length }, [fold])])); }
       else { box.appendChild(fold); }
     });
-    return tr;
+    return box;
   };
 
   /* Draws the rows in view, up to the number the form draws at once. */
@@ -1788,7 +1861,6 @@
       for (var i = 0; i < entry.rows.length && drawn < this.limit; i++, drawn++) {
         var row = entry.rows[i];
         this.body.appendChild(this.rowNode(row));
-        if (this.opened[this.table.key(row)]) { this.body.appendChild(this.detailNode(row)); }
       }
     }
     if (!total) {
@@ -1845,20 +1917,23 @@
     return measured.measureText(text).width;
   }
 
-  function ChartFrame(root, chart) {
+  /* With `once` the chart is drawn a single time at the width of a printed
+   * page, for the final report, and once() is called. */
+  function ChartFrame(root, chart, once) {
     var self = this;
     this.root = root; this.chart = chart;
     this.tip = el("div", { class: "ch-tip", hidden: "hidden", role: "status" });
     /* Drawn again for the width it has: when the window changes, and for
      * paper when the page is printed. */
-    window.addEventListener("resize", function () { self.draw(); });
-    window.addEventListener("beforeprint", function () { self.paper = true; self.draw(); });
-    window.addEventListener("afterprint", function () { self.paper = false; self.draw(); });
+    if (once) { this.paper = true; }
+    else { window.addEventListener("resize", function () { self.draw(); }); }
+    if (!once) { window.addEventListener("beforeprint", function () { self.paper = true; self.draw(); }); }
+    if (!once) { window.addEventListener("afterprint", function () { self.paper = false; self.draw(); }); }
     var needed = Object.keys(chart.columns).map(function (part) { return chart.columns[part]; });
     ensureColumns(chart.data, specs[chart.data].key.concat(needed), function (problem) {
       if (problem) { self.fail(problem); return; }
       self.ready = true;
-      self.withLost(function () { self.draw(); });
+      self.withLost(function () { self.draw(); if (once) { once(); } });
     });
   }
 
@@ -2048,7 +2123,7 @@
         var d = step % 40, clear = step < 40;
         [[1, 1], [-1, 1], [0, 1], [1, -1], [-1, -1], [0, -1]].some(function (s) {
           var cy = y + s[1] * (r + 9 + d * 7), x0 = s[0] > 0 ? x + r + 2 + d * 2 : s[0] < 0 ? x - r - 2 - w - d * 2 : x - w / 2;
-          var box = [x0, cy - 6, x0 + w, cy + 6];
+          var box = [x0, cy - 7, x0 + w, cy + 7];
           if (box[0] < m.left || box[2] > right || box[1] < m.top || box[3] > bottom) { return false; }
           if (taken.some(function (t) { return box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]; })) { return false; }
           if (clear && heights.some(function (v, k) { return k !== i && X(k) > box[0] - r && X(k) < box[2] + r && Y(v) > box[1] - r && Y(v) < box[3] + r; })) { return false; }
@@ -2116,8 +2191,8 @@
     });
     root.addEventListener("mouseleave", function () { self.hide(); });
     root.addEventListener("click", function (ev) {
-      var i = nearest(ev), frame = frames[self.chart.data];
-      if (i >= 0 && frame) { frame.goTo(i); }
+      var i = nearest(ev), frame = frameOf(self.chart.data);
+      if (i >= 0 && frame) { showTable(self.chart.data); frame.goTo(i); }
     });
   };
 
@@ -2225,360 +2300,6 @@
       this.drawn.under = under; this.drawn.over = over;
       this.root.appendChild(el("p", { class: "ch-beyond", text: "Beyond the axis: " + said(under) + " reads below " + said(lo) + ", " + said(over) + " at or above " + said(hi) + "." }));
     }
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* a figure: tracks on one axis                                        */
-  /* ------------------------------------------------------------------ */
-
-  /* The colour of a look, on the white of the page: those of the printed
-   * picture of the pipeline. */
-  var INK = { strong: "#ec4647", cool: "#257de0", good: "#008a17", warm: "#b98900", plain: "#343a40", text: "#343a40" };
-  var MEASURED = "rgba(73, 80, 87, 0.5)";
-  var TRACK = { height: 150, left: 56, right: 10, top: 8, bottom: 18, foot: 16 };
-
-  function numbersOf(column) {
-    var numbers = column.numbers(), codes = column.codes;
-    return function (row) { return numbers[codes ? codes[row] : 0]; };
-  }
-
-  /* Steps of a scale that read well: 1, 2 or 5 times a power of ten. */
-  function niceStep(span, about) {
-    var raw = span / Math.max(1, about), power = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), part = raw / power;
-    return (part < 1.5 ? 1 : part < 3.5 ? 2 : part < 7.5 ? 5 : 10) * power;
-  }
-
-  function trimmed(number) { return String(Number(number.toPrecision(6))); }
-
-  function FigureFrame(root, fig) {
-    this.root = root;
-    this.fig = fig;
-    this.view = null;        // null: the whole genome; or the name of a chromosome
-    this.tracks = [];        // {track, canvas, x0, x1, y, low, high, chrom, order}
-    this.ready = false;
-    this.drawn = {};         // track -> what was last drawn, for the tests and the readout
-    this.build();
-    this.load();
-  }
-
-  /* The table whose chosen row decides what is drawn over the tracks. */
-  FigureFrame.prototype.choiceTable = function () {
-    var found = null;
-    this.fig.tracks.forEach(function (t) {
-      var spec = t.overlay ? specs[t.overlay.table] : null;
-      if (!found && spec && spec.status === "built" && spec.form.follows) { found = spec.form.follows.table; }
-    });
-    return found && specs[found] && specs[found].status === "built" ? found : null;
-  };
-
-  FigureFrame.prototype.words = function () {
-    var owner = this.choiceTable();
-    return merged(manifest.labels, owner ? specs[owner].form.labels : null);
-  };
-
-  FigureFrame.prototype.build = function () {
-    var self = this;
-    this.pager = el("div", { class: "fig-pager btn-group btn-group-sm flex-wrap", role: "group" });
-    this.legend = el("div", { class: "fig-legend" });
-    this.message = el("div", { class: "rt-message", hidden: "hidden" });
-    this.readout = el("div", { class: "fig-readout", role: "status", text: manifest.labels.figure_place });
-    clear(this.root);
-    [this.pager, this.legend, this.message].forEach(function (n) { self.root.appendChild(n); });
-    this.fig.tracks.forEach(function (track) {
-      if (track.status !== "built") {
-        self.root.appendChild(el("p", { class: "cr-empty fig-notrun", "data-track": track.id, text: track.title + ": " + track.status + ": " + track.reason }));
-        return;
-      }
-      var canvas = el("canvas", { class: "fig-canvas", role: "img", "aria-label": track.title + ". " + track.about });
-      var cross = el("div", { class: "fig-cross", hidden: "hidden" });
-      var held = { track: track, canvas: canvas, cross: cross };
-      self.tracks.push(held);
-      self.root.appendChild(el("div", { class: "fig-track", "data-track": track.id }, [
-        el("div", { class: "fig-title", title: track.about }, [el("strong", { text: track.title }),
-          el("span", { class: "text-muted", text: track.data.rows ? "" : " " + (track.notes || []).join(" ") })]),
-        el("div", { class: "fig-plot" }, [canvas, cross])]));
-      canvas.addEventListener("mousemove", function (ev) { self.point(held, ev); });
-      canvas.addEventListener("mouseleave", function () { self.unpoint(); });
-    });
-    this.root.appendChild(this.readout);
-    window.addEventListener("resize", function () { self.draw(); });
-  };
-
-  FigureFrame.prototype.fail = Frame.prototype.fail;
-
-  /* Loads the values of the tracks and the columns of the tables that are
-   * drawn over them. */
-  FigureFrame.prototype.load = function () {
-    var self = this, wanted = [];
-    this.tracks.forEach(function (held) {
-      var track = held.track, over = track.overlay;
-      wanted.push([track.data.id, track.data.columns]);
-      if (over) {
-        var names = [over.value, over.chrom, over.start, over.end, over.state], spec = specs[over.table];
-        if (spec.form.follows) { names.push(spec.form.follows.column); }
-        wanted.push([over.table, names]);
-      }
-    });
-    var left = wanted.length, failed = null;
-    if (!left) { this.ready = true; return; }
-    wanted.forEach(function (w) {
-      ensureColumns(w[0], w[1], function (problem) {
-        failed = failed || problem;
-        if (--left === 0) {
-          if (failed) { self.fail(failed); return; }
-          self.prepare();
-          self.ready = true;
-          self.draw();
-        }
-      });
-    });
-  };
-
-  /* The axis: the chromosomes the tracks and what is drawn over them
-   * name, in the order a reader expects, each as long as the furthest
-   * place any of them holds on it. */
-  FigureFrame.prototype.prepare = function () {
-    var self = this, reach = Object.create(null);
-    function see(name, place) { if (!isNaN(place) && !(reach[name] >= place)) { reach[name] = place; } }
-    this.tracks.forEach(function (held) {
-      var track = held.track, table = tables[track.data.id], roles = track.roles;
-      var chrom = table.column(roles.chrom), start = numbersOf(table.column(roles.start));
-      var end = roles.end ? numbersOf(table.column(roles.end)) : start;
-      for (var r = 0; r < table.rows; r++) { see(chrom.cell(r), end(r)); }
-      var over = track.overlay;
-      if (over) {
-        var from = tables[over.table], names = from.column(over.chrom), ends = numbersOf(from.column(over.end));
-        for (var s = 0; s < from.rows; s++) { see(names.cell(s), ends(s)); }
-      }
-    });
-    this.names = Object.keys(reach).sort(E.naturalCompare);
-    this.offset = Object.create(null);
-    this.length = reach;
-    this.total = 0;
-    this.names.forEach(function (name) { self.offset[name] = self.total; self.total += reach[name]; });
-    this.tracks.forEach(function (held) {
-      var track = held.track, table = tables[track.data.id], roles = track.roles, n = table.rows;
-      var chrom = table.column(roles.chrom), start = numbersOf(table.column(roles.start));
-      var end = roles.end ? numbersOf(table.column(roles.end)) : null;
-      var value = numbersOf(table.column(roles.value));
-      var low = roles.low ? numbersOf(table.column(roles.low)) : null, high = roles.high ? numbersOf(table.column(roles.high)) : null;
-      held.x0 = new Float64Array(n); held.x1 = end ? new Float64Array(n) : null; held.y = new Float64Array(n);
-      held.low = low ? new Float64Array(n) : null; held.high = high ? new Float64Array(n) : null;
-      held.table = table; held.chrom = chrom;
-      /* which chromosome a mark is on, by its place in the axis: a view
-       * of one chromosome holds its marks and no mark of its neighbours,
-       * whatever lies exactly where the two meet */
-      held.where = new Uint16Array(n);
-      var place = Object.create(null);
-      self.names.forEach(function (name, i) { place[name] = i; });
-      var rising = true;
-      for (var r = 0; r < n; r++) {
-        var at = self.offset[chrom.cell(r)];
-        held.where[r] = place[chrom.cell(r)];
-        held.x0[r] = at + start(r);
-        if (end) { held.x1[r] = at + end(r); }
-        held.y[r] = value(r);
-        if (low) { held.low[r] = low(r); held.high[r] = high(r); }
-        if (r && held.x0[r] < held.x0[r - 1]) { rising = false; }
-      }
-      held.order = new Uint32Array(n);
-      for (var i = 0; i < n; i++) { held.order[i] = i; }
-      if (!rising) { held.order.sort(function (a, b) { return held.x0[a] - held.x0[b]; }); }
-    });
-    clear(this.pager);
-    function button(label, view) {
-      self.pager.appendChild(el("button", { type: "button", class: "btn btn-outline-secondary", "data-view": view === null ? "" : view,
-        text: label, onclick: function () { self.view = view; self.draw(); } }));
-    }
-    button(manifest.labels.figure_whole, null);
-    this.names.forEach(function (name) { button(name.replace(/^chr/, ""), name); });
-  };
-
-  /* The rows of the table drawn over a track that belong to the chosen
-   * row: [{chrom, x0, x1, value, state}]. */
-  FigureFrame.prototype.over = function (track) {
-    var over = track.overlay, out = [];
-    if (!over) { return out; }
-    var spec = specs[over.table], table = tables[over.table], follows = spec.form.follows;
-    var wanted = follows && specs[follows.table].status === "built" ? chosenKey(follows.table) : null;
-    var by = follows ? table.column(follows.column) : null;
-    var chrom = table.column(over.chrom), start = numbersOf(table.column(over.start)), end = numbersOf(table.column(over.end));
-    var value = numbersOf(table.column(over.value)), state = table.column(over.state);
-    for (var r = 0; r < table.rows; r++) {
-      if (by && wanted !== null && by.cell(r) !== wanted) { continue; }
-      var at = this.offset[chrom.cell(r)], v = value(r);
-      if (at === undefined || isNaN(v) || isNaN(start(r)) || isNaN(end(r))) { continue; }
-      out.push({ chrom: chrom.cell(r), x0: at + start(r), x1: at + end(r), value: v, state: state.cell(r) });
-    }
-    return out;
-  };
-
-  FigureFrame.prototype.stateStyle = function (track, state) {
-    var over = track.overlay;
-    return (((this.fig.styles || {})[over.table] || {})[over.state] || {})[state] || null;
-  };
-
-  /* The scale of a track over the part of the axis in view. */
-  FigureFrame.prototype.scale = function (held, only, lines) {
-    var range = held.track.range, lo = Infinity, hi = -Infinity, n = held.y.length;
-    function see(v) { if (!isNaN(v)) { if (v < lo) { lo = v; } if (v > hi) { hi = v; } } }
-    if (range.kind !== "fixed") {
-      for (var r = 0; r < n; r++) {
-        if (only >= 0 && held.where[r] !== only) { continue; }
-        see(held.y[r]);
-        if (held.high) { see(held.high[r]); see(held.low[r]); }
-      }
-      lines.forEach(function (l) { see(l.value); });
-    }
-    if (range.kind === "fixed") { return [range.low, range.high]; }
-    if (range.kind === "symmetric") {
-      var most = Math.max(Math.abs(lo), Math.abs(hi));
-      most = !isFinite(most) ? range.low : Math.min(range.high, Math.max(range.low, most * 1.05));
-      return [-most, most];
-    }
-    return [0, !isFinite(hi) ? range.low : Math.min(range.high, Math.max(range.low, hi * 1.05))];
-  };
-
-  FigureFrame.prototype.draw = function () {
-    if (!this.ready || !this.root.offsetParent) { return; }
-    var self = this, words = this.words(), owner = this.choiceTable();
-    var from = this.view === null ? 0 : this.offset[this.view];
-    var to = this.view === null ? this.total : from + this.length[this.view];
-    var width = Math.max(480, this.root.clientWidth), ratio = window.devicePixelRatio || 1;
-    Array.prototype.forEach.call(this.pager.children, function (b) {
-      b.classList.toggle("active", b.getAttribute("data-view") === (self.view === null ? "" : self.view));
-    });
-    this.from = from; this.to = to;
-    var seen = Object.create(null), only = this.view === null ? -1 : this.names.indexOf(this.view);
-    this.tracks.forEach(function (held, index) {
-      var track = held.track, last = index === self.tracks.length - 1;
-      var height = TRACK.height + (last ? TRACK.foot : 0), canvas = held.canvas;
-      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
-      canvas.style.width = width + "px"; canvas.style.height = height + "px";
-      var g = canvas.getContext("2d");
-      g.setTransform(ratio, 0, 0, ratio, 0, 0);
-      g.clearRect(0, 0, width, height);
-      var left = TRACK.left, right = width - TRACK.right, top = TRACK.top, bottom = TRACK.height - TRACK.bottom;
-      var lines = self.over(track).filter(function (l) { return self.view === null || l.chrom === self.view; });
-      var mirrored = track.overlay && track.overlay.mirror;
-      var scale = self.scale(held, only, lines);
-      function X(x) { return left + (x - from) / (to - from) * (right - left); }
-      function Y(v) { return bottom - (Math.min(scale[1], Math.max(scale[0], v)) - scale[0]) / (scale[1] - scale[0]) * (bottom - top); }
-      held.X = X; held.plot = { left: left, right: right, top: top, bottom: bottom };
-
-      /* the scale: a few lines across, their values at the left */
-      g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "right";
-      var step = niceStep(scale[1] - scale[0], 4);
-      for (var v = Math.ceil(scale[0] / step - 1e-9) * step; v <= scale[1] + step * 1e-9; v += step) {
-        g.strokeStyle = Math.abs(v) < step * 1e-6 ? "#adb5bd" : "#e9ecef"; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(left, Math.round(Y(v)) + 0.5); g.lineTo(right, Math.round(Y(v)) + 0.5); g.stroke();
-        g.fillStyle = "#6c757d"; g.fillText(trimmed(v), left - 6, Y(v));
-      }
-      /* the chromosomes: a line where one ends; their names under the last track */
-      g.textAlign = "center"; g.textBaseline = "top";
-      self.names.forEach(function (name) {
-        var a = self.offset[name], b = a + self.length[name];
-        if (b < from || a > to) { return; }
-        if (b <= to) {
-          g.strokeStyle = "#ced4da"; g.lineWidth = 1;
-          g.beginPath(); g.moveTo(Math.round(X(b)) + 0.5, top); g.lineTo(Math.round(X(b)) + 0.5, bottom); g.stroke();
-        }
-        if (last && self.view === null && X(b) - X(a) > 16) {
-          g.fillStyle = "#495057"; g.fillText(name.replace(/^chr/, ""), (X(a) + X(b)) / 2, bottom + 4);
-        }
-      });
-      if (last && self.view !== null) {
-        var mb = niceStep((to - from) / 1e6, 8);
-        g.fillStyle = "#495057";
-        for (var m = 0; m * 1e6 <= to - from; m += mb) { g.fillText(trimmed(m) + " Mb", X(from + m * 1e6), bottom + 4); }
-      }
-      g.strokeStyle = "#adb5bd"; g.lineWidth = 1; g.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
-
-      /* the measured values */
-      var points = 0, n = held.y.length;
-      g.fillStyle = MEASURED; g.strokeStyle = MEASURED; g.lineWidth = 1;
-      for (var r = 0; r < n; r++) {
-        var x0 = held.x0[r], x1 = held.x1 ? held.x1[r] : x0, y = held.y[r];
-        if ((only >= 0 && held.where[r] !== only) || isNaN(y)) { continue; }
-        points++;
-        var a = Math.max(left, X(x0)), b = Math.min(right, X(x1));
-        if (held.high) {
-          g.beginPath(); g.moveTo((a + b) / 2, Y(held.low[r])); g.lineTo((a + b) / 2, Y(held.high[r])); g.stroke();
-        }
-        g.fillRect(a - (b - a < 2 ? 1 : 0), Y(y) - 1, Math.max(2, b - a), 2);
-      }
-      /* what the chosen row predicts, drawn over them */
-      lines.forEach(function (l) {
-        var style = self.stateStyle(track, l.state), look = style ? style.style : "plain";
-        seen[l.state] = { look: look, text: style ? style.shown_as : l.state };
-        g.strokeStyle = INK[look] || INK.plain; g.lineWidth = 2;
-        (mirrored ? [l.value, 1 - l.value] : [l.value]).forEach(function (value) {
-          g.beginPath(); g.moveTo(Math.max(left, X(l.x0)), Y(value)); g.lineTo(Math.min(right, X(l.x1)), Y(value)); g.stroke();
-        });
-      });
-      self.drawn[track.id] = { points: points, lines: lines.length, scale: scale, view: self.view,
-                               chosen: owner ? chosenKey(owner) : null };
-    });
-    /* the key: the measured values, then the states that are in view */
-    clear(this.legend);
-    this.legend.appendChild(el("span", { class: "fig-key" }, [el("span", { class: "fig-swatch", style: "background:" + MEASURED }), " " + words.figure_measured]));
-    if (owner) {
-      this.legend.appendChild(el("span", { class: "fig-key fig-key-chosen", "data-chosen": chosenKey(owner),
-        text: filled(words.figure_predicted, { key: chosenKey(owner) }) + ":" }));
-    }
-    Object.keys(seen).sort().forEach(function (state) {
-      self.legend.appendChild(el("span", { class: "fig-key", "data-state": state }, [
-        el("span", { class: "fig-swatch fig-line", style: "background:" + (INK[seen[state].look] || INK.plain) }), " " + seen[state].text]));
-    });
-    this.unpoint();
-  };
-
-  /* The place under the pointer and what each track holds there. */
-  FigureFrame.prototype.point = function (held, ev) {
-    var self = this, box = held.canvas.getBoundingClientRect(), px = ev.clientX - box.left, plot = held.plot;
-    if (!plot || px < plot.left || px > plot.right) { this.unpoint(); return; }
-    var x = this.from + (px - plot.left) / (plot.right - plot.left) * (this.to - this.from);
-    this.tracks.forEach(function (t) { t.cross.hidden = false; t.cross.style.left = px + "px"; });
-    this.readout.textContent = this.read(x, (this.to - this.from) / (plot.right - plot.left) * 6);
-  };
-
-  FigureFrame.prototype.unpoint = function () {
-    this.tracks.forEach(function (t) { t.cross.hidden = true; });
-    this.readout.textContent = manifest.labels.figure_place;
-  };
-
-  /* What the figure holds at a place of the axis, in words: the place,
-   * and for each track the measured value nearest to it (no further than
-   * `near`) and what is drawn over the track there. */
-  FigureFrame.prototype.read = function (x, near) {
-    var self = this, words = this.words(), name = null;
-    this.names.forEach(function (n) { if (x >= self.offset[n] && x <= self.offset[n] + self.length[n]) { name = name || n; } });
-    if (name === null) { return manifest.labels.figure_place; }
-    var parts = [name + ":" + thousands(String(Math.round(x - this.offset[name])))];
-    this.tracks.forEach(function (held) {
-      var order = held.order, lo = 0, hi = order.length - 1, best = -1, text = [];
-      while (lo <= hi) {
-        var mid = (lo + hi) >> 1;
-        if (held.x0[order[mid]] <= x) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
-      }
-      /* of the chromosome the place is on: never a mark or a line of its
-       * neighbour, whatever lies exactly where the two meet */
-      var pick = -1, far = near, on = self.names.indexOf(name);
-      [best, best + 1].forEach(function (i) {
-        if (i < 0 || i >= order.length) { return; }
-        var r = order[i], d = held.x1 && x >= held.x0[r] && x <= held.x1[r] ? 0 : Math.abs(held.x0[r] - x);
-        if (held.where[r] === on && d <= far && !isNaN(held.y[r])) { far = d; pick = r; }
-      });
-      text.push(pick < 0 ? words.figure_nothing : words.figure_measured + " " + trimmed(held.y[pick]));
-      self.over(held.track).forEach(function (l) {
-        if (l.chrom !== name || x < l.x0 || x > l.x1) { return; }
-        var style = self.stateStyle(held.track, l.state);
-        text.push(filled(words.figure_predicted, { key: self.choiceTable() ? chosenKey(self.choiceTable()) : "" }).trim() + " " +
-          trimmed(l.value) + " (" + (style ? style.shown_as : l.state) + ")");
-      });
-      parts.push(held.track.title + ": " + text.join("; "));
-    });
-    return parts.join(" · ");
   };
 
   /* ------------------------------------------------------------------ */
@@ -2730,18 +2451,17 @@
     this.sortMenu.appendChild(this.otherSort);
     this.filters = controlPanel(this, this.form, labels);
     this.clearButton = clearTriageButton(this);
-    var bar = el("div", { class: "rt-bar" }, [
-      this.counter].concat(this.leftOut ? [this.leftOut] : [], [this.excludedCount,
+    var bar = el("div", { class: "cr-line" }, [
+      this.counter, this.leftOut, this.excludedCount,
       el("label", { class: "vb-sort-label" }, [el("span", { class: "text-muted", text: labels.sort_by }), this.sortMenu]),
-      el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-shown",
-        text: "Include all shown", onclick: function () { self.includeRows(self.rows); } }),
-      el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
-        text: "Clear included", onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); } }),
-      this.clearButton
-    ]));
+      el("span", { class: "cr-right" }, [selectMenu([
+        menuButton("include-shown", "Include all shown", function () { self.includeRows(self.rows); }),
+        menuButton("include-none", "Clear included", function () { selection.clear(self.spec.id); remember(); self.draw(); }),
+        this.clearButton]), howButton(this.spec.id)])]);
     clear(this.root);
     this.root.appendChild(el("div", { class: "vb" }, [this.filters,
-      el("div", { class: "vb-main" }, [bar, this.message, this.chips, this.split])]));
+      el("div", { class: "vb-main" }, [bar, this.message, this.split])]));
+    inForceBox(this.spec.id).appendChild(this.chips);
     this.scroll.addEventListener("scroll", function () { self.scrolled(); });
     this.scroll.addEventListener("wheel", function (ev) { self.wheel(ev); }, { passive: false });
     this.scroll.addEventListener("keydown", function (ev) { self.keys(ev); });
@@ -2821,7 +2541,8 @@
     var id = this.spec.id, named = E.namedSort(this.viewForm, this.state.sort);
     /* A browser can hold hundreds of thousands of rows: its numbers carry
      * the marks of their thousands. */
-    this.counter.textContent = E.counterText(thousands(this.rows.length), thousands(this.scope), thousands(selection.count(id)));
+    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.scope), selection.count(id));
+    this.counter.title = E.counterText(thousands(this.rows.length), thousands(this.scope), thousands(selection.count(id)));
     drawTriage(this);
     this.root.querySelector('[data-act="reset"]').disabled = E.sameState(this.state, E.startingState(this.spec));
     this.otherSort.hidden = named >= 0;
@@ -3226,6 +2947,7 @@
     function show() {
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
       drawFinal(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final));
+      if (panels) { panels.final(document.getElementById("final-body")); }
     }
     if (!left) { show(); return; }
     /* The columns the rows are printed from, and those their order is
@@ -3236,7 +2958,6 @@
       var names = t.key.concat(t.final_columns);
       if (t.form && t.form.follows) { names.push(t.form.follows.column); }
       if (t.choice) { names = names.concat(t.form.choice.cards || [], t.form.choice.lines); }
-      if (t.pictures) { names.push(t.pictures.column); }
       sort.forEach(function (s) { if (t.files[s.column] && names.indexOf(s.column) < 0) { names.push(s.column); } });
       ensureColumns(t.id, names, function (problem) {
         failed = failed || problem;
@@ -3278,7 +2999,8 @@
     clear(box);
     box.appendChild(el("p", { class: "final-about", text: manifest.final_statement }));
     box.appendChild(el("p", { class: "final-about", text: "Case " + manifest.case + " · panel " + manifest.panel +
-      " · report build " + manifest.build + " · " + selection.count() + " rows included" }));
+      " · report build " + manifest.build + " · " + selection.count() + " rows included" +
+      (selection.drawingIds().length ? " · " + selection.drawingIds().length + " drawings" : "") }));
     box.appendChild(noteField(general.case_interpretation, report.case_interpretation || "", { id: "case-interpretation" },
       function (text) { selection.caseInterpretation = text; }));
     if (always && always.sample.length) {
@@ -3299,11 +3021,6 @@
         choice.cards.length ? el("p", { class: "final-cards" }, choice.cards.map(function (c) {
           return el("span", { "data-card": c.name }, [c.label + " ", el("strong", { text: c.text })]); })) : "",
         statedList(choice.lines, "data-line")]);
-      if (choice.picture) {
-        more.appendChild(el("figure", { class: "final-chosen-picture" }, [
-          el("img", { src: choice.picture.split("/").map(encodeURIComponent).join("/"), alt: labels.picture }),
-          el("figcaption", { text: labels.picture })]));
-      }
       box.appendChild(more);
     });
     if (report.not_chosen.length) {
@@ -3348,14 +3065,6 @@
           return [el("tr", { "data-key": r.key }, r.cells.map(function (c) { return el("td", { text: c }); })), interpretationRow(spec, r, section.columns.length)];
         }).reduce(joined, [])));
         if (section.rows.length) { box.appendChild(table); }
-        section.rows.forEach(function (r) {
-          /* the picture of the chosen row stands above, with its lines */
-          if (!r.picture || shownChoice[section.table] === r.key) { return; }
-          var said = labelsOf(spec).picture + " (" + r.key + ")";
-          box.appendChild(el("figure", { class: "final-picture", "data-table": section.table, "data-key": r.key }, [
-            el("img", { src: r.picture.split("/").map(encodeURIComponent).join("/"), alt: said }),
-            el("figcaption", { text: said })]));
-        });
         if ((section.excluded || []).length) {
           var names = spec.form.excluded_columns;
           box.appendChild(excludedTitle(spec, section));
@@ -3372,7 +3081,8 @@
       /* A table shown as events is printed in its form: the cells of the
        * row, without its controls; then the rows the reader excluded. */
       function drawnEvents(part, rows, into) {
-        var cells = form.cells[part].filter(function (c) { return c.kind !== "open" && c.kind !== "include"; });
+        var printed = part === "row" && (form.cells.final || []).length ? "final" : part;
+        var cells = form.cells[printed].filter(function (c) { return c.kind !== "open" && c.kind !== "include"; });
         into.appendChild(el("thead", {}, [el("tr", {}, cells.map(function (c) { return el("th", { scope: "col", title: c.about, text: c.heading }); }))]));
         into.appendChild(el("tbody", {}, rows.map(function (r) {
           function get(name) { return r.cells[at[name]]; }
@@ -3416,11 +3126,18 @@
     document.getElementById("final-report").hidden = true;
   }
 
+  /* The file of a selection also carries each included drawing as it stands
+   * in the final report, so that the report can be printed without a browser
+   * (bin/render_final_report.py); what the browser remembers does not. */
   function saveSelection() {
-    var text = JSON.stringify(selection.toJSON(about()), null, 2) + "\n";
-    var link = el("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })),
-      download: manifest.case + ".selection.json" });
-    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    var data = selection.toJSON(about());
+    function write() {
+      var text = JSON.stringify(data, null, 2) + "\n";
+      var link = el("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })),
+        download: manifest.case + ".selection.json" });
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    }
+    if (panels && (data.drawings || []).length) { panels.carry(data.drawings, write); } else { write(); }
   }
 
   function loadSelection(file) {
@@ -3437,12 +3154,15 @@
        * and a table on which a row is chosen the row that was chosen. */
       var saved = (selection.choices || {}).views || {};
       takeChosen((selection.choices || {}).chosen);
+      savedViews = {};
+      Object.keys(saved).forEach(function (id) { if (!frames[id]) { savedViews[id] = saved[id]; } });
       Object.keys(frames).forEach(function (id) {
         if (saved[id]) { frames[id].take(saved[id]); } else { frames[id].refresh(); }
       });
+      framesOfSelection();
       remember();
-      Object.keys(figures).forEach(function (id) { figures[id].draw(); });
-      lostAgain();
+        lostAgain();
+      if (panels) { Object.keys(chosenKeys()).forEach(function (id) { panels.chosen(id); }); panels.loaded(); }
     };
     reader.readAsText(file);
   }
@@ -3451,21 +3171,112 @@
   /* the page                                                            */
   /* ------------------------------------------------------------------ */
 
-  function showTab(id) {
-    Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (node) {
-      var on = node.getAttribute("data-tab") === id;
-      if (node.classList.contains("nav-link")) { node.classList.toggle("active", on); node.setAttribute("aria-current", on ? "page" : "false"); }
-      else { node.hidden = !on; }
+  /* The frame of a table: made when its part is first seen, or when a row of
+   * it is in the selection. */
+  function frameOf(id) {
+    if (frames[id]) { return frames[id]; }
+    var spec = specs[id], root = document.querySelector('.rt[data-table="' + id + '"]');
+    if (!spec || spec.status !== "built" || !root) { return null; }
+    var shape = spec.form ? spec.form.shape : "";
+    frames[id] = shape === "events" ? new EventFrame(root, spec)
+      : shape === "browser" ? new BrowserFrame(root, spec) : new Frame(root, spec);
+    if (savedViews[id]) { var view = savedViews[id]; delete savedViews[id]; frames[id].take(view); }
+    return frames[id];
+  }
+
+  function framesOfSelection() {
+    manifest.tables.forEach(function (t) {
+      if (t.status === "built" && (selection.count(t.id) || selection.excludedKeys(t.id).length)) { frameOf(t.id); }
     });
-    Object.keys(frames).forEach(function (t) { if (specs[t].tab === id) { frames[t].draw(); } });
-    Object.keys(figures).forEach(function (f) { if (figures[f].fig.tab === id) { figures[f].draw(); } });
-    Object.keys(drawnCharts).forEach(function (c) { if (drawnCharts[c].chart.tab === id) { drawnCharts[c].draw(); } });
-    /* A view of pages is given its page when its tab is first opened. */
-    Array.prototype.forEach.call(document.querySelectorAll('.cr-tab[data-tab="' + id + '"] .pv[data-view]'), function (view) {
+  }
+
+  var tabInView = null, partOf = {};     // tab -> the part in view
+
+  function partNode(tab, part) { return document.querySelector('.cr-tab[data-tab="' + tab + '"] > .cr-part[data-part="' + part + '"]'); }
+
+  /* The part of a tab that holds a table, a chart or a view. */
+  function partWith(tab, name) {
+    var found = null;
+    manifest.tabs.forEach(function (t) {
+      if (t.id === tab) { t.parts.forEach(function (p) { if (p.items.some(function (i) { return i[1] === name; })) { found = found || p.id; } }); }
+    });
+    return found;
+  }
+
+  /* Shows a part of a tab and draws what stands in it. */
+  function showPart(tab, part) {
+    var section = document.querySelector('.cr-tab[data-tab="' + tab + '"]'), node = partNode(tab, part);
+    if (!node) { return; }
+    partOf[tab] = part;
+    Array.prototype.forEach.call(section.children, function (child) {
+      if (child.classList.contains("cr-part")) { child.hidden = child !== node; }
+      if (child.classList.contains("cr-parts")) {
+        Array.prototype.forEach.call(child.children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-part") === part ? "true" : "false"); });
+      }
+    });
+    Array.prototype.forEach.call(node.querySelectorAll(".rt[data-table]"), function (root) {
+      var fold = root.parentNode.closest("details.cr-folded");
+      if (fold && !fold.open) { return; }
+      var id = root.getAttribute("data-table"), there = frames[id], frame = frameOf(id);
+      if (there && frame) { if (frame.headRow && !frame.isEvents) { frame.drawHead(); } frame.draw(); }
+    });
+    Array.prototype.forEach.call(node.querySelectorAll(".ch[data-chart]"), function (root) {
+      var id = root.getAttribute("data-chart"), chart = (manifest.charts || []).filter(function (c) { return c.id === id; })[0];
+      if (drawnCharts[id]) { drawnCharts[id].draw(); }
+      else if (chart && chart.status === "built") { drawnCharts[id] = new ChartFrame(root, chart); }
+    });
+    /* A view of pages is given its page when its part is first opened. */
+    Array.prototype.forEach.call(node.querySelectorAll(".pv[data-view]"), function (view) {
       var frame = view.querySelector("iframe.pv-frame");
       if (frame && !frame.getAttribute("src")) { showPage(view, frame.getAttribute("data-src")); }
     });
+    if (panels) { panels.shown(node); }
+  }
+
+  function showTab(id, part) {
+    Array.prototype.forEach.call(document.querySelectorAll(".cr-tablink[data-tab], .cr-tab[data-tab]"), function (node) {
+      var on = node.getAttribute("data-tab") === id;
+      if (node.classList.contains("cr-tablink")) { node.classList.toggle("active", on); node.setAttribute("aria-current", on ? "page" : "false"); }
+      else { node.hidden = !on; }
+    });
+    tabInView = id;
+    var tab = manifest.tabs.filter(function (t) { return t.id === id; })[0];
+    showPart(id, part || partOf[id] || (tab.parts[0] || {}).id);
     try { window.history.replaceState(null, "", "#tab=" + id); } catch (e) { /* a page that cannot keep its place */ }
+  }
+
+  /* Brings a table into view: its tab, its part, unfolded where it is folded. */
+  function showTable(id) {
+    var spec = specs[id];
+    showTab(spec.tab, partWith(spec.tab, id));
+    var fold = document.querySelector('details[data-folded="' + id + '"]');
+    if (fold && !fold.open) { fold.open = true; }
+    return frameOf(id);
+  }
+
+  /* The number beside the words of a tab: the rows a reader starts on. Where a
+   * card of the case shows the table, the rows of that card. */
+  function drawCounts() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-count-of]"), function (node) {
+      var spec = specs[node.getAttribute("data-count-of")], card = null;
+      if (!spec || spec.status !== "built") { return; }
+      (manifest.case_cards || []).forEach(function (c) { if (c.table === spec.id) { card = c; } });
+      startingRows(spec, card ? card.filters : {}, [], function (rows) { node.textContent = rows === null ? "" : thousands(rows.length); });
+    });
+  }
+
+  /* The rows of the starting view of a table that meet further filters, for
+   * the row that is chosen where the table follows one; null where its data
+   * could not be loaded. `names` are the columns the caller reads. */
+  function startingRows(spec, filters, names, done) {
+    var state = E.startingState(spec), follows = spec.form && spec.form.follows, all = merged(state.filters, filters);
+    if (follows && specs[follows.table] && specs[follows.table].status === "built") {
+      all[follows.column] = { kind: "in", values: [chosenKey(follows.table)].concat(follows.every ? [follows.every] : []) };
+    }
+    var want = { filters: all, sort: state.sort, shown: [] };
+    ensureColumns(spec.id, E.columnsNeeded(want).concat(spec.key, names), function (problem) {
+      done(problem ? null : E.evaluate(tables[spec.id], want));
+    });
   }
 
   /* One page of a view of pages in its frame: the page another tool wrote,
@@ -3501,50 +3312,45 @@
         }
       }
     });
-    /* The values of the tracks of the figures are held like tables. */
-    (manifest.figures || []).forEach(function (fig) {
-      fig.tracks.forEach(function (track) {
-        if (track.status !== "built") { return; }
-        specs[track.data.id] = { id: track.data.id, files: track.data.files };
-        tables[track.data.id] = new E.Table({ id: track.data.id, rows: track.data.rows, columns: track.data.columns, key: [] });
-      });
-    });
     recall();
-    Array.prototype.forEach.call(document.querySelectorAll(".nav-link[data-tab]"), function (link) {
+    Array.prototype.forEach.call(document.querySelectorAll(".cr-tablink[data-tab]"), function (link) {
       link.addEventListener("click", function (ev) { ev.preventDefault(); showTab(link.getAttribute("data-tab")); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".cr-parts > button[data-part]"), function (button) {
+      button.addEventListener("click", function () { showPart(button.closest(".cr-tab").getAttribute("data-tab"), button.getAttribute("data-part")); });
     });
     Array.prototype.forEach.call(document.querySelectorAll("a[data-goto]"), function (link) {
       link.addEventListener("click", function (ev) { ev.preventDefault(); showTab(link.getAttribute("data-goto")); window.scrollTo(0, 0); });
     });
-    var wanted = (window.location.hash.match(/tab=([a-z_]+)/) || [])[1];
-    var first = manifest.tabs.filter(function (t) { return t.id === wanted; })[0] || manifest.tabs.filter(function (t) { return t.first; })[0] || manifest.tabs[0];
-    showTab(first.id);
-    Array.prototype.forEach.call(document.querySelectorAll(".rt[data-table]"), function (root) {
-      var spec = specs[root.getAttribute("data-table")];
-      if (!spec || spec.status !== "built") { return; }
-      var shape = spec.form ? spec.form.shape : "";
-      frames[spec.id] = shape === "events" ? new EventFrame(root, spec)
-        : shape === "browser" ? new BrowserFrame(root, spec) : new Frame(root, spec);
-    });
-    Array.prototype.forEach.call(document.querySelectorAll(".fig[data-figure]"), function (root) {
-      var fig = (manifest.figures || []).filter(function (f) { return f.id === root.getAttribute("data-figure"); })[0];
-      if (fig && fig.status === "built") { figures[fig.id] = new FigureFrame(root, fig); }
-    });
-    Array.prototype.forEach.call(document.querySelectorAll(".ch[data-chart]"), function (root) {
-      var chart = (manifest.charts || []).filter(function (c) { return c.id === root.getAttribute("data-chart"); })[0];
-      if (chart && chart.status === "built") { drawnCharts[chart.id] = new ChartFrame(root, chart); }
+    Array.prototype.forEach.call(document.querySelectorAll("button[data-how]"), function (button) {
+      var box = document.getElementById("how-" + button.getAttribute("data-how"));
+      button.addEventListener("click", function () { box.hidden = !box.hidden; });
     });
     Array.prototype.forEach.call(document.querySelectorAll(".pv[data-view]"), function (view) {
       Array.prototype.forEach.call(view.querySelectorAll("button.pv-pick"), function (button) {
         button.addEventListener("click", function () { showPage(view, button.getAttribute("data-page")); });
       });
     });
+    /* What the panels ask of the page (report_panels.js). */
+    var page = {
+      manifest: manifest, E: E, el: el, clear: clear, filled: filled, thousands: thousands, tables: tables, specs: specs, frames: frames, charts: drawnCharts,
+      selection: function () { return selection; }, remember: remember, finalCells: finalCells, ensureColumns: ensureColumns, loadFile: loadFile, drawn: drawn,
+      chosenKey: chosenKey, choose: setChoice, showTab: showTab, showPart: showPart, partWith: partWith, startingRows: startingRows, stateNodes: stateNodes,
+      noteField: noteField, shownAs: shownAs, styleOf: styleOf, isWord: isWord, pageAddress: pageAddress, hasPage: hasPage, labelsOf: labelsOf, frameOf: frameOf,
+      drawChart: function (holder, chart, done) { return new ChartFrame(holder, chart, done); }
+    };
+    if (window.ReportPanels) { panels = window.ReportPanels(page); }
+    framesOfSelection();
+    var wanted = (window.location.hash.match(/tab=([a-z_]+)/) || [])[1];
+    var first = manifest.tabs.filter(function (t) { return t.id === wanted; })[0] || manifest.tabs.filter(function (t) { return t.first; })[0] || manifest.tabs[0];
+    showTab(first.id);
+    drawCounts();
     /* A table that starts folded away is drawn again when it is unfolded:
      * what is in view can only be worked out once it has a height. */
     Array.prototype.forEach.call(document.querySelectorAll("details[data-folded]"), function (fold) {
       fold.addEventListener("toggle", function () {
-        var frame = frames[fold.getAttribute("data-folded")];
-        if (fold.open && frame) { frame.draw(); }
+        var id = fold.getAttribute("data-folded"), there = frames[id];
+        if (fold.open && frameOf(id) && there) { there.draw(); }
       });
     });
     document.getElementById("final-open").addEventListener("click", openFinal);
@@ -3556,8 +3362,8 @@
       ev.target.value = "";
     });
     remember();
-    window.REPORT_PAGE = { frames: frames, tables: tables, figures: figures, charts: drawnCharts, selection: function () { return selection; },
-                           showTab: showTab, chosen: chosenKeys, choose: setChoice };
+    window.REPORT_PAGE = { frames: frames, tables: tables, charts: drawnCharts, selection: function () { return selection; },
+                           showTab: showTab, showPart: showPart, showTable: showTable, chosen: chosenKeys, choose: setChoice, panels: panels, frameOf: frameOf };
   }
 
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", start); }

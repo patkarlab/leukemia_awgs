@@ -38,6 +38,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.parse
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import column_store
@@ -125,10 +126,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         column = spec["form"]["choice"]["column"]
         lines = spec["form"]["choice"]["lines"]
         cards = spec["form"]["choice"].get("cards") or []
-        pictures = spec.get("pictures")
         cells_of = column_store.read_columns(
             Path(report) / "data", spec["id"], spec["files"], spec["rows"],
-            list(dict.fromkeys([column] + cards + lines + ([pictures["column"]] if pictures else []))))
+            list(dict.fromkeys([column] + cards + lines)))
         if key not in cells_of[column]:
             missing.append({"table": spec["id"], "key": key})
             continue
@@ -139,8 +139,6 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             "key": key, "start": spec["choice"]["start"],
             "cards": [{"name": n, "label": labels.get(n, n), "text": cells_of[n][row]}
                       for n in cards],
-            "picture": f"{pictures['folder']}/{pictures['files'][cells_of[pictures['column']][row]]}"
-                       if pictures and pictures["files"].get(cells_of[pictures["column"]][row]) else None,
             "lines": [{"name": n, "label": labels.get(n, n), "text": cells_of[n][row]}
                       for n in lines]})
     tiers = selection.get("tiers") or {}
@@ -163,13 +161,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         sort = view["sort"] if view and view.get("sort") is not None \
             else spec.get("default_sort") or []
         sort = [s for s in sort if s["column"] in spec["files"]]
-        # A table whose rows have pictures: the picture of an included row
-        # belongs to the report, by its path in the folder of the report.
-        pictures = spec.get("pictures")
         names = list(dict.fromkeys(spec["key"] + spec["final_columns"]
                                    + [s["column"] for s in sort]
-                                   + ([follows["column"]] if follows else [])
-                                   + ([pictures["column"]] if pictures else [])))
+                                   + ([follows["column"]] if follows else [])))
         files, keys, columns_of = files_at(spec, chosen)
         cells_of = column_store.read_columns(Path(report) / "data", spec["id"],
                                              files, spec["rows"], names, keys)
@@ -185,7 +179,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                 continue
             if follows and follows["table"] in chosen:
                 belongs = cells_of[follows["column"]][row]
-                if belongs != chosen[follows["table"]]:
+                if belongs not in (chosen[follows["table"]], follows.get("every")):
                     not_chosen.append({
                         "table": spec["id"], "key": key, "belongs": belongs,
                         "of": follows["table"],
@@ -198,10 +192,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                 if name in saved and str(saved[name]) != cell:
                     changed.append({"table": spec["id"], "key": key, "column": name,
                                     "was": str(saved[name]), "is": cell})
-            file = pictures["files"].get(cells_of[pictures["column"]][row]) \
-                if pictures else None
-            rows.append((row, key, cells,
-                         f"{pictures['folder']}/{file}" if file else None))
+            rows.append((row, key, cells))
         out = []
         for entry in left:
             key = entry["key"]
@@ -210,7 +201,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                 missing.append({"table": spec["id"], "key": key})
                 continue
             if follows and follows["table"] in chosen \
-                    and cells_of[follows["column"]][row] != chosen[follows["table"]]:
+                    and cells_of[follows["column"]][row] not in (chosen[follows["table"]], follows.get("every")):
                 not_chosen.append({
                     "table": spec["id"], "key": key, "belongs": cells_of[follows["column"]][row],
                     "of": follows["table"], "title": titles.get(follows["table"], follows["table"]),
@@ -238,10 +229,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             "columns": [{"name": n, "label": labels.get(n, n)}
                         for n in spec["final_columns"]],
             "rows": [dict({"key": key, "cells": cells},
-                          **({"picture": picture} if pictures else {}),
                           **({"tier": str(tier_of[key])} if key in tier_of else {}),
                           **({"interpretation": said_of[key]} if key in said_of else {}))
-                     for _row, key, cells, picture in rows]}
+                     for _row, key, cells in rows]}
         if out:
             section["excluded"] = [{"key": key, "cells": cells, "reason": reason}
                                    for _row, key, cells, reason in out]
@@ -298,6 +288,65 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             if str(selection.get("case_interpretation") or "").strip() else ""}
 
 
+# What a drawing of a saved selection may be made of: marks and words, nothing
+# that loads, links or runs.
+SHAPES = {"svg", "g", "path", "rect", "line", "circle", "ellipse", "polyline", "polygon", "text", "tspan", "title"}
+ATTRIBUTES = re.compile(
+    r"^(class|role|aria-label|d|x|y|x1|x2|y1|y2|dx|dy|r|rx|ry|cx|cy|width|height|points|viewBox|fill|fill-opacity|stroke|"
+    r"stroke-[a-z]+|opacity|transform|font-[a-z]+|text-anchor|dominant-baseline|paint-order|preserveAspectRatio|data-[a-z0-9-]+)$")
+
+
+def safe_drawing(text, where) -> str:
+    """The svg elements of a drawing, written anew from what they are made of.
+    An element or an attribute that a drawing of the report does not have is
+    refused: the file of a selection comes from outside."""
+    if "<!" in text or "<?" in text:
+        raise FinalError(f"{where}: this is no drawing of a report")
+    try:
+        tree = ElementTree.fromstring(f"<drawing>{text}</drawing>")
+    except ElementTree.ParseError as exc:
+        raise FinalError(f"{where}: the drawing cannot be read ({exc})") from exc
+    if any(child.tag != "svg" for child in tree) or not len(tree):
+        raise FinalError(f"{where}: this is no drawing of a report")
+    for node in tree.iter():
+        if node is tree:
+            continue
+        wrong = [a for a, v in node.attrib.items() if not ATTRIBUTES.match(a) or "url(" in v.lower() or "script:" in v.lower()]
+        if node.tag not in SHAPES or wrong:
+            raise FinalError(f"{where}: the drawing holds {node.tag if node.tag not in SHAPES else wrong[0]!r}, "
+                             f"which no drawing of a report has")
+    return "".join(ElementTree.tostring(child, encoding="unicode", short_empty_elements=False) for child in tree)
+
+
+def drawings_of(manifest: dict, model: dict, selection: dict) -> dict:
+    """The drawings of a saved selection where the page of the report prints them:
+    {choice: {table: [drawing]}, row: {(table, key): [drawing]}, rest: [drawing],
+    lacking: [id], count}. Under the chosen row, under the first of its findings
+    that is in the report, or in a section of their own in the order of the tabs."""
+    order = [t["id"] for t in manifest["tabs"]]
+    out = {"choice": {}, "row": {}, "rest": [], "lacking": [], "count": 0}
+    there = {(s["table"], r["key"]) for s in model["sections"] for r in s["rows"]}
+    chosen = {c["table"] for c in model["choices"]}
+    for d in selection.get("drawings") or []:
+        name = str(d.get("id") or "")
+        if not d.get("svg"):
+            out["lacking"].append(name)
+            continue
+        one = {"id": name, "svg": safe_drawing(str(d["svg"]), f"drawing {name}"), "title": str(d.get("title") or ""),
+               "said": [str(t) for t in (d.get("chosen"), d.get("note")) if t], "caption": str(d.get("caption") or ""),
+               "tab": d.get("tab")}
+        out["count"] += 1
+        under = next((tuple(f) for f in d.get("findings") or [] if tuple(f) in there), None)
+        if d.get("under_choice") in chosen:
+            out["choice"].setdefault(d["under_choice"], []).append(one)
+        elif under:
+            out["row"].setdefault(under, []).append(one)
+        else:
+            out["rest"].append(one)
+    out["rest"].sort(key=lambda d: order.index(d["tab"]) if d["tab"] in order else len(order))
+    return out
+
+
 def thousands(text) -> str:
     """A whole number with its thousands marked; any other cell as it is
     (thousands of report_page.js)."""
@@ -324,7 +373,8 @@ def printed_form(spec: dict, section: dict, words, prefix="", part="row", not_gi
     links = spec.get("links") or {}
     words = set(words)
     at = {c["name"]: i for i, c in enumerate(section["columns"])}
-    cells = [c for c in form["cells"][part] if c["kind"] not in ("open", "include")]
+    printed = "final" if part == "row" and form["cells"].get("final") else part
+    cells = [c for c in form["cells"][printed] if c["kind"] not in ("open", "include")]
     marks = (form.get("browser") or {}).get("marks") or []
     nothing = (form.get("labels") or {}).get("not_given") or not_given
 

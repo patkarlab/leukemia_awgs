@@ -41,7 +41,7 @@ A table shown as events (one row per event, a row of controls above it)
  10. the IGV button of a row               two pages side by side, each at
                                            the place of its end, both drawn
  11. Include                               one row; every row shown
-A table kept as a grid (folded away below)
+A table kept as a grid
 ------------------------------------------
  12. it opens when unfolded                its starting view
  13. a click on a column head sorts        ascending, descending, not at all
@@ -113,11 +113,11 @@ def check(name, ok, detail=""):
 
 EVENT_STATE = """(q) => {
   const root = document.querySelector(q);
-  const out = { count: root.querySelector('.ev-count').textContent,
-                inforce: root.querySelector('.ev-inforce').textContent,
+  const out = { count: root.querySelector('.ev-count').title, short: root.querySelector('.ev-count').textContent,
+                inforce: document.querySelector('[data-inforce="' + root.dataset.table + '"] .ev-inforce').textContent,
                 show: -1, steps: {}, boxes: {}, invalid: {}, rows: [], heads: [],
                 reset_disabled: root.querySelector('[data-act="reset"]').disabled };
-  root.querySelectorAll('.ev-filters [data-control]').forEach(node => {
+  root.querySelectorAll('.cr-controls [data-control]').forEach(node => {
     const name = node.getAttribute('data-control');
     if (node.tagName === 'INPUT') {
       out.boxes[name] = node.value; out.invalid[name] = node.classList.contains('is-invalid'); return;
@@ -144,7 +144,8 @@ DETAIL = """(q) => {
              links: Array.from(tr.querySelectorAll('a.ev-igv')).map(a => a.getAttribute('href')),
              none: tr.querySelectorAll('.ev-nopage').length })),
            others: Array.from(box.querySelectorAll('details.ev-other > summary')).map(s => s.textContent),
-           fields: box.querySelectorAll('dl.rt-cells')[0].querySelectorAll('dt').length };
+           fields: box.querySelectorAll('dl.rt-cells')[0].querySelectorAll('dt').length,
+           drawn: !!box.closest('.cr-panel').querySelector('svg[data-drawing="event"]') };
 }"""
 
 
@@ -181,7 +182,27 @@ def drive(report, out_json, shots):
             return page.evaluate(EVENT_STATE, sel(table))
 
         def counter(table):
-            return page.inner_text(sel(table, ".rt-counter"))
+            return page.get_attribute(sel(table, ".rt-counter"), "title")
+
+        def view(table):
+            """Brings a table into view, wherever it stands on its tab."""
+            page.evaluate("(id) => { window.REPORT_PAGE.showTable(id); }", table)
+            page.wait_for_selector(sel(table, "tbody tr"), state="attached")
+            page.wait_for_timeout(150)
+
+        def menu(table, act):
+            page.click(sel(table, ".cr-menu > summary"))
+            page.click(sel(table, f'[data-act="{act}"]'))
+
+        def how(table):
+            if page.evaluate("(id) => document.getElementById('how-' + id).hidden", table):
+                page.click(sel(table, '[data-act="how"]'))
+
+        def in_force(table, rest):
+            return f'[data-inforce="{table}"] {rest}'
+
+        def panel(table, rest=""):
+            return f'.cr-part:has(.rt[data-table="{table}"]) .cr-panel[data-panel="event"]{rest}'
 
         def keys(table):
             return page.eval_on_selector_all(sel(table, "tbody tr[data-key]"),
@@ -200,11 +221,6 @@ def drive(report, out_json, shots):
                 sel(table, "thead th[data-column]"),
                 "els => els.map(e => e.getAttribute('data-column'))")
 
-        def unfold(open_them=True):
-            page.evaluate("(on) => document.querySelectorAll('details[data-folded]')"
-                          ".forEach(d => { d.open = on; })", open_them)
-            page.wait_for_timeout(300)
-
         def show(table, index):
             page.click(sel(table, f'[data-control="show"] [data-show="{index}"]'))
 
@@ -215,7 +231,11 @@ def drive(report, out_json, shots):
             page.fill(sel(table, f'input[data-control="{name}"]'), text)
 
         def quick(table, name, value):
-            page.click(sel(table, f'[data-fill="{name}"] [data-value="{value}"]'))
+            # a box on the one line of controls has no buttons beside it
+            if page.query_selector(sel(table, f'[data-fill="{name}"]')):
+                page.click(sel(table, f'[data-fill="{name}"] [data-value="{value}"]'))
+            else:
+                typed(table, name, "" if value == "any" else str(value))
 
         def read_igv(view, what):
             """What an IGV page shows: `view` is a page or a frame."""
@@ -258,7 +278,7 @@ def drive(report, out_json, shots):
         # ---- tables of events: 1-8 ---------------------------------------------
         for number, table in enumerate(event_tables):
             tid, mine = table["id"], plan["events"][table["id"]]
-            page.wait_for_selector(sel(tid, ".ev-table tbody tr"))
+            view(tid)
             got = seen["events"][tid] = {"start": state(tid), "show": [], "steps": {}, "boxes": {},
                                          "sorted": {}}
             for index in range(len(table["show"])):
@@ -310,16 +330,25 @@ def drive(report, out_json, shots):
             # ---- 9: a row opens -------------------------------------------------
             opened = mine["open"]
             if opened is not None:
+                got["first_open"] = page.get_attribute(panel(tid), "data-row")
                 page.click(sel(tid, f'tr.ev-row[data-key="{opened}"] [data-act="open"]'))
-                page.wait_for_selector(sel(tid, f'tr.ev-detail[data-detail="{opened}"]'))
-                got["detail"] = page.evaluate(DETAIL, sel(tid, f'tr.ev-detail[data-detail="{opened}"]'))
+                page.wait_for_selector(panel(tid, f'[data-row="{opened}"] h3'))
+                page.click(panel(tid, " details.cr-fields > summary"))
+                box = panel(tid, f' .ev-detail-box[data-detail="{opened}"]')
+                page.wait_for_selector(box)
+                got["detail"] = page.evaluate(DETAIL, box)
                 if number == 0:
                     shot(page, "04_a_row_opened.png", full=True)
-                link = sel(tid, f'tr.ev-detail[data-detail="{opened}"] a.ev-igv >> nth=0')
+                link = f"{box} a.ev-igv >> nth=0"
                 if page.query_selector(link):
                     follow(link, tid, "record", f"09_igv_page_of_a_record_{tid}.png")
-                page.click(sel(tid, f'tr.ev-row[data-key="{opened}"] [data-act="open"]'))
-                got["closed"] = page.query_selector(sel(tid, "tr.ev-detail")) is None
+                rows = page.eval_on_selector_all(sel(tid, "tr.ev-row"), "els => els.map(e => [e.dataset.key, e.classList.contains('ev-open')])")
+                got["marked"] = [key for key, on in rows if on]
+                other = next((key for key, on in rows if not on), None)
+                if other:
+                    page.click(sel(tid, f'tr.ev-row[data-key="{other}"] [data-act="open"]'))
+                    page.wait_for_selector(panel(tid, f'[data-row="{other}"] h3'))
+                    got["other_marked"] = [other, page.eval_on_selector_all(sel(tid, "tr.ev-row.ev-open"), "els => els.map(e => e.dataset.key)")]
 
                 # ---- 10: the IGV button of the row ------------------------------
                 button = sel(tid, f'tr.ev-row[data-key="{opened}"] button.ev-igv')
@@ -349,19 +378,20 @@ def drive(report, out_json, shots):
             if opened is not None:
                 page.check(sel(tid, f'tr.ev-row[data-key="{opened}"] .rt-box'))
                 got["after_one"] = {"count": state(tid)["count"], "final": page.inner_text("#final-open")}
-                page.click(sel(tid, '[data-act="include-none"]'))
-            page.click(sel(tid, '[data-act="include-shown"]'))
+                menu(tid, "include-none")
+            menu(tid, "include-shown")
             got["included"] = state(tid)["count"]
 
         # ---- grids: 12-15 --------------------------------------------------------
-        unfold()
         for table in grids:
             tid = table["id"]
-            page.wait_for_selector(sel(tid, "tbody tr"), state="attached")
+            view(tid)
             seen["tables"][tid] = {"start_counter": counter(tid), "start_keys": keys(tid),
                                    "start_heads": heads(tid)}
         if grids:
             first = grids[0]["id"]
+            view(first)
+            how(first)
             t = seen["tables"][first]
             grid = plan["grid"]
             sort_on, list_on, list_value, number_on, number_min = (
@@ -372,7 +402,7 @@ def drive(report, out_json, shots):
             for _ in range(3):
                 page.click(sel(first, f'.rt-sort[data-column="{sort_on}"]'))
                 t["sorted"].append({"keys": keys(first), "cells": column(first, sort_on)})
-            page.click(sel(first, ".rt-chip button"))
+            page.click(in_force(first, ".rt-chip button"))
             t["no_filter_counter"] = counter(first)
             page.click(sel(first, f'.rt-filter[data-column="{list_on}"]'))
             page.click(sel(first, ".rt-allnone button:text('none')"))
@@ -385,7 +415,7 @@ def drive(report, out_json, shots):
             page.click(sel(first, '[data-act="apply"]'))
             t["number_counter"] = counter(first)
             t["number_keys"] = keys(first)
-            t["chips"] = page.inner_text(sel(first, ".rt-chips"))
+            t["chips"] = page.inner_text(in_force(first, ".rt-chips"))
             page.click(sel(first, '[data-act="reset"]'))
             t["reset_counter"] = counter(first)
             t["reset_keys"] = keys(first)
@@ -402,27 +432,30 @@ def drive(report, out_json, shots):
         seen["include"] = []
         for table in grids:
             tid = table["id"]
+            view(tid)
             if not seen["tables"][tid]["start_keys"]:
-                page.click(sel(tid, ".rt-chip button"))
+                how(tid)
+                page.click(in_force(tid, ".rt-chip button"))
             page.check(sel(tid, "tbody tr[data-key] .rt-box >> nth=0"))
             seen["include"].append({"table": tid, "after_one": counter(tid),
                                     "final": page.inner_text("#final-open")})
-            page.click(sel(tid, '[data-act="include-none"]'))
+            menu(tid, "include-none")
             if not seen["tables"][tid]["start_keys"]:
                 page.click(sel(tid, '[data-act="reset"]'))
         for table in grids:
+            view(table["id"])
             if table["include_start"]:
-                page.click(sel(table["id"], '[data-act="include-default"]'))
+                menu(table["id"], "include-default")
             seen["tables"][table["id"]]["included_counter"] = counter(table["id"])
             link = sel(table["id"], "tbody tr[data-key] a >> nth=0")
             if table["pages"] and page.query_selector(link):
                 follow(link, table["id"], "grid")
         seen["final_included"] = page.inner_text("#final-open")
-        unfold(False)
 
         # ---- 16: the values in force, and the selection saved ---------------------
         for table in event_tables:
             tid = table["id"]
+            view(tid)
             for name, value in plan["events"][tid]["together"]:
                 if name == "show":
                     show(tid, value)
@@ -430,8 +463,8 @@ def drive(report, out_json, shots):
                     step(tid, name, value)
                 else:
                     typed(tid, name, str(value))
-            page.click(sel(tid, '[data-act="include-none"]'))
-            page.click(sel(tid, '[data-act="include-shown"]'))
+            menu(tid, "include-none")
+            menu(tid, "include-shown")
             seen["events"][tid]["before_save"] = state(tid)
         seen["final_before_save"] = page.inner_text("#final-open")
         with page.expect_download() as download:
@@ -442,7 +475,7 @@ def drive(report, out_json, shots):
 
         # ---- 17: the final report -------------------------------------------------
         page.click("#final-open")
-        page.wait_for_selector("#final-report:not([hidden])")
+        page.wait_for_selector("#final-body[data-drawings]")
         seen["final_sections"] = page.eval_on_selector_all(
             "#final-body h3", "els => els.map(e => e.textContent)")
         seen["final_rows"] = page.eval_on_selector_all(
@@ -463,13 +496,14 @@ def drive(report, out_json, shots):
         # ---- 18, 19: opened again, cleared, loaded --------------------------------
         page.reload()
         page.wait_for_selector(sel(first_events or tables[0]["id"], "tbody tr"))
+        for table in event_tables:
+            view(table["id"])
         seen["final_after_reload"] = page.inner_text("#final-open")
         for table in event_tables:
             seen["events"][table["id"]]["after_reload"] = state(table["id"])
-        unfold()
         for table in tables:
-            page.click(sel(table["id"], '[data-act="include-none"]'))
-        unfold(False)
+            view(table["id"])
+            menu(table["id"], "include-none")
         seen["final_cleared"] = page.inner_text("#final-open")
         page.set_input_files("#selection-load", str(saved))
         page.wait_for_timeout(500)
@@ -478,11 +512,14 @@ def drive(report, out_json, shots):
             seen["events"][table["id"]]["after_load"] = state(table["id"])
 
         # ---- the keys -----------------------------------------------------------------
-        page.click("details.cr-key:not(.cr-how) >> nth=0 >> summary")
-        shot(page, "10_a_key_opened.png")
-        page.evaluate("() => document.querySelectorAll('details.cr-key:not(.cr-how)').forEach(d => { d.open = true; })")
+        if event_tables:
+            view(event_tables[0]["id"])
+            how(event_tables[0]["id"])
+            page.click(f'#how-{event_tables[0]["id"]} details.cr-key >> nth=0 >> summary')
+            shot(page, "10_a_key_opened.png")
+        page.evaluate("() => document.querySelectorAll('.cr-how details.cr-key').forEach(d => { d.open = true; })")
         seen["keys_open"] = page.eval_on_selector_all(
-            "details.cr-key:not(.cr-how)", "els => els.map(e => [e.getAttribute('data-key'), "
+            ".cr-how details.cr-key", "els => els.map(e => [e.getAttribute('data-key'), "
                               "e.querySelector('summary').textContent, e.textContent.length])")
         browser.close()
     Path(out_json).write_text(json.dumps(seen, indent=1))
@@ -556,6 +593,11 @@ def main(argv=None):
               bool(event_tables) and bool(grids), str([t["id"] for t in built]))
         if FAILURES:
             return stop()
+
+        def final_words(n):
+            words_of = manifest["labels"]
+            return words_of["final_button"].replace("{findings}", words_of["one_finding"] if n == 1 else words_of["n_findings"].replace("{n}", str(n))) \
+                .replace("{drawings}", words_of["n_drawings"].replace("{n}", "0"))
 
         def key_of(table, row):
             return "|".join(store[table["id"]][k][row] for k in table["key"])
@@ -806,6 +848,9 @@ def main(argv=None):
                       {(column, w) for w in round_} <= ways)
 
             # ---- 9 ----------------------------------------------------------------
+            # The made-up contigs have bands on the first reference only: a row of
+            # the part that lies on the second has no drawing, and says so.
+            on_hg38 = manifest["drawings"]["rules"]["hg38_part"]
             if todo["open"] is not None:
                 row = next(r for r in range(table["rows"]) if key_of(table, r) == todo["open"])
                 cells_of = store[tid]
@@ -846,7 +891,13 @@ def main(argv=None):
                           detail.get("others") == [f"{form['titles']['other']} ({rest})"] * len(records)
                           and rest + len(named & set(source["columns"])) == len(source["columns"]),
                           str(detail.get("others")))
-                check(f"9 {tid}: a second click closes the row", got.get("closed") is True)
+                check(f"9 {tid}: the first row is open at the start", got.get("first_open") == got["start"]["rows"][0][1]
+                      or got["start"]["rows"][0][0] == "group" and got.get("first_open") == got["start"]["rows"][1][1], str(got.get("first_open")))
+                check(f"9 {tid}: the opened row is drawn and marked; another one takes its place",
+                      detail.get("drawn") is ("kind" not in cells_of or cells_of["kind"][row] != on_hg38)
+                      and got.get("marked") == [todo["open"]]
+                      and ("other_marked" not in got or got["other_marked"][1] == [got["other_marked"][0]]),
+                      str((detail.get("drawn"), got.get("marked"), got.get("other_marked"))))
 
                 # ---- 10 -----------------------------------------------------------
                 if "pair" in got:
@@ -871,7 +922,7 @@ def main(argv=None):
                 one = expected(table, start_filters, start_sort, included=1)
                 check(f"11 {tid}: a tick on a row includes it",
                       got["after_one"]["count"] == one["count"]
-                      and got["after_one"]["final"] == f"Final report ({total_included + 1} included)",
+                      and got["after_one"]["final"] == final_words(total_included + 1),
                       str(got["after_one"]))
             start_rows = rows_of(table, start_filters, start_sort)
             total_included += len(start_rows)
@@ -883,7 +934,7 @@ def main(argv=None):
         for table in grids:
             tid, got = table["id"], seen["tables"][table["id"]]
             start = rows_of(table, table["default_filters"], table["default_sort"])
-            check(f"12 {tid}: unfolded, the counter of its starting view",
+            check(f"12 {tid}: the counter of its starting view",
                   got["start_counter"] == f"showing {len(start)} of {table['rows']} rows; 0 included",
                   got["start_counter"])
             check(f"12 {tid}: the rows of the starting view, in its order",
@@ -892,8 +943,8 @@ def main(argv=None):
             check(f"12 {tid}: the starting columns", got["start_heads"] == table["default_columns"],
                   str(got["start_heads"])[:200])
             folded = (table.get("form") or {}).get("folded")
-            check(f"12 {tid}: it is kept folded, under a line that says what it holds",
-                  folded is True and bool(table["form"].get("line")), str(table.get("form"))[:120])
+            check(f"12 {tid}: folded, it stands under a line that says what it holds",
+                  not folded or bool(table["form"].get("line")), str(table.get("form"))[:120])
         got = seen["tables"][first["id"]]
         cells = store[first["id"]]
         for click, way in enumerate(("asc", "desc")):
@@ -940,7 +991,7 @@ def main(argv=None):
         for one in seen["include"]:
             check(f"15 {one['table']}: a tick on a row includes it",
                   one["after_one"].endswith("; 1 included")
-                  and one["final"] == f"Final report ({total_included + 1} included)",
+                  and one["final"] == final_words(total_included + 1),
                   f"{one['after_one']} {one['final']}")
         for table, mine in zip(grids, [h for h in handed if not h["events"]]):
             start = rows_of(table, table["default_filters"], table["default_sort"])
@@ -950,7 +1001,7 @@ def main(argv=None):
                   seen["tables"][table["id"]]["included_counter"].endswith(f"; {wanted} included"),
                   seen["tables"][table["id"]]["included_counter"])
         check("15 the page counts the rows included over all tables",
-              seen["final_included"] == f"Final report ({total_included} included)",
+              seen["final_included"] == final_words(total_included),
               seen["final_included"])
         check("15 a row of a grid opens with every column of the source",
               f"{len(first['columns'])} of {len(first['columns'])} columns" in got["detail"],
@@ -979,7 +1030,7 @@ def main(argv=None):
                   and combined[tid] != table["default_filters"] and len(included_rows[tid]) > 0,
                   said(seen["events"][tid]["before_save"], want))
         check("16 the page counts them", seen["final_before_save"]
-              == f"Final report ({total_included} included)", seen["final_before_save"])
+              == final_words(total_included), seen["final_before_save"])
         saved = out.with_name("saved.selection.json")
         try:
             selection = final_report.read_selection(saved, manifest["case"])
@@ -1083,7 +1134,7 @@ def main(argv=None):
                                           f"{want_text!r} {want_hrefs}")
                 check(f"17 {table['id']}: cell for cell what the command line prints, links included",
                       not unlike and len(page_rows) > 0, "; ".join(unlike[:3]))
-                sides = [c for c in table["form"]["cells"]["row"] if c["kind"] == "side"]
+                sides = [c for c in table["form"]["cells"]["final"] or table["form"]["cells"]["row"] if c["kind"] == "side"]
                 check(f"17 {table['id']}: a side is printed with its start and its end",
                       all(len(c["columns"]) == 5 for c in sides) and len(sides) >= 1)
 
@@ -1097,7 +1148,7 @@ def main(argv=None):
             check(f"18 {tid}: and the table is back at its starting view",
                   same(seen["events"][tid]["after_reload"], want),
                   said(seen["events"][tid]["after_reload"], want))
-        check("19 the selection can be cleared", seen["final_cleared"] == "Final report (0 included)",
+        check("19 the selection can be cleared", seen["final_cleared"] == final_words(0),
               seen["final_cleared"])
         check("19 and comes back from the file", seen["final_loaded"] == seen["final_before_save"],
               seen["final_loaded"])

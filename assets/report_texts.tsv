@@ -47,11 +47,6 @@ label_blocks	What outside services say of this variant
 label_blocks_field	Field
 label_blocks_value	Value
 label_blocks_not_assessed	not assessed
-label_figure_whole	Whole genome
-label_figure_measured	measured
-label_figure_predicted	predicted by {key}
-label_figure_nothing	no value at this place
-label_figure_place	Move the pointer over a track to read the place and the values there.
 label_final_sample	The sample
 label_final_filters	Values in force of every filter
 label_final_filters_about	What each table of findings showed when this report was made. A row outside these values was not in view; it is not a negative result.
@@ -66,3 +61,56 @@ label_clear_triage	Clear all triage
 label_clear_triage_sure	Clear all triage of this tab? {included} included and {excluded} excluded row(s), the reasons written, {tiers} tier(s) and {interpretations} interpretation(s) are removed. This cannot be undone.
 label_interpretation	Interpretation of this finding
 label_case_interpretation	Interpretation of the case
+label_more_filters	More filters
+label_how	How to read this
+label_reset	Reset
+label_columns	Columns
+label_select	Select
+label_final_button	Final report: {findings}, {drawings}
+label_one_finding	1 finding
+label_n_findings	{n} findings
+label_one_drawing	1 drawing
+label_n_drawings	{n} drawings
+label_drawing	Drawing
+label_drawing_yes	Include
+label_drawing_no	Exclude
+label_drawings	Drawings
+label_caption	Caption, printed under the drawing
+label_finding	Finding
+label_tick	Include this row in the final report
+label_tick_karyotype	Include the karyotype in the final report
+label_drawing_genome	Genome: depth and B-allele frequency
+label_drawing_circle	Circle of the genome: the events in view, gains and losses on the inner ring
+label_drawing_chromosome	Chromosome {name}
+label_drawing_no_data	This cannot be drawn: its data are not in this report.
+label_hypothesis	Hypothesis
+label_hypothesis_entry	{key}, {n} chromosomes
+label_hypothesis_start	{entry} (pipeline)
+label_purity	purity
+label_ploidy	ploidy
+label_changes	Changes
+label_no_changes	no change under this hypothesis
+label_genome_hint	Click a chromosome, a gene or an exon to open it
+label_previous	Previous
+label_next	Next
+label_arm	Arm
+label_genes_here	Genes and regions of the panel on this chromosome
+label_not_read	not read
+label_read_hint	Move the pointer over the drawing to read a place.
+label_nothing_here	nothing here
+label_allele_sites	allele sites
+label_copies	copies
+label_of_region	over the region
+label_reads	reads
+label_depth	depth
+label_duplication	duplication
+label_region_call	call of the region:
+label_gene_line	{transcript}, {n} exons, strand {strand}
+label_exon_hint	Click an exon to read its place, size, depth, copies and allele sites.
+label_igv	Open in IGV
+label_no_igv	no IGV page at this exon
+label_circle_count	{n} of {m} events in view lie on chromosomes and are drawn. Click an arc to open its event.
+label_by_caller	Reads by caller
+label_all_fields	All {n} fields of this event
+label_shown_of	{n} of {m} shown
+label_more_rows	{n} more, open the tab

@@ -106,8 +106,8 @@ def drive(report, out_json, tables_json):
         page.goto(report.as_uri() + "/index.html")
         page.wait_for_function("() => window.REPORT_PAGE")
 
-        def opened():
-            page.evaluate("() => document.querySelectorAll('details[data-folded]').forEach(d => { d.open = true; })")
+        def opened(tid):
+            page.evaluate("(id) => { window.REPORT_PAGE.showTable(id); }", tid)
             page.wait_for_timeout(300)
 
         def counts(tid):
@@ -120,12 +120,11 @@ def drive(report, out_json, tables_json):
             got = page.evaluate(FINAL)
             return got
 
-        opened()
         seen["empty"] = final()
         page.click("#final-close")
         for table in tables:
             tid, q = table["id"], f'.rt[data-table="{table["id"]}"] '
-            page.evaluate("(tab) => window.REPORT_PAGE.showTab(tab)", table["tab"])
+            opened(tid)
             for button in table["widest"]:
                 page.click(q + button)
             page.wait_for_timeout(150)
@@ -153,7 +152,7 @@ def drive(report, out_json, tables_json):
             entry["said"] = page.locator(q + ".rt-excluded-count, " + q + ".vb-excluded-count").inner_text()
         seen["before"] = final()
         page.fill("#case-interpretation", "Made-up words on the case <i>\nin two lines.")
-        fields = page.locator("[data-interpretation-of]")
+        fields = page.locator("#final-body [data-interpretation-of]")
         for n in range(0, fields.count(), 2):
             fields.nth(n).fill(f"made-up words {n} <b>")
         seen["written"] = page.evaluate(FINAL)
@@ -169,7 +168,6 @@ def drive(report, out_json, tables_json):
         page.evaluate("() => window.localStorage.clear()")
         page.reload()
         page.wait_for_function("() => window.REPORT_PAGE")
-        opened()
         seen["cleared"] = final()
         page.click("#final-close")
         page.set_input_files("#selection-load", str(saved))
@@ -177,7 +175,8 @@ def drive(report, out_json, tables_json):
         seen["loaded"] = final()
         page.click("#final-close")
         tab = next(t for t in tables if t["findings"])
-        page.evaluate("(tab) => window.REPORT_PAGE.showTab(tab)", tab["tab"])
+        opened(tab["id"])
+        page.locator(f'.rt[data-table="{tab["id"]}"] .cr-menu > summary').click()
         page.locator(f'.rt[data-table="{tab["id"]}"] [data-act="clear-triage"]').click()
         page.wait_for_timeout(300)
         seen["after_clear"] = dict(final(), tab=tab["tab"])
@@ -209,7 +208,7 @@ def main(argv=None):
         by_id = {t["id"]: t for t in built}
         found = [t["id"] for t in built if (t.get("form") or {}).get("findings")]
         check("1 the tables of findings are those the laboratory named",
-              sorted(set(found) - {"outside_classifiers"}) == sorted(FINDINGS), set(found) ^ set(FINDINGS))
+              sorted(set(found) - {"outside_classifiers", "cn_changes"}) == sorted(FINDINGS), set(found) ^ set(FINDINGS))
 
         def widest(t):
             """The buttons that bring the most rows into view."""

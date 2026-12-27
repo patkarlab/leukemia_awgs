@@ -46,9 +46,8 @@ What is checked, without a browser:
                  that row; the table as it stands holds those of the row
                  the pipeline selected, which the check of the rows holds
                  to the source cell for cell
-  drawn figures  every figure of assets/report_figures.tsv is in the report
-                 and on the page; the values of each of its tracks are the
-                 cells of the source file, cell for cell and in their order
+  drawings       what the page draws from (data/drawing/) is made again from the
+                 sources and is the same, byte for byte
   the tabs       every tab of assets/report_tabs.tsv is in the page, in its
                  order
   the pages      every page given is in the report (the IGV pages of the
@@ -103,6 +102,7 @@ import drawings  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
+import tab_parts  # noqa: E402
 import table_view  # noqa: E402
 
 # igv_page_parts.py is a script of bin/, the folder above the builder's. The
@@ -194,26 +194,44 @@ def check_index(report, tid, cfg, entry, store, entries, held, wording, problems
             problems.add(tid, f"the page {page} is not in the report")
 
 
-def check_overview(manifest, cfg, assets, held, words, problems):
-    """The Overview: worked out again from the tables as the page holds
-    them it is the same."""
+def check_changes(tid, form, entry, store, inputs, held, problems):
+    """The table of the changes of copy number: made again from the records of
+    the hypotheses and the table of segments of the page it is the same."""
     try:
-        want = {}
-        for name, file in (("overview", overview.FILE), ("tab_blocks", overview.TAB_FILE)):
-            blocks = overview.read(Path(assets), cfg, file)
-            want[name] = None if blocks is None else json.loads(json.dumps(overview.build(
-                blocks, cfg, held, {t["id"]: t for t in manifest.get("tables", [])},
-                manifest.get("stated") or {}, build_report.report_values(manifest), words, file)))
+        names, cells = build_report.changes_table(form, inputs, held)
+    except build_report.BuildError as exc:
+        problems.add(tid, f"it cannot be worked out again: {exc}")
+        return
+    if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
+        problems.add(tid, "its rows are not the changes the records of the hypotheses and the "
+                          "table of segments give")
+
+
+def check_overview(manifest, cfg, assets, held, words, problems):
+    """The blocks of figures, worked out again from the tables as the page holds
+    them, are the same; so are the parts of the tabs and the cards of the case."""
+    try:
+        blocks = overview.read(Path(assets), cfg)
+        want = None if blocks is None else json.loads(json.dumps(overview.build(
+            blocks, cfg, held, {t["id"]: t for t in manifest.get("tables", [])},
+            manifest.get("stated") or {}, build_report.report_values(manifest), words)))
+        parts = tab_parts.read(cfg, blocks)
+        cards = tab_parts.read_cards(cfg)
+        tab_parts.check_cards(cards, {t["id"]: t for t in manifest.get("tables", [])})
         final = overview.read_final(Path(assets), cfg)
         want_final = None if final is None else json.loads(json.dumps(overview.build_final(
             final, held, {t["id"]: t for t in manifest.get("tables", [])}, manifest.get("stated") or {},
             build_report.report_values(manifest))))
-    except (overview.OverviewError, KeyError) as exc:
-        problems.add("overview", f"it cannot be worked out again: {exc}")
+    except (overview.OverviewError, tab_parts.PartError, KeyError) as exc:
+        problems.add("blocks of a tab", f"they cannot be worked out again: {exc}")
         return
-    if manifest.get("overview") != want["overview"]:
-        problems.add("overview", "it does not state what the tables of the report hold")
-    if manifest.get("tab_blocks") != want["tab_blocks"]:
+    if [[t["id"], [[p["id"], p["title"], p["items"]] for p in t.get("parts", [])]] for t in manifest.get("tabs", [])] \
+            != [[t["id"], [[p["id"], p["title"], [list(i) for i in p["items"]]] for p in parts if p["tab"] == t["id"]]]
+                for t in cfg.tabs]:
+        problems.add("parts of a tab", "what stands in them is not what the asset table says")
+    if manifest.get("case_cards") != json.loads(json.dumps(cards)):
+        problems.add("cards of the case", "they are not those of the asset table")
+    if manifest.get("tab_blocks") != want:
         problems.add("blocks of a tab", "they do not state what the tables of the report hold")
     if manifest.get("final") != want_final:
         problems.add("final report", "what every final report states is not what the tables of the report hold")
@@ -373,7 +391,7 @@ def check_links(report, tid, cfg, entry, store, stores, inputs, case, problems):
                               f"which is not in the page")
         elif source in stores:
             keys = set(stores[source].get(cfg.form_of(source)["choice"]["column"], []))
-            strays = sorted(set(store[column]) - keys)
+            strays = sorted(set(store[column]) - keys - {form["follows"].get("every")})
             if strays:
                 problems.add(tid, f"{len(strays)} value(s) of column {column} name no "
                                   f"row of table {source} (first: {strays[0]!r})")
@@ -451,79 +469,6 @@ def check_following(report, spec, cfg, entry, store, stores, inputs, case,
                               f"not what the files of that row give")
         held += len(names) - len(differ)
     return held
-
-
-def check_figures(report, manifest, cfg, inputs, wording, problems):
-    """Every figure of the asset table is in the report; the values of a
-    track are the cells of its source. Returns the number of rows held to
-    their sources."""
-    entries = {f["id"]: f for f in manifest.get("figures", [])}
-    if [f["id"] for f in manifest.get("figures", [])] != [f["id"] for f in cfg.figures]:
-        problems.add("figures", f"the report holds {sorted(entries)}, the asset "
-                                f"table {[f['id'] for f in cfg.figures]}")
-    tables = {t["id"]: t for t in manifest.get("tables", [])}
-    equal = 0
-    for figure in cfg.figures:
-        entry = entries.get(figure["id"])
-        if entry is None:
-            continue
-        where = f"figure {figure['id']}"
-        try:
-            want = json.loads(json.dumps(build_report.build_figure(
-                figure, cfg, {}, Path(report), wording, tables)))
-        except build_report.BuildError as exc:
-            problems.add(where, f"it cannot be worked out again: {exc}")
-            continue
-        tracks = {t["id"]: t for t in entry.get("tracks", [])}
-        for name in ("tab", "title", "order", "about", "styles"):
-            if entry.get(name) != want[name]:
-                problems.add(where, f"{name} is not what the asset tables state")
-        if list(tracks) != [t["id"] for t in want["tracks"]]:
-            problems.add(where, "its tracks are not those of the asset table")
-            continue
-        drawn = 0
-        for track, stated in zip(figure["tracks"], want["tracks"]):
-            item = tracks[track["id"]]
-            at = f"{where}, track {track['id']}"
-            for name in ("title", "about", "kind", "range", "overlay", "roles"):
-                if item.get(name) != stated[name]:
-                    problems.add(at, f"{name} is not what the asset tables state")
-            given = inputs.get(track["kind"], [])
-            if not given:
-                if item.get("status") != "not run" or not item.get("reason"):
-                    problems.add(at, "no file of its kind was given, and the "
-                                     "report does not say 'not run' with a reason")
-                continue
-            if item.get("status") != "built" or len(given) != 1:
-                problems.add(at, f"{len(given)} file(s) were given and the track "
-                                 f"is {item.get('status')!r}")
-                continue
-            drawn += 1
-            source = column_store.read_source(given[0])
-            data = item["data"]
-            names = build_report.track_columns(track)
-            if data.get("columns") != names or data.get("rows") != source.rows \
-                    or data.get("id") != build_report.figure_data_id(figure["id"], track["id"]):
-                problems.add(at, "its data are not the columns and rows of "
-                                 f"{given[0].name}")
-                continue
-            try:
-                store = column_store.read_columns(Path(report) / "data", data["id"],
-                                                  data["files"], data["rows"])
-            except (column_store.StoreError, OSError, ValueError, KeyError) as exc:
-                problems.add(at, f"its data files cannot be read: {exc}")
-                continue
-            for name in names:
-                if name not in source.names or store[name] != source.column(name):
-                    problems.add(at, f"column {name}: the values of the page are "
-                                     f"not the cells of {given[0].name}")
-            if item.get("source", {}).get("sha256") != column_store.sha256_file(given[0]):
-                problems.add(at, "the checksum of its source is not the file's")
-            equal += source.rows
-        if (entry.get("status") == "built") != bool(drawn):
-            problems.add(where, f"{drawn} track(s) can be drawn and the figure is "
-                                f"{entry.get('status')!r}")
-    return equal
 
 
 def check_tables(report, manifest, cfg, inputs, words, wording, problems,
@@ -617,6 +562,9 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         offset, origin = 0, []
         if made_from:
             check_made(tid, cfg, entry, store, held, words, wording, problems)
+            files, offset = [], rows
+        if form["changes_of"]:
+            check_changes(tid, form, entry, store, inputs, held, problems)
             files, offset = [], rows
         if form["index_of"]:
             check_index(report, tid, cfg, entry, store, entries, held, wording, problems)
@@ -727,7 +675,7 @@ def check_page(report, manifest, cfg, problems):
         problems.add("index.html", "not there")
         return
     text = index.read_text()
-    tabs = re.findall(r'<a class="nav-link" href="#tab=([a-z_]+)"', text)
+    tabs = re.findall(r'<a class="cr-tablink" href="#tab=([a-z_]+)"', text)
     if tabs != [t["id"] for t in cfg.tabs]:
         problems.add("index.html", f"its tab bar is {tabs}, the asset table "
                                    f"{[t['id'] for t in cfg.tabs]}")
@@ -736,8 +684,7 @@ def check_page(report, manifest, cfg, problems):
             problems.add("index.html", f"no section for tab {tab['id']}")
     # A tab none of whose tables and figures is in the report says so once,
     # with the reason; a tab that holds one of them does not.
-    held = manifest.get("tables", []) + manifest.get("figures", []) \
-        + manifest.get("page_views", [])
+    held = manifest.get("tables", []) + manifest.get("page_views", [])
     for tab in manifest.get("tabs", []):
         items = [x for x in held if x.get("tab") == tab.get("id")]
         nothing = bool(items) and not any(x.get("status") == "built" for x in items)
@@ -747,17 +694,9 @@ def check_page(report, manifest, cfg, problems):
                          + ("nothing of it is in the report and the manifest gives no reason"
                             if nothing else "the manifest gives a reason for a tab that holds a table"))
         elif said and f'<p class="cr-empty cr-tab-absent">' not in text.split(
-                f'<section class="cr-tab" data-tab="{tab.get("id")}"', 1)[-1].split("</h2>", 1)[-1][:400]:
+                f'<section class="cr-tab" data-tab="{tab.get("id")}"', 1)[-1].split("</h2>", 1)[-1][:900]:
             problems.add("index.html", f"tab {tab.get('id')}: the reason nothing of it is "
                                        f"in the report is not at the top of the tab")
-    for figure in manifest.get("figures", []):
-        frame = f'<div class="fig" data-figure="{figure["id"]}">'
-        if (frame in text) != (figure.get("status") == "built"):
-            problems.add("index.html", f"figure {figure['id']} is {figure.get('status')} "
-                                       f"and its frame is {'there' if frame in text else 'not there'}")
-        if figure.get("status") != "built" and (figure.get("reason") or "") not in text:
-            problems.add("index.html", f"figure {figure['id']}: the reason it was "
-                                       f"not drawn is not on the page")
     for view in manifest.get("page_views", []):
         frame = f'<div class="pv" data-view="{view["id"]}">'
         if (frame in text) != (view.get("status") == "built"):
@@ -1023,8 +962,6 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
                                  "files handed to the check")
     if manifest.get("labels") != build_report.general_labels(wording):
         problems.add("manifest", "the words every table has are not the asset table's")
-    manifest["track_rows_equal"] = check_figures(report, manifest, cfg, inputs,
-                                                 wording, problems)
     manifest["drawing_counts"] = check_drawings(report, manifest, cfg, inputs, held, rule_files, problems)
     check_page_views(report, manifest, cfg, inputs, problems)
     check_page(report, manifest, cfg, problems)
@@ -1065,8 +1002,6 @@ def main(argv=None) -> int:
           f"{len(built)} table(s) built, "
           f"{len(manifest['tables']) - len(built)} not run; "
           f"{sum(t['rows'] for t in built)} rows equal their sources; "
-          f"{sum(1 for f in manifest.get('figures', []) for t in f['tracks'] if t['status'] == 'built')} "
-          f"track(s) drawn, {manifest['track_rows_equal']} rows equal their sources; "
           + "".join(f"{manifest['drawing_counts'][n]} {n} drawn as their sources give them; "
                     for n in ("events", "sites", "bins") if n in manifest["drawing_counts"])
           + f"{sum((t['pages'] or {}).get('count', 0) for t in built)} linked page(s); "
