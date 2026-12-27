@@ -69,7 +69,7 @@ from collections import OrderedDict
 
 from small_variant_assets import AssetError, Columns, Rules, Severity, read_table
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 STEPS = ("callers", "joining", "annotation")
 CALLER_FIELDS = "{caller}_{field}"
@@ -84,7 +84,7 @@ VEP_FIELD = OrderedDict([
     ("Existing_variation", "Existing_variation"),
     ("Feature", "Feature"), ("BIOTYPE", "BIOTYPE"), ("EXON", "EXON"), ("INTRON", "INTRON"),
     ("Protein_position", "Protein_position"), ("Amino_acids", "Amino_acids"),
-    ("MANE_PLUS_CLINICAL", "MANE_PLUS_CLINICAL"),
+    ("MANE_PLUS_CLINICAL", "MANE_PLUS_CLINICAL"), ("Max_AF_Populations", "MAX_AF_POPS"),
 ])
 CAVA_TAGS = ("CAVA_TRANSCRIPT", "CAVA_GENE", "CAVA_CSN", "CAVA_CLASS", "CAVA_SO",
              "CAVA_IMPACT", "CAVA_ALTANN", "CAVA_HGVSc", "CAVA_HGVSp", "CAVA_HGVSg")

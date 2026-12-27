@@ -90,7 +90,8 @@ from small_variant_assets import Columns, Rules  # noqa: E402
 
 SAMPLE = "MADEUP_SAMPLE_LABEL_7"
 OWN = ["panel_label", "on_panel", "excluded_locus", "listed_gene", "in_duplicated_region",
-       "duplicated_region_copy"]
+       "duplicated_region_copy", "exact_allele_not_common"]
+EXACT = OWN[-1]
 PASSES = 0
 FAILURES = []
 
@@ -283,6 +284,39 @@ def facts_checks(work, rules, columns):
           f"{[(r['in_duplicated_region'], r['duplicated_region_copy']) for r in out_a]} "
           f"{[(r['in_duplicated_region'], r['duplicated_region_copy']) for r in out_c]}")
 
+    common = rules.label("common_polymorphism")
+    limit = rules.number("common_polymorphism", "max_af_above")
+    above, below = str(limit * 2), str(limit)
+    looked = "not assessed: outside the regions of the made-up extract"
+    asked = [  # Filter, Max_AF, max_population_frequency, population_status, the cell
+        (common, above, below, "made up: listed", "yes"),
+        (common, above, above, "made up: listed", "no"),
+        (common, above, ".", "absent from made-up genomes and exomes", "no record"),
+        (common, above, ".", looked, looked),
+        (common, above, "not assessed: made-up reason", ".", "not assessed: made-up reason"),
+        (common, ".", ".", "absent from made-up genomes and exomes", "."),  # the components' label
+        (common, below, below, "made up: listed", "."),
+        ("PASS", above, below, "made up: listed", "."),
+        (other, above, below, "made up: listed", ".")]
+    write(work / "common.tsv", head_all,
+          [row(head_all, "chrT", 100 + n, "GENEAA", label=label, Max_AF=own,
+               max_population_frequency=exact, population_status=status)
+           for n, (label, own, exact, status, _cell) in enumerate(asked)])
+    done = run([FACTS, "--all-rows", work / "common.tsv", "--clinical", work / "clinical.tsv"] + base
+               + region_arguments(work)
+               + ["--out-all", work / "common.out.tsv", "--out-clinical", work / "common.clin.tsv",
+                  "--out-counts", work / "common.counts.tsv"])
+    _head, held, _names = read(work / "common.out.tsv") if done.returncode == 0 else ([], [], [])
+    check("7b a row labelled common by its own highest frequency says whether the exact allele is "
+          "common at the same value of the rules table: yes at or below it, no above it, no "
+          "record where the sources do not list the allele, and the reason where they were not "
+          "looked up; every other row, a joined record that has the label of its components "
+          "among them, holds the missing word; Filter is unchanged",
+          [r[EXACT] for r in held] == [cell for *_rest, cell in asked]
+          and [r["Filter"] for r in held] == [label for label, *_rest in asked]
+          and "no record 1" in done.stderr and "yes 1" in done.stderr,
+          f"{done.returncode} {[r[EXACT] for r in held]} {done.stderr[-300:]}")
+
     counts = (work / "out.counts.tsv").read_text().split("\n")
     check("8 the counts: every label of the rules in their order, also one without a row, then "
           "all rows; the rows of the clinical table are not counted",
@@ -395,10 +429,11 @@ def facts_checks(work, rules, columns):
 def shared_checks(rules):
     theirs = Rules(RULES, column="tspipe_value")
     keys = rules.keys("facts")
-    check("11 the rules: the words of the step (yes and no, the wording of the copy, the two "
+    check("11 the rules: the words of the step (yes, no and no record, the wording of the copy, the two "
           "reasons, the name of the count of all rows) are rows of the rules table, and none "
           "is a value of the targeted pipeline",
-          sorted(keys) == ["all_rows_word", "duplicated_copy_template", "no_regions_table",
+          sorted(keys) == ["all_rows_word", "duplicated_copy_template", "exact_no_record_word",
+                           "no_regions_table",
                            "no_word", "step_did_not_run", "yes_word"]
           and not [key for key in keys if theirs.has("facts", key)],
           str(keys))

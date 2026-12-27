@@ -117,7 +117,7 @@ SOURCES = ["# constructed sources",
 CSQ = ["Allele", "Consequence", "IMPACT", "SYMBOL", "Feature_type", "Feature", "BIOTYPE", "EXON",
        "INTRON", "HGVSc", "HGVSp", "Protein_position", "Amino_acids", "Existing_variation",
        "PICK", "CANONICAL", "MANE_SELECT", "MANE_PLUS_CLINICAL", "SIFT", "PolyPhen", "HGVSg",
-       "AF", "gnomADe_AF", "gnomADg_AF", "MAX_AF"]
+       "AF", "gnomADe_AF", "gnomADg_AF", "MAX_AF", "MAX_AF_POPS"]
 INFO_IDS = (["CALLERS", "CALLED_BY", "N_CALLED"]
             + ["%s_%s" % (p, f) for p in ("ca", "cb", "cc")
                for f in ("FILTER", "QUAL", "GT", "DP", "ALT", "AF")]
@@ -170,7 +170,8 @@ RECORDS = [
                     HGVSp="TP2.1:p.Lys2%3D", Protein_position="2", Amino_acids="K",
                     Existing_variation="rs1&COSV222", CANONICAL="YES", MANE_SELECT="NM_900001.1",
                     SIFT="tolerated(1)", PolyPhen="benign(0)", HGVSg="chrT:g.100A>G",
-                    AF="0.1", gnomADe_AF="0.2", gnomADg_AF="0.3", MAX_AF="0.4")],
+                    AF="0.1", gnomADe_AF="0.2", gnomADg_AF="0.3", MAX_AF="0.4",
+                    MAX_AF_POPS="gnomADe_XYZ&XYZ")],
          annovar=["exonic", "GENEA", "synonymous SNV", "COSV111", "Likely_benign", "rs10"],
          cava=["CAVA_TRANSCRIPT=NM_900002.1:NM_900001.2", "CAVA_GENE=GENEB:GENEA",
                "CAVA_CSN=c.1A>G_p.Met1Val:c.5A>G_p.Lys2%3D",
@@ -462,8 +463,9 @@ def main():
               and names[40] == "VEP_Transcripts"
               and own[0] == "Callers_With_Record" and own[1:19] == group_a
               and own[19:21] == ["Counts_From", "Alt_Reads_Spread"]
-              and own[-17:-2] == group_s
-              and own[-2:] == ["max_population_frequency", "population_status"]
+              and own[-18:-3] == group_s
+              and own[-3:] == ["max_population_frequency", "population_status", "Max_AF_Populations"]
+              and (r1["Max_AF"], r1["Max_AF_Populations"]) == ("0.4", "gnomADe_XYZ&XYZ")
               and not any("{" in name for name in names) and len(set(names)) == len(names),
               str(own))
         check("15 one row per record in the order of the call file; no empty cell; the head "

@@ -1132,6 +1132,12 @@ VARIANTS_NOT_PASS = (
      0.49, 80, 3, 0.31, ".", "COMMON_POLYMORPHISM"),
     ("GENE12", "chr6", 60_000_000, "A", "G", "synonymous_variant", "LOW", "p.(Ser5=)", "c.15A>G",
      1.0, 41, 3, 0.9992, ".", "COMMON_POLYMORPHISM"),
+    # two rows labelled common by VEP's highest frequency, whose exact allele is
+    # not common (VARIANT_EXACT_ALLELE)
+    ("GENE4", "chr3", 30_330_000, "C", "T", "missense_variant", "MODERATE", "p.(Pro31Leu)", "c.92C>T",
+     0.47, 58, 3, 0.021, ".", "COMMON_POLYMORPHISM"),
+    ("GENE8", "chr4", 40_010_000, "T", "G", "missense_variant", "MODERATE", "p.(Phe9Cys)", "c.26T>G",
+     0.52, 46, 2, 0.044, ".", "COMMON_POLYMORPHISM"),
     ("GENE3", "chr5", 90_345_000, "G", "A", "intron_variant", "MODIFIER", ".", "c.200+900G>A",
      0.51, 37, 3, 0.002, ".", "LOW_IMPACT"),
     ("GENE13", "chr2", 15_000_000, "T", "C", "intergenic_variant", "MODIFIER", ".", ".",
@@ -1150,6 +1156,9 @@ VARIANTS_NOT_PASS = (
     ("GENE1", "chr1", 20_340_001, "G", "T", "missense_variant", "MODERATE", "p.(Arg21Leu)", "c.62G>T",
      0.4, 50, 3, None, ".", "MNV_COMPONENT"),
 )
+# The frequency of the exact allele where it is not the one VEP gives, by
+# chromosome and position; None: no record of the exact allele.
+VARIANT_EXACT_ALLELE = {("chr3", 30_330_000): 0.0004, ("chr4", 40_010_000): None}
 VARIANT_CLASSES = {"missense_variant": "nonsynonymous", "stop_gained": "nonsynonymous",
                    "frameshift_variant": "nonsynonymous", "inframe_deletion": "nonsynonymous",
                    "splice_donor_variant": "splice", "synonymous_variant": "synonymous"}
@@ -1187,6 +1196,7 @@ def variant_cells(number, fields, label):
     described = "." if coding == "." else f"{transcript}:{coding}"
     protein_described = "." if protein == "." else f"MADEUP_PROTEIN_{number:04d}.1:{protein}"
     genomic = made_up_description(chrom, f"{pos}{ref}>{alt}")
+    exact = VARIANT_EXACT_ALLELE.get((chrom, pos), population)
     cells = dict(
         Sample=CASE, Chr=chrom, Start=pos, End=pos + len(ref) - 1, Ref=ref, Alt=alt, Gene=gene,
         Consequence=consequence, HGVSc=described, HGVSp=protein_described, IMPACT=impact,
@@ -1202,8 +1212,9 @@ def variant_cells(number, fields, label):
         Variant_Class=VARIANT_CLASSES.get(consequence, "other"), Filter=label,
         Callers_With_Record=names, Counts_From=called[0][1], Alt_Reads_Spread=0,
         Feature=transcript, BIOTYPE="protein_coding", EXON=f"{1 + number % 4}/5",
-        max_population_frequency="." if population is None else f"{population:g}",
-        population_status=("absent from the made-up population table" if population is None
+        Max_AF_Populations="." if population is None else "madeup_POPULATION",
+        max_population_frequency="." if exact is None else f"{exact:g}",
+        population_status=("absent from the made-up population table" if exact is None
                            else "listed in the made-up population table"))
     # Every transcript of the variant, as the pipeline lists them
     # (all_transcripts of bin/merge_variant_annotations.py): the reported

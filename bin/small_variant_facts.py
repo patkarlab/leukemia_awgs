@@ -29,6 +29,22 @@ Facts, on every row of both tables
                            overlaps, and the copy most alike with its
                            identity and place
 
+A fact on the rows labelled common
+----------------------------------
+  exact_allele_not_common  for a row the filter labelled as a common
+                           polymorphism by its own highest frequency (Max_AF,
+                           VEP's highest of any population): whether the
+                           exact allele is common in the sources joined by
+                           exact allele (max_population_frequency) at the
+                           same value of the rules table. yes: it is listed
+                           there at or below the value; no: above it; "no
+                           record": those sources do not list the allele; not
+                           assessed, with the reason, outside the regions
+                           they were looked up in. The missing word on a row
+                           with another label (every row of the clinical
+                           table, therefore), and on a joined record that
+                           takes the label from its components.
+
 The table of duplicated regions is the table genomicSuperDups of the UCSC
 Genome Browser as it is distributed: no header, the names of its columns in
 the schema file beside it, and 0-based half-open intervals. It lists copies
@@ -59,7 +75,7 @@ import filter_al_somatic_candidates as panel_reader
 from small_variant_assets import AssetError, Columns, Rules
 from small_variant_filter import FilterError, data_lines, new_header
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 RULE = "facts"
 STEP = "facts"
@@ -68,8 +84,11 @@ TABLES = ("all_rows", "clinical")
 PANEL, ON_PANEL, EXCLUDED = "panel_label", "on_panel", "excluded_locus"
 IN_REGION, REGION_COPY = "in_duplicated_region", "duplicated_region_copy"
 GENE_LISTS = "{gene_list}"
-WRITES = (PANEL, ON_PANEL, EXCLUDED, GENE_LISTS, IN_REGION, REGION_COPY)
-READS = ("Chr", "Start", "End", "Gene", "Filter")
+EXACT = "exact_allele_not_common"
+MAX_AF, EXACT_AF, STATUS = "Max_AF", "max_population_frequency", "population_status"
+COMMON = "common_polymorphism"
+WRITES = (PANEL, ON_PANEL, EXCLUDED, GENE_LISTS, IN_REGION, REGION_COPY, EXACT)
+READS = ("Chr", "Start", "End", "Gene", "Filter", MAX_AF, EXACT_AF, STATUS)
 SCHEMA_COLUMN = re.compile(r"^\s*`([^`]+)`\s")
 REGION_COLUMNS = ("chrom", "chromStart", "chromEnd", "otherChrom", "otherStart", "otherEnd",
                   "fracMatch")
@@ -173,6 +192,26 @@ class Facts:
         self.copy = rules.value(RULE, "duplicated_copy_template")
         self.no_table = "%s: %s" % (self.not_assessed, rules.value(RULE, "no_regions_table"))
         self.in_region = 0
+        self.common, self.limit = rules.label(COMMON), rules.number(COMMON, "max_af_above")
+        self.no_record = rules.value(RULE, "exact_no_record_word")
+        self.exact = {}
+
+    def exact_allele(self, row):
+        """The cell of exact_allele_not_common of one row."""
+        own = self.rules.number_of(row[MAX_AF])
+        if row["Filter"] != self.common or own is None or own <= self.limit:
+            return self.missing
+        frequency = self.rules.number_of(row[EXACT_AF])
+        if frequency is not None:
+            cell = self.no if frequency > self.limit else self.yes
+        elif row[STATUS].startswith(self.not_assessed):
+            cell = row[STATUS]
+        elif row[EXACT_AF].startswith(self.not_assessed):
+            cell = row[EXACT_AF]
+        else:
+            cell = self.no_record
+        self.exact[cell] = self.exact.get(cell, 0) + 1
+        return cell
 
     def cells(self, row, where):
         """{column: cell} of the facts of one row."""
@@ -183,7 +222,8 @@ class Facts:
             PANEL: label or self.missing,
             ON_PANEL: self.yes if label else self.no,
             EXCLUDED: self.yes if symbol and any(symbol.startswith(prefix)
-                                                 for prefix in self.excluded) else self.no}
+                                                 for prefix in self.excluded) else self.no,
+            EXACT: self.exact_allele(row)}
         known = canonical(gene)
         for name, members in self.lists.items():
             cells[name] = self.yes if known and known in members else self.no
@@ -335,6 +375,9 @@ def main(argv=None):
                      "region; columns written as not assessed: %d and %d\n"
                      % (rows_all, in_all, rows_clinical, facts.in_region - in_all,
                         len(absent_all), len(absent_clinical)))
+    sys.stderr.write("small_variant_facts.py: rows labelled %s by their own %s, by %s: %s\n"
+                     % (facts.common, MAX_AF, EXACT,
+                        ", ".join("%s %d" % pair for pair in sorted(facts.exact.items())) or "none"))
     return 0
 
 

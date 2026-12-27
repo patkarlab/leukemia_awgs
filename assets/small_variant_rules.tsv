@@ -196,6 +196,7 @@ variantvalidator_reason	noncoding_transcript	noncoding_transcript	noncoding_tran
 variantvalidator_reason	no_query_form	no_query_form	no_query_form	None of the three forms of a question can be built from the row.
 facts	yes_word	yes	.	The cells of the facts this pipeline adds to the published tables (panel, excluded locus, gene lists, duplicated region): the word for yes.
 facts	no_word	no	.	The word for no.
+facts	exact_no_record_word	no record	.	exact_allele_not_common of a row labelled common by VEP's highest frequency whose allele no source joined by exact allele lists.
 facts	duplicated_copy_template	rows of the table: {copies}; copy most alike: {chrom}:{start}-{end}, identity {identity}	.	duplicated_region_copy of a row that overlaps a region of the table of duplicated regions: how many rows of that table it overlaps, and of these the copy that agrees with the place of the row in the largest share of bases, with its place in bases.
 facts	no_regions_table	no table of duplicated regions was given to the run	.	The reason in the two columns of the duplicated regions when the run names no such table, after the words for not assessed.
 facts	step_did_not_run	the step {step} did not run	.	The reason in a column of a step that was switched off for the run, after the words for not assessed: the published tables have the same columns in every run.

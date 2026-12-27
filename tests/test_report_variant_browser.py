@@ -327,12 +327,17 @@ def main():
 
         # ---- 3 ----------------------------------------------------------------
         controls = form["controls"]
-        check(f"3 {tid}: the panel has lists of ticks, a text box and typed numbers, and no set of show buttons",
+        shows = [c for c in controls if c["kind"] == "show"]
+        check(f"3 {tid}: the panel has lists of ticks, a text box and typed numbers, and at most one set of show "
+              f"buttons, which starts on the button of every row",
               {"ticks", "contains"} <= {c["kind"] for c in controls}
               and any(c["kind"] in ("box", "lowest", "highest") for c in controls)
-              and all(c["kind"] != "show" for c in controls), str([c["kind"] for c in controls]))
+              and len(shows) <= 1
+              and all([b["filters"] for b in c["buttons"] if b["start"]] == [{}] for c in shows),
+              str([c["kind"] for c in controls]))
         check(f"3 {tid}: every control starts on any: the page opens on every row of the table",
-              all(c["start"] == "any" for c in controls) and tables[tid]["default_filters"] == {},
+              all(c["start"] == "any" for c in controls if c["kind"] != "show")
+              and tables[tid]["default_filters"] == {},
               str(tables[tid]["default_filters"]))
         typed = [c for c in controls if c["kind"] in ("box", "lowest", "highest")]
         check(f"3 {tid}: a typed number has quick buttons, the first of them any",
