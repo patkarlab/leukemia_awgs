@@ -373,3 +373,6 @@ methylation_class	findings	yes	A row is included, excluded with a reason, or lef
 methylation_class	excluded_columns	class|family|lineage|probability|reporting_tier|sub_predictions|cpg_coverage_fraction	What the final report prints of an excluded row, before the reason.
 rearrangement_events	findings	yes	A row is included, excluded with a reason, or left.
 duplication_rows	findings	yes	A row is included, excluded with a reason, or left.
+outside_classifiers	shape	grid	A plain table.
+outside_classifiers	findings	yes	A row is included, excluded with a reason, or left.
+outside_classifiers	excluded_columns	tool|result|status|call|score	What the final report prints of an excluded row, before the reason.

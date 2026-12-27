@@ -1045,3 +1045,13 @@ enrichment_file_record	expected_name	2	File declared	yes	yes	none	The name of th
 enrichment_file_record	bed_names_in_report	3	File named in the report	yes	yes	none	What the report names; empty where none was handed over.
 enrichment_file_record	report	4	Report	yes	no	none	The name of the report file.
 enrichment_file_record	note	5	Note	no	no	none	What the step notes.
+outside_classifiers	tool	1	Classifier	yes	yes	none	The program.
+outside_classifiers	result	2	Result	yes	yes	none	Which of its results the row holds.
+outside_classifiers	status	3	Status	yes	yes	none	assessed; not assessed: the tool did not finish it; not run: left out.
+outside_classifiers	call	4	Call	yes	yes	none	The class it calls.
+outside_classifiers	score	5	Score	yes	yes	none	Its own score of the call; scales differ from classifier to classifier.
+outside_classifiers	detail	6	More of the result	yes	yes	none	What else it states of the call.
+outside_classifiers	shown_by_tool	7	On the tool's page	yes	yes	none	Whether the multiome tool shows the row for the lineage it reads the sample in.
+outside_classifiers	reason	8	Why not	yes	yes	none	Why a classifier was not run or not assessed.
+outside_classifiers	use_note	9	Statement of use	yes	yes	none	The statement of use.
+outside_classifiers	sample	10	Sample	no	no	none	The case.

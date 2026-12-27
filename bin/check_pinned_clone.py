@@ -18,6 +18,7 @@ there, or a checksum that does not match.
 Pin table (TSV, '#' lines are notes): columns kind, path, sha256, bytes, note
   commit   the full commit id in the column sha256
   added    a file that is not part of the commit, with its checksum and size
+  r_version, r_package   rows of check_r_packages.py; passed over here
 
 Nothing is written to the clone: git is called with optional locks off, so
 not even its index is refreshed. The name of the tool is not known here.
@@ -29,7 +30,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 def git(clone, *args):
@@ -55,8 +56,8 @@ def load_pin(path):
     commits = [r["sha256"] for r in out if r["kind"] == "commit"]
     if len(commits) != 1 or len(commits[0]) != 40:
         raise SystemExit(f"check_pinned_clone: {path}: exactly one commit row with a full commit id is needed")
-    if any(r["kind"] not in ("commit", "added") for r in out):
-        raise SystemExit(f"check_pinned_clone: {path}: kind must be commit or added")
+    if any(r["kind"] not in ("commit", "added", "r_version", "r_package") for r in out):
+        raise SystemExit(f"check_pinned_clone: {path}: kind must be commit or added, or a kind of check_r_packages.py")
     return commits[0], {r["path"]: r for r in out if r["kind"] == "added"}
 
 

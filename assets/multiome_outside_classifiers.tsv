@@ -1,0 +1,30 @@
+# The outside classifiers the multiome tool can run on its predicted
+# expression (its option --run_r_classifiers), and the two that are left out.
+# bin/outside_classifiers.py writes one row of the case for each row here.
+#
+# order        the place of the row.
+# tool         the classifier.
+# result       which of its results the row holds.
+# run          yes: read from the files of the tool. no: left out; reason
+#              says why.
+# file         the table under classifiers/ of the tool's folder.
+# status_key   the entry of r_classifiers_status.json that says how it ended.
+# call         the column of the call; several joined by |: the first that
+#              states something.
+# score        the column of its score; `named by the call`: the column whose
+#              name is the call; none: the tool gives none.
+# detail       label=column, joined by |: more of the result; or none.
+# shown_as     the entry of r_classifier_calls of the tool's summary that is
+#              there when the tool shows the row on its page for the lineage it
+#              reads the sample in.
+# reason       for a classifier left out.
+# note         for the reader of this table.
+order	tool	result	run	file	status_key	call	score	detail	shown_as	reason	note
+1	AMLmapR	myeloid cluster	yes	AMLmapR_predictions.tsv	AMLmapR	prediction	named by the call	over its own cutoff=pass_cutoff	AMLmapR	none	The score is the margin of the called cluster.
+2	ALLCatchR2	lineage	yes	ALLCatchR2_lineage.tsv	ALLCatchR2	prediction	named by the call	none	ALLCatchR2_Lineage	none	B-cell or T-cell acute lymphoblastic leukaemia; it knows no third answer.
+3	ALLCatchR2	B-ALL subtype	yes	ALLCatchR2_BALL_subtypes.tsv	ALLCatchR2	Prediction	Score	confidence=Confidence|stage=Immuno	ALLCatchR2_BALL	none	The tool's estimate of blasts is not taken over.
+4	ALLCatchR2	T-ALL cluster	yes	ALLCatchR2_TALL_subtypes.tsv	ALLCatchR2	T-ALL main-cluster high-confidence|T-ALL main-cluster candidate	none	none	ALLCatchR2_TALL	none	No call where neither column states a cluster.
+5	MD-ALL	B-ALL subtype, support vector machine	yes	MD_ALL_predictions.tsv	MD_ALL	svm_pred	svm_predScore	none	MD_ALL	none	none
+6	MD-ALL	B-ALL subtype, PhenoGraph	yes	MD_ALL_predictions.tsv	MD_ALL	phenoGraph_pred	phenoGraph_predScore	none	MD_ALL	none	none
+7	ClinAML	myeloid group	no	none	none	none	none	none	none	left out: the weights of its model (OEZ007857 of BioSino NODE) are not on this server	Laboratory, 27 Dec 2026.
+8	BALL6	B-ALL subtype	no	none	none	none	none	none	none	left out: the multiome tool holds it back as not verified against the program of its authors, and it needs an environment and models of its own	Laboratory, 27 Dec 2026.

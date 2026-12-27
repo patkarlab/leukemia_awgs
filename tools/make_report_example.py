@@ -1980,6 +1980,16 @@ MARKERS = (("MADEUP_MARKER_1", "GENE1", "7.412", "MADEUP_LINEAGE_1", "2.050", "M
            ("MADEUP_MARKER_3", "GENE7", "0.022", "MADEUP_LINEAGE_1", "0.750", "MADEUP_COHORT_1"))
 
 
+OUTSIDE_ANSWERS = {
+    "AMLmapR_predictions.tsv": {"MADEUP_CLUSTER_1": "-0.41", "MADEUP_CLUSTER_2": "0.12345",
+                                "prediction": "MADEUP_CLUSTER_2", "pass_cutoff": "FALSE", "sample_id": CASE},
+    "ALLCatchR2_lineage.tsv": {"sample": CASE, "B-ALL": "0.8123456", "T-ALL": "0.1876544", "prediction": "B-ALL"},
+    "ALLCatchR2_BALL_subtypes.tsv": {"sample": CASE, "Score": "0.71", "Prediction": "MADEUP_SUBTYPE_1",
+                                     "Confidence": "made-up confidence", "Immuno": "made-up stage"},
+    "ALLCatchR2_TALL_subtypes.tsv": {"sample": CASE, "T-ALL main-cluster high-confidence": "",
+                                     "T-ALL main-cluster candidate": ""}}
+
+
 def status_options(module):
     """The options with which a step of the pipeline asks for the call, its
     level, its score and further values of the tool's summary in its status
@@ -2125,6 +2135,22 @@ def make_methylation(work, python):
     write_table(multiome / f"{CASE}.populations.tsv", POPULATION_COLUMNS,
                 [dict(zip(POPULATION_COLUMNS, (CASE, cell, lineage, share, low, high, "5200")))
                  for cell, lineage, share, low, high in POPULATIONS])
+    # The outside classifiers of the multiome tool: made-up answers in the
+    # files and columns the classifiers write, read by the pipeline's script.
+    answers = multiome.parent / "classifiers"
+    answers.mkdir()
+    for name, row in OUTSIDE_ANSWERS.items():
+        write_table(answers / name, list(row), [row])
+    (answers / "r_classifiers_status.json").write_text(json.dumps(
+        {"AMLmapR": "completed", "ALLCatchR2": "completed", "MD_ALL": "not run: made-up reason"}) + "\n")
+    shown = scratch / "summary.json"
+    shown.write_text(json.dumps({"r_classifier_calls": {"ALLCatchR2_Lineage": "made up", "ALLCatchR2_BALL": "made up"}}))
+    run([python, str(REPO / "bin" / "outside_classifiers.py"), "--case", CASE, "--folder", str(multiome.parent),
+         "--summary", str(shown), "--table", str(REPO / "assets" / "multiome_outside_classifiers.tsv"),
+         "--use-note", note.group(1), "--out",
+         str(out / "sparsh_multiome" / CASE / f"{CASE}.outside_classifiers.tsv")],
+        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    shutil.rmtree(answers)
     shutil.rmtree(scratch)
     return len(ADDON_FOLDERS)
 
@@ -2467,7 +2493,8 @@ heterozygous variant would read there are worked out by the report builder
 from the fitted hypotheses, for every hypothesis.
 
 The results of the two methylation classifiers are made up: the names of
-their classes, families, lineages and markers stand for nothing. The status
+their classes, families, lineages and markers stand for nothing. So are
+the answers of the outside classifiers: no program was run. The status
 row of each is written by the pipeline's own script from a made-up summary;
 the two pages the report links are two lines of text, not a tool's page.
 

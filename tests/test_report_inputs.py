@@ -607,6 +607,8 @@ process {
 
     # ---- 19: parameters and panel keys --------------------------------------
     panels = (REPO / "conf" / "panels.config").read_text()
+    # by the workflow or by a step itself
+    readers = flow + "\n".join(p.read_text() for p in sorted((REPO / "modules" / "local").glob("*.nf")))
     seen = set()
     for row in rows:
         for what, name, _wanted in row["conditions"]:
@@ -616,13 +618,13 @@ process {
             if what == "parameter":
                 check(f"19 parameter {name} is declared",
                       re.search(rf"^\s*{name}\s*=", nextflow_config, re.M) is not None)
-                check(f"19 parameter {name} is read by the workflow",
-                      re.search(rf"\bparams\.{name}\b", flow) is not None)
+                check(f"19 parameter {name} is read by the workflow or a step",
+                      re.search(rf"\bparams\.{name}\b", readers) is not None)
             else:
                 check(f"19 panel key {name} is in a panel block",
                       re.search(rf"^\s*{name}\s*[:=]", panels, re.M) is not None)
-                check(f"19 panel key {name} is read by the workflow",
-                      re.search(rf"\]\??\.{name}\b", flow) is not None)
+                check(f"19 panel key {name} is read by the workflow or a step",
+                      re.search(rf"\]\??\.{name}\b", readers) is not None)
     check("19 conditions name parameters and panel keys",
           {what for what, _name in seen} == {"parameter", "panel"}, str(sorted(seen)))
 

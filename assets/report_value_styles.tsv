@@ -130,3 +130,6 @@ sample_sex_readings	against_sex_followed	agrees	agrees	good	2
 enrichment_status	depth_check	disagrees	disagrees	strong	1
 enrichment_depth	agreement	disagrees	disagrees	strong	1
 sample_sex_readings	against_sex_followed	disagrees	disagrees	strong	1
+outside_classifiers	status	assessed	assessed	good	1
+outside_classifiers	status	not assessed	not assessed	warm	2
+outside_classifiers	status	not run	not run	plain	3

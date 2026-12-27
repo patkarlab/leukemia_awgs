@@ -322,7 +322,8 @@ workflow AL_AWGS {
                     [meta, bam, bai, shared, classifier, blast, age] },
             file(params.sparsh_multiome_pin,           checkIfExists: true),
             file(params.sparsh_multiome_weights_table, checkIfExists: true),
-            file(params.addon_log_masks,               checkIfExists: true)
+            file(params.addon_log_masks,               checkIfExists: true),
+            file(params.sparsh_multiome_outside_table, checkIfExists: true)
         )
     }
 
@@ -698,6 +699,7 @@ workflow AL_AWGS {
             methylation_expression  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.virtual_rnaseq_tpm.tsv.gz')) },
             methylation_hotspot_reads : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.hotspot_reads.tsv')) },
             methylation_populations : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.populations.tsv')) },
+            outside_classifiers     : params.sparsh_multiome ? SPARSH_MULTIOME.out.outside : Channel.empty(),
             sparsh_status           : params.sparsh ? SPARSH.out.status : Channel.empty(),
             sparsh_class            : classifier_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },
             sparsh_page             : classifier_files.map { meta, files ->

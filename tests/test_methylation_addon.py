@@ -431,7 +431,7 @@ check("20 the tool makes its own extraction: the classifier's pileup is handed t
 check("20 the reference of the shared alignment is the classifier's",
       'def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"' in module)
 check("20 which reads the extraction was made from is on the status row and in the versions file",
-      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$reads_note; \\$stated_note; \\$paths_note"' in module
+      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$reads_note; \\$stated_note\\$outside_note; \\$paths_note"' in module
       and "sparsh_multiome methylation extraction: \\$reads_word" in module
       and module.count("reads_note=") == 2 and module.count("reads_word=") == 2)
 check("20 the workflow hands the folder over only when both run and the parameter says so",
@@ -662,7 +662,7 @@ written = {"methylation_class": example.MULTIOME_CLASS_COLUMNS, "methylation_mar
 check("26 the tables of the report that read a table of the multiome tool are the ones described",
       sorted(by_table) == sorted(written)
       and sorted(t["id"] for t in cfg.tables if t["tab"] == "methylation"
-                 and t["id"] not in ("methylation_classifiers", "sparsh_class")) == sorted(written),
+                 and t["id"] not in ("methylation_classifiers", "sparsh_class", "outside_classifiers")) == sorted(written),
       sorted(by_table))
 for table, header in sorted(written.items()):
     listed = sorted(cfg.columns.get(table, []), key=lambda c: c["order"])

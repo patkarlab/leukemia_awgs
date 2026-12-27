@@ -68,6 +68,14 @@
 // small index beside the tool's page names the row of the status table the
 // page belongs to.
 //
+// The outside classifiers (AMLmapR, ALLCatchR2, MD-ALL): programs of other
+// groups that the tool runs on the expression it predicts from methylation,
+// by its own option --run_r_classifiers. They run for a panel whose block
+// says multiome_outside_classifiers, while params.sparsh_multiome_outside is
+// on. The tool lists their answers as informational and takes none into its
+// own call. One table of the case holds them (bin/outside_classifiers.py),
+// with a row for each classifier that is left out and why.
+//
 // Research use: the result is published beside the other results and feeds
 // no classification.
 
@@ -81,10 +89,12 @@ process SPARSH_MULTIOME {
     path  pin_table
     path  weights_table
     path  log_masks
+    path  outside_table
 
     output:
     tuple val(meta), path("${meta.id}.sparsh_multiome.status.tsv"), emit: status
     tuple val(meta), path("${meta.id}.sparsh_multiome"),            emit: results
+    tuple val(meta), path("${meta.id}.outside_classifiers.tsv"),    emit: outside, optional: true
     path "versions.yml",                                            emit: versions, topic: versions
 
     script:
@@ -96,8 +106,16 @@ process SPARSH_MULTIOME {
     def predictions      = classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${classifier}/prediction"
     def shared_folder    = shared.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${shared}"
     def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"
+    // The outside classifiers: the tool's own option, for a panel that asks
+    // for them. ClinAML is told of a model folder that does not exist, so
+    // that it is not run whatever a user of the server has installed; BALL6
+    // needs an option of its own, which is not given.
+    def outside      = params.sparsh_multiome_outside && params.panels[meta.panel]?.multiome_outside_classifiers
+    def outside_arg  = outside ? '--run_r_classifiers --clinaml_model_dir clinaml_is_left_out' : ''
+    def outside_word = outside ? 'run by --run_r_classifiers' : 'not run'
     def places           = [params.sparsh_multiome_dir, params.sparsh_multiome_weights, params.sparsh_multiome_modkit,
-                            params.conda_sparsh_multiome, params.conda_awgs_sv, params.hg38_fasta, shared_reference]
+                            params.conda_sparsh_multiome, params.conda_awgs_sv, params.hg38_fasta, shared_reference,
+                            outside ? file(params.sparsh_multiome_rscript).parent.parent : null].findAll()
                                .collect { "--location ${it}" }.join(' ')
     """
     set -euo pipefail
@@ -137,6 +155,16 @@ process SPARSH_MULTIOME {
         reads_word="its own, of the reads aligned to the classifier's reference"
     fi
 
+    # The R environment of the outside classifiers is the pinned one, and
+    # nothing of a user's own R is read.
+    outside_note=""
+    if [ "${outside ? 'yes' : 'no'}" = yes ]; then
+        r_state=\$(check_r_packages.py --rscript ${params.sparsh_multiome_rscript} --pin ${pin_table})
+        echo "outside classifiers: \$r_state" >&2
+        export SPARSH_RSCRIPT_BIN=${params.sparsh_multiome_rscript}
+        export R_LIBS_USER=/nonexistent R_PROFILE_USER=/nonexistent R_ENVIRON_USER=/nonexistent
+    fi
+
     summary_args=()
     stated_note="the tool was not run"
     paths_note="paths of the server: no file of the tool"
@@ -156,7 +184,7 @@ process SPARSH_MULTIOME {
             --samtools_bin ${params.conda_awgs_sv}/bin/samtools \\
             --threads      ${task.cpus} \\
             --device       cpu \\
-            ${copy_number_arg} \\
+            ${copy_number_arg} ${outside_arg} \\
             \$predictions_arg \\
             --out_dir      ${meta.id}.sparsh_multiome \\
             2>&1 | mask_stated_values.py --rules ${log_masks} --addon sparsh_multiome \\
@@ -181,6 +209,13 @@ process SPARSH_MULTIOME {
                       --fact "methylation read by=methylation_reader.route"
                       --fact "extraction settings verified by the tool=methylation_reader.pileup_settings_verified"
                       --fact "reference of the tool's positions=qc.genome_build")
+        # what the outside classifiers said, one row per result; which were left out, with the reason
+        if [ "${outside ? 'yes' : 'no'}" = yes ]; then
+            outside_note="; \$(outside_classifiers.py --case ${meta.id} --folder ${meta.id}.sparsh_multiome \\
+                --summary "\$summary" --table ${outside_table} --use-note "${params.addon_use_note}" \\
+                --out ${meta.id}.outside_classifiers.tsv)"
+            check_table_cells.py --table ${meta.id}.outside_classifiers.tsv
+        fi
         # which row of the status table the tool's page belongs to, for the report of the case;
         # with a sample sheet the tool writes the sample's files into a folder of the sample's name
         page=\$(find ${meta.id}.sparsh_multiome -name '${meta.id}.expr_report.html' | head -1)
@@ -207,7 +242,7 @@ process SPARSH_MULTIOME {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
-        --tool-options    "${copy_number_note}; \$predictions_note; \$reads_note; \$stated_note; \$paths_note" \\
+        --tool-options    "${copy_number_note}; \$predictions_note; \$reads_note; \$stated_note\$outside_note; \$paths_note" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh_multiome.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
@@ -218,6 +253,9 @@ process SPARSH_MULTIOME {
         sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}
         sparsh_multiome predictions of the classifier: \$predictions_word
         sparsh_multiome methylation extraction: \$reads_word
+        sparsh_multiome outside classifiers: ${outside_word}
+        outside_classifiers.py: \$(outside_classifiers.py --version | awk '{print \$NF}')
+        check_r_packages.py: \$(check_r_packages.py --version | awk '{print \$NF}')
         modified_base_gate.py: \$(modified_base_gate.py --version | awk '{print \$NF}')
         addon_sample_sheet.py: \$(addon_sample_sheet.py --version | awk '{print \$NF}')
         mask_stated_values.py: \$(mask_stated_values.py --version | awk '{print \$NF}')
@@ -231,7 +269,7 @@ process SPARSH_MULTIOME {
     stub:
     """
     mkdir -p ${meta.id}.sparsh_multiome
-    touch ${meta.id}.sparsh_multiome.status.tsv
+    touch ${meta.id}.sparsh_multiome.status.tsv ${meta.id}.outside_classifiers.tsv
     echo '"${task.process}": stub' > versions.yml
     """
 }
