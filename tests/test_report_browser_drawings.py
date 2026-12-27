@@ -30,11 +30,10 @@ The Case tab
   5. a tick on a card                       is the tick of the table
 The four levels of copy number
 ------------------------------
-  6. the genome                             a median line for every arm with
-                                            data, a level for every segment
-                                            of the hypothesis, an arc for
-                                            every event between chromosomes,
-                                            a button for every change
+  6. the genome                             a line for every segment of the
+                                            hypothesis, an arc for every
+                                            event between chromosomes, a
+                                            name for every change
   7. a chromosome, by a click               its name; one row for each arm;
                                             an arm without data says so; a
                                             mark for every region of the
@@ -168,7 +167,8 @@ SVG = """(q) => {
   const all = (n, a) => Array.from(s.querySelectorAll(n)).map(e => e.getAttribute(a));
   return { drawing: s.dataset.drawing, kind: s.dataset.kind || null, settled: s.dataset.settled || null, chosen: s.dataset.chosen || null,
            event: s.dataset.event || null, chrom: s.dataset.chrom || null, gene: s.dataset.gene || null, events: s.dataset.events || null,
-           medians: all('[data-median]', 'data-median'), levels: all('[data-level]', 'data-level'), arcs: all('path[data-arc]', 'data-arc'),
+           segments: Number((s.querySelector('[data-lines="predicted"]') || {dataset: {}}).dataset.segments || 0), copies: all('[data-marks]', 'data-copies'),
+           changes: all('[data-go^="change:"]', 'data-go').map(x => x.slice(7)), levels: all('[data-level-line]', 'data-level-line'), arcs: all('path[data-arc]', 'data-arc'),
            ends: all('[data-end]', 'data-end'), regions: all('[data-region]', 'data-region'), chroms: all('[data-go^="chrom:"]', 'data-go'),
            exons: all('[data-go^="exon:"]', 'data-go'), exon_medians: all('[data-exon-median]', 'data-exon-median'),
            brackets: all('[data-bracket]', 'data-bracket'), breaks: all('[data-break], [data-place]', 'data-break').length, pieces: all('[data-piece]', 'data-piece'),
@@ -322,11 +322,9 @@ def drive(report, out_json):
         seen["genome_case"] = svg("genome", "case")
         tab("copy_number")
         seen["genome"] = svg("genome")
-        seen["changes"] = page.eval_on_selector_all(panel("genome", "copy_number", "[data-change]"), "els => els.map(e => [e.dataset.change, e.dataset.state])")
         seen["change_opened"] = {}
         for change in plan["changes"]:
-            page.click(panel("genome", "copy_number", f'[data-change="{change["name"]}"]'))
-            page.wait_for_timeout(400)
+            click_in(panel("genome", "copy_number", f'[data-go="change:{change["name"]}"]'))
             seen["change_opened"][change["name"]] = page.get_attribute(panel("chromosome", "copy_number", "h3"), "data-chrom")
 
         # ---- 7 ---------------------------------------------------------------------
@@ -375,7 +373,6 @@ def drive(report, out_json):
         # ---- 10 ----------------------------------------------------------------------
         def levels():
             return {"genome": svg("genome"), "chromosome": svg("chromosome"), "menu": page.input_value(panel("genome", "copy_number", '[data-act="hypothesis"]')),
-                    "changes": page.eval_on_selector_all(panel("genome", "copy_number", "[data-change]"), "els => els.map(e => e.dataset.change)"),
                     "arms": page.eval_on_selector_all(panel("chromosome", "copy_number", "tr[data-arm]"), "els => els.map(e => Array.from(e.children).map(c => c.textContent))"),
                     "karyotype": page.inner_text(panel("genome", "copy_number", "h3")),
                     "rows": page.eval_on_selector_all('.rt[data-table="cn_changes"] tr[data-key]', "els => els.map(e => e.dataset.key)")}
@@ -749,10 +746,11 @@ def main(argv=None):
               and len({round(y) for _t, y in seen["tabs"]}) == 1, seen["tabs"])
         lines = [f"{where}: {t['table']} {t['line']}" for where, tables in seen["parts"].items() for t in tables if t["line"] and t["line"] > 42]
         check("2 the controls of every table stand on one line", not lines and sum(len(t) for t in seen["parts"].values()) > 10, lines)
-        # a part that starts with pictures or figures shows those first
+        # a part that starts with pictures or figures shows those first; the tab
+        # of copy number starts with the drawing of the genome, which is its own answer
         starts = {f"{t['id']}/{p['id']}": p["items"][0][0] for t in manifest["tabs"] for p in t["parts"]}
         low = [f"{where}: {t['table']} at {t['first']}" for where, tables in seen["parts"].items() for t in tables[:1]
-               if t["first"] and t["first"] > HIGH - 40 and starts[where] not in ("chart", "block")]
+               if t["first"] and t["first"] > HIGH - 40 and starts[where] not in ("chart", "block") and (where, t["table"]) != ("copy_number/genome", "cn_changes")]
         check("2 the first row of the first table of every part is on the first screen", not low, low)
         by_table = {t["table"]: t for tables in seen["parts"].values() for t in tables}
         for table in (t for t in specs.values() if t["status"] == "built" and t["id"] in by_table and t["rows"]):
@@ -779,17 +777,13 @@ def main(argv=None):
 
         # ---- 6 -------------------------------------------------------------------------
         g = seen["genome"]
-        arm_names = sorted(arms["chrom"][r] + arms["arms"][r] for r in of(arms, start) if arms["arms"][r] in ("p", "q"))
-        check("6 the genome: a median line for every arm with data, over the depth and over the allele share where it was measured",
-              set(g["medians"]) == set(arm_names) and len(g["medians"]) > len(arm_names), (sorted(set(arm_names) ^ set(g["medians"]))))
-        check("6 a level for every segment of the hypothesis, in the look of its state",
-              {segments["state_against_expected"][r] for r in of(segments, start)} == set(g["levels"]) and len(g["levels"]) >= len(of(segments, start)),
-              (len(g["levels"]), len(of(segments, start))))
+        check("6 the genome: a line for every segment of the hypothesis, and the levels of one to four copies",
+              g["segments"] == len(of(segments, start)) and g["levels"] == ["2", "1", "3", "4"], (g["segments"], len(of(segments, start)), g["levels"]))
         check("6 an arc for every event of the view between two chromosomes", sorted(g["arcs"]) == sorted(between) and between, (g["arcs"], between))
         check("6 every chromosome can be clicked", sorted(c.split(":")[1] for c in g["chroms"]) == sorted(hg38), len(g["chroms"]))
-        check("6 a button for every change, in its colour group", seen["changes"] == [[c["name"], c["kind"]] for c in changes[start]], seen["changes"])
-        check("6 the button opens its chromosome", seen["change_opened"] == {c["name"]: c["chrom"] for c in changes[start]}, seen["change_opened"])
-        check("6 the Case tab shows the same genome", seen["genome_case"]["levels"] == g["levels"] and seen["genome_case"]["arcs"] == g["arcs"])
+        check("6 every change has its name on the drawing", sorted(g["changes"]) == sorted(c["name"] for c in changes[start]) and g["changes"], g["changes"])
+        check("6 the name opens its chromosome", seen["change_opened"] == {c["name"]: c["chrom"] for c in changes[start]}, seen["change_opened"])
+        check("6 the Case tab shows the same genome", seen["genome_case"]["segments"] == g["segments"] and seen["genome_case"]["changes"] == g["changes"] and seen["genome_case"]["arcs"] == g["arcs"])
 
         # ---- 7 -------------------------------------------------------------------------
         empty = 0
@@ -853,9 +847,9 @@ def main(argv=None):
             r = keys(HYP).index(name)
             check(f"10 hypothesis {name}: the genome, the chromosome, the menu, the karyotype, the changes and the table of them are of it",
                   got["genome"]["chosen"] == name and got["chromosome"]["chosen"] == name and got["menu"] == name and got["karyotype"] == hyp["iscn_karyotype"][r]
-                  and got["changes"] == [c["name"] for c in changes[name]]
+                  and sorted(got["genome"]["changes"]) == sorted(c["name"] for c in changes[name])
                   and all(k.startswith(name + ":") or not re.match(r"\d+:", k) for k in got["rows"]) and any(k.startswith(name + ":") for k in got["rows"]),
-                  (got["genome"]["chosen"], got["menu"], got["karyotype"], got["changes"], got["rows"]))
+                  (got["genome"]["chosen"], got["menu"], got["karyotype"], got["genome"]["changes"], got["rows"]))
         check("10 the rows of the arms change with it, and come back", seen["levels"][0]["arms"] != seen["levels"][1]["arms"] and seen["levels"][0]["arms"] == seen["levels"][2]["arms"])
         check("10 the menu of the Case tab is the same menu", seen["case_menu"] == [other, other], seen["case_menu"])
 

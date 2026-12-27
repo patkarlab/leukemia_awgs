@@ -49,6 +49,10 @@ report_forms.tsv):
                 is one of its key columns, or the key names it. TABLE by
                 COLUMN or WORD: the rows whose cell is WORD belong to every
                 row that can be chosen
+  drivers_of    SEGMENTS|CHANGES: the rows are the genes marked in
+                report_gene_groups.tsv that lie in a segment with fewer or
+                more copies than expected, for every hypothesis
+                (gene_groups.py)
   changes_of    KIND|TABLE: the rows are the changes of copy number, from the
                 karyotype records of that kind and the segments of that table
                 (change_table.py)
@@ -190,7 +194,7 @@ BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?$")
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
-              "pictures", "blocks", "copy_state", "copy_state_files", "index_of", "changes_of",
+              "pictures", "blocks", "copy_state", "copy_state_files", "index_of", "changes_of", "drivers_of",
               "file_links", "report_columns", "findings", "excluded_columns")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
@@ -980,7 +984,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "file_links": None, "report_columns": None,
+                "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "file_links": None, "report_columns": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1027,7 +1031,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "file_links": None, "report_columns": None,
+            "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "file_links": None, "report_columns": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1070,7 +1074,7 @@ class ReportConfig:
             if "choice" not in rules.get(source, {}) or source == table:
                 raise ConfigError(f"{where}: follows {source}: that table has no "
                                   f"rule choice")
-            if column not in by_id[table]["key"] and "changes_of" not in of:
+            if column not in by_id[table]["key"] and "changes_of" not in of and "drivers_of" not in of:
                 raise ConfigError(f"{where}: follows by {column}: the column is "
                                   f"not one of the key columns of the table, so a "
                                   f"row would not say which choice it belongs to")
@@ -1110,6 +1114,13 @@ class ReportConfig:
                 raise ConfigError(f"{where}: changes_of is KIND|TABLE, and the kinds of the table are "
                                   f"that kind and those of {source}")
             form["changes_of"] = {"kind": kind, "table": source}
+        if "drivers_of" in of:
+            source, _bar, changes = of["drivers_of"].partition("|")
+            if made or source not in by_id or changes not in by_id or table in (source, changes) \
+                    or by_id[table]["kinds"] != by_id[source]["kinds"]:
+                raise ConfigError(f"{where}: drivers_of is SEGMENTS|CHANGES, two tables of the report, and the kinds of "
+                                  f"the table are those of the first")
+            form["drivers_of"] = {"table": source, "changes": changes}
         if "index_of" in of:
             listed = []
             for item in of["index_of"].split(";"):

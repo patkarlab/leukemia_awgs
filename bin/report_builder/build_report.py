@@ -87,6 +87,7 @@ sys.path.insert(0, str(HERE))
 import column_store  # noqa: E402
 import event_table  # noqa: E402
 import follow_columns  # noqa: E402
+import gene_groups  # noqa: E402
 import igv_pages  # noqa: E402
 import change_table  # noqa: E402
 import charts  # noqa: E402
@@ -436,13 +437,38 @@ def index_rows(tid, cfg, entries, held, wording):
     return list(INDEX_OF_COLUMNS), out
 
 
-def changes_table(form, inputs, held):
+def changes_table(form, inputs, held, groups=None):
     """(names, {name: [cells]}) of the table of the changes of copy number."""
     rule = form["changes_of"]
     try:
-        return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]))
+        return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]), groups)
     except change_table.ChangeError as exc:
         raise BuildError(str(exc)) from exc
+
+
+def panel_groups(cfg, rule_files):
+    """The groups of the entries of the panel (gene_groups.read), held against
+    the regions of the panel where their file was handed over; or None."""
+    try:
+        groups = gene_groups.read(cfg)
+        files = drawings.REFERENCES["t2t"]["regions"]
+        if groups is not None and files in rule_files:
+            gene_groups.check_panel(groups, drawings.read_regions(rule_files[files]))
+        return groups
+    except gene_groups.GroupError as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def drivers_table(form, held, groups, rule_files):
+    """(names, {name: [cells]}) of the table of the drivers; without the groups,
+    the segments, the bands or the regions of the panel it has no row."""
+    rule, files = form["drivers_of"], drawings.REFERENCES["hg38"]
+    segments = held.get(rule["table"])
+    if groups is None or segments is None or any(files[k] not in rule_files for k in ("bands", "regions")):
+        return list(gene_groups.DRIVER_COLUMNS), {n: [] for n in gene_groups.DRIVER_COLUMNS}
+    bands = drawings.read_bands(rule_files[files["bands"]])
+    regions = drawings.read_regions(rule_files[files["regions"]], {c["name"] for c in bands})
+    return gene_groups.drivers(groups, regions, bands, segments, held.get(rule["changes"]))
 
 
 def marked_thousands(text):
@@ -971,7 +997,7 @@ def check_form_columns(tid, cfg, table_names, source_names, final, key=(),
 
 
 def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
-                rule_files=None, run_state=None):
+                rule_files=None, run_state=None, groups=None):
     """Writes one table and returns its entry of the manifest. `made` holds
     the tables written so far, {id: (entry, held table)}; a table that is
     made from another reads that table there, and so does a table whose
@@ -1018,12 +1044,18 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
     elif form["changes_of"]:
         # The changes of copy number, from the records of the hypotheses and
         # the table of segments of the report.
-        names, cells = changes_table(form, inputs, {t: h for t, (_e, h) in made.items()})
+        names, cells = changes_table(form, inputs, {t: h for t, (_e, h) in made.items()}, groups)
         table = column_store.table_of(names, cells, len(cells[names[0]]))
         sources = [{"kind": kind, "file": path.name, "rows": 0, "columns": [],
                     "sha256": column_store.sha256_file(path)} for kind, path in files]
         origin, added = [], list(names)
         entry["changes_of"] = form["changes_of"]["table"]
+    elif form["drivers_of"]:
+        # The genes marked for a loss or a gain in the segments of the report.
+        names, cells = drivers_table(form, {t: h for t, (_e, h) in made.items()}, groups, rule_files or {})
+        table = column_store.table_of(names, cells, len(cells[names[0]]))
+        sources, origin, added = [], [], list(names)
+        entry["drivers_of"] = form["drivers_of"]["table"]
     elif form["index_of"]:
         # A table that lists the pages of other tables: no source of its own.
         names, cells = index_rows(tid, cfg, {t: e for t, (e, _h) in made.items()},
@@ -1264,14 +1296,15 @@ def build(args) -> int:
     # then the tables made from them, then the forms, whose figures may
     # count the rows of any table.
     made, entries = {}, {}
+    groups = panel_groups(cfg, rule_files)
     for turn in (0, 1, 2, 3):
         for spec in cfg.tables:
             form = cfg.form_of(spec["id"])
-            if (3 if form["index_of"] else 2 if form["made_from"] or form["changes_of"]
+            if (3 if form["index_of"] or form["drivers_of"] else 2 if form["made_from"] or form["changes_of"]
                     else 0 if form["choice"] else 1) == turn:
                 entries[spec["id"]] = build_table(
                     spec, cfg, inputs, args.case, out, viewer, words, wording, made,
-                    rule_files, run_state)
+                    rule_files, run_state, groups)
     tables = [entries[spec["id"]] for spec in cfg.tables]
     if any(table.get("absent") for table in tables) and "not_in_table" not in wording:
         raise BuildError("report_texts.tsv: no text not_in_table")
@@ -1390,6 +1423,9 @@ def build(args) -> int:
         "carried": carried, "other_projects": others, "tabs": tabs,
         "tables": tables, "page_views": views,
         "drawings": drawn, "case_cards": cards, "classifier_gaps": gaps,
+        "gene_groups": None if groups is None else gene_groups.manifest_entry(
+            groups, drawings.read_regions(rule_files[drawings.REFERENCES["t2t"]["regions"]])
+            if drawings.REFERENCES["t2t"]["regions"] in rule_files else {}),
         "published": published}
     try:
         manifest["tab_blocks"] = overview.build(

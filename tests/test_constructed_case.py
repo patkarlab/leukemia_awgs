@@ -114,8 +114,8 @@ def main():
     outside = [n for n in names if not n.startswith(TOP + "/") or ".." in n.split("/")
                or n.startswith("/")]
     check("1 every name in the zip is under constructed_case/", outside == [], str(outside[:3]))
-    check("1 the zip is small enough to keep in the repository (under 5 MB)",
-          ZIP.stat().st_size < 5_000_000, str(ZIP.stat().st_size))
+    check("1 the zip is small enough to keep in the repository (under 6 MB)",
+          ZIP.stat().st_size < 6_000_000, str(ZIP.stat().st_size))
 
     def under(part):
         return sorted(n[len(TOP) + 1:] for n in files if n.startswith(f"{TOP}/{part}"))

@@ -115,9 +115,21 @@ label_all_fields	All {n} fields of this event
 label_shown_of	{n} of {m} shown
 label_more_rows	{n} more, open the tab
 label_no_finding_here	No change is found inside this gene, and it reads none as a whole.
-label_changes_in_genes	Inside genes, with a junction at both edges
+label_changes_in_genes	Inside genes, junction at both edges
 label_all_n	All {n}
 label_show_fewer	Show fewer
 label_chromosome_no_data	No data: the copy number step has no bin on this chromosome, so no depth and no allele share is drawn. Its regions of the panel are read by the gene-level step and open below.
 label_no_class_for	This classifier has no class for: {lesion}
 label_more_columns	{n} more columns to the right
+label_exons	exons
+label_exon_one	exon
+label_copy_one	copy
+label_with_junction	junction at both edges
+label_dots_of_depth	{n} dots of depth
+label_bins_large	1 Mb
+label_bins_small	100 kb
+label_no_small_bins	This run did not count the bins of 100 kb.
+label_small_bins_noisy	At 100 kb the dots scatter by {scatter} (log2), more than the step from two to three copies ({step}): read the lines, not single dots.
+label_one_x	expected in a man
+label_part_of_arm	part: {copies}, {from} to {to} Mb
+label_copies_one_parent	2 of one parent

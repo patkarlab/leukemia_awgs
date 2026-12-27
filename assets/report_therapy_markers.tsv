@@ -1,0 +1,38 @@
+# What is known of the genes of the group "Therapy resistance": the therapy, the
+# direction and the lesion it holds for. Approved by the laboratory with the second
+# drawing of the report. This is knowledge about the gene, not a reading of the
+# variant found: the report prints it under the heading "Known for this gene".
+# group: the group whose table shows it. Read by bin/report_builder/gene_groups.py.
+group	gene	therapy	direction	lesion
+Therapy resistance	NT5C2	thiopurines	resistance	relapse-specific mutations (R367Q and others)
+Therapy resistance	PRPS1	thiopurines	resistance	relapse-specific mutations
+Therapy resistance	NR3C1	glucocorticoids	resistance	mutation or deletion at relapse
+Therapy resistance	CREBBP	relapse	relapse-associated	mutation
+Therapy resistance	KMT2D	relapse	relapse-associated	mutation
+Therapy resistance	SETD2	relapse	relapse-associated	mutation
+Therapy resistance	MSH2	relapse	hypermutation	loss of function
+Therapy resistance	MSH6	relapse	hypermutation	loss of function
+Therapy resistance	CD19	CD19 CAR-T, blinatumomab	resistance	CD19-negative relapse: mutation, deletion or loss of heterozygosity
+Therapy resistance	CD81	CD19 CAR-T, blinatumomab	resistance	CD19-negative relapse with CD19 unchanged
+Therapy resistance	CD22	inotuzumab ozogamicin, CD22 CAR-T	resistance	splice-site mutation at exon 2 or exons 5 to 6; the isoforms themselves need RNA
+Therapy resistance	CD58	CAR-T of any kind	resistance	mutation or deletion; evidence from large B-cell lymphoma
+Therapy resistance	CHD4	CD19 CAR-T	lineage switch	mutation
+Therapy resistance	IKZF1	CD19 CAR-T	inferior outcome	mutation or deletion
+Therapy resistance	TP53	CD19 CAR-T	inferior outcome	mutation or 17p loss
+Therapy resistance	TP53	venetoclax	adverse	mutation or 17p loss
+Therapy resistance	BAX	venetoclax	acquired resistance	inactivating mutation, often subclonal
+Therapy resistance	BCL2L11	venetoclax	resistance	mutation or deletion; mechanistic evidence
+Therapy resistance	PMAIP1	venetoclax	resistance	mutation or deletion; mechanistic evidence
+Therapy resistance	BCL2	venetoclax	incidental in acute leukaemia	G101V, D103Y and others; a mechanism of chronic lymphocytic leukaemia
+Therapy resistance	NRAS	venetoclax	resistance	mutation
+Therapy resistance	KRAS	venetoclax	resistance	mutation
+Therapy resistance	PTPN11	venetoclax	resistance	mutation
+Therapy resistance	NF1	venetoclax	resistance	mutation
+Therapy resistance	FLT3	venetoclax	intermediate	internal tandem duplication
+Therapy resistance	FLT3	FLT3 inhibitors	target; resistance by F691L	internal tandem duplication, D835, F691
+Therapy resistance	ABL1	ABL kinase inhibitors	resistance	T315I and others in the kinase domain
+Therapy resistance	IDH1	IDH1 inhibitors	target	mutation
+Therapy resistance	IDH2	IDH2 inhibitors	target; second-site resistance	mutation
+Therapy resistance	BTK	BTK inhibitors	resistance	mutation
+Therapy resistance	HLA_REGION	allogeneic transplant	relapse by loss of HLA	copy-neutral loss of heterozygosity of 6p
+Therapy resistance	IKZF3	immunomodulatory drugs	myeloma context	mutation

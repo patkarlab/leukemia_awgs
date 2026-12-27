@@ -211,7 +211,7 @@ def main():
 
         # ---- 7
         rows = (REPO / "assets" / drawings.RULES_FILE).read_text()
-        for name, old, new in (("a colour", "colour.gain\t#B4530A", "colour.gain\torange"), ("a state", "call.GAIN\tgain", "call.GAIN\tmore"),
+        for name, old, new in (("a colour", "copies.3\t#d97706", "copies.3\torange"), ("a colour that is missing", "copies.not settled\t", "copies.unsettled\t"), ("a state", "call.GAIN\tgain", "call.GAIN\tmore"),
                                ("a rule", "genes_named\t24", "genes_shown\t24"), ("a rule listed twice", "genes_named\t24\t", "genes_named\t24\tx\ngenes_named\t24\t")):
             (tmp / "assets").mkdir(exist_ok=True)
             assert old in rows

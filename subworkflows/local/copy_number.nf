@@ -3,6 +3,8 @@
 // params.copy_number is true (its own switch).
 //
 //   COPY_NUMBER_BINS              per sample: reads per 1 Mb bin, corrected
+//   COPY_NUMBER_FINE_BINS         per sample: the same per 100 kb bin, for the
+//                                 drawing of the report alone
 //   COPY_NUMBER_ALLELES           per sample: two-read counts off target,
 //                                 read counts at population sites on target
 //   COPY_NUMBER_CANDIDATE_BINS    per panel, across the samples of the run:
@@ -51,6 +53,7 @@
 // table says so.
 
 include { COPY_NUMBER_BINS             } from '../../modules/local/copy_number_bins.nf'
+include { COPY_NUMBER_FINE_BINS        } from '../../modules/local/copy_number_fine_bins.nf'
 include { COPY_NUMBER_CANDIDATE_BINS   } from '../../modules/local/copy_number_bins.nf'
 include { COPY_NUMBER_ALLELES          } from '../../modules/local/copy_number_alleles.nf'
 include { COPY_NUMBER_EXCLUDED_WINDOWS } from '../../modules/local/copy_number_alleles.nf'
@@ -114,6 +117,14 @@ workflow COPY_NUMBER {
         rules, exclude, refs_table
     )
     COPY_NUMBER_ALLELES(samples, rules, exclude, refs_table)
+
+    // The bins of 100 kb serve the drawing of a chromosome and nothing else.
+    COPY_NUMBER_FINE_BINS(
+        samples
+            .join(COPY_NUMBER_BINS.out.bins,   by: 0)
+            .join(COPY_NUMBER_BINS.out.record, by: 0),
+        rules, exclude, file(params.copy_number_fine_bins, checkIfExists: true)
+    )
 
     COPY_NUMBER_CANDIDATE_BINS(
         COPY_NUMBER_BINS.out.bins
@@ -220,6 +231,7 @@ workflow COPY_NUMBER {
     emit:
     bins        = COPY_NUMBER_BINS.out.bins
     bins_record   = COPY_NUMBER_BINS.out.record                  // meta, the record of the counting step
+    fine_bins     = COPY_NUMBER_FINE_BINS.out.bins               // meta, the bins of 100 kb, for the report's drawing
     two_read_bins = COPY_NUMBER_ALLELES.out.counts               // meta, the two-read bin table of the allele step
         .map { meta, two_read, _sites -> tuple(meta, two_read) }
     hypotheses  = COPY_NUMBER_FIT.out.index

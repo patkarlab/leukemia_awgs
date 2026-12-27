@@ -445,7 +445,7 @@ def main():
     for view in cfg.page_views:
         read.update(page["kind"] for page in view["pages"])
     # the files the drawings are made from
-    read.update((drawings.SITES, drawings.BINS, drawings.KARYOTYPES, drawings.TWO_READ))
+    read.update((drawings.SITES, drawings.BINS, drawings.KARYOTYPES, drawings.TWO_READ, drawings.FINE))
     # the records of the run and of the panel, handed to every case, and the
     # tables of the step that reads the published files
     each = re.findall(r"forEachCase\([^\n]*?'([a-z_]+)'", workflow) \

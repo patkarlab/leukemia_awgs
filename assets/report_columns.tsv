@@ -1136,6 +1136,8 @@ cn_changes	start	13	Start	no	yes	none	Where it starts, on the reference that fou
 cn_changes	end	14	End	no	yes	none	Where it ends.
 cn_changes	found_in	15	Found in	no	yes	none	The bins that show it, and their reference.
 cn_changes	region	16	Region	no	no	none	The region of the panel a segment lies in.
+cn_changes	gene	26	Gene	no	yes	none	The gene a segment is read for: the one the pipeline names its exons by.
+cn_changes	reading	27	Reading	no	yes	none	Tumour suppressor gene loss or oncogene gain, where the gene is marked for the change (report_gene_groups.tsv); none otherwise.
 cn_changes	exons	17	Exons	no	no	none	The exons a segment covers.
 cn_changes	cells_interval	18	Cells, interval	no	no	none	The interval of the share of cells.
 cn_changes	allele_sites	19	Allele sites	no	no	none	How many sites the allele share was read at.
@@ -1145,3 +1147,19 @@ cn_changes	hypothesis	22	Hypothesis	no	no	none	The hypothesis a change of the ge
 cn_changes	size_bp	23	Size, bases	no	no	none	The length in bases, for sorting.
 cn_changes	change_id	24	Key	no	no	none	The key of the row.
 cn_changes	place	25	Order	no	no	none	The place of the row in the starting order.
+cn_drivers	gene	1	Gene	yes	yes	none	The entry of the panel.
+cn_drivers	reading	2	Reading	yes	yes	none	Tumour suppressor gene loss: the gene is marked as a tumour suppressor and has fewer copies than expected. Oncogene gain: it is marked as an oncogene and has more.
+cn_drivers	copies	3	Copies	yes	yes	none	The copies the chosen hypothesis gives the segment the gene lies in.
+cn_drivers	copies_expected	4	Copies expected	yes	yes	none	The copies the hypothesis expects there: its baseline, and one X in a man.
+cn_drivers	change	5	Change	yes	yes	none	The change of the genome the segment belongs to, by the name the pipeline gives it.
+cn_drivers	band	6	Band	yes	yes	none	The band of the middle of the region.
+cn_drivers	minor_copies	7	Minor copies	no	no	none	The copies of the parent with fewer.
+cn_drivers	chrom	8	Chromosome	no	yes	none	The chromosome, GRCh38.
+cn_drivers	start	9	Start	no	yes	none	Where the region of the panel starts.
+cn_drivers	end	10	End	no	yes	none	Where it ends.
+cn_drivers	region	11	Region	no	no	none	The region of the panel the gene lies in.
+cn_drivers	state	12	State	no	no	none	loss or gain, against the copies expected.
+cn_drivers	highlight_basis	13	Basis of the mark	no	no	none	Where the mark of the gene is from.
+cn_drivers	hypothesis	14	Hypothesis	no	no	none	The hypothesis the row belongs to.
+cn_drivers	driver_id	15	Key	no	no	none	The hypothesis and the gene.
+cn_drivers	place	16	Order	no	no	none	The place in the starting order: the genes furthest from the copies expected first, then those in the smallest change.

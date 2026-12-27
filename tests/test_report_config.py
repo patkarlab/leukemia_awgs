@@ -488,11 +488,11 @@ def main():
         form, table = cfg.forms[tid], by_id[tid]
         follows = form["follows"]
         check(f"23 {tid}: it follows a table on which a row is chosen, by one of its key columns",
-              follows["table"] in chosen_on and (follows["column"] in table["key"] or form["changes_of"]), str(follows))
+              follows["table"] in chosen_on and (follows["column"] in table["key"] or form["changes_of"] or form["drivers_of"]), str(follows))
         check(f"23 {tid}: its starting view does not filter that column",
               follows["column"] not in table["default_filters"])
         check(f"23 {tid}: the column is listed, and printed in the final report",
-              follows["column"] in {c["column"] for c in cfg.columns[tid] if c["final"] or form["changes_of"]})
+              follows["column"] in {c["column"] for c in cfg.columns[tid] if c["final"] or form["changes_of"] or form["drivers_of"]})
     for tid, form in cfg.forms.items():
         if form["pictures"]:
             kind = cfg.inputs[form["pictures"]["kind"]]

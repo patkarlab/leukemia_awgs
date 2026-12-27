@@ -194,17 +194,29 @@ def check_index(report, tid, cfg, entry, store, entries, held, wording, problems
             problems.add(tid, f"the page {page} is not in the report")
 
 
-def check_changes(tid, form, entry, store, inputs, held, problems):
+def check_changes(tid, form, entry, store, inputs, held, problems, groups=None):
     """The table of the changes of copy number: made again from the records of
     the hypotheses and the table of segments of the page it is the same."""
     try:
-        names, cells = build_report.changes_table(form, inputs, held)
+        names, cells = build_report.changes_table(form, inputs, held, groups)
     except build_report.BuildError as exc:
         problems.add(tid, f"it cannot be worked out again: {exc}")
         return
     if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
         problems.add(tid, "its rows are not the changes the records of the hypotheses and the "
                           "table of segments give")
+
+
+def check_drivers(tid, form, entry, store, held, problems, groups, rule_files):
+    """The table of the drivers, made again from the segments of the page, the
+    groups of the asset tables and the regions of the panel, is the same."""
+    try:
+        names, cells = build_report.drivers_table(form, held, groups, rule_files)
+    except (build_report.BuildError, KeyError, ValueError) as exc:
+        problems.add(tid, f"it cannot be worked out again: {exc}")
+        return
+    if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
+        problems.add(tid, "its rows are not the genes the segments and report_gene_groups.tsv give")
 
 
 def check_overview(manifest, cfg, assets, held, words, problems):
@@ -478,6 +490,11 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
     holds them."""
     followed = 0
     entries = {t["id"]: t for t in manifest.get("tables", [])}
+    try:
+        groups = build_report.panel_groups(cfg, rule_files or {})
+    except build_report.BuildError as exc:
+        problems.add("gene groups", str(exc))
+        groups = None
     if [t["id"] for t in manifest.get("tables", [])] != [t["id"] for t in cfg.tables]:
         problems.add("tables", f"the report holds {sorted(entries)}, the asset "
                                f"table {[t['id'] for t in cfg.tables]}")
@@ -564,7 +581,10 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
             check_made(tid, cfg, entry, store, held, words, wording, problems)
             files, offset = [], rows
         if form["changes_of"]:
-            check_changes(tid, form, entry, store, inputs, held, problems)
+            check_changes(tid, form, entry, store, inputs, held, problems, groups)
+            files, offset = [], rows
+        if form["drivers_of"]:
+            check_drivers(tid, form, entry, store, held, problems, groups, rule_files or {})
             files, offset = [], rows
         if form["index_of"]:
             check_index(report, tid, cfg, entry, store, entries, held, wording, problems)

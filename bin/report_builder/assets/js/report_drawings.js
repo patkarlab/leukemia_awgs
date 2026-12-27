@@ -69,7 +69,6 @@
     var m = a.length >> 1;
     return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
   }
-  function colourOf(rules, state) { return rules.colour[state] || rules.colour["not assessed"]; }
   function niceStep(span, about) {
     var raw = span / Math.max(1, about), power = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), part = raw / power;
     return (part < 1.5 ? 1 : part < 3.5 ? 2 : part < 7.5 ? 5 : 10) * power;
@@ -126,21 +125,105 @@
     return rect(x - 2, y - 10, wide(words, 11) + 6, 13, "#FFFFFF", { opacity: 0.85 }) + text(x, y, words, { size: 11, fill: SOFT, part: "track" });
   }
 
+  /* ------------------------------------------------------------ copies */
+
+  /* The colour of a number of copies under the chosen hypothesis: `which` is copies
+   * (a dot), ink (words) or tint (the ground of a button). Null: not settled. Two
+   * copies of one parent have a colour of their own where `allelic` is asked. */
+  function copyKey(c, allelic) {
+    if (!c || c.n === null || c.n === undefined || isNaN(c.n)) { return "not settled"; }
+    return allelic && c.one_parent ? "one parent" : String(Math.min(6, Math.max(0, Math.round(c.n))));
+  }
+  function copyColour(rules, c, which, allelic) {
+    var held = rules[which || "copies"], k = copyKey(c, allelic);
+    return held[k] || (which === "ink" ? INK : which === "tint" ? "#FFFFFF" : held["not settled"]);
+  }
+
+  /* Dots of one track: gathered by colour, each colour one path; a dot that is not
+   * settled is hollow. Dots that fall on one half of a point are drawn once. */
+  function dotTrack(rules) {
+    var held = {}, seen = Object.create(null), all = Object.create(null);
+    return {
+      add: function (c, x, y, allelic) {
+        var k = copyKey(c, allelic), a = Math.round(x * 2) / 2, b = Math.round(y * 2) / 2, id = k + a + "," + b;
+        all[k] = (all[k] || 0) + 1;
+        if (seen[id]) { return; }
+        seen[id] = 1; (held[k] = held[k] || []).push([a, b]);
+      },
+      svg: function (width, name) {
+        return ["2", "not settled", "one parent", "0", "1", "3", "4", "5", "6"].filter(function (k) { return held[k]; }).map(function (k) {
+          var usual = k === "2", w = usual ? width : width * 1.3, colour = rules.copies[k], d = "";
+          if (k === "not settled") {
+            var r = Math.max(1.2, w * 0.45);
+            held[k].forEach(function (p) { d += "M" + n1(p[0] - r) + " " + p[1] + "a" + n1(r) + " " + n1(r) + " 0 1 0 " + n1(2 * r) + " 0a" + n1(r) + " " + n1(r) + " 0 1 0 " + n1(-2 * r) + " 0"; });
+            return path(d, { fill: "#FFFFFF", stroke: colour, "stroke-width": n1(Math.max(0.7, r * 0.4)), "data-marks": name, "data-copies": k, "data-n": all[k] });
+          }
+          held[k].forEach(function (p) { d += "M" + p[0] + " " + p[1] + "h.01"; });
+          return path(d, { stroke: colour, "stroke-opacity": usual ? 0.6 : 0.9, "stroke-width": n1(w), "stroke-linecap": "round", fill: "none", "data-marks": name, "data-copies": k, "data-n": all[k] });
+        }).join("");
+      }
+    };
+  }
+
+  /* The lines at which one to four copies lie under the hypothesis. */
+  function copyLevels(v, x0, x1, Y, size) {
+    var last = null;
+    return [2, 1, 3, 4].map(function (n) {
+      var at = v.levelOf ? v.levelOf(n) : null;
+      if (at === null || at < v.rules.depth_low || at > v.rules.depth_high) { return ""; }
+      var y = Y(at), room = last === null || last.every(function (o) { return Math.abs(o - y) >= 10; });
+      if (room) { last = (last || []).concat([y]); }
+      return line(x0, y, x1, y, v.rules.level[String(n)], 1, { "stroke-dasharray": "5 4", "data-level-line": n }) + (room ? text(x1 + 5, y + 4, n + "n", { size: size || 11.5, fill: SOFT }) : "");
+    }).join("");
+  }
+
+  /* The level the hypothesis gives each segment, dark over the dots: in the depth,
+   * and in the allele share on both sides of one half. */
+  function segmentLines(list, X, depthY, shareY) {
+    var d = "";
+    list.forEach(function (s) {
+      var x0 = X(s.chrom, s.start), x1 = Math.max(x0 + 3, X(s.chrom, s.end));
+      if (s.depth !== null && !isNaN(s.depth)) { d += "M" + n1(x0) + " " + n1(depthY(s.depth)) + "H" + n1(x1); }
+      if (s.share !== null && !isNaN(s.share) && s.copies && s.copies.n !== 0) {
+        (Math.abs(s.share - 0.5) < 0.01 ? [0.5] : [s.share, 1 - s.share]).forEach(function (b) { d += "M" + n1(x0) + " " + n1(shareY(b)) + "H" + n1(x1); });
+      }
+    });
+    return path(d, { stroke: "#0F172A", "stroke-width": 2.4, fill: "none", "data-lines": "predicted", "data-segments": list.length });
+  }
+
+  /* What each colour means; gives the width it took. */
+  function copyKeyLine(rules, x, y, size) {
+    var out = "", at = x;
+    [["0", 0], ["1", 1], ["2", 2], ["3", 3], ["4", 4], ["5", 5], ["6", 6], ["one parent", null], ["not settled", null]].forEach(function (k) {
+      var words = rules.label["copies_" + k[0].replace(" ", "_")];
+      out += tag("circle", k[0] === "not settled" ? { cx: n1(at + 4), cy: n1(y), r: 3.8, fill: "#FFFFFF", stroke: rules.copies[k[0]], "stroke-width": 1.5 } : { cx: n1(at + 4), cy: n1(y), r: 4.3, fill: rules.copies[k[0]] }) +
+        text(at + 13, y + 4, words, { size: size, fill: "#33414E", part: "key" });
+      at += 24 + wide(words, size) * 1.04;
+    });
+    return tag("g", { "data-key-line": "copies" }, out);
+  }
+
+  /* A name on the plot, on a white edge that keeps it apart from the dots. */
+  function halo(x, y, inner, o) {
+    return "<text" + attrs({ x: n1(x), y: n1(y), "font-size": o.size, "font-weight": 700, fill: o.fill, "text-anchor": o.anchor || "middle", stroke: "#FFFFFF", "stroke-width": 3.6, "paint-order": "stroke",
+      "stroke-linejoin": "round", "data-part": o.part }) + ">" + inner + "</text>";
+  }
+
   /* ------------------------------------------------------------ genome */
 
-  /* v: {chroms, rules, width, title, key (of the hypothesis), depth: [{chrom,
-   * start, end, value, panel}], arms: [{chrom, start, end, depth, share}],
-   * segments: [{chrom, start, end, depth, share, state}], sites (the grid of
-   * the builder), changes: [{name, chrom, start, end, kind}], arcs: [{key, name,
-   * a: {chrom, arm, share}, b}], chosen (a chromosome)} */
+  /* v: {chroms, rules, width, title, key (of the hypothesis), depth: [{chrom, start,
+   * end, value}] (one dot each), copiesAt(chrom, place) -> {n, one_parent, expected},
+   * levelOf(copies) -> log2, segments: [{chrom, start, end, depth, share, copies}],
+   * sites (the grid of the builder), changes: [{name, chrom, start, end, copies,
+   * genes}], arcs: [{key, name, short, a: {chrom, arm, share}, b}], chosen (a
+   * chromosome), low (a lower drawing), print} */
   function genome(v) {
-    var W = v.width || 1340, left = 52, right = W - 6, rules = v.rules, gap = 4;
-    var total = v.chroms.reduce(function (s, c) { return s + c.length; }, 0);
-    var perBase = (right - left - gap * (v.chroms.length - 1)) / total, at = Object.create(null), x = left;
-    v.chroms.forEach(function (c) { at[c.name] = { x: x, c: c }; x += c.length * perBase + gap; });
+    var W = v.width || 1340, left = 58, right = W - 30, rules = v.rules, k = v.low ? 0.74 : 0.9;
+    var total = v.chroms.reduce(function (s, c) { return s + c.length; }, 0), perBase = (right - left) / total, at = Object.create(null), x = left;
+    v.chroms.forEach(function (c) { at[c.name] = { x: x, c: c }; x += c.length * perBase; });
     function X(chrom, place) { return at[chrom].x + place * perBase; }
     var arcs = (v.arcs || []).filter(function (a) { return at[a.a.chrom] && at[a.b.chrom]; });
-    var out = "", y = 4, arcTop = 44, lanes = [], named_ = arcs.length && (v.print || arcs.length <= rules.arc_names);
+    var out = "", y = 4, arcTop = 40, lanes = [], named_ = arcs.length && (v.print || arcs.length <= rules.arc_names);
     /* the names of the arcs stand over them, on as many lines as keep them apart */
     if (named_) {
       arcs.forEach(function (a) {
@@ -157,90 +240,82 @@
       if (named_) { arcs.forEach(function (a) { out += tag("g", { "data-go": "event:" + a.key, "class": "dr-go" }, text(a.nameAt[0], 13 + a.nameAt[1] * 13, a.short, { size: 11, anchor: "middle", weight: 600, fill: rules.colour.event, part: "arc-name" })); }); }
       arcs.forEach(function (a) {
         var xa = X(a.a.chrom, atShare(at[a.a.chrom].c, a.a)), xb = X(a.b.chrom, atShare(at[a.b.chrom].c, a.b));
-        var lift = Math.min(arcTop * 1.25, 14 + Math.abs(xb - xa) / 9);
+        var lift = Math.min(arcTop * 1.25, 14 + Math.abs(xb - xa) / 9), d = "M" + n1(xa) + " " + n1(base) + "Q" + n1((xa + xb) / 2) + " " + n1(base - lift * 1.6) + " " + n1(xb) + " " + n1(base);
         out += tag("g", { "data-go": "event:" + a.key, "class": "dr-go" }, title(a.name + ". " + rules.label.placed_by_share) +
-          path("M" + n1(xa) + " " + n1(base) + "Q" + n1((xa + xb) / 2) + " " + n1(base - lift * 1.6) + " " + n1(xb) + " " + n1(base),
-            { fill: "none", stroke: rules.colour.event, "stroke-width": 1.8, "data-arc": a.key }) +
-          path("M" + n1(xa) + " " + n1(base) + "Q" + n1((xa + xb) / 2) + " " + n1(base - lift * 1.6) + " " + n1(xb) + " " + n1(base),
-            { fill: "none", stroke: "transparent", "stroke-width": 9 }));
+          path(d, { fill: "none", stroke: rules.colour.event, "stroke-width": 1.8, "data-arc": a.key }) + path(d, { fill: "none", stroke: "transparent", "stroke-width": 9 }));
       });
       y = base + 4;
     }
-    /* the names of the changes, on as many lines as keep them apart */
-    var ends = [], list = (v.changes || []).filter(function (c) { return at[c.chrom]; });
-    list.forEach(function (c) {
-      var middle = X(c.chrom, (c.start + c.end) / 2), half = wide(c.name, 11.5) / 2 + 5;
-      middle = Math.min(right - half, Math.max(left + half, middle));
-      var row = 0;
-      while (ends[row] !== undefined && ends[row] > middle - half) { row++; }
-      ends[row] = middle + half;
-      c.row = row; c.middle = middle;
-    });
-    var nameTop = y;
-    y += ends.length * 14 + (ends.length ? 4 : 0);
-    list.forEach(function (c) {
-      out += tag("g", { "data-go": "change:" + c.name, "class": "dr-go" }, text(c.middle, nameTop + 11 + c.row * 14, c.name,
-        { size: 11.5, anchor: "middle", weight: 600, fill: colourOf(rules, c.kind), part: "change" }));
-    });
-    var depthTop = y + 2, depthEnd = depthTop + 92, shareTop = depthEnd + 12, shareEnd = shareTop + 68;
-    var low = rules.depth_low, high = rules.depth_high;
+    var top = y + 2, step = 54 * k, zero = top + 20 + (rules.depth_high) * step, floor = zero - rules.depth_low * step, shareTop = floor + 14, shareEnd = shareTop + 104 * k;
+    function depthY(value) { return zero - Math.max(rules.depth_low, Math.min(rules.depth_high, value)) * step; }
+    function shareY(value) { return shareEnd - 4 - value * (shareEnd - shareTop - 8); }
+    var bottom = shareEnd + 2;
     v.chroms.forEach(function (c, i) {
       var a = at[c.name].x, w = c.length * perBase;
-      if (v.chosen === c.name) { out += rect(a - 1, depthTop - 1, w + 2, shareEnd - depthTop + 20, "#EAF1F8"); }
-      else if (i % 2) { out += rect(a, depthTop, w, shareEnd - depthTop, "#F7F8FA"); }
+      if (v.chosen === c.name) { out += rect(a, top, w, bottom - top, "#E3EDF8"); } else if (i % 2) { out += rect(a, top, w, bottom - top, "#F6F8FA"); }
+      if (i) { out += line(a, top, a, bottom, "#D5DADF", 1); }
     });
-    out += scale(left, right, depthTop, depthEnd, low, high, [-2, -1, 0, 1].filter(function (m) { return m >= low && m <= high; }), 0);
-    out += scale(left, right, shareTop, shareEnd, 0, 1, [0, 0.5, 1], 0.5);
-    var on = [], off = [];
+    out += rect(left, top, right - left, bottom - top, "none", { stroke: "#64748B", "stroke-width": 1 }) + line(left, floor + 7, right, floor + 7, "#64748B", 1);
+    out += copyLevels(v, left, right, depthY) + line(left, shareY(0.5), right, shareY(0.5), SOFT, 1, { "stroke-dasharray": "5 4", opacity: 0.6 });
+    var depth = dotTrack(rules), share = dotTrack(rules), most = {};
     (v.depth || []).forEach(function (b) {
       if (!at[b.chrom] || b.value === null) { return; }
-      (b.panel ? on : off).push([X(b.chrom, b.start), yOf(b.value, low, high, depthTop, depthEnd), (b.end - b.start) * perBase]);
+      var m = (b.start + b.end) / 2, c = v.copiesAt(b.chrom, m), n = copyKey(c);
+      depth.add(c, X(b.chrom, m), depthY(b.value));
+      var held = most[b.chrom] = most[b.chrom] || {}; (held[n] = held[n] || { n: 0, c: c }).n++;
     });
-    out += marks(off, 1.4, rules.colour.measured_off, { "data-marks": "depth-off" }) + marks(on, 1.4, rules.colour.measured_on, { "data-marks": "depth-on" });
-    var points = [], grid = v.sites;
-    if (grid) {
+    if (v.sites) {
       v.chroms.forEach(function (c) {
-        var list = grid.columns[c.name] || [];
+        var list = v.sites.columns[c.name] || [];
         for (var i = 0; i < list.length; i += 2) {
-          points.push([X(c.name, (list[i] + 0.5) * grid.step), yOf(list[i + 1] / grid.levels, 0, 1, shareTop, shareEnd)]);
+          var place = (list[i] + 0.5) * v.sites.step;
+          share.add(v.copiesAt(c.name, place), X(c.name, place), shareY(list[i + 1] / v.sites.levels), true);
         }
       });
     }
-    out += marks(points, 1, rules.colour.site, { "data-marks": "sites", opacity: 0.55 });
-    out += levels(v, X, at, rules, { low: low, high: high, top: depthTop, bottom: depthEnd }, { top: shareTop, bottom: shareEnd });
+    out += depth.svg(2.6 * (v.low ? 0.9 : 1), "depth") + share.svg(1.9, "sites") + segmentLines((v.segments || []).filter(function (s) { return at[s.chrom]; }), X, depthY, shareY);
     v.chroms.forEach(function (c) {
-      var a = at[c.name].x, w = c.length * perBase, narrow = w < 17;
-      out += text(a + w / 2, shareEnd + 14, bare(c.name), { size: narrow ? 9.5 : 12, anchor: "middle", weight: v.chosen === c.name ? 700 : null });
-      out += tag("rect", { x: n1(a), y: n1(depthTop), width: n1(w), height: n1(shareEnd - depthTop + 18), fill: "transparent",
-        "data-go": "chrom:" + c.name, "class": "dr-go" }, title(filled(rules.label.chromosome, { name: bare(c.name) })));
+      var a = at[c.name].x, w = c.length * perBase, held = most[c.name], best = held ? Object.keys(held).sort(function (p, q) { return held[q].n - held[p].n; })[0] : null;
+      if (best) {
+        var one = held[best].c, other = one && one.expected !== null && one.n !== one.expected;
+        out += text(a + w / 2, top + 14, best === "not settled" ? "?" : best, { size: w < 17 ? 10 : 12, anchor: "middle", weight: other ? 700 : null, fill: other ? copyColour(rules, one, "ink") : "#7C8894", part: "most" });
+      }
+      out += text(a + w / 2, bottom + 15, bare(c.name), { size: w < 17 ? 10 : 12.5, anchor: "middle", weight: v.chosen === c.name ? 700 : null, fill: "#33414E" });
+      out += tag("rect", { x: n1(a), y: n1(top), width: n1(w), height: n1(bottom - top + 18), fill: "transparent", "data-go": "chrom:" + c.name, "class": "dr-go" }, title(filled(rules.label.chromosome, { name: bare(c.name) })));
     });
-    out += named(left + 4, depthTop + 11, rules.label.depth) + named(left + 4, shareTop + 14, rules.label.share);
-    return { svg: whole(W, shareEnd + 20, v.title || "", out, { "data-drawing": "genome", "data-chosen": v.key }), at: at, perBase: perBase,
-             left: left, right: right, tracks: { depth: [depthTop, depthEnd], share: [shareTop, shareEnd] } };
+    out += changeNames(v, X, { left: left, right: right, top: top + 22, floor: floor, depthY: depthY, half: shareY(0.5), shareTop: shareTop });
+    [1, 0, -1].forEach(function (m) { out += text(left - 6, depthY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
+    out += text(2, top + 14, rules.label.depth_short, { size: 11.5, fill: SOFT, part: "track" }) + text(2, top + 27, rules.label.log2, { size: 11.5, fill: SOFT }) + text(2, shareY(0.75) + 4, rules.label.share_short, { size: 11.5, fill: SOFT, part: "track" });
+    [0, 0.5, 1].forEach(function (m) { out += text(left - 6, shareY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
+    out += copyKeyLine(rules, left, bottom + 32, 11.5);
+    return { svg: whole(W, bottom + 42, v.title || "", out, { "data-drawing": "genome", "data-chosen": v.key }), at: at, perBase: perBase, left: left, right: right };
   }
 
-  /* The lines over the measured values: the level of each segment under the
-   * hypothesis, broad and in the colour of its state, and on it the median of
-   * what was measured in each arm, thin and dark. */
-  function levels(v, X, at, rules, depth, share) {
-    var out = "", under = "", over = "";
-    (v.segments || []).forEach(function (s) {
-      if (!at[s.chrom]) { return; }
-      var x0 = X(s.chrom, s.start), x1 = Math.max(x0 + 1.5, X(s.chrom, s.end)), colour = colourOf(rules, s.state), o = { opacity: s.state === "unchanged" ? 0.28 : 0.85, "data-level": s.state };
-      if (s.depth !== null && !isNaN(s.depth)) { under += line(x0, yOf(s.depth, depth.low, depth.high, depth.top, depth.bottom), x1, yOf(s.depth, depth.low, depth.high, depth.top, depth.bottom), colour, 4.5, o); }
-      if (s.share !== null && !isNaN(s.share)) {
-        [s.share, 1 - s.share].forEach(function (y, i) { if (i && y === s.share) { return; } under += line(x0, yOf(y, 0, 1, share.top, share.bottom), x1, yOf(y, 0, 1, share.top, share.bottom), colour, 4.5, o); });
-      }
+  /* The names of the changes, each beside its level in the colour of its copies:
+   * under a loss, over a gain, over the middle of the allele track where both copies
+   * are of one parent. A name takes the nearest place that is free. */
+  function changeNames(v, X, f) {
+    var held = [], out = "", size = 11.5;
+    (v.changes || []).forEach(function (c) {
+      var genes = v.print ? [] : (c.genes || []), words = c.name + (genes.length ? " " + genes.join(", ") : ""), half = wide(words, size) / 2 + 3, middle = X(c.chrom, (c.start + c.end) / 2);
+      var xs = [middle, middle - half * 0.7, middle + half * 0.7, middle - half * 1.3, middle + half * 1.3].map(function (m) { return Math.min(f.right - half, Math.max(f.left + half, m)); });
+      var from, way, places = [], one = c.copies && c.copies.one_parent;
+      if (one) { from = f.half - 9; way = -13; } else { from = f.depthY(c.level === null || c.level === undefined ? 0 : c.level) + (c.kind === "loss" ? 19 : -11); way = c.kind === "loss" ? 14 : -14; }
+      for (var i = 0; i < 9; i++) { places.push(from + way * i); }
+      for (i = 1; i < 12; i++) { places.push(from - way * i); }
+      var low = one ? f.shareTop + 10 : f.top + 6, high = one ? f.half + 40 : f.floor - 2, best = null;
+      places.filter(function (y) { return y >= low && y <= high; }).some(function (y) {
+        return xs.some(function (m) {
+          var hit = held.filter(function (o) { return Math.abs(o[0] - m) < o[2] + half && Math.abs(o[1] - y) < 13; }).length;
+          if (best === null || hit < best[2]) { best = [m, y, hit]; }
+          return hit === 0;
+        });
+      });
+      best = best || [xs[0], low, 0];
+      held.push([best[0], best[1], half]);
+      out += tag("g", { "data-go": "change:" + c.name, "class": "dr-go" }, halo(best[0], best[1], esc(c.name) + (genes.length ? tag("tspan", { "font-style": "italic", "font-weight": 600 }, esc(" " + genes.join(", "))) : ""),
+        { size: size, fill: one ? v.rules.ink["one parent"] : copyColour(v.rules, c.copies, "ink"), part: "change" }));
     });
-    (v.arms || []).forEach(function (a) {
-      if (!at[a.chrom]) { return; }
-      var x0 = X(a.chrom, a.start), x1 = X(a.chrom, a.end), o = { "data-median": a.chrom + a.arm };
-      if (a.depth !== null && !isNaN(a.depth)) { over += line(x0, yOf(a.depth, depth.low, depth.high, depth.top, depth.bottom), x1, yOf(a.depth, depth.low, depth.high, depth.top, depth.bottom), rules.colour.median, 1.6, o); }
-      if (a.share !== null && !isNaN(a.share)) {
-        [a.share, 1 - a.share].forEach(function (y, i) { if (i && y === a.share) { return; } over += line(x0, yOf(y, 0, 1, share.top, share.bottom), x1, yOf(y, 0, 1, share.top, share.bottom), rules.colour.median, 1.6, o); });
-      }
-    });
-    out = tag("g", { "data-lines": "predicted" }, under) + tag("g", { "data-lines": "measured" }, over);
     return out;
   }
 
@@ -268,51 +343,53 @@
     return out;
   }
 
-  /* v: {chrom, rules, width, title, key, depth, arms, segments, sites: [{pos,
-   * share}], twoRead: [{start, end, value, low, high}], regions: [{name, start,
-   * end, state, call}], ends: [{key, name, place}], bandNames} */
+  /* v: {chrom, rules, width, title, key, depth: [{start, end, value}] of the size of
+   * bin that is chosen, small (whether they are the small ones), copiesAt, levelOf,
+   * segments, sites: [{pos, share}], twoRead: [{start, end, value, low, high}],
+   * regions: [{name, start, end, drivers: [{gene, state, copies}], inner: [{text,
+   * copies}], call}], ends: [{key, name, place}], empty: [arm], region (the one that
+   * is open)} */
   function chromosome(v) {
-    var W = v.width || 1340, left = 64, right = W - 10, c = v.chrom, rules = v.rules, per = (right - left) / c.length;
-    var at = {}; at[c.name] = { x: left, c: c };
+    var W = v.width || 1340, left = 58, right = W - 30, c = v.chrom, rules = v.rules, per = (right - left) / c.length;
     function X(chrom, place) { return left + place * per; }
-    var low = rules.depth_low, high = rules.depth_high, out = "";
-    var d = [18, 148], s = [172, 280], t = [304, 374], middle = [left + c.centromere[0] * per, left + c.centromere[1] * per];
-    out += rect(middle[0], d[0], middle[1] - middle[0], t[1] - d[0], "#F3F0ED", { title: rules.label.centromere });
-    out += scale(left, right, d[0], d[1], low, high, [-2, -1, 0, 1].filter(function (m) { return m >= low && m <= high; }), 0);
-    out += scale(left, right, s[0], s[1], 0, 1, [0, 0.5, 1], 0.5);
+    var out = "", step = 50, d0 = 14, zero = d0 + 12 + rules.depth_high * step, d1 = zero - rules.depth_low * step + 4, s0 = d1 + 8, s1 = s0 + 112, t0 = s1 + 10, t1 = t0 + 66;
+    function depthY(value) { return zero - Math.max(rules.depth_low, Math.min(rules.depth_high, value)) * step; }
+    function shareY(value) { return s1 - 5 - value * (s1 - s0 - 10); }
     var top = 0.05;
     (v.twoRead || []).forEach(function (b) { top = Math.max(top, b.high || b.value || 0); });
     top = Math.ceil(top * 20) / 20;
-    out += scale(left, right, t[0], t[1], 0, top, [0, top], 0);
-    out += text(left, d[0] - 6, rules.label.depth + ", " + rules.label.bins_1mb, { size: 12, fill: SOFT, part: "track" });
-    out += text(left, s[0] - 7, rules.label.share, { size: 12, fill: SOFT, part: "track" });
-    out += text(left, t[0] - 7, rules.label.two_read, { size: 12, fill: SOFT, part: "track" });
-    var on = [], off = [];
-    (v.depth || []).forEach(function (b) {
-      if (b.value === null) { return; }
-      (b.panel ? on : off).push([X(0, b.start), yOf(b.value, low, high, d[0], d[1]), Math.max(2, (b.end - b.start) * per - 0.5)]);
-    });
-    out += marks(off, 2.4, rules.colour.measured_off, { "data-marks": "depth-off" }) + marks(on, 2.4, rules.colour.measured_on, { "data-marks": "depth-on" });
-    out += marks((v.sites || []).map(function (p) { return [X(0, p.pos), yOf(p.share, 0, 1, s[0], s[1])]; }), 1.8, rules.colour.site, { "data-marks": "sites", opacity: 0.6 });
+    function twoY(value) { return t1 - 4 - Math.min(top, value) / top * (t1 - t0 - 8); }
+    var middle = [left + c.centromere[0] * per, left + c.centromere[1] * per];
+    out += rect(middle[0], d0, middle[1] - middle[0], t1 - d0, "#F1EDE9", { title: rules.label.centromere });
+    [[d0, d1], [s0, s1], [t0, t1]].forEach(function (b) { out += rect(left, b[0], right - left, b[1] - b[0], "none", { stroke: "#64748B" }); });
+    out += copyLevels(v, left, right, depthY) + line(left, shareY(0.5), right, shareY(0.5), SOFT, 1, { "stroke-dasharray": "5 4", opacity: 0.6 });
+    var depth = dotTrack(rules), share = dotTrack(rules), two = dotTrack(rules);
+    (v.depth || []).forEach(function (b) { if (b.value !== null) { var m = (b.start + b.end) / 2; depth.add(v.copiesAt(c.name, m), X(0, m), depthY(b.value)); } });
+    (v.sites || []).forEach(function (p) { share.add(v.copiesAt(c.name, p.pos), X(0, p.pos), shareY(p.share), true); });
+    var bars = "";
     (v.twoRead || []).forEach(function (b) {
-      var x = X(0, (b.start + b.end) / 2);
-      if (b.low !== null && b.high !== null) { out += line(x, yOf(b.low, 0, top, t[0], t[1]), x, yOf(b.high, 0, top, t[0], t[1]), HAIR, 1); }
-      out += line(X(0, b.start), yOf(b.value, 0, top, t[0], t[1]), X(0, b.end), yOf(b.value, 0, top, t[0], t[1]), rules.colour.measured_on, 2, { "data-marks": "two-read" });
+      var m = (b.start + b.end) / 2, a = v.copiesAt(c.name, b.start + 1), z = v.copiesAt(c.name, b.end - 1), one = copyKey(a, true) === copyKey(z, true) ? a : null;   /* a block over two levels is not settled */
+      if (b.low !== null && b.high !== null) { bars += line(X(0, m), twoY(b.low), X(0, m), twoY(b.high), HAIR, 1); }
+      bars += line(X(0, b.start), twoY(b.value), X(0, b.end), twoY(b.value), HAIR, 1);
+      two.add(one, X(0, m), twoY(b.value), true);
     });
-    out += levels(v, X, at, rules, { low: low, high: high, top: d[0], bottom: d[1] }, { top: s[0], bottom: s[1] });
+    out += depth.svg(v.small ? 3 : 4.6, "depth") + share.svg(2.6, "sites") + bars + two.svg(4.8, "two-read");
+    out += segmentLines((v.segments || []).filter(function (s) { return s.chrom === c.name; }), X, depthY, shareY);
     (v.empty || []).forEach(function (arm) {
       var a = arm === "p" ? left : middle[1], b = arm === "p" ? middle[0] : right;
-      out += rect(a, d[0], b - a, t[1] - d[0], "#FFFFFF", { opacity: 0.7 });
-      out += text((a + b) / 2, (d[0] + d[1]) / 2 + 4, b - a > 100 ? arm + " " + rules.label.arm_not_assessed : arm, { anchor: "middle", fill: SOFT, part: "not-assessed" });
+      if (b - a > 4) { out += rect(a, d0, b - a, t1 - d0, "#FFFFFF", { opacity: 0.7 }) + text((a + b) / 2, (d0 + d1) / 2 + 4, b - a > 100 ? arm + " " + rules.label.arm_not_assessed : arm, { anchor: "middle", fill: SOFT, part: "not-assessed" }); }
     });
+    [1, 0, -1].forEach(function (m) { out += text(left - 6, depthY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
+    [0, 0.5, 1].forEach(function (m) { out += text(left - 6, shareY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
+    [0, top].forEach(function (m) { out += text(left - 6, twoY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
+    [[rules.label.depth_short, d0 + 14], [rules.label.log2, d0 + 27], [rules.label.share_short, shareY(0.75) + 4], [rules.label.two_read_short, t0 + 28], [rules.label.two_read_rate, t0 + 41]].forEach(function (w) { out += text(2, w[1], w[0], { size: 11, fill: SOFT, part: "track" }); });
     /* the ends of rearrangements in view: marked on the axis; the junction lies
      * on the other reference, so each stands at its share of the arm */
-    var y = t[1] + 24, bar = 20;
+    var y = t1 + 20, bar = 20;
     (v.ends || []).forEach(function (e) {
       var x = left + atShare(c, e.place) * per;
       out += tag("g", { "data-go": "event:" + e.key, "class": "dr-go", "data-end": e.key }, title(e.name + ". " + rules.label.placed_by_share) +
-        line(x, d[0], x, y, rules.colour.side_b, 1, { "stroke-dasharray": "3 3" }) +
-        path("M" + n1(x - 6) + " " + n1(y - 13) + "h12l-6 11z", { fill: rules.colour.side_b }));
+        line(x, d0, x, y, rules.colour.event, 1, { "stroke-dasharray": "3 3" }) + path("M" + n1(x - 6) + " " + n1(y - 13) + "h12l-6 11z", { fill: rules.colour.event }));
     });
     out += ideogram(c, rules, left, y, bar, right - left);
     /* names of the bands that have room */
@@ -323,22 +400,31 @@
       last = m + w / 2;
       out += text(m, nameY, b[2], { size: 10.5, fill: SOFT, anchor: "middle", part: "band" });
     });
-    /* a mark for every region of the panel */
-    var geneY = nameY + 8;
+    /* A mark for every region of the panel: a triangle and the name for a driver, a
+     * coloured dot under the mark for any other change inside the region. */
+    var geneY = nameY + 8, lanes = [], deep = 0;
+    out += text(2, geneY + 9, rules.label.genes, { size: 11, fill: SOFT });
     (v.regions || []).forEach(function (g) {
-      var x0 = left + g.start * per, w = Math.max(3, (g.end - g.start) * per), colour = colourOf(rules, g.state);
-      out += rect(x0, geneY, w, 12, g.state === "unchanged" ? LINE : colour, { "data-go": "gene:" + g.name, "class": "dr-go", "data-region": g.name, title: g.name.split(",").join(", ") + (g.call ? ": " + g.call : "") });
-      out += line(x0 + w / 2, d[0], x0 + w / 2, geneY, g.state === "unchanged" ? "transparent" : colour, 1, { opacity: 0.25 });
-      /* a change inside the region, whatever the region reads as a whole */
-      if ((g.inner || []).length) {
-        out += tag("path", { d: "M" + n1(x0 + w / 2 - 4) + " " + n1(geneY + 21) + "h8l-4 -7z", fill: colourOf(rules, g.inner[0].state), "data-inner": g.name, "data-go": "gene:" + g.name, "class": "dr-go" },
-          title(g.inner.map(function (c) { return c.text; }).join("; ")));
+      var x0 = left + g.start * per, w = Math.max(2.4, (g.end - g.start) * per), m = x0 + w / 2, said = g.name.split(",").join(", ") + (g.call ? ": " + g.call : ""), inner = (g.inner || []).map(function (i) { return i.text; });
+      if (v.region === g.name) { out += line(m, d0, m, geneY, "#1B5A9E", 1, { "stroke-dasharray": "2 3" }); }
+      var marks_ = "", names = g.drivers || [];
+      if (names.length) {
+        var f = names[0], colour = copyColour(rules, f.copies, "ink"), words = names.map(function (n) { return n.gene; }).join(", "), half = wide(words, 11.5) / 2 + 4, lane = 0;
+        marks_ = path(f.state === "loss" ? "M" + n1(m - 5) + " " + n1(geneY) + "h10l-5 9z" : "M" + n1(m - 5) + " " + n1(geneY + 9) + "h10l-5 -9z", { fill: colour });
+        var mid = Math.min(right - half + 4, Math.max(left + half - 4, m));
+        while (lanes[lane] !== undefined && lanes[lane] > mid - half) { lane++; }
+        lanes[lane] = mid + half; deep = Math.max(deep, lane + 1);
+        marks_ += text(mid, geneY + 22 + lane * 13, words, { size: 11.5, italic: true, weight: 700, anchor: "middle", fill: colour, part: "driver" });
+      } else {
+        marks_ = rect(x0, geneY, w, 9, LINE);
+        if (inner.length) { marks_ += tag("circle", { cx: n1(m), cy: n1(geneY + 15), r: 3, fill: copyKey(g.inner[0].copies) === "not settled" ? "#FFFFFF" : copyColour(rules, g.inner[0].copies), stroke: copyColour(rules, g.inner[0].copies), "stroke-width": 1.3 }); deep = Math.max(deep, 1); }
       }
+      out += tag("g", { "data-go": "gene:" + g.name, "class": "dr-go", "data-region": g.name, "data-driver": names.length ? names[0].state : null, "data-inner": inner.length ? g.name : null }, title([said].concat(inner).join("; ")) + marks_ + rect(x0 - 3, geneY - 2, w + 6, 24, "transparent"));
     });
-    var foot = geneY + 36, step = niceStep(c.length / 1e6, 10);
-    for (var m = 0; m * 1e6 <= c.length; m += step) { out += text(left + m * 1e6 * per, foot, m + (m ? "" : " Mb"), { size: 10.5, fill: SOFT, anchor: m ? "middle" : "start" }); }
-    return { svg: whole(W, foot + 8, v.title || "", out, { "data-drawing": "chromosome", "data-chrom": c.name, "data-chosen": v.key }), left: left, right: right, perBase: per,
-             tracks: { depth: d, share: s, twoRead: t } };
+    var foot = geneY + 24 + deep * 13, stepMb = niceStep(c.length / 1e6, 10);
+    for (var m = 0; m * 1e6 <= c.length; m += stepMb) { out += text(left + m * 1e6 * per, foot, m + (m ? "" : " Mb"), { size: 10.5, fill: SOFT, anchor: m ? "middle" : "start" }); }
+    out += copyKeyLine(rules, left, foot + 18, 11);
+    return { svg: whole(W, foot + 28, v.title || "", out, { "data-drawing": "chromosome", "data-chrom": c.name, "data-chosen": v.key, "data-bins": v.small ? "small" : "large" }), left: left, right: right, perBase: per };
   }
 
   /* --------------------------------------------------------------- a gene */
@@ -367,25 +453,25 @@
     var top = 14 + lanes.length * 26, d = [top + 6, top + 146], s = [d[1] + 24, d[1] + 104], box = s[1] + 14;
     out += scale(left, right, d[0], d[1], low, high, [-3, -2, -1, 0, 1, 2].filter(function (m) { return m >= low && m <= high; }), 0);
     out += scale(left, right, s[0], s[1], 0, 1, [0, 0.5, 1], 0.5);
-    var points = [], sites = [], lines = "";
+    var bins = dotTrack(rules), sites = dotTrack(rules), lines = "";
     v.exons.forEach(function (e, i) {
       var x0 = left + i * w;
       if (i % 2) { out += rect(x0, d[0], w, box + 18 - d[0], "#F7F8FA"); }
       if (v.chosen === e.n) { out += rect(x0, d[0], w, box + 18 - d[0], "#EAF1F8"); }
       e.bins.forEach(function (b, k) {
         if (b.own === null) { return; }
-        points.push([x0 + w * (k + 1) / (e.bins.length + 1) - 1.6, yOf(b.own, low, high, d[0], d[1])]);
+        bins.add(e.copies, x0 + w * (k + 1) / (e.bins.length + 1), yOf(b.own, low, high, d[0], d[1]));
       });
-      e.sites.forEach(function (p, k) { sites.push([x0 + w * (k + 1) / (e.sites.length + 1) - 1.4, yOf(p.share, 0, 1, s[0], s[1])]); });
+      e.sites.forEach(function (p, k) { sites.add(e.copies, x0 + w * (k + 1) / (e.sites.length + 1), yOf(p.share, 0, 1, s[0], s[1]), true); });
       var m = median(e.bins.map(function (b) { return b.own; }));
       if (m !== null) {
         var y = yOf(m, low, high, d[0], d[1]);
-        lines += line(x0 + w * 0.1, y, x0 + w * 0.9, y, colourOf(rules, e.state || "unchanged"), 2.6, { "data-exon-median": e.n });
+        lines += line(x0 + w * 0.1, y, x0 + w * 0.9, y, copyKey(e.copies) === "2" ? INK : copyColour(rules, e.copies, "ink"), 2.2, { "data-exon-median": e.n, "data-copies": copyKey(e.copies) });
       }
     });
-    out += lines + marks(points.map(function (p) { return [p[0] - 1, p[1]]; }), 5.6, "#FFFFFF", {}) + marks(points, 3.6, rules.colour.event, { "data-marks": "bins" }) + marks(sites, 2.8, rules.colour.site, { "data-marks": "sites" });
+    out += lines + bins.svg(w < 14 ? 3 : 4.4, "bins") + sites.svg(3.4, "sites");
     (v.brackets || []).forEach(function (b) {
-      var x0 = left + (b.from - 1) * w + Math.min(3, w * 0.15), x1 = left + b.to * w - Math.min(3, w * 0.15), y = 14 + b.row * 26 + 12, colour = colourOf(rules, b.state);
+      var x0 = left + (b.from - 1) * w + Math.min(3, w * 0.15), x1 = left + b.to * w - Math.min(3, w * 0.15), y = 14 + b.row * 26 + 12, colour = copyColour(rules, b.copies, "ink");
       var said = b.label, room = Math.max(x1 - x0, right - x0);
       while (said.length > 4 && wide(said, 11.5) > room) { said = said.slice(0, -2); }
       out += tag("g", { "data-bracket": b.from + "-" + b.to }, title(b.title || b.label) +
@@ -416,11 +502,13 @@
     var top = 18, d = bins.length ? [top, top + (v.tall ? 130 : 70)] : [top, top];
     out += text(left, 11, filled(rules.label.true_scale, { reference: v.reference }), { size: 11, fill: SOFT, part: "reference" });
     (v.brackets || []).forEach(function (b) {
-      out += rect(X(b.start), d[0], Math.max(2, X(b.end) - X(b.start)), d[1] - d[0] + 30, colourOf(rules, b.state), { opacity: 0.12, title: b.title || b.label, "data-bracket": b.label });
+      out += rect(X(b.start), d[0], Math.max(2, X(b.end) - X(b.start)), d[1] - d[0] + 30, copyColour(rules, b.copies), { opacity: 0.1, title: b.title || b.label, "data-bracket": b.label });
     });
     if (bins.length) {
       out += scale(left, right, d[0], d[1], low, high, [low, 0, high], 0);
-      out += marks(bins.map(function (b) { return [X(b.start), yOf(b.own, low, high, d[0], d[1]), Math.max(1, X(b.end) - X(b.start))]; }), 2, rules.colour.measured_on, { "data-marks": "bins" });
+      var scaled = dotTrack(rules);
+      bins.forEach(function (b) { scaled.add(b.copies, X((b.start + b.end) / 2), yOf(b.own, low, high, d[0], d[1])); });
+      out += scaled.svg(bins.length > 400 ? 2.4 : 3.4, "bins");
     } else if (v.none) { out += text(left, d[1] + 12, v.none, { fill: SOFT }); }
     var rows = [], y = d[1] + (bins.length ? 14 : 20);
     (v.genes || []).forEach(function (g) {
@@ -568,7 +656,7 @@
    * repeated is drawn twice. */
   function oneGene(inside, gene, kind, rules, x, y, width) {
     var n = gene.starts.length, hit = inside.exons, twice = kind === "duplication" && hit.length ? hit[1] - hit[0] + 1 : 0;
-    var w = Math.min(46, (width - 30) / (n + twice)), every = Math.max(1, Math.ceil(20 / w)), at = x, out = "", colour = kind === "deletion" ? rules.colour.loss : rules.colour.gain;
+    var w = Math.min(46, (width - 30) / (n + twice)), every = Math.max(1, Math.ceil(20 / w)), at = x, out = "", colour = kind === "deletion" ? rules.ink["1"] : rules.ink["3"];
     out += line(x, y + 11, x + w * (n + twice), y + 11, LINE, 1);
     function one(i, look, note) {
       var pad = Math.min(3, w * 0.14), hollow = look === "missing";
@@ -682,7 +770,7 @@
         from = Math.min(from, Math.min.apply(null, genes[0].starts) - 1000); to = Math.max(to, Math.max.apply(null, genes[0].ends) + 1000); per = room / (to - from);
       }
       function X(p) { return x + (Math.min(to, Math.max(from, p)) - from) * per; }
-      var look = m.kind === "deletion" ? rules.colour.loss : m.kind === "duplication" ? rules.colour.gain : rules.colour.side_b;
+      var look = m.kind === "deletion" ? rules.ink["1"] : m.kind === "duplication" ? rules.ink["3"] : rules.colour.side_b;
       t += rect(X(start), y, Math.max(2, X(end) - X(start)), 14, m.kind === "deletion" ? "#FFFFFF" : look, { stroke: look, "stroke-width": 1.6, "stroke-dasharray": m.kind === "deletion" ? "4 3" : null, "data-stretch": m.kind });
       t += line(x, y + 7, X(start), y + 7, INK, 3) + line(X(end), y + 7, x + room, y + 7, INK, 3);
       if (m.kind !== "insertion") { t += text(Math.min(X(start) + 4, x + room - 220), y - 5, rules.label["kind_" + m.kind] + ", " + bases(end - start), { size: 12, weight: 600, fill: look, part: "affected" }); }
@@ -746,9 +834,9 @@
       out += text(mid + (R + 11) * Math.cos(qm), mid + (R + 11) * Math.sin(qm) + 4, bare(c.name), { size: 10.5, anchor: "middle", fill: SOFT });
     });
     (v.segments || []).forEach(function (s) {
-      if (s.state === "unchanged" || !at[s.chrom]) { return; }
+      if (s.state === "unchanged" || !at[s.chrom]) { return; }   /* what is as expected has no colour on the ring */
       var q0 = at[s.chrom].from;
-      out += tag("path", { d: ring(R - 21, R - 12, q0 + s.start * per, q0 + s.end * per), fill: colourOf(rules, s.state), "data-ring": s.state }, title(bare(s.chrom) + ":" + thousands(s.start) + " to " + thousands(s.end) + ", " + s.state));
+      out += tag("path", { d: ring(R - 21, R - 12, q0 + s.start * per, q0 + s.end * per), fill: copyColour(rules, s.copies, "copies", true), "data-ring": copyKey(s.copies, true) }, title(bare(s.chrom) + ":" + thousands(s.start) + " to " + thousands(s.end) + ", " + copyKey(s.copies, true)));
     });
     var inner = R - 25, many = v.events.length > 60, body = "", last = "";
     v.events.forEach(function (e) {
@@ -764,7 +852,7 @@
     return { svg: whole(W, W, v.title || "", title(rules.label.placed_by_share_circle) + out + body + last, { "data-drawing": "circle", "data-events": v.events.length }) };
   }
 
-  var api = { genome: genome, chromosome: chromosome, geneExons: geneExons, stretch: stretch, event: event, circle: circle, shareOf: shareOf, atShare: atShare,
+  var api = { copyKey: copyKey, copyColour: copyColour, genome: genome, chromosome: chromosome, geneExons: geneExons, stretch: stretch, event: event, circle: circle, shareOf: shareOf, atShare: atShare,
               median: median, bases: bases, thousands: thousands, escape: esc, filled: filled, endText: endText, placeText: placeText };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   root.ReportDrawings = api;

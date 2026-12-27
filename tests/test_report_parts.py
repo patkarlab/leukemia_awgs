@@ -2,7 +2,7 @@
 """
 test_report_parts.py
 
-Three small parts of the report builder, each on made-up data:
+Small parts of the report builder, each on made-up data:
 
   1. the parts of the tabs (tab_parts.py)     every table, chart, view and
                                               block stands in one part; what
@@ -33,6 +33,15 @@ Three small parts of the report builder, each on made-up data:
   7. a sentence that is not printed           no table, script or example of the
                                               report holds "Not validated on
                                               adaptive sampling data."
+  8. the groups of a panel (gene_groups.py)   their order, a gene in several; an
+                                              entry without a row and a row
+                                              without an entry stop the report
+  9. the genes that are highlighted           a mark for loss below what the
+                                              hypothesis expects, for gain above:
+                                              one X of a man is no loss, near
+                                              three copies three is the baseline,
+                                              and a change inside a gene is read
+                                              for its own gene
 """
 
 import json
@@ -45,6 +54,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin" / "report_builder"))
 import change_table  # noqa: E402
+import gene_groups  # noqa: E402
 import event_table  # noqa: E402
 import final_report  # noqa: E402
 import tab_parts  # noqa: E402
@@ -142,7 +152,7 @@ def changes(folder):
         files[-1].write_text(json.dumps({"hypothesis": h, "abnormalities": listed, "iscn_terms_of_changes": [
             {"label": "del(A)", "karyotype_style": "del(A)(p1)", "sequence_based": "Ap1x1"}]}))
     held = {"region": ["R1", "R1", "R2"], "chrom": ["ctgB"] * 3, "start": ["1000", "5000", "100"], "end": ["2500", "6000", "900"], "call": ["GAIN", "LOSS", "LOSS"],
-            "copy_number": ["3.0", "1.1", "1.0"], "copies_expected": ["2"] * 3, "exons": ["2-4", "7", "none"], "junction_match": ["none", "a junction at both edges", "none"],
+            "copy_number": ["3.0", "1.1", "1.0"], "copies_expected": ["2"] * 3, "exons": ["2-4", "7", "none"], "transcript_gene": ["none"] * 3, "junction_match": ["none", "a junction at both edges", "none"],
             "junctions": ["none", "J1", "none"], "junction_reads": ["none", "9", "none"], "junction_molecules": ["none", "8", "none"], "default_view": ["yes", "yes", "no"]}
     segments = {"rows": 3, "column": lambda n: held[n]}
     names, cells = change_table.make(files, segments)
@@ -159,6 +169,65 @@ def changes(folder):
     files[0].write_text(json.dumps({"hypothesis": 1, "abnormalities": [{"label": "x"}]}))
     said = refused(lambda: change_table.make(files, None), change_table.ChangeError)
     check("3 a record that cannot be read is refused", said is True, str(said))
+
+
+def table(**columns):
+    return {"rows": len(next(iter(columns.values()))), "column": lambda n: columns[n]}
+
+
+def drivers(folder):
+    """The purposes of the entries of a panel, and the genes that are highlighted.
+    Every name is made up."""
+    cfg = Settings(folder)
+    groups = [["TS1", "One|Two", "loss", "b"], ["ON1", "One", "gain", "b"], ["TSX", "Two", "loss", "b"], ["ONX", "Two", "gain", "b"], ["BOTH", "One", "loss|gain", "b"], ["PLAIN", "One", "none", "none"]]
+    notes, markers = [["Two", 2, "yes", "second"], ["One", 1, "no", "first"]], [["Two", "TS1", "a drug", "resistance", "a lesion"]]
+
+    def write(rows=groups, order=notes, known=markers):
+        for file, columns, held in ((gene_groups.FILES["groups"], gene_groups.COLUMNS, rows), (gene_groups.FILES["notes"], gene_groups.NOTE_COLUMNS, order),
+                                    (gene_groups.FILES["markers"], gene_groups.MARKER_COLUMNS, known)):
+            tsv(cfg.assets / file, columns, held)
+        return gene_groups.read(cfg)
+    held = write()
+    check("8 the groups in the order of their table, a gene in several", [g["name"] for g in held["groups"]] == ["One", "Two"] and held["genes"]["TS1"]["groups"] == [0, 1], str(held))
+    names = ["TS1", "ON1,BOTH", "TSX", "ONX", "PLAIN"]
+    check("8 every entry of the panel has a row, and every row an entry", gene_groups.check_panel(held, names) is None)
+    for name, listed, words in (("an entry without a row", names + ["NEW"], ["without a row", "NEW"]), ("a row without an entry", names[1:], ["without an entry", "TS1"])):
+        said = refused(lambda listed=listed: gene_groups.check_panel(held, listed), gene_groups.GroupError, *words)
+        check(f"8 {name} stops the report, by name", said is True, str(said))
+    for name, more in (("a gene listed twice", dict(rows=groups + groups[:1])), ("a group without a note", dict(rows=[["TS1", "Three", "loss", "b"]] + groups[1:])),
+                       ("a mark that is none", dict(rows=[["TS1", "One", "less", "b"]] + groups[1:])), ("a marker of a gene outside its group", dict(known=[["Two", "ON1", "a", "b", "c"]]))):
+        said = refused(lambda more=more: write(**more), gene_groups.GroupError)
+        check(f"8 {name} is refused", said is True, str(said))
+    held = write()
+
+    # a man: X has one copy and is expected to; hypothesis 1 lies near two copies, hypothesis 2 near three
+    places = {"TS1": [["chr1", 100, 200]], "ON1,BOTH": [["chr2", 100, 200]], "TSX": [["chrX", 100, 200]], "ONX": [["chrX", 500, 600]], "PLAIN": [["chr1", 120, 130]]}
+    bands = [{"name": c, "bands": [[0, 1000, "p1", "gneg"]]} for c in ("chr1", "chr2", "chrX")]
+    seg = []
+    for h, base, x, one, two in ((1, 2, 1, 1, 3), (2, 3, 1, 2, 4)):
+        for chrom, copies, against in (("chr1", one, base), ("chr2", two, base), ("chrX", x, x)):
+            seg.append((str(h), chrom, "0", "1000", str(copies), "0", str(against), "loss" if copies < against else "gain" if copies > against else "unchanged"))
+    columns = ("source_label", "chrom", "start", "end", "total_copies", "minor_copies", "copies_expected", "state_against_expected")
+    named = table(hypothesis=["1"], chrom=["chr1"], start=["0"], end=["1000"], change=["del(1p)"], region=["not applicable"])
+
+    def made(rows):
+        names_, cells = gene_groups.drivers(held, places, bands, table(**dict(zip(columns, map(list, zip(*rows))))), named)
+        return [dict(zip(names_, r)) for r in zip(*(cells[n] for n in names_))]
+    rows = made(seg)
+    check("9 fewer copies of a gene marked loss, more of a gene marked gain; a gene without a mark never",
+          {(r["hypothesis"], r["gene"], r["state"], r["copies"]) for r in rows} == {("1", "TS1", "loss", "1"), ("1", "ON1", "gain", "3"), ("1", "BOTH", "gain", "3"),
+           ("2", "TS1", "loss", "2"), ("2", "ON1", "gain", "4"), ("2", "BOTH", "gain", "4")}, str([(r["hypothesis"], r["gene"], r["state"], r["copies"]) for r in rows]))
+    check("9 one X of a man is no loss", not [r for r in rows if r["chrom"] == "chrX"])
+    check("9 near three copies, two copies are a loss and three are what is expected", all(r["copies_expected"] == "3" for r in rows if r["hypothesis"] == "2"))
+    check("9 the change it lies in, by its name; without one it says so", [r["change"] for r in rows if r["gene"] == "TS1"] == ["del(1p)", "not named"] and rows[0]["band"] == "1p1", str(rows[0]))
+    rows = made([(a, b, c, d, "0" if b == "chrX" else e, f, g, "loss" if b == "chrX" else h) for a, b, c, d, e, f, g, h in seg])
+    check("9 no copy of the one X of a man is a loss, and stands first", rows[0]["gene"] == "TSX" and rows[0]["copies"] == "0", str(rows[0]))
+    rows = made([(a, b, c, d, "2" if b == "chrX" else e, f, g, "gain" if b == "chrX" else h) for a, b, c, d, e, f, g, h in seg])
+    check("9 two copies of X in a man are a gain", ("1", "ONX", "2", "1") in {(r["hypothesis"], r["gene"], r["copies"], r["copies_expected"]) for r in rows})
+    check("9 a loss inside a gene is read for the gene the step names, else for the marked entry of the region",
+          gene_groups.reading_of(held, "ON1,BOTH", "none", "loss") == ("BOTH", "Tumour suppressor gene loss")
+          and gene_groups.reading_of(held, "ON1,BOTH", "ON1", "loss") == ("ON1", "none") and gene_groups.reading_of(held, "ON1,BOTH", "ON1", "gain") == ("ON1", "Oncogene gain")
+          and gene_groups.reading_of(None, "ON1,BOTH", "ON1", "gain") == ("ON1", "none"))
 
 
 GOOD = '<svg class="dr" viewBox="0 0 10 10" width="100%" data-drawing="x"><g data-go="event:1"><title>a &lt; b</title><path d="M0 0L5 5" stroke="#000"/></g><text x="1" y="2">words &amp; more</text></svg>'
@@ -223,7 +292,7 @@ def sentence():
 
 def main():
     with tempfile.TemporaryDirectory(prefix="report_parts_") as tmp:
-        for name, part in (("parts", parts), ("cards", cards), ("changes", changes)):
+        for name, part in (("parts", parts), ("cards", cards), ("changes", changes), ("drivers", drivers)):
             folder = Path(tmp) / name
             folder.mkdir()
             part(folder)

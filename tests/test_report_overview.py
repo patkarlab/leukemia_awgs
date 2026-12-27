@@ -80,7 +80,7 @@ def drive(report, out_json):
     from playwright.sync_api import sync_playwright
     report = Path(report).resolve()
     seen = {"errors": [], "outside": [], "links": []}
-    state = """() => ({ karyotype: Array.from(document.querySelectorAll('.cr-tab[data-tab="case"] [data-panel="genome"] .cr-karyotype, .cr-tab[data-tab="case"] [data-panel="genome"] .cr-line strong')).map(n => n.textContent),
+    state = """() => ({ karyotype: Array.from(document.querySelectorAll('.cr-tab[data-tab="case"] [data-panel="genome"] .cr-karyotype, .cr-tab[data-tab="case"] [data-panel="genome"] .cr-line:not(.cr-drivers) strong')).map(n => n.textContent),
         included: Array.from(document.querySelectorAll('[data-included-tab]')).map(n => [n.getAttribute('data-included-tab'), n.textContent]) })"""
     with sync_playwright() as pw:
         browser = pw.chromium.launch()

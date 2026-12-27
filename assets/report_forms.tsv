@@ -387,3 +387,9 @@ cn_changes	follows	cn_hypotheses by hypothesis or every hypothesis	The changes o
 cn_changes	findings	yes	A row is included, excluded with a reason, or left.
 cn_changes	excluded_columns	change|size|copies|state|chrom|start|end	What the final report prints of an excluded row, before the reason.
 cn_changes	report_columns	change|size|copies|major_minor|state|cells|allele_share|junction|chrom|start|end	What the final report prints of an included row: a printed A4 page has room for about twelve columns.
+cn_drivers	shape	grid	A plain table with a row of controls.
+cn_drivers	drivers_of	cn_segments|cn_changes	The segments of every hypothesis; the names of the changes from the table of the changes.
+cn_drivers	follows	cn_hypotheses by hypothesis	The drivers of the chosen hypothesis.
+cn_drivers	findings	yes	A row is included, excluded with a reason, or left.
+cn_drivers	excluded_columns	gene|reading|copies|copies_expected|change|band	What the final report prints of an excluded row, before the reason.
+cn_drivers	report_columns	gene|reading|copies|copies_expected|change|band|chrom|start|end	What the final report prints of an included row.

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import re
 from pathlib import Path
 
@@ -46,13 +47,18 @@ RULES_COLUMNS = ["rule", "value", "note"]
 FOLDER = "drawing"
 CALL = "REPORT_DATA.drawing("
 UNITS = 10000
-WHOLE_RULES = ("sites_columns", "sites_levels", "events_per_file", "event_spread_bp", "genes_named", "edge_near_bp", "arc_names", "changes_shown")
-NUMBER_RULES = ("depth_low", "depth_high", "gene_depth_low", "gene_depth_high")
-OF = ("colour", "label", "word", "call")
+WHOLE_RULES = ("sites_columns", "sites_levels", "events_per_file", "event_spread_bp", "genes_named", "edge_near_bp", "arc_names", "changes_shown",
+               "drivers_shown", "genes_of_change")
+NUMBER_RULES = ("depth_low", "depth_high", "gene_depth_low", "gene_depth_high", "copies_within")
+OF = ("colour", "copies", "ink", "tint", "level", "label", "word", "call")
+COLOURS = ("colour", "copies", "ink", "tint", "level")
+COPIES = ("0", "1", "2", "3", "4", "5", "6", "one parent", "not settled")
+STATES = ("gain", "loss", "unchanged", "not assessed")
 # The files of the rules and references the drawings read, by the names the
 # workflow hands them over under (--rule-file).
 REFERENCES = {"hg38": {"bands": "copy_number_cytobands", "regions": "hg38", "exons": "transcript_exons_hg38"},
               "t2t": {"bands": "cytoband_bed_t2t", "regions": "t2t_chr", "exons": "transcript_exons_t2t"}}
+FINE = "cn_fine_bins"
 SITES, BINS, KARYOTYPES = "cn_track_on_target", "gene_bins", "cn_hypothesis_karyotype"
 TWO_READ = "cn_track_two_read"
 MATE = re.compile(r"^run_mate_\d+$")
@@ -74,7 +80,7 @@ def read_rules(assets):
         name, value = row["rule"], row["value"].strip()
         head, dot, rest = name.partition(".")
         if dot and head in OF:
-            if head == "colour" and not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+            if head in COLOURS and not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
                 raise DrawingError(f"{RULES_FILE}, {name}: a colour is # and six digits, not {value!r}")
             held, name = out[head], rest
         else:
@@ -93,17 +99,18 @@ def read_rules(assets):
                          for c in value.split("|")]
                 if any(not c["column"] or not c["heading"] for c in value):
                     raise DrawingError(f"{RULES_FILE}, {name}: COLUMN=HEADING joined by |")
-            elif name not in ("orientation_columns", "hg38_part", "junction_both"):
+            elif name not in ("orientation_columns", "hg38_part", "junction_both", "x_chromosome"):
                 raise DrawingError(f"{RULES_FILE}: no rule {name}")
         if name in held:
             raise DrawingError(f"{RULES_FILE}, {row['rule']}: listed twice")
         held[name] = value
     absent = [n for n in WHOLE_RULES + NUMBER_RULES + ("element_classes", "orientation_columns", "arm_columns", "hg38_part",
-                                                      "junction_both") if n not in out]
-    unknown = sorted(set(out["call"].values()) - set(out["colour"]))
+                                                      "junction_both", "x_chromosome") if n not in out]
+    unknown = sorted(set(out["call"].values()) - set(STATES))
+    absent += [f"{kind}.{n}" for kind in ("copies", "ink") for n in COPIES if n not in out[kind]]
     if absent or unknown:
         raise DrawingError(f"{RULES_FILE}: no rule {', '.join(absent)}" if absent
-                           else f"{RULES_FILE}: no colour for the state {', '.join(unknown)}")
+                           else f"{RULES_FILE}: the state of a call is {', '.join(STATES)}, not {', '.join(unknown)}")
     return out
 
 
@@ -132,13 +139,13 @@ def read_bands(path) -> list:
     return out
 
 
-def read_regions(path, known) -> dict:
+def read_regions(path, known=None) -> dict:
     """{name: [[chrom, start, end], ...]} of the intervals of the panel that
-    lie on a chromosome with bands."""
+    lie on a chromosome with bands; all of them where `known` is not given."""
     out = {}
     for line in Path(path).read_text().splitlines():
         cells = line.split("\t")
-        if len(cells) < 4 or line.startswith(("#", "track")) or cells[0] not in known:
+        if len(cells) < 4 or line.startswith(("#", "track")) or (known is not None and cells[0] not in known):
             continue
         out.setdefault(cells[3].strip(), []).append([cells[0], int(cells[1]), int(cells[2])])
     return out
@@ -240,6 +247,40 @@ def bins_of(inputs) -> dict:
                 region["size"] = region["size"][:1]
             region["start"] = steps(region["start"])
     return out
+
+
+def fine_of(inputs) -> tuple:
+    """({chrom: {start, value, panel}}, {size, bins, scatter}) of the bins of 100 kb
+    that are used: the value in units, as the file gives it, nothing smoothed. The
+    scatter is the spread between neighbours of the autosomes; the page says so
+    where it is wider than the step between two numbers of copies."""
+    source, out, steps_, size = one_file(inputs, FINE), {}, [], None
+    if source is None:
+        return {}, None
+    cells = {n: source.column(n) for n in ("chrom", "start", "end", "panel_bp", "used", "log2_ratio")}
+    last = None
+    for r in range(source.rows):
+        if cells["used"][r] != "yes":
+            last = None
+            continue
+        value = in_units(cells["log2_ratio"][r])
+        if value is None:
+            last = None
+            continue
+        chrom, start = cells["chrom"][r], int(cells["start"][r])
+        size = size or int(cells["end"][r]) - start
+        held = out.setdefault(chrom, {"start": [], "value": [], "panel": []})
+        held["start"].append(start)
+        held["value"].append(value)
+        held["panel"].append(1 if int(cells["panel_bp"][r]) else 0)
+        if last and last[0] == chrom and last[1] + size == start and chrom[3:].isdigit():
+            steps_.append(abs(value - last[2]))
+        last = (chrom, start, value)
+    for held in out.values():
+        held["start"] = steps(held["start"])
+    steps_.sort()
+    scatter = round(1.4826 * steps_[len(steps_) // 2] / math.sqrt(2) / UNITS, 4) if steps_ else None
+    return out, {"size": size, "bins": sum(len(h["value"]) for h in out.values()), "scatter": scatter}
 
 
 def changes_of(inputs, cfg, case) -> dict:
@@ -387,11 +428,12 @@ def make(cfg, inputs, held, rule_files, case):
     if len(bands) != len(REFERENCES):
         return dict(entry, status="not run", rules=rules), {}
     sites, bins, two_read = sites_of(inputs), bins_of(inputs), two_read_of(inputs)
+    fine, of_fine = fine_of(inputs)
     models, at = events_of(held, exons, rules, rules["word"],
                            {name: {c["name"] for c in held_bands} for name, held_bands in bands.items()})
     files = {"base.js": ("base", {
         "references": bands, "regions": region_list(regions), "changes": changes_of(inputs, cfg, case),
-        "sites": sites_grid(sites, bands["hg38"], rules)})}
+        "sites": sites_grid(sites, bands["hg38"], rules), "fine": of_fine})}
     entry["files"]["base"] = "base.js"
     genes = genes_by_chrom(models, regions, exons)
     entry["files"]["chrom"], entry["files"]["genes"] = {}, {}
@@ -400,7 +442,7 @@ def make(cfg, inputs, held, rule_files, case):
         # every chromosome opens: one without data says so in its place
         files[f"{chrom}.js"] = (f"chrom:{chrom}", {
             "sites": {"pos": steps(places), "share": shares}, "bins": bins.get(chrom, {}),
-            "two_read": two_read.get(chrom, [])})
+            "two_read": two_read.get(chrom, []), "fine": fine.get(chrom)})
         entry["files"]["chrom"][chrom] = f"{chrom}.js"
         if chrom in genes:
             files[f"genes_{chrom}.js"] = (f"genes:{chrom}", dict(sorted(genes[chrom].items())))

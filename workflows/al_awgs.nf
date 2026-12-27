@@ -377,7 +377,8 @@ workflow AL_AWGS {
                                'service_blocks', 'service_values',
                                'final', 'tab_blocks', 'charts',
                                'drawing_rules', 'tab_parts', 'case_cards',
-                               'classifier_gaps'].collect { name ->
+                               'classifier_gaps',
+                               'gene_groups', 'gene_group_notes', 'therapy_markers'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -698,6 +699,7 @@ workflow AL_AWGS {
             cn_windows              : cn_ran ? COPY_NUMBER.out.windows            : Channel.empty(),
             cn_two_read_bins        : cn_ran ? COPY_NUMBER.out.two_read_bins      : Channel.empty(),
             cn_bins                 : cn_ran ? COPY_NUMBER.out.bins               : Channel.empty(),
+            cn_fine_bins            : cn_ran ? COPY_NUMBER.out.fine_bins          : Channel.empty(),
             cn_calibration          : cn_ran ? COPY_NUMBER.out.calibration        : Channel.empty(),
             cn_crosscheck_summary   : cn_ran ? COPY_NUMBER.out.crosscheck_summary : Channel.empty(),
             cn_crosscheck           : cn_ran ? COPY_NUMBER.out.crosscheck         : Channel.empty(),

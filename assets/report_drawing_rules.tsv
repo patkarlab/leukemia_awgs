@@ -2,9 +2,11 @@
 # colours, limits, classes and words. Read by bin/report_builder/drawings.py,
 # which hands the rows to the page. Nothing here names a gene or a sample.
 #
-# rule   the name of the row. colour.STATE: the colour of a state of copy
-#        number, by the values of state_against_expected and of the calls of
-#        the gene-level step (call.CALL names the state of a call).
+# rule   the name of the row. copies.N: the colour of a dot by the number of copies
+#        under the chosen hypothesis, the same on every drawing and in print;
+#        ink.N: the same for words; tint.N: the ground of a button; level.N: the
+#        line at which N copies lie. colour.NAME: any other colour. call.CALL
+#        names the state of a call of the gene-level step.
 #        label.NAME: words the page writes into a drawing. {name} stands for a
 #        value the page fills in.
 # value  the value.
@@ -21,15 +23,35 @@ arc_names	12	On the screen the arcs over the genome carry their names when there
 changes_shown	6	So many changes inside genes have a button under the genome; the others stand behind "All".
 junction_both	at both edges	The cell of the column junction of the table of the changes that gives a change such a button.
 edge_near_bp	2000	A page of the alignments whose place lies this close to an exon is offered at the exon.
-colour.gain	#B4530A	Gain against the copies expected.
-colour.loss	#1B5A9E	Loss.
-colour.one parent	#2E7D4F	Two copies of one parent: a colour of its own.
-colour.unchanged	#17212B	No change.
-colour.not assessed	#8A96A2	No data.
-colour.measured_on	#7C8894	Measured depth of a bin that holds bases of the panel.
-colour.measured_off	#C3CBD3	Measured depth of a bin outside the panel.
-colour.site	#8A96A2	An allele site.
-colour.median	#17212B	The median of what was measured.
+copies.0	#1d4ed8	The colour of a dot by the number of copies under the chosen hypothesis, on every drawing. No copy.
+copies.1	#16a34a	One copy.
+copies.2	#334155	Two.
+copies.3	#d97706	Three.
+copies.4	#dc2626	Four.
+copies.5	#991b1b	Five.
+copies.6	#7f1d1d	Six or more.
+copies.one parent	#7c3aed	Two copies of one parent, in the allele tracks, on the ring and in names.
+copies.not settled	#94a3b8	The edge of a hollow dot: the copies are not settled there.
+ink.0	#1d4ed8	The same for words and names: darker where the dot would be too pale to read.
+ink.1	#166534	none
+ink.2	#17212B	none
+ink.3	#9a4f00	none
+ink.4	#b91c1c	none
+ink.5	#991b1b	none
+ink.6	#7f1d1d	none
+ink.one parent	#6d28d9	none
+ink.not settled	#51606E	none
+tint.0	#EAF0FE	The ground of a button.
+tint.1	#EAF8EF	none
+tint.3	#FEF4E6	none
+tint.4	#FDECEC	none
+tint.5	#FDECEC	none
+tint.6	#FBE6E6	none
+tint.one parent	#F2ECFE	none
+level.1	#6fbf8a	The line at which one copy lies under the hypothesis.
+level.2	#64748b	Two copies.
+level.3	#fbbf24	Three.
+level.4	#f87171	Four.
 colour.side_a	#1B5A9E	The first partner of a joined gene.
 colour.side_b	#C24A00	The second partner.
 colour.missing	#FFFFFF	An exon that is missing.
@@ -44,25 +66,15 @@ colour.band.gpos100	#5B6773	none
 colour.band.gvar	#E1E6EA	none
 colour.band.stalk	#E9EDF0	none
 colour.band.acen	#C98A6B	The centromere.
-call.GAIN	gain	The state of a call of the gene-level step.
-call.LOSS	loss	none
-call.HOMOZYGOUS_LOSS	loss	none
-call.NEUTRAL	unchanged	none
-call.not assessed	not assessed	none
 depth_low	-2	The depth track shows log2 ratios from here; a lower value is drawn at the edge.
-depth_high	1.5	To here.
+depth_high	1.6	To here.
 gene_depth_low	-3	The same for the exons of a gene.
 gene_depth_high	2	none
 label.depth	Depth, log2	none
 label.share	B-allele frequency	none
 label.two_read	Two-read rate	none
-label.bins_1mb	bins of 1 Mb	none
 label.arm_not_assessed	not assessed	An arm without data.
 label.measured	measured	none
-label.arm_median	median of the arm	none
-label.predicted	level under hypothesis {key}	none
-label.on_panel	bins with bases of the panel	none
-label.off_panel	bins outside it	none
 label.placed_by_share	The junction lies on T2T-CHM13; it is drawn at the same share of the arm on GRCh38.	Copy number and junctions lie on two references.
 label.placed_by_share_circle	Copy number lies on GRCh38 and the junctions on T2T-CHM13: each is placed by its share of the arm.	none
 label.exon	exon {n}	none
@@ -117,3 +129,27 @@ label.kind_deletion	deletion	What is lost, repeated, turned or put in, named in 
 label.kind_duplication	duplication	none
 label.kind_inversion	inversion	none
 label.kind_insertion	insertion	none
+call.GAIN	gain	The state of a call of the gene-level step.
+call.LOSS	loss	none
+call.HOMOZYGOUS_LOSS	loss	none
+call.NEUTRAL	unchanged	none
+call.not assessed	not assessed	none
+copies_within	0.35	A number of copies read inside a gene that lies further than this from a whole number is not settled: its dots are hollow.
+drivers_shown	8	So many genes of each of the two kinds have a button over the genome; the others stand behind "All".
+genes_of_change	3	So many drivers are named beside a change on the genome.
+label.depth_short	Depth	none
+label.log2	log2	none
+label.share_short	B-allele	none
+label.two_read_short	Two-read	none
+label.two_read_rate	rate	none
+label.genes	Genes	none
+label.copies_0	0 copies	What the colours mean.
+label.copies_1	1	none
+label.copies_2	2	none
+label.copies_3	3	none
+label.copies_4	4	none
+label.copies_5	5	none
+label.copies_6	6 or more	none
+label.copies_one_parent	2 of one parent (cnLOH)	none
+label.copies_not_settled	not settled	none
+x_chromosome	chrX	Its depth is drawn against two copies, as that of the autosomes is.

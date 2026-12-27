@@ -305,6 +305,11 @@ CHROMOSOME_GENES = {
     "GENE17": ("chr4", 54_000_000, "+", 14, 130, 3_500, (2, 14)),
     "GENE18": ("chr4", 54_400_000, "+", 18, 121, 3_000, (1, 18)),
     "GENE19": ("chr7", 102_000_000, "+", 20, 140, 6_000, (1, 20)),
+    # one gene in each of the other numbers of copies a drawing has a colour for
+    "GENE20": ("chr13", 48_000_000, "+", 8, 120, 4_000, (1, 8)),
+    "GENE21": ("chr21", 36_000_000, "-", 9, 150, 8_000, (2, 9)),
+    "GENE22": ("chr14", 60_000_000, "+", 5, 140, 3_000, (1, 5)),
+    "GENE23": ("chr19", 40_000_000, "+", 7, 130, 2_500, (1, 7)),
 }
 # A region of the made-up panel that holds no gene, and how far a region
 # reaches beyond its gene.
@@ -846,7 +851,7 @@ MB = 1_000_000
 SEG_HEADER = ["ID", "chrom", "start", "end", "num.mark", "seg.median.logR", "copy.number",
               "call", "subclone.status", "logR_Copy_Number", "Corrected_Copy_Number",
               "Corrected_Call"]
-SEG_CALL = {1: "HETD", 2: "NEUT", 3: "GAIN"}
+SEG_CALL = {0: "HOMD", 1: "HETD", 2: "NEUT", 3: "GAIN", 4: "AMP", 5: "HLAMP", 6: "HLAMP"}
 
 
 def make_copy_number(work, python):
@@ -864,11 +869,14 @@ def make_copy_number(work, python):
     out.mkdir(parents=True)
     bins = sim.synthetic_bins()
     male = True
-    # One copy more of chr8; 60 Mb of the long arm of chr5 lost; the first
-    # 30 Mb of chr9 of one parent at two copies.
-    cn = sim.copies(bins, male, {"chr8": 3}, [("chr5", 70 * MB, 130 * MB, 1.0)])
+    # One copy more of chr8, two of chr14; 60 Mb of the long arm of chr5 lost, 6 Mb
+    # of chr13 on both; five copies of a part of chr19 and six of a part of chr21;
+    # the first 30 Mb of chr9 of one parent at two copies.
+    cn = sim.copies(bins, male, {"chr8": 3, "chr14": 4}, [
+        ("chr5", 70 * MB, 130 * MB, 1.0), ("chr13", 45 * MB, 51 * MB, 0.0), ("chr19", 36 * MB, 46 * MB, 5.0), ("chr21", 33 * MB, 41 * MB, 6.0)])
     minor = np.floor(cn / 2.0)
     minor[cn == 3] = 1
+    minor[cn >= 5] = 1
     minor[(bins["chrom"] == "chr9") & (bins["end"] <= 30 * MB)] = 0
     minor[bins["chrom"] == "chrX"] = 0
     counts = sim.simulate_counts(bins, cn, male, CN_PURITY, CN_SEED)
@@ -893,6 +901,26 @@ def make_copy_number(work, python):
         with gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as fh:
             fh.write((f"# {made}\n" + "\t".join(columns) + "\n" + "".join(
                 "\t".join(str(r[c]) for c in columns) + "\n" for r in sites)).encode())
+
+    # The bins of 100 kb, by the script of the pipeline: the reads of each bin of 1 Mb
+    # fall into its ten by chance.
+    fine = work / "reads" / "fine_bins"
+    fine.mkdir(parents=True)
+    drawn = np.random.default_rng(CN_SEED + 3)
+    reference, reads_of = [], []
+    for i in range(len(bins["chrom"])):
+        for part in range(10):
+            a = int(bins["start"][i]) + part * MB // 10
+            reference.append([bins["chrom"][i], a, a + MB // 10, f"{bins['gc'][i]:.4f}", f"{bins['map'][i]:.4f}", f"{bins['reptime'][i]:.4f}",
+                              bool(bins["is_centromere_or_gap"][i]), bins["arm"][i]])
+            reads_of.append([bins["chrom"][i], a, int(drawn.poisson(counts[i]))])
+    for name, head, rows in (("reference", "chrom start end gc map reptime is_centromere_or_gap arm", reference), ("counts", "chrom start raw_reads", reads_of)):
+        (fine / f"{name}.tsv").write_text("\t".join(head.split()) + "\n" + "".join("\t".join(str(c) for c in r) + "\n" for r in rows))
+    (fine / "record.json").write_text(json.dumps({"x_normal_copies": 1 if male else 2}))
+    run([python, str(REPO / "bin" / "copy_number_fine_bins.py"), "--sample", CASE, "--counts", str((fine / "counts.tsv").relative_to(work)),
+         "--bins", str((fine / "reference.tsv").relative_to(work)), "--coarse-bins", str(rel / f"{CASE}.cn_bins.tsv"),
+         "--coarse-record", str((fine / "record.json").relative_to(work)), "--rules", str(REPO / "assets" / "copy_number_rules.tsv"),
+         "--out", str(rel / f"{CASE}.cn_fine_bins.tsv.gz"), "--json", str(rel / f"{CASE}.cn_fine_bins.json")], cwd=work)
 
     # The windows of the panel, by the function of the pipeline that reads
     # them: here every window is the 200 kb its sites were drawn in.
@@ -926,13 +954,16 @@ def make_copy_number(work, python):
     for ch, length in lengths.items():
         if ch == "chr5":
             parts += [(ch, 0, 70, 2), (ch, 70, 130, 1), (ch, 130, length, 2)]
+        elif ch in ("chr13", "chr19", "chr21"):
+            a, b, copies = {"chr13": (45, 51, 0), "chr19": (36, 46, 5), "chr21": (33, 41, 6)}[ch]
+            parts += [(ch, 0, a, 2), (ch, a, b, copies), (ch, b, length, 2)]
         elif ch != "chrX":
             # the second method is run on the autosomes
-            parts.append((ch, 0, length, 3 if ch == "chr8" else 2))
+            parts.append((ch, 0, length, {"chr8": 3, "chr14": 4}.get(ch, 2)))
     with open(seg, "w") as fh:
         fh.write("\t".join(SEG_HEADER) + "\n")
         for ch, a, b, copies in parts:
-            log2 = np.log2(copies / 2.0) * CN_PURITY
+            log2 = np.log2(max(copies, 0.1) / 2.0) * CN_PURITY
             fh.write("\t".join(str(v) for v in (
                 CASE, ch, a * MB + 1, b * MB, b - a, f"{log2:.6f}", copies, SEG_CALL[copies],
                 "FALSE", f"{copies:.4f}", copies, SEG_CALL[copies])) + "\n")
@@ -1038,7 +1069,7 @@ REGION_INTERVALS = {"GENE1": ("chr1", 20_300_000), "GENE2": ("chr8", 40_300_000)
                     "GENE7": ("chr9", 10_300_000)}
 # The level of the whole region, and the segments inside it: (first bin,
 # bins, departure, how the sample's own depth reads it, exons, junction).
-REGION_LEVELS = {"GENE2": 0.43, "GENE3": -0.62, "GENE8": 0.41}
+REGION_LEVELS = {"GENE2": 0.43, "GENE3": -0.62, "GENE8": 0.41, "GENE20": -1.74, "GENE21": 1.26, "GENE22": 0.77, "GENE23": 1.04}
 REGION_SEGMENTS = {
     "GENE1": [(2, 4, -0.60, "shown by the sample's own depth", "2-3", None)],
     "GENE2": [(1, 6, 0.35, "shown by the sample's own depth", "none", None)],
@@ -2658,6 +2689,23 @@ MADE_ASSETS = {
         ("sparsh", "a made-up lesion of chromosome 5", "cn_changes", "change ~ del(5q", 1, "class_call ~ MADEUP", "made up"),
         ("sparsh", "a made-up lesion that is not found", "rearrangement_events", "side_a_name ~ NO_SUCH_GENE", 1, "none", "made up"),
         ("sparsh_multiome", "a made-up lesion found once and asked for twice", "cn_changes", "change = +8", 2, "none", "made up")],
+    # The groups are those of the report; the genes are the example's. A gene marked
+    # for a loss lies on the one X of a man, one where both copies are of one parent:
+    # neither is a driver.
+    "report_gene_groups.tsv": [("gene", "groups", "highlight", "highlight_basis")] + [
+        (gene, groups, mark, "none" if mark == "none" else "made up") for gene, groups, mark in (
+            ("GENE1", "Leukemia|Germline", "none"), ("GENE2", "Leukemia|Myeloid", "gain"), ("GENE3", "Leukemia|MDS/MPN|Myeloid", "loss"),
+            ("GENE4", "Lymphoma|Germline", "loss"), ("GENE5", "Leukemia", "none"), ("GENE6", "Lymphoma", "gain"), ("GENE7", "Leukemia|Lymphoma", "loss"),
+            ("GENE8", "Myeloid", "none"), ("GENE11", "Leukemia|Lymphoma", "loss"), ("GENE12", "Leukemia", "none"), ("GENE13", "Leukemia|Myeloid|Germline|Therapy resistance", "loss"),
+            ("GENE14", "Leukemia|Therapy resistance", "gain"), ("GENE15", "Leukemia", "loss"), ("GENE16", "Other", "none"), ("GENE17", "Myeloid", "gain"),
+            ("GENE18", "Myeloid|MDS/MPN", "none"), ("GENE19", "Other", "none"), ("GENE20", "Leukemia|Lymphoma|Myeloma", "loss"), ("GENE21", "Leukemia|Myeloid", "gain"),
+            ("GENE22", "Lymphoma|Therapy resistance", "gain"), ("GENE23", "Leukemia|Germline", "loss|gain"), ("ARRAY_REGION", "Other", "none"))],
+    "report_therapy_markers.tsv": [
+        ("group", "gene", "therapy", "direction", "lesion"),
+        ("Therapy resistance", "GENE13", "a made-up drug", "resistance", "a made-up mutation or deletion"),
+        ("Therapy resistance", "GENE13", "another made-up drug", "inferior outcome", "a made-up deletion"),
+        ("Therapy resistance", "GENE14", "a made-up drug", "target", "a made-up duplication"),
+        ("Therapy resistance", "GENE22", "a made-up inhibitor", "resistance", "a made-up mutation")],
 }
 
 

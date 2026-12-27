@@ -1,0 +1,12 @@
+# The groups of the genes of the panel, in the order of their buttons in the report,
+# with the words under the name of the chosen group. dots: whether the table of the
+# genes has a column of dots for the group. Read by bin/report_builder/gene_groups.py.
+group	order	dots	note
+Leukemia	1	yes	acute leukaemia of any lineage
+Lymphoma	2	yes	mature B-cell and T-cell neoplasms
+Myeloma	3	yes	plasma cell neoplasms
+MDS/MPN	4	yes	myelodysplastic, myeloproliferative and overlap neoplasms
+Myeloid	5	yes	any myeloid neoplasm
+Germline	6	yes	inherited predisposition
+Therapy resistance	7	yes	relapse and resistance to thiopurines, glucocorticoids, venetoclax, kinase inhibitors, CD19 and CD22 therapy; myeloma drug targets on this panel
+Other	8	no	drug response, and entries without a disease group
