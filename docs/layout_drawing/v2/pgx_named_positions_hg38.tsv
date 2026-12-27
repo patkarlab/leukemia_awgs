@@ -60,7 +60,6 @@ HLA_REGION	rs17885382	rs17885382	chr6	32584318	no caller
 HLA_REGION	rs28383172	rs28383172 (DRB1*07:01 tag)	chr6	32598202	no caller
 HLA_REGION	rs7775228	rs7775228 (DQ2.2 tag)	chr6	32690302	no caller
 CD33	rs12459419	rs12459419	to look up	to look up	single base
-GRIA1	rs4958381	rs4958381	to look up	to look up	single base
 NR3C1	rs6190	rs6190	to look up	to look up	single base
 NR3C1	rs56149945	rs56149945	to look up	to look up	single base
 BCL2L11	rs2241843	rs2241843	to look up	to look up	single base
