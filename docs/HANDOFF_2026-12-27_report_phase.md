@@ -1,5 +1,8 @@
 # Handoff, 27 Dec 2026: the report phase, stopped at Stop 4
 
+**The reply to Stop 4 came and its work is done.** Sections 1, 6, 7 and 8 are replaced by
+`docs/HANDOFF_2026-12-27_report_phase_end.md`; sections 2 to 5 stay in force.
+
 Written for a reader who has only this repository and the disks of the server (gandalf, user hemat).
 Read this file whole, then `docs/OVERHAUL_BRIEF.md` (untracked, on the server only) and the earlier
 handoff notes in `docs/` for the phases before this one.
