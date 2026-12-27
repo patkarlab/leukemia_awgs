@@ -105,6 +105,12 @@ of filters, a menu of sorts and three states per row. Its rules:
   rows_only     COLUMN|COLUMN: columns that are held by row only; they are
                 shown under an opened row and can be neither sorted nor
                 filtered
+  left_out      `CONTROL; words; words; button; button`: what the line of the
+                counter says of the rows a list of ticks leaves out when the
+                page starts: the words while they are left out and the words
+                while they are shown, each with {n}, the number of rows of
+                the table that hold such a value, then the button that shows
+                them and the one that leaves them out again
 
 The starting view of a table is written in words in report_tables.tsv and
 turned here into the form the page works with (report_engine.js):
@@ -119,6 +125,10 @@ turned here into the form the page works with (report_engine.js):
 
 A row that does not read as one of these stops the builder: a starting view
 that was read wrongly shows the wrong rows without saying so.
+
+The introduction of a table is its cell about; what is longer than a reader
+takes in at a glance stands in the column how_to_read of report_tables.tsv
+(none, or no such column: nothing), which the page folds away.
 """
 
 from __future__ import annotations
@@ -179,14 +189,16 @@ CELL_KINDS = ("open", "pages", "side", "breakend", "stack", "named", "number",
 PRINT_KINDS = ("stack", "named", "number", "count", "code", "badge", "text",
                "first", "index", "tier", "reason")
 CONTROL_KINDS = ("show", "steps", "box", "lowest", "highest", "ticks", "contains")
-# The kinds of control that start on every row and take no number: a list
-# of ticks and a text box.
+# The kinds of control that take no number: a list of ticks and a text box.
 OPEN_KINDS = ("ticks", "contains")
+# A list of ticks may start with some of its values not ticked.
+WITHOUT = "without"
+HOW_TO_READ = "how_to_read"
 # The rules of a table shown as a browser: single rules, and rules with a
 # name or an order after a colon.
 BROWSER_RULES = ("card_title", "card_subtitle", "card_badge", "card_main",
                  "card_locus", "card_line", "card_page", "transcripts",
-                 "tier_from", "rows_only")
+                 "tier_from", "rows_only", "left_out")
 BROWSER_LISTS = ("sort:", "card_measure:", "mark:", "link:", "copy:")
 MARK_PLACES = ("head", "foot")
 STATED = "stated"
@@ -197,7 +209,8 @@ ADDRESS = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/[^\s]*$")
 BROWSER_LABELS = ("without", "filters", "sort_by", "ticks_all", "ticks_none",
                   "exclude", "reason", "tier", "excluded", "excluded_count",
                   "page", "no_page", "loading", "no_inflate", "transcripts",
-                  "transcript_fields", "none_shown", "links", "not_given")
+                  "transcript_fields", "none_shown", "links", "not_given",
+                  "clear_triage", "clear_triage_sure")
 # The kinds of control a reader types into: a box and a lowest value set the
 # lowest value of their column, a highest value the highest; a box takes
 # whole numbers, the other two any number that is not below zero.
@@ -570,12 +583,20 @@ def parse_browser(rules, where):
     if "tier_from" in rules:
         service, label = parts("tier_from", rules["tier_from"], 2)
         tier = {"service": service, "label": label}
+    left_out = None
+    if "left_out" in rules:
+        control, hidden, shown, show, hide = parts("left_out", rules["left_out"], 5)
+        if not NAME.match(control) or "{n}" not in hidden or "{n}" not in shown:
+            raise ConfigError(f"{where}, left_out: CONTROL; words with {{n}}; words with "
+                              f"{{n}}; button; button, not {rules['left_out']!r}")
+        left_out = {"control": control, "hidden": hidden, "shown": shown,
+                    "show": show, "hide": hide}
     rows_only = []
     if "rows_only" in rules and rules["rows_only"].strip() != NONE:
         rows_only = column_names(rules["rows_only"], f"{where}, rows_only")
     return {"sorts": sorts, "card": card, "marks": marks, "links": links,
             "copies": copies, "transcripts": one("transcripts"), "tier": tier,
-            "rows_only": rows_only}
+            "rows_only": rows_only, "left_out": left_out}
 
 
 def browser_columns(browser):
@@ -604,6 +625,10 @@ def control_filters(controls):
             start = [b for b in control["buttons"] if b["start"]][0]
             for column, filt in start["filters"].items():
                 filters[column] = dict(filt)
+        elif control["kind"] == "ticks" and control["start"] != ANY:
+            filters[control["column"]] = dict(
+                {"kind": "not_in", "values": list(control["start"])},
+                **({"split": control["split"]} if control.get("split") else {}))
         elif control["start"] != ANY:
             filters[control["column"]] = (
                 maximum(control["start"]) if control["kind"] == "highest"
@@ -695,6 +720,8 @@ class ReportConfig:
                 "id": r["table"], "tab": r["tab"], "title": r["title"],
                 "order": whole(r["order"], f"{where}, order"),
                 "kinds": kinds, "about": r["about"], "pages": pages,
+                "how_to_read": None if (r.get(HOW_TO_READ) or NONE).strip() == NONE
+                else r[HOW_TO_READ].strip(),
                 "key": [k.strip() for k in r["key_columns"].split("|")],
                 "default_filters": parse_filter(r["default_filter"],
                                                 f"{where}, default_filter"),
@@ -816,19 +843,26 @@ class ReportConfig:
             if r["control"] in of:
                 raise ConfigError(f"{where}: listed twice")
             if r["kind"] in OPEN_KINDS:
-                # A list of ticks and a text box start on every row. A list
-                # of ticks may read cells of several terms: `split TEXT`
-                # names what joins them.
+                # A text box starts on every row; a list of ticks does too,
+                # or with some of its values not ticked (`without VALUE |
+                # VALUE`). A list of ticks may read cells of several terms:
+                # `split TEXT` names what joins them.
                 word, _space, text = r["value"].strip().partition(" ")
                 split = text.strip() if r["kind"] == "ticks" and word == "split" else ""
-                if r["start"] != ANY or (r["value"].strip() != NONE and not split):
+                start, (first, _space, rest) = r["start"].strip(), r["start"].strip().partition(" ")
+                off = [v.strip() for v in rest.split("|")] \
+                    if r["kind"] == "ticks" and first == WITHOUT and rest.strip() else []
+                if (start != ANY and not (off and all(off))) \
+                        or (r["value"].strip() != NONE and not split):
                     raise ConfigError(f"{where}: a control of the kind {r['kind']} "
-                                      f"starts on {ANY}; its value is {NONE}"
+                                      f"starts on {ANY}"
+                                      + (f" or on {WITHOUT} VALUE | VALUE" if r["kind"] == "ticks" else "")
+                                      + f"; its value is {NONE}"
                                       + (" or split TEXT" if r["kind"] == "ticks" else ""))
                 of[r["control"]] = {"name": r["control"], "kind": r["kind"],
                                     "order": order, "label": r["label"],
                                     "column": r["column"], "values": [],
-                                    "start": ANY, "about": r["about"]}
+                                    "start": off or ANY, "about": r["about"]}
                 if split:
                     of[r["control"]]["split"] = split
                 continue
@@ -1281,6 +1315,11 @@ class ReportConfig:
                 raise ConfigError(f"{where}, mark:{mark['name']}: no place "
                                   f"{', '.join(stray)}: head, foot or a cell of the "
                                   f"final report")
+        left = browser["left_out"]
+        if left and not any(c["name"] == left["control"] and c["kind"] == "ticks"
+                            and c["start"] != ANY for c in form["controls"]):
+            raise ConfigError(f"{where}: left_out: {left['control']} is not a list of ticks "
+                              f"that starts with a value not ticked")
         if browser["tier"] and not form["blocks"]:
             raise ConfigError(f"{where}: tier_from, and the table has no rule blocks")
         if any(link["blocks"] for link in browser["links"]) and not form["blocks"]:

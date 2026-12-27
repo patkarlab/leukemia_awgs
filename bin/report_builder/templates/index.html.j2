@@ -142,6 +142,12 @@
         </div>
 {%- endif %}
         <p class="cr-about">{{ table.about }}</p>
+{%- if table.how_to_read %}
+        <details class="cr-key cr-how" data-key="how">
+          <summary>{{ how_titles[0] if loop.first else how_titles[1] }}</summary>
+          <p class="cr-key-body">{{ table.how_to_read }}</p>
+        </details>
+{%- endif %}
 {%- if events %}
         <details class="cr-key" data-key="read">
           <summary>{{ form.titles.read }}</summary>

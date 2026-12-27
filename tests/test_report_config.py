@@ -213,6 +213,11 @@ def main():
               all(table["tab"] in cfg.inputs[k]["tabs"].split(",") for k in table["kinds"]),
               str([(k, cfg.inputs[k]["tabs"]) for k in table["kinds"]]))
         check(f"{where}: key columns are named", table["key"] and all(table["key"]))
+        # The page shows about 147 letters on a line of an introduction
+        # (tests/test_report_browser_variants.py counts the lines in the page).
+        most = 290 if cfg.form_of(table["id"])["shape"] == "browser" else 400
+        check(f"{where}: its introduction is short, {most} letters at most; the rest stands in how_to_read",
+              len(table["about"]) <= most, str(len(table["about"])))
         if table["pages"]:
             check(f"{where}: its pages are pages of the inputs, read by its tab",
                   all(cfg.inputs[kind]["use"] == "page"

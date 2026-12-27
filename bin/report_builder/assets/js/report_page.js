@@ -2022,6 +2022,13 @@
   var CARD_SPARE = 4;    // cards drawn above and below what is in view
   var SPACE = 6000000;   // the tallest list a browser is given to scroll, in px
   var PIECES_KEPT = 6;   // the pieces of rows that stay unpacked
+  /* The list of cards and the opened row fill the window from where the list
+   * begins to its lower edge. On a window no wider than NARROW (report.css
+   * uses the same number) the opened row stands under the cards and takes
+   * more than half of that height. */
+  var NARROW = 1340;     // px
+  var LEAST = 0.6;       // the least share of the window's height they take
+  var MARGIN = 12;       // px left free under them
   /* How the column that lists every transcript of a variant is written
    * (bin/merge_variant_annotations.py, in the form of nf-core-tspipe): its
    * entries joined by ENTRY, the fields of an entry by FIELD, the flags of
@@ -2124,6 +2131,7 @@
     this.viewForm.browser = this.browser;
     this.counter = el("span", { class: "rt-counter", role: "status" });
     this.excludedCount = el("span", { class: "text-muted vb-excluded-count" });
+    this.leftOut = this.browser.left_out ? el("span", { class: "vb-left-out" }) : null;
     this.message = el("div", { class: "rt-message", hidden: "hidden" });
     this.chips = el("div", { class: "rt-chips" });
     this.body = el("tbody");
@@ -2142,20 +2150,75 @@
     this.otherSort = el("option", { value: "-1", text: labels.custom, hidden: "hidden" });
     this.sortMenu.appendChild(this.otherSort);
     this.filters = controlPanel(this, this.form, labels);
+    this.clearButton = el("button", { type: "button", class: "btn btn-sm btn-outline-danger", "data-act": "clear-triage",
+      text: labels.clear_triage, onclick: function () { self.clearTriage(); } });
     var bar = el("div", { class: "rt-bar" }, [
-      this.counter, this.excludedCount,
+      this.counter].concat(this.leftOut ? [this.leftOut] : [], [this.excludedCount,
       el("label", { class: "vb-sort-label" }, [el("span", { class: "text-muted", text: labels.sort_by }), this.sortMenu]),
       el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-shown",
         text: "Include all shown", onclick: function () { self.includeRows(self.rows); } }),
       el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "include-none",
-        text: "Clear included", onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); } })
-    ]);
+        text: "Clear included", onclick: function () { selection.clear(self.spec.id); remember(); self.draw(); } }),
+      this.clearButton
+    ]));
     clear(this.root);
     this.root.appendChild(el("div", { class: "vb" }, [this.filters,
       el("div", { class: "vb-main" }, [bar, this.message, this.chips, this.split])]));
     this.scroll.addEventListener("scroll", function () { self.scrolled(); });
     this.scroll.addEventListener("wheel", function (ev) { self.wheel(ev); }, { passive: false });
     this.scroll.addEventListener("keydown", function (ev) { self.keys(ev); });
+    window.addEventListener("resize", function () { self.draw(); });
+    /* A part of the introduction that is unfolded moves the list down. */
+    var section = this.root.parentNode;
+    while (section && !(section.classList && section.classList.contains("cr-tab"))) { section = section.parentNode; }
+    if (section) { section.addEventListener("toggle", function () { self.draw(); }, true); }
+  };
+
+  /* The height of the list and of the opened row: from the place of the list
+   * on the page to the lower edge of the window. */
+  BrowserFrame.prototype.fit = function () {
+    if (!this.split.offsetParent) { return; }
+    var from = this.split.getBoundingClientRect().top + window.pageYOffset;
+    var room = Math.round(Math.max(LEAST * window.innerHeight, window.innerHeight - from - MARGIN));
+    var opened = !this.detailBox.hidden, narrow = window.innerWidth <= NARROW;
+    var list = opened && narrow ? Math.round(room * 0.42) : room;
+    this.scroll.style.height = list + "px";
+    this.detailBox.style.height = (opened && narrow ? room - list - MARGIN : room) + "px";
+  };
+
+  /* What the line of the counter says of the rows a list of ticks leaves out
+   * when the page starts, with the button that shows them. */
+  BrowserFrame.prototype.drawLeftOut = function () {
+    var self = this, rule = this.browser.left_out;
+    if (!rule) { return; }
+    var control = this.controls[rule.control].control, n = 0;
+    this.table.column(control.column).counts().forEach(function (entry) { if (control.start.indexOf(entry.value) >= 0) { n += entry.count; } });
+    var off = E.readControls(this.viewForm.controls, this.state.filters).values[control.name] || [];
+    var out = control.start.every(function (value) { return off.indexOf(value) >= 0; });
+    clear(this.leftOut);
+    this.leftOut.setAttribute("data-left-out", out ? "yes" : "no");
+    this.leftOut.appendChild(document.createTextNode(filled(out ? rule.hidden : rule.shown, { n: thousands(n) }) + " "));
+    if (n) {
+      this.leftOut.appendChild(el("button", { type: "button", class: "btn btn-sm btn-link p-0 vb-left-out-toggle", "data-act": "left-out",
+        text: out ? rule.show : rule.hide,
+        onclick: function () { self.setControl(control.name, out ? null : control.start.slice()); } }));
+    }
+  };
+
+  /* The tables of the tab the frame stands on. */
+  BrowserFrame.prototype.ofTab = function () {
+    var tab = this.spec.tab;
+    return manifest.tables.filter(function (t) { return t.tab === tab && t.status === "built"; }).map(function (t) { return t.id; });
+  };
+
+  /* Clears what the reader decided on this tab, after one question: the
+   * included rows, the excluded rows with their reasons, the tiers. */
+  BrowserFrame.prototype.clearTriage = function () {
+    var names = this.ofTab(), n = selection.triage(names);
+    if (!window.confirm(filled(this.labels.clear_triage_sure, n))) { return; }
+    selection.clearTriage(names);
+    remember();
+    names.forEach(function (id) { if (frames[id]) { frames[id].draw(); if (frames[id].drawChoice) { frames[id].drawChoice(); } } });
   };
 
   /* The columns the frame needs before it can draw: those of its state,
@@ -2182,6 +2245,7 @@
       showControls(self, E.readControls(self.viewForm.controls, state.filters));
       self.drawChips();
       self.drawCounter();
+      self.drawLeftOut();
       self.offset = 0;
       self.at = 0;
       self.scroll.scrollTop = 0;
@@ -2195,6 +2259,8 @@
      * the marks of their thousands. */
     this.counter.textContent = E.counterText(thousands(this.rows.length), thousands(this.scope), thousands(selection.count(id)));
     this.excludedCount.textContent = filled(this.labels.excluded_count, { n: thousands(selection.excludedKeys(id).length) });
+    var held = selection.triage(this.ofTab());
+    this.clearButton.disabled = !(held.included || held.excluded || held.tiers);
     this.root.querySelector('[data-act="reset"]').disabled = E.sameState(this.state, E.startingState(this.spec));
     this.otherSort.hidden = named >= 0;
     this.sortMenu.value = String(named);
@@ -2251,6 +2317,7 @@
   /* Draws the cards that are in view, and no others. */
   BrowserFrame.prototype.draw = function () {
     if (!this.ready) { return; }
+    this.fit();
     var total = this.rows.length, g = this.geometry();
     this.space.style.height = (total ? g.space : CARD) + "px";
     var offset = Math.max(0, Math.min(this.offset, g.last));

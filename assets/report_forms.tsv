@@ -227,7 +227,7 @@ chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
 chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
 variants_pass|variants_all	shape	browser	One card per variant, a panel of filters beside the cards, a menu of sorts, and three states per row: included, excluded with a reason, neither. The form follows the variant browser of nf-core-tspipe (commit 1199a60); what a card shows is the rows below.
 germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
-variants_pass	sort:1	On panel first, then gene; on_panel:desc, Gene:asc	The order the clinical tab starts in: the rows inside a region of the panel first, then by gene.
+variants_pass	sort:1	On panel first, then gene; on_panel:desc, Gene:asc	The order the clinical tab starts in: the rows of a gene of the panel first, then by gene.
 variants_pass	sort:2	Order of the table; none	The rows as the table holds them.
 variants_all	sort:1	Order of the table; none	The order the tab starts in: the rows as the table holds them, by position.
 variants_pass|variants_all	sort:3	Gene, A to Z; Gene:asc	By gene.
@@ -252,7 +252,7 @@ variants_pass|variants_all	mark:joined	head; MNV; cool; MNV_Note stated	A record
 variants_pass|variants_all	mark:bzip	head; bZIP, residues 278 to 358 of NM_004364; text; Gene = CEBPA	Taken over from the card of nf-core-tspipe (commit 1199a60), which shows it on every row of this gene: the favourable risk of ELN 2022 applies to in-frame changes of the bZIP region only. It says nothing of the row it stands on.
 variants_pass|variants_all	mark:filter	foot; {Filter}; plain; Filter != PASS	The Filter of the row where it is not PASS: the label of the first rule that names the row, or the label of a row the pipeline added.
 variants_pass|variants_all	mark:duplicated_region	foot; duplicated region; plain; in_duplicated_region = yes	The position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule and no label reads it.
-variants_pass|variants_all	mark:off_panel	foot; off panel; plain; on_panel = no	The position lies outside the regions of the panel.
+variants_pass|variants_all	mark:off_panel	foot; off panel; plain; on_panel = no	The gene of the row is not a gene of the panel.
 variants_pass|variants_all	link:1	Open in GeneBe; genebe.net/variant/hg38/{Chr}-{Start}-{Ref}-{Alt}; Alt != <ITD>	A link out of the report, as in nf-core-tspipe. The address is written without its scheme; the page makes a link of it when a row is opened and loads nothing from it. Only chromosome, position and alleles are in it.
 variants_pass|variants_all	link:2	Open in Franklin; franklin.genoox.com/clinical-db/variant/snp/{Chr}-{Start}-{Ref}-{Alt}-hg38; Alt != <ITD>	A link out of the report, as in nf-core-tspipe; only chromosome, position and alleles are in it.
 variants_pass	link:3	Open in MobiDetails; mobidetails.chu-montpellier.fr/api/variant/{MobiDetails/Number of the variant in MobiDetails}/browser/; always	A link to the record MobiDetails holds of the variant, by the number it answered with; drawn where it gave one.
@@ -266,6 +266,7 @@ variants_all	copy:3	Copy genomic change; HGVSg	A button that copies the cell.
 variants_pass|variants_all	transcripts	VEP_Transcripts	Under an opened row: every transcript VEP reports for the variant, as a table.
 variants_pass|variants_all	rows_only	VEP_Transcripts	Held by row only: the column is read under an opened row and is neither sorted nor filtered. In the table of every row it is larger than all other columns together.
 variants_pass	tier_from	CancerVar; AMP/ASCO/CAP tier	The tier of a row is free text. When a row is first included it is filled with the tier CancerVar answered, where it gave one; the reader can change it.
+variants_pass	left_out	on_panel; {n} rows are off panel and not shown; {n} rows are off panel and shown; Show them; Leave them out	The tab starts on the genes of the panel. The line of the counter says how many rows the starting state leaves out, and one click shows them.
 variants_pass|variants_all	copy_state	cn_hypotheses; parts state,allele_fractions; position Chr Start; after VAF_pct	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant, for the hypothesis chosen in the copy number tab; the source table holds neither, the builder adds them after the measured allele fraction.
 variants_pass	blocks	variant_services	What GeneBe, CancerVar, OncoKB and MobiDetails said of each row of the clinical table. They are asked when the report is built, each behind its own switch; a service that gave no answer says so in its block, with the reason.
 variant_filter_counts	shape	grid	A plain table.

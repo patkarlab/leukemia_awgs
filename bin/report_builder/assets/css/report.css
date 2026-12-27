@@ -254,10 +254,14 @@ body.final-open .cr-layout { display: none; }
 .vb-text { width: 100%; }
 .vb-main { flex: 1 1 auto; min-width: 0; }
 .vb-excluded-count { margin-right: 0.5rem; font-variant-numeric: tabular-nums; }
+.vb-left-out { margin-right: 0.5rem; color: #495057; font-variant-numeric: tabular-nums; }
+.vb-left-out-toggle { font-size: 0.875rem; vertical-align: baseline; }
 .vb-sort-label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0.3rem 0 0; font-size: 0.875rem; }
 .vb-sort { width: auto; display: inline-block; }
 .vb-split { display: flex; align-items: flex-start; gap: 0.75rem; }
-.vb-scroll { flex: 3 1 0; min-width: 0; overflow-x: hidden; }
+/* The heights of the list and of the opened row are set by report_page.js
+   (fit): from where the list begins to the lower edge of the window. */
+.vb-scroll { flex: 5 1 0; min-width: 0; overflow-x: hidden; max-height: none; box-sizing: border-box; }
 .vb-space { position: relative; }
 .vb-cards {
   position: absolute; left: 0; top: 0; width: 100%; table-layout: fixed;
@@ -293,7 +297,7 @@ body.final-open .cr-layout { display: none; }
 .vb-tier, .vb-reason { height: 20px; min-height: 0; padding: 0 0.3rem; font-size: 0.8rem; }
 .vb-tier { width: 11rem; }
 .vb-reason { flex: 1 1 auto; width: auto; }
-.vb-detail { flex: 2 1 0; min-width: 0; max-height: 68vh; overflow-y: auto; margin: 0; }
+.vb-detail { flex: 4 1 0; min-width: 0; overflow-y: auto; margin: 0; box-sizing: border-box; }
 .vb-detail .rt-cells { max-height: none; overflow: visible; grid-template-columns: minmax(7rem, 11rem) 1fr; }
 .vb-detail .rt-panel-head { justify-content: space-between; }
 .vb-detail-title { overflow-wrap: anywhere; }
@@ -307,12 +311,11 @@ body.final-open .cr-layout { display: none; }
 .vb-transcripts summary { cursor: pointer; font-weight: 600; }
 .vb-transcripts td, .vb-transcripts th { word-break: break-word; }
 .final-excluded-title { font-size: 1rem; margin-top: 1rem; }
-/* A narrow window: the opened row under the cards, which give it room. */
-@media (max-width: 1500px) {
+/* A narrow window: the opened row under the cards, which give it room
+   (NARROW of report_page.js is the same number). */
+@media (max-width: 1340px) {
   .vb-split { flex-direction: column; }
   .vb-scroll, .vb-detail { flex: 0 0 auto; width: 100%; }
-  .vb-split.vb-opened .vb-scroll { max-height: 34vh; }
-  .vb-detail { max-height: none; }
 }
 
 @media print {

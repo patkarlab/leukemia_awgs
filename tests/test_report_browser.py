@@ -477,11 +477,11 @@ def drive(report, out_json, shots):
             seen["events"][table["id"]]["after_load"] = state(table["id"])
 
         # ---- the keys -----------------------------------------------------------------
-        page.click("details.cr-key >> nth=0 >> summary")
+        page.click("details.cr-key:not(.cr-how) >> nth=0 >> summary")
         shot(page, "10_a_key_opened.png")
-        page.evaluate("() => document.querySelectorAll('details.cr-key').forEach(d => { d.open = true; })")
+        page.evaluate("() => document.querySelectorAll('details.cr-key:not(.cr-how)').forEach(d => { d.open = true; })")
         seen["keys_open"] = page.eval_on_selector_all(
-            "details.cr-key", "els => els.map(e => [e.getAttribute('data-key'), "
+            "details.cr-key:not(.cr-how)", "els => els.map(e => [e.getAttribute('data-key'), "
                               "e.querySelector('summary').textContent, e.textContent.length])")
         browser.close()
     Path(out_json).write_text(json.dumps(seen, indent=1))

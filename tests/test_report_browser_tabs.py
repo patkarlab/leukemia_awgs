@@ -956,7 +956,8 @@ def main(argv=None):
                                     "points": [0.31, 0.62]})
         for table in built:
             controls = (table.get("form") or {}).get("controls") or []
-            if is_events(table) or not controls:
+            # the controls of a browser are held by test_report_browser_variants.py
+            if is_events(table) or is_browser(table) or not controls:
                 continue
             show = next((c for c in controls if c["kind"] == "show"), None)
             boxes = [c for c in controls if c["kind"] in rc.TYPED_KINDS]

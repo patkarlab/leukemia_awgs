@@ -18,7 +18,12 @@ of a patient is ever opened by this test.
 
 Each table that is shown as a browser
 -------------------------------------
-  1. its tab is opened                      every row of the table is shown,
+  1. its tab is opened                      the rows of the starting state are
+                                            shown, the list reaches the lower
+                                            edge of the window, and the line of
+                                            the counter says how many rows the
+                                            state leaves out and shows them at a
+                                            click;
                                             in the order of its starting
                                             sort; none included, none
                                             excluded; Reset has nothing to do
@@ -66,6 +71,9 @@ The three states of a row
      included one excluded, and again       twice is neither
  14. "Include all shown" under a filter,    the rows shown, and no other;
      "Clear included"                       none; the excluded rows stay
+     "Clear all triage"                     asks once; then no included row,
+                                            no excluded one, no reason and no
+                                            tier of the tab is left
  15. the final report in the page, the      cell for cell what the command
      selection saved                        line prints from the saved file:
                                             the place, the cells of the form,
@@ -147,6 +155,7 @@ PANEL = """(id) => {
     const held = box.querySelector('[data-control]');
     return { name: held.getAttribute('data-control'), kind: box.getAttribute('data-kind'),
              label: box.querySelector('.vb-control-label').textContent,
+             show: Array.from(box.querySelectorAll('button[data-show]')).map(b => [b.textContent, b.classList.contains('active')]),
              ticks: Array.from(box.querySelectorAll('.vb-tick')).map(t =>
                [t.querySelector('input').getAttribute('data-value'), t.querySelector('.rt-name').textContent,
                 t.querySelector('input').checked]),
@@ -195,6 +204,35 @@ DETAIL = """(id) => {
            blocks: Array.from(box.querySelectorAll('.rt-blocks section.rt-block')).map(s =>
              [s.getAttribute('data-service'), s.getAttribute('data-state')]) };
 }"""
+
+LEFT_OUT = """(id) => {
+  const e = document.querySelector('.rt[data-table="' + id + '"] .vb-left-out');
+  if (!e) { return null; }
+  const b = e.querySelector('button');
+  return { text: e.firstChild.textContent.trim(), button: b ? b.textContent : null, out: e.getAttribute('data-left-out') };
+}"""
+
+# Where the list of cards and the opened row stand in the window.
+PLACES = """(id) => {
+  const root = document.querySelector('.rt[data-table="' + id + '"]');
+  const box = q => { const r = root.querySelector(q).getBoundingClientRect();
+                     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height }; };
+  const d = root.querySelector('.vb-detail');
+  return { list: box('.vb-scroll'), detail: d.hidden ? null : box('.vb-detail'), window: window.innerHeight,
+           scrolled: window.pageYOffset };
+}"""
+
+# How many lines each introduction takes, and what is folded under it.
+INTRODUCTIONS = """() => Array.from(document.querySelectorAll('.cr-tab')).map(tab => {
+  const hidden = tab.hidden; tab.hidden = false;
+  tab.querySelectorAll('details[data-folded]').forEach(d => { d.open = true; });
+  const out = Array.from(tab.querySelectorAll('section.cr-table')).map(s => {
+    const a = s.querySelector('.cr-about'), h = s.querySelector('details.cr-how');
+    return { id: s.id, lines: Math.round(a.getBoundingClientRect().height / parseFloat(getComputedStyle(a).lineHeight)),
+             folded: h ? [h.open, h.querySelector('summary').textContent, h.querySelector('p').textContent] : null }; });
+  tab.hidden = hidden;
+  return [tab.getAttribute('data-tab'), out];
+})"""
 
 OPENED_CELLS = """(id) => {
   const out = {};
@@ -272,8 +310,12 @@ def drive(report, large, out_json):
         def header():
             return page.inner_text("#final-open")
 
+        asked = []
+        page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+
         page.goto(Path(report).as_uri() + "/index.html")
         opened()
+        seen["introductions"] = page.evaluate(INTRODUCTIONS)
 
         for mine in plan["browsers"]:
             tid = mine["id"]
@@ -283,18 +325,36 @@ def drive(report, large, out_json):
             e["start"] = state(tid)
             e["panel"] = page.evaluate(PANEL, tid)
             e["cards"] = page.evaluate(CARDS, tid)
+            e["left_out"] = [page.evaluate(LEFT_OUT, tid)]
+            e["places"] = page.evaluate(PLACES, tid)
+
+            def reset():
+                if page.is_enabled(sel(tid, '[data-act="reset"]')):
+                    page.click(sel(tid, '[data-act="reset"]'))
+
+            def ticked(name):
+                """The first tick of a list that is set."""
+                return sel(tid, f'.vb-ticks[data-control="{name}"] input:checked >> nth=0')
+
+            # ---- 2b: the show buttons ----
+            e["shows"] = []
+            for index in range(mine["shows"]):
+                page.click(sel(tid, f'.vb-panel button[data-show="{index}"]'))
+                e["shows"].append(state(tid))
+            reset()
 
             # ---- 3: a list of ticks ----
             e["ticks"] = {}
             for name in mine["ticks"]:
-                first = sel(tid, f'.vb-ticks[data-control="{name}"] input >> nth=0')
-                value = page.get_attribute(first, "data-value")
+                value = page.get_attribute(ticked(name), "data-value")
+                first = sel(tid, f'.vb-ticks[data-control="{name}"] input[data-value={json.dumps(value)}]')
                 page.uncheck(first)
                 one = state(tid)
                 page.click(sel(tid, f'.vb-control:has([data-control="{name}"]) [data-act="ticks-none"]'))
                 none = state(tid)
                 page.click(sel(tid, f'.vb-control:has([data-control="{name}"]) [data-act="ticks-all"]'))
                 e["ticks"][name] = {"value": value, "one": one, "none": none, "all": state(tid)}
+                reset()
 
             # ---- 4: a text, the numbers ----
             e["texts"] = {}
@@ -316,9 +376,8 @@ def drive(report, large, out_json):
             # ---- 5: two controls together, then Reset ----
             name, value = mine["both"]["tick"], None
             if name:
-                first = sel(tid, f'.vb-ticks[data-control="{name}"] input >> nth=0')
-                value = page.get_attribute(first, "data-value")
-                page.uncheck(first)
+                value = page.get_attribute(ticked(name), "data-value")
+                page.uncheck(ticked(name))
             page.fill(sel(tid, f'input[data-control="{mine["both"]["number"][0]}"]'), mine["both"]["number"][1])
             e["both"] = {"value": value, "state": state(tid)}
             page.click(sel(tid, '[data-act="reset"]'))
@@ -333,9 +392,18 @@ def drive(report, large, out_json):
             page.select_option(sel(tid, 'select[data-act="sort"]'), str(mine["start_sort"]))
             page.wait_for_timeout(150)
 
+            # ---- 7b: the rows the page starts without, shown by one click ----
+            if e["left_out"][0]:
+                page.click(sel(tid, '[data-act="left-out"]'))
+                e["left_out"] += [state(tid), page.evaluate(LEFT_OUT, tid)]
+                page.click(sel(tid, '[data-act="left-out"]'))
+                e["left_out"] += [state(tid), page.evaluate(LEFT_OUT, tid)]
+                page.click(sel(tid, '[data-act="left-out"]'))
+                page.wait_for_timeout(150)
+
             # ---- 8: every row opened ----
             e["opened"] = {}
-            for at, key in enumerate(mine["rows"]):
+            for at, key in enumerate(mine["every"]):
                 to_row(tid, at)
                 page.click(card(tid, key, "td.vb-body"))
                 page.wait_for_selector(sel(tid, ".vb-detail-cells dl.rt-cells"))
@@ -350,10 +418,19 @@ def drive(report, large, out_json):
                     page.wait_for_function("(q) => document.querySelector(q).getAttribute('data-copied') === 'yes'",
                                            arg=button)
                     one["copied"] = enabled[0]
+                if at == 0:
+                    e["beside"] = page.evaluate(PLACES, tid)
+                    page.set_viewport_size({"width": 1200, "height": 1000})
+                    page.wait_for_timeout(200)
+                    e["below"] = page.evaluate(PLACES, tid)
+                    page.set_viewport_size({"width": 1700, "height": 1000})
+                    page.wait_for_timeout(200)
                 e["opened"][key] = one
             page.click(sel(tid, '[data-act="detail-close"]'))
             page.wait_for_timeout(100)
             e["closed"] = page.evaluate(DETAIL, tid) is None
+            reset()
+            page.wait_for_timeout(150)
             to_row(tid, 0)
 
             # ---- 9-14: the three states ----
@@ -386,8 +463,7 @@ def drive(report, large, out_json):
             page.wait_for_timeout(150)
             t["excluded_again"] = cards(tid)[a]
             name = mine["ticks"][0]
-            first = sel(tid, f'.vb-ticks[data-control="{name}"] input >> nth=0')
-            page.uncheck(first)
+            page.uncheck(ticked(name))
             page.wait_for_timeout(150)
             page.click(sel(tid, '[data-act="include-shown"]'))
             page.wait_for_timeout(500)
@@ -399,10 +475,27 @@ def drive(report, large, out_json):
                             "out": page.evaluate("(id) => window.REPORT_PAGE.selection().excludedKeys(id)", tid)}
             page.click(sel(tid, '[data-act="reset"]'))
             page.wait_for_timeout(200)
+            # "Clear all triage": after one question no row of the tab is included or
+            # excluded, and no reason and no tier is left; what other tabs hold stays
+            if not cards(tid)[b]["included"]:
+                page.check(card(tid, b, "input.rt-box"))
+            if not cards(tid)[a]["excluded"]:
+                page.click(card(tid, a, '[data-act="exclude"]'))
+            page.wait_for_timeout(300)
+            held = "(t) => { const s = window.REPORT_PAGE.selection().toJSON({}); " \
+                   "return [(s.tables[t] || []).length, ((s.excluded || {})[t] || []).length, " \
+                   "Object.keys((s.tiers || {})[t] || {}).length]; }"
+            others = "(t) => { const s = window.REPORT_PAGE.selection(); return Object.keys(s.tables)" \
+                     ".filter(n => n !== t).map(n => s.count(n)).reduce((x, y) => x + y, 0); }"
+            t["before_clear"] = [page.evaluate(held, tid), page.evaluate(others, tid)]
+            asked.clear()
+            page.click(sel(tid, '[data-act="clear-triage"]'))
+            page.wait_for_timeout(200)
+            t["clear_all"] = {"asked": list(asked), "held": page.evaluate(held, tid),
+                              "others": page.evaluate(others, tid), "state": state(tid),
+                              "off": page.is_disabled(sel(tid, '[data-act="clear-triage"]'))}
             # what is saved: the first row included with a tier, the second excluded
             # with a reason, a third included without a word of the reader
-            if cards(tid)[a]["excluded"]:
-                page.click(card(tid, a, '[data-act="exclude"]'))
             page.check(card(tid, a, "input.rt-box"))
             page.wait_for_timeout(300)
             page.fill(card(tid, a, ".vb-tier"), "a made-up tier")
@@ -459,7 +552,7 @@ def drive(report, large, out_json):
               "(q) => !!document.querySelector(q)", sel(tid, "tr.vb-card"))
         big["start"] = state(tid, False)
         big["panel"] = page.evaluate(PANEL, tid)
-        first = sel(tid, f'.vb-ticks[data-control="{mine["tick"]}"] input >> nth=0')
+        first = sel(tid, f'.vb-control .vb-ticks[data-control="{mine["tick"]}"] label:nth-child(1) input')
         big["value"] = page.get_attribute(first, "data-value")
         timed("a value unticked", lambda: page.uncheck(first), changed, was())
         big["ticked"] = state(tid, False)
@@ -497,7 +590,12 @@ def drive(report, large, out_json):
         page.keyboard.press("PageDown")
         page.wait_for_timeout(200)
         big["page_down"] = [page.evaluate(place, tid), page.locator(sel(tid, ".vb-scroll")).bounding_box()["height"]]
-        key = page.get_attribute(sel(tid, "tr.vb-card >> nth=2"), "data-key")
+        # a card a reader sees whole: the cards drawn above the view are not clicked
+        key = page.evaluate("""(id) => {
+          const root = document.querySelector('.rt[data-table="' + id + '"]');
+          const top = root.querySelector('.vb-scroll').getBoundingClientRect().top;
+          return Array.from(root.querySelectorAll('tr.vb-card'))
+            .find(e => e.getBoundingClientRect().top >= top).getAttribute('data-key'); }""", tid)
         timed("a row opened", lambda: page.click(card(tid, key, "td.vb-body")),
               "(q) => !!document.querySelector(q)", sel(tid, ".vb-detail-cells dl.rt-cells"))
         big["opened"] = page.evaluate(DETAIL, tid)
@@ -567,6 +665,7 @@ def main(argv=None):
     sys.path.insert(0, str(BUILDER))
     import column_store
     import final_report
+    import report_config
     import table_view
 
     env_dir = Path(os.environ.get("REPORT_TEST_ENV", DEFAULT_ENV))
@@ -612,6 +711,10 @@ def main(argv=None):
             return {c["column"]: dict({"kind": "not_in", "values": values},
                                       **({"split": c["split"]} if c.get("split") else {}))}
 
+        def starts(c):
+            """The filter a control sets when the page starts."""
+            return report_config.control_filters([c])
+
         def typed_filter(table, name, number):
             c = control(table, name)
             return {c["column"]: table_view.bound(c, float(number))}
@@ -652,6 +755,8 @@ def main(argv=None):
             start = keys_of(table, table["default_filters"], table["default_sort"])
             texts, numbers = [], []
             for c in form["controls"]:
+                if c["kind"] == "show":
+                    continue
                 cells = store[tid][c["column"]]
                 if c["kind"] == "contains":
                     texts.append([c["name"], part_of(cells)])
@@ -669,6 +774,8 @@ def main(argv=None):
                 "sorts": len(form["browser"]["sorts"]),
                 "start_sort": next(i for i, s in enumerate(form["browser"]["sorts"])
                                    if s["sort"] == table["default_sort"]),
+                "shows": sum(len(c["buttons"]) for c in form["controls"] if c["kind"] == "show"),
+                "every": keys_of(table, {}, table["default_sort"]),
                 "rows": start, "blocks": bool(table.get("blocks"))})
             check(f"({tid}: three rows, a list of ticks, a text box and a typed number to use)",
                   len(start) >= 3 and bool(ticks) and bool(texts) and bool(numbers), f"{len(start)} {ticks}")
@@ -698,7 +805,9 @@ def main(argv=None):
         big = next(t for t in big_manifest["tables"] if t["id"] == big_spec["id"])
         big_form = big["form"]
         needed = list(dict.fromkeys(
-            big["key"] + [c["column"] for c in big_form["controls"]]
+            big["key"] + [n for c in big_form["controls"]
+                          for n in ([c["column"]] if c["kind"] != "show"
+                                    else [n for b in c["buttons"] for n in b["filters"]])]
             + [s["column"] for entry in big_form["browser"]["sorts"] for s in entry["sort"]]))
         big_cells = column_store.read_columns(big_report / "data", big["id"], big["files"], big["rows"], needed)
         big_tick = next(c for c in big_form["controls"] if c["kind"] == "ticks"
@@ -759,9 +868,9 @@ def main(argv=None):
             # ---- 1 ----------------------------------------------------------------
             view_checks(f"1 {tid}, as its tab is opened", table, got["start"], start_filters, start_sort,
                         mine["start_sort"])
-            check(f"1 {tid}: every row of the table is shown, none included, none excluded, and Reset has "
-                  f"nothing to do",
-                  got["start"]["total"] == table["rows"] and got["start"]["counter"].endswith("; 0 included")
+            check(f"1 {tid}: the rows of the starting state are shown, none included, none excluded, and Reset "
+                  f"has nothing to do",
+                  got["start"]["total"] == table["default_rows"] and got["start"]["counter"].endswith("; 0 included")
                   and got["start"]["excluded"] == filled(labels["excluded_count"], {"n": 0})
                   and got["start"]["reset_disabled"] is True, f"{got['start']['counter']} {got['start']['excluded']}")
 
@@ -779,10 +888,12 @@ def main(argv=None):
                     for term in dict.fromkeys(cell.split(c["split"]) if c.get("split") else [cell]):
                         counts[term] = counts.get(term, 0) + 1
                 ticks = panel[c["name"]]["ticks"]
+                off = [] if c["start"] == "any" else c["start"]
                 check(f"2 {tid}, {c['name']}: a tick for each value of the column with the number of rows that "
-                      f"carry it, every one ticked",
+                      f"carry it, every one ticked but those the asset table starts without",
                       {v: int(n.replace(",", "")) for v, n, _on in ticks} == counts
-                      and all(on for _v, _n, on in ticks), f"{ticks[:4]} for {sorted(counts.items())[:4]}")
+                      and all(on == (v not in off) for v, _n, on in ticks),
+                      f"{ticks[:4]} for {sorted(counts.items())[:4]}")
                 numbers = [int(n.replace(",", "")) for _v, n, _on in ticks]
                 check(f"2 {tid}, {c['name']}: the commonest first", numbers == sorted(numbers, reverse=True),
                       str(numbers))
@@ -793,47 +904,95 @@ def main(argv=None):
                           and panel[c["name"]]["quick"] == [str(v) for v in c["values"]],
                           str(panel[c["name"]]))
 
+            shows = [c for c in form["controls"] if c["kind"] == "show"]
+            for c in shows:
+                check(f"2 {tid}, {c['name']}: its buttons, the one the page starts on marked",
+                      panel[c["name"]]["show"] == [[b["label"], b["start"]] for b in c["buttons"]],
+                      str(panel[c["name"]]["show"]))
+                for button, shown_state in zip(c["buttons"], got["shows"]):
+                    view_checks(f"2 {tid}, {c['name']}: the button {button['label']!r}", table, shown_state,
+                                dict(start_filters, **button["filters"]), start_sort)
+                check(f"2 {tid}, {c['name']}: (a button leaves rows out and keeps some)",
+                      any(0 < s["total"] < table["rows"] for s in got["shows"]))
+
+            # ---- 1b: the rows the page starts without -------------------------------
+            rule = browser["left_out"]
+            check(f"1 {tid}: the line of the counter speaks of rows left out only where the form says so",
+                  bool(rule) == bool(got["left_out"][0]), str(got["left_out"][:1]))
+            if rule:
+                c = control(table, rule["control"])
+                n = sum(cell in c["start"] for cell in cells[c["column"]])
+                hidden = {"text": filled(rule["hidden"], {"n": n}), "button": rule["show"], "out": "yes"}
+                visible = {"text": filled(rule["shown"], {"n": n}), "button": rule["hide"], "out": "no"}
+                check(f"1 {tid}: it says how many rows the starting state leaves out (more than none here), with "
+                      f"the button that shows them", n > 0 and got["left_out"][0] == hidden, str(got["left_out"][0]))
+                every = {k: v for k, v in start_filters.items() if k != c["column"]}
+                view_checks(f"1 {tid}: one click shows them", table, got["left_out"][1], every, start_sort)
+                check(f"1 {tid}: the line then says so", got["left_out"][2] == visible, str(got["left_out"][2]))
+                view_checks(f"1 {tid}: the next click leaves them out again", table, got["left_out"][3], start_filters,
+                            start_sort)
+                check(f"1 {tid}: and the line says that", got["left_out"][4] == hidden, str(got["left_out"][4]))
+
+            # ---- 1c: the height of the window, beside and below ----------------------
+            at = got["places"]
+            check(f"1 {tid}: the list of cards reaches from its place to the lower edge of the window",
+                  at["scrolled"] == 0 and 0 <= at["window"] - at["list"]["bottom"] <= 20, str(at))
+            at = got["beside"]
+            check(f"8 {tid}: on a wide window the opened row stands beside the cards, as high as they are",
+                  at["detail"]["left"] >= at["list"]["right"] and abs(at["detail"]["top"] - at["list"]["top"]) < 1
+                  and abs(at["detail"]["height"] - at["list"]["height"]) < 1, str(at))
+            at = got["below"]
+            check(f"8 {tid}: on a narrow window it stands below them, and both together take that height",
+                  at["detail"]["top"] >= at["list"]["bottom"] and abs(at["detail"]["left"] - at["list"]["left"]) < 1
+                  and at["list"]["height"] > 150 and at["detail"]["height"] > at["list"]["height"]
+                  and abs(at["detail"]["bottom"] - at["list"]["top"]
+                          - max(0.6 * at["window"], at["window"] - at["list"]["top"] - at["scrolled"] - 12)) < 3,
+                  str(at))
+
             # ---- 3 ----------------------------------------------------------------
             for name, e in got["ticks"].items():
                 every = [v for v, _n, _on in panel[name]["ticks"]]
+                off = [v for v, _n, on in panel[name]["ticks"] if not on or v == e["value"]]
+                start_of = starts(control(table, name))
                 view_checks(f"3 {tid}, {name}: {e['value']!r} unticked", table, e["one"],
-                            unticked(table, name, [e["value"]]), start_sort)
+                            dict(start_filters, **unticked(table, name, off)), start_sort)
                 check(f"3 {tid}, {name}: (unticking it leaves rows out, or every row holds another term)",
                       e["one"]["total"] < table["rows"] or bool(control(table, name).get("split")),
                       str(e["one"]["total"]))
-                view_checks(f"3 {tid}, {name}: none ticked", table, e["none"], unticked(table, name, every),
-                            start_sort)
+                view_checks(f"3 {tid}, {name}: none ticked", table, e["none"],
+                            dict(start_filters, **unticked(table, name, every)), start_sort)
                 check(f"3 {tid}, {name}: with none ticked no row is shown, and the page says so in the words "
                       f"of the form", e["none"]["total"] == 0 and e["none"]["none"] == labels["none_shown"],
                       f"{e['none']['total']} {e['none']['none']}")
-                view_checks(f"3 {tid}, {name}: all ticked again", table, e["all"], start_filters, start_sort)
+                view_checks(f"3 {tid}, {name}: all ticked", table, e["all"],
+                            {k: v for k, v in start_filters.items() if k not in start_of}, start_sort)
 
             # ---- 4 ----------------------------------------------------------------
             for name, text in mine["texts"]:
                 c, e = control(table, name), got["texts"][name]
                 view_checks(f"4 {tid}, {name}: {text!r} typed", table, e["typed"],
-                            {c["column"]: {"kind": "contains", "text": text}}, start_sort)
+                            dict(start_filters, **{c["column"]: {"kind": "contains", "text": text}}), start_sort)
                 check(f"4 {tid}, {name}: (the text leaves rows out and keeps some)",
                       0 < e["typed"]["total"] < table["rows"], str(e["typed"]["total"]))
                 view_checks(f"4 {tid}, {name}: emptied", table, e["emptied"], start_filters, start_sort)
             for name, typed, quick in mine["numbers"]:
                 e = got["numbers"][name]
-                view_checks(f"4 {tid}, {name}: {typed} typed", table, e["typed"], typed_filter(table, name, typed),
-                            start_sort)
+                view_checks(f"4 {tid}, {name}: {typed} typed", table, e["typed"],
+                            dict(start_filters, **typed_filter(table, name, typed)), start_sort)
                 view_checks(f"4 {tid}, {name}: its quick button {quick}", table, e["quick"],
-                            typed_filter(table, name, quick), start_sort)
+                            dict(start_filters, **typed_filter(table, name, quick)), start_sort)
                 check(f"4 {tid}, {name}: the quick button fills the box", e["box"] == quick, e["box"])
                 view_checks(f"4 {tid}, {name}: emptied", table, e["emptied"], start_filters, start_sort)
 
             # ---- 5 ----------------------------------------------------------------
-            both = dict(typed_filter(table, mine["both"]["number"][0], mine["both"]["number"][1]))
+            both = dict(start_filters, **typed_filter(table, mine["both"]["number"][0], mine["both"]["number"][1]))
             both.update(unticked(table, mine["both"]["tick"], [got["both"]["value"]]))
             view_checks(f"5 {tid}: a value unticked and a number typed", table, got["both"]["state"], both, start_sort)
             check(f"5 {tid}: Reset can be used then", got["both"]["state"]["reset_disabled"] is False)
             view_checks(f"5 {tid}: Reset", table, got["reset"], start_filters, start_sort, mine["start_sort"])
-            check(f"5 {tid}: Reset ticks every value again and empties every box",
+            check(f"5 {tid}: Reset sets every list of ticks as the page started and empties every box",
                   got["reset"]["reset_disabled"] is True
-                  and all(on for p in got["reset_panel"] for _v, _n, on in p["ticks"])
+                  and [p["ticks"] for p in got["reset_panel"]] == [p["ticks"] for p in got["panel"]]
                   and all(p["value"] in ("", None) for p in got["reset_panel"]))
 
             # ---- 6 ----------------------------------------------------------------
@@ -887,7 +1046,7 @@ def main(argv=None):
 
             # ---- 8 ----------------------------------------------------------------
             wrong, linked, off, with_service, without_service = [], 0, 0, 0, 0
-            for key in mine["rows"]:
+            for key in mine["every"]:
                 one, row = got["opened"][key], row_of[key]
                 get = get_of(row)
                 want_marks = [[m["name"], filled(m["label"], {n: get(n) for n in m["columns"]}), m["about"]]
@@ -944,7 +1103,7 @@ def main(argv=None):
                 check(f"8 {tid}: a link that reads what a service answered is drawn where the service gave the "
                       f"value and nowhere else", with_service > 0 and without_service > 0,
                       f"{with_service} with, {without_service} without")
-            first = got["opened"][mine["rows"][0]]
+            first = got["opened"][mine["every"][0]]
             check(f"8 {tid}: a button copies its cell and says it has", bool(first.get("copied")), str(first["copies"]))
             check(f"8 {tid}: Close closes the row", got["closed"] is True)
 
@@ -1022,7 +1181,7 @@ def main(argv=None):
                   str(t["excluded_again"]["reason"]))
             name = mine["ticks"][0]
             value = got["ticks"][name]["value"]
-            under = keys_of(table, unticked(table, name, [value]), start_sort)
+            under = keys_of(table, dict(start_filters, **unticked(table, name, [value])), start_sort)
             want_in = sorted(set(under) | {b})
             check(f"14 {tid}: Include all shown includes the rows shown under the filter, and no other; a row "
                   f"that was excluded and is shown is then included",
@@ -1032,6 +1191,33 @@ def main(argv=None):
             check(f"14 {tid}: Clear included leaves none included; the excluded rows stay",
                   t["cleared"]["state"]["counter"].endswith("; 0 included")
                   and t["cleared"]["out"] == t["all_shown"]["out"], str(t["cleared"]["out"]))
+            one, (before, elsewhere) = t["clear_all"], t["before_clear"]
+            check(f"14 {tid}: (before Clear all triage the tab holds an included row, an excluded one and tiers)",
+                  all(n > 0 for n in before), str(before))
+            check(f"14 {tid}: Clear all triage asks once, with the numbers, then no row of the tab is included or "
+                  f"excluded and no reason and no tier is left; the button is off, the rows shown stay",
+                  len(one["asked"]) == 1 and one["asked"][0].startswith(labels["clear_triage_sure"].split("{")[0])
+                  and str(before[0]) in one["asked"][0] and str(before[1]) in one["asked"][0]
+                  and one["held"] == [0, 0, 0] and one["off"] is True
+                  and one["state"]["counter"].endswith("; 0 included")
+                  and one["state"]["excluded"] == filled(labels["excluded_count"], {"n": 0})
+                  and one["state"]["total"] == table["default_rows"], str(one)[:400])
+            check(f"14 {tid}: what the other tabs hold stays", one["others"] == elsewhere,
+                  f"{one['others']} for {elsewhere}")
+
+        # ---- the introductions -------------------------------------------------------
+        on_variants = {t["tab"] for t in shown}
+        long = [f"{tab}, {s['id']}: {s['lines']} lines" for tab, sections in seen["introductions"]
+                for s in sections if s["lines"] > (2 if tab in on_variants else 3)]
+        check("the introduction of a table is no longer than three lines of the page, two on the tabs of the "
+              "variants", not long and sum(len(s) for _t, s in seen["introductions"]) > 10, "; ".join(long))
+        folded = {s["id"]: s["folded"] for _t, sections in seen["introductions"] for s in sections if s["folded"]}
+        want = {f"table-{t['id']}": t["how_to_read"] for t in manifest["tables"] if t.get("how_to_read")}
+        check("the rest of it stands under it, folded away, under words of the asset table",
+              {k: v[2] for k, v in folded.items()} == want and want
+              and all(v[0] is False and v[1].startswith("How to read this") for v in folded.values())
+              and all(folded[f"table-{t['id']}"][1] == "How to read this tab" for t in shown),
+              str(sorted(set(want) ^ set(folded))))
 
         # ---- 15 ---------------------------------------------------------------------
         saved = out.with_name("saved.selection.json")

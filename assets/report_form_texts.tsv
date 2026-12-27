@@ -148,3 +148,5 @@ variants_pass|variants_all	label	16	transcript_fields	Transcript|Biotype|Consequ
 variants_pass|variants_all	label	17	none_shown	No row of this table passes the filters in force.
 variants_pass|variants_all	label	18	links	Look up and copy
 variants_pass|variants_all	label	19	not_given	not stated
+variants_pass|variants_all	label	20	clear_triage	Clear all triage
+variants_pass|variants_all	label	21	clear_triage_sure	Clear all triage of this tab? {included} included and {excluded} excluded row(s), the reasons written and {tiers} tier(s) are removed. This cannot be undone.

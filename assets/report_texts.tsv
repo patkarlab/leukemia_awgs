@@ -20,6 +20,8 @@ condition_on	the parameter {name} is on
 condition_panel	the panel block of the sample names no {name}
 not_in_table	Not in this table
 nothing_of_tab	Nothing of this tab is in this report
+how_to_read_tab	How to read this tab
+how_to_read_table	How to read this table
 label_show	Show
 label_in_force	In force
 label_any	any

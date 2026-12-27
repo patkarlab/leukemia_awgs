@@ -628,6 +628,25 @@
     else { delete this.tables[table]; }
   };
 
+  /* Clears all the reader's triage of the tables named: the included rows,
+   * the excluded rows with their reasons, the tiers. */
+  Selection.prototype.clearTriage = function (names) {
+    var self = this;
+    names.forEach(function (t) { delete self.tables[t]; delete self.excluded[t]; delete self.tiers[t]; });
+  };
+
+  /* How much there is to clear in the tables named: {included, excluded,
+   * tiers}, the tiers that hold a text. */
+  Selection.prototype.triage = function (names) {
+    var self = this, out = { included: 0, excluded: 0, tiers: 0 };
+    names.forEach(function (t) {
+      out.included += self.count(t);
+      out.excluded += self.excludedKeys(t).length;
+      if (self.tiers[t]) { self.tiers[t].forEach(function (text) { if (text !== "") { out.tiers++; } }); }
+    });
+    return out;
+  };
+
   Selection.prototype.count = function (table) {
     if (table !== undefined) { return this.tables[table] ? this.tables[table].size : 0; }
     var n = 0, self = this;

@@ -335,10 +335,14 @@ def main():
               and len(shows) <= 1
               and all([b["filters"] for b in c["buttons"] if b["start"]] == [{}] for c in shows),
               str([c["kind"] for c in controls]))
-        check(f"3 {tid}: every control starts on any: the page opens on every row of the table",
-              all(c["start"] == "any" for c in controls if c["kind"] != "show")
-              and tables[tid]["default_filters"] == {},
-              str(tables[tid]["default_filters"]))
+        started = {c["name"]: c["start"] for c in controls if c["kind"] != "show" and c["start"] != "any"}
+        left = browser["left_out"]
+        check(f"3 {tid}: every typed number and every text starts on any; a list of ticks that starts with a value "
+              f"not ticked is the one the line of the counter speaks of, and it is the whole starting view",
+              all(isinstance(value, list) for value in started.values())
+              and list(started) == ([left["control"]] if left else [])
+              and tables[tid]["default_filters"] == report_config.control_filters(controls),
+              f"{started} {tables[tid]['default_filters']}")
         typed = [c for c in controls if c["kind"] in ("box", "lowest", "highest")]
         check(f"3 {tid}: a typed number has quick buttons, the first of them any",
               all(c["values"][:1] == ["any"] and len(c["values"]) > 1 for c in typed),
@@ -413,7 +417,33 @@ def main():
             return change
         check("5 the asset tables of the repository are read as they stand",
               refused("forms", lambda lines: lines) == "")
+        left_table = next(t for t in browsers if cfg.form_of(t)["browser"]["left_out"])
+        left_rule = cfg.form_of(left_table)["browser"]["left_out"]
+
+        def tick_start(text):
+            """Another start for the list of ticks the line of the counter speaks of."""
+            def change(lines):
+                out = []
+                for ln in lines:
+                    cells = ln.split("\t")
+                    if cells[:2] == [left_table, left_rule["control"]]:
+                        cells[7] = text
+                    out.append("\t".join(cells))
+                return out
+            return change
         for label, file, change, want in (
+                ("a list of ticks that starts without a value, and a starting view that does not say so",
+                 "form_controls", tick_start("without yes"), "would not start on the starting view"),
+                ("a list of ticks whose start is neither any nor without values", "form_controls",
+                 tick_start("yes"), "starts on any or on without VALUE"),
+                ("a list of ticks that starts without nothing", "form_controls", tick_start("without"),
+                 "starts on any or on without VALUE"),
+                ("a line on rows left out by a control that leaves none out", "forms",
+                 with_rule("left_out", "min_callers; {n} out; {n} in; show; hide", left_table),
+                 "is not a list of ticks that starts with a value not ticked"),
+                ("a line on rows left out without their number", "forms",
+                 with_rule("left_out", left_rule["control"] + "; out; {n} in; show; hide", left_table),
+                 "words with {n}"),
                 ("a link whose address has its scheme", "forms",
                  with_rule("link:9", "made up; https://made.up.example/{" + column + "}; always"),
                  "an address without its scheme"),
@@ -513,7 +543,9 @@ def main():
         states = []
         for spec in shown:
             form = spec["form"]
-            controls = form["controls"]
+            # the show buttons read no column of their own: the browser test
+            # presses each of them
+            controls = [c for c in form["controls"] if c["kind"] != "show"]
             for _ in range(150):
                 rows = rng.randint(1, 40)
                 columns = {c["column"]: made_up_cells(rng, c, rows, words) for c in controls}

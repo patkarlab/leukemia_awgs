@@ -92,7 +92,7 @@ import report_config  # noqa: E402
 import service_blocks  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
@@ -117,6 +117,9 @@ GENERAL_LABELS = ("show", "in_force", "any", "custom", "sorted", "whole_number",
                   "figure_predicted", "figure_nothing", "figure_place")
 PICTURES = "pictures"
 BLOCKS = "_blocks"
+# The words above the folded part of an introduction: of the first table of
+# a tab, and of the others.
+HOW_TEXTS = ("how_to_read_tab", "how_to_read_table")
 # The label that says who chose a row that is not the one the pipeline
 # selected ({start}: the pipeline's): that of the table the row is chosen
 # in, or the general one.
@@ -890,7 +893,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
     form = cfg.form_of(tid)
     entry = {"id": tid, "tab": spec["tab"], "title": spec["title"],
              "order": spec["order"], "about": spec["about"],
-             "kinds": spec["kinds"]}
+             "how_to_read": spec["how_to_read"], "kinds": spec["kinds"]}
     files = [(kind, path) for kind in spec["kinds"]
              for path in inputs.get(kind, [])]
     if not files:
@@ -1202,6 +1205,10 @@ def build(args) -> int:
                 raise BuildError(f"report_texts.tsv: no text {name}")
         check_run_state(run_state, cfg)
     general = general_labels(wording)
+    if any(spec["how_to_read"] for spec in cfg.tables):
+        for name in HOW_TEXTS:
+            if name not in wording:
+                raise BuildError(f"report_texts.tsv: no text {name}")
     inputs = read_inputs(args.inputs, cfg)
     out = args.outdir
     if out.exists() and any(out.iterdir()):
@@ -1346,6 +1353,7 @@ def build(args) -> int:
         final_statement=wording["final_statement"],
         not_in_table=wording.get("not_in_table", ""),
         nothing_of_tab=wording.get("nothing_of_tab", ""),
+        how_titles=[wording.get(name, "") for name in HOW_TEXTS],
         titles={t["id"]: t["title"] for t in tables},
         tabs=[dict(t, tables=items[t["id"]]) for t in tabs])
     (out / "index.html").write_text(page)

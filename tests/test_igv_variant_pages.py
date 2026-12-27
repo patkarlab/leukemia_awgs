@@ -198,9 +198,13 @@ def main():
               code == 0 and index == [["file", "row", "page"],
                                       [NAME, "1", PAGE.format(2)], [NAME, "3", PAGE.format(1)],
                                       [NAME, "5", PAGE.format(1)]], str(index))
-        check("2 the starting view of the repository's table is every row, on the panel "
-              "first and then by gene",
-              spec["default_filters"] == {}
+        check("2 the starting view of the repository's table is the rows on the panel, by gene; "
+              "the rows off it are named by a row of the page rules, so that each of them gets "
+              "a page as well, after those",
+              spec["default_filters"] == {"on_panel": {"kind": "not_in", "values": ["no"]}}
+              and [report_config.parse_filter(r["rows"]) for r in report_config.read_asset(
+                  REPO / "assets" / "report_page_rules.tsv", ["table", "rows", "about"])
+                  if r["table"] == TABLE] == [{"on_panel": {"kind": "in", "values": ["no"]}}]
               and [(s["column"], s["dir"]) for s in spec["default_sort"]]
               == [("on_panel", "desc"), ("Gene", "asc")], str(spec["default_sort"]))
 

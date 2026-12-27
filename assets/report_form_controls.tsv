@@ -34,6 +34,8 @@
 #          joined by |.
 # start    show: yes on the button the page starts with, no on the others.
 #          The others: the value the page starts with.
+#          A list of ticks starts on any, every value ticked, or on
+#          `without VALUE | VALUE`: those values are not ticked.
 # about    what the control does; shown when the pointer rests on it.
 #
 # The values the page starts with must give the starting view of the table
@@ -119,8 +121,8 @@ pgx_positions	min_depth	2	lowest	Min depth	depth	any|10|20|30	any	The lowest dep
 pgx_positions	min_quality	3	lowest	Min genotype quality	genotype_quality	any|10|20|30	any	The lowest genotype quality. Type any number.
 pgx_depth_facts	show	1	show	All	not applicable	none	yes	Every fact, of this sample and of the other samples of the run.
 pgx_depth_facts	show	2	show	This sample	not applicable	of = this sample	no	The facts read on this sample.
-variants_all	rows_shown	0	show	All rows	not applicable	none	yes	Every row, whatever its Filter.
-variants_all	rows_shown	1	show	Common by VEP only	not applicable	exact_allele_not_common = yes | no record	no	The rows labelled COMMON_POLYMORPHISM by the highest frequency VEP gives whose exact allele is listed in gnomAD v4.1 at or below the same value (yes), or is not listed there (no record).
+variants_all	show	0	show	All rows	not applicable	none	yes	Every row, whatever its Filter.
+variants_all	show	1	show	Common by VEP only	not applicable	exact_allele_not_common = yes | no record	no	The rows labelled COMMON_POLYMORPHISM by the highest frequency VEP gives whose exact allele is listed in gnomAD v4.1 at or below the same value (yes), or is not listed there (no record).
 variants_all	filter_status	1	ticks	Filter	Filter	none	any	The Filter of the row: PASS, or the label of the first rule that names it. Untick a label to leave its rows out; the number is the rows that carry it.
 variants_pass|variants_all	impact	2	ticks	Impact	IMPACT	none	any	The impact VEP gives the consequence shown. Untick an impact to leave its rows out.
 variants_pass|variants_all	consequence	3	ticks	Consequence	Consequence	split &	any	The consequence terms of VEP. A row with several terms is kept as long as one of them is ticked; the number is the rows that carry the term.
@@ -130,6 +132,7 @@ variants_pass|variants_all	min_fraction	12	lowest	Min allele fraction, per cent	
 variants_pass|variants_all	min_alt_reads	13	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
 variants_pass|variants_all	min_callers	14	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.
 variants_pass|variants_all	max_population	15	highest	Max population frequency	Max_AF	any|0.01|0.001|0.0001	any	The highest allele frequency in any population VEP knows, the value the rule on common variants reads; a variant without a value is kept.
-variants_pass|variants_all	on_panel	20	ticks	On panel	on_panel	none	any	Whether the position lies inside a region of the panel.
+variants_pass	on_panel	20	ticks	On panel	on_panel	none	without no	Whether the gene of the row is a gene of the panel. The clinical tab starts on the genes of the panel: a starting state, not a rule. The line of the counter says how many rows are off panel and shows them.
+variants_all	on_panel	20	ticks	On panel	on_panel	none	any	Whether the gene of the row is a gene of the panel.
 variants_pass|variants_all	duplicated_region	21	ticks	In a duplicated region	in_duplicated_region	none	any	Whether the position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
 variants_pass|variants_all	germline_role	22	ticks	Germline-role gene	germline_role_gene	none	any	Whether the gene is one the panel lists with a role in germline predisposition.
