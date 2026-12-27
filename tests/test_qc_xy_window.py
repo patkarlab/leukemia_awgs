@@ -384,7 +384,7 @@ check("the script is executable", os.access(SCRIPT, os.X_OK))
 flow = (REPO / "subworkflows" / "local" / "t2t_track.nf").read_text()
 check("the subworkflow runs the step in the quality control, for the panels with a rules table",
       "include { QC_XY_WINDOW         } from '../../modules/local/qc_xy_window.nf'" in flow and
-      re.search(r"if \(!params\.skip_qc\) \{\s+QC_ONTARGET\(with_targets\)[^}]+?QC_XY_WINDOW\(", flow, re.S) and
+      re.search(r"if \(!params\.skip_qc\) \{\s+.+?QC_ONTARGET\(with_targets\.map .+?QC_XY_WINDOW\(", flow, re.S) and
       ".filter { meta, _bam, _bai, _bed -> params.panels[meta.panel]?.qc_xy_window_rules }" in flow)
 check("it is handed the enriched intervals, the sex rules and what the sample sheet declares",
       "file(params.sample_sex_rules, checkIfExists: true)" in flow and

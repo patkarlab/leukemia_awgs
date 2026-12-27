@@ -195,6 +195,29 @@ body { background: #fff; margin: 0; }
 .final-bar h2 { font-size: 1.4rem; margin: 0 1rem 0 0; }
 .final-about { color: #495057; margin-bottom: 0.3rem; }
 .final-warning { background: #fff3cd; border: 1px solid #ffe69c; padding: 0.75rem 1rem; margin: 0.75rem 0; }
+/* Blocks and charts among the tables of a tab. */
+.cr-tabblock { margin-bottom: 1.1rem; }
+.cr-tabblock .ov-block { grid-column: span 12 !important; }
+.cr-tabblock .ov-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.4rem, 1fr)); gap: 0.5rem 0.8rem; }
+.cr-tabblock .ov-card > .ov-value { font-size: 1.15rem; }
+.cr-tabblock .ov-under .ov-value { font-size: 0.72rem; }
+.cr-raised .ov-block { border-color: #f1aeb5; }
+.cr-chart { margin-bottom: 1.2rem; }
+.ch { position: relative; min-height: 60px; }
+.ch svg { display: block; max-width: 100%; }
+.ch-panels { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
+.ch-axis { font-size: 10.5px; fill: #666; }
+.ch-text { font-size: 11px; fill: #191919; }
+.ch-halo { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.ch-legend { display: flex; flex-wrap: wrap; gap: 0.1rem 1.1rem; font-size: 0.78rem; color: #495057; min-height: 1.3rem; }
+.ch-legend svg { display: inline-block; vertical-align: -2px; margin-right: 0.25rem; }
+.ch-beyond { font-size: 0.8rem; color: #495057; margin: 0.2rem 0 0; }
+.ch-tip { position: absolute; z-index: 5; pointer-events: none; background: #fff; border: 1px solid #adb5bd; border-radius: 0.3rem; padding: 0.25rem 0.5rem; font-size: 0.78rem; box-shadow: 0 1px 4px rgba(0,0,0,0.15); white-space: nowrap; }
+.ch-tip[hidden] { display: none; }
+.ch-tip-label { color: #666; }
+.cr-unfold { margin-left: 0.6rem; }
+.cr-table:has(> details.cr-folded:not([open])) { margin-bottom: 0.5rem; }
+details:not([open]) > summary .cr-when-open, details[open] > summary .cr-when-shut { display: none; }
 /* The three states of a row of a table of findings. */
 .rt-states { display: flex; align-items: center; gap: 0.35rem; }
 .rt-states .rt-box { flex: 0 0 auto; margin: 0; }
@@ -384,6 +407,12 @@ body.final-open .cr-layout { display: none; }
   /* a badge keeps its colour on paper, and a heading its table */
   .final .badge, .final-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .final h3, .final-excluded-title, .final-view { break-after: avoid; break-inside: avoid; }
-  .cr-header, .cr-layout, .final-bar button, .ev-pair { display: none !important; }
+  .cr-header, .cr-sidebar, .final-bar button, .ev-pair, .ch-tip { display: none !important; }
+  /* without the final report open, the tab in view is printed */
+  .cr-layout { display: block; }
+  .cr-main { padding: 0; }
+  .cr-chart { break-inside: avoid; }
+  .rt-bar, .ev-filters { display: none; }
+  body.final-open .cr-layout { display: none !important; }
   .final { padding: 0; }
 }

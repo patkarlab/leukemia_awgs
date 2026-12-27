@@ -869,6 +869,11 @@
       left.forEach(function (key) {
         var row = table.rowOf(key);
         if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
+        if (follows && follows.table in chosen && table.column(follows.column).cell(row) !== chosen[follows.table]) {
+          notChosen.push({ table: spec.id, key: key, belongs: table.column(follows.column).cell(row), of: follows.table,
+                           title: titles[follows.table] || follows.table, chosen: chosen[follows.table] });
+          return;
+        }
         var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
         var saved = selection.excluded[spec.id].get(key).cells || {};
         spec.final_columns.forEach(function (name, i) {

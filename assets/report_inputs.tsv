@@ -38,11 +38,16 @@ t2t_alignment	sample	t2t/bams/{id}.t2t.bam*	REALIGN_T2T	always	yes	listed	files	
 hg38_alignment	sample	hg38/bams/{id}.hg38.bam*	REALIGN_HG38	always	yes	listed	files	the reads aligned to hg38, with the index
 #
 # Quality control of a sample
-region_coverage	sample	t2t/qc/{id}/{id}.region_coverage.tsv	QC_ONTARGET	not skip_qc	yes	table	quality_control	depth and cover of each region of the panel
-region_coverage_picture	sample	t2t/qc/{id}/{id}.region_coverage.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the depth of the regions, drawn
-read_length_quality	sample	t2t/qc/{id}/{id}.readlen_qscore.tsv	QC_ONTARGET	not skip_qc	yes	table	overview,quality_control	read count, bases, read length and read quality
-read_length_picture	sample	t2t/qc/{id}/{id}.readlen_hist.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the read lengths, drawn
-read_quality_picture	sample	t2t/qc/{id}/{id}.qscore_hist.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the read qualities, drawn
+region_coverage	sample	t2t/qc/{id}/{id}.region_coverage.tsv	QC_ONTARGET	not skip_qc	yes	listed	files	depth and cover of each region of the panel
+region_coverage_picture	sample	t2t/qc/{id}/{id}.region_coverage.png	QC_ONTARGET	not skip_qc	yes	listed	files	the depth of the regions, drawn
+read_length_quality	sample	t2t/qc/{id}/{id}.readlen_qscore.tsv	QC_ONTARGET	not skip_qc	yes	listed	files	read count, bases, read length and read quality
+read_length_picture	sample	t2t/qc/{id}/{id}.readlen_hist.png	QC_ONTARGET	not skip_qc	yes	listed	files	the read lengths, drawn
+read_quality_picture	sample	t2t/qc/{id}/{id}.qscore_hist.png	QC_ONTARGET	not skip_qc	yes	listed	files	the read qualities, drawn
+qc_figures	sample	t2t/qc/{id}/{id}.qc_figures.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	overview,quality_control	the quality figures, one row per figure with its definition
+qc_region_depth	sample	t2t/qc/{id}/{id}.qc_region_depth.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality_control	the mean and median depth of each region of the panel, and the share of its bases at each cut-off
+qc_depth_curve	sample	t2t/qc/{id}/{id}.qc_depth_curve.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality_control	the panel bases at or above each depth
+qc_length_histogram	sample	t2t/qc/{id}/{id}.qc_length_histogram.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality_control	the lengths of the reads on the panel, by class
+qc_quality_histogram	sample	t2t/qc/{id}/{id}.qc_quality_histogram.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality_control	the qualities of the reads on the panel, by class
 sample_sex	sample	t2t/qc/{id}/{id}.sample_sex.tsv	SAMPLE_SEX	always	yes	table	overview,quality_control	the sex read from the depth of X and Y, beside the sex of the sample sheet
 sample_sex_readings	sample	t2t/qc/{id}/{id}.sample_sex_readings.tsv	SAMPLE_SEX_READINGS	always	yes	table	quality_control	the readings of the sex that the steps make, side by side
 xy_window	sample	t2t/qc/{id}/{id}.xy_window_qc.tsv	QC_XY_WINDOW	not skip_qc and panel qc_xy_window_rules	yes	table	quality_control	depth and read length over the window of X and Y that a sequencer reference may leave unmasked

@@ -25,12 +25,75 @@
    reader (the row chosen in a table, the rows included) carries the name of
    that table, and report_page.js writes it anew when it changes.
 
-   A picture that belongs to no row of a table (assets/report_tab_pictures.tsv)
-   stands among the tables of its tab. #}
-{#- A value of the Overview: a link to the tab that holds it. -#}
-{%- macro stated(item, value, part) -%}
+   A block of figures (assets/report_tab_blocks.tsv) and a chart
+   (assets/report_charts.tsv) stand among the tables of their tab. #}
+{#- A value of the Overview: a link to the tab that holds it; of a block on its own tab: no link. -#}
+{%- macro stated(item, value, part, marked=false, linked=true) -%}
+{%- set text = value.text | marked if marked else value.text %}
+{%- if linked -%}
 <a class="ov-value {{ styles[item.style] if part == "value" else "" }}" href="#tab={{ item.tab }}" data-goto="{{ item.tab }}" title="{{ item.about }}"
-{%- if value.table is defined %} data-chosen-of="{{ value.table }}" data-chosen-column="{{ value.column }}"{% endif %}>{{ value.text }}</a>
+{%- if value.table is defined %} data-chosen-of="{{ value.table }}" data-chosen-column="{{ value.column }}"{% endif %}>{{ text }}</a>
+{%- else -%}
+<span class="ov-value {{ styles[item.style] if part == "value" else "" }}" title="{{ item.about }}"
+{%- if value.table is defined %} data-chosen-of="{{ value.table }}" data-chosen-column="{{ value.column }}"{% endif %}>{{ text }}</span>
+{%- endif -%}
+{%- endmacro %}
+{#- One block: of the Overview, or of another tab. -#}
+{%- macro block_of(block, linked=true) %}
+        <section class="ov-block" data-block="{{ block.id }}" style="grid-column: span {{ block.width }}">
+          <h3>{{ block.title }}</h3>
+{%- if block.shape == "cards" %}
+          <div class="ov-cards">
+{%- for item in block["items"] %}
+            <div class="ov-card" data-item="{{ item.id }}">
+              <div class="ov-label" title="{{ item.about }}">{{ item.label }}</div>
+              {{ stated(item, item.value, "value", true, linked) }}
+{%- if item.under %}
+              <div class="ov-under">{{ stated(item, item.under, "under", true, linked) }}</div>
+{%- endif %}
+            </div>
+{%- endfor %}
+          </div>
+{%- elif block.shape == "lines" %}
+          <dl class="ov-lines">
+{%- for item in block["items"] %}
+            <dt title="{{ item.about }}">{{ item.label }}</dt>
+            <dd data-item="{{ item.id }}">{{ stated(item, item.value, "value", false, linked) }}{% if item.under %} <span class="ov-under">{{ stated(item, item.under, "under", false, linked) }}</span>{% endif %}</dd>
+{%- endfor %}
+          </dl>
+{%- elif block.shape == "rows" %}
+{%- set item = block["items"][0] %}
+{%- if item.status != "built" %}
+          <p class="ov-none">{{ item.status }}</p>
+{%- elif not item.rows %}
+          <p class="ov-none"><a href="#tab={{ item.tab }}" data-goto="{{ item.tab }}" title="{{ item.about }}">none</a></p>
+{%- else %}
+          <table class="ov-table" data-item="{{ item.id }}">
+            <thead><tr>{% for heading in item.headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+            <tbody>
+{%- for row in item.rows %}
+              <tr>{% for cell in row %}<td>{% if loop.first and linked %}<a href="#tab={{ item.tab }}" data-goto="{{ item.tab }}" title="{{ item.about }}">{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
+{%- endfor %}
+            </tbody>
+          </table>
+{%- endif %}
+{%- else %}
+{%- set item = block["items"][0] %}
+          <table class="ov-table ov-tabs" data-item="{{ item.id }}" title="{{ item.about }}">
+            <thead><tr><th scope="col">Tab</th><th scope="col">Starting view</th><th scope="col">All rows</th><th scope="col">Included</th></tr></thead>
+            <tbody>
+{%- for line in item.tabs %}
+              <tr data-tab-row="{{ line.tab }}"><td><a href="#tab={{ line.tab }}" data-goto="{{ line.tab }}">{{ line.label }}</a></td>
+{%- if line.status == "built" %}
+                <td class="ov-n">{{ line.tables[0].start }}</td><td class="ov-n" title="{% for t in line.tables %}{{ t.title }}: {{ t.rows }}{{ "" if loop.last else "; " }}{% endfor %}">{{ line.tables[0].rows }}</td><td class="ov-n" data-included-tab="{{ line.tab }}">0</td></tr>
+{%- else %}
+                <td colspan="3">{{ line.status }}</td></tr>
+{%- endif %}
+{%- endfor %}
+            </tbody>
+          </table>
+{%- endif %}
+        </section>
 {%- endmacro %}
 <!DOCTYPE html>
 <html lang="en">
@@ -75,60 +138,7 @@
 {%- if tab.id == overview_tab and overview %}
       <div class="ov" id="overview">
 {%- for block in overview %}
-        <section class="ov-block" data-block="{{ block.id }}" style="grid-column: span {{ block.width }}">
-          <h3>{{ block.title }}</h3>
-{%- if block.shape == "cards" %}
-          <div class="ov-cards">
-{%- for item in block["items"] %}
-            <div class="ov-card" data-item="{{ item.id }}">
-              <div class="ov-label" title="{{ item.about }}">{{ item.label }}</div>
-              {{ stated(item, item.value, "value") }}
-{%- if item.under %}
-              <div class="ov-under">{{ stated(item, item.under, "under") }}</div>
-{%- endif %}
-            </div>
-{%- endfor %}
-          </div>
-{%- elif block.shape == "lines" %}
-          <dl class="ov-lines">
-{%- for item in block["items"] %}
-            <dt title="{{ item.about }}">{{ item.label }}</dt>
-            <dd data-item="{{ item.id }}">{{ stated(item, item.value, "value") }}{% if item.under %} <span class="ov-under">{{ stated(item, item.under, "under") }}</span>{% endif %}</dd>
-{%- endfor %}
-          </dl>
-{%- elif block.shape == "rows" %}
-{%- set item = block["items"][0] %}
-{%- if item.status != "built" %}
-          <p class="ov-none">{{ item.status }}</p>
-{%- elif not item.rows %}
-          <p class="ov-none"><a href="#tab={{ item.tab }}" data-goto="{{ item.tab }}" title="{{ item.about }}">none</a></p>
-{%- else %}
-          <table class="ov-table" data-item="{{ item.id }}">
-            <thead><tr>{% for heading in item.headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
-            <tbody>
-{%- for row in item.rows %}
-              <tr>{% for cell in row %}<td>{% if loop.first %}<a href="#tab={{ item.tab }}" data-goto="{{ item.tab }}" title="{{ item.about }}">{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
-{%- endfor %}
-            </tbody>
-          </table>
-{%- endif %}
-{%- else %}
-{%- set item = block["items"][0] %}
-          <table class="ov-table ov-tabs" data-item="{{ item.id }}" title="{{ item.about }}">
-            <thead><tr><th scope="col">Tab</th><th scope="col">Starting view</th><th scope="col">All rows</th><th scope="col">Included</th></tr></thead>
-            <tbody>
-{%- for line in item.tabs %}
-              <tr data-tab-row="{{ line.tab }}"><td><a href="#tab={{ line.tab }}" data-goto="{{ line.tab }}">{{ line.label }}</a></td>
-{%- if line.status == "built" %}
-                <td class="ov-n">{{ line.tables[0].start }}</td><td class="ov-n" title="{% for t in line.tables %}{{ t.title }}: {{ t.rows }}{{ "" if loop.last else "; " }}{% endfor %}">{{ line.tables[0].rows }}</td><td class="ov-n" data-included-tab="{{ line.tab }}">0</td></tr>
-{%- else %}
-                <td colspan="3">{{ line.status }}</td></tr>
-{%- endif %}
-{%- endfor %}
-            </tbody>
-          </table>
-{%- endif %}
-        </section>
+{{ block_of(block) }}
 {%- endfor %}
       </div>
 {%- elif not tab.tables %}
@@ -138,17 +148,22 @@
       <p class="cr-empty cr-tab-absent">{{ nothing_of_tab }}: {{ tab.absent }}</p>
 {%- endif %}
 {%- for table in tab.tables %}
-{%- if table.is_picture %}
-      <section class="cr-table cr-tabpicture" id="picture-{{ table.id }}">
+{%- if table.what == "block" %}
+{%- if table.shape != "rows" or table["items"][0].rows %}
+      <div class="ov cr-tabblock{{ " cr-raised" if table.shape == "rows" else "" }}" id="block-{{ table.id }}">{{ block_of(table, false) }}
+      </div>
+{%- endif %}
+{%- elif table.what == "chart" %}
+      <section class="cr-table cr-chart" id="chart-{{ table.id }}">
         <h3>{{ table.title }}</h3>
-        <p class="cr-about">{{ table.caption }}</p>
+        <p class="cr-about">{{ table.about }}</p>
 {%- if table.status == "built" %}
-        <img class="cr-picture" loading="lazy" src="{{ table.file }}" alt="{{ table.title }}">
+        <div class="ch" data-chart="{{ table.id }}"><p class="cr-empty">Loading the chart.</p></div>
 {%- else %}
-        <p class="cr-empty" data-status="{{ table.status }}">{{ table.status }}: {{ table.reason }}</p>
+        <p class="cr-empty" data-status="{{ table.status }}">{{ table.status }}: the table {{ titles[table.data] }} is not in this report</p>
 {%- endif %}
       </section>
-{%- elif table.is_view %}
+{%- elif table.what == "view" %}
       <section class="cr-table cr-pageview" id="view-{{ table.id }}">
         <h3>{{ table.title }}</h3>
         <p class="cr-about">{{ table.about }}</p>
@@ -184,7 +199,7 @@
         <p class="cr-empty" data-status="{{ table.status }}">{{ table.status }}: {{ table.reason }}</p>
 {%- endif %}
       </section>
-{%- elif table.is_figure %}
+{%- elif table.what == "figure" %}
       <section class="cr-table cr-figure" id="figure-{{ table.id }}">
         <h3>{{ table.title }}</h3>
         <p class="cr-about">{{ table.about }}</p>
@@ -212,7 +227,7 @@
       <section class="cr-table{{ " cr-events" if events else "" }}" id="table-{{ table.id }}">
 {%- if form and form.folded %}
         <details class="cr-folded" data-folded="{{ table.id }}">
-          <summary>{{ form.line }}</summary>
+          <summary>{{ form.line }}{% if form.button %} <span class="btn btn-sm btn-outline-secondary cr-unfold"><span class="cr-when-shut">{{ form.button[0] }}</span><span class="cr-when-open">{{ form.button[1] }}</span></span>{% endif %}</summary>
 {%- endif %}
         <h3>{{ table.title }}</h3>
 {%- if events %}

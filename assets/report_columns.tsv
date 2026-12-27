@@ -975,23 +975,6 @@ sample_sex_readings	against_sex_followed	6	Against the sex followed	yes	yes	none
 sample_sex_readings	reading_followed	7	Followed	yes	no	none	Whether this is the reading that is followed.
 sample_sex_readings	limit	8	Limits	no	no	none	The limits of the reading.
 sample_sex_readings	sex_followed	9	Sex followed	no	no	none	The sex the steps follow.
-read_length_quality	ontarget_reads	1	Reads on target	yes	yes	none	The number of reads on the panel.
-read_length_quality	read_length_N50_bp	2	Read length N50 (bp)	yes	yes	none	Half of the bases lie in reads at least this long.
-read_length_quality	median_read_length_bp	3	Median read length (bp)	yes	no	none	The median length.
-read_length_quality	mean_read_length_bp	4	Mean read length (bp)	yes	no	none	The mean length.
-read_length_quality	median_per_read_Q_basecaller	5	Median quality	yes	yes	none	The median over the reads of the quality the basecaller gives.
-read_length_quality	mean_per_read_Q_basecaller	6	Mean quality	yes	no	none	The mean of the same.
-read_length_quality	panel_median_region_depth	7	Median region depth	yes	yes	none	The median over the panel regions of their mean depth.
-read_length_quality	panel_mean_region_depth	8	Mean region depth	yes	no	none	The mean of the same.
-read_length_quality	n_panel_regions	9	Panel regions	yes	no	none	The number of regions.
-read_length_quality	n_regions_below_15x	10	Regions below 15x	yes	yes	none	How many regions have a mean depth below 15.
-region_coverage	region	1	Region	yes	yes	none	The name of the region.
-region_coverage	chrom	2	Chr	yes	yes	none	Its chromosome.
-region_coverage	start	3	Start	yes	no	none	Its start.
-region_coverage	end	4	End	yes	no	none	Its end.
-region_coverage	span_bp	5	Length (bp)	yes	yes	none	Its length.
-region_coverage	mean_depth	6	Mean depth	yes	yes	none	The mean depth over the region.
-region_coverage	pct_ge_15x	7	At least 15x, per cent	yes	yes	none	The share of its bases covered at least 15 times.
 xy_window	test	1	Test	yes	yes	none	depth or read length.
 xy_window	reading	2	Reading	yes	yes	none	What the value reads as.
 xy_window	value	3	Value	yes	yes	none	The measured value.
@@ -1055,3 +1038,34 @@ outside_classifiers	shown_by_tool	7	On the tool's page	yes	yes	none	Whether the 
 outside_classifiers	reason	8	Why not	yes	yes	none	Why a classifier was not run or not assessed.
 outside_classifiers	use_note	9	Statement of use	yes	yes	none	The statement of use.
 outside_classifiers	sample	10	Sample	no	no	none	The case.
+qc_region_depth	region	1	Region	yes	yes	none	The name of the region.
+qc_region_depth	chrom	2	Chr	yes	yes	none	Its chromosome.
+qc_region_depth	start	3	Start	yes	no	none	Its start.
+qc_region_depth	end	4	End	yes	no	none	Its end.
+qc_region_depth	span_bp	5	Length (bp)	yes	yes	none	Its length.
+qc_region_depth	mean_depth	6	Mean depth	yes	yes	none	The mean depth over the region.
+qc_region_depth	median_depth	7	Median depth per base	yes	yes	none	Half of the bases of the region have at most this depth.
+qc_region_depth	pct_at_10	8	At least 10x, per cent	yes	yes	none	The share of its bases covered at least 10 times.
+qc_region_depth	pct_at_15	9	At least 15x, per cent	yes	yes	none	The share of its bases covered at least 15 times.
+qc_region_depth	pct_at_20	10	At least 20x, per cent	yes	yes	none	The share of its bases covered at least 20 times.
+qc_region_depth	pct_at_30	11	At least 30x, per cent	yes	yes	none	The share of its bases covered at least 30 times.
+qc_region_depth	order	12	Place	no	no	none	Its place in genome order.
+qc_figures	label	1	Figure	yes	yes	none	The name of the figure.
+qc_figures	value	2	Value	yes	yes	none	Its value.
+qc_figures	unit	3	Unit	yes	yes	none	Its unit.
+qc_figures	definition	4	What was counted	yes	yes	none	The definition of the figure.
+qc_figures	group	5	Group	yes	no	none	What the figure is of.
+qc_figures	figure	6	Key	no	no	none	The name of the figure in the published table.
+qc_depth_curve	depth	1	Depth	yes	yes	none	A depth.
+qc_depth_curve	bases_at_least	2	Bases at or above it	yes	yes	none	The panel bases with that depth or more.
+qc_depth_curve	share_at_least	3	Share, per cent	yes	yes	none	Their share of all panel bases.
+qc_length_histogram	length_from	1	From (bases)	yes	yes	none	The shortest length of the class.
+qc_length_histogram	length_below	2	Below (bases)	yes	yes	none	The class ends below this length.
+qc_length_histogram	reads	3	Reads	yes	yes	none	Reads of the class.
+qc_length_histogram	bases	4	Bases	yes	yes	none	Their bases.
+qc_length_histogram	rejected_reads	5	Rejected reads	yes	yes	none	Of the reads, those the sequencer rejected; not applicable where the reads do not say.
+qc_length_histogram	rejected_bases	6	Their bases	yes	yes	none	The bases of the rejected reads.
+qc_length_histogram	on_axis	7	Drawn	yes	no	none	Whether the picture draws the class.
+qc_quality_histogram	quality_from	1	From (Q)	yes	yes	none	The lowest quality of the class.
+qc_quality_histogram	quality_below	2	Below (Q)	yes	yes	none	The class ends below this quality.
+qc_quality_histogram	reads	3	Reads	yes	yes	none	Reads of the class.

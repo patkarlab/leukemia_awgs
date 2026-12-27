@@ -310,8 +310,10 @@ def main():
                  "no_such_column"),
                 ("an index of a table without pages",
                  ("report_forms.tsv", "\tindex_of\tjunctions as ", "\tindex_of\tgene_regions as "), "index_of"),
-                ("a picture of a tab whose kind is no picture",
-                 ("report_tab_pictures.tsv", "\tread_length_picture\t", "\tread_length_quality\t"), "picture"),
+                ("a chart of a table that is not there",
+                 ("report_charts.tsv", "\tdata\tqc_region_depth\t", "\tdata\tno_such_table\t"), "a table of the same tab"),
+                ("findings without columns for an excluded row",
+                 ("report_forms.tsv", "gene_regions\texcluded_columns\t", "gene_regions\tstat:nothing\t"), "no excluded_columns"),
                 ("an empty cell",
                  ("report_words.tsv", "not counted\tnothing was counted for the row", "not counted\t"), "empty")):
             got = broken(name.replace(" ", "_"), change)
@@ -398,7 +400,7 @@ def main():
                   f"table it is made from", column in names or column in source_names)
         if form["folded"]:
             check(f"21 {tid}: a table folded away is not the first of its tab, and says what it holds",
-                  order_on_tab[table["tab"]][0] != tid and len(form["texts"]["folded"]) == 1)
+                  order_on_tab[table["tab"]][0] != tid and [n for _o, n, _w in form["texts"]["folded"]] in (["line"], ["line", "show", "hide"]))
         if form["detail"]:
             # The groups an opened row lists its columns under: every name of
             # a group fits a listed column, and no name is there twice.

@@ -84,6 +84,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import collections
 import gzip
 import json
 import math
@@ -2159,24 +2160,14 @@ def make_methylation(work, python):
 # control of the made-up case, and what its run published.
 
 QUALITY_SEED = 20261227
-QUALITY_REGIONS = 24
+QUALITY_REGIONS = 90
+QUALITY_RULES = REPO / "assets" / "qc_figures_rules.tsv"
+# Made-up depths of some regions: three below the threshold of 15 side by side,
+# one far above the rest.
+QUALITY_LEVELS = {"REGION31": 12.0, "REGION32": 9.0, "REGION33": 13.5, "REGION60": 260.0}
 QUALITY_PANEL_REVISION = "made-up revision 2"
 SHEET_VALUES = {"sample_id": CASE, "panel": PANEL, "notes": "made-up case", "sex": "male",
                 "enrichment_bed_md5": "00000000", "enrichment_bed": "made_up_targets.bed"}
-
-
-def made_up_picture(path, values, title, across, up):
-    """A small bar picture of made-up values."""
-    import matplotlib
-    matplotlib.use("Agg")
-    from matplotlib import pyplot as plt
-    figure, axes = plt.subplots(figsize=(6.4, 2.6), dpi=80)
-    axes.bar(range(len(values)), values, color="#2a78d6")
-    axes.set(title=title, xlabel=across, ylabel=up)
-    figure.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(path, metadata={"Software": None})
-    plt.close(figure)
 
 
 def make_quality(work, python):
@@ -2193,27 +2184,43 @@ def make_quality(work, python):
          *[part for column, value in SHEET_VALUES.items() for part in ("--value", f"{column}={value}")],
          "--out", str(sheet)])
 
-    regions = []
-    for number in range(QUALITY_REGIONS):
-        contig, length = CONTIGS[number % len(CONTIGS)]
-        start = 1000 + (number * 2300) % (length - 4000)
-        depth = 12.4 if number == 7 else round(rng.uniform(24, 41), 2)
-        regions.append(dict(region=f"REGION{number + 1}", chrom=contig, start=start, end=start + 2000,
-                            span_bp=2000, mean_depth=depth, pct_ge_15x=38.5 if number == 7 else 100.0))
+    # The depth of every base of every made-up region, the reads of the panel
+    # and those of the whole run are made up here; the figures and the tables
+    # of the pictures are counted from them by the pipeline's own script.
+    scratch = work / "quality"
+    scratch.mkdir()
+    names = [f"GENE{n}" for n in range(1, 9)] + [f"REGION{n}" for n in range(9, QUALITY_REGIONS + 1)]
+    top = int(next(line.split("\t")[1] for line in QUALITY_RULES.read_text().splitlines()
+                   if line.startswith("depth_count_max\t")))
+    levels = {**{n: rng.uniform(26, 44) for n in names}, **QUALITY_LEVELS}
+    regions, counts = [], [["#chrom", "start", "end", "region"] + [f"{d}X" for d in range(1, top + 1)]]
+    for number, name in enumerate(names):
+        contig, length = CONTIGS[number * len(CONTIGS) // len(names)]
+        start = 500 + (number * 1700) % (length - 4000)
+        span = 1200 + 100 * (number % 9)
+        depth = [max(0, round(rng.gauss(levels[name], 0.12 * levels[name]))) for _ in range(span)]
+        at_least = [0] * (top + 2)
+        for d in depth:
+            at_least[min(d, top)] += 1
+        for d in range(top - 1, -1, -1):
+            at_least[d] += at_least[d + 1]
+        regions.append(dict(region=name, chrom=contig, start=start, end=start + span, span_bp=span,
+                            mean_depth=round(sum(depth) / span, 2), pct_ge_15x=round(100 * at_least[15] / span, 1)))
+        counts.append([contig, start, start + span, name] + at_least[1:top + 1])
     write_table(qc / f"{CASE}.region_coverage.tsv", list(regions[0]), regions)
-    depths = sorted(r["mean_depth"] for r in regions)
-    middle = (depths[len(depths) // 2 - 1] + depths[len(depths) // 2]) / 2
-    row = dict(sample=CASE, ontarget_reads=48211, median_read_length_bp=4105, mean_read_length_bp=4730,
-               read_length_N50_bp=6020, median_per_read_Q_basecaller=35.2, mean_per_read_Q_basecaller=33.9,
-               n_panel_regions=QUALITY_REGIONS, panel_mean_region_depth=round(sum(depths) / len(depths), 2),
-               panel_median_region_depth=round(middle, 2), n_regions_below_15x=sum(d < 15 for d in depths))
-    write_table(qc / f"{CASE}.readlen_qscore.tsv", list(row), [row])
-    made_up_picture(qc / f"{CASE}.region_coverage.png", [r["mean_depth"] for r in regions],
-                    "Made-up depth of the regions", "region", "mean depth")
-    made_up_picture(qc / f"{CASE}.readlen_hist.png", [rng.randint(100, 900) for _ in range(30)],
-                    "Made-up read lengths", "length class", "reads")
-    made_up_picture(qc / f"{CASE}.qscore_hist.png", [rng.randint(100, 900) for _ in range(30)],
-                    "Made-up read quality", "quality class", "reads")
+    with gzip.open(scratch / "counts.bed.gz", "wt") as fh:
+        fh.writelines("\t".join(map(str, row)) + "\n" for row in counts)
+    # reads on the panel: most of the size of a fragment, some cut short
+    on_panel = [round(rng.lognormvariate(8.5, 0.55)) for _ in range(3400)] \
+        + [round(rng.lognormvariate(6.3, 0.25)) for _ in range(600)] + [61_000, 42]
+    with gzip.open(scratch / "reads.tsv.gz", "wt") as fh:
+        fh.write("length\tq_mean_error\tend_reason\n")
+        fh.writelines(f"{length}\t{rng.gauss(20.5, 2.6):.2f}\t.\n" for length in on_panel)
+    whole = on_panel + [round(rng.lognormvariate(6.3, 0.25)) for _ in range(40_000)]
+    each = collections.Counter(whole)
+    (scratch / "stats.txt").write_text(
+        f"SN\tsequences:\t{len(whole)}\nSN\ttotal length:\t{sum(whole)}\n"
+        + "".join(f"RL\t{length}\t{each[length]}\n" for length in sorted(each)))
 
     sex = dict(sample=CASE, sex="male", sex_source="sheet", x_copies=1, y_copies=1, x_chromosome="chrX",
                y_chromosome="chrY", sex_from_depth="male", x_to_autosome="0.512", y_to_autosome="0.397",
@@ -2248,6 +2255,12 @@ def make_quality(work, python):
                 "sample report bed_names_in_report expected_name agreement note".split(),
                 [dict(sample=CASE, report="", bed_names_in_report="", expected_name="made_up_targets.bed",
                       agreement="not_supplied", note="")])
+    run([python, str(REPO / "bin" / "qc_figures.py"), "--case", CASE, "--regions", str(qc / f"{CASE}.region_coverage.tsv"),
+         "--depth-counts", str(scratch / "counts.bed.gz"), "--reads", str(scratch / "reads.tsv.gz"),
+         "--run-stats", str(scratch / "stats.txt"), "--enrichment", str(qc / f"{CASE}.enrichment_depth.tsv"),
+         "--rules", str(QUALITY_RULES), "--threshold", "15", "--out-dir", str(qc)],
+        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    shutil.rmtree(scratch)
     intervals = [{"class": kind, "chrom": r["chrom"], "start": r["start"], "end": r["end"], "name": r["region"],
                   "length": 2000, "mean_depth": r["mean_depth"]}
                  for kind, r in [("panel", r) for r in regions[2:]]]
@@ -2507,8 +2520,10 @@ stand for nothing; the status of every row and the notes are the words of
 the pipeline's rules table, and the copy state and the depth facts were
 written by the pipeline's own scripts.
 
-The tables and the pictures of the quality control tab are made up, and so
-are the checks of the run: no pipeline was run for this case, so the check
+The depth of every base and the reads behind the quality control tab are
+made up; the figures are counted from them by the pipeline's own script
+(bin/qc_figures.py), and the page draws its pictures from those tables. The
+checks of the run are made up too: no pipeline was run for this case, so the check
 that asks for the commit of the pipeline reads "failed", as it would for a
 run whose commit cannot be found. The list of files is that of published/,
 and its links open from this folder.

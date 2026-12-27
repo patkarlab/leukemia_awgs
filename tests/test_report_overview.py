@@ -2,8 +2,8 @@
 """
 test_report_overview.py
 
-The Overview, the index of IGV pages, the links to published files and the
-pictures of a tab that belong to no row, in the report of a case. The report
+The Overview, the index of IGV pages and the links to published files, in the
+report of a case. The report
 is the constructed example (tests/constructed_case/constructed_case.zip): a
 made up report that no patient ever was.
 
@@ -26,8 +26,7 @@ What the report states
 The check of a report
 ---------------------
    7. as built                               passes
-   8. a figure of the Overview changed, a    fails
-      picture of a tab exchanged
+   8. a figure of the Overview changed       fails
 In the browser
 --------------
    9. every link of the Overview             opens the tab that holds what it
@@ -95,10 +94,10 @@ def drive(report, out_json):
         page.wait_for_timeout(500)
         seen["height"] = page.evaluate("() => document.documentElement.scrollHeight")
         seen["start"] = page.evaluate(state)
-        count = page.locator(".ov [data-goto]").count()
+        count = page.locator("#overview [data-goto]").count()
         for n in range(count):
             page.evaluate("() => window.REPORT_PAGE.showTab('overview')")
-            link = page.locator(".ov [data-goto]").nth(n)
+            link = page.locator("#overview [data-goto]").nth(n)
             wanted = link.get_attribute("data-goto")
             link.click()
             seen["links"].append([wanted, page.evaluate(
@@ -230,7 +229,8 @@ def main(argv=None):
         def one(path):
             return rows_of(next(published.glob(path)))
         sex, status = one("t2t/qc/*/*.sample_sex.tsv")[0], one("t2t/qc/*/*.enrichment_status.tsv")[0]
-        reads, checks = one("t2t/qc/*/*.readlen_qscore.tsv")[0], one("pipeline_info/checks/*/*.pipeline_checks.tsv")
+        reads = {r["figure"]: r["value"] for r in one("t2t/qc/*/*.qc_figures.tsv")}
+        checks = one("pipeline_info/checks/*/*.pipeline_checks.tsv")
         versions = one("pipeline_info/software_versions.tsv")
         failed = [r["check"] for r in checks if r["status"] == "failed"]
         commit = [r["version"] for r in versions if r["tool"] == "pipeline commit"][0]
@@ -238,8 +238,7 @@ def main(argv=None):
                 ("quality", "sex"): sex["sex"], ("quality", "sex_depth"): sex["sex_from_depth"],
                 ("quality", "enrichment"): status["depth_check"],
                 ("quality", "not_assessed"): str(len(one("t2t/qc/*/*.not_assessed.tsv"))),
-                ("quality", "depth"): reads["panel_median_region_depth"],
-                ("quality", "below"): reads["n_regions_below_15x"], ("quality", "n50"): reads["read_length_N50_bp"],
+                ("depth", "line"): reads["in_one_line"], ("quality", "below"): reads["regions_below_threshold"],
                 ("checks", "failed"): str(len(failed)), ("checks", "which"): ", ".join(failed) or "none",
                 ("checks", "passed"): str(sum(r["status"] == "passed" for r in checks)),
                 ("checks", "commit"): commit, ("checks", "builder"): manifest["builder"]}.items():
@@ -321,13 +320,6 @@ def main(argv=None):
         check("8 a version of the final report that the tables do not say fails",
               done.returncode != 0 and "final report" in done.stdout + done.stderr, done.stdout[-500:])
         path.write_text(text)
-        pictures = [p for p in manifest["tab_pictures"] if p["status"] == "built"]
-        check("8 the pictures of the tabs are in the report", len(pictures) >= 2, pictures)
-        shutil.copyfile(bent / pictures[0]["file"], bent / pictures[1]["file"])
-        done = checked(bent)
-        check("8 a picture of a tab that is another file fails",
-              done.returncode != 0 and pictures[1]["id"] in done.stdout + done.stderr, done.stdout[-500:])
-
         # ---- 9 to 13 -------------------------------------------------------------------
         env_dir = Path(os.environ.get("REPORT_TEST_ENV", DEFAULT_ENV))
         python = env_dir / "bin" / "python"

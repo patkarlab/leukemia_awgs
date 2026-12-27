@@ -88,6 +88,7 @@ import column_store  # noqa: E402
 import event_table  # noqa: E402
 import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
+import charts  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
@@ -122,7 +123,6 @@ GENERAL_LABELS = ("show", "in_force", "any", "custom", "sorted", "whole_number",
                   "figure_whole", "figure_measured",
                   "figure_predicted", "figure_nothing", "figure_place")
 PICTURES = "pictures"
-TAB_PICTURES = "tab"
 # The columns of a table that lists the pages of other tables (rule index_of).
 INDEX_OF_COLUMNS = ("page", "page_of", "shows", "rows", "chromosome", "position", "file")
 INDEX_FOLDER = "igv"
@@ -436,25 +436,10 @@ def index_rows(tid, cfg, entries, held, wording):
     return list(INDEX_OF_COLUMNS), out
 
 
-def build_tab_pictures(cfg, inputs, out, wording, run_state=None):
-    """Copies the pictures of the tabs that belong to no row, and returns
-    their entries of the manifest."""
-    entries = []
-    for picture in cfg.tab_pictures:
-        entry = {name: picture[name] for name in ("id", "tab", "title", "order", "kind", "caption")}
-        given = inputs.get(picture["kind"], [])
-        if len(given) > 1:
-            raise BuildError(f"picture {picture['id']}: {len(given)} files of kind {picture['kind']}")
-        if not given:
-            entry.update(status="not run", reason=why_no_file([picture["kind"]], cfg, wording, run_state))
-        else:
-            target = out / PICTURES / TAB_PICTURES / f"{picture['id']}{given[0].suffix}"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(given[0], target)
-            entry.update(status="built", file=target.relative_to(out).as_posix(),
-                         source={"file": given[0].name, "sha256": column_store.sha256_file(target)})
-        entries.append(entry)
-    return entries
+def marked_thousands(text):
+    """A text with the marks of the thousands in its whole numbers of five
+    digits and more; the cell itself is not changed."""
+    return re.sub(r"(?<![\w.,:-])\d{4,}(?![\w,:-]|\.\d)", lambda m: f"{int(m.group()):,}", str(text))
 
 
 def report_values(manifest):
@@ -592,7 +577,11 @@ def form_entry(tid, cfg, held, stated, words, general):
              "cards": [{"label": name, "value": fill(w, figures, f"{where}, card {name}")}
                        for name, w in part("card")]}
     if form["folded"]:
-        entry["line"] = fill(part("folded")[0][1], figures, f"{where}, folded")
+        folded = dict(part("folded"))
+        entry["line"] = fill(folded["line"], figures, f"{where}, folded")
+        # the words of a button that unfolds it, and of the same button when
+        # it is open; a table without them has the line alone
+        entry["button"] = [folded["show"], folded["hide"]] if "show" in folded and "hide" in folded else None
     entry.update(findings=form["findings"], excluded_columns=form["excluded_columns"])
     if form["shape"] != "events":
         labels = dict(general)
@@ -1359,14 +1348,16 @@ def build(args) -> int:
                for figure in cfg.figures]
     views = [build_page_view(view, cfg, inputs, out, args.case, wording, run_state)
              for view in cfg.page_views]
-    pictures = build_tab_pictures(cfg, inputs, out, wording, run_state)
     try:
         blocks = overview.read(args.assets, cfg)
+        tab_blocks = overview.read(args.assets, cfg, overview.TAB_FILE)
         final = overview.read_final(args.assets, cfg)
     except overview.OverviewError as exc:
         raise BuildError(str(exc)) from exc
     if blocks is not None:
         cfg.files["overview"] = args.assets / overview.FILE
+    if tab_blocks is not None:
+        cfg.files["tab_blocks"] = args.assets / overview.TAB_FILE
     if final is not None:
         cfg.files["final"] = args.assets / overview.FINAL_FILE
 
@@ -1406,9 +1397,6 @@ def build(args) -> int:
             if shown["status"] == "built":
                 digest.update(f"{view['id']}\t{shown['id']}\t{shown['file']}\t"
                               f"{shown['source']['sha256']}\n".encode())
-    for picture in pictures:
-        if picture["status"] == "built":
-            digest.update(f"{picture['id']}\t{picture['source']['sha256']}\n".encode())
     published = (getattr(args, "published", None) or "").strip()
     if published and not re.fullmatch(r"(\.\./)+([A-Za-z0-9_.-]+/)*", published):
         raise BuildError(f"--published {published!r}: the way from the report's folder to the output "
@@ -1440,7 +1428,7 @@ def build(args) -> int:
              "empty": t["empty"],
              "absent": why_no_table([x for x in tables + figures + views
                                      if x["tab"] == t["id"]], cfg, wording, run_state),
-             "pictures": [x["id"] for x in pictures if x["tab"] == t["id"]],
+             "charts": [c["id"] for c in cfg.charts if c["tab"] == t["id"]],
              "tables": [x["id"] for x in tables if x["tab"] == t["id"]],
              "figures": [x["id"] for x in figures if x["tab"] == t["id"]],
              "page_views": [x["id"] for x in views if x["tab"] == t["id"]]}
@@ -1458,14 +1446,18 @@ def build(args) -> int:
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
         "tables": tables, "figures": figures, "page_views": views,
-        "tab_pictures": pictures, "published": published}
+        "published": published}
     try:
         manifest["overview"] = overview.build(
             blocks, cfg, held, entries, stated, report_values(manifest),
             words) if blocks is not None else None
+        manifest["tab_blocks"] = overview.build(
+            tab_blocks, cfg, held, entries, stated, report_values(manifest),
+            words, overview.TAB_FILE) if tab_blocks is not None else None
+        manifest["charts"] = charts.build(cfg.charts, held, entries, stated, report_values(manifest))
         manifest["final"] = overview.build_final(
             final, held, entries, stated, report_values(manifest)) if final is not None else None
-    except overview.OverviewError as exc:
+    except (overview.OverviewError, charts.ChartError) as exc:
         raise BuildError(str(exc)) from exc
     (out / "data").mkdir(exist_ok=True)
     (out / "data" / "manifest.js").write_text(
@@ -1473,15 +1465,16 @@ def build(args) -> int:
 
     env = Environment(loader=FileSystemLoader(str(HERE / "templates")),
                       autoescape=True, undefined=StrictUndefined)
+    env.filters["marked"] = marked_thousands
     # A tab shows its tables, its figures and its views of pages in one
-    # order (order of report_tables.tsv, of report_figures.tsv and of
-    # report_page_views.tsv).
+    # order (order of report_tables.tsv, of report_figures.tsv, of
+    # report_page_views.tsv, of report_charts.tsv, and block_order of
+    # report_tab_blocks.tsv).
     items = {t["id"]: sorted(
-        [dict(x, is_figure=False, is_view=False, is_picture=False) for x in tables if x["tab"] == t["id"]]
-        + [dict(x, is_figure=True, is_view=False, is_picture=False) for x in figures if x["tab"] == t["id"]]
-        + [dict(x, is_figure=False, is_view=True, is_picture=False) for x in views if x["tab"] == t["id"]]
-        + [dict(x, is_figure=False, is_view=False, is_picture=True) for x in pictures if x["tab"] == t["id"]],
-        key=lambda x: (x["order"], x["is_figure"], x["is_view"], x["is_picture"])) for t in tabs}
+        [dict(x, what=what) for what, listed in (("table", tables), ("figure", figures), ("view", views),
+                                                 ("block", manifest["tab_blocks"] or []), ("chart", manifest["charts"]))
+         for x in listed if x["tab"] == t["id"]],
+        key=lambda x: (x["order"], x["what"])) for t in tabs}
     page = env.get_template("index.html.j2").render(
         case=args.case, panel=args.panel, build=build_id,
         final_statement=wording["final_statement"],

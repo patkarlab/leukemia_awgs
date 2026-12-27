@@ -308,11 +308,10 @@ pgx_positions	detail:2	Call; state|reason|depth|min_depth|copies|genotype_qualit
 pgx_positions	detail:3	The chosen hypothesis of the copy number tab; predicted_*|copy_number_*	The copies at the position and the predicted fractions under the chosen hypothesis.
 pgx_depth_facts	shape	grid	A plain table with a row of filters; one row per fact.
 pgx_phase_pairs	shape	grid	A plain table.
-pipeline_checks|enrichment_intervals|software_versions|panel_consistency|code_symbols|igv_index|published_files|region_coverage	shape	grid	A plain table with a row of controls or a line it is folded under.
+pipeline_checks|enrichment_intervals|software_versions|panel_consistency|code_symbols|igv_index|published_files	shape	grid	A plain table with a row of controls or a line it is folded under.
 pipeline_checks	stat:passed	count status = passed	The checks that passed.
 pipeline_checks	stat:failed	count status = failed	The checks that failed.
-pipeline_checks	stat:failed_names	names check where status = failed	Their names.
-pipeline_checks	stat:other	count status = nothing written | not expected | written later | noted	The rows that are neither.
+pipeline_checks	stat:other	count status = nothing written | not expected | written later	The rows that are neither passed nor failed nor noted.
 enrichment_intervals|software_versions|panel_consistency|code_symbols	folded	yes	A working table: it is folded under one line.
 enrichment_intervals	stat:rows	rows enrichment_intervals	The rows.
 software_versions	stat:rows	rows software_versions	The rows.
@@ -376,3 +375,11 @@ duplication_rows	findings	yes	A row is included, excluded with a reason, or left
 outside_classifiers	shape	grid	A plain table.
 outside_classifiers	findings	yes	A row is included, excluded with a reason, or left.
 outside_classifiers	excluded_columns	tool|result|status|call|score	What the final report prints of an excluded row, before the reason.
+pipeline_checks	stat:noted	count status = noted	The rows that note something.
+pipeline_checks	folded	yes	One line of counts at the end of the tab; what failed or is noted stands open at its head (report_tab_blocks.tsv).
+qc_region_depth|qc_figures|qc_depth_curve|qc_length_histogram|qc_quality_histogram	shape	grid	A plain table.
+qc_figures|qc_depth_curve|qc_length_histogram|qc_quality_histogram	folded	yes	Folded under one line.
+qc_figures	stat:rows	rows qc_figures	The rows.
+qc_depth_curve	stat:rows	rows qc_depth_curve	The rows.
+qc_length_histogram	stat:rows	rows qc_length_histogram	The rows.
+qc_quality_histogram	stat:rows	rows qc_quality_histogram	The rows.

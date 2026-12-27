@@ -53,6 +53,7 @@
   var specs = {};        // id -> the table's entry of the manifest
   var frames = {};       // id -> Frame
   var figures = {};      // the figures of the page, by name
+  var drawnCharts = {};          // {chart: the frame that draws it}
   var chosen = {};       // id of a table on which a row is chosen -> the key of that row
   var selection = new E.Selection();
   var files = {};        // file -> "loading" | "loaded" | "failed"
@@ -886,6 +887,25 @@
     });
   };
 
+  /* Goes to a row of the table: the row opened and in view. Where the view
+   * leaves it out the table goes back to the view that shows every row. */
+  Frame.prototype.goTo = function (row) {
+    var self = this, key = this.table.key(row);
+    function there() {
+      var at = self.rows.indexOf(row);
+      if (at < 0) { return; }
+      self.scroll.scrollTop = Math.max(0, (at - 3) * ROW);
+      if (self.detail !== row) { self.showDetail(row); } else { self.draw(); }
+      self.root.scrollIntoView({ block: "start", behavior: "instant" });
+      self.wentTo = key;
+    }
+    if (this.rows.indexOf(row) >= 0) { there(); return; }
+    this.state.filters = {}; clearBoxes(this);
+    var ready = this.drawCounter;
+    this.drawCounter = function () { self.drawCounter = ready; self.drawCounter(); window.setTimeout(there, 0); };
+    this.refresh();
+  };
+
   Frame.prototype.hideDetail = function () { this.detail = -1; this.detailBox.hidden = true; clear(this.detailBox); };
 
   /* Every column of one row, shown or not. */
@@ -1226,6 +1246,11 @@
   /* Chooses a row. The included rows of the tables that follow, which
    * belong to another row, would no longer be shown: the reader is asked,
    * and they leave the selection, or the choice stays as it was. */
+  /* The charts that mark rows by a table that follows a choice. */
+  function lostAgain() {
+    Object.keys(drawnCharts).forEach(function (id) { var c = drawnCharts[id]; if (c.ready) { c.withLost(function () { c.draw(); }); } });
+  }
+
   function setChoice(tableId, key) {
     var old = chosenKey(tableId), labels = labelsOf(specs[tableId]), drop = [];
     if (key === old) { return true; }
@@ -1235,12 +1260,16 @@
         var row = table.rowOf(k);
         if (row >= 0 && table.column(column).cell(row) !== key) { drop.push([t.id, k]); }
       });
+      selection.excludedKeys(t.id).forEach(function (k) {
+        var row = table.rowOf(k);
+        if (row >= 0 && table.column(column).cell(row) !== key) { drop.push([t.id, k, true]); }
+      });
     });
     if (drop.length && !window.confirm(filled(labels.change_drops, { n: drop.length, key: old }))) {
       frames[tableId].draw();
       return false;
     }
-    drop.forEach(function (d) { selection.set(d[0], d[1], false); });
+    drop.forEach(function (d) { if (d[2]) { selection.exclude(d[0], d[1], false); } else { selection.set(d[0], d[1], false); } });
     chosen[tableId] = key;
     remember();
     frames[tableId].draw();
@@ -1248,6 +1277,7 @@
     followers(tableId).forEach(function (t) { frames[t.id].hideDetail(); frames[t.id].refresh(); });
     dependents(tableId).forEach(followChoice);
     Object.keys(figures).forEach(function (id) { figures[id].draw(); });
+    lostAgain();
     return true;
   }
 
@@ -1768,6 +1798,433 @@
     this.more.hidden = left <= 0;
     this.more.textContent = this.words("more", { n: Math.min(left, form.rows_drawn), m: left });
     this.drawCounter();
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* a chart: vector graphics from one table                             */
+  /* ------------------------------------------------------------------ */
+
+  /* The name of the space SVG elements live in, asked of the browser: no file
+   * of a report holds an internet address, not even as a name. */
+  var SVG = (function () { var box = document.createElement("div"); box.innerHTML = "<svg></svg>"; return box.firstChild.namespaceURI; })();
+  var CHART = { mark: "#2a78d6", second: "#eb6834", ink: "#191919", soft: "#666666", grid: "#e7e7e7", band: "#f4f6f8" };
+  var PAPER = 718;                 /* the width of a printed A4 page less its margins, in px */
+
+  function svg(tag, attrs, children) {
+    var node = document.createElementNS(SVG, tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "text") { node.textContent = attrs[k]; } else if (attrs[k] !== null) { node.setAttribute(k, attrs[k]); }
+    });
+    (children || []).forEach(function (c) { if (c) { node.appendChild(c); } });
+    return node;
+  }
+
+  function said(value) {
+    var n = Number(value);
+    if (isNaN(n)) { return String(value); }
+    return (Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
+
+  /* Round numbers from 0 to `end`, about `n` of them. */
+  function ticks(end, n) {
+    var raw = end / n, base = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var step = [1, 2, 5, 10].map(function (m) { return m * base; }).filter(function (s) { return s >= raw; })[0], out = [];
+    for (var v = 0; v <= end + step * 1e-6; v += step) { out.push(Math.round(v / step) * step); }
+    return out;
+  }
+
+  function short(n) {
+    return n >= 1e9 ? said(n / 1e9) + "G" : n >= 1e6 ? said(n / 1e6) + "M" : n >= 1e4 ? said(n / 1e3) + "k" : said(n);
+  }
+
+  /* How wide a text is in the letters of a chart. */
+  var measured = null;
+  function wide(text, px) {
+    if (!measured) { measured = document.createElement("canvas").getContext("2d"); }
+    measured.font = (px || 11) + "px " + (window.getComputedStyle(document.body).fontFamily || "sans-serif");
+    return measured.measureText(text).width;
+  }
+
+  function ChartFrame(root, chart) {
+    var self = this;
+    this.root = root; this.chart = chart;
+    this.tip = el("div", { class: "ch-tip", hidden: "hidden", role: "status" });
+    /* Drawn again for the width it has: when the window changes, and for
+     * paper when the page is printed. */
+    window.addEventListener("resize", function () { self.draw(); });
+    window.addEventListener("beforeprint", function () { self.paper = true; self.draw(); });
+    window.addEventListener("afterprint", function () { self.paper = false; self.draw(); });
+    var needed = Object.keys(chart.columns).map(function (part) { return chart.columns[part]; });
+    ensureColumns(chart.data, specs[chart.data].key.concat(needed), function (problem) {
+      if (problem) { self.fail(problem); return; }
+      self.ready = true;
+      self.withLost(function () { self.draw(); });
+    });
+  }
+
+  ChartFrame.prototype.fail = function (file) {
+    clear(this.root);
+    this.root.appendChild(el("p", { class: "cr-empty", text: "The data file data/" + file + " could not be loaded. The chart is not drawn." }));
+  };
+
+  /* The rows whose name is in the other table with the first number below the
+   * second. The columns that follow the row the reader chose are read as they
+   * read for it. */
+  ChartFrame.prototype.withLost = function (done) {
+    var self = this, lost = this.chart.lost;
+    this.lost = Object.create(null);
+    if (!lost || !specs[lost.table] || specs[lost.table].status !== "built") { done(); return; }
+    ensureColumns(lost.table, [lost.key, lost.less, lost.than], function (problem) {
+      if (!problem) {
+        var t = tables[lost.table], key = t.column(lost.key), less = t.column(lost.less), than = t.column(lost.than);
+        self.lost = Object.create(null);
+        for (var r = 0; r < t.rows; r++) {
+          var a = E.toNumber(less.cell(r)), b = E.toNumber(than.cell(r));
+          if (a < b) { self.lost[key.cell(r)] = less.cell(r) + " of " + than.cell(r); }
+        }
+      }
+      done();
+    });
+  };
+
+  ChartFrame.prototype.cells = function (part) {
+    var name = this.chart.columns[part], table = tables[this.chart.data];
+    if (!name) { return null; }
+    var column = table.column(name), out = [];
+    for (var r = 0; r < table.rows; r++) { out.push(column.cell(r)); }
+    return out;
+  };
+
+  ChartFrame.prototype.numbers = function (part) {
+    var cells = this.cells(part);
+    return cells ? cells.map(function (c) { return E.toNumber(c); }) : null;
+  };
+
+  ChartFrame.prototype.marked = function (part) {
+    var text = this.chart.values[part], n = text === undefined ? NaN : E.toNumber(text);
+    return isNaN(n) ? null : { value: n, label: this.chart.labels[part] };
+  };
+
+  ChartFrame.prototype.draw = function () {
+    if (!this.ready) { return; }
+    var width = this.paper ? PAPER : this.root.clientWidth;
+    if (!width) { return; }
+    clear(this.root);
+    this.drawn = { shape: this.chart.shape, width: width };
+    this["draw_" + this.chart.shape](width);
+    this.root.appendChild(this.tip);
+    this.tip.hidden = true;
+  };
+
+  /* The box under the pointer: lines of [label, value]. */
+  ChartFrame.prototype.show = function (x, y, title, lines) {
+    var tip = this.tip;
+    clear(tip); tip.hidden = false;
+    tip.appendChild(el("strong", { text: title }));
+    lines.forEach(function (l) { tip.appendChild(el("div", {}, [el("span", { class: "ch-tip-label", text: l[0] + " " }), l[1]])); });
+    var left = Math.min(Math.max(0, x + 12), this.root.clientWidth - tip.offsetWidth - 2);
+    if (left < x + 8 && x - tip.offsetWidth - 12 >= 0) { left = x - tip.offsetWidth - 12; }
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(0, y - tip.offsetHeight - 10) + "px";
+  };
+
+  ChartFrame.prototype.hide = function () { this.tip.hidden = true; };
+
+  /* A line across a plot at a value of the vertical axis, with its words and
+   * its number at the left end, clear of the marks. */
+  function level(at, x0, x1, dashed, words, above, from) {
+    return svg("g", { class: "ch-level", "data-dashed": dashed ? "yes" : "no" }, [
+      svg("line", { x1: x0, x2: x1, y1: at, y2: at, stroke: CHART.ink, "stroke-width": 1.5, "stroke-dasharray": dashed ? "6 4" : null }),
+      svg("text", { x: from, y: at + (above ? -4 : 12), class: "ch-text ch-halo", text: words })]);
+  }
+
+  /* A line down a plot at a value of the horizontal axis; the words stand at
+   * the head, each on a line of its own (`row`), on the side that has room. */
+  function mast(x, top, bottom, right, dashed, words, row) {
+    var room = right - x > wide(words) + 8 || x - wide(words) < 0;
+    return svg("g", { class: "ch-mast", "data-dashed": dashed ? "yes" : "no" }, [
+      svg("line", { x1: x, x2: x, y1: top + row * 13 + 2, y2: bottom, stroke: CHART.ink, "stroke-width": 1.5, "stroke-dasharray": dashed ? "6 4" : null }),
+      svg("text", { x: x + (room ? 4 : -4), y: top + row * 13 + 11, "text-anchor": room ? "start" : "end", class: "ch-text ch-halo", text: words })]);
+  }
+
+  /* The marks of a chart from left to right: the words of the first stand
+   * highest, so that no line crosses the words of another. */
+  function inOrder(marks) { return marks.filter(function (e) { return e[0]; }).sort(function (a, b) { return a[0].value - b[0].value; }); }
+
+  /* A column of a class: square at the foot, with a gap to the next. */
+  function column(x0, x1, y0, y1, colour) {
+    var w = Math.max(0.6, x1 - x0 - (x1 - x0 > 4 ? 1.5 : 0.4));
+    return svg("rect", { x: x0, y: y1, width: w, height: Math.max(0, y0 - y1), fill: colour });
+  }
+
+  /* Every region as a dot, in the order of the table, with a line to the
+   * median; the lowest and those below the limit ringed and named; on the
+   * right the classes of the same values on the same axis. */
+  ChartFrame.prototype.draw_regions = function (width) {
+    var self = this, names = this.cells("name"), chroms = this.cells("chromosome"), heights = this.numbers("height");
+    var starts = this.cells("start"), ends = this.cells("end"), medians = this.cells("median"), shares = this.cells("share");
+    var solid = this.marked("solid"), dashed = this.marked("dashed"), labels = this.chart.labels, n = names.length;
+    /* no taller than half a screen, the key included */
+    var KEY = 46, height = this.paper ? 330 : Math.max(240, Math.min(460, Math.floor(window.innerHeight / 2) - KEY - 6));
+    var side = Math.min(120, width * 0.13), m = { left: 40, right: side + 14, top: 16, bottom: 20 };
+    var right = width - m.right, bottom = height - m.bottom, slot = (right - m.left) / Math.max(1, n);
+
+    /* A region far above the rest does not flatten the others: the axis ends
+     * above the rest, and that region stands at its edge with its value. */
+    var sorted = heights.slice().sort(function (a, b) { return a - b; }), typical = sorted[Math.floor(0.98 * (n - 1))];
+    var top = sorted[n - 1];
+    if (top > 1.6 * typical) { top = sorted.filter(function (v) { return v <= 1.6 * typical; }).pop(); }
+    top = Math.max(top * 1.06, solid ? solid.value * 1.1 : 0, dashed ? dashed.value * 1.2 : 0, 1);
+    function X(i) { return m.left + (i + 0.5) * slot; }
+    function Y(v) { return bottom - Math.min(v, top) / top * (bottom - m.top); }
+
+    var root = svg("svg", { width: width, height: height, viewBox: "0 0 " + width + " " + height, role: "img", "aria-label": this.chart.title });
+    /* the chromosomes: pale bands, each number once */
+    var bands = [], at = 0;
+    while (at < n) { var to = at; while (to < n && chroms[to] === chroms[at]) { to++; } bands.push([at, to, chroms[at].replace(/^chr/, "")]); at = to; }
+    bands.forEach(function (b, i) {
+      var x0 = m.left + b[0] * slot, x1 = m.left + b[1] * slot;
+      if (i % 2) { root.appendChild(svg("rect", { x: x0, y: m.top, width: x1 - x0, height: bottom - m.top, fill: CHART.band })); }
+      /* a number that has no room under its own band stands a line lower */
+      var tight = x1 - x0 < wide(b[2], 10.5) + 3;
+      root.appendChild(svg("text", { x: (x0 + x1) / 2, y: bottom + (tight && i % 2 ? 18 : 11), "text-anchor": "middle", class: "ch-axis", "data-chromosome": b[2], text: b[2] }));
+    });
+    ticks(top, 5).forEach(function (v) {
+      if (v > top) { return; }
+      root.appendChild(svg("line", { x1: m.left, x2: width - 4, y1: Y(v), y2: Y(v), stroke: CHART.grid }));
+      root.appendChild(svg("text", { x: m.left - 5, y: Y(v) + 3.5, "text-anchor": "end", class: "ch-axis", text: said(v) }));
+    });
+    root.appendChild(svg("text", { x: 2, y: 10, class: "ch-axis", text: labels.height || "" }));
+
+    /* which are named */
+    var lowest = heights.map(function (v, i) { return [v, i]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var named = {};
+    lowest.forEach(function (e, rank) { if (rank < self.chart.named || (dashed && e[0] < dashed.value)) { named[e[1]] = true; } });
+
+    var stems = svg("g", { class: "ch-stems" }), dots = svg("g", { class: "ch-dots" }), rings = svg("g", { class: "ch-rings" });
+    var words = svg("g", { class: "ch-names" }), taken = [], r = Math.max(1.8, Math.min(4, slot * 0.75));
+    var foot = solid ? Y(solid.value) : bottom;
+    names.forEach(function (name, i) {
+      var x = X(i), y = Y(heights[i]), over = heights[i] > top, lost = self.lost[name];
+      stems.appendChild(svg("line", { x1: x, x2: x, y1: foot, y2: y, stroke: lost ? CHART.second : CHART.mark, "stroke-width": 0.8, "stroke-opacity": 0.45 }));
+      var shape = over ? "M" + x + " " + (y - 5) + "l4.5 8h-9z"
+        : lost ? "M" + (x - r - 1) + " " + (y - r) + "h" + (2 * r + 2) + "l" + (-r - 1) + " " + (2 * r + 1.5) + "z" : null;
+      dots.appendChild(svg(shape ? "path" : "circle", shape
+        ? { d: shape, fill: lost ? CHART.second : CHART.mark, "data-region": name, "data-lost": lost ? "yes" : "no", "data-over": over ? "yes" : "no" }
+        : { cx: x, cy: y, r: r, fill: CHART.mark, "data-region": name, "data-lost": "no", "data-over": "no" }));
+      if (over) { words.appendChild(svg("text", { x: x + (x > right - 60 ? -8 : 8), y: y + 3, "text-anchor": x > right - 60 ? "end" : "start", class: "ch-text ch-halo", "data-over-value": name, text: name + " " + said(heights[i]) })); }
+      if (named[i]) {
+        rings.appendChild(svg("circle", { cx: x, cy: y, r: r + 3, fill: "none", stroke: CHART.ink, "stroke-width": 1.2, "data-ringed": name }));
+        taken.push([x - r - 4, y - r - 4, x + r + 4, y + r + 4]);
+      }
+    });
+    root.appendChild(stems);
+    /* The words of a line stand above or below it where they hide the fewest
+     * dots. */
+    var levels = svg("g", {});
+    [[solid, false], [dashed, true]].forEach(function (e) {
+      if (!e[0]) { return; }
+      var text = e[0].label + " " + said(e[0].value), w = wide(text) + 6, at = Y(e[0].value), best = null;
+      for (var x = m.left + 4; x + w < right; x += 8) {
+        [true, false].forEach(function (above) {
+          var y0 = above ? at - 14 : at + 2, hidden = 0;
+          heights.forEach(function (v, k) { if (X(k) > x - r && X(k) < x + w + r && Y(v) > y0 - r && Y(v) < y0 + 12 + r) { hidden++; } });
+          if (!best || hidden < best[0]) { best = [hidden, x, above]; }
+        });
+      }
+      best = best || [0, m.left + 4, true];
+      levels.appendChild(level(at, m.left, right, e[1], text, best[2], best[1]));
+      taken.push([best[1], best[2] ? at - 15 : at, best[1] + w, best[2] ? at : at + 15]);
+    });
+    root.appendChild(dots); root.appendChild(rings); root.appendChild(levels);
+
+    /* Names: each is tried close to its dot first, then further out, on
+     * either side, and stands where it meets no other name, no ring and no
+     * words of a line. What finds no room is written under the chart. */
+    var without = [];
+    Object.keys(named).map(Number).sort(function (a, b) { return heights[a] - heights[b]; }).forEach(function (i) {
+      var x = X(i), y = Y(heights[i]), w = wide(names[i]) + 6, spot = null;
+      for (var step = 0; step < 80 && !spot; step++) {
+        var d = step % 40, clear = step < 40;
+        [[1, 1], [-1, 1], [0, 1], [1, -1], [-1, -1], [0, -1]].some(function (s) {
+          var cy = y + s[1] * (r + 9 + d * 7), x0 = s[0] > 0 ? x + r + 2 + d * 2 : s[0] < 0 ? x - r - 2 - w - d * 2 : x - w / 2;
+          var box = [x0, cy - 6, x0 + w, cy + 6];
+          if (box[0] < m.left || box[2] > right || box[1] < m.top || box[3] > bottom) { return false; }
+          if (taken.some(function (t) { return box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]; })) { return false; }
+          if (clear && heights.some(function (v, k) { return k !== i && X(k) > box[0] - r && X(k) < box[2] + r && Y(v) > box[1] - r && Y(v) < box[3] + r; })) { return false; }
+          spot = box; return true;
+        });
+      }
+      if (!spot) { without.push(i); return; }
+      taken.push(spot);
+      var mid = (spot[0] + spot[2]) / 2, near = Math.max(spot[0], Math.min(spot[2], x)), cy2 = (spot[1] + spot[3]) / 2;
+      if (Math.abs(cy2 - y) > r + 14 || Math.abs(near - x) > r + 8) {
+        words.appendChild(svg("line", { x1: x, y1: y + (cy2 > y ? r + 3 : -r - 3), x2: near, y2: cy2 > y ? spot[1] : spot[3], stroke: CHART.soft, "stroke-width": 0.7 }));
+      }
+      words.appendChild(svg("text", { x: mid, y: spot[3] - 2.5, "text-anchor": "middle", class: "ch-text ch-halo", "data-named": names[i], text: names[i] }));
+    });
+    root.appendChild(words);
+
+    /* the classes of the same values, on the same axis */
+    var step = ticks(top, 24)[1], classes = [], x0 = right + 12, most = 1;
+    heights.forEach(function (v) { var k = Math.floor(Math.min(v, top * 0.9999) / step); classes[k] = (classes[k] || 0) + 1; });
+    for (var c = 0; c < classes.length; c++) { most = Math.max(most, classes[c] || 0); }
+    var bars = svg("g", { class: "ch-classes" });
+    for (c = 0; c < classes.length; c++) {
+      if (!classes[c]) { continue; }
+      var ya = Y(c * step), yb = Y(Math.min(top, (c + 1) * step));
+      bars.appendChild(svg("rect", { x: x0, y: yb + 0.6, width: (width - 6 - x0) * classes[c] / most, height: Math.max(0.8, ya - yb - 1.2), fill: CHART.mark, "fill-opacity": 0.75, "data-from": c * step, "data-count": classes[c] }));
+    }
+    root.appendChild(bars);
+    root.appendChild(svg("line", { x1: x0, x2: x0, y1: m.top, y2: bottom, stroke: CHART.soft }));
+    root.appendChild(svg("text", { x: x0, y: 10, class: "ch-axis", text: labels.name || "" }));
+    root.appendChild(svg("text", { x: width - 6, y: bottom + 11, "text-anchor": "end", class: "ch-axis", text: "most " + most }));
+    [solid, dashed].forEach(function (v, i) {
+      if (v) { root.appendChild(svg("line", { x1: x0, x2: width - 4, y1: Y(v.value), y2: Y(v.value), stroke: CHART.ink, "stroke-width": 1.2, "stroke-dasharray": i ? "6 4" : null })); }
+    });
+    this.root.appendChild(root);
+
+    /* the key */
+    function sign(node, text) { return el("span", { class: "ch-key" }, [svg("svg", { width: 18, height: 14, "aria-hidden": "true" }, [node]), text]); }
+    var key = el("div", { class: "ch-legend" }, [
+      sign(svg("circle", { cx: 9, cy: 7, r: 3.5, fill: CHART.mark }), labels.data || "a region"),
+      this.chart.lost ? sign(svg("path", { d: "M4 3h10l-5 8z", fill: CHART.second }), labels.lost) : null,
+      sign(svg("circle", { cx: 9, cy: 7, r: 5, fill: "none", stroke: CHART.ink, "stroke-width": 1.2 }), labels.named || ""),
+      Object.keys(heights).some(function (i) { return heights[i] > top; }) ? sign(svg("path", { d: "M9 2l5 9h-10z", fill: CHART.mark }), "above the axis, with its value") : null]);
+    if (without.length) { key.appendChild(el("span", { class: "ch-without", text: "Ringed, no room for the name: " + without.map(function (i) { return names[i] + " " + said(heights[i]); }).join(", ") })); }
+    this.root.appendChild(key);
+    this.drawn.top = top; this.drawn.named = Object.keys(named).map(function (i) { return names[i]; }); this.drawn.without = without.map(function (i) { return names[i]; });
+
+    /* the pointer: the nearest region of its place on the axis */
+    function nearest(ev) {
+      var box = root.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top;
+      if (x < m.left || x > right || y < 0 || y > height) { return -1; }
+      var i = Math.max(0, Math.min(n - 1, Math.floor((x - m.left) / slot))), best = -1, least = 1e9;
+      for (var k = Math.max(0, i - 4); k <= Math.min(n - 1, i + 4); k++) {
+        var far = Math.pow(X(k) - x, 2) + Math.pow((Y(heights[k]) - y) / 3, 2);
+        if (far < least) { least = far; best = k; }
+      }
+      return best;
+    }
+    root.addEventListener("mousemove", function (ev) {
+      var i = nearest(ev);
+      if (i < 0) { self.hide(); root.style.cursor = ""; return; }
+      root.style.cursor = "pointer";
+      self.show(X(i), Y(heights[i]), names[i], [["Position", chroms[i] + ":" + thousands(starts[i]) + "-" + thousands(ends[i])], [labels.height || "Mean depth", said(heights[i])]]
+        .concat(medians ? [[labels.median || "Median", said(medians[i])]] : [], shares ? [[labels.share || "Share", said(shares[i]) + " %"]] : [],
+          self.lost[names[i]] ? [[labels.lost, self.lost[names[i]]]] : []));
+    });
+    root.addEventListener("mouseleave", function () { self.hide(); });
+    root.addEventListener("click", function (ev) {
+      var i = nearest(ev), frame = frames[self.chart.data];
+      if (i >= 0 && frame) { frame.goTo(i); }
+    });
+  };
+
+  /* The share of the bases at or above each depth. */
+  ChartFrame.prototype.draw_share = function (width) {
+    var self = this, depths = this.numbers("depth"), shares = this.numbers("height"), solid = this.marked("solid"), dashed = this.marked("dashed");
+    width = Math.min(width, 760);
+    var height = 250, m = { left: 40, right: 14, top: 34, bottom: 32 }, right = width - m.right, bottom = height - m.bottom;
+    var last = depths.length - 1;
+    for (var k = 0; k < depths.length; k++) { if (shares[k] < 0.5) { last = k; break; } }
+    /* a few very deep regions do not stretch the axis: it ends at three times
+     * the median, and what lies beyond is said */
+    var end = Math.max(solid ? Math.min(depths[last], solid.value * 3) : depths[last], dashed ? dashed.value * 1.2 : 1);
+    function X(v) { return m.left + v / end * (right - m.left); }
+    function Y(v) { return bottom - v / 100 * (bottom - m.top); }
+    function at(v) { var i = 0; while (i < depths.length - 1 && depths[i] < v) { i++; } return depths[i] < v ? 0 : shares[i]; }
+    var root = svg("svg", { width: width, height: height, viewBox: "0 0 " + width + " " + height, role: "img", "aria-label": this.chart.title });
+    [0, 25, 50, 75, 100].forEach(function (v) {
+      root.appendChild(svg("line", { x1: m.left, x2: right, y1: Y(v), y2: Y(v), stroke: CHART.grid }));
+      root.appendChild(svg("text", { x: m.left - 5, y: Y(v) + 3.5, "text-anchor": "end", class: "ch-axis", text: v + "%" }));
+    });
+    ticks(end, 8).forEach(function (v) { if (v <= end) { root.appendChild(svg("text", { x: X(v), y: bottom + 13, "text-anchor": "middle", class: "ch-axis", text: said(v) })); } });
+    root.appendChild(svg("text", { x: (m.left + right) / 2, y: height - 4, "text-anchor": "middle", class: "ch-axis", text: this.chart.labels.depth || "" }));
+    var path = "";
+    for (k = 0; k < depths.length && depths[k] <= end; k++) { path += (k ? "L" : "M") + X(depths[k]).toFixed(1) + " " + Y(shares[k]).toFixed(1); }
+    root.appendChild(svg("path", { d: path, fill: "none", stroke: CHART.mark, "stroke-width": 2, "stroke-linejoin": "round", class: "ch-curve" }));
+    inOrder([[solid, false], [dashed, true]]).forEach(function (e, row) {
+      root.appendChild(mast(X(e[0].value), 2, bottom, right, e[1], e[0].label + " " + said(e[0].value) + ": " + said(at(e[0].value)) + "%", row));
+      root.appendChild(svg("circle", { cx: X(e[0].value), cy: Y(at(e[0].value)), r: 4, fill: CHART.mark, stroke: "#fff", "stroke-width": 2 }));
+    });
+    this.root.appendChild(root);
+    if (depths[depths.length - 1] > end && at(end) > 0) { this.root.appendChild(el("p", { class: "ch-beyond", text: "Beyond the axis: " + said(at(end)) + "% of the panel bases, at " + said(end) + "x or more." })); }
+    this.drawn.end = end;
+    root.addEventListener("mousemove", function (ev) {
+      var x = ev.clientX - root.getBoundingClientRect().left, d = Math.round((x - m.left) / (right - m.left) * end);
+      if (d < 0 || d > end) { self.hide(); return; }
+      self.show(X(d), Y(at(d)), said(d) + "x or more", [["Share of the panel bases", said(at(d)) + " %"]]);
+    });
+    root.addEventListener("mouseleave", function () { self.hide(); });
+  };
+
+  /* One panel of classes, or two on the same axis: how many, and what they
+   * weigh. */
+  ChartFrame.prototype.draw_classes = function (width) {
+    var self = this, from = this.numbers("from"), below = this.numbers("below"), log = this.chart.axis === "log";
+    var on = this.cells("on_axis"), labels = this.chart.labels, panels = this.chart.columns.weight ? ["count", "weight"] : ["count"];
+    var rows = from.map(function (_v, i) { return i; }).filter(function (i) { return !on || on[i] === "yes"; });
+    var marks = inOrder([[this.marked("solid"), false], [this.marked("second_line"), false], [this.marked("limit"), true]]);
+    var narrow = width < 700 && !this.paper, wide = panels.length > 1 && !narrow ? Math.floor((width - 16) / 2) : Math.min(width, 760);
+    var holder = el("div", { class: "ch-panels" }), two = this.numbers("second_count"), split = two && two.some(function (v) { return !isNaN(v); });
+    this.drawn.panels = [];
+    if (!rows.length) { this.root.appendChild(el("p", { class: "cr-empty", text: "The table holds no class to draw." })); return; }
+    var lo = from[rows[0]], hi = below[rows[rows.length - 1]];
+    panels.forEach(function (part) {
+      var values = self.numbers(part), other = split ? self.numbers("second_" + part) : null;
+      var height = 230, m = { left: 46, right: 12, top: 18 + 13 * marks.length, bottom: 32 }, right = wide - m.right, bottom = height - m.bottom;
+      var most = Math.max.apply(null, rows.map(function (i) { return values[i]; })) || 1;
+      function X(v) { return m.left + (log ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo)) * (right - m.left); }
+      function Y(v) { return bottom - v / most * (bottom - m.top); }
+      var root = svg("svg", { width: wide, height: height, viewBox: "0 0 " + wide + " " + height, role: "img", "data-panel": part, "aria-label": self.chart.title + ": " + (labels[part] || part) });
+      ticks(most, 4).forEach(function (v) {
+        if (v > most) { return; }
+        root.appendChild(svg("line", { x1: m.left, x2: right, y1: Y(v), y2: Y(v), stroke: CHART.grid }));
+        root.appendChild(svg("text", { x: m.left - 5, y: Y(v) + 3.5, "text-anchor": "end", class: "ch-axis", text: short(v) }));
+      });
+      (log ? [1, 2, 5].reduce(function (out, k) { for (var p = 1; p < 1e8; p *= 10) { out.push(k * p); } return out; }, []) : ticks(hi, 10))
+        .filter(function (v) { return v >= lo && v <= hi; }).forEach(function (v) {
+          root.appendChild(svg("line", { x1: X(v), x2: X(v), y1: bottom, y2: bottom + 3, stroke: CHART.soft }));
+          root.appendChild(svg("text", { x: X(v), y: bottom + 14, "text-anchor": "middle", class: "ch-axis", text: short(v) }));
+        });
+      root.appendChild(svg("text", { x: (m.left + right) / 2, y: height - 4, "text-anchor": "middle", class: "ch-axis", text: labels.from || "" }));
+      root.appendChild(svg("text", { x: 2, y: 10, class: "ch-text", text: labels[part] || part }));
+      var bars = svg("g", { class: "ch-bars" });
+      rows.forEach(function (i) {
+        var low = other ? other[i] || 0 : 0;
+        if (low) { bars.appendChild(column(X(from[i]), X(below[i]), bottom, Y(low), CHART.second)); }
+        if (values[i] - low > 0) { bars.appendChild(column(X(from[i]), X(below[i]), Y(low), Y(values[i]), CHART.mark)); }
+      });
+      root.appendChild(bars);
+      root.appendChild(svg("line", { x1: m.left, x2: right, y1: bottom, y2: bottom, stroke: CHART.soft }));
+      marks.forEach(function (e, row) {
+        if (e[0].value < lo || e[0].value > hi) { return; }
+        root.appendChild(mast(X(e[0].value), 14, bottom, right, e[1], e[0].label + " " + said(e[0].value), row));
+      });
+      holder.appendChild(root);
+      self.drawn.panels.push(part);
+      root.addEventListener("mousemove", function (ev) {
+        var box = root.getBoundingClientRect(), x = ev.clientX - box.left, i = -1;
+        rows.forEach(function (k) { if (x >= X(from[k]) && x < X(below[k])) { i = k; } });
+        if (i < 0) { self.hide(); return; }
+        var off = root.offsetLeft === undefined ? box.left - self.root.getBoundingClientRect().left : root.offsetLeft;
+        self.show(off + X(from[i]), Y(values[i]), said(from[i]) + " to " + said(below[i]), [[labels[part] || part, said(values[i])]].concat(other ? [[labels.second_count, said(other[i] || 0)]] : []));
+      });
+      root.addEventListener("mouseleave", function () { self.hide(); });
+    });
+    this.root.appendChild(holder);
+    if (split) {
+      this.root.appendChild(el("div", { class: "ch-legend" }, [["mark", labels.first || "kept"], ["second", labels.second_count]].map(function (e) {
+        return el("span", { class: "ch-key" }, [svg("svg", { width: 18, height: 14 }, [svg("rect", { x: 3, y: 2, width: 12, height: 10, fill: CHART[e[0]] })]), e[1]]);
+      })));
+    }
+    if (on) {
+      var counts = this.numbers("count"), under = 0, over = 0;
+      from.forEach(function (v, i) { if (on[i] === "yes") { return; } if (v < lo) { under += counts[i]; } else { over += counts[i]; } });
+      this.drawn.under = under; this.drawn.over = over;
+      this.root.appendChild(el("p", { class: "ch-beyond", text: "Beyond the axis: " + said(under) + " reads below " + said(lo) + ", " + said(over) + " at or above " + said(hi) + "." }));
+    }
   };
 
   /* ------------------------------------------------------------------ */
@@ -2985,6 +3442,7 @@
       });
       remember();
       Object.keys(figures).forEach(function (id) { figures[id].draw(); });
+      lostAgain();
     };
     reader.readAsText(file);
   }
@@ -3001,6 +3459,7 @@
     });
     Object.keys(frames).forEach(function (t) { if (specs[t].tab === id) { frames[t].draw(); } });
     Object.keys(figures).forEach(function (f) { if (figures[f].fig.tab === id) { figures[f].draw(); } });
+    Object.keys(drawnCharts).forEach(function (c) { if (drawnCharts[c].chart.tab === id) { drawnCharts[c].draw(); } });
     /* A view of pages is given its page when its tab is first opened. */
     Array.prototype.forEach.call(document.querySelectorAll('.cr-tab[data-tab="' + id + '"] .pv[data-view]'), function (view) {
       var frame = view.querySelector("iframe.pv-frame");
@@ -3071,6 +3530,10 @@
       var fig = (manifest.figures || []).filter(function (f) { return f.id === root.getAttribute("data-figure"); })[0];
       if (fig && fig.status === "built") { figures[fig.id] = new FigureFrame(root, fig); }
     });
+    Array.prototype.forEach.call(document.querySelectorAll(".ch[data-chart]"), function (root) {
+      var chart = (manifest.charts || []).filter(function (c) { return c.id === root.getAttribute("data-chart"); })[0];
+      if (chart && chart.status === "built") { drawnCharts[chart.id] = new ChartFrame(root, chart); }
+    });
     Array.prototype.forEach.call(document.querySelectorAll(".pv[data-view]"), function (view) {
       Array.prototype.forEach.call(view.querySelectorAll("button.pv-pick"), function (button) {
         button.addEventListener("click", function () { showPage(view, button.getAttribute("data-page")); });
@@ -3093,7 +3556,7 @@
       ev.target.value = "";
     });
     remember();
-    window.REPORT_PAGE = { frames: frames, tables: tables, figures: figures, selection: function () { return selection; },
+    window.REPORT_PAGE = { frames: frames, tables: tables, figures: figures, charts: drawnCharts, selection: function () { return selection; },
                            showTab: showTab, chosen: chosenKeys, choose: setChoice };
   }
 

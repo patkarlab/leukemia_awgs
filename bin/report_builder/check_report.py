@@ -98,6 +98,7 @@ import column_store  # noqa: E402
 import event_table  # noqa: E402
 import final_report  # noqa: E402
 import igv_pages  # noqa: E402
+import charts  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
@@ -196,10 +197,12 @@ def check_overview(manifest, cfg, assets, held, words, problems):
     """The Overview: worked out again from the tables as the page holds
     them it is the same."""
     try:
-        blocks = overview.read(Path(assets), cfg)
-        want = None if blocks is None else json.loads(json.dumps(overview.build(
-            blocks, cfg, held, {t["id"]: t for t in manifest.get("tables", [])},
-            manifest.get("stated") or {}, build_report.report_values(manifest), words)))
+        want = {}
+        for name, file in (("overview", overview.FILE), ("tab_blocks", overview.TAB_FILE)):
+            blocks = overview.read(Path(assets), cfg, file)
+            want[name] = None if blocks is None else json.loads(json.dumps(overview.build(
+                blocks, cfg, held, {t["id"]: t for t in manifest.get("tables", [])},
+                manifest.get("stated") or {}, build_report.report_values(manifest), words, file)))
         final = overview.read_final(Path(assets), cfg)
         want_final = None if final is None else json.loads(json.dumps(overview.build_final(
             final, held, {t["id"]: t for t in manifest.get("tables", [])}, manifest.get("stated") or {},
@@ -207,28 +210,27 @@ def check_overview(manifest, cfg, assets, held, words, problems):
     except (overview.OverviewError, KeyError) as exc:
         problems.add("overview", f"it cannot be worked out again: {exc}")
         return
-    if manifest.get("overview") != want:
+    if manifest.get("overview") != want["overview"]:
         problems.add("overview", "it does not state what the tables of the report hold")
+    if manifest.get("tab_blocks") != want["tab_blocks"]:
+        problems.add("blocks of a tab", "they do not state what the tables of the report hold")
     if manifest.get("final") != want_final:
         problems.add("final report", "what every final report states is not what the tables of the report hold")
 
 
-def check_tab_pictures(report, manifest, cfg, inputs, problems):
-    """The pictures of the tabs that belong to no row are the files given."""
-    entries = manifest.get("tab_pictures") or []
-    if [p["id"] for p in entries] != [p["id"] for p in cfg.tab_pictures]:
-        problems.add("tab pictures", "they are not those of the asset table")
+def check_charts(manifest, cfg, held, problems):
+    """The charts: worked out again from the asset table and the tables as the
+    page holds them, the columns they draw and the values they mark are the
+    same."""
+    try:
+        want = json.loads(json.dumps(charts.build(
+            cfg.charts, held, {t["id"]: t for t in manifest.get("tables", [])},
+            manifest.get("stated") or {}, build_report.report_values(manifest))))
+    except (charts.ChartError, overview.OverviewError, KeyError) as exc:
+        problems.add("charts", f"they cannot be worked out again: {exc}")
         return
-    for entry, wanted in zip(entries, cfg.tab_pictures):
-        given = inputs.get(wanted["kind"], [])
-        if (entry.get("status") == "built") != bool(given) or (not given and not entry.get("reason")):
-            problems.add(f"picture {wanted['id']}", f"{len(given)} file(s) were given and it is "
-                                                    f"{entry.get('status')!r}")
-            continue
-        if given:
-            path = Path(report) / (entry.get("file") or "")
-            if not path.is_file() or column_store.sha256_file(path) != column_store.sha256_file(given[0]):
-                problems.add(f"picture {wanted['id']}", "it is not the file given")
+    if manifest.get("charts") != want:
+        problems.add("charts", "what they draw is not what the asset table and the tables of the report give")
 
 
 class StoreTable:
@@ -989,7 +991,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
     manifest["columns_followed"], held = check_tables(
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
     check_overview(manifest, cfg, assets, held, cfg.words, problems)
-    check_tab_pictures(report, manifest, cfg, inputs, problems)
+    check_charts(manifest, cfg, held, problems)
     recorded = {name: read.get("sha256") for name, read
                 in (manifest.get("rule_files") or {}).items()}
     if recorded != {name: column_store.sha256_file(path)

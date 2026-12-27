@@ -444,8 +444,6 @@ def main():
     # the pages of tools a tab shows whole
     for view in cfg.page_views:
         read.update(page["kind"] for page in view["pages"])
-    # the pictures of a tab that belong to no row
-    read.update(picture["kind"] for picture in cfg.tab_pictures)
     # the records of the run and of the panel, handed to every case, and the
     # tables of the step that reads the published files
     each = re.findall(r"forEachCase\([^\n]*?'([a-z_]+)'", workflow) \

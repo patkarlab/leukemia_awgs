@@ -209,6 +209,13 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             if row is None:
                 missing.append({"table": spec["id"], "key": key})
                 continue
+            if follows and follows["table"] in chosen \
+                    and cells_of[follows["column"]][row] != chosen[follows["table"]]:
+                not_chosen.append({
+                    "table": spec["id"], "key": key, "belongs": cells_of[follows["column"]][row],
+                    "of": follows["table"], "title": titles.get(follows["table"], follows["table"]),
+                    "chosen": chosen[follows["table"]]})
+                continue
             cells = [cells_of[name][row] for name in spec["final_columns"]]
             saved = entry.get("cells") or {}
             for name, cell in zip(spec["final_columns"], cells):

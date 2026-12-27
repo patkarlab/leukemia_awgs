@@ -24,6 +24,8 @@ include { PGX_DEPTH     } from '../subworkflows/local/pgx_depth_facts.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { SPARSH_PILEUP; SPARSH } from '../modules/local/sparsh.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
+include { QC_FIGURES           } from '../modules/local/qc_figures.nf'
+include { QC_RUN_READS         } from '../modules/local/qc_run_reads.nf'
 include { REPORT_CASE   } from '../modules/local/report_case.nf'
 include { REPORT_VARIANT_SERVICES } from '../modules/local/report_variant_services.nf'
 include { IGV_DUPLICATION_PAGES } from '../modules/local/igv_duplication_pages.nf'
@@ -337,13 +339,37 @@ workflow AL_AWGS {
         params.skip_t2t_track ? Channel.empty() : T2T_TRACK.out.t2t_bam_bai
     )
 
+    // The quality figures of a case, for a panel whose block names
+    // qc_figures_rules: depth per base, the lengths and the quality of the
+    // reads on the panel, the whole run. The depth on the panel over that off
+    // it is taken from the enrichment check, which stands after it here.
+    ch_qc_figures = [:]
+    if (!params.skip_qc && !params.skip_t2t_track) {
+        QC_RUN_READS(T2T_TRACK.out.t2t_bam_bai
+            .filter { meta, _bam, _bai -> params.panels[meta.panel]?.qc_figures_rules })
+        def ch_enrichment_depth = ENRICHMENT_GATE.out.depth
+            .mix(ENRICHMENT_RECORD.out.realigned_depth)
+            .groupTuple(by: 0)
+            .map { meta, tables -> tuple(meta, tables.sort { one -> one.name }) }
+        QC_FIGURES(T2T_TRACK.out.qc_counts
+            .join(QC_RUN_READS.out.stats)
+            .join(ch_enrichment_depth, remainder: true)
+            // a sample whose panel has no such figures
+            .filter { row -> row.size() > 4 && row[1] != null }
+            .map { row -> tuple(row[0], row[1], row[2], row[3], row[4], row[5] ?: [],
+                                file(params.panels[row[0].panel].qc_figures_rules, checkIfExists: true)) })
+        ch_qc_figures = [qc_figures: QC_FIGURES.out.figures, qc_region_depth: QC_FIGURES.out.regions,
+                         qc_depth_curve: QC_FIGURES.out.curve, qc_length_histogram: QC_FIGURES.out.lengths,
+                         qc_quality_histogram: QC_FIGURES.out.qualities]
+    }
+
     // The asset tables of the report of a case, for the steps that read
     // them.
     def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules',
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
                                'value_styles', 'figures', 'page_views',
                                'service_blocks', 'service_values',
-                               'overview', 'tab_pictures', 'final'].collect { name ->
+                               'overview', 'final', 'tab_blocks', 'charts'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -638,11 +664,11 @@ workflow AL_AWGS {
             enrichment_file_record  : ENRICHMENT_GATE.out.report,
             sample_sex              : T2T_TRACK.out.sample_sex,
             sample_sex_readings     : SAMPLE_SEX_READINGS.out.readings,
-            region_coverage         : T2T_TRACK.out.qc_coverage,
-            region_coverage_picture : params.skip_qc ? Channel.empty() : T2T_TRACK.out.qc_pictures.map { meta, coverage, _length, _quality -> tuple(meta, coverage) },
-            read_length_quality     : T2T_TRACK.out.qc_summary,
-            read_length_picture     : params.skip_qc ? Channel.empty() : T2T_TRACK.out.qc_pictures.map { meta, _coverage, length, _quality -> tuple(meta, length) },
-            read_quality_picture    : params.skip_qc ? Channel.empty() : T2T_TRACK.out.qc_pictures.map { meta, _coverage, _length, quality -> tuple(meta, quality) },
+            qc_figures              : ch_qc_figures.qc_figures ?: Channel.empty(),
+            qc_region_depth         : ch_qc_figures.qc_region_depth ?: Channel.empty(),
+            qc_depth_curve          : ch_qc_figures.qc_depth_curve ?: Channel.empty(),
+            qc_length_histogram     : ch_qc_figures.qc_length_histogram ?: Channel.empty(),
+            qc_quality_histogram    : ch_qc_figures.qc_quality_histogram ?: Channel.empty(),
             xy_window               : T2T_TRACK.out.qc_xy_window,
             junctions               : T2T_TRACK.out.published_junctions,
             junctions_excluded      : T2T_TRACK.out.excluded_junctions,

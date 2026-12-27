@@ -151,4 +151,4 @@ igv_index	show	1	show	All	not applicable	none	yes	Every page.
 igv_index	show	2	show	Rearrangements	not applicable	page_of = Rearrangements	no	The pages of the junction records.
 igv_index	show	3	show	Duplications	not applicable	page_of = Duplications	no	The pages of the duplications.
 igv_index	show	4	show	Variants	not applicable	page_of = Variants (PASS)	no	The pages of the variants.
-region_coverage	max_depth	1	highest	Max mean depth	mean_depth	any|15|30	any	The regions with at most this mean depth.
+qc_region_depth	max_depth	1	highest	Max mean depth	mean_depth	any|15|30	any	The regions with at most this mean depth.

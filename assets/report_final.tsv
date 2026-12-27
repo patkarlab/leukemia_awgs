@@ -18,8 +18,8 @@ part	item	order	label	value	under	about
 sample	sex	1	Sex followed	cell sample_sex.sex	cell sample_sex.sex_source	The sex the steps of the pipeline follow, and where it is from.
 sample	enrichment	2	Enrichment against the declared target file	cell enrichment_status.depth_check	cell enrichment_status.enrichment_revision	Whether the reads agree with the declared target file, and its revision.
 sample	not_assessed	3	Targets not assessed	count not_assessed	none	Targets the file the sample was enriched with does not hold.
-sample	depth	4	Median depth of the panel regions	cell read_length_quality.panel_median_region_depth	none	The median over the panel regions of their mean depth.
-sample	below	5	Panel regions below 15x	cell read_length_quality.n_regions_below_15x	none	How many regions have a mean depth below 15.
+sample	line	4	Depth and fragments	cell qc_figures.value where figure = in_one_line	none	Median depth per base, share of the panel bases at 15x, median fragment length and N50.
+sample	below	5	Regions below the depth threshold	cell qc_figures.value where figure = regions_below_threshold	cell qc_figures.value where figure = depth_threshold	How many panel regions have a mean depth below qc_depth_threshold, and that threshold.
 sample	checks	6	Pipeline checks failed	count pipeline_checks where status = failed	cell pipeline_checks.check where status = failed	How many checks of what the run published failed, and which.
 filters	filters	1	none	rearrangement_events|duplications|gene_regions|variants_pass|variants_all|germline_candidates|germline_gene_sv	none	The tables of findings that a row of controls or a starting filter narrows.
 versions	commit	1	Pipeline commit	cell software_versions.version where tool = pipeline commit	cell pipeline_checks.status where check = pipeline_commit	The commit the run was made with, and whether it was found.

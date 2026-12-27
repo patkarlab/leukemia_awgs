@@ -110,8 +110,8 @@ cn_hypotheses	label	1	chosen	Chosen hypothesis
 cn_hypotheses	label	2	chosen_start	the hypothesis the pipeline selected
 cn_hypotheses	label	3	chosen_other	chosen in this report; the pipeline selected hypothesis {start}
 cn_hypotheses	label	4	follows	hypothesis {key}, chosen in the table of hypotheses
-cn_hypotheses	label	5	change_drops	{n} included row(s) of the allelic tables belong to hypothesis {key}. Choosing another hypothesis takes them out of the selection. Go on?
-cn_hypotheses	label	6	not_chosen	Table {table}: the included row {key} belongs to hypothesis {belongs}; the chosen hypothesis is {chosen}. It is not in this report.
+cn_hypotheses	label	5	change_drops	{n} included or excluded row(s) of the allelic tables belong to hypothesis {key}. Choosing another hypothesis takes them out of the selection. Go on?
+cn_hypotheses	label	6	not_chosen	Table {table}: the row {key} belongs to hypothesis {belongs}; the chosen hypothesis is {chosen}. It is not in this report.
 cn_hypotheses	label	7	rerun	To make a rerun of the pipeline read hypothesis {key}, write {key} in the column copy_number_hypothesis of the sample sheet
 cn_hypotheses	label	8	picture	The genome under this hypothesis, as the pipeline drew it for print
 cn_hypotheses	label	9	figure_predicted	predicted by hypothesis {key}
@@ -143,11 +143,14 @@ variants_pass|variants_all	label	15	transcripts	Every transcript (VEP)
 variants_pass|variants_all	label	16	transcript_fields	Transcript|Biotype|Consequence|Coding change|Protein change|Flags
 variants_pass|variants_all	label	17	none_shown	No row of this table passes the filters in force.
 variants_pass|variants_all	label	18	links	Look up and copy
-pipeline_checks	card	1	Passed	{passed}
-pipeline_checks	card	2	Failed	{failed}
-pipeline_checks	card	3	What failed	{failed_names}
-pipeline_checks	card	4	Not expected, not written or written later	{other}
 enrichment_intervals	folded	1	line	Enrichment: depth of each interval, {rows} intervals
 software_versions	folded	1	line	Versions this run was made with, {rows} rows
 panel_consistency	folded	1	line	Panel files: findings of the gate, {rows} rows
 code_symbols	folded	1	line	Code of the pipeline: findings of the gate, {rows} rows
+pipeline_checks	folded	1	line	Pipeline checks: {passed} passed, {failed} failed, {noted} noted, {other} not expected, not written or written later
+pipeline_checks	folded	2	show	Show all checks
+pipeline_checks	folded	3	hide	Fold them again
+qc_figures	folded	1	line	Every quality figure, with its definition: {rows} figures
+qc_depth_curve	folded	1	line	The numbers behind the second picture: the panel bases at each depth, {rows} rows
+qc_length_histogram	folded	1	line	The numbers behind the third picture: the lengths of the reads, {rows} classes
+qc_quality_histogram	folded	1	line	The numbers behind the fourth picture: the qualities of the reads, {rows} classes

@@ -30,7 +30,7 @@ and, where a tab shows the pages another tool wrote, whole:
 
 and, where a tab shows pictures that belong to no row of a table:
 
-  assets/report_tab_pictures.tsv   the pictures of each tab
+  assets/report_charts.tsv         the charts of each tab (charts.py)
 
 A form also says how the tables of a report hang together (rules of
 report_forms.tsv):
@@ -198,7 +198,6 @@ COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
 FIGURE_PREFIX = "figure_"
 FORM_COLUMNS = ["table", "rule", "value", "about"]
-TAB_PICTURE_COLUMNS = ["picture", "tab", "order", "title", "kind", "caption"]
 INDEX_OF = re.compile(r"^([a-z][a-z0-9_]*) as (.+?) label ([A-Za-z0-9_|]+)$")
 EVENT_COLUMN_COLUMNS = ["table", "column", "how", "about"]
 CELL_COLUMNS = ["table", "part", "cell", "order", "heading", "kind", "columns",
@@ -789,8 +788,12 @@ class ReportConfig:
         self.read_figures(names, ids)
         self.page_views = []
         self.read_page_views(names, ids + [f["id"] for f in self.figures])
-        self.tab_pictures = []
-        self.read_tab_pictures(names)
+        # it reads this module, so it is read here and not at the head
+        import charts
+        try:
+            self.charts = charts.read(self)
+        except (charts.ChartError, charts.overview.OverviewError) as exc:
+            raise ConfigError(str(exc)) from exc
 
     def read_forms(self, ids):
         """self.forms: {table: form} for the tables that have a row in
@@ -1331,27 +1334,6 @@ class ReportConfig:
             view["pages"].sort(key=lambda p: p["order"])
         self.page_views = sorted(views.values(),
                                  key=lambda v: (tabs.index(v["tab"]), v["order"]))
-
-    def read_tab_pictures(self, tabs):
-        """self.tab_pictures: the pictures of the tabs that belong to no row
-        of a table, from report_tab_pictures.tsv where the folder holds
-        it."""
-        path = self.assets / "report_tab_pictures.tsv"
-        if not path.is_file():
-            return
-        self.files["tab_pictures"] = path
-        for r in read_asset(path, TAB_PICTURE_COLUMNS):
-            where = f"report_tab_pictures.tsv, {r['picture']}"
-            if not NAME.match(r["picture"]) or any(p["id"] == r["picture"] for p in self.tab_pictures):
-                raise ConfigError(f"{where}: not a name, or listed twice")
-            if r["tab"] not in tabs or self.inputs.get(r["kind"], {}).get("use") != "picture" \
-                    or "*" in self.inputs[r["kind"]]["path"]:
-                raise ConfigError(f"{where}: a tab, and a kind of report_inputs.tsv that is one "
-                                  f"picture of a case")
-            self.tab_pictures.append({
-                "id": r["picture"], "tab": r["tab"], "title": r["title"], "kind": r["kind"],
-                "order": whole(r["order"], f"{where}, order"), "caption": r["caption"]})
-        self.tab_pictures.sort(key=lambda p: (tabs.index(p["tab"]), p["order"]))
 
     def check_events(self, table, form, spec, where):
         """A table shown as events has its cells and its words, and its

@@ -32,6 +32,8 @@ A row of the asset table is one item of a block:
                     these columns of the rows that meet it, side by side,
                     each once
               stated NAME           what the run states (--state)
+              "WORDS" and one of these    the words stand before the value; both
+                    are left out where the value is not applicable
               report NAME           of the report itself: build, builder,
                     panel, igv.js
               rows: TABLE [where CONDITION] show COLUMN|COLUMN
@@ -44,6 +46,10 @@ A row of the asset table is one item of a block:
   about     what the item is; shown when the pointer rests on it
 
 An item whose table is not in the report reads "not run".
+
+The blocks of any other tab (assets/report_tab_blocks.tsv) have the same
+columns and rules; block_order is their place among the tables of the tab, and
+a block of the shape rows is left out of the page while no row meets it.
 
 What every final report of a case states beside the included rows is worked
 out by the same rules, from assets/report_final.tsv (read_final, build_final).
@@ -58,8 +64,10 @@ import table_view
 
 NONE = "none"
 NOT_RUN = "not run"
+NOT_APPLICABLE = "not applicable"
 NOT_STATED = "not stated"
 FILE = "report_overview.tsv"
+TAB_FILE = "report_tab_blocks.tsv"
 COLUMNS = ["block", "block_order", "block_title", "shape", "width", "item", "order", "label",
            "value", "under", "look", "tab", "about"]
 SHAPES = ("cards", "lines", "rows", "tabs")
@@ -69,6 +77,7 @@ COUNT = re.compile(r"^count ([a-z][a-z0-9_]*)(?: where (.+))?$")
 WORD = re.compile(r"^(stated|report) ([a-z][a-z0-9_.]*)$")
 ROWS = re.compile(r"^([a-z][a-z0-9_]*)(?: where (.+?))? show ([A-Za-z0-9_|]+)$")
 LOOK = re.compile(r"^([a-z]+) unless (.+)$")
+WORDS = re.compile(r'^"([^"]+)" (.+)$')
 REPORT_VALUES = ("build", "builder", "panel", "igv.js")
 
 
@@ -79,6 +88,9 @@ class OverviewError(Exception):
 def parse_value(text, tables, where) -> dict:
     """A value cell, read: {kind, table, column, filters, name}."""
     text = text.strip()
+    before = WORDS.match(text)
+    if before:
+        return dict(parse_value(before.group(2), tables, where), words=before.group(1))
     found = CELL.match(text)
     if found:
         kind, table, column, condition = found.groups()
@@ -106,16 +118,16 @@ def parse_value(text, tables, where) -> dict:
     return out
 
 
-def read(assets, cfg):
+def read(assets, cfg, file=FILE):
     """The blocks of the asset table, or None where the folder has none."""
-    path = assets / FILE
+    path = assets / file
     if not path.is_file():
         return None
     tables = {t["id"]: t for t in cfg.tables}
     tabs = [t["id"] for t in cfg.tabs]
     blocks = {}
     for row in report_config.read_asset(path, COLUMNS):
-        where = f"{FILE}, {row['block']}.{row['item']}"
+        where = f"{file}, {row['block']}.{row['item']}"
         if row["shape"] not in SHAPES:
             raise OverviewError(f"{where}: shape is one of {', '.join(SHAPES)}")
         width = report_config.whole(row["width"], f"{where}, width")
@@ -154,6 +166,8 @@ def read(assets, cfg):
             # What an item states stands in the tab it links to.
             if table and table["tab"] != row["tab"]:
                 raise OverviewError(f"{where}: it links to {row['tab']}, and {table['id']} is on {table['tab']}")
+        if file == TAB_FILE and any(i["tab"] != row["tab"] for i in block["items"]):
+            raise OverviewError(f"{where}: a block stands on one tab")
         if row["shape"] in ("rows", "tabs") and block["items"]:
             raise OverviewError(f"{where}: a block of the shape {row['shape']} has one item")
         if any(i["id"] == item["id"] for i in block["items"]):
@@ -176,6 +190,14 @@ def meeting(table, filters, where):
 
 
 def value_of(value, held, entries, stated, about, where) -> dict:
+    """The value of an item, with the words that stand before it."""
+    made = plain_value(value, held, entries, stated, about, where)
+    if value.get("words"):
+        made["text"] = None if made["text"] == NOT_APPLICABLE else f"{value['words']} {made['text']}"
+    return made
+
+
+def plain_value(value, held, entries, stated, about, where) -> dict:
     """{text} of a value; one that follows a choice also has {table, column,
     texts: {key of a row that can be chosen: text}}."""
     if value["kind"] == "stated":
@@ -213,14 +235,16 @@ def looked(item, text):
     return "plain" if not look or text == look["unless"] else look["style"]
 
 
-def build(blocks, cfg, held, entries, stated, about, words) -> list:
+def build(blocks, cfg, held, entries, stated, about, words, file=FILE) -> list:
     """The blocks as the page shows them, for the manifest."""
     out = []
     for block in blocks:
         entry = {name: block[name] for name in ("id", "title", "shape", "width")}
+        if file == TAB_FILE:
+            entry.update(tab=block["items"][0]["tab"], order=block["order"])
         entry["items"] = []
         for item in block["items"]:
-            where = f"{FILE}, {block['id']}.{item['id']}"
+            where = f"{file}, {block['id']}.{item['id']}"
             made = {name: item[name] for name in ("id", "label", "tab", "about")}
             if block["shape"] == "tabs":
                 made["tabs"] = []
@@ -254,6 +278,8 @@ def build(blocks, cfg, held, entries, stated, about, words) -> list:
                 made["value"] = value
                 made["style"] = looked(item, value["text"])
                 made["under"] = value_of(item["under"], held, entries, stated, about, where) if item["under"] else None
+                if made["under"] and made["under"]["text"] is None:
+                    made["under"] = None
             entry["items"].append(made)
         out.append(entry)
     return out
