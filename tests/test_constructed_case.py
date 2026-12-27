@@ -71,6 +71,7 @@ CASE = "CONSTRUCTED_CASE"
 sys.path.insert(0, str(REPO / "tools"))
 sys.path.insert(0, str(REPO / "bin"))
 import evidence_rules  # noqa: E402
+import small_variant_assets  # noqa: E402
 import igv_page_parts  # noqa: E402
 import make_report_example as maker  # noqa: E402
 
@@ -80,8 +81,8 @@ OPEN_FLANK = evidence_rules.needed(evidence_rules.load(REPO / "assets" / "al_evi
                                    "igv_open_flank_bp")
 # The pages of the rows of the clinical table of small variants open by a
 # row of their own, and lie on the made-up genome of the copy number part.
-VARIANT_FLANK = evidence_rules.needed(evidence_rules.load(REPO / "assets" / "al_evidence_rules.tsv"),
-                                      maker.VARIANT_PAGE_RULE)
+VARIANT_FLANK = small_variant_assets.Rules(maker.VARIANT_PAGE_RULES).integer(
+    *maker.VARIANT_PAGE_RULE.split("/"))
 ADDRESS = re.compile(rb"https?://")
 DRAWN = (".png", ".jpg", ".jpeg")
 

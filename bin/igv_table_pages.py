@@ -34,8 +34,11 @@ in its title and in the column REFERENCE of its table.
 
 Each page is finished after it is drawn (igv_page_parts.py): it opens with
 the bases of a row of the rules table of the panel (--rules) on each side
-of its window: the row igv_open_flank_bp, or the row --open-rule names
-(the pages of small variants open closer). Its alignment track shows the
+of its window: the row igv_open_flank_bp, or the row --open-rule names.
+A name of the form RULE/KEY is a row of the rules table of the small-variant
+path (assets/small_variant_rules.tsv), which --rules then has to be: the
+pages of small variants open closer than those of junctions, and a change to
+their row runs no step of the rearrangements again. Its alignment track shows the
 soft-clipped bases, the header of the reads it packs loses its program and
 comment lines, and it opens at the place a link names after # in its
 address (at=chromosome:position), with the same number of bases on each
@@ -75,8 +78,9 @@ from pathlib import Path
 
 import evidence_rules
 import igv_page_parts
+import small_variant_assets
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 INDEX_COLUMNS = ("file", "row", "page")
 OPEN_FLANK_RULE = "igv_open_flank_bp"
@@ -109,6 +113,19 @@ def locus(table, row, chromosome, positions, words):
         if cell.isdigit() and int(cell) > 0:
             return chrom, int(cell)
     return None
+
+
+def opening_flank(path, name):
+    """The number of bases on each side a page opens with: the row `name` of
+    the rules table of the panel, or, for a name of the form RULE/KEY, that
+    row of the rules table of the small-variant path."""
+    rule, slash, key = name.partition("/")
+    if not slash:
+        return evidence_rules.needed(evidence_rules.load(path), name, path)
+    flank = small_variant_assets.Rules(path).integer(rule, key)
+    if flank < 0:
+        raise PagesError(f"{path}: {name} is below zero")
+    return flank
 
 
 def page_rules(assets, report_config, cfg):
@@ -221,12 +238,14 @@ def main(argv=None) -> int:
                     help="the reads and the reference of a kind of file, and the name "
                          "of that reference as the pages state it")
     ap.add_argument("--rules", required=True, type=Path,
-                    help="the rules table of the panel (assets/al_evidence_rules.tsv): "
-                         "one of its rows is the number of bases on each side a page "
-                         "opens with")
+                    help="the rules table that holds the row of --open-rule: that of "
+                         "the panel (assets/al_evidence_rules.tsv) or that of the "
+                         "small-variant path (assets/small_variant_rules.tsv)")
     ap.add_argument("--open-rule", default=OPEN_FLANK_RULE,
                     help="the row of the rules table that says with how many bases "
-                         "on each side a page opens (default: %(default)s)")
+                         "on each side a page opens: NAME, a row of the table of the "
+                         "panel, or RULE/KEY, a row of that of the small-variant path "
+                         "(default: %(default)s)")
     ap.add_argument("--flanking", type=int, default=5000)
     ap.add_argument("--max-rows", type=int, default=200,
                     help="rows drawn at most; 0: no limit")
@@ -260,8 +279,7 @@ def main(argv=None) -> int:
                              f"table with one")
         link = links[0]["link"]
         also = page_rules(args.assets, report_config, cfg).get(args.table, [])
-        open_flank = evidence_rules.needed(evidence_rules.load(args.rules),
-                                           args.open_rule, args.rules)
+        open_flank = opening_flank(args.rules, args.open_rule)
         if 2 * open_flank > args.flanking:
             raise PagesError(f"{args.open_rule} is {open_flank} bases on each side; a "
                              f"page holds {args.flanking // 2} (--flanking {args.flanking})")
@@ -333,7 +351,7 @@ def main(argv=None) -> int:
             writer.writerows(sorted(index))
     except (PagesError, build_report.BuildError, column_store.StoreError,
             report_config.ConfigError, table_view.ViewError,
-            evidence_rules.RulesError) as exc:
+            evidence_rules.RulesError, small_variant_assets.AssetError) as exc:
         sys.stderr.write(f"igv_table_pages: {exc}\n")
         return 1
 

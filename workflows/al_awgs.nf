@@ -410,9 +410,7 @@ workflow AL_AWGS {
                 .filter { row -> row[1] != null }
                 .map { meta, hbam, hbai, clinical ->
                     tuple(meta, clinical ?: [], hbam, hbai,
-                          params.panels[meta.panel]?.evidence_rules
-                              ? file(params.panels[meta.panel].evidence_rules, checkIfExists: true)
-                              : file("${projectDir}/assets/NO_FILE"))
+                          file(params.small_variant_rules, checkIfExists: true))
                 }
             IGV_VARIANT_PAGES(
                 ch_variant_pages,

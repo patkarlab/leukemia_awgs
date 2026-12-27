@@ -19,9 +19,9 @@ The tool
 
 The rules
 ---------
-  3. the row is one a step may ask for, the           bin/evidence_rules.py,
-     repository's table holds it, and a page holds     assets/al_evidence_rules.tsv,
-     what it opens with                                nextflow.config
+  3. the row stands in the rules table of the         assets/small_variant_rules.tsv,
+     small-variant path and not in that of the         assets/al_evidence_rules.tsv,
+     panel, and a page holds what it opens with        nextflow.config
 
 The step
 --------
@@ -52,7 +52,8 @@ REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "bin" / "report_builder"
 SCRIPT = REPO / "bin" / "igv_table_pages.py"
 MODULE = REPO / "modules" / "local" / "igv_variant_pages.nf"
-RULES = REPO / "assets" / "al_evidence_rules.tsv"
+PANEL_RULES = REPO / "assets" / "al_evidence_rules.tsv"
+RULES = REPO / "assets" / "small_variant_rules.tsv"
 VENDOR = REPO / "assets" / "vendor"
 sys.path.insert(0, str(BUILDER))
 sys.path.insert(0, str(REPO / "bin"))
@@ -62,11 +63,12 @@ import igv_page_parts  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
 import report_inputs  # noqa: E402
+import small_variant_assets  # noqa: E402
 import test_igv_table_pages as base  # noqa: E402  (shared helpers: the made-up drawing tool)
 
 CASE = "CASE_ONE"
 TABLE = "variants_pass"
-RULE = "igv_variant_open_flank_bp"
+RULE = "igv_pages/open_flank_bp"
 JUNCTION_RULE = "igv_open_flank_bp"
 FLANKING = 400
 
@@ -136,8 +138,8 @@ def task_script(values):
 
 
 def main():
-    rules = evidence_rules.load(RULES)
-    opens = rules.get(RULE)
+    rules = evidence_rules.load(PANEL_RULES)
+    opens = small_variant_assets.Rules(RULES).integer(*RULE.split("/"))
     cfg = report_config.ReportConfig(REPO / "assets")
     spec = next(t for t in cfg.tables if t["id"] == TABLE)
     links = [c for c in cfg.columns[TABLE] if c["link"]]
@@ -154,7 +156,8 @@ def main():
                   "--rules", RULES, "--flanking", FLANKING, "--dry-run"]
 
         # ---- 1: the row a page opens by ----------------------------------------
-        code, said = tool(common + ["--out-dir", tmp / "one"])
+        code, said = tool([PANEL_RULES if a == RULES else a for a in common]
+                          + ["--out-dir", tmp / "one"])
         check("1 without --open-rule a page opens by the row of the junction pages, which "
               "asks for more than a page of a variant holds: the tool stops and names it",
               code == 1 and f"{JUNCTION_RULE} is {rules[JUNCTION_RULE]} bases on each side" in said
@@ -164,12 +167,17 @@ def main():
               "how many bases",
               code == 0 and f"each opens with {opens} bases on each side ({RULE})" in said,
               said[-400:])
-        code, said = tool(common + ["--open-rule", "made_up_rule", "--out-dir", tmp / "three"])
-        check("1 a row the rules table does not hold stops the tool, by name",
+        code, said = tool([PANEL_RULES if a == RULES else a for a in common]
+                          + ["--open-rule", "made_up_rule", "--out-dir", tmp / "three"])
+        check("1 a row the rules table of the panel does not hold stops the tool, by name",
               code == 1 and "no rule 'made_up_rule'" in said, said[-300:])
+        code, said = tool(common + ["--open-rule", "igv_pages/made_up", "--out-dir", tmp / "three"])
+        check("1 a row the rules table of the small variants does not hold stops it as well",
+              code == 1 and "no row for rule igv_pages, key made_up" in said, said[-300:])
         narrow = tmp / "rules" / "narrow.tsv"
         narrow.parent.mkdir()
-        narrow.write_text(RULES.read_text().replace(f"{RULE}\t{opens}\t", f"{RULE}\t{FLANKING}\t"))
+        row = RULE.replace("/", "\t")
+        narrow.write_text(RULES.read_text().replace(f"{row}\t{opens}\t", f"{row}\t{FLANKING}\t"))
         code, said = tool([str(narrow) if a == RULES else a for a in common]
                           + ["--open-rule", RULE, "--out-dir", tmp / "four"])
         check("1 a row that asks for more than a page holds stops the tool, by name",
@@ -277,8 +285,11 @@ def main():
     # ---- 3: the rules ----------------------------------------------------------
     config = (REPO / "nextflow.config").read_text()
     holds = re.search(r"^\s*igv_variant_flanking\s*=\s*(\d+)\s*$", config, re.M)
-    check("3 the row is one a step may ask for, and the other steps read the table as before",
-          RULE in evidence_rules.OPTIONAL and RULE not in evidence_rules.REQUIRED)
+    check("3 the rules table of the panel holds one row on pages, that of the junctions and "
+          "duplications: a change to the row of the variant pages runs no step of the "
+          "rearrangements again",
+          [name for name in rules if name.startswith("igv_")] == [JUNCTION_RULE]
+          and [name for name in evidence_rules.OPTIONAL if name.startswith("igv_")] == [JUNCTION_RULE])
     check("3 the repository's rules table holds it, a whole number of bases above nought",
           isinstance(opens, int) and opens > 0, str(opens))
     check("3 it opens closer than the pages of junctions and duplications",
@@ -301,12 +312,12 @@ def main():
           '--alignment "variants_pass=${hg38_bam},${hg38_fasta},${hg38_label}"' in module
           and "def hg38_label = params.reference_label_hg38 ?: 'reference not stated'" in module
           and "t2t" not in module.split("process IGV_VARIANT_PAGES", 1)[1])
-    check("5 the rules table of the panel is an input of the step, in a folder of its own, and "
+    check("5 the rules table of the small variants is an input of the step, in a folder of its own, and "
           "the step names the row of the variant pages",
           "path(rules, stageAs: 'page_rules/*')" in module and "--rules     ${rules}" in module
           and f"--open-rule {RULE}" in module)
     check("5 the script names the scripts its command imports",
-          "igv_page_parts.py and evidence_rules.py" in module)
+          "igv_page_parts.py and evidence_rules.py and\n    # small_variant_assets.py" in module)
     check("5 the limit is that of the junction pages; what a page holds is a parameter of "
           "its own",
           "def flanking = params.igv_variant_flanking ?: 400" in module
@@ -345,9 +356,10 @@ def main():
           "HG38_TRACK.out.hg38_bam_bai" in block
           and ".join(HG38_TRACK.out.small_variants_pass, by: 0, remainder: true)" in block
           and "clinical ?: []" in block and ".filter { row -> row[1] != null }" in block)
-    check("6 the step gets the rules table of the sample's panel, the builder's folder and "
+    check("6 the step gets the rules table of the small variants, the builder's folder and "
           "the asset tables of the report",
-          "file(params.panels[meta.panel].evidence_rules, checkIfExists: true)" in block
+          "file(params.small_variant_rules, checkIfExists: true)" in block
+          and "evidence_rules" not in block
           and 'file("${projectDir}/bin/report_builder", checkIfExists: true)' in block
           and "report_asset_tables" in block)
     kinds = workflow.split("def report_kinds = [", 1)[1].split("\n        ]", 1)[0] \

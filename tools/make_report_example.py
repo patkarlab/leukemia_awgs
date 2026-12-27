@@ -1406,7 +1406,8 @@ def make_variants(work, python):
 # these pages.
 VARIANT_PAGE_ROWS = 10
 VARIANT_PAGE_FLANKING = 400
-VARIANT_PAGE_RULE = "igv_variant_open_flank_bp"
+VARIANT_PAGE_RULES = REPO / "assets" / "small_variant_rules.tsv"
+VARIANT_PAGE_RULE = "igv_pages/open_flank_bp"
 VARIANT_PAGE_SEED = 20261226
 VARIANT_PAGE_REACH = 1500        # made-up bases on each side of a row
 VARIANT_PAGE_READS = 12          # made-up reads over a row
@@ -1501,7 +1502,7 @@ def make_variant_pages(work, tools, python):
          "--table", "variants_pass", "--assets", str(work / "assets"),
          "--source", f"variants_pass={table}",
          "--alignment", f"variants_pass={bam},{fasta},{CN_BUILD}",
-         "--rules", str(RULES), "--open-rule", VARIANT_PAGE_RULE,
+         "--rules", str(VARIANT_PAGE_RULES), "--open-rule", VARIANT_PAGE_RULE,
          "--flanking", str(VARIANT_PAGE_FLANKING), "--max-rows", str(VARIANT_PAGE_ROWS),
          "--out-dir", str(out_dir)], env=env)
     shutil.rmtree(folder)

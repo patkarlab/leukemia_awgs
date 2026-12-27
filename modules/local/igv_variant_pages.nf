@@ -28,10 +28,12 @@
 // read them, and each page states that reference
 // (params.reference_label_hg38).
 //
-// A page opens with the bases of the rules row igv_variant_open_flank_bp
-// on each side of its window (the rules table of the panel, an input of
-// the step): a base change is read at a closer view than a breakend, so
-// the row is not the one of the junction and duplication pages. A page
+// A page opens with the bases of the row igv_pages, open_flank_bp of the
+// rules table of the small-variant path on each side of its window
+// (params.small_variant_rules, an input of the step): a base change is read
+// at a closer view than a breakend, so the row is not the one of the
+// junction and duplication pages, and a change to it runs no step of the
+// rearrangements again. A page
 // shows the soft-clipped bases and opens at the place a link of the report
 // names. The reads it packs carry no program line.
 //
@@ -76,7 +78,8 @@ process IGV_VARIANT_PAGES {
 
     # igv_table_pages.py with build_report.py, column_store.py,
     # event_table.py , report_config.py and table_view.py of the builder's
-    # folder, and with igv_page_parts.py and evidence_rules.py
+    # folder, and with igv_page_parts.py and evidence_rules.py and
+    # small_variant_assets.py
     igv_table_pages.py \\
         --sample    ${meta.id} \\
         --table     variants_pass \\
@@ -85,7 +88,7 @@ process IGV_VARIANT_PAGES {
         \$sources \\
         --alignment "variants_pass=${hg38_bam},${hg38_fasta},${hg38_label}" \\
         --rules     ${rules} \\
-        --open-rule igv_variant_open_flank_bp \\
+        --open-rule igv_pages/open_flank_bp \\
         --flanking  ${flanking} \\
         --max-rows  ${max_rows} \\
         --out-dir   ${meta.id}/variants

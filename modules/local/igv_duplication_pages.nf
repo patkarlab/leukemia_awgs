@@ -78,7 +78,8 @@ process IGV_DUPLICATION_PAGES {
 
     # igv_table_pages.py with build_report.py, column_store.py,
     # event_table.py , report_config.py and table_view.py of the builder's
-    # folder, and with igv_page_parts.py and evidence_rules.py
+    # folder, and with igv_page_parts.py and evidence_rules.py and
+    # small_variant_assets.py
     igv_table_pages.py \\
         --sample   ${meta.id} \\
         --table    duplications \\
