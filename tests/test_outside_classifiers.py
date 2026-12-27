@@ -16,7 +16,10 @@ Rscript.
                                        are left out say why; no empty cell
   3. no call; a classifier that did    "no call"; "not assessed" with what the
      not finish; no file               tool says
-  4. a file without a column           an error, and no table
+     an answer without a score of      the answer, "not applicable" as its
+     its own; an immature cluster      score, and both shares; the cluster
+  4. a file without a column           an error, and no table; so is an answer
+                                       that no column and no row knows
   5. the line for the status row       names what ran and what was left out,
                                        and holds no call
   6. the R environment                 the pinned one passes; another version,
@@ -68,7 +71,8 @@ FILES = {
     "ALLCatchR2_lineage.tsv": {"sample": "CASE", "B-ALL": "0.81", "T-ALL": "0.19", "prediction": "B-ALL"},
     "ALLCatchR2_BALL_subtypes.tsv": {"Score": "0.7", "Prediction": "SUBTYPE_1", "Confidence": "candidate",
                                      "Immuno": "NA", "BlastCounts": "12.3456"},
-    "ALLCatchR2_TALL_subtypes.tsv": {"T-ALL main-cluster high-confidence": "", "T-ALL main-cluster candidate": "NA"},
+    "ALLCatchR2_TALL_subtypes.tsv": {"T-ALL main-cluster high-confidence": "", "T-ALL immature high-confidence": "",
+                                     "T-ALL main-cluster candidate": "NA", "T-ALL immature candidate": ""},
     "MD_ALL_predictions.tsv": {"svm_pred": "SUBTYPE_2", "svm_predScore": "1", "phenoGraph_pred": "SUBTYPE_1",
                                "phenoGraph_predScore": "0.5"}}
 DONE = {"AMLmapR": "completed", "ALLCatchR2": "completed_v2(made up)", "MD_ALL": "completed"}
@@ -129,6 +133,20 @@ def main():
         done, rows = case(tmp / "d", files=dict(FILES, **{"MD_ALL_predictions.tsv": {"other": "1"}}))
         check("4 a file without a column of the table is an error, and no table is written",
               done.returncode == 1 and not rows and "no column svm_pred" in done.stderr, done.stderr)
+
+        lineage = {"sample": "CASE", "B-ALL": "0.41", "T-ALL": "0.59", "prediction": "Unclassified"}
+        immature = dict(FILES["ALLCatchR2_TALL_subtypes.tsv"], **{"T-ALL immature candidate": "SUBTYPE_3"})
+        done, rows = case(tmp / "e", files=dict(FILES, **{"ALLCatchR2_lineage.tsv": lineage,
+                                                          "ALLCatchR2_TALL_subtypes.tsv": immature}))
+        got = {(r["tool"], r["result"]): r for r in rows}
+        read = [tuple(got.get(("ALLCatchR2", result), {}).get(c) for c in ("status", "call", "score", "detail"))
+                for result in ("lineage", "T-ALL cluster")]
+        check("3 an answer without a score of its own, and an immature cluster", read == [
+            ("assessed", "Unclassified", "not applicable", "B-ALL 0.41; T-ALL 0.59"),
+            ("assessed", "SUBTYPE_3", "not applicable", "immature, candidate SUBTYPE_3")], (read, done.stderr))
+        done, rows = case(tmp / "f", files=dict(FILES, **{"ALLCatchR2_lineage.tsv": dict(lineage, prediction="Other")}))
+        check("4 an answer that no column and no row knows is an error",
+              done.returncode == 1 and not rows and "no column Other" in done.stderr, done.stderr)
 
         # ---- 6, 7 ------------------------------------------------------------------
         pin = tmp / "pin.tsv"

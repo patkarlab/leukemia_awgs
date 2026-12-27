@@ -12,7 +12,8 @@
 # call         the column of the call; several joined by |: the first that
 #              states something.
 # score        the column of its score; `named by the call`: the column whose
-#              name is the call; none: the tool gives none.
+#              name is the call; `named by the call, none for X`: the same,
+#              and the answer X has no score; none: the tool gives none.
 # detail       label=column, joined by |: more of the result; or none.
 # shown_as     the entry of r_classifier_calls of the tool's summary that is
 #              there when the tool shows the row on its page for the lineage it
@@ -21,9 +22,9 @@
 # note         for the reader of this table.
 order	tool	result	run	file	status_key	call	score	detail	shown_as	reason	note
 1	AMLmapR	myeloid cluster	yes	AMLmapR_predictions.tsv	AMLmapR	prediction	named by the call	over its own cutoff=pass_cutoff	AMLmapR	none	The score is the margin of the called cluster.
-2	ALLCatchR2	lineage	yes	ALLCatchR2_lineage.tsv	ALLCatchR2	prediction	named by the call	none	ALLCatchR2_Lineage	none	B-cell or T-cell acute lymphoblastic leukaemia; it knows no third answer.
+2	ALLCatchR2	lineage	yes	ALLCatchR2_lineage.tsv	ALLCatchR2	prediction	named by the call, none for Unclassified	B-ALL=B-ALL|T-ALL=T-ALL	ALLCatchR2_Lineage	none	B-cell or T-cell acute lymphoblastic leukaemia; Unclassified where neither share is high enough for the tool.
 3	ALLCatchR2	B-ALL subtype	yes	ALLCatchR2_BALL_subtypes.tsv	ALLCatchR2	Prediction	Score	confidence=Confidence|stage=Immuno	ALLCatchR2_BALL	none	The tool's estimate of blasts is not taken over.
-4	ALLCatchR2	T-ALL cluster	yes	ALLCatchR2_TALL_subtypes.tsv	ALLCatchR2	T-ALL main-cluster high-confidence|T-ALL main-cluster candidate	none	none	ALLCatchR2_TALL	none	No call where neither column states a cluster.
+4	ALLCatchR2	T-ALL cluster	yes	ALLCatchR2_TALL_subtypes.tsv	ALLCatchR2	T-ALL main-cluster high-confidence|T-ALL immature high-confidence|T-ALL main-cluster candidate|T-ALL immature candidate	none	main cluster, high confidence=T-ALL main-cluster high-confidence|immature, high confidence=T-ALL immature high-confidence|main cluster, candidate=T-ALL main-cluster candidate|immature, candidate=T-ALL immature candidate	ALLCatchR2_TALL	none	No call where none of the four columns states a cluster.
 5	MD-ALL	B-ALL subtype, support vector machine	yes	MD_ALL_predictions.tsv	MD_ALL	svm_pred	svm_predScore	none	MD_ALL	none	none
 6	MD-ALL	B-ALL subtype, PhenoGraph	yes	MD_ALL_predictions.tsv	MD_ALL	phenoGraph_pred	phenoGraph_predScore	none	MD_ALL	none	none
 7	ClinAML	myeloid group	no	none	none	none	none	none	none	left out: the weights of its model (OEZ007857 of BioSino NODE) are not on this server	Laboratory, 27 Dec 2026.

@@ -34,12 +34,13 @@ import json
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 TABLE_COLUMNS = ("order", "tool", "result", "run", "file", "status_key", "call", "score", "detail", "shown_as",
                  "reason", "note")
 OUT_COLUMNS = ("sample", "tool", "result", "status", "call", "score", "detail", "shown_by_tool", "reason", "use_note")
 NONE, BY_CALL, NO_CALL, NOT_APPLICABLE = "none", "named by the call", "no call", "not applicable"
+NO_SCORE_FOR = BY_CALL + ", none for "       # and then the answer that has no column of its own
 STATUS_FILE = "r_classifiers_status.json"
 
 
@@ -93,10 +94,13 @@ def result_of(row, folder, status, shown) -> dict:
     if absent:
         raise OutsideError(f"{row['file']}: no column {', '.join(absent)}")
     call = next((cells[c] for c in calls if stated(cells[c])), None)
-    if row["score"] == NONE:
+    wanted = row["score"]
+    if wanted.startswith(NO_SCORE_FOR):
+        wanted = NONE if call == wanted[len(NO_SCORE_FOR):] else BY_CALL
+    if wanted == NONE:
         score = NOT_APPLICABLE
     else:
-        column = call if row["score"] == BY_CALL else row["score"]
+        column = call if wanted == BY_CALL else wanted
         if call is not None and column not in cells:
             raise OutsideError(f"{row['file']}: no column {column}")
         score = short(cells[column]) if call is not None and stated(cells[column]) else NOT_APPLICABLE
