@@ -1,0 +1,538 @@
+gene	groups	highlight	highlight_basis
+GNB1	Leukemia|MDS/MPN|Myeloid	none	none
+PRDM16	Leukemia|MDS/MPN|Myeloid	none	none
+MAD2L2	Germline	none	none
+MTHFR	Other	none	none
+RPL11	Germline	none	none
+STMN1	Leukemia	none	none
+ARID1A	Leukemia|Lymphoma|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+ZNF362	Leukemia	none	none
+SFPQ	Leukemia|Myeloid	none	none
+CSF3R	Leukemia|MDS/MPN|Myeloid|Germline	none	none
+MPL	Leukemia|MDS/MPN|Myeloid|Germline	none	none
+TAL1	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+STIL	Leukemia	none	none
+EPS15	Leukemia|Myeloid	none	none
+NFIA	Leukemia|Myeloid	none	none
+JAK1	Leukemia|Lymphoma	gain	laboratory draft; agrees with public cancer gene lists
+GFI1	Germline	none	none
+RPL5	Leukemia|Germline	loss	laboratory draft; agrees with public cancer gene lists
+RBM15	Leukemia|Myeloid	none	none
+DCLRE1B	Germline	none	none
+NRAS	Leukemia|Lymphoma|Myeloma|MDS/MPN|Myeloid|Germline|Therapy resistance	gain	SPARSH multiome list; agrees with public cancer gene lists
+CD58	Leukemia|Lymphoma|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+BCL9	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+VPS45	Germline	none	none
+ARNT	Leukemia|Myeloid	none	none
+MLLT11	Leukemia|Myeloid	none	none
+HAX1	Germline	none	none
+RIT1	Leukemia|MDS/MPN|Myeloid	none	none
+MEF2D	Leukemia	none	none
+PBX1	Leukemia	none	none
+RCSD1	Leukemia|Myeloid	none	none
+PRRX1	Leukemia|Myeloid	none	none
+ABL2	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+TPR	Leukemia|Myeloid	none	none
+BRINP3	Leukemia|Myeloid	none	none
+UBE2T	Germline	none	none
+EGLN1	Leukemia|MDS/MPN|Myeloid	none	none
+IRF2BP2	Leukemia|Lymphoma|Myeloid	none	none
+MTR	Other	none	none
+SH3YL1	Other	none	none
+ACP1	Other	none	none
+MYCN	Leukemia|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+DNMT3A	Leukemia|Lymphoma|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+ASXL2	Leukemia|MDS/MPN|Myeloid	none	none
+ALK	Lymphoma|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+STRN	Leukemia|Myeloid	none	none
+SOS1	Leukemia|Myeloid|Germline	none	none
+ZFP36L2	Leukemia	loss	laboratory draft; agrees with public cancer gene lists
+THADA	Leukemia|Myeloid	none	none
+EPAS1	Leukemia|MDS/MPN|Myeloid	none	none
+MSH2	Leukemia|Germline|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+MSH6	Leukemia|Germline|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+FANCL	Germline	none	none
+BCL11A	Leukemia|Lymphoma	gain	laboratory draft; agrees with public cancer gene lists
+XPO1	Leukemia|Lymphoma	gain	laboratory draft; agrees with public cancer gene lists
+PLEK	Other	none	none
+IGK_LOCUS	Leukemia|Lymphoma|Myeloma	none	none
+AFF3	Leukemia|Myeloid	none	none
+RANBP2	Leukemia|Myeloid	none	none
+BCL2L11	Leukemia|Lymphoma|Myeloid|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+ZEB2	Leukemia|Lymphoma	none	none
+HOXD13	Leukemia|Myeloid	none	none
+NABP1	Leukemia|Myeloid	none	none
+SF3B1	Leukemia|Lymphoma|MDS/MPN|Myeloid	none	none
+IDH1	Leukemia|Myeloma|MDS/MPN|Myeloid|Therapy resistance	none	none
+IKZF2	Leukemia	loss	laboratory draft; not in public cancer gene lists
+ATIC	Other	none	none
+FEV	Other	none	none
+UGT1A6	Other	none	none
+JAGN1	Germline	none	none
+FANCD2	Germline	none	none
+RAF1	Leukemia|Myeloid|Germline	none	none
+ANKRD28	Leukemia|Myeloid	none	none
+RARB	Leukemia|Myeloid	none	none
+TOP2B	Leukemia|Myeloid	none	none
+MLH1	Germline	loss	laboratory draft; agrees with public cancer gene lists
+CTNNB1	Leukemia|Lymphoma|Myeloid	none	none
+SETD2	Leukemia|Lymphoma|Myeloma|Myeloid|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+FOXP1	Leukemia|Lymphoma	none	none
+DUX4L_3q12	Leukemia	none	none
+LNP1	Leukemia|Myeloid	none	none
+CBLB	Leukemia|MDS/MPN|Myeloid	none	none
+GOLGB1	Leukemia|Myeloid	none	none
+RUVBL1	Other	none	none
+GATA2	Leukemia|MDS/MPN|Myeloid|Germline	none	none
+RPN1	Leukemia|Myeloid	none	none
+MBD4	Germline	none	none
+PPP2R3A	Other	none	none
+MBNL1	Leukemia	none	none
+MLF1	Leukemia|Myeloid	none	none
+MECOM	Leukemia|MDS/MPN|Myeloid|Germline	gain	laboratory draft; agrees with public cancer gene lists
+TERC	Germline	none	none
+FNDC3B	Leukemia|Myeloid	none	none
+TBL1XR1	Leukemia|Lymphoma|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+PIK3CA	Leukemia|Lymphoma|Myeloma	gain	laboratory draft; agrees with public cancer gene lists
+IQCG	Leukemia|Myeloid	none	none
+NSD2	Leukemia|Lymphoma|Myeloma	gain	laboratory draft; agrees with public cancer gene lists
+DHX15	Leukemia|Myeloid	none	none
+NWD2	Other	none	none
+FIP1L1	Leukemia|MDS/MPN|Myeloid	none	none
+PDGFRA	Leukemia|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+KIT	Leukemia|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+SRP72	Germline	none	none
+CENPC	Leukemia|Myeloid	none	none
+BMP2K	Leukemia	none	none
+AFF1	Leukemia|Myeloid	none	none
+ABCG2	Other	none	none
+RAP1GDS1	Leukemia|Myeloid	none	none
+TET2	Leukemia|Lymphoma|Myeloma|MDS/MPN|Myeloid|Germline	loss	SPARSH multiome list; agrees with public cancer gene lists
+LEF1	Leukemia|Lymphoma	loss	laboratory draft; agrees with public cancer gene lists
+FBXW7	Leukemia|Lymphoma|Myeloma	loss	laboratory draft; agrees with public cancer gene lists
+NAF1	Germline	none	none
+DUX4_D4Z4_4q35_array	Leukemia	none	none
+DUX4	Leukemia	none	none
+CEP72	Other	none	none
+BRD9	Leukemia	none	none
+TERT	Lymphoma|Germline	none	none
+MTRR	Other	none	none
+DUX4L_5p	Leukemia	none	none
+DNAJC21	Germline	none	none
+IL7R	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+NIPBL	Leukemia	none	none
+PIK3R1	Leukemia|Lymphoma	none	none
+IQGAP2	Leukemia|Myeloid	none	none
+AGGF1	Leukemia|Myeloid	none	none
+DHFR	Other	none	none
+SSBP2	Leukemia|Myeloid	none	none
+MEF2C	Leukemia|Lymphoma	none	none
+TSLP	Leukemia	none	none
+SNX2	Leukemia|Myeloid	none	none
+IL3	Leukemia	none	none
+IRF1	Leukemia|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+AFF4	Leukemia|Myeloid	none	none
+TCF7	Leukemia	none	none
+EGR1	Lymphoma|Myeloma|MDS/MPN|Myeloid	loss	SPARSH multiome list; agrees with public cancer gene lists
+NR3C1	Leukemia|Myeloma|Therapy resistance	loss	laboratory draft; not in public cancer gene lists
+CSNK1A1	Leukemia|MDS/MPN|Myeloid	loss	laboratory draft; not in public cancer gene lists
+CSF1R	Leukemia|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+PDGFRB	Leukemia|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+RPS14	MDS/MPN|Myeloid	loss	laboratory draft; not in public cancer gene lists
+TNIP1	Leukemia|Myeloid	none	none
+GRIA1	Other	none	none
+EBF1	Leukemia|Lymphoma	loss	SPARSH multiome list; agrees with public cancer gene lists
+TLX3	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+NPM1	Leukemia|Lymphoma|MDS/MPN|Myeloid	none	none
+NKX2-5	Leukemia	none	none
+NSD1	Leukemia|Myeloid	none	none
+DDX41	Leukemia|MDS/MPN|Myeloid|Germline	loss	laboratory draft; agrees with public cancer gene lists
+NHP2	Germline	none	none
+HNRNPH1	Leukemia|Lymphoma	none	none
+TPMT	Other	none	none
+DEK	Leukemia|Myeloid	none	none
+HFE	Other	none	none
+HLA_REGION	Leukemia|Lymphoma|Myeloid|Therapy resistance	none	none
+FANCE	Germline	none	none
+CCND3	Leukemia|Lymphoma|Myeloma|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+ZNF318	Leukemia|Myeloid	none	none
+PHIP	Leukemia|Lymphoma|Myeloid	none	none
+MANEA	Other	none	none
+CCNC	Leukemia|Myeloid	none	none
+FOXO3	Leukemia|Myeloid	none	none
+CD164	Other	none	none
+LAMA2	Other	none	none
+ARHGAP18	Other	none	none
+MYB	Leukemia|Myeloid	gain	SPARSH multiome list; agrees with public cancer gene lists
+CCDC28A	Leukemia|Myeloid	none	none
+ARID1B	Leukemia|Lymphoma	none	none
+CEP43	Leukemia|Myeloid	none	none
+AFDN	Leukemia|Myeloid	none	none
+PMS2	Germline	loss	laboratory draft; agrees with public cancer gene lists
+USP42	Leukemia	none	none
+HOXA_CLUSTER	Leukemia|Myeloid	none	none
+ELMO1	Other	none	none
+TRG_LOCUS	Leukemia|Lymphoma	none	none
+IKZF1	Leukemia|Lymphoma|Myeloma|Germline|Therapy resistance	loss	SPARSH multiome list; agrees with public cancer gene lists
+SBDS	Germline	none	none
+AUTS2	Leukemia	none	none
+ELN	Leukemia	none	none
+GTF2I	Leukemia|Myeloid	none	none
+ABCB1	Other	none	none
+CDK6	Leukemia|Lymphoma|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+SAMD9	Leukemia|MDS/MPN|Myeloid|Germline	none	none
+SAMD9L	Leukemia|MDS/MPN|Myeloid|Germline	none	none
+CYP3A5	Other	none	none
+CUX1	Leukemia|MDS/MPN|Myeloid	loss	SPARSH multiome list; agrees with public cancer gene lists
+POT1	Lymphoma|Germline	loss	laboratory draft; agrees with public cancer gene lists
+BPGM	Leukemia|MDS/MPN|Myeloid	none	none
+TRIM24	Leukemia|Myeloid	none	none
+ZC3HAV1	Leukemia|Myeloid	none	none
+LUC7L2	Leukemia|MDS/MPN|Myeloid	loss	laboratory draft; not in public cancer gene lists
+BRAF	Leukemia|Lymphoma|Myeloma|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+TRB_LOCUS	Leukemia|Lymphoma	none	none
+PRSS1	Other	none	none
+PRSS2	Other	none	none
+EZH2	Leukemia|Lymphoma|MDS/MPN|Myeloid	loss	SPARSH multiome list; agrees with public cancer gene lists
+KMT2C	Leukemia|Lymphoma|Myeloma|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+XRCC2	Germline	none	none
+MNX1	Leukemia|Myeloid	none	none
+CSMD1	Leukemia|Myeloid	none	none
+PCM1	Leukemia|MDS/MPN|Myeloid	none	none
+PTK2B	Leukemia	none	none
+NSD3	Leukemia|Myeloid	none	none
+FGFR1	Leukemia|Lymphoma|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+KAT6A	Leukemia|Myeloid	none	none
+CEBPD	Leukemia	none	none
+LYN	Leukemia|Lymphoma|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+GGH	Other	none	none
+MYBL1	Leukemia|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+NCOA2	Leukemia|Myeloid	none	none
+ZFHX4	Leukemia|Myeloid	none	none
+PAG1	Leukemia|Myeloid	none	none
+NBN	Germline	loss	laboratory draft; agrees with public cancer gene lists
+RUNX1T1	Leukemia|Myeloid	none	none
+ANGPT1	Other	none	none
+RAD21	Leukemia|MDS/MPN|Myeloid	none	none
+MYC	Leukemia|Lymphoma|Myeloma|Myeloid	gain	SPARSH multiome list; agrees with public cancer gene lists
+CCDC26	Leukemia	none	none
+RECQL4	Germline	none	none
+SMARCA2	Leukemia|Lymphoma	none	none
+RFX3	Leukemia|Myeloid	none	none
+GLIS3	Other	none	none
+JAK2	Leukemia|Lymphoma|MDS/MPN|Myeloid|Germline	gain	SPARSH multiome list; agrees with public cancer gene lists
+PSIP1	Leukemia|Myeloid	none	none
+MLLT3	Leukemia|Myeloid	none	none
+CDKN2A	Leukemia|Lymphoma|Myeloma|Myeloid	loss	SPARSH multiome list; agrees with public cancer gene lists
+CDKN2B	Leukemia|Lymphoma	loss	SPARSH multiome list; agrees with public cancer gene lists
+SMU1	Leukemia|Myeloid	none	none
+FANCG	Germline	none	none
+PAX5	Leukemia|Lymphoma|Myeloma|Germline	loss	SPARSH multiome list; agrees with public cancer gene lists
+ZCCHC7	Leukemia	none	none
+GRHPR	Leukemia|Lymphoma	none	none
+DUX4L_9p	Leukemia	none	none
+CEMIP2	Leukemia|Myeloid	none	none
+HNRNPK	Leukemia|Myeloid	loss	laboratory draft; not in public cancer gene lists
+SLC28A3	Other	none	none
+SYK	Lymphoma|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+FANCC	Germline	none	none
+ERCC6L2	Germline	none	none
+TAL2	Leukemia	none	none
+ZNF618	Leukemia	none	none
+CDK5RAP2	Leukemia|Myeloid	none	none
+CNTRL	Leukemia|Myeloid	none	none
+FPGS	Other	none	none
+SET	Leukemia|Myeloid	none	none
+ABL1	Leukemia|MDS/MPN|Myeloid|Therapy resistance	gain	SPARSH multiome list; agrees with public cancer gene lists
+NUP214	Leukemia|Myeloid	none	none
+ABO	Other	none	none
+SEC16A	Leukemia	none	none
+NOTCH1	Leukemia|Lymphoma	gain	SPARSH multiome list; agrees with public cancer gene lists
+GATA3	Leukemia	loss	laboratory draft; agrees with public cancer gene lists
+MLLT10	Leukemia|Myeloid	none	none
+ABI1	Leukemia|Myeloid	none	none
+ANKRD26	Germline	none	none
+KIF5B	Leukemia|Myeloid	none	none
+RET	Leukemia|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+TET1	Leukemia|Myeloid	none	none
+ZMIZ1	Leukemia|Myeloid	none	none
+PTEN	Leukemia|Lymphoma	loss	SPARSH multiome list; agrees with public cancer gene lists
+RPP30	Leukemia|Myeloid	none	none
+HHEX	Leukemia|Myeloid	none	none
+CYP2C19	Other	none	none
+TLX1	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+NT5C2	Leukemia|Therapy resistance	none	none
+ADD3	Leukemia|Myeloid	none	none
+SMC3	Leukemia|MDS/MPN|Myeloid	none	none
+SHOC2	Leukemia|Myeloid|Germline	none	none
+FGFR2	Myeloid	none	none
+DUX4L_10q26_array_A	Leukemia	none	none
+DUX4L_10q26_array_B	Leukemia	none	none
+HRAS	Leukemia|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+CD81	Leukemia|Lymphoma|Therapy resistance	none	none
+NUP98	Leukemia|Myeloid	none	none
+LMO1	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+RRAS2	Leukemia|Myeloid	none	none
+FANCF	Germline	none	none
+WT1	Leukemia|MDS/MPN|Myeloid	loss	SPARSH multiome list; agrees with public cancer gene lists
+LMO2	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+ELF5	Leukemia	none	none
+SPI1	Leukemia	none	none
+MTA2	Leukemia|Myeloid	none	none
+SF1	Leukemia|MDS/MPN|Myeloid	none	none
+NUMA1	Leukemia|Myeloid	none	none
+PICALM	Leukemia|Myeloid	none	none
+EED	Leukemia|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+ATM	Leukemia|Lymphoma|Myeloma|Myeloid|Germline	loss	SPARSH multiome list; agrees with public cancer gene lists
+DDX10	Leukemia|Myeloid	none	none
+ZBTB16	Leukemia|Myeloid	none	none
+KMT2A	Leukemia|MDS/MPN|Myeloid	gain	SPARSH multiome list; agrees with public cancer gene lists
+CBL	Leukemia|MDS/MPN|Myeloid|Germline	none	none
+USP2	Leukemia|Myeloid	none	none
+ARHGEF12	Leukemia|Myeloid	none	none
+FLI1	Leukemia|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+KDM5A	Leukemia|Myeloid	none	none
+CCND2	Leukemia|Lymphoma|Myeloma|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+CHD4	Leukemia|Myeloid|Therapy resistance	none	none
+ZNF384	Leukemia	none	none
+FOXJ2	Leukemia	none	none
+ETV6	Leukemia|Lymphoma|MDS/MPN|Myeloid|Germline	loss	SPARSH multiome list; agrees with public cancer gene lists
+CDKN1B	Leukemia|Lymphoma|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+ATF7IP	Leukemia|Myeloid	none	none
+SLCO1B1	Other	none	none
+ETNK1	Leukemia|MDS/MPN|Myeloid	none	none
+KRAS	Leukemia|Lymphoma|Myeloma|MDS/MPN|Myeloid|Germline|Therapy resistance	gain	SPARSH multiome list; agrees with public cancer gene lists
+PPFIBP1	Leukemia|Myeloid	none	none
+DUX4L_12p	Leukemia	none	none
+KMT2D	Leukemia|Lymphoma|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+PRPF40B	Leukemia|MDS/MPN|Myeloid	none	none
+RARG	Leukemia|Myeloid|Other	none	none
+HOXC13	Leukemia|Myeloid	none	none
+NFE2	Leukemia|MDS/MPN|Myeloid	none	none
+RPS26	Germline	none	none
+DUX4L_12q	Leukemia	none	none
+CPSF6	Leukemia|Myeloid	none	none
+NAP1L1	Leukemia	none	none
+BTG1	Leukemia|Lymphoma|Myeloid	loss	SPARSH multiome list; agrees with public cancer gene lists
+SH2B3	Leukemia|Lymphoma|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+PTPN11	Leukemia|MDS/MPN|Myeloid|Germline|Therapy resistance	none	none
+SETD1B	Leukemia|Lymphoma|Myeloid	none	none
+ZCCHC8	Germline	none	none
+FBRSL1	Leukemia	none	none
+ZMYM2	Leukemia|Myeloid	none	none
+CDX2	Leukemia	none	none
+FLT3	Leukemia|MDS/MPN|Myeloid|Therapy resistance	gain	SPARSH multiome list; agrees with public cancer gene lists
+PAN3	Leukemia	none	none
+BRCA2	Germline	loss	laboratory draft; agrees with public cancer gene lists
+NUDT15	Other	none	none
+RB1	Leukemia|Lymphoma|Myeloma	loss	SPARSH multiome list; agrees with public cancer gene lists
+DACH1	Leukemia	none	none
+ABCC4	Other	none	none
+LIG4	Leukemia|Myeloid	none	none
+DUX4L_14q	Leukemia	none	none
+HNRNPC	Leukemia|Myeloid	none	none
+TRA_TRD_LOCUS	Leukemia|Lymphoma	none	none
+ACIN1	Leukemia	none	none
+CEBPE	Leukemia	none	none
+TINF2	Germline	none	none
+STRN3	Leukemia|Myeloid	none	none
+SRP54	Germline	none	none
+NKX2-1	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+FANCM	Germline	none	none
+RAD51B	Other	none	none
+YLPM1	Leukemia|Myeloid	none	none
+ESRRB	Leukemia	none	none
+CCDC88C	Leukemia|Myeloid	none	none
+TRIP11	Leukemia|Myeloid	none	none
+GOLGA5	Leukemia|Myeloid	none	none
+BCL11B	Leukemia|Myeloid	loss	SPARSH multiome list; agrees with public cancer gene lists
+EML1	Leukemia|Myeloid	none	none
+AKT1	Leukemia|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+IGH_LOCUS	Leukemia|Lymphoma|Myeloma	none	none
+SLC12A6	Leukemia	none	none
+NOP10	Germline	none	none
+NUTM1	Leukemia	none	none
+KNL1	Leukemia|Myeloid	none	none
+RAD51	Leukemia|Myeloid	none	none
+MGA	Lymphoma	loss	laboratory draft; agrees with public cancer gene lists
+MAP2K1	Leukemia|Lymphoma|Myeloid	none	none
+PML	Leukemia|Myeloid	none	none
+EFL1	Germline	none	none
+NTRK3	Leukemia	none	none
+FANCI	Germline	none	none
+IDH2	Leukemia|Lymphoma|Myeloma|MDS/MPN|Myeloid|Therapy resistance	none	none
+BLM	Germline	none	none
+SLX4	Germline	none	none
+CREBBP	Leukemia|Lymphoma|Myeloid|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+GLIS2	Leukemia|Myeloid	none	none
+USP7	Leukemia|Lymphoma	none	none
+DEXI	Other	none	none
+SNX29	Leukemia|Myeloid	none	none
+ERCC4	Germline	none	none
+PARN	Germline	none	none
+MYH11	Leukemia|Myeloid	none	none
+PALB2	Germline	loss	laboratory draft; agrees with public cancer gene lists
+RBBP6	Germline	none	none
+CD19	Leukemia|Lymphoma|Therapy resistance	none	none
+CORO1A	Other	none	none
+SRCAP	Leukemia|Myeloid	none	none
+FUS	Leukemia|Myeloid	none	none
+DUX4L_16p	Leukemia	none	none
+CBFB	Leukemia|Myeloid	none	none
+CTCF	Leukemia|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+ACD	Germline	none	none
+TERF2	Leukemia|Myeloid	none	none
+RFWD3	Germline	none	none
+FENDRR	Leukemia	none	none
+FOXF1	Leukemia	none	none
+SLC7A5	Other	none	none
+CBFA2T3	Leukemia|Myeloid	none	none
+FANCA	Germline	loss	laboratory draft; agrees with public cancer gene lists
+YWHAE	Leukemia	none	none
+PRPF8	Leukemia|MDS/MPN|Myeloid	none	none
+RPA1	Germline	none	none
+PHF23	Leukemia|Myeloid	none	none
+TP53	Leukemia|Lymphoma|Myeloma|MDS/MPN|Myeloid|Germline|Therapy resistance	loss	SPARSH multiome list; agrees with public cancer gene lists
+WRAP53	Germline	none	none
+KDM6B	Leukemia|Myeloid	none	none
+CTC1	Germline	none	none
+GAS7	Leukemia|Myeloid	none	none
+NCOR1	Leukemia|Myeloid	none	none
+SHMT1	Other	none	none
+NF1	Leukemia|MDS/MPN|Myeloid|Germline|Therapy resistance	loss	SPARSH multiome list; agrees with public cancer gene lists
+SUZ12	Leukemia|Lymphoma|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+TAF15	Leukemia	none	none
+SYNRG	Leukemia	none	none
+MLLT6	Leukemia|Myeloid	none	none
+IKZF3	Leukemia|Lymphoma|Myeloma|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+RARA	Leukemia|Myeloid	none	none
+STAT5B	Leukemia|Lymphoma|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+STAT3	Leukemia|Lymphoma|Myeloma|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+BRCA1	Germline	loss	laboratory draft; agrees with public cancer gene lists
+G6PC3	Germline	none	none
+ATXN7L3	Leukemia	none	none
+UBTF	Leukemia|Myeloid	none	none
+HOXB_CLUSTER	Leukemia|Myeloid	none	none
+IGF2BP1	Leukemia	gain	laboratory draft; not in public cancer gene lists
+HLF	Leukemia	none	none
+RAD51C	Germline	none	none
+CLTC	Leukemia|Lymphoma	none	none
+PPM1D	Leukemia|MDS/MPN|Myeloid	none	none
+BRIP1	Germline	none	none
+PRKAR1A	Leukemia|Myeloid	none	none
+SRSF2	Leukemia|Lymphoma|MDS/MPN|Myeloid	none	none
+SEPTIN9	Leukemia|Myeloid	none	none
+TYMS	Other	none	none
+PTPN2	Leukemia|Lymphoma	loss	laboratory draft; agrees with public cancer gene lists
+ZNF521	Leukemia	none	none
+SS18	Leukemia	none	none
+SETBP1	Leukemia|MDS/MPN|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+HAUS1	Leukemia|Myeloid	none	none
+TCF4	Leukemia	none	none
+PMAIP1	Leukemia|Myeloid|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+BCL2	Lymphoma|Myeloma|Therapy resistance	gain	laboratory draft; agrees with public cancer gene lists
+ELANE	Germline	none	none
+DAZAP1	Leukemia|Lymphoma	none	none
+TCF3	Leukemia|Lymphoma	none	none
+ZBTB7A	Leukemia|Myeloid	none	none
+MAP2K2	Leukemia|Myeloid|Germline	none	none
+MLLT1	Leukemia|Myeloid	none	none
+MYO1F	Leukemia|Myeloid	none	none
+DNMT1	Leukemia|Myeloid	none	none
+TYK2	Leukemia|Lymphoma	gain	laboratory draft; agrees with public cancer gene lists
+DNM2	Leukemia	none	none
+SMARCA4	Leukemia|Lymphoma|Myeloid	none	none
+EPOR	Leukemia	gain	laboratory draft; agrees with public cancer gene lists
+CALR	Leukemia|MDS/MPN|Myeloid	none	none
+LYL1	Leukemia	none	none
+NOTCH3	Leukemia|Myeloid	none	none
+JAK3	Leukemia|Lymphoma	gain	laboratory draft; agrees with public cancer gene lists
+ELL	Leukemia|Myeloid	none	none
+GATAD2A	Leukemia|Myeloid	none	none
+ZNF91	Leukemia|Myeloid	none	none
+CEBPA	Leukemia|MDS/MPN|Myeloid|Germline	none	none
+LSM14A	Leukemia|Myeloid	none	none
+CD22	Leukemia|Lymphoma|Therapy resistance	none	none
+ACTN4	Leukemia|Myeloid	none	none
+HNRNPUL1	Leukemia	none	none
+RPS19	Germline	none	none
+BAX	Leukemia|Myeloid|Therapy resistance	loss	laboratory draft; agrees with public cancer gene lists
+RRAS	Leukemia|MDS/MPN|Myeloid	none	none
+CD33	Leukemia|Myeloid|Other	none	none
+CNOT3	Leukemia	loss	laboratory draft; agrees with public cancer gene lists
+LAIR1	Leukemia	none	none
+U2AF2	Leukemia|MDS/MPN|Myeloid	none	none
+ITPA	Other	none	none
+TASP1	Other	none	none
+NKX2-4	Leukemia	none	none
+NKX2-2	Leukemia	none	none
+DUX4L_20p_A	Leukemia	none	none
+DUX4L_20p_B	Leukemia	none	none
+DUX4L_20p_C	Leukemia	none	none
+DUX4L_20p_D	Leukemia	none	none
+DUX4L_20p_E	Leukemia	none	none
+KIF3B	Leukemia	none	none
+ASXL1	Leukemia|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+NOL4L	Leukemia	none	none
+CBFA2T2	Leukemia|Myeloid	none	none
+TOP1	Leukemia|Myeloid	none	none
+NCOA5	Other	none	none
+ZMYND8	Leukemia|Myeloid	none	none
+NCOA3	Leukemia|Myeloid	none	none
+CEBPB	Leukemia	none	none
+NFATC2	Other	none	none
+GNAS	Leukemia|Myeloid	none	none
+RTEL1	Germline	none	none
+RUNX1	Leukemia|MDS/MPN|Myeloid|Germline	loss|gain	SPARSH multiome list; agrees with public cancer gene lists
+CBR3	Other	none	none
+ERG	Leukemia|Myeloid	gain	laboratory draft; agrees with public cancer gene lists
+U2AF1	Leukemia|Lymphoma|MDS/MPN|Myeloid	none	none
+SLC19A1	Other	none	none
+DUX4L_22q	Leukemia	none	none
+SEPTIN5	Leukemia|Myeloid	none	none
+LZTR1	Germline	loss	laboratory draft; agrees with public cancer gene lists
+IGL_LOCUS	Leukemia|Lymphoma|Myeloma	none	none
+BCR	Leukemia|Lymphoma|MDS/MPN|Myeloid	none	none
+MN1	Leukemia|MDS/MPN|Myeloid	none	none
+CHEK2	Germline	loss	laboratory draft; agrees with public cancer gene lists
+EWSR1	Leukemia	none	none
+SF3A1	Leukemia|MDS/MPN|Myeloid	none	none
+MYH9	Leukemia|Lymphoma|Myeloid	none	none
+IL2RB	Leukemia	none	none
+MRTFA	Leukemia|Myeloid	none	none
+EP300	Leukemia|Lymphoma|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+CYP2D6	Other	none	none
+CYP2D7	Other	none	none
+PACSIN2	Other	none	none
+CRLF2	Leukemia	gain	SPARSH multiome list; agrees with public cancer gene lists
+CSF2RA	Leukemia	none	none
+P2RY8	Leukemia|Lymphoma	none	none
+OFD1	Leukemia|Myeloid	none	none
+FANCB	Germline	none	none
+PIGA	Leukemia|MDS/MPN|Myeloid	none	none
+ZRSR2	Leukemia|Lymphoma|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+BCOR	Leukemia|Lymphoma|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+USP9X	Leukemia|Myeloid	loss	laboratory draft; not in public cancer gene lists
+DDX3X	Leukemia|Lymphoma|Myeloid	none	none
+KDM6A	Leukemia|Lymphoma|Myeloma|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+UBA1	Leukemia|MDS/MPN|Myeloid	none	none
+WAS	Lymphoma|Germline	none	none
+GATA1	Leukemia|Myeloid	none	none
+SMC1A	Leukemia|MDS/MPN|Myeloid	none	none
+ALAS2	Leukemia|MDS/MPN|Myeloid	none	none
+MED12	Leukemia|Lymphoma	none	none
+BRWD3	Leukemia|Myeloid	none	none
+BTK	Leukemia|Lymphoma|Myeloid|Therapy resistance	none	none
+PRPS1	Leukemia|Therapy resistance	none	none
+SEPTIN6	Leukemia|Myeloid	none	none
+ZBTB33	Leukemia|MDS/MPN|Myeloid	none	none
+STAG2	Leukemia|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+BCORL1	Leukemia|MDS/MPN|Myeloid	loss	laboratory draft; agrees with public cancer gene lists
+PHF6	Leukemia|Lymphoma|MDS/MPN|Myeloid	loss	SPARSH multiome list; agrees with public cancer gene lists
+HMGB3	Leukemia|Myeloid	none	none
+RPL10	Leukemia	none	none
+G6PD	Other	none	none
+DKC1	Germline	none	none
+BRCC3	Leukemia|MDS/MPN|Myeloid	none	none
+DUX4L_Yq_A	Leukemia	none	none
+DUX4L_Yq_B	Leukemia	none	none

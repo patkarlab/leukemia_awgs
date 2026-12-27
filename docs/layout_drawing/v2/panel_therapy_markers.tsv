@@ -1,0 +1,33 @@
+gene	therapy	direction	lesion
+NT5C2	thiopurines	resistance	relapse-specific mutations (R367Q and others)
+PRPS1	thiopurines	resistance	relapse-specific mutations
+NR3C1	glucocorticoids	resistance	mutation or deletion at relapse
+CREBBP	relapse	relapse-associated	mutation
+KMT2D	relapse	relapse-associated	mutation
+SETD2	relapse	relapse-associated	mutation
+MSH2	relapse	hypermutation	loss of function
+MSH6	relapse	hypermutation	loss of function
+CD19	CD19 CAR-T, blinatumomab	resistance	CD19-negative relapse: mutation, deletion or loss of heterozygosity
+CD81	CD19 CAR-T, blinatumomab	resistance	CD19-negative relapse with CD19 unchanged
+CD22	inotuzumab ozogamicin, CD22 CAR-T	resistance	splice-site mutation at exon 2 or exons 5 to 6; the isoforms themselves need RNA
+CD58	CAR-T of any kind	resistance	mutation or deletion; evidence from large B-cell lymphoma
+CHD4	CD19 CAR-T	lineage switch	mutation
+IKZF1	CD19 CAR-T	inferior outcome	mutation or deletion
+TP53	CD19 CAR-T	inferior outcome	mutation or 17p loss
+TP53	venetoclax	adverse	mutation or 17p loss
+BAX	venetoclax	acquired resistance	inactivating mutation, often subclonal
+BCL2L11	venetoclax	resistance	mutation or deletion; mechanistic evidence
+PMAIP1	venetoclax	resistance	mutation or deletion; mechanistic evidence
+BCL2	venetoclax	incidental in acute leukaemia	G101V, D103Y and others; a mechanism of chronic lymphocytic leukaemia
+NRAS	venetoclax	resistance	mutation
+KRAS	venetoclax	resistance	mutation
+PTPN11	venetoclax	resistance	mutation
+NF1	venetoclax	resistance	mutation
+FLT3	venetoclax	intermediate	internal tandem duplication
+FLT3	FLT3 inhibitors	target; resistance by F691L	internal tandem duplication, D835, F691
+ABL1	ABL kinase inhibitors	resistance	T315I and others in the kinase domain
+IDH1	IDH1 inhibitors	target	mutation
+IDH2	IDH2 inhibitors	target; second-site resistance	mutation
+BTK	BTK inhibitors	resistance	mutation
+HLA_REGION	allogeneic transplant	relapse by loss of HLA	copy-neutral loss of heterozygosity of 6p
+IKZF3	immunomodulatory drugs	myeloma context	mutation
