@@ -150,3 +150,11 @@ variants_pass|variants_all	label	18	links	Look up and copy
 variants_pass|variants_all	label	19	not_given	not stated
 variants_pass|variants_all	label	20	clear_triage	Clear all triage
 variants_pass|variants_all	label	21	clear_triage_sure	Clear all triage of this tab? {included} included and {excluded} excluded row(s), the reasons written and {tiers} tier(s) are removed. This cannot be undone.
+pipeline_checks	card	1	Passed	{passed}
+pipeline_checks	card	2	Failed	{failed}
+pipeline_checks	card	3	What failed	{failed_names}
+pipeline_checks	card	4	Not expected, not written or written later	{other}
+enrichment_intervals	folded	1	line	Enrichment: depth of each interval, {rows} intervals
+software_versions	folded	1	line	Versions this run was made with, {rows} rows
+panel_consistency	folded	1	line	Panel files: findings of the gate, {rows} rows
+code_symbols	folded	1	line	Code of the pipeline: findings of the gate, {rows} rows

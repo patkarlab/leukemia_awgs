@@ -40,17 +40,17 @@ hg38_alignment	sample	hg38/bams/{id}.hg38.bam*	REALIGN_HG38	always	yes	listed	fi
 # Quality control of a sample
 region_coverage	sample	t2t/qc/{id}/{id}.region_coverage.tsv	QC_ONTARGET	not skip_qc	yes	table	quality_control	depth and cover of each region of the panel
 region_coverage_picture	sample	t2t/qc/{id}/{id}.region_coverage.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the depth of the regions, drawn
-read_length_quality	sample	t2t/qc/{id}/{id}.readlen_qscore.tsv	QC_ONTARGET	not skip_qc	yes	facts	overview,quality_control	read count, bases, read length and read quality
+read_length_quality	sample	t2t/qc/{id}/{id}.readlen_qscore.tsv	QC_ONTARGET	not skip_qc	yes	table	overview,quality_control	read count, bases, read length and read quality
 read_length_picture	sample	t2t/qc/{id}/{id}.readlen_hist.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the read lengths, drawn
 read_quality_picture	sample	t2t/qc/{id}/{id}.qscore_hist.png	QC_ONTARGET	not skip_qc	yes	picture	quality_control	the read qualities, drawn
-sample_sex	sample	t2t/qc/{id}/{id}.sample_sex.tsv	SAMPLE_SEX	always	yes	facts	overview,quality_control	the sex read from the depth of X and Y, beside the sex of the sample sheet
+sample_sex	sample	t2t/qc/{id}/{id}.sample_sex.tsv	SAMPLE_SEX	always	yes	table	overview,quality_control	the sex read from the depth of X and Y, beside the sex of the sample sheet
 sample_sex_readings	sample	t2t/qc/{id}/{id}.sample_sex_readings.tsv	SAMPLE_SEX_READINGS	always	yes	table	quality_control	the readings of the sex that the steps make, side by side
 xy_window	sample	t2t/qc/{id}/{id}.xy_window_qc.tsv	QC_XY_WINDOW	not skip_qc and panel qc_xy_window_rules	yes	table	quality_control	depth and read length over the window of X and Y that a sequencer reference may leave unmasked
 enrichment_depth	sample	t2t/qc/{id}/{id}.enrichment_depth.tsv	ENRICHMENT_CHECK	not skip_enrichment_check and panel enrichment_beds	yes	table	quality_control	depth on and off the panel, read from the sequencer's alignment
 enrichment_depth_intervals	sample	t2t/qc/{id}/{id}.enrichment_depth_intervals.tsv	ENRICHMENT_CHECK	not skip_enrichment_check and panel enrichment_beds	no	table	quality_control	the same depth, per interval of the enrichment file
-enrichment_file_record	sample	t2t/qc/{id}/{id}.minknow_report_bed.tsv	ENRICHMENT_CHECK	not skip_enrichment_check and panel enrichment_beds	yes	facts	quality_control	the enrichment file that the sequencer's report names
+enrichment_file_record	sample	t2t/qc/{id}/{id}.minknow_report_bed.tsv	ENRICHMENT_CHECK	not skip_enrichment_check and panel enrichment_beds	yes	table	quality_control	the enrichment file that the sequencer's report names
 enrichment_depth_realigned	sample	t2t/qc/{id}/{id}.enrichment_depth.t2t_alignment*.tsv	ENRICHMENT_RECHECK	not skip_enrichment_check and panel enrichment_beds	no	table	quality_control	the depth read again from the T2T alignment, for a sample whose sequencer alignment could not be used
-enrichment_status	sample	t2t/qc/{id}/{id}.enrichment_status.tsv	ENRICHMENT_STATUS	always	yes	facts	overview,quality_control	whether the enrichment of the sample is confirmed
+enrichment_status	sample	t2t/qc/{id}/{id}.enrichment_status.tsv	ENRICHMENT_STATUS	always	yes	table	overview,quality_control	whether the enrichment of the sample is confirmed
 not_assessed	sample	t2t/qc/{id}/{id}.not_assessed.tsv	ENRICHMENT_STATUS	always	yes	table	quality_control	what could not be assessed for the sample, with the reason
 #
 # Rearrangements
@@ -186,6 +186,10 @@ case_report	sample	report/{id}/	REPORT_CASE	not skip_case_report and panel case_
 case_report_check	sample	report/{id}.report_check.txt	REPORT_CASE	not skip_case_report and panel case_report	yes	listed	files	what the check of the report's folder said
 #
 # Records of the run
+sample_sheet	sample	pipeline_info/cases/{id}/{id}.sample_sheet.tsv	SAMPLE_SHEET_ROW	not skip_case_report and panel case_report	yes	table	overview,quality_control	the row of the sample sheet, as the sheet states it
+pipeline_checks	sample	pipeline_info/checks/{id}/{id}.pipeline_checks.tsv	PIPELINE_CHECKS	not skip_case_report and panel case_report	yes	table	overview,quality_control	whether every file the run should have published is there and reads, and whether the commit of the pipeline is known
+published_files	sample	pipeline_info/checks/{id}/{id}.published_files.tsv	PIPELINE_CHECKS	not skip_case_report and panel case_report	yes	table	files	the files of the case and of the run under the output folder
+run_index	run	report/index.html	RUN_INDEX	not skip_case_report and panel case_report	yes	listed	files	the page of the run: a link to the report of each case and the summary of its checks
 software_versions	run	pipeline_info/software_versions.tsv	COLLECT_VERSIONS	always	yes	table	overview,quality_control	the versions the run was made with, from every step
 panel_consistency	run	pipeline_info/panel_consistency/{panel}.panel_consistency.tsv	PANEL_CONSISTENCY	not skip_panel_consistency	yes	table	quality_control	the findings of the panel gate
 panel_consistency_text	run	pipeline_info/panel_consistency/{panel}.panel_consistency.txt	PANEL_CONSISTENCY	not skip_panel_consistency	yes	listed	files	the findings of the panel gate as text

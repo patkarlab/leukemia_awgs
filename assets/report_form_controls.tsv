@@ -136,3 +136,19 @@ variants_pass	on_panel	20	ticks	On panel	on_panel	none	without no	Whether the ge
 variants_all	on_panel	20	ticks	On panel	on_panel	none	any	Whether the gene of the row is a gene of the panel.
 variants_pass|variants_all	duplicated_region	21	ticks	In a duplicated region	in_duplicated_region	none	any	Whether the position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
 variants_pass|variants_all	germline_role	22	ticks	Germline-role gene	germline_role_gene	none	any	Whether the gene is one the panel lists with a role in germline predisposition.
+pipeline_checks	show	1	show	All	not applicable	none	yes	Every check.
+pipeline_checks	show	2	show	Failed	not applicable	status = failed	no	The checks that failed.
+pipeline_checks	show	3	show	Passed	not applicable	status = passed	no	The checks that passed.
+pipeline_checks	show	4	show	Neither	not applicable	status = nothing written | not expected | written later | noted	no	The kinds that are not expected, were not written, or are written later.
+published_files	show	1	show	All	not applicable	none	yes	Every file of the case and of the run.
+published_files	show	2	show	This case	not applicable	scope = this case	no	The files of this case.
+published_files	show	3	show	The run	not applicable	scope = the run	no	The files of the run.
+published_files	show	4	show	Tables	not applicable	path ~ .tsv	no	The files whose path holds .tsv.
+published_files	show	5	show	Call files	not applicable	path ~ .vcf	no	The files whose path holds .vcf.
+published_files	show	6	show	Service answers	not applicable	path ~ annotation_cache/	no	What the outside services answered.
+published_files	show	7	show	No kind	not applicable	kind = no kind	no	The files no kind describes.
+igv_index	show	1	show	All	not applicable	none	yes	Every page.
+igv_index	show	2	show	Rearrangements	not applicable	page_of = Rearrangements	no	The pages of the junction records.
+igv_index	show	3	show	Duplications	not applicable	page_of = Duplications	no	The pages of the duplications.
+igv_index	show	4	show	Variants	not applicable	page_of = Variants (PASS)	no	The pages of the variants.
+region_coverage	max_depth	1	highest	Max mean depth	mean_depth	any|15|30	any	The regions with at most this mean depth.

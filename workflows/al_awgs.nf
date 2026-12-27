@@ -33,6 +33,9 @@ include { DASHBOARD            } from '../modules/local/dashboard.nf'
 include { EMBED_REPORT_ASSETS  } from '../modules/local/embed_report_assets.nf'
 include { REPORT_ZIP           } from '../modules/local/report_zip.nf'
 include { COLLECT_VERSIONS     } from '../modules/local/collect_versions.nf'
+include { PIPELINE_CHECKS      } from '../modules/local/pipeline_checks.nf'
+include { SAMPLE_SHEET_ROW     } from '../modules/local/sample_sheet_row.nf'
+include { RUN_INDEX            } from '../modules/local/run_index.nf'
 
 // Whether a sample gets the report of a case: its panel block says
 // case_report, and the report is not switched off for the run.
@@ -100,6 +103,18 @@ def reportConditionNames() {
         }
     }
     return names.unique().sort()
+}
+
+// A file that belongs to the run, or to a panel, for each case that gets a
+// report: [id, kind, file] rows of the files the report reads.
+def forEachCase(cases, kind, files) {
+    return cases.combine(files).map { row -> tuple(row[0], kind, row.last()) }
+}
+
+// The files a step wrote for every case at once, told apart by their names:
+// ID and the ending.
+def byCaseName(files, kind, ending) {
+    return files.flatten().map { one -> tuple(one.name - ending, kind, one) }
 }
 
 // The switches of the outside services the report asks, as NAME=true or
@@ -326,7 +341,8 @@ workflow AL_AWGS {
     def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules',
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
                                'value_styles', 'figures', 'page_views',
-                               'service_blocks', 'service_values'].collect { name ->
+                               'service_blocks', 'service_values',
+                               'overview', 'tab_pictures'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -462,6 +478,60 @@ workflow AL_AWGS {
         }
     }
 
+    // 4a. versions_table_v1. One table of the versions this run was made
+    //    with. Every step sends its versions.yml to the topic 'versions';
+    //    the step that reads the topic does not send to it, and neither may
+    //    a step that reads the table (it would wait for itself). The files
+    //    are joined by their text, each text once and sorted, so that the
+    //    same versions give the same input whatever the order the steps
+    //    finished in. The commit of the pipeline is read by the step itself
+    //    (pipeline_commit_v1), not stated here.
+    COLLECT_VERSIONS(
+        Channel.topic('versions')
+            .map { yml -> yml.text.endsWith('\n') ? yml.text : yml.text + '\n' }
+            .unique()
+            .collectFile(name: 'step_versions.yml', sort: true),
+        [ "${workflow.manifest.name}=${workflow.manifest.version}",
+          "Nextflow=${nextflow.version}" ]
+    )
+
+    //     What the run published (pipeline_checks_v1). The versions table
+    //     exists only when every other step has ended, so the step that
+    //     reads the output folder takes it as its first input; the report
+    //     of a case comes after that step, and the page of the run after
+    //     the reports. None of the three sends to the topic.
+    ch_checked_cases = PREPARE_INPUT.out.minknow_bams
+        .filter { meta, _inp -> hasCaseReport(meta) }
+        .map    { meta, _inp -> [meta.id, meta.panel, reportRunState(meta, reportConditionNames())] }
+        .toSortedList { a, b -> a[0] <=> b[0] }
+        .filter { cases -> cases }
+    if (!params.skip_case_report) {
+        PIPELINE_CHECKS(
+            COLLECT_VERSIONS.out.table,
+            ch_checked_cases,
+            file("${projectDir}/assets/report_inputs.tsv", checkIfExists: true),
+            file(params.outdir).toAbsolutePath().toString()
+        )
+        // The row of the sample sheet of each case, as the sheet states it.
+        SAMPLE_SHEET_ROW(
+            PREPARE_INPUT.out.sample_sex
+                .filter { meta, _sex -> hasCaseReport(meta) }
+                .join(PREPARE_INPUT.out.stated_values,      by: 0)
+                .join(PREPARE_INPUT.out.copy_number_choice, by: 0)
+                .map { meta, sex, stated, choice ->
+                    tuple(meta,
+                          [['sample_id', meta.id], ['panel', meta.panel],
+                           ['timepoint', meta.timepoint ?: ''], ['notes', meta.notes ?: ''],
+                           ['enrichment_bed_md5', meta.enrichment?.md5 ?: ''],
+                           ['enrichment_bed', meta.enrichment?.sheet_bed_name ?: ''],
+                           ['sex', sex], ['dna_index', stated.dna_index ?: ''],
+                           ['copy_number_hypothesis', choice]],
+                          stated.blast_percent ?: '.', stated.age_years ?: '.')
+                },
+            file(params.sample_sheet_columns, checkIfExists: true)
+        )
+    }
+
     // 4b. case_report_v1. The report of a case, for a sample whose panel
     //     block says case_report. Its files come through channels, each
     //     with its kind of assets/report_inputs.tsv: the map below is the
@@ -558,6 +628,21 @@ workflow AL_AWGS {
             file("${params.outdir}/annotation_cache").toAbsolutePath().toString()
         )
         def report_kinds = [
+            sample_sheet            : SAMPLE_SHEET_ROW.out.table,
+            enrichment_status       : ENRICHMENT_RECORD.out.status,
+            not_assessed            : ENRICHMENT_RECORD.out.not_assessed,
+            enrichment_depth        : ENRICHMENT_GATE.out.depth,
+            enrichment_depth_realigned : ENRICHMENT_RECORD.out.realigned_depth,
+            enrichment_depth_intervals : ENRICHMENT_GATE.out.intervals,
+            enrichment_file_record  : ENRICHMENT_GATE.out.report,
+            sample_sex              : T2T_TRACK.out.sample_sex,
+            sample_sex_readings     : SAMPLE_SEX_READINGS.out.readings,
+            region_coverage         : T2T_TRACK.out.qc_coverage,
+            region_coverage_picture : params.skip_qc ? Channel.empty() : T2T_TRACK.out.qc_pictures.map { meta, coverage, _length, _quality -> tuple(meta, coverage) },
+            read_length_quality     : T2T_TRACK.out.qc_summary,
+            read_length_picture     : params.skip_qc ? Channel.empty() : T2T_TRACK.out.qc_pictures.map { meta, _coverage, length, _quality -> tuple(meta, length) },
+            read_quality_picture    : params.skip_qc ? Channel.empty() : T2T_TRACK.out.qc_pictures.map { meta, _coverage, _length, quality -> tuple(meta, quality) },
+            xy_window               : T2T_TRACK.out.qc_xy_window,
             junctions               : T2T_TRACK.out.published_junctions,
             junctions_excluded      : T2T_TRACK.out.excluded_junctions,
             tandem_duplications     : HG38_TRACK.out.focal_dup,
@@ -626,6 +711,19 @@ workflow AL_AWGS {
                     (files instanceof List ? files : [files]).collect { one -> tuple(meta.id, kind, one) }
                 })
         }
+        // The records of the run and of the panel, for every case; and what
+        // the step on the published files wrote for each.
+        def ch_ids = PREPARE_INPUT.out.minknow_bams
+            .filter { meta, _inp -> hasCaseReport(meta) }
+            .map    { meta, _inp -> meta }
+        ch_report_files = ch_report_files
+            .mix(forEachCase(ch_ids.map { meta -> meta.id }, 'software_versions', COLLECT_VERSIONS.out.table))
+            .mix(forEachCase(ch_ids.map { meta -> meta.id }, 'code_symbols', PANEL_GATE.out.code_symbols))
+            .mix(ch_ids.map { meta -> tuple(meta.panel, meta.id) }
+                     .combine(PANEL_GATE.out.report, by: 0)
+                     .map { _panel, id, table -> tuple(id, 'panel_consistency', table) })
+            .mix(byCaseName(PIPELINE_CHECKS.out.checks, 'pipeline_checks', '.pipeline_checks.tsv'))
+            .mix(byCaseName(PIPELINE_CHECKS.out.files,  'published_files', '.published_files.tsv'))
         ch_report_cases = PREPARE_INPUT.out.minknow_bams
             .map    { meta, _inp -> tuple(meta.id, meta) }
             .filter { _id, meta -> hasCaseReport(meta) }
@@ -645,6 +743,16 @@ workflow AL_AWGS {
             file("${projectDir}/bin/report_builder", checkIfExists: true),
             report_asset_tables,
             file("${projectDir}/assets/vendor", checkIfExists: true)
+        )
+
+        // The page of the run: a link to each report, and what the checks
+        // said of it.
+        RUN_INDEX(
+            ch_checked_cases.map { cases -> cases.collect { row -> [row[0], row[1]] } },
+            REPORT_CASE.out.check.map { _meta, said -> said }
+                .mix(PIPELINE_CHECKS.out.checks.flatten())
+                .toSortedList { a, b -> a.name <=> b.name },
+            COLLECT_VERSIONS.out.table
         )
     }
 
@@ -711,21 +819,4 @@ workflow AL_AWGS {
         EMBED_REPORT_ASSETS(DASHBOARD.out.bundle)
         REPORT_ZIP(EMBED_REPORT_ASSETS.out.bundle)
     }
-
-    // 6. versions_table_v1. One table of the versions this run was made
-    //    with. Every step sends its versions.yml to the topic 'versions';
-    //    the step that reads the topic does not send to it, and neither may
-    //    a step that reads the table (it would wait for itself). The files
-    //    are joined by their text, each text once and sorted, so that the
-    //    same versions give the same input whatever the order the steps
-    //    finished in. The commit of the pipeline is read by the step itself
-    //    (pipeline_commit_v1), not stated here.
-    COLLECT_VERSIONS(
-        Channel.topic('versions')
-            .map { yml -> yml.text.endsWith('\n') ? yml.text : yml.text + '\n' }
-            .unique()
-            .collectFile(name: 'step_versions.yml', sort: true),
-        [ "${workflow.manifest.name}=${workflow.manifest.version}",
-          "Nextflow=${nextflow.version}" ]
-    )
 }

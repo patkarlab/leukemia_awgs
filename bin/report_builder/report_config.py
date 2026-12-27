@@ -28,6 +28,10 @@ and, where a tab shows the pages another tool wrote, whole:
 
   assets/report_page_views.tsv     the pages of each view
 
+and, where a tab shows pictures that belong to no row of a table:
+
+  assets/report_tab_pictures.tsv   the pictures of each tab
+
 A form also says how the tables of a report hang together (rules of
 report_forms.tsv):
 
@@ -67,6 +71,15 @@ report_forms.tsv):
                 where the columns stand in a table whose source does not
                 hold them. FILE is the name of a rules file handed to the
                 builder (--rule-file)
+
+  index_of      `TABLE as NAME label COLUMN|COLUMN; TABLE as NAME label COLUMN`:
+                the table has no rows of its own source: it lists every page
+                of those tables that the report holds, one row per page, with
+                the name the rule gives the table and the rows that open it. Its kinds are the kinds of their pages. Its columns
+                are INDEX_OF_COLUMNS of build_report.py
+  file_links    COLUMN: the cell is a path under the output folder of the
+                run; the page draws it as a link where the builder was told
+                the way there (--published)
 
 A table shown as a browser (shape browser) has one card per row, a panel
 of filters, a menu of sorts and three states per row. Its rules:
@@ -166,12 +179,15 @@ CHOICE_START = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*) else "
                           r"([A-Za-z_][A-Za-z0-9_]*) = (.+)$")
 BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
-              "pictures", "blocks", "copy_state", "copy_state_files")
+              "pictures", "blocks", "copy_state", "copy_state_files", "index_of",
+              "file_links")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
 FIGURE_PREFIX = "figure_"
 FORM_COLUMNS = ["table", "rule", "value", "about"]
+TAB_PICTURE_COLUMNS = ["picture", "tab", "order", "title", "kind", "caption"]
+INDEX_OF = re.compile(r"^([a-z][a-z0-9_]*) as (.+?) label ([A-Za-z0-9_|]+)$")
 EVENT_COLUMN_COLUMNS = ["table", "column", "how", "about"]
 CELL_COLUMNS = ["table", "part", "cell", "order", "heading", "kind", "columns",
                 "sort", "about"]
@@ -762,6 +778,8 @@ class ReportConfig:
         self.read_figures(names, ids)
         self.page_views = []
         self.read_page_views(names, ids + [f["id"] for f in self.figures])
+        self.tab_pictures = []
+        self.read_tab_pictures(names)
 
     def read_forms(self, ids):
         """self.forms: {table: form} for the tables that have a row in
@@ -951,7 +969,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None,
+                "blocks": None, "index_of": None, "file_links": None,
                 "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
                 "rows_drawn": whole(of.get("rows_drawn", "200"), f"{where}, rows_drawn"),
@@ -991,7 +1009,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None,
+            "blocks": None, "index_of": None, "file_links": None,
             "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
             "cells": {part: [] for part in CELL_PARTS}, "controls": [],
@@ -1064,6 +1082,27 @@ class ReportConfig:
                                       f"among the asset tables")
                 self.files[name] = path
             form["blocks"] = {"kind": kind}
+        if "index_of" in of:
+            listed = []
+            for item in of["index_of"].split(";"):
+                found = INDEX_OF.match(item.strip())
+                source = by_id.get(found.group(1)) if found else None
+                if not source or not source["pages"] or source["id"] == table \
+                        or any(source["id"] == t for t, _n, _c in listed):
+                    raise ConfigError(f"{where}: index_of is TABLE as NAME label COLUMN|COLUMN; ..., "
+                                      f"each a table with pages, once")
+                listed.append((source["id"], found.group(2).strip(),
+                               column_names(found.group(3), f"{where}, index_of")))
+            kinds = [k for t, _n, _c in listed for k in page_kinds(by_id[t]["pages"])]
+            if made or form["shape"] != "grid" or by_id[table]["kinds"] != kinds \
+                    or by_id[table]["pages"]:
+                raise ConfigError(f"{where}: index_of stands on a grid without pages of its own "
+                                  f"whose kinds are those of the pages it lists ({'|'.join(kinds)})")
+            form["index_of"] = listed
+        if "file_links" in of:
+            if made or form["shape"] != "grid":
+                raise ConfigError(f"{where}: file_links stands on a grid read from files")
+            form["file_links"] = column_name(of["file_links"], f"{where}, file_links")
         if "copy_state_files" in of:
             roles = {}
             for item in of["copy_state_files"].split(";"):
@@ -1252,6 +1291,27 @@ class ReportConfig:
             view["pages"].sort(key=lambda p: p["order"])
         self.page_views = sorted(views.values(),
                                  key=lambda v: (tabs.index(v["tab"]), v["order"]))
+
+    def read_tab_pictures(self, tabs):
+        """self.tab_pictures: the pictures of the tabs that belong to no row
+        of a table, from report_tab_pictures.tsv where the folder holds
+        it."""
+        path = self.assets / "report_tab_pictures.tsv"
+        if not path.is_file():
+            return
+        self.files["tab_pictures"] = path
+        for r in read_asset(path, TAB_PICTURE_COLUMNS):
+            where = f"report_tab_pictures.tsv, {r['picture']}"
+            if not NAME.match(r["picture"]) or any(p["id"] == r["picture"] for p in self.tab_pictures):
+                raise ConfigError(f"{where}: not a name, or listed twice")
+            if r["tab"] not in tabs or self.inputs.get(r["kind"], {}).get("use") != "picture" \
+                    or "*" in self.inputs[r["kind"]]["path"]:
+                raise ConfigError(f"{where}: a tab, and a kind of report_inputs.tsv that is one "
+                                  f"picture of a case")
+            self.tab_pictures.append({
+                "id": r["picture"], "tab": r["tab"], "title": r["title"], "kind": r["kind"],
+                "order": whole(r["order"], f"{where}, order"), "caption": r["caption"]})
+        self.tab_pictures.sort(key=lambda p: (tabs.index(p["tab"]), p["order"]))
 
     def check_events(self, table, form, spec, where):
         """A table shown as events has its cells and its words, and its

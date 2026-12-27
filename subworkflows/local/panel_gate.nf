@@ -32,6 +32,7 @@ workflow PANEL_GATE {
     if (params.skip_panel_consistency) {
         released = samples
         report   = channel.empty()
+        code_symbols = channel.empty()
     }
     else {
         // One element per panel in use, with the files its block names.
@@ -96,9 +97,11 @@ workflow PANEL_GATE {
             .combine(code_passed)
             .map { meta, inp, _passed, _code -> tuple(meta, inp) }
         report = PANEL_CONSISTENCY.out.report
+        code_symbols = CODE_SYMBOLS.out.report
     }
 
     emit:
     samples = released    // [meta, minknow_input]
     report  = report      // [panel, findings table]
+    code_symbols = code_symbols   // the table of the code-symbol gate, once per run
 }

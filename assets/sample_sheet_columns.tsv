@@ -1,0 +1,19 @@
+# The columns of the sample sheet that the report of a case shows
+# (bin/sample_sheet_row.py), in this order. minknow_bam and minknow_report
+# are paths of the server and are not shown.
+#
+# column  the column of the sheet (subworkflows/local/prepare_input.nf).
+# label   its name in the report.
+# about   what the pipeline does with it.
+column	label	about
+sample_id	Sample	The sequencing identifier.
+panel	Panel	The panel of the sample, or the default of the run where the sheet names none. Every step reads the files of this panel.
+timepoint	Time point	Free text. No step reads it.
+notes	Notes	Free text. No step reads it.
+enrichment_bed_md5	Target file loaded for the sequencing run, checksum	The first characters of the checksum of the target file that was loaded in the sequencer. The run stops where the panel does not accept it or the reads contradict it.
+enrichment_bed	Target file loaded, name	The name of that file as the sheet gives it. Recorded, not checked.
+sex	Sex	Followed where the sheet gives it; otherwise the sex is read from depth.
+blast_percent	Blast percentage	Written beside the copy number result and handed to the multiome add-on. No rule of this pipeline reads it.
+dna_index	DNA index (flow cytometry)	Written beside the copy number result. No rule reads it.
+age_years	Age in years	Handed to the multiome add-on. No step of this pipeline computes with it.
+copy_number_hypothesis	Hypothesis of the copy number fit named by the reader	Taken in place of the default of the rule where the sheet names one.

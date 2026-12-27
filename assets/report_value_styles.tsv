@@ -118,3 +118,15 @@ pgx_positions	state	reference	reference	text	3
 pharmacogenomics	reporting_class	prescriptive	prescriptive	cool	1
 pharmacogenomics	reporting_class	informational	informational	plain	2
 pharmacogenomics	reporting_class	research tier	research tier	text	3
+pipeline_checks	status	passed	passed	good	2
+pipeline_checks	status	failed	failed	strong	1
+pipeline_checks	status	noted	noted	warm	3
+pipeline_checks	status	nothing written	nothing written	plain	4
+pipeline_checks	status	not expected	not expected	plain	5
+pipeline_checks	status	written later	written later	plain	6
+enrichment_status	depth_check	agrees	agrees	good	2
+enrichment_depth	agreement	agrees	agrees	good	2
+sample_sex_readings	against_sex_followed	agrees	agrees	good	2
+enrichment_status	depth_check	disagrees	disagrees	strong	1
+enrichment_depth	agreement	disagrees	disagrees	strong	1
+sample_sex_readings	against_sex_followed	disagrees	disagrees	strong	1

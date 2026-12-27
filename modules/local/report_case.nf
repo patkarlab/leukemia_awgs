@@ -50,10 +50,23 @@
 // run and the condition it did not meet (a switch that is off, a key the
 // panel block of the sample does not name).
 
+//
+// The step runs after every other step of the run but the page of the run:
+// it reads the versions table and the checks of what was published. So it
+// does not send its versions to the topic (it would wait for itself); the
+// report states the version of its builder itself. The files of the case and
+// of the run are linked from the list of files by the way from the report's
+// folder to the output folder (--published): a report that is moved away
+// from the output folder keeps the list and loses those links.
+
 process REPORT_CASE {
     tag      "${meta.id}"
     label    'process_low'
     conda    params.conda_awgs_sv
+    // By the content of the files, not by where they lie: the table of the
+    // published files is written anew in every run, and a run that published
+    // the same files builds no report again.
+    cache    'deep'
 
     input:
     tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*'),
@@ -66,7 +79,7 @@ process REPORT_CASE {
     output:
     tuple val(meta), path("${meta.id}"),                  emit: report
     tuple val(meta), path("${meta.id}.report_check.txt"), emit: check
-    path "versions.yml",                                  emit: versions, topic: versions
+    path "versions.yml",                                  emit: versions
 
     script:
     // The references the tables of the case are on, as the run states them:
@@ -118,6 +131,7 @@ process REPORT_CASE {
         --vendor  ${vendor} \\
         --state   "reference_t2t=${t2t_label}" \\
         --state   "reference_hg38=${hg38_label}" \\
+        --published ../../ \\
         ${run_state_args} \\
         "\${rule_files[@]}" \\
         --outdir  built_here/${meta.id}

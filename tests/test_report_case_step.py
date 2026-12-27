@@ -410,8 +410,10 @@ def main():
     check("10 the outputs: the folder, what the check said, the versions",
           'tuple val(meta), path("${meta.id}"),                  emit: report' in module
           and 'tuple val(meta), path("${meta.id}.report_check.txt"), emit: check' in module
-          and 'path "versions.yml",                                  emit: versions, topic: versions'
-          in module)
+          and 'path "versions.yml",                                  emit: versions\n' in module)
+    # The report shows the table of versions, which is written once every step
+    # that sends to the topic has ended: the step would wait for itself.
+    check("10 the step sends its versions to no topic", "topic:" not in module)
     stub = module.split("    stub:\n", 1)[1]
     check("10 the stub gives out the same outputs and builds nothing",
           "touch ${meta.id}/index.html" in stub and "${meta.id}.report_check.txt" in stub
@@ -442,6 +444,15 @@ def main():
     # the pages of tools a tab shows whole
     for view in cfg.page_views:
         read.update(page["kind"] for page in view["pages"])
+    # the pictures of a tab that belong to no row
+    read.update(picture["kind"] for picture in cfg.tab_pictures)
+    # the records of the run and of the panel, handed to every case, and the
+    # tables of the step that reads the published files
+    each = re.findall(r"forEachCase\([^\n]*?'([a-z_]+)'", workflow) \
+        + re.findall(r"byCaseName\([^\n]*?'([a-z_]+)', '\.\1\.tsv'\)", workflow) \
+        + re.findall(r"tuple\(id, '([a-z_]+)', table\)", workflow)
+    check("12 a kind is handed over once", len(set(handed + each)) == len(handed + each), str(sorted(handed + each)))
+    handed = handed + each
     check("12 every kind a table of the report reads is handed to the step",
           read - set(handed) == NOT_YET, str(sorted(read - set(handed))))
     check("12 and nothing is handed over that no table reads",

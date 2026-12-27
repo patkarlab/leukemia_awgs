@@ -178,6 +178,9 @@ def rule_of(entry):
             rule["save"] = ("renamed", renamed.group(1), renamed.group(2))
         elif re.search(r"tokenize\('/'\)(\.last\(\)|\[-1\])", body):
             rule["save"] = "base name"
+        elif re.search(r"\?\s*\"\$\{fn - ending\}/\$\{fn\}\"\s*:\s*null\s*$", body.strip()):
+            # into a folder with the name of the sample, for the endings listed
+            rule["save"] = ("by sample", re.findall(r"'([^']+)'", re.search(r"\[([^\]]*)\]\.find", body).group(1)))
         elif re.search(r"\?\s*null\s*:\s*fn\s*$", body.strip()):
             rule["save"] = "kept or not"
         else:
@@ -255,7 +258,11 @@ def publishes(rule, path):
     folder = rule["folder"]
     if folder and not path.startswith(folder + "/"):
         return "the rule publishes into %s" % folder
-    first = (path[len(folder) + 1:] if folder else path).split("/")[0]
+    below = path[len(folder) + 1:] if folder else path
+    if isinstance(rule["save"], tuple) and rule["save"][0] == "by sample":
+        return "" if below in [f"{ri.SAMPLE}/{ri.SAMPLE}{ending}" for ending in rule["save"][1]] \
+            else "no name of the row is published for the endings %s" % ", ".join(rule["save"][1])
+    first = below.split("/")[0]
     if first == "":
         return "" if rule["pattern"] is None else "the rule publishes by name"
     if rule["pattern"] is None:
@@ -543,7 +550,13 @@ process {
     files_tab = next(iter(listing))[0] if len(listing) == 1 else None
     wrong = [row["kind"] for row in rows
              if row["use"] != ri.LISTED and files_tab in row["tab_list"]]
-    check("15 no kind that is read names the tab of the list", wrong == [], str(wrong))
+    # the list itself is the one table of that tab
+    with open(REPO / "assets" / "report_tables.tsv") as fh:
+        cells = [line.rstrip("\n").split("\t") for line in fh if not line.startswith("#")]
+    at = {name: n for n, name in enumerate(cells[0])}
+    the_list = [kind for row in cells[1:] if row[at["tab"]] == files_tab for kind in row[at["kinds"]].split("|")]
+    check("15 no kind that is read names the tab of the list, but the list itself",
+          wrong == the_list and len(the_list) == 1, str((wrong, the_list)))
 
     # ---- 16, 17: steps and publishing rules ---------------------------------
     flow = "\n".join(path.read_text() for path in

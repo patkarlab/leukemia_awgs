@@ -10,8 +10,8 @@
 # The report builder and bin/report_inputs.py read this table. A tab is
 # added, renamed or moved here and nowhere else.
 tab	order	title	first	empty
-overview	1	Overview	no	This tab is not built yet. It is added in a later step of the report.
-quality_control	2	Quality control	no	This tab is not built yet. It is added in a later step of the report.
+overview	1	Overview	no	The asset table of this tab was not given to the report.
+quality_control	2	Quality control	no	No table of this tab was given to the report.
 rearrangements	3	Rearrangements	yes	No table of this tab was given to the report.
 copy_number	4	Copy number and karyotype	no	No table of this tab was given to the report.
 gene_copy_number	5	Gene-level copy number	no	No table of this tab was given to the report.
@@ -20,5 +20,5 @@ variants_all	7	Variants (all rows)	no	No table of this tab was given to the repo
 germline	8	Germline candidates	no	No table of this tab was given to the report.
 pharmacogenomics	9	Pharmacogenomics	no	No table of this tab was given to the report.
 methylation	10	Methylation add-on	no	No table of this tab was given to the report.
-igv	11	IGV	no	This tab is not built yet. It is added in a later step of the report.
-files	12	Files	no	This tab is not built yet. It is added in a later step of the report.
+igv	11	IGV	no	No table of this tab was given to the report.
+files	12	Files	no	No table of this tab was given to the report.

@@ -207,7 +207,8 @@ def main():
         where = f"12 table {table['id']}"
         check(f"{where}: on a tab", table["tab"] in tabs)
         check(f"{where}: its kinds are tables of the inputs",
-              all(cfg.inputs[k]["use"] == "table" for k in table["kinds"]),
+              all(cfg.inputs[k]["use"] == ("page" if (cfg.forms.get(table["id"]) or {}).get("index_of") else "table")
+                  for k in table["kinds"]),
               str([(k, cfg.inputs[k]["use"]) for k in table["kinds"]]))
         check(f"{where}: its kinds are read by its tab",
               all(table["tab"] in cfg.inputs[k]["tabs"].split(",") for k in table["kinds"]),
@@ -231,13 +232,18 @@ def main():
               any(c["shown"] for c in listed) and any(c["final"] for c in listed))
         # a table made from another has no pages of its own: its links lead
         # to the pages of the table it is made from
-        made_from = (cfg.forms.get(table["id"]) or {}).get("made_from")
+        form = cfg.forms.get(table["id"]) or {}
+        made_from = form.get("made_from")
         pages_of = by_id[made_from] if made_from else table
+        indexed = [by_id[name] for name, _called, _columns in form.get("index_of") or []]
         for column in listed:
             if column["link"]:
                 check(f"13 {table['id']}.{column['column']}: links to the pages of its table, or of "
                       f"the table it is made from",
-                      pages_of["pages"] is not None
+                      # an index of pages links below the folder that holds
+                      # the pages of every table it lists
+                      all(t["pages"][0].startswith(column["link"]["folder"] + "/") for t in indexed)
+                      if indexed else pages_of["pages"] is not None
                       and column["link"]["folder"] == pages_of["pages"][0], str(column["link"]))
         orders = [c["order"] for c in listed]
         check(f"14 table {table['id']}: the columns are in their order", orders == sorted(orders)

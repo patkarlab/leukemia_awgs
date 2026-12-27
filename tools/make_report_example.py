@@ -2129,6 +2129,184 @@ def make_methylation(work, python):
     return len(ADDON_FOLDERS)
 
 
+# ---------------------------------------------------------------- the quality
+# control of the made-up case, and what its run published.
+
+QUALITY_SEED = 20261227
+QUALITY_REGIONS = 24
+QUALITY_PANEL_REVISION = "made-up revision 2"
+SHEET_VALUES = {"sample_id": CASE, "panel": PANEL, "notes": "made-up case", "sex": "male",
+                "enrichment_bed_md5": "00000000", "enrichment_bed": "made_up_targets.bed"}
+
+
+def made_up_picture(path, values, title, across, up):
+    """A small bar picture of made-up values."""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+    figure, axes = plt.subplots(figsize=(6.4, 2.6), dpi=80)
+    axes.bar(range(len(values)), values, color="#2a78d6")
+    axes.set(title=title, xlabel=across, ylabel=up)
+    figure.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(path, metadata={"Software": None})
+    plt.close(figure)
+
+
+def make_quality(work, python):
+    """The quality tables of the case: made up, but for the row of the
+    sample sheet, which the pipeline's own script writes. No blast
+    percentage and no age is stated."""
+    rng = random.Random(QUALITY_SEED)
+    published = work / "published"
+    qc = published / "t2t" / "qc" / CASE
+    sheet = published / "pipeline_info" / "cases" / CASE / f"{CASE}.sample_sheet.tsv"
+    sheet.parent.mkdir(parents=True, exist_ok=True)
+    run([python, str(REPO / "bin" / "sample_sheet_row.py"), "--case", CASE,
+         "--columns", str(REPO / "assets" / "sample_sheet_columns.tsv"),
+         *[part for column, value in SHEET_VALUES.items() for part in ("--value", f"{column}={value}")],
+         "--out", str(sheet)])
+
+    regions = []
+    for number in range(QUALITY_REGIONS):
+        contig, length = CONTIGS[number % len(CONTIGS)]
+        start = 1000 + (number * 2300) % (length - 4000)
+        depth = 12.4 if number == 7 else round(rng.uniform(24, 41), 2)
+        regions.append(dict(region=f"REGION{number + 1}", chrom=contig, start=start, end=start + 2000,
+                            span_bp=2000, mean_depth=depth, pct_ge_15x=38.5 if number == 7 else 100.0))
+    write_table(qc / f"{CASE}.region_coverage.tsv", list(regions[0]), regions)
+    depths = sorted(r["mean_depth"] for r in regions)
+    middle = (depths[len(depths) // 2 - 1] + depths[len(depths) // 2]) / 2
+    row = dict(sample=CASE, ontarget_reads=48211, median_read_length_bp=4105, mean_read_length_bp=4730,
+               read_length_N50_bp=6020, median_per_read_Q_basecaller=35.2, mean_per_read_Q_basecaller=33.9,
+               n_panel_regions=QUALITY_REGIONS, panel_mean_region_depth=round(sum(depths) / len(depths), 2),
+               panel_median_region_depth=round(middle, 2), n_regions_below_15x=sum(d < 15 for d in depths))
+    write_table(qc / f"{CASE}.readlen_qscore.tsv", list(row), [row])
+    made_up_picture(qc / f"{CASE}.region_coverage.png", [r["mean_depth"] for r in regions],
+                    "Made-up depth of the regions", "region", "mean depth")
+    made_up_picture(qc / f"{CASE}.readlen_hist.png", [rng.randint(100, 900) for _ in range(30)],
+                    "Made-up read lengths", "length class", "reads")
+    made_up_picture(qc / f"{CASE}.qscore_hist.png", [rng.randint(100, 900) for _ in range(30)],
+                    "Made-up read quality", "quality class", "reads")
+
+    sex = dict(sample=CASE, sex="male", sex_source="sheet", x_copies=1, y_copies=1, x_chromosome="chrX",
+               y_chromosome="chrY", sex_from_depth="male", x_to_autosome="0.512", y_to_autosome="0.397",
+               autosomal_reads=48211, measured_on="made-up alignment",
+               statement="male from the sample sheet; depth reads male (made-up figures)")
+    write_table(qc / f"{CASE}.sample_sex.tsv", list(sex), [sex], notes=("made up",))
+    common = dict(sample=CASE, sex_followed="male", sex_followed_source="sheet")
+    readings = [dict(common, reading=reading, measured_on=on, value=value, limit=limit, shows=shows, fits_sex=fits,
+                     against_sex_followed=against, reading_followed="no", value_from="made up", limit_from="made up")
+                for reading, on, value, limit, shows, fits, against in (
+                    ("depth of Y", "made-up alignment", "0.397", "male from 0.15", "Y is present", "male", "agrees"),
+                    ("depth of X", "made-up alignment", "0.512", "one copy below 0.75", "one copy of X", "male",
+                     "agrees"),
+                    ("heterozygous sites on X", REFERENCE, "0.14", "two parents from 0.10", "two parents' X", "female",
+                     "disagrees"))]
+    write_table(qc / f"{CASE}.sample_sex_readings.tsv", list(readings[0]), readings)
+
+    status = dict(sample=CASE, panel=PANEL, enrichment_bed_md5="00000000", enrichment_bed_file="made_up_targets.bed",
+                  enrichment_revision=QUALITY_PANEL_REVISION, enrichment_reference="made-up", analysis_mode="restricted",
+                  added_targets="not assessed", focal_copy_number_added_intervals="not called", depth_check="agrees",
+                  depth_ratio_added="0.1420", depth_ratio_off_panel="0.1100", depth_check_input="made-up alignment",
+                  depth_check_note="", minknow_report_check="not_supplied", sheet_bed_name="made_up_targets.bed",
+                  note="made up")
+    write_table(qc / f"{CASE}.enrichment_status.tsv", list(status), [status])
+    depth = dict(sample=CASE, declared_md5="00000000", expected="not enriched", measured="not enriched",
+                 agreement="agrees", ratio_added="0.1420", ratio_off_panel="0.1100", median_depth_added="4.61",
+                 median_depth_panel="32.46", median_depth_panel_other_size="33.10", median_depth_off_panel="3.57",
+                 n_added=2, n_panel=QUALITY_REGIONS - 2, n_off_panel=6, size_range_bp="2000-2000", enriched_min="0.5",
+                 not_enriched_max="0.25", n_bam=1, note="")
+    write_table(qc / f"{CASE}.enrichment_depth.tsv", list(depth), [depth])
+    write_table(qc / f"{CASE}.minknow_report_bed.tsv",
+                "sample report bed_names_in_report expected_name agreement note".split(),
+                [dict(sample=CASE, report="", bed_names_in_report="", expected_name="made_up_targets.bed",
+                      agreement="not_supplied", note="")])
+    intervals = [{"class": kind, "chrom": r["chrom"], "start": r["start"], "end": r["end"], "name": r["region"],
+                  "length": 2000, "mean_depth": r["mean_depth"]}
+                 for kind, r in [("panel", r) for r in regions[2:]]]
+    intervals += [{"class": kind, "chrom": "ctgC", "start": 500 + 300 * k, "end": 700 + 300 * k, "name": name,
+                   "length": 200, "mean_depth": value}
+                  for k, (kind, name, value) in enumerate((("added", "TARGET1", 4.4), ("added", "TARGET2", 4.82),
+                                                           ("off_panel", "off_1", 3.5), ("off_panel", "off_2", 3.64)))]
+    write_table(qc / f"{CASE}.enrichment_depth_intervals.tsv", list(intervals[0]), intervals)
+    write_table(qc / f"{CASE}.not_assessed.tsv", "sample category name chrom start end reason".split(),
+                [dict(sample=CASE, category="made-up target", name=name, chrom="ctgC", start=start, end=start + 200,
+                      reason="the target file the sample was enriched with does not hold it")
+                 for name, start in (("TARGET1", 500), ("TARGET2", 800))])
+    window = dict(window="made-up window (GENE9)", statistic="depth of the window over that of the control intervals",
+                  reading_rule="made up", off_target_figure="3.57")
+    write_table(qc / f"{CASE}.xy_window_qc.tsv",
+                "sample test window statistic value rejected_below accepted_above reading reading_rule "
+                "window_figure on_target_figure off_target_figure".split(),
+                [dict(window, sample=CASE, test="depth", value="0.98", rejected_below="0.4", accepted_above="0.7",
+                      reading="kept", window_figure="31.8", on_target_figure="32.46"),
+                 dict(window, sample=CASE, test="read_length", statistic="mean read length of the window over that of the "
+                      "control intervals", value="1.01", rejected_below="0.5", accepted_above="0.8", reading="kept",
+                      window_figure="4777", on_target_figure="4730", off_target_figure="410")])
+
+    info = published / "pipeline_info"
+    write_table(info / "software_versions.tsv", "step step_path tool version".split(),
+                [dict(step=step, step_path=path, tool=tool, version=version) for step, path, tool, version in (
+                    ("pipeline", "pipeline", "leukemia_awgs", "constructed example"),
+                    ("pipeline", "pipeline", "Nextflow", "not run"),
+                    ("pipeline", "pipeline", "pipeline commit", "not run"),
+                    ("MADE_UP_STEP", "MADE_UP:MADE_UP_STEP", "made_up_tool", "1.0"))])
+    write_table(info / "panel_consistency" / f"{PANEL}.panel_consistency.tsv",
+                "panel check item status detail reason".split(),
+                [dict(panel=PANEL, check="not_analysed", item="TARGET1", status="accepted",
+                      detail="on one reference and not on the other", reason="made up")])
+    write_table(info / "code_symbols" / "code_symbols.tsv", "file line kind symbol status class phase text".split(),
+                [dict(file="made/up/file.py", line=1, kind="gene_symbol", symbol="GENE1", status="accepted",
+                      phase="none", text="made up", **{"class": "display_text"})])
+    return len(regions)
+
+
+def make_checks(work):
+    """The checks of the made-up run, one row for each status a check can
+    have, and the list of the files that are there."""
+    published = work / "published"
+    folder = published / "pipeline_info" / "checks" / CASE
+    tabs = report_inputs.load_tabs(str(work / "assets" / "report_tabs.tsv"))
+    kinds = report_inputs.load(str(work / "assets" / "report_inputs.tsv"), [t["tab"] for t in tabs])
+    there = sorted(p for p in published.rglob("*") if p.is_file())
+    files, held = [], {}
+    for path in there:
+        rel = str(path.relative_to(published))
+        kind = next((row for row in kinds if report_inputs.matches(row, rel, sample=CASE, panel=PANEL)), None)
+        if kind:
+            held.setdefault(kind["kind"], []).append(rel)
+        files.append(dict(path=rel, kind=kind["kind"] if kind else "no kind",
+                          scope="the run" if kind and kind["scope"] == "run" else "this case",
+                          step=" or ".join(report_inputs.steps_of(kind)) if kind else "not stated", bytes=path.stat().st_size,
+                          what=kind["what"] if kind else "no kind of the table of files describes this path"))
+    write_table(folder / f"{CASE}.published_files.tsv", "path kind scope step bytes what".split(), files)
+
+    def row(check, status, detail, scope="this case", step="not applicable", reading=".", count=".", path="."):
+        return dict(check=check, scope=scope, step=step, status=status, reading=reading, files=count, detail=detail,
+                    path=path)
+    checks = [row("pipeline_commit", "failed", "no commit is known: this case is made up and no pipeline was run",
+                  scope="the run", step="COLLECT_VERSIONS", reading="the run")]
+    for kind in kinds:
+        scope = "the run" if kind["scope"] == "run" else "this case"
+        step = " or ".join(report_inputs.steps_of(kind))
+        where = kind["path"].replace("{id}", CASE).replace("{panel}", PANEL)
+        if kind["kind"] in held:
+            count = len(held[kind["kind"]])
+            checks.append(row(kind["kind"], "passed", f"{count} file{'s' if count > 1 else ''}", scope, step, ".",
+                              count, where))
+        elif kind["required"] == "no":
+            checks.append(row(kind["kind"], "nothing written", "the step writes it only where it has something to write",
+                              scope, step, ".", 0, where))
+        else:
+            checks.append(row(kind["kind"], "not expected", "not part of the constructed example", scope, step, ".",
+                              0, where))
+    checks.append(row("files_no_kind_describes", "passed", "every file of the case is of a kind of the table", count=0))
+    write_table(folder / f"{CASE}.pipeline_checks.tsv",
+                "check scope step status reading files detail path".split(), checks)
+    return len(checks), len(files)
+
+
 def collect_inputs(work):
     """The inputs file of the builder: every published file with the kind
     assets/report_inputs.tsv gives it, by its path from --work."""
@@ -2196,6 +2374,7 @@ def build_report(work, python):
          "--case", CASE, "--panel", PANEL, *common,
          "--state", f"reference_t2t={REFERENCE}",
          "--state", f"reference_hg38={REFERENCE}", *run_state_arguments(work),
+         "--published", "../published/",
          "--outdir", f"built_here/{CASE}"], cwd=work, env=env)
     shutil.move(str(work / "built_here" / CASE), str(work / "report"))
     (work / "built_here").rmdir()
@@ -2301,6 +2480,12 @@ stand for nothing; the status of every row and the notes are the words of
 the pipeline's rules table, and the copy state and the depth facts were
 written by the pipeline's own scripts.
 
+The tables and the pictures of the quality control tab are made up, and so
+are the checks of the run: no pipeline was run for this case, so the check
+that asks for the commit of the pipeline reads "failed", as it would for a
+run whose commit cannot be found. The list of files is that of published/,
+and its links open from this folder.
+
   report/            the report, as the pipeline builds it for a case
   report_check.txt   what the pipeline's check of the report said
   published/         the files the report was built from, laid out as a
@@ -2401,6 +2586,8 @@ def main(argv=None) -> int:
     classifiers = make_methylation(work, python)
     candidates, germline_records = make_germline(work, python)
     pgx_rows, pgx_positions, pgx_facts = make_pharmacogenomics(work, python)
+    panel_regions = make_quality(work, python)
+    checks, listed_files = make_checks(work)
     kinds = collect_inputs(work)
     said = build_report(work, python)
     print(f"reads {reads}; junction rows {junctions}; tandem rows {tandems}; "
@@ -2412,6 +2599,7 @@ def main(argv=None) -> int:
           f"{service_not} not assessed; methylation classifiers {classifiers}; "
           f"germline candidates {candidates}, junction records in those genes {germline_records}; "
           f"pharmacogenomic rows {pgx_rows}, positions {pgx_positions}, depth facts {pgx_facts}; "
+          f"panel regions {panel_regions}, checks {checks}, files listed {listed_files}; "
           f"input files {kinds}")
     print(said)
     if args.zip:

@@ -505,6 +505,8 @@ workflow T2T_TRACK {
     sample_sex    = SAMPLE_SEX.out.sex               // meta, the one-line table of the sample's sex
     qc_coverage   = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.coverage
     qc_summary    = params.skip_qc         ? Channel.empty() : QC_ONTARGET.out.summary
+    qc_pictures   = params.skip_qc         ? Channel.empty()
+                        : QC_ONTARGET.out.coverage_png.join(QC_ONTARGET.out.readlen_png).join(QC_ONTARGET.out.qscore_png) // meta, coverage, read length, read quality
     qc_xy_window  = params.skip_qc         ? Channel.empty() : QC_XY_WINDOW.out.table   // meta, the table; the gene-level step reads it
     focal_dup     = ch_intragenic_dup
     gene_cnv      = ch_gene_cnv_regions                                            // meta, the table of regions

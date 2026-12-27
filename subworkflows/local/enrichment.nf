@@ -58,6 +58,7 @@ workflow ENRICHMENT_GATE {
     minknow_bams = released.mix(branched.pass)
     depth        = ENRICHMENT_CHECK.out.depth      // [meta, depth table]
     report       = ENRICHMENT_CHECK.out.report     // [meta, run-report table]
+    intervals    = ENRICHMENT_CHECK.out.intervals  // [meta, depth of each interval], where written
 }
 
 workflow ENRICHMENT_RECORD {
@@ -110,4 +111,5 @@ workflow ENRICHMENT_RECORD {
     emit:
     status       = ENRICHMENT_STATUS.out.status
     not_assessed = ENRICHMENT_STATUS.out.not_assessed
+    realigned_depth = ENRICHMENT_RECHECK.out.depth   // [meta, depth table], where it was read again
 }

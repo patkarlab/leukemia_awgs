@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""
+overview.py
+
+The tab that states the case on one screen, from assets/report_overview.tsv.
+
+Every figure on it is read from a table of the report, by the rules written
+here, and links to the tab that holds the table. Nothing is worked out that
+the tables do not say, so the tab states nothing its other tabs do not show.
+The check of a built report works every figure out again from the tables as
+the page holds them (check_report.py).
+
+A row of the asset table is one item of a block:
+
+  block, block_order, block_title   the block and its place
+  shape     cards   one card per item: the label, the value, a small line
+            lines   one line per item, the label before the value
+            rows    the rows of a table, as a small table; the block has one
+                    item, whose value says which rows and which columns
+            tabs    one row per tab of the report: the rows its tables start
+                    on, the rows they hold, the rows included; one item,
+                    whose value names the tabs that are left out, or none
+  width     how many of the 12 columns of the screen the block takes
+  item, order, label
+  value     what the item states:
+              cell TABLE.COLUMN [where CONDITION]   the cell of the rows that
+                    meet the condition; several rows: each value once
+              count TABLE [where CONDITION]         how many rows meet it
+              chosen TABLE.COLUMN   the cell of the row the reader chose in
+                    TABLE; it follows the choice
+              stated NAME           what the run states (--state)
+              report NAME           of the report itself: build, builder,
+                    panel, igv.js
+              rows: TABLE [where CONDITION] show COLUMN|COLUMN
+            A CONDITION is one of default_filter of report_tables.tsv.
+  under     a second value, as the small line of a card or after a line; or
+            none
+  look      how the value is drawn: plain, or `STYLE unless VALUE`, a style
+            of report_value_styles.tsv when the value is not that one
+  tab       the tab the item links to; for the shapes rows and tabs too
+  about     what the item is; shown when the pointer rests on it
+
+An item whose table is not in the report reads "not run".
+"""
+
+from __future__ import annotations
+
+import re
+
+import report_config
+import table_view
+
+NONE = "none"
+NOT_RUN = "not run"
+NOT_STATED = "not stated"
+FILE = "report_overview.tsv"
+COLUMNS = ["block", "block_order", "block_title", "shape", "width", "item", "order", "label",
+           "value", "under", "look", "tab", "about"]
+SHAPES = ("cards", "lines", "rows", "tabs")
+CELL = re.compile(r"^(cell|chosen) ([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)(?: where (.+))?$")
+COUNT = re.compile(r"^count ([a-z][a-z0-9_]*)(?: where (.+))?$")
+WORD = re.compile(r"^(stated|report) ([a-z][a-z0-9_.]*)$")
+ROWS = re.compile(r"^([a-z][a-z0-9_]*)(?: where (.+?))? show ([A-Za-z0-9_|]+)$")
+LOOK = re.compile(r"^([a-z]+) unless (.+)$")
+REPORT_VALUES = ("build", "builder", "panel", "igv.js")
+
+
+class OverviewError(Exception):
+    pass
+
+
+def parse_value(text, tables, where) -> dict:
+    """A value cell, read: {kind, table, column, filters, name}."""
+    text = text.strip()
+    found = CELL.match(text)
+    if found:
+        kind, table, column, condition = found.groups()
+        if kind == "chosen" and condition:
+            raise OverviewError(f"{where}: chosen takes no condition")
+        out = {"kind": kind, "table": table, "column": column,
+               "filters": report_config.parse_filter(condition, where) if condition else {}}
+    elif COUNT.match(text):
+        table, condition = COUNT.match(text).groups()
+        out = {"kind": "count", "table": table, "column": None,
+               "filters": report_config.parse_filter(condition, where) if condition else {}}
+    elif WORD.match(text):
+        kind, name = WORD.match(text).groups()
+        if kind == "report" and name not in REPORT_VALUES:
+            raise OverviewError(f"{where}: report {name}: one of {', '.join(REPORT_VALUES)}")
+        return {"kind": kind, "name": name, "table": None}
+    else:
+        raise OverviewError(f"{where}: a value is not read: {text!r}")
+    if out["table"] not in tables:
+        raise OverviewError(f"{where}: no table {out['table']} in report_tables.tsv")
+    return out
+
+
+def read(assets, cfg):
+    """The blocks of the asset table, or None where the folder has none."""
+    path = assets / FILE
+    if not path.is_file():
+        return None
+    tables = {t["id"]: t for t in cfg.tables}
+    tabs = [t["id"] for t in cfg.tabs]
+    blocks = {}
+    for row in report_config.read_asset(path, COLUMNS):
+        where = f"{FILE}, {row['block']}.{row['item']}"
+        if row["shape"] not in SHAPES:
+            raise OverviewError(f"{where}: shape is one of {', '.join(SHAPES)}")
+        width = report_config.whole(row["width"], f"{where}, width")
+        block = blocks.setdefault(row["block"], {
+            "id": row["block"], "order": report_config.whole(row["block_order"], f"{where}, block_order"),
+            "title": row["block_title"], "shape": row["shape"], "width": width, "items": []})
+        if (block["title"], block["shape"], block["width"]) != (row["block_title"], row["shape"], width) \
+                or not 1 <= width <= 12:
+            raise OverviewError(f"{where}: the rows of one block differ in title, shape or width, or the width is "
+                                f"not from 1 to 12")
+        if row["tab"] not in tabs:
+            raise OverviewError(f"{where}: no tab {row['tab']}")
+        look = LOOK.match(row["look"].strip())
+        if row["look"].strip() != "plain" and (not look or look.group(1) not in report_config.STYLES):
+            raise OverviewError(f"{where}: look is plain, or STYLE unless VALUE, not {row['look']!r}")
+        item = {"id": row["item"], "order": report_config.whole(row["order"], f"{where}, order"),
+                "label": row["label"], "tab": row["tab"], "about": row["about"],
+                "look": {"style": look.group(1), "unless": look.group(2).strip()} if look else None}
+        if row["shape"] == "tabs":
+            left = [] if row["value"].strip() == NONE else [t.strip() for t in row["value"].split("|")]
+            if any(t not in tabs for t in left):
+                raise OverviewError(f"{where}: no tab {', '.join(t for t in left if t not in tabs)}")
+            item["left_out"] = left
+        elif row["shape"] == "rows":
+            found = ROWS.match(row["value"].strip())
+            if not found or found.group(1) not in tables:
+                raise OverviewError(f"{where}: TABLE [where CONDITION] show COLUMN|COLUMN, not {row['value']!r}")
+            item["rows"] = {"table": found.group(1), "columns": found.group(3).split("|"),
+                            "filters": report_config.parse_filter(found.group(2), where) if found.group(2) else {}}
+        else:
+            item["value"] = parse_value(row["value"], tables, where)
+            item["under"] = None if row["under"].strip() == NONE else parse_value(row["under"], tables, where)
+        for part in ("value", "under", "rows"):
+            held = item.get(part)
+            table = tables.get((held or {}).get("table"))
+            # What an item states stands in the tab it links to.
+            if table and table["tab"] != row["tab"]:
+                raise OverviewError(f"{where}: it links to {row['tab']}, and {table['id']} is on {table['tab']}")
+        if row["shape"] in ("rows", "tabs") and block["items"]:
+            raise OverviewError(f"{where}: a block of the shape {row['shape']} has one item")
+        if any(i["id"] == item["id"] for i in block["items"]):
+            raise OverviewError(f"{where}: listed twice")
+        block["items"].append(item)
+    for block in blocks.values():
+        block["items"].sort(key=lambda i: i["order"])
+    return sorted(blocks.values(), key=lambda b: b["order"])
+
+
+def meeting(table, filters, where):
+    absent = [c for c in filters if c not in table["names"]]
+    if absent:
+        raise OverviewError(f"{where}: the table has no column {', '.join(absent)}")
+    rows = range(table["rows"])
+    for column, filt in filters.items():
+        cells = table["column"](column)
+        rows = [r for r in rows if table_view.passes(filt, cells[r])]
+    return list(rows)
+
+
+def value_of(value, held, entries, stated, about, where) -> dict:
+    """{text} of a value; one that follows a choice also has {table, column,
+    texts: {key of a row that can be chosen: text}}."""
+    if value["kind"] == "stated":
+        return {"text": stated.get(value["name"], NOT_STATED)}
+    if value["kind"] == "report":
+        return {"text": about[value["name"]]}
+    table = held.get(value["table"])
+    if table is None:
+        return {"text": NOT_RUN}
+    if value["kind"] == "count":
+        return {"text": str(len(meeting(table, value["filters"], where)))}
+    if value["column"] not in table["names"]:
+        raise OverviewError(f"{where}: table {value['table']} has no column {value['column']}")
+    cells = table["column"](value["column"])
+    if value["kind"] == "chosen":
+        choice = entries[value["table"]].get("choice")
+        if not choice:
+            raise OverviewError(f"{where}: no row is chosen in table {value['table']}")
+        keys = table["column"](entries[value["table"]]["key"][0])
+        texts = dict(zip(keys, cells))
+        return {"text": texts[choice["start"]], "table": value["table"], "column": value["column"], "texts": texts}
+    seen = list(dict.fromkeys(cells[r] for r in meeting(table, value["filters"], where)))
+    return {"text": ", ".join(seen) if seen else NONE}
+
+
+def looked(item, text):
+    look = item["look"]
+    return "plain" if not look or text == look["unless"] else look["style"]
+
+
+def build(blocks, cfg, held, entries, stated, about, words) -> list:
+    """The blocks as the page shows them, for the manifest."""
+    out = []
+    for block in blocks:
+        entry = {name: block[name] for name in ("id", "title", "shape", "width")}
+        entry["items"] = []
+        for item in block["items"]:
+            where = f"{FILE}, {block['id']}.{item['id']}"
+            made = {name: item[name] for name in ("id", "label", "tab", "about")}
+            if block["shape"] == "tabs":
+                made["tabs"] = []
+                for tab in cfg.tabs:
+                    tables = [entries[t["id"]] for t in cfg.tables if t["tab"] == tab["id"]]
+                    built = [t for t in tables if t["status"] == "built"]
+                    if tab["id"] in item["left_out"] or not tables:
+                        continue
+                    made["tabs"].append({
+                        "tab": tab["id"], "label": tab["label"], "status": "built" if built else NOT_RUN,
+                        "tables": [{"id": t["id"], "title": t["title"], "start": t["default_rows"], "rows": t["rows"]}
+                                   for t in built]})
+            elif block["shape"] == "rows":
+                want = item["rows"]
+                table = held.get(want["table"])
+                spec = next(t for t in cfg.tables if t["id"] == want["table"])
+                labels = {c["column"]: c["label"] for c in cfg.columns[want["table"]]}
+                made.update(table=want["table"], headings=[labels.get(c, c) for c in want["columns"]],
+                            columns=want["columns"], status="built" if table else NOT_RUN, rows=[])
+                if table:
+                    absent = [c for c in want["columns"] if c not in table["names"]]
+                    if absent:
+                        raise OverviewError(f"{where}: table {want['table']} has no column {', '.join(absent)}")
+                    cells = {c: table["column"](c) for c in
+                             want["columns"] + [s["column"] for s in spec["default_sort"]]}
+                    rows = table_view.sort_rows(meeting(table, want["filters"], where), cells,
+                                                spec["default_sort"], words)
+                    made["rows"] = [[cells[c][r] for c in want["columns"]] for r in rows]
+            else:
+                value = value_of(item["value"], held, entries, stated, about, where)
+                made["value"] = value
+                made["style"] = looked(item, value["text"])
+                made["under"] = value_of(item["under"], held, entries, stated, about, where) if item["under"] else None
+            entry["items"].append(made)
+        out.append(entry)
+    return out

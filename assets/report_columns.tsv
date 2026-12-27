@@ -914,3 +914,134 @@ pgx_phase_pairs	variant_a	2	Position A	yes	yes	none	The first position of the pa
 pgx_phase_pairs	variant_b	3	Position B	yes	yes	none	The second position of the pair.
 pgx_phase_pairs	statement	4	Phase	yes	yes	none	What the genotypes and the phase sets say of the pair, in the words of the pipeline.
 pgx_phase_pairs	sample	99	Sample	no	no	none	The sample, as the pipeline names it.
+pipeline_checks	check	1	Check	yes	yes	none	The kind of file, by its name in the table of kinds, or the name of the check.
+pipeline_checks	status	2	Status	yes	yes	none	passed; failed; nothing written: the step writes the file only where it has something to write; not expected: the step does not run in this run; written later: by a step that runs after the checks; noted.
+pipeline_checks	detail	3	Detail	yes	yes	none	What was found, or why nothing is expected.
+pipeline_checks	reading	4	Reading	yes	yes	none	Of a failure: whether it is of the run itself, of every case of the run, or of how many of its cases. A dot: no failure.
+pipeline_checks	step	5	Step	yes	no	none	The step that writes the file.
+pipeline_checks	scope	6	Scope	yes	no	none	Whether the file is of this case or of the run.
+pipeline_checks	files	7	Files	yes	no	none	How many files of the kind are there.
+pipeline_checks	path	8	Path	no	no	none	The path of the kind under the output folder; a * stands for any text.
+sample_sheet	item	1	Item	yes	yes	none	The column of the sheet, by its name in the report.
+sample_sheet	value	2	Stated	yes	yes	none	What the sheet states.
+sample_sheet	about	3	What the pipeline does with it	yes	no	none	What reads the value.
+sample_sheet	column	4	Column of the sheet	no	no	none	The name of the column in the sheet.
+enrichment_status	depth_check	1	Reads against the declared file	yes	yes	none	Whether the depth on the targets that differ between the files agrees with the declared one.
+enrichment_status	enrichment_revision	2	Revision	yes	yes	none	The revision of the panel the declared file belongs to.
+enrichment_status	enrichment_bed_file	3	Target file	yes	yes	none	The name of the declared file.
+enrichment_status	enrichment_bed_md5	4	Checksum	yes	no	none	The first characters of its checksum.
+enrichment_status	analysis_mode	5	Mode	yes	yes	none	full: every target is assessed; restricted: the targets the file does not hold are not.
+enrichment_status	added_targets	6	Added targets	yes	no	none	Whether the targets the newest revision added are assessed.
+enrichment_status	focal_copy_number_added_intervals	7	Copy number on the added intervals	yes	no	none	Whether the gene-level copy number is called on them.
+enrichment_status	depth_ratio_added	8	Depth on the added targets	yes	no	none	Their median depth over that of the panel.
+enrichment_status	depth_ratio_off_panel	9	Depth off the panel	yes	no	none	The median depth off the panel over that of the panel.
+enrichment_status	depth_check_input	10	Measured on	yes	no	none	The alignment the depth was read from.
+enrichment_status	minknow_report_check	11	Report of the sequencer	yes	no	none	Whether a report of the sequencer was given and names the same file.
+enrichment_status	sheet_bed_name	12	File named on the sheet	no	no	none	The name the sample sheet gives; recorded, not checked.
+enrichment_status	enrichment_reference	13	Reference of the file	no	no	none	The form of the reference the target file was written for.
+enrichment_status	depth_check_note	14	Note on the depth	no	no	none	What the step notes on the measurement.
+enrichment_status	note	15	Note	no	no	none	What the step notes on the sample.
+enrichment_depth	measured	1	Measured	yes	yes	none	What the depth reads: enriched or not enriched on the added targets.
+enrichment_depth	expected	2	Expected	yes	yes	none	What the declared file leads to expect.
+enrichment_depth	agreement	3	Agreement	yes	yes	none	Whether the two agree.
+enrichment_depth	median_depth_panel	4	Median depth, panel	yes	yes	none	The median depth of the panel intervals of a comparable size.
+enrichment_depth	median_depth_added	5	Median depth, added targets	yes	no	none	The same of the added targets.
+enrichment_depth	median_depth_off_panel	6	Median depth, off panel	yes	no	none	The same of intervals off the panel.
+enrichment_depth	ratio_added	7	Added over panel	yes	no	none	The first over the second.
+enrichment_depth	ratio_off_panel	8	Off panel over panel	yes	no	none	The depth off the panel over that of the panel.
+enrichment_depth	enriched_min	9	Enriched from	no	no	none	The ratio from which the added targets read as enriched.
+enrichment_depth	not_enriched_max	10	Not enriched up to	no	no	none	The ratio up to which they read as not enriched.
+enrichment_depth	table_part	11	Which measurement	no	no	none	The kind of file the row is from.
+not_assessed	category	1	Kind of target	yes	yes	none	What the target is on the panel for.
+not_assessed	name	2	Target	yes	yes	none	The name of the interval.
+not_assessed	chrom	3	Chr	yes	yes	none	Its chromosome.
+not_assessed	start	4	Start	yes	yes	none	Its start.
+not_assessed	end	5	End	yes	yes	none	Its end.
+not_assessed	reason	6	Reason	yes	yes	none	Why it is not assessed.
+sample_sex	sex	1	Sex	yes	yes	none	The sex the steps follow.
+sample_sex	sex_source	2	From	yes	yes	none	sheet, or depth where the sheet states none.
+sample_sex	sex_from_depth	3	Read from depth	yes	yes	none	What the depth reads, whatever the sheet states.
+sample_sex	x_to_autosome	4	X over autosomes	yes	no	none	The depth of X over that of the autosomes.
+sample_sex	y_to_autosome	5	Y over autosomes	yes	no	none	The depth of Y over that of the autosomes.
+sample_sex	statement	6	Statement	yes	yes	none	The reading in the words of the step.
+sample_sex	x_copies	7	Copies of X expected	yes	no	none	Copies of X in a normal cell of that sex.
+sample_sex	y_copies	8	Copies of Y expected	yes	no	none	Copies of Y in a normal cell of that sex.
+sample_sex_readings	reading	1	Reading	yes	yes	none	What was read.
+sample_sex_readings	measured_on	2	Measured on	yes	no	none	The alignment.
+sample_sex_readings	value	3	Value	yes	yes	none	What was measured.
+sample_sex_readings	shows	4	Shows	yes	yes	none	What the value reads as.
+sample_sex_readings	fits_sex	5	Fits	yes	yes	none	The sex the reading fits.
+sample_sex_readings	against_sex_followed	6	Against the sex followed	yes	yes	none	Whether it agrees with the sex the steps follow.
+sample_sex_readings	reading_followed	7	Followed	yes	no	none	Whether this is the reading that is followed.
+sample_sex_readings	limit	8	Limits	no	no	none	The limits of the reading.
+sample_sex_readings	sex_followed	9	Sex followed	no	no	none	The sex the steps follow.
+read_length_quality	ontarget_reads	1	Reads on target	yes	yes	none	The number of reads on the panel.
+read_length_quality	read_length_N50_bp	2	Read length N50 (bp)	yes	yes	none	Half of the bases lie in reads at least this long.
+read_length_quality	median_read_length_bp	3	Median read length (bp)	yes	no	none	The median length.
+read_length_quality	mean_read_length_bp	4	Mean read length (bp)	yes	no	none	The mean length.
+read_length_quality	median_per_read_Q_basecaller	5	Median quality	yes	yes	none	The median over the reads of the quality the basecaller gives.
+read_length_quality	mean_per_read_Q_basecaller	6	Mean quality	yes	no	none	The mean of the same.
+read_length_quality	panel_median_region_depth	7	Median region depth	yes	yes	none	The median over the panel regions of their mean depth.
+read_length_quality	panel_mean_region_depth	8	Mean region depth	yes	no	none	The mean of the same.
+read_length_quality	n_panel_regions	9	Panel regions	yes	no	none	The number of regions.
+read_length_quality	n_regions_below_15x	10	Regions below 15x	yes	yes	none	How many regions have a mean depth below 15.
+region_coverage	region	1	Region	yes	yes	none	The name of the region.
+region_coverage	chrom	2	Chr	yes	yes	none	Its chromosome.
+region_coverage	start	3	Start	yes	no	none	Its start.
+region_coverage	end	4	End	yes	no	none	Its end.
+region_coverage	span_bp	5	Length (bp)	yes	yes	none	Its length.
+region_coverage	mean_depth	6	Mean depth	yes	yes	none	The mean depth over the region.
+region_coverage	pct_ge_15x	7	At least 15x, per cent	yes	yes	none	The share of its bases covered at least 15 times.
+xy_window	test	1	Test	yes	yes	none	depth or read length.
+xy_window	reading	2	Reading	yes	yes	none	What the value reads as.
+xy_window	value	3	Value	yes	yes	none	The measured value.
+xy_window	rejected_below	4	Rejected below	yes	no	none	The value below which reads were rejected.
+xy_window	accepted_above	5	Kept above	yes	no	none	The value above which they were kept.
+xy_window	window	6	Window	yes	yes	none	The window and the genes in it.
+xy_window	statistic	7	What is measured	yes	no	none	What the value is.
+xy_window	window_figure	8	In the window	yes	no	none	The figure of the window.
+xy_window	on_target_figure	9	On target	yes	no	none	The figure of the control intervals.
+xy_window	off_target_figure	10	Off target	yes	no	none	The figure off target.
+enrichment_intervals	class	1	Class	yes	yes	none	Panel, added target or off panel.
+enrichment_intervals	name	2	Interval	yes	yes	none	Its name.
+enrichment_intervals	chrom	3	Chr	yes	yes	none	Its chromosome.
+enrichment_intervals	start	4	Start	yes	yes	none	Its start.
+enrichment_intervals	end	5	End	yes	yes	none	Its end.
+enrichment_intervals	length	6	Length (bp)	yes	no	none	Its length.
+enrichment_intervals	mean_depth	7	Mean depth	yes	yes	none	Its mean depth.
+software_versions	step	1	Step	yes	yes	none	The step.
+software_versions	tool	2	Tool	yes	yes	none	The program or script.
+software_versions	version	3	Version	yes	yes	none	What it reported.
+software_versions	step_path	4	Step with its workflows	no	no	none	The step with the workflows it runs in.
+panel_consistency	check	1	Check	yes	yes	none	What was compared.
+panel_consistency	item	2	Item	yes	yes	none	The gene or interval.
+panel_consistency	status	3	Status	yes	yes	none	accepted: the finding is known and has a reason.
+panel_consistency	detail	4	Detail	yes	yes	none	What was found.
+panel_consistency	reason	5	Reason	yes	yes	none	Why it is accepted.
+panel_consistency	panel	6	Panel	no	no	none	The panel.
+code_symbols	symbol	1	Symbol	yes	yes	none	The gene.
+code_symbols	file	2	File	yes	yes	none	The file of the pipeline.
+code_symbols	line	3	Line	yes	yes	none	The line.
+code_symbols	status	4	Status	yes	yes	none	accepted, with a class.
+code_symbols	class	5	Class	yes	no	none	Why it is accepted.
+code_symbols	text	6	Text	yes	no	none	The line.
+code_symbols	kind	7	Kind	no	no	none	What was found.
+code_symbols	phase	8	Phase	no	no	none	When it is to be removed.
+igv_index	page	1	Page	yes	yes	pages:igv; locus:chromosome,position; text:open	Opens the page.
+igv_index	page_of	2	Table	yes	yes	none	The table of this report whose rows the page shows.
+igv_index	shows	3	Rows	yes	yes	none	The rows that open the page, by name; the first four, then how many more.
+igv_index	rows	4	Number of rows	yes	yes	none	How many rows open it.
+igv_index	chromosome	5	Chr	yes	yes	none	The chromosome of the first of them.
+igv_index	position	6	Position	yes	yes	none	Its position, on the reference of its table.
+igv_index	file	7	File	yes	no	none	The file of the page.
+published_files	path	1	Path	yes	yes	none	The path under the output folder of the run.
+published_files	what	2	What it is	yes	yes	none	What the file holds.
+published_files	kind	3	Kind	yes	no	none	The kind of file, by its name in the table of kinds.
+published_files	scope	4	Of	yes	no	none	This case, or the run.
+published_files	step	5	Step	yes	no	none	The step that writes it.
+published_files	bytes	6	Bytes	yes	no	none	Its size.
+enrichment_file_record	agreement	1	Against the declared file	yes	yes	none	Whether the two name the same file; not_supplied: no report was handed to the run.
+enrichment_file_record	expected_name	2	File declared	yes	yes	none	The name of the declared file.
+enrichment_file_record	bed_names_in_report	3	File named in the report	yes	yes	none	What the report names; empty where none was handed over.
+enrichment_file_record	report	4	Report	yes	no	none	The name of the report file.
+enrichment_file_record	note	5	Note	no	no	none	What the step notes.

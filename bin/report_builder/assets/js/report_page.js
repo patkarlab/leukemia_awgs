@@ -270,7 +270,29 @@
     catch (e) { /* a browser that keeps nothing: the selection lives until the page is closed */ }
     var button = document.getElementById("final-open");
     if (button) { button.textContent = "Final report (" + selection.count() + " included)"; }
+    drawOverview();
     Object.keys(frames).forEach(function (id) { frames[id].drawCounter(); });
+  }
+
+  /* What the Overview states of the reader's work: the rows included on each
+   * tab, and the cells of the row that is chosen in a table. */
+  function drawOverview() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-included-tab]"), function (cell) {
+      var tab = cell.getAttribute("data-included-tab"), n = 0;
+      manifest.tables.forEach(function (t) { if (t.tab === tab) { n += selection.count(t.id); } });
+      cell.textContent = String(n);
+    });
+    (manifest.overview || []).forEach(function (block) {
+      block.items.forEach(function (item) {
+        ["value", "under"].forEach(function (part) {
+          var value = item[part];
+          if (!value || !value.texts || !specs[value.table]) { return; }
+          var text = value.texts[chosenKey(value.table)];
+          Array.prototype.forEach.call(document.querySelectorAll('[data-block="' + block.id + '"] [data-item="' + item.id +
+            '"] [data-chosen-column="' + value.column + '"]'), function (node) { node.textContent = text === undefined ? value.text : text; });
+        });
+      });
+    });
   }
 
   function recall() {
@@ -482,8 +504,15 @@
     if (!some) { this.chips.appendChild(el("span", { class: "rt-nofilter", text: this.labels.no_filter })); }
   };
 
+  /* A path of pages or files, each name of it written for an address. */
+  function pathOf(text) { return String(text).split("/").map(encodeURIComponent).join("/"); }
+
   Frame.prototype.cellNode = function (name, row) {
     var text = this.table.column(name).cell(row), link = (this.spec.links || {})[name];
+    if (this.form.file_links === name && manifest.published && !isWord(text) && !/\/$/.test(text)) {
+      /* A file of the run, by the way from this report to the output folder. */
+      return el("td", { title: text }, [el("a", { href: manifest.published + pathOf(text), target: "_blank", rel: "noopener", text: text })]);
+    }
     if (!link) {
       /* A value the asset tables give a look is drawn with it; the cell
        * keeps the value itself in its title. */
@@ -512,7 +541,7 @@
     if (text && text !== link.none) {
       /* The page opens at the row: it reads the place after # in its address. */
       var at = position === "" ? "" : "#at=" + encodeURIComponent(chromosome) + ":" + encodeURIComponent(position);
-      return el("td", {}, [el("a", { href: link.folder + "/" + encodeURIComponent(text) + at, target: "_blank", rel: "noopener",
+      return el("td", {}, [el("a", { href: link.folder + "/" + pathOf(text) + at, target: "_blank", rel: "noopener",
         title: text + (position === "" ? "" : " at " + chromosome + ":" + position), text: link.text || "open" })]);
     }
     /* No page: the locus as text. */
@@ -2834,6 +2863,9 @@
     recall();
     Array.prototype.forEach.call(document.querySelectorAll(".nav-link[data-tab]"), function (link) {
       link.addEventListener("click", function (ev) { ev.preventDefault(); showTab(link.getAttribute("data-tab")); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("a[data-goto]"), function (link) {
+      link.addEventListener("click", function (ev) { ev.preventDefault(); showTab(link.getAttribute("data-goto")); window.scrollTo(0, 0); });
     });
     var wanted = (window.location.hash.match(/tab=([a-z_]+)/) || [])[1];
     var first = manifest.tabs.filter(function (t) { return t.id === wanted; })[0] || manifest.tabs.filter(function (t) { return t.first; })[0] || manifest.tabs[0];

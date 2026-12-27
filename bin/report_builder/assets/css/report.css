@@ -162,6 +162,33 @@ body { background: #fff; margin: 0; }
 .ev-pair-pane iframe { flex: 1 1 auto; border: 0; width: 100%; }
 .ev-pair-none { padding: 1rem; color: #6c757d; }
 
+/* ---- the Overview ------------------------------------------------------ */
+/* The case on one screen: blocks on twelve columns, every figure a link to
+   the tab that holds it. After the summary cards of the myeloma report. */
+.ov { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.5rem; font-size: 0.78rem; line-height: 1.35; }
+.ov-block { border: 1px solid var(--cr-line); border-radius: 0.4rem; padding: 0.35rem 0.7rem 0.4rem; background: #fff; min-width: 0; }
+.ov-block h3 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: #495057; font-weight: 700; margin: 0 0 0.3rem; }
+.ov a { color: inherit; text-decoration: none; }
+.ov a:hover { text-decoration: underline; color: #0a58ca; }
+.ov-cards { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; }
+.ov-card { min-width: 5rem; max-width: 100%; }
+.ov-label { font-size: 0.7rem; color: #6c757d; }
+.ov-card > .ov-value { font-size: 1.02rem; font-weight: 600; overflow-wrap: anywhere; }
+.ov-under, .ov-under .ov-value { font-size: 0.72rem; color: #6c757d; font-weight: 400; }
+.ov-lines { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.08rem 0.7rem; margin: 0; }
+.ov-lines dt { font-weight: 400; color: #6c757d; }
+.ov-lines dd { margin: 0; overflow-wrap: anywhere; }
+.ov-table { width: 100%; border-collapse: collapse; }
+.ov-table th { font-weight: 600; color: #6c757d; font-size: 0.7rem; }
+.ov-table th, .ov-table td { padding: 0.05rem 0.6rem 0.05rem 0; border-bottom: 1px solid #f1f3f5; vertical-align: top; text-align: left; overflow-wrap: break-word; }
+.ov-table .ov-n { font-variant-numeric: tabular-nums; }
+.ov-none { margin: 0; color: #6c757d; }
+.ov .ov-strong { color: #b02a37; font-weight: 700; }
+.ov .ov-warm { color: #997404; font-weight: 700; }
+.ov .ov-good { color: #146c43; font-weight: 600; }
+.ov .ov-cool { color: #0a58ca; font-weight: 600; }
+@media (max-width: 1100px) { .ov-block { grid-column: span 12 !important; } }
+
 /* ---- the final report -------------------------------------------------- */
 .final { padding: 1.25rem 1.5rem 3rem; }
 .final-bar { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }

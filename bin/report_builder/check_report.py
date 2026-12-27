@@ -98,6 +98,7 @@ import column_store  # noqa: E402
 import event_table  # noqa: E402
 import final_report  # noqa: E402
 import igv_pages  # noqa: E402
+import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
 import table_view  # noqa: E402
@@ -174,6 +175,54 @@ def check_made(tid, cfg, entry, store, held, words, wording, problems):
         if seen != list(range(held[source]["rows"])):
             problems.add(tid, f"its rows do not hold every row of table {source} "
                               f"exactly once (column {holds[0]})")
+
+
+def check_index(report, tid, cfg, entry, store, entries, held, wording, problems):
+    """A table that lists the pages of other tables: worked out again it is
+    the same, and every page it names lies in the report."""
+    try:
+        names, cells = build_report.index_rows(tid, cfg, entries, held, wording)
+    except (build_report.BuildError, KeyError) as exc:
+        problems.add(tid, f"it cannot be worked out again: {exc}")
+        return
+    if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
+        problems.add(tid, "its rows are not the pages the tables of the report open")
+    for page in store.get("page", []):
+        if not (Path(report) / build_report.INDEX_FOLDER / page).is_file():
+            problems.add(tid, f"the page {page} is not in the report")
+
+
+def check_overview(manifest, cfg, assets, held, words, problems):
+    """The Overview: worked out again from the tables as the page holds
+    them it is the same."""
+    try:
+        blocks = overview.read(Path(assets), cfg)
+        want = None if blocks is None else json.loads(json.dumps(overview.build(
+            blocks, cfg, held, {t["id"]: t for t in manifest.get("tables", [])},
+            manifest.get("stated") or {}, build_report.report_values(manifest), words)))
+    except (overview.OverviewError, KeyError) as exc:
+        problems.add("overview", f"it cannot be worked out again: {exc}")
+        return
+    if manifest.get("overview") != want:
+        problems.add("overview", "it does not state what the tables of the report hold")
+
+
+def check_tab_pictures(report, manifest, cfg, inputs, problems):
+    """The pictures of the tabs that belong to no row are the files given."""
+    entries = manifest.get("tab_pictures") or []
+    if [p["id"] for p in entries] != [p["id"] for p in cfg.tab_pictures]:
+        problems.add("tab pictures", "they are not those of the asset table")
+        return
+    for entry, wanted in zip(entries, cfg.tab_pictures):
+        given = inputs.get(wanted["kind"], [])
+        if (entry.get("status") == "built") != bool(given) or (not given and not entry.get("reason")):
+            problems.add(f"picture {wanted['id']}", f"{len(given)} file(s) were given and it is "
+                                                    f"{entry.get('status')!r}")
+            continue
+        if given:
+            path = Path(report) / (entry.get("file") or "")
+            if not path.is_file() or column_store.sha256_file(path) != column_store.sha256_file(given[0]):
+                problems.add(f"picture {wanted['id']}", "it is not the file given")
 
 
 class StoreTable:
@@ -471,7 +520,8 @@ def check_figures(report, manifest, cfg, inputs, wording, problems):
 def check_tables(report, manifest, cfg, inputs, words, wording, problems,
                  rule_files=None):
     """Returns the number of columns that follow a choice and were held to
-    the files of the rows that can be chosen."""
+    the files of the rows that can be chosen, and the tables as the page
+    holds them."""
     followed = 0
     entries = {t["id"]: t for t in manifest.get("tables", [])}
     if [t["id"] for t in manifest.get("tables", [])] != [t["id"] for t in cfg.tables]:
@@ -558,6 +608,9 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         offset, origin = 0, []
         if made_from:
             check_made(tid, cfg, entry, store, held, words, wording, problems)
+            files, offset = [], rows
+        if form["index_of"]:
+            check_index(report, tid, cfg, entry, store, entries, held, wording, problems)
             files, offset = [], rows
         for kind, path in files:
             source = column_store.read_source(path)
@@ -656,7 +709,7 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
                         origin, index, wording["no_page"]):
                     problems.add(tid, f"column {column['column']}: its cells are not "
                                       f"the pages the index gives for the rows")
-    return followed
+    return followed, held
 
 
 def check_page(report, manifest, cfg, problems):
@@ -730,12 +783,12 @@ def check_page(report, manifest, cfg, problems):
             wanted.append(("the line it is folded under",
                            f'<details class="cr-folded" data-folded="{table["id"]}">'))
             wanted.append(("the line it is folded under", str(escape(form.get("line", "")))))
+        wanted += [(f"the card {card['label']}",
+                    f'<div class="cr-card-label">{escape(card["label"])}</div>'
+                    f'<div class="cr-card-value">{escape(card["value"])}</div>')
+                   for card in form.get("cards") or []]
         if form.get("shape") == "events":
             wanted.append(("its header line", str(escape(form.get("header", "")))))
-            wanted += [(f"the card {card['label']}",
-                        f'<div class="cr-card-label">{escape(card["label"])}</div>'
-                        f'<div class="cr-card-value">{escape(card["value"])}</div>')
-                       for card in form.get("cards", [])]
             wanted += [(f"the key {name}", f"<summary>{escape(form['titles'][name])}</summary>")
                        for name in ("read", "columns", "detail")]
         for what, piece in wanted:
@@ -927,8 +980,10 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
         problems.add("manifest", f"the report is of case {manifest.get('case')}, not {case}")
     if set(manifest.get("words") or {}) != set(cfg.words) | {""}:
         problems.add("manifest", "the words that are not a value are not the asset table's")
-    manifest["columns_followed"] = check_tables(
+    manifest["columns_followed"], held = check_tables(
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
+    check_overview(manifest, cfg, assets, held, cfg.words, problems)
+    check_tab_pictures(report, manifest, cfg, inputs, problems)
     recorded = {name: read.get("sha256") for name, read
                 in (manifest.get("rule_files") or {}).items()}
     if recorded != {name: column_store.sha256_file(path)

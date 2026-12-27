@@ -846,10 +846,14 @@ check("the choice of the sample sheet stands beside the description of the sampl
       described is not None and "choice" not in described.group(1) and "hypothesis" not in described.group(1) and
       "copy_number_choice = rows.map { meta, _input, _report, _sex, _stated, choice -> tuple(meta, choice) }"
       in prepare and "meta.copy_number_hypothesis" not in prepare)
-check("the choice is handed to the selection step and to no other",
+# The table that shows the row of the sample sheet states the choice too; it
+# is made from the sheet and no step of the fit reads it.
+sheet_part = top.split("SAMPLE_SHEET_ROW(", 1)[1].split("\n        )\n", 1)[0] if "SAMPLE_SHEET_ROW(" in top else ""
+check("the choice is handed to the selection step and, for the table of the sheet's row, to no other",
       fit_sub.count("reader_choice") == 2 and fit_sub.count("choice_of") == 2 and ".combine(choice_of)" in fit_sub
       and "val(choice)" in select and "--hypothesis '${choice}'" in select and
-      top.count("PREPARE_INPUT.out.copy_number_choice") == 1)
+      top.count("PREPARE_INPUT.out.copy_number_choice") == 2 and
+      sheet_part.count("PREPARE_INPUT.out.copy_number_choice") == 1, sheet_part[:300])
 check("in the copy number section the selection is read by the comparison beside the other caller, by the step that "
       "writes the facts on run-mates, and by no step of the fit",
       fit_sub.count("COPY_NUMBER_SELECT.out.") == 7 and

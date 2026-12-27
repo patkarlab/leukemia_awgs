@@ -55,6 +55,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+AFTER_THE_TABLE = ("PIPELINE_CHECKS", "REPORT_CASE", "RUN_INDEX")
 SCRIPT = REPO / "bin" / "collect_versions.py"
 CELLS = REPO / "bin" / "check_table_cells.py"
 sys.path.insert(0, str(REPO / "bin"))
@@ -197,6 +198,9 @@ def main() -> int:
     print("The pipeline")
     line = re.compile(r'^\s*path\s+"versions\.yml"\s*,\s*emit:\s*versions(.*)$', re.M)
     process = re.compile(r"^process\s+(\w+)\s*\{", re.M)
+    # The table is written once every step that sends to the topic has ended.
+    # A step that waits for the table and sent to the topic would wait for
+    # itself: these write their versions beside their results only.
     missing, silent, n_steps = [], [], 0
     for path in sorted((REPO / "modules" / "local").glob("*.nf")):
         text = path.read_text()
@@ -209,11 +213,12 @@ def main() -> int:
             if name == "COLLECT_VERSIONS":
                 continue
             n_steps += 1
-            if tail.strip() != ", topic: versions":
+            if (tail.strip() == ", topic: versions") == (name in AFTER_THE_TABLE):
                 silent.append(f"{path.name}: {name}")
     check("every step of modules/local writes versions.yml, one line per "
           "step", not missing, str(missing))
-    check(f"every step sends it to the topic 'versions' ({n_steps} steps)",
+    check(f"every step sends it to the topic 'versions' ({n_steps} steps), but for "
+          f"those that wait for the table of versions",
           n_steps > 50 and not silent, str(silent))
     module = (REPO / "modules" / "local" / "collect_versions.nf").read_text()
     body = module[module.index("process COLLECT_VERSIONS"):]

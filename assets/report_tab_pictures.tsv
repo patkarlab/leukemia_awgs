@@ -1,0 +1,13 @@
+# The pictures of a tab of the report that belong to no row of a table: files
+# the steps of the pipeline draw for the sample.
+#
+# picture  a short name of its own.
+# tab      the tab it is on (assets/report_tabs.tsv).
+# order    its place among the tables of the tab (order of report_tables.tsv).
+# title    the heading above it.
+# kind     the kind of file (assets/report_inputs.tsv), one picture of a case.
+# caption  one or two sentences under the heading.
+picture	tab	order	title	kind	caption
+read_length	quality_control	10	Length of the reads on the panel	read_length_picture	How long the reads on the panel are.
+read_quality	quality_control	11	Quality of the reads on the panel	read_quality_picture	The quality the basecaller gives the reads on the panel, one value per read.
+region_coverage_picture	quality_control	13	Depth of the panel regions	region_coverage_picture	The mean depth of every region, as the pipeline drew it; the table above holds the values.

@@ -1,0 +1,42 @@
+# The Overview of the report of a case: the case on one screen. Every figure
+# is read from a table of the report and links to the tab that holds it
+# (bin/report_builder/overview.py has the grammar of the cells), so nothing
+# stands here that its own tab does not show.
+#
+# block, block_order, block_title   the block and its place.
+# shape   cards, lines, rows or tabs.
+# width   how many of the twelve columns of the screen the block takes.
+# item, order, label                the item, its place in the block, its name.
+# value   cell TABLE.COLUMN [where CONDITION], count TABLE [where CONDITION],
+#         chosen TABLE.COLUMN (of the row the reader chose), stated NAME,
+#         report NAME; for the shape rows TABLE [where CONDITION] show
+#         COLUMN|COLUMN; for the shape tabs the tabs left out.
+# under   a second value on a small line, or none.
+# look    plain, or STYLE unless VALUE.
+# tab     the tab the item links to: the tab of the table it reads.
+# about   shown when the pointer rests on the item.
+#
+# The cards follow the Overview of the myeloma report.
+block	block_order	block_title	shape	width	item	order	label	value	under	look	tab	about
+sheet	1	Sample sheet	rows	4	row	1	none	sample_sheet where value != not stated show item|value	none	plain	quality_control	What the sample sheet states of this case; what it does not state is in the Quality control tab.
+quality	2	Sample and enrichment	lines	4	sex	1	Sex followed	cell sample_sex.sex	cell sample_sex.sex_source	plain	quality_control	The sex the steps follow, and where it is from.
+quality	2	Sample and enrichment	lines	4	sex_depth	2	Sex read from depth	cell sample_sex.sex_from_depth	none	plain	quality_control	What the depth of X and Y reads.
+quality	2	Sample and enrichment	lines	4	enrichment	3	Reads against the declared target file	cell enrichment_status.depth_check	cell enrichment_status.enrichment_revision	strong unless agrees	quality_control	Whether the reads agree with the target file the sheet declares, and its revision.
+quality	2	Sample and enrichment	lines	4	not_assessed	4	Targets not assessed	count not_assessed	none	warm unless 0	quality_control	Targets the file does not hold.
+quality	2	Sample and enrichment	lines	4	depth	5	Median region depth	cell read_length_quality.panel_median_region_depth	none	plain	quality_control	The median over the panel regions of their mean depth.
+quality	2	Sample and enrichment	lines	4	below	6	Regions below 15x	cell read_length_quality.n_regions_below_15x	none	warm unless 0	quality_control	How many panel regions have a mean depth below 15.
+quality	2	Sample and enrichment	lines	4	n50	7	Read length N50 (bp)	cell read_length_quality.read_length_N50_bp	none	plain	quality_control	Half of the bases on the panel lie in reads at least this long.
+checks	3	Pipeline checks and versions	lines	4	failed	1	Checks failed	count pipeline_checks where status = failed	none	strong unless 0	quality_control	How many checks of what the run published failed.
+checks	3	Pipeline checks and versions	lines	4	which	2	Which	cell pipeline_checks.check where status = failed	none	strong unless none	quality_control	The checks that failed.
+checks	3	Pipeline checks and versions	lines	4	passed	3	Checks passed	count pipeline_checks where status = passed	none	plain	quality_control	How many passed.
+checks	3	Pipeline checks and versions	lines	4	commit	4	Pipeline commit	cell software_versions.version where tool = pipeline commit	cell pipeline_checks.status where check = pipeline_commit	strong unless passed	quality_control	The commit of the pipeline this run was made with, and whether it was found. A run whose commit cannot be found fails the checks.
+checks	3	Pipeline checks and versions	lines	4	nextflow	5	Nextflow	cell software_versions.version where tool = Nextflow	none	plain	quality_control	The version of Nextflow; every other version is in the Quality control tab.
+checks	3	Pipeline checks and versions	lines	4	builder	6	Report builder	report builder	report build	plain	quality_control	The version of the builder of this report, and the build of this report.
+copy_number	4	Copy number: the chosen hypothesis	lines	12	hypothesis	1	Hypothesis	chosen cn_hypotheses.hypothesis	none	plain	copy_number	The hypothesis of ploidy and purity chosen in the copy number tab; the page starts on the one the pipeline selected.
+copy_number	4	Copy number: the chosen hypothesis	lines	12	purity	2	Purity, ploidy	chosen cn_hypotheses.purity	chosen cn_hypotheses.ploidy	plain	copy_number	The purity and the ploidy of that hypothesis.
+copy_number	4	Copy number: the chosen hypothesis	lines	12	line	3	Karyotype line	chosen cn_hypotheses.karyotype	none	plain	copy_number	The karyotype line of that hypothesis.
+copy_number	4	Copy number: the chosen hypothesis	lines	12	iscn_k	4	ISCN, karyotype style	chosen cn_hypotheses.iscn_karyotype	none	plain	copy_number	The ISCN line in karyotype style.
+copy_number	4	Copy number: the chosen hypothesis	lines	12	iscn_s	5	ISCN, sequence based	chosen cn_hypotheses.iscn_sequence_based	none	plain	copy_number	The sequence-based ISCN line.
+events	5	Rearrangements of the default view	rows	7	rows	1	none	rearrangement_events where default_view = yes show known_pair|tier|side_a_name|side_b_name|sv_type|support_reads|support_molecules|callers_n	none	plain	rearrangements	The events the pipeline marks for the default view of the Rearrangements tab, in its order.
+tabs	6	Rows of each tab	tabs	5	tabs	1	none	overview	none	plain	quality_control	For each tab the rows its first table starts on, the rows that table holds, and the rows of the tab the reader included. The Rows of the other tables stand when the pointer rests on the number.
+methylation	7	Methylation classifiers	rows	12	rows	1	none	methylation_classifiers show addon|status|class_call|call_level|call_score|tool_quality_check|tool_options	none	plain	methylation	The call of each classifier with its status line. Research use only: neither result feeds the classification (the statement of use is in the tab).

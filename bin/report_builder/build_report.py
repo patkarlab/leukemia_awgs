@@ -88,11 +88,12 @@ import column_store  # noqa: E402
 import event_table  # noqa: E402
 import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
+import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
 import table_view  # noqa: E402
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
@@ -101,6 +102,11 @@ PAGE_INDEX_SUFFIX = ".pages.tsv"
 INDEX_COLUMNS = ("file", "row", "page")
 INCLUDE_WIDTH = 74
 NOT_RUN = "not run"
+# The tab that states the case on one screen (assets/report_overview.tsv).
+OVERVIEW_TAB = "overview"
+# The class of a style of report_value_styles.tsv on the page.
+LOOKS = {"strong": "ov-strong", "warm": "ov-warm", "good": "ov-good", "cool": "ov-cool",
+         "plain": "", "text": ""}
 NOT_STATED = "not stated"
 NONE = "none"
 BRACES = re.compile(r"\{([a-z_]+)\}")
@@ -116,6 +122,11 @@ GENERAL_LABELS = ("show", "in_force", "any", "custom", "sorted", "whole_number",
                   "figure_whole", "figure_measured",
                   "figure_predicted", "figure_nothing", "figure_place")
 PICTURES = "pictures"
+TAB_PICTURES = "tab"
+# The columns of a table that lists the pages of other tables (rule index_of).
+INDEX_OF_COLUMNS = ("page", "page_of", "shows", "rows", "chromosome", "position", "file")
+INDEX_FOLDER = "igv"
+INDEX_NAMES = 4             # the rows of a page that are named one by one
 BLOCKS = "_blocks"
 # The words above the folded part of an introduction: of the first table of
 # a tab, and of the others.
@@ -378,6 +389,80 @@ def derive_table(tid, cfg, source, words, wording):
         raise BuildError(str(exc)) from exc
 
 
+def index_rows(tid, cfg, entries, held, wording):
+    """(names, {name: [cells]}) of a table that lists the pages of other
+    tables: one row per page the report holds, in the order of those
+    tables and then by file; the rows that open it, by the columns the
+    rule names; the place of the first of them. A page that no row opens
+    says so."""
+    out = {name: [] for name in INDEX_OF_COLUMNS}
+    for source, called, label_columns in cfg.form_of(tid)["index_of"]:
+        entry, table = entries.get(source) or {}, held.get(source)
+        if entry.get("status") != "built" or not entry.get("pages"):
+            continue
+        folder = entry["pages"]["folder"]
+        if not folder.startswith(INDEX_FOLDER + "/"):
+            raise BuildError(f"table {tid}: the pages of {source} are not under {INDEX_FOLDER}/")
+        absent = [c for c in label_columns if c not in table["names"]]
+        if absent:
+            raise BuildError(f"table {tid}: table {source} has no column {', '.join(absent)} "
+                             f"(index_of of report_forms.tsv)")
+        words = set(cfg.words) | {""}
+        labels = [table["column"](c) for c in label_columns]
+        opened = {}
+        for column, link in entry["links"].items():
+            cells = table["column"](column)
+            chromosome = table["column"](link["chromosome"]) if link["chromosome"] else None
+            places = [table["column"](p) for p in link["positions"]]
+            for r, page in enumerate(cells):
+                if page and page != wording["no_page"]:
+                    at = next((p[r] for p in places if table_view.to_number(p[r]) is not None), "")
+                    name = " ".join(dict.fromkeys(c[r] for c in labels if c[r] not in words))
+                    opened.setdefault(page, []).append(
+                        (r, name or "not named", chromosome[r] if chromosome else "", at))
+        for page in entry["pages"]["names"]:
+            rows = opened.get(page, [])
+            names = list(dict.fromkeys(name for _r, name, _c, _p in rows))
+            said = "; ".join(names[:INDEX_NAMES])
+            if len(names) > INDEX_NAMES:
+                said += f"; and {len(names) - INDEX_NAMES} more"
+            out["page"].append(f"{folder[len(INDEX_FOLDER) + 1:]}/{page}")
+            out["page_of"].append(called)
+            out["shows"].append(said or "no row of the table opens it")
+            out["rows"].append(str(len({r for r, _n, _c, _p in rows})))
+            out["chromosome"].append(rows[0][2] if rows and rows[0][2] else "not applicable")
+            out["position"].append(rows[0][3] if rows and rows[0][3] else "not applicable")
+            out["file"].append(page)
+    return list(INDEX_OF_COLUMNS), out
+
+
+def build_tab_pictures(cfg, inputs, out, wording, run_state=None):
+    """Copies the pictures of the tabs that belong to no row, and returns
+    their entries of the manifest."""
+    entries = []
+    for picture in cfg.tab_pictures:
+        entry = {name: picture[name] for name in ("id", "tab", "title", "order", "kind", "caption")}
+        given = inputs.get(picture["kind"], [])
+        if len(given) > 1:
+            raise BuildError(f"picture {picture['id']}: {len(given)} files of kind {picture['kind']}")
+        if not given:
+            entry.update(status="not run", reason=why_no_file([picture["kind"]], cfg, wording, run_state))
+        else:
+            target = out / PICTURES / TAB_PICTURES / f"{picture['id']}{given[0].suffix}"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(given[0], target)
+            entry.update(status="built", file=target.relative_to(out).as_posix(),
+                         source={"file": given[0].name, "sha256": column_store.sha256_file(target)})
+        entries.append(entry)
+    return entries
+
+
+def report_values(manifest):
+    """What an item of the Overview may state of the report itself."""
+    return {"build": manifest["build"], "builder": manifest["builder"], "panel": manifest["panel"],
+            "igv.js": manifest["viewer"]["version"]}
+
+
 def figure(expression, tid, cfg, held, stated, words, where):
     """One figure of a form (stat:NAME of assets/report_forms.tsv), as
     text."""
@@ -503,7 +588,9 @@ def form_entry(tid, cfg, held, stated, words, general):
         return [(n, w) for _order, n, w in texts.get(name, [])]
 
     entry = {"shape": form["shape"], "folded": form["folded"],
-             "made_from": form["made_from"], "figures": figures}
+             "made_from": form["made_from"], "figures": figures,
+             "cards": [{"label": name, "value": fill(w, figures, f"{where}, card {name}")}
+                       for name, w in part("card")]}
     if form["folded"]:
         entry["line"] = fill(part("folded")[0][1], figures, f"{where}, folded")
     if form["shape"] != "events":
@@ -524,7 +611,8 @@ def form_entry(tid, cfg, held, stated, words, general):
                              "lines": form["choice"]["lines"],
                              "cards": form["choice"]["cards"]}
                      if form["choice"] else None,
-                     follows=form["follows"], nothing=labels["no_filter"])
+                     follows=form["follows"], nothing=labels["no_filter"],
+                     file_links=form["file_links"])
         return entry
     source = form["made_from"] or tid
     made = {}
@@ -533,8 +621,6 @@ def form_entry(tid, cfg, held, stated, words, general):
     entry.update(
         rows_drawn=form["rows_drawn"],
         header=fill(part("header")[0][1], figures, f"{where}, header"),
-        cards=[{"label": name, "value": fill(w, figures, f"{where}, card {name}")}
-               for name, w in part("card")],
         read=[[name, w] for name, w in part("read")],
         titles=dict(part("title")), labels=dict(part("label")),
         units=dict(part("unit")),
@@ -930,6 +1016,14 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
             pages_folder = source_entry["pages"]["folder"]
             pages = {name: () for name in source_entry["pages"]["names"]}
         entry["made_from"] = form["made_from"]
+    elif form["index_of"]:
+        # A table that lists the pages of other tables: no source of its own.
+        names, cells = index_rows(tid, cfg, {t: e for t, (e, _h) in made.items()},
+                                  {t: h for t, (_e, h) in made.items()}, wording)
+        table = column_store.table_of(names, cells, len(cells[names[0]]))
+        sources, origin, added = [], [], list(names)
+        pages_folder, pages = INDEX_FOLDER, {name: () for name in cells["page"]}
+        entry["index_of"] = [source for source, _name, _columns in form["index_of"]]
     else:
         table, sources, origin, added = source_table(spec, cfg, files, case)
     if spec["pages"]:
@@ -1051,7 +1145,10 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         labels=labels,
         meanings={c["column"]: c["meaning"] for c in listed},
         links=links,
-        widths={n: width(labels.get(n, n), table.column(n)) for n in table.names},
+        # A column of links is as wide as the word of its links, not as the
+        # names of the pages behind them.
+        widths={n: width(labels.get(n, n), [wording["no_page"], links[n]["text"]] if n in links
+                         else table.column(n)) for n in table.names},
         default_filters=spec["default_filters"],
         default_sort=spec["default_sort"],
         default_columns=[c["column"] for c in listed if c["shown"]],
@@ -1241,10 +1338,11 @@ def build(args) -> int:
     # then the tables made from them, then the forms, whose figures may
     # count the rows of any table.
     made, entries = {}, {}
-    for turn in (0, 1, 2):
+    for turn in (0, 1, 2, 3):
         for spec in cfg.tables:
             form = cfg.form_of(spec["id"])
-            if (2 if form["made_from"] else 0 if form["choice"] else 1) == turn:
+            if (3 if form["index_of"] else 2 if form["made_from"]
+                    else 0 if form["choice"] else 1) == turn:
                 entries[spec["id"]] = build_table(
                     spec, cfg, inputs, args.case, out, viewer, words, wording, made,
                     rule_files, run_state)
@@ -1260,6 +1358,13 @@ def build(args) -> int:
                for figure in cfg.figures]
     views = [build_page_view(view, cfg, inputs, out, args.case, wording, run_state)
              for view in cfg.page_views]
+    pictures = build_tab_pictures(cfg, inputs, out, wording, run_state)
+    try:
+        blocks = overview.read(args.assets, cfg)
+    except overview.OverviewError as exc:
+        raise BuildError(str(exc)) from exc
+    if blocks is not None:
+        cfg.files["overview"] = args.assets / overview.FILE
 
     for sub in ("css", "js"):
         (out / "assets" / sub).mkdir(parents=True, exist_ok=True)
@@ -1297,6 +1402,14 @@ def build(args) -> int:
             if shown["status"] == "built":
                 digest.update(f"{view['id']}\t{shown['id']}\t{shown['file']}\t"
                               f"{shown['source']['sha256']}\n".encode())
+    for picture in pictures:
+        if picture["status"] == "built":
+            digest.update(f"{picture['id']}\t{picture['source']['sha256']}\n".encode())
+    published = (getattr(args, "published", None) or "").strip()
+    if published and not re.fullmatch(r"(\.\./)+([A-Za-z0-9_.-]+/)*", published):
+        raise BuildError(f"--published {published!r}: the way from the report's folder to the output "
+                         f"folder, ../ and names, ending in /")
+    digest.update(f"published {published}\n".encode())
     for table in tables:
         if table.get("pictures"):
             for cell, name in table["pictures"]["files"].items():
@@ -1323,6 +1436,7 @@ def build(args) -> int:
              "empty": t["empty"],
              "absent": why_no_table([x for x in tables + figures + views
                                      if x["tab"] == t["id"]], cfg, wording, run_state),
+             "pictures": [x["id"] for x in pictures if x["tab"] == t["id"]],
              "tables": [x["id"] for x in tables if x["tab"] == t["id"]],
              "figures": [x["id"] for x in figures if x["tab"] == t["id"]],
              "page_views": [x["id"] for x in views if x["tab"] == t["id"]]}
@@ -1339,7 +1453,14 @@ def build(args) -> int:
         "viewer": {"file": viewer_rel, "version": viewer["version"],
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
-        "tables": tables, "figures": figures, "page_views": views}
+        "tables": tables, "figures": figures, "page_views": views,
+        "tab_pictures": pictures, "published": published}
+    try:
+        manifest["overview"] = overview.build(
+            blocks, cfg, held, entries, stated, report_values(manifest),
+            words) if blocks is not None else None
+    except overview.OverviewError as exc:
+        raise BuildError(str(exc)) from exc
     (out / "data").mkdir(exist_ok=True)
     (out / "data" / "manifest.js").write_text(
         MANIFEST_CALL + json.dumps(manifest, ensure_ascii=True, indent=1) + ");\n")
@@ -1350,10 +1471,11 @@ def build(args) -> int:
     # order (order of report_tables.tsv, of report_figures.tsv and of
     # report_page_views.tsv).
     items = {t["id"]: sorted(
-        [dict(x, is_figure=False, is_view=False) for x in tables if x["tab"] == t["id"]]
-        + [dict(x, is_figure=True, is_view=False) for x in figures if x["tab"] == t["id"]]
-        + [dict(x, is_figure=False, is_view=True) for x in views if x["tab"] == t["id"]],
-        key=lambda x: (x["order"], x["is_figure"], x["is_view"])) for t in tabs}
+        [dict(x, is_figure=False, is_view=False, is_picture=False) for x in tables if x["tab"] == t["id"]]
+        + [dict(x, is_figure=True, is_view=False, is_picture=False) for x in figures if x["tab"] == t["id"]]
+        + [dict(x, is_figure=False, is_view=True, is_picture=False) for x in views if x["tab"] == t["id"]]
+        + [dict(x, is_figure=False, is_view=False, is_picture=True) for x in pictures if x["tab"] == t["id"]],
+        key=lambda x: (x["order"], x["is_figure"], x["is_view"], x["is_picture"])) for t in tabs}
     page = env.get_template("index.html.j2").render(
         case=args.case, panel=args.panel, build=build_id,
         final_statement=wording["final_statement"],
@@ -1361,6 +1483,8 @@ def build(args) -> int:
         nothing_of_tab=wording.get("nothing_of_tab", ""),
         how_titles=[wording.get(name, "") for name in HOW_TEXTS],
         titles={t["id"]: t["title"] for t in tables},
+        overview=manifest["overview"], overview_tab=OVERVIEW_TAB, styles=LOOKS,
+        tab_labels={t["id"]: t["label"] for t in tabs},
         tabs=[dict(t, tables=items[t["id"]]) for t in tabs])
     (out / "index.html").write_text(page)
 
@@ -1411,6 +1535,9 @@ def main(argv=None) -> int:
                          "of the sample names a key or not. With it, a table "
                          "without a file says which step did not run and "
                          "why; may be given several times")
+    ap.add_argument("--published", default="", metavar="../../",
+                    help="the way from the folder of the report to the output folder of the "
+                         "run: with it the list of files links each file")
     ap.add_argument("--rule-file", action="append", default=[], metavar="NAME=PATH",
                     help="a file of the pipeline's rules, by the name of the "
                          "parameter or panel key that names it; may be given "
@@ -1421,7 +1548,7 @@ def main(argv=None) -> int:
     try:
         return build(args)
     except (BuildError, column_store.StoreError, igv_pages.PagesError,
-            report_config.ConfigError, table_view.ViewError) as exc:
+            report_config.ConfigError, table_view.ViewError, overview.OverviewError) as exc:
         sys.stderr.write(f"build_report: {exc}\n")
         return 1
 
