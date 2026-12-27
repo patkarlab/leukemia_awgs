@@ -566,7 +566,7 @@ workflow AL_AWGS {
             cn_hypotheses           : cn_ran ? COPY_NUMBER.out.hypotheses         : Channel.empty(),
             cn_selected             : cn_ran ? COPY_NUMBER.out.selected           : Channel.empty(),
             cn_hypothesis_segments  : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.segments.tsv')) },
-            cn_hypothesis_arms      : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.arms.tsv')) },
+            cn_hypothesis_arms      : cn_ran ? COPY_NUMBER.out.arms               : Channel.empty(),
             cn_hypothesis_karyotype : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.karyotype.json')) },
             cn_hypothesis_picture   : cn_ran ? COPY_NUMBER.out.plots              : Channel.empty(),
             cn_track_depth          : cn_tracks.map { meta, depth, _sites, _blocks -> tuple(meta, depth) },

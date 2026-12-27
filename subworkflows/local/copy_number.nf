@@ -19,6 +19,11 @@
 //                                 read (the default of the rule, or the one
 //                                 the reader names in the sample sheet), with
 //                                 the record of which it is and who chose it
+//   COPY_NUMBER_RUN_MATES         per sample, across the samples of the run on
+//                                 its panel: in how many run-mates each
+//                                 stretch and each arm is of one parent at
+//                                 unchanged copies (facts beside the rows;
+//                                 nothing reads them)
 //   COPY_NUMBER_CROSSCHECK        per sample: the selected hypothesis beside
 //                                 the segments of R ichorCNA, region by
 //                                 region; the first reader of the selection
@@ -52,6 +57,7 @@ include { COPY_NUMBER_EXCLUDED_WINDOWS } from '../../modules/local/copy_number_a
 include { COPY_NUMBER_FIT              } from '../../modules/local/copy_number_fit.nf'
 include { COPY_NUMBER_PLOT             } from '../../modules/local/copy_number_plot.nf'
 include { COPY_NUMBER_SELECT           } from '../../modules/local/copy_number_select.nf'
+include { COPY_NUMBER_RUN_MATES        } from '../../modules/local/copy_number_run_mates.nf'
 include { COPY_NUMBER_CROSSCHECK       } from '../../modules/local/copy_number_crosscheck.nf'
 include { panelPath                    } from './utils.nf'
 
@@ -171,10 +177,33 @@ workflow COPY_NUMBER {
             .map { meta, index, files, choices -> tuple(meta, index, files, choices[meta.id] ?: '') }
     )
 
+    // The run-mates beside the regions of one parent: the stretches and the
+    // arms of every hypothesis, completed and published by this step. The
+    // run-mates are handed in sorted by sample, so that the same run gives
+    // the same input whatever order their tables arrived in.
+    no_file = file("${projectDir}/assets/NO_FILE", checkIfExists: true)
+    panel_segments = COPY_NUMBER_SELECT.out.tables
+        .map { meta, segments, _arms -> tuple(meta.panel, meta.id, segments) }
+        .groupTuple(by: 0)
+    COPY_NUMBER_RUN_MATES(
+        COPY_NUMBER_FIT.out.allele_segments
+            .join(COPY_NUMBER_FIT.out.hypotheses, by: 0)
+            .map { meta, stretches, files ->
+                def arms = (files instanceof List ? files : [files]).findAll { f -> f.name.endsWith('.arms.tsv') }
+                tuple(meta.panel, meta, [stretches] + arms.sort { f -> f.name }) }
+            .combine(panel_segments, by: 0)
+            .map { _panel, meta, tables, ids, segments ->
+                def mates = [ids, segments].transpose()
+                    .findAll { pair -> pair[0] != meta.id }
+                    .sort    { pair -> pair[0] }
+                    .collect { pair -> pair[1] }
+                tuple(meta, tables, mates ?: [no_file]) },
+        rules
+    )
+
     // The selected hypothesis beside R ichorCNA. Joined by sample id; a
     // sample with a fit and no segment file of R ichorCNA gets the
     // placeholder, and its table says 'not assessed'.
-    no_file = file("${projectDir}/assets/NO_FILE", checkIfExists: true)
     COPY_NUMBER_CROSSCHECK(
         COPY_NUMBER_SELECT.out.selected
             .join(COPY_NUMBER_SELECT.out.tables,    by: 0)
@@ -199,7 +228,8 @@ workflow COPY_NUMBER {
     plots       = plots
     tracks          = tracks                                     // meta, depth, on-target sites, two-read blocks
     calibration     = COPY_NUMBER_FIT.out.calibration            // meta, what the fit measured before any hypothesis
-    allele_segments = COPY_NUMBER_FIT.out.allele_segments        // meta, the stretches of one minor share inside each arm
+    allele_segments = COPY_NUMBER_RUN_MATES.out.allele_segments  // meta, the stretches of one minor share inside each arm, as published
+    arms            = COPY_NUMBER_RUN_MATES.out.arms             // meta, the arms of every hypothesis, as published
     windows         = COPY_NUMBER_ALLELES.out.windows            // meta, the sites read in each window of the panel
     selected           = COPY_NUMBER_SELECT.out.selected     // meta, the one-row record of the selection
     selected_tables    = COPY_NUMBER_SELECT.out.tables       // meta, segments, arms of the selected hypothesis

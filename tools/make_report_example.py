@@ -838,6 +838,22 @@ def make_copy_number(work, python):
         "--ichorcna-seg", str(seg.relative_to(work)),
         "--rules", str(assets / "copy_number_rules.tsv"), "--out-dir", str(rel)],
         cwd=work, env=env)
+    # The columns on the run-mates, by the step of the pipeline. The two
+    # made-up run-mates are written from the case's own segments: one reads
+    # as the case does, in the other nothing is of one parent.
+    mates = work / "reads" / "run_mates"
+    mates.mkdir(parents=True)
+    text = (out / f"{CASE}.cn_selected.segments.tsv").read_text()
+    (mates / "mate_one.segments.tsv").write_text(text)
+    (mates / "mate_two.segments.tsv").write_text(re.sub(r"\tone parent[^\t\n]*", "\tbalanced", text))
+    completed = mates / "completed"
+    tables = [f"{CASE}.cn_allele_segments.tsv"] + sorted(p.name for p in out.glob(f"{CASE}.cn_h*.arms.tsv"))
+    run([python, str(REPO / "bin" / "copy_number_run_mates.py"),
+         "--rules", str(assets / "copy_number_rules.tsv"), "--table"] + [str(rel / t) for t in tables]
+        + ["--run-mate"] + [str((mates / f"mate_{n}.segments.tsv").relative_to(work)) for n in ("one", "two")]
+        + ["--out-dir", str(completed.relative_to(work))], cwd=work, env=env)
+    for table in tables:
+        shutil.copyfile(completed / table, out / table)
     return len(read_cn(out / f"{CASE}.cn_hypotheses.tsv"))
 
 

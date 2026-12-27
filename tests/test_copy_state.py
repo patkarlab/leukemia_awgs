@@ -850,9 +850,11 @@ check("the choice is handed to the selection step and to no other",
       fit_sub.count("reader_choice") == 2 and fit_sub.count("choice_of") == 2 and ".combine(choice_of)" in fit_sub
       and "val(choice)" in select and "--hypothesis '${choice}'" in select and
       top.count("PREPARE_INPUT.out.copy_number_choice") == 1)
-check("in the copy number section the selection is read by the comparison beside the other caller and by no "
-      "step of the fit",
-      fit_sub.count("COPY_NUMBER_SELECT.out.") == 6 and
+check("in the copy number section the selection is read by the comparison beside the other caller, by the step that "
+      "writes the facts on run-mates, and by no step of the fit",
+      fit_sub.count("COPY_NUMBER_SELECT.out.") == 7 and
+      fit_sub.count("panel_segments = COPY_NUMBER_SELECT.out.tables") == 1 and
+      fit_sub.count("panel_segments") == 2 and
       re.search(r"COPY_NUMBER_CROSSCHECK\(\s+COPY_NUMBER_SELECT\.out\.selected\s+"
                 r"\.join\(COPY_NUMBER_SELECT\.out\.tables,\s+by: 0\)\s+"
                 r"\.join\(COPY_NUMBER_SELECT\.out\.karyotype, by: 0\)", fit_sub) is not None and

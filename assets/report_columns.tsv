@@ -312,6 +312,9 @@ cn_arms	two_read_predicted	30	Two-read predicted	no	no	none	The rate the hypothe
 cn_arms	two_read_balanced_level	31	Two-read balanced level	no	no	none	The rate a balanced region gives at this place, from the population frequencies of its sites.
 cn_arms	flags	32	Notes	yes	no	none	What else the fit states about the row.
 cn_arms	allele_stretch	33	Allele stretch	no	no	none	Whether the row is a whole stretch of one copy state or a part cut where the minor share changes.
+cn_arms	run_mates_one_parent	34	Run-mates of one parent here	yes	no	none	In how many other samples of the run the same region is of one parent at unchanged copies: regions that read as one parent, at the copies expected of the chromosome, cover at least half of it under the hypothesis selected for that sample. A fact beside the row; it feeds no rule.
+cn_arms	run_mates_one_parent_max_covered	35	Run-mates: most covered	no	no	none	The largest share of the region that such regions cover in one run-mate. A fact; it feeds no rule.
+cn_arms	run_mates_compared	36	Run-mates compared	no	no	none	The number of other samples of the run on the same panel that have a copy number result.
 cn_stretches	chrom	1	Chr	yes	yes	none	Chromosome (GRCh38).
 cn_stretches	arm	2	Arm	yes	yes	none	The arm.
 cn_stretches	start	3	Start	yes	yes	none	First base of the stretch; a cut is written half way between the two bins with sites it lies between.
@@ -331,6 +334,9 @@ cn_stretches	cells_of_one_parent_if_two_copies	16	Cells of one parent, if two co
 cn_stretches	start_known_to_within_bp	17	Start known to within	no	no	none	The distance between the outer ends of the two bins with sites that the start lies between.
 cn_stretches	end_known_to_within_bp	18	End known to within	no	no	none	The same for the end.
 cn_stretches	statement	19	Statement	yes	yes	none	What the stretch reads as, in the words of the fit.
+cn_stretches	run_mates_one_parent	20	Run-mates of one parent here	yes	no	none	In how many other samples of the run the same region is of one parent at unchanged copies: regions that read as one parent, at the copies expected of the chromosome, cover at least half of it under the hypothesis selected for that sample. A fact beside the row; it feeds no rule.
+cn_stretches	run_mates_one_parent_max_covered	21	Run-mates: most covered	no	no	none	The largest share of the region that such regions cover in one run-mate. A fact; it feeds no rule.
+cn_stretches	run_mates_compared	22	Run-mates compared	no	no	none	The number of other samples of the run on the same panel that have a copy number result.
 cn_windows	chrom	1	Chr	yes	yes	none	Chromosome (GRCh38).
 cn_windows	start	2	Start	yes	yes	none	First base of the window.
 cn_windows	end	3	End	yes	yes	none	Last base of the window.
