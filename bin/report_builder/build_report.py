@@ -1087,7 +1087,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         link["none"] = wording["no_page"]
 
     check_form_columns(tid, cfg, table.names, source_names or table.names,
-                       {c["column"] for c in listed if c["final"]}, spec["key"],
+                       set(cfg.final_columns(tid)), spec["key"],
                        following["columns"] if following else ())
     if form["follows"] and form["follows"]["column"] not in table.names:
         raise BuildError(f"table {tid}: no column {form['follows']['column']} "
@@ -1152,7 +1152,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         default_filters=spec["default_filters"],
         default_sort=spec["default_sort"],
         default_columns=[c["column"] for c in listed if c["shown"]],
-        final_columns=[c["column"] for c in listed if c["final"]],
+        final_columns=cfg.final_columns(tid),
         default_rows=len(shown), choice=chosen, pictures=pictures, blocks=blocks,
         following=following, pieces=pieces, rows_only=by_row,
         pages={"folder": spec["pages"][0], "count": len(pages),
@@ -1361,10 +1361,13 @@ def build(args) -> int:
     pictures = build_tab_pictures(cfg, inputs, out, wording, run_state)
     try:
         blocks = overview.read(args.assets, cfg)
+        final = overview.read_final(args.assets, cfg)
     except overview.OverviewError as exc:
         raise BuildError(str(exc)) from exc
     if blocks is not None:
         cfg.files["overview"] = args.assets / overview.FILE
+    if final is not None:
+        cfg.files["final"] = args.assets / overview.FINAL_FILE
 
     for sub in ("css", "js"):
         (out / "assets" / sub).mkdir(parents=True, exist_ok=True)
@@ -1459,6 +1462,8 @@ def build(args) -> int:
         manifest["overview"] = overview.build(
             blocks, cfg, held, entries, stated, report_values(manifest),
             words) if blocks is not None else None
+        manifest["final"] = overview.build_final(
+            final, held, entries, stated, report_values(manifest)) if final is not None else None
     except overview.OverviewError as exc:
         raise BuildError(str(exc)) from exc
     (out / "data").mkdir(exist_ok=True)

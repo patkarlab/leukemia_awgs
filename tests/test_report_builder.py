@@ -809,7 +809,7 @@ def main():
               models["clean"]["missing"] == [] and models["clean"]["changed"] == [])
         check("15 a selection of no rows gives a report of no rows",
               models["empty"] == {"choices": [], "sections": [], "missing": [],
-                                  "changed": [], "not_chosen": []})
+                                  "changed": [], "not_chosen": [], "filters": []})
 
         if node is not None:
             (tmp / "harness.js").write_text(HARNESS)

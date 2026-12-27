@@ -39,6 +39,11 @@ In the browser
   13. the tab                                fits a window of 1500 by 1080; no
                                              error, and nothing from outside
 
+What every final report states (assets/report_final.tsv)
+--------------------------------------------------------
+  14. the table of the repository            loads; a row that does not hold is
+                                             refused, with the reason
+
 Usage
 -----
   python3 tests/test_report_overview.py
@@ -168,6 +173,30 @@ def asset_table(tmp):
             ("a width beyond the screen", "sex", "width", "13", "width")):
         got = refused(item, column, value)
         check(f"2 {what} is refused", got is not None and said in got, got)
+
+    # what every final report states
+    final = overview.read_final(REPO / "assets", cfg)
+    check("14 the table of what every final report states loads, with its three parts",
+          final["sample"] and final["versions"] and len(final["filters"]) >= 5)
+    lines = [ln for ln in (REPO / "assets" / overview.FINAL_FILE).read_text().splitlines() if not ln.startswith("#")]
+    at = {name: n for n, name in enumerate(lines[0].split("\t"))}
+    for what, item, column, value, said in (
+            ("a part that is not one", "sex", "part", "middle", "part is"),
+            ("a table of the filters that is not one", "filters", "value", "nothing", "no table"),
+            ("a value that is not read", "sex", "value", "the sex", "not read"),
+            ("a value of the chosen row", "sex", "value", "chosen cn_hypotheses.purity", "chosen row"),
+            ("two items at one place", "sex", "order", "2", "twice")):
+        cells = [ln.split("\t") for ln in lines]
+        for row in cells:
+            if row[at["item"]] == item:
+                row[at[column]] = value
+        (assets / overview.FINAL_FILE).write_text("\n".join("\t".join(row) for row in cells) + "\n")
+        try:
+            overview.read_final(assets, cfg)
+            got = None
+        except (overview.OverviewError, report_config.ConfigError) as exc:
+            got = str(exc)
+        check(f"14 {what} is refused", got is not None and said in got, got)
     return cfg
 
 
@@ -285,6 +314,12 @@ def main(argv=None):
         done = checked(bent)
         check("8 a figure of the Overview that the tables do not say fails",
               done.returncode != 0 and "overview" in done.stdout + done.stderr, done.stdout[-500:])
+        held = json.loads(text.strip()[len(final_report.MANIFEST_CALL):-2])
+        held["final"]["versions"][0]["text"] = "another commit"
+        path.write_text(f"{final_report.MANIFEST_CALL}{json.dumps(held)});\n")
+        done = checked(bent)
+        check("8 a version of the final report that the tables do not say fails",
+              done.returncode != 0 and "final report" in done.stdout + done.stderr, done.stdout[-500:])
         path.write_text(text)
         pictures = [p for p in manifest["tab_pictures"] if p["status"] == "built"]
         check("8 the pictures of the tabs are in the report", len(pictures) >= 2, pictures)

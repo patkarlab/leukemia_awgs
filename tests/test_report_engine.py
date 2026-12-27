@@ -116,6 +116,7 @@ out.views = jobs.views.map(v => {
   catch (e) { return "error: " + e.message; }
 });
 out.counter = E.counterText(6, 73, 2);
+out.breaks = jobs.breaks.map(E.breakable);
 const spec = jobs.spec, start = E.startingState(spec);
 start.filters.changed = { kind: "contains", text: "x" };
 out.start_is_a_copy = !("changed" in (spec.default_filters || {}));
@@ -289,7 +290,14 @@ def main():
         def paths(files):
             return sorted({str(tmp / "data" / f) for f in files.values()})
 
-        jobs = {"words": WORDS, "numbers": numbers, "natural": natural, "numeric": numeric,
+        # where a line of a printed cell may break, with answers written out
+        breaks = {"ctgB:40,060": ["ctgB:", "40,060"], "short": ["short"], "": [], "(hypothesis)": ["(hypothesis)"],
+                  "REF_00013.1:p.(Arg21Met)": ["REF_", "00013.", "1:", "p.", "(Arg21Met)"],
+                  "ACGTACGTACGT": ["ACGTACGTAC", "GT"], "two words": ["two", " ", "words"],
+                  "ab,cd,ef,gh,ij": ["ab,", "cd,", "ef,", "gh,", "ij"]}
+        random_breaks = ["".join(rng.choice("ab1,.;:_-/()[]>= \tACGT") for _ in range(rng.randint(1, 60)))
+                         for _ in range(2000)]
+        jobs = {"words": WORDS, "breaks": list(breaks) + random_breaks, "numbers": numbers, "natural": natural, "numeric": numeric,
                 "views": views, "spec": spec,
                 "final": {"spec": final_spec, "table": final_table, "later": later_table,
                           "include": [3, 1, 2]},
@@ -305,6 +313,13 @@ def main():
         if done.returncode != 0:
             raise RuntimeError("the engine did not run")
         out = json.loads(done.stdout)
+
+        # ---- 18 -------------------------------------------------------------
+        check("18 where a line of a printed cell may break", out["breaks"][:len(breaks)] == list(breaks.values()),
+              str(out["breaks"][:len(breaks)]))
+        check("18 the twin breaks the same, and the pieces joined are the text",
+              out["breaks"] == [table_view.breakable(t) for t in list(breaks) + random_breaks]
+              and ["".join(p) for p in out["breaks"]] == list(breaks) + random_breaks)
 
         # ---- 1-3 ------------------------------------------------------------
         want = [3, 3, 3.5, 1000, -2, 4, 0.5, 5, None, None, None, None, None, None, None, 7,

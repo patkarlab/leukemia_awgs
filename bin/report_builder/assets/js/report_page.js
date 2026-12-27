@@ -2661,7 +2661,7 @@
     var left = withRows.length, failed = null;
     function show() {
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
-      drawFinal(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys()));
+      drawFinal(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final));
     }
     if (!left) { show(); return; }
     /* The columns the rows are printed from, and those their order is
@@ -2671,7 +2671,7 @@
       var sort = (seen[t.id] && seen[t.id].sort) || t.default_sort || [];
       var names = t.key.concat(t.final_columns);
       if (t.form && t.form.follows) { names.push(t.form.follows.column); }
-      if (t.choice) { names = names.concat(t.form.choice.lines); }
+      if (t.choice) { names = names.concat(t.form.choice.cards || [], t.form.choice.lines); }
       if (t.pictures) { names.push(t.pictures.column); }
       sort.forEach(function (s) { if (t.files[s.column] && names.indexOf(s.column) < 0) { names.push(s.column); } });
       ensureColumns(t.id, names, function (problem) {
@@ -2681,12 +2681,44 @@
     });
   }
 
+  /* A long word in a cell of the final report may break after each mark
+   * inside it, so that no table asks for more than the width of the page. */
+  function breakLong(node) {
+    var texts = [], walk = document.createTreeWalker(node, 4 /* text */);
+    while (walk.nextNode()) { texts.push(walk.currentNode); }
+    texts.forEach(function (t) {
+      var pieces = E.breakable(t.nodeValue);
+      if (pieces.length < 2) { return; }
+      pieces.forEach(function (piece, i) {
+        if (i && !/\s$/.test(pieces[i - 1]) && !/^\s/.test(piece)) { t.parentNode.insertBefore(document.createElement("wbr"), t); }
+        t.parentNode.insertBefore(document.createTextNode(piece), t);
+      });
+      t.parentNode.removeChild(t);
+    });
+  }
+
+  /* Items of the final report, one per line: the label, the value, and a
+   * second value after it. */
+  function statedList(items, attribute) {
+    var list = el("dl", { class: "final-items" });
+    items.forEach(function (item) {
+      var at = {}; at[attribute] = item.id || item.name;
+      list.appendChild(el("dt", { title: item.about || "", text: item.label }));
+      list.appendChild(el("dd", at, [item.text].concat(item.under ? [" ", el("span", { class: "final-under", text: "(" + item.under + ")" })] : [])));
+    });
+    return list;
+  }
+
   function drawFinal(report) {
-    var box = document.getElementById("final-body");
+    var box = document.getElementById("final-body"), always = manifest.final, general = manifest.labels || {};
     clear(box);
     box.appendChild(el("p", { class: "final-about", text: manifest.final_statement }));
     box.appendChild(el("p", { class: "final-about", text: "Case " + manifest.case + " · panel " + manifest.panel +
       " · report build " + manifest.build + " · " + selection.count() + " rows included" }));
+    if (always && always.sample.length) {
+      box.appendChild(el("div", { class: "final-part", "data-part": "sample" }, [
+        el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_sample }), statedList(always.sample, "data-item")]));
+    }
     /* The row chosen in a table on which the reader chooses one is a
      * value in force of the report: the included rows of the tables that
      * follow it were read under it. Its own cells are in the report where
@@ -2697,6 +2729,16 @@
         labels.chosen + ": ", el("strong", { text: choice.key }),
         " (" + (same ? labels.chosen_start : filled(labels.chosen_other, { start: choice.start })) + ")" +
         (!same && labels.rerun ? ". " + filled(labels.rerun, { key: choice.key }) : "")]));
+      var more = el("div", { class: "final-part final-chosen", "data-choice-of": choice.table }, [
+        choice.cards.length ? el("p", { class: "final-cards" }, choice.cards.map(function (c) {
+          return el("span", { "data-card": c.name }, [c.label + " ", el("strong", { text: c.text })]); })) : "",
+        statedList(choice.lines, "data-line")]);
+      if (choice.picture) {
+        more.appendChild(el("figure", { class: "final-chosen-picture" }, [
+          el("img", { src: choice.picture.split("/").map(encodeURIComponent).join("/"), alt: labels.picture }),
+          el("figcaption", { text: labels.picture })]));
+      }
+      box.appendChild(more);
     });
     if (report.not_chosen.length) {
       var other = el("ul");
@@ -2714,7 +2756,14 @@
       warn.appendChild(list);
       box.appendChild(warn);
     }
+    var tab = null, shownChoice = {};
+    report.choices.forEach(function (c) { shownChoice[c.table] = c.key; });
     report.sections.forEach(function (section) {
+      if (section.tab !== tab) {
+        tab = section.tab;
+        box.appendChild(el("div", { class: "final-heading final-tab", role: "heading", "aria-level": "3", "data-tab-of": tab,
+          text: manifest.tabs.filter(function (t) { return t.id === tab; })[0].label }));
+      }
       var spec = specs[section.table], form = spec.form && spec.form.shape === "events" ? spec.form : null;
       var table = el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table });
       box.appendChild(el("h3", { text: section.title + " (" + section.rows.length + ")" }));
@@ -2732,7 +2781,8 @@
         })));
         box.appendChild(table);
         section.rows.forEach(function (r) {
-          if (!r.picture) { return; }
+          /* the picture of the chosen row stands above, with its lines */
+          if (!r.picture || shownChoice[section.table] === r.key) { return; }
           var said = labelsOf(spec).picture + " (" + r.key + ")";
           box.appendChild(el("figure", { class: "final-picture", "data-table": section.table, "data-key": r.key }, [
             el("img", { src: r.picture.split("/").map(encodeURIComponent).join("/"), alt: said }),
@@ -2759,6 +2809,20 @@
       })));
       box.appendChild(table);
     });
+    if (report.filters.length) {
+      box.appendChild(el("div", { class: "final-part", "data-part": "filters" }, [
+        el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_filters }),
+        el("p", { class: "final-view", text: general.final_filters_about }),
+        statedList(report.filters.map(function (f) {
+          return { id: f.table, label: f.title, text: f.view.length ? f.view.join(" \u00b7 ") : labelsOf(specs[f.table]).no_filter,
+                   under: filled(general.final_counts, f) };
+        }), "data-filters-of")]));
+    }
+    if (always && always.versions.length) {
+      box.appendChild(el("div", { class: "final-part", "data-part": "versions" }, [
+        el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_versions }), statedList(always.versions, "data-item")]));
+    }
+    Array.prototype.forEach.call(box.querySelectorAll(".final-table thead, .final-table tbody, .final-items dd"), breakLong);
     document.body.classList.add("final-open");
     document.getElementById("final-report").hidden = false;
     window.scrollTo(0, 0);

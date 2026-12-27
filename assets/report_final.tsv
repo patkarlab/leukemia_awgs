@@ -1,0 +1,31 @@
+# What every final report of a case states beside the rows the reader
+# included: the sample, the values in force of every filter, the versions.
+# The chosen row of a table on which the reader chooses one stands there too,
+# with its lines and its picture (choice of assets/report_forms.tsv).
+#
+# part    sample: one line per item, at the head of the report.
+#         filters: one item; its value names the tables, joined by |, whose
+#         filters are stated whether or not a row of them is included.
+#         versions: one line per item, at the end.
+# order   the place of the item in its part.
+# label   its name in the report; none for the filters.
+# value   a value of the grammar of report_overview.tsv; also
+#         pairs TABLE COLUMN|COLUMN [where CONDITION]: the cells of the rows
+#         that meet the condition, side by side, each pair once.
+# under   a second value after the first, or none.
+# about   what it is.
+part	item	order	label	value	under	about
+sample	sex	1	Sex followed	cell sample_sex.sex	cell sample_sex.sex_source	The sex the steps of the pipeline follow, and where it is from.
+sample	enrichment	2	Enrichment against the declared target file	cell enrichment_status.depth_check	cell enrichment_status.enrichment_revision	Whether the reads agree with the declared target file, and its revision.
+sample	not_assessed	3	Targets not assessed	count not_assessed	none	Targets the file the sample was enriched with does not hold.
+sample	depth	4	Median depth of the panel regions	cell read_length_quality.panel_median_region_depth	none	The median over the panel regions of their mean depth.
+sample	below	5	Panel regions below 15x	cell read_length_quality.n_regions_below_15x	none	How many regions have a mean depth below 15.
+sample	checks	6	Pipeline checks failed	count pipeline_checks where status = failed	cell pipeline_checks.check where status = failed	How many checks of what the run published failed, and which.
+filters	filters	1	none	rearrangement_events|duplications|gene_regions|variants_pass|variants_all|germline_candidates|germline_gene_sv	none	The tables of findings that a row of controls or a starting filter narrows.
+versions	commit	1	Pipeline commit	cell software_versions.version where tool = pipeline commit	cell pipeline_checks.status where check = pipeline_commit	The commit the run was made with, and whether it was found.
+versions	engine	2	Nextflow	cell software_versions.version where tool = Nextflow	none	The version of Nextflow.
+versions	builder	3	Report builder	report builder	report build	The version of the builder and the build of the report.
+versions	callers	4	Callers	pairs software_versions tool|version where tool = clair3|clairs-to|deepsomatic|sniffles|cuteSV|severus|savana|SURVIVOR|nanomonsv|mosdepth|ichorCNA	none	The callers of small variants, of rearrangements and of copy number.
+versions	annotation	5	Annotation	pairs software_versions tool|version where tool = vep|annovar|annovar_protocol|cava|cava_catalogue|oncovi|pharmcat	none	The tools and the data the variants were annotated with.
+versions	classifiers	6	Methylation classifiers	pairs software_versions tool|version where tool = sparsh|sparsh_multiome|modkit	none	The classifiers, where they ran.
+versions	alignment	7	Alignment	pairs software_versions tool|version where tool = minimap2|samtools	none	The aligner and the tool that wrote the alignments.

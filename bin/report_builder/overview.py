@@ -28,6 +28,9 @@ A row of the asset table is one item of a block:
               count TABLE [where CONDITION]         how many rows meet it
               chosen TABLE.COLUMN   the cell of the row the reader chose in
                     TABLE; it follows the choice
+              pairs TABLE COLUMN|COLUMN [where CONDITION]   the cells of
+                    these columns of the rows that meet it, side by side,
+                    each once
               stated NAME           what the run states (--state)
               report NAME           of the report itself: build, builder,
                     panel, igv.js
@@ -41,6 +44,9 @@ A row of the asset table is one item of a block:
   about     what the item is; shown when the pointer rests on it
 
 An item whose table is not in the report reads "not run".
+
+What every final report of a case states beside the included rows is worked
+out by the same rules, from assets/report_final.tsv (read_final, build_final).
 """
 
 from __future__ import annotations
@@ -58,6 +64,7 @@ COLUMNS = ["block", "block_order", "block_title", "shape", "width", "item", "ord
            "value", "under", "look", "tab", "about"]
 SHAPES = ("cards", "lines", "rows", "tabs")
 CELL = re.compile(r"^(cell|chosen) ([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)(?: where (.+))?$")
+PAIRS = re.compile(r"^pairs ([a-z][a-z0-9_]*) ([A-Za-z0-9_]+(?:\|[A-Za-z0-9_]+)*)(?: where (.+))?$")
 COUNT = re.compile(r"^count ([a-z][a-z0-9_]*)(?: where (.+))?$")
 WORD = re.compile(r"^(stated|report) ([a-z][a-z0-9_.]*)$")
 ROWS = re.compile(r"^([a-z][a-z0-9_]*)(?: where (.+?))? show ([A-Za-z0-9_|]+)$")
@@ -82,6 +89,10 @@ def parse_value(text, tables, where) -> dict:
     elif COUNT.match(text):
         table, condition = COUNT.match(text).groups()
         out = {"kind": "count", "table": table, "column": None,
+               "filters": report_config.parse_filter(condition, where) if condition else {}}
+    elif PAIRS.match(text):
+        table, columns, condition = PAIRS.match(text).groups()
+        out = {"kind": "pairs", "table": table, "columns": columns.split("|"),
                "filters": report_config.parse_filter(condition, where) if condition else {}}
     elif WORD.match(text):
         kind, name = WORD.match(text).groups()
@@ -176,6 +187,13 @@ def value_of(value, held, entries, stated, about, where) -> dict:
         return {"text": NOT_RUN}
     if value["kind"] == "count":
         return {"text": str(len(meeting(table, value["filters"], where)))}
+    if value["kind"] == "pairs":
+        absent = [c for c in value["columns"] if c not in table["names"]]
+        if absent:
+            raise OverviewError(f"{where}: table {value['table']} has no column {', '.join(absent)}")
+        cells = [table["column"](c) for c in value["columns"]]
+        said = dict.fromkeys(" ".join(c[r] for c in cells) for r in meeting(table, value["filters"], where))
+        return {"text": "; ".join(said) if said else NONE}
     if value["column"] not in table["names"]:
         raise OverviewError(f"{where}: table {value['table']} has no column {value['column']}")
     cells = table["column"](value["column"])
@@ -238,4 +256,58 @@ def build(blocks, cfg, held, entries, stated, about, words) -> list:
                 made["under"] = value_of(item["under"], held, entries, stated, about, where) if item["under"] else None
             entry["items"].append(made)
         out.append(entry)
+    return out
+
+
+FINAL_FILE = "report_final.tsv"
+FINAL_COLUMNS = ["part", "item", "order", "label", "value", "under", "about"]
+FINAL_PARTS = ("sample", "filters", "versions")
+
+
+def read_final(assets, cfg):
+    """What every final report states, from the asset table: {sample: [items],
+    versions: [items], filters: [tables]}, or None where the folder has none."""
+    path = assets / FINAL_FILE
+    if not path.is_file():
+        return None
+    tables = {t["id"]: t for t in cfg.tables}
+    parts = {part: [] for part in FINAL_PARTS}
+    for row in report_config.read_asset(path, FINAL_COLUMNS):
+        where = f"{FINAL_FILE}, {row['part']}.{row['item']}"
+        if row["part"] not in FINAL_PARTS:
+            raise OverviewError(f"{where}: part is one of {', '.join(FINAL_PARTS)}")
+        order = report_config.whole(row["order"], f"{where}, order")
+        if any(order == o or row["item"] == i for o, i, _held in parts[row["part"]]):
+            raise OverviewError(f"{where}: its order or its name is there twice")
+        if row["part"] == "filters":
+            names = [n.strip() for n in row["value"].split("|")]
+            wrong = [n for n in names if n not in tables]
+            if wrong or parts["filters"] or len(set(names)) != len(names):
+                raise OverviewError(f"{where}: one item, whose value names tables, each once"
+                                    + (f"; no table {', '.join(wrong)}" if wrong else ""))
+            held = names
+        else:
+            held = {"id": row["item"], "label": row["label"], "about": row["about"],
+                    "value": parse_value(row["value"], tables, where),
+                    "under": None if row["under"].strip() == NONE else parse_value(row["under"], tables, where)}
+            if any(v and v["kind"] == "chosen" for v in (held["value"], held["under"])):
+                raise OverviewError(f"{where}: the chosen row stands in every final report with its lines")
+        parts[row["part"]].append((order, row["item"], held))
+    out = {part: [held for _order, _item, held in sorted(parts[part], key=lambda p: p[0])] for part in FINAL_PARTS}
+    out["filters"] = out["filters"][0] if out["filters"] else []
+    return out
+
+
+def build_final(final, held, entries, stated, about) -> dict:
+    """What every final report states, for the manifest. A table of the
+    filters that is not in this report is left out."""
+    out = {"filters": [t for t in final["filters"] if entries[t]["status"] == "built" and entries[t].get("form")]}
+    for part in ("sample", "versions"):
+        out[part] = []
+        for item in final[part]:
+            where = f"{FINAL_FILE}, {part}.{item['id']}"
+            under = value_of(item["under"], held, entries, stated, about, where)["text"] if item["under"] else NONE
+            out[part].append({"id": item["id"], "label": item["label"], "about": item["about"],
+                              "text": value_of(item["value"], held, entries, stated, about, where)["text"],
+                              "under": None if under == NONE else under})
     return out

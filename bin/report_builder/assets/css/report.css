@@ -195,7 +195,21 @@ body { background: #fff; margin: 0; }
 .final-bar h2 { font-size: 1.4rem; margin: 0 1rem 0 0; }
 .final-about { color: #495057; margin-bottom: 0.3rem; }
 .final-warning { background: #fff3cd; border: 1px solid #ffe69c; padding: 0.75rem 1rem; margin: 0.75rem 0; }
-.final-table { font-size: 0.85rem; width: auto; }
+/* The final report has the width of a printed page (A4 less its margins) on
+   the screen too: what the reader sees is what is printed. */
+#final-body { max-width: 190mm; }
+.final-table { font-size: 8pt; width: auto; max-width: 100%; }
+.final-table > :not(caption) > * > * { padding: 0.12rem 0.2rem; }
+.final-table td, .final-table th { overflow-wrap: break-word; }
+.final-heading { font-size: 1.1rem; font-weight: 600; margin: 1.1rem 0 0.35rem; border-bottom: 1px solid #adb5bd; break-after: avoid; }
+.final-items { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: 0.1rem 0.8rem; font-size: 9pt; margin: 0 0 0.5rem; }
+.final-items dt { font-weight: 400; color: #495057; }
+.final-items dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
+.final-under { color: #6c757d; }
+.final-cards { font-size: 9pt; margin: 0 0 0.3rem; display: flex; flex-wrap: wrap; gap: 0.1rem 1.2rem; }
+.final-chosen-picture { margin: 0.5rem 0 0.8rem; break-inside: avoid; }
+.final-chosen-picture img { display: block; max-width: 100%; height: auto; border: 1px solid #dee2e6; }
+.final-chosen-picture figcaption { font-size: 0.8rem; color: #495057; margin-top: 0.2rem; }
 .final-view { color: #495057; font-size: 0.875rem; margin-bottom: 0.4rem; }
 .final h3 { font-size: 1.1rem; margin-top: 1.5rem; }
 body.final-open .cr-layout { display: none; }
@@ -345,8 +359,10 @@ body.final-open .cr-layout { display: none; }
   .vb-scroll, .vb-detail { flex: 0 0 auto; width: 100%; }
 }
 
+@page { size: A4; margin: 10mm; }
 @media print {
+  .final-table tr { break-inside: avoid; }
+  .final h3 { break-after: avoid; }
   .cr-header, .cr-layout, .final-bar button, .ev-pair { display: none !important; }
   .final { padding: 0; }
-  .final-table { font-size: 8pt; }
 }

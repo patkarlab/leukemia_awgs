@@ -510,7 +510,8 @@ def main():
         ran, text = render(3)
         check("17 the picture of an included row is carried in the page itself",
               text.count("<figure") == 1 and "data:image/png;base64," in text
-              and "The drawing of the guess (2)" in text and "pictures/guesses" not in text)
+              and "The drawing of the guess</figcaption>" in text and "pictures/guesses" not in text)
+        check("17 the lines of the chosen row stand under it", "data-choice-of=" in text and "data-line=" in text)
         ran, _text = render(1, "--strict")
         check("17 --strict fails where a row belongs to another choice", ran.returncode == 1,
               ran.stderr[-300:])

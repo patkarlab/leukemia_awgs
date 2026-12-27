@@ -16,6 +16,11 @@ tests/test_report_browser.py uses the tables of the tab the report opens on
 in depth. This test uses every table of every tab once, the row a reader
 chooses, the tables that follow that row, and the figures.
 
+Before anything is ticked
+-------------------------
+  0. the final report of the page as it     no row of any table; the sample, the
+     opens                                  chosen row, the values in force and
+                                            the versions stand there
 Every table of every tab
 ------------------------
   1. its tab is shown, the table unfolded   it has rows, an Include box on
@@ -159,6 +164,7 @@ ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
 DEFAULT_ENV = "/goast/leukemia_awgs_refs/envs/report_test"
 TOP = "constructed_case"
 SAFE = "!~*'()"          # what encodeURIComponent of the page leaves as it is
+A4 = 190 / 25.4 * 96      # the width of a printed A4 page less 10 mm on each side, in px
 MANY = 500               # more rows than this: the page asks before it includes them
 
 PASSES = 0
@@ -299,6 +305,14 @@ FINAL = """() => {
              f.getAttribute('data-key'), f.querySelector('img').getAttribute('src'), f.querySelector('img').naturalWidth,
              f.querySelector('figcaption').textContent]),
            not_chosen: Array.from(body.querySelectorAll('#final-not-chosen li')).map(li => li.textContent),
+           chosen: Array.from(body.querySelectorAll('.final-chosen')).map(d => [d.getAttribute('data-choice-of'),
+             Array.from(d.querySelectorAll('[data-card]')).map(c => [c.getAttribute('data-card'), c.querySelector('strong').textContent]),
+             Array.from(d.querySelectorAll('dd[data-line]')).map(l => [l.getAttribute('data-line'), l.textContent]),
+             d.querySelector('img') && d.querySelector('img').naturalWidth ? d.querySelector('img').getAttribute('src') : null]),
+           filters: Array.from(body.querySelectorAll('dd[data-filters-of]')).map(d => [d.getAttribute('data-filters-of'), d.textContent]),
+           always: Array.from(body.querySelectorAll('dd[data-item]')).map(d => [d.getAttribute('data-item'), d.textContent]),
+           widest: Array.from(body.querySelectorAll('table, figure img, dl')).map(t =>
+             [t.getAttribute('data-table') || t.className || t.tagName, t.getBoundingClientRect().width]),
            none: !!body.querySelector('.final-none') };
 }"""
 
@@ -462,6 +476,9 @@ def drive(report, out_json, shots):
 
         page.goto(report.as_uri() + "/index.html")
         opened()
+
+        # ---- 0: nothing is in the final report before the reader includes it ------
+        seen["untouched"] = final()
 
         # ---- 25: the pages of tools a tab shows whole -----------------------------
         def frame_of(vid):
@@ -1641,8 +1658,26 @@ def main(argv=None):
                                  else ". " + filled(labels["rerun"], {"key": one["key"]}))])
             check(f"{label}: the chosen row is a value in force of the report, with how a rerun follows it",
                   got["choices"] == lines, f"{got['choices']} for {lines}")
+            # the picture of the chosen row stands with its lines, once
+            chosen_of = {one["table"]: one["key"] for one in model["choices"]}
+            check(f"{label}: the chosen row with its cards, its lines and its picture",
+                  got["chosen"] == [[one["table"], [[c["name"], c["text"]] for c in one["cards"]],
+                                     [[c["name"], c["text"]] for c in one["lines"]],
+                                     "/".join(quote(p, safe=SAFE) for p in one["picture"].split("/"))]
+                                    for one in model["choices"]], str(got["chosen"])[:400])
+            check(f"{label}: the values in force of every filter, whether or not a row is included",
+                  got["filters"] == [[f["table"], " · ".join(f["view"]) + f" ({f['included']} included, "
+                                      f"{f['excluded']} excluded)"] for f in model["filters"]]
+                  and len(got["filters"]) >= 5, f"{got['filters']} for {model['filters']}"[:700])
+            check(f"{label}: the sample and the versions, as the report holds them",
+                  got["always"] == [[i["id"], i["text"] + (f" ({i['under']})" if i["under"] else "")]
+                                    for part in ("sample", "versions") for i in manifest["final"][part]],
+                  str(got["always"])[:400])
+            check(f"{label}: no section is wider than a printed A4 page",
+                  got["widest"] and max(w for _t, w in got["widest"]) <= A4 + 0.5, str(got["widest"])[:500])
             pictures = [[s["table"], r["key"], "/".join(quote(p, safe=SAFE) for p in r["picture"].split("/"))]
-                        for s in model["sections"] for r in s["rows"] if r.get("picture")]
+                        for s in model["sections"] for r in s["rows"] if r.get("picture")
+                        and r["key"] != chosen_of.get(s["table"])]
             check(f"{label}: the picture of every included row that has one, drawn, under its own words",
                   [p[:3] for p in got["pictures"]] == pictures and all(p[3] > 0 for p in got["pictures"])
                   and all(p[4] == f"{labels_of(by_id[p[0]])['picture']} ({p[1]})" for p in got["pictures"]),
@@ -1678,6 +1713,10 @@ def main(argv=None):
         done = subprocess.run([sys.executable, str(REPO / "bin" / "render_final_report.py"),
                                "--report", str(report), "--selection", str(saved),
                                "--out", str(tmp / "final.html"), "--strict"], capture_output=True, text=True)
+        fresh = seen["untouched"]
+        check("0 nothing is in the final report before the reader includes it",
+              fresh["none"] and fresh["sections"] == [] and fresh["rows"] == [] and fresh["pictures"] == []
+              and len(fresh["chosen"]) == len(plan["choices"]) and fresh["always"], str(fresh)[:300])
         check("17 the command line makes the final report from the saved file, every row found",
               done.returncode == 0 and (tmp / "final.html").is_file(), (done.stdout + done.stderr)[-300:])
         if (tmp / "final.html").is_file():
@@ -1696,6 +1735,11 @@ def main(argv=None):
             check("17 the same sections with the same rows",
                   all(f"{s['title']} ({len(s['rows'])})" in html.unescape(page) for s in model["sections"])
                   and len(re.findall(r'<tr data-key="', page)) == total, str(len(re.findall(r'<tr data-key="', page))))
+            check("17 and the values in force of every filter, the sample and the versions",
+                  [[t, html.unescape(re.sub(r"<[^>]+>", "", d)).strip()] for t, d in
+                   re.findall(r'<dd data-filters-of="([^"]+)">(.*?)</dd>', page, flags=re.S)] == everything["final"]["filters"]
+                  and [[t, html.unescape(re.sub(r"<[^>]+>", "", d)).strip()] for t, d in
+                       re.findall(r'<dd data-item="([^"]+)">(.*?)</dd>', page, flags=re.S)] == everything["final"]["always"])
             inside = re.findall(r'<figure class="picture" data-table="([^"]+)" data-key="([^"]+)">\s*'
                                 r'<img src="(data:image/[a-z+]+;base64,)', page)
             check("17 and carries the pictures inside the file",

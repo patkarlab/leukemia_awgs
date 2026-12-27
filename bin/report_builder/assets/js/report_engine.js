@@ -758,11 +758,40 @@
     return out;
   }
 
-  function finalReport(tables, specs, selection, views, chosen) {
+  /* A text in the pieces between which a line may break. A word of the
+   * language stays whole. Any other run of letters, digits and marks that is
+   * longer than PIECE may break after each mark inside it (not after the comma
+   * of a number), and every PIECE letters where it holds none, so that no cell of a printed table asks for
+   * more room than a word. The pieces joined are the text. */
+  var PIECE = 10, WHOLE = /^[A-Za-z]{1,18}$/, BASES = /^[ACGTN]+$/;
+  function whole(word) { return word.length <= PIECE || (WHOLE.test(word) && !BASES.test(word)); }
+  function breakable(text) {
+    var out = [];
+    (String(text).match(/\s+|\S+/g) || []).forEach(function (word) {
+      if (/^\s/.test(word) || whole(word) || whole(word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ""))) { out.push(word); return; }
+      word.match(/(?:,(?=\d)|[^:;,_.\/|)>=\]\-])*(?:(?!,\d)[:;,_.\/|)>=\]\-])+|(?:,(?=\d)|[^:;,_.\/|)>=\]\-])+/g).forEach(function (piece) {
+        if (whole(piece.replace(/[^A-Za-z0-9]+$/, ""))) { out.push(piece); return; }
+        for (var i = 0; i < piece.length; i += PIECE) { out.push(piece.slice(i, i + PIECE)); }
+      });
+    });
+    return out;
+  }
+
+  function finalReport(tables, specs, selection, views, chosen, final) {
     var sections = [], missing = [], changed = [], choices = [], notChosen = [];
     views = views || (selection.choices || {}).views || {};
     chosen = chosenKeys(specs, selection, chosen);
     var titles = Object.create(null);
+    function stated(spec, table, row, names) {
+      return names.map(function (name) {
+        return { name: name, label: (spec.labels && spec.labels[name]) || name, text: table.column(name).cell(row) };
+      });
+    }
+    function pictureAt(spec, table, row) {
+      var pictures = spec.pictures && table.has(spec.pictures.column) ? spec.pictures : null;
+      var file = pictures ? pictures.files[table.column(pictures.column).cell(row)] : null;
+      return file ? pictures.folder + "/" + file : null;
+    }
     specs.forEach(function (spec) { titles[spec.id] = spec.title; });
     specs.forEach(function (spec) {
       if (!spec.choice) { return; }
@@ -770,9 +799,9 @@
       if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
       choices.push({
         table: spec.id, tab: spec.tab, title: spec.title, key: key, start: spec.choice.start,
-        lines: spec.form.choice.lines.map(function (name) {
-          return { name: name, label: (spec.labels && spec.labels[name]) || name, text: table.column(name).cell(row) };
-        })
+        cards: stated(spec, table, row, spec.form.choice.cards || []),
+        lines: stated(spec, table, row, spec.form.choice.lines),
+        picture: pictureAt(spec, table, row)
       });
     });
     specs.forEach(function (spec) {
@@ -858,7 +887,21 @@
       if (held[t]) { return; }
       selection.excludedKeys(t).forEach(function (key) { missing.push({ table: t, key: key }); });
     });
-    return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen };
+    /* The values in force of every filter: of the tables the asset table
+     * names, whether or not a row of them is included. Without a view of
+     * its own a table stands as the report starts it. */
+    var filters = [];
+    ((final || {}).filters || []).forEach(function (id) {
+      var spec = specs.filter(function (s) { return s.id === id; })[0], view = views[id];
+      if (!spec) { return; }
+      var at = view ? view.filters || {} : spec.default_filters || {};
+      var order = view && view.sort ? view.sort : spec.default_sort || [];
+      filters.push({ table: id, tab: spec.tab, title: spec.title,
+                     view: describeView(spec.form, at, spec.labels).concat(describeSort(spec.form, order, spec.labels)),
+                     included: selection.count(id), excluded: selection.excludedKeys(id).length });
+    });
+    return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen,
+             filters: filters };
   }
 
   return {
@@ -879,6 +922,7 @@
     controlText: controlText,
     namedSort: namedSort,
     describeView: describeView,
+    breakable: breakable,
     describeSort: describeSort,
     sortRows: sortRows,
     groupOrder: groupOrder,

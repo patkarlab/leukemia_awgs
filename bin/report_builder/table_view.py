@@ -366,3 +366,35 @@ def evaluate(columns, state, words=(), types=None) -> list:
     if keys:
         rows.sort(key=lambda r: tuple(rank[cells[r]] for cells, rank in keys) + (r,))
     return rows
+
+
+# Where a line of a printed cell may break (breakable of report_engine.js).
+PIECE = 10
+WHOLE_WORD = re.compile(r"[A-Za-z]{1,18}")
+BASES = re.compile(r"[ACGTN]+")
+MARKS = r":;,_./|)>=\]\-"
+INSIDE = rf"(?:,(?=\d)|[^{MARKS}])"
+
+
+def stays_whole(word) -> bool:
+    return len(word) <= PIECE or bool(WHOLE_WORD.fullmatch(word) and not BASES.fullmatch(word))
+
+
+def breakable(text) -> list:
+    """A text in the pieces between which a line may break. A word of the
+    language stays whole. Any other run of letters, digits and marks that is
+    longer than PIECE may break after each mark inside it (not after the comma
+    of a number), and every PIECE letters where it holds none, so that no cell of a printed table asks for
+    more room than a word. The pieces joined are the text."""
+    out = []
+    for word in re.findall(r"\s+|\S+", str(text)):
+        if word[0].isspace() or stays_whole(word) \
+                or stays_whole(re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", word)):
+            out.append(word)
+            continue
+        for piece in re.findall(rf"{INSIDE}*(?:(?!,\d)[{MARKS}])+|{INSIDE}+", word):
+            if stays_whole(re.sub(r"[^A-Za-z0-9]+$", "", piece)):
+                out.append(piece)
+            else:
+                out += [piece[i:i + PIECE] for i in range(0, len(piece), PIECE)]
+    return out

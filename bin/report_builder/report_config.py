@@ -77,6 +77,10 @@ report_forms.tsv):
                 of those tables that the report holds, one row per page, with
                 the name the rule gives the table and the rows that open it. Its kinds are the kinds of their pages. Its columns
                 are INDEX_OF_COLUMNS of build_report.py
+  report_columns  COLUMN|COLUMN: the columns of a plain table that the final
+                report prints, in this order, in the place of those marked
+                final_report in report_columns.tsv: a printed page has room
+                for about twelve
   file_links    COLUMN: the cell is a path under the output folder of the
                 run; the page draws it as a link where the builder was told
                 the way there (--published)
@@ -180,7 +184,7 @@ CHOICE_START = re.compile(r"^([a-z][a-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*) else "
 BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "index_of",
-              "file_links")
+              "file_links", "report_columns")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -969,7 +973,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "file_links": None,
+                "blocks": None, "index_of": None, "file_links": None, "report_columns": None,
                 "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
                 "rows_drawn": whole(of.get("rows_drawn", "200"), f"{where}, rows_drawn"),
@@ -1003,13 +1007,17 @@ class ReportConfig:
                                   f"report_form_texts.tsv")
             self.forms[table] = form
 
+    def final_columns(self, table):
+        """The columns of a table that the final report prints."""
+        return self.form_of(table)["report_columns"] or [c["column"] for c in self.columns[table] if c["final"]]
+
     def form_of(self, table):
         """The form of a table: the one report_forms.tsv gives it, or that
         of a plain open grid."""
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "file_links": None,
+            "blocks": None, "index_of": None, "file_links": None, "report_columns": None,
             "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
             "cells": {part: [] for part in CELL_PARTS}, "controls": [],
@@ -1099,6 +1107,13 @@ class ReportConfig:
                 raise ConfigError(f"{where}: index_of stands on a grid without pages of its own "
                                   f"whose kinds are those of the pages it lists ({'|'.join(kinds)})")
             form["index_of"] = listed
+        if "report_columns" in of:
+            names = column_names(of["report_columns"], f"{where}, report_columns")
+            unknown = [n for n in names if n not in {c["column"] for c in self.columns.get(table, [])}]
+            if form["shape"] != "grid" or unknown:
+                raise ConfigError(f"{where}: report_columns stands on a plain table and names columns of "
+                                  f"report_columns.tsv" + (f"; not there: {', '.join(unknown)}" if unknown else ""))
+            form["report_columns"] = names
         if "file_links" in of:
             if made or form["shape"] != "grid":
                 raise ConfigError(f"{where}: file_links stands on a grid read from files")

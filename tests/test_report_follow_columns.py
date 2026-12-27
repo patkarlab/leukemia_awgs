@@ -575,15 +575,16 @@ def main():
         for tid in tables:
             entry = by_id[tid]
             of, start, names = entry["following"]["table"], facts[tid]["start"], facts[tid]["names"]
-            other = next(k for k in facts[tid]["keys"] if k != start
-                         and cells_at(report, tid, k) != cells_at(report, tid, start))
             followed = [n for n in entry["final_columns"] if n in names]
+            # a row whose printed columns read differently
+            other, column = next((k, n) for k in facts[tid]["keys"] if k != start for n in followed
+                                 if cells_at(report, tid, k)[n] != cells_at(report, tid, start)[n])
             check(f"14 {tid}: (some of its columns that follow the choice are printed in the final report)",
                   bool(followed), str(entry["final_columns"]))
             plain = column_store.read_columns(report / "data", tid, entry["files"], entry["rows"],
                                               list(dict.fromkeys(entry["key"] + entry["final_columns"])))
             row = next(r for r in range(entry["rows"])
-                       if cells_at(report, tid, other)[followed[0]][r] != plain[followed[0]][r])
+                       if cells_at(report, tid, other)[column][r] != plain[column][r])
             key = "|".join(plain[k][row] for k in entry["key"])
 
             def cells_for(chosen_key):

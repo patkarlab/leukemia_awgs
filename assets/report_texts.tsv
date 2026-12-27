@@ -52,3 +52,8 @@ label_figure_measured	measured
 label_figure_predicted	predicted by {key}
 label_figure_nothing	no value at this place
 label_figure_place	Move the pointer over a track to read the place and the values there.
+label_final_sample	The sample
+label_final_filters	Values in force of every filter
+label_final_filters_about	What each table of findings showed when this report was made. A row outside these values was not in view; it is not a negative result.
+label_final_counts	{included} included, {excluded} excluded
+label_final_versions	Versions

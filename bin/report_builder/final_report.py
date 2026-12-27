@@ -124,9 +124,11 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         chosen[spec["id"]] = key
         column = spec["form"]["choice"]["column"]
         lines = spec["form"]["choice"]["lines"]
+        cards = spec["form"]["choice"].get("cards") or []
+        pictures = spec.get("pictures")
         cells_of = column_store.read_columns(
             Path(report) / "data", spec["id"], spec["files"], spec["rows"],
-            list(dict.fromkeys([column] + lines)))
+            list(dict.fromkeys([column] + cards + lines + ([pictures["column"]] if pictures else []))))
         if key not in cells_of[column]:
             missing.append({"table": spec["id"], "key": key})
             continue
@@ -135,6 +137,10 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         choices.append({
             "table": spec["id"], "tab": spec["tab"], "title": spec["title"],
             "key": key, "start": spec["choice"]["start"],
+            "cards": [{"name": n, "label": labels.get(n, n), "text": cells_of[n][row]}
+                      for n in cards],
+            "picture": f"{pictures['folder']}/{pictures['files'][cells_of[pictures['column']][row]]}"
+                       if pictures and pictures["files"].get(cells_of[pictures["column"]][row]) else None,
             "lines": [{"name": n, "label": labels.get(n, n), "text": cells_of[n][row]}
                       for n in lines]})
     tiers = selection.get("tiers") or {}
@@ -248,8 +254,25 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             for entry in once(selection["excluded"][table] or []):
                 if entry["key"] not in taken:
                     missing.append({"table": table, "key": entry["key"]})
+    # The values in force of every filter: of the tables the asset table
+    # names, whether or not a row of them is included. Without a view of its
+    # own a table stands as the report starts it.
+    filters = []
+    for spec in (next((s for s in built if s["id"] == name), None)
+                 for name in (manifest.get("final") or {}).get("filters") or []):
+        if spec is None:
+            continue
+        view = views.get(spec["id"])
+        at = view.get("filters") or {} if view else spec.get("default_filters") or {}
+        sort = view["sort"] if view and view.get("sort") is not None else spec.get("default_sort") or []
+        taken = {entry["key"] for entry in once(selection["tables"].get(spec["id"]) or [])}
+        left = {entry["key"] for entry in once((selection.get("excluded") or {}).get(spec["id"]) or [])}
+        filters.append({"table": spec["id"], "tab": spec["tab"], "title": spec["title"],
+                        "view": table_view.describe_view(spec["form"], at, spec.get("labels") or {})
+                        + table_view.describe_sort(spec["form"], sort, spec.get("labels") or {}),
+                        "included": len(taken), "excluded": len(left - taken)})
     return {"choices": choices, "sections": sections, "missing": missing,
-            "changed": changed, "not_chosen": not_chosen}
+            "changed": changed, "not_chosen": not_chosen, "filters": filters}
 
 
 def thousands(text) -> str:

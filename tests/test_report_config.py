@@ -305,6 +305,13 @@ def main():
                 ("a table made from a table that is not there",
                  ("report_forms.tsv", "\tmade_from\tjunctions\t", "\tmade_from\tno_such_table\t"),
                  "not a table read from files"),
+                ("a printed column that the table does not list",
+                 ("report_forms.tsv", "gene_regions\treport_columns\tregion|", "gene_regions\treport_columns\tno_such_column|"),
+                 "no_such_column"),
+                ("an index of a table without pages",
+                 ("report_forms.tsv", "\tindex_of\tjunctions as ", "\tindex_of\tgene_regions as "), "index_of"),
+                ("a picture of a tab whose kind is no picture",
+                 ("report_tab_pictures.tsv", "\tread_length_picture\t", "\tread_length_quality\t"), "picture"),
                 ("an empty cell",
                  ("report_words.tsv", "not counted\tnothing was counted for the row", "not counted\t"), "empty")):
             got = broken(name.replace(" ", "_"), change)

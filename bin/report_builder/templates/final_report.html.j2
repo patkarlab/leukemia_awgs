@@ -4,8 +4,16 @@
 {#- The parts of one cell of a form. -#}
 {%- macro drawn(cell) -%}
 {%- for part in cell.parts -%}
-{%- if part.kind == "strong" %}<strong>{{ part.text }}</strong> {% elif part.kind == "muted" %}<span class="muted">{{ part.text }}</span> {% elif part.kind == "small" %}<span class="small">{{ part.text }}</span>{% elif part.kind == "code" %}<code>{{ part.text }}</code>{% elif part.kind == "badge" %}<span class="badge {{ part.look }}">{{ part.text }}</span> {% elif part.kind == "flag" %}<span class="flag">{{ part.text }}</span>{% elif part.kind == "link" %}<a href="{{ part.href }}">{{ part.text }}</a>{% else %}{{ part.text }} {% endif %}
+{%- if part.kind == "strong" %}<strong>{{ part.text | broken }}</strong> {% elif part.kind == "muted" %}<span class="muted">{{ part.text | broken }}</span> {% elif part.kind == "small" %}<span class="small">{{ part.text | broken }}</span>{% elif part.kind == "code" %}<code>{{ part.text | broken }}</code>{% elif part.kind == "badge" %}<span class="badge {{ part.look }}">{{ part.text | broken }}</span> {% elif part.kind == "flag" %}<span class="flag">{{ part.text | broken }}</span>{% elif part.kind == "link" %}<a href="{{ part.href }}">{{ part.text | broken }}</a>{% else %}{{ part.text | broken }} {% endif %}
 {%- endfor -%}
+{%- endmacro %}
+{#- Items, one per line: the label, the value, a second value after it. -#}
+{%- macro items(list, attribute) %}
+<dl class="items">
+{%- for item in list %}
+  <dt title="{{ item.about }}">{{ item.label }}</dt><dd {{ attribute }}="{{ item.id }}">{{ item.text | broken }}{% if item.under %} <span class="muted">({{ item.under }})</span>{% endif %}</dd>
+{%- endfor %}
+</dl>
 {%- endmacro %}
 <!DOCTYPE html>
 <html lang="en">
@@ -13,14 +21,15 @@
 <meta charset="utf-8">
 <title>Final report: {{ case }}</title>
 <style>
-  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #212529; margin: 2rem; font-size: 14px; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #212529; margin: 1.5rem auto; max-width: 190mm; font-size: 10pt; }
   h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
   h2 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
   h3 { font-size: 1rem; margin: 1rem 0 0.4rem; }
   p.about { color: #495057; margin: 0.2rem 0; }
   p.statement { border-left: 4px solid #0d6efd; padding: 0.4rem 0.75rem; background: #f8f9fa; max-width: 60rem; }
-  table { border-collapse: collapse; margin-bottom: 1rem; }
-  th, td { border: 1px solid #ced4da; padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }
+  /* The page is as wide as a printed A4 page less its margins. */
+  table { border-collapse: collapse; margin-bottom: 1rem; font-size: 8pt; max-width: 100%; }
+  th, td { border: 1px solid #ced4da; padding: 0.12rem 0.2rem; text-align: left; vertical-align: top; overflow-wrap: break-word; }
   th { background: #e9ecef; }
   .warning { border: 1px solid #f1aeb5; background: #f8d7da; color: #58151c; padding: 0.5rem 0.9rem; max-width: 60rem; }
   .none, .muted { color: #6c757d; }
@@ -37,7 +46,13 @@
   figure.picture figcaption { font-size: 0.8rem; color: #495057; margin-top: 0.2rem; }
   .badge.text { background: transparent; color: inherit; font-weight: normal; padding: 0; }
   .flag { display: inline-block; border: 1px solid #ffc107; color: #997404; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.8em; font-weight: 600; }
-  @media print { body { margin: 0.5cm; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
+  .heading { font-size: 1.1rem; font-weight: 600; margin: 1.1rem 0 0.35rem; border-bottom: 1px solid #adb5bd; break-after: avoid; }
+  dl.items { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: 0.1rem 0.8rem; font-size: 9pt; margin: 0 0 0.5rem; }
+  dl.items dt { color: #495057; }
+  dl.items dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
+  p.cards { font-size: 9pt; margin: 0 0 0.3rem; display: flex; flex-wrap: wrap; gap: 0.1rem 1.2rem; }
+  @page { size: A4; margin: 10mm; }
+  @media print { body { margin: 0; max-width: none; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
 </style>
 </head>
 <body>
@@ -48,8 +63,26 @@
 {%- if selection_build != build %}
 <div class="warning" id="other-build">The selection was made on report build {{ selection_build }}; this report is build {{ build }}. Every included row was looked up again in the tables of this build.</div>
 {%- endif %}
+{%- if final and final.sample %}
+<div class="part" data-part="sample"><div class="heading" role="heading" aria-level="2">{{ labels.final_sample }}</div>
+{{- items(final.sample, "data-item") }}
+</div>
+{%- endif %}
 {%- for choice in choices %}
 <p class="view" data-choice="{{ choice.table }}">{{ choice.chosen }}: <strong>{{ choice.key }}</strong> ({{ choice.by }}){% if choice.rerun %}. {{ choice.rerun }}{% endif %}</p>
+<div class="part" data-choice-of="{{ choice.table }}">
+{%- if choice.cards %}
+<p class="cards">{% for card in choice.cards %}<span data-card="{{ card.name }}">{{ card.label }} <strong>{{ card.text }}</strong></span> {% endfor %}</p>
+{%- endif %}
+<dl class="items">
+{%- for line in choice.lines %}
+  <dt>{{ line.label }}</dt><dd data-line="{{ line.name }}">{{ line.text | broken }}</dd>
+{%- endfor %}
+</dl>
+{%- if choice.data %}
+<figure class="picture chosen"><img src="{{ choice.data }}" alt="{{ choice.picture_said }}"><figcaption>{{ choice.picture_said }}</figcaption></figure>
+{%- endif %}
+</div>
 {%- endfor %}
 {%- if not_chosen %}
 <div class="warning" id="not-chosen">
@@ -76,13 +109,18 @@
 {%- if not sections %}
 <p class="none">No row is included.</p>
 {%- endif %}
+{%- set at = namespace(tab=none) %}
 {%- for section in sections %}
+{%- if section.tab != at.tab %}
+{%- set at.tab = section.tab %}
+<div class="heading tab" role="heading" aria-level="2" data-tab-of="{{ section.tab }}">{{ tab_labels[section.tab] }}</div>
+{%- endif %}
 <h2>{{ section.title }} ({{ section.rows | length }})</h2>
 {%- if section.table in printed %}
 {%- set form = printed[section.table] %}
 <p class="view" data-table="{{ section.table }}">{{ form.in_force }}: {{ section.view | join(" · ") if section.view else form.nothing }}</p>
 <table data-table="{{ section.table }}" data-form="events">
-  <thead><tr>{% for heading in form.headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+  <thead><tr>{% for heading in form.headings %}<th scope="col">{{ heading | broken }}</th>{% endfor %}</tr></thead>
   <tbody>
 {%- for row in form.rows %}
     <tr data-key="{{ row.key }}">
@@ -101,7 +139,7 @@
 <h3 data-table="{{ section.table }}" data-part="{{ piece.part }}">{{ piece.title }} ({{ piece.rows | length }})</h3>
 {%- endif %}
 <table data-table="{{ section.table }}" data-form="browser" data-part="{{ piece.part }}">
-  <thead><tr>{% for heading in piece.headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+  <thead><tr>{% for heading in piece.headings %}<th scope="col">{{ heading | broken }}</th>{% endfor %}</tr></thead>
   <tbody>
 {%- for row in piece.rows %}
     <tr data-key="{{ row.key }}">
@@ -118,10 +156,10 @@
 <p class="view" data-table="{{ section.table }}">{{ in_force[section.table].label }}: {{ section.view | join(" · ") if section.view else in_force[section.table].nothing }}{{ in_force[section.table].columns_of }}</p>
 {%- endif %}
 <table data-table="{{ section.table }}">
-  <thead><tr>{% for column in section.columns %}<th scope="col" title="{{ column.name }}">{{ column.label }}</th>{% endfor %}</tr></thead>
+  <thead><tr>{% for column in section.columns %}<th scope="col" title="{{ column.name }}">{{ column.label | broken }}</th>{% endfor %}</tr></thead>
   <tbody>
 {%- for row in section.rows %}
-    <tr data-key="{{ row.key }}">{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+    <tr data-key="{{ row.key }}">{% for cell in row.cells %}<td>{{ cell | broken }}</td>{% endfor %}</tr>
 {%- endfor %}
   </tbody>
 </table>
@@ -134,5 +172,20 @@
 {%- endfor %}
 {%- endif %}
 {%- endfor %}
+{%- if filters %}
+<div class="part" data-part="filters"><div class="heading" role="heading" aria-level="2">{{ labels.final_filters }}</div>
+<p class="view">{{ labels.final_filters_about }}</p>
+<dl class="items">
+{%- for f in filters %}
+  <dt>{{ f.title }}</dt><dd data-filters-of="{{ f.table }}">{{ (f.view | join(" · ") if f.view else no_filter[f.table]) | broken }} <span class="muted">({{ labels.final_counts | replace("{included}", f.included) | replace("{excluded}", f.excluded) }})</span></dd>
+{%- endfor %}
+</dl>
+</div>
+{%- endif %}
+{%- if final and final.versions %}
+<div class="part" data-part="versions"><div class="heading" role="heading" aria-level="2">{{ labels.final_versions }}</div>
+{{- items(final.versions, "data-item") }}
+</div>
+{%- endif %}
 </body>
 </html>

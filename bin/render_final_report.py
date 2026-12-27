@@ -29,6 +29,11 @@ at the head of the page and on the standard error. With --strict any of the
 first two is exit status 1, so a script cannot pass on a final report that
 no longer matches its tables.
 
+Beside the rows it states what every final report of the case states
+(assets/report_final.tsv): the sample, the row chosen in a table on which the
+reader chooses one with its lines and its picture, the values in force of
+every filter, and the versions. It is as wide as a printed A4 page.
+
 The report proposes; the selection is the reader's. This script chooses no
 row.
 """
@@ -46,8 +51,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "report_builder"))
 import column_store  # noqa: E402
 import final_report  # noqa: E402
+import table_view  # noqa: E402
+from markupsafe import Markup, escape  # noqa: E402
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 # The kinds of picture a report holds, by the ending of the file.
 MEDIA = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
@@ -59,6 +66,27 @@ def filled(wording, **values):
     for name, value in values.items():
         wording = wording.replace("{" + name + "}", str(value))
     return wording
+
+
+def carried(report, file):
+    """A picture of the report as an address that holds the picture itself,
+    or None."""
+    path = report / file
+    kind = MEDIA.get(path.suffix.lower())
+    if kind is None or not path.is_file():
+        return None
+    return f"data:{kind};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+
+
+def broken(text):
+    """A text of a cell with the places at which a long word may break."""
+    pieces = table_view.breakable(text)
+    out = Markup("")
+    for n, piece in enumerate(pieces):
+        if n and not pieces[n - 1][-1].isspace() and not piece[0].isspace():
+            out += Markup("<wbr>")
+        out += escape(piece)
+    return out
 
 
 def main(argv=None) -> int:
@@ -118,21 +146,20 @@ def main(argv=None) -> int:
     # The picture of an included row is carried in the page itself, so that
     # the page can be sent or printed without the folder of the report.
     pictures = {}
+    chosen_of = {choice["table"]: choice["key"] for choice in model["choices"]}
     for section in model["sections"]:
         words = (specs[section["table"]].get("form") or {}).get("labels") or {}
         for row in section["rows"]:
-            if not row.get("picture"):
+            # the picture of the chosen row stands above, with its lines
+            if not row.get("picture") or chosen_of.get(section["table"]) == row["key"]:
                 continue
-            path = args.report / row["picture"]
-            kind = MEDIA.get(path.suffix.lower())
-            if kind is None or not path.is_file():
+            data = carried(args.report, row["picture"])
+            if data is None:
                 sys.stderr.write(f"render_final_report: table {section['table']}, row "
                                  f"{row['key']}: no picture {row['picture']}\n")
                 return 1
             pictures[(section["table"], row["key"])] = {
-                "said": f"{words.get('picture', 'Picture')} ({row['key']})",
-                "data": f"data:{kind};base64,"
-                        + base64.b64encode(path.read_bytes()).decode("ascii")}
+                "said": f"{words.get('picture', 'Picture')} ({row['key']})", "data": data}
 
     # The row chosen in a table on which the reader chooses one is a value
     # in force of the report: every included row of the tables that follow
@@ -142,8 +169,13 @@ def main(argv=None) -> int:
     for choice in model["choices"]:
         labels = specs[choice["table"]]["form"]["labels"]
         same = choice["key"] == choice["start"]
+        data = carried(args.report, choice["picture"]) if choice["picture"] else None
+        if choice["picture"] and data is None:
+            sys.stderr.write(f"render_final_report: table {choice['table']}, row {choice['key']}: "
+                             f"no picture {choice['picture']}\n")
+            return 1
         choices.append(dict(
-            choice, chosen=labels["chosen"],
+            choice, chosen=labels["chosen"], data=data, picture_said=labels.get("picture", "Picture"),
             by=labels["chosen_start"] if same
             else filled(labels["chosen_other"], start=choice["start"]),
             rerun="" if same or not labels.get("rerun")
@@ -154,6 +186,7 @@ def main(argv=None) -> int:
     from jinja2 import Environment, FileSystemLoader, StrictUndefined
     env = Environment(loader=FileSystemLoader(str(HERE / "report_builder" / "templates")),
                       autoescape=True, undefined=StrictUndefined)
+    env.filters["broken"] = broken
     page = env.get_template("final_report.html.j2").render(
         case=manifest["case"], panel=manifest["panel"], build=manifest["build"],
         final_statement=manifest["final_statement"],
@@ -162,7 +195,9 @@ def main(argv=None) -> int:
         selection_build=selection.get("build") or "not stated",
         sections=model["sections"], missing=model["missing"], changed=model["changed"],
         printed=printed, in_force=in_force, browsers=browsers, choices=choices,
-        not_chosen=not_chosen,
+        not_chosen=not_chosen, final=manifest.get("final"), filters=model["filters"],
+        labels=manifest.get("labels") or {}, tab_labels={t["id"]: t["label"] for t in manifest["tabs"]},
+        no_filter={t["id"]: ((t.get("form") or {}).get("labels") or {}).get("no_filter", "") for t in manifest["tables"]},
         pictures=pictures)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page)

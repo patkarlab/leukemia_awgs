@@ -392,7 +392,7 @@ cn_bins	used	7	Used	yes	yes	none	yes where the fit used the bin, or why it did n
 cn_bins	log2_ratio	8	Depth log2	yes	yes	none	The log2 ratio of the bin after the corrections, against the median of the sample.
 cn_bins	x_normal_copies	9	Copies in a normal genome	no	no	none	The copies a genome without change holds here at the sex of the sample.
 gene_regions	region	1	Region	yes	yes	none	The region of the panel, by its label.
-gene_regions	chrom	2	Chromosome	yes	yes	none	The chromosome of the region, on the reference the depth is read on.
+gene_regions	chrom	2	Chr	yes	yes	none	The chromosome of the region, on the reference the depth is read on.
 gene_regions	start	3	Start	yes	yes	none	The first position of the region.
 gene_regions	end	4	End	yes	yes	none	The last position of the region.
 gene_regions	n_bins	5	Bins	yes	no	none	The number of bins of the region.
@@ -436,7 +436,7 @@ gene_regions	copy_number_change_sequence_based	42	Change, sequence-based	no	no	n
 gene_regions	copy_number_cell_fraction_interval	43	Cell fraction, interval	no	no	none	The interval of the cell fraction.
 gene_regions	copy_number_resolution	44	Resolution	no	no	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
 gene_segments	region	1	Region	yes	yes	none	The region of the panel the segment lies in.
-gene_segments	chrom	2	Chromosome	yes	yes	none	The chromosome.
+gene_segments	chrom	2	Chr	yes	yes	none	The chromosome.
 gene_segments	start	3	Start	yes	yes	none	The fitted first position of the segment.
 gene_segments	end	4	End	yes	yes	none	The fitted last position of the segment.
 gene_segments	span_bp	5	Size (bp)	yes	yes	none	The length of the segment.
@@ -484,7 +484,7 @@ gene_segments	reference_n	46	Samples in the reference	no	no	none	The number of s
 junction_depth_support	sv_id	1	Junction	yes	yes	none	The junction, by the id of its record in the table of junctions.
 junction_depth_support	sv_type	2	Type	yes	yes	none	The type the callers give the junction.
 junction_depth_support	region	3	Region	yes	yes	none	The region of the panel the junction lies in.
-junction_depth_support	chrom	4	Chromosome	yes	yes	none	The chromosome.
+junction_depth_support	chrom	4	Chr	yes	yes	none	The chromosome.
 junction_depth_support	start	5	Start	yes	yes	none	The first end of the junction.
 junction_depth_support	end	6	End	yes	yes	none	The second end of the junction.
 junction_depth_support	span_bp	7	Size (bp)	yes	yes	none	The distance between the two ends.
@@ -885,7 +885,7 @@ pharmacogenomics	key_variants	75	Key variants	no	no	none	The key variants the pa
 pharmacogenomics	evidence	76	Evidence	no	no	none	The evidence the panel's table gives for the entry.
 pharmacogenomics	sample	99	Sample	no	no	none	The sample, as the pipeline names it.
 pgx_positions	entry	1	Entry	yes	yes	none	The entry of the panel the position belongs to.
-pgx_positions	chrom	2	Chromosome	yes	yes	none	The chromosome of the position, on the reference the calls are made on.
+pgx_positions	chrom	2	Chr	yes	yes	none	The chromosome of the position, on the reference the calls are made on.
 pgx_positions	pos	3	Position	yes	yes	none	The position.
 pgx_positions	id	4	Variant id	yes	yes	none	The id the engine's positions file gives the position.
 pgx_positions	ref	5	Ref	yes	yes	none	The reference allele.

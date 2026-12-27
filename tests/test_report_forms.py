@@ -863,7 +863,7 @@ def main():
                   in text,
                   text[text.find("In force"):][:160])
             check("17 and the rows in the form, with links that hold from where it was written",
-                  'data-form="events"' in text and "ctgA:98-132" in text
+                  'data-form="events"' in text and "ctgA:98-132" in text.replace("<wbr>", "")
                   and re.search(r'href="\.\./moved/igv/records/R1\.A\.html#at=ctgA:100"', text)
                   is not None, str(re.findall(r'href="[^"]*R1[^"]*"', text)[:2]))
             check("17 and holds no internet address", base.ADDRESS.search(text) is None)

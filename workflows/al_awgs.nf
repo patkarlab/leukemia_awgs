@@ -342,7 +342,7 @@ workflow AL_AWGS {
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
                                'value_styles', 'figures', 'page_views',
                                'service_blocks', 'service_values',
-                               'overview', 'tab_pictures'].collect { name ->
+                               'overview', 'tab_pictures', 'final'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table

@@ -200,11 +200,17 @@ def check_overview(manifest, cfg, assets, held, words, problems):
         want = None if blocks is None else json.loads(json.dumps(overview.build(
             blocks, cfg, held, {t["id"]: t for t in manifest.get("tables", [])},
             manifest.get("stated") or {}, build_report.report_values(manifest), words)))
+        final = overview.read_final(Path(assets), cfg)
+        want_final = None if final is None else json.loads(json.dumps(overview.build_final(
+            final, held, {t["id"]: t for t in manifest.get("tables", [])}, manifest.get("stated") or {},
+            build_report.report_values(manifest))))
     except (overview.OverviewError, KeyError) as exc:
         problems.add("overview", f"it cannot be worked out again: {exc}")
         return
     if manifest.get("overview") != want:
         problems.add("overview", "it does not state what the tables of the report hold")
+    if manifest.get("final") != want_final:
+        problems.add("final report", "what every final report states is not what the tables of the report hold")
 
 
 def check_tab_pictures(report, manifest, cfg, inputs, problems):
@@ -656,7 +662,7 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         want = {"default_filters": spec["default_filters"],
                 "default_sort": spec["default_sort"],
                 "default_columns": [c["column"] for c in listed if c["shown"]],
-                "final_columns": [c["column"] for c in listed if c["final"]],
+                "final_columns": cfg.final_columns(tid),
                 "labels": {c["column"]: c["label"] for c in listed}}
         for name, value in want.items():
             if entry.get(name) != value:
