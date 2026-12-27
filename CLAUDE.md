@@ -1,8 +1,9 @@
 # leukemia_awgs: notes for an assistant working in this repository
 
-**Read `docs/HANDOFF_2026-12-27_report_phase_end.md` first, whole:** the state, the known results and
-the open points. Then `docs/HANDOFF_2026-12-27_report_phase.md`, sections 2 to 5: every standing
-rule in full, the user's decisions, the working procedure and the paths. Then read
+**Read `docs/HANDOFF_2026-12-27_report_layout.md` first, whole:** the state, the results and the open
+points. Then section 2 of `docs/HANDOFF_2026-12-27_report_phase_end.md`, the known results that must
+hold, and `docs/HANDOFF_2026-12-27_report_phase.md`, sections 2 to 5: every standing rule in full, the
+user's decisions, the working procedure and the paths. Then read
 `docs/OVERHAUL_BRIEF.md` (on the server, untracked) and the earlier `docs/HANDOFF_*.md` notes.
 
 Standing rules in brief. The handoff has the full wording; where this list and the handoff differ,

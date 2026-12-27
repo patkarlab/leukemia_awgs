@@ -1,5 +1,8 @@
 # Closing handoff of the report phase, 27 Dec 2026
 
+**The state and the open points have moved on: read `docs/HANDOFF_2026-12-27_report_layout.md` first.**
+Section 2 here, the known results that must hold, stays in force.
+
 Written for a reader who has only this repository and the disks of the server (gandalf, user hemat).
 It closes the phase that `docs/HANDOFF_2026-12-27_report_phase.md` left at Stop 4 (called "the Stop 4
 note" here). **Read both.** Of the Stop 4 note these stay in force and are not repeated: section 2
