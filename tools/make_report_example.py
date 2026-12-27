@@ -2462,7 +2462,7 @@ def make_quality(work, python):
     # of the pictures are counted from them by the pipeline's own script.
     scratch = work / "quality"
     scratch.mkdir()
-    names = [f"GENE{n}" for n in range(1, 9)] + [f"REGION{n}" for n in range(9, QUALITY_REGIONS + 1)]
+    names = [f"GENE{n}" for n in range(1, 9)] + [f"{'GENE' if 11 <= n <= 23 else 'REGION'}{n}" for n in range(9, QUALITY_REGIONS + 1)]
     top = int(next(line.split("\t")[1] for line in QUALITY_RULES.read_text().splitlines()
                    if line.startswith("depth_count_max\t")))
     levels = {**{n: rng.uniform(26, 44) for n in names}, **QUALITY_LEVELS}
@@ -2545,7 +2545,7 @@ def make_quality(work, python):
     write_table(qc / f"{CASE}.not_assessed.tsv", "sample category name chrom start end reason".split(),
                 [dict(sample=CASE, category="made-up target", name=name, chrom="ctgC", start=start, end=start + 200,
                       reason="the target file the sample was enriched with does not hold it")
-                 for name, start in (("TARGET1", 500), ("TARGET2", 800))])
+                 for name, start in (("TARGET1", 500), ("TARGET2", 800), ("ARRAY_REGION", 1100))])
     window = dict(window="made-up window (GENE9)", statistic="depth of the window over that of the control intervals",
                   reading_rule="made up", off_target_figure="3.57")
     write_table(qc / f"{CASE}.xy_window_qc.tsv",

@@ -400,7 +400,7 @@ def drive(report, out_json):
         c["finding"] = page.eval_on_selector_all(found + " [data-state-of]", "els => els.map(e => [e.dataset.stateOf, e.dataset.stateKey])")
         c["finding_text"] = page.inner_text(found)
         states = """([t, k]) => { const f = e => e ? [!!(e.querySelector('input[type=checkbox]') || {}).checked, (e.querySelector('[data-act=\"exclude\"]') || {getAttribute: () => null}).getAttribute('aria-pressed')] : null;
-          const row = document.querySelector('.rt[data-table="' + t + '"] tr[data-key="' + k + '"]'), p = document.querySelector('.cr-panel [data-state-of="' + t + '"][data-state-key="' + k + '"]');
+          const row = document.querySelector('.rt[data-table="' + t + '"] tr[data-key="' + k + '"]'), p = document.querySelector('.cr-panel:not([data-panel="genes"]) [data-state-of="' + t + '"][data-state-key="' + k + '"]');
           return [f(row), f(p)]; }"""
         c["states"] = []
         for table, key, where in (["cn_changes", plan["inner_key"], "copy_number"], [EVENTS, plan["end"][1], "rearrangements"]):
@@ -408,7 +408,7 @@ def drive(report, out_json):
                 page.evaluate("([t, k]) => REPORT_PAGE.panels.openEvent(t, k)", [table, key])
                 page.wait_for_timeout(600)
             row = f'.rt[data-table="{table}"] tr[data-key={json.dumps(key)}]'
-            place = f'.cr-panel [data-state-of="{table}"][data-state-key={json.dumps(key)}]'
+            place = f'.cr-panel:not([data-panel="genes"]) [data-state-of="{table}"][data-state-key={json.dumps(key)}]'
             got = [page.evaluate(states, [table, key])]
             for act in (row + " input[type=checkbox]", place + " input[type=checkbox]", place + ' [data-act="exclude"]', row + ' [data-act="exclude"]'):
                 page.click(act)

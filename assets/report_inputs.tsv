@@ -44,7 +44,7 @@ read_length_quality	sample	t2t/qc/{id}/{id}.readlen_qscore.tsv	QC_ONTARGET	not s
 read_length_picture	sample	t2t/qc/{id}/{id}.readlen_hist.png	QC_ONTARGET	not skip_qc	yes	listed	files	the read lengths, drawn
 read_quality_picture	sample	t2t/qc/{id}/{id}.qscore_hist.png	QC_ONTARGET	not skip_qc	yes	listed	files	the read qualities, drawn
 qc_figures	sample	t2t/qc/{id}/{id}.qc_figures.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	case,quality	the quality figures, one row per figure with its definition
-qc_region_depth	sample	t2t/qc/{id}/{id}.qc_region_depth.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality	the mean and median depth of each region of the panel, and the share of its bases at each cut-off
+qc_region_depth	sample	t2t/qc/{id}/{id}.qc_region_depth.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality,genes	the mean and median depth of each region of the panel, and the share of its bases at each cut-off
 qc_depth_curve	sample	t2t/qc/{id}/{id}.qc_depth_curve.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality	the panel bases at or above each depth
 qc_length_histogram	sample	t2t/qc/{id}/{id}.qc_length_histogram.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality	the lengths of the reads on the panel, by class
 qc_quality_histogram	sample	t2t/qc/{id}/{id}.qc_quality_histogram.tsv	QC_FIGURES	not skip_qc and panel qc_figures_rules	yes	table	quality	the qualities of the reads on the panel, by class
@@ -56,16 +56,16 @@ enrichment_depth_intervals	sample	t2t/qc/{id}/{id}.enrichment_depth_intervals.ts
 enrichment_file_record	sample	t2t/qc/{id}/{id}.minknow_report_bed.tsv	ENRICHMENT_CHECK	not skip_enrichment_check and panel enrichment_beds	yes	table	quality	the enrichment file that the sequencer's report names
 enrichment_depth_realigned	sample	t2t/qc/{id}/{id}.enrichment_depth.t2t_alignment*.tsv	ENRICHMENT_RECHECK	not skip_enrichment_check and panel enrichment_beds	no	table	quality	the depth read again from the T2T alignment, for a sample whose sequencer alignment could not be used
 enrichment_status	sample	t2t/qc/{id}/{id}.enrichment_status.tsv	ENRICHMENT_STATUS	always	yes	table	case,quality	whether the enrichment of the sample is confirmed
-not_assessed	sample	t2t/qc/{id}/{id}.not_assessed.tsv	ENRICHMENT_STATUS	always	yes	table	quality	what could not be assessed for the sample, with the reason
+not_assessed	sample	t2t/qc/{id}/{id}.not_assessed.tsv	ENRICHMENT_STATUS	always	yes	table	quality,genes	what could not be assessed for the sample, with the reason
 #
 # Rearrangements
-junctions	sample	t2t/fusions/{id}.leukemia_annotated.tsv	JUNCTION_EVIDENCE|JUNCTION_CARRIERS	not skip_sv_calling and not skip_fusion_annotation	yes	table	case,rearrangements	every junction record with its name, callers, reads, molecules and ids, and how many run-mates and stored patients carry the junction
+junctions	sample	t2t/fusions/{id}.leukemia_annotated.tsv	JUNCTION_EVIDENCE|JUNCTION_CARRIERS	not skip_sv_calling and not skip_fusion_annotation	yes	table	case,rearrangements,genes	every junction record with its name, callers, reads, molecules and ids, and how many run-mates and stored patients carry the junction
 translocations	sample	t2t/fusions/{id}.translocations.tsv	MERGE_TRANSLOCATIONS	not skip_sv_calling and not skip_fusion_annotation	yes	table	rearrangements	the junctions between two chromosomes, paired into exchanges
 junctions_excluded	sample	t2t/fusions/{id}.excluded_junctions.tsv	ANNOTATE_AL_FUSIONS	not skip_sv_calling and not skip_fusion_annotation	no	table	rearrangements	the junctions that the exclusion list of the panel takes out
 evidence_rules	sample	t2t/fusions/{id}.evidence_rules.tsv	JUNCTION_EVIDENCE	not skip_sv_calling and not skip_fusion_annotation and panel evidence_rules	yes	facts	rearrangements	the rules the evidence of the junctions was described by
 junctions_first_annotation	sample	t2t/fusions/{id}.al_fusions.tsv	ANNOTATE_AL_FUSIONS	not skip_sv_calling and not skip_fusion_annotation	yes	listed	files	the junction table before support and evidence are added
-tandem_duplications	sample	hg38/focal_dup/{id}.*.tandem_dup.tsv	FOCAL_TANDEM_DUP|TANDEM_DUP_EVIDENCE	not skip_focal_dup	no	table	rearrangements	tandem duplications at the targets of the panel, one table per target
-intragenic_duplications	sample	t2t/focal_dup/{id}.*.intragenic_dup.tsv	FOCAL_INTRAGENIC_DUP|INTRAGENIC_DUP_EVIDENCE	not skip_focal_dup	no	table	rearrangements	duplications inside a gene at the targets of the panel, one table per target
+tandem_duplications	sample	hg38/focal_dup/{id}.*.tandem_dup.tsv	FOCAL_TANDEM_DUP|TANDEM_DUP_EVIDENCE	not skip_focal_dup	no	table	rearrangements,genes	tandem duplications at the targets of the panel, one table per target
+intragenic_duplications	sample	t2t/focal_dup/{id}.*.intragenic_dup.tsv	FOCAL_INTRAGENIC_DUP|INTRAGENIC_DUP_EVIDENCE	not skip_focal_dup	no	table	rearrangements,genes	duplications inside a gene at the targets of the panel, one table per target
 sniffles_calls	sample	t2t/calls/sniffles/{id}.sniffles.t2t.vcf.gz*	SNIFFLES	not skip_sv_calling	yes	listed	files	the calls of Sniffles, with the index
 cutesv_calls	sample	t2t/calls/cutesv/{id}.cutesv.t2t.vcf.gz*	CUTESV	not skip_sv_calling	yes	listed	files	the calls of cuteSV, with the index
 severus_calls	sample	t2t/calls/severus/{id}.severus.vcf	SEVERUS	not skip_sv_calling	yes	listed	files	the calls of Severus
@@ -74,8 +74,8 @@ nanomonsv_calls	sample	t2t/calls/nanomonsv/{id}.nanomonsv.*	NANOMONSV	not skip_s
 merged_calls	sample	t2t/calls/merged/{id}.merged.vcf.gz*	SURVIVOR_MERGE	not skip_sv_calling	yes	listed	files	the calls of the callers merged, with the index
 #
 # Gene-level copy number. A sample without a run-mate of its enrichment file has none.
-gene_regions	sample	t2t/gene_cnv/{id}.gene_cnv.tsv	GENE_CNV|GENE_CNV_RUN|COPY_STATE_GENE_CNV	not skip_gene_cnv	no	table	copy_number	depth, copies and call of each region of the panel
-gene_segments	sample	t2t/gene_cnv/{id}.gene_cnv_segments.tsv	GENE_CNV|GENE_CNV_JUNCTIONS	not skip_gene_cnv	no	table	copy_number	the segments inside the regions
+gene_regions	sample	t2t/gene_cnv/{id}.gene_cnv.tsv	GENE_CNV|GENE_CNV_RUN|COPY_STATE_GENE_CNV	not skip_gene_cnv	no	table	copy_number,genes	depth, copies and call of each region of the panel
+gene_segments	sample	t2t/gene_cnv/{id}.gene_cnv_segments.tsv	GENE_CNV|GENE_CNV_JUNCTIONS	not skip_gene_cnv	no	table	copy_number,genes	the segments inside the regions
 junction_depth_support	sample	t2t/gene_cnv/{id}.sv_depth_support.tsv	GENE_CNV_JUNCTIONS	not skip_gene_cnv and not skip_sv_calling and not skip_fusion_annotation and panel gene_cnv_rules	no	table	copy_number	the junctions that a change of depth supports, and the reverse
 chromosome_depth	sample	t2t/gene_cnv/{id}.chrom_cnv.tsv	GENE_CNV	not skip_gene_cnv	no	table	copy_number	the depth of each chromosome against the run-mates
 gene_plots	sample	t2t/gene_cnv/{id}.gene_cnv_plots/{id}.*.png	GENE_CNV	not skip_gene_cnv	no	picture	copy_number	the depth across each region, drawn
@@ -85,9 +85,9 @@ gene_regions_not_read	sample	t2t/gene_cnv/{id}.gene_cnv_uninformative.tsv	GENE_C
 # Copy number and karyotype
 cn_hypotheses	sample	hg38/calls/copy_number/{id}/{id}.cn_hypotheses.tsv	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	table	case,copy_number	the hypotheses of ploidy and purity, with both karyotype lines of each
 cn_selected	sample	hg38/calls/copy_number/{id}/{id}.cn_selected.tsv	COPY_NUMBER_SELECT	copy_number and panel copy_number_fit	yes	facts	case,copy_number	the hypothesis that was selected, by what, and why
-cn_hypothesis_segments	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.segments.tsv	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	table	copy_number	the segments of each hypothesis
+cn_hypothesis_segments	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.segments.tsv	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	table	copy_number,genes	the segments of each hypothesis
 cn_hypothesis_arms	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.arms.tsv	COPY_NUMBER_RUN_MATES	copy_number and panel copy_number_fit	yes	table	copy_number	the chromosome arms of each hypothesis
-cn_hypothesis_karyotype	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.karyotype.json	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	facts	copy_number	the karyotype record of each hypothesis
+cn_hypothesis_karyotype	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.karyotype.json	COPY_NUMBER_FIT	copy_number and panel copy_number_fit	yes	facts	copy_number,genes	the karyotype record of each hypothesis
 cn_hypothesis_picture	sample	hg38/calls/copy_number/{id}/{id}.cn_h*.genome.png	COPY_NUMBER_PLOT	copy_number and panel copy_number_fit and copy_number_plots	yes	picture	copy_number	the genome of each hypothesis, drawn for print
 cn_track_depth	sample	hg38/calls/copy_number/{id}/{id}.cn_track_depth.tsv	COPY_NUMBER_PLOT	copy_number and panel copy_number_fit and copy_number_plots	yes	listed	files	the depth track: the log2 ratio of every bin that the fit used
 cn_track_on_target	sample	hg38/calls/copy_number/{id}/{id}.cn_track_on_target.tsv	COPY_NUMBER_PLOT	copy_number and panel copy_number_fit and copy_number_plots	yes	drawn	copy_number	the B-allele track: the share of reads of the alternate allele at every on-target site that is read, after the correction for the reference bias of the sample
@@ -109,7 +109,7 @@ cn_excluded_windows	run	hg38/calls/copy_number/run_lists/{panel}/{panel}.cn_excl
 ichorcna	sample	hg38/calls/ichorcna/{id}/	ICHORCNA	not skip_ichorcna	yes	listed	files	the results of the second copy number method
 #
 # Small variants
-variants_pass	sample	hg38/calls/small_variants/{id}/{id}.small_variants.pass.tsv	FACTS_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	table	case,variants	the clinical table: the variants whose Filter begins with PASS
+variants_pass	sample	hg38/calls/small_variants/{id}/{id}.small_variants.pass.tsv	FACTS_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	table	case,variants,genes	the clinical table: the variants whose Filter begins with PASS
 variants_all	sample	hg38/calls/small_variants/{id}/{id}.small_variants.all.tsv.gz	FACTS_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	table	variants	every variant row with its Filter, compressed and indexed by position
 variant_filter_counts	sample	hg38/calls/small_variants/{id}/{id}.small_variants.filter_counts.tsv	FACTS_SMALL_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation	yes	table	quality,variants	the number of rows under each Filter value
 expected_variants	sample	hg38/calls/small_variants/{id}/{id}.expected_variants.tsv	CHECK_EXPECTED_VARIANTS	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and expected_variants	yes	table	quality	the variants the run was told to expect, and whether each was found
@@ -139,7 +139,7 @@ clair3_only_annotated	sample	hg38/calls/annotated_clair3/{id}/	VEP_ANNOTATE_CLAI
 clair3_only_filtered	sample	hg38/calls/al_filtered/{id}/	FILTER_AL_REPORT	not skip_clair3_phased and not skip_vep_annotate and not skip_al_filter and not panel case_report	no	listed	files	the Clair3-only path: filtered tables, for a panel without the report of a case
 #
 # Germline candidates
-germline_candidates	sample	hg38/calls/germline/{id}/{id}.germline_candidates.tsv	GERMLINE_CANDIDATES|COPY_STATE_GERMLINE_CANDIDATES	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and germline_disclosure and panel germline_genes	yes	table	germline	the variants of the clinical table in the germline genes of the panel that the reader may judge
+germline_candidates	sample	hg38/calls/germline/{id}/{id}.germline_candidates.tsv	GERMLINE_CANDIDATES|COPY_STATE_GERMLINE_CANDIDATES	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and germline_disclosure and panel germline_genes	yes	table	germline,genes	the variants of the clinical table in the germline genes of the panel that the reader may judge
 germline_candidate_counts	sample	hg38/calls/germline/{id}/{id}.germline_candidates.counts.tsv	GERMLINE_CANDIDATES	not skip_small_variant_union and not skip_clair3_phased and panel small_variant_union and not skip_small_variant_annotation and germline_disclosure and panel germline_genes	yes	table	germline	how many rows each rule let through
 germline_gene_sv	sample	t2t/germline/{id}/{id}.germline_gene_sv.tsv	GERMLINE_GENE_SV	not skip_sv_calling and not skip_fusion_annotation and germline_disclosure and panel germline_genes	yes	table	germline	the junctions inside the germline genes of the panel
 #

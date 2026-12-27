@@ -42,6 +42,10 @@ Small parts of the report builder, each on made-up data:
                                               three copies three is the baseline,
                                               and a change inside a gene is read
                                               for its own gene
+ 10. the findings by gene (gene_findings.py)  every row of a starting view once,
+                                              under the entries it names or those
+                                              of its region; what belongs to none
+                                              is kept and counted
 """
 
 import json
@@ -54,6 +58,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin" / "report_builder"))
 import change_table  # noqa: E402
+import column_store  # noqa: E402
+import gene_findings  # noqa: E402
 import gene_groups  # noqa: E402
 import event_table  # noqa: E402
 import final_report  # noqa: E402
@@ -230,6 +236,45 @@ def drivers(folder):
           and gene_groups.reading_of(None, "ON1,BOTH", "ON1", "gain") == ("ON1", "none"))
 
 
+def findings(folder):
+    """What the tab of the genes sorts: rows of other tables, by the entries they name."""
+    cfg = Settings(folder)
+    cfg.columns = {"small": [], "whole": []}
+    groups = {"groups": [{"name": "One"}, {"name": "Two"}], "genes": {"G1": {"groups": [0]}, "G2": {"groups": [0, 1]}, "G3": {"groups": [1]}}, "markers": []}
+    rows = [[1, "Small", "small", "none", "none", "gene", "label", "{p|c}", "{c} ; {extra}", "{share}%", "{alt} of {alt+ref} reads", "none", "{class}"],
+            [2, "Whole", "whole", "region != not applicable", "{n} of whole chromosomes", "gene|also", "region", "{change}", "none", "{copies}", "none", "none", "none"]]
+    tsv(cfg.assets / gene_findings.FILE, gene_findings.COLUMNS, rows)
+    listed = gene_findings.read(cfg)
+    small = dict(id=["a", "b", "c", "d"], gene=["G1", "OLDNAME", "OTHER", "G3"], label=["G1", "G2,G3", "none", "G3"], p=["NP_1.1:p.(X1Y)", "none", "not assessed: why", "p.?"], c=["NM_1.1:c.1A>T", "c.2A>T", "c.3A>T", "c.4A>T"],
+                 extra=["none", "more", "none", "none"], share=["40", "none", "3", "4"], alt=["4", "2", "3", "1"], ref=["6", "none", "1", "1"], **{"class": ["VUS", "none", "VUS", "VUS"]}, view=["yes", "yes", "yes", "no"])
+    whole = dict(id=["1:x", "1:G1", "2:G1"], of=["1", "1", "2"], gene=["none", "G1/G2", "G1"], also=["none", "none", "none"], region=["not applicable", "G1", "G1"], change=["del", "loss", "loss"], copies=["1", "1", "0"])
+    held = {"small": dict(table(**small), names=list(small)), "whole": dict(table(**whole), names=list(whole))}
+    entries = {"small": {"status": "built", "key": ["id"], "default_filters": {"view": {"kind": "in", "values": ["yes"]}}, "default_sort": []},
+               "whole": {"status": "built", "key": ["id"], "default_filters": {}, "default_sort": []}}
+    forms = {"small": {"follows": None}, "whole": {"follows": {"table": "h", "column": "of"}}}.__getitem__
+    words = ["", "none", "not assessed", "not applicable"]
+    made = gene_findings.make(listed, groups, ["G1", "G2,G3"], held, entries, forms, words)
+    got = {r["key"]: r for r in made["rows"]}
+    check("10 the rows of the starting view, and no other", list(got) == ["a", "b", "c", "1:G1", "2:G1"], list(got))
+    check("10 by the entry a row names, else by its region of the panel, else by none, with the name it states",
+          [got[k]["genes"] for k in ("a", "b", "c", "1:G1")] == [["G1"], ["G2", "G3"], [], ["G1", "G2"]] and got["c"]["named"] == ["OTHER"], str([got[k]["genes"] for k in got]))
+    check("10 its cells: the first that states something, a sum, no sequence before a change; a part that states nothing is left out",
+          (got["a"]["change"], got["a"]["detail"], got["a"]["support"], got["b"]["change"], got["b"]["detail"], got["b"]["value"], got["b"]["support"], got["c"]["change"], got["b"]["reading"])
+          == ("p.(X1Y)", "c.1A>T", "4 of 10 reads", "c.2A>T", "c.2A>T, more", "", "", "c.3A>T", ""), str(got["b"]))
+    check("10 a row names the choice it belongs to", (got["a"]["of"], got["1:G1"]["of"], got["2:G1"]["of"]) == (None, "1", "2"))
+    check("10 what no gene can carry is counted, never dropped", made["left_out"] == [{"table": "whole", "of": "1", "n": 1, "words": "{n} of whole chromosomes"}], str(made["left_out"]))
+    cells_of = column_store.table_of(list(small), small, 4)
+    check("10 the groups of a row, for a filter", gene_findings.group_cells(groups, ["G1", "G2,G3"], {"genes": ["gene"], "region": "label"}, cells_of, words)
+          == ["One", "One;Two", gene_findings.NO_GROUP, "Two"])
+    for name, row in (("a table that is none", rows[0][:2] + ["nothing"] + rows[0][3:]), ("a condition without words for what it leaves out", rows[1][:4] + ["none"] + rows[1][5:])):
+        tsv(cfg.assets / gene_findings.FILE, gene_findings.COLUMNS, [row])
+        said = refused(lambda: gene_findings.read(cfg), gene_findings.FindingError)
+        check(f"10 {name} is refused", said is True, str(said))
+    held["small"]["names"] = [n for n in held["small"]["names"] if n != "class"]
+    said = refused(lambda: gene_findings.make(listed, groups, [], held, entries, forms, words), gene_findings.FindingError, "class")
+    check("10 a column the table does not have is refused, by name", said is True, str(said))
+
+
 GOOD = '<svg class="dr" viewBox="0 0 10 10" width="100%" data-drawing="x"><g data-go="event:1"><title>a &lt; b</title><path d="M0 0L5 5" stroke="#000"/></g><text x="1" y="2">words &amp; more</text></svg>'
 
 
@@ -292,7 +337,7 @@ def sentence():
 
 def main():
     with tempfile.TemporaryDirectory(prefix="report_parts_") as tmp:
-        for name, part in (("parts", parts), ("cards", cards), ("changes", changes), ("drivers", drivers)):
+        for name, part in (("parts", parts), ("cards", cards), ("changes", changes), ("drivers", drivers), ("findings", findings)):
             folder = Path(tmp) / name
             folder.mkdir()
             part(folder)

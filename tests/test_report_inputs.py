@@ -43,7 +43,7 @@ The reader of the publishing rules, on constructed text
      know; a step included under another name
 The tables of the repository against the pipeline
 -------------------------------------------------
- 14. both tables                                    load; nine tabs
+ 14. both tables                                    load; ten tabs
  15. a kind that is listed                          names the one tab that
                                                     lists files, and no kind
                                                     that is read names it
@@ -535,8 +535,8 @@ process {
     tabs = ri.load_tabs(str(REPO / "assets" / "report_tabs.tsv"))
     keys = [t["tab"] for t in tabs]
     rows = ri.load(str(REPO / "assets" / "report_inputs.tsv"), keys)
-    check("14 nine tabs, numbered from 1",
-          [t["order"] for t in tabs] == [str(n) for n in range(1, 10)],
+    check("14 ten tabs, numbered from 1",
+          [t["order"] for t in tabs] == [str(n) for n in range(1, 11)],
           str([t["order"] for t in tabs]))
     check("14 the table of inputs has rows", len(rows) > 50, str(len(rows)))
     named = {tab for row in rows for tab in row["tab_list"]}

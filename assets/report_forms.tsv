@@ -66,6 +66,10 @@
 #             options of the step that completes the table in the pipeline
 #             (conf/modules.config); for the hypothesis the pipeline
 #             selected the builder holds its cells to those of the source.
+# groups_by   COLUMN|COLUMN or COLUMN: the table gets the column gene_groups,
+#             the purposes (assets/report_gene_groups.tsv) of the entries of
+#             the panel its rows name in the first columns; for a name that is
+#             no entry, of the region of the panel in the last.
 # detail:ORDER  on a table shown as a grid: one group of the columns of an
 #             opened row, "Heading; COLUMN|COLUMN", a * in a column name
 #             for any text. An opened row lists its columns under the
@@ -224,6 +228,7 @@ chromosome_depth	folded	yes	Folded away until the reader opens it.
 chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
 chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
 variants_pass|variants_all	shape	browser	One card per variant, a panel of filters beside the cards, a menu of sorts, and three states per row: included, excluded with a reason, neither. The form follows the variant browser of nf-core-tspipe (commit 1199a60); what a card shows is the rows below.
+variants_pass|variants_all	groups_by	Gene or panel_label	The purposes of the gene on the panel, one more filter of the tab: the groups of the tab Genes.
 germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
 variants_pass	sort:1	On panel first, then gene; on_panel:desc, Gene:asc	The order the clinical tab starts in: the rows of a gene of the panel first, then by gene.
 variants_pass	sort:2	Order of the table; none	The rows as the table holds them.

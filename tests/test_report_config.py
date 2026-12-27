@@ -196,8 +196,8 @@ def main():
 
     # ---- 11-16 --------------------------------------------------------------
     cfg = rc.ReportConfig(REPO / "assets")
-    check("11 nine tabs in their order",
-          [t["order"] for t in cfg.tabs] == list(range(1, 10)), str([t["id"] for t in cfg.tabs]))
+    check("11 ten tabs in their order",
+          [t["order"] for t in cfg.tabs] == list(range(1, 11)), str([t["id"] for t in cfg.tabs]))
     check("11 one tab is first", [t["id"] for t in cfg.tabs if t["first"]] == ["case"])
     tabs = {t["id"] for t in cfg.tabs}
     by_id = {t["id"]: t for t in cfg.tables}
@@ -293,7 +293,7 @@ def main():
                  ("report_columns.tsv", "junctions\tsv_type\t", "no_such_table\tsv_type\t"),
                  "no_such_table"),
                 ("a tab named twice",
-                 ("report_tabs.tsv", "files\t9\t", "quality\t9\t"), "twice"),
+                 ("report_tabs.tsv", "files\t10\t", "quality\t10\t"), "twice"),
                 ("two first tabs",
                  ("report_tabs.tsv", "Files\tno\t", "Files\tyes\t"), "first"),
                 ("a starting filter that is not one",

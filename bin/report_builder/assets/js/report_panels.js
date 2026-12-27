@@ -1021,6 +1021,155 @@
       });
     }
 
+    /* ------------------------------------------------- the genes and their purposes */
+
+    /* The entries of the panel by their purpose (gene_groups), and beside them the
+     * findings of the other tabs that lie in them (gene_findings): the rows of the
+     * starting view of each tab, with the tick and the exclusion they have there. */
+    var genesView = { group: -1, search: "", only: false, pick: null, kind: -1, outside: false };
+    var DEPTHS = "qc_region_depth", LEFT_OUT = "not_assessed";
+    function genesData(done) {
+      var found = manifest.gene_findings || { rows: [] }, tables_ = {};
+      found.rows.forEach(function (f) { tables_[f.table] = 1; });
+      all([function (d) { if (ready) { genomeData(d); } else { d(null); } }, function (d) { columnsOf(REGIONS, ["region", "call", "copy_number", "copies_expected"], d); },
+        function (d) { columnsOf(DEPTHS, ["region", "mean_depth", "pct_at_15"], d); }, function (d) { columnsOf(LEFT_OUT, ["name", "reason"], d); }].concat(
+        Object.keys(tables_).map(function (id) { return function (d) { columnsOf(id, [], d); }; })), done);
+    }
+    /* The findings of the chosen hypothesis; those that follow none belong to all. */
+    function findingsNow() {
+      return (manifest.gene_findings || { rows: [] }).rows.filter(function (f) {
+        var follows = f.of === null ? null : (P.specs[f.table].form || {}).follows;
+        return !follows || f.of === P.chosenKey(follows.table) || f.of === follows.every;
+      });
+    }
+    function rowOfRegion(id, region) { return built(id) ? P.tables[id].rowOf(region) : -1; }
+    /* Why nothing can be said of an entry, or null: it is a target the run left out, or
+     * the region has no depth. */
+    function whyNotRead(entry) {
+      if (built(LEFT_OUT)) {
+        for (var r = 0; r < P.tables[LEFT_OUT].rows; r++) {
+          var name = column(LEFT_OUT, "name").cell(r);
+          if (name === entry.gene || entry.regions.indexOf(name) >= 0) { return column(LEFT_OUT, "reason").cell(r); }
+        }
+      }
+      var row = entry.regions.length ? rowOfRegion(DEPTHS, entry.regions[0]) : -1;
+      if (row < 0) { return words.no_depth_stated; }
+      return num(column(DEPTHS, "pct_at_15").cell(row)) > 0 ? null : fill(words.no_base_read, { depth: column(DEPTHS, "mean_depth").cell(row) });
+    }
+    function copiesOfEntry(entry) { return entry.regions.length ? (ready ? copiesOfRegion(entry.regions[0]) : null) : null; }
+    function countOf(n, one, many) { return P.thousands(n) + " " + (n === 1 ? one : many); }
+
+    function drawGenes() {
+      panel("genes").forEach(function (node) {
+        if (!visible(node)) { return; }
+        var held = manifest.gene_groups, found = manifest.gene_findings;
+        if (!held || !found) { nothing(node, words.no_gene_groups); return; }
+        genesData(function (problem) {
+          if (problem) { nothing(node, "data/" + problem); return; }
+          var v = genesView, rows = findingsNow(), of = Object.create(null), entry = Object.create(null), marks = Object.create(null);
+          held.genes.forEach(function (g) { entry[g.gene] = g; of[g.gene] = []; });
+          rows.forEach(function (f) { f.genes.forEach(function (g) { of[g].push(f); }); });
+          drivers().forEach(function (d) { if (!marks[d.gene]) { marks[d.gene] = d; } });
+          function inGroup(g, i) { return i < 0 || g.groups.indexOf(i) >= 0; }
+          function lies(f, i) { return i < 0 || f.genes.some(function (g) { return inGroup(entry[g], i); }); }
+          function again(more) { Object.keys(more).forEach(function (k) { v[k] = more[k]; }); drawGenes(); }
+          clear(node);
+
+          /* the purposes */
+          function purpose(i, name) {
+            var genes = held.genes.filter(function (g) { return inGroup(g, i); }).length, n = rows.filter(function (f) { return lies(f, i); }).length;
+            return el("button", { type: "button", "data-group": name, "aria-pressed": v.group === i ? "true" : "false", onclick: function () { again({ group: i, pick: null, outside: false }); } },
+              [el("strong", { text: name }), el("span", { text: countOf(genes, words.gene_one, words.gene_many) + ", " + countOf(n, words.finding_one, words.finding_many) })]);
+          }
+          node.appendChild(el("div", { class: "cr-card-box cr-purposes", role: "group", "aria-label": words.purposes }, [purpose(-1, words.all_purposes)].concat(held.groups.map(function (g, i) { return purpose(i, g.name); }))));
+
+          /* the genes */
+          var name = v.group < 0 ? words.all_purposes : held.groups[v.group].name, genes = held.genes.filter(function (g) { return inGroup(g, v.group); });
+          function has(g) { return of[g.gene].length > 0; }
+          var dots = held.groups.filter(function (g) { return g.dots; }), body = el("tbody");
+          function fillGenes() {
+            clear(body);
+            var asked = v.search.trim().toLowerCase(), list = genes.filter(function (g) { return (!v.only || has(g)) && g.gene.toLowerCase().indexOf(asked) >= 0; });
+            list.sort(function (a, b) { return Number(has(b)) - Number(has(a)) || P.E.naturalCompare(a.gene, b.gene); });
+            list.forEach(function (g) {
+              var c = copiesOfEntry(g), mark = marks[g.gene], other = c && c.n !== null && c.expected !== null && c.n !== c.expected, small = of[g.gene].length;
+              var shown = mark ? mark.copies : other || (c && c.one_parent) ? c : null, picked = v.pick === g.gene;
+              body.appendChild(el("tr", { "data-entry": g.gene, tabindex: "0", "aria-selected": picked ? "true" : "false", onclick: function () { again({ pick: picked ? null : g.gene }); },
+                onkeydown: function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); again({ pick: picked ? null : g.gene }); } } },
+                [el("th", { scope: "row" }, [el("em", { text: g.gene.replace(/_/g, " ") })]), el("td", { class: "cr-small", text: g.highlight.length ? words["role_" + g.highlight.slice().sort().join("_")] : "" })].concat(
+                  dots.map(function (d) { var yes = g.groups.indexOf(held.groups.indexOf(d)) >= 0; return el("td", { class: "cr-dots" }, [el("i", { class: yes ? "on" : "", title: d.name + ": " + (yes ? words.yes : words.no) })]); }),
+                  [el("td", { class: "cr-copies" }, shown ? [el("b", { style: "color:" + D.copyColour(rules, shown, "ink", true), text: (mark ? ARROW[mark.state] + " " : "") + (shown.n === null ? "?" : shown.n) })] : []),
+                   el("td", {}, whyNotRead(g) !== null && !has(g) ? [el("span", { class: "cr-small", text: words.not_assessed })] : small ? [el("b", { text: String(small) })] : [])])));
+            });
+            if (!list.length) { body.appendChild(el("tr", {}, [el("td", { colspan: String(4 + dots.length), text: words.no_gene_found })])); }
+          }
+          var search = el("input", { type: "search", class: "cr-search", placeholder: words.find_gene, "aria-label": words.find_gene, value: v.search, autocomplete: "off" });
+          search.addEventListener("input", function () { v.search = search.value; fillGenes(); });
+          fillGenes();
+          function choice(act, on, text, more) { return el("button", { type: "button", "data-act": act, "aria-pressed": on ? "true" : "false", text: text, onclick: function () { again(more); } }); }
+          var left = el("section", { class: "cr-card-box" }, [el("h3", { text: words.genes_heading + ": " + name }),
+            v.group < 0 ? null : el("p", { class: "cr-about", text: held.groups[v.group].note + ". " + words.several_groups }),
+            el("div", { class: "cr-line" }, [search, el("span", { class: "cr-segment" }, [choice("genes-all", !v.only, fill(words.all_n, { n: genes.length }), { only: false }),
+              choice("genes-found", v.only, words.with_finding + " " + genes.filter(has).length, { only: true })])]),
+            el("div", { class: "cr-box" }, [el("table", { class: "cr-genetable" }, [el("thead", {}, [el("tr", {}, [el("th", { text: words.gene }), el("th", { text: words.role })].concat(
+              dots.map(function (d) { return el("th", { class: "cr-upright" }, [el("span", { text: d.name })]); }), [el("th", { text: words.copies_heading }), el("th", { text: words.variants_heading })]))]), body])])].filter(Boolean));
+
+          /* their variations */
+          var there = v.pick ? of[v.pick] : v.outside ? rows : rows.filter(function (f) { return lies(f, v.group); });
+          var outside = v.group < 0 ? [] : rows.filter(function (f) { return !lies(f, v.group); });
+          var list = there.filter(function (f) { return v.kind < 0 || f.kind === v.kind; }), known = v.group < 0 ? [] : held.markers.filter(function (m) { return m.group === name; });
+          list = list.filter(function (f) { return lies(f, v.group); }).concat(list.filter(function (f) { return !lies(f, v.group); }));
+          function knownOf(names) {
+            return known.filter(function (m) { return names.indexOf(m.gene) >= 0; }).map(function (m) {
+              return el("div", { "data-known": m.gene }, [names.length > 1 ? el("em", { text: m.gene + ": " }) : null, el("strong", { text: m.therapy }), ", " + m.direction, el("div", { class: "cr-small", text: m.lesion })].filter(Boolean)); });
+          }
+          var heads = [words.include, words.gene, words.kind, words.change, words.share_or_copies, words.support, words.reading, known.length ? words.known_for_gene : words.groups_heading];
+          var right = el("section", { class: "cr-card-box", "data-variations": v.pick || name }, [
+            el("div", { class: "cr-line" }, [el("h3", {}, v.pick ? [words.variations_in + " ", el("em", { text: v.pick.replace(/_/g, " ") })] : [words.variations + ": " + name]),
+              v.pick ? el("button", { type: "button", class: "cr-link", "data-act": "whole-group", text: words.whole_group, onclick: function () { again({ pick: null }); } }) : null,
+              v.pick && ready && entry[v.pick].regions.length ? el("button", { type: "button", class: "cr-link", "data-act": "open-gene", text: words.open_gene, onclick: function () { openGene(entry[v.pick].regions[0], v.pick, true); } }) : null,
+              el("span", { class: "cr-segment cr-right cr-kinds" }, [choice("kind", v.kind < 0, words.all_kinds + " " + there.length, { kind: -1 })].concat(found.kinds.map(function (k, i) {
+                return choice("kind", v.kind === i, k + " " + there.filter(function (f) { return f.kind === i; }).length, { kind: i }); })))].filter(Boolean))]);
+          if (list.length) {
+            right.appendChild(el("div", { class: "cr-box" }, [el("table", { class: "cr-variations" }, [el("thead", {}, [el("tr", {}, heads.map(function (h) { return el("th", { class: h === words.kind ? "cr-kindcol" : null, text: h }); }))]),
+              el("tbody", {}, list.map(function (f) {
+                var row = P.tables[f.table].rowOf(f.key), ink = null, in_ = [];
+                if (f.table === DRIVERS || f.table === CHANGES) { var d = drivers().filter(function (x) { return x.table === f.table && x.row === row; })[0]; ink = d ? D.copyColour(rules, d.copies, "ink") : null; }
+                f.genes.forEach(function (g) { entry[g].groups.forEach(function (i) { if (in_.indexOf(i) < 0) { in_.push(i); } }); });
+                return el("tr", { "data-finding-of": f.table, "data-finding-key": f.key, class: lies(f, v.group) ? "" : "cr-outside" }, [el("td", {}, [stateOfRow(f.table, row)]),
+                  el("th", { scope: "row" }, [f.genes.length ? el("em", { text: f.genes.join(", ").replace(/_/g, " ") }) : el("span", { class: "cr-small", text: f.named.join(", ") || words.no_entry })]), el("td", { class: "cr-kindcol" }, [el("span", { class: "cr-kind", text: found.kinds[f.kind] })]),
+                  el("td", { class: "cr-change" }, [el("span", { class: "cr-kind", text: found.kinds[f.kind] }), el("strong", { style: ink ? "color:" + ink : null, text: f.change }), el("div", { class: "cr-small", text: f.detail })]), el("td", { style: ink ? "color:" + ink : null, text: f.value }),
+                  el("td", { class: "cr-support" }, [f.support, el("div", { class: "cr-small", text: f.callers })]), el("td", { class: "cr-reading", style: ink ? "color:" + ink : null, text: f.reading }),
+                  known.length ? el("td", { class: "cr-small cr-knowncol" }, knownOf(f.genes)) : el("td", { class: "cr-small", text: f.genes.length ? in_.sort(function (a, b) { return a - b; }).map(function (i) { return held.groups[i].name; }).join(", ") : words.no_entry })]);
+              }))])]));
+          } else if (v.pick) {
+            var one = entry[v.pick], why = whyNotRead(one), c = copiesOfEntry(one), depth = one.regions.length ? rowOfRegion(DEPTHS, one.regions[0]) : -1;
+            right.appendChild(el("p", { class: "cr-nothing", "data-state": there.length ? "other kind" : why === null ? "no variation" : "not assessed" }, there.length ? [el("strong", { text: words.no_variation_of_kind })]
+              : why !== null ? [el("strong", { text: words.not_assessed_gene }), " " + why] : [el("strong", { text: words.no_variation }), " " + fill(words.region_read, { depth: column(DEPTHS, "mean_depth").cell(depth), share: column(DEPTHS, "pct_at_15").cell(depth),
+                copies: c === null || c.n === null ? words.copies_not_settled : (c.one_parent ? words.copies_one_parent : c.n + " " + (c.n === 1 ? words.copy_one : words.copies)) + (c.expected !== null && c.expected !== c.n ? " (" + fill(words.copies_expected, { n: c.expected }) + ")" : "") })]));
+          } else { right.appendChild(el("p", { class: "cr-nothing", "data-state": "none" }, [el("strong", { text: v.kind < 0 ? words.no_variation_in_group : words.no_variation_of_kind })])); }
+          if (v.pick && known.length && !list.length && knownOf([v.pick]).length) { right.appendChild(el("div", { class: "cr-known" }, [el("h4", { text: words.known_for_gene })].concat(knownOf([v.pick])))); }
+          if (known.length) { right.appendChild(el("p", { class: "cr-small", text: words.known_is_not_reading })); }
+          if (outside.length && !v.pick) {
+            right.appendChild(el("p", { class: "cr-gap", "data-outside": outside.length }, [el("strong", { text: fill(outside.length === 1 ? words.outside_one : words.outside_many, { n: P.thousands(outside.length) }) + " " }),
+              el("button", { type: "button", class: "cr-link", "data-act": "outside", "aria-expanded": v.outside ? "true" : "false", text: v.outside ? words.hide_them : words.show_them, onclick: function () { again({ outside: !v.outside }); } })]));
+          }
+          /* what no gene can carry, and what the reader included beyond the starting views */
+          found.left_out.filter(function (x) { return x.of === null || x.of === key(); }).forEach(function (x) {
+            right.appendChild(el("p", { class: "cr-small", "data-left-out": x.table }, [fill(x.words, { n: x.n }) + ", ", el("button", { type: "button", class: "cr-link", text: words.on_their_tab, onclick: function () { P.showTab(P.specs[x.table].tab, P.partWith(P.specs[x.table].tab, x.table)); window.scrollTo(0, 0); } })]));
+          });
+          var beyond = 0, listed = Object.create(null);
+          found.rows.forEach(function (f) { listed[f.table + "\u0001" + f.key] = 1; });
+          Object.keys(found.rows.reduce(function (o, f) { o[f.table] = 1; return o; }, {})).forEach(function (id) { P.selection().keys(id).forEach(function (k) { if (!listed[id + "\u0001" + k] && !(id === CHANGES && P.isWord(column(CHANGES, "region").cell(P.tables[id].rowOf(k))))) { beyond++; } }); });
+          if (beyond) { right.appendChild(el("p", { class: "cr-small", "data-beyond": beyond, text: fill(words.included_beyond, { n: beyond }) })); }
+          right.appendChild(el("p", { class: "cr-small", text: words.findings_are }));
+          node.appendChild(el("div", { class: "cr-genes-two" }, [left, right]));
+          var on = body.querySelector('[aria-selected="true"]');
+          if (on) { on.scrollIntoView({ block: "nearest" }); }
+        });
+      });
+    }
+
     /* ------------------------------------------------------ the cards of the case */
 
     function drawCards() {
@@ -1201,6 +1350,7 @@
       if (node.querySelector('[data-panel="genome"]')) { drawGenome(); }
       if (node.querySelector('[data-panel="cards"]')) { drawCards(); }
       if (node.querySelector('[data-panel="gaps"]')) { drawGaps(); }
+      if (node.querySelector('[data-panel="genes"]')) { drawGenes(); }
       if (node.querySelector('[data-panel="chromosome"]')) { load(ready ? [fileOf("base")] : [], function () { drawChromosome(); drawGene(); }); }
       if (node.querySelector('[data-panel="circle"]')) { drawCircle(); }
       Array.prototype.forEach.call(node.querySelectorAll(".cr-switch[data-drawing]"), function (place) {
@@ -1213,7 +1363,7 @@
       statesAgain();
       Array.prototype.forEach.call(document.querySelectorAll("input[data-tick-of]"), function (box) { box.checked = P.selection().has(box.getAttribute("data-tick-of"), box.getAttribute("data-tick-key")); });
     }
-    function chosen(id) { if (id === HYP) { drawGenome(); drawChromosome(); drawGene(); drawCircle(); drawGaps(); drawCards(); } }
+    function chosen(id) { if (id === HYP) { drawGenome(); drawChromosome(); drawGene(); drawCircle(); drawGaps(); drawCards(); drawGenes(); } }
     var timer = null;
     window.addEventListener("resize", function () {
       window.clearTimeout(timer);

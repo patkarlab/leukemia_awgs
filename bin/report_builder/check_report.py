@@ -96,6 +96,7 @@ import build_report  # noqa: E402
 import column_store  # noqa: E402
 import event_table  # noqa: E402
 import final_report  # noqa: E402
+import gene_findings  # noqa: E402
 import igv_pages  # noqa: E402
 import charts  # noqa: E402
 import drawings  # noqa: E402
@@ -217,6 +218,39 @@ def check_drivers(tid, form, entry, store, held, problems, groups, rule_files):
         return
     if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
         problems.add(tid, "its rows are not the genes the segments and report_gene_groups.tsv give")
+
+
+def check_findings(manifest, cfg, held, rule_files, problems):
+    """What the tab of the genes sorts: made again from the tables of the page it is
+    the same, no row of a starting view is missing or stands twice, and the column of
+    the groups is that of the rows."""
+    entries = {t["id"]: t for t in manifest.get("tables", [])}
+    try:
+        groups = build_report.panel_groups(cfg, rule_files)
+        want = build_report.findings_of(cfg, groups, rule_files, held, entries)
+    except (build_report.BuildError, KeyError, ValueError) as exc:
+        problems.add("gene findings", f"cannot be worked out again: {exc}")
+        return
+    got = manifest.get("gene_findings")
+    if got != json.loads(json.dumps(want)):
+        problems.add("gene findings", "they are not the rows of the starting views the asset tables name")
+    if want is not None:
+        for row in gene_findings.read(cfg):
+            entry = entries.get(row["table"]) or {}
+            if entry.get("status") != "built":
+                continue
+            listed = [r["key"] for r in got["rows"] if r["table"] == row["table"]]
+            left = sum(x["n"] for x in got["left_out"] if x["table"] == row["table"])
+            if len(set(listed)) != len(listed) or len(listed) + left != entry["default_rows"]:
+                problems.add("gene findings", f"{row['table']}: {len(listed)} rows and {left} left out by name, "
+                                              f"{entry['default_rows']} in its starting view")
+    for tid, table in held.items():
+        rule = cfg.form_of(tid)["groups_by"]
+        if rule and gene_findings.GROUPS_COLUMN in (entries[tid].get("added") or []) \
+                and table["column"](gene_findings.GROUPS_COLUMN) != gene_findings.group_cells(
+                    groups, build_report.panel_regions(rule_files), rule,
+                    column_store.table_of(table["names"], {n: table["column"](n) for n in table["names"]}, table["rows"]), cfg.words):
+            problems.add(tid, "the groups of its rows are not those of report_gene_groups.tsv")
 
 
 def check_overview(manifest, cfg, assets, held, words, problems):
@@ -973,6 +1007,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
     manifest["columns_followed"], held = check_tables(
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
     check_overview(manifest, cfg, assets, held, cfg.words, problems)
+    check_findings(manifest, cfg, held, rule_files or {}, problems)
     check_charts(manifest, cfg, held, problems)
     recorded = {name: read.get("sha256") for name, read
                 in (manifest.get("rule_files") or {}).items()}

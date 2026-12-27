@@ -53,6 +53,11 @@ report_forms.tsv):
                 report_gene_groups.tsv that lie in a segment with fewer or
                 more copies than expected, for every hypothesis
                 (gene_groups.py)
+  groups_by     COLUMN|COLUMN or COLUMN: the table gets the column gene_groups,
+                the groups (report_gene_groups.tsv) of the entries of the
+                panel its rows name in the first columns, or, for a name
+                that is no entry, of the region in the last
+                (gene_findings.py)
   changes_of    KIND|TABLE: the rows are the changes of copy number, from the
                 karyotype records of that kind and the segments of that table
                 (change_table.py)
@@ -195,7 +200,7 @@ BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "index_of", "changes_of", "drivers_of",
-              "file_links", "report_columns", "findings", "excluded_columns")
+              "file_links", "report_columns", "findings", "excluded_columns", "groups_by")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -984,7 +989,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "file_links": None, "report_columns": None,
+                "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "groups_by": None, "file_links": None, "report_columns": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1031,7 +1036,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "file_links": None, "report_columns": None,
+            "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "groups_by": None, "file_links": None, "report_columns": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1121,6 +1126,12 @@ class ReportConfig:
                 raise ConfigError(f"{where}: drivers_of is SEGMENTS|CHANGES, two tables of the report, and the kinds of "
                                   f"the table are those of the first")
             form["drivers_of"] = {"table": source, "changes": changes}
+        if "groups_by" in of:
+            named, _or, region = of["groups_by"].partition(" or ")
+            if made:
+                raise ConfigError(f"{where}: groups_by is a rule of a table read from files")
+            form["groups_by"] = {"genes": column_names(named, f"{where}, groups_by"),
+                                 "region": column_name(region, f"{where}, groups_by") if region else None}
         if "index_of" in of:
             listed = []
             for item in of["index_of"].split(";"):

@@ -519,3 +519,53 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
   .final-drawing svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .final { padding: 0; }
 }
+
+/* the tab of the genes: the purposes, the genes, their variations */
+.cr-purposes { display: flex; flex-wrap: wrap; gap: 8px; }
+.cr-purposes > button { text-align: left; padding: 7px 14px; border: 1px solid var(--cr-line); border-radius: 7px; background: #fff; color: var(--cr-ink); font: inherit; cursor: pointer; }
+.cr-purposes > button strong { display: block; }
+.cr-purposes > button span { font-size: 12.5px; color: var(--cr-soft); }
+.cr-purposes > button[aria-pressed="true"] { background: #1b5a9e; border-color: #1b5a9e; color: #fff; }
+.cr-purposes > button[aria-pressed="true"] span { color: #e3edf8; }
+.cr-panel[data-panel="genes"] { background: transparent; border: 0; padding: 0; }
+.cr-genes-two { display: grid; gap: 12px; margin-top: 12px; grid-template-columns: minmax(458px, 34%) minmax(0, 1fr); align-items: start; }
+.cr-search { height: 30px; width: 11rem; padding: 0 9px; border: 1px solid var(--cr-line); border-radius: 6px; font: inherit; }
+.cr-box { max-height: 590px; overflow: auto; border: 1px solid var(--cr-line); border-radius: 6px; }
+.cr-genes-two h3 { font-weight: 600; font-size: 15.5px; margin: 0; }
+.cr-genes-two p { margin: 5px 0; }
+.cr-genetable, .cr-variations { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cr-genetable thead th, .cr-variations thead th { position: sticky; top: 0; z-index: 1; background: #e9edf0; padding-top: 6px; padding-bottom: 6px; padding-left: 8px; padding-right: 8px; font-size: 12.5px; text-align: left; vertical-align: bottom; }
+.cr-genetable td, .cr-genetable tbody th, .cr-variations td, .cr-variations tbody th { padding: 5px 8px; border-top: 1px solid #e6eaee; text-align: left; vertical-align: top; }
+.cr-genetable tbody tr { cursor: pointer; }
+.cr-genetable tbody tr:hover > * { background: #f3f5f7; }
+.cr-genetable tbody tr[aria-selected="true"] > * { background: #e3edf8; }
+.cr-genetable { font-size: 13px; }
+.cr-genetable td:not(.cr-dots), .cr-genetable th:not(.cr-upright) { padding-left: 5px !important; padding-right: 3px !important; }
+.cr-genetable th.cr-upright { padding: 6px 2px; width: 19px; }
+.cr-knowncol { min-width: 175px; }
+.cr-upright span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 400; white-space: nowrap; }
+.cr-genetable td.cr-dots { padding: 5px 2px; text-align: center; vertical-align: middle; }
+.cr-dots i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #c3cbd3; }
+.cr-dots i.on { background: #33414e; border-color: #33414e; }
+.cr-copies { white-space: nowrap; }
+.cr-small { font-size: 12.5px; color: var(--cr-soft); }
+.cr-kind { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #e9edf0; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.cr-reading { font-weight: 600; }
+.cr-outside > * { background: #fafbfc; }
+.cr-nothing { margin: 14px 0; }
+.cr-kinds > button[aria-pressed="true"], .cr-genes-two .cr-segment > button[aria-pressed="true"] { background: #fff; color: var(--cr-ink); font-weight: 600; }
+.cr-kinds { gap: 0; }
+.cr-genes-two .cr-states { flex-wrap: wrap; }
+.cr-known { border-left: 3px solid var(--cr-line); padding-left: 10px; margin: 8px 0; }
+.cr-known h4 { font-size: 13px; margin: 0 0 4px; }
+.cr-variations td.cr-change { min-width: 128px; }
+.cr-variations td.cr-support, .cr-variations td.cr-reading { min-width: 84px; }
+.cr-variations td.cr-change, .cr-variations td.cr-support, .cr-variations td.cr-reading { overflow-wrap: anywhere; }
+.cr-change .cr-kind { display: none; margin-bottom: 2px; }
+@media (max-width: 1400px) {
+  .cr-genetable { font-size: 12.5px; }
+  .cr-genetable td:not(.cr-dots), .cr-genetable th:not(.cr-upright) { padding-left: 4px !important; }
+  .cr-genetable thead th, .cr-genetable .cr-small { font-size: 11.5px; }
+  .cr-variations .cr-kindcol { display: none; }
+  .cr-change .cr-kind { display: table; }
+}

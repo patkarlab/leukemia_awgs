@@ -15,11 +15,12 @@
 # added, renamed or moved here and nowhere else.
 tab	order	title	first	empty	count
 case	1	Case	yes	No table of this tab was given to the report.	none
-rearrangements	2	Rearrangements	no	No table of this tab was given to the report.	rearrangement_events
-copy_number	3	Copy number	no	No table of this tab was given to the report.	cn_changes
-variants	4	Variants	no	No table of this tab was given to the report.	variants_pass
-germline	5	Germline	no	No table of this tab was given to the report.	germline_candidates
-pharmacogenomics	6	Pharmacogenomics	no	No table of this tab was given to the report.	pharmacogenomics
-methylation	7	Methylation	no	No table of this tab was given to the report.	none
-quality	8	Quality	no	No table of this tab was given to the report.	none
-files	9	Files	no	No table of this tab was given to the report.	none
+genes	2	Genes	no	No table of this tab was given to the report.	none
+rearrangements	3	Rearrangements	no	No table of this tab was given to the report.	rearrangement_events
+copy_number	4	Copy number	no	No table of this tab was given to the report.	cn_changes
+variants	5	Variants	no	No table of this tab was given to the report.	variants_pass
+germline	6	Germline	no	No table of this tab was given to the report.	germline_candidates
+pharmacogenomics	7	Pharmacogenomics	no	No table of this tab was given to the report.	pharmacogenomics
+methylation	8	Methylation	no	No table of this tab was given to the report.	none
+quality	9	Quality	no	No table of this tab was given to the report.	none
+files	10	Files	no	No table of this tab was given to the report.	none

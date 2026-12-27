@@ -550,6 +550,8 @@ germline_candidates	IMPACT	30	Impact	no	no	none	Impact of the consequence (VEP):
 variants_pass|variants_all	IMPACT	30	Impact	yes	no	none	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
 germline_candidates	VV_HGVSp	2	Protein change	yes	yes	none	Protein change, as VariantValidator writes it.
 variants_pass	VV_HGVSp	40	Protein change	yes	yes	none	Protein change, as VariantValidator writes it.
+variants_pass	gene_groups	45	Group of the gene	no	no	none	The purposes the gene is on the panel for, as on the tab Genes.
+variants_all	gene_groups	45	Group of the gene	no	no	none	The purposes the gene is on the panel for, as on the tab Genes.
 variants_all	HGVSp	42	Protein change (VEP)	yes	yes	none	Protein change on the chosen transcript (VEP).
 germline_candidates	VV_HGVSc	50	Coding change	no	yes	none	Coding change, as VariantValidator writes it.
 variants_pass	VV_HGVSc	50	Coding change	yes	yes	none	Coding change, as VariantValidator writes it.

@@ -87,6 +87,7 @@ sys.path.insert(0, str(HERE))
 import column_store  # noqa: E402
 import event_table  # noqa: E402
 import follow_columns  # noqa: E402
+import gene_findings  # noqa: E402
 import gene_groups  # noqa: E402
 import igv_pages  # noqa: E402
 import change_table  # noqa: E402
@@ -456,6 +457,20 @@ def panel_groups(cfg, rule_files):
             gene_groups.check_panel(groups, drawings.read_regions(rule_files[files]))
         return groups
     except gene_groups.GroupError as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def panel_regions(rule_files):
+    """The names of the regions of the panel, by the file of them; none without."""
+    files = drawings.REFERENCES["t2t"]["regions"]
+    return drawings.read_regions(rule_files[files]) if files in rule_files else {}
+
+
+def findings_of(cfg, groups, rule_files, held, entries):
+    """The findings the tab of the genes sorts (gene_findings.make), or None."""
+    try:
+        return gene_findings.make(gene_findings.read(cfg), groups, panel_regions(rule_files), held, entries, cfg.form_of, cfg.words)
+    except gene_findings.FindingError as exc:
         raise BuildError(str(exc)) from exc
 
 
@@ -1088,6 +1103,14 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         # in words; the cell is not left empty.
         table.add_column(name, link_cells(origin, index, wording["no_page"]))
         added.append(name)
+    if form["groups_by"] and gene_findings.GROUPS_COLUMN not in table.names:
+        rule = form["groups_by"]
+        lacking = [c for c in rule["genes"] + [rule["region"]] if c and c not in table.names]
+        if lacking:
+            raise BuildError(f"table {tid}: no column {', '.join(lacking)} (groups_by of report_forms.tsv)")
+        table.add_column(gene_findings.GROUPS_COLUMN, gene_findings.group_cells(
+            groups, panel_regions(rule_files or {}), rule, table, words))
+        added.append(gene_findings.GROUPS_COLUMN)
     following = follow_table(spec, cfg, table, made, inputs, case, rule_files or {},
                              wording, added) if form["copy_state"] else None
 
@@ -1333,6 +1356,7 @@ def build(args) -> int:
     except (overview.OverviewError, tab_parts.PartError, classifier_gaps.GapError,
             report_config.ConfigError) as exc:
         raise BuildError(str(exc)) from exc
+    gene_finds = findings_of(cfg, groups, rule_files, held, entries)
     if tab_blocks is not None:
         cfg.files["tab_blocks"] = args.assets / overview.TAB_FILE
     if final is not None:
@@ -1423,9 +1447,8 @@ def build(args) -> int:
         "carried": carried, "other_projects": others, "tabs": tabs,
         "tables": tables, "page_views": views,
         "drawings": drawn, "case_cards": cards, "classifier_gaps": gaps,
-        "gene_groups": None if groups is None else gene_groups.manifest_entry(
-            groups, drawings.read_regions(rule_files[drawings.REFERENCES["t2t"]["regions"]])
-            if drawings.REFERENCES["t2t"]["regions"] in rule_files else {}),
+        "gene_groups": None if groups is None else gene_groups.manifest_entry(groups, panel_regions(rule_files)),
+        "gene_findings": gene_finds,
         "published": published}
     try:
         manifest["tab_blocks"] = overview.build(

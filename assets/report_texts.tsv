@@ -133,3 +133,56 @@ label_small_bins_noisy	At 100 kb the dots scatter by {scatter} (log2), more than
 label_one_x	expected in a man
 label_part_of_arm	part: {copies}, {from} to {to} Mb
 label_copies_one_parent	2 of one parent
+label_no_gene_groups	not run: the asset tables of the genes' purposes were not given
+label_purposes	Purposes of the panel
+label_all_purposes	All
+label_gene_one	gene
+label_gene_many	genes
+label_finding_one	finding
+label_finding_many	findings
+label_genes_heading	Genes
+label_several_groups	A gene can belong to several groups.
+label_find_gene	Find a gene
+label_with_finding	With a finding
+label_gene	Gene
+label_role	Role
+label_role_loss	TSG
+label_role_gain	oncogene
+label_role_gain_loss	both
+label_yes	yes
+label_no	no
+label_copies_heading	Copies
+label_variants_heading	Findings
+label_not_assessed	not assessed
+label_no_gene_found	no gene of this name in the group
+label_variations	Variations
+label_variations_in	Variations in
+label_whole_group	back to the whole group
+label_open_gene	open its exons
+label_all_kinds	All
+label_include	Include
+label_kind	Kind
+label_change	Change
+label_share_or_copies	Share or copies
+label_support	Support
+label_reading	Reading
+label_groups_heading	Groups
+label_known_for_gene	Known for this gene
+label_known_is_not_reading	Known for this gene: what is known of the gene and the therapy. It is no reading of the variant found.
+label_no_entry	no entry of the panel
+label_no_variation	No variation found.
+label_no_variation_of_kind	No variation of this kind found.
+label_no_variation_in_group	No variation found in the genes of this group.
+label_region_read	The region was read at {depth}x on average, {share}% of its bases at 15x or more, with {copies}.
+label_copies_not_settled	a number of copies that is not settled
+label_copies_expected	{n} expected
+label_not_assessed_gene	Not assessed:
+label_no_depth_stated	the run states no depth for this entry
+label_no_base_read	no base of the region was read at 15x or more (mean depth {depth}x)
+label_outside_one	{n} finding lies in genes outside this group.
+label_outside_many	{n} findings lie in genes outside this group.
+label_show_them	Show them too
+label_hide_them	Hide them
+label_on_their_tab	on their tab
+label_included_beyond	Rows you included that lie outside the starting view of their tab: {n}. They stand on that tab and in the final report.
+label_findings_are	A finding is a row of the starting view of the other tabs; the tick and the exclusion are the same as there.
