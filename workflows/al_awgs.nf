@@ -95,7 +95,7 @@ def reportConditionNames() {
         if (cell != 'always') {
             cell.split(' and ').each { part ->
                 def words = part.split(' ') as List
-                names.add(words[0] == 'panel' ? ('panel:' + words[1]) : ('parameter:' + words.last()))
+                names.add((words.contains('panel') ? 'panel:' : 'parameter:') + words.last())
             }
         }
     }
@@ -350,8 +350,11 @@ workflow AL_AWGS {
         // A table a sample does not have:
         //   structural table   nothing ([]); the step says it skips the
         //                      translocation pages
-        //   clinical table     nothing ([]); the step says it skips the
-        //                      small-variant page
+        //   clinical table     the table of one caller, which only a
+        //                      sample without the report of a case has;
+        //                      nothing ([]) for any other: the step says it
+        //                      skips the small-variant page, and the pages
+        //                      of the variants are those of IGV_VARIANT_PAGES
         //   duplication tables the placeholder, which the reshaping script
         //                      skips by name. Also for a sample that gets
         //                      the report of a case: its duplications are
@@ -656,6 +659,11 @@ workflow AL_AWGS {
     //    being written. Observed as a failure on a page the snapshot process
     //    had named in its manifest but not yet finished writing; a re-run
     //    succeeded because by then it had.
+    //
+    //    The bundle and the dashboard made from it serve the panels without
+    //    a report of the case. A sample whose panel block says case_report
+    //    is in neither: its report takes its files through channels (4b). A
+    //    run of such samples alone does not start these steps.
     ch_igv_ready = (params.skip_igv || params.skip_t2t_track || params.skip_hg38_track)
         ? Channel.value([])
         : IGV_SNAPSHOTS.out.igv.collect(flat: false).ifEmpty([])
@@ -673,14 +681,17 @@ workflow AL_AWGS {
 
         // Each sample's own panel BEDs, by the lookup every other step
         // uses. The bundle slices a sample's alignments to them.
-        ch_sample_panels = PREPARE_INPUT.out.minknow_bams
+        ch_dashboard_samples = PREPARE_INPUT.out.minknow_bams
+            .filter { meta, _inp -> !params.panels[meta.panel]?.case_report }
+        ch_sample_panels = ch_dashboard_samples
             .map { meta, _inp ->
                 [meta.id, meta.panel,
                  file(panelPath(meta, 't2t_chr')).name,
                  file(panelPath(meta, 'hg38')).name].join('\t')
             }
             .toSortedList()
-        ch_panel_beds = PREPARE_INPUT.out.minknow_bams
+            .filter { rows -> rows }
+        ch_panel_beds = ch_dashboard_samples
             .flatMap { meta, _inp -> [panelPath(meta, 't2t_chr'), panelPath(meta, 'hg38')] }
             .unique()
             .map { bed -> file(bed, checkIfExists: true) }

@@ -203,6 +203,14 @@ def main() -> int:
     absent = tmp / "absent.tsv"
     absent.write_text(header + "CASE\tA\tnot_there.bed\tA_hg38.bed\n"
                                "CASE_2\tB\tB_t2t.bed\tB_hg38.bed\n")
+    p, bundle = run(st, results, tmp, "only", {"PANEL_TABLE": str(partial), "PANEL_BED_DIR": str(beds),
+                                               "BUNDLE_ONLY_PANEL_TABLE": "1"})
+    named = [line.split("\t")[0] for line in partial.read_text().splitlines()[1:]]
+    check("a results folder that also holds a sample of a panel with a report of its own: asked for the samples of "
+          "the table alone, the bundle holds those and does not stop",
+          p.returncode == 0 and sorted(d.name for d in bundle.iterdir() if d.is_dir() and d.name in SAMPLES)
+          == sorted(named) and 0 < len(named) < len(SAMPLES), (p.stdout + p.stderr)[-300:])
+
     p, bundle = run(st, results, tmp, "absent",
                     {"PANEL_TABLE": str(absent), "PANEL_BED_DIR": str(beds)})
     check("stops with a non-zero exit, naming the file",

@@ -19,8 +19,9 @@ step      the step that publishes the file. Several steps joined by "|"
           "Nextflow" for the records that Nextflow writes itself.
 expected  when the step runs, for a run that builds the report: "always",
           or conditions joined by " and ". A condition is the name of a
-          parameter (it is on), "not" and a parameter (it is off), or
-          "panel" and a key of the panel block (the panel names it).
+          parameter (it is on), "not" and a parameter (it is off),
+          "panel" and a key of the panel block (the panel names it), or
+          "not panel" and such a key (the panel does not name it).
 required  "yes": when the step runs the file is there. "no": the step
           writes it only where it has something to write.
 use       "table" (its rows are a table of a tab), "facts" (values are
@@ -39,7 +40,7 @@ import argparse
 import re
 import sys
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 COLUMNS = ("kind", "scope", "path", "step", "expected", "required", "use",
            "tabs", "what")
@@ -143,6 +144,8 @@ def parse_expected(text):
             conditions.append(("parameter", words[1], False))
         elif len(words) == 2 and words[0] == "panel" and _is_name(words[1]):
             conditions.append(("panel", words[1], True))
+        elif len(words) == 3 and words[:2] == ["not", "panel"] and _is_name(words[2]):
+            conditions.append(("panel", words[2], False))
         else:
             raise ValueError("condition %r is not read" % part)
     return conditions
@@ -157,8 +160,8 @@ def unmet(conditions, parameters, panel):
     words = []
     for what, name, wanted in conditions:
         if what == "panel":
-            if not panel.get(name):
-                words.append("panel %s" % name)
+            if bool(panel.get(name)) != wanted:
+                words.append(("panel %s" if wanted else "not panel %s") % name)
         elif bool(parameters.get(name)) != wanted:
             words.append(name if wanted else "not %s" % name)
     return words

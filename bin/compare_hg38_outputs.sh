@@ -13,7 +13,11 @@
 #                          and the phased VCF
 #   VEP candidates table   row by row
 #   clinical and filtered  row by row: every variant lost, gained or changed
-#   variant tables         is listed
+#   variant tables         is listed; the tables of one caller, which only a
+#                          panel without the report of a case has
+#   clinical table of all  the same for the table of all callers (Filter PASS
+#   callers                and the rows the pipeline adds) of a panel with the
+#                          report of a case, and the rows under each Filter
 #   ClairS-TO              records, PASS and digest, SNV and indel VCF
 #   ichorCNA               tumour fraction and ploidy as written in
 #                          params.txt, and the segment table row by row
@@ -84,6 +88,15 @@ cmp_table "filtered variants" \
     "$(first_match "$NEW/$FILT" ".al_filtered.tsv")" --key "$VARIANT_KEY" --show "$VARIANT_SHOW"
 cmp_table "filter summary" \
     "$OLD/$FILT/al_filter_summary.tsv" "$NEW/$FILT/al_filter_summary.tsv"
+
+ALL="hg38/calls/small_variants/$SAMPLE/$SAMPLE.small_variants"
+if [ -e "$OLD/$ALL.pass.tsv" ] || [ -e "$NEW/$ALL.pass.tsv" ]; then
+    banner "Clinical table of all callers (rows)"
+    cmp_table "clinical variants, all callers" "$OLD/$ALL.pass.tsv" "$NEW/$ALL.pass.tsv" \
+        --key "Chr,Start,End,Ref,Alt" --show "Chr,Start,Ref,Alt,Gene,Consequence,Filter,VAF_pct"
+    cmp_table "rows under each Filter value" "$OLD/$ALL.filter_counts.tsv" "$NEW/$ALL.filter_counts.tsv" \
+        --key "Filter"
+fi
 
 CTO="hg38/calls/clairs_to/$SAMPLE"
 banner "ClairS-TO, SNV"

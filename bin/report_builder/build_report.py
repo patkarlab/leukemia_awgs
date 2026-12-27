@@ -140,6 +140,8 @@ def no_scheme(address):
 RUN_STATE_VALUES = {"parameter": {"on": True, "off": False},
                     "panel": {"yes": True, "no": False}}
 RUN_STATE_TEXTS = ("not_run_because", "condition_off", "condition_on", "condition_panel")
+# Needed only where a step waits for a key the panel block does not name.
+NOT_PANEL_TEXT = "condition_not_panel"
 
 
 def read_run_state(items):
@@ -193,8 +195,9 @@ def why_no_file(kinds, cfg, wording, run_state):
         for what, name, wanted in conditions or []:
             holds = run_state[what][name]
             if what == "panel":
-                if not holds:
-                    unmet.append(wording["condition_panel"].replace("{name}", name))
+                if holds != wanted:
+                    unmet.append(wording["condition_panel" if wanted else NOT_PANEL_TEXT]
+                                 .replace("{name}", name))
             elif holds != wanted:
                 unmet.append(wording["condition_off" if wanted else "condition_on"]
                              .replace("{name}", name))
@@ -1200,7 +1203,10 @@ def build(args) -> int:
             raise BuildError(f"report_texts.tsv: no text {name}")
     run_state = read_run_state(getattr(args, "run_state", None))
     if run_state is not None:
-        for name in RUN_STATE_TEXTS + ("not_in_table",):
+        waits_for_none = any(what == "panel" and not wanted for row in cfg.inputs.values()
+                             for what, _name, wanted in row.get("conditions") or [])
+        for name in RUN_STATE_TEXTS + ("not_in_table",) \
+                + ((NOT_PANEL_TEXT,) if waits_for_none else ()):
             if name not in wording:
                 raise BuildError(f"report_texts.tsv: no text {name}")
         check_run_state(run_state, cfg)

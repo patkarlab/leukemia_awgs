@@ -42,6 +42,9 @@ process REPORT_BUNDLE {
     printf '%s\\n' 'sample	panel	t2t_bed	hg38_bed' ${panel_rows} > sample_panels.tsv
     export PANEL_TABLE="\$PWD/sample_panels.tsv"
     export PANEL_BED_DIR="\$PWD/panel_beds"
+    # The samples of this bundle are the rows of that table: a sample that
+    # has the report of a case may lie in the same results folder.
+    export BUNDLE_ONLY_PANEL_TABLE=1
 
     if [ ! -d "${results_dir}" ]; then
         echo "ERROR: results directory not found: ${results_dir}" >&2

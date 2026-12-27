@@ -71,6 +71,14 @@ if [[ ${#SAMPLES[@]} -eq 0 ]]; then
       | sed -E 's/(\.somatic_candidates)?(\.withAD)?\.v6_clinical\.tsv$//' | sort -u
   )
 fi
+# Only the samples of PANEL_TABLE, when the pipeline asks for that: a results
+# folder may hold samples of a panel that has the report of a case, which are
+# not part of this bundle. By hand, without the variable, every sample.
+if [[ -n "${BUNDLE_ONLY_PANEL_TABLE:-}" && -f "${PANEL_TABLE:-}" && ${#SAMPLES[@]} -gt 0 ]]; then
+  mapfile -t SAMPLES < <(
+    printf '%s\n' "${SAMPLES[@]}" | grep -Fx -f <(awk -F'\t' 'NR > 1 { print $1 }' "$PANEL_TABLE") || true
+  )
+fi
 if [[ ${#SAMPLES[@]} -eq 0 ]]; then
   echo "ERROR: no samples found under $RESULTS" >&2
   exit 1

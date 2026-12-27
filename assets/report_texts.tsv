@@ -18,6 +18,7 @@ not_run_because	its step did not run in this run ({step}): {conditions}
 condition_off	the parameter {name} is off
 condition_on	the parameter {name} is on
 condition_panel	the panel block of the sample names no {name}
+condition_not_panel	the panel block of the sample names {name}
 not_in_table	Not in this table
 nothing_of_tab	Nothing of this tab is in this report
 how_to_read_tab	How to read this tab

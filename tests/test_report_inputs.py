@@ -361,6 +361,18 @@ def main():
           ri.unmet(conditions, {}, {}) == ["panel page_rules", "pages"],
           str(ri.unmet(conditions, {}, {})))
     check("8 always has nothing unmet", ri.unmet([], {}, {}) == [])
+    without = ri.parse_expected("not panel page_rules and pages")
+    check("8 a key the panel must not name: read, and unmet where the panel names it",
+          without == [("panel", "page_rules", False), ("parameter", "pages", True)]
+          and ri.unmet(without, {"pages": True}, {}) == []
+          and ri.unmet(without, {"pages": True}, {"page_rules": "rules.tsv"}) == ["not panel page_rules"],
+          str(without))
+    ruled = {row["kind"]: row["expected"] for row in ri.load(REPO / "assets" / "report_inputs.tsv")}
+    old_path = [kind for kind, cell in ruled.items() if "not panel case_report" in cell]
+    check("8 the kinds of the path of one caller and of its dashboard are expected only of a panel "
+          "without the report of a case",
+          sorted(old_path) == ["clair3_only_annotated", "clair3_only_filtered", "dashboard_archive",
+                               "igv_duplication_single_page", "igv_variant_pages"], str(old_path))
 
     # ---- 9: tabs of a row ---------------------------------------------------
     got = refused(tmp, changed(0, "tabs", "one,one"), ["one", "two", "files"])

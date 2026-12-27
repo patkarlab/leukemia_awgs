@@ -126,8 +126,15 @@ workflow HG38_TRACK {
 
     if (!params.skip_clair3_phased) {
         CLAIR3_PHASED(with_bed)
+        // The Clair3-only path: the calls of one caller, annotated and
+        // filtered. It serves the dashboard of the panels without a report
+        // of the case. A panel whose block says case_report has the table of
+        // all callers in its place, and these two steps do not run for it.
         if (!params.skip_vep_annotate) {
-            VEP_ANNOTATE_CLAIR3(CLAIR3_PHASED.out.merge_output)
+            VEP_ANNOTATE_CLAIR3(
+                CLAIR3_PHASED.out.merge_output
+                    .filter { meta, _vcf, _tbi -> !params.panels[meta.panel]?.case_report }
+            )
             if (!params.skip_al_filter) {
                 FILTER_AL_REPORT(
                     VEP_ANNOTATE_CLAIR3.out.candidates_tsv.map { meta, tsv ->
