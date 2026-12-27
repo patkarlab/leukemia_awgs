@@ -225,6 +225,7 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .ev-table tbody tr.ev-open > td { box-shadow: inset 0 2px 0 #0d6efd; }
 .ev-table td.ev-side { min-width: 8.6rem; }
 .ev-table td.ev-named { min-width: 10rem; }
+.ev-table tbody strong { overflow-wrap: anywhere; }   /* a long name of an event or a gene wraps, so every column stays in view */
 .ev-table .ev-igv { margin-top: 0.15rem; }
 .ev-table .small { line-height: 1.25; }
 .ev-detail-box { background: #fff; padding: 0.5rem 0 0.2rem; }
