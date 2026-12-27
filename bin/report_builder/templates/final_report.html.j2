@@ -52,6 +52,8 @@
   dl.items dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
   p.cards { font-size: 9pt; margin: 0 0 0.3rem; display: flex; flex-wrap: wrap; gap: 0.1rem 1.2rem; }
   @page { size: A4; margin: 10mm; }
+  .badge, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  p.view { break-after: avoid; break-inside: avoid; }
   @media print { body { margin: 0; max-width: none; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
 </style>
 </head>

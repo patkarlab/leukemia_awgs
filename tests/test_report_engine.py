@@ -51,6 +51,12 @@ The data files
  15. a column of one value; of 300; of 70,000      0, 2 and 4 bytes per row
  16. a small table; a large one                    one file; one per column
  17. a table without rows                          written and read back
+A printed cell
+--------------
+ 18. where a line of it may break                  after a mark inside a long
+                                                   identifier, never inside a
+                                                   word of the language; the
+                                                   page and Python the same
 
 node is taken from REPORT_TEST_ENV/bin (default: the environment on the
 laboratory's server) or from the path. Without node this test fails and says

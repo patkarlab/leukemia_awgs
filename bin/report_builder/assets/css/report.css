@@ -362,7 +362,9 @@ body.final-open .cr-layout { display: none; }
 @page { size: A4; margin: 10mm; }
 @media print {
   .final-table tr { break-inside: avoid; }
-  .final h3 { break-after: avoid; }
+  /* a badge keeps its colour on paper, and a heading its table */
+  .final .badge, .final-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .final h3, .final-excluded-title, .final-view { break-after: avoid; break-inside: avoid; }
   .cr-header, .cr-layout, .final-bar button, .ev-pair { display: none !important; }
   .final { padding: 0; }
 }
