@@ -77,6 +77,7 @@ sys.path.insert(0, str(REPO / "bin"))
 import test_report_builder as made  # noqa: E402
 import column_store  # noqa: E402
 import final_report  # noqa: E402
+import drawings  # noqa: E402
 import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
@@ -444,6 +445,8 @@ def main():
     # the pages of tools a tab shows whole
     for view in cfg.page_views:
         read.update(page["kind"] for page in view["pages"])
+    # the files the drawings are made from
+    read.update((drawings.SITES, drawings.BINS, drawings.KARYOTYPES))
     # the records of the run and of the panel, handed to every case, and the
     # tables of the step that reads the published files
     each = re.findall(r"forEachCase\([^\n]*?'([a-z_]+)'", workflow) \
@@ -509,11 +512,13 @@ def main():
     check("17 the workflow has one function for the rules files of a sample", bool(function))
     keys = re.search(r"def report_interval_keys = \[([^\]]*)\]", function)
     interval_keys = re.findall(r"'([A-Za-z0-9_]+)'", keys.group(1)) if keys else []
-    named = set(re.findall(r"^\s+([a-z_]+)\s*:\s*params\.\1,?$", function, re.M))
-    from_panel = re.search(r"\(\[((?:'[a-z_]+',?\s*)+)\] \+ report_interval_keys\)", function)
+    named = set(re.findall(r"^\s+([a-z0-9_]+)\s*:\s*params\.\1,?$", function, re.M))
+    from_panel = re.search(r"\(\[((?:'[a-z0-9_]+',?\s*)+)\] \+ report_interval_keys\)", function)
     named.update(re.findall(r"'([a-z_]+)'", from_panel.group(1)) if from_panel else [])
-    check("17 it hands over the rules files every table with such columns needs",
-          named == set(follow_columns.RULE_FILES), str(sorted(named)))
+    drawn = {file for files in drawings.REFERENCES.values() for file in files.values()}
+    named.update(re.findall(r"'([a-z0-9_]+)'", from_panel.group(1)) if from_panel else [])
+    check("17 it hands over the rules files every table with such columns and the drawings need",
+          named == set(follow_columns.RULE_FILES) | drawn - set(interval_keys), str(sorted(named)))
     wanted = {form["copy_state"]["label"]["intervals"] for form in cfg.forms.values()
               if form["copy_state"] and form["copy_state"]["label"]}
     check("17 and the files of intervals the forms of the report name, no other",

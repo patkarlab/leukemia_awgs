@@ -17,6 +17,9 @@ tables, the IGV pages of the case and one copy of the IGV viewer.
   <outdir>/data/<table>/at_NN/  the columns of a table that follow the row
                               chosen in another table, as they read for
                               each row that can be chosen there
+  <outdir>/data/drawing/      what the page draws the genome, the chromosomes,
+                              the genes and the rearrangements from
+                              (drawings.py)
   <outdir>/data/figure_*/     the values of each track of each figure the
                               page draws (assets/report_figures.tsv), by
                               column as well
@@ -89,6 +92,7 @@ import event_table  # noqa: E402
 import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
 import charts  # noqa: E402
+import drawings  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
@@ -1349,6 +1353,13 @@ def build(args) -> int:
     views = [build_page_view(view, cfg, inputs, out, args.case, wording, run_state)
              for view in cfg.page_views]
     try:
+        drawn, drawing_files = drawings.make(cfg, inputs, held, rule_files, args.case)
+    except drawings.DrawingError as exc:
+        raise BuildError(str(exc)) from exc
+    if drawn is not None:
+        cfg.files["drawing_rules"] = args.assets / drawings.RULES_FILE
+        drawings.write(drawing_files, out)
+    try:
         blocks = overview.read(args.assets, cfg)
         tab_blocks = overview.read(args.assets, cfg, overview.TAB_FILE)
         final = overview.read_final(args.assets, cfg)
@@ -1364,7 +1375,7 @@ def build(args) -> int:
     for sub in ("css", "js"):
         (out / "assets" / sub).mkdir(parents=True, exist_ok=True)
     carried = {}
-    for rel in ("css/report.css", "js/report_engine.js", "js/report_page.js"):
+    for rel in ("css/report.css", "js/report_engine.js", "js/report_drawings.js", "js/report_page.js"):
         shutil.copyfile(HERE / "assets" / rel, out / "assets" / rel)
         carried["assets/" + rel] = column_store.sha256_file(out / "assets" / rel)
     style = carried_rows["bootstrap css"]
@@ -1397,6 +1408,8 @@ def build(args) -> int:
             if shown["status"] == "built":
                 digest.update(f"{view['id']}\t{shown['id']}\t{shown['file']}\t"
                               f"{shown['source']['sha256']}\n".encode())
+    for name in sorted(drawing_files):
+        digest.update(f"drawing {name}\t{column_store.sha256_file(out / 'data' / drawings.FOLDER / name)}\n".encode())
     published = (getattr(args, "published", None) or "").strip()
     if published and not re.fullmatch(r"(\.\./)+([A-Za-z0-9_.-]+/)*", published):
         raise BuildError(f"--published {published!r}: the way from the report's folder to the output "
@@ -1446,6 +1459,7 @@ def build(args) -> int:
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
         "tables": tables, "figures": figures, "page_views": views,
+        "drawings": drawn,
         "published": published}
     try:
         manifest["overview"] = overview.build(

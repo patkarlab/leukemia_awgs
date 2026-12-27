@@ -69,15 +69,21 @@ def filesBelow(folder) {
 // are the files the copy state steps read: the rules of the copy number
 // section, the sex complements of a karyotype, the columns table of the
 // panel, and the files of intervals in which a table of the report looks
-// its rows up (rule copy_state of assets/report_forms.tsv).
+// its rows up (rule copy_state of assets/report_forms.tsv). The drawings of
+// the report read the bands of both references, the regions of the panel on
+// both and the exons of the genes on both (bin/report_builder/drawings.py).
 def reportRuleFiles(meta) {
     def report_interval_keys = ['hg38', 'pgx_genes_hg38']
     def panel = params.panels[meta.panel] ?: [:]
     def named = [
         copy_number_rules        : params.copy_number_rules,
         karyotype_sex_complement : params.karyotype_sex_complement,
+        copy_number_cytobands    : params.copy_number_cytobands,
+        cytoband_bed_t2t         : params.cytoband_bed_t2t,
+        transcript_exons_t2t     : params.transcript_exons_t2t,
+        transcript_exons_hg38    : params.transcript_exons_hg38,
     ]
-    (['copy_state_columns'] + report_interval_keys).each { key ->
+    (['copy_state_columns', 't2t_chr'] + report_interval_keys).each { key ->
         if (panel[key]) {
             named[key] = panel[key]
         }
@@ -369,7 +375,8 @@ workflow AL_AWGS {
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
                                'value_styles', 'figures', 'page_views',
                                'service_blocks', 'service_values',
-                               'overview', 'final', 'tab_blocks', 'charts'].collect { name ->
+                               'overview', 'final', 'tab_blocks', 'charts',
+                               'drawing_rules'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
@@ -699,6 +706,7 @@ workflow AL_AWGS {
                                                                       params.panels[meta.panel]?.gene_cnv_rules) }
                                           .mix(COPY_STATE_TABLES.out.gene_cnv),
             gene_segments           : T2T_TRACK.out.gene_cnv_segments,
+            gene_bins               : T2T_TRACK.out.gene_cnv_bins,
             junction_depth_support  : T2T_TRACK.out.sv_depth_support,
             chromosome_depth        : T2T_TRACK.out.chrom_cnv,
             gene_plots              : T2T_TRACK.out.gene_cnv_plots.map { meta, folder -> tuple(meta, filesInside(folder)) },

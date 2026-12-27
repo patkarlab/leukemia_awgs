@@ -99,6 +99,7 @@ import event_table  # noqa: E402
 import final_report  # noqa: E402
 import igv_pages  # noqa: E402
 import charts  # noqa: E402
+import drawings  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
@@ -837,6 +838,28 @@ def check_no_network(report, problems):
                 problems.add(rel, f"refers to {target!r}, which is not there")
 
 
+def check_drawings(report, manifest, cfg, inputs, held, rule_files, problems):
+    """What the page draws from is made again from the sources and has to be
+    what the files hold, byte for byte; the folder holds no other file.
+    Returns the number of events, sites and bins held to their sources."""
+    try:
+        entry, files = drawings.make(cfg, inputs, held, rule_files or {}, manifest.get("case"))
+    except (drawings.DrawingError, KeyError, ValueError) as exc:
+        problems.add("drawings", f"cannot be made again: {exc}")
+        return {}
+    if json.loads(json.dumps(entry)) != manifest.get("drawings"):
+        problems.add("drawings", "the entry of the report is not the one its sources give")
+    folder = Path(report) / "data" / drawings.FOLDER
+    there = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+    if there != set(files):
+        problems.add("drawings", f"the files are {len(there)}, the sources give {len(files)} "
+                                 f"({', '.join(sorted(there ^ set(files))[:4])})")
+    for name in sorted(there & set(files)):
+        if (folder / name).read_text() != drawings.file_text(*files[name]):
+            problems.add("drawings", f"{name} is not what its sources give")
+    return (entry or {}).get("counts") or {}
+
+
 def check_page_views(report, manifest, cfg, inputs, problems):
     """The pages another tool wrote, which a tab shows whole: the views of
     the manifest are the asset table's; each page that is shown lies in the
@@ -1002,6 +1025,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
         problems.add("manifest", "the words every table has are not the asset table's")
     manifest["track_rows_equal"] = check_figures(report, manifest, cfg, inputs,
                                                  wording, problems)
+    manifest["drawing_counts"] = check_drawings(report, manifest, cfg, inputs, held, rule_files, problems)
     check_page_views(report, manifest, cfg, inputs, problems)
     check_page(report, manifest, cfg, problems)
     check_no_network(report, problems)
@@ -1043,7 +1067,9 @@ def main(argv=None) -> int:
           f"{sum(t['rows'] for t in built)} rows equal their sources; "
           f"{sum(1 for f in manifest.get('figures', []) for t in f['tracks'] if t['status'] == 'built')} "
           f"track(s) drawn, {manifest['track_rows_equal']} rows equal their sources; "
-          f"{sum((t['pages'] or {}).get('count', 0) for t in built)} linked page(s); "
+          + "".join(f"{manifest['drawing_counts'][n]} {n} drawn as their sources give them; "
+                    for n in ("events", "sites", "bins") if n in manifest["drawing_counts"])
+          + f"{sum((t['pages'] or {}).get('count', 0) for t in built)} linked page(s); "
           f"no internet address"
           + (f"; {manifest['columns_followed']} column(s) that follow a choice equal "
              f"what the files of each row give" if manifest["columns_followed"] else ""))

@@ -1,0 +1,104 @@
+# What the drawings of the report of a case look like and what they may say:
+# colours, limits, classes and words. Read by bin/report_builder/drawings.py,
+# which hands the rows to the page. Nothing here names a gene or a sample.
+#
+# rule   the name of the row. colour.STATE: the colour of a state of copy
+#        number, by the values of state_against_expected and of the calls of
+#        the gene-level step (call.CALL names the state of a call).
+#        label.NAME: words the page writes into a drawing. {name} stands for a
+#        value the page fills in.
+# value  the value.
+# note   why, or what it does.
+rule	value	note
+sites_columns	2600	The genome drawing shows the allele sites of the whole genome in this many columns: sites that fall on one point are drawn once. Every site is drawn on the chromosome and the gene.
+sites_levels	100	The rows of the same grid, over the share from 0 to 1.
+events_per_file	200	The models of the events are kept in files of this many, loaded when one of them is opened.
+event_spread_bp	100000	Ends of the records of one event further apart than this are two places: the event has more than two partners. The same limit as tra_event_max_spread of the run.
+genes_named	24	At most this many genes of a stretch are named in a drawing; the drawing says how many there are.
+element_classes	enhancer_hijack,enhancer_target	Classes of an anchor (al_fusion_anchors) whose partner is an element: the drawing shows the gene, the element and the distance, and no joined gene.
+orientation_columns	orientation_	The columns of the junction table that hold what each caller states begin with this.
+edge_near_bp	2000	A page of the alignments whose place lies this close to an exon is offered at the exon.
+colour.gain	#B4530A	Gain against the copies expected.
+colour.loss	#1B5A9E	Loss.
+colour.one parent	#2E7D4F	Two copies of one parent: a colour of its own.
+colour.unchanged	#17212B	No change.
+colour.not assessed	#8A96A2	No data.
+colour.measured_on	#7C8894	Measured depth of a bin that holds bases of the panel.
+colour.measured_off	#C3CBD3	Measured depth of a bin outside the panel.
+colour.site	#8A96A2	An allele site.
+colour.median	#17212B	The median of what was measured.
+colour.side_a	#1B5A9E	The first partner of a joined gene.
+colour.side_b	#C24A00	The second partner.
+colour.missing	#FFFFFF	An exon that is missing.
+colour.event	#4A5663	An arc of the circle and an arc over the genome.
+colour.band.gneg	#FFFFFF	The bands, by their stain.
+colour.band.gpos25	#D5DADF	none
+colour.band.gpos33	#C9D0D6	none
+colour.band.gpos50	#AEB7C0	none
+colour.band.gpos66	#97A2AD	none
+colour.band.gpos75	#8A96A2	none
+colour.band.gpos100	#5B6773	none
+colour.band.gvar	#E1E6EA	none
+colour.band.stalk	#E9EDF0	none
+colour.band.acen	#C98A6B	The centromere.
+call.GAIN	gain	The state of a call of the gene-level step.
+call.LOSS	loss	none
+call.HOMOZYGOUS_LOSS	loss	none
+call.NEUTRAL	unchanged	none
+call.not assessed	not assessed	none
+depth_low	-2	The depth track shows log2 ratios from here; a lower value is drawn at the edge.
+depth_high	1.5	To here.
+gene_depth_low	-3	The same for the exons of a gene.
+gene_depth_high	2	none
+label.depth	Depth, log2	none
+label.share	B-allele frequency	none
+label.two_read	Two-read rate	none
+label.bins_1mb	bins of 1 Mb	none
+label.arm_not_assessed	not assessed	An arm without data.
+label.measured	measured	none
+label.arm_median	median of the arm	none
+label.predicted	level under hypothesis {key}	none
+label.on_panel	bins with bases of the panel	none
+label.off_panel	bins outside it	none
+label.placed_by_share	The junction lies on T2T-CHM13; it is drawn at the same share of the arm on GRCh38.	Copy number and junctions lie on two references.
+label.placed_by_share_circle	Copy number lies on GRCh38 and the junctions on T2T-CHM13: each is placed by its share of the arm.	none
+label.exon	exon {n}	none
+label.exon_short	shorter than a bin: the bins that overlap it are shown	An exon shorter than a bin.
+label.no_bin	no bin	none
+label.no_sites	no allele site	none
+label.sites_by_number	Allele sites lie on GRCh38 and are given to the exon of the same number there.	none
+label.sites_not_given	allele sites are not shown: the transcript has {t2t} exons on T2T-CHM13 and {hg38} on GRCh38	none
+label.run_mates	run-mates	none
+label.true_scale	True scale, {reference}	none
+label.no_gene	No transcript of this region: shown by its bins at true scale.	none
+label.no_bins	No depth of the bins is published for this region.	none
+label.reading_kept	reading frame kept	Said only where it is worked out from the transcripts.
+label.reading_lost	reading frame lost	none
+label.missing	missing	none
+label.repeated	repeated	none
+label.turned	turned	none
+label.before	before	none
+label.after	after	none
+label.inserted	insertion of {n} bases; where they are from is not in the table	none
+label.reciprocal	reciprocal junction	none
+label.one_junction	one junction of the inversion was found	none
+label.derivative	der({name})	A chromosome the junctions make is named by the chromosome whose centromere it holds.
+label.two_centromeres	two centromeres	none
+label.no_centromere	no centromere	none
+label.distance	{n} from {gene}	none
+label.inside	in {gene}	none
+label.no_named_gene	no gene is named here	none
+label.lies_in	in {gene}, which the annotation does not name	none
+label.more_genes	{n} genes in this stretch, {shown} drawn	none
+label.cut	the break lies in this exon	none
+label.no_joined	No joined gene is drawn: {why}	none
+word.callers_disagree	the callers do not agree on the orientation	Why only the breaks are drawn.
+word.orientation_open	the callers state two orientations and not which of them they saw	none
+word.orientation_none	no caller states an orientation	none
+word.more_partners	the event joins more than two places	none
+word.type_unknown	the callers do not say what kind of change it is	none
+word.both_keep_start	both ends keep the start of their gene	Why there is no joined gene.
+word.both_keep_end	both ends keep the end of their gene	none
+word.break_outside	a break lies outside the exons of its gene	none
+word.partner_element	the partner is an element or a place without a gene	none
+word.no_chromosome	an end lies on a sequence that is no chromosome	none

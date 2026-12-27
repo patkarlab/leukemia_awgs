@@ -290,8 +290,68 @@ def make_reads(folder, genome, rng, tools, fasta):
 # The tables
 # ---------------------------------------------------------------------------
 
+# Made-up genes at the scale of chromosomes, for the drawings of the report:
+# (chromosome, first base, strand, exons, bases of an exon, bases between two,
+# first and last coding exon or none). They lie on the first reference; on the
+# second every gene lies SHIFT bases further, with the same exons.
+SHIFT = 250_000
+CHROMOSOME_GENES = {
+    "GENE11": ("chr2", 60_000_000, "+", 10, 120, 4_000, (2, 10)),
+    "GENE12": ("chr12", 48_000_000, "-", 12, 120, 5_000, (1, 12)),
+    "GENE13": ("chr17", 31_000_000, "+", 30, 150, 3_000, (1, 30)),
+    "GENE14": ("chr11", 118_000_000, "+", 24, 120, 2_500, (1, 24)),
+    "GENE15": ("chrX", 48_000_000, "+", 6, 200, 2_000, (1, 6)),
+    "GENE16": ("chrX", 100_000_000, "-", 1, 1_800, 0, (1, 1)),
+    "GENE17": ("chr4", 54_000_000, "+", 14, 130, 3_500, (2, 14)),
+    "GENE18": ("chr4", 54_400_000, "+", 18, 121, 3_000, (1, 18)),
+    "GENE19": ("chr7", 102_000_000, "+", 20, 140, 6_000, (1, 20)),
+}
+# A region of the made-up panel that holds no gene, and how far a region
+# reaches beyond its gene.
+ARRAY_REGION = ("ARRAY_REGION", "chr10", 130_000_000, 40_000)
+REGION_MARGIN = 5_000
+
+
+def made_exons(gene, reference):
+    """The exons of a made-up gene in the order of the reference."""
+    if gene in CHROMOSOME_GENES:
+        _chrom, start, _strand, count, size, gap, _coding = CHROMOSOME_GENES[gene]
+        start += SHIFT if reference == "hg38" else 0
+        return [(start + n * (size + gap), start + n * (size + gap) + size) for n in range(count)]
+    return CONTIG_EXONS[gene]
+
+
+# The exons of the made-up genes on the made-up contigs, so that a segment or a
+# duplication of the tables covers the exons its row names.
+CONTIG_EXONS = {
+    "GENE1": [(26000, 26300), (28500, 28700), (30500, 30800), (33500, 34000)],
+    "GENE2": [(15000, 15300), (22500, 22800), (23700, 24000)],
+    "GENE3": [(44000, 44300), (46000, 46200), (48500, 48800), (50000, 50300), (52500, 53000)],
+    "GENE4": [(8000, 8200), (9500, 9700), (11000, 11200), (13500, 14000)],
+    "GENE5": [(38000, 38200), (39950, 40250), (42500, 43000)],
+    "GENE6": [(8000, 8300), (11500, 12000)],
+    "GENE7": [(22000, 22300), (24000, 24300), (26500, 27000)],
+    "GENE8": [(29000, 29200), (30400, 30700), (32300, 32600), (33800, 34000)],
+}
+
+
+def chromosome_band(chrom, position):
+    for line in (REPO / "assets" / "chm13v2.0_cytobands_allchrs.bed").read_text().splitlines():
+        cells = line.split("\t")
+        if cells[0] == chrom and int(cells[1]) < position <= int(cells[2]):
+            return chrom[3:] + cells[3]
+    raise SystemExit(f"make_report_example: no band at {chrom}:{position}")
+
+
 def gene_at(contig, position):
     """(gene, source, distance) the way the annotation states them."""
+    if contig not in GENES:
+        for name, (chrom, *_rest) in CHROMOSOME_GENES.items():
+            exons = made_exons(name, "t2t")
+            distance = max(exons[0][0] - position, position - exons[-1][1], 0)
+            if chrom == contig and distance <= 200_000:
+                return name, "panel", str(distance)
+        return chromosome_band(contig, position), "cytoband", ""
     best = None
     for start, end, name in GENES[contig]:
         if start <= position <= end:
@@ -312,6 +372,8 @@ def inside_gene(gene, contig, *positions):
 
 
 def band(contig, position):
+    if contig not in GENES:
+        return chromosome_band(contig, position)
     arm = "p" if position < dict(CONTIGS)[contig] // 2 else "q"
     return f"{contig[-1]}{arm}{1 + position // 10000}"
 
@@ -472,6 +534,7 @@ def story_rows():
                        ("Sniffles", "SAVANA"), 3, junction_id="J0009")
     rows.append(view(anchored(row, "GENE1", "a"), 3, "no",
                      "support below the default view", page=False))
+    rows += chromosome_rows(view, named, anchored)
     # 9. A named translocation of the defining tier with two molecules: it
     #    is named and it is not in the default view, so the card of the
     #    defining events counts it and does not name it.
@@ -482,6 +545,71 @@ def story_rows():
                            "defining", "in GENE4; in GENE9"),
                      2, "no", "named near its gene: molecules below the default view",
                      page=False))
+    return rows
+
+
+def intron(gene, after):
+    """The middle of the stretch between two exons of a made-up gene, by the
+    number of the exon before it on the transcript."""
+    chrom, _s, strand, count, *_rest = CHROMOSOME_GENES[gene]
+    exons = made_exons(gene, "t2t")
+    if strand == "-":
+        after = count - after
+    return chrom, (exons[after - 1][1] + exons[after][0]) // 2
+
+
+def chromosome_rows(view, named, anchored):
+    """One event of each kind the drawings know, at the scale of chromosomes.
+    No page of the alignments is made for them: the made-up reads lie on the
+    contigs."""
+    rows, number = [], 120
+
+    def event(kind, strands, a, b, callers, reads, **more):
+        nonlocal number
+        number += 1
+        return junction_row(number, kind, strands, a, b, callers, reads, junction_id=f"J{number:04d}", **more)
+
+    def kept(row, molecules):
+        return view(row, molecules, "yes", "support", page=False)
+
+    # a joined gene with its reciprocal junction; the second gene runs the
+    # other way, so both ends keep the part before their break
+    five, three = intron("GENE11", 4), intron("GENE12", 6)
+    row = event("TRA", "++", five, three, CALLERS, 22, exchange_id="E0002")
+    rows.append(kept(anchored(named(row, "t(2;12)(p16;q13), constructed", "Constructed entity with a GENE11::GENE12 fusion",
+                                    "recurrent", "in GENE11; in GENE12"), "GENE11", "a"), 20))
+    row = event("TRA", "--", (five[0], five[1] + 12), (three[0], three[1] + 9), ("Severus", "SAVANA"), 11, exchange_id="E0002")
+    rows.append(kept(anchored(named(row, "t(2;12)(p16;q13), constructed", "Constructed entity with a GENE11::GENE12 fusion",
+                                    "recurrent", "in GENE11; in GENE12"), "GENE11", "a"), 11))
+    # exons missing inside a gene
+    rows.append(kept(event("DEL", "+-", intron("GENE13", 14), intron("GENE13", 28), CALLERS, 15,
+                           lesion="GENE13-del (fraction of gene deleted 47%)"), 14))
+    # exons repeated inside a gene
+    rows.append(kept(event("DUP", "-+", intron("GENE14", 1), intron("GENE14", 8), ("Sniffles", "CuteSV", "SAVANA"), 12), 12))
+    # a stretch turned round, both junctions seen
+    row = event("INV", "++", intron("GENE19", 10), ("chr7", 103_400_000), ("Sniffles", "Severus", "SAVANA"), 8)
+    row.update(orientation_severus="++; --", orientation_sniffles="inversion (++ or --)")
+    rows.append(kept(row, 8))
+    # two genes joined by the loss of what lies between them
+    rows.append(kept(event("DEL", "+-", intron("GENE17", 9), intron("GENE18", 6), CALLERS, 13), 13))
+    # a partner that is an element: a gene at a distance and a place without a gene
+    row = event("TRA", "+-", ("chrX", 48_060_000), ("chr14", 95_000_000), ("Sniffles", "CuteSV", "Severus"), 9)
+    row.update(orientation_sniffles="one strand (+- or -+)")
+    row = anchored(row, "GENE15", "a", "window", int(row["gene_a_dist"]))
+    row["anchor_class"] = "enhancer_hijack"
+    rows.append(kept(row, 9))
+    # callers that do not agree on the orientation
+    row = event("TRA", "+-", ("chr3", 170_000_000), ("chr8", 60_000_000), ("Severus", "SAVANA"), 7)
+    row.update(orientation_savana="++", caller_orientations_agree="no")
+    rows.append(kept(row, 7))
+    # an exchange whose records end at more than two places
+    for place in (30_000_000, 34_000_000):
+        rows.append(kept(event("TRA", "+-", ("chr6", 26_000_000), ("chr20", place), ("Sniffles", "SAVANA"), 6,
+                               exchange_id="E0003"), 6))
+    # an insertion
+    rows.append(kept(event("INS", "+-", intron("GENE19", 3), intron("GENE19", 3), ("Sniffles", "CuteSV"), 6, length=318), 6))
+    # both ends keep the start of their gene: no joined gene
+    rows.append(kept(event("TRA", "++", intron("GENE17", 3), intron("GENE13", 5), ("Sniffles", "CuteSV", "Severus"), 5), 5))
     return rows
 
 
@@ -908,6 +1036,32 @@ REGION_SEGMENTS = {
     "GENE6": [(1, 2, 0.33, "not shown by the sample's own depth", "none", None)],
 }
 REGION_STATE = {"LOSS": "#257de0", "GAIN": "#ec4647"}
+# The same for the regions at the scale of chromosomes: a segment is given by the
+# exons it covers, with the junction that ends at its edges or none.
+CHROMOSOME_SEGMENTS = {
+    "GENE13": [(15, 28, -0.62, "shown by the sample's own depth",
+                ("ID_123_1", "DEL", "both edges", "210;180", 15, 14, "Sniffles,CuteSV,Severus,SAVANA"))],
+    "GENE14": [(2, 8, 0.45, "shown by the sample's own depth",
+                ("ID_124_1", "DUP", "both edges", "150;90", 12, 12, "Sniffles,CuteSV,SAVANA"))],
+    "GENE19": [(4, 5, 0.38, "mirror of a change in a run-mate", None)],
+}
+BIN_COLUMNS = """region chrom start end depth covered depth_over_autosomal_median log2_own reference_value
+reference_used log2_reference_adjusted run_mate_1 run_mate_2 reference_kind reference_n""".split()
+
+
+def panel_intervals(reference):
+    """[(chromosome, start, end, name)] of the regions of the made-up panel."""
+    out = []
+    for contig, genes in GENES.items():
+        out += [(contig, start, end, gene) for start, end, gene in genes] if reference == "t2t" else []
+    if reference == "hg38":
+        out += [(chrom, start, start + 200_000, gene) for gene, (chrom, start) in REGION_INTERVALS.items()]
+    for gene, (chrom, *_rest) in CHROMOSOME_GENES.items():
+        exons = made_exons(gene, reference)
+        out.append((chrom, exons[0][0] - REGION_MARGIN, exons[-1][1] + REGION_MARGIN, gene))
+    name, chrom, start, size = ARRAY_REGION
+    start += SHIFT if reference == "hg38" else 0
+    return out + [(chrom, start, start + size, name)]
 
 
 def make_gene_level(work, python, rng):
@@ -927,8 +1081,17 @@ def make_gene_level(work, python, rng):
     plots = out / f"{CASE}.gene_cnv_plots"
     plots.mkdir(parents=True)
     common = dict(sample=CASE, reference_kind="run-mates", reference_n=2)
-    regions, segments, chroms = [], [], []
-    for contig, genes in GENES.items():
+    regions, segments, chroms, published_bins = [], [], [], []
+    places = {contig: list(genes) for contig, genes in GENES.items()}
+    for chrom, start, end, name in panel_intervals("t2t"):
+        if chrom not in GENES:
+            places.setdefault(chrom, []).append((start, end, name))
+    inside_of = dict(REGION_SEGMENTS)
+    for gene, held in CHROMOSOME_SEGMENTS.items():
+        exons, first_base = made_exons(gene, "t2t"), made_exons(gene, "t2t")[0][0] - REGION_MARGIN
+        inside_of[gene] = [((exons[a - 1][0] - first_base) // REGION_BIN, (exons[b - 1][1] - exons[a - 1][0]) // REGION_BIN + 1,
+                            departure, own, f"{a}-{b}", junction) for a, b, departure, own, junction in held]
+    for contig, genes in places.items():
         levels = []
         for start, end, gene in genes:
             n = (end - start) // REGION_BIN
@@ -938,7 +1101,7 @@ def make_gene_level(work, python, rng):
             mates = [rng.uniform(-0.04, 0.04) for _ in range(2)]
             bins = [level + rng.gauss(0, 0.06) for _ in range(n)]
             inside = 0
-            for first, count, departure, own, exons, junction in REGION_SEGMENTS.get(gene, ()):
+            for first, count, departure, own, exons, junction in inside_of.get(gene, ()):
                 for i in range(first, first + count):
                     bins[i] += departure
                 s, e = start + first * REGION_BIN, start + (first + count) * REGION_BIN
@@ -980,11 +1143,20 @@ def make_gene_level(work, python, rng):
                            note="intragenic; confirm against the alignment")
                 if junction:
                     sv, kind, edge, distance, reads, molecules, callers = junction
-                    row.update(junction_match="a junction at one edge", junctions=sv,
+                    row.update(junction_match="a junction at both edges" if edge.startswith("both") else "a junction at one edge", junctions=sv,
                                junction_types=kind, junction_edges=edge,
                                junction_distances_bp=distance, junction_reads=reads,
                                junction_molecules=molecules, junction_callers=callers)
                 segments.append(row)
+            for i, value in enumerate(bins):
+                mate_values = [2 ** (rng.gauss(m, 0.05)) for m in mates]
+                middle = sum(mate_values) / 2
+                published_bins.append(dict(
+                    region=gene, chrom=contig, start=start + i * REGION_BIN, end=start + (i + 1) * REGION_BIN,
+                    depth=f"{80 * 2 ** value:.2f}", covered="yes", depth_over_autosomal_median=f"{2 ** value:.4f}",
+                    log2_own=f"{value:.4f}", reference_value=f"{middle:.4f}", reference_used="yes",
+                    log2_reference_adjusted=f"{value - math.log2(middle):.4f}", run_mate_1=f"{mate_values[0]:.4f}",
+                    run_mate_2=f"{mate_values[1]:.4f}", reference_kind="run-mates", reference_n=2))
             depth = 80 * 2 ** level
             regions.append(dict(
                 common, region=gene, chrom=contig, start=start, end=end, n_bins=n,
@@ -1008,7 +1180,7 @@ def make_gene_level(work, python, rng):
             at = [(start + (i + 0.5) * REGION_BIN) / 1000 for i in range(n)]
             ax.axhline(level, color="#8a8f98", linewidth=1)
             ink = ["#30343b"] * n
-            for first, count, departure, *_ in REGION_SEGMENTS.get(gene, ()):
+            for first, count, departure, *_ in inside_of.get(gene, ()):
                 for i in range(first, first + count):
                     ink[i] = REGION_STATE["LOSS" if departure < 0 else "GAIN"]
             ax.scatter(at, bins, s=22, c=ink, linewidths=0)
@@ -1053,14 +1225,17 @@ def make_gene_level(work, python, rng):
     write_table(Path(f"{name}.gene_cnv_segments.tsv"), REGION_SEGMENT_COLUMNS, segments, notes=(made,))
     write_table(Path(f"{name}.sv_depth_support.tsv"), DEPTH_SUPPORT_COLUMNS, support, notes=(made,))
     write_table(Path(f"{name}.chrom_cnv.tsv"), CHROMOSOME_COLUMNS, chroms, notes=(made,))
+    with gzip.GzipFile(f"{name}.gene_cnv_bins.tsv.gz", "wb", mtime=0) as fh:
+        fh.write((f"# {made}\n" + "\t".join(BIN_COLUMNS) + "\n" + "".join(
+            "\t".join(str(r[c]) for c in BIN_COLUMNS) + "\n" for r in published_bins)).encode())
 
     # The copy state of the selected hypothesis in the table of regions, by
     # the script of the pipeline and with its options (conf/modules.config).
     panel = work / "rules"
     panel.mkdir()
     (panel / f"{PANEL}_copy_number_intervals.bed").write_text("".join(
-        f"{chrom}\t{start}\t{start + 200_000}\t{gene}\n"
-        for gene, (chrom, start) in REGION_INTERVALS.items()))
+        f"{chrom}\t{start}\t{end}\t{gene}\n" for chrom, start, end, gene in panel_intervals("hg38")))
+    make_references(work)
     cn = Path("published") / "hg38" / "calls" / "copy_number" / CASE / CASE
     assets = REPO / "assets"
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
@@ -1078,6 +1253,42 @@ def make_gene_level(work, python, rng):
          "--out", str(Path(f"{name}.gene_cnv.tsv").relative_to(work))], cwd=work, env=env)
     raw.unlink()
     return len(regions), len(list(plots.iterdir()))
+
+
+def make_references(work):
+    """What the drawings read of the two references, in rules/: the intervals of
+    the made-up panel on the first one, its bands (those of T2T-CHM13, and two
+    bands and a centromere for each made-up contig), and the exons of the
+    made-up genes on both, in the layout of bin/derive_transcript_exons.py."""
+    rules = work / "rules"
+    (rules / f"{PANEL}_t2t_intervals.bed").write_text("".join(
+        f"{chrom}\t{start}\t{end}\t{gene}\n" for chrom, start, end, gene in panel_intervals("t2t")))
+    lines = (REPO / "assets" / "chm13v2.0_cytobands_allchrs.bed").read_text().rstrip("\n").splitlines()
+    for contig, length in CONTIGS:
+        half = length // 2
+        edges = [(0, half // 2, "p2", "gneg"), (half // 2, half - 1000, "p1", "gpos50"), (half - 1000, half, "p1", "acen"),
+                 (half, half + 1000, "q1", "acen"), (half + 1000, half + half // 2, "q1", "gneg"), (half + half // 2, length, "q2", "gpos75")]
+        lines += [f"{contig}\t{a}\t{b}\t{name}\t{stain}" for a, b, name, stain in edges]
+    (rules / f"{PANEL}_t2t_cytobands.bed").write_text("\n".join(lines) + "\n")
+    columns = "chrom start end strand gene transcript basis exons exon_starts exon_ends coding_start coding_end".split()
+    for reference in ("t2t", "hg38"):
+        rows = []
+        for gene, exons in ([(g, e) for g, e in CONTIG_EXONS.items()] if reference == "t2t" else []) \
+                + [(g, made_exons(g, reference)) for g in CHROMOSOME_GENES]:
+            if gene in CHROMOSOME_GENES:
+                chrom, _s, strand, _n, _size, _gap, coding = CHROMOSOME_GENES[gene]
+            else:
+                chrom, strand, coding = next(c for c, held in GENES.items() if any(g == gene for *_x, g in held)), "+", (1, len(exons))
+            ordered = exons if strand == "+" else exons[::-1]
+            inner = [ordered[n - 1] for n in coding]
+            low, high = min(a for a, _ in inner), max(b for _, b in inner)
+            if gene in CHROMOSOME_GENES:
+                low, high = low + 60, high - 60
+            rows.append(dict(chrom=chrom, start=exons[0][0], end=exons[-1][1], strand=strand, gene=gene, transcript=f"TX_{gene}.1",
+                             basis="made-up transcript", exons=len(exons), exon_starts=",".join(str(a) for a, _ in ordered),
+                             exon_ends=",".join(str(b) for _, b in ordered), coding_start=low, coding_end=high))
+        write_table(rules / f"{PANEL}_transcript_exons_{reference}.tsv", columns, rows,
+                    notes=("constructed example: every exon of this table is made up",))
 
 
 # The small variants. The rows are made up in the columns the steps of the
@@ -1988,7 +2199,7 @@ OUTSIDE_ANSWERS = {
     "ALLCatchR2_BALL_subtypes.tsv": {"sample": CASE, "Score": "0.71", "Prediction": "MADEUP_SUBTYPE_1",
                                      "Confidence": "made-up confidence", "Immuno": "made-up stage"},
     "ALLCatchR2_TALL_subtypes.tsv": {"sample": CASE, "T-ALL main-cluster high-confidence": "",
-                                     "T-ALL main-cluster candidate": ""}}
+                                     "T-ALL immature high-confidence": "", "T-ALL main-cluster candidate": "", "T-ALL immature candidate": ""}}
 
 
 def status_options(module):
@@ -2369,10 +2580,15 @@ def collect_inputs(work):
 # it works out, for every hypothesis of the copy number fit, the columns of
 # the copy state that follow the hypothesis the reader chooses. The example
 # carries a copy of each (rules/), so that its report can be checked again.
-RULE_FILES = {"copy_state_columns": "copy_state_columns.tsv",
+RULE_FILES = {"copy_number_cytobands": "hg38_cytobands_ucsc.bed",
+              "copy_state_columns": "copy_state_columns.tsv",
               "copy_number_rules": "copy_number_rules.tsv",
               "karyotype_sex_complement": "karyotype_sex_complement.tsv"}
-INTERVAL_FILES = {"hg38": f"{PANEL}_copy_number_intervals.bed",
+INTERVAL_FILES = {"cytoband_bed_t2t": f"{PANEL}_t2t_cytobands.bed",
+                  "hg38": f"{PANEL}_copy_number_intervals.bed",
+                  "t2t_chr": f"{PANEL}_t2t_intervals.bed",
+                  "transcript_exons_hg38": f"{PANEL}_transcript_exons_hg38.tsv",
+                  "transcript_exons_t2t": f"{PANEL}_transcript_exons_t2t.tsv",
                   PGX_INTERVALS_KEY: f"{PANEL}_pgx_genes_hg38.bed"}
 
 
