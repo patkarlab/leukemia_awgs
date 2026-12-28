@@ -37,6 +37,17 @@ own `scripts/setup_weights.py` (131 files, 2.6 GB) and has its own checksum
 table. Nothing was written into the checkout or the weights folder by three
 trials on a real sample.
 
+State on 28 Dec 2026: the pin of the multiome tool moved, at the laboratory's
+word, from commit 0617b884 (0.6.5) to the tag v0.6.8, which leads to commit
+d7c0400e. Request 3 is met by it. A new checkout stands beside the old one;
+the weights folder was made again by the tool's own script and holds the same
+131 files, byte for byte. The old checkout and its weights stay until the
+laboratory has accepted the results. For the panel AL_v2 the tool is now given
+only the reads outside the targets (`docs/HANDOFF_2026-12-28_report_v2.md`,
+section 9). Every place the column descriptions name was read again at the new
+commit: the words are the same, and two headings of the page moved to another
+file.
+
 ## What the pipeline relies on (please keep stable, or tell us before it changes)
 
 1. `run_bam.py --sample_sheet <one row> --bam_build --reference
@@ -180,7 +191,7 @@ Of the two together (25 Dec 2026):
    version but not the tool's own version or commit. The pipeline reads the
    version from the checkout's `VERSION` file instead; a field in the summary
    would let the result carry it on its own.
-3. **A tag for every released state.** The pin is a tag. On 22 Dec 2026 the
+3. **A tag for every released state.** (Met on 28 Dec 2026: v0.6.8 is a tag.) The pin is a tag. On 22 Dec 2026 the
    working clone's `VERSION` read 0.6.0 with no tag; the newest tag was
    v0.5.9. The pipeline moves its pin only to a tag.
 4. **Weights manifest.** The weights folder (72 files, 2.6 GB) has no
@@ -332,6 +343,13 @@ Of the two together (25 Dec 2026):
      output;
    - `fold_std` of the predicted expression is written as zeros when the
      table is made again from stored predictions (`run_bam.py:3614`).
+22. **The date received, when none is given** (28 Dec 2026, read at d7c0400e).
+   The sample sheet may name `patient_id`, `sample_type`, `date_received` and
+   `sex`. The pipeline hands over none of them. Without `date_received` the
+   tool writes the day of the run into the summary under that name
+   (`record_sample_sheet_header_fields` in `run_bam.py`), and its page shows it
+   as the date received. An empty field would be right: the day of the run is
+   not the day the sample came.
 
 ## Findings on the ploidy and allele engine (23 Dec 2026)
 

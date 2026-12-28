@@ -70,6 +70,7 @@ the tab of the report
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -451,8 +452,8 @@ check("20 the parameter is on unless a run turns it off, and the old name is gon
 # 21. only the reads outside the targets, for the panels that are named, while the switch is on
 choice = (REPO / "modules" / "local" / "off_target_reads.nf").read_text()
 publish = (REPO / "conf" / "modules.config").read_text()
-check("21 the switch is off, and one panel is named",
-      [ln.split("=")[1].strip() for ln in config.splitlines() if ln.strip().startswith("sparsh_multiome_off_target =")] == ["false"]
+check("21 the switch is on, and one panel is named",
+      [ln.split("=")[1].strip() for ln in config.splitlines() if ln.strip().startswith("sparsh_multiome_off_target =")] == ["true"]
       and [ln.split("=")[1].strip() for ln in config.splitlines() if ln.strip().startswith("sparsh_multiome_off_target_panels")] == ["'AL_v2'"])
 check("21 the step of the add-on knows nothing of it: neither its script nor a panel block names it",
       "off_target" not in commands_of_module and "off_target" not in (REPO / "conf" / "panels.config").read_text())
@@ -461,12 +462,16 @@ check("21 the step reads the hg38 alignment, the kept alignment, the target file
                                       "--bam         ${shared}/${meta.id}.grch37.bam", 'path("${meta.id}.off_target"),         emit: input')))
 check("21 an alignment that passed the gate and is not there stops the step",
       'elif ! grep -q "not assessed" ${gate}; then' in choice and "exit 1" in choice)
-check("21 the workflow replaces the folder of the multiome add-on only, for the panels named, and stops a run it cannot serve",
+check("21 the workflow replaces the folder of the multiome add-on only, for the panels named",
       "return params.sparsh_multiome_off_target && meta.panel in params.sparsh_multiome_off_target_panels.toString().tokenize(',')\n" in workflow
-      and "if (!params.sparsh || !params.methylation_shared_alignment) {" in workflow
+      and "return params.sparsh_multiome_off_target && params.sparsh && params.methylation_shared_alignment\n" in workflow
+      and workflow.count("if (canLeaveOutTargets()) {") == 2
       and ".filter { meta, _shared -> !readsOutsideTargets(meta) }\n                .mix(OFF_TARGET_READS.out.input)" in workflow
       and "file(params.panels[meta.panel].hg38, checkIfExists: true)" in workflow
       and "SPARSH(\n            SPARSH_PILEUP.out.input" in workflow)
+stop = workflow.split("PREPARE_INPUT()\n", 1)[1].split("PANEL_GATE(", 1)[0]
+check("21 a run it cannot serve stops at the start, and only for a sample of a panel that is named",
+      "if (params.sparsh_multiome && !canLeaveOutTargets()) {" in stop and "if (readsOutsideTargets(row[0])) {" in stop and 'error "${row[0].id}' in stop)
 check("21 the status row of such a sample is completed, and published by the step that completes it alone",
       "OFF_TARGET_STATUS(SPARSH_MULTIOME.out.status.join(OFF_TARGET_READS.out.input))" in workflow
       and "params.sparsh_multiome ? ch_multiome_status : Channel.empty()" in workflow
@@ -539,6 +544,8 @@ check("23 the tool is run with a sheet of one row, written inside the task and r
       and '--stated "blast_pct=STATED_BLAST_PERCENT=blast percentage"' in module
       and '--stated "age_years=STATED_AGE_YEARS=age in years"' in module
       and module.count("rm -f ${meta.id}.tsv") == 2 and "--sample       ${meta.id}" not in module)
+check("23 the sheet holds the sample, its reads and the two stated values, and no more: no patient number, specimen, date or sex",
+      re.findall(r'--(?:column|stated) "(\w+)=', module) == ["sample", "bam", "blast_pct", "age_years"])
 check("23 the tool's output goes through the mask before any log is written, and the tail on failure is of the masked log",
       "2>&1 | mask_stated_values.py --rules ${log_masks} --addon sparsh_multiome" in module
       and "> sparsh_multiome.log || { rm -f ${meta.id}.tsv; tail -30 sparsh_multiome.log >&2; exit 1; }" in module

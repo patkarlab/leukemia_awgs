@@ -1,6 +1,6 @@
 // The reads SPARSH multiome is given, for the panels of
 // params.sparsh_multiome_off_target_panels, while
-// params.sparsh_multiome_off_target is on (off by default): the reads outside the targets of the panel, at full depth, on the
+// params.sparsh_multiome_off_target is on (the default): the reads outside the targets of the panel, at full depth, on the
 // reference of the classifier.
 //
 // Which reads are left out is read from the hg38 alignment: every read with an

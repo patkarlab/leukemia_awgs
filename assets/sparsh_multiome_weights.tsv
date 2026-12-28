@@ -1,8 +1,8 @@
 # Checksums of the SPARSH multiome weights folder (params.sparsh_multiome_weights), checked at the
 # start of SPARSH_MULTIOME by bin/check_resource_files.py: the folder must hold exactly these files.
-# The folder was made on 26 Dec 2026 for the pinned commit (VERSION 0.6.5) by the tool's own
+# The folder was made on 28 Dec 2026 for the pinned commit (tag v0.6.8) by the tool's own
 # scripts/setup_weights.py, model version 0.4.3, from the laboratory's archive of the weights; it is
-# read, never written. Written by --write-table.
+# read, never written. Every file is the same as at 0.6.5. Written by --write-table.
 path	sha256	bytes
 rescue_targets_v023/allcatchr2_immature_genes.tsv	57c14fec1b55aa021846737806ccb556c0dac63ab01cca14bfb02d169d4bcd65	7844
 rescue_targets_v023/allcatchr2_immature_reference.tsv	b8e5c4bbe21d86777511cc0b592efd4fca4344619f8cb29aa87a741de195ac0c	3191

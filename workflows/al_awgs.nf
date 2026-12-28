@@ -54,6 +54,12 @@ def readsOutsideTargets(meta) {
     return params.sparsh_multiome_off_target && meta.panel in params.sparsh_multiome_off_target_panels.toString().tokenize(',')
 }
 
+// Whether this run can leave out those reads at all: they are chosen among
+// the reads the classifier's step aligned and kept.
+def canLeaveOutTargets() {
+    return params.sparsh_multiome_off_target && params.sparsh && params.methylation_shared_alignment
+}
+
 // The files of one ending among the files a step gives out as one list.
 def filesEnding(files, ending) {
     return (files instanceof List ? files : [files]).findAll { one -> one.name.endsWith(ending) }
@@ -169,6 +175,17 @@ workflow AL_AWGS {
 
     // 1. Sample sheet -> [meta, minknow_input]
     PREPARE_INPUT()
+
+    // A sample whose panel asks for the reads outside its targets needs the
+    // classifier's step in the same run: without it the run stops here, not
+    // after the alignments. A run without such a sample is not touched.
+    if (params.sparsh_multiome && !canLeaveOutTargets()) {
+        PREPARE_INPUT.out.minknow_bams.subscribe { row ->
+            if (readsOutsideTargets(row[0])) {
+                error "${row[0].id}: on panel ${row[0].panel} the multiome add-on is given only the reads outside the targets, chosen among the reads the classifier's step aligned. It needs --sparsh and --methylation_shared_alignment; --sparsh_multiome_off_target false gives it all reads."
+            }
+        }
+    }
 
     // 2. Panel gate. Each panel in use is checked once: its BEDs against
     //    each other, and the fusion tables against the panel. A finding
@@ -326,10 +343,7 @@ workflow AL_AWGS {
         // For a panel that asks for it, and while the switch is on, that
         // folder is replaced by one with only the reads outside the targets
         // of the panel. The classifier has read all reads.
-        if (params.sparsh_multiome_off_target) {
-            if (!params.sparsh || !params.methylation_shared_alignment) {
-                error "--sparsh_multiome_off_target chooses among the reads the classifier's step aligned: it needs --sparsh and --methylation_shared_alignment."
-            }
+        if (canLeaveOutTargets()) {
             OFF_TARGET_READS(
                 HG38_TRACK.out.hg38_bam_bai.join(SPARSH_PILEUP.out.input)
                     .filter { meta, _bam, _bai, _gate, _shared -> readsOutsideTargets(meta) }
@@ -363,7 +377,7 @@ workflow AL_AWGS {
         // The status row of a sample whose tool was given only those reads is
         // completed with what it was given, and published in its place.
         ch_multiome_status = SPARSH_MULTIOME.out.status
-        if (params.sparsh_multiome_off_target) {
+        if (canLeaveOutTargets()) {
             OFF_TARGET_STATUS(SPARSH_MULTIOME.out.status.join(OFF_TARGET_READS.out.input))
             ch_multiome_status = SPARSH_MULTIOME.out.status
                 .join(OFF_TARGET_STATUS.out.status, remainder: true)
@@ -781,7 +795,7 @@ workflow AL_AWGS {
             methylation_expression  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.virtual_rnaseq_tpm.tsv.gz')) },
             methylation_hotspot_reads : multiome_files.filter { meta, _files -> !readsOutsideTargets(meta) }
                                           .map { meta, files -> tuple(meta, filesEnding(files, '.hotspot_reads.tsv')) },
-            multiome_reads          : (params.sparsh_multiome && params.sparsh_multiome_off_target)
+            multiome_reads          : (params.sparsh_multiome && canLeaveOutTargets())
                                           ? OFF_TARGET_READS.out.table : Channel.empty(),
             methylation_populations : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.populations.tsv')) },
             outside_classifiers     : params.sparsh_multiome ? SPARSH_MULTIOME.out.outside : Channel.empty(),
