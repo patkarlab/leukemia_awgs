@@ -63,7 +63,7 @@ class Reader(HTMLParser):
         if "data-table" in at and "data-key" in at:
             at["row"] = [at["data-table"], at["data-key"], []]
             self.found["rows"].append(at["row"])
-        if tag == "section" and "data-part" in at:
+        if tag == "section" and "data-part" in at and "fr-screen" not in at.get("class", "").split():
             self.found["parts"].append(at["data-part"])
 
     def handle_startendtag(self, tag, attrs):

@@ -3,6 +3,7 @@
  * that both print the same. A4 upright; no text of the page is smaller than 8
  * points and no label of a drawing smaller than 6. */
 .fr-page { margin: 0; }
+.fr-page .fr-screen { display: none; }
 .fr { background: #fff; color: #17212b; width: 190mm; max-width: 100%; margin: 0 auto; box-sizing: border-box;
   font-family: Inter, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Liberation Sans", "DejaVu Sans Condensed", sans-serif; font-size: 9pt; line-height: 1.36; }
 .fr * { box-sizing: border-box; }

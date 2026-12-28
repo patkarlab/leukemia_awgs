@@ -157,7 +157,7 @@ def drive(report, given, earlier, folder):
             page.goto((folder / "final.html").as_uri())
             page.wait_for_timeout(500)
             seen["at"]["command"] = page.evaluate(LOOK)
-            seen["command_text"] = page.evaluate("() => document.querySelector('article.fr').textContent")
+            seen["command_text"] = page.evaluate("() => { const p = document.querySelector('article.fr').cloneNode(true); p.querySelectorAll('.fr-screen').forEach(n => n.remove()); return p.textContent; }")
         browser.close()
     (folder / "seen.json").write_text(json.dumps(seen))
     return 0

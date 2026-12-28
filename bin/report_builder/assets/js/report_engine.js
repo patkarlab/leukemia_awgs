@@ -607,7 +607,15 @@
     /* The tablets the final report prints, where the reader chose other than the
      * starting set: {parts: {part: {tablet: yes or no}}, rows: {"table|key": {...}}}. */
     this.tablets = { parts: {}, rows: {} };
+    /* What the reader left out of the final report, by its name (report_sheet.js):
+     * {name: "part" or "empty"}. What was left out because it held nothing ("empty")
+     * comes back as soon as it holds something. The rows stay included. */
+    this.removed = {};
   }
+
+  Selection.prototype.leaveOut = function (name, empty) { this.removed[name] = empty ? "empty" : "part"; };
+  /* Puts one part back, or without a name every part. */
+  Selection.prototype.putBack = function (name) { if (name === undefined) { this.removed = {}; } else { delete this.removed[name]; } };
 
   /* Switches a tablet on or off, for a part of the final report or for one row. For a row
    * null takes its own choice back: it follows the part again. */
@@ -631,6 +639,7 @@
 
   Selection.prototype.hasDrawing = function (id) { return id in this.drawings; };
   Selection.prototype.setDrawing = function (id, on) {
+    this.putBack("block:drawing:" + id);
     if (!on) { delete this.drawings[id]; } else if (!(id in this.drawings)) { this.drawings[id] = ""; }
   };
   Selection.prototype.caption = function (id) { return this.drawings[id] || ""; };
@@ -643,6 +652,7 @@
 
   Selection.prototype.set = function (table, key, included, cells) {
     if (!this.tables[table]) { this.tables[table] = new Map(); }
+    this.putBack("row:" + table + "|" + key);
     if (included) {
       this.tables[table].set(key, cells || {});
       if (this.excluded[table]) { this.excluded[table].delete(key); }
@@ -716,6 +726,7 @@
       this.signed = { diagnosis: "", reviewer: "", date: "" };
       this.drawings = Object.create(null);
       this.standardOrder();
+      this.putBack();
       this.tablets = { parts: {}, rows: {} };
     }
     else { delete this.tables[table]; }
@@ -793,6 +804,7 @@
     if (signed.diagnosis || signed.reviewer || signed.date) { out.signed = signed; }
     if (this.drawingIds().length) { out.drawings = this.drawingIds().map(function (id) { return { id: id, caption: self.drawings[id] }; }); }
     if (this.hasOrder()) { out.order = { blocks: this.order.blocks.slice(), rows: Object.assign({}, this.order.rows) }; }
+    if (Object.keys(this.removed).length) { out.removed = Object.assign({}, this.removed); }
     if (this.hasTablets()) { out.tablets = JSON.parse(JSON.stringify(this.tablets)); }
     return out;
   };
@@ -833,6 +845,8 @@
         Object.keys(held[name] || {}).forEach(function (t) { if (typeof held[name][t] === "boolean") { selection.setTablet(level, name, t, held[name][t]); } });
       });
     });
+    var gone = data.removed && typeof data.removed === "object" ? data.removed : {};
+    Object.keys(gone).forEach(function (name) { if (gone[name] === "part" || gone[name] === "empty") { selection.removed[name] = gone[name]; } });
     selection.choices = data.choices || {};
     selection.build = data.build;
     return selection;

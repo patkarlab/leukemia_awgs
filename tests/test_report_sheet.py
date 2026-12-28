@@ -81,7 +81,8 @@ PASSES, FAILURES = 0, []
 HARNESS = """
 const S = require(process.argv[2]), jobs = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));
 const out = { cells: jobs.cells.map(j => S.cellNodes(j.pieces, n => n in j.row ? j.row[n] : null, j.styles, t => jobs.words.indexOf(t) >= 0)),
-  pages: jobs.pages.map(j => S.sheet(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said)) };
+  pages: jobs.pages.map(j => S.sheet(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said)),
+  whole: jobs.pages.map(j => { const w = S.whole(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said); return [w.parts, w.removed]; }) };
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -305,7 +306,11 @@ def main():
         stale["tables"][table][0]["cells"][column] = "what it was"
         stale["tables"][table].append(dict(stale["tables"][table][0], key="gone"))
         models["a row gone and a cell changed"] = final_report.final_model(manifest, report, stale)
-        jobs = [(name, model, said, {}) for name, model in models.items() for said in (blank, wrote, moved)]
+        first_rows = {t: rows[0]["key"] for t, rows in chosen["one row of every table"]["tables"].items()}
+        every = final_sheet.whole(manifest, models["one row of every table"], wrote)["parts"]
+        fewer = dict(wrote, removed=dict({name: "part" for n, name in enumerate(every) if n % 3 == 0}, **{f"row:{t}|{k}": "part" for t, k in list(first_rows.items())[::2]}))
+        bare_out = dict(moved, removed=dict.fromkeys(every, "empty"))
+        jobs = [(name, model, said, {}) for name, model in models.items() for said in (blank, wrote, moved, fewer, bare_out)]
         jobs.append(("without what the final report always states", models["one row of every table"], blank, {"final": {
             k: manifest["final"][k] for k in ("sections", "cells", "filters") if k in manifest["final"]}}))
         given = {"page": {}, "table": {"methylation_markers": ["given a part <b>"]}, "summary": {"summary_multiome": ["read from a part"]}}
@@ -368,9 +373,11 @@ def main():
               'stroke-width="8"' not in json.dumps(tree) and labels["final_no_karyotype"] in text_of(one(tree, data_part="karyotype")))
 
         # ---- 7 ----------------------------------------------------------------------
-        for (name, model, said, more), theirs in zip(jobs, seen["pages"]):
-            mine = final_sheet.sheet(dict(manifest, **more), model, said)
-            same = mine == theirs
+        for (name, model, said, more), theirs, told in zip(jobs, seen["pages"], seen["whole"]):
+            whole = final_sheet.whole(dict(manifest, **more), model, said)
+            mine = whole["page"]
+            same = mine == theirs and [whole["parts"], whole["removed"]] == told
+            name += ", with parts the reader left out" if said is fewer else ", with every empty part left out" if said is bare_out else ""
             check(f"7 {name}{'' if said is blank else ', with what the reader wrote' if said is wrote else ', with the order and the tablets the reader chose'}: node for node the page of the browser", same,
                   "" if same else next((f"{a} / {b}" for a, b in zip(nodes_of(mine), nodes_of(theirs)) if a[:2] != b[:2]), "texts"))
         for name in ("one row of every table", "six rows of every table of findings"):

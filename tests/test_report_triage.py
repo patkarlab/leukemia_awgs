@@ -88,7 +88,7 @@ def check(name, ok, detail=""):
 FINAL = """() => { const b = document.getElementById('final-body'); return Object.assign((""" + final_report_page.READ + """)(), {
   fields: Array.from(b.querySelectorAll('[data-interpretation-of]')).map(a => [a.dataset.interpretationOf, a.dataset.row, a.value]),
   of_case: b.querySelector('[data-writes="case-interpretation"]').value,
-  switches: Array.from(b.querySelectorAll('[data-final-of]')).map(a => [a.dataset.finalOf, a.dataset.finalKey, a.checked]),
+  switches: Array.from(b.querySelectorAll('[data-final-of], .fr-x[data-leaves^="row:"]')).map(a => a.dataset.leaves ? [a.dataset.leaves.slice(4).split('|')[0], a.dataset.leaves.slice(5 + a.dataset.leaves.slice(4).split('|')[0].length), true] : [a.dataset.finalOf, a.dataset.finalKey, a.checked]),
   shown: Array.from(b.querySelectorAll('textarea, input')).filter(n => n.getClientRects().length).length,
   widest: Math.max(...Array.from(b.querySelectorAll('table')).map(t => t.getBoundingClientRect().width)) }); }"""
 
@@ -195,9 +195,9 @@ def drive(report, out_json, tables_json):
         page.locator(f'.rt[data-table="{tab["id"]}"] [data-act="clear-triage"]').click()
         page.wait_for_timeout(300)
         seen["after_clear"] = dict(final(), tab=tab["tab"])
-        # A row taken out in the final report itself, by its own switch.
-        switch = page.locator('#final-body [data-final-of]:checked').nth(0)
-        seen["taken_out"] = [switch.get_attribute("data-final-of"), switch.get_attribute("data-final-key")]
+        # A row left out in the final report itself, by its small x: it stays included on its tab.
+        switch = page.locator('#final-body .fr-x[data-leaves^="row:"]').nth(0)
+        seen["taken_out"] = switch.get_attribute("data-leaves")[4:].split("|", 1)
         switch.click()
         page.wait_for_timeout(900)
         seen["after_taken_out"] = page.evaluate(FINAL)

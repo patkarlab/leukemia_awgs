@@ -96,7 +96,7 @@ def drive(report, out_json):
         page.wait_for_timeout(1500)
         seen["words"]["final"] = page.evaluate(WORDS, "#final-body")
         seen["switches"] = page.evaluate("""() => Array.from(document.querySelectorAll('#final-body tr[data-table][data-key]')).map(r => [r.dataset.table,
-          r.querySelectorAll(':scope > .fr-own input').length, r.querySelectorAll('td:not(.fr-own) .fr-tick').length, r.children.length, r.closest('table').querySelectorAll('thead th').length])""")
+          r.querySelectorAll(':scope > .fr-own > .fr-x').length, r.querySelectorAll('td:not(.fr-own) .fr-x').length, r.children.length, r.closest('table').querySelectorAll('thead tr > *').length])""")
         browser.close()
     Path(out_json).write_text(json.dumps(seen))
 

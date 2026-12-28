@@ -3146,7 +3146,7 @@
   /* What the reader wrote and drew, for the page: the drawings made for paper,
    * and under a classifier what it has no class for. */
   function withSaid(done) {
-    var said = { drawings: [], gaps: {}, build: selection.build || null, order: selection.order, tablets: selection.tablets };
+    var said = { drawings: [], gaps: {}, build: selection.build || null, order: selection.order, tablets: selection.tablets, removed: selection.removed };
     gaps(function (found) {
       var of = said.gaps[GAPS_OF] = {};
       Object.keys(found).forEach(function (name) { of[name] = filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }); });
@@ -3200,13 +3200,15 @@
     clear(box);
     box.appendChild(el("p", { class: "fr-screen", id: "final-count", text: filled(labels.final_holds, {
       findings: filled(n === 1 ? labels.one_finding : labels.n_findings, { n: thousands(n) }), drawings: filled(d === 1 ? labels.one_drawing : labels.n_drawings, { n: d }) }) }));
-    var page = window.ReportSheet.build(window.ReportSheet.sheet(manifest, report, said), document);
+    var made = window.ReportSheet.whole(manifest, report, said), page = window.ReportSheet.build(made.page, document);
     box.appendChild(el("p", { class: "fr-screen", id: "final-order" }, [labels.final_order_about + " ", el("button", { type: "button", class: "cr-button", id: "final-standard-order",
       disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
     box.appendChild(page);
+    removable(page, made);
     onScreen(page, report);
     tabletsOnScreen(page, report);
     movable(page);
+    drawTools(made);
     box.setAttribute("data-drawings", String(said.drawings.length));
     document.body.classList.add("final-open");
     document.getElementById("final-report").hidden = false;
@@ -3217,16 +3219,69 @@
       if (button) { button.focus(); }
       movedNow = null;
     }
-    if (tabletNow) {       /* and so does the one who switched a tablet */
-      var held = page.querySelector(tabletNow);
+    if (tabletNow) {       /* and so does the one who switched a tablet or left a part out */
+      var held = document.querySelector("#final-report " + tabletNow);
       if (held) { held.focus(); }
       tabletNow = null;
     }
   }
 
+  /* ---- what the reader leaves out of the final report */
+
+  /* Leaves parts out, or puts one or every part back, and draws the page again. */
+  function leave(names, empty) { names.forEach(function (name) { selection.leaveOut(name, empty); }); focusAgain("#final-removed > summary"); remember(); openFinal(); }
+  function putBack(name) { selection.putBack(name); focusAgain("#final-removed > summary"); remember(); openFinal(); }
+
+  /* A small x beside every line, section, row and drawing, and beside every other piece the
+   * page names (data-cut). A section that holds included rows asks first. On the screen only. */
+  function removable(page, made) {
+    var labels = manifest.labels || {};
+    function cross(name, sure) {
+      var part = made.parts[name];
+      return el("button", { type: "button", class: "fr-screen fr-x", "data-leaves": name, title: filled(labels.final_leave_out, { name: part.title }), "aria-label": filled(labels.final_leave_out, { name: part.title }), text: "\u00d7",
+        onclick: function () {
+          var n = sure ? sure() : 0;
+          if (n && !window.confirm(filled(labels.final_leave_out_sure, { name: part.title, n: n }))) { return; }
+          leave([name], !part.holds);
+        } });
+    }
+    function own(tr, name) { tr.appendChild(el("td", { class: "fr-screen fr-own" }, [cross(name)])); }
+    Array.prototype.forEach.call(page.querySelectorAll("[data-cut], [data-table][data-key], [data-block]"), function (node) {
+      var block = node.getAttribute("data-block"), name = node.getAttribute("data-cut") || (block ? "block:" + block : "row:" + node.getAttribute("data-table") + "|" + node.getAttribute("data-key"));
+      if (!made.parts[name]) { return; }
+      if (node.tagName === "TR") { own(node, name); return; }
+      var heading = block || name === "summary:lines" ? node.querySelector(".fr-heading") : null;
+      if (heading) {
+        heading.appendChild(cross(name, function () {
+          var held = {};
+          Array.prototype.forEach.call(node.querySelectorAll("[data-table][data-key]"), function (n) { held[n.getAttribute("data-table") + "|" + n.getAttribute("data-key")] = true; });
+          return block ? Object.keys(held).length : 0;
+        }));
+        return;
+      }
+      node.appendChild(cross(name));
+    });
+    Array.prototype.forEach.call(page.querySelectorAll("table"), function (t) {
+      if (t.querySelector(".fr-own")) { Array.prototype.forEach.call(t.querySelectorAll("thead tr"), function (tr) { tr.appendChild(el("td", { class: "fr-screen fr-own" })); }); }
+    });
+  }
+
+  /* The tools of the bar above the page: what is left out, by name, and back again. */
+  function drawTools(made) {
+    var labels = manifest.labels || {}, box = document.getElementById("final-tools"), bare = Object.keys(made.parts).filter(function (name) { return !made.parts[name].holds && made.removed.indexOf(name) < 0; });
+    clear(box);
+    box.appendChild(el("button", { type: "button", class: "cr-button", id: "final-remove-empty", disabled: bare.length ? null : "disabled", text: labels.final_remove_empty, onclick: function () { leave(bare, true); } }));
+    box.appendChild(el("details", { class: "fr-removed", id: "final-removed" }, [
+      el("summary", { text: filled(labels.final_removed, { n: made.removed.length }) }),
+      el("div", { class: "fr-removed-list" }, made.removed.length ? made.removed.map(function (name) {
+        return el("div", { "data-removed": name }, [el("span", { text: made.parts[name].title }), el("button", { type: "button", class: "cr-button", "aria-label": labels.final_put_back + ": " + made.parts[name].title, text: labels.final_put_back, onclick: function () { putBack(name); } })]);
+      }).concat([el("button", { type: "button", class: "cr-button", id: "final-put-back-all", text: labels.final_put_back_all, onclick: function () { made.removed.forEach(function (name) { selection.putBack(name); }); putBack(null); } })]) : [el("span", { text: labels.final_removed_none })])]));
+  }
+
   /* ---- the tablets the final report prints */
 
   var tabletNow = null;
+  function focusAgain(selector) { tabletNow = selector; }
   /* On the screen every tablet of a row stands, one that is not printed pale and struck
    * through; a click takes it out or puts it back. Above the rows stand the switches of the
    * part. Where one that is left out says otherwise than one that is printed, the page says
@@ -3391,7 +3446,7 @@
     });
   }
 
-  /* A row was ticked or taken out in the final report itself. */
+  /* The chosen hypothesis was ticked or taken out in the final report itself. */
   function putInFinal(table, key, on) {
     ensureColumns(table, specs[table].key.concat(specs[table].final_columns), function (problem) {
       if (problem) { return; }
@@ -3422,13 +3477,11 @@
 
   function onScreen(page, report) {
     var labels = manifest.labels || {};
-    /* Each finding with its own switch, and the field for what the reader makes of it. */
+    /* Under each finding the field for what the reader makes of it. */
     Array.prototype.forEach.call(page.querySelectorAll("[data-table][data-key]"), function (node) {
       var table = node.getAttribute("data-table"), key = node.getAttribute("data-key"), row = node.tagName === "TR";
-      var gene = node.tagName === "SPAN", name = gene ? node.textContent : "";
-      var named = gene ? Array.prototype.map.call(node.childNodes, function (n) { return n.cloneNode(true); }) : [];
-      if (row) { node.appendChild(el("td", { class: "fr-screen fr-own" }, [tickOf(table, key, labels.final_take_out)])); }
-      else { node.insertBefore(tickOf(table, key, labels.final_take_out), node.firstChild); }
+      var gene = node.tagName === "SPAN", name = gene ? shownWords(node) : "";
+      var named = gene ? Array.prototype.filter.call(node.childNodes, function (n) { return !(n.classList && n.classList.contains("fr-screen")); }).map(function (n) { return n.cloneNode(true); }) : [];
       if (!specs[table].form || !specs[table].form.findings) { return; }
       var words = labelsOf(specs[table]).interpretation, below = gene ? node.closest(".fr-words") : null;
       var said = Array.prototype.filter.call((below || node.parentNode).children, function (n) {
@@ -3449,11 +3502,6 @@
       if (gene) { below.insertBefore(area, said ? said.nextSibling : null); return; }
       var holder = row ? el("tr", { class: "fr-screen" }, [el("td", { colspan: node.children.length }, [area])]) : area;
       node.parentNode.insertBefore(holder, (said || last).nextSibling);
-    });
-    /* The heading of the column of the switches, and an empty cell in every other row. */
-    Array.prototype.forEach.call(page.querySelectorAll("table"), function (t) {
-      if (!t.querySelector(".fr-own")) { return; }
-      Array.prototype.forEach.call(t.querySelectorAll("thead tr"), function (tr) { tr.appendChild(el("th", { class: "fr-screen fr-own", text: labels.final_take_out })); });
     });
     /* The chosen hypothesis and the drawing of the genome, where they stand. */
     var copies = page.querySelector('[data-part="karyotype"]');
@@ -3480,6 +3528,7 @@
       selection.caseInterpretation = text;
       whole.textContent = text.trim() === "" ? labels.final_no_interpretation : text;
       whole.classList.toggle("fr-open", text.trim() === "");
+      whole.parentNode.classList.toggle("fr-screen", text.trim() === "");   /* an empty box does not print */
     }), whole.nextSibling);
   }
 

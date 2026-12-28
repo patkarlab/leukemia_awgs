@@ -289,7 +289,7 @@ def build(blocks, cfg, held, entries, stated, about, words, file=TAB_FILE) -> li
 
 
 FINAL_FILE = "report_final.tsv"
-FINAL_COLUMNS = ["part", "item", "order", "label", "value", "unit", "under", "about"]
+FINAL_COLUMNS = ["part", "item", "order", "label", "value", "unit", "under", "stays", "about"]
 FINAL_PARTS = ("field", "quality", "always", "under", "circle", "filters", "versions", "printed")
 LISTS = {"filters": "tables", "circle": "columns", "printed": "versions"}   # one item, whose value names several
 
@@ -318,7 +318,9 @@ def read_final(assets, cfg):
                                     + (f"; no table {', '.join(wrong)}" if wrong else ""))
             held = names
         else:
-            held = {"id": row["item"], "label": "" if row["label"] == NONE else row["label"], "about": row["about"],
+            if row["stays"] not in ("yes", "no"):
+                raise OverviewError(f"{where}: stays is yes or no")
+            held = {"id": row["item"], "stays": row["stays"] == "yes", "label": "" if row["label"] == NONE else row["label"], "about": row["about"],
                     "value": parse_value(row["value"], tables, where), "unit": "" if row["unit"] == NONE else row["unit"],
                     "under": None if row["under"].strip() == NONE else parse_value(row["under"], tables, where)}
             if any(v and v["kind"] == "chosen" for v in (held["value"], held["under"])):
@@ -360,6 +362,8 @@ def build_final(final, held, entries, stated, about, sheet=None, copies=None, fi
             under = value_of(item["under"], held, entries, stated, about, where)["text"] if item["under"] else None
             under = None if under in nothing else under
             made = {"id": item["id"], "label": item["label"], "about": item["about"]}
+            if item["stays"] and text != "0" and text not in nothing:
+                made["stays"] = True
             if part == "field":
                 made["text"] = "" if text in nothing else with_unit(text, item["unit"])
             elif part == "always":

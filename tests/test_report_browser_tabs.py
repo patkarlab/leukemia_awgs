@@ -255,7 +255,7 @@ DRAWN = """(q) => {
 
 FINAL = """() => { const body = document.getElementById('final-body'), root = body.querySelector('article.fr'); return Object.assign((""" + final_report_page.READ + """)(), {
   pictures: root.querySelectorAll('.fr-part img, .fr-part figure, .fr-part svg').length,
-  chosen: (root.querySelector('[data-part="karyotype"] .fr-under') || {}).textContent, lines_of_chosen: Array.from(root.querySelector('.fr-iscn').childNodes).map(n => n.textContent),
+  chosen: (root.querySelector('[data-part="karyotype"] .fr-under') || {}).textContent, lines_of_chosen: Array.from((root.querySelector('.fr-iscn > [data-text]') || root.querySelector('.fr-iscn')).childNodes).filter(n => !(n.classList && n.classList.contains('fr-screen'))).map(n => n.textContent),
   follows: Array.from(root.querySelectorAll('[data-follows]')).map(p => [p.dataset.follows, p.textContent]),
   widest: Array.from(root.querySelectorAll('table, dl')).map(t => [t.className || t.tagName, t.getBoundingClientRect().width]) }); }"""
 
