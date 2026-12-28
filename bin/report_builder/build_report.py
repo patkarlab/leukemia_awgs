@@ -573,10 +573,11 @@ def final_copies(cfg, inputs, rule_files):
     kinds = [f["changes_of"]["kind"] for f in cfg.forms.values() if f["changes_of"]]
     if not cfg.sheet or not kinds:
         return None
-    file, rules = drawings.REFERENCES["hg38"]["bands"], drawings.read_rules(cfg.assets)
+    rules, files = drawings.read_rules(cfg.assets), rule_files or {}
+    on = {name: drawings.read_bands(files[of["bands"]]) if of["bands"] in files else None for name, of in drawings.REFERENCES.items()}
     try:
         return final_sheet.copies(cfg.sheet, inputs.get(kinds[0], []),
-                                  drawings.read_bands(rule_files[file]) if file in (rule_files or {}) else None, rules)
+                                  on["hg38"], rules, on["t2t"])
     except (KeyError, ValueError) as exc:
         raise BuildError(f"the karyotype records of the final report cannot be read: {exc!r}") from exc
 

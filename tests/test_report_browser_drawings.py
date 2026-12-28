@@ -269,11 +269,14 @@ def drive(report, out_json):
         def header():
             return page.inner_text("#final-open")
 
-        def final(on=None):
+        def final(on=None, large=False):
             on = on or page
             on.click("#final-open")
             on.wait_for_selector("#final-body[data-drawings]", state="attached")
             on.wait_for_timeout(300)
+            if large:           # page 1 holds the rearrangements: the large circle is brought back by its button
+                on.click("#final-big")
+                on.wait_for_timeout(500)
             on.emulate_media(media="print")
             seen_size = on.viewport_size
             on.set_viewport_size({"width": 718, "height": 1000})
@@ -547,7 +550,7 @@ def drive(report, out_json):
         tab("case")
         page.wait_for_timeout(400)
         seen["both_tabs"] = [s for s in page.evaluate(SWITCHES) if s[0] == "genome"]
-        seen["final_on"] = final()
+        seen["final_on"] = final(large=True)
         save("drawings.selection.json")
         page.evaluate("() => { document.getElementById('final-open').click(); }")
         page.wait_for_timeout(500)

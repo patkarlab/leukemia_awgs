@@ -17,6 +17,7 @@ break inside a long word.
   assets/report_final_cells.tsv      what is said of a row, cell by cell
   assets/report_karyotype_words.tsv  the changes of a hypothesis in words
   assets/report_abbreviations.tsv    the abbreviations the small print explains
+  assets/report_final_arcs.tsv       the rearrangements drawn in the circle of page 1
 
 The software writes no diagnosis: the page prints what the reader typed, and
 says that it is to be entered where nothing was typed.
@@ -36,12 +37,15 @@ SECTIONS_FILE = "report_final_sections.tsv"
 CELLS_FILE = "report_final_cells.tsv"
 WORDS_FILE = "report_karyotype_words.tsv"
 ABBREVIATIONS_FILE = "report_abbreviations.tsv"
+ARCS_FILE = "report_final_arcs.tsv"
 # Before the name of a drawing, where it stands among the parts of the page.
 DRAWING = "drawing:"
 SECTION_COLUMNS = ["section", "order", "kind", "title", "tables", "empty", "below", "none_met", "drawings", "about"]
 CELL_COLUMNS = ["table", "part", "order", "heading", "said", "about"]
 WORD_COLUMNS = ["change", "words", "about"]
 ABBREVIATION_COLUMNS = ["abbreviation", "order", "words", "meaning", "about"]
+ARC_COLUMNS = ["table", "chrom_a", "place_a", "chrom_b", "place_b", "name", "about"]
+CIRCLES = ("copies", "rearrangements", "none")      # what stands around the final diagnosis
 KINDS = ("summary", "karyotype", "drivers", "table")
 PARTS = ("row", "summary", "beside", "under")
 LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line", "%": "tablets"}
@@ -80,9 +84,25 @@ def read_abbreviations(path) -> list:
     return [one for _n, one in sorted(out, key=lambda o: o[0])]
 
 
+def pieces_of(said) -> list:
+    """The pieces of a cell, joined by |, each with its look."""
+    return [{"look": LOOKS.get(piece[:1], "text"), "text": piece[1:] if piece[:1] in LOOKS else piece} for piece in said.split("|")]
+
+
+def read_arcs(path, known) -> dict:
+    """The tables whose included rows are drawn as arcs: {table: {ends: [[chromosome, place], ...]
+    as columns, name: pieces}}; none where the folder of assets has no such table."""
+    out = {}
+    for row in report_config.read_asset(path, ARC_COLUMNS) if path.is_file() else []:
+        if row["table"] not in known or row["table"] in out:
+            raise SheetError(f"{ARCS_FILE}, {row['table']}: a table of report_tables.tsv, once")
+        out[row["table"]] = {"ends": [[row["chrom_a"], row["place_a"]], [row["chrom_b"], row["place_b"]]], "name": pieces_of(row["name"])}
+    return out
+
+
 def read(assets, tables, columns) -> dict | None:
     """The parts, cells and words from the asset tables: {sections, cells,
-    columns, words, abbreviations}; None where the folder of assets has none. `columns` gives
+    columns, words, abbreviations, arcs}; None where the folder of assets has none. `columns` gives
     the columns report_columns.tsv has for a table."""
     files = [assets / name for name in (SECTIONS_FILE, CELLS_FILE, WORDS_FILE)]
     if not all(f.is_file() for f in files):
@@ -115,11 +135,8 @@ def read(assets, tables, columns) -> dict | None:
         where = f"{CELLS_FILE}, {row['table']}.{row['part']}.{row['order']}"
         if row["table"] not in known or row["part"] not in PARTS:
             raise SheetError(f"{where}: a table of report_tables.tsv, and a part of {', '.join(PARTS)}")
-        pieces = []
-        for piece in row["said"].split("|"):
-            look = LOOKS.get(piece[:1])
-            pieces.append({"look": look or "text", "text": piece[1:] if look else piece})
-            needed.setdefault(row["table"], []).extend(n for n in names_in(piece) if n != TIER)
+        pieces = pieces_of(row["said"])
+        needed.setdefault(row["table"], []).extend(n for piece in pieces for n in names_in(piece["text"]) if n != TIER)
         cells.setdefault(row["table"], {}).setdefault(row["part"], []).append({
             "order": report_config.whole(row["order"], f"{where}, order"),
             "heading": "" if row["heading"] == report_config.NONE else row["heading"], "about": row["about"], "pieces": pieces})
@@ -128,6 +145,9 @@ def read(assets, tables, columns) -> dict | None:
             part.sort(key=lambda c: c["order"])
             for cell in part:
                 del cell["order"]
+    arcs_of = read_arcs(assets / ARCS_FILE, known)
+    for table, of in arcs_of.items():
+        needed.setdefault(table, []).extend([c for end in of["ends"] for c in end] + [n for piece in of["name"] for n in names_in(piece["text"])])
     for table, names in needed.items():
         needed[table] = list(dict.fromkeys(names))
         absent = [n for n in needed[table] if n not in columns(table)]
@@ -148,7 +168,7 @@ def read(assets, tables, columns) -> dict | None:
     if absent:
         raise SheetError(f"{WORDS_FILE}: no row {', '.join(absent)}")
     return {"sections": [{k: v for k, v in s.items() if k != "order"} for s in sections],
-            "cells": cells, "columns": needed, "words": words, "abbreviations": read_abbreviations(assets / ABBREVIATIONS_FILE)}
+            "cells": cells, "columns": needed, "words": words, "abbreviations": read_abbreviations(assets / ABBREVIATIONS_FILE), "arcs": arcs_of}
 
 
 # ------------------------------------------- the hypotheses, in words and drawn
@@ -188,59 +208,150 @@ def in_words(record, words) -> dict:
             "parent": ", ".join(parent), "count": count, "summary": ", ".join(said)}
 
 
-def circle(chroms, changes, rules) -> str:
-    """The circle of the chromosomes: a change with more copies than expected
-    lies outside it, one with fewer inside, one with every copy of one parent on
-    it."""
-    ring, middle, gap = 118, 150, 0.03
-    turn = 2 * math.pi - len(chroms) * gap
-    total = sum(c["length"] for c in chroms)
+# The circle of page 1, in units of its drawing (400 across): the ring of the chromosomes, the
+# ring of the copies inside it, and the edge the arcs of the rearrangements start from.
+CHROMOSOMES, COPIES, NAMES, EDGE = (170, 160), (155, 147, 145), 184, 143
 
+
+def ring_part(a, b, outer, inner, colour) -> str:
+    """A piece of a ring, from one angle to another (clockwise from the top)."""
     def at(angle, radius):
-        return f"{middle + radius * math.sin(angle):.1f} {middle - radius * math.cos(angle):.1f}"
+        return f"{200 + radius * math.sin(angle):.1f} {200 - radius * math.cos(angle):.1f}"
+    large = 1 if b - a > math.pi else 0
+    return (f'<path fill="{colour}" d="M{at(a, outer)}A{outer} {outer} 0 {large} 1 {at(b, outer)}'
+            f'L{at(b, inner)}A{inner} {inner} 0 {large} 0 {at(a, inner)}Z"/>')
 
-    def arc(a, b, radius, colour, width):
-        return (f'<path d="M{at(a, radius)}A{radius} {radius} 0 {1 if b - a > math.pi else 0} 1 {at(b, radius)}" '
-                f'fill="none" stroke="{colour}" stroke-width="{width}"/>')
 
-    out, start = [], gap / 2
+def layout_of(chroms) -> dict:
+    """Where each chromosome lies on the circle: {name: [first angle, width]}."""
+    gap, out, start = 0.022, {}, 0.011
+    turn, total = 2 * math.pi - len(chroms) * gap, sum(c["length"] for c in chroms)
     for c in chroms:
-        width = c["length"] / total * turn
-        out.append(arc(start, start + width, ring, "#C3CBD3", 5))
+        out[c["name"]] = [start, c["length"] / total * turn]
+        start += out[c["name"]][1] + gap
+    return out
+
+
+def circle(chroms, changes, rules) -> str:
+    """The circle of the chromosomes; a change has the colour of its copies on the inner ring."""
+    out, at = [], layout_of(chroms)
+    for c in chroms:
+        start, width = at[c["name"]]
+        out.append(ring_part(start, start + width, *CHROMOSOMES, "#AEB7C0") + ring_part(start, start + width, *COPIES[:2], "#EDF0F2"))
         own = [x for x in changes if x["chrom"] == c["name"]]
         for x in own:
             a = start + min(x["start"], c["length"]) / c["length"] * width
             b = max(start + min(x["end"], c["length"]) / c["length"] * width, a + 0.035)
-            copies = "one parent" if x["kind"] == "one parent" else str(min(6, x["copies"]))
-            radius = ring + (9 if x["kind"] == "gain" else -9 if x["kind"] == "loss" else 0)
-            out.append(arc(a, b, radius, rules["copies"][copies], 8))
-        x, y = at(start + width / 2, ring + 26).split()
-        out.append(f'<text x="{x}" y="{float(y) + 4:.1f}" text-anchor="middle" font-size="11" '
-                   f'font-weight="{700 if own else 400}" fill="{"#17212B" if own else "#5B6773"}">{short(c["name"])}</text>')
-        start += width + gap
-    return ('<svg viewBox="-6 -6 312 312" role="img" aria-label="The chromosomes in a circle: gains outside, losses inside">'
+            out.append(ring_part(a, b, COPIES[0], COPIES[2], rules["copies"]["one parent" if x["kind"] == "one parent" else str(min(6, x["copies"]))]))
+        x, y = 200 + NAMES * math.sin(start + width / 2), 200 - NAMES * math.cos(start + width / 2)
+        out.append(f'<text x="{x:.1f}" y="{y + 4.8:.1f}" text-anchor="middle" font-size="13.5" '
+                   f'font-weight="{700 if own else 400}" fill="{"#17212B" if own else "#46535F"}">{short(c["name"])}</text>')
+    return ('<svg viewBox="0 0 400 400" role="img" aria-label="The chromosomes in a circle, with the changes of copy number">'
             + "".join(out) + "</svg>")
 
 
-def copies(asset, records, chroms, rules) -> dict:
+def copies(asset, records, chroms, rules, others=None) -> dict:
     """What the final report says and draws of each hypothesis, from the
     karyotype records: {words: {hypothesis: ...}, circles: {hypothesis: svg},
-    blank: the circle without a change}. A Y chromosome is drawn where the sex
-    chromosomes of the record name it."""
-    out = {"words": {}, "circles": {}, "blank": None}
+    blank: the circle without a change, places: what an end of a rearrangement is placed by}. A Y chromosome is drawn where the sex
+    chromosomes of the record name it. `others`: the chromosomes of the other reference, on
+    which the rearrangements lie. places holds chroms, {chromosome: [[length, centromere] on the reference of the
+    circle, then on the other]}, layouts with and without Y, and with_y, the hypotheses drawn with it. arc_colours: the colours of the rearrangements
+    (report_drawing_rules.tsv, colour.arc_N), in their order."""
+    out = {"words": {}, "circles": {}, "blank": None, "places": None, "arc_colours": []}
     drawn = chroms is not None and rules is not None
     if drawn:
-        out["blank"] = circle([c for c in chroms if short(c["name"]) != "Y"], [], rules)
+        no_y = [c for c in chroms if short(c["name"]) != "Y"]
+        out["blank"] = circle(no_y, [], rules)
+        out["arc_colours"] = [colour for name, colour in sorted((rules.get("colour") or {}).items()) if name.startswith("arc_")]
+        there = {c["name"]: c for c in others or []}
+        out["places"] = {"chroms": {c["name"]: [[of["length"], list(of["centromere"])] for of in (c, there[c["name"]])] for c in chroms if c["name"] in there},
+                         "layouts": {"without": layout_of(no_y), "with": layout_of(chroms)}, "with_y": []}
     for path in records:
         record = json.loads(path.read_text())
         key = str(record["hypothesis"])
         out["words"][key] = in_words(record, asset["words"])
         if drawn:
             has_y = "Y" in str(record.get("sex_chromosomes") or "")
-            out["circles"][key] = circle([c for c in chroms if has_y or short(c["name"]) != "Y"], [
+            out["places"]["with_y"] += [key] if has_y else []
+            out["circles"][key] = circle(chroms if has_y else no_y, [
                 {"chrom": a["chrom"], "start": int(a["start"]), "end": int(a["end"]), "kind": a["kind"], "copies": int(a["total_copies"])}
                 for a in record.get("abnormalities") or [] if a["kind"] in ("loss", "gain", "one parent")], rules)
     return out
+
+
+def angle_of(places, layout, chrom, position):
+    """The angle of an end of a rearrangement on the circle, or None: it lies on the other
+    reference, and is placed by its share of the arm (angleOf of report_sheet.js)."""
+    if position is None or chrom not in layout or chrom not in places["chroms"]:
+        return None
+    (length, (c0, c1)), (own, (o0, o1)) = places["chroms"][chrom]
+    if position <= o0:
+        there = position / max(1, o0) * c0
+    elif position >= o1:
+        there = c1 + (position - o1) / max(1, own - o1) * (length - c1)
+    else:
+        there = c0 + (position - o0) / max(1, o1 - o0) * (c1 - c0)
+    start, width = layout[chrom]
+    return start + min(1, there / length) * width
+
+
+def arcs(events, reach) -> str:
+    """The arcs of the rearrangements, in the band between the inner ring and the text in the
+    middle, which ends at `reach`: the longest deepest, each at a depth of its own, none flatter
+    than what can be seen. events: [{key, a, b, colour, hollow}] (arcs of report_sheet.js)."""
+    made, deepest = [], max(8, EDGE - reach - 5)
+    step, depth = min(5, (deepest - 8) / max(1, len(events) - 1)), None
+
+    def way(e):
+        d = e["b"] - e["a"]
+        return d - 2 * math.pi if d > math.pi else d + 2 * math.pi if d < -math.pi else d
+    for e in sorted(events, key=lambda e: -abs(way(e))):
+        d, a = way(e), e["a"]
+        depth = min(deepest, 16 + abs(d) * 9) if depth is None else max(8, min(depth - step, 16 + abs(d) * 9))
+        if abs(d) < 0.06:                       # two ends in one place: wide enough to be seen
+            a, d = a + d / 2 - 0.03, 0.06
+        path = "L".join(f"{200 + r * math.sin(a + d * n / 40):.1f} {200 - r * math.cos(a + d * n / 40):.1f}"
+                        for n in range(41) for r in [EDGE - depth * max(0.0, math.sin(math.pi * n / 40)) ** 0.55])
+        made.append(f'<g data-arc="{e["key"]}"><path d="M{path}" fill="none" stroke="{e["colour"]}" stroke-width="2.6"{" stroke-dasharray=" + chr(34) + "7 3" + chr(34) if e["hollow"] else ""}/>'
+                    + "".join(f'<circle cx="{200 + EDGE * math.sin(q):.1f}" cy="{200 - EDGE * math.cos(q):.1f}" r="3.6" fill="{"#FFFFFF" if e["hollow"] else e["colour"]}" stroke="{e["colour"]}" stroke-width="1.4"/>'
+                              for q in (a, a + d)) + "</g>")
+    return "".join(made)
+
+
+# The size of a letter as a share of the type size, bold: narrow, wide, capital, any other.
+NARROW, WIDE = set("iIjlrtf.,;:'|!()[]/- "), set("mwMW%@")
+MILLIMETRES, POINTS = 73, 73 / 25.4 * 72 / 400           # the circle on paper, and points to a unit of it
+
+
+def fitted(text) -> dict:
+    """How the final diagnosis fits into the circle: {size: points, width: points, reach: units}.
+    A long one gets smaller type down to 8 points, then more lines, and the arcs keep to what is
+    left of the band; one that fills the circle comes down to 7. (fitted of report_sheet.js.)"""
+    def wide(word):
+        return sum(0.34 if c in NARROW else 0.92 if c in WIDE else 0.72 if c.isupper() else 0.6 for c in word)
+
+    def lines(size, width):
+        count = 0
+        for line in text.split("\n"):
+            room, count = width, count + 1
+            for word in line.split(" "):
+                w = wide(word) * size
+                if w > room and room < width:
+                    room, count = width, count + 1
+                while w > width:                # a word longer than a line breaks
+                    w, count = w - width, count + 1
+                room -= w + wide(" ") * size
+        return count
+    for size, reach in [(s, 104) for s in (10.5, 10, 9.5, 9, 8.5, 8)] + [(8, r) for r in (112, 120, 126, 132)] + [(7.5, 132), (7, 132)]:
+        for n in range(1, 40):
+            half, radius = (11 + n * size * 1.25) / 2, reach * POINTS
+            width = 2 * math.sqrt(max(0, radius * radius - half * half))
+            if width < 70:
+                break
+            if lines(size, width) <= n:
+                return {"size": size, "width": width, "reach": reach}
+    return {"size": 7, "width": 100, "reach": 132}
 
 
 # -------------------------------------------------------- the page, as a tree
@@ -488,6 +599,13 @@ def clean_runs(runs) -> list | None:
     return [[text, "".join(x for x in LOOKS_OF_TEXT if x in looks)] for text, looks in runs]
 
 
+def circle_of(selection) -> dict:
+    """What the reader chose of the circles: {circle: what stands around the final diagnosis, or
+    None for the starting choice; big: whether the large circle is printed, or None}."""
+    held, big = selection.get("circle"), selection.get("big_circle")
+    return {"circle": held if held in CIRCLES else None, "big": big if isinstance(big, bool) else None}
+
+
 def edits_of(selection) -> dict:
     """What the reader wrote over a text of the final report: {name of the text: {was: the
     original it stood for, is: the text of the reader}}, both as runs."""
@@ -513,7 +631,7 @@ def sheet(manifest, model, said) -> list:
 
 def whole(manifest, model, said) -> dict:
     """{page: the tree, parts: {name: {title, holds}}, removed: [name], texts: {name: runs},
-    waiting: [name], lost: [name], sources: text}: the page, what of it can
+    waiting: [name], lost: [name], sources: text, circle: name, big: yes or no}: the page, what of it can
     be left out by its name, with how many included rows it holds (None: it holds nothing), and
     what of this page the reader left out (said.removed, removed_of). `model` is what final_report.final_model() gives; `said` holds
     what the reader drew: {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, order: {blocks, rows}, the order the reader
@@ -531,7 +649,11 @@ def whole(manifest, model, said) -> dict:
     for a choice (`waiting`). `lost`: the edits of texts this page does not have.
 
     The small print explains the abbreviations that occur on this page. `sources`: the sources
-    that were consulted and are not printed; the tab Files says them."""
+    that were consulted and are not printed; the tab Files says them.
+
+    `circle`: what stands around the final diagnosis (said.circle, else the rearrangements where
+    one is included, else the copy number). `big`: whether the large circle is printed (said.big,
+    else where page 1 does not hold the rearrangements)."""
     final, labels = manifest.get("final") or {}, manifest.get("labels") or {}
     words = set(manifest.get("words") or {})
     specs = {t["id"]: t for t in manifest["tables"]}
@@ -623,6 +745,16 @@ def whole(manifest, model, said) -> dict:
         styles = (specs[table].get("form") or {}).get("styles") or {}
         return cell_nodes(cells[table][which][n]["pieces"], get, styles, words, manifest.get("tablets"), labels, keep) or [["span", {"class": "fr-small"}, [word("not_given")]]]
 
+    def arc_name(pieces, get):
+        """The name of an event under the circle; a piece whose words the name holds already is left out."""
+        out = []
+        for piece in pieces:
+            one = cell_nodes([piece], get, {}, words)
+            rest = [w for w in re.split(r"[\s,;:/–()-]+", plain(one)) if w]
+            if one and not (out and all(w in plain(out) for w in rest)):
+                out += [", "] + one if out else one
+        return out
+
     def note(table, row):
         return [["span", {"class": "fr-label"}, [word("interpretation") + ": "]],
                 ["span", {"class": "fr-typed"}, typed(f"{table}|{row['key']}", row["interpretation"])]] if row.get("interpretation") else None
@@ -678,7 +810,28 @@ def whole(manifest, model, said) -> dict:
         return [["ul", {"class": "fr-warning", "role": "alert"}, [["li", {"data-cut": f"warning:{t}"}, [t]] for t in wrong]]] if wrong else []
 
     # ---- the circle beside the summary
-    ring = (made["circles"].get(chosen["key"]) if chosen_row else None) or made["blank"]
+    places, met = made.get("places"), {}      # met: {(table, key): (place in the list of all included, angles, name, left out)}
+    layout = places["layouts"]["with" if chosen_row and chosen["key"] in places["with_y"] else "without"] if places else {}
+    for part in parts:
+        for table, row, get in rows_of(part, True) if part["kind"] == "summary" and places else []:
+            of_arc = (final.get("arcs") or {}).get(table)
+            if of_arc and (table, row["key"]) not in met:
+                ends = [angle_of(places, layout, get(chrom), table_view.to_number(get(place))) for chrom, place in of_arc["ends"]]
+                if None not in ends:
+                    met[(table, row["key"])] = len(met), ends, arc_name(of_arc["name"], get), row_goes(table, row, get)
+    mode = said.get("circle") or ("rearrangements" if any(not out for _n, _ends, _name, out in met.values()) else "copies")
+    events, under_circle = [], []
+    for (table, key), (n, ends, name, out) in met.items() if mode == "rearrangements" else ():
+        if out or goes(f"arc:{table}|{key}", plain(name)):
+            continue
+        colours = final["arc_colours"]
+        colour, hollow = (colours[n % len(colours)], n >= len(colours)) if n < 2 * len(colours) else ("#5B6773", True)
+        events.append({"key": f"{table}|{key}".replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;"), "a": ends[0], "b": ends[1], "colour": colour, "hollow": hollow})
+        under_circle.append(["p", {"class": "fr-arc", "data-cut": f"arc:{table}|{key}"}, [
+            ["span", {"class": "fr-dot", "style": f"border-color:{colour}" + ("" if hollow else f";background:{colour}")}, []], text(f"arc:{table}|{key}", "span", {}, name)]])
+    size = fitted(signed["diagnosis"])
+    ring = (made["circles"].get(chosen["key"]) if chosen_row else None) or made["blank"] if mode != "none" else None
+    ring = ring.replace("</svg>", arcs(events, size["reach"]) + "</svg>") if ring else None
     caption = []
     if told:
         figures = [f"{c['label'].lower()} {c['text']}" for c in chosen["cards"] if c["name"] in (final.get("circle_cards") or [])]
@@ -689,9 +842,10 @@ def whole(manifest, model, said) -> dict:
         ["div", {"class": "fr-ring"}, ([{"svg": ring}] if ring else []) + [
             ["div", {"class": "fr-diagnosis"}, [
                 text("diagnosis:label", "div", {"class": "fr-label"}, [word("final_diagnosis")]),
-                ["div", {"id": "final-diagnosis", "class": "fr-said" if signed["diagnosis"] else "fr-said fr-open"},
+                ["div", {"id": "final-diagnosis", "class": "fr-said" if signed["diagnosis"] else "fr-said fr-open",
+                         "style": f"font-size:{size['size']:g}pt;max-width:{size['width']:.1f}pt" if ring and signed["diagnosis"] else ""},
                  typed("diagnosis", signed["diagnosis"]) if signed["diagnosis"] else [word("final_diagnosis_open")]]]]]],
-        ] + ([] if goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, [text("caption:circle", "span", {}, caption)]]])]
+        ] + under_circle + ([] if mode == "none" or goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, [text("caption:circle", "span", {}, caption)]]])]
     lines = []
     for part in parts:
         if part["kind"] != "summary":
@@ -720,7 +874,7 @@ def whole(manifest, model, said) -> dict:
                 (lambda inside: ["td", {}, inside] if apart else text(f"line:{part['id']}", "td", {}, inside))(joined(listed, "; ") + input_note(part) if listed else [none_of(part)])]]]))
     right = [["div", {"class": "fr-summary", "data-cut": "summary:lines"}, [
         heading("summary", word("final_summary")), ["table", {}, [["tbody", {"data-rows": "summary"}, in_order("summary", lines)]]]]]]
-    blocks.append(("summary", ["div", {"class": "fr-two", "data-block": "summary"}, [left] + (right if lines and not goes("summary:lines", word("final_summary")) else [])]))
+    blocks.append(("summary", ["div", {"class": "fr-two" if ring else "fr-two fr-no-circle", "data-block": "summary"}, [left] + (right if lines and not goes("summary:lines", word("final_summary")) else [])]))
 
     # ---- copy number: the strip, the karyotype, the genes
     strip = next((d for d in said.get("drawings") or [] if d["id"] == "genome"), None)
@@ -822,9 +976,10 @@ def whole(manifest, model, said) -> dict:
         blocks.append(("other", ["section", {"class": "fr-part", "data-part": "other", "data-block": "other"}, [heading("block:other", word("final_other"))] + rest]))
 
     # ---- the drawings, what the reader made of the case, the foot
+    big = said["big"] if said.get("big") is not None else not events
     below = {name: [] for name, _node in blocks}        # the drawings under the last part that names their kind
     for d in said.get("drawings") or []:
-        if d["id"] == "genome" and not moved_out:
+        if d["id"] == "genome" and not moved_out or d["id"] == "circle" and not big:
             continue
         homes = [p["id"] for p in parts if p["id"] in below and any(d["id"] == k or k.endswith(":") and d["id"].startswith(k) for k in p.get("drawings") or [])]
         home = max(homes, key=list(below).index) if homes else list(below)[-1]
@@ -857,7 +1012,7 @@ def whole(manifest, model, said) -> dict:
         return [["div", {"class": "fr-fine"}, [["p", {"data-cut": "fine:abbreviations"}, [
             text("fine:abbreviations", "b", {}, [word("final_abbreviations_title") + ": "])] + joined([[h] for h in held], "; ") + ["."]]]]] if held else []
     page += fine()
-    return {"page": ["article", {"class": "fr"}, page], "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
+    return {"page": ["article", {"class": "fr"}, page], "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
             "lost": [name for name in edits if name not in texts and not any(name.startswith(r) or r.startswith("row:") and r[4:] in name for r in removed)]}
 
 

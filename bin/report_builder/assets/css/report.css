@@ -628,6 +628,8 @@ strong.cr-pgx-result { font-weight: 700; }
 :is(.fr-fields, .fr-quality, .fr-always, .fr-words, .fr-iscn, .fr-signed, .fr-caption, .fr-foot, .fr-fine) .fr-gene > .fr-x { opacity: 0.75; position: static; }
 :is([data-cut], .fr-gene):hover > .fr-x, .fr-x:focus-visible { opacity: 1 !important; }
 #final-tools { display: contents; }
+.fr-choice { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.fr-choice button[aria-pressed="true"] { background: var(--cr-link); color: #fff; }
 .final-bar { position: sticky; top: 0; z-index: 20; flex-wrap: wrap; background: #fff; border-bottom: 1px solid var(--cr-line); margin: -1.25rem -1.5rem 1rem; padding: 0.55rem 1.5rem; }
 .fr-removed { position: relative; font-size: 14px; }
 .fr-removed > summary { cursor: pointer; padding: 5px 4px; }

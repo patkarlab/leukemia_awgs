@@ -82,7 +82,7 @@ HARNESS = """
 const S = require(process.argv[2]), jobs = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));
 const out = { cells: jobs.cells.map(j => S.cellNodes(j.pieces, n => n in j.row ? j.row[n] : null, j.styles, t => jobs.words.indexOf(t) >= 0)),
   pages: jobs.pages.map(j => S.sheet(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said)),
-  whole: jobs.pages.map(j => { const w = S.whole(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said); return [w.parts, w.removed]; }) };
+  whole: jobs.pages.map(j => { const w = S.whole(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said); return [w.parts, w.removed, w.sources, w.circle, w.big]; }) };
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -241,14 +241,12 @@ def hypotheses(sheet):
             paths[-1].write_text(json.dumps(dict(record, hypothesis=n, sex_chromosomes=sexes)))
         made = final_sheet.copies(sheet, paths, chroms, rules)
     ring = made["circles"]["1"]
-    # M x y A r r: the radius of an arc says where it lies.
-    arcs = [(int(r), colour) for r, colour in re.findall(r'A(\d+) \d+ [^"]*" fill="none" stroke="(#[0-9A-Fa-f]+)" stroke-width="8"', ring)]
-    check("5 a loss lies inside the circle, a gain outside, one parent on it, each in the colour of its copies",
-          sorted(arcs) == sorted([(109, "#000001"), (109, "#000000"), (109, "#000001"), (127, "#000003"), (118, "#000007")]), arcs)
+    changed = [c for c in re.findall(r'<path fill="(#[0-9A-Fa-f]+)"', ring) if c.startswith("#0000")]
+    check("5 each change stands on the inner ring in the colour of its copies", sorted(changed) == sorted(["#000001", "#000000", "#000001", "#000003", "#000007"]), changed)
     check("5 Y is drawn where the record names it, and in no other",
           ">Y</text>" in ring and ">Y</text>" not in made["circles"]["2"] and ">Y</text>" not in made["blank"], "")
     check("5 a record without a list of chromosomes has words and no circle",
-          final_sheet.copies(sheet, [], None, None) == {"words": {}, "circles": {}, "blank": None})
+          final_sheet.copies(sheet, [], None, None) == {"words": {}, "circles": {}, "blank": None, "places": None, "arc_colours": []})
 
 
 def entries(report, spec, rows, **more):
@@ -313,6 +311,16 @@ def main():
         jobs = [(name, model, said, {}) for name, model in models.items() for said in (blank, wrote, moved, fewer, bare_out)]
         jobs.append(("without what the final report always states", models["one row of every table"], blank, {"final": {
             k: manifest["final"][k] for k in ("sections", "cells", "filters") if k in manifest["final"]}}))
+        # The circle around the final diagnosis: every choice, with rearrangements on chromosomes that are drawn.
+        events = next(t for t in manifest["tables"] if t["id"] == "rearrangement_events")
+        placed = [e for e in entries(report, events, range(events["rows"])) if e["cells"]["side_a_chrom"] in manifest["final"]["copies"]["places"]["chroms"]]
+        with_events = dict(next(s for n, s in chosen.items() if n.startswith("hypothesis")), signed={"diagnosis": "a made-up diagnosis of some length", "reviewer": "", "date": ""})
+        with_events["tables"] = dict(with_events["tables"], **{events["id"]: placed})
+        around = {n: final_report.final_model(manifest, report, dict(with_events, signed={"diagnosis": words_, "reviewer": "", "date": ""}))
+                  for n, words_ in (("short", "a made-up diagnosis"), ("long", "a made-up diagnosis of Many Words and (some) signs, " * 4), ("one word", "W" * 60), ("lines", "one\ntwo\n\nthree"))}
+        circles = [("events, " + n, model, dict(wrote, **more)) for n, model in around.items() for more in (
+            {}, {"circle": "copies"}, {"circle": "none"}, {"circle": "rearrangements", "big": True}, {"big": False}, {"removed": {f"row:{events['id']}|{placed[0]['key']}": "part", f"arc:{events['id']}|{placed[1]['key']}": "part"}})]
+        jobs += [(name, model, said, {}) for name, model, said in circles] + [("nothing, a circle asked for", models["nothing"], dict(blank, circle="rearrangements"), {})]
         given = {"page": {}, "table": {"methylation_markers": ["given a part <b>"]}, "summary": {"summary_multiome": ["read from a part"]}}
         partly = {"final": dict(manifest["final"], **{k: v for k, v in input_notes.on_sheet(manifest["final"], given).items() if k in ("sections", "cells")})}
         for name in ("nothing", "one row of every table"):
@@ -376,10 +384,14 @@ def main():
         for (name, model, said, more), theirs, told in zip(jobs, seen["pages"], seen["whole"]):
             whole = final_sheet.whole(dict(manifest, **more), model, said)
             mine = whole["page"]
-            same = mine == theirs and [whole["parts"], whole["removed"]] == told
+            same = mine == theirs and [whole[k] for k in ("parts", "removed", "sources", "circle", "big")] == told
             name += ", with parts the reader left out" if said is fewer else ", with every empty part left out" if said is bare_out else ""
             check(f"7 {name}{'' if said is blank else ', with what the reader wrote' if said is wrote else ', with the order and the tablets the reader chose'}: node for node the page of the browser", same,
                   "" if same else next((f"{a} / {b}" for a, b in zip(nodes_of(mine), nodes_of(theirs)) if a[:2] != b[:2]), "texts"))
+        kept = {name: final_sheet.whole(manifest, model, said) for name, model, said in circles[:6] for name in [name + json.dumps({k: v for k, v in said.items() if k in ("circle", "big", "removed")})]}
+        names = [next(iter(kept))] + [n for n in kept if '"removed"' in n]
+        colours = [{n[1]["data-cut"]: next(c for c in n[2] if c[0] == "span")[1]["style"] for n in nodes_of(kept[k]["page"]) if n[1].get("class") == "fr-arc"} for k in names]
+        check("5 an event keeps its colour when another is left out", len(colours[0]) == len(placed) >= 6 and len(colours[1]) == len(placed) - 2 and colours[1].items() <= colours[0].items(), colours)
         for name in ("one row of every table", "six rows of every table of findings"):
             page = final_sheet.sheet(manifest, models[name], blank)
             held = {(s["table"], r["key"]) for s in models[name]["sections"] for r in s["rows"]}
@@ -467,7 +479,7 @@ def main():
               want and [n[1]["data-table"] for n in nodes_of(rest) if n[0] == "tr" and "data-table" in n[1]] == want, want[:5])
 
         # ---- 10 ---------------------------------------------------------------------
-        page = final_sheet.markup(final_sheet.sheet(manifest, models["six rows of every table of findings"], wrote))
+        page = final_sheet.markup(final_sheet.sheet(manifest, models["six rows of every table of findings"], dict(wrote, big=True)))
         check("10 the diagnosis, the interpretations and the caption are text",
               "made up &lt;i&gt;words&lt;/i&gt;" in page and "on two lines &lt;i&gt;" in page and "a caption &lt;b&gt;" in page
               and "makes of rearrangement_events &lt;b&gt;" in page and "<i>words" not in page)

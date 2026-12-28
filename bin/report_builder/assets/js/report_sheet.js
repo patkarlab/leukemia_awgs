@@ -206,17 +206,85 @@
   /* The words of runs, for a comparison: without looks, each gap one space. */
   function saidIn(runs) { return runs.map(function (r) { return r[0]; }).join("").replace(/\s+/g, " ").trim(); }
 
+  /* ---- the circle of page 1 (final_sheet.py), 400 units across: the edge the arcs start from */
+
+  var EDGE = 143;
+  /* The angle of an end of a rearrangement on the circle, or null: it lies on the other
+   * reference, and is placed by its share of the arm. */
+  function angleOf(places, layout, chrom, position) {
+    if (position === null || isNaN(position) || !Object.prototype.hasOwnProperty.call(layout, chrom) || !Object.prototype.hasOwnProperty.call(places.chroms, chrom)) { return null; }
+    var on = places.chroms[chrom][0], other = places.chroms[chrom][1], length = on[0], c0 = on[1][0], c1 = on[1][1], own = other[0], o0 = other[1][0], o1 = other[1][1], there;
+    if (position <= o0) { there = position / Math.max(1, o0) * c0; }
+    else if (position >= o1) { there = c1 + (position - o1) / Math.max(1, own - o1) * (length - c1); }
+    else { there = c0 + (position - o0) / Math.max(1, o1 - o0) * (c1 - c0); }
+    return layout[chrom][0] + Math.min(1, there / length) * layout[chrom][1];
+  }
+  /* The arcs of the rearrangements, in the band between the inner ring and the text in the
+   * middle, which ends at `reach`: the longest deepest, each at a depth of its own, none flatter
+   * than what can be seen. */
+  function arcs(events, reach) {
+    var deepest = Math.max(8, EDGE - reach - 5), step = Math.min(5, (deepest - 8) / Math.max(1, events.length - 1)), depth = null;
+    function way(e) { var d = e.b - e.a; return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; }
+    return events.slice().sort(function (x, y) { return Math.abs(way(y)) - Math.abs(way(x)); }).map(function (e) {
+      var d = way(e), a = e.a, path = [], n, r;
+      depth = depth === null ? Math.min(deepest, 16 + Math.abs(d) * 9) : Math.max(8, Math.min(depth - step, 16 + Math.abs(d) * 9));
+      if (Math.abs(d) < 0.06) { a = a + d / 2 - 0.03; d = 0.06; }      /* two ends in one place: wide enough to be seen */
+      for (n = 0; n <= 40; n++) {
+        r = EDGE - depth * Math.pow(Math.max(0, Math.sin(Math.PI * n / 40)), 0.55);
+        path.push((200 + r * Math.sin(a + d * n / 40)).toFixed(1) + " " + (200 - r * Math.cos(a + d * n / 40)).toFixed(1));
+      }
+      return '<g data-arc="' + e.key + '"><path d="M' + path.join("L") + '" fill="none" stroke="' + e.colour + '" stroke-width="2.6"' + (e.hollow ? ' stroke-dasharray="7 3"' : "") + "/>" +
+        [a, a + d].map(function (q) { return '<circle cx="' + (200 + EDGE * Math.sin(q)).toFixed(1) + '" cy="' + (200 - EDGE * Math.cos(q)).toFixed(1) + '" r="3.6" fill="' + (e.hollow ? "#FFFFFF" : e.colour) + '" stroke="' + e.colour + '" stroke-width="1.4"/>'; }).join("") + "</g>";
+    }).join("");
+  }
+  /* How the final diagnosis fits into the circle: {size: points, width: points, reach: units}.
+   * A long one gets smaller type down to 8 points, then more lines, and the arcs keep to what is
+   * left of the band; one that fills the circle comes down to 7. */
+  var NARROW = "iIjlrtf.,;:'|!()[]/- ", WIDE = "mwMW%@", POINTS = 73 / 25.4 * 72 / 400;
+  function fitted(text) {
+    function wide(word) {
+      return Array.from(word).reduce(function (s, c) { return s + (NARROW.indexOf(c) >= 0 ? 0.34 : WIDE.indexOf(c) >= 0 ? 0.92 : c !== c.toLowerCase() ? 0.72 : 0.6); }, 0);
+    }
+    function lines(size, width) {
+      var count = 0;
+      text.split("\n").forEach(function (line) {
+        var room = width;
+        count += 1;
+        line.split(" ").forEach(function (word) {
+          var w = wide(word) * size;
+          if (w > room && room < width) { room = width; count += 1; }
+          while (w > width) { w -= width; count += 1; }                /* a word longer than a line breaks */
+          room -= w + wide(" ") * size;
+        });
+      });
+      return count;
+    }
+    var tries = [[10.5, 104], [10, 104], [9.5, 104], [9, 104], [8.5, 104], [8, 104], [8, 112], [8, 120], [8, 126], [8, 132], [7.5, 132], [7, 132]], i, n, half, radius, width;
+    for (i = 0; i < tries.length; i++) {
+      for (n = 1; n < 40; n++) {
+        half = (11 + n * tries[i][0] * 1.25) / 2; radius = tries[i][1] * POINTS;
+        width = 2 * Math.sqrt(Math.max(0, radius * radius - half * half));
+        if (width < 70) { break; }
+        if (lines(tries[i][0], width) <= n) { return { size: tries[i][0], width: width, reach: tries[i][1] }; }
+      }
+    }
+    return { size: 7, width: 100, reach: 132 };
+  }
+  function fitStyle(size) { return "font-size:" + size.size + "pt;max-width:" + size.width.toFixed(1) + "pt"; }
+
   function sheet(manifest, model, said) { return whole(manifest, model, said).page; }
 
-  /* {page, parts, removed, texts, waiting, lost, sources, fine} (whole of final_sheet.py): the tree of the page,
+  /* {page, parts, removed, texts, waiting, lost, sources, circle, big, fine, ring} (whole of final_sheet.py): the tree of the page,
    * what of it can be left out by its name, what of this page the reader left out (said.removed),
    * the original of every text the reader can write over (said.edits), by its name, the edits whose
    * original has changed, those whose text this page does not have, and the sources that were
    * consulted and are not printed. fine(words) gives the small print again for the words the page
-   * holds by now: the abbreviations that occur in them. `model` is
+   * holds by now: the abbreviations that occur in them. circle and big: what stands around the
+   * final diagnosis, and whether the large circle is printed; ring(text) gives the drawing around
+   * a final diagnosis that reads `text`. `model` is
    * what finalReport() of report_engine.js gives; `said` holds what the reader wrote and drew:
    * {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, order,
-   * tablets, removed, edits, looks}. */
+   * tablets, removed, edits, looks, circle, big}. */
   function whole(manifest, model, said) {
     var final = manifest.final || {}, signed = model.signed, labels = manifest.labels || {}, words = manifest.words || {}, specs = Object.create(null), of = Object.create(null), choice = Object.create(null);
     manifest.tables.forEach(function (t) { specs[t.id] = t; });
@@ -281,6 +349,15 @@
       var made = cellNodes(cells[table][which][n].pieces, get, (specs[table].form || {}).styles || {}, isWord, manifest.tablets, labels, keep);
       return made.length ? made : [["span", { "class": "fr-small" }, [word("not_given")]]];
     }
+    /* The name of an event under the circle; a piece whose words the name holds already is left out. */
+    function arcName(pieces, get) {
+      var out = [];
+      pieces.forEach(function (piece) {
+        var one = cellNodes([piece], get, {}, isWord), rest = plain(one).split(/[\s,;:\/–()-]+/).filter(Boolean), there = plain(out);
+        if (one.length && !(out.length && rest.every(function (w) { return there.indexOf(w) >= 0; }))) { out = out.concat(out.length ? [", "] : [], one); }
+      });
+      return out;
+    }
     function note(table, row) {
       return row.interpretation ? [["span", { "class": "fr-label" }, [word("interpretation") + ": "]], ["span", { "class": "fr-typed" }, typed(table + "|" + row.key, row.interpretation)]] : null;
     }
@@ -321,7 +398,7 @@
       chosen = choice[copiesTable] || null;
       chosenRow = rowsOf(copiesPart).filter(function (x) { return chosen && x.row.key === chosen.key; })[0] || null;
     }
-    var made = final.copies || { words: {}, circles: {}, blank: null };
+    var made = final.copies || { words: {}, circles: {}, blank: null, places: null };
     var told = chosenRow ? made.words[chosen.key] || null : null;
 
     /* ---- the head */
@@ -353,7 +430,28 @@
     }
 
     /* ---- the circle beside the summary */
-    var ring = (chosenRow ? made.circles[chosen.key] : null) || made.blank, caption = [];
+    var places = made.places || null, met = [];      /* met: the events with a place, in the order of all that are included */
+    var layout = places ? places.layouts[chosenRow && places.with_y.indexOf(chosen.key) >= 0 ? "with" : "without"] : {};
+    parts.forEach(function (part) {
+      if (part.kind !== "summary" || !places) { return; }
+      rowsOf(part, true).forEach(function (x) {
+        var ofArc = (final.arcs || {})[x.table], name = x.table + "|" + x.row.key;
+        if (!ofArc || met.some(function (m) { return m.name === name; })) { return; }
+        var ends = ofArc.ends.map(function (e) { return angleOf(places, layout, x.get(e[0]), E.toNumber(x.get(e[1]))); });
+        if (ends.indexOf(null) < 0) { met.push({ name: name, n: met.length, ends: ends, said: arcName(ofArc.name, x.get), out: rowGoes(x.table, x.row, x.get) }); }
+      });
+    });
+    var mode = said.circle || (met.some(function (m) { return !m.out; }) ? "rearrangements" : "copies"), events = [], underCircle = [];
+    (mode === "rearrangements" ? met : []).forEach(function (m) {
+      if (m.out || goes("arc:" + m.name, plain(m.said))) { return; }
+      var colours = final.arc_colours, known = m.n < 2 * colours.length, colour = known ? colours[m.n % colours.length] : "#5B6773", hollow = known ? m.n >= colours.length : true;
+      events.push({ key: m.name.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"), a: m.ends[0], b: m.ends[1], colour: colour, hollow: hollow });
+      underCircle.push(["p", { "class": "fr-arc", "data-cut": "arc:" + m.name }, [
+        ["span", { "class": "fr-dot", style: "border-color:" + colour + (hollow ? "" : ";background:" + colour) }, []], text("arc:" + m.name, "span", {}, m.said)]]);
+    });
+    var bare = mode === "none" ? null : (chosenRow ? made.circles[chosen.key] : null) || made.blank, size = fitted(signed.diagnosis), caption = [];
+    function ringOf(reach) { return bare ? bare.replace("</svg>", arcs(events, reach) + "</svg>") : null; }
+    var ring = ringOf(size.reach);
     if (told) {
       caption = [["b", {}, [told.count]], chosen.cards.filter(function (c) { return (final.circle_cards || []).indexOf(c.name) >= 0; })
         .map(function (c) { return " · " + c.label.toLowerCase() + " " + c.text; }).join("")];
@@ -362,8 +460,8 @@
       ["div", { "class": "fr-ring" }, (ring ? [{ svg: ring }] : []).concat([
         ["div", { "class": "fr-diagnosis" }, [
           text("diagnosis:label", "div", { "class": "fr-label" }, [word("final_diagnosis")]),
-          ["div", { id: "final-diagnosis", "class": signed.diagnosis ? "fr-said" : "fr-said fr-open" }, signed.diagnosis ? typed("diagnosis", signed.diagnosis) : [word("final_diagnosis_open")]]]]])]].concat(
-      goes("caption:circle", plain(caption)) ? [] : [["p", { "class": "fr-caption", "data-cut": "caption:circle" }, [text("caption:circle", "span", {}, caption)]]])];
+          ["div", { id: "final-diagnosis", "class": signed.diagnosis ? "fr-said" : "fr-said fr-open", style: ring && signed.diagnosis ? fitStyle(size) : "" }, signed.diagnosis ? typed("diagnosis", signed.diagnosis) : [word("final_diagnosis_open")]]]]])]].concat(underCircle,
+      mode === "none" || goes("caption:circle", plain(caption)) ? [] : [["p", { "class": "fr-caption", "data-cut": "caption:circle" }, [text("caption:circle", "span", {}, caption)]]])];
     /* What a line without a row says: rows are included below, or none is. */
     function noneOf(part) {
       var below = parts.filter(function (p) { return part.below && p.id === part.below; });
@@ -408,7 +506,7 @@
     });
     var beside_ = [["div", { "class": "fr-summary", "data-cut": "summary:lines" }, [
       heading("summary", word("final_summary")), ["table", {}, [["tbody", { "data-rows": "summary" }, inOrder("summary", lines)]]]]]];
-    blocks.push(["summary", ["div", { "class": "fr-two", "data-block": "summary" }, [left].concat(lines.length && !goes("summary:lines", word("final_summary")) ? beside_ : [])]]);
+    blocks.push(["summary", ["div", { "class": ring ? "fr-two" : "fr-two fr-no-circle", "data-block": "summary" }, [left].concat(lines.length && !goes("summary:lines", word("final_summary")) ? beside_ : [])]]);
 
     /* ---- copy number: the strip, the karyotype, the genes */
     var drawings = said.drawings || [], strip = drawings.filter(function (d) { return d.id === "genome"; })[0] || null;
@@ -501,10 +599,11 @@
     if (rest.length) { full.other = [word("final_other"), true]; blocks.push(["other", ["section", { "class": "fr-part", "data-part": "other", "data-block": "other" }, [heading("block:other", word("final_other"))].concat(rest)]]); }
 
     /* ---- the drawings, what the reader made of the case, the foot */
+    var big = typeof said.big === "boolean" ? said.big : !events.length;
     var names = blocks.map(function (b) { return b[0]; }), below = {};   /* the drawings under the last part that names their kind */
     names.forEach(function (n) { below[n] = []; });
     drawings.forEach(function (d) {
-      if (d.id === "genome" && !movedOut) { return; }
+      if ((d.id === "genome" && !movedOut) || (d.id === "circle" && !big)) { return; }
       var homes = parts.filter(function (p) { return names.indexOf(p.id) >= 0 && (p.drawings || []).some(function (k) { return d.id === k || (/:$/.test(k) && d.id.indexOf(k) === 0); }); })
         .map(function (p) { return names.indexOf(p.id); });
       var home = names[homes.length ? Math.max.apply(null, homes) : names.length - 1];
@@ -536,7 +635,8 @@
       return held.length ? [["div", { "class": "fr-fine" }, [["p", { "data-cut": "fine:abbreviations" }, [text("fine:abbreviations", "b", {}, [word("final_abbreviations_title") + ": "])].concat(joined(held, "; "), ["."])]]]] : [];
     }
     page = page.concat(fine(printedWords(["div", {}, page])));
-    return { page: ["article", { "class": "fr" }, page], sources: notPrinted(toldTablets, parts, manifest.tablets, word), fine: fine, parts: named, removed: removed, texts: texts, waiting: waiting,
+    return { page: ["article", { "class": "fr" }, page], sources: notPrinted(toldTablets, parts, manifest.tablets, word), circle: mode, big: big, fine: fine,
+             ring: function (diagnosis) { return ringOf(fitted(diagnosis).reach); }, parts: named, removed: removed, texts: texts, waiting: waiting,
              lost: Object.keys(edits).filter(function (name) { return !(name in texts) && !removed.some(function (r) { return name.indexOf(r) === 0 || (r.indexOf("row:") === 0 && name.indexOf(r.slice(4)) >= 0); }); }) };
   }
 
@@ -565,5 +665,5 @@
     return made;
   }
 
-  return { sheet: sheet, whole: whole, plain: plain, runNodes: runNodes, saidIn: saidIn, arranged: arranged, keeps: keeps, build: build, cellNodes: cellNodes };
+  return { sheet: sheet, whole: whole, plain: plain, runNodes: runNodes, saidIn: saidIn, arranged: arranged, keeps: keeps, fitted: fitted, fitStyle: fitStyle, build: build, cellNodes: cellNodes };
 });

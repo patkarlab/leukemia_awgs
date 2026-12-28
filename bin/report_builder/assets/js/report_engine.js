@@ -617,6 +617,10 @@
     this.edits = Object.create(null);
     /* The bold and italic of what the reader typed (the diagnosis, the interpretations): runs. */
     this.looks = Object.create(null);
+    /* What stands around the final diagnosis ("copies", "rearrangements" or "none"), and whether the
+     * large circle is printed; null while the reader chose nothing: the starting choice. */
+    this.circle = null;
+    this.big = null;
   }
 
   /* Runs as a file may hold them: texts with looks of bold, italic, small and regular; null for anything else. */
@@ -826,6 +830,8 @@
     if (this.hasOrder()) { out.order = { blocks: this.order.blocks.slice(), rows: Object.assign({}, this.order.rows) }; }
     if (Object.keys(this.edits).length) { out.edits = JSON.parse(JSON.stringify(this.edits)); }
     if (Object.keys(this.looks).length) { out.looks = JSON.parse(JSON.stringify(this.looks)); }
+    if (this.circle) { out.circle = this.circle; }
+    if (this.big !== null) { out.big_circle = this.big; }
     if (Object.keys(this.removed).length) { out.removed = Object.assign({}, this.removed); }
     if (this.hasTablets()) { out.tablets = JSON.parse(JSON.stringify(this.tablets)); }
     return out;
@@ -874,6 +880,8 @@
       if (runs(one.was) && runs(one.is)) { selection.setEdit(name, one.was, one.is); }
     });
     Object.keys(data.looks && typeof data.looks === "object" ? data.looks : {}).forEach(function (name) { if (runs(data.looks[name])) { selection.setLooks(name, data.looks[name]); } });
+    selection.circle = ["copies", "rearrangements", "none"].indexOf(data.circle) >= 0 ? data.circle : null;
+    selection.big = typeof data.big_circle === "boolean" ? data.big_circle : null;
     selection.choices = data.choices || {};
     selection.build = data.build;
     return selection;

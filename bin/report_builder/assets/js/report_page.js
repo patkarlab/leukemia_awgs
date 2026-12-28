@@ -3146,7 +3146,7 @@
   /* What the reader wrote and drew, for the page: the drawings made for paper,
    * and under a classifier what it has no class for. */
   function withSaid(done) {
-    var said = { drawings: [], gaps: {}, order: selection.order, tablets: selection.tablets, removed: selection.removed, edits: selection.edits, looks: selection.looks };
+    var said = { drawings: [], gaps: {}, order: selection.order, tablets: selection.tablets, removed: selection.removed, edits: selection.edits, looks: selection.looks, circle: selection.circle, big: selection.big };
     gaps(function (found) {
       var of = said.gaps[GAPS_OF] = {};
       Object.keys(found).forEach(function (name) { of[name] = filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }); });
@@ -3212,7 +3212,7 @@
     onPage = function () { return smallPrint(page, made); };
     removable(page, made);
     editable(page, made);
-    onScreen(page, report);
+    onScreen(page, report, made);
     tabletsOnScreen(page, report);
     movable(page);
     drawTools(made);
@@ -3292,6 +3292,11 @@
   function drawTools(made) {
     var labels = manifest.labels || {}, box = document.getElementById("final-tools"), bare = Object.keys(made.parts).filter(function (name) { return !made.parts[name].holds && made.removed.indexOf(name) < 0; });
     clear(box);
+    box.appendChild(el("span", { class: "fr-choice", role: "group", "aria-label": labels.final_circle, id: "final-circle" }, [el("span", { text: labels.final_circle })].concat([
+      el("span", { class: "cr-segment" }, ["copies", "rearrangements", "none"].map(function (name) {
+        return el("button", { type: "button", "data-circle": name, "aria-pressed": String(made.circle === name), text: labels["final_circle_" + name],
+          onclick: function () { selection.circle = name; focusAgain('[data-circle="' + name + '"]'); remember(); openFinal(); } });
+      }))])));
     box.appendChild(el("button", { type: "button", class: "cr-button", id: "final-remove-empty", disabled: bare.length ? null : "disabled", text: labels.final_remove_empty, onclick: function () { leave(bare, true); } }));
     box.appendChild(el("details", { class: "fr-removed", id: "final-removed" }, [
       el("summary", { text: filled(labels.final_removed, { n: made.removed.length }) }),
@@ -3644,8 +3649,22 @@
     });
   }
 
-  function onScreen(page, report) {
+  /* The button that brings the large circle back under the part that names it, or leaves it out. */
+  function bigCircle(page, made) {
+    var labels = manifest.labels || {}, home = (manifest.final.sections || []).filter(function (p) { return (p.drawings || []).indexOf("circle") >= 0; })[0];
+    var part = home && page.querySelector('[data-block="' + home.id + '"]'), there = !!page.querySelector('[data-block="drawing:circle"]');
+    if (!part || !panels || !panels.has("circle")) { return; }
+    part.appendChild(el("p", { class: "fr-screen fr-tools" }, [el("button", { type: "button", class: "cr-button", id: "final-big", "aria-pressed": String(there), text: there ? labels.final_big_out : labels.final_big_add,
+      onclick: function () {
+        selection.big = !there;
+        if (!there) { selection.setDrawing("circle", true); selection.putBack("block:drawing:circle"); }
+        focusAgain("#final-big"); remember(); openFinal();
+      } })]));
+  }
+
+  function onScreen(page, report, made) {
     var labels = manifest.labels || {};
+    bigCircle(page, made);
     /* Under each finding the field for what the reader makes of it. */
     Array.prototype.forEach.call(page.querySelectorAll("[data-table][data-key]"), function (node) {
       var table = node.getAttribute("data-table"), key = node.getAttribute("data-key"), row = node.tagName === "TR";
@@ -3687,7 +3706,12 @@
       if (!words) { return; }
       typeInto(words, name, labels["final_write_" + name], { "data-writes": name }, name === "diagnosis" ? labels.final_diagnosis_open : "", function (text) {
         selection.signed[name] = text;
-        if (name !== "diagnosis") { words.classList.toggle("fr-line", text === ""); }
+        if (name !== "diagnosis") { words.classList.toggle("fr-line", text === ""); return; }
+        /* The type follows the length of the diagnosis, and the arcs keep out of it. */
+        var ring = made.ring(text), old = page.querySelector(".fr-ring > svg");
+        if (!ring || !old) { return; }
+        words.setAttribute("style", text ? window.ReportSheet.fitStyle(window.ReportSheet.fitted(text)) : "");
+        old.parentNode.replaceChild(window.ReportSheet.build({ svg: ring }, document), old);
       });
     });
     var whole = page.querySelector("#case-interpretation");

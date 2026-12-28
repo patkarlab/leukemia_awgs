@@ -91,7 +91,7 @@ def main(argv=None) -> int:
     chosen = {choice["table"]: choice["key"] for choice in model["choices"]}
     said = {
         "drawings": drawings["made"], "order": final_sheet.order_of(selection), "tablets": final_sheet.tablets_of(selection),
-        "removed": final_sheet.removed_of(selection), "edits": final_sheet.edits_of(selection), "looks": final_sheet.looks_of(selection),
+        "removed": final_sheet.removed_of(selection), "edits": final_sheet.edits_of(selection), "looks": final_sheet.looks_of(selection), **final_sheet.circle_of(selection),
         "gaps": {classifier_gaps.OF: {
             name: final_sheet.filled(general["no_class_for"], lesion="; ".join(lesions))
             for name, lesions in classifier_gaps.found(manifest, args.report, chosen).items()}} if "no_class_for" in general else {}}

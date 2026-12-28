@@ -308,3 +308,9 @@ label_final_edit_take	Use the original of now
 label_final_edit_waits	An edited text is not applied, because its original has changed since: it was “{was}”, it is now “{now}”, and the edit reads “{text}”.
 label_final_type_here	click to type
 label_final_close	Close
+label_final_circle	Circle on page 1
+label_final_circle_copies	Copy number
+label_final_circle_rearrangements	Rearrangements and copy number
+label_final_circle_none	None
+label_final_big_add	Add the large circle
+label_final_big_out	Leave out the large circle

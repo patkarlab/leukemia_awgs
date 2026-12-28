@@ -179,7 +179,7 @@ def a_selection(report, manifest):
     return dict(chosen, tables=tables, wanted_drawings=wanted,
                 interpretations={i: {rows[0]["key"]: LONG, rows[-1]["key"]: WORD} for i, rows in tables.items()},
                 signed={"diagnosis": "A made-up final diagnosis with t(A;B)(p4;p3)", "reviewer": "a made-up reader", "date": "a made-up day"},
-                case_interpretation=LONG + "\n" + WORD)
+                case_interpretation=LONG + "\n" + WORD, big_circle=True)
 
 
 def main(argv=None):

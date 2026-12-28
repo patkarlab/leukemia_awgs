@@ -813,7 +813,8 @@ class ReportConfig:
         self.sheet = final_sheet.read(assets, self.tables, lambda t: {c["column"] for c in self.columns.get(t, [])})
         if self.sheet:
             self.files.update(final_sections=assets / final_sheet.SECTIONS_FILE, final_cells=assets / final_sheet.CELLS_FILE,
-                              karyotype_words=assets / final_sheet.WORDS_FILE, abbreviations=assets / final_sheet.ABBREVIATIONS_FILE)
+                              karyotype_words=assets / final_sheet.WORDS_FILE, abbreviations=assets / final_sheet.ABBREVIATIONS_FILE,
+                              final_arcs=assets / final_sheet.ARCS_FILE)
         self.page_views = []
         self.read_page_views(names, ids)
         # it reads this module, so it is read here and not at the head

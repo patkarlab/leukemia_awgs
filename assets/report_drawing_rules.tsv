@@ -225,3 +225,7 @@ label.tool_other_plane	the tool does not place this sample on it	none
 label.tool_left_out	Not drawn: {n}	none
 label.tool_choose	Show	none
 label.tool_picture	Picture	none
+colour.arc_1	#B3261E	The rearrangements in the circle around the final diagnosis, in their order; from the fifth on the same colours with a broken line, from the ninth on grey.
+colour.arc_2	#5B3FA0	none
+colour.arc_3	#0A8FB0	none
+colour.arc_4	#C98500	none
