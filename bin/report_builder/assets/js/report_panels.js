@@ -23,7 +23,7 @@
     var D = root.ReportDrawings, el = P.el, clear = P.clear, manifest = P.manifest, words = manifest.labels;
     var drawings = manifest.drawings || { status: "not run", files: {}, missing: [], rules: null }, rules = drawings.rules;
     var ready = !!rules && drawings.status === "built";
-    var PRINT = 960;                       /* the width a drawing is made at for the final report, in px */
+    var PRINT = 850;                       /* the width a drawing is made at for the final report, in px */
     var UNITS = 10000;
     var chrom = null, gene = null, exon = null, openedRow = {};
     var HYP = "cn_hypotheses", ARMS = "cn_arms", SEGMENTS = "cn_segments", BINS = "cn_bins", REGIONS = "gene_regions",
@@ -764,7 +764,9 @@
     function geneDrawings(region, name, w, picked) {
       var g = placeOf(region), bins = binsInCopies(region, bracketsOf(region)), out = [];
       if (!g.t2t) { return [D.stretch({ start: g.hg38[1], end: g.hg38[2], bins: [], genes: [], none: rules.label.no_bins, reference: "GRCh38", rules: rules, width: w, title: region })]; }
-      if (!name) {
+      /* A gene without exons there, as a saved selection may name one: the
+       * stretch of the region is drawn. */
+      if (!name || !((P.drawn["genes:" + g.t2t[0]] || {})[name] || {}).t2t) {
         return [D.stretch({ start: g.t2t[1], end: g.t2t[2], bins: bins, genes: neighbours(region), brackets: bracketsOf(region), none: rules.label.no_bins, reference: "T2T-CHM13",
           rules: rules, width: w, title: region, tall: true })];
       }
@@ -1333,7 +1335,8 @@
 
     /* The look of the words of a chart, written into them: the printed page has
      * no stylesheet of the charts. */
-    var CHART_WORDS = { "ch-axis": { "font-size": "10.5", fill: "#666666" }, "ch-text": { "font-size": "11", fill: "#191919" } };
+    var CHART_WORDS = { "ch-axis": { "font-size": "10.5", fill: "#666666" }, "ch-text": { "font-size": "11", fill: "#191919" },
+      "ch-halo": { "paint-order": "stroke", stroke: "#fff", "stroke-width": "3", "stroke-linejoin": "round" } };
     function chartText(id, done) {
       var chart = (manifest.charts || []).filter(function (c) { return c.id === id; })[0];
       function take(from) {
@@ -1343,7 +1346,7 @@
           var copy = svg.cloneNode(true);
           Object.keys(CHART_WORDS).forEach(function (c) { Array.prototype.forEach.call(copy.querySelectorAll("." + c), function (t) { Object.keys(CHART_WORDS[c]).forEach(function (a) { t.setAttribute(a, CHART_WORDS[c][a]); }); }); });
           if (!copy.getAttribute("viewBox")) { copy.setAttribute("viewBox", "0 0 " + svg.getAttribute("width") + " " + svg.getAttribute("height")); }
-          copy.setAttribute("class", "dr"); copy.setAttribute("font-family", "system-ui, sans-serif");
+          copy.setAttribute("class", "fr-chart"); copy.setAttribute("font-family", "system-ui, sans-serif");
           out += copy.outerHTML;
         });
         done(out + (legend && out ? keyRows(legend) : ""), "");
@@ -1359,7 +1362,7 @@
             '<text x="24" y="11" font-size="11" fill="#495057">' + D.escape(said) + "</text></g>";
           x += w;
         });
-        return inner ? '<svg class="dr" font-family="system-ui, sans-serif" width="' + PRINT + '" height="' + (y + 18) + '" viewBox="0 0 ' + PRINT + " " + (y + 18) + '">' + inner + "</svg>" : "";
+        return inner ? '<svg class="fr-chart" font-family="system-ui, sans-serif" width="' + PRINT + '" height="' + (y + 18) + '" viewBox="0 0 ' + PRINT + " " + (y + 18) + '">' + inner + "</svg>" : "";
       }
       if (!chart) { done("", ""); return; }
       var holder = el("div", { class: "cr-offstage" });

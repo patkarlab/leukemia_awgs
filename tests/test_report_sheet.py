@@ -186,6 +186,12 @@ CELLS = [  # what the cell says, the row, what stands on the page
     ("{n:read:reads}", {"n": "12345"}, ["12,345 reads"]),
     ("{s}|-{t}", {"s": "x", "t": "under"}, ["the x", ["div", {"class": "fr-small"}, ["under"]]]),
     ("only words", {}, ["only words"]),
+    # a reason in the place of a value: passed over, and said by the last of several columns only
+    ("{a/b}", {"a": "not assessed: a made up reason", "b": "second"}, ["second"]),
+    ("{a/b#}", {"a": "not assessed: one reason", "b": "not assessed: another"}, ["not assessed: another"]),
+    ("*{b}|-ClinVar: {a}", {"a": "not assessed: a made up reason", "b": "B"}, [["b", {}, ["B"]]]),
+    # a line that says again what stands before it
+    ("{a}|-{a/b}", {"a": "g.3A>G", "b": "c"}, ["g.3A>G"]),
     ("{a}", {"a": "<b>&amp;"}, ["<b>&amp;"]),
 ]
 STYLES = {"s": {"x": {"shown_as": "the x"}}}

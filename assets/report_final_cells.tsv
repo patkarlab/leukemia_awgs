@@ -13,7 +13,8 @@
 #          The first character of a piece may say how it is set: * bold,
 #          _ the name of a gene (bold, slanted), ~ small, - small on a line of
 #          its own. In the braces:
-#            {A/B}        the first of the columns that states something
+#            {A/B}        the first of the columns that states something; where
+#                         none does, the reason in the last of them
 #            {A+B}        the sum of two counts
 #            {A#}         what follows the first colon of the cell (the change
 #                         without the name of its transcript)
@@ -88,7 +89,7 @@ gene_regions|gene_segments	summary	1	none	*{region}| {call}|~ {copy_number:copy:
 cn_hypotheses	row	1	none	*{iscn_karyotype}|-{iscn_sequence_based}	Both lines of the karyotype of the hypothesis.
 cn_drivers	row	1	none	_{gene}| ({band})	The gene and its band.
 variants_pass	row	1	Gene	_{Gene}	The gene of the consequence shown.
-variants_pass	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg}|-{VV_HGVSc/HGVSc/HGVSg}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
+variants_pass	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|-{VV_HGVSc/HGVSc/HGVSg/HGVS_ITD}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
 variants_pass	row	3	Share	{VAF_pct}%	The measured share of the reads with the change.
 variants_pass	row	4	Reads	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	Reads with the change, of those with either allele.
 variants_pass	row	5	Callers	{VariantCaller_Count}	How many callers report it.
@@ -99,10 +100,10 @@ variants_all	row	3	Share	{VAF_pct}%	The measured share of the reads with the cha
 variants_all	row	4	Reads	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	Reads with the change, of those with either allele.
 variants_all	row	5	Callers	{VariantCaller_Count}	How many callers report it.
 variants_all	row	6	Reading	*{reader_tier}|-ClinVar: {ClinVar}	The tier the reader gave it, the classification of OncoVI and that of ClinVar.
-variants_pass	summary	1	none	_{Gene}| {VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg}|~ {VAF_pct}%	The gene, the change and the share of the reads.
+variants_pass	summary	1	none	_{Gene}| {VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|~ {VAF_pct}%	The gene, the change and the share of the reads.
 variants_all	summary	1	none	_{Gene}| {CAVA_HGVSp#/HGVSp#/CAVA_HGVSc#/HGVSc#/HGVSg}|~ {VAF_pct}%	The gene, the change and the share of the reads.
 germline_candidates	row	1	Gene	_{Gene}	The gene of the consequence shown.
-germline_candidates	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg}|-{VV_HGVSc/HGVSc/HGVSg}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
+germline_candidates	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|-{VV_HGVSc/HGVSc/HGVSg/HGVS_ITD}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
 germline_candidates	row	3	Share	{VAF_pct}%	The measured share of the reads with the change.
 germline_candidates	row	4	Reads	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	Reads with the change, of those with either allele.
 germline_candidates	row	5	Note	Found in a tumour sample; confirm on a sample free of tumour.|-ClinVar: {ClinVar}	What the origin of the sample means for the finding.
@@ -111,7 +112,7 @@ germline_gene_sv	row	2	Change	{sv_type}|-{sv_len:base:bases}|-{chrom_a}:{start_a
 germline_gene_sv	row	3	Share	not measured	The measured share of the reads with the change.
 germline_gene_sv	row	4	Reads	{support_molecules:molecule:molecules}|, {support_reads:read:reads}	Reads with the change, of those with either allele.
 germline_gene_sv	row	5	Note	Found in a tumour sample; confirm on a sample free of tumour.	What the origin of the sample means for the finding.
-germline_candidates	summary	1	none	_{Gene}| {VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg}|~ {VAF_pct}%	The gene, the change and the share of the reads.
+germline_candidates	summary	1	none	_{Gene}| {VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|~ {VAF_pct}%	The gene, the change and the share of the reads.
 germline_gene_sv	summary	1	none	_{genes_touched}| {sv_type}|~ {sv_len:base:bases}	The gene and the type of the record.
 pgx_entries	row	1	Gene	_{entry}	The entry of the panel.
 pgx_entries	row	2	Drug	{drug_class}	The drug or the group of drugs.

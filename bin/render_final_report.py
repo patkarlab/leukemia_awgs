@@ -57,7 +57,7 @@ PAGE = """<!DOCTYPE html>
 <style>
 {style}</style>
 </head>
-<body>
+<body class="fr-page">
 {page}
 </body>
 </html>

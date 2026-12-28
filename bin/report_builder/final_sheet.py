@@ -241,10 +241,15 @@ def cell_nodes(pieces, get, styles, words) -> list:
                 return None
             text = str(int(sum(numbers)))
         else:
-            text = None
-            for name in body.split("/"):
+            text, names = None, body.split("/")
+            for n, name in enumerate(names):
                 cell = get(name.rstrip("#"))
                 if cell is None or cell in words or cell in ("", "."):
+                    continue
+                if ": " in cell and cell.partition(": ")[0] in words:
+                    # Why there is nothing: said by the last of several columns only.
+                    if n and n == len(names) - 1:
+                        text = cell
                     continue
                 if name.endswith("#") and ":" in cell:
                     cell = cell.partition(":")[2]
@@ -257,7 +262,7 @@ def cell_nodes(pieces, get, styles, words) -> list:
             return f"{thousands(text)} {one if text == '1' else many}"
         return thousands(text)
 
-    out = []
+    out, told = [], set()   # a line that says a piece before it again is left out
     for piece in pieces:
         found = [value(inside) for inside in IN_BRACES.findall(piece["text"])]
         if any(f is None for f in found):
@@ -265,6 +270,9 @@ def cell_nodes(pieces, get, styles, words) -> list:
         put = iter(found)
         text = IN_BRACES.sub(lambda _m: next(put), piece["text"])
         text = text if out else LEAD.sub("", text)
+        if piece["look"] == "line" and text in told:
+            continue
+        told.add(text)
         out.append({"strong": ["b", {}, [text]], "gene": ["b", {}, [["i", {}, [text]]]],
                     "small": ["span", {"class": "fr-small"}, [text]],
                     "line": ["div", {"class": "fr-small"}, [text]]}.get(piece["look"], text))
@@ -272,9 +280,12 @@ def cell_nodes(pieces, get, styles, words) -> list:
 
 
 def joined(lists, between) -> list:
+    """The lists in one, with `between` between them; not after a block, which
+    ends its line by itself."""
     out = []
-    for n, one in enumerate(lists):
-        out += ([between] if n else []) + one
+    for one in lists:
+        block = out and isinstance(out[-1], list) and out[-1][0] == "div"
+        out += ([between] if out and not block else []) + one
     return out
 
 

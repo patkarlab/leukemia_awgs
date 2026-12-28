@@ -44,9 +44,11 @@
         if (numbers.some(function (n) { return n === null || isNaN(n); })) { return null; }
         text = String(Math.trunc(numbers.reduce(function (a, b) { return a + b; }, 0)));
       } else {
-        body.split("/").some(function (name) {
-          var cell = get(name.replace(/#+$/, ""));
+        body.split("/").some(function (name, n, names) {
+          var cell = get(name.replace(/#+$/, "")), stop = cell ? cell.indexOf(": ") : -1;
           if (cell === null || cell === undefined || isWord(cell) || cell === "" || cell === ".") { return false; }
+          /* Why there is nothing: said by the last of several columns only. */
+          if (stop >= 0 && isWord(cell.slice(0, stop))) { if (n && n === names.length - 1) { text = cell; } return false; }
           if (/#$/.test(name) && cell.indexOf(":") >= 0) { cell = cell.slice(cell.indexOf(":") + 1); }
           var style = (styles[name] || {})[cell];
           text = style ? style.shown_as : cell;
@@ -60,7 +62,7 @@
       }
       return thousands(text);
     }
-    var out = [];
+    var out = [], told = [];   /* a line that says a piece before it again is left out */
     pieces.forEach(function (piece) {
       var lost = false, text = piece.text.replace(/\{([^{}]+)\}/g, function (_all, inside) {
         var v = value(inside);
@@ -69,6 +71,8 @@
       });
       if (lost) { return; }
       if (!out.length) { text = text.replace(/^[\s,;:\/–-]+/, ""); }
+      if (piece.look === "line" && told.indexOf(text) >= 0) { return; }
+      told.push(text);
       out.push(piece.look === "strong" ? ["b", {}, [text]]
         : piece.look === "gene" ? ["b", {}, [["i", {}, [text]]]]
         : piece.look === "small" ? ["span", { "class": "fr-small" }, [text]]
@@ -77,9 +81,14 @@
     return out;
   }
 
+  /* The lists in one, with `between` between them; not after a block, which
+   * ends its line by itself. */
   function joined(lists, between) {
     var out = [];
-    lists.forEach(function (one, n) { out = out.concat(n ? [between] : [], one); });
+    lists.forEach(function (one) {
+      var last = out[out.length - 1], block = Array.isArray(last) && last[0] === "div";
+      out = out.concat(out.length && !block ? [between] : [], one);
+    });
     return out;
   }
 
