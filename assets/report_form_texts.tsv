@@ -111,7 +111,7 @@ cn_hypotheses	label	3	chosen_other	chosen in this report; the pipeline selected 
 cn_hypotheses	label	4	follows	hypothesis {key}, chosen in the table of hypotheses
 cn_hypotheses	label	5	change_drops	{n} included or excluded row(s) of the allelic tables belong to hypothesis {key}. Choosing another hypothesis takes them out of the selection. Go on?
 cn_hypotheses	label	6	not_chosen	Table {table}: the row {key} belongs to hypothesis {belongs}; the chosen hypothesis is {chosen}. It is not in this report.
-cn_hypotheses	label	7	rerun	To make a rerun of the pipeline read hypothesis {key}, write {key} in the column copy_number_hypothesis of the sample sheet
+cn_hypotheses	label	7	rerun	To make a rerun of the pipeline read hypothesis {key}, write {key} in the column for the copy number hypothesis of the sample sheet
 cn_hypotheses	label	8	picture	The genome under this hypothesis, as the pipeline drew it for print
 cn_hypotheses	label	10	choose	Choose
 cn_hypotheses	label	11	follows_columns	copy state columns: hypothesis {key}, chosen in the table of hypotheses

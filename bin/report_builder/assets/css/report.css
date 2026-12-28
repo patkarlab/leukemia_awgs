@@ -588,7 +588,10 @@ strong.cr-pgx-result { font-weight: 700; }
 .final .fr { padding: 9mm 10mm; width: 210mm; max-width: 100%; border: 1px solid var(--cr-line); }
 #final-count { max-width: 210mm; margin: 0 auto 10px; color: var(--cr-soft); }
 .fr-tick { display: inline-flex; align-items: center; gap: 4px; margin: 0 8px 0 0; font-size: 8pt; color: #45515d; cursor: pointer; }
-[data-table][data-key] > td > .fr-tick { float: right; margin: 0 0 0 6px; }
+.fr-table .fr-own { width: 13mm; padding-left: 7pt; padding-right: 0; text-align: center; font-size: 8pt; vertical-align: top; }
+.fr-table :is(th, td):has(+ .fr-own) { padding-right: 0; }
+.fr-own > .fr-tick { margin: 0; justify-content: center; }
+.fr-own > .fr-tick span { display: none; }
 .fr-gene > .fr-tick { margin: 0 3px 0 0; }
 .fr-gene > .fr-tick span { display: none; }
 .fr-one > .fr-tick { float: right; margin: 0 0 0 6px; }

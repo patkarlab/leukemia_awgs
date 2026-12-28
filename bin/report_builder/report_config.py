@@ -85,6 +85,15 @@ report_forms.tsv):
                 hold them. FILE is the name of a rules file handed to the
                 builder (--rule-file)
 
+  copies_here   on a table of regions with copy_state, a label and a measured level:
+                `CALL RATIO`, the columns of the call and of the level against the
+                own chromosome. The copies of each region under every hypothesis,
+                with the reason, are written beside the copy state
+                (region_copies.py)
+  copies_of     on a table with changes_of: the table with copies_here whose
+                regions its rows lie in. The copies of a stretch inside a region
+                are those of the region times its level, and follow the choice
+
   index_of      `TABLE as NAME label COLUMN|COLUMN; TABLE as NAME label COLUMN`:
                 the table has no rows of its own source: it lists every page
                 of those tables that the report holds, one row per page, with
@@ -200,7 +209,7 @@ BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?$")
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
-              "pictures", "blocks", "copy_state", "copy_state_files", "index_of", "changes_of", "drivers_of",
+              "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "drivers_of",
               "file_links", "report_columns", "findings", "excluded_columns", "groups_by")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
@@ -999,7 +1008,7 @@ class ReportConfig:
                 "choice": None, "follows": None, "pictures": None,
                 "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "groups_by": None, "file_links": None, "report_columns": None,
                 "findings": False, "excluded_columns": None,
-                "copy_state": None, "copy_state_files": None,
+                "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
                 "rows_drawn": whole(of.get("rows_drawn", "200"), f"{where}, rows_drawn"),
                 "specs": specs.get(table, []),
@@ -1048,7 +1057,7 @@ class ReportConfig:
             "detail": [], "choice": None, "follows": None, "pictures": None,
             "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "groups_by": None, "file_links": None, "report_columns": None,
             "findings": False, "excluded_columns": None,
-            "copy_state": None, "copy_state_files": None, "stats": {},
+            "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
             "cells": {part: [] for part in CELL_PARTS}, "controls": [],
             "texts": {}}
@@ -1208,6 +1217,17 @@ class ReportConfig:
                                   f"a grid or as a browser")
             form["copy_state"] = self.read_copy_state(table, of["copy_state"], made,
                                                       rules, where)
+        if "copies_here" in of:
+            named, state = of["copies_here"].split(), form["copy_state"] or {}
+            if len(named) != 2 or any(not COLUMN_NAME.match(n) for n in named) or not state.get("label") or not state.get("measured"):
+                raise ConfigError(f"{where}: copies_here is CALL RATIO, two columns, on a table whose copy_state "
+                                  f"has a label and a measured level")
+            form["copies_here"] = {"call": named[0], "ratio": named[1], "level": state["measured"]["log2"],
+                                   "expected": state["measured"]["expected"]}
+        if "copies_of" in of:
+            if "copies_here" not in rules.get(of["copies_of"], {}) or "changes_of" not in of:
+                raise ConfigError(f"{where}: copies_of names a table with the rule copies_here, on a table with changes_of")
+            form["copies_of"] = of["copies_of"]
 
     def read_copy_state(self, table, text, made, rules, where):
         """The rule copy_state of a table, read."""

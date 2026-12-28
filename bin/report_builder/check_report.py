@@ -196,11 +196,11 @@ def check_index(report, tid, cfg, entry, store, entries, held, wording, problems
             problems.add(tid, f"the page {page} is not in the report")
 
 
-def check_changes(tid, form, entry, store, inputs, held, problems, groups=None):
+def check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, wording):
     """The table of the changes of copy number: made again from the records of
     the hypotheses and the table of segments of the page it is the same."""
     try:
-        names, cells = build_report.changes_table(form, inputs, held, groups)
+        names, cells = build_report.changes_table(cfg, form, inputs, held, groups, wording)
     except build_report.BuildError as exc:
         problems.add(tid, f"it cannot be worked out again: {exc}")
         return
@@ -209,11 +209,11 @@ def check_changes(tid, form, entry, store, inputs, held, problems, groups=None):
                           "table of segments give")
 
 
-def check_drivers(tid, form, entry, store, held, problems, groups, rule_files):
+def check_drivers(tid, cfg, form, entry, store, held, problems, groups, rule_files):
     """The table of the drivers, made again from the segments of the page, the
     groups of the asset tables and the regions of the panel, is the same."""
     try:
-        names, cells = build_report.drivers_table(form, held, groups, rule_files)
+        names, cells = build_report.drivers_table(cfg, form, held, groups, rule_files)
     except (build_report.BuildError, KeyError, ValueError) as exc:
         problems.add(tid, f"it cannot be worked out again: {exc}")
         return
@@ -240,9 +240,10 @@ def check_findings(manifest, cfg, held, rule_files, problems):
             entry = entries.get(row["table"]) or {}
             if entry.get("status") != "built":
                 continue
-            listed = [r["key"] for r in got["rows"] if r["table"] == row["table"]]
+            named = [(r["key"], r["of"]) for r in got["rows"] if r["table"] == row["table"]]
+            listed = sorted({key for key, _of in named})        # a row whose cells follow the choice stands once for each
             left = sum(x["n"] for x in got["left_out"] if x["table"] == row["table"])
-            if len(set(listed)) != len(listed) or len(listed) + left != entry["default_rows"]:
+            if len(set(named)) != len(named) or len(listed) + left != entry["default_rows"]:
                 problems.add("gene findings", f"{row['table']}: {len(listed)} rows and {left} left out by name, "
                                               f"{entry['default_rows']} in its starting view")
     for tid, table in held.items():
@@ -462,14 +463,28 @@ def check_links(report, tid, cfg, entry, store, stores, inputs, case, problems):
                                   f"row of table {source} (first: {strays[0]!r})")
 
 
+def following_of(report, tid, entry, store):
+    """The columns of a table that follow a choice, for every row that can be chosen, as
+    the report holds them; None where none do."""
+    following = entry.get("following")
+    if not following:
+        return None
+    names = following["columns"]
+    return {"columns": names, "start": following["start"], "cells": {
+        key: {n: store[n] for n in names} if key == following["start"] else column_store.read_columns(
+            Path(report) / "data", tid, files, entry["rows"], names, {n: key for n in names})
+        for key, files in following["files"].items()}}
+
+
 def check_following(report, spec, cfg, entry, store, stores, inputs, case,
-                    rule_files, wording, problems):
+                    rule_files, wording, problems, held_tables=None, groups=None):
     """The columns of a table that follow the row chosen in another table
     are, for every row that can be chosen, what the files of that row and
     the rules files of the pipeline give. Returns the number of columns
     held to them, over all rows that can be chosen."""
     tid = spec["id"]
-    rule = cfg.form_of(tid)["copy_state"]
+    source = cfg.form_of(tid)["copies_of"]
+    rule = cfg.form_of(tid)["copy_state"] or (source in stores and cfg.form_of(source)["copy_state"])
     following = entry.get("following")
     if not rule:
         if following:
@@ -481,7 +496,7 @@ def check_following(report, spec, cfg, entry, store, stores, inputs, case,
     try:
         want = build_report.followed_columns(
             spec, cfg, StoreTable(store, entry["rows"]), keys, inputs, case,
-            rule_files, wording)
+            rule_files, wording, held_tables, groups)
     except (build_report.BuildError, KeyError) as exc:
         problems.add(tid, f"the columns that follow the row chosen in {of} cannot "
                           f"be worked out again: {exc}")
@@ -570,6 +585,12 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         held[spec["id"]] = build_report.held_table(
             entry["rows"], list(stores[spec["id"]]), stores[spec["id"]].__getitem__,
             [s["file"] for s in entry.get("sources") or []])
+        form = cfg.form_of(spec["id"])
+        if form["copies_here"] or form["copies_of"]:
+            try:
+                held[spec["id"]]["following"] = following_of(report, spec["id"], entry, stores[spec["id"]])
+            except (column_store.StoreError, OSError, ValueError, KeyError) as exc:
+                problems.add(spec["id"], f"the columns that follow a choice cannot be read: {exc}")
     for spec in cfg.tables:
         tid = spec["id"]
         entry = entries.get(tid)
@@ -625,7 +646,7 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
                     manifest.get("case"), problems)
         followed += check_following(report, spec, cfg, entry, store, stores, inputs,
                                     manifest.get("case"), rule_files or {}, wording,
-                                    problems)
+                                    problems, held, groups)
 
         # The rows of the page are the rows of the source files; those of a
         # table made from another are worked out again from that table.
@@ -634,10 +655,10 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
             check_made(tid, cfg, entry, store, held, words, wording, problems)
             files, offset = [], rows
         if form["changes_of"]:
-            check_changes(tid, form, entry, store, inputs, held, problems, groups)
+            check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, wording)
             files, offset = [], rows
         if form["drivers_of"]:
-            check_drivers(tid, form, entry, store, held, problems, groups, rule_files or {})
+            check_drivers(tid, cfg, form, entry, store, held, problems, groups, rule_files or {})
             files, offset = [], rows
         if form["index_of"]:
             check_index(report, tid, cfg, entry, store, entries, held, wording, problems)

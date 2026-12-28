@@ -24,7 +24,7 @@ READ = r"""() => {
   const all = q => Array.from(root.querySelectorAll(q)).filter(n => !n.closest('.fr-screen')), lines = {};
   ['field', 'figure', 'always'].forEach(k => all('[data-' + k + ']').forEach(n => { lines[k + '.' + n.getAttribute('data-' + k)] = text(n); }));
   const said = id => { const n = root.querySelector('#' + id); return n ? text(n) : null; };
-  return { rows: all('[data-table][data-key]').map(n => [n.dataset.table, n.dataset.key, n.tagName === 'TR' ? Array.from(n.children).map(text) : [text(n)]]),
+  return { rows: all('[data-table][data-key]').map(n => [n.dataset.table, n.dataset.key, n.tagName === 'TR' ? Array.from(n.children).filter(c => !c.matches('.fr-own')).map(text) : [text(n)]]),
     notes: all('[data-note-of]').map(n => [n.dataset.noteOf, n.dataset.key, text(n)]),
     parts: all('section[data-part]').map(n => n.dataset.part), lines: lines,
     warnings: all('.fr-warning li').map(text),

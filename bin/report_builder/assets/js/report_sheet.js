@@ -35,6 +35,12 @@
     return /^[0-9]+$/.test(t) ? t.replace(/\B(?=([0-9]{3})+(?![0-9]))/g, ",") : String(text);
   }
 
+  /* A cell as its value styles show it. */
+  function shownAs(styles, name, cell) {
+    var of = (styles || {})[name] || {};
+    return Object.prototype.hasOwnProperty.call(of, cell) ? of[cell].shown_as : E.wordsInside(of, cell);
+  }
+
   /* The nodes of a cell: its pieces, one whose columns state nothing left out. */
   function cellNodes(pieces, get, styles, isWord) {
     function value(inside) {
@@ -50,8 +56,7 @@
           /* Why there is nothing: said by the last of several columns only. */
           if (stop >= 0 && isWord(cell.slice(0, stop))) { if (n && n === names.length - 1) { text = cell; } return false; }
           if (/#$/.test(name) && cell.indexOf(":") >= 0) { cell = cell.slice(cell.indexOf(":") + 1); }
-          var style = (styles[name] || {})[cell];
-          text = style ? style.shown_as : cell;
+          text = shownAs(styles, name, cell);
           return true;
         });
         if (text === null) { return null; }
@@ -300,10 +305,10 @@
       var rows = section.rows.filter(function (r) { return !taken[JSON.stringify([section.table, r.key])]; }), drawn = [];
       if (!rows.length) { return; }
       rows.forEach(function (row) {
-        drawn = drawn.concat(lineOf(section.table, row, section.columns.length, row.cells.map(function (c) { return ["td", {}, [{ "long": c }]]; })));
+        drawn = drawn.concat(lineOf(section.table, row, section.columns.length, row.cells.map(function (c, n) { return ["td", {}, [{ "long": shownAs((specs[section.table].form || {}).styles, section.columns[n].name, c) }]]; })));
       });
       rest = rest.concat([["h3", {}, [section.title]]], beside(section.table), [["table", { "class": "fr-table fr-wide" }, [
-        ["thead", {}, [["tr", {}, section.columns.map(function (c) { return ["th", { scope: "col" }, [{ "long": c.label }]]; })]]],
+        ["thead", {}, [["tr", {}, section.columns.map(function (c) { return ["th", { scope: "col" }, [{ "long": c.label.replace(/_/g, " ") }]]; })]]],
         ["tbody", {}, drawn]]]], follows([section.table]));
     });
     if (rest.length) { page.push(["section", { "class": "fr-part", "data-part": "other" }, [heading(word("final_other"))].concat(rest)]); }

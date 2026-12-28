@@ -98,6 +98,7 @@ import classifier_gaps  # noqa: E402
 import input_notes  # noqa: E402
 import drawings  # noqa: E402
 import overview  # noqa: E402
+import region_copies  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
 import tab_parts  # noqa: E402
@@ -109,6 +110,8 @@ MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
 LABEL_COLUMN = "source_label"
 PAGE_INDEX_SUFFIX = ".pages.tsv"
+# The columns of the changes of copy number that follow the chosen hypothesis.
+MOVING = ("copies", "copies_expected")
 INDEX_COLUMNS = ("file", "row", "page")
 INCLUDE_WIDTH = 74
 NOT_RUN = "not run"
@@ -373,13 +376,15 @@ def source_table(spec, cfg, files, case):
     return table, sources, origin, added
 
 
-def held_table(rows, names, column, sources):
+def held_table(rows, names, column, sources, following=None):
     """A table as the figures and the forms read it: its number of rows, the
     names of its columns, a function that gives the cells of a column, and
     the names of the files it was read from. The builder hands in the
-    tables it holds, the check the tables it reads back from the report."""
+    tables it holds, the check the tables it reads back from the report.
+    `following` holds the columns that follow a choice for every row that
+    can be chosen: {columns, start, cells: {key: {column: [cells]}}}."""
     return {"rows": rows, "names": list(names), "column": column,
-            "sources": list(sources)}
+            "sources": list(sources), "following": following}
 
 
 def derive_table(tid, cfg, source, words, wording):
@@ -444,11 +449,29 @@ def index_rows(tid, cfg, entries, held, wording):
     return list(INDEX_OF_COLUMNS), out
 
 
-def changes_table(form, inputs, held, groups=None):
-    """(names, {name: [cells]}) of the table of the changes of copy number."""
-    rule = form["changes_of"]
+def copies_here_of(cfg, regions, name, key=None):
+    """{region: (copies, copies expected)} of a held table with the rule copies_here, for
+    one row that can be chosen; without `key` as the table stands."""
+    cells = regions["following"]["cells"][key] if key is not None else {n: regions["column"](n) for n in region_copies.COLUMNS}
+    labels = regions["column"](cfg.form_of(name)["copy_state"]["label"]["column"])
+    return dict(zip(labels, zip(cells["copies_here"], cells["copies_here_expected"])))
+
+
+def region_words(wording):
     try:
-        return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]), groups)
+        return region_copies.words_of(general_labels(wording))
+    except region_copies.RegionError as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def changes_table(cfg, form, inputs, held, groups, wording, key=None):
+    """(names, {name: [cells]}) of the table of the changes of copy number, as they
+    read for the row the pipeline selected, or for `key`."""
+    rule, name = form["changes_of"], form["copies_of"]
+    here = copies_here_of(cfg, held[name], name, key) if name and name in held else None
+    try:
+        return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]), groups, here,
+                                 region_words(wording) if here is not None else None)
     except change_table.ChangeError as exc:
         raise BuildError(str(exc)) from exc
 
@@ -488,16 +511,20 @@ def drug_groups_of(cfg, held):
         raise BuildError(str(exc)) from exc
 
 
-def drivers_table(form, held, groups, rule_files):
+def drivers_table(cfg, form, held, groups, rule_files):
     """(names, {name: [cells]}) of the table of the drivers; without the groups,
-    the segments, the bands or the regions of the panel it has no row."""
+    the segments, the bands or the regions of the panel it has no row. Their copies are
+    those of their region where a table of the report says them (rule copies_here)."""
     rule, files = form["drivers_of"], drawings.REFERENCES["hg38"]
     segments = held.get(rule["table"])
     if groups is None or segments is None or any(files[k] not in rule_files for k in ("bands", "regions")):
         return list(gene_groups.DRIVER_COLUMNS), {n: [] for n in gene_groups.DRIVER_COLUMNS}
     bands = drawings.read_bands(rule_files[files["bands"]])
     regions = drawings.read_regions(rule_files[files["regions"]], {c["name"] for c in bands})
-    return gene_groups.drivers(groups, regions, bands, segments, held.get(rule["changes"]))
+    said = next(({key: copies_here_of(cfg, table, name, key) for key in table["following"]["cells"]}
+                 for name, table in held.items() if cfg.form_of(name)["copies_here"] and table["following"]), {})
+    return gene_groups.drivers(groups, regions, bands, segments, held.get(rule["changes"]),
+                               lambda key, region: said.get(key, {}).get(region, (None,))[0])
 
 
 def final_copies(cfg, inputs, rule_files):
@@ -908,16 +935,36 @@ def read_rule_files(items):
     return out
 
 
-def followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording):
+def followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording, held=None, groups=None):
     """The columns of a table that follow the row chosen in another table
     (rule copy_state), worked out: {columns, start, cells: {key: {column:
     [cells]}}}. `keys` holds the rows that can be chosen, in the order of
     that table; it is None where that table was not built, and the cells
     are then those of the one key None: the pipeline's words for a case
     without a result. The check of a built report works them out again
-    through this function, from the table as the page holds it."""
+    through this function, from the table as the page holds it. The copies of
+    a table of changes (rule copies_of) are read from the table of the regions
+    in `held`."""
     tid = spec["id"]
-    rule = cfg.form_of(tid)["copy_state"]
+    form = cfg.form_of(tid)
+    if form["copies_of"]:
+        regions = (held or {}).get(form["copies_of"]) or {}
+        keys = list((regions.get("following") or {}).get("cells") or [None])
+        cells = {key: changes_table(cfg, form, inputs, held, groups, wording, key)[1] for key in keys}
+        return {"columns": list(MOVING), "start": (regions.get("following") or {}).get("start"),
+                "cells": {key: {n: of[n] for n in MOVING} for key, of in cells.items()}}
+    rule, reading = form["copy_state"], None
+    if form["copies_here"]:
+        try:
+            limits = drawings.read_rules(cfg.assets)
+        except drawings.DrawingError as exc:
+            raise BuildError(str(exc)) from exc
+        if limits is None:
+            raise BuildError(f"table {tid}: the rule copies_here needs {drawings.RULES_FILE}")
+        words_ = region_words(wording)
+
+        def reading(table, where=None, state=None, karyotype=None):
+            return region_copies.cells(form["copies_here"], words_, limits["copies_within"], limits["call"], table, where, state, karyotype)
     of = rule["table"]
     absent = [n for n in follow_columns.needed_files(rule) if n not in rule_files]
     if absent:
@@ -932,6 +979,9 @@ def followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording):
     try:
         if keys is None:
             names, cells = follow_columns.not_assessed(rule, table.rows, rule_files)
+            if reading:
+                cells.update(reading(table))
+                names = names + list(region_copies.COLUMNS)
             return {"columns": names, "start": None, "cells": {None: cells}}
         choice = cfg.form_of(of)["choice"]
         found = follow_columns.compute(
@@ -939,7 +989,7 @@ def followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording):
             case, lambda kind, name: source_label(cfg, kind, case, name), rule_files,
             dict(general_labels(wording), **{
                 name: text for _order, name, text
-                in cfg.form_of(of)["texts"].get("label", [])})[CHOSEN_IN_REPORT])
+                in cfg.form_of(of)["texts"].get("label", [])})[CHOSEN_IN_REPORT], reading)
     except follow_columns.FollowError as exc:
         raise BuildError(f"table {tid}: {exc}") from exc
     if any(n in spec["key"] for n in found["names"]):
@@ -948,7 +998,7 @@ def followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording):
     return {"columns": found["names"], "start": found["start"], "cells": found["cells"]}
 
 
-def follow_table(spec, cfg, table, made, inputs, case, rule_files, wording, added):
+def follow_table(spec, cfg, table, made, inputs, case, rule_files, wording, added, groups=None):
     """Completes a table whose columns follow the row chosen in another
     table and returns {table, columns, start, cells}, or None where that
     table was not built.
@@ -958,14 +1008,16 @@ def follow_table(spec, cfg, table, made, inputs, case, rule_files, wording, adde
     does not, the table gains them, as they read for that row; where the
     other table was not built, in the pipeline's words for a case without
     a result."""
-    tid = spec["id"]
-    rule = cfg.form_of(tid)["copy_state"]
+    tid, own = spec["id"], cfg.form_of(spec["id"])
+    rule = own["copy_state"] or cfg.form_of(own["copies_of"])["copy_state"]
     of = rule["table"]
     keys = made[of][1]["column"](cfg.form_of(of)["choice"]["column"]) \
         if of in made else None
-    found = followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording)
-    names, start = found["columns"], found["start"]
+    found = followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording,
+                             {t: h for t, (_e, h) in made.items()}, groups)
+    every, start = found["columns"], found["start"]
     cells = found["cells"][start]
+    names = [n for n in every if n not in region_copies.COLUMNS]
     held = [n for n in names if n in table.names]
     if held and len(held) != len(names):
         raise BuildError(f"table {tid}: its source holds {', '.join(held)} and not "
@@ -986,9 +1038,13 @@ def follow_table(spec, cfg, table, made, inputs, case, rule_files, wording, adde
         for n, name in enumerate(names):
             table.add_column(name, cells[name], at + n)
         added.extend(names)
-    if keys is None:
+    for name in every:          # the copies of the region: the builder's own columns
+        if name not in names:
+            table.add_column(name, cells[name])
+            added.append(name)
+    if keys is None or start is None:
         return None
-    return {"table": of, "columns": names, "start": start, "cells": found["cells"]}
+    return {"table": of, "columns": every, "start": start, "cells": found["cells"]}
 
 
 def check_form_columns(tid, cfg, table_names, source_names, final, key=(),
@@ -1088,7 +1144,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
     elif form["changes_of"]:
         # The changes of copy number, from the records of the hypotheses and
         # the table of segments of the report.
-        names, cells = changes_table(form, inputs, {t: h for t, (_e, h) in made.items()}, groups)
+        names, cells = changes_table(cfg, form, inputs, {t: h for t, (_e, h) in made.items()}, groups, wording)
         table = column_store.table_of(names, cells, len(cells[names[0]]))
         sources = [{"kind": kind, "file": path.name, "rows": 0, "columns": [],
                     "sha256": column_store.sha256_file(path)} for kind, path in files]
@@ -1096,7 +1152,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         entry["changes_of"] = form["changes_of"]["table"]
     elif form["drivers_of"]:
         # The genes marked for a loss or a gain in the segments of the report.
-        names, cells = drivers_table(form, {t: h for t, (_e, h) in made.items()}, groups, rule_files or {})
+        names, cells = drivers_table(cfg, form, {t: h for t, (_e, h) in made.items()}, groups, rule_files or {})
         table = column_store.table_of(names, cells, len(cells[names[0]]))
         sources, origin, added = [], [], list(names)
         entry["drivers_of"] = form["drivers_of"]["table"]
@@ -1141,7 +1197,8 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
             groups, panel_regions(rule_files or {}), rule, table, words))
         added.append(gene_findings.GROUPS_COLUMN)
     following = follow_table(spec, cfg, table, made, inputs, case, rule_files or {},
-                             wording, added) if form["copy_state"] else None
+                             wording, added, groups) if form["copy_state"] or form["copies_of"] and form["copies_of"] in made else None
+    whole = dict(following) if following and (form["copies_here"] or form["copies_of"]) else None
 
     def need(names, what):
         missing = [n for n in names if n not in table.names]
@@ -1224,7 +1281,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
                     out / "data", KEY_FOLDER.format(n), key)
         following["files"] = files
     made[tid] = (entry, held_table(table.rows, table.names, table.column,
-                                   [s["file"] for s in sources]))
+                                   [s["file"] for s in sources], whole))
     labels = {c["column"]: c["label"] for c in listed}
     start = {"filters": spec["default_filters"], "sort": spec["default_sort"]}
     needed = set(start["filters"]) | {s["column"] for s in start["sort"]}

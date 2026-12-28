@@ -87,6 +87,7 @@ import copy_number_tables  # noqa: E402
 import copy_state  # noqa: E402
 import final_report  # noqa: E402
 import follow_columns  # noqa: E402
+import region_copies  # noqa: E402
 import report_config  # noqa: E402
 
 PASSES = 0
@@ -289,18 +290,19 @@ def main():
             follows = entry.get("following") or {}
             cols = copy_state.Columns(case / rules["copy_state_columns"])
             names = [cols.name(h) for h in cols.handles(tuple(p for p in copy_state.PARTS if p in rule["parts"]))]
-            facts[tid] = {"keys": keys, "start": selected, "names": names, "cols": cols,
+            every = names + (list(region_copies.COLUMNS) if cfg.form_of(tid)["copies_here"] else [])
+            facts[tid] = {"keys": keys, "start": selected, "names": names, "all": every, "cols": cols,
                           "source": inputs[entry["kinds"][0]][0] if entry.get("kinds") else None}
             check(f"3 {tid}: the manifest names the table its columns follow, the columns, and the row the "
                   f"pipeline selected",
-                  follows.get("table") == of and follows.get("columns") == names
+                  follows.get("table") == of and follows.get("columns") == every
                   and follows.get("start") == selected and selected in keys,
                   f"{follows.get('table')} {follows.get('start')} for {of} {selected}")
             check(f"3 {tid}: it holds a file per column for every row that can be chosen, in the order of "
                   f"that table", list(follows.get("files") or {}) == keys
-                  and all(sorted(follows["files"][k]) == sorted(names) for k in keys), str(list(follows.get("files") or {})))
+                  and all(sorted(follows["files"][k]) == sorted(every) for k in keys), str(list(follows.get("files") or {})))
             check(f"3 {tid}: the files of the row the pipeline selected are the table's own",
-                  follows["files"][selected] == {n: entry["files"][n] for n in names})
+                  follows["files"][selected] == {n: entry["files"][n] for n in every})
             placed = True
             for at, key in enumerate(keys, 1):
                 for column, file in follows["files"][key].items():
@@ -334,6 +336,8 @@ def main():
                       all(len(held[n]) == len(source_rows) for n in facts[tid]["names"]))
         check("4 (the example has a table that holds the columns and one the builder adds them to)",
               {facts[tid]["in_source"] for tid in tables} == {True, False})
+
+        check("4 (one of them says the copies of its regions beside the columns)", any(f["all"] != f["names"] for f in facts.values()))
 
         # ---- 5 ----------------------------------------------------------------
         for tid in tables:
@@ -509,7 +513,9 @@ def main():
 
         # ---- 10-12 ------------------------------------------------------------
         said = run_check("built_a")
-        counted = sum(len(facts[t]["names"]) * len(facts[t]["keys"]) for t in tables)
+        counted = sum(len(facts[t]["all"]) * len(facts[t]["keys"]) for t in tables)
+        # and the copies in the rows that are one gene, in the table of the changes (test_report_region_copies.py)
+        counted += sum(len(t["following"]["columns"]) * len(t["following"]["files"]) for t in manifest["tables"] if t.get("following") and t["id"] not in tables)
         check("10 the check of the report passes and counts the columns it worked out again",
               said.returncode == 0 and said.stdout.startswith("check_report: passed") and said.stdout.rstrip()
               .endswith(f"; {counted} column(s) that follow a choice equal what the files of each row give"),
@@ -522,7 +528,7 @@ def main():
         bent_cells = {n: list(cells) for n, cells in held.items()}
         bent_cells[first][0] = bent_cells[first][0] + " and more"
         column_store.write_columns(
-            column_store.table_of(facts[tid]["names"], bent_cells, by_id[tid]["rows"]), tid,
+            column_store.table_of(list(held), bent_cells, by_id[tid]["rows"]), tid,
             case / "built_bent" / "data", f"at_{at:02d}", other)
         check("11 (one cell of the columns of another row is bent, in the same files)",
               cells_at(case / "built_bent", tid, other)[first][0] == bent_cells[first][0]
@@ -574,7 +580,7 @@ def main():
         report = case / "built_a"
         for tid in tables:
             entry = by_id[tid]
-            of, start, names = entry["following"]["table"], facts[tid]["start"], facts[tid]["names"]
+            of, start, names = entry["following"]["table"], facts[tid]["start"], facts[tid]["all"]
             followed = [n for n in entry["final_columns"] if n in names]
             # a row whose printed columns read differently
             other, column = next((k, n) for k in facts[tid]["keys"] if k != start for n in followed

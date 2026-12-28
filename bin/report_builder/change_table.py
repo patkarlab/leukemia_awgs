@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 
 import gene_groups
+import region_copies
 
 EVERY = "every hypothesis"
 NOT_ASSESSED, NONE = "not assessed", "none"
@@ -83,7 +84,7 @@ def exons_of(gene, genes, exons) -> str:
     return held.get(gene, NONE)
 
 
-def gene_rows(held, groups=None) -> list:
+def gene_rows(held, groups=None, here=None, words=None) -> list:
     if held is None:
         return []
     cells = {n: held["column"](n) for n in (
@@ -97,12 +98,16 @@ def gene_rows(held, groups=None) -> list:
         exons = cells["exons"][r]
         state = STATES.get(cells["call"][r], "unchanged")
         junction = cells["junction_match"][r]
+        copies, against = cells["copy_number"][r], cells["copies_expected"][r]
+        if here is not None:    # the copies of the region under the hypothesis, times the level of the stretch
+            whole, normal = here.get(cells["region"][r], (words["here_not_settled"], against))
+            copies, against = region_copies.part_of(whole, copies, against, words), normal
         gene, reading = gene_groups.reading_of(groups, cells["region"][r], cells["transcript_gene"][r], state)
         rows.append((JUNCTIONS.get(junction, 3), r, dict(
             change_id=f"{cells['region'][r]}:{cells['start'][r]}-{cells['end'][r]}", hypothesis=EVERY,
             change=f"{cells['region'][r]} {state}" + ("" if ";" in exons or exons == NONE else f", exon{'s' if '-' in exons else ''} {exons}"),
-            state=state, size=size_text(size), size_bp=size, copies=cells["copy_number"][r],
-            copies_expected=cells["copies_expected"][r], major_minor=NOT_ASSESSED, cells=NOT_ASSESSED,
+            state=state, size=size_text(size), size_bp=size, copies=copies,
+            copies_expected=against, major_minor=NOT_ASSESSED, cells=NOT_ASSESSED,
             cells_interval=NOT_ASSESSED, allele_share=NOT_ASSESSED, allele_sites=NOT_ASSESSED,
             junction={"a junction at both edges": "at both edges", "a junction at one edge": "at one edge"}.get(junction, junction),
             junction_reads=cells["junction_reads"][r], junction_molecules=cells["junction_molecules"][r],
@@ -115,11 +120,13 @@ def gene_rows(held, groups=None) -> list:
     return [row for _rank, _row, row in rows]
 
 
-def make(karyotypes, segments, groups=None):
+def make(karyotypes, segments, groups=None, here=None, words=None):
     """(names, {name: [cells]}): the changes in the genome by hypothesis, then the
-    segments inside genes, those with a junction at their edges first."""
+    segments inside genes, those with a junction at their edges first. `here` gives
+    {region: (copies, copies expected)} under one hypothesis (region_copies.py); the
+    copies of a segment are then those of its region times its level."""
     try:
-        rows = genome_rows(karyotypes) + gene_rows(segments, groups)
+        rows = genome_rows(karyotypes) + gene_rows(segments, groups, here, words)
     except (KeyError, TypeError, ValueError) as exc:
         raise ChangeError(f"a change cannot be read: {exc!r}") from exc
     twice = [r["change_id"] for r in rows if sum(1 for o in rows if o["change_id"] == r["change_id"]) > 1]

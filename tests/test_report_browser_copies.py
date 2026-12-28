@@ -134,8 +134,11 @@ def main():
         manifest = final_report.read_manifest(report)
         specs, rules = {t["id"]: t for t in manifest["tables"]}, manifest["drawings"]["rules"]
 
-        def rows(table):
-            c = column_store.read_columns(report / "data", table, specs[table]["files"], specs[table]["rows"])
+        def rows(table, chosen=None):
+            """The rows of a table; with `chosen`, those of its columns that follow the hypothesis under that one."""
+            c, after = column_store.read_columns(report / "data", table, specs[table]["files"], specs[table]["rows"]), specs[table].get("following")
+            if chosen is not None and after and chosen != after["start"]:
+                c.update(column_store.read_columns(report / "data", table, after["files"][chosen], specs[table]["rows"], after["columns"], {n: chosen for n in after["columns"]}))
             return [dict(zip(c, r)) for r in zip(*c.values())]
 
         def called(name):
@@ -175,7 +178,7 @@ def main():
         marks = {g["gene"]: g for g in manifest["gene_groups"]["genes"]}
 
         def highlighted(key):
-            out = {}
+            out, here = {}, {r["region"]: r["copies_here"] for r in rows("gene_regions", key)}
             for name, g in marks.items():
                 for region in g["regions"]:
                     place = regions[region]["hg38"]
@@ -185,14 +188,19 @@ def main():
                     n, against = int(s["total_copies"]), int(s["copies_expected"])
                     state = "loss" if n < against else "gain" if n > against else None
                     if state in g["highlight"]:
-                        out[name] = [state, str(min(6, n)), region, place[0]]
+                        out[name] = [state, str(min(6, int(here[region]))) if here[region].isdigit() else "not settled", region, place[0]]
             return out
-        inside, quiet = {}, {}      # with a junction at both edges and an exon of the gene, and without
-        for r in rows("cn_changes"):
+        # The changes inside a gene, with a junction at both edges and an exon of the gene, and without. The copies are
+        # those of the region under the hypothesis times the level of the stretch against the rest of the region.
+        held_in = {}
+        for key, r in [(k, r) for k in plan["hypotheses"] for r in rows("cn_changes", k)]:
+            inside, quiet = held_in.setdefault(key, ({}, {}))
             if r["region"] != "not applicable" and r["state"] in (marks.get(r["gene"]) or {"highlight": []})["highlight"]:
-                n = float(r["copies"])
+                n = float(r["copies"]) if re.fullmatch(r"[\d.]+", r["copies"]) else 0.5
                 (inside if r["junction"] == rules["junction_both"] and (r["gene_exons"] != "none" or rules["highlight_exon_needed"] == "no") else quiet).setdefault(r["gene"], []).append([r["state"], str(round(n)) if abs(n - round(n)) <= rules["copies_within"] else "not settled", r["region"], regions[r["region"]]["hg38"] and regions[r["region"]]["hg38"][0]])
         expected = {k: highlighted(k) for k in plan["hypotheses"]}
+        inside, quiet = held_in[start]
+        check("4 (the copies of a change inside a gene follow the hypothesis)", held_in[start] != held_in[near_three])
         lost = next(g for g, v in inside.items() if v[0][0] == "loss")
         part = next(s for s in segments if s["source_label"] == start and s["state_against_expected"] == "loss" and s["total_copies"] == "1" and s["chrom"] != "chrX")
         plan["chroms"] = list(dict.fromkeys([part["chrom"], "chrX", inside[lost][0][3], next(iter(expected[start].values()))[3]]
@@ -206,6 +214,7 @@ def main():
             seen = json.loads(out.read_text())
             check("1 the colours of the table are those the laboratory gave", {k: v.lower() for k, v in rules["copies"].items()} == HEX, rules["copies"])
             for key in plan["hypotheses"]:
+                inside, quiet = held_in[key]
                 n = "1" if key == start else "5"
                 g = seen["of"][key]["genome"]
                 got = {k: v[0] for k, v in g["marks"]["depth"].items()}
@@ -224,10 +233,12 @@ def main():
                     total = len(want) + len(more)
                     check(f"{n} hypothesis {key}: {words[2:]}, the last button counts what is left out", shut[3] == (
                         f"All {total}, {len(more)} of them inside a gene without a junction at both edges or without an exon" if more else f"All {total}" if len(want) > rules["drivers_shown"] else None), shut)
+            inside, quiet = held_in[start]
             check("4 (the example holds a change inside a gene with a junction at both edges, and one without)", inside and quiet, (inside, quiet))
             check("4 (and one with a junction at both edges that covers no exon: left out)",
                   any(r["junction"] == rules["junction_both"] and r["gene_exons"] == "none" and r["gene"] in quiet for r in rows("cn_changes")))
             for key in plan["hypotheses"]:
+                inside, quiet = held_in[key]
                 for name in plan["chroms"]:
                     first, coarse, again = seen["of"][key]["chrom"][name]
                     fine_ = small(name)

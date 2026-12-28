@@ -299,7 +299,7 @@ def main():
             check("3 a row included beyond the starting view is counted in words", seen["beyond"] == 1, seen["beyond"])
             drawn = {r["gene"]: r for r in view("cn_drivers", other)}
             check("8 the highlighted genes are those of the chosen hypothesis", {(r[0], r[1]) for r in seen["other"]["rows"]} == set(findings(other))
-                  and all(next(x for x in seen["other"]["genes"] if x[0] == g)[2].endswith(r["copies"]) for g, r in drawn.items()), [x[:3] for x in seen["other"]["genes"]])
+                  and all(next(x for x in seen["other"]["genes"] if x[0] == g)[2].endswith(r["copies"] if re.fullmatch(r"[\d.]+", r["copies"]) else "?") for g, r in drawn.items()), [x[:3] for x in seen["other"]["genes"]])
             check("4 its exons open on the tab of copy number", seen["opened"] == ["copy_number", plan["opens"]], seen["opened"])
             expected = {r["_key"] for r in view("variants_pass", start) if r["Gene"] in in_group[plan["filter"]]}
             check("9 the group is one more filter of the tab Variants", set(seen["filtered"]) == expected and expected and len(expected) < len(view("variants_pass", start)), (seen["filtered"], sorted(expected)))

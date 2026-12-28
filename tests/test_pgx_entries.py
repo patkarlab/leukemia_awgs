@@ -17,7 +17,8 @@ pgx_entries.py
      and meaning, a state of its own, no finding
   3. an entry of the engine keeps its words; its state follows its phenotype
   4. what it means: the row of the phenotype, a possible phenotype, an indeterminate one,
-     several open ones, the row of two entries, the row "any", a sentence held back, one that another stands for
+     several open ones, the row of two entries, the row "any", a sentence held back, one that another stands for;
+     a prescriptive entry never takes the row "any"; an entry that was not assessed says so and nothing else
   5. no caller, a position that is not read, a depth below the gate of the entry: not
      assessed, with the reason, never negative; what stands in the reason stands once,
      and never in the detail too; positions with one reason share its sentence
@@ -86,22 +87,23 @@ with tempfile.TemporaryDirectory() as d:
                ("ALT1", "informational", "chrT"), ("REF1", "informational", "chrT"), ("NONE1", "informational", "chrT"), ("MIX1", "informational", "chrT"), ("LOW1", "prescriptive", "chrT"),
                ("BAD1", "informational", "chrT"), ("INS1", "informational", "chrT"), ("GAP1", "informational", "chrT"), ("REPEAT1", "informational", "chrT"), ("AWAY1", "informational", "chrT"),
                ("BARE1", "informational", "chrT"), ("ONEX", "informational", "chrU"), ("SHALLOW", "informational", "chrT"), ("HELD1", "informational", "chrT"), ("COUNT1", "informational", "chrT"), ("COUNT2", "informational", "chrT"),
-               ("COMMON1", "informational", "chrT"), ("COMMON2", "informational", "chrT")]
+               ("COMMON1", "informational", "chrT"), ("COMMON2", "informational", "chrT"), ("OTHER1", "informational", "chrT"), ("OTHER2", "informational", "chrT"), ("OTHER3", "informational", "chrT"),
+               ("STAR6", "prescriptive", "chrT"), ("STAR7", "prescriptive", "chrT"), ("STAR8", "informational", "chrT"), ("STAR9", "prescriptive", "chrT")]
     tsv(tmp / "entries.tsv", "symbol drug_class reporting_class key_variants evidence hg38_chrom hg38_start hg38_end",
         [[n, "a drug", c, "kv", "ev", ch, 1000 if ch == "chrU" else 0, 90000] for n, c, ch in ENTRIES])
     tsv(tmp / "groups.tsv", "entry drug_groups", [[n, "Two|One" if n == "ALT1" else "One"] for n, _c, _h in ENTRIES])
     calls = {"PAIR1": ("*1/*3", "Intermediate Metabolizer"), "PAIR2": ("*1/*2", "Possible Intermediate Metabolizer"), "STAR3": ("*1/*1", "Normal Metabolizer"), "STAR4": ("*1/*9", "Indeterminate"),
-             "STAR5": ("*1/*2 OR *3/*4", "Intermediate Metabolizer OR Poor Metabolizer")}
+             "STAR5": ("*1/*2 OR *3/*4", "Intermediate Metabolizer OR Poor Metabolizer"),
+             "STAR6": ("*1/*17", "Rapid Metabolizer"), "STAR7": ("not assessed", "not assessed"), "STAR8": ("not assessed", "not assessed"), "STAR9": ("*1/*2 OR *3/*4", "Intermediate Metabolizer OR Rapid Metabolizer")}
     head = ("entry row_type diplotype phenotype not_assessed_reason reporting_class reporting_class_design class_reason gene_mean_depth gene_min_depth subpanel_mean_depth "
-            "subpanel_min_depth positions_defining phase_statement engine engine_version status origin_note")
+            "subpanel_min_depth no_call_positions positions_defining phase_statement engine engine_version status origin_note")
 
     def engine_table(path, calls=calls, sub="60", without=()):
         rows = []
         for n, c, _h in ENTRIES:
             dip, phen = calls.get(n, ("no caller text", "no caller text"))
             star = n in calls
-            rows.append([n, "entry", dip, phen, "WHY NOT" if dip == "not assessed" else ".", c, c, ".", "5" if n == "SHALLOW" else "40", "20", sub, "30" if c == "prescriptive" else "20",
-                         "7" if star else ".", "PHASE STATEMENT" if n == "STAR5" else ".", "EngineX" if star else ".", "9.9" if star else ".", "STATUS TEXT", "ORIGIN TEXT"])
+            rows.append([n, "entry", dip, phen, "." if dip != "not assessed" else "1 of 7 positions without a call (listed in no_call_positions) (at one end)" if n == "STAR7" else "WHY NOT", c, c, ".", "5" if n == "SHALLOW" else "40", "20", sub, "30" if c == "prescriptive" else "20", "chrT:7", "7" if star else ".", "PHASE STATEMENT" if n == "STAR5" else ".", "EngineX" if star else ".", "9.9" if star else ".", "STATUS TEXT", "ORIGIN TEXT"])
         rows = [r for r in rows if r[0] not in without]
         path.write_text("\n".join("\t".join(r) for r in [head.split()] + rows) + "\n")
         return path
@@ -111,9 +113,10 @@ with tempfile.TemporaryDirectory() as d:
     (tmp / "own.tsv").write_text("key\tvalue\ncommon_allele_above\t0.5\ncounted_min_mapping_quality\t20\ncounted_min_base_quality\t10\ncounted_min_reads\t15\ncounted_max_other_share\t0.10\n")
     P = "entry rsid name chrom pos ref alts reading effect_allele effect_frequency frequency_population frequency_alleles stated_for effect drug population source annotation level note"
 
-    def named(entry, rs, chrom, pos, ref, alts, reading, allele, note="none", frequency="0.5"):
+    def named(entry, rs, chrom, pos, ref, alts, reading, allele, note="none", frequency="0.5", stated=None):
         given = allele not in ("not stated", "not applicable")
-        return [entry, rs, f"{rs} (name)", chrom, pos, ref, alts, reading, allele] + ([frequency, "folk", "900", "AA|AG", "increased risk", "a drug", "people", "ClinPGx", "77", "3"] if given else [allele] * 10) + [note]
+        stated = stated or "|".join([allele, allele * 2] + [allele + b for b in [ref] + alts.split(",") if b != allele])
+        return [entry, rs, f"{rs} (name)", chrom, pos, ref, alts, reading, allele] + ([frequency, "folk", "900", stated, "increased risk", "a drug", "people", "ClinPGx", "77", "3"] if given else [allele] * 10) + [note]
     NAMED = [named("ALT1", "rs1", "chrT", 100, "A", "G", "single base", "G"), named("REF1", "rs2", "chrT", 200, "C", "T", "single base", "C"), named("NONE1", "rs3", "chrT", 300, "G", "A", "single base", "not stated", "names none"),
              named("MIX1", "rs4", "chrT", 400, "T", "C", "single base", "C"), named("MIX1", "rs5", "chrT", 500, "T", "C", "single base", "not stated", "names none"), named("LOW1", "rs6", "chrT", 600, "A", "G", "single base", "G"),
              named("BAD1", "rs7", "chrT", 700, "A", "G", "single base", "G"), named("INS1", "rs8", "chrT", 800, "A", "G", "single base", "G"), named("GAP1", "rs9", "chrT", 900, "A", "G", "single base", "G"),
@@ -123,12 +126,15 @@ with tempfile.TemporaryDirectory() as d:
              named("COUNT1", "rs20", "chrT", 2000, "A", "G", "single base", "G"), named("COUNT2", "rs21", "chrT", 2200, "A", "G", "single base", "G"),
              named("COUNT2", "rs22", "chrT", 2400, "A", "G", "single base", "not stated", "names none"),
              named("COMMON1", "rs16", "chrT", 220, "C", "T", "single base", "C", frequency="0.501"), named("COMMON2", "rs17", "chrT", 230, "C", "T", "single base", "C", frequency="0.8"),
-             named("COMMON2", "rs18", "chrT", 1400, "A", "G", "single base", "G")]
-    NAMED[-2][-4:] = ["A paper", "not applicable", "not applicable", "none"]
-    NAMED[-2][12] = "not stated"
+             named("COMMON2", "rs18", "chrT", 1400, "A", "G", "single base", "G"),
+             named("OTHER1", "rs31", "chrT", 1400, "A", "G", "single base", "G", stated="GG"), named("OTHER2", "rs32", "chrT", 1400, "A", "G", "single base", "G", frequency="0.8", stated="GG"),
+             named("OTHER3", "rs33", "chrT", 1400, "A", "G", "single base", "G", stated="GG"), named("OTHER3", "rs34", "chrT", 100, "A", "G", "single base", "G", stated="GA")]
+    COMMON2 = next(r for r in NAMED if r[1] == "rs17")
+    COMMON2[-4:] = ["A paper", "not applicable", "not applicable", "none"]
+    COMMON2[12] = "not stated"
     (tmp / "named.tsv").write_text("# note\n" + "\n".join("\t".join(map(str, r)) for r in [P.split()] + NAMED) + "\n")
     IMP = [("PAIR1", "intermediate metabolizer", "LESS", "yes", "none"), ("PAIR2", "intermediate metabolizer", "LESS TOO", "yes", "none"), ("PAIR1+PAIR2", "intermediate metabolizer in both genes", "LEAST", "yes", "none"),
-           ("STAR3", "normal metabolizer", "AS USUAL", "yes", "none"), ("STAR5", "intermediate metabolizer", "HALF", "yes", "none"), ("STAR5", "poor metabolizer", "TENTH", "yes", "none"), ("HELD1", "any", "HELD BACK SENTENCE", "no", "it contradicts"),
+           ("STAR3", "normal metabolizer", "AS USUAL", "yes", "none"), ("STAR5", "intermediate metabolizer", "HALF", "yes", "none"), ("STAR5", "poor metabolizer", "TENTH", "yes", "none"), ("STAR9", "intermediate metabolizer", "HALF", "yes", "none"), ("STAR7", "poor metabolizer", "NEVER FOR A MISSING RESULT", "yes", "none"), ("HELD1", "any", "HELD BACK SENTENCE", "no", "it contradicts"),
            ("ALT1", "any", "FORMER SENTENCE", "no", "another stands above it")] + \
         [(n, "any", f"GENERAL {n}", "yes", "none") for n, _c, _h in ENTRIES if n != "HELD1"]
     (tmp / "imp.tsv").write_text("\n".join("\t".join(r) for r in [("entry", "phenotype", "implication", "basis", "printed", "why")] + [(a, b, c, "BASIS " + a, p, w) for a, b, c, p, w in IMP]) + "\n")
@@ -186,7 +192,7 @@ with tempfile.TemporaryDirectory() as d:
         check("1 a position of the engine is not read here", "rs15" not in pos)
         # 2
         check("2 the allele that carries the effect: a finding, with what is stated and for which genotypes", got["ALT1"]["state"] == "finding" and got["ALT1"]["result"] == "rs1 A/G" and "heterozygous for G" in got["ALT1"]["detail"]
-              and "annotation 77, level 3" in got["ALT1"]["detail"] and "stated for AA, AG" in got["ALT1"]["detail"], got["ALT1"]["detail"])
+              and "annotation 77, level 3" in got["ALT1"]["detail"] and "stated for G, GG, GA" in got["ALT1"]["detail"], got["ALT1"]["detail"])
         check("2 it can be the reference base", got["REF1"]["state"] == "finding" and "homozygous for C" in got["REF1"]["detail"], got["REF1"]["detail"])
         check("2 without a stated allele the genotype is shown and nothing is counted", got["NONE1"]["state"] == "not assessed" and got["NONE1"]["result"] == "rs3 G/G" and "effect allele" in got["NONE1"]["reason"], got["NONE1"])
         check("2 of two positions the stated one decides, both are shown", got["MIX1"]["state"] == "finding" and got["MIX1"]["result"] == "rs4 C/C; rs5 T/C" and "rs5 (name) T/C: effect allele not stated" in got["MIX1"]["detail"], got["MIX1"])
@@ -194,11 +200,22 @@ with tempfile.TemporaryDirectory() as d:
               and "the common allele (frequency 0.501, folk): no finding is counted" in got["COMMON1"]["detail"] and (pos["rs16"]["common"], pos["rs2"]["common"]) == ("yes", "no"), got["COMMON1"])
         check("2 beside a common one the other allele counts, and stands first", got["COMMON2"]["state"] == "finding" and got["COMMON2"]["result"] == "rs17 C/C (the common allele); rs18 A/G" and got["COMMON2"]["detail"].startswith("rs18")
               and "A paper: increased risk, a drug (people) (counted bases" in got["COMMON2"]["detail"], got["COMMON2"]["detail"])
+        check("2 a genotype the source does not state: shown with its state, no finding; also for the common allele", all((got[n]["state"], got[n]["result"]) == ("other genotype", f"{rs} A/G") and "stated for GG: this genotype is another one, no finding is counted" in got[n]["detail"]
+              and pos[rs]["genotype_stated"] == "no" and pos[rs]["copies_of_effect_allele"] == "1" for n, rs in (("OTHER1", "rs31"), ("OTHER2", "rs32"))), (got["OTHER1"], got["OTHER2"]))
+        check("2 beside it a stated genotype counts, in any order of its bases, and stands first", got["OTHER3"]["state"] == "finding" and got["OTHER3"]["detail"].startswith("rs34") and pos["rs34"]["genotype_stated"] == "yes", got["OTHER3"])
+        check("2 where the source names no genotypes the allele alone decides", pos["rs17"]["genotype_stated"] == ".", pos["rs17"])
         # 3, 4
         check("3 a phenotype other than normal is a finding, a normal one is none", [got[n]["state"] for n in ("PAIR1", "STAR3", "STAR4", "STAR5")] == ["finding", "no variant", "finding", "finding"] and got["PAIR1"]["result"] == "*1/*3"
               and got["PAIR1"]["read_by"] == "EngineX 9.9" and "repeat-class: no caller yet. Not a negative result." in got["PAIR1"]["detail"], got["PAIR1"])
         check("4 two entries with the phenotype take the row of both, a possible one too", (got["PAIR1"]["meaning"], got["PAIR2"]["meaning"]) == ("LEAST", "LEAST"), (got["PAIR1"]["meaning"], got["PAIR2"]["meaning"]))
-        check("4 the row of the phenotype, and what holds in general beside it", (got["STAR3"]["meaning"], got["STAR3"]["meaning_general"], got["STAR3"]["meaning_basis"]) == ("AS USUAL", "GENERAL STAR3", "BASIS STAR3"), got["STAR3"])
+        check("4 the row of the phenotype, and what holds in general beside it", (got["STAR3"]["meaning"], got["STAR3"]["meaning_general"], got["STAR3"]["meaning_basis"]) == ("AS USUAL", ".", "BASIS STAR3"), got["STAR3"])
+        check("4 a prescriptive phenotype without a row: no sentence is held, and never the general one", got["STAR6"]["state"] == "finding" and got["STAR6"]["meaning"] == "No sentence is held for this phenotype." and got["STAR6"]["meaning_general"] == ".", got["STAR6"])
+        check("4 the same for one of several open phenotypes", "If intermediate metabolizer: HALF If rapid metabolizer: No sentence is held for this phenotype." in got["STAR9"]["meaning"] and "GENERAL" not in " ".join(got["STAR9"].values()), got["STAR9"])
+        check("5 not assessed: no word of what a result would mean, for every entry; the established test for a prescriptive one", all(
+              r["meaning"] == "Not assessed: no statement is possible from this test." + (" Use an established test before the drug is given." if r["reporting_class"] == "prescriptive" else "")
+              and r["meaning_general"] == "." for r in got.values() if r["state"] == "not assessed") and {"STAR7", "STAR8", "LOW1", "GAP1"} <= {n for n, r in got.items() if r["state"] == "not assessed"},
+              [(r["entry"], r["meaning"]) for r in got.values() if r["state"] == "not assessed"])
+        check("5 a reason names no column of the table it comes from; another bracket stays", got["STAR7"]["reason"] == "1 of 7 positions without a call (at one end)", got["STAR7"]["reason"])
         check("4 an indeterminate phenotype gets no dosing sentence", "no dosing sentence" in got["STAR4"]["meaning"] and got["STAR4"]["meaning_general"] == ".", got["STAR4"])
         check("4 several open phenotypes are written out with the phase, unranked", got["STAR5"]["meaning"].startswith("If intermediate metabolizer: HALF If poor metabolizer: TENTH") and "PHASE STATEMENT" in got["STAR5"]["detail"], got["STAR5"])
         check("4 the row any for an entry without a phenotype", got["ALT1"]["meaning"] == "GENERAL ALT1" and got["ALT1"]["meaning_general"] == ".")
@@ -306,5 +323,13 @@ check("9 a sentence that is held back says why", all((r["printed"] == "yes") == 
 check("9 no phase or class is decided here: the words say so", all(k in {r["key"] for r in table(A / "pgx_entry_words.tsv")} for k in ("finding", "no_variant", "not_assessed", "indeterminate_meaning", "withheld_meaning")))
 design, fixes = {r["symbol"]: r for r in table(A / "aWGS_AL_v2_pgx_entries.tsv")}, table(A / "pgx_entry_corrections.tsv")
 check("9 every correction replaces what the panel's table says, and says why", all(design[r["entry"]][r["column"]] == r["design"] != r["text"] and r["why"] for r in fixes), fixes)
+# Every phenotype the engine can give for a prescriptive entry, and what the report says of it.
+import list_engine_phenotypes as listed  # noqa: E402
+entry_words, engine = {r["key"]: r["value"] for r in table(A / "pgx_entry_words.tsv")}, table(A / "pgx_engine_phenotypes.tsv")
+in_force = listed.prescriptive(table(A / "aWGS_AL_v2_pgx_entries.tsv"), table(A / "pgx_reporting_overrides.tsv"))
+check("9 the phenotypes of every prescriptive entry are listed, of the engine the pipeline is pinned to", in_force and {r["entry"] for r in engine} == set(in_force)
+      and {r["engine_version"] for r in engine} == {ln.split("'")[1] for ln in (REPO / "nextflow.config").read_text().splitlines() if ln.split("=")[0].strip() == "pharmcat_version"}, in_force)
+check("9 what is said of each is what the table of the sentences holds", all(r["sentence"] == listed.sentence_of(r["entry"], r["phenotype"], meanings, entry_words) for r in engine))
+print("phenotypes without a sentence of their own: " + ("; ".join(f"{r['entry']} {r['phenotype']}" for r in engine if r["sentence"] == "none held") or "none"))
 print(f"test_pgx_entries: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

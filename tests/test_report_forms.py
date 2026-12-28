@@ -836,8 +836,10 @@ def main():
             text = out.read_text()
             told = final_report_page.read(text)
             rows = [r for r in told["rows"] if r[0] == section["table"]]
-            check("17 a table no part of the page names prints its rows with its columns, in the order of the table",
-                  [r[1:] for r in rows] == [[r["key"], [" ".join(c.split()) for c in r["cells"]]] for r in section["rows"]], str(rows)[:400])
+            shown = {"confirmed": {"yes": "confirmed", "no": "not confirmed"}}      # the value styles of the table
+            check("17 a table no part of the page names prints its rows with its columns, in the order of the table, a cell as its style shows it",
+                  [r[1:] for r in rows] == [[r["key"], [shown.get(c["name"], {}).get(cell, " ".join(cell.split())) for c, cell in zip(section["columns"], r["cells"])]]
+                                            for r in section["rows"]], str(rows)[:400])
             check("17 and holds no internet address", base.ADDRESS.search(text) is None)
     return finish()
 

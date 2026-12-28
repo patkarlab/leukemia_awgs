@@ -275,6 +275,14 @@
   };
 
   /* The columns a state needs before it can be worked out. */
+  /* A text with every word its value styles know as they show it: a call in capitals,
+   * a name with an underscore (words_inside of final_sheet.py). */
+  function wordsInside(of, text) {
+    return String(text).replace(/[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+|[A-Z]{2,}/g, function (word) {
+      return of && Object.prototype.hasOwnProperty.call(of, word) ? of[word].shown_as : word;
+    });
+  }
+
   function columnsNeeded(state) {
     var names = Object.keys(state.filters || {});
     (state.sort || []).forEach(function (s) {
@@ -994,6 +1002,7 @@
     decodeCodes: decodeCodes,
     Column: Column,
     Table: Table,
+    wordsInside: wordsInside,
     columnsNeeded: columnsNeeded,
     evaluate: evaluate,
     minimum: minimum,

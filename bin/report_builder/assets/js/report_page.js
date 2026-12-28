@@ -574,7 +574,8 @@
        * keeps the value itself in its title. */
       var style = styleOf(this.form.styles, name, text);
       if (style && LOOK[style.style]) { return el("td", { title: text }, [el("span", { class: LOOK[style.style], text: style.shown_as })]); }
-      return el("td", { title: text, text: style ? style.shown_as : text });
+      var said = style ? style.shown_as : E.wordsInside((this.form.styles || {})[name], text);
+      return el("td", { title: said, text: said });
     }
     /* The locus of the row: the chromosome and the first of the position
      * columns that holds a number in this row. */
@@ -1389,8 +1390,9 @@
   function styleOf(styles, column, value) { return ((styles || {})[column] || {})[value] || null; }
 
   function shownAs(styles, column, value) {
-    var style = styleOf(styles, column, value);
-    return style ? style.shown_as : value;
+    var style = styleOf(styles, column, value), of = (styles || {})[column];
+    if (style || !of || isWord(value)) { return style ? style.shown_as : value; }
+    return E.wordsInside(of, value);
   }
 
   function badgeNode(styles, column, value, title) {
@@ -3058,10 +3060,11 @@
     var labels = manifest.labels || {};
     /* Each finding with its own switch, and the field for what the reader makes of it. */
     Array.prototype.forEach.call(page.querySelectorAll("[data-table][data-key]"), function (node) {
-      var table = node.getAttribute("data-table"), key = node.getAttribute("data-key"), row = node.tagName === "TR", place = row ? node.lastChild : node;
+      var table = node.getAttribute("data-table"), key = node.getAttribute("data-key"), row = node.tagName === "TR";
       var gene = node.tagName === "SPAN", name = gene ? node.textContent : "";
       var named = gene ? Array.prototype.map.call(node.childNodes, function (n) { return n.cloneNode(true); }) : [];
-      place.insertBefore(tickOf(table, key, labels.final_take_out), place.firstChild);
+      if (row) { node.appendChild(el("td", { class: "fr-screen fr-own" }, [tickOf(table, key, labels.final_take_out)])); }
+      else { node.insertBefore(tickOf(table, key, labels.final_take_out), node.firstChild); }
       if (!specs[table].form || !specs[table].form.findings) { return; }
       var words = labelsOf(specs[table]).interpretation, below = gene ? node.closest(".fr-words") : null;
       var said = Array.prototype.filter.call((below || node.parentNode).children, function (n) {
@@ -3080,6 +3083,11 @@
       if (gene) { below.insertBefore(area, said ? said.nextSibling : null); return; }
       var holder = row ? el("tr", { class: "fr-screen" }, [el("td", { colspan: node.children.length }, [area])]) : area;
       node.parentNode.insertBefore(holder, (said || node).nextSibling);
+    });
+    /* The heading of the column of the switches, and an empty cell in every other row. */
+    Array.prototype.forEach.call(page.querySelectorAll("table"), function (t) {
+      if (!t.querySelector(".fr-own")) { return; }
+      Array.prototype.forEach.call(t.querySelectorAll("thead tr"), function (tr) { tr.appendChild(el("th", { class: "fr-screen fr-own", text: labels.final_take_out })); });
     });
     /* The chosen hypothesis and the drawing of the genome, where they stand. */
     var copies = page.querySelector('[data-part="karyotype"]');

@@ -365,7 +365,7 @@ def build_final(final, held, entries, stated, about, sheet=None, copies=None, fi
             elif part == "always":
                 if text == "0" or text in nothing:
                     continue
-                made["text"] = with_unit(text, item["unit"]) + (f": {under}" if under else "")
+                made["text"] = with_unit(text, item["unit"]) + (f": {under}" if under else "").replace("_", " ")
             else:
                 made["text"] = text if text in nothing else with_unit(text, item["unit"])
             if part == "versions":

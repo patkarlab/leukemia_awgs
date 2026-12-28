@@ -225,6 +225,7 @@ def copies(asset, records, chroms, rules) -> dict:
 
 # -------------------------------------------------------- the page, as a tree
 
+WORDS_INSIDE = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+|[A-Z]{2,}")
 LEAD = re.compile(r"^[\s,;:/–-]+")
 
 
@@ -233,6 +234,18 @@ def thousands(text) -> str:
     (thousands of report_sheet.js)."""
     t = str(text).strip()
     return re.sub(r"\B(?=([0-9]{3})+(?![0-9]))", ",", t) if re.fullmatch(r"[0-9]+", t) else str(text)
+
+
+def words_inside(of, text) -> str:
+    """A text with every word its value styles know as they show it (wordsInside of
+    report_engine.js)."""
+    return WORDS_INSIDE.sub(lambda m: (of.get(m.group(0)) or {}).get("shown_as", m.group(0)), str(text))
+
+
+def shown_as(styles, name, cell) -> str:
+    """A cell as its value styles show it."""
+    of = (styles or {}).get(name) or {}
+    return of[cell]["shown_as"] if cell in of else words_inside(of, cell)
 
 
 def cell_nodes(pieces, get, styles, words) -> list:
@@ -258,7 +271,7 @@ def cell_nodes(pieces, get, styles, words) -> list:
                     continue
                 if name.endswith("#") and ":" in cell:
                     cell = cell.partition(":")[2]
-                text = ((styles.get(name) or {}).get(cell) or {}).get("shown_as", cell)
+                text = shown_as(styles, name, cell)
                 break
             if text is None:
                 return None
@@ -501,12 +514,14 @@ def sheet(manifest, model, said) -> list:
             continue
         lines = []
         for row in rows:
-            lines.append(["tr", {"data-table": section["table"], "data-key": row["key"]}, [["td", {}, [{"long": c}]] for c in row["cells"]]])
+            styles = (specs[section["table"]].get("form") or {}).get("styles")
+            lines.append(["tr", {"data-table": section["table"], "data-key": row["key"]},
+                          [["td", {}, [{"long": shown_as(styles, c["name"], cell)}]] for c, cell in zip(section["columns"], row["cells"])]])
             if note(row):
                 lines.append(["tr", {"class": "fr-note", "data-note-of": section["table"], "data-key": row["key"]},
                               [["td", {"colspan": str(len(section["columns"]))}, note(row)]]])
         rest += [["h3", {}, [section["title"]]]] + beside(section["table"]) + [["table", {"class": "fr-table fr-wide"}, [
-            ["thead", {}, [["tr", {}, [["th", {"scope": "col"}, [{"long": c["label"]}]] for c in section["columns"]]]]],
+            ["thead", {}, [["tr", {}, [["th", {"scope": "col"}, [{"long": c["label"].replace("_", " ")}]] for c in section["columns"]]]]],
             ["tbody", {}, lines]]]] + follows([section["table"]])
     if rest:
         page.append(["section", {"class": "fr-part", "data-part": "other"}, [heading(word("final_other"))] + rest])

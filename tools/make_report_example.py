@@ -310,6 +310,8 @@ CHROMOSOME_GENES = {
     "GENE21": ("chr21", 36_000_000, "-", 9, 150, 8_000, (2, 9)),
     "GENE22": ("chr14", 60_000_000, "+", 5, 140, 3_000, (1, 5)),
     "GENE23": ("chr19", 40_000_000, "+", 7, 130, 2_500, (1, 7)),
+    # on a chromosome lost as a whole: no change against its own chromosome
+    "GENE24": ("chr16", 67_000_000, "+", 12, 130, 4_000, (3, 12)),
 }
 # A region of the made-up panel that holds no gene, and how far a region
 # reaches beyond its gene.
@@ -1070,6 +1072,9 @@ REGION_INTERVALS = {"GENE1": ("chr1", 20_300_000), "GENE2": ("chr8", 40_300_000)
 # The level of the whole region, and the segments inside it: (first bin,
 # bins, departure, how the sample's own depth reads it, exons, junction).
 REGION_LEVELS = {"GENE2": 0.43, "GENE3": -0.62, "GENE8": 0.41, "GENE20": -1.74, "GENE21": 1.26, "GENE22": 0.77, "GENE23": 1.04}
+# The level of a chromosome lost as a whole: the calls of its regions are read against it.
+CHROMOSOME_LEVELS = {"chr16": -0.62}
+ONE_COPY = ("chrX",)            # expected once: the case is a man
 REGION_SEGMENTS = {
     "GENE1": [(2, 4, -0.60, "shown by the sample's own depth", "2-3", None)],
     "GENE2": [(1, 6, 0.35, "shown by the sample's own depth", "none", None)],
@@ -1156,7 +1161,9 @@ def make_gene_level(work, python, rng):
             return (base - first_base) // REGION_BIN
         inside_of[gene] = [(bin_of(exons[a - 1][0]), bin_of(exons[b - 1][1] - 1) - bin_of(exons[a - 1][0]) + 1, departure, own, numbered(gene, a, b), junction) for a, b, departure, own, junction in held]
     for contig, genes in places.items():
-        levels = []
+        levels, base = [], CHROMOSOME_LEVELS.get(contig, 0.0)
+        expected = 1 if contig in ONE_COPY else 2
+        basis = dict(copies_expected=expected, depth_share_expected=f"{expected / 2:.3f}", copies_expected_basis="the one X of a man" if expected == 1 else "autosome")
         for start, end, gene in genes:
             n = (end - start) // REGION_BIN
             level = REGION_LEVELS.get(gene, 0.0) + rng.uniform(-0.03, 0.03)
@@ -1181,7 +1188,7 @@ def make_gene_level(work, python, rng):
                 row = dict(common, region=gene, chrom=contig, start=s, end=e, n_bins=count,
                            span_bp=e - s, departure_log2=f"{departure:.3f}", z=f"{z:.1f}",
                            region_level_log2=f"{level:.3f}", median_log2=f"{level + departure:.3f}",
-                           copy_number=f"{2 * 2 ** departure:.2f}", copies_expected=2,
+                           copy_number=f"{expected * 2 ** departure:.2f}", copies_expected=expected,
                            call="LOSS" if departure < 0 else "GAIN",
                            own_departure_log2=f"{departure if shown else departure / 5:.3f}",
                            own_z=f"{z if shown else z / 5:.1f}",
@@ -1213,6 +1220,7 @@ def make_gene_level(work, python, rng):
                                junction_distances_bp=distance, junction_reads=reads,
                                junction_molecules=molecules, junction_callers=callers)
                 segments.append(row)
+            bins = [value + base for value in bins]
             for i, value in enumerate(bins):
                 mate_values = [2 ** (rng.gauss(m, 0.05)) for m in mates]
                 middle = sum(mate_values) / 2
@@ -1222,13 +1230,12 @@ def make_gene_level(work, python, rng):
                     log2_own=f"{value:.4f}", reference_value=f"{middle:.4f}", reference_used="yes",
                     log2_reference_adjusted=f"{value - math.log2(middle):.4f}", run_mate_1=f"{mate_values[0]:.4f}",
                     run_mate_2=f"{mate_values[1]:.4f}", reference_kind="run-mates", reference_n=2))
-            depth = 80 * 2 ** level
+            depth = 80 * 2 ** (level + base) * expected / 2
             regions.append(dict(
                 common, region=gene, chrom=contig, start=start, end=end, n_bins=n,
-                median_log2=f"{level + 0.01:.3f}", log2_vs_panel=f"{level:.3f}",
-                chrom_baseline="0.000", ratio=f"{2 ** level:.3f}",
-                copy_number=f"{2 * 2 ** level:.2f}", call=call, n_reference_samples=2,
-                copies_expected=2, depth_share_expected="1.000", copies_expected_basis="autosome",
+                median_log2=f"{level + 0.01:.3f}", log2_vs_panel=f"{level + base:.3f}",
+                chrom_baseline=f"{base:.3f}", ratio=f"{2 ** level:.3f}",
+                copy_number=f"{expected * 2 ** level:.2f}", call=call, n_reference_samples=2, **basis,
                 median_depth=f"{depth:.1f}", depth_over_autosomal_median=f"{depth / 80:.3f}",
                 covered_share="1.000",
                 run_mate_depths_over_autosomal_median=";".join(f"{2 ** m:.3f}" for m in mates),
@@ -1243,7 +1250,7 @@ def make_gene_level(work, python, rng):
             # level, the bins of a segment in the colour of its call.
             fig, ax = plt.subplots(figsize=(5.0, 1.9), dpi=72)
             at = [(start + (i + 0.5) * REGION_BIN) / 1000 for i in range(n)]
-            ax.axhline(level, color="#8a8f98", linewidth=1)
+            ax.axhline(level + base, color="#8a8f98", linewidth=1)
             ink = ["#30343b"] * n
             for first, count, departure, *_ in inside_of.get(gene, ()):
                 for i in range(first, first + count):
@@ -1261,11 +1268,10 @@ def make_gene_level(work, python, rng):
             fig.savefig(plots / f"{CASE}.{gene}.png", facecolor="white",
                         metadata={"Software": None})
             plt.close(fig)
-        middle = sorted(levels)[len(levels) // 2]
+        middle = sorted(levels)[len(levels) // 2] + base
         chroms.append(dict(common, chrom=contig, n_regions=len(genes),
-                           median_log2=f"{middle:.3f}", copy_number=f"{2 * 2 ** middle:.2f}",
-                           call="NEUTRAL", used_as_baseline="yes", copies_expected=2,
-                           depth_share_expected="1.000", copies_expected_basis="autosome"))
+                           median_log2=f"{middle:.3f}", copy_number=f"{expected * 2 ** middle:.2f}",
+                           call="LOSS" if base else "NEUTRAL", used_as_baseline="no" if base or expected == 1 else "yes", **basis))
 
     # The two deletions and duplications of the junction table that lie in
     # one region, with the depth between their ends.
@@ -2049,17 +2055,22 @@ PGX_ENTRIES = (
      "possible made-up intermediate function", "MADEUP*6: made-up uncertain function", ".", (1, 0, 0)),
     ("MADEUP_PGX_7", "informational", "made-up drug F", "GENE6", 49.9, "MADEUP*1/MADEUP*7",
      "indeterminate", "MADEUP*7: made-up unknown function", ".", (1, 0, 0)),
+    # a prescriptive entry that was not assessed, and one with a phenotype no sentence is held for
+    ("MADEUP_PGX_15", "prescriptive", "made-up drug L", "GENE7", 56.2, "not assessed", "not assessed", ".",
+     "1 of 2 allele-defining positions without a call (listed in no_call_positions)", (0, 1, 1)),
+    ("MADEUP_PGX_16", "prescriptive", "made-up drug M", "GENE3", 40.8, "MADEUP*1/MADEUP*8",
+     "made-up rapid function", "MADEUP*8: made-up high function", ".", (1, 0, 0)),
 ) + tuple((f"MADEUP_PGX_{n}", cls, drugs, gene, 55.0, None, None, ".", ".", (0, 0, 0)) for n, cls, drugs, gene in (
     # read at named positions, or by nothing: no word of the engine
     (8, "informational", "made-up drug G", "GENE1"), (9, "informational", "made-up drug G", "GENE2"),
     (10, "informational", "made-up drug H", "GENE3"), (11, "informational", "made-up drug H", "GENE4"),
     (12, "informational", "made-up drug I", "GENE5"), (13, "informational", "made-up drug J", "GENE6"),
-    (14, "research tier", "made-up drug K", "GENE7")))
+    (14, "research tier", "made-up drug K", "GENE7"), (17, "informational", "made-up drug G", "GENE5")))
 # what the engine's row of an entry says beside the columns above
 PGX_BESIDE = {"MADEUP_PGX_4": {"reporting_class_design": "prescriptive", "class_reason": "informational until its copy number is validated (made-up entry)"},
               "MADEUP_PGX_5": {"phase_statement": "the two positions are not in one phase set: the diplotype stays open (made-up statement)"}}
 # entry, groups of drugs (of assets/report_drug_groups.tsv, by their order)
-PGX_GROUPS = {1: (0,), 2: (1, 4), 3: (2,), 4: (6,), 5: (0,), 6: (0,), 7: (6,), 8: (1,), 9: (3,), 10: (4,), 11: (2, 3), 12: (5,), 13: (2,), 14: (5,)}
+PGX_GROUPS = {1: (0,), 2: (1, 4), 3: (2,), 4: (6,), 5: (0,), 6: (0,), 7: (6,), 8: (1,), 9: (3,), 10: (4,), 11: (2, 3), 12: (5,), 13: (2,), 14: (5,), 15: (0,), 16: (3,), 17: (1,)}
 # entry, variant, bases, how it is read, effect allele, its frequency; what the file holds there: a record (genotype,
 # depth, verdict) or the counted reads (of the reference, of the other base)
 PGX_NAMED = (
@@ -2072,7 +2083,10 @@ PGX_NAMED = (
     (12, "madeup_rs27", "T", "G", "single base", "G", "0.150", None, (9, 0)),
     (13, "madeup_repeat", "not applicable", "not applicable", "no caller", None, None, None, None),
     (13, "madeup_repeat_2", "not applicable", "not applicable", "no caller", None, None, None, None),
+    (17, "madeup_rs28", "A", "G", "single base", "G", "0.260", ("0/1", 44, "PASS"), (21, 23)),
 )
+# variant, the genotypes its source makes the statement for; else both genotypes with the allele
+PGX_STATED = {"madeup_rs28": "GG"}
 PGX_MEANING = (
     ("MADEUP_PGX_1", "made-up intermediate function", "Made-up sentence: start made-up drug A at a lower made-up dose.", "yes"),
     ("MADEUP_PGX_3", "normal made-up function", "Made-up sentence: no change of made-up drug D because of this entry.", "yes"),
@@ -2105,6 +2119,9 @@ PGX_POSITIONS = (
     ("MADEUP_PGX_5", "madeup_rs12", "T", "C", "variant", "record of the phased call file", 59, 41, "0/1", "0.52", "."),
     ("MADEUP_PGX_6", "madeup_rs13", "A", "G", "variant", "record of the phased call file", 56, 39, "0/1", "0.50", "."),
     ("MADEUP_PGX_7", "madeup_rs14", "C", "T", "variant", "record of the phased call file", 48, 37, "0/1", "0.46", "."),
+    ("MADEUP_PGX_15", "madeup_rs15", "G", "A", "reference", "reference block of the gVCF", 56, 50, "0/0", None, "."),
+    ("MADEUP_PGX_15", "madeup_rs16", "C", "T", "no call", "depth 16 below 25", 16, 20, "0/0", None, "."),
+    ("MADEUP_PGX_16", "madeup_rs17", "T", "G", "variant", "record of the phased call file", 41, 36, "0/1", "0.51", "."),
 )
 PGX_POSITION_COLUMNS = ("sample entry chrom pos id ref alt role state reason depth min_depth copies "
                         "genotype_quality genotype allele_fraction phase_set").split()
@@ -2138,12 +2155,12 @@ def make_pgx_entries(work, python, scratch, out, env):
     for n, rsid, ref, alt, reading, effect, frequency, record, counted in PGX_NAMED:
         entry = f"MADEUP_PGX_{n}"
         chrom, start = REGION_INTERVALS[gene_of[entry]]
-        at[entry] = at.get(entry, 0) + 1
-        pos = start + 50_000 + 1000 * at[entry]
+        at[chrom, start] = at.get((chrom, start), 0) + 1
+        pos = start + 50_000 + 1000 * at[chrom, start]
         absent = "not stated" if reading == "single base" else "not applicable"
         named.append(dict(entry=entry, rsid=rsid, name=rsid, chrom=chrom, pos=pos, ref=ref, alts=alt, reading=reading, effect_allele=effect or absent,
                           effect_frequency=frequency or "not applicable", frequency_population="made-up population" if effect else "not applicable", frequency_alleles="1000" if effect else "not applicable",
-                          stated_for="|".join(sorted({effect * 2, "".join(sorted(ref + alt))})) if effect else absent, effect="increased risk of a made-up effect" if effect else absent,
+                          stated_for=PGX_STATED.get(rsid) or "|".join(sorted({effect * 2, "".join(sorted(ref + alt))})) if effect else absent, effect="increased risk of a made-up effect" if effect else absent,
                           drug="a made-up drug" if effect else absent, population="made-up patients" if effect else absent, source="a made-up source" if effect else "not applicable",
                           annotation="not applicable", level="not applicable", note="none" if effect else "the made-up source names none" if reading == "single base" else "made-up repeat: nothing in the pipeline reads it"))
         if record:
@@ -2811,7 +2828,7 @@ MADE_ASSETS = {
             ("GENE8", "Myeloid", "none"), ("GENE11", "Leukemia|Lymphoma", "loss"), ("GENE12", "Leukemia", "none"), ("GENE13", "Leukemia|Myeloid|Germline|Therapy resistance", "loss"),
             ("GENE14", "Leukemia|Therapy resistance", "gain"), ("GENE15", "Leukemia", "loss"), ("GENE16", "Other", "none"), ("GENE17", "Myeloid", "gain"),
             ("GENE18", "Myeloid|MDS/MPN", "none"), ("GENE19", "Other", "none"), ("GENE20", "Leukemia|Lymphoma|Myeloma", "loss"), ("GENE21", "Leukemia|Myeloid", "gain"),
-            ("GENE22", "Lymphoma|Therapy resistance", "gain"), ("GENE23", "Leukemia|Germline", "loss|gain"), ("ARRAY_REGION", "Other", "none"))],
+            ("GENE22", "Lymphoma|Therapy resistance", "gain"), ("GENE23", "Leukemia|Germline", "loss|gain"), ("GENE24", "Myeloid|MDS/MPN", "loss"), ("ARRAY_REGION", "Other", "none"))],
     "report_therapy_markers.tsv": [
         ("group", "gene", "therapy", "direction", "lesion"),
         ("Therapy resistance", "GENE13", "a made-up drug", "resistance", "a made-up mutation or deletion"),

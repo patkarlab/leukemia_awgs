@@ -827,11 +827,13 @@ def main(argv=None):
             check(f"{say}: below at true scale, with its reference", got["second"]["drawing"] == "stretch" and "T2T-CHM13" in got["second"]["words"]
                   and region in got["second"]["genes"], got["second"]["words"][:200])
             check(f"{say}: the run-mates on hover only", rules["label"]["run_mates"] in first["titles"] and rules["label"]["run_mates"] not in first["words"], first["words"][:200])
+            whole = cells("gene_regions")
+            at = whole["region"].index(region)
             for r in (r for r in range(len(inner["region"])) if inner["region"][r] == region and inner["default_view"][r] == "yes"):
                 numbers = [int(x) for x in re.findall(r"\d+", inner["exons"][r])]
                 want = f"{min(numbers)}-{max(numbers)}" if numbers else None
                 check(f"{say}: a bracket over its segment, with the exons the table of segments states, copies and junction",
-                      want in first["brackets"] and inner["copy_number"][r] + " " + words["copies"] in first["words"], (want, first["brackets"], inner["exons"][r]))
+                      want in first["brackets"] and f"{float(whole['copies_here'][at]) * float(inner['copy_number'][r]) / float(whole['copies_expected'][at]):.2f} " + words["copies"] in first["words"], (want, first["brackets"], inner["exons"][r]))
             number, hit, text, chosen, _links, after = got["exon"]
             place = f"{on['chrom']}:{on['starts'][number - 1] + 1:,}-{on['ends'][number - 1]:,}"
             check(f"9 {why}: a click on an exon gives its number, place, size, depth and log2; a second click takes it away",

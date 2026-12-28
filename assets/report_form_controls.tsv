@@ -110,6 +110,7 @@ pgx_entries	show	2	line	show	With a finding	not applicable	state = finding	yes	T
 pgx_entries	show	4	line	show	No variant	not applicable	state = no variant	no	The entries read without a finding.
 pgx_entries	show	5	line	show	Not assessed	not applicable	state = not assessed	no	The entries without a result, each with its reason.
 pgx_entries	show	3	line	show	Common allele	not applicable	state = common allele	no	The entries that carry only an effect allele most people carry: no finding.
+pgx_entries	show	6	line	show	Other genotype	not applicable	state = other genotype	no	The entries that carry an effect allele in a genotype the source does not make its statement for: no finding.
 pgx_named_positions	show	1	line	show	All	not applicable	none	yes	Every named position.
 pgx_named_positions	show	2	line	show	With the effect allele	not applicable	copies_of_effect_allele >= 1	no	The positions whose genotype holds the allele with the reported effect, the common one included.
 pgx_named_positions	show	3	line	show	No call	not applicable	state = no call | not assessed	no	The positions without a call.

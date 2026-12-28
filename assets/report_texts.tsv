@@ -132,11 +132,9 @@ label_read_hint	Move the pointer over the drawing to read a place.
 label_nothing_here	nothing here
 label_allele_sites	allele sites
 label_copies	copies
-label_of_region	over the region
 label_reads	reads
 label_depth	depth
 label_duplication	duplication
-label_region_call	call of the region:
 label_gene_line	{transcript}, {n} exons, strand {strand}
 label_exon_hint	Click an exon to read its place, size, depth, copies and allele sites.
 label_igv	Open in IGV
@@ -146,7 +144,7 @@ label_by_caller	Reads by caller
 label_all_fields	All {n} fields of this event
 label_shown_of	{n} of {m} shown
 label_more_rows	{n} more, open the tab
-label_no_finding_here	No change is found inside this gene, and it reads none as a whole.
+label_no_finding_here	No change is found inside this gene, compared with its own chromosome.
 label_changes_in_genes	Inside genes, junction at both edges
 label_all_n	All {n}
 label_show_fewer	Show fewer
@@ -239,3 +237,31 @@ label_why_not_assessed	Not assessed: {reason}
 label_drug_whole_group	back to the whole group
 label_drug_tables	The positions, the phase, the depth facts and the tables with every column stand in the other parts of this tab.
 label_all_n_quiet	All {n}, {m} of them inside a gene without a junction at both edges or without an exon
+label_here_change	{copies}, because {why}
+label_here_expected	({n} expected)
+label_here_as_expected	{copies}, as expected
+label_here_one_parent	{copies} of one parent
+label_here_whole	chromosome {chrom} is {state}
+label_here_part	of {change}
+label_here_altered	the fit reads an altered segment here
+label_here_lost	lost
+label_here_gained	gained
+label_here_lower	lower
+label_here_higher	higher
+label_here_none_left	{copies}, because nothing of it is left; its chromosome has {total} here
+label_here_open	copies not settled: the hypothesis gives {total}, and the gene reads {state} than its own chromosome
+label_here_depth	{copies}, read from its own depth: the copy number fit has no bin here
+label_here_no_bin	copies not settled: the copy number fit has no bin here
+label_here_not_settled	not settled
+label_here_not_measured	not assessed
+label_own_unchanged	no difference from its own chromosome ({ratio} times its depth)
+label_own_loss	lower than its own chromosome ({ratio} times its depth)
+label_own_gain	higher than its own chromosome ({ratio} times its depth)
+label_own_not_assessed	not read against its own chromosome
+label_here_measured	Measured {copies} copies in the whole sample.
+label_here_no_measure	The copies in the whole sample are not measured.
+label_here_hypothesis	Hypothesis {key}: {karyotype}.
+label_here_whole_gene	The gene as a whole: {reading}.
+label_gene_has	gene: {copies}
+label_part_copies	part {copies}
+label_exons_have	{exons}: {copies}

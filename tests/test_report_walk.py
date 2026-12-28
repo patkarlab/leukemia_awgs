@@ -228,7 +228,7 @@ def main(argv=None):
     # ---- 5, 6, 7 ---------------------------------------------------------------------
     check("5 events of every type", {"TRA", "INV", "DEL", "DUP"} <= {t for t, _s in events} and len(doubled) == 2, doubled)
     check("5 a defining event, and one without a statement", {"defining", "not stated"} <= {s for _t, s in events})
-    check("6 an entry in every state", {s for s, _c, _d in entries} == {"finding", "common allele", "no variant", "not assessed"})
+    check("6 an entry in every state", {s for s, _c, _d in entries} == {"finding", "other genotype", "common allele", "no variant", "not assessed"})
     check("6 an entry of every class", {c for _s, c, _d in entries} == {"prescriptive", "informational", "research tier"})
     check("6 the common allele counts no finding, and says so", any(s == "common allele" and "no finding is counted" in d for s, _c, d in entries))
     check("7 what is always printed: failed checks, targets not assessed, regions below the threshold", len(seen["always"]) == 3, seen["always"])

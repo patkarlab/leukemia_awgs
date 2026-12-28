@@ -107,9 +107,11 @@ def reading_of(held, region, gene, state):
     return (listed or [region])[0], NONE
 
 
-def drivers(held, regions, bands, segments, changes):
+def drivers(held, regions, bands, segments, changes, here=None):
     """(names, {name: [cells]}) of the table of the drivers. `regions` is
-    {region: [[chrom, start, end], ...]} on the reference of the segments."""
+    {region: [[chrom, start, end], ...]} on the reference of the segments.
+    `here(hypothesis, region)` gives the copies of the region the report says
+    everywhere (region_copies.py), None where it says none."""
     rows = []
     column = {n: segments["column"](n) for n in ("source_label", "chrom", "start", "end", "total_copies", "minor_copies",
                                                  "copies_expected", "state_against_expected")}
@@ -136,12 +138,13 @@ def drivers(held, regions, bands, segments, changes):
                     continue
                 hypothesis = column["source_label"][r]
                 change = min((c for c in named.get((hypothesis, chrom), []) if c[0] <= middle < c[1]), key=lambda c: c[1] - c[0], default=None)
-                copies, against = (table_view.to_number(column[n][r]) for n in ("total_copies", "copies_expected"))
-                apart = abs((copies or 0) - (against or 0))
+                said = (here(hypothesis, region) if here else None) or column["total_copies"][r]
+                copies, against = table_view.to_number(said), table_view.to_number(column["copies_expected"][r])
+                apart = abs((table_view.to_number(column["total_copies"][r]) if copies is None else copies or 0) - (against or 0))
                 size = change[1] - change[0] if change else b - a
                 rows.append(((table_view.to_number(hypothesis) or 0, hypothesis), 0 if copies == 0 else 1, -apart, size, len(rows), dict(
                     driver_id=f"{hypothesis}:{gene}", hypothesis=hypothesis, gene=gene, reading=READING[state], state=state,
-                    copies=column["total_copies"][r], copies_expected=column["copies_expected"][r], minor_copies=column["minor_copies"][r],
+                    copies=said, copies_expected=column["copies_expected"][r], minor_copies=column["minor_copies"][r],
                     change=change[2] if change else "not named", band=(chrom[3:] if chrom.startswith("chr") else chrom) + band, chrom=chrom, start=start,
                     end=end, region=region, highlight_basis=held["genes"][gene]["basis"])))
     rows.sort(key=lambda x: x[:5])

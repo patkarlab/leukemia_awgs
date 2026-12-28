@@ -70,13 +70,17 @@ cn_arms	allelic_reading	balanced	balanced	text	5
 gene_regions	call	HOMOZYGOUS_LOSS	homozygous loss	cool	1
 gene_regions	call	LOSS	loss	cool	2
 gene_regions	call	GAIN	gain	strong	3
-gene_regions	call	NEUTRAL	no change	text	4
+gene_regions	call	NEUTRAL	no difference	text	4
 chromosome_depth	call	HOMOZYGOUS_LOSS	homozygous loss	cool	1
 chromosome_depth	call	LOSS	loss	cool	2
 chromosome_depth	call	GAIN	gain	strong	3
 chromosome_depth	call	NEUTRAL	no change	text	4
 gene_regions	same_reading_in_run	yes	yes	text	1
 gene_regions	same_reading_in_run	no	no	text	2
+gene_regions	run_mate_calls	HOMOZYGOUS_LOSS	nothing left	text	1
+gene_regions	run_mate_calls	LOSS	lower than its own chromosome	text	2
+gene_regions	run_mate_calls	GAIN	higher than its own chromosome	text	3
+gene_regions	run_mate_calls	NEUTRAL	no difference from its own chromosome	text	4
 gene_segments	call	LOSS	loss	cool	1
 gene_segments	call	GAIN	gain	strong	2
 gene_segments	default_view	yes	yes	good	1
@@ -117,13 +121,21 @@ pgx_positions	state	reference	reference	text	3
 pharmacogenomics	reporting_class	prescriptive	prescriptive	cool	1
 pharmacogenomics	reporting_class	informational	informational	plain	2
 pharmacogenomics	reporting_class	research tier	research tier	text	3
+pharmacogenomics	pending_allele_depth_facts	HOMOZYGOUS_LOSS	nothing left	text	1
+pharmacogenomics	pending_allele_depth_facts	LOSS	lower than its own chromosome	text	2
+pharmacogenomics	pending_allele_depth_facts	GAIN	higher than its own chromosome	text	3
+pharmacogenomics	pending_allele_depth_facts	NEUTRAL	no difference from its own chromosome	text	4
+pharmacogenomics	entry	HLA_REGION	HLA region	text	1
+pharmacogenomics	not_assessed_reason	no_call_positions	the column The positions without a call	text	1
 pgx_entries	reporting_class	prescriptive	Prescriptive	cool	1
 pgx_entries	reporting_class	informational	Informational	plain	2
 pgx_entries	reporting_class	research tier	Research tier	text	3
 pgx_entries	state	finding	Finding	strong	1
-pgx_entries	state	no variant	No variant	good	3
-pgx_entries	state	not assessed	Not assessed	warm	4
-pgx_entries	state	common allele	Common allele	plain	2
+pgx_entries	state	no variant	No variant	good	4
+pgx_entries	state	not assessed	Not assessed	warm	5
+pgx_entries	state	common allele	Common allele	plain	3
+pgx_entries	state	other genotype	Other genotype	plain	2
+pgx_entries	entry	HLA_REGION	HLA region	text	1
 pipeline_checks	status	passed	passed	good	2
 pipeline_checks	status	failed	failed	strong	1
 pipeline_checks	status	noted	noted	warm	3
@@ -145,3 +157,36 @@ cn_changes	state	one parent	one parent	good	3
 rearrangement_events	known_pair	not stated	no name in the dictionary	text	9
 junctions	known_pair	not stated	no name in the dictionary	text	9
 germline_gene_sv	known_pair	not stated	no name in the dictionary	text	9
+pgx_depth_facts	value	HOMOZYGOUS_LOSS	nothing left	text	1
+pgx_depth_facts	value	LOSS	lower than its own chromosome	text	2
+pgx_depth_facts	value	GAIN	higher than its own chromosome	text	3
+pgx_depth_facts	value	NEUTRAL	no difference from its own chromosome	text	4
+pgx_depth_facts	detail	HOMOZYGOUS_LOSS	nothing left	text	1
+pgx_depth_facts	detail	LOSS	lower than its own chromosome	text	2
+pgx_depth_facts	detail	GAIN	higher than its own chromosome	text	3
+pgx_depth_facts	detail	NEUTRAL	no difference from its own chromosome	text	4
+pgx_depth_facts	detail	copy_number	level	text	5
+pgx_depth_facts	detail	copies_expected	copies expected	text	6
+pgx_depth_facts	detail	median_log2	median log2 against the run-mates	text	7
+pgx_depth_facts	detail	log2_vs_panel	depth log2 (on-target)	text	8
+pgx_depth_facts	detail	depth_over_autosomal_median	depth over the autosomal median	text	9
+pgx_depth_facts	detail	run_mate_depths_over_autosomal_median	run-mates' depth over the autosomal median	text	10
+pgx_depth_facts	detail	run_mate_calls	run-mates' calls	text	11
+pgx_depth_facts	detail	run_mate_copy_numbers	run-mates' levels	text	12
+pgx_depth_facts	detail	same_reading_in_run	same call in the run	text	13
+pgx_depth_facts	detail	candidate_artefact_in_run	candidate artefact in the run	text	14
+pgx_depth_facts	detail	mean_copies_predicted_under_selected_hypothesis	mean copies predicted	text	15
+pgx_depth_facts	detail	mean_copies_measured_from_depth	mean copies measured	text	16
+pgx_depth_facts	detail	mean_copies_measured_minus_predicted	measured less predicted	text	17
+pgx_depth_facts	detail	span_bp	size (bp)	text	18
+pgx_depth_facts	detail	departure_log2	departure (log2)	text	19
+pgx_depth_facts	detail	own_departure_log2	departure in own depth (log2)	text	20
+pgx_depth_facts	detail	own_z	z in own depth	text	21
+pgx_depth_facts	detail	run_mate_departures_log2	run-mates' departures (log2)	text	22
+pgx_depth_facts	detail	own_depth_reading	the sample's own depth	text	23
+pgx_depth_facts	detail	exon_support	exon support	text	24
+pgx_depth_facts	detail	junction_match	junction at the edges	text	25
+pgx_depth_facts	detail	default_view	default view	text	26
+pgx_depth_facts	detail	outside_default_view_because	outside the default view because	text	27
+pgx_depth_facts	detail	sv_len	size (bp)	text	28
+pgx_depth_facts	detail	filter_worst	worst filter	text	29

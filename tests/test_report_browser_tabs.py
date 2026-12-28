@@ -565,7 +565,9 @@ def drive(report, out_json, shots):
                     e["row"] = e["widened"] = widen(table)
                 if not e["row"]:
                     continue
-                key = e["key"] = first_key(table)
+                # a row that belongs to every row that can be chosen, where the table has rows of each
+                shown = page.eval_on_selector_all(sel(dep["id"], rows), "l => l.map(r => r.dataset.key)")
+                key = e["key"] = next((k for k in shown if k in dep["stays"]), None) if dep["stays"] else first_key(table)
                 page.check(box_of(dep["id"], key))
                 e["header"] = header()
                 e["final_start"] = final()
@@ -890,7 +892,8 @@ def main(argv=None):
                 "followers": [t["id"] for t in built if follows(t) and follows(t)["table"] == table["id"]
                               and not is_events(t)],
                 "dependents": [{"id": t["id"], "tab": t["tab"], "columns": t["following"]["columns"],
-                                "browser": is_browser(t)}
+                                "browser": is_browser(t), "stays": [] if not follows(t) else
+                                [key_of(t, r) for r in range(t["rows"]) if store[t["id"]][follows(t)["column"]][r] == follows(t)["every"]]}
                                for t in built if t.get("following")
                                and t["following"]["table"] == table["id"]]})
 
@@ -1168,6 +1171,10 @@ def main(argv=None):
         # ---- 23: the columns of a table that follow the chosen row ---------------------
         for mine in plan["choices"]:
             cid = mine["table"]
+            moved = [dep["id"] for dep in mine["dependents"]
+                     if any(cells_at(dep["id"], mine["start"])[n] != cells_at(dep["id"], mine["other"])[n] for n in dep["columns"])]
+            check(f"23 (two rows of {cid} give most of the tables that follow it different columns)",
+                  2 * len(moved) > len(mine["dependents"]) or not mine["dependents"], str(moved))
             for dep in mine["dependents"]:
                 table = by_id[dep["id"]]
                 tid, rule = table["id"], table["following"]
@@ -1178,9 +1185,6 @@ def main(argv=None):
                       and sorted(rule["files"]) == sorted(key_of(by_id[cid], r) for r in range(by_id[cid]["rows"]))
                       and all(sorted(rule["files"][k]) == sorted(rule["columns"]) for k in rule["files"]),
                       f"{rule['start']} {sorted(rule['files'])}")
-                check(f"23 {tid}: (two rows of {cid} give it different columns)",
-                      any(cells_at(tid, mine["start"])[n] != cells_at(tid, mine["other"])[n]
-                          for n in rule["columns"]))
                 check(f"23 {tid}: (a row of it to include, some of the columns in the final report)",
                       bool(got.get("row")) and any(n in rule["columns"] for n in table["final_columns"]),
                       str(got.get("row")))

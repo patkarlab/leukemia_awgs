@@ -27,6 +27,7 @@
     var UNITS = 10000;
     var chrom = null, gene = null, exon = null, openedRow = {};
     var HYP = "cn_hypotheses", ARMS = "cn_arms", SEGMENTS = "cn_segments", BINS = "cn_bins", REGIONS = "gene_regions",
+        REGION_COLUMNS = ["region", "call", "copies_expected", "copies_here", "copies_here_expected", "copies_here_said", "copies_measured_here", "against_own_chromosome", "copy_number_total_copies", "copy_number_minor_copies"],
         INNER = "gene_segments", CHANGES = "cn_changes", EVENTS = "rearrangement_events", REPEATS = "duplication_rows", DRIVERS = "cn_drivers";
 
     function built(id) { return P.specs[id] && P.specs[id].status === "built"; }
@@ -130,6 +131,12 @@
       if (p === null || ploidy === null) { return null; }
       return Math.log(Math.max(1e-3, (p * n + 2 * (1 - p)) / (p * ploidy + 2 * (1 - p)))) / Math.LN2;
     }
+    /* The copies of a stretch inside a region: those of the region times the level of
+     * the stretch against the rest of it (part_of of region_copies.py). */
+    function partOf(region, level, expected) {
+      var c = copiesOfRegion(region), l = num(level), e = num(expected);
+      return !c || c.n === null || l === null || !e ? null : (c.n * l / e).toFixed(2);
+    }
     /* The copies read inside a gene, a number with decimals: settled where it lies
      * near a whole one. */
     function copiesInside(text, expected) {
@@ -177,7 +184,7 @@
           var loud = both && (rules.highlight_exon_needed !== "yes" || !(P.isWord(exons) || exons === "none"));
           (loud ? out : late).push({ table: CHANGES, row: r, place: num(column(CHANGES, "place").cell(r)), gene: column(CHANGES, "gene").cell(r), region: region, state: column(CHANGES, "state").cell(r), reading: reading,
             chrom: regionChrom(region), copies: copiesInside(copies, num(column(CHANGES, "copies_expected").cell(r))), 
-            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + copies + " " + words.copies, more: both ? words.with_junction : "", quiet: !loud });
+            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + (num(copies) === null ? words.copies_not_settled : copies + " " + words.copies), more: both ? words.with_junction : "", quiet: !loud });
         }
         [out, late].forEach(function (list) { list.sort(function (a, b) { return a.place - b.place; }); });
       }
@@ -188,7 +195,7 @@
           var n = num(column(DRIVERS, "copies").cell(r));
           held.push({ table: DRIVERS, row: r, place: num(column(DRIVERS, "place").cell(r)), gene: column(DRIVERS, "gene").cell(r), region: column(DRIVERS, "region").cell(r), state: column(DRIVERS, "state").cell(r), reading: column(DRIVERS, "reading").cell(r),
             chrom: column(DRIVERS, "chrom").cell(r), change: column(DRIVERS, "change").cell(r), copies: { n: n, expected: num(column(DRIVERS, "copies_expected").cell(r)), one_parent: false },
-            said: column(DRIVERS, "band").cell(r) + ", " + n + " " + (n === 1 ? words.copy_one : words.copies) });
+            said: column(DRIVERS, "band").cell(r) + ", " + (n === null ? words.copies_not_settled : n + " " + (n === 1 ? words.copy_one : words.copies)) });
         }
         held.sort(function (a, b) { return a.place - b.place; });
         out = out.concat(held);
@@ -278,7 +285,7 @@
       }
       if (kind === "gene" && bar >= 0) {
         var region = rest.slice(0, bar), one = rest.slice(bar + 1);
-        return { kind: kind, name: region, gene: one, tab: "copy_number", title: one || region, findings: ofRegion(region) };
+        return { kind: kind, name: region, gene: one, tab: "copy_number", title: (one || region.split(",").join(", ")) + (regionSays(region, "copies_here_said") ? ": " + regionSays(region, "copies_here_said") : ""), findings: ofRegion(region) };
       }
       if (kind === "event" && bar >= 0) {
         var table = rest.slice(0, bar), row = rest.slice(bar + 1);
@@ -500,7 +507,7 @@
     /* ----------------------------------------------------- one chromosome */
 
     function chromosomeData(name, done) {
-      all([genomeData, function (d) { load([fileOf("chrom", name)], d); }, function (d) { columnsOf(REGIONS, ["region", "call", "copy_number", "copies_expected"], d); },
+      all([genomeData, function (d) { load([fileOf("chrom", name)], d); }, function (d) { columnsOf(REGIONS, REGION_COLUMNS, d); },
            function (d) { columnsOf(CHANGES, CHANGE_COLUMNS, d); }, function (d) { columnsOf(ARMS, armCells().map(function (c) { return c.column; }).concat(P.specs[ARMS] && built(ARMS) ? P.specs[ARMS].final_columns : []), d); }], done);
     }
     function armCells() {
@@ -518,6 +525,12 @@
       if (!built(REGIONS) || !P.tables[REGIONS].has("call")) { return null; }
       var r = P.tables[REGIONS].rowOf(region);
       return r < 0 ? null : column(REGIONS, "call").cell(r);
+    }
+    /* A cell of the columns that say the copies of a region (region_copies.py). */
+    function regionSays(region, name) {
+      if (!built(REGIONS) || !P.tables[REGIONS].has(name)) { return null; }
+      var r = P.tables[REGIONS].rowOf(region);
+      return r < 0 ? null : column(REGIONS, name).cell(r);
     }
     function stateOf(region) { var c = callOf(region); return c === null ? "not assessed" : rules.call[c] || "not assessed"; }
     /* The changes inside a region, whether or not the region reads one as a whole. */
@@ -543,7 +556,7 @@
         regions: regionsOn(name, "hg38").map(function (g) {
           var mine = [];
           of.forEach(function (d) { if (d.region === g.name && !mine.some(function (m) { return m.gene === d.gene; })) { mine.push(d); } });
-          return { name: g.name, start: g.hg38[1], end: g.hg38[2], drivers: mine, call: callOf(g.name), inner: innerOf(g.name) };
+          return { name: g.name, start: g.hg38[1], end: g.hg38[2], drivers: mine, call: regionSays(g.name, "copies_here_said"), inner: innerOf(g.name) };
         }),
         ends: ends, empty: ["p", "q"].filter(function (a) { return !there[a]; }) });
     }
@@ -598,8 +611,8 @@
             var d = highlighted(name).filter(function (x) { return x.region === g.name; })[0], inner = innerOf(g.name);
             return el("button", { type: "button", "data-region": g.name, "data-state": stateOf(g.name), "data-driver": d ? d.state : null, "aria-pressed": g.name === (gene || {}).region ? "true" : "false",
               style: d ? "border-color:" + D.copyColour(rules, d.copies) + ";color:" + D.copyColour(rules, d.copies, "ink") + ";font-weight:700" : null,
-              "data-inner": inner.length || null, title: [callOf(g.name) || words.not_read].concat(inner.map(function (c) { return c.text; })).join("; "), onclick: function () { openGene(g.name, null, true); } },
-              [(d ? ARROW[d.state] + " " : "") + g.name.split(",").join(", "), !d && inner.length ? el("i", { class: "cr-inner", style: "background:" + D.copyColour(rules, inner[0].copies) }) : null]); })));
+              "data-inner": inner.length || null, "data-copies": numberOf(copiesOfRegion(g.name)), title: [regionSays(g.name, "copies_here_said") || words.not_read].concat(inner.map(function (c) { return c.text; })).join("; "), onclick: function () { openGene(g.name, null, true); } },
+              [(d ? ARROW[d.state] + " " : "") + g.name.split(",").join(", ") + " ", el("small", { text: numberOf(copiesOfRegion(g.name)) }), !d && inner.length ? el("i", { class: "cr-inner", style: "background:" + D.copyColour(rules, inner[0].copies) }) : null]); })));
         });
       });
     }
@@ -655,7 +668,7 @@
 
     /* ----------------------------------------------------------- one gene */
 
-    var INNER_COLUMNS = ["region", "chrom", "start", "end", "call", "copy_number", "exons", "transcript_gene", "junction_match", "junction_reads", "junction_molecules", "default_view", "outside_default_view_because"];
+    var INNER_COLUMNS = ["region", "chrom", "start", "end", "call", "copy_number", "copies_expected", "exons", "transcript_gene", "junction_match", "junction_reads", "junction_molecules", "default_view", "outside_default_view_because"];
     var REPEAT_COLUMNS = ["row_id", "kind", "gene", "chrom", "start", "end", "length", "reads", "default_view"];
     function placeOf(region) { return base().regions.filter(function (g) { return g.name === region; })[0] || null; }
     function geneData(region, done) {
@@ -663,7 +676,7 @@
         var g = problem ? null : placeOf(region), t = g && g.t2t ? g.t2t[0] : null, h = g && g.hg38 ? g.hg38[0] : t;
         if (!g) { done(problem || region); return; }
         all([genomeData, function (d) { load([fileOf("chrom", t || h), fileOf("genes", t || h), fileOf("chrom", h), fileOf("genes", h)], d); },
-             function (d) { columnsOf(REGIONS, ["region", "chrom", "start", "end", "call", "copy_number", "copies_expected", "median_log2"].concat(built(REGIONS) ? P.specs[REGIONS].final_columns : []), d); },
+             function (d) { columnsOf(REGIONS, REGION_COLUMNS.concat(["chrom", "start", "end", "median_log2"], built(REGIONS) ? P.specs[REGIONS].final_columns : []), d); },
              function (d) { columnsOf(CHANGES, CHANGE_COLUMNS, d); },
              function (d) { columnsOf(INNER, INNER_COLUMNS, d); }, function (d) { columnsOf(REPEATS, REPEAT_COLUMNS, d); }, pageData], done);
       });
@@ -707,9 +720,10 @@
         for (r = 0; r < P.tables[INNER].rows; r++) {
           if (get(INNER, "region") !== region || (get(INNER, "default_view") !== "yes" && !only)) { continue; }
           var state = rules.call[get(INNER, "call")] || "not assessed", junction = get(INNER, "junction_match"), shown = get(INNER, "default_view") === "yes";
-          out.push({ start: num(get(INNER, "start")), end: num(get(INNER, "end")), state: state, shown: shown, copies: copiesInside(get(INNER, "copy_number")),
-            label: state + ", " + get(INNER, "copy_number") + " " + words.copies + (P.isWord(junction) ? "" : ", " + junction + ", " + get(INNER, "junction_reads") + " " + words.reads),
-            title: get(INNER, "region") + ": " + state + ", exons " + get(INNER, "exons") + "; " + words.copies + " " + get(INNER, "copy_number") + "; junction: " + junction + ", reads " + get(INNER, "junction_reads") +
+          var part = partOf(region, get(INNER, "copy_number"), get(INNER, "copies_expected")), said = part === null ? words.copies_not_settled : part + " " + words.copies;
+          out.push({ start: num(get(INNER, "start")), end: num(get(INNER, "end")), state: state, shown: shown, copies: copiesInside(part === null ? "" : part), part: part,
+            label: state + ", " + said + (P.isWord(junction) ? "" : ", " + junction + ", " + get(INNER, "junction_reads") + " " + words.reads),
+            title: get(INNER, "region") + ": " + state + ", exons " + get(INNER, "exons") + "; " + said + "; junction: " + junction + ", reads " + get(INNER, "junction_reads") +
               ", molecules " + get(INNER, "junction_molecules") + (shown ? "" : "; " + get(INNER, "outside_default_view_because")) });
         }
       }
@@ -728,12 +742,16 @@
       return out;
     }
 
-    /* The copies of a region under the chosen hypothesis, by the segment its middle
-     * lies in on GRCh38; of a region without a place there, by its own reading. */
+    /* The copies of a region under the chosen hypothesis, as the table of the regions
+     * says them: the heading, the buttons, the tab of the genes and the drawings read
+     * them here. */
     function copiesOfRegion(region) {
-      var g = placeOf(region), r = built(REGIONS) ? P.tables[REGIONS].rowOf(region) : -1, found = g && g.hg38 ? copiesAt(g.hg38[0], (g.hg38[1] + g.hg38[2]) / 2) : null;
-      return found || (r < 0 ? null : copiesInside(column(REGIONS, "copy_number").cell(r), num(column(REGIONS, "copies_expected").cell(r))));
+      var here = regionSays(region, "copies_here");
+      if (here === null) { return null; }
+      var n = num(here), minor = num(regionSays(region, "copy_number_minor_copies")), same = n !== null && n === num(regionSays(region, "copy_number_total_copies"));
+      return { n: n, minor: same ? minor : null, expected: num(regionSays(region, "copies_here_expected")), one_parent: same && n === 2 && minor === 0 };
     }
+    function numberOf(c) { return c && c.n !== null ? String(c.n) : "?"; }
     function binsInCopies(region, brackets) {
       var whole = copiesOfRegion(region), inner = brackets.filter(function (b) { return b.label.indexOf(words.duplication) !== 0; });
       return binsOf(region).map(function (b) { return Object.assign(b, { copies: (inner.filter(function (x) { return overlap(x, b); })[0] || { copies: whole }).copies }); });
@@ -806,11 +824,10 @@
           want.name = name;
           var id = "gene:" + region + "|" + name, m = name ? exonModel(region, name) : null;
           clear(node);
-          var call = row < 0 ? words.not_read : column(REGIONS, "call").cell(row) + ", " + column(REGIONS, "copy_number").cell(row) + " " + words.copies;
-          node.appendChild(el("div", { class: "cr-line" }, [el("h3", { "data-gene": name || region }, [el("em", { text: name || region.split(",").join(", ") })]),
+          node.appendChild(el("div", { class: "cr-line" }, [el("h3", { "data-gene": name || region, "data-copies": numberOf(copiesOfRegion(region)) }, [el("em", { text: name || region.split(",").join(", ") }), ": " + (row < 0 ? words.not_read : regionSays(region, "copies_here_said")) + partsSaid(m)]),
             el("span", { class: "text-muted", text: m ? fill(words.gene_line, { transcript: m.on.transcript, n: m.on.starts.length, strand: m.on.strand }) : rules.label.no_gene }),
-            el("span", { text: words.region_call + " " + call }),
             el("span", { class: "cr-right" }, [drawingSwitch(id)])]));
+          if (row >= 0) { node.appendChild(el("p", { class: "cr-about", "data-measured": region, text: measuredLine(region) })); }
           node.appendChild(findingLine(region));
           if (names.length > 1) {
             node.appendChild(el("div", { class: "cr-genes" }, names.map(function (n) {
@@ -825,6 +842,21 @@
         });
       });
     }
+    /* The exons with copies of their own, after those of the gene. */
+    function partsSaid(m) {
+      return (m ? m.brackets : []).filter(function (b) { return b.from && b.part !== undefined; }).map(function (b) {
+        return "; " + fill(words.exons_have, { exons: b.from === b.to ? fill(rules.label.exon, { n: b.from }) : fill(rules.label.exons, { from: b.from, to: b.to }), copies: b.part === null ? words.copies_not_settled : b.part + " " + words.copies });
+      }).join("");
+    }
+    /* What was measured of a region, under which hypothesis, and how it reads against its
+     * own chromosome. */
+    function measuredLine(region) {
+      var h = built(HYP) ? P.tables[HYP].rowOf(key()) : -1, measured = regionSays(region, "copies_measured_here"), out = [];
+      out.push(num(measured) === null ? words.here_no_measure : fill(words.here_measured, { copies: measured }));
+      if (h >= 0) { out.push(fill(words.here_hypothesis, { key: key(), karyotype: column(HYP, "iscn_karyotype").cell(h) })); }
+      out.push(fill(words.here_whole_gene, { reading: regionSays(region, "against_own_chromosome") }));
+      return out.join(" ");
+    }
     /* What can be included of a region: each change found inside it, by its name;
      * the region itself only where it reads a change as a whole. */
     function changesIn(region) {
@@ -836,7 +868,7 @@
     function findingsOf(region) {
       var out = changesIn(region).map(function (r) { return { table: CHANGES, row: r, text: column(CHANGES, "change").cell(r) }; });
       var r = built(REGIONS) ? P.tables[REGIONS].rowOf(region) : -1, state = stateOf(region);
-      if (!out.length && r >= 0 && state !== "unchanged" && state !== "not assessed") { out.push({ table: REGIONS, row: r, text: region.split(",").join(", ") + " " + state }); }
+      if (!out.length && r >= 0 && state !== "unchanged" && state !== "not assessed") { out.push({ table: REGIONS, row: r, text: region.split(",").join(", ") + ": " + regionSays(region, "against_own_chromosome") }); }
       return out;
     }
     function findingLine(region) {
@@ -856,7 +888,7 @@
       return el("div", { class: "cr-exon", "data-exon": e.n }, [el("strong", { text: fill(rules.label.exon, { n: e.n }) }), el("span", { text: name + ":" + D.thousands(e.start + 1) + "-" + D.thousands(e.end) + " (T2T-CHM13)" }),
         el("span", { text: D.bases(e.size) }), el("span", {}, [words.depth + " ", el("strong", { text: depth === null ? rules.label.no_bin : String(depth) })]),
         el("span", {}, ["log2 ", el("strong", { text: e.own === null ? rules.label.no_bin : String(Math.round(e.own * 1000) / 1000) })]),
-        el("span", { text: over.length ? over.join("; ") : words.copies + " " + (row < 0 ? words.not_read : column(REGIONS, "copy_number").cell(row)) + " " + words.of_region }),
+        el("span", { text: over.length ? over.join("; ") : fill(words.gene_has, { copies: row < 0 ? words.not_read : regionSays(region, "copies_here_said") }) }),
         el("span", { text: e.sites.length ? e.sites.length + " " + words.allele_sites + ": " + e.sites.slice(0, 12).map(function (s) { return s.share; }).join(", ") : rules.label.no_sites })]
         .concat(pages.length ? pages.map(function (p) { return el("a", { href: p.href, target: "_blank", rel: "noopener", "data-act": "igv", text: words.igv + " (" + p.of + ")" }); }) : [el("span", { class: "text-muted", text: words.no_igv })]));
     }
@@ -1038,7 +1070,7 @@
     function genesData(done) {
       var found = manifest.gene_findings || { rows: [] }, tables_ = {};
       found.rows.forEach(function (f) { tables_[f.table] = 1; });
-      all([function (d) { if (ready) { genomeData(d); } else { d(null); } }, function (d) { columnsOf(REGIONS, ["region", "call", "copy_number", "copies_expected"], d); },
+      all([function (d) { if (ready) { genomeData(d); } else { d(null); } }, function (d) { columnsOf(REGIONS, REGION_COLUMNS, d); },
         function (d) { columnsOf(DEPTHS, ["region", "mean_depth", "pct_at_15"], d); }, function (d) { columnsOf(LEFT_OUT, ["name", "reason"], d); }].concat(
         Object.keys(tables_).map(function (id) { return function (d) { columnsOf(id, [], d); }; })), done);
     }
@@ -1100,12 +1132,15 @@
             list.sort(function (a, b) { return Number(has(b)) - Number(has(a)) || P.E.naturalCompare(a.gene, b.gene); });
             list.forEach(function (g) {
               var c = copiesOfEntry(g), mark = marks[g.gene], other = c && c.n !== null && c.expected !== null && c.n !== c.expected, small = of[g.gene].length;
-              var shown = mark ? mark.copies : other || (c && c.one_parent) ? c : null, picked = v.pick === g.gene;
+              var loud = mark || other || (c && c.one_parent), picked = v.pick === g.gene;
+              var parts = !ready || !g.regions.length ? [] : changesIn(g.regions[0]).filter(function (r) { return column(CHANGES, "gene").cell(r) === g.gene; }).map(function (r) { return column(CHANGES, "copies").cell(r); });
               body.appendChild(el("tr", { "data-entry": g.gene, tabindex: "0", "aria-selected": picked ? "true" : "false", onclick: function () { again({ pick: picked ? null : g.gene }); },
                 onkeydown: function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); again({ pick: picked ? null : g.gene }); } } },
                 [el("th", { scope: "row" }, [el("em", { text: g.gene.replace(/_/g, " ") })]), el("td", { class: "cr-small", text: g.highlight.length ? words["role_" + g.highlight.slice().sort().join("_")] : "" })].concat(
                   dots.map(function (d) { var yes = g.groups.indexOf(held.groups.indexOf(d)) >= 0; return el("td", { class: "cr-dots" }, [el("i", { class: yes ? "on" : "", title: d.name + ": " + (yes ? words.yes : words.no) })]); }),
-                  [el("td", { class: "cr-copies" }, shown ? [el("b", { style: "color:" + D.copyColour(rules, shown, "ink", true), text: (mark ? ARROW[mark.state] + " " : "") + (shown.n === null ? "?" : shown.n) })] : []),
+                  [el("td", { class: "cr-copies", "data-copies": c ? numberOf(c) : null, title: g.regions.length ? regionSays(g.regions[0], "copies_here_said") : null }, !c ? [] : [loud && c.n !== null
+                    ? el("b", { style: "color:" + D.copyColour(rules, mark ? mark.copies : c, "ink", true), text: (mark ? ARROW[mark.state] + " " : "") + c.n })
+                    : el("span", { class: "cr-small", text: numberOf(c) }), parts.length ? el("div", { class: "cr-small", text: fill(words.part_copies, { copies: parts.join(", ") }) }) : null].filter(Boolean)),
                    el("td", {}, whyNotRead(g) !== null && !has(g) ? [el("span", { class: "cr-small", text: words.not_assessed })] : small ? [el("b", { text: String(small) })] : [])])));
             });
             if (!list.length) { body.appendChild(el("tr", {}, [el("td", { colspan: String(4 + dots.length), text: words.no_gene_found })])); }

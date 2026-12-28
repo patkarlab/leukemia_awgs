@@ -23,6 +23,7 @@ TPMT	any	Intermediate: start mercaptopurine at 30 to 80% of the standard dose wh
 NUDT15	any	Intermediate: start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more; intermediate for both NUDT15 and TPMT: 20 to 50%. Poor: a tenth of the dose, three times a week (CPIC 2025).	CPIC A / PharmGKB 1A / FDA §1 / DPWG essential	yes	none
 G6PD	any	Deficient: rasburicase is contraindicated (haemolysis, methaemoglobinaemia).	CPIC A / FDA §1	yes	none
 CYP2C19	any	Poor, rapid or ultrarapid metaboliser: CPIC advises an antifungal other than voriconazole in adults.	CPIC A / FDA §1	yes	none
+CYP2C19	intermediate metabolizer	The standard dose of voriconazole: no change because of this gene.	CPIC voriconazole 2016, PMID 27981572	yes	none
 CYP2D6	any	Ultrarapid metaboliser: ondansetron may fail, another antiemetic is advised; codeine and tramadol are avoided in ultrarapid and poor metabolisers.	CPIC A / FDA §1	yes	none
 CYP2D7	any	No result of its own. Read with CYP2D6 to settle hybrid alleles and the *5 deletion.	CPIC A (as part of CYP2D6)	yes	none
 CD33	any	CC: gemtuzumab ozogamicin lowered relapse in one trial of the Children's Oncology Group (AAML0531). CT or TT: no benefit was seen there. UK trials in younger adults did not confirm this.	rs12459419: PMID 28644774 (AAML0531); UK trials: doi 10.1182/blood-2017-08-802157 (PMID 29229596), 536 randomised patients, no significant benefit for any genotype; PMID 36051360	yes	none

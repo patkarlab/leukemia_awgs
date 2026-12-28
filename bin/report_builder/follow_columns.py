@@ -206,7 +206,7 @@ def state_cells(state, cols, handles, table, rule, intervals):
 
 
 def compute(rule, roles, choice, table, keys, inputs, case, label_of, rule_files,
-            chosen_wording):
+            chosen_wording, more=None):
     """{names, start, cells: {key: {name: [cells]}}}: the columns of the
     rule for every key, the row of each hypothesis of the index.
 
@@ -215,7 +215,8 @@ def compute(rule, roles, choice, table, keys, inputs, case, label_of, rule_files
     column that say which hypothesis the pipeline selected, `label_of(kind,
     file name)` what stands at the * of the path of a kind, and
     `chosen_wording` who selected a hypothesis that is not the pipeline's
-    ({start}: the pipeline's)."""
+    ({start}: the pipeline's). `more(table, intervals of the rows, state,
+    karyotype record)` gives further columns read from the same state."""
     cols, handles, names = columns_of(rule, rule_files)
     rules = engine(copy_number_tables.Rules, rule_files["copy_number_rules"])
     record_file = one_file(inputs, choice["kind"], "the hypothesis the pipeline selected")
@@ -262,4 +263,8 @@ def compute(rule, roles, choice, table, keys, inputs, case, label_of, rule_files
                 raise FollowError(f"an empty cell in column {', '.join(empty)} "
                                   f"for {key!r}")
             cells[key] = {cols.name(h): by_handle[h] for h in handles}
+            if more is not None:
+                found = more(table, [intervals.get(label) for label in table.column(rule["label"]["column"])], state, karyotype)
+                names = names + [n for n in found if n not in names]
+                cells[key].update(found)
     return {"names": names, "start": start, "cells": cells}

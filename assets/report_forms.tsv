@@ -304,7 +304,7 @@ pgx_entries	detail:3	Meaning; meaning*	What the result means and on what basis.
 pgx_named_positions	shape	grid	A plain table with a row of filters; one row per position.
 pgx_named_positions	detail:1	Position; entry|rsid|name|chrom|pos|ref|alts|reading|note|sample	An opened row lists these first: where the position is.
 pgx_named_positions	detail:2	What was read; state|read_from|reason|genotype|depth|min_depth|counted_reads|another_base_*|copies|genotype_quality|allele_fraction|phase_set	The genotype and the values it was read from.
-pgx_named_positions	detail:3	The allele with the effect; effect_*|copies_of_effect_allele|common|frequency_*|stated_for|effect|drug|population|source|annotation|level	What the source reports of the allele.
+pgx_named_positions	detail:3	The allele with the effect; effect_*|copies_of_effect_allele|common|frequency_*|stated_for|genotype_stated|effect|drug|population|source|annotation|level	What the source reports of the allele.
 pharmacogenomics	shape	grid	A plain table with a row of filters; one row per entry and per allele class pending.
 pharmacogenomics	copy_state	cn_hypotheses; parts note,state; label entry in pgx_genes_hg38	The copy state at the interval of each entry, with the sentence on it, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_PHARMACOGENOMICS, whose columns the source table holds for the hypothesis the pipeline selected.
 pharmacogenomics	detail:1	Entry; entry|row_type|allele_class|drug_class|reporting_class*|class_*|status|origin_note|sample	An opened row lists these first: what the row is, its class and its status.
@@ -336,7 +336,7 @@ duplications	report_columns	gene|label|chrom|ref_pos|acceptor_pos|donor_pos|dup_
 cn_segments	report_columns	chrom|start|end|total_copies|major_to_minor|state_against_expected|log2_median|cell_fraction_from_depth|on_target_minor_share|on_target_interval|allelic_reading	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 cn_arms	report_columns	chrom|start|end|total_copies|major_to_minor|state_against_expected|log2_median|cell_fraction_from_depth|on_target_minor_share|on_target_interval|allelic_reading	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 cn_stretches	report_columns	chrom|arm|start|end|part|on_target_minor_share|on_target_interval|minor_share_of_rest_of_arm|log2_median|statement	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
-gene_regions	report_columns	region|chrom|start|end|log2_vs_panel|copy_number|call|copy_number_total_copies|copy_number_minor_copies|copy_number_change	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+gene_regions	report_columns	region|copies_here|copies_here_said|copies_measured_here|against_own_chromosome|copy_number_change|chrom|start|end|log2_vs_panel	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 gene_segments	report_columns	region|chrom|start|end|call|copy_number|own_depth_reading|exons|junction_match|junction_reads|note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 germline_candidates	report_columns	Gene|VV_HGVSc|VV_HGVSp|Chr|Start|VAF_pct|zygosity|copy_number_change|ClinVar|max_population_frequency|origin_note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 germline_gene_sv	report_columns	genes_touched|sv_type|chrom_a|start_a|chrom_b|start_b|sv_len|support_reads|support_molecules|junction_callers|origin_note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
@@ -363,7 +363,8 @@ cn_arms	excluded_columns	chrom|start|end|total_copies|major_to_minor|state_again
 cn_stretches	findings	yes	A row is included, excluded with a reason, or left.
 cn_stretches	excluded_columns	chrom|arm|start|end|part|on_target_minor_share	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
 gene_regions	findings	yes	A row is included, excluded with a reason, or left.
-gene_regions	excluded_columns	region|chrom|start|end|copy_number|call	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+gene_regions	excluded_columns	region|copies_here_said|against_own_chromosome|chrom|start|end	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+gene_regions	copies_here	call ratio	The copies of each region under every hypothesis, with the reason; the call and the level against the own chromosome are read for them (bin/report_builder/region_copies.py).
 gene_segments	findings	yes	A row is included, excluded with a reason, or left.
 gene_segments	excluded_columns	region|chrom|start|end|copy_number|call	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
 junction_depth_support	findings	yes	A row is included, excluded with a reason, or left.
@@ -404,6 +405,7 @@ cn_changes	follows	cn_hypotheses by hypothesis or every hypothesis	The changes o
 cn_changes	findings	yes	A row is included, excluded with a reason, or left.
 cn_changes	excluded_columns	change|size|copies|state|chrom|start|end	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
 cn_changes	report_columns	change|size|copies|major_minor|state|cells|allele_share|junction|chrom|start|end	What the final report prints of an included row: a printed A4 page has room for about twelve columns.
+cn_changes	copies_of	gene_regions	The copies of a segment inside a gene are those of its region under the chosen hypothesis, times its level against the rest of the gene.
 cn_drivers	shape	grid	A plain table with a row of controls.
 cn_drivers	drivers_of	cn_segments|cn_changes	The segments of every hypothesis; the names of the changes from the table of the changes.
 cn_drivers	follows	cn_hypotheses by hypothesis	The drivers of the chosen hypothesis.

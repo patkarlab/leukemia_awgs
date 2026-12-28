@@ -13,7 +13,8 @@ names (an alias of a gene). A row that belongs to no entry is kept, with the nam
 states: the tab lists it under All and counts it as outside every group.
 
 A table that follows the row chosen in another gives the rows of every row that can be
-chosen; each names the one it is of.
+chosen; each names the one it is of. A row that belongs to every one of them is given
+once for each where a cell it says follows the choice.
 
 The table also gives the column gene_groups (rule groups_by of report_forms.tsv): the
 groups of the entries of a row, for the filter of a table.
@@ -143,13 +144,16 @@ def make(rows, groups, regions, held, entries, forms, words):
             raise FindingError(f"{FILE}, {row['table']}: no column {', '.join(absent)} in the table")
         if not table["rows"]:
             continue
-        columns = {}
+        columns, following = {}, table.get("following")
 
-        def column(name):
+        def column(name, key=None):
+            if key is not None and name in following["columns"]:
+                return following["cells"][key][name]
             if name not in columns:
                 columns[name] = table["column"](name)
             return columns[name]
         follows = forms(row["table"]).get("follows")
+        moves = bool(following) and any(c in following["columns"] for c in columns_of(row))
         needed = set(entry["default_filters"]) | {s["column"] for s in entry["default_sort"]}
         shown = table_view.evaluate({n: column(n) for n in needed}, {"filters": entry["default_filters"], "sort": entry["default_sort"]},
                                     words) if needed else range(table["rows"])
@@ -161,14 +165,17 @@ def make(rows, groups, regions, held, entries, forms, words):
                 left.append([row["table"], of])
                 continue
 
-            def cell(name, r=r):
-                return column(name)[r]
-            named = names_in([cell(c) for c in row["genes"]], words)
-            region = cell(row["region"]) if row["region"] else ""
-            here = entries_for(groups, regions, named, region)
-            out.append(dict({c: fill(t, cell, words) for c, t in row["cells"].items()},
-                            kind=kinds.index(row["kind"]), table=row["table"], key="|".join(cell(k) for k in entry["key"]),
-                            of=of, genes=here, named=[n for n in dict.fromkeys(named) if n not in here] if not here else []))
+            keys = [None] if not moves else [of] if of in following["cells"] else list(following["cells"])
+            for chosen in keys:
+                def cell(name, r=r, chosen=chosen):
+                    return column(name, chosen)[r]
+                named = names_in([cell(c) for c in row["genes"]], words)
+                region = cell(row["region"]) if row["region"] else ""
+                here = entries_for(groups, regions, named, region)
+                out.append(dict({c: fill(t, cell, words) for c, t in row["cells"].items()},
+                                kind=kinds.index(row["kind"]), table=row["table"], key="|".join(cell(k) for k in entry["key"]),
+                                of=of if chosen is None else chosen, genes=here,
+                                named=[n for n in dict.fromkeys(named) if n not in here] if not here else []))
     counted = {}
     for table, of in left:
         counted[(table, of)] = counted.get((table, of), 0) + 1

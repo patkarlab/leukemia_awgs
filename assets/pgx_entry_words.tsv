@@ -41,3 +41,8 @@ other_verdict	; a record of the call file has the verdict {verdict}
 said_from_counts	 (counted bases: {reason})
 read_single	main call file, else counted bases
 read_by_none	no caller
+other	other genotype
+not_assessed_meaning	Not assessed: no statement is possible from this test.
+established_test	Use an established test before the drug is given.
+no_phenotype_row	No sentence is held for this phenotype.
+other_genotypes	, stated for {genotypes}: this genotype is another one, no finding is counted
