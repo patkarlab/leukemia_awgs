@@ -257,13 +257,14 @@
         [a, a + d].map(function (q) { return '<circle cx="' + (200 + EDGE * Math.sin(q)).toFixed(1) + '" cy="' + (200 - EDGE * Math.cos(q)).toFixed(1) + '" r="3.6" fill="' + (e.hollow ? "#FFFFFF" : e.colour) + '" stroke="' + e.colour + '" stroke-width="1.4"/>'; }).join("") + "</g>";
     }).join("");
   }
-  /* How the final diagnosis fits into the circle: {size: points, width: points, reach: units}.
-   * A long one gets smaller type down to 8 points, then more lines, and the arcs keep to what is
-   * left of the band; one that fills the circle comes down to 7. */
-  var NARROW = "iIjlrtf.,;:'|!()[]/- ", WIDE = "mwMW%@", POINTS = 73 / 25.4 * 72 / 400;
-  function fitted(text) {
+  /* How the words in the middle fit into the circle: {size: points, width: points, reach: units,
+   * fits}. A long diagnosis gets smaller type down to 8 points, then more lines, and the arcs keep to
+   * what is left of the band; one that fills the circle comes down to 7. One that is longer still
+   * (fits: no) stands under the circle. */
+  var NARROW = "iIjlrtf.,;:'|!()[]/- ", WIDE = "mwMW%@", POINTS = 73 / 25.4 * 72 / 400, OPEN_SIZE = 8.5;
+  function fitted(text, largest) {
     function wide(word) {
-      return Array.from(word).reduce(function (s, c) { return s + (NARROW.indexOf(c) >= 0 ? 0.34 : WIDE.indexOf(c) >= 0 ? 0.92 : c !== c.toLowerCase() ? 0.72 : 0.6); }, 0);
+      return Array.from(word).reduce(function (s, c) { return s + (NARROW.indexOf(c) >= 0 ? 0.34 : WIDE.indexOf(c) >= 0 || c >= "\u1100" ? 1 : c !== c.toLowerCase() ? 0.78 : 0.61); }, 0);
     }
     function lines(size, width) {
       var count = 0;
@@ -273,36 +274,37 @@
         line.split(" ").forEach(function (word) {
           var w = wide(word) * size;
           if (w > room && room < width) { room = width; count += 1; }
-          while (w > width) { w -= width; count += 1; }                /* a word longer than a line breaks */
+          while (w > width) { w -= width - size; count += 1; }                /* a word longer than a line breaks */
           room -= w + wide(" ") * size;
         });
       });
       return count;
     }
-    var tries = [[10.5, 104], [10, 104], [9.5, 104], [9, 104], [8.5, 104], [8, 104], [8, 112], [8, 120], [8, 126], [8, 132], [7.5, 132], [7, 132]], i, n, half, radius, width;
+    var tries = [[10.5, 104], [10, 104], [9.5, 104], [9, 104], [8.5, 104], [8, 104], [8, 112], [8, 120], [8, 128], [7.5, 128], [7, 128]], i, n, half, radius, width;
     for (i = 0; i < tries.length; i++) {
+      if (largest && tries[i][0] > largest) { continue; }
       for (n = 1; n < 40; n++) {
         half = (11 + n * tries[i][0] * 1.25) / 2; radius = tries[i][1] * POINTS;
-        width = 2 * Math.sqrt(Math.max(0, radius * radius - half * half));
+        width = 2 * Math.sqrt(Math.max(0, radius * radius - half * half)) - wide(" ") * tries[i][0];
         if (width < 70) { break; }
-        if (lines(tries[i][0], width) <= n) { return { size: tries[i][0], width: width, reach: tries[i][1] }; }
+        if (lines(tries[i][0], width) <= n) { return { size: tries[i][0], width: width, reach: tries[i][1], fits: true }; }
       }
     }
-    return { size: 7, width: 100, reach: 132 };
+    return { size: 8, width: 73 / 25.4 * 72, reach: 104, fits: false };
   }
   function fitStyle(size) { return "font-size:" + size.size + "pt;max-width:" + size.width.toFixed(1) + "pt"; }
 
   function sheet(manifest, model, said) { return whole(manifest, model, said).page; }
 
-  /* {page, parts, removed, texts, waiting, lost, sources, circle, big, fine, ring} (whole of final_sheet.py): the tree of the page,
+  /* {page, parts, removed, texts, waiting, lost, sources, circle, big, fine, ring} (whole of final_sheet.py; fit too): the tree of the page,
    * what of it can be left out by its name, what of this page the reader left out (said.removed),
    * the original of every text the reader can write over (said.edits), by its name, the edits whose
    * original has changed, those whose text this page does not have, and the sources that were
    * consulted and are not printed. fine(words) gives the small print again for the words the page
    * holds by now: the abbreviations that occur in them. circle and big: what stands around the
    * final diagnosis, and whether the large circle is printed; ring(text) gives the drawing around
-   * a final diagnosis that reads `text`. `model` is
-   * what finalReport() of report_engine.js gives; `said` holds what the reader wrote and drew:
+   * a final diagnosis that reads `text`, and fit(text) its type. `model` is what
+   * finalReport() of report_engine.js gives; `said` holds what the reader wrote and drew:
    * {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, order,
    * tablets, removed, edits, looks, circle, big}. */
   function whole(manifest, model, said) {
@@ -476,7 +478,8 @@
       underCircle.push(["p", { "class": "fr-arc", "data-cut": "arc:" + m.name }, [
         ["span", { "class": "fr-dot", style: "border-color:" + colour + (hollow ? "" : ";background:" + colour) }, []], text("arc:" + m.name, "span", {}, m.said)]]);
     });
-    var bare = mode === "none" ? null : (chosenRow ? made.circles[chosen.key] : null) || made.blank, size = fitted(signed.diagnosis), caption = [];
+    var bare = mode === "none" ? null : (chosenRow ? made.circles[chosen.key] : null) || made.blank, size = fit(signed.diagnosis), caption = [];
+    function fit(diagnosis) { return diagnosis ? fitted(diagnosis) : fitted(word("final_diagnosis_open"), OPEN_SIZE); }
     function ringOf(reach) { return bare ? bare.replace("</svg>", arcs(events, reach) + "</svg>") : null; }
     var ring = ringOf(size.reach);
     if (told) {
@@ -484,10 +487,10 @@
         .map(function (c) { return " · " + c.label.toLowerCase() + " " + c.text; }).join("")];
     } else if (copiesPart) { caption = [word("final_no_karyotype")]; }
     var left = ["div", { "class": "fr-circle" }, [
-      ["div", { "class": "fr-ring" }, (ring ? [{ svg: ring }] : []).concat([
+      ["div", { "class": size.fits ? "fr-ring" : "fr-ring fr-under" }, (ring ? [{ svg: ring }] : []).concat([
         ["div", { "class": "fr-diagnosis" }, [
           text("diagnosis:label", "div", { "class": "fr-label" }, [word("final_diagnosis")]),
-          ["div", { id: "final-diagnosis", "class": signed.diagnosis ? "fr-said" : "fr-said fr-open", style: ring && signed.diagnosis ? fitStyle(size) : "" }, signed.diagnosis ? typed("diagnosis", signed.diagnosis) : [word("final_diagnosis_open")]]]]])]].concat(underCircle,
+          ["div", { id: "final-diagnosis", "class": signed.diagnosis ? "fr-said" : "fr-said fr-open", style: ring ? fitStyle(size) : "" }, signed.diagnosis ? typed("diagnosis", signed.diagnosis) : [word("final_diagnosis_open")]]]]])]].concat(underCircle,
       mode === "none" || goes("caption:circle", plain(caption)) ? [] : [["p", { "class": "fr-caption", "data-cut": "caption:circle" }, [text("caption:circle", "span", {}, caption)]]])];
     /* What a line without a row says: rows are included below, or none is. */
     function noneOf(part) {
@@ -675,7 +678,7 @@
     }
     page = page.concat(fine(printedWords(["div", {}, page])));
     return { page: ["article", { "class": "fr" }, page], sources: notPrinted(toldTablets, parts, manifest.tablets, word), circle: mode, big: big, fine: fine,
-             ring: function (diagnosis) { return ringOf(fitted(diagnosis).reach); }, parts: named, removed: removed, texts: texts, waiting: waiting,
+             ring: function (diagnosis) { return ringOf(fit(diagnosis).reach); }, fit: fit, parts: named, removed: removed, texts: texts, waiting: waiting,
              lost: Object.keys(edits).filter(function (name) { return !(name in texts) && !removed.some(function (r) { return name.indexOf(r) === 0 || (r.indexOf("row:") === 0 && name.indexOf(r.slice(4)) >= 0); }); }) };
   }
 

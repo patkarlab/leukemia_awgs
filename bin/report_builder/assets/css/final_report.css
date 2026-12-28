@@ -36,6 +36,7 @@
 .fr-no-circle { grid-template-columns: minmax(0, 1fr); gap: 3mm; }
 .fr-no-circle .fr-ring { width: auto; }
 .fr-ring > .fr-diagnosis:only-child { position: static; padding: 3mm 0; }
+.fr-under > .fr-diagnosis { position: static; padding: 2mm 0 1mm; }   /* longer than the circle holds: under it */
 .fr-no-circle .fr-diagnosis .fr-said { font-size: 13pt; }
 .fr-arc { font-size: 8pt; line-height: 1.3; padding-left: 5mm; text-indent: -3.4mm; overflow-wrap: anywhere; position: relative; }
 .fr-arc > [data-text] { text-indent: 0; }

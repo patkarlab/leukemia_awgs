@@ -3747,7 +3747,8 @@
         /* The type follows the length of the diagnosis, and the arcs keep out of it. */
         var ring = made.ring(text), old = page.querySelector(".fr-ring > svg");
         if (!ring || !old) { return; }
-        words.setAttribute("style", text ? window.ReportSheet.fitStyle(window.ReportSheet.fitted(text)) : "");
+        words.setAttribute("style", window.ReportSheet.fitStyle(made.fit(text)));
+        old.parentNode.classList.toggle("fr-under", !made.fit(text).fits);
         old.parentNode.replaceChild(window.ReportSheet.build({ svg: ring }, document), old);
       });
     });

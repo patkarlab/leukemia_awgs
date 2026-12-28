@@ -42,7 +42,8 @@ replays of the legacy panels identical (4 files).
   over; tablets are switched, not written.
 - **The circle.** Three forms: none, small, large. From the fifth rearrangement on the lines are broken.
   Duplications inside a gene are drawn as small arcs too. The large circle is off at the start even when the circle of its
-  tab is on; one click brings it back. A diagnosis of more than about 200 characters can run out of the circle.
+  tab is on; one click brings it back. No arc meets the box of the
+  words, however many arcs there are. A diagnosis that is too long for the circle (about 200 characters) stands under it.
   Without a circle the diagnosis stands in the middle of the page, without the names and the caption.
 - **Sizes.** A drawing is drawn again at each size, so its words keep their size; labels that would touch are moved
   or left out. The circle of page 1 has no size handle.

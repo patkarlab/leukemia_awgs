@@ -9,7 +9,8 @@ chromosome, some of them between opposite chromosomes.
   1. the arcs               lie between the inner ring and the text, each at a depth of its own;
                             one whose ends lie in one place can be seen
   2. a long diagnosis       smaller type down to a limit, then more lines, and flatter arcs; in the
-                            browser no arc meets a letter of it, whatever its length
+                            browser no arc meets the box of the words, with fourteen rearrangements
+                            and at the longest that the circle holds; a longer one stands under it
   3. the choice             copy number; rearrangements and copy number; none; the diagnosis stands
                             in the middle in each; it starts with the rearrangements where one is
                             included, else with the copy number
@@ -40,13 +41,16 @@ LONG = "Acute myeloid leukaemia with a made-up rearrangement, a made-up loss of 
 VERY_LONG = LONG + ", and then more made-up words than a reader writes"
 LOOK = r"""() => { const p = document.querySelector('article.fr'), ring = p.querySelector('.fr-ring'), svg = ring.querySelector('svg'), said = document.getElementById('final-diagnosis');
   const range = document.createRange(); range.selectNodeContents(ring.querySelector('.fr-diagnosis')); const boxes = Array.from(range.getClientRects()).filter(b => b.width > 1 && b.height > 1);
-  let met = 0, points = 0, ringed = 0;
+  let met = 0, points = 0, ringed = 0, gap = null;
   if (svg) {
     svg.querySelectorAll('[data-arc] path').forEach(a => { const m = a.getScreenCTM(), all = a.getTotalLength(); for (let i = 0; i <= 120; i++) {
       const q = a.getPointAtLength(all * i / 120).matrixTransform(m); points++; if (boxes.some(b => q.x > b.left - 1 && q.x < b.right + 1 && q.y > b.top && q.y < b.bottom)) met++; } });
     const c = svg.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2, r = c.width * 143 / 400;
+    const u = 400 / c.width, all = { l: Math.min(...boxes.map(b => b.left)), r: Math.max(...boxes.map(b => b.right)), t: Math.min(...boxes.map(b => b.top)), b: Math.max(...boxes.map(b => b.bottom)) };
+    svg.querySelectorAll('[data-arc] path').forEach(a => { const m = a.getScreenCTM(), n = a.getTotalLength(), thick = parseFloat(getComputedStyle(a).strokeWidth) / 2; for (let i = 0; i <= 200; i++) {
+      const q = a.getPointAtLength(n * i / 200).matrixTransform(m), far = Math.hypot(Math.max(all.l - q.x, 0, q.x - all.r), Math.max(all.t - q.y, 0, q.y - all.b)) * u - thick; gap = gap === null ? far : Math.min(gap, far); } });
     ringed = boxes.filter(b => [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]].some(([u, v]) => Math.hypot(u - x, v - y) > r)).length; }
-  return { arcs: Array.from(p.querySelectorAll('.fr-ring [data-arc]')).map(a => [a.dataset.arc, a.querySelector('path').getAttribute('stroke')]), met: met, points: points, ringed: ringed, lines: boxes.length,
+  return { arcs: Array.from(p.querySelectorAll('.fr-ring [data-arc]')).map(a => [a.dataset.arc, a.querySelector('path').getAttribute('stroke')]), met: met, gap: gap, under: !!svg && boxes.every(b => b.top >= svg.getBoundingClientRect().bottom - 1), points: points, ringed: ringed, lines: boxes.length,
     names: Array.from(p.querySelectorAll('.fr-arc')).map(n => [n.dataset.cut.slice(4), n.querySelector('[data-text]').textContent, getComputedStyle(n.querySelector('.fr-dot')).borderTopColor]),
     svg: !!svg, said: said.textContent, size: parseFloat(getComputedStyle(said).fontSize) * 0.75, pressed: Array.from(document.querySelectorAll('[data-circle][aria-pressed=true]')).map(b => b.dataset.circle),
     middle: (b => b ? Math.abs((b.left + b.right) / 2 - (ring.getBoundingClientRect().left + ring.getBoundingClientRect().right) / 2) : null)(said.getBoundingClientRect()),
@@ -66,7 +70,7 @@ def by_numbers():
     """1 and 2, without a browser."""
     import final_sheet as s
     around = [{"key": f"e{n}", "a": a, "b": b, "colour": "#000000", "hollow": False} for n, (a, b) in enumerate(((0.3, 3.4), (1.2, 4.5), (2.0, 2.0), (5.9, 0.2), (3.0, 3.3)))]
-    for reach in (104, 120, 132):
+    for reach in (104, 120, 128):
         made = s.arcs(around, reach)
         paths = {k: [tuple(map(float, q.split())) for q in d.split("L")] for k, d in re.findall(r'data-arc="(\w+)"><path d="M([^"]+)"', made)}
         depth = {k: s.EDGE - min(math.hypot(x - 200, y - 200) for x, y in of) for k, of in paths.items()}
@@ -76,9 +80,20 @@ def by_numbers():
     first = s.arcs(around, 104)
     deep = sorted(s.EDGE - min(math.hypot(*(float(v) - 200 for v in q.split())) for q in d.split("L")) for d in re.findall(r'<path d="M([^"]+)"', first))
     check("1 each at a depth of its own", all(b - a > 1.5 for a, b in zip(deep, deep[1:])), (deep, two))
-    fits = [s.fitted("word " * n) for n in range(1, 60)]
+    tried = [s.fitted("word " * n) for n in range(1, 80)]
+    fits = [f for f in tried if f["fits"]]
+    check("2 a diagnosis that is too long for the circle is known as such", 30 < len(fits) < len(tried) and tried[:len(fits)] == fits, len(fits))
     check("2 the type gets smaller with the length", all(a["size"] >= b["size"] for a, b in zip(fits, fits[1:])) and fits[0]["size"] == 10.5 and fits[-1]["size"] == 7, [f["size"] for f in fits])
-    check("2 then the text takes more of the band", all(a["reach"] <= b["reach"] for a, b in zip(fits, fits[1:])) and all(f["reach"] == 104 for f in fits if f["size"] > 8) and all(f["reach"] == 132 for f in fits if f["size"] < 8))
+    check("2 then the text takes more of the band", all(a["reach"] <= b["reach"] for a, b in zip(fits, fits[1:])) and all(f["reach"] == 104 for f in fits if f["size"] > 8) and all(f["reach"] == 128 for f in fits if f["size"] < 8))
+
+
+def longest(word) -> str:
+    """The longest diagnosis of this word that stands in the circle."""
+    import final_sheet as s
+    n = 1
+    while s.fitted(" ".join([word] * (n + 1)))["fits"]:
+        n += 1
+    return " ".join([word] * n)
 
 
 def main():
@@ -86,7 +101,11 @@ def main():
         return final_driver.drive(*sys.argv[2:5])
     held = {}
 
-    def tasks(tmp, manifest, given, report):
+    def tasks(*about):
+        first, many = asked(*about)
+        return many[:-6] + first + many[-6:]                # the pages of the command line come last
+
+    def asked(tmp, manifest, given, report):
         import test_report_sheet as sheet_test
         by_numbers()
         spec = next(t for t in manifest["tables"] if t["id"] == EVENTS)
@@ -98,6 +117,20 @@ def main():
         held.update(keys=[f"{EVENTS}|{e['key']}" for e in placed], colours=manifest["final"]["arc_colours"], labels=manifest["labels"])
         none = dict(given, tables={k: v for k, v in given["tables"].items() if k != EVENTS})
         (tmp / "none.selection.json").write_text(json.dumps(none))
+        # fourteen arcs: the junctions of the example on top of its rearrangements
+        other = next(t for t in manifest["tables"] if t["id"] == "junctions")
+        more = [e for e in sheet_test.entries(report, other, range(other["rows"])) if e["cells"]["chrom_a"] in chroms and e["cells"]["chrom_b"] in chroms][:14 - len(placed)]
+        many = dict(given, tables=dict(given["tables"], junctions=more), signed=dict(given["signed"], diagnosis=""))
+        (tmp / "many.selection.json").write_text(json.dumps(many))
+        held.update(many=len(placed) + len(more), texts={"open": "", "short": "ALL", "long": LONG, "longest": longest("leukaemia"), "longest in capitals": longest("WWWW"), "longest of one letter": longest("i"), "too long": longest("leukaemia") + " leukaemia" * 4})
+        steps = [["", "load", str(tmp / "many.selection.json")], ["many open", "ask", LOOK]]
+        for name, text in list(held["texts"].items())[1:]:
+            steps += [["", "type", '[data-writes="diagnosis"]', text], [f"many {name}", "ask", LOOK]]
+            if name in ("longest", "too long"):
+                for form in ("copies", "none", "rearrangements"):
+                    steps += [["", "click", f'[data-circle="{form}"]'], [f"many {name} {form}", "ask", LOOK]]
+                steps += [["", "save", str(tmp / f"{name[:3]}.selection.json")], [f"paper {name}", "paper"], [f"command {name}", "command", str(tmp / f"{name[:3]}.selection.json"), str(tmp / f"{name[:3]}.html")]]
+        steps += [["", "show", str(tmp / "lon.html")], ["command many longest", "ask", LOOK], ["page longest", "paper"], ["", "show", str(tmp / "too.html")], ["command many too long", "ask", LOOK], ["page too long", "paper"]]
         saved, plain, say = str(tmp / "saved.selection.json"), str(tmp / "plain.selection.json"), '[data-writes="diagnosis"]'
         return [["", "load", str(tmp / "none.selection.json")], ["without", "ask", LOOK], ["", "load", str(tmp / "given.selection.json")], ["start", "ask", LOOK], ["", "save", plain],
                 ["", "type", say, LONG], ["long", "ask", LOOK], ["", "type", say, VERY_LONG], ["very long", "ask", LOOK], ["", "type", say, "ALL"], ["short", "ask", LOOK],
@@ -106,7 +139,7 @@ def main():
                 ["", "click", f'[data-leaves="arc:{held["keys"][0]}"]'], ["", "click", f'[data-leaves="row:{held["keys"][1]}"]'], ["", "type", say, LONG], ["", "ask", "() => { const n = document.querySelector('.fr-arc [data-text]'); n.focus(); }"],
                 ["fewer", "ask", LOOK], ["", "save", saved], ["paper", "paper"], ["", "click", "#final-big"], ["big out", "ask", LOOK], ["", "load", saved], ["loaded", "ask", LOOK],
                 ["command", "command", saved, str(tmp / "final.html")], ["command plain", "command", plain, str(tmp / "plain.html")],
-                ["", "show", str(tmp / "final.html")], ["command page", "paper"]]
+                ["", "show", str(tmp / "final.html")], ["command page", "paper"]], steps
     seen = final_driver.run(__file__, tasks)
     check("the browser is there and did what was asked", seen and "failed" not in seen, seen and seen.get("failed"))
     if not seen or "failed" in seen:
@@ -118,6 +151,17 @@ def main():
     for name in ("start", "long", "very long", "short"):
         check(f"2 ({name}) no arc meets a letter of the diagnosis, and the diagnosis stays in the ring", seen[name]["points"] and seen[name]["met"] == 0 and seen[name]["ringed"] == 0, {k: seen[name][k] for k in ("met", "ringed", "size", "lines")})
     check("2 a long one has smaller type, at once, ", seen["short"]["size"] > seen["long"]["size"] >= seen["very long"]["size"] >= 6.95, [seen[n]["size"] for n in ("short", "long", "very long")])
+
+    check("2 fourteen rearrangements", held["many"] >= 14 and len(seen["many open"]["arcs"]) == held["many"], held["many"])
+    for name in [n for n in held["texts"] if n != "too long"]:
+        look = seen[f"many {name}"]
+        check(f"2 ({name}, fourteen arcs) no arc meets the box of the words", look["gap"] is not None and look["gap"] > 1 and not look["under"] and look["ringed"] == 0, {k: look[k] for k in ("gap", "under", "ringed", "size", "lines")})
+    for name in ("longest", "too long"):
+        forms = {form: seen[f"many {name} {form}"] for form in ("copies", "none", "rearrangements")}
+        check(f"2 ({name}) in the three forms no arc meets the box of the words", not forms["copies"]["arcs"] and not forms["none"]["svg"] and forms["rearrangements"]["gap"] > 1 and all(f["said"] == held["texts"][name] for f in forms.values()), {k: f["gap"] for k, f in forms.items()})
+        check(f"2 ({name}) it stands {'under' if name == 'too long' else 'in'} the circle", all(forms[f]["under"] == (name == "too long") for f in ("copies", "rearrangements")))
+        made = seen[f"command many {name}"]
+        check(f"2 ({name}) the command line prints the same", seen[f"command {name}"][0] == 0 and made["under"] == (name == "too long") and made["gap"] > 1 and abs(made["size"] - forms["rearrangements"]["size"]) < 0.01 and final_driver.words(seen[f"page {name}"]) == final_driver.words(seen[f"paper {name}"]), made["gap"])
 
     # ---- 3
     check("3 it starts with the rearrangements where one is included", start["pressed"] == ["rearrangements"] and sorted(a[0] for a in start["arcs"]) == sorted(keys), start["arcs"])

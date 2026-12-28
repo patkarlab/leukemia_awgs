@@ -338,16 +338,18 @@ def arcs(events, reach) -> str:
 
 
 # The size of a letter as a share of the type size, bold: narrow, wide, capital, any other.
-NARROW, WIDE = set("iIjlrtf.,;:'|!()[]/- "), set("mwMW%@")
+NARROW, WIDE = set("iIjlrtf.,;:'|!()[]/- "), set("mwMW%@")      # a letter from U+1100 on is wide too
 MILLIMETRES, POINTS = 73, 73 / 25.4 * 72 / 400           # the circle on paper, and points to a unit of it
+OPEN_SIZE = 8.5                                          # the words that stand where no diagnosis is written
 
 
-def fitted(text) -> dict:
-    """How the final diagnosis fits into the circle: {size: points, width: points, reach: units}.
-    A long one gets smaller type down to 8 points, then more lines, and the arcs keep to what is
-    left of the band; one that fills the circle comes down to 7. (fitted of report_sheet.js.)"""
+def fitted(text, largest=10.5) -> dict:
+    """How the words in the middle fit into the circle: {size: points, width: points, reach: units,
+    fits}. A long diagnosis gets smaller type down to 8 points, then more lines, and the arcs keep to
+    what is left of the band; one that fills the circle comes down to 7. One that is longer still
+    (fits: no) stands under the circle. (fitted of report_sheet.js.)"""
     def wide(word):
-        return sum(0.34 if c in NARROW else 0.92 if c in WIDE else 0.72 if c.isupper() else 0.6 for c in word)
+        return sum(0.34 if c in NARROW else 1.0 if c in WIDE or c >= "\u1100" else 0.78 if c != c.lower() else 0.61 for c in word)
 
     def lines(size, width):
         count = 0
@@ -358,18 +360,20 @@ def fitted(text) -> dict:
                 if w > room and room < width:
                     room, count = width, count + 1
                 while w > width:                # a word longer than a line breaks
-                    w, count = w - width, count + 1
+                    w, count = w - (width - size), count + 1
                 room -= w + wide(" ") * size
         return count
-    for size, reach in [(s, 104) for s in (10.5, 10, 9.5, 9, 8.5, 8)] + [(8, r) for r in (112, 120, 126, 132)] + [(7.5, 132), (7, 132)]:
+    for size, reach in [(s, 104) for s in (10.5, 10, 9.5, 9, 8.5, 8)] + [(8, r) for r in (112, 120, 128)] + [(7.5, 128), (7, 128)]:
+        if size > largest:
+            continue
         for n in range(1, 40):
             half, radius = (11 + n * size * 1.25) / 2, reach * POINTS
-            width = 2 * math.sqrt(max(0, radius * radius - half * half))
+            width = 2 * math.sqrt(max(0, radius * radius - half * half)) - wide(" ") * size
             if width < 70:
                 break
             if lines(size, width) <= n:
-                return {"size": size, "width": width, "reach": reach}
-    return {"size": 7, "width": 100, "reach": 132}
+                return {"size": size, "width": width, "reach": reach, "fits": True}
+    return {"size": 8, "width": MILLIMETRES / 25.4 * 72, "reach": 104, "fits": False}
 
 
 # -------------------------------------------------------- the page, as a tree
@@ -894,7 +898,7 @@ def whole(manifest, model, said) -> dict:
         events.append({"key": f"{table}|{key}".replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;"), "a": ends[0], "b": ends[1], "colour": colour, "hollow": hollow})
         under_circle.append(["p", {"class": "fr-arc", "data-cut": f"arc:{table}|{key}"}, [
             ["span", {"class": "fr-dot", "style": f"border-color:{colour}" + ("" if hollow else f";background:{colour}")}, []], text(f"arc:{table}|{key}", "span", {}, name)]])
-    size = fitted(signed["diagnosis"])
+    size = fitted(signed["diagnosis"]) if signed["diagnosis"] else fitted(word("final_diagnosis_open"), OPEN_SIZE)
     ring = (made["circles"].get(chosen["key"]) if chosen_row else None) or made["blank"] if mode != "none" else None
     ring = ring.replace("</svg>", arcs(events, size["reach"]) + "</svg>") if ring else None
     caption = []
@@ -904,11 +908,11 @@ def whole(manifest, model, said) -> dict:
     elif copies_part:
         caption = [word("final_no_karyotype")]
     left = ["div", {"class": "fr-circle"}, [
-        ["div", {"class": "fr-ring"}, ([{"svg": ring}] if ring else []) + [
+        ["div", {"class": "fr-ring" if size["fits"] else "fr-ring fr-under"}, ([{"svg": ring}] if ring else []) + [
             ["div", {"class": "fr-diagnosis"}, [
                 text("diagnosis:label", "div", {"class": "fr-label"}, [word("final_diagnosis")]),
                 ["div", {"id": "final-diagnosis", "class": "fr-said" if signed["diagnosis"] else "fr-said fr-open",
-                         "style": f"font-size:{size['size']:g}pt;max-width:{size['width']:.1f}pt" if ring and signed["diagnosis"] else ""},
+                         "style": f"font-size:{size['size']:g}pt;max-width:{size['width']:.1f}pt" if ring else ""},
                  typed("diagnosis", signed["diagnosis"]) if signed["diagnosis"] else [word("final_diagnosis_open")]]]]]],
         ] + under_circle + ([] if mode == "none" or goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, [text("caption:circle", "span", {}, caption)]]])]
     lines = []
