@@ -879,7 +879,7 @@ def main():
               'class="fr-warning"' not in final)
         warned = (tmp / "final" / "stale.html").read_text()
         check("18 a selection that no longer matches is warned about at the head of the page",
-              "E99" in WARNED.search(warned).group(1) and "0123456789ab" in WARNED.search(warned).group(1)
+              "E99" in WARNED.search(warned).group(1) and "0123456789ab" not in warned
               and warned.index('class="fr-warning"') < warned.index("<table"), str(WARNED.search(warned))[:300])
         check("18 a cell of a table is text, not markup",
               "<td>ctg&lt;b&gt;C</td>" in final and "ctg<b>C" not in final)

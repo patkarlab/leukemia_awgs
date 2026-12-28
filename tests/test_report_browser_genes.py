@@ -216,9 +216,12 @@ def drive(report, out_json):
         seen["kept"] = page.evaluate("(k) => REPORT_PAGE.selection().has('variants_pass', k)", plan["hide"][0])
         page.click("#final-open")
         page.wait_for_selector("#final-body[data-drawings] article.fr")
-        seen["final"] = page.inner_text("#final-body article.fr")
+        seen["final"] = page.evaluate("(k) => document.querySelectorAll('article.fr tr[data-table=\"variants_pass\"][data-key=\"' + CSS.escape(k) + '\"]').length", plan["hide"][0])
         page.click(plan["close"])
         page.wait_for_timeout(400)
+        seen["files"] = page.evaluate("""() => { const n = document.querySelector('[data-panel=record]'); REPORT_PAGE.showTab(n.closest('.cr-tab').dataset.tab, n.closest('.cr-part').dataset.part);
+          return Array.from(n.querySelectorAll('[data-filters-of=bar]')).map(d => d.previousElementSibling.textContent + ': ' + d.textContent); }""")
+        tab("variants")
         with page.expect_download() as got:
             page.click(plan["save"])
         saved = Path(out_json).parent / "saved.json"
@@ -425,7 +428,8 @@ def main():
             expected = {row["_key"] for row in in_view if row["Gene"] in in_group[hide[1]] and passes("variants_pass", row, callers=2)}
             check("9 a panel and a filter chosen on Genes hold on Variants", set(seen["lines"]) == expected and seen["bar"].count(hide[1]) == 1 and "2" in seen["bar"], (seen["lines"], sorted(expected), seen["bar"]))
             check("9 an included finding that is hidden is counted, and stays included and in the final report", seen["hidden"]["counts"].get("included") == 1 and seen["kept"] and hide[0] not in seen["lines"]
-                  and seen["final"].count(words["filters_of_two_tabs"]) == 1, seen["hidden"]["counts"])
+                  and seen["final"] == 1, (seen["hidden"]["counts"], seen["final"]))
+            check("9 the tab Files says the filters of the two tabs", len(seen["files"]) == 1 and seen["files"][0].startswith(words["filters_of_two_tabs"] + ": ") and hide[1] in seen["files"][0], seen["files"])
             check("9 the filters are saved with the selection", seen["saved"]["choices"]["filter_bar"]["state"]["callers"] == 2 and seen["saved"]["choices"]["filter_bar"]["state"]["panels"]["on"] == [hide[1]], seen["saved"].get("choices"))
             check("9 cleared they are gone, loaded they are back", set(seen["lines cleared"]) == {row["_key"] for row in in_view if passes("variants_pass", row)} and set(seen["lines loaded"]) == expected, (len(seen["lines cleared"]), seen["lines loaded"]))
             check("10 no column is out of view", all(max(v) <= 1 for w, v in seen["over"].items() if int(w) >= 1280) and len(seen["over"]) == 5, {k: v for k, v in seen["over"].items() if max(v) > 1})

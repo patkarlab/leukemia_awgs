@@ -23,7 +23,7 @@ in which services disagree and some did not answer.
   5. no record, no answer       one without a record is not printed; one that
                                 failed or was not asked is printed as such
   6. nothing is hidden unseen   where one that is left out says otherwise than a
-                                printed one the screen says so; the small print
+                                printed one the screen says so; the tab Files
                                 names what was consulted and is not printed
   7. what does not change       the number of sources, the order of the rows and
                                 the rows in the report
@@ -62,10 +62,14 @@ LOOK = r"""() => { const p = document.querySelector('article.fr'), words = n => 
     Object.fromEntries(Array.from(s.querySelectorAll('[data-tablet-switch]')).map(i => [i.dataset.tabletSwitch, i.checked]))])),
   start: Object.fromEntries(Array.from(p.querySelectorAll('.fr-switches')).map(s => [s.closest('[data-block]').dataset.block, !s.querySelector('[data-act=tablets-start]').disabled])),
   order: Array.from(p.querySelectorAll('tbody[data-rows] > tr[data-table]')).map(t => t.dataset.table + '|' + t.dataset.key),
-  fine: (n => n ? words(n) : '')(p.querySelector('.fr-fine [data-part=tablets]')),
+  fine: Array.from(p.querySelectorAll('.fr-fine')).map(n => { const c = n.cloneNode(true); c.querySelectorAll('.fr-screen').forEach(s => s.remove()); return words(c); }).join(' '),
   warned: Array.from(p.querySelectorAll('.fr-warning li')).map(words),
   focus: document.activeElement ? document.activeElement.dataset.tablet || document.activeElement.dataset.tabletSwitch || document.activeElement.dataset.act || '' : '',
   saved: window.REPORT_PAGE ? JSON.parse(JSON.stringify(window.REPORT_PAGE.selection().tablets)) : null }; }"""
+# What the tab Files says of the sources that are not printed.
+SOURCES = """() => { const n = document.querySelector('[data-panel=record]'), part = n.closest('.cr-part');
+  window.REPORT_PAGE.showTab(n.closest('.cr-tab').dataset.tab, part.dataset.part);
+  const s = n.querySelector('[data-part=sources] .final-view'); return s ? s.textContent.replace(/\\s+/g, ' ').trim() : ''; }"""
 
 
 def check(name, ok, detail=""):
@@ -94,6 +98,7 @@ def drive(report, given, tasks, folder):
             page.wait_for_selector("#final-body[data-drawings]", state="attached", timeout=90000)
             page.wait_for_timeout(200)
             seen["at"][name] = page.evaluate(LOOK)
+            seen["at"][name]["sources"] = page.evaluate(SOURCES)
 
         def load(path):
             page.set_input_files("#selection-load", path)
@@ -293,6 +298,7 @@ def main(argv=None):
         want = {k: [at[when]["rows"][k]["words"][t] for t in otherwise(k, at[when]["rows"][k]["printed"])] for k in cells}
         check(f"6 ({when}) where one left out says otherwise than a printed one, the screen says so", all(bool(got[k]) == bool(want[k]) and all(w in got[k] for w in want[k]) for k in cells),
               [(got[k], want[k]) for k in cells if bool(got[k]) != bool(want[k])][:3])
+    check("6 the small print does not name them", not any(manifest["labels"]["final_tablets_left"] in one_["fine"] for one_ in at.values()), at["start"]["fine"])
     check("6 the variant whose services disagree has such a line", bool(at["start"]["rows"][split]["note"]))
     label = {t["id"]: t["label"] for t in held["tablets"]}
 
@@ -314,7 +320,7 @@ def main(argv=None):
             parts += [f"{title}: " + "; ".join(x for x in (left, none and "no record: " + none) if x)] if left or none else []
         return ". ".join(parts)
     for when in ("start", "out", "all", "clinvar off"):
-        check(f"6 ({when}) the small print names the sources that were consulted and are not printed", at[when]["fine"].partition(": ")[2] == fine(when), (at[when]["fine"], fine(when)))
+        check(f"6 ({when}) the tab Files names the sources that were consulted and are not printed", at[when]["sources"] == fine(when), (at[when]["sources"], fine(when)))
 
     # ---- 7
     check("7 the rows, their order and their number stay", all(one_["order"] == at["start"]["order"] for one_ in at.values()) and len(at["start"]["order"]) == len(cells))

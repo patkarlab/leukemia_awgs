@@ -90,7 +90,7 @@ def main(argv=None) -> int:
     general, specs = manifest.get("labels") or {}, {t["id"]: t for t in manifest["tables"]}
     chosen = {choice["table"]: choice["key"] for choice in model["choices"]}
     said = {
-        "drawings": drawings["made"], "build": selection.get("build"), "order": final_sheet.order_of(selection), "tablets": final_sheet.tablets_of(selection),
+        "drawings": drawings["made"], "order": final_sheet.order_of(selection), "tablets": final_sheet.tablets_of(selection),
         "removed": final_sheet.removed_of(selection), "edits": final_sheet.edits_of(selection), "looks": final_sheet.looks_of(selection),
         "gaps": {classifier_gaps.OF: {
             name: final_sheet.filled(general["no_class_for"], lesion="; ".join(lesions))

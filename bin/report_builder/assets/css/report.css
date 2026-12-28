@@ -672,6 +672,7 @@ strong.cr-pgx-result { font-weight: 700; }
 .fr-write-tools[hidden] { display: none; }
 .fr-write-tools button { border: 0; background: none; color: #fff; min-width: 28px; height: 26px; padding: 0 8px; border-radius: 4px; font-size: 13px; cursor: pointer; }
 .fr-write-tools button:hover { background: #3a4754; }
+#final-build { display: flex; justify-content: space-between; gap: 12px; max-width: 210mm; margin: 0 auto 10px; padding: 6px 12px; border: 1px solid var(--cr-line); border-left: 4px solid #e0a526; border-radius: 6px; background: #fffaf0; font-size: 13px; }
 .fr-waits { margin: 3px 0; padding: 5px 8px; border: 1px solid #b45309; border-radius: 6px; background: #fff7ed; color: #17212b; font-size: 12px; font-weight: 400; font-style: normal; text-transform: none; letter-spacing: 0; text-align: left; }
 .fr-waits .cr-button { padding: 2px 10px; min-height: 0; font-size: 12.5px; line-height: 1.4; margin: 4px 6px 0 0; }
 @media screen and (max-width: 1040px) { .final .fr { overflow-x: auto; } .final .fr-move { position: static; width: auto; margin: 0 0 4px; } .final .fr-move-row { flex-wrap: wrap; width: 46px; } }

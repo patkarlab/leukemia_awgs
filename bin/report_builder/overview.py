@@ -290,8 +290,8 @@ def build(blocks, cfg, held, entries, stated, about, words, file=TAB_FILE) -> li
 
 FINAL_FILE = "report_final.tsv"
 FINAL_COLUMNS = ["part", "item", "order", "label", "value", "unit", "under", "stays", "about"]
-FINAL_PARTS = ("field", "quality", "always", "under", "circle", "filters", "versions", "printed")
-LISTS = {"filters": "tables", "circle": "columns", "printed": "versions"}   # one item, whose value names several
+FINAL_PARTS = ("field", "quality", "always", "under", "circle", "filters", "versions")
+LISTS = {"filters": "tables", "circle": "columns"}   # one item, whose value names several
 
 
 def read_final(assets, cfg):
@@ -329,9 +329,6 @@ def read_final(assets, cfg):
     out = {part: [held for _order, _item, held in sorted(parts[part], key=lambda p: p[0])] for part in FINAL_PARTS}
     for part in LISTS:
         out[part] = out[part][0] if out[part] else []
-    wrong = [n for n in out["printed"] if n not in {v["id"] for v in out["versions"]}]
-    if wrong:
-        raise OverviewError(f"{FINAL_FILE}, printed: no version {', '.join(wrong)}")
     return out
 
 
@@ -352,7 +349,7 @@ def build_final(final, held, entries, stated, about, sheet=None, copies=None, fi
     there is none. `sheet` holds the parts and cells of the page
     (final_sheet.read) and `copies` what it says and draws of each hypothesis."""
     out = {"filters": [t for t in final["filters"] if entries[t]["status"] == "built" and entries[t].get("form")],
-           "circle_cards": final["circle"], "printed": final["printed"], "filter_off": filter_off, "under": {}}
+           "circle_cards": final["circle"], "filter_off": filter_off, "under": {}}
     nothing = (NONE, NOT_RUN, NOT_APPLICABLE, NOT_STATED, None)
     for part in ("field", "quality", "always", "versions"):
         out[part] = []
@@ -384,6 +381,6 @@ def build_final(final, held, entries, stated, about, sheet=None, copies=None, fi
     out["under"] = {name: " \u00b7 ".join(said) for name, said in out["under"].items()}
     if sheet:
         out.update(sections=[dict(s, tables=[t for t in s["tables"] if entries[t["table"]]["status"] == "built"]) for s in sheet["sections"]],
-                   cells=sheet["cells"], copies=copies)
+                   cells=sheet["cells"], copies=copies, abbreviations=sheet["abbreviations"])
         out["sections"] = [s for s in out["sections"] if s["tables"]]
     return out

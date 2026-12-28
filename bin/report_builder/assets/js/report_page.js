@@ -3146,7 +3146,7 @@
   /* What the reader wrote and drew, for the page: the drawings made for paper,
    * and under a classifier what it has no class for. */
   function withSaid(done) {
-    var said = { drawings: [], gaps: {}, build: selection.build || null, order: selection.order, tablets: selection.tablets, removed: selection.removed, edits: selection.edits, looks: selection.looks };
+    var said = { drawings: [], gaps: {}, order: selection.order, tablets: selection.tablets, removed: selection.removed, edits: selection.edits, looks: selection.looks };
     gaps(function (found) {
       var of = said.gaps[GAPS_OF] = {};
       Object.keys(found).forEach(function (name) { of[name] = filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }); });
@@ -3203,7 +3203,13 @@
     var made = window.ReportSheet.whole(manifest, report, said), page = window.ReportSheet.build(made.page, document);
     box.appendChild(el("p", { class: "fr-screen", id: "final-order" }, [labels.final_order_about + " ", el("button", { type: "button", class: "cr-button", id: "final-standard-order",
       disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
+    var was = selection.build;       /* for the screen only: the rows were looked up again, and what does not match stands on the page */
+    if (was && was !== manifest.build && was !== buildClosed) {
+      box.appendChild(el("div", { class: "fr-screen", id: "final-build", role: "note" }, [el("span", { text: filled(labels.final_other_build, { was: was, now: manifest.build }) }),
+        el("button", { type: "button", class: "fr-x", title: labels.final_close, "aria-label": labels.final_close, text: "\u00d7", onclick: function () { buildClosed = was; box.removeChild(document.getElementById("final-build")); } })]));
+    }
     box.appendChild(page);
+    onPage = function () { return smallPrint(page, made); };
     removable(page, made);
     editable(page, made);
     onScreen(page, report);
@@ -3225,6 +3231,21 @@
       if (held) { held.focus(); }
       tabletNow = null;
     }
+  }
+
+  /* The build whose box the reader closed, and what brings the small print up to date. */
+  var buildClosed = null, onPage = null;
+
+  /* The small print again after the reader wrote into the page: the abbreviations that occur by
+   * now, as they come out when the page is worked out from the start. */
+  function smallPrint(page, made) {
+    var words = [], walk = document.createTreeWalker(page, 4 /* text */), old = page.querySelector(".fr-fine");
+    while (walk.nextNode()) { if (!walk.currentNode.parentNode.closest(".fr-screen, .fr-fine, title")) { words.push(walk.currentNode.nodeValue); } }
+    function names(node) { return node ? Array.prototype.map.call(node.querySelectorAll("[data-abbreviation]"), function (n) { return n.getAttribute("data-abbreviation"); }).join("|") : ""; }
+    var tree = made.fine(words.join(" "))[0], node = tree ? window.ReportSheet.build(tree, document) : null;
+    if (names(node) === names(old)) { return; }
+    if (old) { page.removeChild(old); }
+    if (node) { page.appendChild(node); removable(node, made); editable(node, made); }
   }
 
   /* ---- what the reader leaves out of the final report */
@@ -3349,7 +3370,7 @@
     });
     node.addEventListener("focus", function () { if (on.begin) { on.begin(); } writeTools(node, on); });
     node.addEventListener("input", function () { on.write(runsIn(node)); });
-    node.addEventListener("blur", function () { on.end(runsIn(node)); writeTools(null); });
+    node.addEventListener("blur", function () { on.end(runsIn(node)); writeTools(null); if (!node.closest(".fr-fine")) { onPage(); } });
   }
 
   /* The small bar over the field in use: bold, italic, back to the original. */
@@ -3688,10 +3709,12 @@
         node.appendChild(el("div", { class: "final-part", "data-part": name }, [el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: title })].concat(inside)));
       }
       if (report.filters.length) {
-        part("filters", labels.final_filters, [el("p", { class: "final-view", text: labels.final_filters_about }), statedList(report.filters.map(function (f) {
+        part("filters", labels.final_filters, [el("p", { class: "final-view", text: labels.final_filters_about }), statedList(((report.bar || []).length ? [{ id: "bar", label: labels.filters_of_two_tabs, text: report.bar.join(" \u00b7 ") }] : []).concat(report.filters.map(function (f) {
           return { id: f.table, label: f.title, text: f.view.length ? f.view.join(" \u00b7 ") : labelsOf(specs[f.table]).no_filter, under: filled(labels.final_counts, f) };
-        }), "data-filters-of")]);
+        })), "data-filters-of")]);
       }
+      var sources = window.ReportSheet.whole(manifest, report, { order: selection.order, tablets: selection.tablets, removed: selection.removed }).sources;
+      if (sources) { part("sources", labels.final_tablets_left, [el("p", { class: "final-view", text: sources })]); }
       if ((always.versions || []).length) { part("versions", labels.final_versions, [statedList(always.versions, "data-item")]); }
       var left = report.sections.filter(function (s) { return (s.excluded || []).length; });
       part("excluded", labels.excluded, left.length ? left.map(function (s) {

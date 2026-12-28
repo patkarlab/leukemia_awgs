@@ -16,6 +16,7 @@ break inside a long word.
                                      rows each holds
   assets/report_final_cells.tsv      what is said of a row, cell by cell
   assets/report_karyotype_words.tsv  the changes of a hypothesis in words
+  assets/report_abbreviations.tsv    the abbreviations the small print explains
 
 The software writes no diagnosis: the page prints what the reader typed, and
 says that it is to be entered where nothing was typed.
@@ -34,11 +35,13 @@ import table_view
 SECTIONS_FILE = "report_final_sections.tsv"
 CELLS_FILE = "report_final_cells.tsv"
 WORDS_FILE = "report_karyotype_words.tsv"
+ABBREVIATIONS_FILE = "report_abbreviations.tsv"
 # Before the name of a drawing, where it stands among the parts of the page.
 DRAWING = "drawing:"
 SECTION_COLUMNS = ["section", "order", "kind", "title", "tables", "empty", "below", "none_met", "drawings", "about"]
 CELL_COLUMNS = ["table", "part", "order", "heading", "said", "about"]
 WORD_COLUMNS = ["change", "words", "about"]
+ABBREVIATION_COLUMNS = ["abbreviation", "order", "words", "meaning", "about"]
 KINDS = ("summary", "karyotype", "drivers", "table")
 PARTS = ("row", "summary", "beside", "under")
 LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line", "%": "tablets"}
@@ -64,9 +67,22 @@ def names_in(piece) -> list:
     return out
 
 
+def read_abbreviations(path) -> list:
+    """The abbreviations the small print explains: [{id, words, meaning}]; none where the
+    folder of assets has no such table."""
+    out = []
+    for row in report_config.read_asset(path, ABBREVIATION_COLUMNS) if path.is_file() else []:
+        where = f"{ABBREVIATIONS_FILE}, {row['abbreviation']}"
+        sought = row["words"].split("|")
+        if not all(re.fullmatch(r"[A-Za-z0-9-]+", w) for w in sought) or any(row["abbreviation"] == o["id"] for _n, o in out):
+            raise SheetError(f"{where}: each abbreviation once, and its words of letters, digits and hyphens")
+        out.append((report_config.whole(row["order"], f"{where}, order"), {"id": row["abbreviation"], "words": sought, "meaning": row["meaning"]}))
+    return [one for _n, one in sorted(out, key=lambda o: o[0])]
+
+
 def read(assets, tables, columns) -> dict | None:
     """The parts, cells and words from the asset tables: {sections, cells,
-    columns, words}; None where the folder of assets has none. `columns` gives
+    columns, words, abbreviations}; None where the folder of assets has none. `columns` gives
     the columns report_columns.tsv has for a table."""
     files = [assets / name for name in (SECTIONS_FILE, CELLS_FILE, WORDS_FILE)]
     if not all(f.is_file() for f in files):
@@ -132,7 +148,7 @@ def read(assets, tables, columns) -> dict | None:
     if absent:
         raise SheetError(f"{WORDS_FILE}: no row {', '.join(absent)}")
     return {"sections": [{k: v for k, v in s.items() if k != "order"} for s in sections],
-            "cells": cells, "columns": needed, "words": words}
+            "cells": cells, "columns": needed, "words": words, "abbreviations": read_abbreviations(assets / ABBREVIATIONS_FILE)}
 
 
 # ------------------------------------------- the hypotheses, in words and drawn
@@ -406,6 +422,15 @@ def plain(nodes) -> str:
     return re.sub(r"\s+", " ", "".join(map(words, nodes))).strip()
 
 
+def printed_words(node) -> str:
+    """Every word of a node that is printed, those of a drawing too (printedWords of report_sheet.js)."""
+    if isinstance(node, str):
+        return node
+    if isinstance(node, dict):
+        return re.sub(r"<title[^>]*>[^<]*</title>|<[^>]*>", " ", node["svg"]) if "svg" in node else node["long"]
+    return "" if "fr-screen" in node[1].get("class", "").split() else " " + " ".join(map(printed_words, node[2])) + " "
+
+
 LOOKS_OF_TEXT = "bisr"      # bold, italic, small; regular, where the place itself is bold
 
 
@@ -488,11 +513,10 @@ def sheet(manifest, model, said) -> list:
 
 def whole(manifest, model, said) -> dict:
     """{page: the tree, parts: {name: {title, holds}}, removed: [name], texts: {name: runs},
-    waiting: [name], lost: [name]}: the page, what of it can
+    waiting: [name], lost: [name], sources: text}: the page, what of it can
     be left out by its name, with how many included rows it holds (None: it holds nothing), and
     what of this page the reader left out (said.removed, removed_of). `model` is what final_report.final_model() gives; `said` holds
-    what the reader drew: {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, build: the build of
-    the report the selection was made on, or None, order: {blocks, rows}, the order the reader
+    what the reader drew: {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, order: {blocks, rows}, the order the reader
     gave the parts, the drawings and the rows (order_of)}. The head, the failed checks, the line of
     the reviewer and the small print keep their places.
 
@@ -504,7 +528,10 @@ def whole(manifest, model, said) -> dict:
     and can be written over (said.edits, edits_of): the reader signs, so that holds for measured values
     too. `texts` holds the originals. An edit is applied while its original is the one it was written
     over; where that has changed the page prints the original of today and says that an edit waits
-    for a choice (`waiting`). `lost`: the edits of texts this page does not have."""
+    for a choice (`waiting`). `lost`: the edits of texts this page does not have.
+
+    The small print explains the abbreviations that occur on this page. `sources`: the sources
+    that were consulted and are not printed; the tab Files says them."""
     final, labels = manifest.get("final") or {}, manifest.get("labels") or {}
     words = set(manifest.get("words") or {})
     specs = {t["id"]: t for t in manifest["tables"]}
@@ -640,8 +667,6 @@ def whole(manifest, model, said) -> dict:
                                                   (lambda inside, a=a, kind=kind: inside if a.get("stays") else [text(f"{kind}:{a['id']}", "span", {}, inside)])(
                                                       [a["label"] + " ", ["b", {}, [a["text"]]]] if kind == "quality" else [["b", {}, [a["label"] + ": "]], a["text"]])] for a in stand]])
     wrong = []
-    if said.get("build") and said["build"] != manifest["build"]:
-        wrong.append(filled(word("final_other_build"), was=said["build"], now=manifest["build"]))
     wrong += [filled(word("final_missing"), **m) for m in model["missing"]]
     wrong += [filled(word("final_changed"), **c) for c in model["changed"]]
     wrong += [filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n) for n in model["not_chosen"]]
@@ -819,24 +844,20 @@ def whole(manifest, model, said) -> dict:
         return ["span", {"class": "fr-signed", "data-cut": f"foot:{name}"}, [text(f"foot:{name}", "b", {}, [word("final_" + name) + ": "]),
                                                  ["span", {"id": "final-" + name, "class": "" if words_ else "fr-line"}, typed(name, words_)]]]
     page.append(["footer", {"class": "fr-foot"}, [["div", {}, [line_of(n) for n in ("reviewer", "date") if not goes(f"foot:{n}", word("final_" + n))]], ["b", {}, [word("final_no_diagnosis")]]]])
-    fine = []
-    if model["filters"]:
-        told_of = [f"{f['title']}: {', '.join(f['changed'])}" for f in model["filters"] if f["changed"]]
-        if model.get("bar"):
-            told_of.insert(0, f"{word('filters_of_two_tabs')}: {', '.join(model['bar'])}")
-        fine.append(["p", {"data-part": "filters"}, [["b", {}, [word("final_filters_changed") + ": "]], "; ".join(told_of) or word("final_filters_none")]])
-    left_out = not_printed(told_tablets, parts, manifest.get("tablets"), word)
-    if left_out:
-        fine.append(["p", {"data-part": "tablets"}, [["b", {}, [word("final_tablets_left") + ": "]], left_out]])
-    printed = [v for v in final.get("versions") or [] if v["id"] in (final.get("printed") or [])]
-    if printed:
-        fine.append(["p", {"data-part": "versions"}, [["b", {}, [word("final_versions") + ": "]], ". ".join(
-            f"{v['label']}: {v['text']}" + (f" ({v['under']})" if v["under"] else "") for v in printed) + ". " + word("final_whole_list")]])
-    if word("final_abbreviations"):
-        fine.append(["p", {}, [["b", {}, [word("final_abbreviations_title") + ": "]], word("final_abbreviations")]])
-    page.append(["div", {"class": "fr-fine"}, fine])
     page[warned:warned] = warnings(wrong + [filled(word("final_edit_waits"), text=said_in(edits[name]["is"]), was=said_in(edits[name]["was"]), now=said_in(texts[name])) for name in waiting])
-    return {"page": ["article", {"class": "fr"}, page], "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
+
+    def fine():
+        """The small print: the abbreviations that occur on the page."""
+        on_page = printed_words(["div", {}, page])
+        held = [a for a in final.get("abbreviations") or [] if any(re.search(f"(^|[^A-Za-z0-9]){w}(?![A-Za-z0-9])", on_page) for w in a["words"])]
+        if not held or goes("fine:abbreviations", word("final_abbreviations_title")):
+            return []
+        held = [["span", {"data-abbreviation": a["id"], "data-cut": f"abbr:{a['id']}"}, [text(f"abbr:{a['id']}", "span", {}, [f"{a['id']}, {a['meaning']}"])]]
+                for a in held if not goes(f"abbr:{a['id']}", a["id"])]
+        return [["div", {"class": "fr-fine"}, [["p", {"data-cut": "fine:abbreviations"}, [
+            text("fine:abbreviations", "b", {}, [word("final_abbreviations_title") + ": "])] + joined([[h] for h in held], "; ") + ["."]]]]] if held else []
+    page += fine()
+    return {"page": ["article", {"class": "fr"}, page], "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
             "lost": [name for name in edits if name not in texts and not any(name.startswith(r) or r.startswith("row:") and r[4:] in name for r in removed)]}
 
 

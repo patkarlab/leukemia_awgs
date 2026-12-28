@@ -164,6 +164,13 @@
     return nodes.map(words).join("").replace(/\s+/g, " ").trim();
   }
 
+  /* Every word of a node that is printed, those of a drawing too (printed_words of final_sheet.py). */
+  function printedWords(node) {
+    if (typeof node === "string") { return node; }
+    if (!Array.isArray(node)) { return "svg" in node ? node.svg.replace(/<title[^>]*>[^<]*<\/title>|<[^>]*>/g, " ") : node["long"]; }
+    return (node[1]["class"] || "").split(" ").indexOf("fr-screen") >= 0 ? "" : " " + node[2].map(printedWords).join(" ") + " ";
+  }
+
   /* The words of some nodes as runs, [[text, looks]]: looks holds b, i and s for bold, italic
    * and small, and r for regular words in a bold place. A block begins a line of its own. */
   var LOOKS = "bisr";
@@ -201,12 +208,14 @@
 
   function sheet(manifest, model, said) { return whole(manifest, model, said).page; }
 
-  /* {page, parts, removed, texts, waiting, lost} (whole of final_sheet.py): the tree of the page,
+  /* {page, parts, removed, texts, waiting, lost, sources, fine} (whole of final_sheet.py): the tree of the page,
    * what of it can be left out by its name, what of this page the reader left out (said.removed),
    * the original of every text the reader can write over (said.edits), by its name, the edits whose
-   * original has changed, and those whose text this page does not have. `model` is
+   * original has changed, those whose text this page does not have, and the sources that were
+   * consulted and are not printed. fine(words) gives the small print again for the words the page
+   * holds by now: the abbreviations that occur in them. `model` is
    * what finalReport() of report_engine.js gives; `said` holds what the reader wrote and drew:
-   * {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, build, order,
+   * {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, order,
    * tablets, removed, edits, looks}. */
   function whole(manifest, model, said) {
     var final = manifest.final || {}, signed = model.signed, labels = manifest.labels || {}, words = manifest.words || {}, specs = Object.create(null), of = Object.create(null), choice = Object.create(null);
@@ -333,7 +342,6 @@
       })]);
     });
     var wrong = [];
-    if (said.build && said.build !== manifest.build) { wrong.push(filled(word("final_other_build"), { was: said.build, now: manifest.build })); }
     model.missing.forEach(function (m) { wrong.push(filled(word("final_missing"), m)); });
     model.changed.forEach(function (c) { wrong.push(filled(word("final_changed"), c)); });
     model.not_chosen.forEach(function (n) { wrong.push(filled(specs[n.of].form.labels.not_chosen, n)); });
@@ -516,25 +524,19 @@
       return ["span", { "class": "fr-signed", "data-cut": "foot:" + name }, [text("foot:" + name, "b", {}, [word("final_" + name) + ": "]), ["span", { id: "final-" + name, "class": words_ ? "" : "fr-line" }, typed(name, words_)]]];
     }
     page.push(["footer", { "class": "fr-foot" }, [["div", {}, ["reviewer", "date"].filter(function (n) { return !goes("foot:" + n, word("final_" + n)); }).map(lineFor)], ["b", {}, [word("final_no_diagnosis")]]]]);
-    var fine = [];
-    if (model.filters.length) {
-      var toldOf = model.filters.filter(function (f) { return f.changed.length; }).map(function (f) { return f.title + ": " + f.changed.join(", "); });
-      if ((model.bar || []).length) { toldOf.unshift(word("filters_of_two_tabs") + ": " + model.bar.join(", ")); }
-      fine.push(["p", { "data-part": "filters" }, [["b", {}, [word("final_filters_changed") + ": "]], toldOf.join("; ") || word("final_filters_none")]]);
-    }
-    var leftOut = notPrinted(toldTablets, parts, manifest.tablets, word);
-    if (leftOut) { fine.push(["p", { "data-part": "tablets" }, [["b", {}, [word("final_tablets_left") + ": "]], leftOut]]); }
-    var printed = (final.versions || []).filter(function (v) { return (final.printed || []).indexOf(v.id) >= 0; });
-    if (printed.length) {
-      fine.push(["p", { "data-part": "versions" }, [["b", {}, [word("final_versions") + ": "]], printed.map(function (v) {
-        return v.label + ": " + v.text + (v.under ? " (" + v.under + ")" : "");
-      }).join(". ") + ". " + word("final_whole_list")]]);
-    }
-    if (word("final_abbreviations")) { fine.push(["p", {}, [["b", {}, [word("final_abbreviations_title") + ": "]], word("final_abbreviations")]]); }
-    page.push(["div", { "class": "fr-fine" }, fine]);
     var box = warnings(wrong.concat(waiting.map(function (name) { return filled(word("final_edit_waits"), { text: saidIn(edits[name].is), was: saidIn(edits[name].was), now: saidIn(texts[name]) }); })));
     page = page.slice(0, warned).concat(box, page.slice(warned));
-    return { page: ["article", { "class": "fr" }, page], parts: named, removed: removed, texts: texts, waiting: waiting,
+    /* The small print: the abbreviations that occur in the words of the page. */
+    function fine(onPage) {
+      var held = (final.abbreviations || []).filter(function (a) { return a.words.some(function (w) { return new RegExp("(^|[^A-Za-z0-9])" + w + "(?![A-Za-z0-9])").test(onPage); }); });
+      if (!held.length || goes("fine:abbreviations", word("final_abbreviations_title"))) { return []; }
+      held = held.filter(function (a) { return !goes("abbr:" + a.id, a.id); }).map(function (a) {
+        return [["span", { "data-abbreviation": a.id, "data-cut": "abbr:" + a.id }, [text("abbr:" + a.id, "span", {}, [a.id + ", " + a.meaning])]]];
+      });
+      return held.length ? [["div", { "class": "fr-fine" }, [["p", { "data-cut": "fine:abbreviations" }, [text("fine:abbreviations", "b", {}, [word("final_abbreviations_title") + ": "])].concat(joined(held, "; "), ["."])]]]] : [];
+    }
+    page = page.concat(fine(printedWords(["div", {}, page])));
+    return { page: ["article", { "class": "fr" }, page], sources: notPrinted(toldTablets, parts, manifest.tablets, word), fine: fine, parts: named, removed: removed, texts: texts, waiting: waiting,
              lost: Object.keys(edits).filter(function (name) { return !(name in texts) && !removed.some(function (r) { return name.indexOf(r) === 0 || (r.indexOf("row:") === 0 && name.indexOf(r.slice(4)) >= 0); }); }) };
   }
 

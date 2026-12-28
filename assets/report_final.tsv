@@ -12,8 +12,6 @@
 #         filters: one item; its value names the tables, joined by |, whose
 #         filters are stated.
 #         versions: the versions, which the tab Files lists.
-#         printed: one item; its value names the versions, joined by |, that the
-#         final report prints in small print.
 # order   the place of the item in its part.
 # label   its name in the report; none where there is none.
 # value   a value of the grammar of bin/report_builder/overview.py; also
@@ -57,4 +55,3 @@ versions	callers	4	Callers	pairs software_versions tool|version where tool = cla
 versions	annotation	5	Annotation	pairs software_versions tool|version where tool = vep|annovar|annovar_protocol|cava|cava_catalogue|oncovi|pharmcat	none	none	no	The tools and the data the variants were annotated with.
 versions	classifiers	6	Methylation classifiers	pairs software_versions tool|version where tool = sparsh|sparsh_multiome|modkit	none	none	no	The classifiers, where they ran.
 versions	alignment	7	Alignment	pairs software_versions tool|version where tool = minimap2|samtools	none	none	no	The aligner and the tool that wrote the alignments.
-printed	printed	1	none	callers|classifiers	none	none	no	The versions the final report prints; the tab Files lists all of them.

@@ -417,7 +417,7 @@ workflow AL_AWGS {
                                'gene_groups', 'gene_group_notes', 'therapy_markers',
                                'gene_findings', 'drug_groups',
                                'filter_bar', 'tablets', 'tablet_rules',
-                               'final_sections', 'final_cells', 'karyotype_words',
+                               'final_sections', 'final_cells', 'karyotype_words', 'abbreviations',
                                'tool_pictures', 'flow_plots'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) } +
         [file("${projectDir}/assets/panel_virtual_panels.tsv", checkIfExists: true)]

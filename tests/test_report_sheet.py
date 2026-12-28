@@ -432,32 +432,21 @@ def main():
         check("15 and not under a line without a row", one(final_sheet.sheet(dict(manifest, **partly), models["nothing"], blank), data_input_note="summary_multiome") is None)
 
         # ---- 11, 12 -----------------------------------------------------------------
-        fine = {k: text_of(one(tree, data_part=k)) for k in ("filters", "versions")}
-        check("11 a report at its starting view says that no filter differs", fine["filters"] == f"{labels['final_filters_changed']}: {labels['final_filters_none']}", fine)
-        versions = {v["id"]: v for v in final["versions"]}
-        check("11 of the versions, only those the asset table names, and where the others are",
-              [v for v in versions if f"{versions[v]['label']}: " in fine["versions"]] == ["callers", "classifiers"] == final["printed"]
-              and fine["versions"].endswith(labels["final_whole_list"]), fine["versions"])
-        for spec in [t for t in manifest["tables"] if t["id"] in final["filters"]]:
-            start, control = spec["default_filters"], next((c for c in spec["form"]["controls"] if c["kind"] == "lowest"), None)
-            if control is None:
-                continue
-            seen_view = {"filters": dict({k: v for k, v in start.items() if k != control["column"]}, **{control["column"]: {"kind": "range", "min": 7, "max": None}}), "sort": spec["default_sort"]}
-            model = final_report.final_model(manifest, report, dict(chosen["nothing"], choices={"views": {spec["id"]: seen_view}}))
-            line = text_of(one(final_sheet.sheet(manifest, model, blank), data_part="filters"))
-            now = [f for f in model["filters"] if f["table"] == spec["id"]][0]
-            check(f"11 {spec['id']}: one value that differs is said, with the name of the table, and no other",
-                  len(now["changed"]) == 1 and now["changed"][0].endswith(" 7") and line == f"{labels['final_filters_changed']}: {spec['title']}: {now['changed'][0]}", line)
-        off = [t for t in manifest["tables"] if t["id"] in final["filters"] and table_view.read_controls(t["form"]["controls"], t["default_filters"])["other"]]
-        for spec in off:
-            model = final_report.final_model(manifest, report, dict(chosen["nothing"], choices={"views": {spec["id"]: {"filters": {}, "sort": []}}}))
-            said = [f["changed"] for f in model["filters"] if f["table"] == spec["id"]][0]
-            want = [labels["final_filter_off"].replace("{value}", w) for w in table_view.describe_view(spec["form"], spec["default_filters"], spec["labels"])[len(spec["form"]["controls"]):]]
-            check(f"11 {spec['id']}: a filter of the start that is taken away is said", set(want) <= set(said), (said, want))
+        def fine_of(tree_):
+            """The small print, and the abbreviations of the asset table that stand on the page."""
+            node = one(tree_, **{"class": "fr-fine"})
+            rest = re.sub(r"<title[^>]*>[^<]*</title>|<[^>]*>", " ", final_sheet.markup([tree_[0], tree_[1], [n for n in tree_[2] if n is not node]]))
+            there = [a["id"] for a in final["abbreviations"] if any(re.search(rf"\b{w}\b", rest) for w in a["words"])]
+            return ([n[1]["data-abbreviation"] for n in nodes_of(node) if "data-abbreviation" in n[1]] if node else []), there, text_of(node) if node else ""
+        seen_of = {name: fine_of(final_sheet.sheet(manifest, model, blank)) for name, model in models.items()}
+        check("9 the small print holds the abbreviations that occur on the page, and nothing else",
+              all(got == there and (not got or said_.startswith(labels["final_abbreviations_title"] + ": ")) for got, there, said_ in seen_of.values()), {k: v[:2] for k, v in seen_of.items()})
+        check("9 a page of nothing explains fewer than the page of every table", len(seen_of["nothing"][0]) < len(seen_of["one row of every table"][0]) <= len(final["abbreviations"]))
+        check("9 no filter, version or source left out stands on the page", not any(one(tree, data_part=k) for k in ("filters", "versions", "tablets")))
         old = {k: v for k, v in chosen["six rows of every table of findings"].items() if k not in ("signed", "interpretations", "case_interpretation")}
         old["build"], old["tables"] = "0123456789ab", {t: [dict(e, cells=dict(list(e["cells"].items())[:2])) for e in rows] for t, rows in old["tables"].items()}
         model = final_report.final_model(manifest, report, old)
-        page = final_sheet.sheet(manifest, model, dict(blank, build=old["build"]))
+        page = final_sheet.sheet(manifest, model, blank)
         check("12 a selection an earlier report saved, with fewer cells and without what is new: every row found, none said to have changed, "
               "and the diagnosis open", not model["missing"] and not model["changed"] and sum(len(s["rows"]) for s in model["sections"]) == final_report.included(old)
               and text_of(one(page, id="final-diagnosis")) == labels["final_diagnosis_open"], (model["missing"][:2], model["changed"][:2]))
@@ -465,8 +454,8 @@ def main():
         # ---- 8 ----------------------------------------------------------------------
         page = final_sheet.sheet(manifest, models["a row gone and a cell changed"], wrote)
         warned = text_of(one(page, **{"class": "fr-warning"}))
-        check("8 a row that is gone, a cell that changed and another build are said at the head",
-              "gone" in warned and "what it was" in warned and "another" in warned, warned)
+        check("8 a row that is gone and a cell that changed are said at the head, another build is not",
+              "gone" in warned and "what it was" in warned and "another" not in warned and manifest["build"] not in warned, warned)
         check("8 and a selection that matches is not warned of", one(tree, **{"class": "fr-warning"}) is None)
 
         # ---- 9 ----------------------------------------------------------------------
