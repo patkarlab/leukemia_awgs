@@ -13,8 +13,3 @@ ISCN	1	ISCN	International System for Human Cytogenomic Nomenclature	The karyotyp
 cnLOH or hmz	2	cnLOH|hmz	every copy from one parent with the number of copies unchanged	The changes of copy number.
 N50	3	N50	half of the bases lie in reads of this length and longer	The line of quality.
 VUS	4	VUS	variant of uncertain significance	The variants and what the services say of them.
-DEL	5	DEL	deletion	The type of a structural variant.
-DUP	6	DUP	duplication	The type of a structural variant.
-INS	7	INS	insertion	The type of a structural variant.
-INV	8	INV	inversion	The type of a structural variant.
-TRA	9	TRA	translocation	The type of a structural variant.

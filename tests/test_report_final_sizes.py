@@ -125,6 +125,8 @@ def main(argv=None):
     check("5 saved and loaded", {d: v["size"] for d, v in seen["loaded"].items()} == {d: v["size"] for d, v in seen["most"].items()})
     pages = [re.sub(r"\s*/>|></(?:path|circle|rect|line|polygon)>", ">", h) for h in (seen["paper"], seen["command page"])]
     drawn = [re.findall(r"<svg.*?</svg>", h, re.S) for h in pages]
+    said = [final_driver.words(c) for c in re.findall(r"<figcaption.*?</figcaption>", seen["paper"], re.S)]
+    check("5 no caption has two full stops", len(said) > 3 and any(". " in c for c in said) and not any(".." in c or ". ." in c for c in said), [c for c in said if ".." in c][:2])
     check("5 the command line prints the page of the browser", seen["command"][0] == 0 and final_driver.words(pages[0]) == final_driver.words(pages[1]) and drawn[0] == drawn[1]
           and {d: (v["size"], v["share"]) for d, v in seen["command place"].items()} == {d: (v["size"], v["share"]) for d, v in seen["most"].items()}, seen["command"][1])
     return finish()

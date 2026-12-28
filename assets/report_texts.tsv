@@ -52,7 +52,7 @@ label_final_filters_about	What each table of findings shows at this moment. A ro
 label_final_counts	{included} included, {excluded} excluded
 label_final_versions	Versions
 label_final_filter_off	not in force: {value}
-label_final_brand	AWGS ACUTE LEUKAEMIA · MOLECULAR HAEMATOPATHOLOGY
+label_final_brand	aWGS ACUTE LEUKAEMIA · MOLECULAR HAEMATOPATHOLOGY
 label_final_title	Integrated Acute Leukaemia Report
 label_final_case	Patient ID
 label_final_diagnosis	FINAL DIAGNOSIS

@@ -30,6 +30,16 @@
     return wording;
   }
 
+  /* A number of bases in words: one decimal from a thousand and from a million on. */
+  function sizeWords(text) {
+    var t = String(text).trim();
+    if (!/^[0-9]+$/.test(t)) { return String(text); }
+    var n = Number(t), of = n >= 1000000 ? [1000000, "Mb"] : n >= 1000 ? [1000, "kb"] : null;
+    if (!of) { return n + " base" + (n === 1 ? "" : "s"); }
+    var tenths = Math.floor((n * 10 + of[0] / 2) / of[0]);
+    return thousands(Math.floor(tenths / 10)) + (tenths % 10 ? "." + tenths % 10 : "") + " " + of[1];
+  }
+
   function thousands(text) {
     var t = String(text).trim();
     return /^[0-9]+$/.test(t) ? t.replace(/\B(?=([0-9]{3})+(?![0-9]))/g, ",") : String(text);
@@ -78,11 +88,12 @@
         });
         if (text === null) { return null; }
       }
+      if (rest === "length") { return sizeWords(text); }
       if (rest) {
         var cut = rest.indexOf(":");
         return thousands(text) + " " + (text === "1" ? rest.slice(0, cut) : rest.slice(cut + 1));
       }
-      return thousands(text);
+      return thousands(text).replace(/\b([A-Z][A-Za-z0-9.-]*),(?=[A-Z])/g, "$1, ");   /* names in a list without a space */
     }
     var out = [], told = [];   /* a line that says a piece before it again is left out */
     pieces.forEach(function (piece) {
@@ -390,7 +401,8 @@
       return Object.assign({ "class": name + (size <= BESIDE ? " fr-beside" : ""), "data-size": String(size) }, size < 100 ? { style: "width: " + size + "%" } : {}, attributes);
     }
     function figure(d, inside) {
-      var under = d.said.map(function (t) { return ". " + t; }).join("") + (d.caption ? ". " + d.caption : "");
+      var said = d.said.concat(d.caption ? [d.caption] : []);
+      var under = said.map(function (t, i) { return ". " + t.replace(/\.+$/, i === said.length - 1 ? "." : ""); }).join("");
       var held = { "data-drawing-of": d.id };
       return ["figure", inside ? sized(d, "fr-drawing", Object.assign(held, { "data-cut": "block:" + DRAWING + d.id })) : Object.assign({ "class": "fr-drawing" }, held), [{ svg: d.svg }, text("drawing:" + d.id, "figcaption", {}, [["b", {}, [d.title]], under])]];
     }
@@ -499,7 +511,7 @@
       var listed = [], apart = false;   /* apart: its rows stand here only, each with its own text */
       rowsOf(part).forEach(function (x) {
         if (copiesPart && x.table === copiesTable) {
-          if (told && x.row.key === chosen.key) { listed.push([["b", {}, [told.head]], ["span", { "class": "fr-small" }, [" " + told.summary]]]); }
+          if (told && x.row.key === chosen.key) { listed.push([["b", {}, [told.names]], ", " + told.summary]); }
           return;
         }
         take(x.table, x.row);

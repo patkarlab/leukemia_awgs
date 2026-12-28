@@ -50,11 +50,16 @@ KINDS = ("summary", "karyotype", "drivers", "table")
 PARTS = ("row", "summary", "beside", "under", "group")
 LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line", "%": "tablets"}
 IN_BRACES = re.compile(r"\{([^{}]+)\}")
+LENGTH = "length"      # {column:length}: a number of bases, said in kb or Mb
+FULL_STOP = re.compile(r"\.+$")
+NAMES_LISTED = re.compile(r"\b([A-Z][A-Za-z0-9.-]*),(?=[A-Z])")      # names in a list without a space
 TIER = "reader_tier"
 DRIVER_COLUMNS = ["reading", "state"]
 CHANGES = [f"{kind}.{scope}" for kind in ("loss", "gain", "one parent") for scope in ("whole", "arm", "part")]
-WORDS = CHANGES + ["copies.none", "copies.one", "copies.several", "chromosomes", "head", "normal",
-                   "summary", "summary_one", "summary_parent", "summary_parent_one"]
+NAMED = "summary."                                  # before a change, as the summary names it
+WORDS = CHANGES + [NAMED + c for c in CHANGES] + ["copies.none", "copies.one", "copies.several", "chromosomes", "head", "normal",
+                                                  "summary_normal", "summary_most", "summary_more", "summary_level_unsaid"]
+SCOPES = ("whole", "arm", "part")                   # the order in which the summary names the changes
 
 
 class SheetError(report_config.ConfigError):
@@ -192,27 +197,33 @@ def short(chrom) -> str:
 
 def in_words(record, words) -> dict:
     """The changes of one hypothesis in words, from its karyotype record:
-    {head, changes, parent, count, summary}."""
+    {head, changes, parent, count, names, summary}. `names`: what the summary names, whole
+    chromosomes and arms first and up to summary_most of them, the rest counted. A change
+    has a name of its own for a number of copies where the words have a row
+    summary.CHANGE.COPIES (monosomy, trisomy)."""
     terms = {t.get("label"): t.get("sequence_based") or "" for t in record.get("iscn_terms_of_changes") or []}
-    listed, parent = [], []
+    listed, parent, named = [], [], []
     for a in record.get("abnormalities") or []:
-        name = f"{a['kind']}.{'part' if a['scope'] == 'part of arm' else a['scope']}"
+        scope = "part" if a["scope"] == "part of arm" else a["scope"]
+        name = f"{a['kind']}.{scope}"
         if name not in words:
             continue
         n = int(a["total_copies"])
         copies = words["copies.none" if n == 0 else "copies.one" if n == 1 else "copies.several"]
         band = terms.get(a["label"], "").partition("(")[0].strip() or short(a["chrom"]) + ("" if a["arm"] == "whole" else a["arm"])
-        text = filled(words[name], chrom=short(a["chrom"]), arm=a["arm"], band=band, copies=filled(copies, n=n))
+        of = {"chrom": short(a["chrom"]), "arm": a["arm"], "band": band, "copies": filled(copies, n=n)}
+        text = filled(words[name], **of)
+        named.append((SCOPES.index(scope), filled(words.get(f"{NAMED}{name}.{n}") or words[NAMED + name], **of)))
         (parent if a["kind"] == "one parent" else listed).append(text)
     level = str(record.get("class") or "").partition(",")[0].strip()
     level = "" if "chromosomes" in level else level
     count = filled(words["chromosomes"], n=record["chromosomes"])
     head = filled(words["head"], level=level[:1].upper() + level[1:], count=count) if level else count
-    said = [filled(words["summary_one" if len(listed) == 1 else "summary"], n=len(listed))]
-    if parent:
-        said.append(filled(words["summary_parent_one" if len(parent) == 1 else "summary_parent"], n=len(parent)))
+    most, names = int(words["summary_most"]), [text for _scope, text in sorted(named, key=lambda x: x[0])]
+    first = ", ".join(names[:most]) + (" " + filled(words["summary_more"], n=len(names) - most) if len(names) > most else "") if names else words["summary_normal"]
+    said = [level.lower()] if level and level.lower() != words["summary_level_unsaid"] else []
     return {"head": head, "changes": ", ".join(listed) if listed or parent else words["normal"],
-            "parent": ", ".join(parent), "count": count, "summary": ", ".join(said)}
+            "parent": ", ".join(parent), "count": count, "names": first[:1].upper() + first[1:], "summary": ", ".join(said + [count])}
 
 
 # The circle of page 1, in units of its drawing (400 across): the ring of the chromosomes, the
@@ -367,6 +378,20 @@ WORDS_INSIDE = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+|[A-Z]{2,}")
 LEAD = re.compile(r"^[\s,;:/–-]+")
 
 
+def size_words(text) -> str:
+    """A number of bases in words: one decimal from a thousand and from a million on
+    (sizeWords of report_sheet.js). The exact number stands on the tab."""
+    t = str(text).strip()
+    if not re.fullmatch(r"[0-9]+", t):
+        return str(text)
+    n = int(t)
+    for least, unit in ((1_000_000, "Mb"), (1_000, "kb")):
+        if n >= least:
+            tenths = (n * 10 + least // 2) // least
+            return f"{thousands(tenths // 10)}{f'.{tenths % 10}' if tenths % 10 else ''} {unit}"
+    return f"{n} base{'' if n == 1 else 's'}"
+
+
 def thousands(text) -> str:
     """A whole number with its thousands marked; any other text as it is
     (thousands of report_sheet.js)."""
@@ -445,10 +470,12 @@ def cell_nodes(pieces, get, styles, words, tablets=None, labels=None, keep=None)
                 break
             if text is None:
                 return None
+        if rest == LENGTH:
+            return size_words(text)
         if rest:
             one, _, many = rest.partition(":")
             return f"{thousands(text)} {one if text == '1' else many}"
-        return thousands(text)
+        return NAMES_LISTED.sub(r"\1, ", thousands(text))
 
     out, told = [], set()   # a line that says a piece before it again is left out
     for piece in pieces:
@@ -808,7 +835,8 @@ def whole(manifest, model, said) -> dict:
         return dict({"class": name + (" fr-beside" if size <= BESIDE else ""), "data-size": str(size)}, **({"style": f"width: {size}%"} if size < 100 else {}), **attributes)
 
     def figure(d, inside=False):
-        under = "".join(f". {t}" for t in d["said"]) + (f". {d['caption']}" if d["caption"] else "")
+        said = d["said"] + ([d["caption"]] if d["caption"] else [])
+        under = "".join(f". {FULL_STOP.sub('.' if i == len(said) - 1 else '', t)}" for i, t in enumerate(said))
         held = {"data-drawing-of": d["id"]}
         return ["figure", sized(d, "fr-drawing", dict(held, **{"data-cut": f"block:{DRAWING}{d['id']}"})) if inside else dict({"class": "fr-drawing"}, **held), [
             {"svg": d["svg"]}, text(f"drawing:{d['id']}", "figcaption", {}, [["b", {}, [d["title"]]], under])]]
@@ -891,7 +919,7 @@ def whole(manifest, model, said) -> dict:
         for table, row, get in rows_of(part):
             if copies_part and table == copies_part["tables"][0]["table"]:
                 if told and row["key"] == chosen["key"]:
-                    listed.append([["b", {}, [told["head"]]], ["span", {"class": "fr-small"}, [" " + told["summary"]]]])
+                    listed.append([["b", {}, [told["names"]]], ", " + told["summary"]])
                 continue
             taken.add((table, row["key"]))
             one = nodes(table, "summary", 0, get)

@@ -73,6 +73,7 @@ import column_store  # noqa: E402
 import final_report  # noqa: E402
 import final_sheet  # noqa: E402
 import input_notes  # noqa: E402
+import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_tablets  # noqa: E402
 import table_view  # noqa: E402
@@ -195,6 +196,23 @@ CELLS = [  # what the cell says, the row, what stands on the page
     ("{a} of {a+b}", {"a": "12", "b": "."}, []),
     ("{n:read:reads}", {"n": "1"}, ["1 read"]),
     ("{n:read:reads}", {"n": "12345"}, ["12,345 reads"]),
+    # a number of bases: one decimal from a thousand and from a million on, none that is a nought
+    ("{n:length}", {"n": "40507584"}, ["40.5 Mb"]),
+    ("{n:length}", {"n": "7262"}, ["7.3 kb"]),
+    ("{n:length}", {"n": "2000"}, ["2 kb"]),
+    ("{n:length}", {"n": "1250"}, ["1.3 kb"]),
+    ("{n:length}", {"n": "1049"}, ["1 kb"]),
+    ("{n:length}", {"n": "1000000"}, ["1 Mb"]),
+    ("{n:length}", {"n": "1234567890"}, ["1,234.6 Mb"]),
+    ("{n:length}", {"n": "999"}, ["999 bases"]),
+    ("{n:length}", {"n": "1"}, ["1 base"]),
+    ("{s}|, {n:length}", {"s": "x", "n": "not assessed"}, ["the x"]),
+    # names in a list get a space, a karyotype and a number do not
+    ("{a}", {"a": "GENE1,GENE2,GENE3 gain"}, ["GENE1, GENE2, GENE3 gain"]),
+    ("{a}", {"a": "45,XY,-7,t(1;2)(p3;q4)"}, ["45,XY,-7,t(1;2)(p3;q4)"]),
+    # words of its own where the column states nothing
+    ('*{a/"nothing read"}', {"a": "not assessed"}, [["b", {}, ["nothing read"]]]),
+    ('*{a/"nothing read"}', {"a": "A"}, [["b", {}, ["A"]]]),
     ("{s}|-{t}", {"s": "x", "t": "under"}, ["the x", ["div", {"class": "fr-small"}, ["under"]]]),
     ("only words", {}, ["only words"]),
     # a reason in the place of a value: passed over, and said by the last of several columns only
@@ -214,7 +232,14 @@ def abnormality(kind, scope, chrom, copies, arm="whole", start=0, end=100, label
             "label": label or f"{kind} {scope} {chrom}{arm}"}
 
 
+def units():
+    """The values of the line of quality."""
+    check("4 a depth has one decimal at most, a length kb or Mb, a share its own digits",
+          [overview.with_unit(*x) for x in (("4.451", "x"), ("45", "x"), ("45.0", "x"), ("7262", "length"), ("40507584", "length"), ("99.23", "%"))] == ["4.5x", "45x", "45x", "7.3 kb", "40.5 Mb", "99.23%"])
+
+
 def hypotheses(sheet):
+    units()
     words = sheet["words"]
     listed = [abnormality("loss", "whole", "chr7", 1), abnormality("loss", "arm", "chr9", 0, "p"),
               abnormality("loss", "part of arm", "chr5", 1, "q", 40, 60, "D"), abnormality("gain", "whole", "chr8", 3),
@@ -227,11 +252,16 @@ def hypotheses(sheet):
           got["changes"])
     check("4 one parent apart, the class before the count, and the numbers of the summary",
           got["parent"] == "every copy of 17p from one parent (2 copies)" and got["head"] == "Near-diploid, 45 chromosomes"
-          and got["summary"] == "4 changes of copy number, 1 region with every copy from one parent", got)
+          and got["summary"] == "45 chromosomes", got)
+    check("4 the summary names the changes, whole chromosomes and arms first", got["names"] == "Monosomy 7, trisomy 8, loss of 9p, 17p from one parent, deletion at 5q13.2q23.3", got["names"])
+    many = final_sheet.in_words(dict(record, chromosomes=55, **{"class": "made-up class, 3n"}, abnormalities=[abnormality("loss", "part of arm", "chr5", 1, "q", 40, 60, "D")]
+                                     + [abnormality("gain", "whole", f"chr{n}", 4 if n == 4 else 3) for n in range(1, 8)]), words)
+    check("4 of more than five it names five and counts the rest; a class that says more than the count is said",
+          (many["names"], many["summary"]) == ("Trisomy 1, trisomy 2, trisomy 3, gain of chromosome 4, trisomy 5 and 3 more", "made-up class, 55 chromosomes"), many)
     plain = final_sheet.in_words({"chromosomes": 46, "class": "46 chromosomes", "abnormalities": []}, words)
     check("4 a hypothesis without a change says so; a class that only counts is not said twice",
           plain == {"head": "46 chromosomes", "changes": words["normal"], "parent": "", "count": "46 chromosomes",
-                    "summary": "0 changes of copy number"}, plain)
+                    "names": "No change of copy number", "summary": "46 chromosomes"}, plain)
     chroms = [{"name": f"chr{n}", "length": 100} for n in ("1", "5", "7", "8", "9", "17", "X", "Y")]
     rules = {"copies": {k: f"#00000{n}" for n, k in enumerate(("0", "1", "2", "3", "4", "5", "6", "one parent"))}}
     with tempfile.TemporaryDirectory() as folder:

@@ -5,6 +5,8 @@
 # change   KIND.SCOPE: the kind of a change of the record (loss, gain, one
 #          parent) and what it takes (whole chromosome, arm, part of an arm);
 #          or the name of a sentence.
+#          summary.KIND.SCOPE: how the summary names it; summary.KIND.SCOPE.COPIES:
+#          its name for that number of copies.
 # words    what the report says. In braces: {chrom}, {arm}, {band} (the bands of
 #          the sequence-based line), {copies}, {n}, {level} (the class of
 #          assets/karyotype_classes.tsv, left out where it only counts
@@ -28,7 +30,18 @@ copies.several	{n} copies	Several.
 chromosomes	{n} chromosomes	The count of chromosomes.
 head	{level}, {count}	The head of the sentence.
 normal	no change of copy number is read	A hypothesis without a change.
-summary	{n} changes of copy number	In the summary.
-summary_one	1 change of copy number	In the summary.
-summary_parent	{n} regions with every copy from one parent	In the summary.
-summary_parent_one	1 region with every copy from one parent	In the summary.
+summary.loss.whole.1	monosomy {chrom}	In the summary. A chromosome with one copy left.
+summary.loss.whole	loss of chromosome {chrom}	In the summary. Any other lost chromosome.
+summary.gain.whole.3	trisomy {chrom}	In the summary. A chromosome with three copies.
+summary.gain.whole	gain of chromosome {chrom}	In the summary. Any other gained chromosome.
+summary.loss.arm	loss of {chrom}{arm}	In the summary. A lost arm.
+summary.gain.arm	gain of {chrom}{arm}	In the summary. A gained arm.
+summary.loss.part	deletion at {band}	In the summary. A deletion inside an arm.
+summary.gain.part	gain at {band}	In the summary. A gain inside an arm.
+summary.one parent.whole	chromosome {chrom} from one parent	In the summary. Every copy from one parent.
+summary.one parent.arm	{chrom}{arm} from one parent	In the summary. Every copy from one parent.
+summary.one parent.part	{band} from one parent	In the summary. Every copy from one parent.
+summary_normal	no change of copy number	In the summary, of a hypothesis without a change.
+summary_most	5	How many changes the summary names, whole chromosomes and arms first. The rest is counted.
+summary_more	and {n} more	In the summary, behind the changes it names.
+summary_level_unsaid	near-diploid	The class the summary does not say: the count of chromosomes says it.

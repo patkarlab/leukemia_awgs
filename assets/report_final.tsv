@@ -19,7 +19,8 @@
 #         that meet the condition, side by side, each pair once; and
 #         fixed "TEXT": the text as it stands here.
 # unit    what stands after the value, or none. A|B: the word A alone where the
-#         count is 0, and the count with the word B where it is not.
+#         count is 0, and the count with the word B where it is not. x: a depth,
+#         with one decimal. length: a number of bases, in kb or Mb.
 # under   a second value after the first, or none.
 # stays   yes: the line cannot be left out of the final report while it counts something (a
 #         failed check). no: the reader can leave it out.
@@ -34,7 +35,7 @@ field	reference	6	Reference	fixed "GRCh38, T2T-CHM13"	none	none	no	The reference
 quality	depth	1	Depth on the panel	cell qc_figures.value where figure = median_depth_per_base	x	none	no	Median depth per base of the panel.
 quality	share	2	Panel bases at 15x	cell qc_figures.value where figure = share_at_15	%	none	no	The share of the bases of the panel that are covered at least 15 times.
 quality	off_panel	3	Depth off the panel	cell enrichment_depth.median_depth_off_panel	x	none	no	Median depth of intervals off the panel.
-quality	n50	4	Fragment N50	cell qc_figures.value where figure = fragment_n50	bases	none	no	Half of the bases lie in reads of this length and longer.
+quality	n50	4	Fragment N50	cell qc_figures.value where figure = fragment_n50	length	none	no	Half of the bases lie in reads of this length and longer.
 quality	checks	5	Pipeline checks	count pipeline_checks where status = failed	passed|failed	none	yes	Whether every check of what the run published passed, and how many failed.
 always	checks	1	Pipeline checks failed	count pipeline_checks where status = failed	none	cell pipeline_checks.check where status = failed	yes	Which checks of what the run published failed.
 always	not_assessed	2	Targets not assessed	count not_assessed	none	cell not_assessed.name	no	Targets the file the sample was enriched with does not hold.

@@ -190,3 +190,8 @@ pgx_depth_facts	detail	default_view	default view	text	26
 pgx_depth_facts	detail	outside_default_view_because	outside the default view because	text	27
 pgx_depth_facts	detail	sv_len	size (bp)	text	28
 pgx_depth_facts	detail	filter_worst	worst filter	text	29
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	DEL	deletion	text	1
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	DUP	duplication	text	2
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	INS	insertion	text	3
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	INV	inversion	text	4
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	TRA	translocation	text	5

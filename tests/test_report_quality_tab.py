@@ -260,7 +260,7 @@ def main(argv=None):
                   median_depth="median_depth_per_base", share_at_15="share_at_15", fragment_median="fragment_median",
                   fragment_n50="fragment_n50", quality="median_read_quality", below="regions_below_threshold").items())
               and [i["text"] for i in manifest["final"]["quality"] if i["id"] in ("depth", "share", "n50")]
-              == [f"{figures['median_depth_per_base']}x", f"{figures['share_at_15']}%", f"{int(float(figures['fragment_n50'])):,} bases"], quality_line)
+              == [f"{figures['median_depth_per_base']}x", f"{figures['share_at_15']}%", f"{(int(float(figures['fragment_n50'])) + 50) // 100 / 10} kb"], quality_line)
         check("2 the values the charts mark are the published figures", {c["id"]: c["values"] for c in manifest["charts"]} == {
             "qc_regions": {"solid": figures["median_of_region_means"], "dashed": figures["depth_threshold"]},
             "qc_depth": {"solid": figures["median_depth_per_base"], "dashed": figures["depth_threshold"]},

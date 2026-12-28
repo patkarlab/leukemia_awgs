@@ -248,7 +248,7 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .ev-table tbody tr.rt-in > td { background: #d1e7dd; }
 .ev-table tbody tr.ev-open > td { box-shadow: inset 0 2px 0 #0d6efd; }
 .ev-table td.ev-side { min-width: 8.6rem; }
-.ev-table td.ev-named { min-width: 10rem; }
+.ev-table td.ev-named { min-width: 8.4rem; }
 .ev-table tbody strong { overflow-wrap: anywhere; }   /* a long name of an event or a gene wraps, so every column stays in view */
 .ev-table .ev-igv { margin-top: 0.15rem; }
 /* on a narrower window the events and their circle still stand side by side */

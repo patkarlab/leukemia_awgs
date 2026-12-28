@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import re
 
+import final_sheet
 import report_config
 import table_view
 
@@ -334,7 +335,12 @@ def read_final(assets, cfg):
 
 def with_unit(text, unit) -> str:
     """A value with its unit: a sign stands at the value, a word after it. Of a
-    unit A|B, A alone is said of a count of 0, and B of any other."""
+    unit A|B, A alone is said of a count of 0, and B of any other. x: a depth, with one
+    decimal; length: a number of bases in kb or Mb (final_sheet.size_words)."""
+    if unit == "length":
+        return final_sheet.size_words(text)
+    if unit == "x" and re.fullmatch(r"[0-9]+\.[0-9]+", text):
+        text = f"{float(text):.1f}".removesuffix(".0")
     if "|" in unit:
         none, _, some = unit.partition("|")
         return none if text == "0" else f"{text} {some}"
