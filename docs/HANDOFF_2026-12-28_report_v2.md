@@ -162,6 +162,8 @@ lead out of the zip, as before.
 
 ## 8. After the closing: three decisions of the user, 28 Dec 2026
 
+Point 2 and both open points at the end of this section are corrected or answered in section 9.
+
 | Commit | What |
 |---|---|
 | 4e7dc80 | CD33 and BCL2L11 |
@@ -201,3 +203,78 @@ byte, and the known results hold line for line (16 of 16). The reports of sectio
   B-lymphoblastic sample has. The TET2 loss of that sample covers no exon either. If a change also had to
   cover an exon, 1 / 7 / 0 genes would be highlighted.
 - ACP1 says fractures too, from the same "2025 bone-toxicity study" as BCL2L11 did. It was not changed.
+
+## 9. The next work: corrections, the input of SPARSH multiome, 28 Dec 2026
+
+`docs/layout_drawing/v2/NEXT_WORK.md` (branch `design/report-layout`, 6e8bd81), parts A to D, is done.
+
+| Commit | Part | What |
+|---|---|---|
+| 724bbdb | A | the corrections of the report |
+| fa10fca | B | SPARSH multiome on the reads outside the targets, a step that is off |
+
+At fa10fca: 126 of 126 test files pass, lint 101 files without error, stub run 334 tasks, both stored
+replays of the legacy panels identical (4 files), panel gates 0 open findings (23 accepted exceptions),
+code symbols 6 hits against a ceiling of 6. The constructed example and its pictures are made anew.
+
+**A. The report**
+
+- A change inside a gene is highlighted only with a junction at both edges **and** an exon of that gene,
+  coding or not, in the transcript the report draws.
+- BCL2L11, ACP1 and SH3YL1 name osteonecrosis and fractures; both are published. "Osteonecrosis, not
+  fractures" in section 8 was a wrong correction. Both hazard ratios of the panel design are in
+  PMC13339436 and stay.
+- The full texts name the effect allele of three positions that stood as not stated: ACP1 rs11553746 T,
+  ACP1 rs12714403 A, SH3YL1 rs4241316 C (PMID 31686588; PMC3062406, table 1). They count as findings where
+  they are carried. The last two showed no association in the cohort of PMID 31686588; the entry says so.
+- An entry that carries only an effect allele most people carry has the state "common allele".
+- "Drug response" in the final report holds the included entries with a finding. The engine's own table
+  (`pharmacogenomics`) has no mark for a finding and is not in that line; its included rows stand below.
+
+**B. The reads outside the targets**
+
+- `OFF_TARGET_READS` (`bin/off_target_reads.py`) stands between the shared alignment and
+  `SPARSH_MULTIOME`; `OFF_TARGET_STATUS` completes the status row. Switch:
+  `--sparsh_multiome_off_target`, off. Panels: `sparsh_multiome_off_target_panels`. Distance:
+  `assets/multiome_input_rules.tsv`, 10,000 bases between the nearest bases; exactly 10,000 is left out.
+- What the report says in such a run: `assets/report_input_notes.tsv`. It takes no mutation check of the
+  tool. The tool's own page is shown as the tool wrote it, with the note beside its button.
+- Run alone on full samples. No classifier and no multiome run was started, so nothing is known yet of
+  how the tool reads such an input here.
+
+| | B-lymphoblastic, the largest file | acute myeloid |
+|---|---|---|
+| Time, 16 threads | 5 min 28 s | 2 min 48 s |
+| Written | 31 GB | not measured |
+| Reads kept | 49,272,892 of 52,253,721 | 24,059,491 of 25,522,668 |
+| Bases kept | 67 % | 65 % |
+| Depth, all reads / outside the targets | 13.15 / 8.93 | 6.78 / 4.43 |
+
+- **When the pin moves:** switch the step on. A resumed run then repeats the multiome step anyway.
+- **What a resumed run compares:** the source text of the script block of a step, the parameters it names
+  and the bin scripts it calls. `SPARSH_MULTIOME` names `params.panels`, so **any new key in
+  `conf/panels.config` repeats it**. That is why the panels of this step stand in a parameter and the
+  status row is completed by a step of its own.
+
+**C and D. The three reports**
+
+Built again at fa10fca under the same guard: 202 s, exit 0. Ran: entries, pages for IGV, reports, checks,
+versions, page of the run. No alignment, caller, classifier or multiome run. Beside the entries and those
+pages every published file is the same byte for byte (alignments not compared). 16 of 16 known results
+hold, line for line as before. Checks: 135 passed, 0 failed in each. The reports before it lie in
+`report_before_v4/`.
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| Highlighted genes | 1 | 7 | 0 |
+| Pharmacogenomics: finding / common allele / no variant / not assessed | 6 / 5 / 13 / 18 | 4 / 5 / 15 / 18 | 5 / 5 / 15 / 17 |
+
+In the acute myeloid sample inv(3)/t(3;3) is the first and only event of the starting view (43 molecules,
+3 callers). "This classifier has no class for" stands beside both methylation results, and the
+rearrangement stands above them in the final report.
+
+The one permitted upload is made: `leukemia_reports_new_layout_v3.zip`, private folder, checksum equal, local
+copies deleted. No other patient file leaves the server.
+
+**Open for the user:** when the pin of the multiome tool moves (then switch the step on), and the open points
+3 and 4 of `docs/HANDOFF_2026-12-27_report_layout.md`, section 7. Regression only, as before.
