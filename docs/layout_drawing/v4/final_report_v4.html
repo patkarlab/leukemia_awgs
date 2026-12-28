@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Final report, fourth drawing</title><style>
+:root{--ink:#17212b;--mut:#5b6875;--line:#dfe4e8;--blue:#1b5aa0;--red:#ad2a22}
+*{box-sizing:border-box}body{margin:0;background:#eceff2;color:var(--ink);font:14px/1.45 "Helvetica Neue",Arial,sans-serif}
+.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:9px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px}
+.bar b{font-size:14px}button,.seg label{font:inherit;border:1px solid #b9c3cc;background:#fff;border-radius:7px;padding:4px 10px;cursor:pointer;color:var(--ink)}
+button:hover{border-color:var(--blue)}button:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:7px 0 0 7px;margin:0}.seg button:last-child{border-radius:0 7px 7px 0}.seg button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.page{background:#fff;max-width:860px;margin:18px auto;padding:34px 40px;border:1px solid var(--line)}
+h1{font-size:25px;margin:0}.kick{color:var(--red);font-weight:700;font-size:12px;letter-spacing:.05em}
+.head{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid var(--ink);padding-bottom:8px;flex-wrap:wrap}
+.facts{display:grid;grid-template-columns:repeat(3,auto);gap:2px 22px;font-size:12px;color:var(--mut)}.facts b{display:block;color:var(--ink);font-size:13px}
+.qc{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.top{display:grid;grid-template-columns:300px 1fr;gap:26px;margin-top:16px}.top.none{grid-template-columns:1fr}
+h2{font-size:13px;letter-spacing:.06em;border-bottom:2px solid var(--ink);margin:20px 0 4px;padding-bottom:3px;display:flex;justify-content:space-between;align-items:end}.top h2{margin-top:0}
+.row{display:grid;grid-template-columns:118px 1fr 22px;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.row>b{color:#2b3945}
+.x{border:0;background:none;color:#8996a1;padding:0 5px;font-size:15px;line-height:1.2}.x:hover{color:var(--red)}
+[contenteditable]{border-radius:3px}[contenteditable]:hover{background:#f1f6fc}.ed{box-shadow:inset 0 -2px #e0a526}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}th{border-bottom:1px solid #8996a1;font-size:12px}
+.sub{font-weight:700;color:var(--mut);font-size:12px;padding-top:12px}.warn{color:#8c4a00}
+.fig{position:relative;display:inline-block;max-width:100%;border:1px dashed transparent}.fig:hover{border-color:#b9c3cc}.fig svg{width:100%;height:auto;display:block}
+.grip{position:absolute;right:-7px;bottom:-7px;width:16px;height:16px;border-radius:4px;background:var(--blue);border:2px solid #fff;cursor:nwse-resize;touch-action:none}
+.cap{font-size:12px;color:var(--mut)}.dot{display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:4px}
+.gone{display:none!important}.small{font-size:11.5px;color:var(--mut);margin-top:18px;border-top:1px solid #8996a1;padding-top:6px}
+.wrap{overflow-x:auto}.dx{font-weight:700;font-size:13px;line-height:1.25;outline-offset:1px}
+@media(max-width:720px){.page{padding:20px 16px}.top{grid-template-columns:1fr}.top .c{justify-self:center}}
+@media print{.bar,.x,.grip,.ctl{display:none!important}body{background:#fff}.page{border:0;margin:0;padding:0}.ed{box-shadow:none}}
+</style></head><body>
+<div class="bar"><b>Final report</b><span>Circle on page 1</span><span class="seg" id="seg"><button data-c="cn">Copy number</button><button data-c="both">Rearrangements and copy number</button><button data-c="none">None</button></span>
+<button id="empty">Remove empty parts</button><span id="left"></span><button id="reset">Undo all edits</button></div>
+<div class="page"><div class="head"><div><div class="kick">aWGS ACUTE LEUKAEMIA · MOLECULAR HAEMATOPATHOLOGY</div><h1 data-e>Integrated Acute Leukaemia Report</h1></div>
+<div class="facts"><span>Patient ID<b data-e>CONSTRUCTED CASE</b></span><span>Sex<b data-e>male</b></span><span>Sample type<b data-e>Bone marrow</b></span><span>Date received<b data-e>click to type</b></span><span>Panel<b>AL_v2</b></span><span>Reference<b>GRCh38, T2T</b></span></div></div>
+<div class="qc"><span>Depth on the panel <b>45x</b></span><span>Panel bases at 15x <b>99.2%</b></span><span>Depth off the panel <b>4.5x</b></span><span>Fragment N50 <b>7.3 kb</b></span><span>Pipeline checks <b>passed</b></span></div>
+<div class="top" id="top"><div class="c" id="c1"></div><div><h2>DIAGNOSTIC SUMMARY</h2><div id="sum"></div></div></div>
+<div id="parts"></div>
+<div class="small"><b>Abbreviations:</b> N50, half of the bases lie in reads of this length and longer.</div></div>
+<script>
+const L=[248,242,198,190,182,171,159,145,138,134,135,133,114,107,102,90,83,80,59,64,47,51,156,57],N=[...Array(22)].map((_,i)=>i+1+"").concat("X","Y"),T=L.reduce((a,b)=>a+b),G=.022;
+const at={};let p=0;N.forEach((n,i)=>{const w=L[i]/T*(2*Math.PI-24*G);at[n]=[p,w];p+=w+G});
+const EV=[{n:"inv(3)(q21.3q26.2), GATA2::MECOM",a:["3",.65],b:["3",.86],c:"#b3261e"},{n:"t(9;22)(q34;q11), BCR::ABL1 (invented second event)",a:["9",.95],b:["22",.45],c:"#5b3fa0"}],CN=[["7","#16a34a"]];
+const P=(t,r)=>[(200+r*Math.sin(t)).toFixed(1),(200-r*Math.cos(t)).toFixed(1)];
+const seg=(a,w,r1,r2,c)=>{const g=w>Math.PI?1:0;return`<path fill="${c}" d="M${P(a,r1)}A${r1} ${r1} 0 ${g} 1 ${P(a+w,r1)}L${P(a+w,r2)}A${r2} ${r2} 0 ${g} 0 ${P(a,r2)}Z"/>`};
+function circle(both,centre,fs){let s="";N.forEach(n=>{const[a,w]=at[n];s+=seg(a,w,both?170:166,both?160:158,"#aeb7c0");s+=seg(a,w,155,147,"#edf0f2");const q=P(a+w/2,184);s+=`<text x="${q[0]}" y="${q[1]}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" fill="#46535f">${n}</text>`});
+CN.forEach(([n,c])=>s+=seg(at[n][0],at[n][1],155,145,c));
+if(both)EV.forEach((e,k)=>{let A=at[e.a[0]][0]+at[e.a[0]][1]*e.a[1],B=at[e.b[0]][0]+at[e.b[0]][1]*e.b[1],d=B-A;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;
+const deep=centre?Math.min(34,16+Math.abs(d)*9)-k*5:Math.min(120,24+Math.abs(d)*70);let D="";for(let i=0;i<=60;i++){const t=i/60;D+=(i?"L":"M")+P(A+d*t,143-deep*Math.pow(Math.sin(Math.PI*t),.55))}
+if(!centre){const m=A+d/2,q=P(m,Math.max(0,143-Math.abs(d)*150));D=`M${P(A,143)}Q${q} ${P(B,143)}`}s+=`<path d="${D}" fill="none" stroke="${e.c}" stroke-width="2.6"/>`;[A,B].forEach(t=>{const q=P(t,144);s+=`<circle cx="${q[0]}" cy="${q[1]}" r="3.6" fill="${e.c}"/>`})});
+if(centre)s+=`<foreignObject x="106" y="128" width="188" height="144"><div xmlns="http://www.w3.org/1999/xhtml" style="height:144px;display:flex;flex-direction:column;justify-content:center;text-align:center"><div style="font-size:12px;color:#5b6875;font-weight:700">FINAL DIAGNOSIS</div><div class="dx" data-e="dx" style="font-size:16px">AML with MECOM rearrangement and monosomy 7</div></div></foreignObject>`;
+return`<svg viewBox="0 0 400 400" role="img" aria-label="Circle of the genome">${s}</svg>`}
+const names=()=>EV.map(e=>`<div class="cap"><span class="dot" style="background:${e.c}"></span>${e.n}</div>`).join("");
+let big=null,mode="both",size=50,gone=new Set(),txt={};
+const SUM=[["re","Rearrangement","<b>inv(3)(q21.3q26.2)/t(3;3)</b> 43 molecules, 3 callers"],["sv","Small variants","<b><i>NRAS</i></b> p.(Gln61His) 39%"],["cn","Copy number","<b>Monosomy 7</b>, 45 chromosomes"],["ge","Germline candidates",""],["m1","Methylation (SPARSH)",""],["m2","Methylation (multiome)",""],["dr","Drug response","<b><i>CYP2C19</i></b> *2/*17; <b><i>ABCC4</i></b> rs3765534 C/T"]];
+const x=(k,n)=>`<button class="x" data-x="${k}" title="Remove from the report" aria-label="Remove ${n}">×</button>`;
+const PG=[["Guideline dosing",[["CYP2C19","voriconazole","*2/*17, intermediate metaboliser","Standard dose."],["TPMT","thiopurines","*1/*1, normal metaboliser","Standard starting dose."],["NUDT15","thiopurines","*1/*1, normal metaboliser","Standard starting dose <span class='warn'>for the alleles read; *6 and *9 were not read.</span>"],["G6PD","rasburicase","not assessed","Use an established test before the drug is given."]]],["Information only, no dosing advice",[["ABCC4","mercaptopurine","rs3765534 C/T","Reported with a higher risk of leucopenia."],["GGH","methotrexate","rs3758149 A/A","Reported with a better response."]]]];
+function draw(){top_.className="top"+(mode=="none"?" none":"");c1.className="c"+(mode=="none"?" gone":"");c1.innerHTML=mode=="none"?"":circle(mode=="both",true,11.5)+(mode=="both"?names():"")+'<div class="cap" style="text-align:center"><b>45 chromosomes</b> · ploidy 1.94 · purity 0.89</div>';
+document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c==mode));
+sum.innerHTML=SUM.map(([k,n,v])=>`<div class="row ${gone.has(k)?"gone":""}"><b>${n}</b><span data-e="s_${k}">${v||"none included"}</span>${x(k,n)}</div>`).join("");
+const part=(k,n,b)=>`<section class="${gone.has(k)?"gone":""}"><h2><span>${n}</span>${x(k,n)}</h2>${b}</section>`;
+parts.innerHTML=part("P1","REARRANGEMENTS",`<div class="wrap"><table><tr><th>Event<th>Kind<th>Junction<th>Support<th>Reading</tr><tr><td data-e="r1"><b>inv(3)(q21.3q26.2)/t(3;3)</b><td data-e="r2">inversion, 40.5 Mb<td data-e="r3">MECOM – GATA2<td data-e="r4">43 molecules, 3 callers<td data-e="r5">AML with MECOM rearrangement</tr></table></div>
+<p class="ctl cap"><button id="big">${(big??mode!="both")?"Leave out the large circle":"Add the large circle"}</button></p><p class="ctl cap" ${(big??mode!="both")?"":"hidden"}>Size: ${[33,50,75,100].map(s=>`<button data-s="${s}">${s}%</button>`).join(" ")} or drag the blue corner</p>${!(big??mode!="both")?"":`<div class="fig" id="fig" style="width:${size}%">${circle(true,false,Math.min(26,11*50/size*1.05))}<span class="grip" id="grip" role="slider" aria-label="Size of the drawing" aria-valuemin="25" aria-valuemax="100" aria-valuenow="${Math.round(size)}" tabindex="0"></span></div><div class="cap" data-e="cap">Circle of the genome: rearrangements, with gains and losses on the inner ring.</div>`}`)
++part("P2","PHARMACOGENOMICS",`<div class="wrap"><table><tr><th>Gene<th>Drug<th>Result<th style="width:42%">What it means<th></tr>${PG.map(([h,r])=>`<tr><td class="sub" colspan="5">${h}</tr>`+r.map(q=>`<tr class="${gone.has(q[0])?"gone":""}"><td><b><i>${q[0]}</i></b>${q.slice(1).map((v,i)=>`<td data-e="${q[0]}${i}">${v}`).join("")}<td>${x(q[0],q[0])}</tr>`).join("")).join("")}</table></div>`)
++part("P3","GERMLINE CANDIDATES",'<p data-e="g">None included.</p>');
+document.querySelectorAll("[data-e]").forEach((e,i)=>{const k=e.dataset.e||"h"+i;e.contentEditable=true;e.dataset.o??=e.innerHTML;if(txt[k]!=null){e.innerHTML=txt[k];e.classList.add("ed")}e.oninput=()=>{txt[k]=e.innerHTML;e.classList.toggle("ed",txt[k]!=e.dataset.o);count()}});
+document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{gone.add(b.dataset.x);draw()});document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{size=+b.dataset.s;draw()});
+document.getElementById("big").onclick=()=>{big=!(big??mode!="both");draw()};const g=document.getElementById("grip");if(g){g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);const f=document.getElementById("fig"),W=f.parentElement.clientWidth,l=f.getBoundingClientRect().left;g.onpointermove=m=>{size=Math.max(25,Math.min(100,(m.clientX-l)/W*100));f.style.width=size+"%"};g.onpointerup=()=>{g.onpointermove=null;draw()}};g.onkeydown=e=>{const d={ArrowRight:5,ArrowLeft:-5}[e.key];if(d){size=Math.max(25,Math.min(100,size+d));draw();document.getElementById("grip").focus()}}}count()}
+function count(){left.innerHTML=`${gone.size} removed ${gone.size?'<button id="back">Put back</button>':""} · ${Object.keys(txt).length} edited`;const b=document.getElementById("back");if(b)b.onclick=()=>{gone.clear();draw()}}
+const top_=document.getElementById("top"),c1=document.getElementById("c1"),sum=document.getElementById("sum"),parts=document.getElementById("parts"),left=document.getElementById("left");
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.c;draw()});document.getElementById("empty").onclick=()=>{["ge","m1","m2","P3"].forEach(k=>gone.add(k));draw()};document.getElementById("reset").onclick=()=>{document.querySelectorAll("[data-e]").forEach(e=>{if(e.dataset.o!=null)e.innerHTML=e.dataset.o;e.classList.remove("ed")});txt={};draw()};draw();
+</script></body></html>
