@@ -66,7 +66,7 @@ MEASURE = r"""() => {
   root.querySelectorAll('*').forEach(e => {
     if (!mine(e) || e.ownerSVGElement) { return; }
     const b = e.getBoundingClientRect();
-    out.boxes.push([e.tagName + '.' + (e.getAttribute('class') || ''), +(b.left - page.left).toFixed(1), +(b.top - page.top).toFixed(1), +b.width.toFixed(1), +b.height.toFixed(1)]);
+    out.boxes.push([e.tagName + '.' + (e.getAttribute('class') || '').split(' ').filter(c => c && ['fr-field', 'fr-typed'].indexOf(c) < 0).join(' '), +(b.left - page.left).toFixed(1), +(b.top - page.top).toFixed(1), +b.width.toFixed(1), +b.height.toFixed(1)]);
   });
   root.querySelectorAll('[data-drawing-of^="chart:"] svg').forEach(s => out.charts.push([parseFloat(s.getAttribute('width')), s.getBoundingClientRect().width]));
   return out; }"""

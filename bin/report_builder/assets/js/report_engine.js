@@ -611,7 +611,25 @@
      * {name: "part" or "empty"}. What was left out because it held nothing ("empty")
      * comes back as soon as it holds something. The rows stay included. */
     this.removed = {};
+    /* What the reader wrote over a text of the final report: {name of the text: {was: the
+     * original it was written over, is: the text of the reader}}, both as runs [[text, looks]]
+     * (report_sheet.js). The tables and the tabs never change by it. */
+    this.edits = Object.create(null);
+    /* The bold and italic of what the reader typed (the diagnosis, the interpretations): runs. */
+    this.looks = Object.create(null);
   }
+
+  /* Runs as a file may hold them: texts with looks of bold, italic, small and regular; null for anything else. */
+  function runs(of) {
+    if (!Array.isArray(of) || !of.every(function (r) { return Array.isArray(r) && r.length === 2 && typeof r[0] === "string" && typeof r[1] === "string"; })) { return null; }
+    return of.map(function (r) { return [r[0], ["b", "i", "s", "r"].filter(function (x) { return r[1].indexOf(x) >= 0; }).join("")]; });
+  }
+  Selection.prototype.setEdit = function (name, was, is) { this.edits[name] = { was: runs(was), is: runs(is) }; };
+  /* Takes the original back, of one text or of all. */
+  Selection.prototype.dropEdit = function (name) { if (name === undefined) { this.edits = Object.create(null); } else { delete this.edits[name]; } };
+  Selection.prototype.setLooks = function (name, of) {
+    if (of && of.some(function (r) { return r[1] !== ""; })) { this.looks[name] = runs(of); } else { delete this.looks[name]; }
+  };
 
   Selection.prototype.leaveOut = function (name, empty) { this.removed[name] = empty ? "empty" : "part"; };
   /* Puts one part back, or without a name every part. */
@@ -727,6 +745,8 @@
       this.drawings = Object.create(null);
       this.standardOrder();
       this.putBack();
+      this.dropEdit();
+      this.looks = Object.create(null);
       this.tablets = { parts: {}, rows: {} };
     }
     else { delete this.tables[table]; }
@@ -804,6 +824,8 @@
     if (signed.diagnosis || signed.reviewer || signed.date) { out.signed = signed; }
     if (this.drawingIds().length) { out.drawings = this.drawingIds().map(function (id) { return { id: id, caption: self.drawings[id] }; }); }
     if (this.hasOrder()) { out.order = { blocks: this.order.blocks.slice(), rows: Object.assign({}, this.order.rows) }; }
+    if (Object.keys(this.edits).length) { out.edits = JSON.parse(JSON.stringify(this.edits)); }
+    if (Object.keys(this.looks).length) { out.looks = JSON.parse(JSON.stringify(this.looks)); }
     if (Object.keys(this.removed).length) { out.removed = Object.assign({}, this.removed); }
     if (this.hasTablets()) { out.tablets = JSON.parse(JSON.stringify(this.tablets)); }
     return out;
@@ -847,6 +869,11 @@
     });
     var gone = data.removed && typeof data.removed === "object" ? data.removed : {};
     Object.keys(gone).forEach(function (name) { if (gone[name] === "part" || gone[name] === "empty") { selection.removed[name] = gone[name]; } });
+    Object.keys(data.edits && typeof data.edits === "object" ? data.edits : {}).forEach(function (name) {
+      var one = data.edits[name] || {};
+      if (runs(one.was) && runs(one.is)) { selection.setEdit(name, one.was, one.is); }
+    });
+    Object.keys(data.looks && typeof data.looks === "object" ? data.looks : {}).forEach(function (name) { if (runs(data.looks[name])) { selection.setLooks(name, data.looks[name]); } });
     selection.choices = data.choices || {};
     selection.build = data.build;
     return selection;

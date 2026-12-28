@@ -868,7 +868,7 @@ def main():
         check("17 refused: a folder that is not a built report",
               done.returncode == 1 and "not a built report" in done.stderr)
 
-        final = (tmp / "final" / "clean.html").read_text()
+        final = re.sub(r' data-text="[^"]*"', "", (tmp / "final" / "clean.html").read_text())       # without the names of the texts
         check("18 the page holds the rows, table by table",
               '<tr data-table="events" data-key="E1"><td>TRA</td><td>ctgA</td><td>1200</td><td>24</td></tr>' in final
               and len(re.findall(r"<tr data-table=", final)) == 3 and "<h3>Events</h3>" in final, final[-1500:])

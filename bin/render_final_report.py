@@ -91,11 +91,12 @@ def main(argv=None) -> int:
     chosen = {choice["table"]: choice["key"] for choice in model["choices"]}
     said = {
         "drawings": drawings["made"], "build": selection.get("build"), "order": final_sheet.order_of(selection), "tablets": final_sheet.tablets_of(selection),
-        "removed": final_sheet.removed_of(selection),
+        "removed": final_sheet.removed_of(selection), "edits": final_sheet.edits_of(selection), "looks": final_sheet.looks_of(selection),
         "gaps": {classifier_gaps.OF: {
             name: final_sheet.filled(general["no_class_for"], lesion="; ".join(lesions))
             for name, lesions in classifier_gaps.found(manifest, args.report, chosen).items()}} if "no_class_for" in general else {}}
-    tree = final_sheet.sheet(manifest, model, said)
+    whole = final_sheet.whole(manifest, model, said)
+    tree = whole["page"]
     style = (HERE / "report_builder" / "assets" / "css" / "final_report.css").read_text()
     page = PAGE.format(case=escape(manifest["case"]), title=escape(general.get("final_title") or "Final report"),
                        style=style, page=final_sheet.markup(tree))
@@ -122,7 +123,10 @@ def main(argv=None) -> int:
     for name in drawings["lacking"]:
         sys.stderr.write(f"render_final_report: the drawing {name} is included and the file does not carry it; "
                          f"save the selection again in the page of the report\n")
-    if args.strict and (model["missing"] or model["changed"] or model["not_chosen"]):
+    for name in whole["waiting"]:
+        sys.stderr.write(f"render_final_report: the original of the edited text {name} has changed: the edit is not applied; "
+                         f"choose in the page of the report\n")
+    if args.strict and (model["missing"] or model["changed"] or model["not_chosen"] or whole["waiting"]):
         return 1
     return 0
 

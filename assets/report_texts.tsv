@@ -293,3 +293,21 @@ label_final_removed	{n} removed
 label_final_removed_none	Nothing is left out.
 label_final_put_back	Put back
 label_final_put_back_all	Put back all
+label_final_edit	Edit: {name}
+label_final_edited	Edited. The original: {was}
+label_final_edit_back	Back to the original
+label_final_bold	Bold
+label_final_italic	Italic
+label_final_n_edited	{n} edited
+label_final_n_waiting	{n} to be decided
+label_final_n_lost	{n} without a place on this page
+label_final_undo_edits	Undo all edits
+label_final_undo_edits_sure	Take the original back in every one of the {n} edited texts? What you typed yourself (the diagnosis, the interpretations, reviewer and date) stays.
+label_final_edit_changed	You wrote over this text, and its original has changed since.
+label_final_edit_was	Original then
+label_final_edit_now	Original now
+label_final_edit_mine	Your text
+label_final_edit_keep	Use my text
+label_final_edit_take	Use the original of now
+label_final_edit_waits	An edited text is not applied, because its original has changed since: it was “{was}”, it is now “{now}”, and the edit reads “{text}”.
+label_final_type_here	click to type

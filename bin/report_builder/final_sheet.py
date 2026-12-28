@@ -406,13 +406,89 @@ def plain(nodes) -> str:
     return re.sub(r"\s+", " ", "".join(map(words, nodes))).strip()
 
 
+LOOKS_OF_TEXT = "bisr"      # bold, italic, small; regular, where the place itself is bold
+
+
+def runs_of(nodes) -> list:
+    """The words of some nodes as runs, [[text, looks]]: looks holds b, i and s for bold,
+    italic and small, and r for regular words in a bold place. A block begins a line of its own. (runsOf of report_sheet.js.)"""
+    out, breaks = [], [False]
+
+    def put(text, looks):
+        if text:
+            if breaks[0] and out:
+                text = "\n" + text
+            breaks[0] = False
+            if out and out[-1][1] == looks:
+                out[-1][0] += text
+            else:
+                out.append([text, looks])
+
+    def walk(node, looks):
+        if isinstance(node, (str, dict)):
+            put(node if isinstance(node, str) else node.get("long", ""), looks)
+            return
+        block = node[0] in ("div", "p")
+        more = {"b"} if node[0] == "b" else {"i"} if node[0] == "i" else {
+            x for x, name in (("s", "fr-small"), ("r", "fr-regular")) if name in node[1].get("class", "").split()}
+        breaks[0] = breaks[0] or block
+        for child in node[2]:
+            walk(child, "".join(x for x in LOOKS_OF_TEXT if x in set(looks) | more))
+        breaks[0] = breaks[0] or block
+    for node in nodes:
+        walk(node, "")
+    return out
+
+
+def run_nodes(runs) -> list:
+    """The nodes of runs: what runs_of reads."""
+    out = []
+    for text, looks in runs:
+        node = text
+        for look, tag, attributes in (("r", "span", {"class": "fr-regular"}), ("s", "span", {"class": "fr-small"}), ("i", "i", {}), ("b", "b", {})):
+            node = [tag, attributes, [node]] if look in looks else node
+        out.append(node)
+    return out
+
+
+def said_in(runs) -> str:
+    """The words of runs, for a comparison: without looks, each gap one space."""
+    return re.sub(r"\s+", " ", "".join(text for text, _looks in runs)).strip()
+
+
+def clean_runs(runs) -> list | None:
+    """Runs from a file that comes from outside: texts, and the looks of LOOKS_OF_TEXT."""
+    if not isinstance(runs, list) or not all(isinstance(r, list) and len(r) == 2 and isinstance(r[0], str) and isinstance(r[1], str) for r in runs):
+        return None
+    return [[text, "".join(x for x in LOOKS_OF_TEXT if x in looks)] for text, looks in runs]
+
+
+def edits_of(selection) -> dict:
+    """What the reader wrote over a text of the final report: {name of the text: {was: the
+    original it stood for, is: the text of the reader}}, both as runs."""
+    held, out = selection.get("edits"), {}
+    for name, one in (held.items() if isinstance(held, dict) else ()):
+        was, now = (clean_runs(one.get(k)) for k in ("was", "is")) if isinstance(one, dict) else (None, None)
+        if was is not None and now is not None:
+            out[str(name)] = {"was": was, "is": now}
+    return out
+
+
+def looks_of(selection) -> dict:
+    """The bold and italic of what the reader typed: {name of the text: runs}."""
+    held = selection.get("looks")
+    made = {str(name): clean_runs(runs) for name, runs in held.items()} if isinstance(held, dict) else {}
+    return {name: runs for name, runs in made.items() if runs is not None}
+
+
 def sheet(manifest, model, said) -> list:
     """The page: the tree that whole() gives."""
     return whole(manifest, model, said)["page"]
 
 
 def whole(manifest, model, said) -> dict:
-    """{page: the tree, parts: {name: {title, holds}}, removed: [name]}: the page, what of it can
+    """{page: the tree, parts: {name: {title, holds}}, removed: [name], texts: {name: runs},
+    waiting: [name], lost: [name]}: the page, what of it can
     be left out by its name, with how many included rows it holds (None: it holds nothing), and
     what of this page the reader left out (said.removed, removed_of). `model` is what final_report.final_model() gives; `said` holds
     what the reader drew: {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, build: the build of
@@ -422,7 +498,13 @@ def whole(manifest, model, said) -> dict:
 
     What is left out is absent with its heading. A row that is left out is absent wherever the
     page would name it; its table keeps it included. A failed check (stays, report_final.tsv)
-    and the last line of the foot are never left out."""
+    and the last line of the foot are never left out.
+
+    Every text but those two and what a selection that no longer matches says has a name (data-text)
+    and can be written over (said.edits, edits_of): the reader signs, so that holds for measured values
+    too. `texts` holds the originals. An edit is applied while its original is the one it was written
+    over; where that has changed the page prints the original of today and says that an edit waits
+    for a choice (`waiting`). `lost`: the edits of texts this page does not have."""
     final, labels = manifest.get("final") or {}, manifest.get("labels") or {}
     words = set(manifest.get("words") or {})
     specs = {t["id"]: t for t in manifest["tables"]}
@@ -438,6 +520,23 @@ def whole(manifest, model, said) -> dict:
     full = {}            # {name of a block: (its title, whether it holds anything)}
     taken = set()
     asked, named, removed = said.get("removed") or {}, {}, []
+    edits, looks, texts, waiting = said.get("edits") or {}, said.get("looks") or {}, {}, []
+
+    def text(name, tag, attributes, nodes_):
+        """A node whose words the reader can write over, by its name."""
+        texts[name] = runs_of(nodes_)
+        out, one = dict(attributes, **{"data-text": name}), edits.get(name)
+        if one and said_in(one["was"]) != said_in(texts[name]):
+            waiting.append(name)
+        elif one:
+            out["class"] = " ".join([c for c in out.get("class", "").split() if c not in ("fr-blank", "fr-line")] + ["fr-edited"])
+            nodes_ = run_nodes(one["is"])
+        return [tag, out, nodes_]
+
+    def typed(name, words_):
+        """What the reader typed, with its bold and italic while the words are the same."""
+        runs = looks.get(name)
+        return run_nodes(runs) if runs and "".join(t for t, _l in runs) == words_ else [words_]
 
     def goes(name, title, holds=True):
         """Whether the reader left out the part of this name. `holds`: whether it holds anything."""
@@ -486,7 +585,7 @@ def whole(manifest, model, said) -> dict:
         return bool(rows_of(part, True)) and not rows_of(part)
 
     def beside(table):
-        return [["p", {"class": "fr-small", "data-beside": table}, cell_nodes(c["pieces"], lambda _n: None, {}, words)]
+        return [text(f"beside:{table}", "p", {"class": "fr-small", "data-beside": table}, cell_nodes(c["pieces"], lambda _n: None, {}, words))
                 for c in (cells.get(table) or {}).get("beside") or []]
 
     def input_note(part):
@@ -497,11 +596,12 @@ def whole(manifest, model, said) -> dict:
         styles = (specs[table].get("form") or {}).get("styles") or {}
         return cell_nodes(cells[table][which][n]["pieces"], get, styles, words, manifest.get("tablets"), labels, keep) or [["span", {"class": "fr-small"}, [word("not_given")]]]
 
-    def note(row):
-        return [["span", {"class": "fr-label"}, [word("interpretation") + ": "]], row["interpretation"]] if row.get("interpretation") else None
+    def note(table, row):
+        return [["span", {"class": "fr-label"}, [word("interpretation") + ": "]],
+                ["span", {"class": "fr-typed"}, typed(f"{table}|{row['key']}", row["interpretation"])]] if row.get("interpretation") else None
 
-    def heading(text, under=""):
-        return ["div", {"class": "fr-heading"}, [["h2", {}, [text]], ["span", {"class": "fr-under"}, [under]]]]
+    def heading(name, title, under=""):
+        return ["div", {"class": "fr-heading"}, [text(f"{name}:title", "h2", {}, [title])] + ([text(f"{name}:under", "span", {"class": "fr-under"}, [under])] if under else [])]
 
     def follows(tables):
         """Where the columns that follow the chosen row are of another row."""
@@ -509,14 +609,13 @@ def whole(manifest, model, said) -> dict:
         for table in tables:
             other = (of.get(table) or {}).get("columns_of")
             if other and other["table"] in choice and choice[other["table"]]["key"] != other["key"]:
-                text = filled(specs[other["table"]]["form"]["labels"]["follows_columns"], key=other["key"])
-                out.append(["p", {"class": "fr-small", "data-follows": table}, [text]])
+                out.append(text(f"follows:{table}", "p", {"class": "fr-small", "data-follows": table}, [filled(specs[other["table"]]["form"]["labels"]["follows_columns"], key=other["key"])]))
         return out
 
     def figure(d, inside=False):
         under = "".join(f". {t}" for t in d["said"]) + (f". {d['caption']}" if d["caption"] else "")
         return ["figure", dict({"class": "fr-drawing", "data-drawing-of": d["id"]}, **({"data-cut": f"block:{DRAWING}{d['id']}"} if inside else {})), [
-            {"svg": d["svg"]}, ["figcaption", {}, [["b", {}, [d["title"]]], under]]]]
+            {"svg": d["svg"]}, text(f"drawing:{d['id']}", "figcaption", {}, [["b", {}, [d["title"]]], under])]]
 
     # The chosen hypothesis, where the reader included it.
     copies_part = next((p for p in parts if p["kind"] == "karyotype"), None)
@@ -530,24 +629,28 @@ def whole(manifest, model, said) -> dict:
 
     # ---- the head
     page = [["header", {"class": "fr-head"}, [
-        ["div", {}, [["div", {"class": "fr-brand"}, [word("final_brand")]], ["h1", {}, [word("final_title")]]]],
+        ["div", {}, [text("brand", "div", {"class": "fr-brand"}, [word("final_brand")]), text("title", "h1", {}, [word("final_title")])]],
         ["dl", {"class": "fr-fields"}, [
-            ["div", {"data-field": f["id"], "data-cut": f"field:{f['id']}"}, [["dt", {}, [f["label"]]], ["dd", {"class": "" if f["text"] else "fr-blank"}, [f["text"] or ""]]]]
+            ["div", {"data-field": f["id"], "data-cut": f"field:{f['id']}"}, [text(f"field:{f['id']}:label", "dt", {}, [f["label"]]), text(f"field:{f['id']}", "dd", {"class": "" if f["text"] else "fr-blank"}, [f["text"] or ""])]]
             for f in final.get("field") or [{"id": "case", "label": word("final_case"), "text": manifest["case"]}] if not goes(f"field:{f['id']}", f["label"])]]]]]
     for kind, box, tag, attribute in (("quality", "fr-quality", "span", "data-figure"), ("always", "fr-always", "p", "data-always")):
         stand = [a for a in final.get(kind) or [] if a.get("stays") or not goes(f"{kind}:{a['id']}", a["label"])]
         if stand:
             page.append(["div", {"class": box}, [[tag, dict({attribute: a["id"]}, **({} if a.get("stays") else {"data-cut": f"{kind}:{a['id']}"})),
-                                                  [a["label"] + " ", ["b", {}, [a["text"]]]] if kind == "quality" else [["b", {}, [a["label"] + ": "]], a["text"]]] for a in stand]])
+                                                  (lambda inside, a=a, kind=kind: inside if a.get("stays") else [text(f"{kind}:{a['id']}", "span", {}, inside)])(
+                                                      [a["label"] + " ", ["b", {}, [a["text"]]]] if kind == "quality" else [["b", {}, [a["label"] + ": "]], a["text"]])] for a in stand]])
     wrong = []
     if said.get("build") and said["build"] != manifest["build"]:
         wrong.append(filled(word("final_other_build"), was=said["build"], now=manifest["build"]))
     wrong += [filled(word("final_missing"), **m) for m in model["missing"]]
     wrong += [filled(word("final_changed"), **c) for c in model["changed"]]
     wrong += [filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n) for n in model["not_chosen"]]
-    wrong = [t for t in wrong if not goes(f"warning:{t}", t)]
-    if wrong:
-        page.append(["ul", {"class": "fr-warning", "role": "alert"}, [["li", {"data-cut": f"warning:{t}"}, [t]] for t in wrong]])
+    warned = len(page)
+
+    def warnings(wrong):
+        """The box of what no longer matches, before the circle; asked once every text has its name."""
+        wrong = [t for t in wrong if not goes(f"warning:{t}", t)]
+        return [["ul", {"class": "fr-warning", "role": "alert"}, [["li", {"data-cut": f"warning:{t}"}, [t]] for t in wrong]]] if wrong else []
 
     # ---- the circle beside the summary
     ring = (made["circles"].get(chosen["key"]) if chosen_row else None) or made["blank"]
@@ -560,15 +663,15 @@ def whole(manifest, model, said) -> dict:
     left = ["div", {"class": "fr-circle"}, [
         ["div", {"class": "fr-ring"}, ([{"svg": ring}] if ring else []) + [
             ["div", {"class": "fr-diagnosis"}, [
-                ["div", {"class": "fr-label"}, [word("final_diagnosis")]],
+                text("diagnosis:label", "div", {"class": "fr-label"}, [word("final_diagnosis")]),
                 ["div", {"id": "final-diagnosis", "class": "fr-said" if signed["diagnosis"] else "fr-said fr-open"},
-                 [signed["diagnosis"] or word("final_diagnosis_open")]]]]]],
-        ] + ([] if goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, caption]])]
+                 typed("diagnosis", signed["diagnosis"]) if signed["diagnosis"] else [word("final_diagnosis_open")]]]]]],
+        ] + ([] if goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, [text("caption:circle", "span", {}, caption)]]])]
     lines = []
     for part in parts:
         if part["kind"] != "summary":
             continue
-        listed = []
+        listed, apart = [], False      # apart: its rows stand here only, each with its own text
         for table, row, get in rows_of(part):
             if copies_part and table == copies_part["tables"][0]["table"]:
                 if told and row["key"] == chosen["key"]:
@@ -580,18 +683,18 @@ def whole(manifest, model, said) -> dict:
             one += [["div", {"class": "fr-small", "data-gap-of": row["key"]}, [gap]]] if gap else []
             # A finding that no other part prints keeps what the reader wrote of it.
             alone = not any(p["kind"] != "summary" and any(t["table"] == table for t in p["tables"]) for p in parts)
-            text = note(row) if alone else None
-            listed.append([["div", {"class": "fr-one", "data-table": table, "data-key": row["key"]}, one]]
-                          + ([["div", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]}, text]] if text else [])
+            apart = apart or alone
+            listed.append([["div", {"class": "fr-one", "data-table": table, "data-key": row["key"]}, [text(f"cell:{table}|{row['key']}:summary", "div", {}, one)]]]
+                          + ([["div", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]}, note(table, row)]] if note(table, row) else [])
                           if alone else one)
         if emptied(part) and not listed:
             continue
         nothing = not listed and none_of(part) == word("final_none")
         if (listed or part["empty"]) and not goes(f"line:{part['id']}", part["title"], not nothing):
-            lines.append((part["id"], [["tr", {"data-part": part["id"], "data-cut": f"line:{part['id']}"}, [["th", {"scope": "row"}, [part["title"]]],
-                                                                         ["td", {}, joined(listed, "; ") + input_note(part) if listed else [none_of(part)]]]]]))
+            lines.append((part["id"], [["tr", {"data-part": part["id"], "data-cut": f"line:{part['id']}"}, [text(f"line:{part['id']}:title", "th", {"scope": "row"}, [part["title"]]),
+                (lambda inside: ["td", {}, inside] if apart else text(f"line:{part['id']}", "td", {}, inside))(joined(listed, "; ") + input_note(part) if listed else [none_of(part)])]]]))
     right = [["div", {"class": "fr-summary", "data-cut": "summary:lines"}, [
-        heading(word("final_summary")), ["table", {}, [["tbody", {"data-rows": "summary"}, in_order("summary", lines)]]]]]]
+        heading("summary", word("final_summary")), ["table", {}, [["tbody", {"data-rows": "summary"}, in_order("summary", lines)]]]]]]
     blocks.append(("summary", ["div", {"class": "fr-two", "data-block": "summary"}, [left] + (right if lines and not goes("summary:lines", word("final_summary")) else [])]))
 
     # ---- copy number: the strip, the karyotype, the genes
@@ -599,11 +702,11 @@ def whole(manifest, model, said) -> dict:
     moved_out = bool(strip) and (not copies_part or DRAWING + "genome" in order["blocks"])      # moved out of the part
     if copies_part:
         shown = strip and not goes(f"block:{DRAWING}genome", strip["title"]) if not moved_out else False
-        body = [figure(strip, True)] if shown else [] if strip or goes("copies:strip", word("final_no_strip"), False) else [["p", {"class": "fr-small", "data-strip": "none", "data-cut": "copies:strip"}, [word("final_no_strip")]]]
-        words_of = [] if goes("copies:changes", word("final_no_karyotype"), told) else [["p", {"class": "fr-small", "data-cut": "copies:changes"}, [word("final_no_karyotype")]]]
+        body = [figure(strip, True)] if shown else [] if strip or goes("copies:strip", word("final_no_strip"), False) else [["p", {"class": "fr-small", "data-strip": "none", "data-cut": "copies:strip"}, [text("copies:strip", "span", {}, [word("final_no_strip")])]]]
+        words_of = [] if goes("copies:changes", word("final_no_karyotype"), told) else [["p", {"class": "fr-small", "data-cut": "copies:changes"}, [text("copies:changes", "span", {}, [word("final_no_karyotype")])]]]
         if told:
             taken.add((chosen_row[0], chosen_row[1]["key"]))
-            words_of = [] if goes("copies:changes", told["head"]) else [["p", {"data-cut": "copies:changes"}, [["b", {}, [told["head"] + ": " + told["changes"] + "."]]] + ([" " + told["parent"][:1].upper() + told["parent"][1:] + "."] if told["parent"] else [])]]
+            words_of = [] if goes("copies:changes", told["head"]) else [["p", {"data-cut": "copies:changes"}, [text("copies:changes", "span", {}, [["b", {}, [told["head"] + ": " + told["changes"] + "."]]] + ([" " + told["parent"][:1].upper() + told["parent"][1:] + "."] if told["parent"] else []))]]]
         for part in parts:
             if part["kind"] != "drivers":
                 continue
@@ -612,28 +715,28 @@ def whole(manifest, model, said) -> dict:
                 taken.add((table, row["key"]))
                 gene = nodes(table, "row", 0, get)
                 by.setdefault((get("reading"), get("state")), []).append(
-                    [["span", {"class": "fr-gene", "data-table": table, "data-key": row["key"]}, gene]])
-                if note(row):
-                    written.append(["div", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]}, gene + [" "] + note(row)])
+                    [["span", {"class": "fr-gene", "data-table": table, "data-key": row["key"]}, [text(f"cell:{table}|{row['key']}", "span", {}, gene)]]])
+                if note(table, row):
+                    written.append(["div", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]}, gene + [" "] + note(table, row)])
             for (reading, state), genes in by.items():
                 mark, name = "▼" if state == "loss" else "▲", f"copies:{reading}|{state}"
                 if goes(name, f"{mark} {reading}"):
                     continue
                 words_of.append(["p", {"class": f"fr-driver fr-{'loss' if state == 'loss' else 'gain'}", "data-cut": name},
-                                 [["b", {}, [f"{mark} {reading}: "]]] + joined(genes, ", ")])
+                                 [text(name, "b", {}, [f"{mark} {reading}: "])] + joined(genes, ", ")])
             words_of += written
         right = nodes(chosen_row[0], "row", 0, chosen_row[2]) if told else []
-        if told and note(chosen_row[1]):
-            right.append(["div", {"class": "fr-note"}, note(chosen_row[1])])
-        if right and goes("copies:iscn", plain(right)):
-            right = []
+        if right:
+            right = [] if goes("copies:iscn", plain(right)) else [text("copies:iscn", "div", {}, right)]
+        if told and note(*chosen_row[:2]):
+            right.append(["div", {"class": "fr-note"}, note(*chosen_row[:2])])
         same = chosen and chosen["key"] == chosen["start"]
         own = specs[chosen["table"]]["form"]["labels"] if chosen else {}
         under = f"{own['chosen']}: {chosen['key']} ({own['chosen_start'] if same else filled(own['chosen_other'], start=chosen['start'])})" if chosen else ""
         full[copies_part["id"]] = word("final_copies"), bool(told or strip or any(rows_of(p) for p in parts if p["kind"] == "drivers"))
-        blocks.append((copies_part["id"], ["section", {"class": "fr-part", "data-part": copies_part["id"], "data-block": copies_part["id"]}, [heading(word("final_copies"), under)] + body + [
+        blocks.append((copies_part["id"], ["section", {"class": "fr-part", "data-part": copies_part["id"], "data-block": copies_part["id"]}, [heading(f"block:{copies_part['id']}", word("final_copies"), under)] + body + [
             ["div", {"class": "fr-karyotype"}, [["div", {"class": "fr-words"}, words_of], ["div", dict({"class": "fr-iscn"}, **({"data-cut": "copies:iscn"} if right else {})), right]]]]
-            + ([["p", {"class": "fr-small"}, [filled(own["rerun"], key=chosen["key"])]]] if chosen and not same and own.get("rerun") else [])]))
+            + ([text("copies:rerun", "p", {"class": "fr-small"}, [filled(own["rerun"], key=chosen["key"])])] if chosen and not same and own.get("rerun") else [])]))
 
     # ---- the tables of the findings
     for part in parts:
@@ -653,7 +756,7 @@ def whole(manifest, model, said) -> dict:
                 lines.append((f"{table}|{row['key']}", []))
                 put = lines[-1][1]
                 put.append(["tr", {"data-table": table, "data-key": row["key"]},
-                            [["td", {}, nodes(table, "row", n, get)] for n in range(len(columns))]])
+                            [text(f"cell:{table}|{row['key']}:{c['heading']}", "td", {}, nodes(table, "row", n, get)) for n, c in enumerate(columns)]])
                 keep = keeps(manifest.get("tablets"), chosen_tablets, part["id"], table, row["key"])
                 for n, cell in enumerate(cells[table].get("under") or []):
                     inside = nodes(table, "under", n, get, keep)
@@ -663,14 +766,14 @@ def whole(manifest, model, said) -> dict:
                 cell = get(tablet_column) if tablet_column else None
                 if cell and cell not in words and cell.startswith("["):
                     told_tablets.setdefault(part["id"], []).append([(t["id"], t["level"], keep(t["id"])) for t in service_tablets.said_of(cell, manifest["tablets"], labels)])
-                if note(row):
+                if note(table, row):
                     put.append(["tr", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]},
-                                [["td", {"colspan": str(len(columns))}, note(row)]]])
+                                [["td", {"colspan": str(len(columns))}, note(table, row)]]])
             body = [["table", {"class": "fr-table"}, [
-                ["thead", {}, [["tr", {}, [["th", {"scope": "col", "title": c["about"]}, [c["heading"]]] for c in columns]]]],
+                ["thead", {}, [["tr", {}, [text(f"head:{part['id']}:{c['heading']}", "th", {"scope": "col", "title": c["about"]}, [c["heading"]]) for c in columns]]]],
                 ["tbody", {"data-rows": part["id"]}, in_order(part["id"], lines)]]]] + follows([t["table"] for t in part["tables"]])
         blocks.append((part["id"], ["section", {"class": "fr-part", "data-part": part["id"], "data-block": part["id"]},
-                                    [heading(part["title"], under)] + (body or [["p", {"class": "fr-small"}, [word("final_none_included")]]])]))
+                                    [heading(f"block:{part['id']}", part["title"], under)] + (body or [text(f"block:{part['id']}:none", "p", {"class": "fr-small"}, [word("final_none_included")])])]))
 
     # ---- the included rows no part names, with the columns of their table
     rest = []
@@ -683,15 +786,15 @@ def whole(manifest, model, said) -> dict:
             styles = (specs[section["table"]].get("form") or {}).get("styles")
             lines.append((f"{section['table']}|{row['key']}", [
                 ["tr", {"data-table": section["table"], "data-key": row["key"]},
-                 [["td", {}, [{"long": shown_as(styles, c["name"], cell)}]] for c, cell in zip(section["columns"], row["cells"])]]]
+                 [text(f"cell:{section['table']}|{row['key']}:{c['name']}", "td", {}, [{"long": shown_as(styles, c["name"], cell)}]) for c, cell in zip(section["columns"], row["cells"])]]]
                 + ([["tr", {"class": "fr-note", "data-note-of": section["table"], "data-key": row["key"]},
-                     [["td", {"colspan": str(len(section["columns"]))}, note(row)]]]] if note(row) else [])))
-        rest += [["h3", {}, [section["title"]]]] + beside(section["table"]) + [["table", {"class": "fr-table fr-wide"}, [
-            ["thead", {}, [["tr", {}, [["th", {"scope": "col"}, [{"long": c["label"].replace("_", " ")}]] for c in section["columns"]]]]],
+                     [["td", {"colspan": str(len(section["columns"]))}, note(section["table"], row)]]]] if note(section["table"], row) else [])))
+        rest += [text(f"title:{section['table']}", "h3", {}, [section["title"]])] + beside(section["table"]) + [["table", {"class": "fr-table fr-wide"}, [
+            ["thead", {}, [["tr", {}, [text(f"head:{section['table']}:{c['name']}", "th", {"scope": "col"}, [{"long": c["label"].replace("_", " ")}]) for c in section["columns"]]]]],
             ["tbody", {"data-rows": section["table"]}, in_order(section["table"], lines)]]]] + follows([section["table"]])
     if rest:
         full["other"] = word("final_other"), True
-        blocks.append(("other", ["section", {"class": "fr-part", "data-part": "other", "data-block": "other"}, [heading(word("final_other"))] + rest]))
+        blocks.append(("other", ["section", {"class": "fr-part", "data-part": "other", "data-block": "other"}, [heading("block:other", word("final_other"))] + rest]))
 
     # ---- the drawings, what the reader made of the case, the foot
     below = {name: [] for name, _node in blocks}        # the drawings under the last part that names their kind
@@ -705,16 +808,16 @@ def whole(manifest, model, said) -> dict:
     blocks = [one for name, node in blocks for one in [(name, node)] + below[name]]
     full["interpretation"] = word("case_interpretation"), True      # an empty one is not printed, and stands on the screen to be written into
     blocks.append(("interpretation", ["section", {"class": "fr-part" if model["case_interpretation"] else "fr-part fr-screen", "data-part": "interpretation", "data-block": "interpretation"}, [
-        heading(word("case_interpretation")),
+        heading("block:interpretation", word("case_interpretation")),
         ["p", {"id": "case-interpretation", "class": "fr-said" if model["case_interpretation"] else "fr-said fr-open"},
-         [model["case_interpretation"] or word("final_no_interpretation")]]]]))
+         typed("case", model["case_interpretation"]) if model["case_interpretation"] else [word("final_no_interpretation")]]]]))
     held = dict(blocks)
     page += [held[name] for name in arranged([name for name, _node in blocks], order["blocks"]) if name not in full or not goes(f"block:{name}", *full[name])]
 
     def line_of(name):
-        text = signed[name]
-        return ["span", {"class": "fr-signed", "data-cut": f"foot:{name}"}, [["b", {}, [word("final_" + name) + ": "]],
-                                                 ["span", {"id": "final-" + name, "class": "" if text else "fr-line"}, [text]]]]
+        words_ = signed[name]
+        return ["span", {"class": "fr-signed", "data-cut": f"foot:{name}"}, [text(f"foot:{name}", "b", {}, [word("final_" + name) + ": "]),
+                                                 ["span", {"id": "final-" + name, "class": "" if words_ else "fr-line"}, typed(name, words_)]]]
     page.append(["footer", {"class": "fr-foot"}, [["div", {}, [line_of(n) for n in ("reviewer", "date") if not goes(f"foot:{n}", word("final_" + n))]], ["b", {}, [word("final_no_diagnosis")]]]])
     fine = []
     if model["filters"]:
@@ -732,7 +835,9 @@ def whole(manifest, model, said) -> dict:
     if word("final_abbreviations"):
         fine.append(["p", {}, [["b", {}, [word("final_abbreviations_title") + ": "]], word("final_abbreviations")]])
     page.append(["div", {"class": "fr-fine"}, fine])
-    return {"page": ["article", {"class": "fr"}, page], "parts": named, "removed": removed}
+    page[warned:warned] = warnings(wrong + [filled(word("final_edit_waits"), text=said_in(edits[name]["is"]), was=said_in(edits[name]["was"]), now=said_in(texts[name])) for name in waiting])
+    return {"page": ["article", {"class": "fr"}, page], "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
+            "lost": [name for name in edits if name not in texts and not any(name.startswith(r) or r.startswith("row:") and r[4:] in name for r in removed)]}
 
 
 # -------------------------------------------------------- the tree, as a page

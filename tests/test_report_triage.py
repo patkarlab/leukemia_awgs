@@ -86,10 +86,10 @@ def check(name, ok, detail=""):
 
 
 FINAL = """() => { const b = document.getElementById('final-body'); return Object.assign((""" + final_report_page.READ + """)(), {
-  fields: Array.from(b.querySelectorAll('[data-interpretation-of]')).map(a => [a.dataset.interpretationOf, a.dataset.row, a.value]),
-  of_case: b.querySelector('[data-writes="case-interpretation"]').value,
+  fields: Array.from(b.querySelectorAll('[data-interpretation-of]')).map(a => [a.dataset.interpretationOf, a.dataset.row, a.textContent]),
+  of_case: (n => n.classList.contains('fr-open') ? '' : n.textContent)(b.querySelector('[data-writes="case-interpretation"]')),
   switches: Array.from(b.querySelectorAll('[data-final-of], .fr-x[data-leaves^="row:"]')).map(a => a.dataset.leaves ? [a.dataset.leaves.slice(4).split('|')[0], a.dataset.leaves.slice(5 + a.dataset.leaves.slice(4).split('|')[0].length), true] : [a.dataset.finalOf, a.dataset.finalKey, a.checked]),
-  shown: Array.from(b.querySelectorAll('textarea, input')).filter(n => n.getClientRects().length).length,
+  shown: Array.from(b.querySelectorAll('input, button, .fr-typed:empty')).filter(n => n.getClientRects().length && !n.matches('.fr-foot *')).length,
   widest: Math.max(...Array.from(b.querySelectorAll('table')).map(t => t.getBoundingClientRect().width)) }); }"""
 
 
@@ -160,7 +160,7 @@ def drive(report, out_json, tables_json):
             entry["both"] = counts(tid)
             entry["said"] = page.locator(q + ".rt-excluded-count, " + q + ".vb-excluded-count").inner_text()
         seen["before"] = final()
-        seen["signs"] = [page.input_value(f'[data-writes="{name}"]') for name in SIGNED]
+        seen["signs"] = [page.evaluate("(n) => n.classList.contains('fr-open') ? '' : n.textContent", page.query_selector(f'[data-writes="{name}"]')) for name in SIGNED]
         for name, text in SIGNED.items():
             page.fill(f'[data-writes="{name}"]', text)
         page.fill('[data-writes="case-interpretation"]', "Made-up words on the case <i>\nin two lines.")

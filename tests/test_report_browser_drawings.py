@@ -186,7 +186,7 @@ FINAL = """() => {
              return { id: f.dataset.drawingOf, under: f.closest('.fr-part').dataset.part,
                       svg: svg.length, images: f.querySelectorAll('img, canvas').length, width: Math.max(...svg.map(r => r.width)),
                       height: f.getBoundingClientRect().height, cut: getComputedStyle(f).breakInside, words: f.querySelector('figcaption').textContent }; }),
-           events: Array.from(body.querySelectorAll('[data-part="rearrangements"] tr[data-key]')).map(r => r.dataset.key),
+           events: Array.from(body.querySelectorAll('[data-part="rearrangements"] tr[data-table][data-key]')).map(r => r.dataset.key),
            arcs: Array.from(body.querySelectorAll('[data-part="arc-name"]')).map(t => t.textContent),
            count: body.dataset.drawings, pictures: body.querySelectorAll('.fr-part svg, .fr-part img, .fr-part canvas, .fr-part figure').length };
 }"""

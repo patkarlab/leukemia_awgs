@@ -3146,7 +3146,7 @@
   /* What the reader wrote and drew, for the page: the drawings made for paper,
    * and under a classifier what it has no class for. */
   function withSaid(done) {
-    var said = { drawings: [], gaps: {}, build: selection.build || null, order: selection.order, tablets: selection.tablets, removed: selection.removed };
+    var said = { drawings: [], gaps: {}, build: selection.build || null, order: selection.order, tablets: selection.tablets, removed: selection.removed, edits: selection.edits, looks: selection.looks };
     gaps(function (found) {
       var of = said.gaps[GAPS_OF] = {};
       Object.keys(found).forEach(function (name) { of[name] = filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }); });
@@ -3205,6 +3205,7 @@
       disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
     box.appendChild(page);
     removable(page, made);
+    editable(page, made);
     onScreen(page, report);
     tabletsOnScreen(page, report);
     movable(page);
@@ -3276,6 +3277,144 @@
       el("div", { class: "fr-removed-list" }, made.removed.length ? made.removed.map(function (name) {
         return el("div", { "data-removed": name }, [el("span", { text: made.parts[name].title }), el("button", { type: "button", class: "cr-button", "aria-label": labels.final_put_back + ": " + made.parts[name].title, text: labels.final_put_back, onclick: function () { putBack(name); } })]);
       }).concat([el("button", { type: "button", class: "cr-button", id: "final-put-back-all", text: labels.final_put_back_all, onclick: function () { made.removed.forEach(function (name) { selection.putBack(name); }); putBack(null); } })]) : [el("span", { text: labels.final_removed_none })])]));
+    box.appendChild(el("span", { id: "final-edited" }));
+    box.appendChild(el("button", { type: "button", class: "cr-button", id: "final-undo-edits", text: labels.final_undo_edits, onclick: function () {
+      if (window.confirm(filled(labels.final_undo_edits_sure, { n: Object.keys(selection.edits).length }))) { selection.dropEdit(); focusAgain("#final-remove-empty"); remember(); openFinal(); }
+    } }));
+    countEdits(made);
+  }
+
+  /* ---- what the reader writes into the final report */
+
+  /* The words of a field as runs [[text, looks]] (report_sheet.js), from the marks the browser
+   * made of them; what stands on the screen only is left out. */
+  function runsIn(field) {
+    var out = [], breaks = false, bold = Number(window.getComputedStyle(field).fontWeight) >= 600;
+    function put(text, looks) {
+      if (!text) { return; }
+      if (breaks && out.length) { text = "\n" + text; }
+      breaks = false;
+      if (out.length && out[out.length - 1][1] === looks) { out[out.length - 1][0] += text; } else { out.push([text, looks]); }
+    }
+    function walk(node, looks) {
+      if (node.nodeType === 3) { put(node.nodeValue.replace(/\u200b/g, ""), looks); return; }
+      if (node.nodeType !== 1 || node.classList.contains("fr-screen")) { return; }
+      if (node.tagName === "BR") { put("\n", looks); return; }
+      var of = {}, weight = node.style.fontWeight, slant = node.style.fontStyle, block = node.tagName === "DIV" || node.tagName === "P";
+      ["b", "i", "s", "r"].forEach(function (x) { of[x] = looks.indexOf(x) >= 0; });
+      if (node.tagName === "B" || node.tagName === "STRONG") { of.b = true; }
+      if (node.tagName === "I" || node.tagName === "EM") { of.i = true; }
+      if (node.classList.contains("fr-small")) { of.s = true; }
+      if (node.classList.contains("fr-regular")) { of.r = true; }
+      if (weight) { of.b = weight === "bold" || Number(weight) >= 600; of.r = !of.b && bold; }   /* "normal" says something in a bold place only */
+      if (of.b) { of.r = false; }
+      if (slant) { of.i = slant === "italic"; }
+      breaks = breaks || block;
+      Array.prototype.forEach.call(node.childNodes, function (n) { walk(n, ["b", "i", "s", "r"].filter(function (x) { return of[x]; }).join("")); });
+      breaks = breaks || block;
+    }
+    Array.prototype.forEach.call(field.childNodes, function (n) { walk(n, ""); });
+    if (out.length) { out[out.length - 1][0] = out[out.length - 1][0].replace(/\s+$/, ""); if (!out[out.length - 1][0]) { out.pop(); } }
+    return out;
+  }
+  function textOf(runs) { return runs.map(function (r) { return r[0]; }).join(""); }
+  function sameRuns(a, b) { return JSON.stringify(trimmed(a)) === JSON.stringify(trimmed(b)); }
+  /* Runs with each gap one space, for a comparison: how the browser holds a gap is no edit. */
+  function trimmed(runs) { return runs.map(function (r) { return [r[0].replace(/[^\S\n]+/g, " "), r[1]]; }).filter(function (r) { return r[0] !== ""; }); }
+  function fill(field, runs) {
+    Array.prototype.slice.call(field.childNodes).forEach(function (n) { if (n.nodeType !== 1 || !n.classList.contains("fr-screen")) { field.removeChild(n); } });
+    var first = field.firstChild;
+    window.ReportSheet.runNodes(runs).forEach(function (node) { field.insertBefore(window.ReportSheet.build(node, document), first); });
+  }
+
+  /* Makes a node a field the reader types into where it stands. `on` holds: write(runs), called at
+   * every change; end(runs), when the reader leaves it; back, null or a function that takes the
+   * original back. Pasted and dropped text comes in as words alone. */
+  function field(node, label, on) {
+    node.setAttribute("contenteditable", "true");
+    node.setAttribute("role", "textbox");
+    node.setAttribute("aria-label", label);
+    node.setAttribute("aria-multiline", "true");
+    node.setAttribute("spellcheck", "false");
+    node.classList.add("fr-field");
+    function words(ev, from) {
+      ev.preventDefault();
+      document.execCommand("insertText", false, (from ? from.getData("text/plain") : "").replace(/\r\n?/g, "\n"));
+    }
+    node.addEventListener("paste", function (ev) { words(ev, ev.clipboardData); });
+    node.addEventListener("drop", function (ev) { if (!dragged) { node.focus(); words(ev, ev.dataTransfer); } });
+    node.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); document.execCommand("insertLineBreak"); }
+      if (ev.key === "Escape") { node.blur(); }
+    });
+    node.addEventListener("focus", function () { if (on.begin) { on.begin(); } writeTools(node, on); });
+    node.addEventListener("input", function () { on.write(runsIn(node)); });
+    node.addEventListener("blur", function () { on.end(runsIn(node)); writeTools(null); });
+  }
+
+  /* The small bar over the field in use: bold, italic, back to the original. */
+  function writeTools(node, on) {
+    var labels = manifest.labels || {}, box = document.getElementById("final-write");
+    clear(box);
+    box.hidden = !node;
+    if (!node) { return; }
+    function button(act, text, title, run) {
+      return el("button", { type: "button", "data-act": act, title: title, "aria-label": title, onmousedown: function (ev) { ev.preventDefault(); }, onclick: run }, [text]);
+    }
+    box.appendChild(button("bold", el("b", { text: "B" }), labels.final_bold, function () { document.execCommand("bold"); }));
+    box.appendChild(button("italic", el("i", { text: "I" }), labels.final_italic, function () { document.execCommand("italic"); }));
+    if (on.back) { box.appendChild(button("back", labels.final_edit_back, labels.final_edit_back, function () { on.back(); node.blur(); })); }
+    var at = node.getBoundingClientRect(), of = document.getElementById("final-report").getBoundingClientRect();
+    box.style.left = Math.max(0, at.left - of.left) + "px";
+    box.style.top = at.top - of.top - box.offsetHeight - 3 + "px";
+  }
+
+  /* Every text of the page that has a name can be written over where it stands. An edit keeps the
+   * original beside it, has a mark on the screen, and is taken back by one click. Where the
+   * original has changed since, both stand and the reader chooses. */
+  function editable(page, made) {
+    var labels = manifest.labels || {};
+    Array.prototype.forEach.call(page.querySelectorAll("[data-text]"), function (node) {
+      var name = node.getAttribute("data-text"), original = made.texts[name], cut = node.closest(".fr-screen");
+      if (cut && cut !== node && !cut.hasAttribute("data-block")) { return; }
+      if (made.waiting.indexOf(name) >= 0) { node.appendChild(waits(name, original)); return; }
+      function mark() {
+        var on = name in selection.edits;
+        node.classList.toggle("fr-edited", on);
+        if (on) { node.title = filled(labels.final_edited, { was: window.ReportSheet.saidIn(original) }); } else { node.removeAttribute("title"); }
+        countEdits(made);
+      }
+      var blank = ["fr-blank", "fr-line"].filter(function (c) { return node.classList.contains(c); });
+      field(node, filled(labels.final_edit, { name: window.ReportSheet.saidIn(original).slice(0, 60) }), {
+        write: function (runs) {
+          if (sameRuns(runs, original)) { selection.dropEdit(name); } else { selection.setEdit(name, original, runs); }
+          blank.forEach(function (c) { node.classList.toggle(c, !runs.length); });
+          mark();
+          remember();
+        },
+        end: function () { fill(node, name in selection.edits ? selection.edits[name].is : original); },
+        back: function () { selection.dropEdit(name); fill(node, original); blank.forEach(function (c) { node.classList.add(c); }); mark(); remember(); }
+      });
+      if (name in selection.edits) { mark(); }
+    });
+    /* The text of the reader beside the original of today, and the two ways to go on. */
+    function waits(name, original) {
+      var one = selection.edits[name], S = window.ReportSheet;
+      function choose(act, text, run) { return el("button", { type: "button", class: "cr-button", "data-act": act, text: text, onclick: function () { run(); focusAgain('[data-text="' + CSS.escape(name) + '"]'); remember(); openFinal(); } }); }
+      return el("div", { class: "fr-screen fr-waits", role: "note", "data-waits": name }, [
+        el("div", { text: labels.final_edit_changed }),
+        el("div", {}, [el("b", { text: labels.final_edit_was + ": " }), S.saidIn(one.was)]), el("div", {}, [el("b", { text: labels.final_edit_now + ": " }), S.saidIn(original)]),
+        el("div", {}, [el("b", { text: labels.final_edit_mine + ": " }), S.saidIn(one.is)]),
+        choose("keep-edit", labels.final_edit_keep, function () { selection.setEdit(name, original, one.is); }), choose("take-original", labels.final_edit_take, function () { selection.dropEdit(name); })]);
+    }
+  }
+  /* How many texts are edited, in the bar. */
+  function countEdits(made) {
+    var labels = manifest.labels || {}, box = document.getElementById("final-edited"), n = Object.keys(selection.edits).filter(function (name) { return made.lost.indexOf(name) < 0; }).length;
+    if (!box) { return; }
+    box.textContent = filled(labels.final_n_edited, { n: n }) + (made.waiting.length ? ", " + filled(labels.final_n_waiting, { n: made.waiting.length }) : "") +
+      (made.lost.length ? ", " + filled(labels.final_n_lost, { n: made.lost.length }) : "");
+    document.getElementById("final-undo-edits").disabled = !Object.keys(selection.edits).length;
   }
 
   /* ---- the tablets the final report prints */
@@ -3463,16 +3602,25 @@
     return el("label", { class: "fr-screen fr-tick", title: text }, [box, el("span", { text: text })]);
   }
 
-  /* A field of the page the reader writes into: on the screen a box, on paper
-   * the words of the page. `put` writes the words. */
-  function writeInto(label, text, attributes, put) {
-    var area = el("textarea", { class: "fr-screen fr-write", rows: "1", "aria-label": label, placeholder: label });
-    Object.keys(attributes).forEach(function (name) { area.setAttribute(name, attributes[name]); });
-    area.value = text;
-    function grow() { area.style.height = "auto"; if (area.scrollHeight) { area.style.height = area.scrollHeight + 2 + "px"; } }
-    area.addEventListener("input", function () { put(area.value); grow(); remember(); });
-    window.setTimeout(grow, 0);
-    return area;
+  /* A place of the page the reader types into, where it prints. `name` is that of its looks
+   * (typed of report_sheet.js), `open` what stands there while nothing is typed: words that print,
+   * or none and then `label` as a hint on the screen. `put` takes the words, "" for none. */
+  function typeInto(node, name, label, attributes, open, put) {
+    Object.keys(attributes).forEach(function (a) { node.setAttribute(a, attributes[a]); });
+    node.classList.add("fr-typed");
+    node.setAttribute("data-hint", manifest.labels.final_type_here);
+    function empty() { return node.classList.contains("fr-open"); }
+    field(node, label, {
+      begin: function () { if (open && empty()) { fill(node, []); } },
+      write: function (runs) {
+        var text = textOf(runs), none = text.trim() === "";
+        put(none ? "" : text);
+        selection.setLooks(name, none ? null : runs);
+        if (open) { node.classList.toggle("fr-open", none); }
+        remember();
+      },
+      end: function (runs) { fill(node, textOf(runs).trim() ? runs : open ? [[open, ""]] : []); }
+    });
   }
 
   function onScreen(page, report) {
@@ -3489,19 +3637,17 @@
       })[0] || null;
       var last = node;   /* what the services say stands under the row, the words of the reader under both */
       while (row && last.nextSibling && last.nextSibling.getAttribute("data-under-of") === table && last.nextSibling.getAttribute("data-key") === key) { last = last.nextSibling; }
-      function line(text) {
-        var inside = (gene ? named.map(function (n) { return n.cloneNode(true); }).concat([" "]) : []).concat([el("span", { class: "fr-label", text: words + ": " }), text]);
-        return row ? el("tr", { class: "fr-note", "data-note-of": table, "data-key": key }, [el("td", { colspan: node.children.length }, inside)])
-                   : el("div", { class: "fr-note", "data-note-of": table, "data-key": key }, inside);
+      if (!said) {           /* nothing typed yet: the line stands on the screen only */
+        var inside = (gene ? named.map(function (n) { return n.cloneNode(true); }).concat([" "]) : []).concat([el("span", { class: "fr-label", text: words + ": " }), el("span", { class: "fr-typed" })]);
+        said = row ? el("tr", { class: "fr-note fr-screen", "data-note-of": table, "data-key": key }, [el("td", { colspan: node.children.length }, inside)])
+                   : el("div", { class: "fr-note fr-screen", "data-note-of": table, "data-key": key }, inside);
+        Array.prototype.forEach.call(said.querySelectorAll("[data-text]"), function (n) { n.removeAttribute("data-text"); n.removeAttribute("contenteditable"); });
+        if (gene) { below.appendChild(said); } else { node.parentNode.insertBefore(said, last.nextSibling); }
       }
-      var area = writeInto(gene ? name + ": " + words : words, selection.interpretation(table, key), { "data-interpretation-of": table, "data-row": key }, function (text) {
+      typeInto(said.querySelector(".fr-typed"), table + "|" + key, gene ? name + ": " + words : words, { "data-interpretation-of": table, "data-row": key }, "", function (text) {
         selection.setInterpretation(table, key, text);
-        if (said) { said.parentNode.removeChild(said); said = null; }
-        if (text.trim() !== "") { said = line(text); if (gene) { below.insertBefore(said, area); } else { node.parentNode.insertBefore(said, last.nextSibling); } }
+        said.classList.toggle("fr-screen", text === "");
       });
-      if (gene) { below.insertBefore(area, said ? said.nextSibling : null); return; }
-      var holder = row ? el("tr", { class: "fr-screen" }, [el("td", { colspan: node.children.length }, [area])]) : area;
-      node.parentNode.insertBefore(holder, (said || last).nextSibling);
     });
     /* The chosen hypothesis and the drawing of the genome, where they stand. */
     var copies = page.querySelector('[data-part="karyotype"]');
@@ -3516,20 +3662,19 @@
     }
     /* The final diagnosis, the reviewer and the day: typed here, saved with the selection. */
     ["diagnosis", "reviewer", "date"].forEach(function (name) {
-      var words = page.querySelector("#final-" + name), empty = name === "diagnosis" ? labels.final_diagnosis_open : "";
-      words.parentNode.insertBefore(writeInto(labels["final_write_" + name], selection.signed[name], { "data-writes": name }, function (text) {
+      var words = page.querySelector("#final-" + name);
+      if (!words) { return; }
+      typeInto(words, name, labels["final_write_" + name], { "data-writes": name }, name === "diagnosis" ? labels.final_diagnosis_open : "", function (text) {
         selection.signed[name] = text;
-        words.textContent = text.trim() === "" ? empty : text;
-        if (name === "diagnosis") { words.classList.toggle("fr-open", text.trim() === ""); } else { words.className = text.trim() === "" ? "fr-line" : ""; }
-      }), words.nextSibling);
+        if (name !== "diagnosis") { words.classList.toggle("fr-line", text === ""); }
+      });
     });
     var whole = page.querySelector("#case-interpretation");
-    whole.parentNode.insertBefore(writeInto(labels.case_interpretation, selection.caseInterpretation, { "data-writes": "case-interpretation" }, function (text) {
+    if (!whole) { return; }
+    typeInto(whole, "case", labels.case_interpretation, { "data-writes": "case-interpretation" }, labels.final_no_interpretation, function (text) {
       selection.caseInterpretation = text;
-      whole.textContent = text.trim() === "" ? labels.final_no_interpretation : text;
-      whole.classList.toggle("fr-open", text.trim() === "");
-      whole.parentNode.classList.toggle("fr-screen", text.trim() === "");   /* an empty box does not print */
-    }), whole.nextSibling);
+      whole.parentNode.classList.toggle("fr-screen", text === "");   /* an empty box does not print */
+    });
   }
 
   /* What the final report rests on, in the tab Files: the values in force of

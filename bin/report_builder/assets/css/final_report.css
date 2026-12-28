@@ -22,7 +22,7 @@
 .fr-fields { display: grid; grid-template-columns: repeat(3, auto); gap: 2pt 6mm; font-size: 8.5pt; max-width: 104mm; }
 .fr-fields dt { font-weight: 400; color: #45515d; font-size: 8pt; }
 .fr-fields dd { font-weight: 700; overflow-wrap: break-word; }
-.fr-blank { min-width: 26mm; border-bottom: 0.6pt solid #8a96a2; min-height: 11pt; }
+.fr-blank { min-width: 26mm; border-bottom: 0.6pt solid #8a96a2; height: 12.6pt; overflow: hidden; }
 .fr-quality { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1pt 5mm; padding: 4pt 0; border-bottom: 0.6pt solid #d5dade; }
 .fr-always { padding: 4pt 0; border-bottom: 0.6pt solid #d5dade; }
 .fr-always b { color: #9a3412; }
@@ -84,6 +84,9 @@ tr.fr-note td { background: #f7f9fa; }
 .fr-foot { display: flex; justify-content: space-between; gap: 6mm; border-top: 0.7pt solid #8a96a2; margin-top: 12pt; padding-top: 5pt; }
 .fr-signed + .fr-signed { margin-left: 6mm; }
 .fr-line { display: inline-block; width: 42mm; border-bottom: 0.6pt solid #17212b; }
+.fr-regular { font-weight: 400; }
+.fr-edited, .fr-typed { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media screen { .fr-edited { box-shadow: inset 0 -2px 0 #e0a526; } }      /* the mark of an edit: on the screen, not on paper */
 .fr-fine { margin-top: 5pt; overflow-wrap: anywhere; }
 .fr-fine p + p { margin-top: 2pt; }
 
