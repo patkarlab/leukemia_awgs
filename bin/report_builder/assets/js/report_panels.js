@@ -23,7 +23,8 @@
     var D = root.ReportDrawings, el = P.el, clear = P.clear, manifest = P.manifest, words = manifest.labels;
     var drawings = manifest.drawings || { status: "not run", files: {}, missing: [], rules: null }, rules = drawings.rules;
     var ready = !!rules && drawings.status === "built";
-    var PRINT = 850;                       /* the width a drawing is made at for the final report, in px */
+    var PRINT = 850;                       /* the width a chart is drawn at before it is cut to its size in the final report, in px */
+    var PAPER = 718, GROW = 1.11;          /* the width of the paper within its margins, in px; and so much wider a drawing is made */
     var UNITS = 10000;
     var chrom = null, gene = null, exon = null, openedRow = {};
     var HYP = "cn_hypotheses", ARMS = "cn_arms", SEGMENTS = "cn_segments", BINS = "cn_bins", REGIONS = "gene_regions",
@@ -1486,7 +1487,7 @@
      * no stylesheet of the charts. */
     var CHART_WORDS = { "ch-axis": { "font-size": "10.5", fill: "#666666" }, "ch-text": { "font-size": "11", fill: "#191919" },
       "ch-halo": { "paint-order": "stroke", stroke: "#fff", "stroke-width": "3", "stroke-linejoin": "round" } };
-    function chartText(id, done) {
+    function chartText(id, wide, done) {
       var chart = (manifest.charts || []).filter(function (c) { return c.id === id; })[0];
       function take(from) {
         var out = "", legend = from.querySelector(".ch-legend");
@@ -1503,20 +1504,81 @@
       /* The key of a chart as a drawing of its own: each sign with its words, in
        * as many rows as it takes. */
       function keyRows(legend) {
-        var x = 0, y = 0, inner = "";
+        var x = 0, y = 0, inner = "", lines = 1;
         Array.prototype.forEach.call(legend.querySelectorAll(".ch-key"), function (one) {
           var said = one.textContent.trim(), sign = one.querySelector("svg"), w = 26 + said.length * 5.7 + 16;
-          if (x && x + w > PRINT) { x = 0; y += 18; }
+          if (x && x + w > wide) { x = 0; y += 18 * lines; }
+          lines = Math.max(1, Math.ceil((w - 16) / wide));
           inner += '<g transform="translate(' + x + " " + y + ')">' + Array.prototype.map.call(sign ? sign.children : [], function (n) { return n.outerHTML; }).join("") +
             '<text x="24" y="11" font-size="11" fill="#495057">' + D.escape(said) + "</text></g>";
           x += w;
         });
-        return inner ? '<svg class="fr-chart" font-family="system-ui, sans-serif" width="' + PRINT + '" height="' + (y + 18) + '" viewBox="0 0 ' + PRINT + " " + (y + 18) + '">' + inner + "</svg>" : "";
+        return inner ? '<svg class="fr-chart" font-family="system-ui, sans-serif" width="' + wide + '" height="' + (y + 18 * lines) + '" viewBox="0 0 ' + wide + " " + (y + 18 * lines) + '">' + inner + "</svg>" : "";
       }
       if (!chart) { done("", ""); return; }
-      var holder = el("div", { class: "cr-offstage" });
+      var holder = el("div", { class: "cr-offstage", style: "width: " + wide + "px" });
       document.body.appendChild(holder);
-      P.drawChart(holder, chart, function () { take(holder); document.body.removeChild(holder); });
+      P.drawChart(holder, chart, function () { take(holder); document.body.removeChild(holder); }, wide);
+    }
+
+    /* Words wider than their drawing go on in further lines; the drawing gets the height they need. */
+    function folded(svg, t, scale) {
+      t.setAttribute("text-anchor", "start");
+      var frame = svg.getBoundingClientRect(), b = t.getBoundingClientRect(), from = b.left - frame.left < frame.width * 0.3 ? Math.max(b.left, frame.left + 2) : frame.left + 2, x = String(Math.round((parseFloat(t.getAttribute("x")) + (from - b.left) / scale) * 10) / 10);
+      var size = parseFloat(t.getAttribute("font-size")) || 12, words = t.textContent.split(" "), most = Math.floor(t.textContent.length * (frame.right - from - 2) / b.width), lines = [""];
+      words.forEach(function (w) {
+        if (lines[lines.length - 1] && (lines[lines.length - 1] + " " + w).length > most) { lines.push(""); }
+        lines[lines.length - 1] += (lines[lines.length - 1] ? " " : "") + w;
+      });
+      t.textContent = "";
+      lines.forEach(function (l, i) {
+        var part = document.createElementNS(svg.namespaceURI, "tspan");
+        part.setAttribute("x", x); if (i) { part.setAttribute("dy", String(Math.round(size * 12) / 10)); }
+        part.textContent = l; t.appendChild(part);
+      });
+      var box = svg.viewBox.baseVal, foot = Math.ceil((t.getBoundingClientRect().bottom - frame.top) / scale) + 2;
+      if (foot > box.height) { svg.setAttribute("viewBox", "0 0 " + box.width + " " + foot); }
+    }
+
+    /* The words of a drawing that prints `room` px wide: none smaller than the size on paper
+     * the rules ask for. What touches another then moves up or down by its own height, and is
+     * left out where there is no room; what runs over an edge moves in. */
+    function legible(svg, room) {
+      var holder = el("div", { class: "cr-offstage fr-drawing", style: "width: " + room + "px; position: absolute; margin: 0" }), least = ((manifest.final.sizes || {}).words || 0) / 0.75, any = false;
+      holder.innerHTML = svg;
+      document.body.appendChild(holder);
+      Array.prototype.forEach.call(holder.querySelectorAll("svg"), function (one) {
+        var box = one.getBoundingClientRect(), scale = box.width / one.viewBox.baseVal.width, kept = [];
+        if (!scale) { return; }
+        /* What is drawn and small enough to be hidden by a word that moves over it. */
+        var marks = Array.prototype.map.call(one.querySelectorAll("rect, path, circle, line"), function (n) { return n.getAttribute("fill") === "transparent" || n.getAttribute("stroke") === "transparent" ? null : n.getBoundingClientRect(); })
+          .filter(function (b) { return b && b.width * b.height < box.width * box.height * 0.2; });
+        function hides(b) { return marks.filter(function (m) { return b.x0 < m.right && m.left < b.x1 && b.y0 < m.bottom && m.top < b.y1; }).length; }
+        function place(t) { var b = t.getBoundingClientRect(), slack = b.height * 0.18; return { x0: b.left, x1: b.right, y0: b.top + slack, y1: b.bottom - slack }; }
+        function touches(b) { return kept.some(function (k) { return b.x0 < k.x1 + 2 && k.x0 < b.x1 + 2 && b.y0 < k.y1 - 0.5 && k.y0 < b.y1 - 0.5; }); }
+        function by(b, y) { return { x0: b.x0, x1: b.x1, y0: b.y0 + y, y1: b.y1 + y }; }
+        Array.prototype.forEach.call(one.querySelectorAll("text"), function (t) {
+          var size = parseFloat(t.getAttribute("font-size")) || 12, b, high, free;
+          if (size * scale < least) { t.setAttribute("font-size", String(Math.ceil(least / scale * 10) / 10)); any = true; }
+          b = place(t);
+          if (b.x1 === b.x0) { return; }
+          if (b.x1 - b.x0 > box.width && !t.children.length && !t.getAttribute("transform")) { folded(one, t, scale); b = place(t); any = true; }
+          var over = b.x0 < box.left ? box.left - b.x0 : b.x1 > box.right ? box.right - b.x1 : 0;
+          if (over && !t.getAttribute("transform")) { t.setAttribute("x", String(Math.round((parseFloat(t.getAttribute("x")) + over / scale) * 10) / 10)); b = place(t); any = true; }
+          if (touches(b)) {
+            high = b.y1 - b.y0 + 1;
+            free = t.getAttribute("transform") || t.children.length || ["tick", "axis"].indexOf(t.getAttribute("data-part")) >= 0 || t.classList.contains("ch-axis") ? [] : [-high, high].filter(function (y) { var m = by(b, y); return m.y0 > box.top && m.y1 < box.bottom && !touches(m); }).sort(function (p, q) { return hides(by(b, p)) - hides(by(b, q)); });
+            any = true;
+            if (!free.length) { t.parentNode.removeChild(t); return; }
+            t.setAttribute("y", String(Math.round((parseFloat(t.getAttribute("y")) + free[0] / scale) * 10) / 10));
+            b = by(b, free[0]);
+          }
+          kept.push(b);
+        });
+      });
+      svg = any ? holder.innerHTML : svg;
+      document.body.removeChild(holder);
+      return svg;
     }
 
     /* Every included drawing, made for paper: [{id, title, caption, note, tab, findings,
@@ -1527,17 +1589,19 @@
       if (!left) { end(); return; }
       ids.forEach(function (id) {
         var a = about(id);
+        var size = root.ReportSheet.sizeOf(manifest, P.selection().sizes[id], id), room = PAPER * size / 100 - (size <= root.ReportSheet.BESIDE ? 11 : 0), wide = Math.round(room * GROW);
         function one(svg, note) {
           if (svg) {
             a = about(id);
+            svg = legible(svg, room);
             out.push({ id: id, title: a.kind === "event" ? eventTitle(a.table, a.name) : a.title, caption: P.selection().caption(id), note: note || a.note || "", tab: a.tab,
-                       findings: a.findings, under_choice: a.under_choice || null, hypothesis: a.follows ? key() : null, chosen: a.follows ? chosenWords() : "", svg: svg });
+                       findings: a.findings, under_choice: a.under_choice || null, hypothesis: a.follows ? key() : null, chosen: a.follows ? chosenWords() : "", size: size, svg: svg });
           }
           if (--left === 0) { end(); }
         }
         if (!a) { one(null); return; }
-        if (a.kind === "chart") { chartText(a.name, one); return; }
-        prepare(id, function (problem) { one(problem ? null : make(id, PRINT, { print: true }), a.kind === "circle" ? rules.label.placed_by_share_circle : ""); });
+        if (a.kind === "chart") { chartText(a.name, wide, one); return; }
+        prepare(id, function (problem) { one(problem ? null : make(id, wide, { print: true }), a.kind === "circle" ? rules.label.placed_by_share_circle : ""); });
       });
     }
     /* Gives the drawings of a saved file what the printer without a browser
@@ -1546,7 +1610,7 @@
       printed(function (made) {
         list.forEach(function (one) {
           made.forEach(function (d) {
-            if (d.id === one.id) { ["title", "note", "tab", "findings", "under_choice", "hypothesis", "chosen", "svg"].forEach(function (n) { one[n] = d[n]; }); }
+            if (d.id === one.id) { ["title", "note", "tab", "findings", "under_choice", "hypothesis", "chosen", "size", "svg"].forEach(function (n) { one[n] = d[n]; }); }
           });
         });
         done();

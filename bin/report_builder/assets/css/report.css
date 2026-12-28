@@ -649,6 +649,14 @@ strong.cr-pgx-result { font-weight: 700; }
 .fr-drop-before { box-shadow: 0 -3px 0 0 var(--cr-link); }
 .fr-drop-behind { box-shadow: 0 3px 0 0 var(--cr-link); }
 .fr-drawing { position: relative; }
+/* the size of a drawing: the handle at its corner, and the buttons */
+.fr-grip { position: absolute; right: -7px; bottom: -7px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 4px; background: var(--cr-link); box-shadow: 0 0 0 1px var(--cr-link); cursor: nwse-resize; touch-action: none; z-index: 3; }
+.fr-beside .fr-grip { right: 2px; }
+.fr-grip:focus-visible { outline: 3px solid #e0a526; outline-offset: 2px; }
+.fr-sizes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 3px; font-size: 12px; color: #45515d; }
+.fr-sizes .cr-button { padding: 1px 8px; min-height: 0; font-size: 12px; line-height: 1.4; }
+.fr-sizes .cr-button[aria-pressed="true"] { background: var(--cr-link); color: #fff; }
+.fr-size-now { margin-left: auto; }
 @media screen { .final .fr-bare { display: table-row; } }
 .fr-switches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 6px 0 4px; font-size: 13px; }
 .fr-switches .cr-button { padding: 2px 10px; min-height: 0; font-size: 13px; line-height: 1.4; }

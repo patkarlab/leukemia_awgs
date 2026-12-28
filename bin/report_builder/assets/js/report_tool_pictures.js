@@ -35,11 +35,12 @@
     var t = k / rules.tool_colour_steps, c = rules.colour;
     return t < 0 ? between(c.tool_middle, c.tool_low, -t) : between(c.tool_middle, c.tool_high, t);
   }
-  function scale(x, y, w, rules, left, middle, right, name) {
+  function scale(x, y, w, rules, left, middle, right, name, total) {
     var n = 2 * rules.tool_colour_steps + 1, out = "", i;
     for (i = 0; i < n; i += 1) { out += rect(x + w * i / n, y, w / n + 0.4, 9, colourOf(i - rules.tool_colour_steps, rules)); }
+    var under = x + w + 10 + name.length * 6 > total;         /* a narrow drawing has the words under the colours */
     return out + text(x, y + 21, left, { size: 11, fill: SOFT }) + text(x + w / 2, y + 21, middle, { size: 11, fill: SOFT, anchor: "middle" }) +
-      text(x + w, y + 21, right, { size: 11, fill: SOFT, anchor: "end" }) + text(x + w + 10, y + 9, name, { size: 11, fill: SOFT, part: "scale" });
+      text(x + w, y + 21, right, { size: 11, fill: SOFT, anchor: "end" }) + text(under ? x : x + w + 10, under ? y + 36 : y + 9, name, { size: 11, fill: SOFT, part: "scale" });
   }
 
   /* ------------------------------------- the genes predicted highest and lowest */
@@ -50,11 +51,12 @@
     return { up: held.filter(function (r) { return r.z > 0; }).slice(0, most), down: held.filter(function (r) { return r.z < 0; }).slice(-most).reverse() };
   }
   function expression(v) {
-    var rules = v.rules, w = rules.label, both = ends(v.rows, rules.tool_genes), W = v.width, columns = W < 760 ? 3 : 4, gap = 22, cw = (W - 8 - gap * (columns - 1)) / columns;
+    var rules = v.rules, w = rules.label, both = ends(v.rows, rules.tool_genes), W = v.width, columns = W < 360 ? 1 : W < 560 ? 2 : W < 760 ? 3 : 4, gap = 22, cw = (W - 8 - gap * (columns - 1)) / columns;
     var most = Math.max.apply(null, both.up.concat(both.down).map(function (r) { return Math.abs(r.z); }).concat([1])), name = Math.min(92, cw * 0.42), room = cw - name - 44, y = 14, out = "";
     [["up", w.tool_up, 1, rules.colour.tool_high], ["down", w.tool_down, -1, rules.colour.tool_low]].forEach(function (side) {
       var list = both[side[0]], high = Math.ceil(list.length / columns);
       out += text(4, y, fill(side[1], { n: list.length }), { size: 13, weight: 700, part: "heading" });
+      y += lines(fill(side[1], { n: list.length }), 13.5, W);
       y += 10;
       list.forEach(function (r, i) {
         var x = 4 + Math.floor(i / high) * (cw + gap), at = y + (i % high) * 14;
@@ -84,7 +86,7 @@
   /* v: {signature, rules, width, title}. The cases stand from the lowest score to the
    * highest, the sample between them at its place, wide enough to be seen. */
   function signature(v) {
-    var s = v.signature, rules = v.rules, w = rules.label, W = v.width, cells = bytes(s.cells), n = s.n, nameW = 118, own = 14, x0 = nameW, room = W - nameW - 8 - own - 4;
+    var s = v.signature, rules = v.rules, w = rules.label, W = v.width, cells = bytes(s.cells), n = s.n, nameW = Math.min(118, W * 0.32), own = 14, x0 = nameW, room = W - nameW - 8 - own - 4;
     var rowH = s.rows.length > 50 ? 11 : 13, size = rowH > 11 ? 11 : 10, top = 88, cw = room / n, before = x0 + s.place * cw, after = before + own + 4, H = top + s.rows.length * rowH, out = "";
     var low = Math.min(s.own, s.scores[0]), high = Math.max(s.own, s.scores[n - 1]), span = high - low || 1;
     function Y(score) { return 70 - (score - low) / span * 48; }
@@ -95,7 +97,8 @@
     out += path(s.scores.map(function (y, c) { return (c ? "L" : "M") + n1(X(c)) + " " + n1(Y(y)); }).join(""), { fill: "none", stroke: LINE, "stroke-width": 1.5, "data-part": "scores" });
     var right = before > x0 + room * 0.6, middle = before + 2 + own / 2;
     out += tag("circle", { cx: n1(middle), cy: n1(Y(s.own)), r: 4.5, fill: INK, stroke: "#FFFFFF", "stroke-width": 1.5, "data-part": "sample-score" });
-    out += text(right ? middle - 9 : middle + 9, 13, fill(w.tool_sample_at, { score: n2(s.own), place: s.place, n: D.thousands(n), percentile: known(s.percentile) ? n1(s.percentile) : "?" }), { size: 12, weight: 600, anchor: right ? "end" : "start", part: "sample-says" });
+    var place_ = fill(w.tool_sample_at, { score: n2(s.own), place: s.place, n: D.thousands(n), percentile: known(s.percentile) ? n1(s.percentile) : "?" }), lift = lines(place_, 12, W);
+    var says = lift ? text(4, 13, place_, { size: 12, weight: 600, part: "sample-says" }) : text(right ? middle - 9 : middle + 9, 13, fill(w.tool_sample_at, { score: n2(s.own), place: s.place, n: D.thousands(n), percentile: known(s.percentile) ? n1(s.percentile) : "?" }), { size: 12, weight: 600, anchor: right ? "end" : "start", part: "sample-says" });
     out += line(middle, 17, middle, Math.max(17, Y(s.own) - 6), INK, 1);
     /* the cells: one path for each colour, in the units of a case and a row */
     [[0, s.place, x0], [s.place, n, after]].forEach(function (side) {
@@ -123,11 +126,27 @@
         rect(before + 2, y, own, rowH, at === null ? rules.colour.tool_none : colourOf(step(at, rules), rules)));
     });
     out += rect(before + 2, top, own, s.rows.length * rowH, "none", { stroke: INK, "stroke-width": 1.5, "data-part": "sample" });
-    var span_ = rules.tool_z_span;
-    out += s.unit.of === "share" ? scale(x0, H + 14, 180, rules, "0", "0.5", "1", w.tool_scale_share) : scale(x0, H + 14, 180, rules, "≤ −" + span_, "0", "≥ +" + span_, w.tool_scale_z);
-    out += text(x0, H + 54, fill(w.tool_rows_say, { n: D.thousands(n) }), { size: 11, fill: SOFT });
-    return { svg: whole(W, H + 62, v.title, out, { "data-drawing": "signature", "data-signature": s.key }),
+    var span_ = rules.tool_z_span, wideScale = Math.min(180, W - x0 - 12);
+    out += s.unit.of === "share" ? scale(x0, H + 14, wideScale, rules, "0", "0.5", "1", w.tool_scale_share, W) : scale(x0, H + 14, wideScale, rules, "≤ −" + span_, "0", "≥ +" + span_, w.tool_scale_z, W);
+    out += text(x0, H + (W < 560 ? 70 : 54), fill(w.tool_rows_say, { n: D.thousands(n) }), { size: 11, fill: SOFT });
+    return { svg: whole(W, H + (W < 560 ? 78 : 62) + lift, v.title, says + (lift ? tag("g", { transform: "translate(0 " + lift + ")" }, out) : out), { "data-drawing": "signature", "data-signature": s.key }),
              drawn: { place: s.place, own: s.rows.map(function (r) { return r.own; }), cells: cells } };
+  }
+
+  /* The height of the lines after the first that words take up in a drawing of the width W. */
+  function lines(words, size, W) { return 14 * (Math.ceil(words.length * size * 0.58 / (W - 8)) - 1); }
+
+  /* What the marks mean, in as many lines as it takes: {svg, more: the height of the
+   * lines after the first}. items: [[the width of the mark, mark(x, y), words]]. */
+  function meaning(items, W, y) {
+    var k = 4, first = y, out = "";
+    items.forEach(function (i) {
+      if (k > 4 && k + i[0] + i[2].length * 6.1 > W) { k = 4; y += 20; }
+      out += i[1](k, y) + text(k + i[0], y + 4, i[2], { size: 11, fill: SOFT });
+      k += i[0] + i[2].length * 6.1 + 14;
+      y += k === 4 ? 0 : lines(i[2], 11, W - i[0]);
+    });
+    return { svg: out, more: y - first };
   }
 
   /* ------------------------------------------------------ the virtual phenotype */
@@ -144,7 +163,13 @@
       [r.own === null ? null : r.own + (r.sd || 0), r.line].concat(r.reference || []).forEach(function (x) { if (known(x)) { most = Math.max(most, x); } });
     });
     most = Math.ceil(most);
-    var total = v.rows.length * rowH + groups.length * 30, ys = [0, 0], c = 0, top = 34, nameW = 74, saysW = 88, room = cw - nameW - saysW;
+    /* what the marks mean */
+    var signs = meaning([[26, function (x, y) { return rect(x, y - 4, 20, 9, GRID, { stroke: HAIR, "stroke-width": 1, rx: 2 }); }, w.tool_key_reference],
+      [26, function (x, y) { return line(x + 10, y - 8, x + 10, y + 8, INK, 1.5, { "stroke-dasharray": "3 2" }); }, w.tool_key_line]].concat(["below", "borderline", "above"].map(function (s) {
+        return [26, function (x, y) { return tag("circle", { cx: n1(x + 12), cy: y, r: 4.5, fill: sideColour(s, rules) }); }, w["tool_reads_" + s]];
+      })), W, 13);
+    out += signs.svg;
+    var total = v.rows.length * rowH + groups.length * 30, ys = [0, 0], c = 0, top = 34 + signs.more, nameW = 74, saysW = 88, room = cw - nameW - saysW;
     function X(x, value) { return x + nameW + Math.max(0, value) / most * room; }
     groups.forEach(function (g) {
       var high = g.rows.length * rowH + 30;
@@ -168,12 +193,6 @@
       });
       ys[c] += high;
     });
-    /* what the marks mean */
-    var y1 = 13, k = 4;
-    function sign(mark, words) { out += mark + text(k + 26, y1 + 4, words, { size: 11, fill: SOFT }); k += 26 + words.length * 6.1 + 14; }
-    sign(rect(k, y1 - 4, 20, 9, GRID, { stroke: HAIR, "stroke-width": 1, rx: 2 }), w.tool_key_reference);
-    sign(line(k + 10, y1 - 8, k + 10, y1 + 8, INK, 1.5, { "stroke-dasharray": "3 2" }), w.tool_key_line);
-    ["below", "borderline", "above"].forEach(function (s) { sign(tag("circle", { cx: n1(k + 12), cy: y1, r: 4.5, fill: sideColour(s, rules) }), w["tool_reads_" + s]); });
     var H = top + Math.max(ys[0], ys[1]) + 22;
     for (c = 0; c < columns; c += 1) {
       var from = 4 + c * (cw + gap);
@@ -189,8 +208,13 @@
    * the ellipses are the middle and spread of the lineages; no cell is made up. */
   function flow(v) {
     var rules = v.rules, w = rules.label, W = v.width, columns = Math.max(2, Math.min(4, Math.floor(W / 210))), gap = 14, cw = (W - 8 - gap * (columns - 1)) / columns, box = cw - 44, high = box + 48, out = "", seen = [], drawn = [], times = rules.tool_group_spread;
+    v.tube.plots.forEach(function (p) { p.groups.forEach(function (g) { if (seen.indexOf(g[0]) < 0) { seen.push(g[0]); } }); });
+    var signs = meaning([[18, function (x, y) { return tag("circle", { cx: n1(x + 7), cy: y, r: 5, fill: INK }); }, w.tool_key_sample]].concat(seen.map(function (g) {
+      return [18, function (x, y) { return tag("circle", { cx: n1(x + 7), cy: y, r: 6, fill: rules.colour["tool_group_" + g] || LINE, "fill-opacity": 0.13, stroke: rules.colour["tool_group_" + g] || LINE, "stroke-width": 1.2 }); }, w["tool_group_" + g] || g];
+    }), [[18, function (x, y) { return line(x, y, x + 14, y, INK, 1, { "stroke-dasharray": "3 3" }); }, w.tool_key_line]]), W, 11), top = 30 + signs.more;
+    out += signs.svg;
     v.tube.plots.forEach(function (p, i) {
-      var x0 = 4 + (i % columns) * (cw + gap) + 38, y0 = 30 + Math.floor(i / columns) * (high + 8), part = "";
+      var x0 = 4 + (i % columns) * (cw + gap) + 38, y0 = top + Math.floor(i / columns) * (high + 8), part = "";
       function X(t) { return x0 + (t - p.ends[0][0]) / (p.ends[0][1] - p.ends[0][0]) * box; }
       function Y(t) { return y0 + box - (t - p.ends[1][0]) / (p.ends[1][1] - p.ends[1][0]) * box; }
       function W_(t) { return t / (p.ends[0][1] - p.ends[0][0]) * box; }
@@ -198,7 +222,6 @@
       function held(t, a, b) { return Math.max(a, Math.min(b, t)); }
       part += rect(x0, y0, box, box, "#FFFFFF", { stroke: HAIR, "stroke-width": 1 });
       p.groups.forEach(function (g) {
-        if (seen.indexOf(g[0]) < 0) { seen.push(g[0]); }
         var rx = W_(g[2] * times), ry = H_(g[4] * times), cx = X(g[1]), cy = Y(g[3]);
         /* an ellipse that leaves the frame is drawn as the part of it that lies inside */
         var points = [], a;
@@ -220,12 +243,7 @@
       out += tag("g", { "data-plot": p.x + "|" + p.y, "data-x": p.own[0], "data-y": p.own[1] }, title(fill(w.tool_plot_says, { x: p.x, vx: n2(p.own[0]), y: p.y, vy: n2(p.own[1]) })) + part);
       drawn.push([p.x, p.y, p.own[0], p.own[1]]);
     });
-    var k = 4;
-    function sign(mark, words) { out += mark + text(k + 18, 15, words, { size: 11, fill: SOFT }); k += 18 + words.length * 6.1 + 14; }
-    sign(tag("circle", { cx: n1(k + 7), cy: 11, r: 5, fill: INK }), w.tool_key_sample);
-    seen.forEach(function (g) { sign(tag("circle", { cx: n1(k + 7), cy: 11, r: 6, fill: rules.colour["tool_group_" + g] || LINE, "fill-opacity": 0.13, stroke: rules.colour["tool_group_" + g] || LINE, "stroke-width": 1.2 }), w["tool_group_" + g] || g); });
-    sign(line(k, 11, k + 14, 11, INK, 1, { "stroke-dasharray": "3 3" }), w.tool_key_line);
-    var H = 30 + Math.ceil(v.tube.plots.length / columns) * (high + 8);
+    var H = top + Math.ceil(v.tube.plots.length / columns) * (high + 8);
     if (v.tube.plots.some(function (p) { return p.not_for_lineage[0] || p.not_for_lineage[1]; })) { out += text(4, H + 6, w.tool_star, { size: 11, fill: SOFT, part: "star" }); H += 14; }
     return { svg: whole(W, H, v.title, out, { "data-drawing": "flow", "data-tube": v.tube.id }), drawn: drawn };
   }
@@ -234,7 +252,7 @@
 
   /* v: {plane, rules, width, title}. */
   function map(v) {
-    var p = v.plane, w = v.rules.label, W = v.width, side = 222, bw = W - 40 - side, high = Math.min(bw * 0.72, 520), x0 = 40, y0 = 8, out = "", n = 0;
+    var p = v.plane, w = v.rules.label, W = v.width, under = W < 560, side = 222, bw = W - 40 - (under ? 12 : side), high = Math.min(bw * 0.72, 520), x0 = 40, y0 = 8, out = "", n = 0;
     function X(t) { return x0 + (t - p.ends[0][0]) / (p.ends[0][1] - p.ends[0][0]) * bw; }
     function Y(t) { return y0 + high - (t - p.ends[1][0]) / (p.ends[1][1] - p.ends[1][0]) * high; }
     function inside(q) { return q[0] >= p.ends[0][0] && q[0] <= p.ends[0][1] && q[1] >= p.ends[1][0] && q[1] <= p.ends[1][1]; }
@@ -262,21 +280,21 @@
     out += tag("g", { "data-part": "own", "data-x": p.own[0], "data-y": p.own[1] }, title(fill(w.tool_plot_says, { x: "1", vx: n2(p.own[0]), y: "2", vy: n2(p.own[1]) })) +
       tag("circle", { cx: n1(x), cy: n1(y), r: 11, fill: "none", stroke: INK, "stroke-width": 2 }) + tag("circle", { cx: n1(x), cy: n1(y), r: 5, fill: INK, stroke: "#FFFFFF", "stroke-width": 1.5 }));
     out += text(x0 + bw / 2, y0 + high + 32, p.x, { size: 11.5, anchor: "middle" }) + tag("g", { transform: "translate(12 " + n1(y0 + high / 2) + ") rotate(-90)" }, text(0, 0, p.y, { size: 11.5, anchor: "middle" }));
-    var kx = x0 + bw + 16, ky = y0 + 12;
+    var kx = under ? x0 : x0 + bw + 16, ky = under ? y0 + high + 54 : y0 + 12;
     out += tag("circle", { cx: n1(kx + 6), cy: n1(ky - 4), r: 5, fill: INK }) + text(kx + 18, ky, w.tool_key_sample, { size: 12, weight: 600 });
     p.groups.forEach(function (g) {
       ky += 20;
       out += tag("circle", { cx: n1(kx + 6), cy: n1(ky - 4), r: 4.5, fill: g.colour, "fill-opacity": 0.75 }) + tag("g", {}, title(g.about) + text(kx + 18, ky, short(g.name, side - 72, 12) + " (" + g.points.length + ")", { size: 12 }));
     });
     if (n) { out += text(kx, ky + 24, fill(w.tool_map_outside, { n: n }), { size: 10.5, fill: SOFT }); }
-    return { svg: whole(W, y0 + high + 40, v.title, out, { "data-drawing": "map", "data-plane": p.id }), drawn: { own: p.own, groups: p.groups.map(function (g) { return [g.name, g.points.length]; }) } };
+    return { svg: whole(W, under ? ky + (n ? 34 : 12) : y0 + high + 40, v.title, out, { "data-drawing": "map", "data-plane": p.id }), drawn: { own: p.own, groups: p.groups.map(function (g) { return [g.name, g.points.length]; }) } };
   }
 
   /* ------------------------------------------------- the populations of the marrow */
 
   /* v: {rows: [{name, group, share, low, high}], rules, width, title}. */
   function populations(v) {
-    var rules = v.rules, w = rules.label, W = v.width, nameW = Math.min(250, W * 0.3), groupW = Math.min(170, W * 0.2), room = W - nameW - groupW - 110, y = 26, out = "", most = 0;
+    var rules = v.rules, w = rules.label, W = v.width, small = W < 500, nameW = Math.min(250, W * (small ? 0.45 : 0.3)), groupW = small ? 0 : Math.min(170, W * 0.2), room = W - nameW - groupW - (small ? 62 : 110), y = 26, out = "", most = 0;
     v.rows.forEach(function (r) { [r.share, r.high].forEach(function (x) { if (known(x)) { most = Math.max(most, x); } }); });
     var tick = most > 0.5 ? 0.2 : most > 0.2 ? 0.1 : 0.05, t, H = y + v.rows.length * 20;
     most = Math.max(tick, Math.min(1, Math.ceil(most / tick - 1e-9) * tick));
@@ -290,7 +308,7 @@
         if (known(r.low) && known(r.high)) { part += line(X(r.low), m, X(r.high), m, INK, 1.5, { "data-part": "range" }) + line(X(r.low), m - 3, X(r.low), m + 3, INK, 1.5) + line(X(r.high), m - 3, X(r.high), m + 3, INK, 1.5); }
         part += text(Math.max(X(r.share), known(r.high) ? X(r.high) : 0) + 7, m + 4, n1(r.share * 100) + "%", { size: 11.5, weight: 600 });
       }
-      part += text(W - 4, m + 4, short(r.group || "", groupW, 11), { size: 11, fill: SOFT, anchor: "end" });
+      if (!small) { part += text(W - 4, m + 4, short(r.group || "", groupW, 11), { size: 11, fill: SOFT, anchor: "end" }); }
       out += tag("g", { "data-population": r.name, "data-share": r.share }, part);
       y += 20;
     });

@@ -229,3 +229,8 @@ colour.arc_1	#B3261E	The rearrangements in the circle around the final diagnosis
 colour.arc_2	#5B3FA0	none
 colour.arc_3	#0A8FB0	none
 colour.arc_4	#C98500	none
+final_sizes	33,50,75,100	The sizes a drawing of the final report has a button for, in percent of the width of the page. Any size between can be drawn with the corner.
+final_size_least	25	The smallest size of a drawing of the final report, in percent of the width of the page.
+final_size_step	5	One press of an arrow key on the corner of a drawing changes its size by so much.
+final_size.circle	50	The size a drawing starts with, by its name; every other starts at the full width.
+final_words	7	No word in a drawing of the final report is smaller than this many points on paper, at any size of the drawing.

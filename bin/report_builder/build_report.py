@@ -582,6 +582,14 @@ def final_copies(cfg, inputs, rule_files):
         raise BuildError(f"the karyotype records of the final report cannot be read: {exc!r}") from exc
 
 
+def final_sizes(cfg):
+    """The sizes of a drawing of the final report, in percent of the width of the page
+    (report_drawing_rules.tsv): {choices, least, step, of: {drawing: the size it starts with}, words: points}."""
+    rules = drawings.read_rules(cfg.assets) or {}
+    return {"choices": rules.get("final_sizes") or [100], "least": rules.get("final_size_least") or 100, "step": rules.get("final_size_step") or 1,
+            "of": rules.get("final_size") or {}, "words": rules.get("final_words") or 0}
+
+
 def marked_thousands(text):
     """A text with the marks of the thousands in its whole numbers of five
     digits and more; the cell itself is not changed."""
@@ -1604,7 +1612,7 @@ def build(args) -> int:
         manifest["charts"] = charts.build(cfg.charts, held, entries, stated, report_values(manifest))
         manifest["final"] = overview.build_final(
             final, held, entries, stated, report_values(manifest), input_notes.on_sheet(cfg.sheet, notes),
-            final_copies(cfg, inputs, rule_files), manifest["labels"].get("final_filter_off", "")) if final is not None else None
+            final_copies(cfg, inputs, rule_files), manifest["labels"].get("final_filter_off", ""), final_sizes(cfg)) if final is not None else None
     except (overview.OverviewError, charts.ChartError) as exc:
         raise BuildError(str(exc)) from exc
     (out / "data").mkdir(exist_ok=True)

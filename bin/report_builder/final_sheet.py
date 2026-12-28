@@ -606,6 +606,17 @@ def circle_of(selection) -> dict:
     return {"circle": held if held in CIRCLES else None, "big": big if isinstance(big, bool) else None}
 
 
+BESIDE = 50         # percent: drawings up to this size stand side by side
+
+
+def size_of(manifest, own, name) -> int:
+    """The size of a drawing in percent of the width of the page: the reader's, or the one it
+    starts with (final.sizes). (sizeOf of report_sheet.js.)"""
+    sizes = (manifest.get("final") or {}).get("sizes") or {"least": 100, "of": {}}
+    held = own if isinstance(own, (int, float)) and not isinstance(own, bool) else sizes["of"].get(name, 100)
+    return int(min(100, max(sizes["least"], held)))
+
+
 def edits_of(selection) -> dict:
     """What the reader wrote over a text of the final report: {name of the text: {was: the
     original it stood for, is: the text of the reader}}, both as runs."""
@@ -634,7 +645,7 @@ def whole(manifest, model, said) -> dict:
     waiting: [name], lost: [name], sources: text, circle: name, big: yes or no}: the page, what of it can
     be left out by its name, with how many included rows it holds (None: it holds nothing), and
     what of this page the reader left out (said.removed, removed_of). `model` is what final_report.final_model() gives; `said` holds
-    what the reader drew: {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, order: {blocks, rows}, the order the reader
+    what the reader drew: {drawings: [{id, title, said, caption, size, svg}], gaps: {table: {key: text}}, order: {blocks, rows}, the order the reader
     gave the parts, the drawings and the rows (order_of)}. The head, the failed checks, the line of
     the reviewer and the small print keep their places.
 
@@ -771,9 +782,15 @@ def whole(manifest, model, said) -> dict:
                 out.append(text(f"follows:{table}", "p", {"class": "fr-small", "data-follows": table}, [filled(specs[other["table"]]["form"]["labels"]["follows_columns"], key=other["key"])]))
         return out
 
+    def sized(d, name, attributes):
+        """What holds a drawing, at the size of the drawing; small ones stand side by side."""
+        size = size_of(manifest, d.get("size"), d["id"])
+        return dict({"class": name + (" fr-beside" if size <= BESIDE else ""), "data-size": str(size)}, **({"style": f"width: {size}%"} if size < 100 else {}), **attributes)
+
     def figure(d, inside=False):
         under = "".join(f". {t}" for t in d["said"]) + (f". {d['caption']}" if d["caption"] else "")
-        return ["figure", dict({"class": "fr-drawing", "data-drawing-of": d["id"]}, **({"data-cut": f"block:{DRAWING}{d['id']}"} if inside else {})), [
+        held = {"data-drawing-of": d["id"]}
+        return ["figure", sized(d, "fr-drawing", dict(held, **{"data-cut": f"block:{DRAWING}{d['id']}"})) if inside else dict({"class": "fr-drawing"}, **held), [
             {"svg": d["svg"]}, text(f"drawing:{d['id']}", "figcaption", {}, [["b", {}, [d["title"]]], under])]]
 
     # The chosen hypothesis, where the reader included it.
@@ -984,7 +1001,7 @@ def whole(manifest, model, said) -> dict:
         homes = [p["id"] for p in parts if p["id"] in below and any(d["id"] == k or k.endswith(":") and d["id"].startswith(k) for k in p.get("drawings") or [])]
         home = max(homes, key=list(below).index) if homes else list(below)[-1]
         full[DRAWING + d["id"]] = d["title"], True
-        below[home].append((DRAWING + d["id"], ["section", {"class": "fr-part fr-picture", "data-part": "drawings", "data-block": DRAWING + d["id"]}, [figure(d)]]))
+        below[home].append((DRAWING + d["id"], ["section", sized(d, "fr-part fr-picture", {"data-part": "drawings", "data-block": DRAWING + d["id"]}), [figure(d)]]))
     blocks = [one for name, node in blocks for one in [(name, node)] + below[name]]
     full["interpretation"] = word("case_interpretation"), True      # an empty one is not printed, and stands on the screen to be written into
     blocks.append(("interpretation", ["section", {"class": "fr-part" if model["case_interpretation"] else "fr-part fr-screen", "data-part": "interpretation", "data-block": "interpretation"}, [

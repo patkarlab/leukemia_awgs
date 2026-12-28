@@ -48,9 +48,9 @@ FOLDER = "drawing"
 CALL = "REPORT_DATA.drawing("
 UNITS = 10000
 WHOLE_RULES = ("sites_columns", "sites_levels", "events_per_file", "event_spread_bp", "genes_named", "edge_near_bp", "arc_names", "changes_shown",
-               "drivers_shown", "genes_of_change", "tool_genes", "tool_colour_steps")
-NUMBER_RULES = ("depth_low", "depth_high", "axis_low", "axis_high", "axis_lowest", "axis_step", "axis_dotted", "copies_within", "tool_z_span", "tool_group_spread")
-OF = ("colour", "copies", "ink", "tint", "level", "label", "word", "call")
+               "drivers_shown", "genes_of_change", "tool_genes", "tool_colour_steps", "final_size_least", "final_size_step")
+NUMBER_RULES = ("depth_low", "depth_high", "axis_low", "axis_high", "axis_lowest", "axis_step", "axis_dotted", "copies_within", "tool_z_span", "tool_group_spread", "final_words")
+OF = ("colour", "copies", "ink", "tint", "level", "label", "word", "call", "final_size")
 COLOURS = ("colour", "copies", "ink", "tint", "level")
 COPIES = ("0", "1", "2", "3", "4", "5", "6", "one parent", "not settled")
 STATES = ("gain", "loss", "unchanged", "not assessed")
@@ -83,6 +83,8 @@ def read_rules(assets):
             if head in COLOURS and not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
                 raise DrawingError(f"{RULES_FILE}, {name}: a colour is # and six digits, not {value!r}")
             held, name = out[head], rest
+            if head == "final_size":
+                value = report_config.whole(value, f"{RULES_FILE}, {row['rule']}")
         else:
             held = out
             if name in WHOLE_RULES:
@@ -92,6 +94,8 @@ def read_rules(assets):
                 if number is None:
                     raise DrawingError(f"{RULES_FILE}, {name}: a number, not {value!r}")
                 value = number
+            elif name == "final_sizes":
+                value = [report_config.whole(v.strip(), f"{RULES_FILE}, {name}") for v in value.split(",")]
             elif name == "element_classes":
                 value = [v.strip() for v in value.split(",") if v.strip()]
             elif name == "arm_columns":
@@ -108,7 +112,7 @@ def read_rules(assets):
             raise DrawingError(f"{RULES_FILE}, {row['rule']}: listed twice")
         held[name] = value
     absent = [n for n in WHOLE_RULES + NUMBER_RULES + ("element_classes", "orientation_columns", "arm_columns", "hg38_part",
-                                                      "junction_both", "highlight_exon_needed", "x_chromosome") if n not in out]
+                                                      "junction_both", "highlight_exon_needed", "x_chromosome", "final_sizes") if n not in out]
     unknown = sorted(set(out["call"].values()) - set(STATES))
     absent += [f"{kind}.{n}" for kind in ("copies", "ink") for n in COPIES if n not in out[kind]]
     if absent or unknown:

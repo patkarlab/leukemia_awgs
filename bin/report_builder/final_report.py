@@ -328,7 +328,7 @@ def safe_drawing(text, where) -> str:
 
 def drawings_of(manifest: dict, selection: dict) -> dict:
     """The drawings of a saved selection, in the order of the tabs: {made: [{id,
-    title, said, caption, svg}], lacking: [id]}. One the file does not carry is
+    title, said, caption, size, svg}], lacking: [id]}. One the file does not carry is
     lacking."""
     order = [t["id"] for t in manifest["tabs"]]
     out, lacking = [], []
@@ -339,7 +339,7 @@ def drawings_of(manifest: dict, selection: dict) -> dict:
             continue
         out.append((order.index(d.get("tab")) if d.get("tab") in order else len(order), {
             "id": name, "title": str(d.get("title") or ""), "said": [str(t) for t in (d.get("chosen"), d.get("note")) if t],
-            "caption": str(d.get("caption") or ""), "svg": safe_drawing(str(d["svg"]), f"drawing {name}")}))
+            "caption": str(d.get("caption") or ""), "size": d.get("size"), "svg": safe_drawing(str(d["svg"]), f"drawing {name}")}))
     out.sort(key=lambda d: d[0])
     return {"made": [d for _tab, d in out], "lacking": lacking}
 

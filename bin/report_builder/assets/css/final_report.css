@@ -83,8 +83,9 @@ tr.fr-note td { background: #f7f9fa; }
 .tb-not-asked, .tb-failed { background: #fff; border: 1px dashed #6d5a94; color: #54407d; font-weight: 400; font-style: italic; }
 .fr .tb { font-size: 8pt; padding: 0 3pt; margin: 0 0 1.5pt; line-height: 1.4; border-radius: 2.5pt; }
 .fr-drawing { margin: 4pt 0 6pt; }
-.fr-drawing svg { display: block; max-width: 100%; height: auto; }
-.fr-drawing[data-drawing-of="circle"] svg { width: 62%; }
+.fr-drawing svg { display: block; width: 100%; height: auto; }
+.fr-drawing svg.fr-chart { width: auto; max-width: 100%; }
+.fr-beside { display: inline-block; vertical-align: top; box-sizing: border-box; padding-right: 11px; }
 .fr-drawing figcaption { font-size: 8pt; color: #45515d; margin-top: 1.5pt; }
 #case-interpretation { white-space: pre-wrap; overflow-wrap: anywhere; }
 .fr-foot { display: flex; justify-content: space-between; gap: 6mm; border-top: 0.7pt solid #8a96a2; margin-top: 12pt; padding-top: 5pt; }

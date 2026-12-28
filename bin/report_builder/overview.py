@@ -342,7 +342,7 @@ def with_unit(text, unit) -> str:
     return f"{text}{unit}" if unit in ("", "%", "x") else f"{text} {unit}"
 
 
-def build_final(final, held, entries, stated, about, sheet=None, copies=None, filter_off="") -> dict:
+def build_final(final, held, entries, stated, about, sheet=None, copies=None, filter_off="", sizes=None) -> dict:
     """What every final report states, for the manifest. A table of the
     filters that is not in this report is left out; a field of the patient that
     is not stated is a blank line; what is always printed is left out where
@@ -383,4 +383,6 @@ def build_final(final, held, entries, stated, about, sheet=None, copies=None, fi
         out.update(sections=[dict(s, tables=[t for t in s["tables"] if entries[t["table"]]["status"] == "built"]) for s in sheet["sections"]],
                    cells=sheet["cells"], copies=copies, abbreviations=sheet["abbreviations"], arcs=sheet["arcs"], arc_colours=(copies or {}).get("arc_colours") or ["#5B6773"])
         out["sections"] = [s for s in out["sections"] if s["tables"]]
+    if sizes:
+        out["sizes"] = sizes
     return out

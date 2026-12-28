@@ -138,6 +138,14 @@
 
   /* Before the name of a drawing, where it stands among the parts of the page. */
   var DRAWING = "drawing:";
+  var BESIDE = 50;        /* percent: drawings up to this size stand side by side */
+
+  /* The size of a drawing in percent of the width of the page: the reader's, or the one it
+   * starts with (final.sizes). (size_of of final_sheet.py.) */
+  function sizeOf(manifest, own, name) {
+    var sizes = (manifest.final || {}).sizes || { least: 100, of: {} };
+    return Math.floor(Math.min(100, Math.max(sizes.least, typeof own === "number" ? own : name in sizes.of ? sizes.of[name] : 100)));
+  }
 
   /* The names of `standard` in the order the reader gave them. One that has come
    * since stands behind the one it follows in the standard order; one that is gone
@@ -375,9 +383,15 @@
       });
       return out;
     }
+    /* What holds a drawing, at the size of the drawing; small ones stand side by side. */
+    function sized(d, name, attributes) {
+      var size = sizeOf(manifest, d.size, d.id);
+      return Object.assign({ "class": name + (size <= BESIDE ? " fr-beside" : ""), "data-size": String(size) }, size < 100 ? { style: "width: " + size + "%" } : {}, attributes);
+    }
     function figure(d, inside) {
       var under = d.said.map(function (t) { return ". " + t; }).join("") + (d.caption ? ". " + d.caption : "");
-      return ["figure", Object.assign({ "class": "fr-drawing", "data-drawing-of": d.id }, inside ? { "data-cut": "block:" + DRAWING + d.id } : {}), [{ svg: d.svg }, text("drawing:" + d.id, "figcaption", {}, [["b", {}, [d.title]], under])]];
+      var held = { "data-drawing-of": d.id };
+      return ["figure", inside ? sized(d, "fr-drawing", Object.assign(held, { "data-cut": "block:" + DRAWING + d.id })) : Object.assign({ "class": "fr-drawing" }, held), [{ svg: d.svg }, text("drawing:" + d.id, "figcaption", {}, [["b", {}, [d.title]], under])]];
     }
 
     var order = said.order || { blocks: [], rows: {} };
@@ -608,7 +622,7 @@
         .map(function (p) { return names.indexOf(p.id); });
       var home = names[homes.length ? Math.max.apply(null, homes) : names.length - 1];
       full[DRAWING + d.id] = [d.title, true];
-      below[home].push([DRAWING + d.id, ["section", { "class": "fr-part fr-picture", "data-part": "drawings", "data-block": DRAWING + d.id }, [figure(d)]]]);
+      below[home].push([DRAWING + d.id, ["section", sized(d, "fr-part fr-picture", { "data-part": "drawings", "data-block": DRAWING + d.id }), [figure(d)]]]);
     });
     blocks = blocks.reduce(function (a, b) { return a.concat([b], below[b[0]]); }, []);
     full.interpretation = [word("case_interpretation"), true];   /* an empty one is not printed, and stands on the screen to be written into */
@@ -665,5 +679,5 @@
     return made;
   }
 
-  return { sheet: sheet, whole: whole, plain: plain, runNodes: runNodes, saidIn: saidIn, arranged: arranged, keeps: keeps, fitted: fitted, fitStyle: fitStyle, build: build, cellNodes: cellNodes };
+  return { sheet: sheet, whole: whole, plain: plain, runNodes: runNodes, saidIn: saidIn, arranged: arranged, keeps: keeps, fitted: fitted, fitStyle: fitStyle, sizeOf: sizeOf, BESIDE: BESIDE, build: build, cellNodes: cellNodes };
 });

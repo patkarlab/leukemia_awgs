@@ -601,6 +601,8 @@
     /* The drawings the reader takes into the final report: {id: caption}. A
      * drawing starts outside it, and including a finding includes none. */
     this.drawings = Object.create(null);
+    /* The sizes the reader gave them in the final report: {id: percent of the width of the page}. */
+    this.sizes = Object.create(null);
     /* The order the reader gave the parts, the drawings and the rows of the final
      * report: the names of the parts, and for each part the names of its rows. */
     this.order = { blocks: [], rows: {} };
@@ -747,6 +749,7 @@
       this.caseInterpretation = "";
       this.signed = { diagnosis: "", reviewer: "", date: "" };
       this.drawings = Object.create(null);
+      this.sizes = Object.create(null);
       this.standardOrder();
       this.putBack();
       this.dropEdit();
@@ -827,6 +830,7 @@
     var signed = this.signedText();
     if (signed.diagnosis || signed.reviewer || signed.date) { out.signed = signed; }
     if (this.drawingIds().length) { out.drawings = this.drawingIds().map(function (id) { return { id: id, caption: self.drawings[id] }; }); }
+    if (Object.keys(this.sizes).length) { out.drawing_sizes = Object.assign({}, this.sizes); }
     if (this.hasOrder()) { out.order = { blocks: this.order.blocks.slice(), rows: Object.assign({}, this.order.rows) }; }
     if (Object.keys(this.edits).length) { out.edits = JSON.parse(JSON.stringify(this.edits)); }
     if (Object.keys(this.looks).length) { out.looks = JSON.parse(JSON.stringify(this.looks)); }
@@ -864,6 +868,8 @@
     selection.caseInterpretation = String(data.case_interpretation || "");
     Object.keys(selection.signed).forEach(function (name) { selection.signed[name] = String((data.signed || {})[name] || ""); });
     (data.drawings || []).forEach(function (d) { selection.setDrawing(String(d.id), true); selection.setCaption(String(d.id), d.caption || ""); });
+    var sizes = data.drawing_sizes && typeof data.drawing_sizes === "object" ? data.drawing_sizes : {};
+    Object.keys(sizes).forEach(function (id) { if (typeof sizes[id] === "number" && sizes[id] > 0 && sizes[id] <= 100) { selection.sizes[id] = Math.round(sizes[id]); } });
     var order = data.order && typeof data.order === "object" ? data.order : {};
     selection.order.blocks = Array.isArray(order.blocks) ? order.blocks.map(String) : [];
     Object.keys(order.rows || {}).forEach(function (part) { if (Array.isArray(order.rows[part])) { selection.order.rows[part] = order.rows[part].map(String); } });

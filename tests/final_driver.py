@@ -11,6 +11,7 @@ the file calls itself with --drive. A task is [name, what, ...]:
   ask     CODE            the value of a function of the page
   click   SELECTOR        a click, and the page as it is drawn again
   press   SELECTOR KEY    the element in focus and a key
+  drag    SELECTOR DX     the pointer pressed on an element, moved DX px to the right, and let go
   type    SELECTOR TEXT   the text of a field, as a reader writes it
   paste   SELECTOR HTML TEXT
   load    FILE            a selection, and the final report opened again
@@ -71,6 +72,16 @@ def drive(report, tasks, out):
             elif what == "press":
                 page.focus(given[0])
                 page.keyboard.press(given[1])
+                settled()
+            elif what == "drag":
+                page.locator(given[0]).scroll_into_view_if_needed()
+                at = page.locator(given[0]).bounding_box()
+                x, y = at["x"] + at["width"] / 2, at["y"] + at["height"] / 2
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move(x + given[1] / 2, y, steps=4)
+                page.mouse.move(x + given[1], y, steps=4)
+                page.mouse.up()
                 settled()
             elif what == "type":
                 page.fill(given[0], given[1])

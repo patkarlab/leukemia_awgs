@@ -314,3 +314,6 @@ label_final_circle_rearrangements	Rearrangements and copy number
 label_final_circle_none	None
 label_final_big_add	Add the large circle
 label_final_big_out	Leave out the large circle
+label_final_size	Size
+label_final_size_grip	Size of the drawing in percent of the width of the page. Drag, or use the arrow keys.
+label_final_size_or	or drag the blue corner

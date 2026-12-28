@@ -2017,15 +2017,15 @@
     return measured.measureText(text).width;
   }
 
-  /* With `once` the chart is drawn a single time at the width of a printed
-   * page, for the final report, and once() is called. */
-  function ChartFrame(root, chart, once) {
+  /* With `once` the chart is drawn a single time, for the final report, at `width` or
+   * the width of a printed page, and once() is called. */
+  function ChartFrame(root, chart, once, width) {
     var self = this;
     this.root = root; this.chart = chart;
     this.tip = el("div", { class: "ch-tip", hidden: "hidden", role: "status" });
     /* Drawn again for the width it has: when the window changes, and for
      * paper when the page is printed. */
-    if (once) { this.paper = true; }
+    if (once) { this.paper = true; this.width = width; }
     else { window.addEventListener("resize", function () { self.draw(); }); }
     if (!once) { window.addEventListener("beforeprint", function () { self.paper = true; self.draw(); }); }
     if (!once) { window.addEventListener("afterprint", function () { self.paper = false; self.draw(); }); }
@@ -2082,7 +2082,7 @@
 
   ChartFrame.prototype.draw = function () {
     if (!this.ready) { return; }
-    var width = this.paper ? PAPER : this.root.clientWidth;
+    var width = this.width || (this.paper ? PAPER : this.root.clientWidth);
     if (!width) { return; }
     clear(this.root);
     this.drawn = { shape: this.chart.shape, width: width };
@@ -2341,7 +2341,7 @@
     var on = this.cells("on_axis"), labels = this.chart.labels, panels = this.chart.columns.weight ? ["count", "weight"] : ["count"];
     var rows = from.map(function (_v, i) { return i; }).filter(function (i) { return !on || on[i] === "yes"; });
     var marks = inOrder([[this.marked("solid"), false], [this.marked("second_line"), false], [this.marked("limit"), true]]);
-    var narrow = width < 700 && !this.paper, wide = panels.length > 1 && !narrow ? Math.floor((width - 16) / 2) : Math.min(width, 760);
+    var narrow = width < (this.paper ? 520 : 700), wide = panels.length > 1 && !narrow ? Math.floor((width - 16) / 2) : Math.min(width, 760);
     var holder = el("div", { class: "ch-panels" }), two = this.numbers("second_count"), split = two && two.some(function (v) { return !isNaN(v); });
     this.drawn.panels = [];
     if (!rows.length) { this.root.appendChild(el("p", { class: "cr-empty", text: "The table holds no class to draw." })); return; }
@@ -3153,7 +3153,7 @@
       if (!panels) { done(said); return; }
       panels.printed(function (list) {
         said.drawings = list.map(function (d) {
-          return { id: d.id, title: d.title, said: [d.chosen, d.note].filter(Boolean), caption: d.caption || "", svg: d.svg };
+          return { id: d.id, title: d.title, said: [d.chosen, d.note].filter(Boolean), caption: d.caption || "", size: d.size, svg: d.svg };
         });
         done(said);
       });
@@ -3662,7 +3662,44 @@
       } })]));
   }
 
+  /* Under each drawing its sizes, and at its corner the handle that draws it larger or smaller. */
+  function sizeTools(page) {
+    var labels = manifest.labels || {}, sizes = (manifest.final || {}).sizes;
+    if (!sizes || !panels) { return; }
+    Array.prototype.forEach.call(page.querySelectorAll("figure[data-drawing-of]"), function (figure) {
+      var id = figure.getAttribute("data-drawing-of"), holder = figure.closest("[data-size]"), size = Number(holder.getAttribute("data-size")), named = shownWords(figure.querySelector("figcaption b") || figure);
+      function held(n) { return Math.min(100, Math.max(sizes.least, Math.round(n))); }
+      function put(n, again) {
+        n = held(n);
+        focusAgain('figure[data-drawing-of="' + id + '"] ' + again);
+        if (n === size) { holder.style.width = n + "%"; return; }
+        selection.sizes[id] = n;
+        remember(); openFinal();
+      }
+      var grip = el("span", { class: "fr-screen fr-grip", role: "slider", tabindex: "0", "aria-label": labels.final_size_grip + " " + named, title: labels.final_size_grip,
+        "aria-valuemin": String(sizes.least), "aria-valuemax": "100", "aria-valuenow": String(size), "aria-valuetext": size + " %" });
+      grip.addEventListener("keydown", function (ev) {
+        var way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[ev.key];
+        if (way) { ev.preventDefault(); put(size + way * sizes.step, ".fr-grip"); }
+      });
+      grip.addEventListener("pointerdown", function (ev) {
+        var box = holder.getBoundingClientRect(), whole = box.width * 100 / size, now = size;
+        ev.preventDefault();
+        grip.setPointerCapture(ev.pointerId);
+        function move(e) { now = held((e.clientX - box.left) / whole * 100); holder.style.width = now + "%"; shown.textContent = now + " %"; }
+        function end(e) { grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", end); grip.removeEventListener("pointercancel", end); put(e.type === "pointerup" ? now : size, ".fr-grip"); }
+        grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
+      });
+      var shown = el("span", { class: "fr-size-now", text: size + " %" });
+      figure.appendChild(grip);
+      figure.appendChild(el("div", { class: "fr-screen fr-sizes", role: "group", "aria-label": labels.final_size + ": " + named }, [el("span", { text: labels.final_size + ":" })].concat(sizes.choices.map(function (n) {
+        return el("button", { type: "button", class: "cr-button", "data-size-to": String(n), "aria-pressed": String(n === size), text: n + " %", onclick: function () { put(n, '[data-size-to="' + n + '"]'); } });
+      }), [el("span", { text: labels.final_size_or }), shown])));
+    });
+  }
+
   function onScreen(page, report, made) {
+    sizeTools(page);
     var labels = manifest.labels || {};
     bigCircle(page, made);
     /* Under each finding the field for what the reader makes of it. */
@@ -3998,7 +4035,7 @@
       chosenKey: chosenKey, choose: setChoice, breakLong: breakLong, gaps: gaps, gapsName: GAPS_NAME, gapsOf: GAPS_OF, showTab: showTab, showPart: showPart, partWith: partWith, startingRows: startingRows, stateNodes: stateNodes,
       bar: function () { return bar; }, barState: function () { return barState; }, barCounts: barCounts, tabletsNode: tabletsNode,
       noteField: noteField, shownAs: shownAs, styleOf: styleOf, isWord: isWord, unsaid: unsaid, pageAddress: pageAddress, hasPage: hasPage, labelsOf: labelsOf, frameOf: frameOf,
-      drawChart: function (holder, chart, done) { return new ChartFrame(holder, chart, done); }
+      drawChart: function (holder, chart, done, width) { return new ChartFrame(holder, chart, done, width); }
     };
     if (window.ReportPanels) { panels = window.ReportPanels(page); }
     framesOfSelection();

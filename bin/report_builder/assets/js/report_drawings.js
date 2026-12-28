@@ -235,16 +235,17 @@
     return path(d, { stroke: "#0F172A", "stroke-width": 2.4, fill: "none", "data-lines": "predicted", "data-segments": list.length });
   }
 
-  /* What each colour means; gives the width it took. */
-  function copyKeyLine(rules, x, y, size) {
-    var out = "", at = x;
+  /* What each colour means, in as many lines as it takes up to `right`: {svg, more: the height of the lines after the first}. */
+  function copyKeyLine(rules, x, y, size, right) {
+    var out = "", at = x, first = y;
     [["0", 0], ["1", 1], ["2", 2], ["3", 3], ["4", 4], ["5", 5], ["6", 6], ["one parent", null], ["not settled", null]].forEach(function (k) {
       var words = rules.label["copies_" + k[0].replace(" ", "_")];
+      if (at > x && at + 13 + wide(words, size) > right) { at = x; y += size + 5; }
       out += tag("circle", k[0] === "not settled" ? { cx: n1(at + 4), cy: n1(y), r: 3.8, fill: "#FFFFFF", stroke: rules.copies[k[0]], "stroke-width": 1.5 } : { cx: n1(at + 4), cy: n1(y), r: 4.3, fill: rules.copies[k[0]] }) +
         text(at + 13, y + 4, words, { size: size, fill: "#33414E", part: "key" });
       at += 24 + wide(words, size) * 1.04;
     });
-    return tag("g", { "data-key-line": "copies" }, out);
+    return { svg: tag("g", { "data-key-line": "copies" }, out), more: y - first };
   }
 
   /* A name on the plot, on a white edge that keeps it apart from the dots. */
@@ -331,8 +332,9 @@
     [1, 0, -1].forEach(function (m) { out += text(left - 6, depthY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
     out += text(2, top + 14, rules.label.depth_short, { size: 11.5, fill: SOFT, part: "track" }) + text(2, top + 27, rules.label.log2, { size: 11.5, fill: SOFT }) + text(2, shareY(0.75) + 4, rules.label.share_short, { size: 11.5, fill: SOFT, part: "track" });
     [0, 0.5, 1].forEach(function (m) { out += text(left - 6, shareY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
-    out += copyKeyLine(rules, left, bottom + 32, 11.5);
-    return { svg: whole(W, bottom + 42, v.title || "", out, { "data-drawing": "genome", "data-chosen": v.key }), at: at, perBase: perBase, left: left, right: right };
+    var signs = copyKeyLine(rules, left, bottom + 32, 11.5, W);
+    out += signs.svg;
+    return { svg: whole(W, bottom + 42 + signs.more, v.title || "", out, { "data-drawing": "genome", "data-chosen": v.key }), at: at, perBase: perBase, left: left, right: right };
   }
 
   /* The names of the changes, each beside its level in the colour of its copies:
@@ -469,9 +471,10 @@
       out += tag("g", { "data-go": "gene:" + g.name, "class": "dr-go", "data-region": g.name, "data-driver": names.length ? names[0].state : null, "data-inner": inner.length ? g.name : null }, title([said].concat(inner).join("; ")) + marks_ + rect(x0 - 3, geneY - 2, w + 6, 24, "transparent"));
     });
     var foot = geneY + 24 + deep * 13, stepMb = niceStep(c.length / 1e6, 10);
-    for (var m = 0; m * 1e6 <= c.length; m += stepMb) { out += text(left + m * 1e6 * per, foot, m + (m ? "" : " Mb"), { size: 10.5, fill: SOFT, anchor: m ? "middle" : "start" }); }
-    out += copyKeyLine(rules, left, foot + 18, 11);
-    return { svg: whole(W, foot + 28, v.title || "", out, { "data-drawing": "chromosome", "data-chrom": c.name, "data-chosen": v.key, "data-bins": v.small ? "small" : "large" }), left: left, right: right, perBase: per };
+    for (var m = 0; m * 1e6 <= c.length; m += stepMb) { out += text(left + m * 1e6 * per, foot, m + (m ? "" : " Mb"), { size: 10.5, fill: SOFT, anchor: m ? "middle" : "start", part: "tick" }); }
+    var signs = copyKeyLine(rules, left, foot + 18, 11, W);
+    out += signs.svg;
+    return { svg: whole(W, foot + 28 + signs.more, v.title || "", out, { "data-drawing": "chromosome", "data-chrom": c.name, "data-chosen": v.key, "data-bins": v.small ? "small" : "large" }), left: left, right: right, perBase: per };
   }
 
   /* --------------------------------------------------------------- a gene */
@@ -523,6 +526,7 @@
     (v.brackets || []).forEach(function (b) {
       var x0 = left + (b.from - 1) * w + Math.min(3, w * 0.15), x1 = left + b.to * w - Math.min(3, w * 0.15), y = 14 + b.row * 26 + 12, colour = copyColour(rules, b.copies, "ink");
       var said = b.label, room = Math.max(x1 - x0, right - x0);
+      while (said.indexOf(",") > 0 && wide(said, 11.5) > room) { said = said.slice(0, said.lastIndexOf(",")); }   /* the last things first; all of it is in the title and the table */
       while (said.length > 4 && wide(said, 11.5) > room) { said = said.slice(0, -2); }
       out += tag("g", { "data-bracket": b.from + "-" + b.to }, title(b.title || b.label) +
         path("M" + n1(x0) + " " + n1(y + 6) + "V" + n1(y) + "H" + n1(x1) + "V" + n1(y + 6), { fill: "none", stroke: colour, "stroke-width": 1.8 }) +
@@ -583,7 +587,7 @@
     var foot = y + Math.max(1, rows.length) * 24 + 12, step = niceStep(v.end - v.start, 6);
     out += line(left, foot - 10, right, foot - 10, HAIR, 1);
     for (var p = Math.ceil(v.start / step) * step; p <= v.end; p += step) {
-      out += line(X(p), foot - 10, X(p), foot - 6, HAIR, 1) + text(X(p), foot + 5, thousands(p), { size: 10.5, fill: SOFT, anchor: X(p) > right - 40 ? "end" : X(p) < left + 40 ? "start" : "middle" });
+      out += line(X(p), foot - 10, X(p), foot - 6, HAIR, 1) + text(X(p), foot + 5, thousands(p), { size: 10.5, fill: SOFT, anchor: X(p) > right - 40 ? "end" : X(p) < left + 40 ? "start" : "middle", part: "tick" });
     }
     return { svg: whole(W, foot + 12, v.title || "", out, { "data-drawing": "stretch" }), left: left, right: right, perBase: per, start: v.start };
   }
@@ -692,7 +696,7 @@
     out += line(x, y + 11, x + width, y + 11, LINE, 1.4);
     out += gene ? miniGene(gene, x, y, w) : rect(x, y, w, 22, "#E9EDF0");
     out += text(x, y + 40, end.gene, { size: 13, italic: true, weight: 600 });
-    out += line(x + w + 8, y - 2, breakAt - 6, y - 2, SOFT, 1) + path("M" + n1(x + w + 13) + " " + n1(y - 5) + "l-5 3l5 3M" + n1(breakAt - 11) + " " + n1(y - 5) + "l5 3l-5 3", { fill: "none", stroke: SOFT });
+    if (breakAt - x - w > wide(bases(end.distance), 12)) { out += line(x + w + 8, y - 2, breakAt - 6, y - 2, SOFT, 1) + path("M" + n1(x + w + 13) + " " + n1(y - 5) + "l-5 3l5 3M" + n1(breakAt - 11) + " " + n1(y - 5) + "l5 3l-5 3", { fill: "none", stroke: SOFT }); }
     out += text((x + w + breakAt) / 2, y - 6, bases(end.distance), { size: 12, anchor: "middle", weight: 600, part: "distance" });
     out += line(breakAt, y - 6, breakAt, y + 28, colour, 2.4, { "data-break": "1" });
     return out;
@@ -768,7 +772,10 @@
     var c = v.chroms[a.chrom], whole1 = room * 0.62, x0 = x + Math.min(a.pos, b.pos) / c.length * whole1, x1 = x + Math.max(a.pos, b.pos) / c.length * whole1;
     out += text(x, y - 8, filled(rules.label.chromosome, { name: bare(a.chrom) }), { size: 12.5, weight: 600 }) + ideogram(c, rules, x, y, 20, whole1);
     out += rect(x0 - 1.5, y - 5, Math.max(3, x1 - x0 + 3), 30, "none", { stroke: rules.colour.side_b, "stroke-width": 2.2, "data-place": a.chrom });
-    out += text(x + whole1 + 20, y + 6, placeText(a.pos <= b.pos ? a : b), { size: 12 }) + text(x + whole1 + 20, y + 22, (m.kind === "insertion" ? "" : filled(rules.label.to, { place: thousands(Math.max(a.pos, b.pos)), size: bases(Math.abs(b.pos - a.pos)) })), { size: 12, fill: SOFT });
+    /* where it lies: beside the chromosome, or under it where the drawing is narrow */
+    var beside = W - x - whole1 - 20 > 180, sx = beside ? x + whole1 + 20 : x, sy = beside ? y + 6 : y + 42;
+    y += beside ? 0 : 36;
+    out += text(sx, sy, placeText(a.pos <= b.pos ? a : b), { size: 12 }) + text(sx, sy + 16, (m.kind === "insertion" ? "" : filled(rules.label.to, { place: thousands(Math.max(a.pos, b.pos)), size: bases(Math.abs(b.pos - a.pos)) })), { size: 12, fill: SOFT });
     y += 56;
     if (!m.settled) { return done(note(m.why)); }
     var s = m.stretch, inside = s && s.inside, held = inside && gene(inside.gene, a.chrom);
