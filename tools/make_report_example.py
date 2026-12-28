@@ -1833,6 +1833,7 @@ def made_up_description(chrom, change):
 # cache holds reads an answer or "no record", and any other row "not
 # assessed" with the reason. The minute every answer is said to be of.
 SERVICE_MINUTE = "2026-12-24 09:00 UTC"
+FAILED_SERVICE = "GeneBe"
 SERVICE_CLASSES = ("Pathogenic", "Likely_pathogenic", "Uncertain_significance",
                    "Likely_benign", "Benign")
 SERVICE_TIERS = ("9#Tier_II_potential", "11#Tier_I_strong", "5#Tier_III_Uncertain",
@@ -1952,6 +1953,11 @@ def make_services(work, python):
     shutil.rmtree(scratch)
     held = json.loads((out / f"{CASE}.variant_services.json").read_text())
     words = Rules(assets / "small_variant_service_rules.tsv")
+    # Of one service one row was not kept from being asked: it could not be reached.
+    said = words.value("services_reason", "offline").replace("{service}", FAILED_SERVICE)
+    failed = [entries[FAILED_SERVICE] for entries in held["variants"].values() if entries[FAILED_SERVICE]["note"] == said]
+    failed[0]["note"] = words.value("services_reason", "unreachable").replace("{service}", FAILED_SERVICE).replace("{error}", "made up: timed out")
+    (out / f"{CASE}.variant_services.json").write_text(json.dumps(held, indent=1, sort_keys=True) + "\n")
     states = [entry["state"] for entries in held["variants"].values() for entry in entries.values()]
     counted = [states.count(words.value("services", key)) for key in ("state_answer", "state_no_record")]
     return len(held["variants"]), counted[0], counted[1], len(states) - sum(counted)
@@ -2808,6 +2814,33 @@ def run_state_arguments(work):
     return [part for name in sorted(stated) for part in ("--run-state", f"{name}={stated[name]}")]
 
 
+# The entries of the made-up panel: the virtual panels, the uses, and the change that is
+# highlighted.
+MADE_GENES = [
+    ("GENE1", "Lymphoid leukemia|B-lymphoblastic|Germline", "rearranged|germline", "none"),
+    ("GENE2", "Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic", "mutated|lost or gained", "gain"),
+    ("GENE3", "Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|MDS/MPN", "mutated|lost or gained", "loss"),
+    ("GENE4", "Lymphoma|Germline", "mutated|lost or gained|germline", "loss"),
+    ("GENE5", "Lymphoid leukemia|B-lymphoblastic", "rearranged", "none"),
+    ("GENE6", "Lymphoma", "mutated|lost or gained", "gain"),
+    ("GENE7", "Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma", "mutated|lost or gained", "loss"),
+    ("GENE8", "Myeloid leukemia", "mutated|rearranged", "none"),
+    ("GENE11", "Lymphoid leukemia|B-lymphoblastic|Lymphoma", "mutated|lost or gained", "loss"),
+    ("GENE12", "Lymphoid leukemia|B-lymphoblastic", "rearranged", "none"),
+    ("GENE13", "Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|Germline|Therapy resistance", "mutated|lost or gained|germline", "loss"),
+    ("GENE14", "Lymphoid leukemia|B-lymphoblastic|Therapy resistance", "mutated|lost or gained", "gain"),
+    ("GENE15", "Lymphoid leukemia|B-lymphoblastic", "mutated|lost or gained", "loss"),
+    ("GENE16", "Other", "drug response", "none"),
+    ("GENE17", "Myeloid leukemia", "mutated|lost or gained", "gain"),
+    ("GENE18", "Myeloid leukemia|MDS/MPN", "mutated", "none"),
+    ("GENE19", "Other", "drug response", "none"),
+    ("GENE20", "Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma", "mutated|lost or gained", "loss"),
+    ("GENE21", "Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic", "mutated|lost or gained", "gain"),
+    ("GENE22", "Lymphoma|Therapy resistance", "mutated|lost or gained", "gain"),
+    ("GENE23", "Lymphoid leukemia|B-lymphoblastic|Germline", "mutated|lost or gained|germline", "loss|gain"),
+    ("GENE24", "Myeloid leukemia|MDS/MPN", "mutated|lost or gained", "loss"),
+    ("ARRAY_REGION", "Other", "none", "none")]
+
 # The asset tables whose rows name genes or lesions of the real panel. The example
 # has genes of its own, so it is built with rows of its own in their place: the
 # same columns, made-up content.
@@ -2818,17 +2851,12 @@ MADE_ASSETS = {
         ("sparsh", "a made-up lesion of chromosome 5", "cn_changes", "change ~ del(5q", 1, "class_call ~ MADEUP", "made up"),
         ("sparsh", "a made-up lesion that is not found", "rearrangement_events", "side_a_name ~ NO_SUCH_GENE", 1, "none", "made up"),
         ("sparsh_multiome", "a made-up lesion found once and asked for twice", "cn_changes", "change = +8", 2, "none", "made up")],
-    # The groups are those of the report; the genes are the example's. A gene marked
-    # for a loss lies on the one X of a man, one where both copies are of one parent:
-    # neither is a driver.
-    "report_gene_groups.tsv": [("gene", "groups", "highlight", "highlight_basis")] + [
-        (gene, groups, mark, "none" if mark == "none" else "made up") for gene, groups, mark in (
-            ("GENE1", "Leukemia|Germline", "none"), ("GENE2", "Leukemia|Myeloid", "gain"), ("GENE3", "Leukemia|MDS/MPN|Myeloid", "loss"),
-            ("GENE4", "Lymphoma|Germline", "loss"), ("GENE5", "Leukemia", "none"), ("GENE6", "Lymphoma", "gain"), ("GENE7", "Leukemia|Lymphoma", "loss"),
-            ("GENE8", "Myeloid", "none"), ("GENE11", "Leukemia|Lymphoma", "loss"), ("GENE12", "Leukemia", "none"), ("GENE13", "Leukemia|Myeloid|Germline|Therapy resistance", "loss"),
-            ("GENE14", "Leukemia|Therapy resistance", "gain"), ("GENE15", "Leukemia", "loss"), ("GENE16", "Other", "none"), ("GENE17", "Myeloid", "gain"),
-            ("GENE18", "Myeloid|MDS/MPN", "none"), ("GENE19", "Other", "none"), ("GENE20", "Leukemia|Lymphoma|Myeloma", "loss"), ("GENE21", "Leukemia|Myeloid", "gain"),
-            ("GENE22", "Lymphoma|Therapy resistance", "gain"), ("GENE23", "Leukemia|Germline", "loss|gain"), ("GENE24", "Myeloid|MDS/MPN", "loss"), ("ARRAY_REGION", "Other", "none"))],
+    # The virtual panels and the uses are those of the report; the genes are the example's.
+    # A gene marked for a loss lies on the one X of a man, one where both copies are of one
+    # parent: neither is a driver.
+    "panel_virtual_panels.tsv": [("gene", "virtual_panels", "used_for")] + [row[:3] for row in MADE_GENES],
+    "report_gene_groups.tsv": [("gene", "highlight", "highlight_basis")] + [
+        (row[0], row[3], "none" if row[3] == "none" else "made up") for row in MADE_GENES],
     "report_therapy_markers.tsv": [
         ("group", "gene", "therapy", "direction", "lesion"),
         ("Therapy resistance", "GENE13", "a made-up drug", "resistance", "a made-up mutation or deletion"),

@@ -555,12 +555,16 @@ germline_candidates	IMPACT	30	Impact	no	no	none	Impact of the consequence (VEP):
 variants_pass|variants_all	IMPACT	30	Impact	yes	no	none	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
 germline_candidates	VV_HGVSp	2	Protein change	yes	yes	none	Protein change, as VariantValidator writes it.
 variants_pass	VV_HGVSp	40	Protein change	yes	yes	none	Protein change, as VariantValidator writes it.
-variants_pass	gene_groups	45	Group of the gene	no	no	none	The purposes the gene is on the panel for, as on the tab Genes.
-variants_all	gene_groups	45	Group of the gene	no	no	none	The purposes the gene is on the panel for, as on the tab Genes.
+variants_pass	panel_entries	45	Entry of the panel	no	no	none	The entries of the panel the row belongs to, by its gene or the region it lies in; the filters of the virtual panels read them.
+variants_all	panel_entries	45	Entry of the panel	no	no	none	The entries of the panel the row belongs to, by its gene or the region it lies in; the filters of the virtual panels read them.
 variants_all	HGVSp	42	Protein change (VEP)	yes	yes	none	Protein change on the chosen transcript (VEP).
 germline_candidates	VV_HGVSc	50	Coding change	no	yes	none	Coding change, as VariantValidator writes it.
 variants_pass	VV_HGVSc	50	Coding change	yes	yes	none	Coding change, as VariantValidator writes it.
 variants_all	HGVSc	52	Coding change (VEP)	yes	yes	none	Coding change on the chosen transcript (VEP).
+variants_all	service_tablets	46	What outside services say	no	no	none	What the outside services, the databases and the scores say of the variant (report_tablets.tsv), as the report draws it.
+variants_all	service_sources	47	Sources that say oncogenic or pathogenic	no	no	none	How many of OncoKB, ClinVar, ACMG of GeneBe, CancerVar (tier I or II) and OncoVI say oncogenic or pathogenic, likely included. It sorts and filters the lines; it is no classification.
+variants_all	service_unasked	48	Sources not asked	no	no	none	How many of these sources were not asked or gave no answer: the number of the sources may be too low by as much.
+variants_all	service_hotspot	49	Hotspot	no	no	none	Whether OncoKB, or a hotspot criterion of OncoVI, names the position a hotspot.
 germline_candidates	Chr	60	Chr	no	yes	none	Chromosome.
 variants_pass|variants_all	Chr	60	Chr	yes	yes	none	Chromosome.
 germline_candidates	Start	70	Position	no	yes	none	Position of the record, as the callers write it.
@@ -571,7 +575,7 @@ germline_candidates	Alt	90	Alt	no	yes	none	Alternate allele.
 variants_pass|variants_all	Alt	90	Alt	yes	yes	none	Alternate allele.
 variants_pass	igv_page	95	IGV	yes	no	pages:igv/variants; locus:Chr,Start; text:IGV	The IGV page of the window the row lies in, on the hg38 alignment: rows that lie close together share one page, and the link opens it at the row's position. Pages are drawn for the rows of the starting view, in its order, up to the limit of the run (params.igv_max_events). A row without a page says so and gives its position.
 variants_pass|variants_all	Filter	100	Filter	yes	no	none	The label of the first rule that applies, PASS when none does. A row written for a call of the duplication caller reads PASS_ and the label of its target.
-germline_candidates	VAF_pct	4	Allele fraction, per cent	yes	yes	none	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
+germline_candidates	VAF_pct	4	Share, per cent	yes	yes	none	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
 variants_pass|variants_all	VAF_pct	110	Allele fraction, per cent	yes	yes	none	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
 germline_candidates	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	no	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
 variants_pass|variants_all|pgx_positions	predicted_under_selected_hypothesis_het_allele_fraction_lower	120	Predicted fraction, lower	yes	yes	none	What a heterozygous variant of the normal cells would read here under the chosen hypothesis of the copy number tab, at its purity, on the copy held less often. Computed, not measured; no verdict on the row. A variant of the leukaemic cells alone reads otherwise.
@@ -597,18 +601,18 @@ germline_candidates	copy_number_change	200	Change (hypothesis)	no	no	none	The ch
 variants_pass|variants_all|pgx_positions	copy_number_change	200	Change (hypothesis)	yes	no	none	The change of the chosen hypothesis that covers the position, in the words of the karyotype line.
 variants_pass|variants_all	on_panel	210	On panel	yes	no	none	yes or no: the gene of the row is a gene of the panel BED, aliases resolved.
 variants_pass|variants_all	panel_label	220	Panel region	yes	no	none	The label of the panel region the gene of the row belongs to; the missing word for a gene that is not on the panel. A fact about the place of the row; it feeds no rule, no filter and no label.
-germline_candidates	Max_AF	6	Max frequency (VEP)	yes	yes	none	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
+germline_candidates	Max_AF	6	Max frequency (VEP)	no	yes	none	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
 variants_pass|variants_all	Max_AF	225	Max frequency (VEP)	yes	yes	none	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
 variants_pass|variants_all|germline_candidates	Max_AF_Populations	226	Population of that frequency (VEP)	no	no	none	The population or populations Max_AF is the frequency of, as VEP names them, joined by &. A fact for the reader; it feeds no rule and no label.
 germline_candidates	max_population_frequency	230	Max frequency (gnomAD, exact allele)	no	yes	none	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
 variants_pass|variants_all	max_population_frequency	230	Max frequency (gnomAD, exact allele)	yes	yes	none	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
 variants_pass|variants_all|germline_candidates	exact_allele_not_common	232	Labelled common, exact allele not common	no	no	none	On a row whose Filter is COMMON_POLYMORPHISM by its own Max_AF: whether the exact allele is common in the sources joined by exact allele (max_population_frequency), at the same value of the rules table. yes: listed there at or below the value; no: above it; no record: those sources do not list the allele. The missing word on every other row. A fact for the reader; the label stays as the rule gives it.
-germline_candidates	ClinVar	7	ClinVar	yes	yes	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
+germline_candidates	ClinVar	7	ClinVar	no	yes	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
 variants_pass|variants_all	ClinVar	240	ClinVar	yes	yes	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
 variants_pass|variants_all|germline_candidates	clinvar_CLNSIG	245	ClinVar classification (source file)	no	no	none	The germline classification of ClinVar for the variant.
 germline_candidates	clinvar_CLNREVSTAT	250	ClinVar review	no	no	none	The review status of that classification.
 variants_pass|variants_all	clinvar_CLNREVSTAT	250	ClinVar review	yes	no	none	The review status of that classification.
-germline_candidates	OncoVI_Classification	8	OncoVI	yes	yes	none	OncoVI's class of oncogenicity.
+germline_candidates	OncoVI_Classification	8	OncoVI	no	yes	none	OncoVI's class of oncogenicity.
 variants_pass	OncoVI_Classification	260	OncoVI	yes	yes	none	OncoVI's class of oncogenicity.
 germline_candidates	OncoVI_Criteria	270	OncoVI criteria	no	no	none	The criteria OncoVI found met.
 variants_pass	OncoVI_Criteria	270	OncoVI criteria	yes	no	none	The criteria OncoVI found met.
@@ -624,6 +628,10 @@ germline_candidates	HGVSp	340	Protein change (VEP)	no	no	none	Protein change on 
 variants_pass	HGVSc	350	Coding change (VEP)	no	yes	none	Coding change on the chosen transcript (VEP).
 germline_candidates	HGVSc	350	Coding change (VEP)	no	no	none	Coding change on the chosen transcript (VEP).
 variants_pass	VV_HGVSg	355	Genomic change (VariantValidator)	no	yes	none	Genomic change, as VariantValidator writes it.
+variants_pass	service_tablets	46	What outside services say	no	no	none	What the outside services, the databases and the scores say of the variant (report_tablets.tsv), as the report draws it.
+variants_pass	service_sources	47	Sources that say oncogenic or pathogenic	no	no	none	How many of OncoKB, ClinVar, ACMG of GeneBe, CancerVar (tier I or II) and OncoVI say oncogenic or pathogenic, likely included. It sorts and filters the lines; it is no classification.
+variants_pass	service_unasked	48	Sources not asked	no	no	none	How many of these sources were not asked or gave no answer: the number of the sources may be too low by as much.
+variants_pass	service_hotspot	49	Hotspot	no	no	none	Whether OncoKB, or a hotspot criterion of OncoVI, names the position a hotspot.
 germline_candidates	VV_HGVSg	355	Genomic change (VariantValidator)	no	no	none	Genomic change, as VariantValidator writes it.
 variants_pass|variants_all	HGVSg	360	Genomic change	no	yes	none	Genomic change (VEP).
 germline_candidates	HGVSg	360	Genomic change	no	no	none	Genomic change (VEP).
@@ -883,6 +891,10 @@ germline_candidates	haplotype	106	Haplotype	no	no	none	1 or 2 within the phase s
 germline_candidates	gene_disease_context	312	Disease context of the gene	no	yes	none	The disease context the panel's table of genes gives the gene.
 germline_candidates	origin_note	314	Origin	no	yes	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
 germline_candidates	gene_purpose	316	Why the gene is on the panel	no	no	none	The purpose the panel's table of genes gives the gene.
+germline_candidates	service_tablets	901	What outside services say	yes	no	none	What the outside services, the databases and the scores say of the variant (report_tablets.tsv), as the report draws it.
+germline_candidates	service_sources	902	Sources that say oncogenic or pathogenic	no	no	none	How many of OncoKB, ClinVar, ACMG of GeneBe, CancerVar (tier I or II) and OncoVI say oncogenic or pathogenic, likely included. It sorts and filters the lines; it is no classification.
+germline_candidates	service_unasked	903	Sources not asked	no	no	none	How many of these sources were not asked or gave no answer: the number of the sources may be too low by as much.
+germline_candidates	service_hotspot	904	Hotspot	no	no	none	Whether OncoKB, or a hotspot criterion of OncoVI, names the position a hotspot.
 germline_candidate_counts	what	1	What was counted	yes	yes	none	The line of the count: the rows kept, or one of their zygosities, or phased and not phased.
 germline_candidate_counts	rows	2	Rows	yes	yes	none	The number of rows.
 germline_gene_sv	genes_touched	1	Germline genes touched	yes	yes	none	The genes with a role in germline predisposition that the record has a breakend in, or that a deletion or duplication spans, joined by ;.

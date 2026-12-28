@@ -139,7 +139,6 @@ variants_pass|variants_all	impact	2	line	ticks	Impact	IMPACT	none	any	The impact
 variants_pass|variants_all	consequence	3	line	ticks	Consequence	Consequence	split &	any	The consequence terms of VEP. A row with several terms is kept as long as one of them is ticked; the number is the rows that carry the term.
 variants_pass	oncovi	4	line	ticks	OncoVI class	OncoVI_Classification	none	any	The class OncoVI scores the row as. It scores the rows of the clinical table.
 variants_pass|variants_all	gene	5	line	contains	Gene contains	Gene	none	any	The rows whose gene name holds the text, capital and small letters alike.
-variants_pass|variants_all	gene_groups	6	line	ticks	Group of the gene	gene_groups	split ;	any	The groups of the tab Genes: what the gene is on the panel for. A gene of several groups is kept as long as one of them is ticked.
 variants_pass|variants_all	min_fraction	12	more	lowest	Min allele fraction, per cent	VAF_pct	any|5|10|30	any	The lowest measured allele fraction in per cent of reads; type any number from 0 to 100.
 variants_pass|variants_all	min_alt_reads	13	more	box	Min alt reads	ALT_COUNT	any|2|3|5|10	any	The lowest number of reads with the alternate allele. Type any whole number; the buttons only fill the box.
 variants_pass|variants_all	min_callers	14	more	box	Min callers	VariantCaller_Count	any|2|3	any	The lowest number of callers that call the allele. Type any whole number; the buttons only fill the box.

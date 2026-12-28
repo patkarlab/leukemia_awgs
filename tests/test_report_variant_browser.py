@@ -300,8 +300,8 @@ def main():
         check(f"2 {tid}: the menu of sorts holds the rows sort:N in their order",
               [s["label"] for s in browser["sorts"]] == [v.split(";")[0].strip() for v in numbered("sort:")],
               str([s["label"] for s in browser["sorts"]]))
-        check(f"2 {tid}: the measures of a card are the rows card_measure:N in their order",
-              [m["wording"] for m in browser["card"]["measures"]] == [v.strip() for v in numbered("card_measure:")])
+        check(f"2 {tid}: the measures of a line are the rows card_measure:N in their order",
+              [f"{m['heading']}; {m['wording']}" for m in browser["card"]["measures"]] == [v.strip() for v in numbered("card_measure:")])
         marks = [(rule[len("mark:"):], value) for rule, value in mine if rule.startswith("mark:")]
         check(f"2 {tid}: the marks are the rows mark:NAME, each with its places, its label, its look and what "
               f"the asset table says of it",
@@ -446,15 +446,15 @@ def main():
                 ("a link whose address is no address", "forms",
                  with_rule("link:9", "made up; not an address; always"), "an address without its scheme"),
                 ("a mark of a look that is not known", "forms",
-                 with_rule("mark:made_up", f"head; made up; sideways; {column} stated"), "with a style of"),
-                ("a mark in a place that is neither the head, the foot nor a cell of the final report", "forms",
-                 with_rule("mark:made_up", f"head|elsewhere; made up; plain; {column} stated"), "no place elsewhere"),
+                 with_rule("mark:made_up", f"line; made up; sideways; {column} stated"), "with a style of"),
+                ("a mark in a place that is neither the line, the opened record nor a cell of the final report", "forms",
+                 with_rule("mark:made_up", f"line|elsewhere; made up; plain; {column} stated"), "no place elsewhere"),
                 ("a mark without a condition", "forms",
-                 with_rule("mark:made_up", "head; made up; plain"), "4 parts joined by ;"),
+                 with_rule("mark:made_up", "line; made up; plain"), "4 parts joined by ;"),
                 ("a place of a card that is not four columns", "forms",
                  with_rule("card_locus", f"{column}|{other_column}"), "CHROMOSOME|POSITION|REFERENCE|ALTERNATE"),
                 ("a measure that reads no column", "forms",
-                 with_rule("card_measure:9", "made up, no column"), "a wording with a {COLUMN}"),
+                 with_rule("card_measure:9", "Made up; no column"), "`Heading; wording` with a {COLUMN}"),
                 ("no title of a card", "forms", other_rows("card_title"), "a browser has the rule card_title"),
                 ("no menu of sorts", "forms", lambda lines: other_rows("sort:1")(without_rules("sort:")(lines)),
                  "a browser has a menu of sorts"),

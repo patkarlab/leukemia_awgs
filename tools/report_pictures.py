@@ -3,7 +3,7 @@
 report_pictures.py
 
 Takes the pictures of the report that the repository keeps: one of every tab,
-one more of a tab whose table is shown as cards, with a card opened, one of a
+one more of a tab whose table is shown as a browser, with a line opened, one of a
 chromosome, of a gene and of a region without a gene, one of every kind of
 event, one of the printed final report and one of an IGV page.
 
@@ -24,8 +24,8 @@ What it takes
   tab_NN_ID.png     every tab of the report, in the order of the page, as it
                     opens: the whole of the tab, nothing clicked
   tab_NN_ID_opened.png
-                    a tab with a table shown as a browser (cards beside a
-                    panel of filters), once more, with the first card of the
+                    a tab with a table shown as a browser (lines under a
+                    bar of filters), once more, with the first line of the
                     table opened: the marks, the links and buttons, every
                     column of the row, the answers of the services
   copy_number_chromosome.png, copy_number_gene.png, copy_number_region.png
@@ -184,7 +184,7 @@ def expected(manifest, models):
                     f"the tab \"{tab['label']}\" as it opens"))
         if browsers_of(manifest, tab["id"]):
             out.append((opened_name(number, tab["id"]),
-                        f"the tab \"{tab['label']}\" with the first card of its table opened"))
+                        f"the tab \"{tab['label']}\" with the first line of its table opened"))
     out += LEVELS
     out += [(name, shows) for name, _key, shows in events_of(models)]
     out.append((FINAL, "the printed final report, page by page: findings of every tab, one row excluded with a "
@@ -267,13 +267,13 @@ def drive(report, out_dir, scale, width):
             page.wait_for_selector(f'section.cr-tab[data-tab="{tab}"]:not([hidden])')
             page.wait_for_timeout(1500)      # frames have their page, figures are drawn
 
-        # ---- every tab as it opens; a tab of cards once more, a card opened --
+        # ---- every tab as it opens; a browser once more, a line opened ---
         for number, tab in enumerate(manifest["tabs"], start=1):
             open_tab(tab["id"])
             page.screenshot(path=str(out_dir / tab_name(number, tab["id"])), full_page=True)
             for table in browsers_of(manifest, tab["id"])[:1]:
                 root = f'.rt[data-table="{table}"] '
-                page.click(root + "tr.vb-card >> nth=0 >> td.vb-body")
+                page.click(root + "tr.vb-card >> nth=0 >> th.vb-title")
                 page.wait_for_selector(root + ".vb-detail-cells dl.rt-cells")
                 page.wait_for_timeout(1000)      # the answers of the services are drawn
                 page.evaluate("() => window.scrollTo(0, 0)")

@@ -53,8 +53,11 @@ report_forms.tsv):
                 report_gene_groups.tsv that lie in a segment with fewer or
                 more copies than expected, for every hypothesis
                 (gene_groups.py)
-  groups_by     COLUMN|COLUMN or COLUMN: the table gets the column gene_groups,
-                the groups (report_gene_groups.tsv) of the entries of the
+  tablets       KIND: the table gets the columns of service_tablets.py, what the
+                outside services say of each row, from the answers file of that
+                kind and from its own cells
+  entries_by    COLUMN|COLUMN or COLUMN: the table gets the column panel_entries,
+                the entries of the panel (panel_virtual_panels.tsv) of the
                 panel its rows name in the first columns, or, for a name
                 that is no entry, of the region in the last
                 (gene_findings.py)
@@ -116,27 +119,31 @@ report_forms.tsv):
                 run; the page draws it as a link where the builder was told
                 the way there (--published)
 
-A table shown as a browser (shape browser) has one card per row, a panel
-of filters, a menu of sorts and three states per row. Its rules:
+A table shown as a browser (shape browser) has one line per row, headings
+that sort, a panel of filters and three states per row; a click on a line
+opens the whole record. Its rules:
 
-  sort:N        one entry of the menu of sorts: `Label; column:asc,
-                column:desc`, or `Label; none` for the order of the file.
-                The starting sort of the table is one of them
-  card_title    the column a card shows first, in bold
-  card_subtitle the column beside it; card_badge the column drawn as a
-                badge after it (its look from report_value_styles.tsv)
-  card_main     COLUMN|COLUMN: the second line of a card shows the first of
-                these that states something
+  sort:N        the words for a sort where the report states the sort in
+                force: `Label; column:asc, column:desc`, or `Label; none` for
+                the order of the file. The starting sort of the table is one
+                of them
+  card_title    the column a line shows first, in bold
+  card_subtitle the column after the change (its words from
+                report_value_styles.tsv)
+  card_main     COLUMN|COLUMN: the change, the first of these that states
+                something
   card_locus    CHROMOSOME|POSITION|REFERENCE|ALTERNATE: the place and the
-                change, after it on the same line
-  card_line     `Label; COLUMN|COLUMN; words`: the third line, the cells
-                that state something after the label, or the words where
-                none does
-  card_measure:N  wording with {COLUMN}: one entry at the side of a card,
-                left out where a column of it states nothing
-  card_page     the link column whose page a card opens
-  mark:NAME     a badge: `places; label; style; condition`. places are
-                head, foot or the name of a cell of an excluded row,
+                change, in the opened record
+  card_line     `Label; COLUMN|COLUMN; words`: a line of the opened record,
+                the cells that state something after the label, or the words
+                where none does
+  card_measure:N  `Heading; wording` with {COLUMN}, or {COLUMN+COLUMN} for
+                the sum of two: one column of the line, sorted by the first
+                column it names
+  card_page     the link column whose page the opened record links
+  mark:NAME     a badge: `places; label; style; condition`. places are line,
+                record (each stands there with what it means whatever its
+                places are) or the name of a cell of an excluded row,
                 joined by |; the label may hold {COLUMN}; the condition is
                 `COLUMN stated` or one condition of a default_filter; the
                 about cell of the row is what the pointer shows
@@ -210,7 +217,7 @@ BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "drivers_of",
-              "file_links", "report_columns", "findings", "excluded_columns", "groups_by")
+              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -243,13 +250,13 @@ BROWSER_RULES = ("card_title", "card_subtitle", "card_badge", "card_main",
                  "card_locus", "card_line", "card_page", "transcripts",
                  "tier_from", "rows_only", "left_out")
 BROWSER_LISTS = ("sort:", "card_measure:", "mark:", "link:", "copy:")
-MARK_PLACES = ("head", "foot")
+MARK_PLACES = ("line", "record")
 STATED = "stated"
 ALWAYS = "always"
 PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 ADDRESS = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/[^\s]*$")
 # The words the page of a browser asks for, by name.
-BROWSER_LABELS = ("without", "filters", "sort_by", "ticks_all", "ticks_none",
+BROWSER_LABELS = ("without", "filters", "ticks_all", "ticks_none",
                   "tier",
                   "page", "no_page", "loading", "no_inflate", "transcripts",
                   "transcript_fields", "none_shown", "links")
@@ -577,13 +584,14 @@ def parse_browser(rules, where):
         card["line"] = {"label": label, "none": none,
                         "columns": column_names(columns, f"{where}, card_line")}
     for rule, value in ordered("card_measure:"):
-        names = placeholders(value)
+        heading, wording = parts(rule, value, 2)
+        names = [part for name in placeholders(wording) for part in name.split("+")]
         if not names:
-            raise ConfigError(f"{where}, {rule}: a wording with a {{COLUMN}}, not "
+            raise ConfigError(f"{where}, {rule}: `Heading; wording` with a {{COLUMN}}, not "
                               f"{value!r}")
         card["measures"].append({
-            "wording": value.strip(),
-            "columns": [column_name(n, f"{where}, {rule}") for n in names]})
+            "heading": heading, "wording": wording,
+            "columns": list(dict.fromkeys(column_name(n, f"{where}, {rule}") for n in names))})
     marks = []
     for rule, value in rules.items():
         if not rule.startswith("mark:") or "\u0000" in rule:
@@ -1006,7 +1014,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "groups_by": None, "file_links": None, "report_columns": None,
+                "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1055,7 +1063,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "groups_by": None, "file_links": None, "report_columns": None,
+            "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1145,12 +1153,16 @@ class ReportConfig:
                 raise ConfigError(f"{where}: drivers_of is SEGMENTS|CHANGES, two tables of the report, and the kinds of "
                                   f"the table are those of the first")
             form["drivers_of"] = {"table": source, "changes": changes}
-        if "groups_by" in of:
-            named, _or, region = of["groups_by"].partition(" or ")
+        if "entries_by" in of:
+            named, _or, region = of["entries_by"].partition(" or ")
             if made:
-                raise ConfigError(f"{where}: groups_by is a rule of a table read from files")
-            form["groups_by"] = {"genes": column_names(named, f"{where}, groups_by"),
-                                 "region": column_name(region, f"{where}, groups_by") if region else None}
+                raise ConfigError(f"{where}: entries_by is a rule of a table read from files")
+            form["entries_by"] = {"genes": column_names(named, f"{where}, entries_by"),
+                                  "region": column_name(region, f"{where}, entries_by") if region else None}
+        if "tablets" in of:
+            if made or of["tablets"] not in self.inputs:
+                raise ConfigError(f"{where}: tablets is a kind of report_inputs.tsv, and a rule of a table read from files")
+            form["tablets"] = of["tablets"]
         if "index_of" in of:
             listed = []
             for item in of["index_of"].split(";"):
@@ -1386,7 +1398,7 @@ class ReportConfig:
             stray = [p for p in mark["places"] if p not in MARK_PLACES and p not in named]
             if stray:
                 raise ConfigError(f"{where}, mark:{mark['name']}: no place "
-                                  f"{', '.join(stray)}: head, foot or a cell of "
+                                  f"{', '.join(stray)}: line, record or a cell of "
                                   f"an excluded row")
         left = browser["left_out"]
         if left and not any(c["name"] == left["control"] and c["kind"] == "ticks"

@@ -198,6 +198,7 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .rt-grid tbody tr:hover td { background: #f1f3f5; }
 .rt-grid tbody tr.rt-in td { background: #d1e7dd; }
 .rt-grid tbody tr.rt-open td { box-shadow: inset 0 2px 0 #0d6efd, inset 0 -2px 0 #0d6efd; }
+.rt-grid td.vb-tablets { white-space: normal; padding-top: 4px; }
 .rt-grid tr.rt-pad td { height: auto; padding: 0; border: 0; }
 .rt-grid tr.rt-none td { height: 4rem; color: #495057; white-space: normal; }
 .rt-nopage { color: #6c757d; }
@@ -421,41 +422,44 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .vb-excluded-count { margin-right: 0.5rem; font-variant-numeric: tabular-nums; }
 .vb-left-out { margin-right: 0.5rem; color: #495057; font-variant-numeric: tabular-nums; }
 .vb-left-out-toggle { font-size: 0.875rem; vertical-align: baseline; }
-.vb-sort-label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0.3rem 0 0; font-size: 0.875rem; }
-.vb-sort { width: auto; display: inline-block; }
 .vb-split { display: flex; align-items: flex-start; gap: 0.75rem; }
 /* The heights of the list and of the opened row are set by report_page.js
    (fit): from where the list begins to the lower edge of the window. */
-.vb-scroll { flex: 5 1 0; min-width: 0; overflow-x: hidden; max-height: none; box-sizing: border-box; }
+.vb-scroll { flex: 5 1 0; min-width: 0; overflow-x: auto; max-height: none; box-sizing: border-box; }
 .vb-space { position: relative; }
-.vb-cards {
-  position: absolute; left: 0; top: 0; width: 100%; table-layout: fixed;
-  border-collapse: separate; border-spacing: 0; font-size: 0.85rem; margin: 0;
-}
-.vb-col-state { width: 6.4rem; }
-.vb-col-side { width: 10rem; }
-/* The height of a card; report_page.js uses the same number (CARD). */
-.vb-cards td { height: 100px; padding: 0; vertical-align: top; border-bottom: 1px solid #dee2e6; box-sizing: border-box; }
-.vb-cell { height: 99px; overflow: hidden; padding: 7px 10px; }
-.vb-line { height: 21px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The first line of a card: the title, the badges and the link to the page
-   keep their width; the words between them give way. */
-.vb-head { display: flex; align-items: center; gap: 0.35rem; }
-.vb-head > * { flex: 0 0 auto; }
-.vb-head > .vb-subtitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vb-cards { width: 100%; min-width: 62rem; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 13.5px; margin: 0; }
+.vb-cards.vb-fixed { position: absolute; left: 0; top: 0; }
+.vb-headline { position: sticky; top: 0; z-index: 2; }
+.vb-headline th { background: #e9edf0; padding: 6px 10px; font-size: 12.5px; text-align: left; vertical-align: bottom; border-bottom: 1px solid var(--cr-line); }
+.vb-col-state { width: 6.2rem; }
+.vb-col-gene { width: 7rem; }
+.vb-col-change { width: 21%; }
+.vb-col-measure { width: 5.4rem; }
+.vb-cards td, .vb-cards tbody th { padding: 6px 10px; vertical-align: top; border-bottom: 1px solid #e6eaee; background: #fff; text-align: left; }
+/* The height of a line of a long table; report_page.js uses the same number (LINE). */
+.vb-fixed td, .vb-fixed tbody th { height: 54px; box-sizing: border-box; padding-top: 5px; padding-bottom: 0; }
+.vb-fixed tr.vb-card { height: 54px; }
+.vb-fixed .vb-what { max-height: 54px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vb-fixed .vb-tablets { overflow: hidden; white-space: nowrap; }
 .vb-cards tr.vb-card { cursor: pointer; }
-.vb-cards tr.vb-card:hover td { background: #f8f9fa; }
-.vb-cards tr.rt-in td { background: #d1e7dd; }
-.vb-cards tr.vb-out td { background: #f1f3f5; color: #6c757d; }
-.vb-cards tr.rt-open td { box-shadow: inset 0 2px 0 #0d6efd, inset 0 -2px 0 #0d6efd; }
+.vb-cards tr.vb-card:hover > * { background: #f3f5f7; }
+.vb-cards tr.rt-in > * { background: #e2f1e7; }
+.vb-cards tr.vb-out > * { background: #f1f3f5; color: #5b6773; }
+.vb-cards tr.rt-open > * { background: #e3edf8; }
+.vb-cards tr.vb-card:focus-visible, .cr-variations tr:focus-visible { outline: 2px solid var(--cr-link); outline-offset: -2px; }
 .vb-cards tr.rt-none td { height: 100px; padding: 1rem; color: #495057; }
-.vb-cards td.rt-include { border-right: 1px solid #dee2e6; }
-.vb-include { display: flex; align-items: center; gap: 0.35rem; margin: 0 0 0.4rem; font-size: 0.8rem; cursor: pointer; }
-.vb-exclude { font-size: 0.75rem; }
-.vb-side { text-align: right; font-variant-numeric: tabular-nums; }
-.vb-title { font-size: 0.95rem; }
-.vb-subtitle { color: #495057; }
-.vb-change { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.vb-cards td.rt-include { white-space: nowrap; }
+.vb-cards .rt-include .rt-box { margin-right: 7px; vertical-align: middle; }
+.vb-exclude { border: 1px solid transparent; border-radius: 4px; background: transparent; padding: 0 4px; font-size: 11.5px; color: #5b6773; }
+.vb-exclude:hover, .vb-exclude:focus-visible { border-color: var(--cr-line); }
+.vb-exclude-on { background: #5b6773; color: #fff; }
+.vb-measure { font-variant-numeric: tabular-nums; }
+.vb-title { font-weight: 700; overflow-wrap: anywhere; }
+.vb-what { overflow-wrap: anywhere; }
+.vb-subtitle { color: #495057; font-size: 12.5px; }
+.vb-detail-lines { font-size: 0.85rem; margin: 0.5rem 0; }
+.vb-detail-tablets { margin: 0 0 0.6rem; }
+.vb-own { margin-top: 4px; }
 .vb-mark-text { color: #6c757d; font-size: 0.78rem; font-style: italic; }
 .vb-nopage { font-size: 0.78rem; }
 .vb-own-label { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; }
@@ -475,9 +479,9 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .vb-transcripts { margin-top: 0.7rem; font-size: 0.85rem; }
 .vb-transcripts summary { cursor: pointer; font-weight: 600; }
 .vb-transcripts td, .vb-transcripts th { word-break: break-word; }
-/* A narrow window: the opened row under the cards, which give it room
-   (NARROW of report_page.js is the same number). */
-@media (max-width: 1340px) {
+/* Unless the window is very wide the opened row stands under the list, which gives it
+   room (NARROW of report_page.js is the same number). */
+@media (max-width: 1900px) {
   .vb-split { flex-direction: column; }
   .vb-scroll, .vb-detail { flex: 0 0 auto; width: 100%; }
 }
@@ -501,15 +505,43 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
   .final { padding: 0; }
 }
 
-/* the tab of the genes: the purposes, the genes, their variations */
-.cr-purposes { display: flex; flex-wrap: wrap; gap: 8px; }
-.cr-purposes > button { text-align: left; padding: 7px 14px; border: 1px solid var(--cr-line); border-radius: 7px; background: #fff; color: var(--cr-ink); font: inherit; cursor: pointer; }
-.cr-purposes > button strong { display: block; }
-.cr-purposes > button span { font-size: 12.5px; color: var(--cr-soft); }
-.cr-purposes > button[aria-pressed="true"] { background: #1b5a9e; border-color: #1b5a9e; color: #fff; }
-.cr-purposes > button[aria-pressed="true"] span { color: #e3edf8; }
-.cr-panel[data-panel="genes"] { background: transparent; border: 0; padding: 0; }
-.cr-genes-two { display: grid; gap: 12px; margin-top: 12px; grid-template-columns: minmax(458px, 34%) minmax(0, 1fr); align-items: start; }
+/* the filters above the tables of two tabs */
+.cr-bar { display: grid; gap: 6px; font-size: 13px; }
+.cr-bar-line { display: grid; grid-template-columns: 7.6rem minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.cr-bar-name { font-weight: 700; font-size: 12.5px; }
+.cr-bar-set { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 18px; }
+.cr-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.cr-chips-label { margin-right: 2px; }
+.cr-chip { border: 1px solid #aeb9c3; border-radius: 14px; background: #fff; color: var(--cr-ink); padding: 2px 10px; font: inherit; font-size: 13px; line-height: 1.45; cursor: pointer; }
+.cr-chip:hover { background: #f3f5f7; }
+.cr-chip-n { color: var(--cr-soft); font-variant-numeric: tabular-nums; }
+.cr-chip[aria-pressed="true"] { background: #1b5a9e; border-color: #1b5a9e; color: #fff; }
+.cr-chip[aria-pressed="true"] .cr-chip-n { color: #e3edf8; }
+.cr-number { width: 4.6rem; height: 28px; padding: 0 6px; border: 1px solid #aeb9c3; border-radius: 6px; font: inherit; font-size: 13px; }
+.cr-bar-count { display: flex; flex-wrap: wrap; gap: 3px 18px; font-size: 13px; }
+.cr-bar-count .cr-bar-warn { color: #7a4b00; font-weight: 600; }
+.cr-sort { border: 0; background: transparent; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: left; }
+.cr-sort:hover { text-decoration: underline; }
+.cr-sort { white-space: nowrap; }
+.cr-sort-way { font-size: 10px; }
+.cr-variations .cr-states { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 5px; }
+.cr-variations .rt-exclude { padding: 0 4px; font-size: 11.5px; line-height: 1.5; border-color: transparent; }
+.cr-variations .rt-exclude:hover { border-color: var(--cr-line); }
+.cr-variations .rt-exclude.btn-outline-secondary { color: #5b6773; background: transparent; }
+.cr-variations .cr-states:has(.rt-reason) { flex-wrap: wrap; max-width: 9rem; }
+
+/* what the outside services say, in the line of a variant: the words carry the meaning */
+.tb { display: inline-block; border: 1px solid transparent; border-radius: 4px; padding: 0 6px; margin: 0 0 3px; font-size: 11.5px; font-weight: 600; line-height: 1.6; white-space: nowrap; }
+.tb-strong { background: #b3261e; border-color: #b3261e; color: #fff; }
+.tb-warm { background: #fbe3e1; border-color: #e7a7a1; color: #8c1d18; }
+.tb-uncertain { background: #fdf1c9; border-color: #dcc36a; color: #654a00; }
+.tb-benign { background: #dff2e4; border-color: #9fceab; color: #14532d; }
+.tb-neutral { background: #e9edf0; border-color: #e9edf0; color: #33414e; }
+.tb-none { background: #fff; border-color: #d5dbe0; color: #5b6773; font-weight: 400; }
+.tb-not-asked, .tb-failed { background: #fff; border: 1px dashed #6d5a94; color: #54407d; font-weight: 400; font-style: italic; }
+
+/* the tab of the genes: the genes, their findings */
+.cr-genes-two { display: grid; gap: 12px; margin-top: 12px; grid-template-columns: minmax(330px, 24%) minmax(0, 1fr); align-items: start; }
 .cr-search { height: 30px; width: 11rem; padding: 0 9px; border: 1px solid var(--cr-line); border-radius: 6px; font: inherit; }
 .cr-box { max-height: 590px; overflow: auto; border: 1px solid var(--cr-line); border-radius: 6px; }
 .cr-genes-two h3 { font-weight: 600; font-size: 15.5px; margin: 0; }
@@ -521,22 +553,19 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .cr-genetable tbody tr:hover > * { background: #f3f5f7; }
 .cr-genetable tbody tr[aria-selected="true"] > * { background: #e3edf8; }
 .cr-genetable { font-size: 13px; }
-.cr-genetable td:not(.cr-dots), .cr-genetable th:not(.cr-upright) { padding-left: 5px !important; padding-right: 3px !important; }
-.cr-genetable th.cr-upright { padding: 6px 2px; width: 19px; }
-.cr-knowncol { min-width: 175px; }
-.cr-upright span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 400; white-space: nowrap; }
-.cr-genetable td.cr-dots { padding: 5px 2px; text-align: center; vertical-align: middle; }
-.cr-dots i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #c3cbd3; }
-.cr-dots i.on { background: #33414e; border-color: #33414e; }
+.cr-genetable td, .cr-genetable th { padding-left: 7px; padding-right: 4px; }
 .cr-copies { white-space: nowrap; }
 .cr-small { font-size: 12.5px; color: var(--cr-soft); }
 .cr-kind { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #e9edf0; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .cr-reading { font-weight: 600; }
-.cr-outside > * { background: #fafbfc; }
+.cr-variations th .cr-small { font-weight: 400; }
 .cr-nothing { margin: 14px 0; }
 .cr-kinds > button[aria-pressed="true"], .cr-genes-two .cr-segment > button[aria-pressed="true"] { background: #fff; color: var(--cr-ink); font-weight: 600; }
 .cr-kinds { gap: 0; }
-.cr-genes-two .cr-states { flex-wrap: wrap; }
+.cr-box-other { max-height: 330px; margin-bottom: 12px; }
+.cr-variations tbody tr { cursor: pointer; }
+.cr-variations tbody tr:hover > * { background: #f3f5f7; }
+.cr-variations .vb-tablets { min-width: 260px; }
 .cr-known { border-left: 3px solid var(--cr-line); padding-left: 10px; margin: 8px 0; }
 .cr-known h4 { font-size: 13px; margin: 0 0 4px; }
 .cr-variations td.cr-change { min-width: 128px; }
@@ -576,7 +605,6 @@ strong.cr-pgx-result { font-weight: 700; }
 .cr-short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 @media (max-width: 1400px) {
   .cr-genetable { font-size: 12.5px; }
-  .cr-genetable td:not(.cr-dots), .cr-genetable th:not(.cr-upright) { padding-left: 4px !important; }
   .cr-genetable thead th, .cr-genetable .cr-small { font-size: 11.5px; }
   .cr-variations .cr-kindcol { display: none; }
   .cr-change .cr-kind { display: table; }

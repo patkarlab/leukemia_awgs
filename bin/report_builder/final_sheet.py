@@ -543,6 +543,8 @@ def sheet(manifest, model, said) -> list:
     fine = []
     if model["filters"]:
         told_of = [f"{f['title']}: {', '.join(f['changed'])}" for f in model["filters"] if f["changed"]]
+        if model.get("bar"):
+            told_of.insert(0, f"{word('filters_of_two_tabs')}: {', '.join(model['bar'])}")
         fine.append(["p", {"data-part": "filters"}, [["b", {}, [word("final_filters_changed") + ": "]], "; ".join(told_of) or word("final_filters_none")]])
     printed = [v for v in final.get("versions") or [] if v["id"] in (final.get("printed") or [])]
     if printed:

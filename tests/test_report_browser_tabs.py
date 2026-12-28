@@ -202,7 +202,7 @@ OPENED = """(q) => {
   if (!box || box.hidden) { return null; }
   const out = { head: box.querySelector('strong').textContent, groups: [], cells: {} };
   let at = null;
-  Array.from(box.querySelector('dl.rt-cells').children).forEach(node => {
+  Array.from((box.querySelector('.vb-detail-cells dl.rt-cells') || box.querySelector('dl.rt-cells')).children).forEach(node => {
     if (node.classList.contains('rt-cells-group')) {
       at = [node.getAttribute('data-group'), []]; out.groups.push(at);
     } else if (node.tagName === 'DT') {
@@ -396,7 +396,7 @@ def drive(report, out_json, shots):
                 # A browser draws the columns that follow the chosen row
                 # where a row is opened: the first card is opened and read.
                 key = first_key({"id": dep["id"]})
-                page.click(sel(dep["id"], rows + " td:nth-child(3) >> nth=0"))
+                page.click(sel(dep["id"], rows + " td:nth-child(4) >> nth=0"))
                 page.wait_for_selector(sel(dep["id"], ".vb-detail-cells dl.rt-cells"))
                 drawn = {"columns": dep["columns"],
                          "rows": [[key, page.evaluate(OPENED, sel(dep["id"]))["cells"]]]}
@@ -647,7 +647,7 @@ def drive(report, out_json, shots):
             tid = mine["table"]
             view(tid)
             e = seen["detail"][tid] = {"key": first_key({"id": tid})}
-            page.click(sel(tid, rows + " td:nth-child(3) >> nth=0"))
+            page.click(sel(tid, rows + (" td:nth-child(4)" if mine["browser"] else " td:nth-child(3)") + " >> nth=0"))
             page.wait_for_timeout(200)
             if mine["browser"]:
                 # the columns of an opened row of a browser come from its piece of rows
@@ -662,7 +662,7 @@ def drive(report, out_json, shots):
                     "(q) => !document.querySelector(q)", arg=sel(tid, '.rt-detail [data-act="load-all"]'))
             e["all"] = page.evaluate(OPENED, sel(tid))
             shot(page, f"tabs_10_{tid}_row_opened.png", full=True)
-            page.click(sel(tid, rows + " td:nth-child(3) >> nth=0"))
+            page.click(sel(tid, rows + (" td:nth-child(4)" if mine["browser"] else " td:nth-child(3)") + " >> nth=0"))
             page.wait_for_timeout(200)
             e["closed"] = page.evaluate(OPENED, sel(tid)) is None
 
@@ -999,6 +999,10 @@ def main(argv=None):
                     shown = view_rows(table, start, filters)
                 else:
                     shown = view_rows(table, start, {})
+            if is_browser(table):
+                # the filters above the tables start with two reads (test_report_browser_variants.py holds them)
+                reads = store[tid]["ALT_COUNT"]
+                shown = [r for r in shown if not (reads[r].isdigit() and int(reads[r]) < 2)]
             check(f"1 {tid}: only a starting view without a row is widened",
                   not got["widened"] or not view_rows(table, start), str(got["widened"]))
             check(f"1 {tid}: \"Include all shown\" and \"Clear included\" are there",

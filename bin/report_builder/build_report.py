@@ -86,6 +86,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import column_store  # noqa: E402
 import event_table  # noqa: E402
+import filter_bar  # noqa: E402
 import follow_columns  # noqa: E402
 import drug_groups  # noqa: E402
 import gene_findings  # noqa: E402
@@ -101,6 +102,7 @@ import overview  # noqa: E402
 import region_copies  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
+import service_tablets  # noqa: E402
 import tab_parts  # noqa: E402
 import table_view  # noqa: E402
 
@@ -124,7 +126,7 @@ BRACES = re.compile(r"\{([a-z_]+)\}")
 BRACKETS = re.compile(r"\[([^\[\]]*)\]")
 # The styles and scripts of the page, copied into every report.
 CARRIED = ("css/report.css", "css/final_report.css", "js/report_engine.js", "js/report_sheet.js", "js/report_drawings.js",
-           "js/report_panels.js", "js/report_page.js")
+           "js/report_bar.js", "js/report_panels.js", "js/report_page.js")
 LABEL = "label_"
 # The words every table and every figure of the page needs, whatever its
 # form: report_texts.tsv holds each as label_NAME.
@@ -503,6 +505,42 @@ def findings_of(cfg, groups, rule_files, held, entries):
         raise BuildError(str(exc)) from exc
 
 
+def tablets_of(cfg):
+    """The tablets of the outside services (service_tablets.read), or None."""
+    try:
+        return service_tablets.read(cfg)
+    except service_tablets.TabletError as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def tablet_cells(tid, cfg, table, inputs, tablets, wording, run_state):
+    """The columns of service_tablets.py for a table: from the answers file of the case
+    and the cells of the table, by the two tables of the blocks and of the tablets."""
+    kind = cfg.form_of(tid)["tablets"]
+    files = inputs.get(kind, [])
+    try:
+        blocks = service_blocks.read_blocks(cfg.files["service_blocks"])
+        values = service_blocks.read_values(cfg.files["service_values"], blocks)
+        answers = service_blocks.read_answers(files[0]) if files else None
+        missing = (answers or {}).get("words", {}).get("missing", "")
+        made = service_tablets.cells_of(tablets, tid, table, answers, service_blocks.Blocks(blocks, values, missing), cfg.words,
+                                        "" if files else why_no_file([kind], cfg, wording, run_state))
+    except (service_blocks.BlockError, service_tablets.TabletError) as exc:
+        raise BuildError(f"table {tid}: {exc}") from exc
+    return {name: [column_store.SCHEME.sub("", c) for c in cells] for name, cells in made.items()}
+
+
+def bar_of(cfg, groups, entries):
+    """The filters above the tables of two tabs (filter_bar.read), or None."""
+    try:
+        bar = filter_bar.read(cfg)
+        if bar is not None:
+            filter_bar.check(bar, groups, entries)
+        return bar
+    except (filter_bar.BarError, report_config.ConfigError) as exc:
+        raise BuildError(str(exc)) from exc
+
+
 def drug_groups_of(cfg, held):
     """The groups of drugs of the tab of the pharmacogenomic entries, or None."""
     try:
@@ -694,10 +732,14 @@ def form_entry(tid, cfg, held, stated, words, general):
         labels.update(dict(part("label")))
         browser = form["shape"] == "browser"
         # A browser carries the cells its final report prints, and what its
-        # cards, marks, links and buttons read; a grid has no cells.
+        # lines, marks, links and buttons read; a grid has no cells.
         if browser:
-            entry["browser"] = dict(form["browser"], columns=report_config.
-                                    browser_columns(form["browser"]))
+            of_table = held[tid]["names"]
+            told = service_tablets.ADDED[0] in of_table
+            entry["browser"] = dict(form["browser"], columns=report_config.browser_columns(form["browser"])
+                                    + (list(service_tablets.ADDED[:2]) if told else []),
+                                    entries=gene_findings.ENTRIES_COLUMN if gene_findings.ENTRIES_COLUMN in of_table else None,
+                                    tablets={"column": service_tablets.ADDED[0], "sort": service_tablets.ADDED[1]} if told else None)
         entry.update(controls=form["controls"], labels=labels,
                      detail=form["detail"],
                      cells=form["cells"] if browser
@@ -1097,7 +1139,7 @@ def check_form_columns(tid, cfg, table_names, source_names, final, key=(),
 
 
 def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
-                rule_files=None, run_state=None, groups=None):
+                rule_files=None, run_state=None, groups=None, tablets=None):
     """Writes one table and returns its entry of the manifest. `made` holds
     the tables written so far, {id: (entry, held table)}; a table that is
     made from another reads that table there, and so does a table whose
@@ -1188,14 +1230,18 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         # in words; the cell is not left empty.
         table.add_column(name, link_cells(origin, index, wording["no_page"]))
         added.append(name)
-    if form["groups_by"] and gene_findings.GROUPS_COLUMN not in table.names:
-        rule = form["groups_by"]
+    if form["entries_by"] and gene_findings.ENTRIES_COLUMN not in table.names:
+        rule = form["entries_by"]
         lacking = [c for c in rule["genes"] + [rule["region"]] if c and c not in table.names]
         if lacking:
-            raise BuildError(f"table {tid}: no column {', '.join(lacking)} (groups_by of report_forms.tsv)")
-        table.add_column(gene_findings.GROUPS_COLUMN, gene_findings.group_cells(
+            raise BuildError(f"table {tid}: no column {', '.join(lacking)} (entries_by of report_forms.tsv)")
+        table.add_column(gene_findings.ENTRIES_COLUMN, gene_findings.entry_cells(
             groups, panel_regions(rule_files or {}), rule, table, words))
-        added.append(gene_findings.GROUPS_COLUMN)
+        added.append(gene_findings.ENTRIES_COLUMN)
+    if form["tablets"] and tablets and service_tablets.ADDED[0] not in table.names:
+        for name, cells in tablet_cells(tid, cfg, table, inputs, tablets, wording, run_state).items():
+            table.add_column(name, cells)
+            added.append(name)
     following = follow_table(spec, cfg, table, made, inputs, case, rule_files or {},
                              wording, added, groups) if form["copy_state"] or form["copies_of"] and form["copies_of"] in made else None
     whole = dict(following) if following and (form["copies_here"] or form["copies_of"]) else None
@@ -1406,6 +1452,7 @@ def build(args) -> int:
     # count the rows of any table.
     made, entries = {}, {}
     groups = panel_groups(cfg, rule_files)
+    tablets = tablets_of(cfg)
     for turn in (0, 1, 2, 3):
         for spec in cfg.tables:
             form = cfg.form_of(spec["id"])
@@ -1413,7 +1460,7 @@ def build(args) -> int:
                     else 0 if form["choice"] else 1) == turn:
                 entries[spec["id"]] = build_table(
                     spec, cfg, inputs, args.case, out, viewer, words, wording, made,
-                    rule_files, run_state, groups)
+                    rule_files, run_state, groups, tablets)
     tables = [entries[spec["id"]] for spec in cfg.tables]
     if any(table.get("absent") for table in tables) and "not_in_table" not in wording:
         raise BuildError("report_texts.tsv: no text not_in_table")
@@ -1445,6 +1492,7 @@ def build(args) -> int:
             report_config.ConfigError) as exc:
         raise BuildError(str(exc)) from exc
     gene_finds = findings_of(cfg, groups, rule_files, held, entries)
+    bar = bar_of(cfg, groups, entries)
     if tab_blocks is not None:
         cfg.files["tab_blocks"] = args.assets / overview.TAB_FILE
     if final is not None:
@@ -1538,6 +1586,7 @@ def build(args) -> int:
         "tables": tables, "page_views": views,
         "drawings": drawn, "case_cards": cards, "classifier_gaps": gaps,
         "gene_groups": None if groups is None else gene_groups.manifest_entry(groups, panel_regions(rule_files)),
+        "filter_bar": bar, "tablets": None if tablets is None else service_tablets.manifest_entry(tablets),
         "gene_findings": gene_finds, "drug_groups": drug_groups_of(cfg, held),
         "published": published}
     try:

@@ -1,0 +1,67 @@
+# How a value of a tablet (report_tablets.tsv) reads, and its colour. The first row that
+# fits a value counts.
+#
+# match     equals, begins, contains (capital letters, spaces and _ do not matter), at_least
+#           a number, any; none: no source lists the variant
+# shown_as  the words; . for the value itself
+# level     strong    red: oncogenic, pathogenic, tier I
+#           warm      pale red: likely, tier II, or a score that says damaging
+#           uncertain yellow
+#           benign    green
+#           neutral   grey: a fact without a direction
+# basis     where the word or the limit comes from
+# The rows of the tablet * read the reason a service gave no answer: not asked, or failed. A
+# service that was asked and has no record of the variant is a white tablet with a dash.
+# The colours sort nothing: strong and warm of the tablets that count are what the
+# number of sources counts. Read by bin/report_builder/service_tablets.py.
+tablet	order	match	value	shown_as	level	basis
+hotspot	1	equals	true	yes	strong	OncoKB lists the position as a hotspot.
+hotspot	2	contains	OS3	yes	strong	Hotspot criterion of ClinGen/CGC/VICC 2022 (PMID 35101336), as OncoVI applies it.
+hotspot	3	contains	OM3	yes	strong	As above.
+hotspot	4	contains	OP3	yes	strong	As above.
+hotspot	5	any	.	no	neutral	Asked, and no hotspot.
+oncokb	1	equals	Oncogenic	.	strong	The words of OncoKB (oncokb.org, levels of oncogenic effect).
+oncokb	2	contains	likely oncogenic	Likely oncogenic	warm	The words of OncoKB (oncokb.org, levels of oncogenic effect).
+oncokb	3	equals	Resistance	.	neutral	OncoKB: known for resistance to a drug; it does not say oncogenic.
+oncokb	4	contains	neutral	.	benign	The words of OncoKB (oncokb.org, levels of oncogenic effect).
+oncokb	5	equals	Inconclusive	.	uncertain	The words of OncoKB (oncokb.org, levels of oncogenic effect).
+oncokb	6	any	.	.	neutral	Unknown: OncoKB has not read the variant.
+clinvar	1	contains	conflicting	Conflicting	uncertain	The words of ClinVar (ncbi.nlm.nih.gov/clinvar/docs/clinsig).
+clinvar	2	begins	Pathogenic	.	strong	The words of ClinVar (ncbi.nlm.nih.gov/clinvar/docs/clinsig).
+clinvar	3	begins	Oncogenic	.	strong	The words of ClinVar (ncbi.nlm.nih.gov/clinvar/docs/clinsig).
+clinvar	4	contains	likely pathogenic	Likely pathogenic	warm	The words of ClinVar (ncbi.nlm.nih.gov/clinvar/docs/clinsig).
+clinvar	5	contains	likely oncogenic	Likely oncogenic	warm	The words of ClinVar (ncbi.nlm.nih.gov/clinvar/docs/clinsig).
+clinvar	6	contains	uncertain	Uncertain	uncertain	The words of ClinVar (ncbi.nlm.nih.gov/clinvar/docs/clinsig).
+clinvar	7	contains	benign	.	benign	The words of ClinVar (ncbi.nlm.nih.gov/clinvar/docs/clinsig).
+clinvar	8	any	.	.	neutral	The words of ClinVar (ncbi.nlm.nih.gov/clinvar/docs/clinsig).
+acmg	1	contains	likely pathogenic	Likely pathogenic	warm	The five classes of ACMG/AMP 2015 (PMID 25741868).
+acmg	2	contains	pathogenic	Pathogenic	strong	The five classes of ACMG/AMP 2015 (PMID 25741868).
+acmg	3	contains	benign	.	benign	The five classes of ACMG/AMP 2015 (PMID 25741868).
+acmg	4	any	.	Uncertain	uncertain	The five classes of ACMG/AMP 2015 (PMID 25741868).
+cancervar	1	equals	Tier_I	Tier I	strong	The four tiers of AMP/ASCO/CAP 2017 (PMID 27993330).
+cancervar	2	equals	Tier_II	Tier II	warm	The four tiers of AMP/ASCO/CAP 2017 (PMID 27993330).
+cancervar	3	equals	Tier_III	Tier III	uncertain	The four tiers of AMP/ASCO/CAP 2017 (PMID 27993330).
+cancervar	4	equals	Tier_IV	Tier IV	benign	The four tiers of AMP/ASCO/CAP 2017 (PMID 27993330).
+cancervar	5	any	.	.	neutral	A tier of another name, as CancerVar wrote it.
+oncovi	1	equals	Oncogenic	.	strong	The five classes of ClinGen/CGC/VICC 2022 (PMID 35101336).
+oncovi	2	contains	likely oncogenic	Likely oncogenic	warm	The five classes of ClinGen/CGC/VICC 2022 (PMID 35101336).
+oncovi	3	contains	benign	.	benign	The five classes of ClinGen/CGC/VICC 2022 (PMID 35101336).
+oncovi	4	any	.	Uncertain	uncertain	The five classes of ClinGen/CGC/VICC 2022 (PMID 35101336).
+alphamissense	1	at_least	0.564	.	warm	Limits of the authors: likely pathogenic above 0.564, likely benign below 0.34 (Cheng 2023, PMID 37733863).
+alphamissense	2	at_least	0.34	.	uncertain	Limits of the authors: likely pathogenic above 0.564, likely benign below 0.34 (Cheng 2023, PMID 37733863).
+alphamissense	3	any	.	.	benign	Limits of the authors: likely pathogenic above 0.564, likely benign below 0.34 (Cheng 2023, PMID 37733863).
+revel	1	at_least	0.644	.	warm	Limits of ClinGen for supporting evidence: 0.644 and above for, 0.290 and below against (Pejaver 2022, PMID 36413997).
+revel	2	at_least	0.291	.	uncertain	Limits of ClinGen for supporting evidence: 0.644 and above for, 0.290 and below against (Pejaver 2022, PMID 36413997).
+revel	3	any	.	.	benign	Limits of ClinGen for supporting evidence: 0.644 and above for, 0.290 and below against (Pejaver 2022, PMID 36413997).
+spliceai	1	at_least	0.5	.	warm	Limits of the authors: 0.2 for high recall, 0.5 recommended (Jaganathan 2019, PMID 30661751).
+spliceai	2	at_least	0.2	.	uncertain	Limits of the authors: 0.2 for high recall, 0.5 recommended (Jaganathan 2019, PMID 30661751).
+spliceai	3	any	.	.	benign	Limits of the authors: 0.2 for high recall, 0.5 recommended (Jaganathan 2019, PMID 30661751).
+population	1	at_least	0.01	.	benign	1 per cent, the limit of the label COMMON_POLYMORPHISM (small_variant_rules.tsv).
+population	2	any	.	.	neutral	Below that limit.
+population	3	none	.	absent	neutral	No source VEP reads lists the variant.
+*	1	contains	asked nothing more	.	failed	The reasons of small_variant_service_rules.tsv.
+*	2	contains	could not be	.	failed	The reasons of small_variant_service_rules.tsv.
+*	3	contains	answered HTTP	.	failed	The reasons of small_variant_service_rules.tsv.
+*	4	contains	no usable answer	.	failed	The reasons of small_variant_service_rules.tsv.
+*	5	contains	holds no entry	.	failed	The reasons of small_variant_service_rules.tsv.
+*	6	any	.	.	not asked	Switched off, no credential, or a variant the service cannot be asked about.

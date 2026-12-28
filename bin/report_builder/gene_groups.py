@@ -2,13 +2,15 @@
 """
 gene_groups.py
 
-The purposes of the entries of a panel, and the genes whose change of copy number
-the report highlights.
+The virtual panels of the entries of a panel and what each is on it for, and the
+genes whose change of copy number the report highlights.
 
-  report_gene_groups.tsv        one row for each entry of the panel: its groups and
-                                which change of its copies is highlighted
-  report_gene_group_notes.tsv   the groups: their order and their words
-  report_therapy_markers.tsv    what is known of the genes of a group
+  panel_virtual_panels.tsv      one row for each entry of the panel: its virtual
+                                panels and its uses
+  report_gene_groups.tsv        one row for each entry of the panel: which change of
+                                its copies is highlighted
+  report_gene_group_notes.tsv   the virtual panels and the uses: their order and words
+  report_therapy_markers.tsv    what is known of the genes of a virtual panel
 
 A report is not built when an entry of the panel has no row, or a row no entry: the
 entries are the names of the panel's interval file on T2T-CHM13, the names of a
@@ -31,9 +33,11 @@ from __future__ import annotations
 import report_config
 import table_view
 
-FILES = {"groups": "report_gene_groups.tsv", "notes": "report_gene_group_notes.tsv", "markers": "report_therapy_markers.tsv"}
-COLUMNS = ["gene", "groups", "highlight", "highlight_basis"]
-NOTE_COLUMNS = ["group", "order", "dots", "note"]
+FILES = {"groups": "report_gene_groups.tsv", "panels": "panel_virtual_panels.tsv", "notes": "report_gene_group_notes.tsv", "markers": "report_therapy_markers.tsv"}
+COLUMNS = ["gene", "highlight", "highlight_basis"]
+PANEL_COLUMNS = ["gene", "virtual_panels", "used_for"]
+NOTE_COLUMNS = ["list", "group", "order", "note"]
+LISTS = ("panel", "use")
 MARKER_COLUMNS = ["group", "gene", "therapy", "direction", "lesion"]
 STATES = ("loss", "gain")
 READING = {"loss": "Tumour suppressor gene loss", "gain": "Oncogene gain"}
@@ -47,8 +51,8 @@ class GroupError(Exception):
 
 
 def read(cfg):
-    """{groups: [{name, note, dots}], genes: {gene: {groups, highlight, basis}},
-    markers: [...]}, or None where the folder of assets has no such table."""
+    """{groups: [{name, note}], uses: [{name, note}], genes: {gene: {groups, uses,
+    highlight, basis}}, markers: [...]}, or None where the folder of assets has no such table."""
     paths = {name: cfg.assets / file for name, file in FILES.items()}
     if not paths["groups"].is_file():
         return None
@@ -58,26 +62,40 @@ def read(cfg):
         cfg.files["gene_" + name] = path
     notes = sorted(report_config.read_asset(paths["notes"], NOTE_COLUMNS),
                    key=lambda r: report_config.whole(r["order"], f"{FILES['notes']}, {r['group']}"))
-    groups = [{"name": r["group"], "note": r["note"], "dots": r["dots"] == "yes"} for r in notes]
-    names = [g["name"] for g in groups]
-    if len(set(names)) != len(names):
+    if [r for r in notes if r["list"] not in LISTS]:
+        raise GroupError(f"{FILES['notes']}: list is {' or '.join(LISTS)}")
+    groups, uses = ([{"name": r["group"], "note": r["note"]} for r in notes if r["list"] == which] for which in LISTS)
+    names, used = [g["name"] for g in groups], [u["name"] for u in uses]
+    if len(set(names)) != len(names) or len(set(used)) != len(used):
         raise GroupError(f"{FILES['notes']}: a group is listed twice")
+    belongs = {}
+    for row in report_config.read_asset(paths["panels"], PANEL_COLUMNS):
+        where = f"{FILES['panels']}, {row['gene']}"
+        held, use = ([t.strip() for t in row[c].split("|")] for c in PANEL_COLUMNS[1:])
+        if row["gene"] in belongs:
+            raise GroupError(f"{where}: listed twice")
+        if [g for g in held if g not in names] or [u for u in use if u not in used]:
+            raise GroupError(f"{where}: the virtual panels and the uses are rows of {FILES['notes']}")
+        belongs[row["gene"]] = {"groups": sorted(names.index(g) for g in held), "uses": sorted(used.index(u) for u in use)}
     genes = {}
     for row in report_config.read_asset(paths["groups"], COLUMNS):
         where = f"{FILES['groups']}, {row['gene']}"
-        held = [g.strip() for g in row["groups"].split("|")]
         marks = [] if row["highlight"].strip() == NONE else [m.strip() for m in row["highlight"].split("|")]
         if row["gene"] in genes:
             raise GroupError(f"{where}: listed twice")
-        if [g for g in held if g not in names] or [m for m in marks if m not in STATES]:
-            raise GroupError(f"{where}: the groups are rows of {FILES['notes']}, and highlight is loss, gain, loss|gain or none")
-        genes[row["gene"]] = {"groups": [names.index(g) for g in held], "highlight": marks, "basis": row["highlight_basis"]}
+        if [m for m in marks if m not in STATES]:
+            raise GroupError(f"{where}: highlight is loss, gain, loss|gain or none")
+        if row["gene"] not in belongs:
+            raise GroupError(f"{where}: no row of {FILES['panels']}")
+        genes[row["gene"]] = dict(belongs.pop(row["gene"]), highlight=marks, basis=row["highlight_basis"])
+    if belongs:
+        raise GroupError(f"{FILES['panels']}, {sorted(belongs)[0]}: no row of {FILES['groups']}")
     markers = []
     for row in report_config.read_asset(paths["markers"], MARKER_COLUMNS):
-        if row["gene"] not in genes or row["group"] not in names or names.index(row["group"]) not in genes[row["gene"]]["groups"]:
-            raise GroupError(f"{FILES['markers']}, {row['gene']}: a gene of {FILES['groups']} that is in the group {row['group']}")
+        if row["gene"] not in genes or row["group"] not in names:
+            raise GroupError(f"{FILES['markers']}, {row['gene']}: a gene of {FILES['groups']}, and a virtual panel of {FILES['notes']}")
         markers.append(row)
-    return {"groups": groups, "genes": genes, "markers": markers}
+    return {"groups": groups, "uses": uses, "genes": genes, "markers": markers}
 
 
 def entries_of(names) -> list:
@@ -161,11 +179,11 @@ def drivers(held, regions, bands, segments, changes, here=None):
 
 def manifest_entry(held, regions):
     """What the page needs of the groups: the groups, each entry of the panel with its
-    region, its groups and its marks, and the markers."""
+    region, its virtual panels, its uses and its marks, and the markers."""
     where = {}
     for region in regions:
         for gene in entries_of([region]):
             where.setdefault(gene, []).append(region)
-    return {"groups": held["groups"], "markers": held["markers"], "genes": [
-        {"gene": gene, "regions": where.get(gene, []), "groups": row["groups"], "highlight": row["highlight"], "basis": row["basis"]}
+    return {"groups": held["groups"], "uses": held["uses"], "markers": held["markers"], "genes": [
+        {"gene": gene, "regions": where.get(gene, []), "groups": row["groups"], "uses": row["uses"], "highlight": row["highlight"], "basis": row["basis"]}
         for gene, row in held["genes"].items()]}

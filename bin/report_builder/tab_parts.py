@@ -25,7 +25,7 @@ FILE = "report_tab_parts.tsv"
 COLUMNS = ["tab", "part", "order", "title", "holds"]
 CARDS_FILE = "report_case_cards.tsv"
 CARD_COLUMNS = ["card", "order", "side", "title", "table", "where", "columns", "most", "none", "also", "also_where", "note"]
-PANELS = ("genome", "chromosome", "gene", "circle", "event", "cards", "gaps", "genes", "drugs", "record")
+PANELS = ("genome", "chromosome", "gene", "circle", "event", "cards", "gaps", "genes", "drugs", "filters", "record")
 PANEL = "panel:"
 SIDES = ("left", "right")
 SHOWN = re.compile(r"^([A-Za-z_]\w*)(?: or ([A-Za-z_]\w*) and ([A-Za-z_]\w*))?(?:=(.*))?$")

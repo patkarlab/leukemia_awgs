@@ -327,6 +327,7 @@
     var fine = [];
     if (model.filters.length) {
       var toldOf = model.filters.filter(function (f) { return f.changed.length; }).map(function (f) { return f.title + ": " + f.changed.join(", "); });
+      if ((model.bar || []).length) { toldOf.unshift(word("filters_of_two_tabs") + ": " + model.bar.join(", ")); }
       fine.push(["p", { "data-part": "filters" }, [["b", {}, [word("final_filters_changed") + ": "]], toldOf.join("; ") || word("final_filters_none")]]);
     }
     var printed = (final.versions || []).filter(function (v) { return (final.printed || []).indexOf(v.id) >= 0; });

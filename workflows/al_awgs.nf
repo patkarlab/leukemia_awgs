@@ -416,8 +416,10 @@ workflow AL_AWGS {
                                'classifier_gaps', 'input_notes',
                                'gene_groups', 'gene_group_notes', 'therapy_markers',
                                'gene_findings', 'drug_groups',
+                               'filter_bar', 'tablets', 'tablet_rules',
                                'final_sections', 'final_cells', 'karyotype_words'].collect { name ->
-        file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
+        file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) } +
+        [file("${projectDir}/assets/panel_virtual_panels.tsv", checkIfExists: true)]
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table
     //    that names loci, so it can only run once both tracks have produced

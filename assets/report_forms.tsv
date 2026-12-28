@@ -66,10 +66,14 @@
 #             options of the step that completes the table in the pipeline
 #             (conf/modules.config); for the hypothesis the pipeline
 #             selected the builder holds its cells to those of the source.
-# groups_by   COLUMN|COLUMN or COLUMN: the table gets the column gene_groups,
-#             the purposes (assets/report_gene_groups.tsv) of the entries of
-#             the panel its rows name in the first columns; for a name that is
-#             no entry, of the region of the panel in the last.
+# entries_by  COLUMN|COLUMN or COLUMN: the table gets the column panel_entries,
+#             the entries of the panel (assets/panel_virtual_panels.tsv) its
+#             rows name in the first columns; for a name that is no entry, of
+#             the region of the panel in the last.
+# tablets     KIND: the table gets the columns service_tablets, service_sources,
+#             service_unasked and service_hotspot, what the outside services say
+#             of each row (report_tablets.tsv), from the answers file of that
+#             kind and from its own cells.
 # detail:ORDER  on a table shown as a grid: one group of the columns of an
 #             opened row, "Heading; COLUMN|COLUMN", a * in a column name
 #             for any text. An opened row lists its columns under the
@@ -102,29 +106,32 @@
 #             CONDITION is written as in default_filter of
 #             assets/report_tables.tsv.
 #
-# A table shown as a browser (shape browser) has these rules:
+# A table shown as a browser (shape browser), one line per row, has these rules:
 #
-# sort:N        one entry of the menu of sorts: "Label; column:asc,
-#               column:desc", or "Label; none" for the order of the file.
-#               The starting sort of the table is one of them.
-# card_title    the column a card shows first, in bold.
-# card_subtitle the column beside it; card_badge the column drawn as a badge
-#               after it (its look from assets/report_value_styles.tsv).
-# card_main     COLUMN|COLUMN: the second line of a card shows the first of
-#               these that states something.
+# sort:N        the words for a sort, where the report states the sort in force:
+#               "Label; column:asc, column:desc", or "Label; none" for the order
+#               of the file. The starting sort of the table is one of them; a
+#               click on a heading sorts by its column.
+# card_title    the column a line shows first, in bold.
+# card_subtitle the column after the change (its words from
+#               assets/report_value_styles.tsv).
+# card_main     COLUMN|COLUMN: the change, the first of these that states
+#               something.
 # card_locus    CHROMOSOME|POSITION|REFERENCE|ALTERNATE: the place and the
-#               change, after it on the same line.
-# card_line     "Label; COLUMN|COLUMN; words": the third line, the cells
-#               that state something after the label, or the words where
+#               change, in the opened record.
+# card_line     "Label; COLUMN|COLUMN; words": a line of the opened record, the
+#               cells that state something after the label, or the words where
 #               none does.
 # card_measure:N
-#               wording with {COLUMN}: one entry at the side of a card.
-# card_page     the link column whose page a card opens.
-# mark:NAME     a badge: "places; label; style; condition". places are head,
-#               foot or the name of a cell of an excluded row, joined by |;
-#               the label may hold {COLUMN}; the condition is "COLUMN stated"
-#               or one condition of a default_filter; the about cell of the
-#               row is what the pointer shows and what an opened row says.
+#               "Heading; wording" with {COLUMN}, or {COLUMN+COLUMN} for the
+#               sum of two: one column of the line, sorted by the first it names.
+# card_page     the link column whose page the opened record links.
+# mark:NAME     a badge: "places; label; style; condition". places are line,
+#               record or the name of a cell of an excluded row, joined by |; an
+#               opened record lists every mark that applies. The label may hold
+#               {COLUMN}; the condition is "COLUMN stated" or one condition of a
+#               default_filter; the about cell of the row is what the pointer
+#               shows and what an opened record says.
 # link:N        a link out of the report: "Label; address; condition". The
 #               address is written without its scheme and may hold {COLUMN}
 #               and {SERVICE/label of a row of its block}; the condition is
@@ -227,10 +234,10 @@ chromosome_depth	shape	grid	A plain table.
 chromosome_depth	folded	yes	Folded away until the reader opens it.
 chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
 chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
-variants_pass|variants_all	shape	browser	One card per variant, a panel of filters beside the cards, a menu of sorts, and three states per row: included, excluded with a reason, neither. The form follows the variant browser of nf-core-tspipe (commit 1199a60); what a card shows is the rows below.
-variants_pass|variants_all	groups_by	Gene or panel_label	The purposes of the gene on the panel, one more filter of the tab: the groups of the tab Genes.
+variants_pass|variants_all	shape	browser	One line per variant, headings that sort, the detailed filters behind a button, and three states per row: included, excluded with a reason, neither. A click on a line opens the whole record.
+variants_pass|variants_all	entries_by	Gene or panel_label	The entries of the panel of each row, read by the filters of the virtual panels.
 germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
-variants_pass	sort:1	On panel first, then gene; on_panel:desc, Gene:asc	The order the clinical tab starts in: the rows of a gene of the panel first, then by gene.
+variants_pass	sort:1	Sources that say oncogenic or pathogenic, then gene; service_sources:desc, Gene:asc	The order the clinical tab starts in. A view, not a classification: where the services disagree all of them are shown.
 variants_pass	sort:2	Order of the table; none	The rows as the table holds them.
 variants_all	sort:1	Order of the table; none	The order the tab starts in: the rows as the table holds them, by position.
 variants_pass|variants_all	sort:3	Gene, A to Z; Gene:asc	By gene.
@@ -238,24 +245,23 @@ variants_pass|variants_all	sort:4	Allele fraction, high to low; VAF_pct:desc	By 
 variants_pass|variants_all	sort:5	Allele fraction, low to high; VAF_pct:asc	By the measured allele fraction, the lowest first; a row without a number last.
 variants_pass|variants_all	sort:6	Alternate reads, high to low; ALT_COUNT:desc	By the number of reads with the alternate allele, the most first.
 variants_pass|variants_all	sort:7	Callers, high to low; VariantCaller_Count:desc	By the number of callers that call the allele, the most first.
-variants_pass|variants_all	card_title	Gene	The first thing a card shows, in bold.
-variants_pass|variants_all	card_subtitle	Consequence	Beside the gene: the consequence as VEP writes it.
-variants_pass|variants_all	card_badge	IMPACT	After the consequence, as a badge: the impact VEP gives it.
-variants_pass	card_main	VV_HGVSp|CAVA_HGVSp|HGVSp|CAVA_CSN|HGVSc	The second line of a card: the protein change of VariantValidator, else that of CAVA, else that of VEP; without one, the description of CAVA, else the coding change of VEP.
-variants_all	card_main	CAVA_HGVSp|HGVSp|CAVA_CSN|HGVSc	The second line of a card: the protein change of CAVA, else that of VEP; without one, the description of CAVA, else the coding change of VEP. VariantValidator is asked for the rows of the clinical table only.
-variants_pass|variants_all	card_locus	Chr|Start|Ref|Alt	After it on the same line: the position and the change.
-variants_pass|variants_all	card_line	CAVA; CAVA_Transcript|CAVA_HGVSc|CAVA_HGVSp; no annotation	The third line of a card: what CAVA gives on the MANE RefSeq transcript.
-variants_pass|variants_all	card_measure:1	VAF {VAF_pct}%	At the side of a card: the measured allele fraction in per cent of reads.
-variants_pass|variants_all	card_measure:2	ALT {ALT_COUNT} / REF {REF_COUNT}	The reads with the alternate and with the reference allele.
-variants_pass|variants_all	card_measure:3	callers {VariantCaller_Count}	The number of callers that call the allele. A fact of the row; with the caller floor of this assay at 1 no label reads it.
-variants_pass	card_page	igv_page	A card opens the IGV page of its row at the row's position. A row without a page says so; its position is on the card.
-variants_pass|variants_all	mark:cava_differs	head; CAVA differs from VEP; warm; CAVA_HGVSp_Match = DIFFER	The protein change CAVA gives on the MANE RefSeq transcript is not the one VEP gives.
-variants_pass|variants_all	mark:other_alignment	head; other alignment; plain; CAVA_AltAnn stated	The change lies in a repeat and can be written at its other end; CAVA gives that second description.
-variants_pass|variants_all	mark:joined	head; MNV; cool; MNV_Note stated	A record joined from single-base neighbours that lie on the same reads, or a component of one: the note of the row (MNV_Note) says which, and on which evidence.
-variants_pass|variants_all	mark:bzip	head; bZIP, residues 278 to 358 of NM_004364; text; Gene = CEBPA	Taken over from the card of nf-core-tspipe (commit 1199a60), which shows it on every row of this gene: the favourable risk of ELN 2022 applies to in-frame changes of the bZIP region only. It says nothing of the row it stands on.
-variants_pass|variants_all	mark:filter	foot; {Filter}; plain; Filter != PASS	The Filter of the row where it is not PASS: the label of the first rule that names the row, or the label of a row the pipeline added.
-variants_pass|variants_all	mark:duplicated_region	foot; duplicated region; plain; in_duplicated_region = yes	The position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule and no label reads it.
-variants_pass|variants_all	mark:off_panel	foot; off panel; plain; on_panel = no	The gene of the row is not a gene of the panel.
+variants_pass|variants_all	card_title	Gene	The first thing a line shows, in bold.
+variants_pass|variants_all	card_subtitle	Consequence	After the change: the consequence as VEP writes it.
+variants_pass	card_main	VV_HGVSp|CAVA_HGVSp|HGVSp|CAVA_CSN|HGVSc	The change a line shows: the protein change of VariantValidator, else that of CAVA, else that of VEP; without one, the description of CAVA, else the coding change of VEP.
+variants_all	card_main	CAVA_HGVSp|HGVSp|CAVA_CSN|HGVSc	The change a line shows: the protein change of CAVA, else that of VEP; without one, the description of CAVA, else the coding change of VEP. VariantValidator is asked for the rows of the clinical table only.
+variants_pass|variants_all	card_locus	Chr|Start|Ref|Alt	In the opened record: the position and the change.
+variants_pass|variants_all	card_line	CAVA; CAVA_Transcript|CAVA_HGVSc|CAVA_HGVSp; no annotation	In the opened record: what CAVA gives on the MANE RefSeq transcript.
+variants_pass|variants_all	card_measure:1	Share; {VAF_pct}%	The measured allele fraction in per cent of reads.
+variants_pass|variants_all	card_measure:2	Reads; {ALT_COUNT} of {ALT_COUNT+REF_COUNT}	The reads with the alternate allele, of the reads with either allele.
+variants_pass|variants_all	card_measure:3	Callers; {VariantCaller_Count}	The number of callers that call the allele. A fact of the row; with the caller floor of this assay at 1 no label reads it.
+variants_pass	card_page	igv_page	The opened record links the IGV page of its row at the row's position. A row without a page says so.
+variants_pass|variants_all	mark:cava_differs	record; CAVA differs from VEP; warm; CAVA_HGVSp_Match = DIFFER	The protein change CAVA gives on the MANE RefSeq transcript is not the one VEP gives.
+variants_pass|variants_all	mark:other_alignment	record; other alignment; plain; CAVA_AltAnn stated	The change lies in a repeat and can be written at its other end; CAVA gives that second description.
+variants_pass|variants_all	mark:joined	line; MNV; cool; MNV_Note stated	A record joined from single-base neighbours that lie on the same reads, or a component of one: the note of the row (MNV_Note) says which, and on which evidence.
+variants_pass|variants_all	mark:bzip	record; bZIP, residues 278 to 358 of NM_004364; text; Gene = CEBPA	Taken over from the card of nf-core-tspipe (commit 1199a60), which shows it on every row of this gene: the favourable risk of ELN 2022 applies to in-frame changes of the bZIP region only. It says nothing of the row it stands on.
+variants_pass|variants_all	mark:filter	line; {Filter}; plain; Filter != PASS	The Filter of the row where it is not PASS: the label of the first rule that names the row, or the label of a row the pipeline added.
+variants_pass|variants_all	mark:duplicated_region	record; duplicated region; plain; in_duplicated_region = yes	The position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule and no label reads it.
+variants_pass|variants_all	mark:off_panel	line; off panel; plain; on_panel = no	The gene of the row is not a gene of the panel.
 variants_pass|variants_all	link:1	Open in GeneBe; genebe.net/variant/hg38/{Chr}-{Start}-{Ref}-{Alt}; Alt != <ITD>	A link out of the report, as in nf-core-tspipe. The address is written without its scheme; the page makes a link of it when a row is opened and loads nothing from it. Only chromosome, position and alleles are in it.
 variants_pass|variants_all	link:2	Open in Franklin; franklin.genoox.com/clinical-db/variant/snp/{Chr}-{Start}-{Ref}-{Alt}-hg38; Alt != <ITD>	A link out of the report, as in nf-core-tspipe; only chromosome, position and alleles are in it.
 variants_pass	link:3	Open in MobiDetails; mobidetails.chu-montpellier.fr/api/variant/{MobiDetails/Number of the variant in MobiDetails}/browser/; always	A link to the record MobiDetails holds of the variant, by the number it answered with; drawn where it gave one.
@@ -284,6 +290,7 @@ variants_pass|variants_all|germline_candidates	detail:6	Callers; Callers|Callers
 variants_pass|germline_candidates	detail:7	Classification by others; ClinVar|ClinVar_ANNOVAR|COSMIC_ANNOVAR|clinvar_*|OncoVI_*	ClinVar and OncoVI.
 variants_all	detail:7	Classification by others; ClinVar|ClinVar_ANNOVAR|COSMIC_ANNOVAR|clinvar_*	ClinVar. OncoVI scores the rows of the clinical table.
 variants_pass|variants_all|germline_candidates	detail:8	Population frequency; Max_AF|Max_AF_Populations|exact_allele_not_common|gnomAD_*|AF_1KG|max_population_frequency|population_status|gnomad*	The frequencies VEP gives, then gnomAD genomes and exomes joined by exact allele.
+variants_pass|variants_all|germline_candidates	tablets	variant_services	What the outside services say of each row, as small coloured words in its line; the number of sources that say oncogenic or pathogenic sorts the lines.
 variants_pass|germline_candidates	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*|Rescue_Note|HGVS_ITD|Confirmed_by_duplication_caller	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
 variants_all	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
 germline_candidates	copy_state	cn_hypotheses; parts state,allele_fractions,leukaemia_fractions; position Chr Start	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant of the normal cells and for a variant present in every leukaemia cell, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_GERMLINE_CANDIDATES, whose columns the source table holds for the hypothesis the pipeline selected.

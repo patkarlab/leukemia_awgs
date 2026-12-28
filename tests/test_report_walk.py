@@ -8,17 +8,18 @@ without a screen, and the states it must hold, those of the drawing the
 laboratory gave (docs/layout_drawing/v2 on the design branch).
 
   1. the walk      every tab and part; every hypothesis; every chromosome and
-                   every region on it; every group of the tabs Genes and
-                   Pharmacogenomics and every gene in them; every event of the
+                   every region on it; every virtual panel of the tab
+                   Genes, every group of drugs and every gene in them; every event of the
                    starting view; the final report. Each opens
   2. no error      of the page, and nothing is asked of any host
   3. the copies    0 to 6, both copies of one parent and "not settled" are drawn as
                    dots of the depth or of the alleles; a chromosome lost as a whole
                    and one gained as a whole, a part lost on one and on both copies; an
                    arm that was not assessed; the single X of a man
-  4. the genes     a loss and a gain that are highlighted; a gene in every group; a gene
-                   with a variation of every kind, one without a variation, one that was
-                   not assessed; findings outside a group; a known therapy
+  4. the genes     a loss and a gain that are highlighted; a gene in every virtual
+                   panel and in every use; a finding of every kind, a gene without one, one
+                   that was not assessed; findings the filters hide; a known therapy; services
+                   that disagree, one without a record, one not asked, one that failed
   5. the events    a translocation, an inversion, a deletion, a duplication, a tandem
                    duplication; a defining one and one without a statement
   6. the drugs     a finding, no variant, not assessed; every class; a common allele
@@ -57,7 +58,7 @@ def check(name, ok, detail=""):
 
 def drive(report, out_json):
     from playwright.sync_api import sync_playwright
-    seen = {"errors": [], "outside": [], "missed": [], "n": {}, "dots": [], "of": {}, "arms": [], "genes": {}, "beyond": 0, "known": 0}
+    seen = {"errors": [], "outside": [], "missed": [], "n": {}, "dots": [], "of": {}, "arms": [], "genes": {}, "hidden": 0, "known": 0}
     count = seen["n"]
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -122,16 +123,22 @@ def drive(report, out_json):
             page.evaluate("(k) => window.REPORT_PAGE.panels.openEvent('rearrangement_events', k)", key)
             opened("events", """(k) => { const n = document.querySelector('.cr-panel[data-panel="event"]'); return n && n.dataset.row === k && n.querySelector('svg.dr') && !n.innerHTML.includes('NaN'); }""", key)
 
-        # ---- every group and every gene, every group of drugs and every entry
+        # ---- every virtual panel and every gene, every group of drugs and every entry
         genes = '[data-panel="genes"]'
         first("genes")
-        page.wait_for_selector(genes + " [data-group]")
-        for group in page.eval_on_selector_all(genes + " [data-group]", "l => l.map(n => n.dataset.group)"):
-            page.click(f"{genes} [data-group={json.dumps(group)}]")
-            opened("groups", "([q, g]) => { const b = Array.from(document.querySelectorAll(q + ' [data-group]')).find(n => n.dataset.group === g); return b && b.getAttribute('aria-pressed') === 'true'; }", [genes, group])
+        page.wait_for_selector(genes + " [data-act='genes-all']")
+        page.click(genes + " [data-act='genes-all']")
+        chips = '.cr-tab[data-tab="genes"] [data-filter="panels"] .cr-chip'
+        before = None
+        for group in page.eval_on_selector_all(chips, "l => l.map(n => n.dataset.value)"):
+            if before:
+                page.click(f"{chips}[data-value={json.dumps(before)}]")
+            page.click(f"{chips}[data-value={json.dumps(group)}]")
+            before = group
+            opened("panels", "([q, g]) => { const b = Array.from(document.querySelectorAll(q)).filter(n => n.getAttribute('aria-pressed') === 'true'); return b.length === 1 && b[0].dataset.value === g; }", [chips, group])
             rows = page.locator(genes + " .cr-genetable tbody tr")
             seen["genes"][group] = rows.count()
-            seen["beyond"] += page.locator(genes + " [data-outside]").count()
+            seen["hidden"] += int(page.get_attribute('.cr-tab[data-tab="genes"] [data-count="hidden"]', "data-n") or 0)
             for i in range(rows.count()):
                 page.evaluate("([q, i]) => document.querySelectorAll(q + ' .cr-genetable tbody tr')[i].click()", [genes, i])
                 opened("genes", "([q, i]) => { const r = document.querySelectorAll(q + ' .cr-genetable tbody tr')[i]; return r && r.getAttribute('aria-selected') === 'true' && document.querySelector(q + ' [data-variations]'); }", [genes, i])
@@ -193,9 +200,10 @@ def main(argv=None):
         doubled = {k for k, in rows("duplication_rows", "kind")}
         entries = rows("pgx_entries", "state", "reporting_class", "detail")
         lost = {n for n, in rows("not_assessed", "name")}
+        told = rows("variants_pass", "service_tablets")
 
     # ---- 1, 2 ----------------------------------------------------------------------
-    wanted = {"parts": 15, "hypotheses": 3, "chromosomes": 23, "regions": 15, "events": 6, "groups": 8, "genes": 20, "drug groups": 7, "entries": 14, "final report": 1}
+    wanted = {"parts": 15, "hypotheses": 3, "chromosomes": 23, "regions": 15, "events": 6, "panels": 10, "genes": 20, "drug groups": 7, "entries": 14, "final report": 1}
     check("1 everything there is was opened", all(seen["n"].get(k, 0) >= n for k, n in wanted.items()), seen["n"])
     check("1 each showed what was asked for", not seen["missed"], seen["missed"][:5])
     check("2 no error and no warning of the page", not seen["errors"], seen["errors"][:3])
@@ -217,13 +225,19 @@ def main(argv=None):
     # ---- 4 -------------------------------------------------------------------------
     check("4 a highlighted loss and a highlighted gain", {"loss", "gain"} <= {s for h, s in drivers if h == "1"}, drivers[:4])
     groups = [g["name"] for g in manifest["gene_groups"]["groups"]]
-    check("4 a gene in every group", all(seen["genes"].get(g) for g in groups), seen["genes"])
+    check("4 a gene in every virtual panel", all(seen["genes"].get(g) for g in groups), seen["genes"])
+    uses = manifest["gene_groups"]["uses"]
+    check("4 a gene for every use", {i for g in manifest["gene_groups"]["genes"] for i in g["uses"]} == set(range(len(uses))), uses)
+    levels = [[(t[0], t[2]) for t in json.loads(cell)] for cell, in told]
+    counted = {t["id"] for t in manifest["tablets"]["tablets"] if t["kind"] == "counts"}
+    check("4 services that disagree over one variant", any({"strong", "benign"} <= {v for t, v in row if t in counted} or {"strong", "uncertain"} <= {v for t, v in row if t in counted} for row in levels))
+    check("4 a service without a record, one that was not asked and one that failed", {"none", "not asked", "failed"} <= {v for row in levels for _t, v in row}, {v for row in levels for _t, v in row})
     found = manifest["gene_findings"]
     check("4 a finding of every kind", {r["kind"] for r in found["rows"]} == set(range(len(found["kinds"]))), found["kinds"])
     named = {g for r in found["rows"] for g in r["genes"]}
     genes = {g["gene"] for g in manifest["gene_groups"]["genes"]}
     check("4 a gene without a finding, and one that was not assessed", genes - named and genes & lost, (len(genes - named), sorted(lost)[:4]))
-    check("4 findings outside a group are counted, and a therapy is known", seen["beyond"] > 0 and seen["known"] > 0, (seen["beyond"], seen["known"]))
+    check("4 what the filters hide is counted, and a therapy is known", seen["hidden"] > 0 and seen["known"] > 0, (seen["hidden"], seen["known"]))
 
     # ---- 5, 6, 7 ---------------------------------------------------------------------
     check("5 events of every type", {"TRA", "INV", "DEL", "DUP"} <= {t for t, _s in events} and len(doubled) == 2, doubled)

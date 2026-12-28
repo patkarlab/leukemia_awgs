@@ -861,7 +861,8 @@
     return out;
   }
 
-  function finalReport(tables, specs, selection, views, chosen, final) {
+  function finalReport(tables, specs, selection, views, chosen, final, bar) {
+    bar = bar || (selection.choices || {}).filter_bar;
     var sections = [], missing = [], changed = [], choices = [], notChosen = [];
     views = views || (selection.choices || {}).views || {};
     chosen = chosenKeys(specs, selection, chosen);
@@ -992,12 +993,26 @@
                      changed: describeChanged(spec.form, at, spec.default_filters || {}, spec.labels, final.filter_off || "{value}"),
                      included: selection.count(id), excluded: selection.excludedKeys(id).length });
     });
-    return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen,
+    return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen, bar: bar ? (bar.said || []).map(String) : [],
              filters: filters, case_interpretation: selection.caseInterpretation.trim() === "" ? "" : selection.caseInterpretation, signed: selection.signedText() };
+  }
+
+  /* The tablets of a cell (service_tablets.py) in words: [{id, level, said, title}]. The
+   * page and the final report write the same. */
+  function tabletsOf(cell, tablets, words) {
+    var of = Object.create(null);
+    ((tablets || {}).tablets || []).forEach(function (t) { of[t.id] = t; });
+    return JSON.parse(cell).map(function (t) {
+      var known = of[t[0]] || { label: t[0], kind: "", about: "" }, level = t[2];
+      var said = level === "none" ? "\u2013" : level === "not asked" ? words.tablet_not_asked : level === "failed" ? words.tablet_failed : t[1];
+      return { id: t[0], level: level, said: known.kind === "flag" && level === "strong" ? known.label : known.label + " " + said,
+        title: known.label + ": " + (level === "none" ? words.tablet_no_record : said) + (t[3] ? ". " + t[3] : "") + (known.about ? "\n" + known.about : "") };
+    });
   }
 
   return {
     toNumber: toNumber,
+    tabletsOf: tabletsOf,
     naturalCompare: naturalCompare,
     decodeCodes: decodeCodes,
     Column: Column,

@@ -286,6 +286,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                         "included": len(taken), "excluded": len(left - taken)})
     return {"choices": choices, "sections": sections, "missing": missing,
             "changed": changed, "not_chosen": not_chosen, "filters": filters,
+            "bar": [str(x) for x in ((selection.get("choices") or {}).get("filter_bar") or {}).get("said") or []],
             "case_interpretation": str(selection.get("case_interpretation") or "")
             if str(selection.get("case_interpretation") or "").strip() else "",
             "signed": {name: text if text.strip() else "" for name, text in (

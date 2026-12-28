@@ -104,6 +104,7 @@ import drawings  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
+import service_tablets  # noqa: E402
 import tab_parts  # noqa: E402
 import table_view  # noqa: E402
 
@@ -247,12 +248,38 @@ def check_findings(manifest, cfg, held, rule_files, problems):
                 problems.add("gene findings", f"{row['table']}: {len(listed)} rows and {left} left out by name, "
                                               f"{entry['default_rows']} in its starting view")
     for tid, table in held.items():
-        rule = cfg.form_of(tid)["groups_by"]
-        if rule and gene_findings.GROUPS_COLUMN in (entries[tid].get("added") or []) \
-                and table["column"](gene_findings.GROUPS_COLUMN) != gene_findings.group_cells(
+        form, added = cfg.form_of(tid), entries[tid].get("added") or []
+        rule = form["entries_by"]
+        if rule and gene_findings.ENTRIES_COLUMN in added \
+                and table["column"](gene_findings.ENTRIES_COLUMN) != gene_findings.entry_cells(
                     groups, build_report.panel_regions(rule_files), rule,
                     column_store.table_of(table["names"], {n: table["column"](n) for n in table["names"]}, table["rows"]), cfg.words):
-            problems.add(tid, "the groups of its rows are not those of report_gene_groups.tsv")
+            problems.add(tid, "the entries of its rows are not those of panel_virtual_panels.tsv")
+
+
+def check_bar(manifest, cfg, held, problems, inputs, rule_files, wording):
+    """The filters above the tables are those of report_filter_bar.tsv; what the outside
+    services say of every row, worked out again from their answers, is what stands there."""
+    entries = {t["id"]: t for t in manifest.get("tables", [])}
+    try:
+        if manifest.get("filter_bar") != json.loads(json.dumps(build_report.bar_of(cfg, build_report.panel_groups(cfg, rule_files), entries))):
+            problems.add("filters of two tabs", "they are not those of report_filter_bar.tsv")
+        tablets, run_state = build_report.tablets_of(cfg), build_report.read_run_state(manifest.get("run_state") or None)
+        if manifest.get("tablets") != (None if tablets is None else json.loads(json.dumps(service_tablets.manifest_entry(tablets)))):
+            problems.add("tablets of the services", "they are not those of report_tablets.tsv and report_tablet_rules.tsv")
+        for tid, table in held.items():
+            added = entries[tid].get("added") or []
+            if tablets is None or not cfg.form_of(tid)["tablets"] or service_tablets.ADDED[0] not in added:
+                continue
+            names = [n for n in table["names"] if n not in service_tablets.ADDED]
+            again = build_report.tablet_cells(tid, cfg, column_store.table_of(names, {n: table["column"](n) for n in names}, table["rows"]),
+                                              inputs, tablets, wording, run_state)
+            for name, cells in again.items():
+                wrong = sum(a != b for a, b in zip(cells, table["column"](name)))
+                if wrong:
+                    problems.add(tid, f"{wrong} cells of {name} are not what the answers of the services give")
+    except build_report.BuildError as exc:
+        problems.add("filters of two tabs", f"they cannot be worked out again: {exc}")
 
 
 def check_drugs(manifest, cfg, held, problems):
@@ -1046,6 +1073,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
     check_overview(manifest, cfg, assets, held, cfg.words, problems, inputs, rule_files)
     check_findings(manifest, cfg, held, rule_files or {}, problems)
+    check_bar(manifest, cfg, held, problems, inputs, rule_files or {}, wording)
     check_drugs(manifest, cfg, held, problems)
     check_charts(manifest, cfg, held, problems)
     recorded = {name: read.get("sha256") for name, read

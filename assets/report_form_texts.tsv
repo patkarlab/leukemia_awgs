@@ -128,14 +128,13 @@ germline_candidate_counts	folded	1	line	How the candidates were counted: {lines}
 # The words of the browser of the two variant tables.
 variants_pass|variants_all	label	1	without	all but
 variants_pass|variants_all	label	2	filters	Filters
-variants_pass|variants_all	label	3	sort_by	Sort
 variants_pass|variants_all	label	4	ticks_all	all
 variants_pass|variants_all	label	5	ticks_none	none
 variants_pass|variants_all	label	8	tier	Tier
 variants_pass|variants_all	label	11	page	IGV
 variants_pass|variants_all	label	12	no_page	no IGV page
 variants_pass|variants_all	label	13	loading	Loading the columns of this row
-variants_pass|variants_all	label	14	no_inflate	This browser cannot unpack the columns of a row. The cards, the filters and the final report work as they do; an opened row shows only the columns the cards and the filters read.
+variants_pass|variants_all	label	14	no_inflate	This browser cannot unpack the columns of a row. The lines, the filters and the final report work as they do; the opened row shows the columns the table holds.
 variants_pass|variants_all	label	15	transcripts	Every transcript (VEP)
 variants_pass|variants_all	label	16	transcript_fields	Transcript|Biotype|Consequence|Coding change|Protein change|Flags
 variants_pass|variants_all	label	17	none_shown	No row of this table passes the filters in force.

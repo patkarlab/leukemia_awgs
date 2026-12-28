@@ -16,8 +16,8 @@ A table that follows the row chosen in another gives the rows of every row that 
 chosen; each names the one it is of. A row that belongs to every one of them is given
 once for each where a cell it says follows the choice.
 
-The table also gives the column gene_groups (rule groups_by of report_forms.tsv): the
-groups of the entries of a row, for the filter of a table.
+The table also gives the column panel_entries (rule entries_by of report_forms.tsv): the
+entries of the panel a row of a table belongs to, for the filters above it.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ COLUMNS = ["order", "kind", "table", "condition", "left_out", "genes", "region",
            "callers", "reading"]
 CELLS = ("change", "detail", "value", "support", "callers", "reading")
 NONE = "none"
-GROUPS_COLUMN, GROUPS_JOIN, NO_GROUP = "gene_groups", ";", "no entry of the panel"
+ENTRIES_COLUMN, ENTRIES_JOIN, NO_ENTRY = "panel_entries", ";", "none"
 PIECE = re.compile(r"\{([^{}]+)\}")
 SEQUENCE = re.compile(r"^[^\s:]+:(?=[cgnp]\.)")
 BETWEEN = re.compile(r"\s*(?:[,;/|]|::)\s*")
@@ -184,16 +184,14 @@ def make(rows, groups, regions, held, entries, forms, words):
             "left_out": [{"table": t, "of": of, "n": n, "words": said[t]} for (t, of), n in counted.items()]}
 
 
-def group_cells(groups, regions, rule, table, words):
-    """The cells of the column gene_groups: the groups of the entries of each row, in
-    the order of the groups."""
+def entry_cells(groups, regions, rule, table, words):
+    """The cells of the column panel_entries: the entries of the panel each row belongs
+    to."""
     words, regions = set(words), set(regions)
     genes = [table.column(c) for c in rule["genes"]]
     region = table.column(rule["region"]) if rule["region"] else None
-    names = [g["name"] for g in groups["groups"]] if groups else []
     out = []
     for r in range(table.rows):
         here = entries_for(groups, regions, names_in([c[r] for c in genes], words), region[r] if region else "") if groups else []
-        held = {g for n in here for g in groups["genes"][n]["groups"]}
-        out.append(GROUPS_JOIN.join(names[g] for g in sorted(held)) if held else NO_GROUP)
+        out.append(ENTRIES_JOIN.join(here) if here else NO_ENTRY)
     return out

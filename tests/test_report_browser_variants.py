@@ -38,17 +38,20 @@ Each table that is shown as a browser
   4. a text typed; a number typed into      the same
      each box; its quick button
   5. a tick and a number together; Reset    all must hold; the starting view
-  6. each sort of the menu                  the rows in that order, said by
-                                            its name
-  7. the cards                              the title, the main change, the
-                                            place, the marks at the head and
-                                            the foot, the measures, the link
-                                            to the page of the row or the
-                                            words that there is none
+  6. each heading, clicked twice            the rows in that order and in the
+                                            other, said by the heading
+  7. the lines                              the gene, the change without the name
+                                            of its sequence and with its
+                                            consequence, the marks of the line,
+                                            the measures, the tablets of the
+                                            services
   8. every row opened                       the marks that stand on it with
                                             what each means; the links out of
                                             the report, built from the
-                                            address of the asset table, a link
+                                            address of the asset table, the link
+                                            to the page of the row or the words
+                                            that there is none, the place and
+                                            the line of CAVA; a link
                                             that reads a service only where
                                             the service gave the value; the
                                             buttons that copy a cell, off
@@ -116,7 +119,8 @@ ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
 DEFAULT_ENV = "/goast/leukemia_awgs_refs/envs/report_test"
 TOP = "constructed_case"
 MANY = 290000            # the rows of the large table
-CARD = 100               # the height of a card in px, as in report.css and report_page.js
+LINE = 54                # the height of a line of a long table in px, as in report.css and report_page.js
+FEWEST = 2               # the reads the filters above the tables start with (report_filter_bar.tsv)
 SLOW = 20.0              # seconds: longer than this for one step of a reader fails the test
 
 PASSES = 0
@@ -147,7 +151,7 @@ STATE = """(arg) => {
            ends: rows.length ? [table.key(rows[0]), table.key(rows[rows.length - 1])] : [],
            none: none ? none.textContent : null,
            reset_disabled: root.querySelector('[data-act="reset"]').disabled,
-           sort: root.querySelector('select[data-act="sort"]').value,
+           headings: Array.from(root.querySelectorAll('.vb-headline th[data-heading]')).map(e => [e.dataset.heading, e.getAttribute('aria-sort')]),
            inforce: Array.from(document.querySelectorAll('[data-inforce="' + arg.id + '"] .rt-inforce'))
                          .map(e => [e.getAttribute('data-part'), e.textContent]) };
 }"""
@@ -171,13 +175,12 @@ CARDS = """(id) => {
   const root = document.querySelector('.rt[data-table="' + id + '"]');
   return Array.from(root.querySelectorAll('tr.vb-card')).map(tr => {
     const text = q => { const e = tr.querySelector(q); return e ? e.textContent : null; };
-    const page = tr.querySelector('a.vb-page'), tier = tr.querySelector('.vb-tier'), reason = tr.querySelector('.vb-reason');
+    const tier = tr.querySelector('.vb-tier'), reason = tr.querySelector('.vb-reason');
     return { key: tr.getAttribute('data-key'), title: text('.vb-title'), subtitle: text('.vb-subtitle'),
-             change: text('.vb-change'), lines: Array.from(tr.querySelectorAll('.vb-body .vb-line')).map(e => e.textContent),
-             head: Array.from(tr.querySelectorAll('.vb-head [data-mark]')).map(e => [e.getAttribute('data-mark'), e.textContent]),
-             foot: Array.from(tr.querySelectorAll('.vb-foot [data-mark]')).map(e => [e.getAttribute('data-mark'), e.textContent]),
+             change: text('.vb-change'), what: text('.vb-what'),
+             marks: Array.from(tr.querySelectorAll('.vb-what [data-mark]')).map(e => [e.getAttribute('data-mark'), e.textContent]),
              measures: Array.from(tr.querySelectorAll('.vb-measure')).map(e => e.textContent),
-             page: page ? page.getAttribute('href') : null, no_page: text('.vb-nopage'),
+             tablets: Array.from(tr.querySelectorAll('.vb-tablets [data-tablet]')).map(e => [e.dataset.tablet, e.dataset.level, e.textContent]),
              included: tr.querySelector('input.rt-box').checked,
              excluded: tr.querySelector('[data-act="exclude"]').getAttribute('aria-pressed') === 'true',
              tier: tier ? tier.value : null, reason: reason ? reason.value : null,
@@ -192,6 +195,8 @@ DETAIL = """(id) => {
   const transcripts = box.querySelector('.vb-transcripts');
   return { key: box.querySelector('.vb-detail-title').getAttribute('data-key'),
            title: box.querySelector('.vb-detail-title strong').textContent,
+           lines: Array.from(box.querySelectorAll('.vb-detail-lines > div')).map(e => e.textContent),
+           tablets: box.querySelectorAll('.vb-detail-tablets [data-tablet]').length,
            marks: Array.from(box.querySelectorAll('.vb-detail-marks > div')).map(d =>
              [d.querySelector('[data-mark]').getAttribute('data-mark'), d.querySelector('[data-mark]').textContent,
               d.lastElementChild.textContent]),
@@ -215,7 +220,7 @@ LEFT_OUT = """(id) => {
   return { text: e.firstChild.textContent.trim(), button: b ? b.textContent : null, out: e.getAttribute('data-left-out') };
 }"""
 
-# Where the list of cards and the opened row stand in the window.
+# Where the list and the opened row stand in the window.
 PLACES = """(id) => {
   const root = document.querySelector('.rt[data-table="' + id + '"]');
   const box = q => { const r = root.querySelector(q).getBoundingClientRect();
@@ -299,9 +304,9 @@ def drive(report, large, out_json):
             return {c["key"]: c for c in page.evaluate(CARDS, table)}
 
         def to_row(table, at):
-            """Brings the card at place `at` of the rows shown into view."""
-            page.evaluate("(a) => { window.REPORT_PAGE.frames[a.id].moveTo(a.top); }",
-                          {"id": table, "top": max(0, at - 1) * CARD})
+            """Brings the line at place `at` of the rows shown into view."""
+            page.evaluate("""(a) => { const n = document.querySelectorAll('.rt[data-table="' + a.id + '"] tr.vb-card')[a.at]; if (n) { n.scrollIntoView({block: 'nearest'}); } }""",
+                          {"id": table, "at": at})
             page.wait_for_timeout(120)
 
         def final():
@@ -346,10 +351,12 @@ def drive(report, large, out_json):
             e["cards"] = page.evaluate(CARDS, tid)
             e["left_out"] = [page.evaluate(LEFT_OUT, tid)]
             e["places"] = page.evaluate(PLACES, tid)
+            e["folded"] = page.is_hidden(sel(tid, ".vb-panel"))
+            page.click(sel(tid, '[data-act="more-filters"]'))
 
             def reset():
                 if page.is_enabled(sel(tid, '[data-act="reset"]')):
-                    page.click(sel(tid, '[data-act="reset"]'))
+                    page.eval_on_selector(sel(tid, '[data-act="reset"]'), "b => b.click()")     # it may stand behind "More filters"
 
             def ticked(name):
                 """The first tick of a list that is set."""
@@ -405,13 +412,15 @@ def drive(report, large, out_json):
 
             # ---- 6: the sorts ----
             e["sorts"] = []
-            for index in range(mine["sorts"]):
-                page.select_option(sel(tid, 'select[data-act="sort"]'), str(index))
-                e["sorts"].append(state(tid))
-            page.select_option(sel(tid, 'select[data-act="sort"]'), str(mine["start_sort"]))
+            for name in mine["sorts"]:
+                for _way in range(2):
+                    page.click(sel(tid, f'.vb-headline th[data-heading="{name}"] button'))
+                    e["sorts"].append([name, state(tid)])
+            reset()
             page.wait_for_timeout(150)
 
             # ---- 7b: the rows the page starts without, shown by one click ----
+            page.click(sel(tid, '[data-act="more-filters"]'))
             if e["left_out"][0]:
                 page.click(sel(tid, '[data-act="left-out"]'))
                 e["left_out"] += [state(tid), page.evaluate(LEFT_OUT, tid)]
@@ -424,7 +433,7 @@ def drive(report, large, out_json):
             e["opened"] = {}
             for at, key in enumerate(mine["every"]):
                 to_row(tid, at)
-                page.click(card(tid, key, "td.vb-body"))
+                page.click(card(tid, key, "td.vb-what"), position={"x": 4, "y": 4})
                 page.wait_for_selector(sel(tid, ".vb-detail-cells dl.rt-cells"))
                 if mine["blocks"]:
                     page.wait_for_selector(sel(tid, ".rt-blocks section.rt-block"))
@@ -438,10 +447,10 @@ def drive(report, large, out_json):
                                            arg=button)
                     one["copied"] = enabled[0]
                 if at == 0:
-                    e["beside"] = page.evaluate(PLACES, tid)
-                    page.set_viewport_size({"width": 1200, "height": 1000})
-                    page.wait_for_timeout(200)
                     e["below"] = page.evaluate(PLACES, tid)
+                    page.set_viewport_size({"width": 2200, "height": 1000})
+                    page.wait_for_timeout(200)
+                    e["beside"] = page.evaluate(PLACES, tid)
                     page.set_viewport_size({"width": 1700, "height": 1000})
                     page.wait_for_timeout(200)
                 e["opened"][key] = one
@@ -482,6 +491,7 @@ def drive(report, large, out_json):
             page.wait_for_timeout(150)
             t["excluded_again"] = cards(tid)[a]
             name = mine["ticks"][0]
+            page.click(sel(tid, '[data-act="more-filters"]'))
             page.uncheck(ticked(name))
             page.wait_for_timeout(150)
             menu(tid, "include-shown")
@@ -496,6 +506,7 @@ def drive(report, large, out_json):
             page.wait_for_timeout(200)
             # "Clear all triage": after one question no row of the tab is included or
             # excluded, and no reason and no tier is left; what other tabs hold stays
+            page.click(sel(tid, '[data-act="more-filters"]'))
             if not cards(tid)[b]["included"]:
                 page.check(card(tid, b, "input.rt-box"))
             if not cards(tid)[a]["excluded"]:
@@ -584,6 +595,7 @@ def drive(report, large, out_json):
               "(q) => !!document.querySelector(q)", sel(tid, "tr.vb-card"))
         big["start"] = state(tid, False)
         big["panel"] = page.evaluate(PANEL, tid)
+        page.click(sel(tid, '[data-act="more-filters"]'))
         first = sel(tid, f'.vb-control .vb-ticks[data-control="{mine["tick"]}"] label:nth-child(1) input')
         big["value"] = page.get_attribute(first, "data-value")
         timed("a value unticked", lambda: page.uncheck(first), changed, was())
@@ -600,7 +612,7 @@ def drive(report, large, out_json):
         timed("the number emptied", lambda: page.fill(sel(tid, f'input[data-control="{mine["number"][0]}"]'), ""),
               changed, was())
         sort_said = "(a) => { const e = document.querySelector(a.q); return !!e && e.textContent === a.text; }"
-        timed("a sort chosen", lambda: page.select_option(sel(tid, 'select[data-act="sort"]'), str(mine["sort"][0])),
+        timed("a sort chosen", lambda: page.click(sel(tid, f'.vb-headline th[data-heading="{mine["sort"][0]}"] button')),
               sort_said, {"q": f'[data-inforce="{tid}"] .rt-inforce[data-part="sort"]', "text": mine["sort"][1]})
         big["sorted"] = state(tid, False)
         page.focus(sel(tid, ".vb-scroll"))
@@ -616,7 +628,7 @@ def drive(report, large, out_json):
         before = page.evaluate(place, tid)
         box = page.locator(sel(tid, ".vb-scroll")).bounding_box()
         page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-        page.mouse.wheel(0, 3 * CARD)
+        page.mouse.wheel(0, 3 * LINE)
         page.wait_for_timeout(300)
         big["wheel"] = [before, page.evaluate(place, tid)]
         page.keyboard.press("PageDown")
@@ -628,7 +640,7 @@ def drive(report, large, out_json):
           const top = root.querySelector('.vb-scroll').getBoundingClientRect().top;
           return Array.from(root.querySelectorAll('tr.vb-card'))
             .find(e => e.getBoundingClientRect().top >= top).getAttribute('data-key'); }""", tid)
-        timed("a row opened", lambda: page.click(card(tid, key, "td.vb-body")),
+        timed("a row opened", lambda: page.click(card(tid, key, "td.vb-what"), position={"x": 4, "y": 4}),
               "(q) => !!document.querySelector(q)", sel(tid, ".vb-detail-cells dl.rt-cells"))
         big["opened"] = page.evaluate(DETAIL, tid)
         big["opened_cells"] = page.evaluate(OPENED_CELLS, tid)
@@ -730,7 +742,18 @@ def main(argv=None):
             return "|".join(cells[k][row] for k in table["key"])
 
         def rows_of(table, filters, sort, cells=None):
-            return list(table_view.evaluate(cells or store[table["id"]], {"filters": filters, "sort": sort}, words))
+            """The rows of a table under its own filters, without those with fewer reads
+            than the filters above the tables start with."""
+            cells = cells or store[table["id"]]
+            fewer = {t for t in set(cells["ALT_COUNT"]) if table_view.to_number(t) is not None and table_view.to_number(t) < FEWEST}
+            return [r for r in table_view.evaluate(cells, {"filters": filters, "sort": sort}, words) if cells["ALT_COUNT"][r] not in fewer]
+
+        def headings_of(table):
+            """{heading: the columns a click on it sorts by}, of a table shown as lines."""
+            browser = table["form"]["browser"]
+            out = {"gene": [browser["card"]["title"]], "change": browser["card"]["main"]}
+            out.update({f"measure-{i}": [m["columns"][0]] for i, m in enumerate(browser["card"]["measures"], 1)})
+            return dict(out, **({"tablets": [browser["tablets"]["sort"]]} if browser["tablets"] else {}))
 
         def keys_of(table, filters, sort):
             return [key_of(table, r) for r in rows_of(table, filters, sort)]
@@ -752,7 +775,8 @@ def main(argv=None):
             return {c["column"]: table_view.bound(c, float(number))}
 
         def stated(text):
-            return text not in words
+            """A cell that is neither a word for no value nor such a word with its reason."""
+            return text not in words and text.partition(": ")[0] not in words
 
         def part_of(cells):
             """A text to type: a cell of the column, in small letters, that
@@ -803,9 +827,7 @@ def main(argv=None):
             plan["browsers"].append({
                 "id": tid, "tab": table["tab"], "ticks": ticks, "texts": texts, "numbers": numbers,
                 "both": {"tick": ticks[0] if ticks else None, "number": numbers[0][:2]},
-                "sorts": len(form["browser"]["sorts"]),
-                "start_sort": next(i for i, s in enumerate(form["browser"]["sorts"])
-                                   if s["sort"] == table["default_sort"]),
+                "sorts": list(headings_of(table)),
                 "shows": sum(len(c["buttons"]) for c in form["controls"] if c["kind"] == "show"),
                 "every": keys_of(table, {}, table["default_sort"]),
                 "rows": start, "blocks": bool(table.get("blocks"))})
@@ -840,7 +862,7 @@ def main(argv=None):
             big["key"] + [n for c in big_form["controls"]
                           for n in ([c["column"]] if c["kind"] != "show"
                                     else [n for b in c["buttons"] for n in b["filters"]])]
-            + [s["column"] for entry in big_form["browser"]["sorts"] for s in entry["sort"]]))
+            + [n for columns in headings_of(big).values() for n in columns] + ["ALT_COUNT"]))
         big_cells = column_store.read_columns(big_report / "data", big["id"], big["files"], big["rows"], needed)
         big_tick = next(c for c in big_form["controls"] if c["kind"] == "ticks"
                         and len(set(big_cells[c["column"]])) > 1)
@@ -848,8 +870,7 @@ def main(argv=None):
         big_number = next(c for c in big_form["controls"] if c["kind"] == "box")
         numbers = sorted({table_view.to_number(v) for v in big_cells[big_number["column"]]
                           if table_view.to_number(v) is not None})
-        big_sort = next(i for i, s in enumerate(big_form["browser"]["sorts"])
-                        if s["sort"] and s["sort"] != big["default_sort"] and s["sort"][0].get("dir") == "desc")
+        big_sort = [{"column": headings_of(big)["measure-1"][0], "dir": "desc"}]
         plan["elsewhere"] = next(t["id"] for t in manifest["tables"] if t["status"] == "built" and t["default_rows"]
                                  and (t.get("form") or {}).get("shape") != "browser"
                                  and t["tab"] not in {b["tab"] for b in shown})
@@ -857,8 +878,7 @@ def main(argv=None):
         plan["large"] = {"id": big["id"], "tab": big["tab"], "tick": big_tick["name"],
                          "text": [big_text["name"], part_of(big_cells[big_text["column"]])],
                          "number": [big_number["name"], table_view._plain(int(numbers[len(numbers) // 2]))],
-                         "sort": [big_sort, f"{labels_of(big)['sorted']} "
-                                            f"{big_form['browser']['sorts'][big_sort]['label']}"]}
+                         "sort": ["measure-1", table_view.describe_sort(big_form, big_sort, big["labels"])[0]]}
 
         out = tmp / "seen.json"
         env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(env_dir / "browsers"), REPORT_PLAN=json.dumps(plan))
@@ -870,7 +890,7 @@ def main(argv=None):
             return stop()
         seen = json.loads(out.read_text())
 
-        def view_checks(label, table, got, filters, sort, sort_index=None):
+        def view_checks(label, table, got, filters, sort):
             """What the page shows under a state: the rows the same rules
             give in Python, counted, the first of them as cards, and the
             values in force in words."""
@@ -880,14 +900,16 @@ def main(argv=None):
             check(f"{label}: the counter says how many of how many",
                   got["counter"].startswith(f"showing {len(want):,} of {table['rows']:,} rows; "),
                   got["counter"])
-            check(f"{label}: the cards drawn are the first of those rows",
+            check(f"{label}: the lines drawn are the first of those rows",
                   got["drawn"] == want[:len(got["drawn"])] and (bool(got["drawn"]) or not want), str(got["drawn"][:3]))
             said = table_view.describe_view(table["form"], filters, table["labels"]) \
                 + table_view.describe_sort(table["form"], sort, table["labels"])
             mine = [text for part, text in got["inforce"] if part != "follows-columns"]
             check(f"{label}: the values in force say it", mine == said, f"{mine} for {said}")
-            if sort_index is not None:
-                check(f"{label}: the menu of sorts stands on it", got["sort"] == str(sort_index), got["sort"])
+            by = sort[0]["column"] if sort else None
+            way = {"desc": "descending"}.get((sort or [{}])[0].get("dir"), "ascending")
+            check(f"{label}: the heading says the order", dict(got["headings"])
+                  == dict({"include": "none"}, **{h: way if c[0] == by else "none" for h, c in headings_of(table).items()}), str(got["headings"]))
 
         for table in shown:
             tid, form, browser = table["id"], table["form"], table["form"]["browser"]
@@ -902,11 +924,10 @@ def main(argv=None):
             row_of = {key_of(table, r): r for r in range(table["rows"])}
 
             # ---- 1 ----------------------------------------------------------------
-            view_checks(f"1 {tid}, as its tab is opened", table, got["start"], start_filters, start_sort,
-                        mine["start_sort"])
+            view_checks(f"1 {tid}, as its tab is opened", table, got["start"], start_filters, start_sort)
             check(f"1 {tid}: the rows of the starting state are shown, none included, none excluded, and Reset "
                   f"has nothing to do",
-                  got["start"]["total"] == table["default_rows"] and got["start"]["counter"].endswith("; 0 included")
+                  got["start"]["total"] == len(mine["rows"]) and got["folded"] and got["start"]["counter"].endswith("; 0 included")
                   and got["start"]["excluded"] == ""
                   and got["start"]["reset_disabled"] is True, f"{got['start']['counter']} {got['start']['excluded']}")
 
@@ -971,8 +992,8 @@ def main(argv=None):
 
             # ---- 1c: the height of the window, beside and below ----------------------
             at = got["places"]
-            check(f"1 {tid}: the list of cards reaches from its place to the lower edge of the window",
-                  at["scrolled"] == 0 and 0 <= at["window"] - at["list"]["bottom"] <= 20, str(at))
+            check(f"1 {tid}: the list reaches from its place to the lower edge of the window, and takes six tenths of it at least",
+                  at["scrolled"] == 0 and abs(at["list"]["height"] - max(0.6 * at["window"], at["window"] - at["list"]["top"] - 12)) < 2, str(at))
             at = got["beside"]
             check(f"8 {tid}: on a wide window the opened row stands beside the cards, as high as they are",
                   at["detail"]["left"] >= at["list"]["right"] and abs(at["detail"]["top"] - at["list"]["top"]) < 1
@@ -1025,60 +1046,60 @@ def main(argv=None):
             both.update(unticked(table, mine["both"]["tick"], [got["both"]["value"]]))
             view_checks(f"5 {tid}: a value unticked and a number typed", table, got["both"]["state"], both, start_sort)
             check(f"5 {tid}: Reset can be used then", got["both"]["state"]["reset_disabled"] is False)
-            view_checks(f"5 {tid}: Reset", table, got["reset"], start_filters, start_sort, mine["start_sort"])
+            view_checks(f"5 {tid}: Reset", table, got["reset"], start_filters, start_sort)
             check(f"5 {tid}: Reset sets every list of ticks as the page started and empties every box",
                   got["reset"]["reset_disabled"] is True
                   and [p["ticks"] for p in got["reset_panel"]] == [p["ticks"] for p in got["panel"]]
                   and all(p["value"] in ("", None) for p in got["reset_panel"]))
 
             # ---- 6 ----------------------------------------------------------------
-            for index, entry in enumerate(browser["sorts"]):
-                view_checks(f"6 {tid}: the sort {entry['label']!r}", table, got["sorts"][index], start_filters,
-                            entry["sort"], index)
+            ways = {}
+            for name, one in got["sorts"]:
+                way = "desc" if dict(one["headings"])[name] == "descending" else "asc"
+                order = [{"column": c, "dir": way} for c in headings_of(table)[name]]
+                if way == "desc" and start_sort and start_sort[0] == order[0]:
+                    order = start_sort
+                view_checks(f"6 {tid}: a click on the heading {name}, {way}", table, one, start_filters, order)
+                ways.setdefault(name, []).append(way)
+            check(f"6 {tid}: every heading sorts both ways", ways and all(sorted(w) == ["asc", "desc"] for w in ways.values()), str(ways))
 
             # ---- 7 ----------------------------------------------------------------
             card = browser["card"]
             link = (table.get("links") or {}).get(card["page"]) if card["page"] else None
+
+            def locus_of(get):
+                return f"{get(card['locus'][0])}:{get(card['locus'][1])} {get(card['locus'][2])}>{get(card['locus'][3])}"
+
+            def said_of(measure, get):
+                """A measure in words: a cell, or the sum of two."""
+                if not any(stated(get(n)) for n in measure["columns"]):
+                    return get(measure["columns"][0])
+                return re.sub(r"\{([^{}]+)\}", lambda m: get(m[1]) if "+" not in m[1] else table_view._plain(sum(table_view.to_number(get(n)) for n in m[1].split("+"))), measure["wording"])
             wrong = []
             for drawn in got["cards"]:
-                row = row_of[drawn["key"]]
-                get = get_of(row)
+                get = get_of(row_of[drawn["key"]])
                 main = next((get(n) for n in card["main"] if stated(get(n))), "")
-                locus = f"{get(card['locus'][0])}:{get(card['locus'][1])} {get(card['locus'][2])}>{get(card['locus'][3])}"
-                head = [[m["name"], filled(m["label"], {n: get(n) for n in m["columns"]})]
-                        for m in browser["marks"] if "head" in m["places"] and meets(m["test"], get)]
-                foot = [[m["name"], filled(m["label"], {n: get(n) for n in m["columns"]})]
-                        for m in browser["marks"] if "foot" in m["places"] and meets(m["test"], get)]
-                measures = [filled(m["wording"], {n: get(n) for n in m["columns"]})
-                            if any(stated(get(n)) for n in m["columns"])
-                            else m["wording"].split("{")[0] + get(m["columns"][0]) for m in card["measures"]]
+                marks = [[m["name"], filled(m["label"], {n: get(n) for n in m["columns"]})]
+                         for m in browser["marks"] if "line" in m["places"] and meets(m["test"], get)]
+                shown_change = re.sub(r"^[^\s:]+:(?=[cgnp]\.)", "", main) or locus_of(get)
+                tablets = [[t[0], t[2]] for t in json.loads(get(browser["tablets"]["column"]))] if browser["tablets"] else []
                 if drawn["title"] != get(card["title"]):
                     wrong.append((drawn["key"], "title", drawn["title"]))
-                if (drawn["change"] or "") != main or squeezed(drawn["lines"][1]) != squeezed(main + locus):
-                    wrong.append((drawn["key"], "change", drawn["lines"][1], main + " " + locus))
-                if drawn["head"] != head or drawn["foot"] != foot:
-                    wrong.append((drawn["key"], "marks", drawn["head"], head, drawn["foot"], foot))
-                if drawn["measures"] != measures:
-                    wrong.append((drawn["key"], "measures", drawn["measures"], measures))
-                if card["line"]:
-                    parts = [get(n) for n in card["line"]["columns"] if stated(get(n))]
-                    said = card["line"]["label"] + (" " + " · ".join(parts) if parts
-                                                    else ": " + card["line"]["none"])
-                    if drawn["lines"][2] != said:
-                        wrong.append((drawn["key"], "line", drawn["lines"][2], said))
-                if link:
-                    page_of = get(card["page"])
-                    has = stated(page_of) and page_of != link.get("none")
-                    if has != bool(drawn["page"]) or (has and not drawn["page"].startswith(link["folder"] + "/")) \
-                            or (not has and drawn["no_page"] != labels["no_page"]):
-                        wrong.append((drawn["key"], "page", drawn["page"], drawn["no_page"]))
-                if abs(drawn["height"] - CARD) > 0.5:
-                    wrong.append((drawn["key"], "height", drawn["height"]))
-            check(f"7 {tid}: every card drawn shows its title, its main change and place, its marks at the head "
-                  f"and the foot, its measures, the link to its page or the words that it has none, and is "
-                  f"{CARD} px high", len(got["cards"]) >= 3 and not wrong, str(wrong[:2]))
-            marks_seen = {name for drawn in got["cards"] for name, _t in drawn["head"] + drawn["foot"]}
-            check(f"7 {tid}: (marks stand on the cards of the example)", len(marks_seen) >= 2, str(marks_seen))
+                if drawn["change"] != shown_change or not squeezed(drawn["what"]).startswith(squeezed(shown_change + (drawn["subtitle"] or ""))) \
+                        or (main and locus_of(get) in drawn["what"]):
+                    wrong.append((drawn["key"], "change", drawn["what"], shown_change))
+                if drawn["marks"] != marks:
+                    wrong.append((drawn["key"], "marks", drawn["marks"], marks))
+                if drawn["measures"] != [said_of(m, get) for m in card["measures"]]:
+                    wrong.append((drawn["key"], "measures", drawn["measures"], [said_of(m, get) for m in card["measures"]]))
+                if [t[:2] for t in drawn["tablets"]] != tablets or not all(t[2].strip() for t in drawn["tablets"]):
+                    wrong.append((drawn["key"], "tablets", drawn["tablets"], tablets))
+            check(f"7 {tid}: every line shows its gene, its change with the consequence and without its place, its marks, its "
+                  f"measures and what the services say", len(got["cards"]) == len(mine["rows"]) >= 3 and not wrong, str(wrong[:2]))
+            marks_seen = {name for drawn in got["cards"] for name, _t in drawn["marks"]}
+            check(f"7 {tid}: (marks stand on the lines of the example)", len(marks_seen) >= 1, str(marks_seen))
+            levels = {t[1] for drawn in got["cards"] for t in drawn["tablets"]}
+            check(f"7 {tid}: (tablets of several levels stand there)", len(levels) >= 2, str(levels))
 
             # ---- 8 ----------------------------------------------------------------
             wrong, linked, off, with_service, without_service = [], 0, 0, 0, 0
@@ -1089,6 +1110,16 @@ def main(argv=None):
                               for m in browser["marks"] if meets(m["test"], get)]
                 if one["key"] != key or one["title"] != get(card["title"]) or one["marks"] != want_marks:
                     wrong.append((key, "head", one["title"], one["marks"], want_marks))
+                parts = [get(n) for n in card["line"]["columns"] if stated(get(n))]
+                want_lines = [locus_of(get), card["line"]["label"] + (" " + " \u00b7 ".join(parts) if parts else ": " + card["line"]["none"])]
+                if one["lines"] != want_lines or one["tablets"] != (len(json.loads(get(browser["tablets"]["column"]))) if browser["tablets"] else 0):
+                    wrong.append((key, "lines", one["lines"], want_lines, one["tablets"]))
+                if link:
+                    page_of = get(card["page"])
+                    has = stated(page_of) and page_of != link.get("none")
+                    if has != bool(one["page"]) or (has and not one["page"].startswith(link["folder"] + "/")) \
+                            or (not has and not (one["no_page"] or "").startswith(labels["no_page"])):
+                        wrong.append((key, "page", one["page"], one["no_page"]))
                 want_links = []
                 for entry in browser["links"]:
                     if not meets(entry["test"], get):
@@ -1132,7 +1163,7 @@ def main(argv=None):
                   f"out of the report built from the address of the asset table, the buttons that copy a cell "
                   f"(off where the cell states nothing), every column but the one of every transcript, and the "
                   f"blocks of the services where the table has them",
-                  len(got["opened"]) == table["rows"] and not wrong, str(wrong[:2]))
+                  len(got["opened"]) == len(mine["every"]) and not wrong, str(wrong[:2]))
             check(f"8 {tid}: (links are drawn, and a button is off on some row)", linked > 0 and off > 0,
                   f"{linked} {off}")
             if any(entry["blocks"] for entry in browser["links"]):
@@ -1226,7 +1257,7 @@ def main(argv=None):
                   and one["held"] == [0, 0, 0] and one["off"] is True
                   and one["state"]["counter"].endswith("; 0 included")
                   and one["state"]["excluded"] == ""
-                  and one["state"]["total"] == table["default_rows"], str(one)[:400])
+                  and one["state"]["total"] == len(mine["rows"]), str(one)[:400])
             check(f"14 {tid}: what the other tabs hold stays", one["others"] == elsewhere == 1,
                   f"{one['others']} for {elsewhere}")
 
@@ -1329,17 +1360,17 @@ def main(argv=None):
         check("17 a number typed: the rows the table says",
               got["number"]["total"] == count(number_filter) and 0 < got["number"]["total"] < MANY,
               f"{got['number']['total']} for {count(number_filter)}")
-        order = rows_of(big, big["default_filters"], big_form["browser"]["sorts"][big_sort]["sort"], big_cells)
+        order = rows_of(big, big["default_filters"], big_sort, big_cells)
         ends = [key_of(big, order[0], big_cells), key_of(big, order[-1], big_cells)]
         check("17 a sort chosen: the first and the last row are those the same sort gives in Python",
               got["sorted"]["ends"] == ends and got["sorted"]["drawn"][:1] == ends[:1], f"{got['sorted']['ends']} {ends}")
         check("17 the last row is reached with the End key, and its card is drawn whole",
-              got["end"]["drawn"][-1:] == ends[1:] and abs(got["end_cards"][-1]["height"] - CARD) <= 0.5,
+              got["end"]["drawn"][-1:] == ends[1:] and abs(got["end_cards"][-1]["height"] - LINE) <= 0.5,
               str(got["end"]["drawn"][-2:]))
-        check("17 only the cards in view are in the page",
-              0 < got["in_page"] < 40 and len(got["start"]["drawn"]) < 40, str(got["in_page"]))
-        check("17 the wheel moves by what it was turned, three cards, not by a share of the whole table",
-              got["wheel"][0] == 0 and abs(got["wheel"][1] - 3 * CARD) < 1, str(got["wheel"][:2]))
+        check("17 only the lines in view are in the page",
+              0 < got["in_page"] < 60 and len(got["start"]["drawn"]) < 60, str(got["in_page"]))
+        check("17 the wheel moves by what it was turned, three lines, not by a share of the whole table",
+              got["wheel"][0] == 0 and abs(got["wheel"][1] - 3 * LINE) < 1, str(got["wheel"][:2]))
         check("17 a page down moves by less than the height of the list, so that a card stays in view",
               0 < got["page_down"][0] - got["wheel"][1] <= got["page_down"][1], str(got["page_down"]))
         opened_row = next(r for r in range(big["rows"]) if key_of(big, r, big_cells) == got["opened"]["key"])
@@ -1354,7 +1385,7 @@ def main(argv=None):
         check(f"17 no step of the reader takes longer than {SLOW:g} s", not slow, str(slow))
         print(f"  times on {MANY:,} rows (s): the report built {build_seconds:.1f}; "
               + "; ".join(f"{name} {seconds:.2f}" for name, seconds in times.items())
-              + f"; cards in the page {got['in_page']}")
+              + f"; lines in the page {got['in_page']}")
 
         # ---- 18 ---------------------------------------------------------------------
         check("18 nothing is asked of any host", seen["outside"] == [], str(seen["outside"][:3]))

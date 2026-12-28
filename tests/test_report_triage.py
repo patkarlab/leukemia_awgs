@@ -133,6 +133,8 @@ def drive(report, out_json, tables_json):
             tid, q = table["id"], f'.rt[data-table="{table["id"]}"] '
             opened(tid)
             for button in table["widest"]:
+                if not page.locator(q + button).is_visible():     # it stands behind "More filters"
+                    page.locator(q + '[data-act="more-filters"]').first.click()
                 page.click(q + button)
             page.wait_for_timeout(150)
             rows = page.locator(q + "tbody tr[data-key]")

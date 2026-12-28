@@ -148,12 +148,15 @@ def page_rules(assets, report_config, cfg):
     return out
 
 
-def choose(table, spec, words, table_view, max_rows, also=()):
+def choose(table, spec, words, table_view, max_rows, also=(), later=()):
     """The rows that get a page, in their order: the starting view first,
     then the rows that meet one of the conditions `also`, up to max_rows.
     Returns (the rows chosen, the rows of the starting view, the rows a
-    condition adds to them, how many rows the table has)."""
-    view_columns = set(spec["default_filters"]) | {s["column"] for s in spec["default_sort"]}
+    condition adds to them, how many rows the table has). `later` are the
+    columns the report adds to the table once the pages are drawn: the rows
+    are not sorted by them here."""
+    sort = [s for s in spec["default_sort"] if s["column"] not in later]
+    view_columns = set(spec["default_filters"]) | {s["column"] for s in sort}
     missing = sorted(n for n in view_columns if n not in table.names)
     if missing:
         raise PagesError(f"table {spec['id']}: column of the starting view not in "
@@ -168,10 +171,10 @@ def choose(table, spec, words, table_view, max_rows, also=()):
         every = view = list(range(table.rows))
     else:
         view = list(table_view.evaluate(columns, {"filters": spec["default_filters"],
-                                                  "sort": spec["default_sort"]}, words))
+                                                  "sort": sort}, words))
         every = list(table_view.evaluate(columns, {"filters": {},
-                                                   "sort": spec["default_sort"]}, words)) \
-            if spec["default_sort"] else list(range(table.rows))
+                                                   "sort": sort}, words)) \
+            if sort else list(range(table.rows))
     in_view = set(view)
     named = set()
     for condition in also:
@@ -316,7 +319,8 @@ def main(argv=None) -> int:
                 spec, cfg, files, args.sample)
             words = set(cfg.words) | {""}
             order, in_view, added, counts["rows"] = choose(
-                table, spec, cfg.words, table_view, args.max_rows, also)
+                table, spec, cfg.words, table_view, args.max_rows, also,
+                build_report.service_tablets.ADDED)
             counts.update(view=len(in_view), added=len(added), chosen=len(order),
                           view_chosen=sum(r in in_view for r in order))
             kind_of = [source["kind"] for source in sources

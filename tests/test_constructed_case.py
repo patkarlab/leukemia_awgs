@@ -131,7 +131,7 @@ def main():
     check("2 the asset tables its report was built from, each one of the repository's",
           {f"assets/report_{n}.tsv" for n in ("tabs", "tables", "columns", "words", "inputs", "texts")}
           <= set(under("assets/"))
-          <= {f"assets/{p.name}" for p in (REPO / "assets").glob("report_*.tsv")},
+          <= {f"assets/{p.name}" for pattern in ("report_*.tsv", "panel_virtual_panels.tsv") for p in (REPO / "assets").glob(pattern)},
           str(under("assets/")))
     tables = [n for n in under("published/") if n.endswith(".tsv")]
     check("2 the published tables and the pages as they were drawn",

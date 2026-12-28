@@ -185,23 +185,26 @@ def drivers(folder):
     """The purposes of the entries of a panel, and the genes that are highlighted.
     Every name is made up."""
     cfg = Settings(folder)
-    groups = [["TS1", "One|Two", "loss", "b"], ["ON1", "One", "gain", "b"], ["TSX", "Two", "loss", "b"], ["ONX", "Two", "gain", "b"], ["BOTH", "One", "loss|gain", "b"], ["PLAIN", "One", "none", "none"]]
-    notes, markers = [["Two", 2, "yes", "second"], ["One", 1, "no", "first"]], [["Two", "TS1", "a drug", "resistance", "a lesion"]]
+    groups = [["TS1", "loss", "b"], ["ON1", "gain", "b"], ["TSX", "loss", "b"], ["ONX", "gain", "b"], ["BOTH", "loss|gain", "b"], ["PLAIN", "none", "none"]]
+    panels = [["TS1", "One|Two", "seen|heard"], ["ON1", "One", "seen"], ["TSX", "Two", "seen"], ["ONX", "Two", "heard"], ["BOTH", "One", "seen"], ["PLAIN", "One", "heard"]]
+    notes, markers = [["panel", "Two", 2, "second"], ["use", "heard", 2, "later"], ["panel", "One", 1, "first"], ["use", "seen", 1, "sooner"]], [["Two", "TS1", "a drug", "resistance", "a lesion"]]
 
-    def write(rows=groups, order=notes, known=markers):
+    def write(rows=groups, order=notes, known=markers, of=panels):
         for file, columns, held in ((gene_groups.FILES["groups"], gene_groups.COLUMNS, rows), (gene_groups.FILES["notes"], gene_groups.NOTE_COLUMNS, order),
-                                    (gene_groups.FILES["markers"], gene_groups.MARKER_COLUMNS, known)):
+                                    (gene_groups.FILES["markers"], gene_groups.MARKER_COLUMNS, known), (gene_groups.FILES["panels"], gene_groups.PANEL_COLUMNS, of)):
             tsv(cfg.assets / file, columns, held)
         return gene_groups.read(cfg)
     held = write()
     check("8 the groups in the order of their table, a gene in several", [g["name"] for g in held["groups"]] == ["One", "Two"] and held["genes"]["TS1"]["groups"] == [0, 1], str(held))
+    check("8 what a gene is used for, in the order of the uses", [u["name"] for u in held["uses"]] == ["seen", "heard"] and held["genes"]["TS1"]["uses"] == [0, 1] and held["genes"]["ONX"]["uses"] == [1])
     names = ["TS1", "ON1,BOTH", "TSX", "ONX", "PLAIN"]
     check("8 every entry of the panel has a row, and every row an entry", gene_groups.check_panel(held, names) is None)
     for name, listed, words in (("an entry without a row", names + ["NEW"], ["without a row", "NEW"]), ("a row without an entry", names[1:], ["without an entry", "TS1"])):
         said = refused(lambda listed=listed: gene_groups.check_panel(held, listed), gene_groups.GroupError, *words)
         check(f"8 {name} stops the report, by name", said is True, str(said))
-    for name, more in (("a gene listed twice", dict(rows=groups + groups[:1])), ("a group without a note", dict(rows=[["TS1", "Three", "loss", "b"]] + groups[1:])),
-                       ("a mark that is none", dict(rows=[["TS1", "One", "less", "b"]] + groups[1:])), ("a marker of a gene outside its group", dict(known=[["Two", "ON1", "a", "b", "c"]]))):
+    for name, more in (("a gene listed twice", dict(rows=groups + groups[:1])), ("a virtual panel without a note", dict(of=[["TS1", "Three", "seen"]] + panels[1:])), ("a use without a note", dict(of=[["TS1", "One", "felt"]] + panels[1:])),
+                       ("a gene without its virtual panels", dict(of=panels[1:])), ("a gene of the virtual panels that is no entry", dict(of=panels + [["MORE", "One", "seen"]])),
+                       ("a mark that is none", dict(rows=[["TS1", "less", "b"]] + groups[1:])), ("a marker of a gene that is no entry", dict(known=[["Two", "NONE1", "a", "b", "c"]])), ("a marker of a panel that is none", dict(known=[["Three", "ON1", "a", "b", "c"]]))):
         said = refused(lambda more=more: write(**more), gene_groups.GroupError)
         check(f"8 {name} is refused", said is True, str(said))
     held = write()
@@ -264,8 +267,8 @@ def findings(folder):
     check("10 a row names the choice it belongs to", (got["a"]["of"], got["1:G1"]["of"], got["2:G1"]["of"]) == (None, "1", "2"))
     check("10 what no gene can carry is counted, never dropped", made["left_out"] == [{"table": "whole", "of": "1", "n": 1, "words": "{n} of whole chromosomes"}], str(made["left_out"]))
     cells_of = column_store.table_of(list(small), small, 4)
-    check("10 the groups of a row, for a filter", gene_findings.group_cells(groups, ["G1", "G2,G3"], {"genes": ["gene"], "region": "label"}, cells_of, words)
-          == ["One", "One;Two", gene_findings.NO_GROUP, "Two"])
+    check("10 the entries of a row, for the filters above the tables", gene_findings.entry_cells(groups, ["G1", "G2,G3"], {"genes": ["gene"], "region": "label"}, cells_of, words)
+          == ["G1", "G2;G3", gene_findings.NO_ENTRY, "G3"])
     for name, row in (("a table that is none", rows[0][:2] + ["nothing"] + rows[0][3:]), ("a condition without words for what it leaves out", rows[1][:4] + ["none"] + rows[1][5:])):
         tsv(cfg.assets / gene_findings.FILE, gene_findings.COLUMNS, [row])
         said = refused(lambda: gene_findings.read(cfg), gene_findings.FindingError)
