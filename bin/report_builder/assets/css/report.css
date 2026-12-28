@@ -562,6 +562,37 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .cr-variations td.cr-evidence, .cr-variations td.cr-reading { min-width: 84px; }
 .cr-variations td.cr-change, .cr-variations td.cr-evidence, .cr-variations td.cr-reading { overflow-wrap: anywhere; }
 .cr-change .cr-kind { display: none; margin-bottom: 2px; }
+/* the tab of the pharmacogenomic entries */
+.cr-panel[data-panel="drugs"] { background: transparent; border: 0; padding: 0; }
+.cr-origin { margin: 10px 0 0; }
+.cr-drugs-two { grid-template-columns: minmax(330px, 25%) minmax(0, 1fr); }
+.cr-pgx-small { table-layout: fixed; }
+.cr-pgx-small th:nth-child(2) { width: 30%; }
+.cr-pgx-small td, .cr-pgx-small th { overflow-wrap: break-word; }
+.cr-drugs-two h3 { margin-bottom: 8px; }
+.cr-pgx-result { color: var(--cr-soft); font-weight: 400; }
+strong.cr-pgx-result { font-weight: 700; }
+[data-pgx-state="finding"] .cr-pgx-result { color: #b42318; font-weight: 700; }
+[data-pgx-state="not assessed"] .cr-pgx-result, [data-pgx-state="not assessed"] .cr-pgx-state { color: #8a5a00; }
+.cr-class { display: inline-block; padding: 1px 7px; border-radius: 4px; background: #e9edf0; color: #4a5560; font-size: 12px; font-weight: 600; }
+.cr-class[data-look="cool"] { background: #dce8f5; color: #1b5a9e; }
+.cr-class[data-look="text"] { background: #fff1cc; color: #765100; }
+.cr-pgx-what { min-width: 150px; max-width: 300px; overflow-wrap: break-word; }
+.cr-pgx-meaning { min-width: 170px; }
+.cr-pgx td.cr-evidence { min-width: 120px; max-width: 200px; }
+.cr-pgx tbody th { overflow-wrap: break-word; }
+.cr-evidence-below { display: none; margin-top: 4px; }
+@media (max-width: 1340px) {
+  .cr-pgx .cr-evidence, .cr-pgx .cr-evidence-head { display: none; }
+  .cr-evidence-below { display: block; }
+}
+@media (max-width: 1180px) {
+  .cr-drugs-two { grid-template-columns: 290px minmax(0, 1fr); }
+  .cr-pgx td, .cr-pgx th { padding-left: 5px !important; padding-right: 5px !important; }
+  .cr-pgx td:nth-child(3) { overflow-wrap: anywhere; min-width: 70px; }
+  .cr-pgx .cr-pgx-what, .cr-pgx .cr-pgx-meaning { min-width: 130px; }
+}
+.cr-short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 @media (max-width: 1400px) {
   .cr-genetable { font-size: 12.5px; }
   .cr-genetable td:not(.cr-dots), .cr-genetable th:not(.cr-upright) { padding-left: 4px !important; }

@@ -723,6 +723,8 @@ workflow AL_AWGS {
             germline_candidate_counts : HG38_TRACK.out.germline_candidate_counts,
             germline_gene_sv        : T2T_TRACK.out.germline_gene_sv,
             pharmacogenomics        : pgx_published,
+            pgx_entries             : pgx_ran ? PGX.out.entries     : Channel.empty(),
+            pgx_named_positions     : pgx_ran ? PGX.out.named       : Channel.empty(),
             pgx_positions           : pgx_ran ? PGX.out.positions   : Channel.empty(),
             pgx_phase_pairs         : pgx_ran ? PGX.out.pairs       : Channel.empty(),
             pgx_depth_facts         : pgx_ran ? PGX_DEPTH.out.facts : Channel.empty(),

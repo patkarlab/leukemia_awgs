@@ -253,6 +253,17 @@ def check_findings(manifest, cfg, held, rule_files, problems):
             problems.add(tid, "the groups of its rows are not those of report_gene_groups.tsv")
 
 
+def check_drugs(manifest, cfg, held, problems):
+    """The groups of drugs are those of the asset table, and every entry has one of them."""
+    try:
+        want = build_report.drug_groups_of(cfg, held)
+    except build_report.BuildError as exc:
+        problems.add("groups of drugs", str(exc))
+        return
+    if manifest.get("drug_groups") != want:
+        problems.add("groups of drugs", "they are not those of report_drug_groups.tsv")
+
+
 def check_overview(manifest, cfg, assets, held, words, problems):
     """The blocks of figures, worked out again from the tables as the page holds
     them, are the same; so are the parts of the tabs and the cards of the case."""
@@ -1008,6 +1019,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
     check_overview(manifest, cfg, assets, held, cfg.words, problems)
     check_findings(manifest, cfg, held, rule_files or {}, problems)
+    check_drugs(manifest, cfg, held, problems)
     check_charts(manifest, cfg, held, problems)
     recorded = {name: read.get("sha256") for name, read
                 in (manifest.get("rule_files") or {}).items()}

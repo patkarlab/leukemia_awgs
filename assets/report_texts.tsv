@@ -186,3 +186,23 @@ label_hide_them	Hide them
 label_on_their_tab	on their tab
 label_included_beyond	Rows you included that lie outside the starting view of their tab: {n}. They stand on that tab and in the final report.
 label_findings_are	A finding is a row of the starting view of the other tabs; the tick and the exclusion are the same as there.
+label_whole_text	all of it
+label_less_text	less
+label_drug_groups	Groups of drugs
+label_all_drugs	All
+label_all_drugs_name	all drugs
+label_drug	Drug
+label_class	Class
+label_result	Result
+label_results_and_meaning	Results and what they mean
+label_result_in	Result in
+label_what_it_means	What it means
+label_positions_and_evidence	Positions read and evidence
+label_only_prescriptive	Only the prescriptive class supports a dosing decision.
+label_no_entry_of_state	No entry of this kind in the group.
+label_basis_of	Basis: {basis}
+label_read_by_line	Read by {by}
+label_depth_line	mean depth {depth}x
+label_why_not_assessed	Not assessed: {reason}
+label_drug_whole_group	back to the whole group
+label_drug_tables	The positions, the phase, the depth facts and the tables with every column stand in the other parts of this tab.

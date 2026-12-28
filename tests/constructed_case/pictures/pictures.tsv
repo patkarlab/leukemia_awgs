@@ -1,17 +1,17 @@
-# report_pictures.py 0.3.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 3b418b6cedc24a5755655992a1608628cca1501546f6d72523c9bc727cf77c27, build 612166f570d9; page 1440 pixels wide, 2 device pixels per page pixel
+# report_pictures.py 0.3.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 bdbe31f6287bded37c774a403cf158c78b99b36dd175c323f8fbc2b50b640d18, build cb47d591ba80; page 1440 pixels wide, 2 device pixels per page pixel
 picture	shows	width	height	bytes
-tab_01_case.png	the tab "Case" as it opens	2880	3394	1101121
-tab_02_genes.png	the tab "Genes" as it opens	2880	2008	556258
-tab_03_rearrangements.png	the tab "Rearrangements" as it opens	2880	3268	641713
-tab_04_copy_number.png	the tab "Copy number" as it opens	2880	3928	1148281
-tab_05_variants.png	the tab "Variants" as it opens	2880	1998	544578
-tab_05_variants_opened.png	the tab "Variants" with the first card of its table opened	2880	1998	632910
-tab_06_germline.png	the tab "Germline" as it opens	2880	1640	266298
-tab_07_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	2880	1640	248488
-tab_08_methylation.png	the tab "Methylation" as it opens	2880	1640	359364
-tab_09_quality.png	the tab "Quality" as it opens	2880	5270	803308
-tab_10_files.png	the tab "Files" as it opens	2880	1640	595955
-copy_number_chromosome.png	one chromosome: its arms, both tracks, the bands and the regions of the panel	2768	1572	318644
+tab_01_case.png	the tab "Case" as it opens	2880	3694	1170724
+tab_02_genes.png	the tab "Genes" as it opens	2880	2008	556022
+tab_03_rearrangements.png	the tab "Rearrangements" as it opens	2880	3268	641510
+tab_04_copy_number.png	the tab "Copy number" as it opens	2880	3928	1147976
+tab_05_variants.png	the tab "Variants" as it opens	2880	1998	544342
+tab_05_variants_opened.png	the tab "Variants" with the first card of its table opened	2880	1998	632670
+tab_06_germline.png	the tab "Germline" as it opens	2880	1640	266078
+tab_07_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	2880	2168	659765
+tab_08_methylation.png	the tab "Methylation" as it opens	2880	1640	359149
+tab_09_quality.png	the tab "Quality" as it opens	2880	5270	803081
+tab_10_files.png	the tab "Files" as it opens	2880	1640	593681
+copy_number_chromosome.png	one chromosome: its arms, both tracks, the bands and the regions of the panel	2768	1572	318431
 copy_number_gene.png	one gene exon by exon and at true scale, with an exon opened	2768	1306	151298
 copy_number_region.png	a region without a gene, at true scale by its bins	2768	594	67813
 event_between.png	an event of the kind "between"	2768	944	104176
@@ -28,5 +28,5 @@ event_inversion_element.png	an event of the kind "inversion", at an enhancer, a 
 event_inversion_element_reciprocal.png	an event of the kind "inversion", at an enhancer, a locus or no gene, with its reciprocal junction	2768	924	136835
 event_more_than_two_places.png	an event of the kind "between", not settled: the event joins more than two places	2768	650	104224
 event_within_not_settled.png	an event of the kind "within", not settled: the callers do not say what kind of change it is	2768	606	93361
-final_report.png	the printed final report, page by page: findings of every tab, one row excluded with a made-up reason, and included drawings with captions	2462	2306	888871
+final_report.png	the printed final report, page by page: findings of every tab, one row excluded with a made-up reason, and included drawings with captions	2462	2306	888661
 igv_page.png	an IGV page that the report links	2880	1640	100437

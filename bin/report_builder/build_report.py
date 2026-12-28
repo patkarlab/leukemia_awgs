@@ -87,6 +87,7 @@ sys.path.insert(0, str(HERE))
 import column_store  # noqa: E402
 import event_table  # noqa: E402
 import follow_columns  # noqa: E402
+import drug_groups  # noqa: E402
 import gene_findings  # noqa: E402
 import gene_groups  # noqa: E402
 import igv_pages  # noqa: E402
@@ -471,6 +472,14 @@ def findings_of(cfg, groups, rule_files, held, entries):
     try:
         return gene_findings.make(gene_findings.read(cfg), groups, panel_regions(rule_files), held, entries, cfg.form_of, cfg.words)
     except gene_findings.FindingError as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def drug_groups_of(cfg, held):
+    """The groups of drugs of the tab of the pharmacogenomic entries, or None."""
+    try:
+        return drug_groups.make(cfg, held)
+    except drug_groups.DrugGroupError as exc:
         raise BuildError(str(exc)) from exc
 
 
@@ -1448,7 +1457,7 @@ def build(args) -> int:
         "tables": tables, "page_views": views,
         "drawings": drawn, "case_cards": cards, "classifier_gaps": gaps,
         "gene_groups": None if groups is None else gene_groups.manifest_entry(groups, panel_regions(rule_files)),
-        "gene_findings": gene_finds,
+        "gene_findings": gene_finds, "drug_groups": drug_groups_of(cfg, held),
         "published": published}
     try:
         manifest["tab_blocks"] = overview.build(

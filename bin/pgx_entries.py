@@ -69,7 +69,7 @@ ANY, EMPTY, NOT_STATED = "any", ".", "not stated"
 COLUMNS = ["sample", "entry", "drug_groups", "drug_class", "reporting_class", "reporting_class_design", "class_reason", "state", "result", "detail",
            "reason", "meaning", "meaning_general", "meaning_basis", "read_by", "positions_read", "key_variants", "evidence", "gene_mean_depth", "gene_min_depth",
            "status", "origin_note", "place"]
-POSITION_COLUMNS = ["sample", "entry", "rsid", "name", "chrom", "pos", "ref", "reading", "read_from", "state", "reason", "depth", "min_depth",
+POSITION_COLUMNS = ["sample", "entry", "rsid", "name", "chrom", "pos", "ref", "alts", "reading", "read_from", "state", "reason", "depth", "min_depth",
                     "counted_reads", "another_base_reads", "another_base_share", "copies",
                     "genotype_quality", "genotype", "allele_fraction", "phase_set", "effect_allele", "copies_of_effect_allele", "effect", "stated_for", "drug",
                     "population", "effect_frequency", "frequency_population", "frequency_alleles", "common", "source", "annotation", "level", "note"]

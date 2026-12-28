@@ -2037,9 +2037,47 @@ PGX_ENTRIES = (
      "not assessed", ".", "1 of 3 allele-defining positions without a call (listed in no_call_positions)",
      (0, 2, 1)),
     ("MADEUP_PGX_3", "research tier", "made-up drug D", "GENE2", 80.9, "MADEUP*1/MADEUP*1",
-     "made-up normal function", "MADEUP*1: made-up normal function", ".", (0, 2, 0)),
+     "normal made-up function", "MADEUP*1: made-up normal function", ".", (0, 2, 0)),
     ("MADEUP_PGX_4", "informational", "made-up drug E", "GENE7", 59.7, "MADEUP*3/MADEUP*3",
      "made-up poor function", "MADEUP*3: made-up no function", ".", (1, 1, 0)),
+    ("MADEUP_PGX_5", "prescriptive", "made-up drug A", "GENE4", 58.1, "MADEUP*1/MADEUP*4 OR MADEUP*2/MADEUP*5",
+     "made-up intermediate function OR made-up poor function", "MADEUP*4: made-up low function; MADEUP*5: made-up no function", ".", (2, 0, 0)),
+    ("MADEUP_PGX_6", "prescriptive", "made-up drug A", "GENE5", 57.3, "MADEUP*1/MADEUP*6",
+     "possible made-up intermediate function", "MADEUP*6: made-up uncertain function", ".", (1, 0, 0)),
+    ("MADEUP_PGX_7", "informational", "made-up drug F", "GENE6", 49.9, "MADEUP*1/MADEUP*7",
+     "indeterminate", "MADEUP*7: made-up unknown function", ".", (1, 0, 0)),
+) + tuple((f"MADEUP_PGX_{n}", cls, drugs, gene, 55.0, None, None, ".", ".", (0, 0, 0)) for n, cls, drugs, gene in (
+    # read at named positions, or by nothing: no word of the engine
+    (8, "informational", "made-up drug G", "GENE1"), (9, "informational", "made-up drug G", "GENE2"),
+    (10, "informational", "made-up drug H", "GENE3"), (11, "informational", "made-up drug H", "GENE4"),
+    (12, "informational", "made-up drug I", "GENE5"), (13, "informational", "made-up drug J", "GENE6"),
+    (14, "research tier", "made-up drug K", "GENE7")))
+# what the engine's row of an entry says beside the columns above
+PGX_BESIDE = {"MADEUP_PGX_4": {"reporting_class_design": "prescriptive", "class_reason": "informational until its copy number is validated (made-up entry)"},
+              "MADEUP_PGX_5": {"phase_statement": "the two positions are not in one phase set: the diplotype stays open (made-up statement)"}}
+# entry, groups of drugs (of assets/report_drug_groups.tsv, by their order)
+PGX_GROUPS = {1: (0,), 2: (1, 4), 3: (2,), 4: (6,), 5: (0,), 6: (0,), 7: (6,), 8: (1,), 9: (3,), 10: (4,), 11: (2, 3), 12: (5,), 13: (2,), 14: (5,)}
+# entry, variant, bases, how it is read, effect allele, its frequency; what the file holds there: a record (genotype,
+# depth, verdict) or the counted reads (of the reference, of the other base)
+PGX_NAMED = (
+    (8, "madeup_rs21", "A", "G", "single base", "G", "0.120", ("0/1", 47, "PASS"), (24, 23)),
+    (8, "madeup_rs22", "C", "T", "single base", "T", "0.310", None, (52, 1)),
+    (9, "madeup_rs23", "T", "C", "single base", "T", "0.730", None, (55, 0)),
+    (10, "madeup_rs24", "G", "A", "single base", "A", "0.080", None, (49, 2)),
+    (11, "madeup_rs25", "C", "G", "single base", None, None, ("1/1", 51, "PASS"), (0, 51)),
+    (12, "madeup_rs26", "A", "C", "single base", "C", "0.200", None, (40, 9)),
+    (12, "madeup_rs27", "T", "G", "single base", "G", "0.150", None, (9, 0)),
+    (13, "madeup_repeat", "not applicable", "not applicable", "no caller", None, None, None, None),
+)
+PGX_MEANING = (
+    ("MADEUP_PGX_1", "made-up intermediate function", "Made-up sentence: start made-up drug A at a lower made-up dose.", "yes"),
+    ("MADEUP_PGX_3", "normal made-up function", "Made-up sentence: no change of made-up drug D because of this entry.", "yes"),
+    ("MADEUP_PGX_4", "made-up poor function", "Made-up sentence: another made-up drug than E is advised.", "yes"),
+    ("MADEUP_PGX_5", "made-up intermediate function", "Made-up sentence: a lower made-up dose.", "yes"),
+    ("MADEUP_PGX_5", "made-up poor function", "Made-up sentence: a tenth of the made-up dose.", "yes"),
+    ("MADEUP_PGX_6", "made-up intermediate function", "Made-up sentence: start made-up drug A lower.", "yes"),
+    ("MADEUP_PGX_1+MADEUP_PGX_6", "made-up intermediate function in both genes", "Made-up sentence for both entries: the lowest made-up dose.", "yes"),
+    ("MADEUP_PGX_10", "any", "Made-up former sentence that is not printed.", "no"),
 )
 # entry, allele class, whether depth facts are read for it, the entry its depth is compared with
 PGX_PENDING = (
@@ -2059,6 +2097,10 @@ PGX_POSITIONS = (
     ("MADEUP_PGX_3", "madeup_rs8", "T", "G", "reference", "reference block of the gVCF", 78, 50, "0/0", None, "."),
     ("MADEUP_PGX_4", "madeup_rs9", "G", "C", "variant", "record of the phased call file", 60, 42, "1/1", "0.85", "."),
     ("MADEUP_PGX_4", "madeup_rs10", "C", "A", "reference", "reference block of the gVCF", 57, 50, "0/0", None, "."),
+    ("MADEUP_PGX_5", "madeup_rs11", "G", "A", "variant", "record of the phased call file", 57, 40, "0/1", "0.49", "."),
+    ("MADEUP_PGX_5", "madeup_rs12", "T", "C", "variant", "record of the phased call file", 59, 41, "0/1", "0.52", "."),
+    ("MADEUP_PGX_6", "madeup_rs13", "A", "G", "variant", "record of the phased call file", 56, 39, "0/1", "0.50", "."),
+    ("MADEUP_PGX_7", "madeup_rs14", "C", "T", "variant", "record of the phased call file", 48, 37, "0/1", "0.46", "."),
 )
 PGX_POSITION_COLUMNS = ("sample entry chrom pos id ref alt role state reason depth min_depth copies "
                         "genotype_quality genotype allele_fraction phase_set").split()
@@ -2071,6 +2113,63 @@ def read_pairs(path):
     with open(path) as fh:
         lines = [line.rstrip("\n").split("\t") for line in fh if line.strip() and not line.startswith("#")]
     return {cells[0]: cells[1] for cells in lines[1:]}
+
+
+def make_pgx_entries(work, python, scratch, out, env):
+    """The row for every entry and the table of the named positions: written by the
+    pipeline's own step (pgx_entries.py) from the table of the engine, a made-up call
+    file and a made-up alignment, with the words and the values of the repository."""
+    import pysam
+    assets, order = REPO / "assets", list(read_pairs(REPO / "assets" / "report_drug_groups.tsv"))
+    names = [e[0] for e in PGX_ENTRIES]
+    write_table(scratch / "entries.tsv", "symbol drug_class reporting_class key_variants evidence hg38_chrom hg38_start hg38_end".split(),
+                [dict(symbol=e[0], drug_class=e[2], reporting_class=e[1], key_variants=f"made-up key variants of {e[0]}", evidence="made-up evidence",
+                      hg38_chrom=REGION_INTERVALS[e[3]][0], hg38_start=REGION_INTERVALS[e[3]][1], hg38_end=REGION_INTERVALS[e[3]][1] + 200_000) for e in PGX_ENTRIES])
+    write_table(scratch / "groups.tsv", ["entry", "drug_groups"], [dict(entry=f"MADEUP_PGX_{n}", drug_groups="|".join(order[i] for i in of)) for n, of in PGX_GROUPS.items()])
+    write_table(scratch / "meaning.tsv", "entry phenotype implication basis printed why".split(),
+                [dict(entry=e, phenotype=p, implication=s, basis="made-up basis", printed=y, why="none" if y == "yes" else "a made-up decision") for e, p, s, y in PGX_MEANING]
+                + [dict(entry=n, phenotype="any", implication=f"Made-up general sentence of {n}.", basis="made-up basis", printed="yes", why="none") for n in names])
+    gene_of, contigs = {e[0]: e[3] for e in PGX_ENTRIES}, sorted({c for c, _s in REGION_INTERVALS.values()})
+    named, records, reads, at = [], [], [], {}
+    for n, rsid, ref, alt, reading, effect, frequency, record, counted in PGX_NAMED:
+        entry = f"MADEUP_PGX_{n}"
+        chrom, start = REGION_INTERVALS[gene_of[entry]]
+        at[entry] = at.get(entry, 0) + 1
+        pos = start + 50_000 + 1000 * at[entry]
+        absent = "not stated" if reading == "single base" else "not applicable"
+        named.append(dict(entry=entry, rsid=rsid, name=rsid, chrom=chrom, pos=pos, ref=ref, alts=alt, reading=reading, effect_allele=effect or absent,
+                          effect_frequency=frequency or "not applicable", frequency_population="made-up population" if effect else "not applicable", frequency_alleles="1000" if effect else "not applicable",
+                          stated_for="|".join(sorted({effect * 2, "".join(sorted(ref + alt))})) if effect else absent, effect="increased risk of a made-up effect" if effect else absent,
+                          drug="a made-up drug" if effect else absent, population="made-up patients" if effect else absent, source="a made-up source" if effect else "not applicable",
+                          annotation="not applicable", level="not applicable", note="none" if effect else "the made-up source names none" if reading == "single base" else "made-up repeat: nothing in the pipeline reads it"))
+        if record:
+            genotype, depth, verdict = record
+            records.append(f"{chrom}\t{pos}\t.\t{ref}\t{alt}\t30\t{verdict}\t.\tGT:GQ:DP:AF\t{genotype}:40:{depth}:{counted[1] / sum(counted):.2f}\n")
+        for base, many in zip((ref, alt), counted or ()):
+            reads += [(contigs.index(chrom), pos, base)] * many
+    write_table(scratch / "named.tsv", list(named[0]), named)
+    write_table(scratch / "pgx_pending.tsv", ["entry", "allele_class"], [dict(entry=p[0], allele_class=p[1]) for p in PGX_PENDING])
+    write_table(scratch / "sex.tsv", "sample sex sex_source x_copies y_copies x_chromosome y_chromosome x_two_copy_regions_hg38 y_masked_regions_hg38 statement".split(),
+                [dict(sample=CASE, sex="female", sex_source="sample sheet", x_copies=2, y_copies=0, x_chromosome="chrX", y_chromosome="chrY", x_two_copy_regions_hg38="chrX:1-150", y_masked_regions_hg38="chrY:1-100", statement="made-up")])
+    plain = scratch / "calls.vcf"
+    plain.write_text("##fileformat=VCFv4.2\n" + "".join(f"##contig=<ID={c},length=250000000>\n" for c in contigs) + "".join(
+        f'##FORMAT=<ID={i},Number={k},Type={t},Description="made-up">\n' for i, k, t in (("GT", 1, "String"), ("GQ", 1, "Integer"), ("DP", 1, "Integer"), ("AF", "A", "Float")))
+        + f"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t{CASE}\n" + "".join(sorted(records)))
+    pysam.tabix_index(str(plain), preset="vcf", force=True)
+    with pysam.AlignmentFile(str(scratch / "reads.bam"), "wb", header={"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": c, "LN": 250_000_000} for c in contigs]}) as bam:
+        for i, (contig, pos, base) in enumerate(sorted(reads)):
+            read = pysam.AlignedSegment()
+            read.query_name, read.reference_id, read.reference_start, read.mapping_quality, read.flag = f"madeup_{i}", contig, pos - 4, 60, 0
+            read.query_sequence, read.cigartuples = f"TTT{base}TTT", [(0, 7)]
+            read.query_qualities = pysam.qualitystring_to_array("I" * 7)
+            bam.write(read)
+    pysam.index(str(scratch / "reads.bam"))
+    here = scratch.relative_to(work)
+    run([python, str(REPO / "bin" / "pgx_entries.py"), "--sample", CASE, "--table", str((out / f"{CASE}.pharmacogenomics.tsv").relative_to(work)),
+         "--entries-table", str(here / "entries.tsv"), "--named-positions", str(here / "named.tsv"), "--drug-groups", str(here / "groups.tsv"), "--implications", str(here / "meaning.tsv"),
+         "--pending-table", str(here / "pgx_pending.tsv"), "--rules-table", str(assets / "pgx_rules.tsv"), "--entry-rules", str(assets / "pgx_entry_rules.tsv"),
+         "--words", str(assets / "pgx_entry_words.tsv"), "--sex-table", str(here / "sex.tsv"), "--phased-vcf", str(here / "calls.vcf.gz"), "--bam", str(here / "reads.bam"),
+         "--out", str((out / f"{CASE}.pgx_entries.tsv").relative_to(work)), "--out-positions", str((out / f"{CASE}.pgx_named_positions.tsv").relative_to(work))], cwd=work, env=env)
 
 
 def make_pharmacogenomics(work, python):
@@ -2102,6 +2201,8 @@ def make_pharmacogenomics(work, python):
     rows = []
     for entry, cls, drugs, gene, depth, diplotype, phenotype, function, reason, (variant, reference, none) in PGX_ENTRIES:
         mine = [p for p in PGX_POSITIONS if p[0] == entry]
+        engine = diplotype is not None
+        diplotype, phenotype = (diplotype, phenotype) if engine else (rules["no_caller"], rules["no_caller"])
         base = dict.fromkeys(pgx_table.COLUMNS, pgx_table.EMPTY)
         base.update(
             sample=CASE, entry=entry, row_type="entry", drug_class=drugs, reporting_class=cls,
@@ -2121,6 +2222,9 @@ def make_pharmacogenomics(work, python):
             engine=rules["engine"], engine_version="made-up version", engine_data_version="made-up data version",
             allele_definition_date="made-up date", key_variants=f"made-up key variants of {entry}",
             evidence="made-up evidence")
+        base.update(PGX_BESIDE.get(entry, {}))
+        if not engine:
+            base.update(dict.fromkeys(("engine", "engine_version", "engine_data_version", "allele_definition_date"), pgx_table.EMPTY))
         rows.append(base)
         for name in pending.get(entry, []):
             rows.append(dict(base, row_type="allele class", allele_class=name, diplotype=rules["pending"],
@@ -2198,6 +2302,7 @@ def make_pharmacogenomics(work, python):
          "--call-depth-source", "made-up alignment on the reference of the calls",
          "--out-table", str((out / f"{CASE}.pharmacogenomics.tsv").relative_to(work)),
          "--out-facts", str((out / f"{CASE}.pgx_depth_facts.tsv").relative_to(work))], cwd=work, env=env)
+    make_pgx_entries(work, python, scratch, out, env)
     shutil.rmtree(scratch)
 
     def rows_of(path):

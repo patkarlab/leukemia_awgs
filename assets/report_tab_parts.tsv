@@ -26,9 +26,10 @@ variants	pass	1	PASS	variants_pass|variant_filter_counts
 variants	all	2	All rows	variants_all
 germline	candidates	1	Candidates	germline_candidates|germline_candidate_counts
 germline	structural	2	Structural records	germline_gene_sv
-pharmacogenomics	entries	1	Entries	pharmacogenomics
-pharmacogenomics	positions	2	Positions and phase	pgx_positions|pgx_phase_pairs
+pharmacogenomics	entries	1	Entries	panel:drugs
+pharmacogenomics	positions	2	Positions and phase	pgx_named_positions|pgx_positions|pgx_phase_pairs
 pharmacogenomics	depth	3	Depth facts	pgx_depth_facts
+pharmacogenomics	tables	4	Tables of the entries	pgx_entries|pharmacogenomics
 methylation	classifiers	1	Classifiers	methylation_classifiers|panel:gaps|outside_classifiers
 methylation	pages	2	Pages of the two tools	methylation_pages
 methylation	tables	3	Tables of the two tools	sparsh_class|methylation_class|methylation_markers|methylation_signatures|methylation_expression|methylation_hotspot_reads|methylation_populations

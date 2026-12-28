@@ -105,6 +105,13 @@ germline_gene_sv	show	3	line	show	Other types	not applicable	sv_type = INS | INV
 germline_gene_sv	show	4	line	show	Reportable	not applicable	reportable = yes	no	The records the junction table of the Rearrangements tab holds as reportable: with an anchor, a name or a single-gene lesion.
 germline_gene_sv	min_callers	2	line	steps	Min callers	n_callers	1|2|3|4	1	The lowest number of callers merged into the record.
 germline_gene_sv	min_reads	3	line	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+pgx_entries	show	1	line	show	All	not applicable	none	no	Every entry of the panel.
+pgx_entries	show	2	line	show	With a finding	not applicable	state = finding	yes	The entries with a finding.
+pgx_entries	show	3	line	show	No variant	not applicable	state = no variant	no	The entries read without a finding.
+pgx_entries	show	4	line	show	Not assessed	not applicable	state = not assessed	no	The entries without a result, each with its reason.
+pgx_named_positions	show	1	line	show	All	not applicable	none	yes	Every named position.
+pgx_named_positions	show	2	line	show	With the effect allele	not applicable	copies_of_effect_allele >= 1	no	The positions whose genotype holds the allele with the reported effect, the common one included.
+pgx_named_positions	show	3	line	show	No call	not applicable	state = no call | not assessed	no	The positions without a call.
 pharmacogenomics	show	1	line	show	All	not applicable	none	yes	Every entry of the panel and every allele class pending validation.
 pharmacogenomics	show	2	line	show	Entries	not applicable	row_type = entry	no	The rows of the entries.
 pharmacogenomics	show	3	line	show	Allele classes pending	not applicable	row_type = allele class	no	The rows of the allele classes that are pending validation.

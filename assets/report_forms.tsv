@@ -297,6 +297,14 @@ germline_gene_sv	detail:2	Support; callers|n_callers|junction_callers|support_*|
 germline_gene_sv	detail:3	Orientation; strands|orientation|orientation_*|caller_orientations_agree	The orientation of the record as each caller states it.
 germline_gene_sv	detail:4	Name and lesion; known_pair|entity|tier|lesion|match_*|anchor*|reportable|default_view*|dict_notes|named_near_*	What the annotation of the junction table says of the record.
 germline_gene_sv	detail:5	Origin; origin_note	What can be said of the origin of the row.
+pgx_entries	shape	grid	A plain table with a row of filters; one row per entry. The panel of the first part shows the same rows with their meaning.
+pgx_entries	detail:1	Entry; entry|drug_class|drug_groups|reporting_class*|class_reason|key_variants|evidence|status|origin_note|sample	An opened row lists these first: what the entry is, its class and its status.
+pgx_entries	detail:2	Result; state|result|detail|reason|read_by|positions_read|gene_mean_depth|gene_min_depth	What was read, by what, and at which depth.
+pgx_entries	detail:3	Meaning; meaning*	What the result means and on what basis.
+pgx_named_positions	shape	grid	A plain table with a row of filters; one row per position.
+pgx_named_positions	detail:1	Position; entry|rsid|name|chrom|pos|ref|alts|reading|note|sample	An opened row lists these first: where the position is.
+pgx_named_positions	detail:2	What was read; state|read_from|reason|genotype|depth|min_depth|counted_reads|another_base_*|copies|genotype_quality|allele_fraction|phase_set	The genotype and the values it was read from.
+pgx_named_positions	detail:3	The allele with the effect; effect_*|copies_of_effect_allele|common|frequency_*|stated_for|effect|drug|population|source|annotation|level	What the source reports of the allele.
 pharmacogenomics	shape	grid	A plain table with a row of filters; one row per entry and per allele class pending.
 pharmacogenomics	copy_state	cn_hypotheses; parts note,state; label entry in pgx_genes_hg38	The copy state at the interval of each entry, with the sentence on it, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_PHARMACOGENOMICS, whose columns the source table holds for the hypothesis the pipeline selected.
 pharmacogenomics	detail:1	Entry; entry|row_type|allele_class|drug_class|reporting_class*|class_*|status|origin_note|sample	An opened row lists these first: what the row is, its class and its status.
@@ -332,6 +340,8 @@ gene_regions	report_columns	region|chrom|start|end|log2_vs_panel|copy_number|cal
 gene_segments	report_columns	region|chrom|start|end|call|copy_number|own_depth_reading|exons|junction_match|junction_reads|note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 germline_candidates	report_columns	Gene|VV_HGVSc|VV_HGVSp|Chr|Start|VAF_pct|zygosity|copy_number_change|ClinVar|max_population_frequency|origin_note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 germline_gene_sv	report_columns	genes_touched|sv_type|chrom_a|start_a|chrom_b|start_b|sv_len|support_reads|support_molecules|junction_callers|origin_note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+pgx_entries	report_columns	entry|drug_class|reporting_class|result|detail|reason|meaning	What the final report prints of an included row.
+pgx_named_positions	report_columns	entry|rsid|genotype|state|read_from|reason|effect_allele|common|effect|drug|source|level	What the final report prints of an included row.
 pharmacogenomics	report_columns	entry|drug_class|diplotype|phenotype|activity_score|status|not_assessed_reason|copy_number_note|origin_note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 pgx_positions	report_columns	entry|chrom|pos|id|ref|alt|depth|genotype|allele_fraction|predicted_under_selected_hypothesis_het_allele_fraction_lower|predicted_under_selected_hypothesis_het_allele_fraction_higher	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 methylation_classifiers	report_columns	addon|status|class_call|call_level|call_score|tool_quality_check|tool_message|tool_options|use_note|tool_version	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
@@ -364,6 +374,8 @@ germline_candidates	findings	yes	A row is included, excluded with a reason, or l
 germline_candidates	excluded_columns	Gene|VV_HGVSc|VV_HGVSp|Chr|Start|VAF_pct	What the final report prints of an excluded row, before the reason.
 germline_gene_sv	findings	yes	A row is included, excluded with a reason, or left.
 germline_gene_sv	excluded_columns	genes_touched|sv_type|chrom_a|start_a|chrom_b|start_b|support_reads	What the final report prints of an excluded row, before the reason.
+pgx_entries	findings	yes	A row is included, excluded with a reason, or left.
+pgx_entries	excluded_columns	entry|drug_class|result	What the final report prints of an excluded row, before the reason.
 pharmacogenomics	findings	yes	A row is included, excluded with a reason, or left.
 pharmacogenomics	excluded_columns	entry|drug_class|diplotype|phenotype|status	What the final report prints of an excluded row, before the reason.
 methylation_classifiers	findings	yes	A row is included, excluded with a reason, or left.

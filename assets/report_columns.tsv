@@ -884,6 +884,65 @@ germline_gene_sv	genes_touched	1	Germline genes touched	yes	yes	none	The genes w
 germline_gene_sv	origin_note	12	Origin	yes	yes	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
 germline_gene_sv	igv_page_a	81	IGV page, end A (name)	no	no	none	The name of the page of end A where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
 germline_gene_sv	igv_page_b	82	IGV page, end B (name)	no	no	none	The name of the page of end B where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
+pgx_entries	entry	1	Entry	yes	yes	none	The entry of the panel, by its name there.
+pgx_entries	result	2	Result	yes	yes	none	The diplotype of the engine, or the genotype at each named position; not assessed where nothing was read.
+pgx_entries	state	3	State	yes	yes	none	finding, no variant, or not assessed. An effect allele that is the common one counts no finding.
+pgx_entries	drug_class	4	Drugs	yes	yes	none	The drugs the panel's table gives for the entry.
+pgx_entries	reporting_class	5	Class	yes	yes	none	The class in force for the entry: prescriptive, informational or research tier. Only the prescriptive class supports a dosing decision.
+pgx_entries	detail	6	Detail	yes	yes	none	The phenotype, or what was read at each position and what its source says of the allele.
+pgx_entries	reason	7	Why not assessed	yes	yes	none	Why the entry has no result.
+pgx_entries	meaning	8	What it means	yes	yes	none	What the result means: the sentence of the phenotype found, else the sentence of the entry.
+pgx_entries	meaning_general	9	In general	no	yes	none	What is said of the entry whatever its result.
+pgx_entries	meaning_basis	10	Basis of the sentence	no	yes	none	The guideline or the source of the sentence.
+pgx_entries	drug_groups	11	Groups of drugs	no	no	none	The groups of the buttons of the tab the entry belongs to.
+pgx_entries	class_reason	12	Why this class	no	yes	none	Where the class in force differs from the class of the panel design: the reason.
+pgx_entries	reporting_class_design	13	Class of the panel design	no	no	none	The class the panel design gives the entry.
+pgx_entries	read_by	14	Read by	no	yes	none	The engine with its version, or the sources of a named position.
+pgx_entries	positions_read	15	Positions read	no	no	none	The number of positions that define the alleles, or of named positions with a call.
+pgx_entries	key_variants	16	Key variants	no	no	none	The variants the panel's table gives for the entry.
+pgx_entries	evidence	17	Evidence	no	no	none	The evidence the panel's table gives for the entry.
+pgx_entries	gene_mean_depth	18	Mean depth	no	no	none	The mean depth over the interval of the entry.
+pgx_entries	gene_min_depth	19	Depth gate	no	no	none	The gate of the class of the entry for that depth.
+pgx_entries	status	20	Status	no	yes	none	The status of the row, word for word from the rules table.
+pgx_entries	origin_note	21	Origin	no	yes	none	The statement on origin: a germline result read from a sample of the leukaemia.
+pgx_entries	place	22	Place	no	no	none	The place of the entry in the table of the panel.
+pgx_entries	sample	99	Sample	no	no	none	The sample, as the pipeline names it.
+pgx_named_positions	entry	1	Entry	yes	yes	none	The entry of the panel.
+pgx_named_positions	rsid	2	Variant	yes	yes	none	The variant, by its number in dbSNP.
+pgx_named_positions	genotype	3	Genotype	yes	yes	none	The bases read at the position, on the forward strand of GRCh38.
+pgx_named_positions	state	4	State	yes	yes	none	variant, reference, no call, or not assessed where nothing in the pipeline reads the position.
+pgx_named_positions	read_from	5	Read from	yes	yes	none	The source of the row: the main call file, or the counted bases where that has no call.
+pgx_named_positions	reason	6	What was read	yes	yes	none	The record, the counts, or why the position has no call.
+pgx_named_positions	effect_allele	7	Effect allele	yes	yes	none	The allele the source gives the reported effect; it can be the reference base. not stated: the source names none.
+pgx_named_positions	copies_of_effect_allele	8	Copies of it	yes	yes	none	How many copies of that allele the genotype holds.
+pgx_named_positions	common	9	Common allele	yes	yes	none	Whether that allele is the common one: its frequency is above the value of the rules table.
+pgx_named_positions	effect_frequency	10	Its frequency	yes	no	none	The frequency of the effect allele in the population data of dbSNP.
+pgx_named_positions	frequency_population	11	Frequency in	no	no	none	The population the frequency is taken from.
+pgx_named_positions	frequency_alleles	12	On alleles	no	no	none	The number of alleles the frequency rests on.
+pgx_named_positions	effect	13	Reported effect	yes	yes	none	The effect the source reports for the allele.
+pgx_named_positions	drug	14	Drug	yes	yes	none	The drug the source reports it for.
+pgx_named_positions	population	15	Reported in	no	yes	none	The patients the source reports it in.
+pgx_named_positions	stated_for	16	Stated for	no	no	none	The genotypes the source makes the statement for.
+pgx_named_positions	source	17	Source	no	yes	none	ClinPGx, or the publication.
+pgx_named_positions	annotation	18	Annotation	no	no	none	The clinical annotation of ClinPGx, by its number.
+pgx_named_positions	level	19	Level	no	yes	none	The level of evidence of that annotation.
+pgx_named_positions	name	20	Name	no	no	none	The variant with its other name.
+pgx_named_positions	chrom	21	Chromosome	no	yes	none	The chromosome, on GRCh38.
+pgx_named_positions	pos	22	Position	no	yes	none	The position, on GRCh38.
+pgx_named_positions	ref	23	Reference	no	no	none	The reference base.
+pgx_named_positions	alts	24	Other bases	no	no	none	The other bases dbSNP lists.
+pgx_named_positions	reading	25	How it is read	no	no	none	single base, or no caller.
+pgx_named_positions	depth	26	Depth	no	no	none	The depth of the record, or the number of counted reads.
+pgx_named_positions	min_depth	27	Depth gate	no	no	none	The gate that depth is held against.
+pgx_named_positions	counted_reads	28	Counted reads	no	no	none	The reads of sufficient quality at the position.
+pgx_named_positions	another_base_reads	29	With another base	no	no	none	The counted reads with another base than the reference; a deletion counts as one.
+pgx_named_positions	another_base_share	30	Share with another base	no	no	none	Their share of the counted reads.
+pgx_named_positions	copies	31	Copies read as	no	no	none	Two copies, or one in a sample with one X chromosome for a position there.
+pgx_named_positions	genotype_quality	32	Genotype quality	no	no	none	The genotype quality of the record of the call file.
+pgx_named_positions	allele_fraction	33	Allele fraction	no	no	none	The allele fraction of the record of the call file.
+pgx_named_positions	phase_set	34	Phase set	no	no	none	The phase set of the record of the call file.
+pgx_named_positions	note	35	Note	no	no	none	What is noted of the position.
+pgx_named_positions	sample	99	Sample	no	no	none	The sample, as the pipeline names it.
 pharmacogenomics	entry	1	Entry	yes	yes	none	The entry of the panel's pharmacogenomic table, by its name there.
 pharmacogenomics	row_type	102	Row	no	no	none	entry, or allele class for a row of an allele class that is pending validation.
 pharmacogenomics	allele_class	103	Allele class	no	yes	none	On a row of an allele class: the class, in the words of the panel's table of pending classes.

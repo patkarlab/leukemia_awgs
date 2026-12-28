@@ -1170,6 +1170,101 @@
       });
     }
 
+    /* ------------------------------------------- the pharmacogenomic entries */
+
+    /* Every entry of the panel, by the groups of its drugs: a small table with the
+     * result, a larger one with what it means. The rows, their ticks and exclusions
+     * are those of the table of the entries. */
+    var PGX = "pgx_entries", FINDING = "finding", drugsView = { group: -1, pick: null, state: null };
+    function drawDrugs() {
+      panel("drugs").forEach(function (node) {
+        if (!visible(node)) { return; }
+        if (!built(PGX)) { nothing(node, whyNot(PGX)); return; }
+        columnsOf(PGX, [], function (problem) {
+          if (problem) { nothing(node, "data/" + problem); return; }
+          var v = drugsView, groups = manifest.drug_groups || [], styles = (P.specs[PGX].form || {}).styles || {}, states = Object.keys(styles.state || {});
+          states.sort(function (a, b) { return styles.state[a].rank - styles.state[b].rank; });
+          function rank(name, value) { var s = P.styleOf(styles, name, value); return s ? s.rank : 99; }
+          var rows = [];
+          for (var r = 0; r < P.tables[PGX].rows; r++) {
+            var one = { row: r };
+            P.specs[PGX].columns.forEach(function (c) { one[c] = column(PGX, c).cell(r); });
+            one.groups = one.drug_groups.split("|"); rows.push(one);
+          }
+          rows.sort(function (a, b) { return rank("reporting_class", a.reporting_class) - rank("reporting_class", b.reporting_class) || Number(b.state === FINDING) - Number(a.state === FINDING) || P.E.naturalCompare(a.entry, b.entry); });
+          function inGroup(e, i) { return i < 0 || e.groups.indexOf(groups[i]) >= 0; }
+          function ofState(list, s) { return s === null ? list : list.filter(function (e) { return e.state === s; }); }
+          function again(more) { Object.keys(more).forEach(function (k) { v[k] = more[k]; }); drawDrugs(); }
+          function shownState(s) { return P.shownAs(styles, "state", s); }
+          function label(name) { return name.replace(/_/g, " "); }
+          function stated(text) { return !P.isWord(text) && text !== "none"; }
+          function broken(n) { P.breakLong(n); return n; }
+          clear(node);
+
+          function button(i, name) {
+            var here = rows.filter(function (e) { return inGroup(e, i); }), n = ofState(here, FINDING).length;
+            return el("button", { type: "button", "data-drug-group": name, "aria-pressed": v.group === i ? "true" : "false", onclick: function () { again({ group: i, pick: null }); } },
+              [el("strong", { text: name }), el("span", { text: countOf(here.length, words.gene_one, words.gene_many) + ", " + n + " " + words.with_finding.toLowerCase() })]);
+          }
+          function each(name) { return rows.map(function (e) { return e[name]; }).filter(function (t, i, l) { return stated(t) && l.indexOf(t) === i; }); }
+          node.appendChild(el("div", { class: "cr-card-box" }, [
+            el("div", { class: "cr-purposes", role: "group", "aria-label": words.drug_groups }, [button(-1, words.all_drugs)].concat(groups.map(function (g, i) { return button(i, g); }))),
+            el("p", { class: "cr-small cr-origin", text: each("status").map(function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }).concat(each("origin_note"), [words.only_prescriptive]).map(function (t) { return /[.!?]$/.test(t) ? t : t + "."; }).join(" ") })]));
+
+          var name = v.group < 0 ? words.all_drugs_name : groups[v.group], here = rows.filter(function (e) { return inGroup(e, v.group); });
+          function toggle(e) { again({ pick: v.pick === e.entry ? null : e.entry }); }
+          var body = el("tbody", {}, here.map(function (e) {
+            return el("tr", { "data-pgx-entry": e.entry, "data-pgx-state": e.state, tabindex: "0", "aria-selected": v.pick === e.entry ? "true" : "false", onclick: function () { toggle(e); },
+              onkeydown: function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(e); } } },
+              [el("th", { scope: "row" }, [el("em", { text: label(e.entry) })]), el("td", { class: "cr-small", text: P.shownAs(styles, "reporting_class", e.reporting_class) }), broken(el("td", { class: "cr-pgx-result", text: e.state === FINDING ? e.result : shownState(e.state) }))]);
+          }));
+          var left = el("section", { class: "cr-card-box" }, [el("h3", { text: words.genes_heading + ": " + name }),
+            el("div", { class: "cr-box" }, [el("table", { class: "cr-genetable cr-pgx-small" }, [el("thead", {}, [el("tr", {}, [words.gene, words.class, words.result].map(function (h) { return el("th", { text: h }); }))]), body])])]);
+
+          var list = v.pick ? rows.filter(function (e) { return e.entry === v.pick; }) : ofState(here, v.state);
+          function small(text) { return el("div", { class: "cr-small", text: text }); }
+          /* A long text in five lines, and all of it one click away. */
+          function folded(text) {
+            var line = small(text);
+            if (text.length < 190) { return line; }
+            line.classList.add("cr-short");
+            var more = el("button", { type: "button", class: "cr-link cr-small", "data-act": "whole-text", "aria-expanded": "false", text: words.whole_text });
+            more.addEventListener("click", function () { var open = !line.classList.toggle("cr-short"); more.setAttribute("aria-expanded", open ? "true" : "false"); more.textContent = open ? words.less_text : words.whole_text; });
+            return el("div", {}, [line, more]);
+          }
+          function result(e) {
+            var read = e.result !== e.state, out = [broken(el("strong", { class: "cr-pgx-result", text: read ? e.result : shownState(e.state) }))];
+            if (read && e.state !== FINDING) { out.push(el("div", { class: "cr-small cr-pgx-state", text: shownState(e.state) })); }
+            if (stated(e.reason) && !e.reason.split("; ").some(function (t) { return e.detail.indexOf(t) >= 0; })) { out.push(folded(e.reason)); }
+            if (stated(e.detail)) { out.push(folded(e.detail)); }
+            return out;
+          }
+          function evidence(e) {
+            var read = [fill(words.read_by_line, { by: e.read_by })].concat(stated(e.gene_mean_depth) ? [fill(words.depth_line, { depth: e.gene_mean_depth })] : []).join(", ");
+            return [e.key_variants, e.evidence, stated(e.meaning_basis) ? fill(words.basis_of, { basis: e.meaning_basis }) : "", read].filter(function (t, i, l) { return t && stated(t) && l.indexOf(t) === i; }).map(small);
+          }
+          var heads = [words.include, words.gene, words.drug, words.class, words.result, words.what_it_means, words.positions_and_evidence];
+          var right = el("section", { class: "cr-card-box", "data-results": v.pick || name }, [el("div", { class: "cr-line" }, [
+            el("h3", {}, v.pick ? [words.result_in + " ", el("em", { text: label(v.pick) })] : [words.results_and_meaning + ": " + name]),
+            v.pick ? el("button", { type: "button", class: "cr-link", "data-act": "all-entries", text: words.drug_whole_group, onclick: function () { again({ pick: null }); } })
+              : el("span", { class: "cr-segment cr-right cr-kinds" }, [null].concat(states).map(function (s) {
+                return el("button", { type: "button", "data-pgx-show": s === null ? "all" : s, "aria-pressed": v.state === s ? "true" : "false",
+                  text: (s === null ? words.all_drugs : s === FINDING ? words.with_finding : shownState(s)) + " " + ofState(here, s).length, onclick: function () { again({ state: s }); } }); }))]),
+            list.length ? el("div", { class: "cr-box" }, [el("table", { class: "cr-variations cr-pgx" }, [el("thead", {}, [el("tr", {}, heads.map(function (h, i) { return el("th", { class: i === heads.length - 1 ? "cr-evidence-head" : null, text: h }); }))]),
+              el("tbody", {}, list.map(function (e) {
+                var look = P.styleOf(styles, "reporting_class", e.reporting_class);
+                return el("tr", { "data-pgx-row": e.entry, "data-pgx-state": e.state }, [el("td", {}, [stateOfRow(PGX, e.row)]), el("th", { scope: "row" }, [el("em", { text: label(e.entry) })]), el("td", { text: e.drug_class }),
+                  el("td", {}, [el("span", { class: "cr-class", "data-look": look ? look.style : "plain", text: P.shownAs(styles, "reporting_class", e.reporting_class) }), stated(e.class_reason) ? small(e.class_reason) : null].filter(Boolean)),
+                  el("td", { class: "cr-pgx-what" }, result(e)), el("td", { class: "cr-pgx-meaning" }, [el(e.state === FINDING ? "strong" : "span", { text: e.meaning }), stated(e.meaning_general) ? small(e.meaning_general) : null, el("div", { class: "cr-evidence-below" }, evidence(e))].filter(Boolean)), el("td", { class: "cr-evidence" }, evidence(e))]);
+              }))])]) : el("p", { class: "cr-nothing", text: words.no_entry_of_state }),
+            el("p", { class: "cr-small", text: words.drug_tables })]);
+          node.appendChild(el("div", { class: "cr-genes-two cr-drugs-two" }, [left, right]));
+          var on = body.querySelector('[aria-selected="true"]');
+          if (on) { on.scrollIntoView({ block: "nearest" }); }
+        });
+      });
+    }
+
     /* ------------------------------------------------------ the cards of the case */
 
     function drawCards() {
@@ -1351,6 +1446,7 @@
       if (node.querySelector('[data-panel="cards"]')) { drawCards(); }
       if (node.querySelector('[data-panel="gaps"]')) { drawGaps(); }
       if (node.querySelector('[data-panel="genes"]')) { drawGenes(); }
+      if (node.querySelector('[data-panel="drugs"]')) { drawDrugs(); }
       if (node.querySelector('[data-panel="chromosome"]')) { load(ready ? [fileOf("base")] : [], function () { drawChromosome(); drawGene(); }); }
       if (node.querySelector('[data-panel="circle"]')) { drawCircle(); }
       Array.prototype.forEach.call(node.querySelectorAll(".cr-switch[data-drawing]"), function (place) {

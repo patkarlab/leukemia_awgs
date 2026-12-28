@@ -66,7 +66,7 @@ A4 = 190 / 25.4 * 96
 # classifier rows.
 FINDINGS = """rearrangement_events junctions junctions_excluded duplication_rows duplications cn_segments cn_arms
 cn_stretches gene_regions gene_segments junction_depth_support chromosome_depth variants_pass variants_all
-germline_candidates germline_gene_sv pharmacogenomics methylation_classifiers sparsh_class methylation_class""".split()
+germline_candidates germline_gene_sv pharmacogenomics pgx_entries methylation_classifiers sparsh_class methylation_class""".split()
 PASSES, FAILURES = 0, []
 
 
