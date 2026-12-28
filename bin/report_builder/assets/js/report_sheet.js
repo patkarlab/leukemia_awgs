@@ -199,6 +199,10 @@
       var below = parts.filter(function (p) { return part.below && p.id === part.below; });
       return below.length && rowsOf(below[0]).length ? part.none_met : word("final_none");
     }
+    /* What a line says of what its tool was given (input_notes.py). */
+    function inputNote(part) {
+      return (part.notes || []).map(function (t) { return ["div", { "class": "fr-small", "data-input-note": part.id }, [t]]; });
+    }
     function beside(table) {
       return ((cells[table] || {}).beside || []).map(function (c) {
         return ["p", { "class": "fr-small", "data-beside": table }, cellNodes(c.pieces, function () { return null; }, {}, isWord)];
@@ -224,7 +228,7 @@
           .concat(text ? [["div", { "class": "fr-note", "data-note-of": x.table, "data-key": x.row.key }, text]] : []));
       });
       if (listed.length || part.empty) {
-        lines.push(["tr", { "data-part": part.id }, [["th", { scope: "row" }, [part.title]], ["td", {}, listed.length ? joined(listed, "; ") : [noneOf(part)]]]]);
+        lines.push(["tr", { "data-part": part.id }, [["th", { scope: "row" }, [part.title]], ["td", {}, listed.length ? joined(listed, "; ").concat(inputNote(part)) : [noneOf(part)]]]]);
       }
     });
     page.push(["div", { "class": "fr-two" }, [left, ["div", { "class": "fr-summary" }, [

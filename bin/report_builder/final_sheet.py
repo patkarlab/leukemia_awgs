@@ -333,6 +333,10 @@ def sheet(manifest, model, said) -> list:
         return [["p", {"class": "fr-small", "data-beside": table}, cell_nodes(c["pieces"], lambda _n: None, {}, words)]
                 for c in (cells.get(table) or {}).get("beside") or []]
 
+    def input_note(part):
+        """What a line says of what its tool was given (input_notes.py)."""
+        return [["div", {"class": "fr-small", "data-input-note": part["id"]}, [words_]] for words_ in part.get("notes") or []]
+
     def nodes(table, which, n, get):
         styles = (specs[table].get("form") or {}).get("styles") or {}
         return cell_nodes(cells[table][which][n]["pieces"], get, styles, words) or [["span", {"class": "fr-small"}, [word("not_given")]]]
@@ -426,7 +430,7 @@ def sheet(manifest, model, said) -> list:
                           if alone else one)
         if listed or part["empty"]:
             lines.append(["tr", {"data-part": part["id"]}, [["th", {"scope": "row"}, [part["title"]]],
-                                                            ["td", {}, joined(listed, "; ") if listed else [none_of(part)]]]])
+                                                            ["td", {}, joined(listed, "; ") + input_note(part) if listed else [none_of(part)]]]])
     page.append(["div", {"class": "fr-two"}, [left, ["div", {"class": "fr-summary"}, [
         heading(word("final_summary")), ["table", {}, [["tbody", {}, lines]]]]]]])
 

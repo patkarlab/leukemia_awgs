@@ -23,6 +23,7 @@ include { COPY_STATE_TABLES } from '../subworkflows/local/copy_state.nf'
 include { PGX_DEPTH     } from '../subworkflows/local/pgx_depth_facts.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { SPARSH_PILEUP; SPARSH } from '../modules/local/sparsh.nf'
+include { OFF_TARGET_READS; OFF_TARGET_STATUS } from '../modules/local/off_target_reads.nf'
 include { IGV_SNAPSHOTS } from '../modules/local/igv_snapshots.nf'
 include { QC_FIGURES           } from '../modules/local/qc_figures.nf'
 include { QC_RUN_READS         } from '../modules/local/qc_run_reads.nf'
@@ -43,6 +44,14 @@ include { RUN_INDEX            } from '../modules/local/run_index.nf'
 // case_report, and the report is not switched off for the run.
 def hasCaseReport(meta) {
     return !params.skip_case_report && params.panels[meta.panel]?.case_report
+}
+
+// Whether the multiome add-on is given only the reads outside the targets
+// of a sample's panel: the switch of the run is on, and the parameter names
+// the panel. It is no key of the panel block: the step of the add-on reads
+// the map of the blocks, and a new key would repeat it in a resumed run.
+def readsOutsideTargets(meta) {
+    return params.sparsh_multiome_off_target && meta.panel in params.sparsh_multiome_off_target_panels.toString().tokenize(',')
 }
 
 // The files of one ending among the files a step gives out as one list.
@@ -314,6 +323,24 @@ workflow AL_AWGS {
         ch_shared_alignment = (params.sparsh && params.methylation_shared_alignment)
             ? SPARSH_PILEUP.out.input.map { meta, gate, folder -> [meta, folder] }
             : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, no_classifier] }
+        // For a panel that asks for it, and while the switch is on, that
+        // folder is replaced by one with only the reads outside the targets
+        // of the panel. The classifier has read all reads.
+        if (params.sparsh_multiome_off_target) {
+            if (!params.sparsh || !params.methylation_shared_alignment) {
+                error "--sparsh_multiome_off_target chooses among the reads the classifier's step aligned: it needs --sparsh and --methylation_shared_alignment."
+            }
+            OFF_TARGET_READS(
+                HG38_TRACK.out.hg38_bam_bai.join(SPARSH_PILEUP.out.input)
+                    .filter { meta, _bam, _bai, _gate, _shared -> readsOutsideTargets(meta) }
+                    .map { meta, bam, bai, gate, shared ->
+                        [meta, bam, bai, gate, shared, file(params.panels[meta.panel].hg38, checkIfExists: true)] },
+                file(params.multiome_input_rules, checkIfExists: true)
+            )
+            ch_shared_alignment = ch_shared_alignment
+                .filter { meta, _shared -> !readsOutsideTargets(meta) }
+                .mix(OFF_TARGET_READS.out.input)
+        }
         ch_classifier_results = (params.sparsh && params.sparsh_multiome_predictions)
             ? SPARSH.out.results
             : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, no_classifier] }
@@ -333,6 +360,15 @@ workflow AL_AWGS {
             file(params.addon_log_masks,               checkIfExists: true),
             file(params.sparsh_multiome_outside_table, checkIfExists: true)
         )
+        // The status row of a sample whose tool was given only those reads is
+        // completed with what it was given, and published in its place.
+        ch_multiome_status = SPARSH_MULTIOME.out.status
+        if (params.sparsh_multiome_off_target) {
+            OFF_TARGET_STATUS(SPARSH_MULTIOME.out.status.join(OFF_TARGET_READS.out.input))
+            ch_multiome_status = SPARSH_MULTIOME.out.status
+                .join(OFF_TARGET_STATUS.out.status, remainder: true)
+                .map { row -> [row[0], row[2] ?: row[1]] }
+        }
     }
 
     // Each sample's enrichment record, published beside its on-target QC.
@@ -377,7 +413,7 @@ workflow AL_AWGS {
                                'service_blocks', 'service_values',
                                'final', 'tab_blocks', 'charts',
                                'drawing_rules', 'tab_parts', 'case_cards',
-                               'classifier_gaps',
+                               'classifier_gaps', 'input_notes',
                                'gene_groups', 'gene_group_notes', 'therapy_markers',
                                'gene_findings', 'drug_groups',
                                'final_sections', 'final_cells', 'karyotype_words'].collect { name ->
@@ -632,6 +668,9 @@ workflow AL_AWGS {
     //     add-on also its page of the batch and its own tables as it wrote
     //     them (markers, signature readings, predicted expression, the
     //     single-read check of its hotspot sites, the marrow populations).
+    //     Where the add-on was given only the reads outside the targets, the
+    //     table of what was left out comes with them, and the check of the
+    //     hotspot sites does not: their reads were not given to the tool.
     if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track) {
         def cn_ran    = params.copy_number
         def cn_files  = cn_ran ? COPY_NUMBER.out.results : Channel.empty()
@@ -729,7 +768,7 @@ workflow AL_AWGS {
             pgx_positions           : pgx_ran ? PGX.out.positions   : Channel.empty(),
             pgx_phase_pairs         : pgx_ran ? PGX.out.pairs       : Channel.empty(),
             pgx_depth_facts         : pgx_ran ? PGX_DEPTH.out.facts : Channel.empty(),
-            methylation_status      : params.sparsh_multiome ? SPARSH_MULTIOME.out.status : Channel.empty(),
+            methylation_status      : params.sparsh_multiome ? ch_multiome_status : Channel.empty(),
             methylation_class       : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },
             methylation_markers     : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.markers.tsv')) },
             methylation_page        : multiome_files.map { meta, files ->
@@ -737,7 +776,10 @@ workflow AL_AWGS {
             methylation_batch_page  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '_batch_report.html')) },
             methylation_signatures  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, 'cohort_signature_rows.tsv')) },
             methylation_expression  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.virtual_rnaseq_tpm.tsv.gz')) },
-            methylation_hotspot_reads : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.hotspot_reads.tsv')) },
+            methylation_hotspot_reads : multiome_files.filter { meta, _files -> !readsOutsideTargets(meta) }
+                                          .map { meta, files -> tuple(meta, filesEnding(files, '.hotspot_reads.tsv')) },
+            multiome_reads          : (params.sparsh_multiome && params.sparsh_multiome_off_target)
+                                          ? OFF_TARGET_READS.out.table : Channel.empty(),
             methylation_populations : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.populations.tsv')) },
             outside_classifiers     : params.sparsh_multiome ? SPARSH_MULTIOME.out.outside : Channel.empty(),
             sparsh_status           : params.sparsh ? SPARSH.out.status : Channel.empty(),

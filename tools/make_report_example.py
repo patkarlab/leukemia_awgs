@@ -2774,17 +2774,20 @@ def run_state_arguments(work):
     """What the step of the pipeline tells the builder of the run: for each
     condition of the inputs table (column expected) whether it holds. The
     example is of a run in which every step ran, so each condition holds
-    as the table asks for it."""
-    stated = {}
+    as the table asks for it; where one kind of file asks for a parameter that
+    is on and another for one that is off, as the kinds it has a file of ask."""
+    stated, asked = {}, []
+    there = {line.split("\t")[0] for line in (work / "inputs.tsv").read_text().splitlines()}
     with open(work / "assets" / "report_inputs.tsv") as fh:
         lines = [line.rstrip("\n").split("\t") for line in fh if line.strip() and not line.startswith("#")]
     at = lines[0].index("expected")
-    for cells in lines[1:]:
-        for what, name, wanted in report_inputs.parse_expected(cells[at]):
-            value = "yes" if what == "panel" else ("on" if wanted else "off")
-            if stated.setdefault(f"{what}:{name}", value) != value:
-                raise SystemExit(f"make_report_example: {what} {name} is asked for both on and "
-                                 f"off in report_inputs.tsv: no one run meets every condition")
+    for with_file in (True, False):
+        asked += [(with_file, *one) for cells in lines[1:] if (cells[0] in there) == with_file for one in report_inputs.parse_expected(cells[at])]
+    for with_file, what, name, wanted in asked:
+        value = "yes" if what == "panel" else ("on" if wanted else "off")
+        if stated.setdefault(f"{what}:{name}", value) != value and with_file:
+            raise SystemExit(f"make_report_example: {what} {name} is asked for both on and "
+                             f"off in report_inputs.tsv: no one run meets every condition")
     return [part for name in sorted(stated) for part in ("--run-state", f"{name}={stated[name]}")]
 
 

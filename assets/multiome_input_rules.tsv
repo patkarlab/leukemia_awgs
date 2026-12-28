@@ -1,0 +1,9 @@
+# Which reads the add-on SPARSH multiome is given when the reads on the targets of
+# the panel are left out (params.sparsh_multiome_off_target, for the panels of
+# params.sparsh_multiome_off_target_panels). Read by bin/off_target_reads.py.
+#
+# key    the name of the rule.
+# value  its value.
+# note   where it comes from.
+key	value	note
+target_distance_bp	10000	A read is left out when any of its alignments on GRCh38, supplementary and secondary ones included, comes within this many bases of a region of the target file of the panel. Decision of the laboratory, 28 Dec 2026, after the maintainer of the tool compared 12 forms of the input within each of three samples.

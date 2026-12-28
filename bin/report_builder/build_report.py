@@ -95,6 +95,7 @@ import change_table  # noqa: E402
 import final_sheet  # noqa: E402
 import charts  # noqa: E402
 import classifier_gaps  # noqa: E402
+import input_notes  # noqa: E402
 import drawings  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
@@ -1381,6 +1382,8 @@ def build(args) -> int:
         tab_parts.check_cards(cards, entries)
         gaps = classifier_gaps.read(cfg)
         classifier_gaps.check(gaps, entries)
+        notes = input_notes.given(cfg, inputs)
+        input_notes.beside(notes, tables, views)
     except (overview.OverviewError, tab_parts.PartError, classifier_gaps.GapError,
             report_config.ConfigError) as exc:
         raise BuildError(str(exc)) from exc
@@ -1422,6 +1425,9 @@ def build(args) -> int:
                               f"{shown['source']['sha256']}\n".encode())
     for name in sorted(drawing_files):
         digest.update(f"drawing {name}\t{column_store.sha256_file(out / 'data' / drawings.FOLDER / name)}\n".encode())
+    for place, items in sorted(notes.items()):
+        for item, said in sorted(items.items()):
+            digest.update(f"note {place}\t{item}\t{'; '.join(said)}\n".encode())
     published = (getattr(args, "published", None) or "").strip()
     if published and not re.fullmatch(r"(\.\./)+([A-Za-z0-9_.-]+/)*", published):
         raise BuildError(f"--published {published!r}: the way from the report's folder to the output "
@@ -1483,7 +1489,7 @@ def build(args) -> int:
             words) if tab_blocks is not None else None
         manifest["charts"] = charts.build(cfg.charts, held, entries, stated, report_values(manifest))
         manifest["final"] = overview.build_final(
-            final, held, entries, stated, report_values(manifest), cfg.sheet,
+            final, held, entries, stated, report_values(manifest), input_notes.on_sheet(cfg.sheet, notes),
             final_copies(cfg, inputs, rule_files), manifest["labels"].get("final_filter_off", "")) if final is not None else None
     except (overview.OverviewError, charts.ChartError) as exc:
         raise BuildError(str(exc)) from exc

@@ -98,6 +98,7 @@ import event_table  # noqa: E402
 import final_report  # noqa: E402
 import gene_findings  # noqa: E402
 import igv_pages  # noqa: E402
+import input_notes  # noqa: E402
 import charts  # noqa: E402
 import drawings  # noqa: E402
 import overview  # noqa: E402
@@ -276,9 +277,10 @@ def check_overview(manifest, cfg, assets, held, words, problems, inputs, rule_fi
         cards = tab_parts.read_cards(cfg)
         tab_parts.check_cards(cards, {t["id"]: t for t in manifest.get("tables", [])})
         final = overview.read_final(Path(assets), cfg)
+        notes = input_notes.given(cfg, inputs)
         want_final = None if final is None else json.loads(json.dumps(overview.build_final(
             final, held, {t["id"]: t for t in manifest.get("tables", [])}, manifest.get("stated") or {},
-            build_report.report_values(manifest), cfg.sheet, build_report.final_copies(cfg, inputs, rule_files),
+            build_report.report_values(manifest), input_notes.on_sheet(cfg.sheet, notes), build_report.final_copies(cfg, inputs, rule_files),
             (manifest.get("labels") or {}).get("final_filter_off", ""))))
     except (overview.OverviewError, tab_parts.PartError, build_report.BuildError, KeyError) as exc:
         problems.add("blocks of a tab", f"they cannot be worked out again: {exc}")
@@ -287,6 +289,11 @@ def check_overview(manifest, cfg, assets, held, words, problems, inputs, rule_fi
             != [[t["id"], [[p["id"], p["title"], [list(i) for i in p["items"]]] for p in parts if p["tab"] == t["id"]]]
                 for t in cfg.tabs]:
         problems.add("parts of a tab", "what stands in them is not what the asset table says")
+    if [t.get("input_notes") or [] for t in manifest.get("tables", [])] \
+            != [notes["table"].get(t["id"], []) if t["status"] == "built" else [] for t in manifest.get("tables", [])] \
+            or [p.get("input_notes") or [] for v in manifest.get("page_views", []) for p in v["pages"]] \
+            != [notes["page"].get(p["id"], []) if p["status"] == "built" else [] for v in manifest.get("page_views", []) for p in v["pages"]]:
+        problems.add("what a tool was given", "it does not stand beside every result as the asset table says")
     if manifest.get("case_cards") != json.loads(json.dumps(cards)):
         problems.add("cards of the case", "they are not those of the asset table")
     if manifest.get("tab_blocks") != want:

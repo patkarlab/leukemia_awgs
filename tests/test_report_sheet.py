@@ -39,6 +39,8 @@ The page
   13. the line of a part with a condition     holds the rows that meet it; where rows
                                              are included and none does, it says so
   14. words beside the rows of a table       printed under its heading
+  15. what a tool was given                 stands under its line of the summary where a row
+                                             of it is included, and beside its rows
   12. a selection of an earlier report       loads; the diagnosis stays open
 
 Usage
@@ -68,6 +70,7 @@ sys.path[:0] = [str(REPO / "bin"), str(BUILDER)]
 import column_store  # noqa: E402
 import final_report  # noqa: E402
 import final_sheet  # noqa: E402
+import input_notes  # noqa: E402
 import report_config  # noqa: E402
 import table_view  # noqa: E402
 
@@ -299,6 +302,10 @@ def main():
         jobs = [(name, model, said, {}) for name, model in models.items() for said in (blank, wrote)]
         jobs.append(("without what the final report always states", models["one row of every table"], blank, {"final": {
             k: manifest["final"][k] for k in ("sections", "cells", "filters") if k in manifest["final"]}}))
+        given = {"page": {}, "table": {"methylation_markers": ["given a part <b>"]}, "summary": {"summary_multiome": ["read from a part"]}}
+        partly = {"final": dict(manifest["final"], **{k: v for k, v in input_notes.on_sheet(manifest["final"], given).items() if k in ("sections", "cells")})}
+        for name in ("nothing", "one row of every table"):
+            jobs.append((f"{name}, of a tool that was given a part of the reads", models[name], blank, partly))
         jobs.append(("without any part", models["one row of every table"], blank, {"final": {}}))
 
         node = Path(os.environ.get("REPORT_TEST_ENV", DEFAULT_ENV)) / "bin" / "node"
@@ -394,6 +401,13 @@ def main():
         rest = {s["table"] for s in models["one row of every table"]["sections"]} & use
         check("14 what another tool made carries its statement of use beside its rows", rest and set(beside) == rest and all(
             v == "Research use only: this result does not feed the classification." for v in beside.values()), (beside, use))
+
+        # ---- 15 ---------------------------------------------------------------------
+        page = final_sheet.sheet(dict(manifest, **partly), models["one row of every table"], blank)
+        check("15 what a tool was given stands under its line and beside its rows",
+              text_of(one(page, data_input_note="summary_multiome")) == "read from a part"
+              and [text_of(n) for n in nodes_of(page) if n[1].get("data-beside") == "methylation_markers"][-1] == "given a part <b>")
+        check("15 and not under a line without a row", one(final_sheet.sheet(dict(manifest, **partly), models["nothing"], blank), data_input_note="summary_multiome") is None)
 
         # ---- 11, 12 -----------------------------------------------------------------
         fine = {k: text_of(one(tree, data_part=k)) for k in ("filters", "versions")}

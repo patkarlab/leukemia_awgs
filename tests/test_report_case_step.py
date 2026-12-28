@@ -78,6 +78,7 @@ import test_report_builder as made  # noqa: E402
 import column_store  # noqa: E402
 import final_report  # noqa: E402
 import drawings  # noqa: E402
+import input_notes  # noqa: E402
 import follow_columns  # noqa: E402
 import igv_pages  # noqa: E402
 import report_config  # noqa: E402
@@ -444,6 +445,8 @@ def main():
     # the pages of tools a tab shows whole
     for view in cfg.page_views:
         read.update(page["kind"] for page in view["pages"])
+    # the files that say what a tool was given
+    read.update(note["kind"] for note in input_notes.read(cfg))
     # the files the drawings are made from
     read.update((drawings.SITES, drawings.BINS, drawings.KARYOTYPES, drawings.TWO_READ, drawings.FINE))
     # the records of the run and of the panel, handed to every case, and the

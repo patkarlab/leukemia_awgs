@@ -91,6 +91,10 @@ def printHelp() {
                                   reads the hg38 alignment and not the
                                   reads aligned to the classifier's
                                   reference (no marrow population view)
+        --sparsh_multiome_off_target  With --sparsh, for the panels of
+                                  sparsh_multiome_off_target_panels: that
+                                  add-on is given only the reads outside
+                                  the targets of the panel (off by default)
         --sparsh                  The SPARSH classifier, on the reads of the
                                   hg38 alignment aligned to its own
                                   reference (off by default; research use)

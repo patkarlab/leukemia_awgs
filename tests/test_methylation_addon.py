@@ -43,6 +43,10 @@ the classifier steps
      sample runner, which always ends with that step; the status row and the
      versions file say that the step is not run
  18. the switch runs the two steps and no longer stops the run
+ 21. only the reads outside the targets go to the multiome add-on, for the
+     panels that are named, while the switch is on, which it is not by
+     default; the step of the add-on knows nothing of it, and a second step
+     completes its status row (bin/status_words.py)
 the report of a case
  22. the classifier's page of the sample stands alone; each step writes the
      index that names the row of its status table the page belongs to, and
@@ -444,6 +448,46 @@ check("20 the parameter is on unless a run turns it off, and the old name is gon
       and all("methylation_shared_pileup" not in text
               for text in (config, module, classifier, workflow, (REPO / "main.nf").read_text())))
 
+# 21. only the reads outside the targets, for the panels that are named, while the switch is on
+choice = (REPO / "modules" / "local" / "off_target_reads.nf").read_text()
+publish = (REPO / "conf" / "modules.config").read_text()
+check("21 the switch is off, and one panel is named",
+      [ln.split("=")[1].strip() for ln in config.splitlines() if ln.strip().startswith("sparsh_multiome_off_target =")] == ["false"]
+      and [ln.split("=")[1].strip() for ln in config.splitlines() if ln.strip().startswith("sparsh_multiome_off_target_panels")] == ["'AL_v2'"])
+check("21 the step of the add-on knows nothing of it: neither its script nor a panel block names it",
+      "off_target" not in commands_of_module and "off_target" not in (REPO / "conf" / "panels.config").read_text())
+check("21 the step reads the hg38 alignment, the kept alignment, the target file of the panel and the rules table",
+      all(part in choice for part in ("--targets-bam ${bam}", "--bed         ${targets}", "--rules       ${rules}",
+                                      "--bam         ${shared}/${meta.id}.grch37.bam", 'path("${meta.id}.off_target"),         emit: input')))
+check("21 an alignment that passed the gate and is not there stops the step",
+      'elif ! grep -q "not assessed" ${gate}; then' in choice and "exit 1" in choice)
+check("21 the workflow replaces the folder of the multiome add-on only, for the panels named, and stops a run it cannot serve",
+      "return params.sparsh_multiome_off_target && meta.panel in params.sparsh_multiome_off_target_panels.toString().tokenize(',')\n" in workflow
+      and "if (!params.sparsh || !params.methylation_shared_alignment) {" in workflow
+      and ".filter { meta, _shared -> !readsOutsideTargets(meta) }\n                .mix(OFF_TARGET_READS.out.input)" in workflow
+      and "file(params.panels[meta.panel].hg38, checkIfExists: true)" in workflow
+      and "SPARSH(\n            SPARSH_PILEUP.out.input" in workflow)
+check("21 the status row of such a sample is completed, and published by the step that completes it alone",
+      "OFF_TARGET_STATUS(SPARSH_MULTIOME.out.status.join(OFF_TARGET_READS.out.input))" in workflow
+      and "params.sparsh_multiome ? ch_multiome_status : Channel.empty()" in workflow
+      and "fn.endsWith('.sparsh_multiome.status.tsv') && params.sparsh_multiome_off_target" in publish
+      and "withName: OFF_TARGET_STATUS {" in publish)
+check("21 the report then takes no mutation check of the tool",
+      "methylation_hotspot_reads : multiome_files.filter { meta, _files -> !readsOutsideTargets(meta) }" in workflow)
+with tempfile.TemporaryDirectory() as folder:
+    at = Path(folder)
+    (at / "status.tsv").write_text("sample\ttool_options\tuse_note\nS\t--one: done\tresearch\n")
+    (at / "reads.tsv").write_text("sample\tstatement\nS\treads outside the targets: many kept\n")
+    (at / "two.tsv").write_text("sample\tstatement\nS\ta\nS\tb\n")
+
+    def words(table="reads.tsv", column="tool_options"):
+        return subprocess.run([sys.executable, str(REPO / "bin" / "status_words.py"), "--status", str(at / "status.tsv"), "--column", column, "--table",
+                               str(at / table), "--words", "statement", "--before", "given only the ", "--after", "; so", "--out", str(at / "out.tsv")], capture_output=True, text=True)
+    done = words()
+    check("21 the words stand after what the row said, and nothing else changes", done.returncode == 0 and (at / "out.tsv").read_text()
+          == "sample\ttool_options\tuse_note\nS\t--one: done; given only the reads outside the targets: many kept; so\tresearch\n", done.stderr)
+    check("21 a table of two rows and a column that is none are refused", words("two.tsv").returncode == 1 and words(column="gone").returncode == 1)
+
 # 22. what the report of a case is handed
 check("22 the classifier's page of the sample stands alone: its one link is taken out, any other stops the step",
       """sed 's#<nav class="nav"><a href="../index.html">All samples</a></nav>##' ${out}/report/cases/*.html""" in classifier
@@ -467,7 +511,7 @@ check("22 the classifier's score is that of the level it reports the call at",
       "--score-by-level family=row.family_prob --score-by-level lineage=row.lineage_prob" in classifier)
 handed = workflow.split("def report_kinds = [", 1)[1].split("\n        ]", 1)[0]
 check("22 the workflow hands the report the status row, the class table and the page of each add-on, and the markers",
-      "methylation_status      : params.sparsh_multiome ? SPARSH_MULTIOME.out.status : Channel.empty()," in handed
+      "methylation_status      : params.sparsh_multiome ? ch_multiome_status : Channel.empty()," in handed
       and "sparsh_status           : params.sparsh ? SPARSH.out.status : Channel.empty()," in handed
       and all(f"{kind} " in handed for kind in ("methylation_class", "methylation_markers", "methylation_page",
                                                 "sparsh_class", "sparsh_page"))

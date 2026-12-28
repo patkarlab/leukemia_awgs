@@ -1,0 +1,21 @@
+# What stands beside a result because of what its tool was given. A row counts
+# only for a case that has a file of the kind; without it nothing is said.
+#
+# kind   the kind of file (report_inputs.tsv) that says what the tool was given:
+#        a table of one row.
+# at     where the words stand. page: beside the buttons that open the page of a
+#        tool (items: pages of report_page_views.tsv). table: over a table of a tab,
+#        and over its rows in the final report (items: tables of report_tables.tsv).
+#        summary: under a line of the summary of the final report
+#        (items: parts of report_final_sections.tsv of the kind summary).
+# items  the names, joined by |.
+# words  what is said; {column} is the cell of the one row of the file.
+# about  why.
+#
+# Read by bin/report_builder/input_notes.py.
+kind	at	items	words	about
+multiome_reads	page	multiome_sample|multiome_batch	Made without the reads on the targets of the panel (depth outside them {depth_kept}x). What this page shows or does not show of mutations, fusions, structural variants and copy number means nothing.	The page is the tool's own and is shown as it wrote it; the reads that would carry such a finding were not given to it.
+multiome_reads	table	methylation_classifiers|methylation_class|methylation_markers|methylation_signatures|methylation_expression|methylation_populations	SPARSH multiome was given only the reads outside the targets of the panel (depth outside them {depth_kept}x).	What the tool read.
+multiome_reads	table	outside_classifiers	The input of these classifiers is the expression SPARSH multiome predicts from methylation; it was given only the reads outside the targets of the panel (depth outside them {depth_kept}x).	The outside classifiers read what the tool predicts, so its input is theirs.
+multiome_reads	summary	summary_multiome	Read from the reads outside the targets of the panel only.	What the tool read.
+multiome_reads	summary	summary_outside	Input: the expression SPARSH multiome predicts from the reads outside the targets of the panel only.	The outside classifiers read what the tool predicts, so its input is theirs.

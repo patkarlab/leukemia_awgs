@@ -33,6 +33,20 @@
 // the tool makes its extraction from the hg38 alignment; its marrow
 // population view is then left out by the tool, and the status row says so.
 //
+// The reads outside the targets: for a panel that
+// params.sparsh_multiome_off_target_panels names, while
+// params.sparsh_multiome_off_target is on, the
+// folder of that alignment comes from OFF_TARGET_READS, which left out the
+// reads near a target. This step does not know it; OFF_TARGET_STATUS
+// completes the status row and publishes it. The predictions of the
+// classifier are still those of all reads. A finding that needs reads on
+// a target (a mutation, a fusion, a structural variant, a copy number)
+// cannot be read from such a run, and the report takes none from it.
+//
+// A resumed run repeats this step when a word between its script marks,
+// a parameter it names or anything in params.panels changes, for it
+// reads the whole map of the panels.
+//
 // The stated values of the sample: the tool takes the blast percentage and
 // the age in years, where the pipeline's sample sheet states them, and only
 // through a sample sheet of its own. Both reach this step through the
