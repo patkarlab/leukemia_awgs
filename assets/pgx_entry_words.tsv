@@ -1,0 +1,34 @@
+# The words of the table of pharmacogenomic entries (bin/pgx_entries.py). {…} are filled in.
+key	value
+normal_phenotype	normal
+possible_phenotype	possible
+no_dosing_phenotype	indeterminate
+finding	finding
+no_variant	no variant
+not_assessed	not assessed
+indeterminate_meaning	Indeterminate phenotype: no dosing sentence is given.
+withheld_meaning	No sentence is printed: the table of meanings holds this one back.
+no_meaning	The table of meanings has no sentence for this entry.
+one_of_several	If {phenotype}: {meaning}
+several_open	The phenotype is open between these; they are not ranked.
+allele_pending	{allele}: no caller yet. Not a negative result.
+no_position	No result of its own: no position of this entry is read.
+no_caller_position	{name}: {note}. Not a negative result.
+not_read_position	{name}: {note}.
+no_effect_allele	{name} {genotype}: effect allele not stated ({note})
+no_effect_state	ClinPGx states no effect allele; the genotype is shown and no finding is counted
+carries	{name} {genotype}: {zygosity} for {allele}{common}. {source}: {effect}, {drug} ({population}){stated}{annotation}
+carries_not	{name} {genotype}: without {allele}, the allele {source} gives the effect{annotation}
+common_allele	the common allele
+common_detail	, the common allele (frequency {frequency}, {population}): no finding is counted
+stated_genotypes	, stated for {genotypes}
+annotation_text	; annotation {annotation}, level {level}
+no_call	{name}: not assessed ({reason})
+no_phenotype	the engine gives no phenotype for this diplotype
+low_subpanel	mean depth over the sub-panel {depth} below {gate}
+low_gene	mean depth over the gene interval {depth} below {gate}
+no_gene_depth	depth over the gene interval was not measured
+heterozygous	heterozygous
+homozygous	homozygous
+one_copy	one copy
+strand	bases on the forward strand of GRCh38

@@ -1,0 +1,14 @@
+# Settings of the table of the pharmacogenomic entries (bin/pgx_entries.py), beside those
+# of assets/pgx_rules.tsv, which the run of the star-allele engine reads. They stand
+# apart so that a change here never runs that engine again.
+#
+# common_allele_above        an effect allele with a frequency above this one is "the common
+#                            allele": genotype and meaning are shown, no finding is counted
+# frequency_population       the population whose frequency is taken
+# frequency_min_alleles      where it rests on at least this many alleles, else
+# frequency_population_else  the frequency in these
+key	value
+common_allele_above	0.5
+frequency_population	South Asian
+frequency_min_alleles	200
+frequency_population_else	all populations

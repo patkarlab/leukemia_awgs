@@ -1,0 +1,45 @@
+# The groups of drugs of the pharmacogenomic entries of the panel aWGS_AL_v2, joined by |, as the
+# laboratory handed them over on 27 Dec 2026. Their order: assets/report_drug_groups.tsv.
+entry	drug_groups
+TPMT	Thiopurines
+NUDT15	Thiopurines
+G6PD	Other drugs
+CYP2C19	Other drugs
+CYP2D6	Other drugs
+CYP2D7	Other drugs
+CD33	Other drugs
+SLCO1B1	Methotrexate
+MTHFR	Methotrexate
+TYMS	Methotrexate|Glucocorticoids
+DHFR	Methotrexate
+SLC19A1	Methotrexate
+ATIC	Methotrexate
+GGH	Methotrexate
+FPGS	Methotrexate
+SHMT1	Methotrexate
+MTR	Methotrexate
+MTRR	Methotrexate
+ITPA	Thiopurines|Methotrexate
+PACSIN2	Thiopurines
+ABCC4	Thiopurines|Methotrexate
+ABCB1	Methotrexate|Anthracyclines|Vincristine
+ABCG2	Methotrexate|Anthracyclines
+CEP72	Vincristine
+CYP3A5	Vincristine
+NFATC2	Asparaginase
+GRIA1	Asparaginase
+PRSS1	Asparaginase
+PRSS2	Asparaginase
+ABO	Asparaginase
+CNOT3	Asparaginase
+HLA_REGION	Asparaginase
+NWD2	Glucocorticoids
+ACP1	Glucocorticoids
+SH3YL1	Glucocorticoids
+NR3C1	Glucocorticoids
+BCL2L11	Glucocorticoids
+UGT1A6	Anthracyclines
+SLC28A3	Anthracyclines
+RARG	Anthracyclines
+CBR3	Anthracyclines
+HFE	Anthracyclines

@@ -9,6 +9,9 @@
 //                           regions, so a defining position where the sample
 //                           is reference has a genotype with a depth
 //   PHARMACOGENOMICS        per sample: the engine and the table
+//   PGX_ENTRIES             per sample: a row for every entry of the panel with
+//                           its state and its meaning; the entries whose
+//                           variants are single bases are read here
 //
 // Variants and phase come from the main run of the germline caller, which
 // this subworkflow leaves as it is. A sample whose caller wrote no phased
@@ -23,6 +26,7 @@
 include { PGX_ENGINE_FACTS       } from '../../modules/local/pgx_engine_facts.nf'
 include { CLAIR3_REFERENCE_CALLS } from '../../modules/local/clair3_reference_calls.nf'
 include { PHARMACOGENOMICS       } from '../../modules/local/pharmacogenomics.nf'
+include { PGX_ENTRIES            } from '../../modules/local/pgx_entries.nf'
 include { panelPath              } from './utils.nf'
 
 workflow PGX {
@@ -35,7 +39,9 @@ workflow PGX {
     sample_sex      // meta, the one-line table of SAMPLE_SEX
 
     main:
-    rules = file(params.pgx_rules, checkIfExists: true)
+    rules   = file(params.pgx_rules,           checkIfExists: true)
+    pending = file(params.pgx_pending_alleles, checkIfExists: true)
+    named   = file(params.pgx_named_positions, checkIfExists: true)
 
     samples = hg38_bam_bai
         .filter { meta, _bam, _bai -> params.panels[meta.panel]?.pgx_entries }
@@ -83,11 +89,33 @@ workflow PGX {
         rules,
         file(params.pgx_reporting_overrides,  checkIfExists: true),
         file(params.pgx_phase_pairs,          checkIfExists: true),
-        file(params.pgx_pending_alleles,      checkIfExists: true),
+        pending,
         file(params.pgx_retired_nomenclature, checkIfExists: true)
     )
 
+    // meta, table, sex table, call files with their index, gVCF with its index
+    PGX_ENTRIES(
+        PHARMACOGENOMICS.out.table
+            .join(sample_sex, by: 0)
+            .join(CLAIR3_REFERENCE_CALLS.out.gvcf, by: 0)
+            .join(calls, by: 0)
+            .join(phased, by: 0, remainder: true)
+            .filter { row -> row[1] != null && row.size() > 6 && row[5] != null }
+            .map { row ->
+                def meta = row[0]
+                def call_files = row.size() > 8 && row[7] ? [row[7], row[8]] : [row[5], row[6]]
+                tuple(meta, row[1], row[2], call_files, [row[3], row[4]],
+                      file(params.panels[meta.panel].pgx_entries, checkIfExists: true))
+            },
+        rules, file(params.pgx_entry_rules, checkIfExists: true), pending, named,
+        file(params.pgx_drug_groups,  checkIfExists: true),
+        file(params.pgx_implications, checkIfExists: true),
+        file(params.pgx_entry_words,  checkIfExists: true)
+    )
+
     emit:
+    entries   = PGX_ENTRIES.out.entries      // meta, a row for every entry with its state and meaning
+    named     = PGX_ENTRIES.out.positions    // meta, what was read at the named positions
     table     = PHARMACOGENOMICS.out.table
     positions = PHARMACOGENOMICS.out.positions
     pairs     = PHARMACOGENOMICS.out.pairs   // meta, the statement on phase of each pair of positions

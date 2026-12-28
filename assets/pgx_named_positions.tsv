@@ -1,0 +1,94 @@
+# The named positions of the pharmacogenomic entries of the panel aWGS_AL_v2, on GRCh38,
+# 1-based, and what is known of them. Every row is held against dbSNP and ClinPGx by
+# tools/check_pgx_named_positions.py: place and bases against dbSNP, the frequency
+# against the population data of dbSNP, and the effect against the clinical annotation
+# of ClinPGx where that is the source.
+#
+# reading     engine: an allele of the star-allele engine (PharmCAT), read by it alone.
+#             single base: read at this one position from the calls of the sample.
+#             no caller: nothing in the pipeline reads it; never a negative result.
+# pos, ref, alts   as dbSNP places them, on the forward strand; the position of a row
+#             the engine or no caller reads is the one the laboratory handed over.
+# effect_allele    the allele the source gives the reported effect, on the forward
+#             strand; it can be the reference base. "not stated": the source names no
+#             allele, and the report then shows the genotype and counts no finding.
+# effect_frequency, frequency_population, frequency_alleles
+#             the frequency of that allele in the population data of dbSNP (ALFA), and
+#             the number of alleles it rests on: the South Asian sample where it holds
+#             enough alleles, else all populations. The least number, and the frequency
+#             above which an allele is "the common allele", are rows of
+#             assets/pgx_entry_rules.tsv. A common allele is shown with its genotype and
+#             its meaning and counts no finding: nearly every patient carries one.
+# stated_for  the genotypes the source makes the statement for; "not stated" where the
+#             text of the source was not at hand.
+# source      ClinPGx (the clinical annotation named in annotation, with its level), or
+#             the publication the laboratory named.
+# The annotation of a variant: that for a drug of the entry; of leukaemia or another
+# cancer before other diseases, of toxicity before efficacy, then the highest level.
+# Neither the allele nor the effect is from memory: both are the words of the source.
+entry	rsid	name	chrom	pos	ref	alts	reading	effect_allele	effect_frequency	frequency_population	frequency_alleles	stated_for	effect	drug	population	source	annotation	level	note
+TPMT	rs1800462	rs1800462 (*2)	chr6	18143724	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+TPMT	rs1800460	rs1800460 (*3B)	chr6	18138997	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+TPMT	rs1142345	rs1142345 (*3C)	chr6	18130687	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+TPMT	rs72552736	rs72552736 (*16)	chr6	18130725	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+TPMT	rs281874771	rs281874771 (*34)	chr6	18147838	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+NUDT15	rs116855232	rs116855232 (*3)	chr13	48045719	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+NUDT15	rs147390019	rs147390019 (*4)	chr13	48045720	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+NUDT15	rs186364861	rs186364861 (*5)	chr13	48037798	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+NUDT15	rs746071566	rs746071566 GAGTCG repeat (*6/*9)	chr13	48037784	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+SLCO1B1	rs4149056	rs4149056 (521T>C, *5)	chr12	21178615	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+SLCO1B1	rs2306283	rs2306283 (388A>G, *37)	chr12	21176804	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+SLCO1B1	rs11045819	rs11045819 (*14)	chr12	21176879	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+MTHFR	rs1801133	rs1801133 (677C>T)	chr1	11796321	G	A,C,T	single base	A	0.161	South Asian	8736	AA|AG	increased risk of toxicity	methotrexate	cancer, among them acute lymphoblastic leukaemia	ClinPGx	827848365	2A	none
+MTHFR	rs1801131	rs1801131 (1298A>C)	chr1	11794419	T	A,C,G	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	methotrexate	acute lymphoblastic leukaemia and lymphoma	ClinPGx	699639332	4	the annotation names no allele
+TYMS	rs45445694	rs45445694 (TSER 2R/3R)	chr18	657646	not applicable	not applicable	no caller	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	the 28-base repeat has no caller
+TYMS	rs11280056	rs11280056 (3'UTR 6-bp indel)	chr18	673444	not applicable	not applicable	no caller	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	the 6-base insertion or deletion has no caller
+DHFR	rs70991108	rs70991108 (promoter 19-bp del)	chr5	80654344	not applicable	not applicable	no caller	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	the 19-base deletion has no caller
+SLC19A1	rs1051266	rs1051266 (R27H)	chr21	45537880	T	A,C,G	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	methotrexate	neoplasms	ClinPGx	1451254820	4	the annotation names no allele
+ATIC	rs4673993	rs4673993	chr2	215347616	T	A,C,G	single base	C	0.466	South Asian	6046	CC	increased response	methotrexate	rheumatoid arthritis	ClinPGx	981202609	2B	none
+MTR	rs1805087	rs1805087 (D919G)	chr1	236885200	A	G	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	methotrexate	acute lymphoblastic leukaemia and others	ClinPGx	981237704	4	the annotation names no allele
+MTRR	rs1801394	rs1801394 (I22M)	chr5	7870860	A	G	single base	G	0.535	South Asian	3896	AG|GG	increased risk of toxicity	methotrexate	acute lymphoblastic leukaemia and others	ClinPGx	981202393	3	none
+SHMT1	rs1979277	rs1979277 (L474F)	chr17	18328782	G	A,T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	methotrexate	acute lymphoblastic leukaemia	ClinPGx	981238370	3	the annotation names no allele
+FPGS	rs1544105	rs1544105	chr9	127800446	C	A,G,T	single base	T	0.387	South Asian	3622	TT	increased response	methotrexate	acute lymphoblastic leukaemia	ClinPGx	1451547422	3	none
+GGH	rs3758149	rs3758149 (-401C>T)	chr8	63039169	G	A,C,T	single base	A	0.301	South Asian	1188	AA|AG	increased response	methotrexate	acute lymphoblastic leukaemia	ClinPGx	1451551817	3	none
+ITPA	rs1127354	rs1127354 (P32T)	chr20	3213196	C	A,G,T	single base	A	0.111	South Asian	2832	AA|AC	increased risk of myelosuppression	mercaptopurine	acute lymphoblastic leukaemia	ClinPGx	1447963011	4	none
+ITPA	rs7270101	rs7270101 (IVS2+21A>C)	chr20	3213247	A	C,T	single base	C	0.036	South Asian	496	CC	increased risk of leukopenia and neutropenia	mercaptopurine and methotrexate	acute lymphoblastic leukaemia	ClinPGx	1449564720	3	none
+ABCB1	rs1045642	rs1045642 (3435C>T)	chr7	87509329	A	C,G,T	single base	A	0.599	South Asian	7748	AA|AG	increased risk of toxicity	methotrexate	acute lymphoblastic leukaemia and lymphoma	ClinPGx	1296599132	3	none
+ABCB1	rs1128503	rs1128503 (1236C>T)	chr7	87550285	A	C,G,T	single base	A	0.613	South Asian	6330	AA|AG	increased risk of side effects	methotrexate	acute lymphoblastic leukaemia and others	ClinPGx	1451621726	3	none
+ABCB1	rs2032582	rs2032582 (2677G>T/A)	chr7	87531302	A	C,T	single base	A	0.655	South Asian	3370	AA|AC|AT	increased response	cytarabine with daunorubicin or idarubicin	acute myeloid leukaemia	ClinPGx	1183684172	3	none
+ABCC4	rs3765534	rs3765534 (E757K)	chr13	95163161	C	A,T	single base	T	0.044	South Asian	3756	CT|TT	increased risk of leukopenia	thiopurines	inflammatory bowel disease	ClinPGx	1448100306	3	none
+ABCC4	rs7317112	rs7317112	chr13	95271269	A	C,G	single base	A	0.754	South Asian	5404	AA	increased risk of mucositis	methotrexate	acute lymphoblastic leukaemia	ClinPGx	1445401281	3	none
+ABCG2	rs2231142	rs2231142 (Q141K)	chr4	88131171	G	A,C,T	single base	T	0.076	South Asian	8278	GT	increased risk of anaemia	cyclophosphamide, doxorubicin and fluorouracil	breast cancer	ClinPGx	1449718248	3	none
+CEP72	rs924607	rs924607	chr5	609978	C	T	single base	T	0.395	South Asian	484	TT	increased risk of peripheral neuropathy	vincristine	not stated	ClinPGx	1444703401	3	none
+CYP3A5	rs776746	rs776746 (*3)	chr7	99672916	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+SLC28A3	rs7853758	rs7853758	chr9	84286011	G	A,T	single base	A	0.121	South Asian	6180	AA|AG	decreased likelihood of cardiotoxicity	anthracyclines	children with cancer	ClinPGx	1183704238	2B	none
+SLC28A3	rs885004	rs885004	chr9	84294635	G	A,C	single base	A	0.112	South Asian	5872	AA|AG	decreased likelihood of cardiotoxicity	anthracyclines	children with cancer	ClinPGx	1183632140	3	none
+UGT1A6	rs17863783	rs17863783 (*4)	chr2	233693631	G	A,T	single base	T	0.042	South Asian	8660	GT|TT	increased likelihood of cardiotoxicity	anthracyclines	children with cancer	ClinPGx	1448109578	4	none
+RARG	rs2229774	rs2229774 (S427L)	chr12	53211761	G	A,C,T	single base	A	0.168	South Asian	8734	AA|AG	increased risk of cardiotoxicity	anthracyclines	childhood cancer	ClinPGx	1446846513	3	none
+CYP2C19	rs4244285	rs4244285 (*2)	chr10	94781859	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+CYP2C19	rs12248560	rs12248560 (*17)	chr10	94761900	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+CYP2D6	rs3892097	rs3892097 (*4)	chr22	42128945	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+CYP2D6	rs1065852	rs1065852 (*10)	chr22	42130692	not applicable	not applicable	engine	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	none
+NFATC2	rs6021191	rs6021191	chr20	51419700	A	T	single base	T	0.037	all populations	24820	AT|TT	increased risk of hypersensitivity	asparaginase	children with acute lymphoblastic leukaemia	ClinPGx	1446899688	3	none
+GRIA1	rs4958351	rs4958351	chr5	153790814	G	A,T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+PRSS1	rs10273639	rs10273639	chr7	142749077	T	A,C	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+ABO	rs8176719	rs8176719 (c.261delG)	chr9	133257521	not applicable	not applicable	no caller	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	blood group is not assessed: the deletion that defines group O has no caller
+ABO	rs687289	rs687289	chr9	133261703	A	C,G,T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+NWD2	rs2973215	rs2973215	chr4	37436746	A	T	single base	T	0.801	all populations	24820	not stated	increased risk of osteonecrosis	glucocorticoids	children with acute lymphoblastic leukaemia	Karol et al., Blood 2021, PMC7976510	not applicable	not applicable	the position of the paper is that of GRCh37; read at the position of dbSNP on GRCh38, which lies in the target region of the panel
+CBR3	rs1056892	rs1056892 (V244M)	chr21	36146408	G	A	single base	G	0.527	South Asian	8448	AG|GG	increased risk of cardiac damage	anthracyclines	heart failure, neoplasms	ClinPGx	652779372	3	none
+PACSIN2	rs2413739	rs2413739	chr22	43001030	C	T	single base	T	0.431	South Asian	1214	TT	increased risk of adverse events	mercaptopurine	acute lymphoblastic leukaemia	ClinPGx	1448256098	3	none
+ACP1	rs11553746	rs11553746	chr2	272203	C	T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+ACP1	rs12714403	rs12714403	chr2	273070	A	C,G,T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+SH3YL1	rs4241316	rs4241316	chr2	252197	C	G,T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+NR3C1	rs41423247	rs41423247 (BclI)	chr5	143399010	G	C	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+NR3C1	rs6198	rs6198 (9-beta)	chr5	143278056	T	C	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+CNOT3	rs73062673	rs73062673	chr19	54151243	T	C	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+BCL2L11	rs724710	rs724710	chr2	111150114	T	A,C,G	single base	C	0.545	South Asian	5480	CC	increased risk of osteonecrosis	corticosteroids	children with acute lymphoblastic leukaemia	ClinPGx	1449163252	3	none
+HLA_REGION	rs17885382	rs17885382	chr6	32584318	not applicable	not applicable	no caller	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	HLA typing has no caller
+HLA_REGION	rs28383172	rs28383172 (DRB1*07:01 tag)	chr6	32598202	not applicable	not applicable	no caller	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	HLA typing has no caller
+HLA_REGION	rs7775228	rs7775228 (DQ2.2 tag)	chr6	32690302	not applicable	not applicable	no caller	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	not applicable	HLA typing has no caller
+CD33	rs12459419	rs12459419	chr19	51225221	C	A,G,T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+NR3C1	rs6190	rs6190	chr5	143400772	C	A,G,T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+NR3C1	rs56149945	rs56149945	chr5	143399752	T	A,C	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
+BCL2L11	rs2241843	rs2241843	chr2	111121804	C	A,G,T	single base	A	0.583	all populations	18278	AA	increased risk of osteonecrosis	corticosteroids	children with acute lymphoblastic leukaemia	ClinPGx	1449163306	3	none
+HFE	rs1799945	rs1799945	chr6	26090951	C	G,T	single base	not stated	not applicable	not applicable	not applicable	not stated	not stated	not stated	not stated	not applicable	not stated	not stated	ClinPGx has no annotation of this variant for a drug of the entry
