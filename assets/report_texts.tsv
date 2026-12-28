@@ -270,3 +270,10 @@ label_callers	Callers
 label_share	Share
 label_none_passes	No finding passes these filters.
 label_heading_reads	Reads
+label_final_order_about	Drag a part, a drawing or a row by its handle, or use the arrows. The order is saved with the selection and printed. The head, failed checks, the reviewer line and the small print keep their places.
+label_final_standard_order	Standard order
+label_final_move_handle	Drag to move
+label_final_move_up	Move up: {name}
+label_final_move_down	Move down: {name}
+label_final_move_top	To the top: {name}
+label_final_moved	{name}: place {n} of {m}

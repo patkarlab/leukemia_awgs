@@ -3146,7 +3146,7 @@
   /* What the reader wrote and drew, for the page: the drawings made for paper,
    * and under a classifier what it has no class for. */
   function withSaid(done) {
-    var said = { drawings: [], gaps: {}, build: selection.build || null };
+    var said = { drawings: [], gaps: {}, build: selection.build || null, order: selection.order };
     gaps(function (found) {
       var of = said.gaps[GAPS_OF] = {};
       Object.keys(found).forEach(function (name) { of[name] = filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }); });
@@ -3201,12 +3201,115 @@
     box.appendChild(el("p", { class: "fr-screen", id: "final-count", text: filled(labels.final_holds, {
       findings: filled(n === 1 ? labels.one_finding : labels.n_findings, { n: thousands(n) }), drawings: filled(d === 1 ? labels.one_drawing : labels.n_drawings, { n: d }) }) }));
     var page = window.ReportSheet.build(window.ReportSheet.sheet(manifest, report, said), document);
+    box.appendChild(el("p", { class: "fr-screen", id: "final-order" }, [labels.final_order_about + " ", el("button", { type: "button", class: "cr-button", id: "final-standard-order",
+      disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
     box.appendChild(page);
     onScreen(page, report);
+    movable(page);
     box.setAttribute("data-drawings", String(said.drawings.length));
     document.body.classList.add("final-open");
     document.getElementById("final-report").hidden = false;
     window.scrollTo(0, top);
+    if (movedNow) {        /* the reader who moved a part by a button stays on it */
+      var again = Array.prototype.filter.call(page.querySelectorAll(".fr-move"), function (m) { return m.getAttribute("data-moves") === movedNow.name && m.getAttribute("data-moves-in") === (movedNow.part || ""); })[0];
+      var button = again && (again.querySelector('[data-act="' + movedNow.act + '"]:not(:disabled)') || again.querySelector("button:not(:disabled)"));
+      if (button) { button.focus(); }
+      movedNow = null;
+    }
+  }
+
+  /* ---- the order of the parts, the drawings and the rows of the final report */
+
+  var movedNow = null, dragged = null;
+  /* The name of a line of a part: that of the row it belongs to. */
+  function rowName(tr) {
+    var table = tr.getAttribute("data-table") || tr.getAttribute("data-under-of") || tr.getAttribute("data-note-of");
+    return table ? table + "|" + tr.getAttribute("data-key") : tr.getAttribute("data-part");
+  }
+  function shownWords(node) {
+    if (!node) { return ""; }
+    var copy = node.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll(".fr-screen, svg"), function (n) { n.parentNode.removeChild(n); });
+    return copy.textContent.replace(/\s+/g, " ").trim().slice(0, 80);
+  }
+  /* Puts a handle, an arrow up, an arrow down and "to the top" beside every part and
+   * drawing and every row that has another beside it. On the screen only. */
+  function movable(page) {
+    var labels = manifest.labels || {};
+    function blocks() { return Array.prototype.filter.call(page.children, function (n) { return n.hasAttribute("data-block"); }).map(function (n) { return n.getAttribute("data-block"); }); }
+    function rows(body) { return Array.prototype.filter.call(body.children, function (tr) { return tr.hasAttribute("data-table") || tr.hasAttribute("data-part"); }).map(rowName); }
+    function put(part, names, name, to, act, title) {
+      selection.move(part, names, name, to);
+      var list = part === null ? selection.order.blocks : selection.order.rows[part];
+      movedNow = act ? { part: part, name: name, act: act } : null;
+      document.getElementById("final-moved").textContent = filled(labels.final_moved, { name: title, n: list.indexOf(name) + 1, m: list.length });
+      remember();
+      openFinal();
+    }
+    /* `at` is the place of the name in the list, or, for a drawing inside a part, that of the part. */
+    function tools(part, names, name, title, inside) {
+      var at = names.indexOf(inside === undefined ? name : inside), last = names.length - 1, own = inside === undefined;
+      function button(act, sign, words, to, off) {
+        return el("button", { type: "button", "data-act": act, title: filled(words, { name: title }), "aria-label": filled(words, { name: title }), disabled: off ? "disabled" : null, text: sign,
+          onclick: function () { put(part, names, name, to, act, title); } });
+      }
+      var handle = el("span", { class: "fr-handle", draggable: "true", "aria-hidden": "true", title: labels.final_move_handle, text: "\u2807" });
+      handle.addEventListener("dragstart", function (ev) {
+        dragged = { part: part, names: names, name: name, title: title };
+        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.setData("text/plain", name);
+        var whole = handle.closest(part === null ? "[data-block]" : "tr");
+        if (whole && ev.dataTransfer.setDragImage) { ev.dataTransfer.setDragImage(whole, 0, 0); }
+      });
+      handle.addEventListener("dragend", function () { dragged = null; mark(null); });
+      return el("span", { class: "fr-screen fr-move" + (part === null ? "" : " fr-move-row"), "data-moves": name, "data-moves-in": part || "", role: "group" }, [handle,
+        button("move-up", "\u25b2", labels.final_move_up, own ? at - 1 : at, own && at === 0),
+        button("move-down", "\u25bc", labels.final_move_down, at + 1, own && at === last),
+        button("move-top", "\u2912", labels.final_move_top, 0, own && at === 0)]);
+    }
+    function mark(node, behind) {
+      Array.prototype.forEach.call(page.querySelectorAll(".fr-drop-before, .fr-drop-behind"), function (n) { n.classList.remove("fr-drop-before", "fr-drop-behind"); });
+      if (node) { node.classList.add(behind ? "fr-drop-behind" : "fr-drop-before"); }
+    }
+    /* Where what is dragged would come to stand: {node, name, behind}. */
+    function over(ev) {
+      if (!dragged) { return null; }
+      var node, name, box;
+      if (dragged.part === null) { node = ev.target.closest("[data-block]"); name = node && node.getAttribute("data-block"); }
+      else {
+        node = ev.target.closest("tr");
+        if (!node || !node.parentNode.hasAttribute("data-rows") || node.parentNode.getAttribute("data-rows") !== dragged.part) { return null; }
+        while (node && !node.hasAttribute("data-table") && !node.hasAttribute("data-part")) { node = node.previousElementSibling; }
+        name = node && rowName(node);
+      }
+      if (!node || !page.contains(node) || name === dragged.name) { return null; }
+      box = node.getBoundingClientRect();
+      return { node: node, name: name, behind: ev.clientY > box.top + box.height / 2 };
+    }
+    page.addEventListener("dragover", function (ev) { var at = over(ev); mark(at && at.node, at && at.behind); if (at) { ev.preventDefault(); } });
+    page.addEventListener("drop", function (ev) {
+      var at = over(ev), d = dragged;
+      if (!at) { return; }
+      ev.preventDefault();
+      dragged = null;
+      put(d.part, d.names, d.name, d.names.filter(function (n) { return n !== d.name; }).indexOf(at.name) + (at.behind ? 1 : 0), null, d.title);
+    });
+    var names = blocks();
+    Array.prototype.forEach.call(page.children, function (node) {
+      if (!node.hasAttribute("data-block")) { return; }
+      node.insertBefore(tools(null, names, node.getAttribute("data-block"), shownWords(node.querySelector("h2") || node.querySelector("figcaption b"))), node.firstChild);
+    });
+    var strip = page.querySelector('[data-part="karyotype"] > [data-drawing-of]');
+    if (strip) { strip.insertBefore(tools(null, names, "drawing:" + strip.getAttribute("data-drawing-of"), shownWords(strip.querySelector("figcaption b")), "karyotype"), strip.firstChild); }
+    Array.prototype.forEach.call(page.querySelectorAll("tbody[data-rows]"), function (body) {
+      var list = rows(body), part = body.getAttribute("data-rows");
+      if (list.length < 2) { return; }
+      Array.prototype.forEach.call(body.children, function (tr) {
+        if (!tr.hasAttribute("data-table") && !tr.hasAttribute("data-part")) { return; }
+        var holder = tr.querySelector(".fr-own") || tr.appendChild(el("td", { class: "fr-screen fr-own" }));
+        holder.appendChild(tools(part, list, rowName(tr), shownWords(tr.children[0])));
+      });
+    });
   }
 
   /* A row was ticked or taken out in the final report itself. */

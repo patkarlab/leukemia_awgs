@@ -601,7 +601,20 @@
     /* The drawings the reader takes into the final report: {id: caption}. A
      * drawing starts outside it, and including a finding includes none. */
     this.drawings = Object.create(null);
+    /* The order the reader gave the parts, the drawings and the rows of the final
+     * report: the names of the parts, and for each part the names of its rows. */
+    this.order = { blocks: [], rows: {} };
   }
+
+  /* Puts one name of a list before (or behind) another, and keeps the list as the
+   * order of the parts, or of the rows of a part. */
+  Selection.prototype.move = function (part, names, name, to) {
+    var list = names.filter(function (n) { return n !== name; });
+    list.splice(Math.max(0, Math.min(list.length, to)), 0, name);
+    if (part === null) { this.order.blocks = list; } else { this.order.rows[part] = list; }
+  };
+  Selection.prototype.standardOrder = function () { this.order = { blocks: [], rows: {} }; };
+  Selection.prototype.hasOrder = function () { return this.order.blocks.length > 0 || Object.keys(this.order.rows).length > 0; };
 
   Selection.prototype.hasDrawing = function (id) { return id in this.drawings; };
   Selection.prototype.setDrawing = function (id, on) {
@@ -689,6 +702,7 @@
       this.caseInterpretation = "";
       this.signed = { diagnosis: "", reviewer: "", date: "" };
       this.drawings = Object.create(null);
+      this.standardOrder();
     }
     else { delete this.tables[table]; }
   };
@@ -764,6 +778,7 @@
     var signed = this.signedText();
     if (signed.diagnosis || signed.reviewer || signed.date) { out.signed = signed; }
     if (this.drawingIds().length) { out.drawings = this.drawingIds().map(function (id) { return { id: id, caption: self.drawings[id] }; }); }
+    if (this.hasOrder()) { out.order = { blocks: this.order.blocks.slice(), rows: Object.assign({}, this.order.rows) }; }
     return out;
   };
 
@@ -794,6 +809,9 @@
     selection.caseInterpretation = String(data.case_interpretation || "");
     Object.keys(selection.signed).forEach(function (name) { selection.signed[name] = String((data.signed || {})[name] || ""); });
     (data.drawings || []).forEach(function (d) { selection.setDrawing(String(d.id), true); selection.setCaption(String(d.id), d.caption || ""); });
+    var order = data.order && typeof data.order === "object" ? data.order : {};
+    selection.order.blocks = Array.isArray(order.blocks) ? order.blocks.map(String) : [];
+    Object.keys(order.rows || {}).forEach(function (part) { if (Array.isArray(order.rows[part])) { selection.order.rows[part] = order.rows[part].map(String); } });
     selection.choices = data.choices || {};
     selection.build = data.build;
     return selection;

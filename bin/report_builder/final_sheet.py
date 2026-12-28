@@ -34,7 +34,9 @@ import table_view
 SECTIONS_FILE = "report_final_sections.tsv"
 CELLS_FILE = "report_final_cells.tsv"
 WORDS_FILE = "report_karyotype_words.tsv"
-SECTION_COLUMNS = ["section", "order", "kind", "title", "tables", "empty", "below", "none_met", "about"]
+# Before the name of a drawing, where it stands among the parts of the page.
+DRAWING = "drawing:"
+SECTION_COLUMNS = ["section", "order", "kind", "title", "tables", "empty", "below", "none_met", "drawings", "about"]
 CELL_COLUMNS = ["table", "part", "order", "heading", "said", "about"]
 WORD_COLUMNS = ["change", "words", "about"]
 KINDS = ("summary", "karyotype", "drivers", "table")
@@ -85,7 +87,8 @@ def read(assets, tables, columns) -> dict | None:
         sections.append({"id": row["section"], "order": report_config.whole(row["order"], f"{where}, order"),
                          "kind": row["kind"], "title": row["title"], "tables": held, "empty": row["empty"] == "yes",
                          "below": "" if row["below"] == report_config.NONE else row["below"],
-                         "none_met": "" if row["none_met"] == report_config.NONE else row["none_met"]})
+                         "none_met": "" if row["none_met"] == report_config.NONE else row["none_met"],
+                         "drawings": [] if row["drawings"].strip() == report_config.NONE else [d.strip() for d in row["drawings"].split(";")]})
     if len({s["id"] for s in sections}) != len(sections):
         raise SheetError(f"{SECTIONS_FILE}: a part is named twice")
     for s in sections:
@@ -321,10 +324,33 @@ def joined(lists, between) -> list:
     return out
 
 
+def arranged(standard, saved) -> list:
+    """The names of `standard` in the order the reader gave them. One that has come
+    since stands behind the one it follows in the standard order; one that is gone is
+    left out. Without a saved order the standard order."""
+    there = set(standard)
+    out = [name for name in dict.fromkeys(saved or []) if name in there]
+    for n, name in enumerate(standard):
+        if name not in out:
+            before = next((p for p in reversed(standard[:n]) if p in out), None)
+            out.insert(out.index(before) + 1 if before is not None else 0, name)
+    return out
+
+
+def order_of(selection) -> dict:
+    """The order a saved selection holds: {blocks: [name], rows: {block: [name]}}."""
+    held = selection.get("order")
+    held = held if isinstance(held, dict) else {}
+    rows = held.get("rows") if isinstance(held.get("rows"), dict) else {}
+    return {"blocks": [str(b) for b in held.get("blocks") or []], "rows": {str(b): [str(k) for k in names or []] for b, names in rows.items()}}
+
+
 def sheet(manifest, model, said) -> list:
     """The page. `model` is what final_report.final_model() gives; `said` holds
     what the reader drew: {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, build: the build of
-    the report the selection was made on, or None}."""
+    the report the selection was made on, or None, order: {blocks, rows}, the order the reader
+    gave the parts, the drawings and the rows (order_of)}. The head, the failed checks, the line of
+    the reviewer and the small print keep their places."""
     final, labels = manifest.get("final") or {}, manifest.get("labels") or {}
     words = set(manifest.get("words") or {})
     specs = {t["id"]: t for t in manifest["tables"]}
@@ -332,7 +358,14 @@ def sheet(manifest, model, said) -> list:
     parts, cells = final.get("sections") or [], final.get("cells") or {}
     choice = {c["table"]: c for c in model["choices"]}
     signed = model["signed"]
+    order = said.get("order") or {"blocks": [], "rows": {}}
+    blocks = []          # [(name, node)]: the parts and drawings that can be moved, in the standard order
     taken = set()
+
+    def in_order(name, groups):
+        """The groups of lines ([(name, [line])]) of a part, as the reader put them."""
+        held = dict(groups)
+        return [line for key in arranged([key for key, _lines in groups], order["rows"].get(name)) for line in held[key]]
 
     def word(name):
         return labels.get(name) or ""
@@ -456,15 +489,16 @@ def sheet(manifest, model, said) -> list:
                           + ([["div", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]}, text]] if text else [])
                           if alone else one)
         if listed or part["empty"]:
-            lines.append(["tr", {"data-part": part["id"]}, [["th", {"scope": "row"}, [part["title"]]],
-                                                            ["td", {}, joined(listed, "; ") + input_note(part) if listed else [none_of(part)]]]])
-    page.append(["div", {"class": "fr-two"}, [left, ["div", {"class": "fr-summary"}, [
-        heading(word("final_summary")), ["table", {}, [["tbody", {}, lines]]]]]]])
+            lines.append((part["id"], [["tr", {"data-part": part["id"]}, [["th", {"scope": "row"}, [part["title"]]],
+                                                                         ["td", {}, joined(listed, "; ") + input_note(part) if listed else [none_of(part)]]]]]))
+    blocks.append(("summary", ["div", {"class": "fr-two", "data-block": "summary"}, [left, ["div", {"class": "fr-summary"}, [
+        heading(word("final_summary")), ["table", {}, [["tbody", {"data-rows": "summary"}, in_order("summary", lines)]]]]]]]))
 
     # ---- copy number: the strip, the karyotype, the genes
     strip = next((d for d in said.get("drawings") or [] if d["id"] == "genome"), None)
+    moved_out = bool(strip) and (not copies_part or DRAWING + "genome" in order["blocks"])      # moved out of the part
     if copies_part:
-        body = [figure(strip)] if strip else [["p", {"class": "fr-small", "data-strip": "none"}, [word("final_no_strip")]]]
+        body = [] if moved_out else [figure(strip)] if strip else [["p", {"class": "fr-small", "data-strip": "none"}, [word("final_no_strip")]]]
         words_of = [["p", {"class": "fr-small"}, [word("final_no_karyotype")]]]
         if told:
             taken.add((chosen_row[0], chosen_row[1]["key"]))
@@ -491,9 +525,9 @@ def sheet(manifest, model, said) -> list:
         same = chosen and chosen["key"] == chosen["start"]
         own = specs[chosen["table"]]["form"]["labels"] if chosen else {}
         under = f"{own['chosen']}: {chosen['key']} ({own['chosen_start'] if same else filled(own['chosen_other'], start=chosen['start'])})" if chosen else ""
-        page.append(["section", {"class": "fr-part", "data-part": copies_part["id"]}, [heading(word("final_copies"), under)] + body + [
+        blocks.append((copies_part["id"], ["section", {"class": "fr-part", "data-part": copies_part["id"], "data-block": copies_part["id"]}, [heading(word("final_copies"), under)] + body + [
             ["div", {"class": "fr-karyotype"}, [["div", {"class": "fr-words"}, words_of], ["div", {"class": "fr-iscn"}, right]]]]
-            + ([["p", {"class": "fr-small"}, [filled(own["rerun"], key=chosen["key"])]]] if chosen and not same and own.get("rerun") else [])])
+            + ([["p", {"class": "fr-small"}, [filled(own["rerun"], key=chosen["key"])]]] if chosen and not same and own.get("rerun") else [])]))
 
     # ---- the tables of the findings
     for part in parts:
@@ -509,19 +543,21 @@ def sheet(manifest, model, said) -> list:
             lines = []
             for table, row, get in listed:
                 taken.add((table, row["key"]))
-                lines.append(["tr", {"data-table": table, "data-key": row["key"]},
-                              [["td", {}, nodes(table, "row", n, get)] for n in range(len(columns))]])
+                lines.append((f"{table}|{row['key']}", []))
+                put = lines[-1][1]
+                put.append(["tr", {"data-table": table, "data-key": row["key"]},
+                            [["td", {}, nodes(table, "row", n, get)] for n in range(len(columns))]])
                 for n, cell in enumerate(cells[table].get("under") or []):
-                    lines.append(["tr", {"class": "fr-below", "data-under-of": table, "data-key": row["key"], "title": cell["about"]},
-                                  [["td", {"colspan": str(len(columns))}, nodes(table, "under", n, get)]]])
+                    put.append(["tr", {"class": "fr-below", "data-under-of": table, "data-key": row["key"], "title": cell["about"]},
+                                [["td", {"colspan": str(len(columns))}, nodes(table, "under", n, get)]]])
                 if note(row):
-                    lines.append(["tr", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]},
-                                  [["td", {"colspan": str(len(columns))}, note(row)]]])
+                    put.append(["tr", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]},
+                                [["td", {"colspan": str(len(columns))}, note(row)]]])
             body = [["table", {"class": "fr-table"}, [
                 ["thead", {}, [["tr", {}, [["th", {"scope": "col", "title": c["about"]}, [c["heading"]]] for c in columns]]]],
-                ["tbody", {}, lines]]]] + follows([t["table"] for t in part["tables"]])
-        page.append(["section", {"class": "fr-part", "data-part": part["id"]},
-                     [heading(part["title"], under)] + (body or [["p", {"class": "fr-small"}, [word("final_none_included")]]])])
+                ["tbody", {"data-rows": part["id"]}, in_order(part["id"], lines)]]]] + follows([t["table"] for t in part["tables"]])
+        blocks.append((part["id"], ["section", {"class": "fr-part", "data-part": part["id"], "data-block": part["id"]},
+                                    [heading(part["title"], under)] + (body or [["p", {"class": "fr-small"}, [word("final_none_included")]]])]))
 
     # ---- the included rows no part names, with the columns of their table
     rest = []
@@ -532,25 +568,32 @@ def sheet(manifest, model, said) -> list:
         lines = []
         for row in rows:
             styles = (specs[section["table"]].get("form") or {}).get("styles")
-            lines.append(["tr", {"data-table": section["table"], "data-key": row["key"]},
-                          [["td", {}, [{"long": shown_as(styles, c["name"], cell)}]] for c, cell in zip(section["columns"], row["cells"])]])
-            if note(row):
-                lines.append(["tr", {"class": "fr-note", "data-note-of": section["table"], "data-key": row["key"]},
-                              [["td", {"colspan": str(len(section["columns"]))}, note(row)]]])
+            lines.append((f"{section['table']}|{row['key']}", [
+                ["tr", {"data-table": section["table"], "data-key": row["key"]},
+                 [["td", {}, [{"long": shown_as(styles, c["name"], cell)}]] for c, cell in zip(section["columns"], row["cells"])]]]
+                + ([["tr", {"class": "fr-note", "data-note-of": section["table"], "data-key": row["key"]},
+                     [["td", {"colspan": str(len(section["columns"]))}, note(row)]]]] if note(row) else [])))
         rest += [["h3", {}, [section["title"]]]] + beside(section["table"]) + [["table", {"class": "fr-table fr-wide"}, [
             ["thead", {}, [["tr", {}, [["th", {"scope": "col"}, [{"long": c["label"].replace("_", " ")}]] for c in section["columns"]]]]],
-            ["tbody", {}, lines]]]] + follows([section["table"]])
+            ["tbody", {"data-rows": section["table"]}, in_order(section["table"], lines)]]]] + follows([section["table"]])
     if rest:
-        page.append(["section", {"class": "fr-part", "data-part": "other"}, [heading(word("final_other"))] + rest])
+        blocks.append(("other", ["section", {"class": "fr-part", "data-part": "other", "data-block": "other"}, [heading(word("final_other"))] + rest]))
 
     # ---- the drawings, what the reader made of the case, the foot
-    others = [d for d in said.get("drawings") or [] if not (copies_part and d["id"] == "genome")]
-    if others:
-        page.append(["section", {"class": "fr-part", "data-part": "drawings"}, [heading(word("drawings"))] + [figure(d) for d in others]])
-    page.append(["section", {"class": "fr-part", "data-part": "interpretation"}, [
+    below = {name: [] for name, _node in blocks}        # the drawings under the last part that names their kind
+    for d in said.get("drawings") or []:
+        if d["id"] == "genome" and not moved_out:
+            continue
+        homes = [p["id"] for p in parts if p["id"] in below and any(d["id"] == k or k.endswith(":") and d["id"].startswith(k) for k in p.get("drawings") or [])]
+        home = max(homes, key=list(below).index) if homes else list(below)[-1]
+        below[home].append((DRAWING + d["id"], ["section", {"class": "fr-part fr-picture", "data-part": "drawings", "data-block": DRAWING + d["id"]}, [figure(d)]]))
+    blocks = [one for name, node in blocks for one in [(name, node)] + below[name]]
+    blocks.append(("interpretation", ["section", {"class": "fr-part", "data-part": "interpretation", "data-block": "interpretation"}, [
         heading(word("case_interpretation")),
         ["p", {"id": "case-interpretation", "class": "fr-said" if model["case_interpretation"] else "fr-said fr-open"},
-         [model["case_interpretation"] or word("final_no_interpretation")]]]])
+         [model["case_interpretation"] or word("final_no_interpretation")]]]]))
+    held = dict(blocks)
+    page += [held[name] for name in arranged([name for name, _node in blocks], order["blocks"])]
 
     def line_of(name):
         text = signed[name]

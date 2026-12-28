@@ -912,9 +912,9 @@ def main(argv=None):
         check("16 the final report prints every included drawing once", sorted(where) == sorted(switches) and len(on) == n, where)
         check("16 the genome stands with the karyotype", where.get("genome") == "karyotype", where.get("genome"))
         rest = [d["id"] for d in on if d["under"] == "drawings"]
-        tab_of = {"circle": "rearrangements", "event": "rearrangements", "chromosome": "copy_number", "gene": "copy_number", "chart": "quality"}
-        places = [[t["id"] for t in manifest["tabs"]].index(tab_of[r.split(":")[0]]) for r in rest]
-        check("16 the others stand in a section of their own, in the order of the tabs", len(rest) == n - 1 and places == sorted(places), rest)
+        kinds = [r.partition(":")[0] for r in rest]
+        check("16 the others stand each for itself: those of the copy number, those of the rearrangements, and the charts before the interpretation",
+              len(rest) == n - 1 and kinds == sorted(kinds, key=lambda k: 0 if k in ("chromosome", "gene") else 1 if k in ("event", "circle") else 2), rest)
         check("16 vector graphics, never wider than A4, never higher than a page, never cut", all(d["svg"] >= 1 and d["images"] == 0 and d["width"] <= A4 + 1
               and d["height"] <= PAGE and d["cut"] == "avoid" for d in on), [(d["id"], d["width"], d["height"], d["cut"]) for d in on])
         check("16 with its caption as text, and the hypothesis it is of", captions["genome"] in next(d["words"] for d in on if d["id"] == "genome")

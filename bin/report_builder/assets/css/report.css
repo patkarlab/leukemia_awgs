@@ -622,7 +622,21 @@ strong.cr-pgx-result { font-weight: 700; }
 .fr-gene > .fr-tick { margin: 0 3px 0 0; }
 .fr-gene > .fr-tick span { display: none; }
 .fr-one > .fr-tick { float: right; margin: 0 0 0 6px; }
+.fr [data-block] { position: relative; }
+.fr .fr-own { position: relative; }
+#final-order { max-width: 210mm; margin: 0 auto 10px; color: var(--cr-soft); font-size: 13px; }
+.fr-move { position: absolute; left: -17mm; top: 0; display: inline-flex; flex-wrap: wrap; width: 46px; justify-content: center; background: #fff; border: 1px solid var(--cr-line); border-radius: 6px; padding: 2px; z-index: 2; }
+.fr-move-row { left: calc(100% + 10mm + 6px); top: 0; width: auto; flex-wrap: nowrap; }
+.fr-part > .fr-drawing > .fr-move { top: 16px; } .fr-picture > .fr-drawing > .fr-move { top: 0; }
+.fr-move button, .fr-handle { width: 20px; height: 22px; padding: 0; border: 0; background: none; color: #45515d; font: 11px/22px system-ui, sans-serif; text-align: center; border-radius: 4px; }
+.fr-handle { cursor: grab; font-size: 15px; }
+.fr-move button:hover:not(:disabled), .fr-handle:hover { background: #eaf1f8; color: var(--cr-link); }
+.fr-move button:disabled { color: #c3cbd3; }
+.fr-drop-before { box-shadow: 0 -3px 0 0 var(--cr-link); }
+.fr-drop-behind { box-shadow: 0 3px 0 0 var(--cr-link); }
+.fr-drawing { position: relative; }
 .fr-tools { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 3px 0; }
 .fr-write { display: block; width: 100%; margin: 2px 0; padding: 3px 6px; border: 1px solid var(--cr-line); border-radius: 4px; background: #fcfcfd; font: inherit; font-size: 8.5pt; resize: vertical; overflow: hidden; }
-@media screen { .final .fr-note[data-note-of], .final #case-interpretation { display: none; } .final .fr { overflow-x: auto; } }
+@media screen { .final .fr-note[data-note-of], .final #case-interpretation { display: none; } }
+@media screen and (max-width: 1040px) { .final .fr { overflow-x: auto; } .final .fr-move { position: static; width: auto; margin: 0 0 4px; } .final .fr-move-row { flex-wrap: wrap; width: 46px; } }
 @media print { .final { background: #fff; } .final .fr { border: 0; padding: 0; width: auto; } }
