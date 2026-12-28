@@ -280,11 +280,16 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         filters.append({"table": spec["id"], "tab": spec["tab"], "title": spec["title"],
                         "view": table_view.describe_view(spec["form"], at, spec.get("labels") or {})
                         + table_view.describe_sort(spec["form"], sort, spec.get("labels") or {}),
+                        "changed": table_view.describe_changed(
+                            spec["form"], at, spec.get("default_filters") or {}, spec.get("labels") or {},
+                            manifest["final"].get("filter_off") or "{value}"),
                         "included": len(taken), "excluded": len(left - taken)})
     return {"choices": choices, "sections": sections, "missing": missing,
             "changed": changed, "not_chosen": not_chosen, "filters": filters,
             "case_interpretation": str(selection.get("case_interpretation") or "")
-            if str(selection.get("case_interpretation") or "").strip() else ""}
+            if str(selection.get("case_interpretation") or "").strip() else "",
+            "signed": {name: text if text.strip() else "" for name, text in (
+                (name, str((selection.get("signed") or {}).get(name) or "")) for name in ("diagnosis", "reviewer", "date"))}}
 
 
 # What a drawing of a saved selection may be made of: marks and words, nothing

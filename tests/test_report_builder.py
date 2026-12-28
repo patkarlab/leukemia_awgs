@@ -811,7 +811,8 @@ def main():
         check("15 a selection of no rows gives a report of no rows",
               models["empty"] == {"choices": [], "sections": [], "missing": [],
                                   "changed": [], "not_chosen": [], "filters": [],
-                                  "case_interpretation": ""})
+                                  "case_interpretation": "",
+                                  "signed": {"diagnosis": "", "reviewer": "", "date": ""}})
 
         if node is not None:
             (tmp / "harness.js").write_text(HARNESS)

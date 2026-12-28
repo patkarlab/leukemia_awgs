@@ -90,7 +90,7 @@ def main(argv=None) -> int:
     general, specs = manifest.get("labels") or {}, {t["id"]: t for t in manifest["tables"]}
     chosen = {choice["table"]: choice["key"] for choice in model["choices"]}
     said = {
-        "diagnosis": "", "reviewer": "", "date": "", "drawings": drawings["made"], "build": selection.get("build"),
+        "drawings": drawings["made"], "build": selection.get("build"),
         "gaps": {classifier_gaps.OF: {
             name: final_sheet.filled(general["no_class_for"], lesion="; ".join(lesions))
             for name, lesions in classifier_gaps.found(manifest, args.report, chosen).items()}} if "no_class_for" in general else {}}

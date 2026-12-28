@@ -278,7 +278,8 @@ def check_overview(manifest, cfg, assets, held, words, problems, inputs, rule_fi
         final = overview.read_final(Path(assets), cfg)
         want_final = None if final is None else json.loads(json.dumps(overview.build_final(
             final, held, {t["id"]: t for t in manifest.get("tables", [])}, manifest.get("stated") or {},
-            build_report.report_values(manifest), cfg.sheet, build_report.final_copies(cfg, inputs, rule_files))))
+            build_report.report_values(manifest), cfg.sheet, build_report.final_copies(cfg, inputs, rule_files),
+            (manifest.get("labels") or {}).get("final_filter_off", ""))))
     except (overview.OverviewError, tab_parts.PartError, build_report.BuildError, KeyError) as exc:
         problems.add("blocks of a tab", f"they cannot be worked out again: {exc}")
         return

@@ -470,6 +470,19 @@
     return parts;
   }
 
+  /* The values of the filters that are not those a table starts with, in
+   * words: of its controls, then of its other filters; `off` words a filter of
+   * the start that is not in force. */
+  function describeChanged(form, filters, start, labels, off) {
+    var now = describeView(form, filters, labels), then = describeView(form, start, labels), n = form.controls.length;
+    var out = now.slice(0, n).filter(function (text, i) { return text !== then[i]; });
+    now.slice(n).forEach(function (text) { if (then.indexOf(text, n) < 0) { out.push(text); } });
+    readControls(form.controls, start || {}).other.forEach(function (name, i) {
+      if (!((filters || {})[name])) { out.push(String(off).split("{value}").join(then[n + i])); }
+    });
+    return out;
+  }
+
   /* The place of a sort among the named sorts of a form (form.browser.sorts),
    * -1 where it is none of them or the form names none. */
   function namedSort(form, sort) {
@@ -574,6 +587,9 @@
      * pipeline never writes here. */
     this.interpretations = Object.create(null);
     this.caseInterpretation = "";
+    /* The final diagnosis, who reviewed the case and the day, as the reader
+     * types them. The software fills none of them. */
+    this.signed = { diagnosis: "", reviewer: "", date: "" };
     /* The drawings the reader takes into the final report: {id: caption}. A
      * drawing starts outside it, and including a finding includes none. */
     this.drawings = Object.create(null);
@@ -637,6 +653,13 @@
     else { this.tiers[table].set(key, String(text)); }
   };
 
+  /* What the reader typed that states something: {diagnosis, reviewer, date}. */
+  Selection.prototype.signedText = function () {
+    var out = {}, self = this;
+    ["diagnosis", "reviewer", "date"].forEach(function (name) { out[name] = self.signed[name].trim() === "" ? "" : self.signed[name]; });
+    return out;
+  };
+
   Selection.prototype.interpretation = function (table, key) {
     var text = this.interpretations[table] ? this.interpretations[table].get(key) : undefined;
     return text === undefined ? "" : text;
@@ -656,6 +679,7 @@
       this.tiers = Object.create(null);
       this.interpretations = Object.create(null);
       this.caseInterpretation = "";
+      this.signed = { diagnosis: "", reviewer: "", date: "" };
       this.drawings = Object.create(null);
     }
     else { delete this.tables[table]; }
@@ -729,6 +753,8 @@
     });
     if (Object.keys(written).length) { out.interpretations = written; }
     if (this.caseInterpretation.trim() !== "") { out.case_interpretation = this.caseInterpretation; }
+    var signed = this.signedText();
+    if (signed.diagnosis || signed.reviewer || signed.date) { out.signed = signed; }
     if (this.drawingIds().length) { out.drawings = this.drawingIds().map(function (id) { return { id: id, caption: self.drawings[id] }; }); }
     return out;
   };
@@ -758,6 +784,7 @@
       Object.keys(data.interpretations[t] || {}).forEach(function (key) { selection.setInterpretation(t, key, data.interpretations[t][key]); });
     });
     selection.caseInterpretation = String(data.case_interpretation || "");
+    Object.keys(selection.signed).forEach(function (name) { selection.signed[name] = String((data.signed || {})[name] || ""); });
     (data.drawings || []).forEach(function (d) { selection.setDrawing(String(d.id), true); selection.setCaption(String(d.id), d.caption || ""); });
     selection.choices = data.choices || {};
     selection.build = data.build;
@@ -954,10 +981,11 @@
       var order = view && view.sort ? view.sort : spec.default_sort || [];
       filters.push({ table: id, tab: spec.tab, title: spec.title,
                      view: describeView(spec.form, at, spec.labels).concat(describeSort(spec.form, order, spec.labels)),
+                     changed: describeChanged(spec.form, at, spec.default_filters || {}, spec.labels, final.filter_off || "{value}"),
                      included: selection.count(id), excluded: selection.excludedKeys(id).length });
     });
     return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen,
-             filters: filters, case_interpretation: selection.caseInterpretation.trim() === "" ? "" : selection.caseInterpretation };
+             filters: filters, case_interpretation: selection.caseInterpretation.trim() === "" ? "" : selection.caseInterpretation, signed: selection.signedText() };
   }
 
   return {

@@ -288,6 +288,18 @@ def describe_view(form, filters, labels=None) -> list:
     return parts
 
 
+def describe_changed(form, filters, start, labels=None, off="{value}") -> list:
+    """The values of the filters that are not those a table starts with, in
+    words (describeChanged of report_engine.js)."""
+    filters, start, n = filters or {}, start or {}, len(form["controls"])
+    now, then = describe_view(form, filters, labels), describe_view(form, start, labels)
+    out = [text for text, was in zip(now[:n], then[:n]) if text != was]
+    out += [text for text in now[n:] if text not in then[n:]]
+    out += [off.replace("{value}", then[n + i]) for i, name in enumerate(read_controls(form["controls"], start)["other"])
+            if not filters.get(name)]
+    return out
+
+
 def describe_sort(form, sort, labels=None) -> list:
     """The sort in force, in words, one entry per column (describeSort of
     report_engine.js): the heading of the cell that sorts on the column,

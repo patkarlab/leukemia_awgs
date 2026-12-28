@@ -290,8 +290,8 @@ def build(blocks, cfg, held, entries, stated, about, words, file=TAB_FILE) -> li
 
 FINAL_FILE = "report_final.tsv"
 FINAL_COLUMNS = ["part", "item", "order", "label", "value", "unit", "under", "about"]
-FINAL_PARTS = ("field", "quality", "always", "under", "circle", "filters", "versions")
-LISTS = {"filters": "tables", "circle": "columns"}   # one item, whose value names several
+FINAL_PARTS = ("field", "quality", "always", "under", "circle", "filters", "versions", "printed")
+LISTS = {"filters": "tables", "circle": "columns", "printed": "versions"}   # one item, whose value names several
 
 
 def read_final(assets, cfg):
@@ -327,6 +327,9 @@ def read_final(assets, cfg):
     out = {part: [held for _order, _item, held in sorted(parts[part], key=lambda p: p[0])] for part in FINAL_PARTS}
     for part in LISTS:
         out[part] = out[part][0] if out[part] else []
+    wrong = [n for n in out["printed"] if n not in {v["id"] for v in out["versions"]}]
+    if wrong:
+        raise OverviewError(f"{FINAL_FILE}, printed: no version {', '.join(wrong)}")
     return out
 
 
@@ -340,14 +343,14 @@ def with_unit(text, unit) -> str:
     return f"{text}{unit}" if unit in ("", "%", "x") else f"{text} {unit}"
 
 
-def build_final(final, held, entries, stated, about, sheet=None, copies=None) -> dict:
+def build_final(final, held, entries, stated, about, sheet=None, copies=None, filter_off="") -> dict:
     """What every final report states, for the manifest. A table of the
     filters that is not in this report is left out; a field of the patient that
     is not stated is a blank line; what is always printed is left out where
     there is none. `sheet` holds the parts and cells of the page
     (final_sheet.read) and `copies` what it says and draws of each hypothesis."""
     out = {"filters": [t for t in final["filters"] if entries[t]["status"] == "built" and entries[t].get("form")],
-           "circle_cards": final["circle"], "under": {}}
+           "circle_cards": final["circle"], "printed": final["printed"], "filter_off": filter_off, "under": {}}
     nothing = (NONE, NOT_RUN, NOT_APPLICABLE, NOT_STATED, None)
     for part in ("field", "quality", "always", "versions"):
         out[part] = []
@@ -366,7 +369,8 @@ def build_final(final, held, entries, stated, about, sheet=None, copies=None) ->
             else:
                 made["text"] = text if text in nothing else with_unit(text, item["unit"])
             if part == "versions":
-                made["under"] = under
+                # The digest of a container by its first twelve signs; the whole stands in the table of the versions.
+                made.update(under=under, text=re.sub(r"(sha256:[0-9a-f]{12})[0-9a-f]+", r"\1", made["text"]))
             out[part].append(made)
     # The words beside the heading of a part: NAME of the part, then what is counted.
     for item in final["under"]:

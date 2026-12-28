@@ -51,6 +51,10 @@ label_final_filters	Values in force of every filter
 label_final_filters_about	What each table of findings shows at this moment. A row outside these values is not in view; it is not a negative result.
 label_final_counts	{included} included, {excluded} excluded
 label_final_versions	Versions
+label_final_filters_changed	Filters that differ from the starting view
+label_final_filters_none	none
+label_final_filter_off	not in force: {value}
+label_final_whole_list	Every filter and every version: tab Files.
 label_final_brand	AWGS ACUTE LEUKAEMIA · MOLECULAR HAEMATOPATHOLOGY
 label_final_title	Integrated Acute Leukaemia Report
 label_final_case	Patient ID
@@ -67,6 +71,9 @@ label_final_other	Other included rows
 label_final_no_interpretation	None written.
 label_final_reviewer	Reviewer
 label_final_date	Date
+label_final_write_diagnosis	Type the final diagnosis
+label_final_write_reviewer	Reviewer
+label_final_write_date	Date of the review
 label_final_no_diagnosis	The software makes no diagnosis.
 label_final_abbreviations_title	Abbreviations
 label_final_abbreviations	ISCN, International System for Human Cytogenomic Nomenclature; cnLOH or hmz, every copy from one parent with the number of copies unchanged; N50, half of the bases lie in reads of this length and longer; VUS, variant of uncertain significance; DEL, deletion; DUP, duplication; INS, insertion; INV, inversion; TRA, translocation.

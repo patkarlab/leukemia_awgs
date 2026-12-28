@@ -32,6 +32,11 @@ The page
       changed, another build
    9. a table no part names                  its rows are printed with its columns
   10. what the reader wrote                  is text, never marks
+  11. the small print                        the filters that differ from the
+                                             starting view, by table; of the
+                                             versions those the asset table
+                                             names
+  12. a selection of an earlier report       loads; the diagnosis stays open
 
 Usage
 -----
@@ -60,6 +65,7 @@ import column_store  # noqa: E402
 import final_report  # noqa: E402
 import final_sheet  # noqa: E402
 import report_config  # noqa: E402
+import table_view  # noqa: E402
 
 PASSES, FAILURES = 0, []
 HARNESS = """
@@ -240,12 +246,13 @@ def selections(report, manifest):
     built = {t["id"]: t for t in manifest["tables"] if t["status"] == "built"}
     bare = {"format": final_report.FORMAT, "case": CASE, "build": manifest["build"], "saved": "made up", "tables": {}}
     first = {i: entries(report, t, [0]) for i, t in built.items() if t["rows"]}
+    signed = {"diagnosis": "made up <i>words</i>", "reviewer": "A reader", "date": "a day"}
     many = {i: entries(report, t, range(6)) for i, t in built.items() if t["rows"] and (t["form"] or {}).get("findings")}
     made_of = {i: {rows[0]["key"]: f"what the reader makes of {i} <b>"} for i, rows in many.items()}
     choice = next(t for t in built.values() if t["choice"])
     keys = [e["key"] for e in entries(report, choice, range(choice["rows"]))]
     out = {"nothing": bare, "one row of every table": dict(bare, tables=first),
-           "six rows of every table of findings": dict(bare, tables=many, interpretations=made_of, case_interpretation="made up words\non two lines <i>")}
+           "six rows of every table of findings": dict(bare, tables=many, interpretations=made_of, signed=signed, case_interpretation="made up words\non two lines <i>")}
     for key in keys[:3]:
         out[f"hypothesis {key} chosen and included"] = dict(
             bare, tables={choice["id"]: [e for e in entries(report, choice, range(choice["rows"])) if e["key"] == key]},
@@ -265,8 +272,8 @@ def main():
         chosen, choice = selections(report, manifest)
         drawing = {"id": "genome", "title": "The strip", "said": ["one"], "caption": "a caption <b>", "svg": '<svg viewBox="0 0 1 1"></svg>'}
         other = dict(drawing, id="circle", title="A circle")
-        blank = {"diagnosis": "", "reviewer": "", "date": "", "drawings": [], "gaps": {}, "build": None}
-        wrote = dict(blank, diagnosis="made up <i>words</i>", reviewer="A reader", date="a day", drawings=[drawing, other],
+        blank = {"drawings": [], "gaps": {}, "build": None}
+        wrote = dict(blank, drawings=[drawing, other],
                      gaps={"methylation_classifiers": {"sparsh": "no class for a made up lesion"}}, build="another")
         models = {name: final_report.final_model(manifest, report, s) for name, s in chosen.items()}
         stale = copy.deepcopy(chosen["one row of every table"])
@@ -354,6 +361,37 @@ def main():
                 check(f"7 {name}: its own words, its own circle and both of its lines",
                       words["changes"] in text_of(page) and any(n == {"svg": final["copies"]["circles"][key]} for e in nodes_of(page) for n in e[2])
                       and all(text_of(n) for n in one(page, **{"class": "fr-iscn"})[2]))
+
+        # ---- 11, 12 -----------------------------------------------------------------
+        fine = {k: text_of(one(tree, data_part=k)) for k in ("filters", "versions")}
+        check("11 a report at its starting view says that no filter differs", fine["filters"] == f"{labels['final_filters_changed']}: {labels['final_filters_none']}", fine)
+        versions = {v["id"]: v for v in final["versions"]}
+        check("11 of the versions, only those the asset table names, and where the others are",
+              [v for v in versions if f"{versions[v]['label']}: " in fine["versions"]] == ["callers", "classifiers"] == final["printed"]
+              and fine["versions"].endswith(labels["final_whole_list"]), fine["versions"])
+        for spec in [t for t in manifest["tables"] if t["id"] in final["filters"]]:
+            start, control = spec["default_filters"], next((c for c in spec["form"]["controls"] if c["kind"] == "lowest"), None)
+            if control is None:
+                continue
+            seen_view = {"filters": dict({k: v for k, v in start.items() if k != control["column"]}, **{control["column"]: {"kind": "range", "min": 7, "max": None}}), "sort": spec["default_sort"]}
+            model = final_report.final_model(manifest, report, dict(chosen["nothing"], choices={"views": {spec["id"]: seen_view}}))
+            line = text_of(one(final_sheet.sheet(manifest, model, blank), data_part="filters"))
+            now = [f for f in model["filters"] if f["table"] == spec["id"]][0]
+            check(f"11 {spec['id']}: one value that differs is said, with the name of the table, and no other",
+                  len(now["changed"]) == 1 and now["changed"][0].endswith(" 7") and line == f"{labels['final_filters_changed']}: {spec['title']}: {now['changed'][0]}", line)
+        off = [t for t in manifest["tables"] if t["id"] in final["filters"] and table_view.read_controls(t["form"]["controls"], t["default_filters"])["other"]]
+        for spec in off:
+            model = final_report.final_model(manifest, report, dict(chosen["nothing"], choices={"views": {spec["id"]: {"filters": {}, "sort": []}}}))
+            said = [f["changed"] for f in model["filters"] if f["table"] == spec["id"]][0]
+            want = [labels["final_filter_off"].replace("{value}", w) for w in table_view.describe_view(spec["form"], spec["default_filters"], spec["labels"])[len(spec["form"]["controls"]):]]
+            check(f"11 {spec['id']}: a filter of the start that is taken away is said", set(want) <= set(said), (said, want))
+        old = {k: v for k, v in chosen["six rows of every table of findings"].items() if k not in ("signed", "interpretations", "case_interpretation")}
+        old["build"], old["tables"] = "0123456789ab", {t: [dict(e, cells=dict(list(e["cells"].items())[:2])) for e in rows] for t, rows in old["tables"].items()}
+        model = final_report.final_model(manifest, report, old)
+        page = final_sheet.sheet(manifest, model, dict(blank, build=old["build"]))
+        check("12 a selection an earlier report saved, with fewer cells and without what is new: every row found, none said to have changed, "
+              "and the diagnosis open", not model["missing"] and not model["changed"] and sum(len(s["rows"]) for s in model["sections"]) == final_report.included(old)
+              and text_of(one(page, id="final-diagnosis")) == labels["final_diagnosis_open"], (model["missing"][:2], model["changed"][:2]))
 
         # ---- 8 ----------------------------------------------------------------------
         page = final_sheet.sheet(manifest, models["a row gone and a cell changed"], wrote)

@@ -280,8 +280,7 @@ def joined(lists, between) -> list:
 
 def sheet(manifest, model, said) -> list:
     """The page. `model` is what final_report.final_model() gives; `said` holds
-    what the reader wrote and drew: {diagnosis, reviewer, date, drawings: [{id,
-    title, said, caption, svg}], gaps: {table: {key: text}}, build: the build of
+    what the reader drew: {drawings: [{id, title, said, caption, svg}], gaps: {table: {key: text}}, build: the build of
     the report the selection was made on, or None}."""
     final, labels = manifest.get("final") or {}, manifest.get("labels") or {}
     words = set(manifest.get("words") or {})
@@ -289,6 +288,7 @@ def sheet(manifest, model, said) -> list:
     of = {s["table"]: s for s in model["sections"]}
     parts, cells = final.get("sections") or [], final.get("cells") or {}
     choice = {c["table"]: c for c in model["choices"]}
+    signed = model["signed"]
     taken = set()
 
     def word(name):
@@ -376,8 +376,8 @@ def sheet(manifest, model, said) -> list:
         ["div", {"class": "fr-ring"}, ([{"svg": ring}] if ring else []) + [
             ["div", {"class": "fr-diagnosis"}, [
                 ["div", {"class": "fr-label"}, [word("final_diagnosis")]],
-                ["div", {"id": "final-diagnosis", "class": "fr-said" if said.get("diagnosis") else "fr-said fr-open"},
-                 [said.get("diagnosis") or word("final_diagnosis_open")]]]]]],
+                ["div", {"id": "final-diagnosis", "class": "fr-said" if signed["diagnosis"] else "fr-said fr-open"},
+                 [signed["diagnosis"] or word("final_diagnosis_open")]]]]]],
         ["p", {"class": "fr-caption"}, caption]]]
     lines = []
     for part in parts:
@@ -491,15 +491,19 @@ def sheet(manifest, model, said) -> list:
         ["p", {"id": "case-interpretation", "class": "fr-said" if model["case_interpretation"] else "fr-said fr-open"},
          [model["case_interpretation"] or word("final_no_interpretation")]]]])
 
-    def signed(name):
-        text = said.get(name) or ""
+    def line_of(name):
+        text = signed[name]
         return ["span", {"class": "fr-signed"}, [["b", {}, [word("final_" + name) + ": "]],
                                                  ["span", {"id": "final-" + name, "class": "" if text else "fr-line"}, [text]]]]
-    page.append(["footer", {"class": "fr-foot"}, [["div", {}, [signed("reviewer"), signed("date")]], ["b", {}, [word("final_no_diagnosis")]]]])
+    page.append(["footer", {"class": "fr-foot"}, [["div", {}, [line_of("reviewer"), line_of("date")]], ["b", {}, [word("final_no_diagnosis")]]]])
     fine = []
-    if final.get("versions"):
-        fine.append(["p", {"data-part": "versions"}, [["b", {}, [word("final_versions") + ": "]], "; ".join(
-            f"{v['label']} {v['text']}" + (f" ({v['under']})" if v["under"] else "") for v in final["versions"])]])
+    if model["filters"]:
+        told_of = [f"{f['title']}: {', '.join(f['changed'])}" for f in model["filters"] if f["changed"]]
+        fine.append(["p", {"data-part": "filters"}, [["b", {}, [word("final_filters_changed") + ": "]], "; ".join(told_of) or word("final_filters_none")]])
+    printed = [v for v in final.get("versions") or [] if v["id"] in (final.get("printed") or [])]
+    if printed:
+        fine.append(["p", {"data-part": "versions"}, [["b", {}, [word("final_versions") + ": "]], ". ".join(
+            f"{v['label']}: {v['text']}" + (f" ({v['under']})" if v["under"] else "") for v in printed) + ". " + word("final_whole_list")]])
     if word("final_abbreviations"):
         fine.append(["p", {}, [["b", {}, [word("final_abbreviations_title") + ": "]], word("final_abbreviations")]])
     page.append(["div", {"class": "fr-fine"}, fine])

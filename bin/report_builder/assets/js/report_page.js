@@ -2962,7 +2962,7 @@
   /* What the reader wrote and drew, for the page: the drawings made for paper,
    * and under a classifier what it has no class for. */
   function withSaid(done) {
-    var said = { diagnosis: "", reviewer: "", date: "", drawings: [], gaps: {}, build: null };
+    var said = { drawings: [], gaps: {}, build: selection.build || null };
     gaps(function (found) {
       var of = said.gaps[GAPS_OF] = {};
       Object.keys(found).forEach(function (name) { of[name] = filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }); });
@@ -3092,6 +3092,15 @@
       }
       copies.insertBefore(tools, copies.children[1] || null);
     }
+    /* The final diagnosis, the reviewer and the day: typed here, saved with the selection. */
+    ["diagnosis", "reviewer", "date"].forEach(function (name) {
+      var words = page.querySelector("#final-" + name), empty = name === "diagnosis" ? labels.final_diagnosis_open : "";
+      words.parentNode.insertBefore(writeInto(labels["final_write_" + name], selection.signed[name], { "data-writes": name }, function (text) {
+        selection.signed[name] = text;
+        words.textContent = text.trim() === "" ? empty : text;
+        if (name === "diagnosis") { words.classList.toggle("fr-open", text.trim() === ""); } else { words.className = text.trim() === "" ? "fr-line" : ""; }
+      }), words.nextSibling);
+    });
     var whole = page.querySelector("#case-interpretation");
     whole.parentNode.insertBefore(writeInto(labels.case_interpretation, selection.caseInterpretation, { "data-writes": "case-interpretation" }, function (text) {
       selection.caseInterpretation = text;
@@ -3134,6 +3143,7 @@
    * (bin/render_final_report.py); what the browser remembers does not. */
   function saveSelection() {
     var data = selection.toJSON(about());
+    selection.build = manifest.build;
     function write() {
       var text = JSON.stringify(data, null, 2) + "\n";
       var link = el("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })),

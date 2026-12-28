@@ -98,6 +98,8 @@ LEVELS = (("copy_number_chromosome.png", "one chromosome: its arms, both tracks,
           ("copy_number_region.png", "a region without a gene, at true scale by its bins"))
 EVENTS = "rearrangement_events"
 REASON = "a reason the reader wrote (made up for this picture)"
+WRITTEN = (("diagnosis", "A made-up final diagnosis"), ("reviewer", "a made-up reader"),
+           ("date", "a made-up date"))
 
 
 def fail(message, status=2):
@@ -347,6 +349,13 @@ def drive(report, out_dir, scale, width):
         page.click("#final-open")
         page.wait_for_selector("#final-body[data-drawings]", state="attached")
         page.wait_for_timeout(800)
+        # what the reader ticks and types on the page itself, made up here
+        if page.locator(".fr-tools input[data-final-of]").count():
+            page.check(".fr-tools input[data-final-of]")
+            page.wait_for_timeout(900)
+        for name, text in WRITTEN:
+            page.fill(f'[data-writes="{name}"]', text)
+        page.wait_for_timeout(300)
         page.pdf(path=str(out_dir / "final.pdf"), format="A4", prefer_css_page_size=True, print_background=True)
         subprocess.run(["pdftoppm", "-png", "-r", "96", str(out_dir / "final.pdf"), str(out_dir / "page")], check=True)
         sheets = sorted(out_dir.glob("page-*.png"))

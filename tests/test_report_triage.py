@@ -72,6 +72,7 @@ A4 = 190 / 25.4 * 96
 FINDINGS = """rearrangement_events junctions junctions_excluded duplication_rows duplications cn_segments cn_arms
 cn_stretches gene_regions gene_segments junction_depth_support chromosome_depth variants_pass variants_all
 germline_candidates germline_gene_sv pharmacogenomics pgx_entries methylation_classifiers sparsh_class methylation_class""".split()
+SIGNED = {"diagnosis": "Made-up final diagnosis <i>", "reviewer": "A made-up reader", "date": "a made-up day"}
 PASSES, FAILURES = 0, []
 
 
@@ -157,6 +158,9 @@ def drive(report, out_json, tables_json):
             entry["both"] = counts(tid)
             entry["said"] = page.locator(q + ".rt-excluded-count, " + q + ".vb-excluded-count").inner_text()
         seen["before"] = final()
+        seen["signs"] = [page.input_value(f'[data-writes="{name}"]') for name in SIGNED]
+        for name, text in SIGNED.items():
+            page.fill(f'[data-writes="{name}"]', text)
         page.fill('[data-writes="case-interpretation"]', "Made-up words on the case <i>\nin two lines.")
         fields = page.locator("#final-body [data-interpretation-of]")
         for n in range(0, fields.count(), 2):
@@ -296,6 +300,9 @@ def main(argv=None):
               len(said) == len(texts) and 0 < len(texts) < len(written["fields"])
               and all(any(s.endswith(f"Interpretation of this finding: {t}") for s in said) for t in texts)
               and paper["texts"]["case"] == "Made-up words on the case <i> in two lines.", (said[:3], texts[:3]))
+        check("6 the final diagnosis, the reviewer and the day stand as they were typed; before, the fields are empty and the diagnosis is to be entered",
+              {k: paper["texts"][k] for k in SIGNED} == SIGNED and seen["signs"] == ["", "", ""]
+              and before["texts"]["diagnosis"] == seen["empty"]["texts"]["diagnosis"] == manifest["labels"]["final_diagnosis_open"], paper["texts"])
         check("6 and no field, box or switch", paper["shown"] == 0, paper["shown"])
         check("10 no section is wider than a printed A4 page", seen["paper"]["widest"] <= A4 + 0.5, seen["paper"]["widest"])
 
@@ -304,6 +311,8 @@ def main(argv=None):
         check("7 the file holds the words on the case and on each finding",
               saved.get("case_interpretation") == "Made-up words on the case <i>\nin two lines."
               and sum(len(v) for v in saved["interpretations"].values()) == len(texts))
+        check("7 and what was signed; the page opened again and the file loaded give it back",
+              saved.get("signed") == SIGNED and {k: seen["loaded"]["texts"][k] for k in SIGNED} == SIGNED)
         check("7 with the storage cleared nothing is left",
               seen["cleared"]["rows"] == [] and on_page(seen["cleared"]) == [] and seen["cleared"]["of_case"] == "")
         check("7 loaded, the states, the reasons and the interpretations are back",
@@ -326,12 +335,13 @@ def main(argv=None):
                   all(told[k] == paper[k] for k in ("parts", "lines", "warnings", "texts")), [(told[k], paper[k]) for k in ("parts", "lines", "warnings", "texts") if told[k] != paper[k]][:1])
             check("8 no reason of an excluded row", "made-up reason" not in text)
         blank = json.loads(json.dumps(saved))
+        blank["signed"] = dict.fromkeys(SIGNED, " ")
         blank["case_interpretation"], blank["interpretations"] = "  ", {t: {k: " " for k in v} for t, v in saved["interpretations"].items()}
         (tmp / "blank.json").write_text(json.dumps(blank))
         subprocess.run([sys.executable, str(REPO / "bin" / "render_final_report.py"), "--report", str(report),
                         "--selection", str(tmp / "blank.json"), "--out", str(tmp / "blank.html")], capture_output=True)
         told = final_report_page.read((tmp / "blank.html").read_text()) if (tmp / "blank.html").is_file() else {"notes": None}
-        check("8 fields that hold spaces only print nothing", told["notes"] == [] and told["texts"]["case"] == seen["empty"]["texts"]["case"], told["notes"])
+        check("8 fields that hold spaces only print nothing", told["notes"] == [] and told["texts"] == seen["empty"]["texts"], told)
 
         # ---- 9, 10 -----------------------------------------------------------------------
         after = seen["after_clear"]

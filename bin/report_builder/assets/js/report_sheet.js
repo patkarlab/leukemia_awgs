@@ -87,7 +87,7 @@
    * holds what the reader wrote and drew: {diagnosis, reviewer, date, drawings:
    * [{id, title, said, caption, svg}], gaps: {table: {key: text}}, build}. */
   function sheet(manifest, model, said) {
-    var final = manifest.final || {}, labels = manifest.labels || {}, words = manifest.words || {}, specs = Object.create(null), of = Object.create(null), choice = Object.create(null);
+    var final = manifest.final || {}, signed = model.signed, labels = manifest.labels || {}, words = manifest.words || {}, specs = Object.create(null), of = Object.create(null), choice = Object.create(null);
     manifest.tables.forEach(function (t) { specs[t.id] = t; });
     model.sections.forEach(function (s) { of[s.table] = s; });
     model.choices.forEach(function (c) { choice[c.table] = c; });
@@ -183,7 +183,7 @@
       ["div", { "class": "fr-ring" }, (ring ? [{ svg: ring }] : []).concat([
         ["div", { "class": "fr-diagnosis" }, [
           ["div", { "class": "fr-label" }, [word("final_diagnosis")]],
-          ["div", { id: "final-diagnosis", "class": said.diagnosis ? "fr-said" : "fr-said fr-open" }, [said.diagnosis || word("final_diagnosis_open")]]]]])],
+          ["div", { id: "final-diagnosis", "class": signed.diagnosis ? "fr-said" : "fr-said fr-open" }, [signed.diagnosis || word("final_diagnosis_open")]]]]])],
       ["p", { "class": "fr-caption" }, caption]]];
     var lines = [];
     parts.forEach(function (part) {
@@ -291,16 +291,21 @@
     page.push(["section", { "class": "fr-part", "data-part": "interpretation" }, [
       heading(word("case_interpretation")),
       ["p", { id: "case-interpretation", "class": model.case_interpretation ? "fr-said" : "fr-said fr-open" }, [model.case_interpretation || word("final_no_interpretation")]]]]);
-    function signed(name) {
-      var text = said[name] || "";
+    function lineFor(name) {
+      var text = signed[name];
       return ["span", { "class": "fr-signed" }, [["b", {}, [word("final_" + name) + ": "]], ["span", { id: "final-" + name, "class": text ? "" : "fr-line" }, [text]]]];
     }
-    page.push(["footer", { "class": "fr-foot" }, [["div", {}, [signed("reviewer"), signed("date")]], ["b", {}, [word("final_no_diagnosis")]]]]);
+    page.push(["footer", { "class": "fr-foot" }, [["div", {}, [lineFor("reviewer"), lineFor("date")]], ["b", {}, [word("final_no_diagnosis")]]]]);
     var fine = [];
-    if ((final.versions || []).length) {
-      fine.push(["p", { "data-part": "versions" }, [["b", {}, [word("final_versions") + ": "]], final.versions.map(function (v) {
-        return v.label + " " + v.text + (v.under ? " (" + v.under + ")" : "");
-      }).join("; ")]]);
+    if (model.filters.length) {
+      var toldOf = model.filters.filter(function (f) { return f.changed.length; }).map(function (f) { return f.title + ": " + f.changed.join(", "); });
+      fine.push(["p", { "data-part": "filters" }, [["b", {}, [word("final_filters_changed") + ": "]], toldOf.join("; ") || word("final_filters_none")]]);
+    }
+    var printed = (final.versions || []).filter(function (v) { return (final.printed || []).indexOf(v.id) >= 0; });
+    if (printed.length) {
+      fine.push(["p", { "data-part": "versions" }, [["b", {}, [word("final_versions") + ": "]], printed.map(function (v) {
+        return v.label + ": " + v.text + (v.under ? " (" + v.under + ")" : "");
+      }).join(". ") + ". " + word("final_whole_list")]]);
     }
     if (word("final_abbreviations")) { fine.push(["p", {}, [["b", {}, [word("final_abbreviations_title") + ": "]], word("final_abbreviations")]]); }
     page.push(["div", { "class": "fr-fine" }, fine]);
