@@ -23,7 +23,8 @@ ever was. What is expected is counted here from the tables of the report.
   8. a hypothesis      the highlighted genes are those of the chosen one
   9. the tab Variants  the group is one more filter there
  10. every group and every gene opens without an error, nothing is asked of any host,
-     and no column is out of view at 1280 and 1440 points
+     no column is out of view at 1280 and 1440 points, and the cells of a row meet in
+     one line at four widths
 """
 
 import json
@@ -60,6 +61,7 @@ VIEW = """() => {
     kinds: Array.from(t.querySelectorAll('.cr-kinds button')).map(b => b.textContent), nothing: (n => n ? [n.dataset.state, text(n)] : null)(t.querySelector('.cr-nothing')),
     outside: (n => n ? [Number(n.dataset.outside), text(n)] : null)(t.querySelector('[data-outside]')), left: Array.from(t.querySelectorAll('[data-left-out]')).map(n => [n.dataset.leftOut, text(n)]),
     known: Array.from(t.querySelectorAll('[data-known]')).map(n => [n.dataset.known, text(n)]), beyond: (n => n ? Number(n.dataset.beyond) : null)(t.querySelector('[data-beyond]')),
+    uneven: Array.from(t.querySelectorAll('.cr-variations tr, .cr-genetable tr')).filter(r => { const c = Array.from(r.children).map(e => e.getBoundingClientRect()).filter(b => b.width); return c.some(b => Math.abs(b.top - c[0].top) > 0.6 || Math.abs(b.bottom - c[0].bottom) > 0.6); }).length,
     over: Array.from(t.querySelectorAll('.cr-box')).map(b => b.scrollWidth - b.clientWidth).concat([document.documentElement.scrollWidth - window.innerWidth]) };
 }"""
 STATE = """([t, k]) => { const f = e => e ? [!!(e.querySelector('input[type=checkbox]') || {}).checked, (e.querySelector('[data-act="exclude"]') || {getAttribute: () => null}).getAttribute('aria-pressed')] : null;
@@ -69,7 +71,7 @@ STATE = """([t, k]) => { const f = e => e ? [!!(e.querySelector('input[type=chec
 
 def drive(report, out_json):
     from playwright.sync_api import sync_playwright
-    plan, seen = json.loads(os.environ["REPORT_PLAN"]), {"errors": [], "outside": [], "groups": {}, "genes": {}, "states": {}, "over": {}}
+    plan, seen = json.loads(os.environ["REPORT_PLAN"]), {"errors": [], "outside": [], "groups": {}, "genes": {}, "states": {}, "over": {}, "uneven": {}}
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         ctx = browser.new_context(viewport={"width": 1440, "height": 900})
@@ -96,6 +98,11 @@ def drive(report, out_json):
                 page.set_viewport_size({"width": width, "height": 900})
                 page.wait_for_timeout(60)
                 seen["over"][f"{name} {width}"] = page.evaluate(VIEW)["over"]
+            for width in (1100, 1280, 1440, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(60)
+                seen["uneven"][f"{name} {width}"] = page.evaluate(VIEW)["uneven"]
+            page.set_viewport_size({"width": 1440, "height": 900})
             if seen["groups"][name][0]["outside"]:
                 page.click('[data-panel="genes"] [data-act="outside"]')
                 page.wait_for_timeout(120)
@@ -297,6 +304,7 @@ def main():
             expected = {r["_key"] for r in view("variants_pass", start) if r["Gene"] in in_group[plan["filter"]]}
             check("9 the group is one more filter of the tab Variants", set(seen["filtered"]) == expected and expected and len(expected) < len(view("variants_pass", start)), (seen["filtered"], sorted(expected)))
             check("10 no column is out of view at 1280 and at 1440 points", all(max(v) <= 1 for v in seen["over"].values()) and len(seen["over"]) == 2 * len(plan["groups"]), {k: v for k, v in seen["over"].items() if max(v) > 1})
+            check("10 the cells of every row share one top and one bottom line, at every width", not any(seen["uneven"].values()) and len(seen["uneven"]) == 4 * len(plan["groups"]), {k: v for k, v in seen["uneven"].items() if v})
             check("10 nothing is asked of any host", seen["outside"] == [], seen["outside"][:3])
             check("10 no error and no warning of the page", seen["errors"] == [], seen["errors"][:4])
     for failure in FAILURES:

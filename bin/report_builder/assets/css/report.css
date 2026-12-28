@@ -559,8 +559,8 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .cr-known { border-left: 3px solid var(--cr-line); padding-left: 10px; margin: 8px 0; }
 .cr-known h4 { font-size: 13px; margin: 0 0 4px; }
 .cr-variations td.cr-change { min-width: 128px; }
-.cr-variations td.cr-support, .cr-variations td.cr-reading { min-width: 84px; }
-.cr-variations td.cr-change, .cr-variations td.cr-support, .cr-variations td.cr-reading { overflow-wrap: anywhere; }
+.cr-variations td.cr-evidence, .cr-variations td.cr-reading { min-width: 84px; }
+.cr-variations td.cr-change, .cr-variations td.cr-evidence, .cr-variations td.cr-reading { overflow-wrap: anywhere; }
 .cr-change .cr-kind { display: none; margin-bottom: 2px; }
 @media (max-width: 1400px) {
   .cr-genetable { font-size: 12.5px; }

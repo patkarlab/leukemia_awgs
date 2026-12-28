@@ -1139,7 +1139,7 @@
                 return el("tr", { "data-finding-of": f.table, "data-finding-key": f.key, class: lies(f, v.group) ? "" : "cr-outside" }, [el("td", {}, [stateOfRow(f.table, row)]),
                   el("th", { scope: "row" }, [f.genes.length ? el("em", { text: f.genes.join(", ").replace(/_/g, " ") }) : el("span", { class: "cr-small", text: f.named.join(", ") || words.no_entry })]), el("td", { class: "cr-kindcol" }, [el("span", { class: "cr-kind", text: found.kinds[f.kind] })]),
                   el("td", { class: "cr-change" }, [el("span", { class: "cr-kind", text: found.kinds[f.kind] }), el("strong", { style: ink ? "color:" + ink : null, text: f.change }), el("div", { class: "cr-small", text: f.detail })]), el("td", { style: ink ? "color:" + ink : null, text: f.value }),
-                  el("td", { class: "cr-support" }, [f.support, el("div", { class: "cr-small", text: f.callers })]), el("td", { class: "cr-reading", style: ink ? "color:" + ink : null, text: f.reading }),
+                  el("td", { class: "cr-evidence" }, [f.support, el("div", { class: "cr-small", text: f.callers })]), el("td", { class: "cr-reading", style: ink ? "color:" + ink : null, text: f.reading }),
                   known.length ? el("td", { class: "cr-small cr-knowncol" }, knownOf(f.genes)) : el("td", { class: "cr-small", text: f.genes.length ? in_.sort(function (a, b) { return a - b; }).map(function (i) { return held.groups[i].name; }).join(", ") : words.no_entry })]);
               }))])]));
           } else if (v.pick) {
