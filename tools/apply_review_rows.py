@@ -6,7 +6,7 @@ Apply the accepted rows of the review table to the asset tables.
 
 A maintainer's tool, not a pipeline step: it lives in tools/, which is not
 on the path of any task. Edits to asset tables go through this script and
-the gates; patch scripts (tools/patches/) are for edits to code.
+the gates; code is edited by other means.
 
 The review table
 ----------------

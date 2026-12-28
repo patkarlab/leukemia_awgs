@@ -34,8 +34,10 @@ the handoff wins.
 11. Pinned tools stay pinned and unedited. Change no pin and port nothing without asking. Never
     edit the SPARSH repositories, the myeloma pipeline, the panel bundle or the targeted pipeline's
     clone, and never read its `references/blacklist_input/`.
-12. Change existing code through patch scripts in `tools/patches/` that fail loudly; asset rows
-    through `tools/apply_review_rows.py`. One atomic commit per step, with a detailed message.
+12. Change existing code through patch scripts that fail loudly; asset rows through
+    `tools/apply_review_rows.py`. The scripts used up to 0.2.0 are not in the tree (nothing reads
+    them); they stand in the history of `overhaul/v0.2`. One atomic commit per step, with a
+    detailed message.
 13. Plan first, begin on approval, and stop where the user said to stop. A known result that
     leaves the default view or leaves PASS is a stop.
 14. On the server: work directories under `/goast`; stop only programs you started, by id; ask

@@ -138,7 +138,7 @@ It adds nothing on these samples that the pipeline does not have. Nothing is wir
   the round before a stated blast level. They are in no file and no commit of these rounds.
 - Stated blast percentages stood beside the lesion in the handoffs of 21, 22 and 23 December, in
   `docs/SPARSH_INTERFACE_REQUESTS.md` and in 21 old patch scripts that quote a handoff. At the user's word they are
-  taken out of the present files (`tools/patches/apply_stated_values_out_of_notes.py`, 29 Dec 2026). The history still
+  taken out of the present files (8e164e0, 29 Dec 2026). The history still
   holds them, because it is never rewritten. Purities and fractions that were measured stay.
 
 ## 8. SPARSH multiome 0.6.8
