@@ -61,7 +61,10 @@
 .fr-table th { font-weight: 600; padding: 2.5pt 7pt 2.5pt 0; border-bottom: 0.7pt solid #8a96a2; }
 .fr-table td { padding: 2.5pt 7pt 2.5pt 0; border-bottom: 0.4pt solid #e1e6ea; }
 .fr-table th:last-child, .fr-table td:last-child { padding-right: 0; }
-.fr-part[data-part="drugs"] th:nth-child(2) { width: 24mm; }
+.fr-part[data-part="drugs"] thead th:nth-child(1) { width: 13%; }
+.fr-part[data-part="drugs"] thead th:nth-child(2) { width: 18%; }
+.fr-part[data-part="drugs"] thead th:nth-child(3) { width: 25%; }
+.fr-table tr.fr-group th { text-align: left; font-weight: 700; padding-top: 7pt; }
 .fr-part[data-part="variants"] td:nth-child(4) { white-space: nowrap; }
 .fr-wide { font-size: 8pt; }
 .fr-wide th, .fr-wide td { padding-right: 3.5pt; }

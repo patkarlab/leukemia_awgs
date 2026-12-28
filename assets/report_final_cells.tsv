@@ -5,6 +5,9 @@
 #          karyotype of assets/report_final_sections.tsv). summary: what the
 #          diagnostic summary says of it, one cell. under: a line of its own under
 #          the row, as wide as the table.
+#          group: a heading between the rows; said is the condition a row meets
+#          (as in the tables of assets/report_final_sections.tsv), and a row that
+#          meets none stands in the last group.
 # order    its place, from the left.
 # heading  the words above it; none in the summary and in lines. The tables of
 #          one part have the same headings.
@@ -17,6 +20,7 @@
 #          bin/report_builder/service_tablets.py). In the braces:
 #            {A/B}        the first of the columns that states something; where
 #                         none does, the reason in the last of them
+#            {A/"words"}  the words where the column states nothing
 #            {A+B}        the sum of two counts
 #            {A#}         what follows the first colon of the cell (the change
 #                         without the name of its transcript)
@@ -122,18 +126,18 @@ germline_candidates	under	1	none	%{service_tablets}	What the outside services, t
 germline_gene_sv	summary	1	none	_{genes_touched}| {sv_type}|~ {sv_len:base:bases}	The gene and the type of the record.
 pgx_entries	row	1	Gene	_{entry}	The entry of the panel.
 pgx_entries	row	2	Drug	{drug_class}	The drug or the group of drugs.
-pgx_entries	row	3	Class	{reporting_class}	The class of the entry in the design of the panel.
-pgx_entries	row	4	Result	*{result}|-{detail}|-{reason}	The result, and what it rests on.
-pgx_entries	row	5	What it means	{meaning}	The sentence of the laboratory for this result.
+pgx_entries	row	3	Result	*{result_short/"not assessed"}	The genotype and the phenotype. What it was read from stands on the tab.
+pgx_entries	row	4	What it means	{meaning_short}	What the result means for the drug.
 pharmacogenomics	row	1	Gene	_{entry}	The entry of the panel.
 pharmacogenomics	row	2	Drug	{drug_class}	The drug or the group of drugs.
-pharmacogenomics	row	3	Class	{reporting_class}	The class of the entry in the design of the panel.
-pharmacogenomics	row	4	Result	*{diplotype/status}|-{phenotype}|-{not_assessed_reason}|-{copy_number_note}	The result, and what it rests on.
-pharmacogenomics	row	5	What it means	{origin_note}	The sentence of the laboratory for this result.
-pgx_entries	summary	1	none	_{entry}| {result}	The entry and its result.
+pharmacogenomics	row	3	Result	*{diplotype/"not assessed"}|*, {phenotype}	The genotype and the phenotype. What it was read from stands on the tab.
+pharmacogenomics	row	4	What it means	{not_assessed_reason/copy_number_note}	What the result means for the drug.
+pgx_entries	summary	1	none	_{entry}| {result_finding}	The entry and its result.
 pharmacogenomics	summary	1	none	_{entry}| {diplotype}|, {phenotype}	The entry and its result.
 methylation_classifiers	summary	1	none	*{class_call/status}| {call_level}|, score {call_score}|~ {use_note}	The class with its score, and what the result may be used for.
 sparsh_class	summary	1	none	*{reported_call}|, {reported_level}|, {confidence}|~ {note}	The call of the tool with its confidence.
 methylation_class	summary	1	none	*{class}|, {family}|, {lineage}|, probability {probability}|~ Research use only: this result does not feed the classification.	The class of the tool with its probability.
 outside_classifiers	summary	1	none	*{tool}|: {call/status}|, {score}|~ {use_note}	The tool and its result.
 methylation_markers|methylation_signatures|methylation_expression|methylation_hotspot_reads|methylation_populations	beside	1	none	Research use only: this result does not feed the classification.	What the rows may be used for.
+pgx_entries|pharmacogenomics	group	1	Guideline dosing	reporting_class = prescriptive	Entries with a guideline that gives a dose.
+pgx_entries|pharmacogenomics	group	2	Information only, no dosing advice	none	Every other entry.

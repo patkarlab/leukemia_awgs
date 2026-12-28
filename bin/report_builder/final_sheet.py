@@ -47,7 +47,7 @@ ABBREVIATION_COLUMNS = ["abbreviation", "order", "words", "meaning", "about"]
 ARC_COLUMNS = ["table", "chrom_a", "place_a", "chrom_b", "place_b", "name", "about"]
 CIRCLES = ("copies", "rearrangements", "none")      # what stands around the final diagnosis
 KINDS = ("summary", "karyotype", "drivers", "table")
-PARTS = ("row", "summary", "beside", "under")
+PARTS = ("row", "summary", "beside", "under", "group")
 LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line", "%": "tablets"}
 IN_BRACES = re.compile(r"\{([^{}]+)\}")
 TIER = "reader_tier"
@@ -67,7 +67,7 @@ def names_in(piece) -> list:
     """The columns a piece of a cell reads."""
     out = []
     for inside in IN_BRACES.findall(piece):
-        out += [n.rstrip("#") for n in re.split(r"[/+]", inside.partition(":")[0])]
+        out += [n.rstrip("#") for n in re.split(r"[/+]", inside.partition(":")[0]) if not n.startswith('"')]
     return out
 
 
@@ -135,6 +135,11 @@ def read(assets, tables, columns) -> dict | None:
         where = f"{CELLS_FILE}, {row['table']}.{row['part']}.{row['order']}"
         if row["table"] not in known or row["part"] not in PARTS:
             raise SheetError(f"{where}: a table of report_tables.tsv, and a part of {', '.join(PARTS)}")
+        if row["part"] == "group":
+            filters = report_config.parse_filter(row["said"], where)
+            needed.setdefault(row["table"], []).extend(filters)
+            cells.setdefault(row["table"], {}).setdefault("group", []).append({"order": report_config.whole(row["order"], f"{where}, order"), "heading": row["heading"], "about": row["about"], "filters": filters})
+            continue
         pieces = pieces_of(row["said"])
         needed.setdefault(row["table"], []).extend(n for piece in pieces for n in names_in(piece["text"]) if n != TIER)
         cells.setdefault(row["table"], {}).setdefault(row["part"], []).append({
@@ -163,6 +168,8 @@ def read(assets, tables, columns) -> dict | None:
             raise SheetError(f"{SECTIONS_FILE}, {section['id']}: no cells of the part {part} for {', '.join(lacking)}")
         if section["kind"] == "table" and len({tuple(c["heading"] for c in cs) for cs in there}) > 1:
             raise SheetError(f"{SECTIONS_FILE}, {section['id']}: its tables have not the same headings in {CELLS_FILE}")
+        if section["kind"] == "table" and len({tuple(g["heading"] for g in cells.get(t["table"], {}).get("group") or []) for t in section["tables"]}) > 1:
+            raise SheetError(f"{SECTIONS_FILE}, {section['id']}: its tables have not the same groups in {CELLS_FILE}")
     words = {r["change"]: r["words"] for r in report_config.read_asset(files[2], WORD_COLUMNS)}
     absent = [w for w in WORDS if w not in words]
     if absent:
@@ -421,6 +428,9 @@ def cell_nodes(pieces, get, styles, words, tablets=None, labels=None, keep=None)
         else:
             text, names = None, body.split("/")
             for n, name in enumerate(names):
+                if name.startswith('"'):      # words of its own, where no column before states anything
+                    text = name.strip('"')
+                    break
                 cell = get(name.rstrip("#"))
                 if cell is None or cell in words or cell in ("", "."):
                     continue
@@ -711,6 +721,16 @@ def whole(manifest, model, said) -> dict:
         held = dict(groups)
         return [line for key in arranged([key for key, _lines in groups], order["rows"].get(name)) for line in held[key]]
 
+    def grouped(part, columns, lines, met):
+        """The lines of a part in the reader's order, under the heading of their group."""
+        groups = cells[part["tables"][0]["table"]].get("group") or []
+        out = [] if groups else in_order(part["id"], lines)
+        for n, group in enumerate(groups):
+            mine = in_order(part["id"], [(key, line) for key, line in lines if met[key] == n])
+            if mine:
+                out += [["tr", {"class": "fr-group"}, [text(f"group:{part['id']}:{group['heading']}", "th", {"colspan": str(columns), "scope": "colgroup", "title": group["about"]}, [group["heading"]])]]] + mine
+        return out
+
     def word(name):
         return labels.get(name) or ""
 
@@ -946,9 +966,12 @@ def whole(manifest, model, said) -> dict:
         body = []
         if listed:
             columns = cells[part["tables"][0]["table"]]["row"]
-            lines = []
+            lines, met_group = [], {}
             for table, row, get in listed:
                 taken.add((table, row["key"]))
+                # the first group whose condition the row meets, else the last
+                groups = cells[table].get("group") or []
+                met_group[f"{table}|{row['key']}"] = next((n for n, g in enumerate(groups) if all(table_view.passes(f, get(c) or "") for c, f in g["filters"].items())), len(groups) - 1)
                 lines.append((f"{table}|{row['key']}", []))
                 put = lines[-1][1]
                 put.append(["tr", {"data-table": table, "data-key": row["key"]},
@@ -967,7 +990,7 @@ def whole(manifest, model, said) -> dict:
                                 [["td", {"colspan": str(len(columns))}, note(table, row)]]])
             body = [["table", {"class": "fr-table"}, [
                 ["thead", {}, [["tr", {}, [text(f"head:{part['id']}:{c['heading']}", "th", {"scope": "col", "title": c["about"]}, [c["heading"]]) for c in columns]]]],
-                ["tbody", {"data-rows": part["id"]}, in_order(part["id"], lines)]]]] + follows([t["table"] for t in part["tables"]])
+                ["tbody", {"data-rows": part["id"]}, grouped(part, len(columns), lines, met_group)]]]] + follows([t["table"] for t in part["tables"]])
         blocks.append((part["id"], ["section", {"class": "fr-part", "data-part": part["id"], "data-block": part["id"]},
                                     [heading(f"block:{part['id']}", part["title"], under)] + (body or [text(f"block:{part['id']}:none", "p", {"class": "fr-small"}, [word("final_none_included")])])]))
 

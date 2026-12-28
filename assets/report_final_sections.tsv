@@ -42,4 +42,4 @@ changes	1	table	Changes of copy number	cn_changes; cn_segments; cn_arms; cn_stre
 rearrangements	2	table	Rearrangements	rearrangement_events; duplication_rows; junctions; junctions_excluded; duplications	yes	none	none	event:; circle	The events, duplications and junctions the reader included.
 variants	3	table	Small variants	variants_pass; variants_all	yes	none	none	none	The small variants the reader included.
 germline	4	table	Germline candidates	germline_candidates; germline_gene_sv	yes	none	none	none	The candidates the reader included.
-drugs	5	table	Pharmacogenomics	pgx_entries; pharmacogenomics	yes	none	none	none	The pharmacogenomic entries the reader included.
+drugs	5	table	Pharmacogenomics	pgx_entries; pharmacogenomics where row_type = entry	yes	none	none	none	The pharmacogenomic entries the reader included.

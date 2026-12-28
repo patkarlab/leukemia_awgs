@@ -26,6 +26,10 @@ pgx_entries.py
   7. an entry without a row in a table stops the step
      a corrected word stands in place of that of the panel's table; a correction of a
      text the panel's table no longer says, or of another column, stops the step
+  10. in short, for the final report: genotype and phenotype in plain words, the positions
+     with a finding alone, one sentence on the drug
+  11. a class of alleles without a caller is named beside the meaning, unless the engine
+     reads it at a position that had a call
 check_pgx_named_positions.py
   8. a place, a base, a level, an allele or a genotype that is not that of the answers is
      named; an allele the annotation does not name is refused; the frequency is that of
@@ -122,7 +126,7 @@ with tempfile.TemporaryDirectory() as d:
              named("BAD1", "rs7", "chrT", 700, "A", "G", "single base", "G"), named("INS1", "rs8", "chrT", 800, "A", "G", "single base", "G"), named("GAP1", "rs9", "chrT", 900, "A", "G", "single base", "G"),
              named("REPEAT1", "rs10", "chrT", 1000, "not applicable", "not applicable", "no caller", "not applicable", "the repeat has no caller"), named("REPEAT1", "rs23", "chrT", 1010, "not applicable", "not applicable", "no caller", "not applicable", "the repeat has no caller"), named("AWAY1", "rs11", "chrT", 1100, "A", "G", "not read", "not applicable", "not where it was said to be"),
              named("ONEX", "rs12", "chrU", 5000, "C", "T", "single base", "T"), named("SHALLOW", "rs13", "chrT", 1300, "A", "G", "single base", "G"), named("HELD1", "rs14", "chrT", 1400, "A", "G", "single base", "G"),
-             named("STAR3", "rs15", "chrT", 1500, "A", "G", "engine", "not applicable"),
+             named("STAR3", "rs15", "chrT", 1500, "A", "G", "engine", "not applicable"), named("PAIR1", "rs40", "chrT", 1600, "A", "G", "engine", "not applicable"),
              named("COUNT1", "rs20", "chrT", 2000, "A", "G", "single base", "G"), named("COUNT2", "rs21", "chrT", 2200, "A", "G", "single base", "G"),
              named("COUNT2", "rs22", "chrT", 2400, "A", "G", "single base", "not stated", "names none"),
              named("COMMON1", "rs16", "chrT", 220, "C", "T", "single base", "C", frequency="0.501"), named("COMMON2", "rs17", "chrT", 230, "C", "T", "single base", "C", frequency="0.8"),
@@ -136,8 +140,9 @@ with tempfile.TemporaryDirectory() as d:
     IMP = [("PAIR1", "intermediate metabolizer", "LESS", "yes", "none"), ("PAIR2", "intermediate metabolizer", "LESS TOO", "yes", "none"), ("PAIR1+PAIR2", "intermediate metabolizer in both genes", "LEAST", "yes", "none"),
            ("STAR3", "normal metabolizer", "AS USUAL", "yes", "none"), ("STAR5", "intermediate metabolizer", "HALF", "yes", "none"), ("STAR5", "poor metabolizer", "TENTH", "yes", "none"), ("STAR9", "intermediate metabolizer", "HALF", "yes", "none"), ("STAR7", "poor metabolizer", "NEVER FOR A MISSING RESULT", "yes", "none"), ("HELD1", "any", "HELD BACK SENTENCE", "no", "it contradicts"),
            ("ALT1", "any", "FORMER SENTENCE", "no", "another stands above it")] + \
-        [(n, "any", f"GENERAL {n}", "yes", "none") for n, _c, _h in ENTRIES if n != "HELD1"]
-    (tmp / "imp.tsv").write_text("\n".join("\t".join(r) for r in [("entry", "phenotype", "implication", "basis", "printed", "why")] + [(a, b, c, "BASIS " + a, p, w) for a, b, c, p, w in IMP]) + "\n")
+        [(n, "any", f"GENERAL {n}", "yes", "none") for n, _c, _h in ENTRIES if n != "HELD1"] + [("OTHER1", "other genotype", "FOR THIS STATE", "yes", "none")]
+    SHORT = {("STAR3", "normal metabolizer"): "USUAL", ("MIX1", "any"): "SHORT MIX1", ("COMMON1", "any"): "SHORT COMMON1"}
+    (tmp / "imp.tsv").write_text("\n".join("\t".join(r) for r in [("entry", "phenotype", "implication", "short", "basis", "printed", "why")] + [(a, b, c, SHORT.get((a, b), "none"), "BASIS " + a, p, w) for a, b, c, p, w in IMP]) + "\n")
     tsv(tmp / "pending.tsv", "entry allele_class", [["PAIR1", "repeat-class"], ["BARE1", "whole-gene"]])
 
     def record(chrom, pos, ref, alt, gt, depth, verdict="PASS", af="0.5"):
@@ -207,7 +212,7 @@ with tempfile.TemporaryDirectory() as d:
         # 3, 4
         check("3 a phenotype other than normal is a finding, a normal one is none", [got[n]["state"] for n in ("PAIR1", "STAR3", "STAR4", "STAR5")] == ["finding", "no variant", "finding", "finding"] and got["PAIR1"]["result"] == "*1/*3"
               and got["PAIR1"]["read_by"] == "EngineX 9.9" and "repeat-class: no caller yet. Not a negative result." in got["PAIR1"]["detail"], got["PAIR1"])
-        check("4 two entries with the phenotype take the row of both, a possible one too", (got["PAIR1"]["meaning"], got["PAIR2"]["meaning"]) == ("LEAST", "LEAST"), (got["PAIR1"]["meaning"], got["PAIR2"]["meaning"]))
+        check("4 two entries with the phenotype take the row of both, a possible one too", (got["PAIR1"]["meaning"], got["PAIR2"]["meaning"]) == ("LEAST for the alleles read. Not read: repeat-class.", "LEAST"), (got["PAIR1"]["meaning"], got["PAIR2"]["meaning"]))
         check("4 the row of the phenotype, and what holds in general beside it", (got["STAR3"]["meaning"], got["STAR3"]["meaning_general"], got["STAR3"]["meaning_basis"]) == ("AS USUAL", ".", "BASIS STAR3"), got["STAR3"])
         check("4 a prescriptive phenotype without a row: no sentence is held, and never the general one", got["STAR6"]["state"] == "finding" and got["STAR6"]["meaning"] == "No sentence is held for this phenotype." and got["STAR6"]["meaning_general"] == ".", got["STAR6"])
         check("4 the same for one of several open phenotypes", "If intermediate metabolizer: HALF If rapid metabolizer: No sentence is held for this phenotype." in got["STAR9"]["meaning"] and "GENERAL" not in " ".join(got["STAR9"].values()), got["STAR9"])
@@ -232,9 +237,34 @@ with tempfile.TemporaryDirectory() as d:
         # 6
         check("6 one copy: one allele at the gate of the single X", (pos["rs12"]["genotype"], pos["rs12"]["min_depth"], pos["rs12"]["copies"]) == ("T", "13", "1") and "one copy for T" in got["ONEX"]["detail"] and got["ONEX"]["state"] == "finding", (pos["rs12"], got["ONEX"]["detail"]))
     _d, (one, _p) = run("alone", table=engine_table(tmp / "t2.tsv", dict(calls, PAIR2=("*1/*1", "Normal Metabolizer"))))
-    check("4 the row of both needs both", one and one["PAIR1"]["meaning"] == "LESS" and one["PAIR2"]["state"] == "no variant", one.get("PAIR1"))
+    check("4 the row of both needs both", one and one["PAIR1"]["meaning"].startswith("LESS for") and one["PAIR2"]["state"] == "no variant", one.get("PAIR1"))
     _d, (low, _p) = run("low", table=engine_table(tmp / "t3.tsv", dict(calls, PAIR1=("not assessed", "not assessed")), sub="15"))
     check("5 a sub-panel below its gate: no position is counted; the engine's own reason stands", low and low["ALT1"]["state"] == "not assessed" and "sub-panel 15 below 20" in low["ALT1"]["reason"] and low["PAIR1"]["reason"] == "WHY NOT", low.get("ALT1"))
+    # 10
+    if got:
+        short = {n: (r["result_short"], r["result_finding"], r["meaning_short"]) for n, r in got.items()}
+        check("10 the engine: genotype and phenotype in plain words, the short sentence", short["STAR3"] == ("*1/*1, normal metaboliser", ".", "USUAL"), short["STAR3"])
+        check("10 a named position: the effect its source reports, in plain words, with whom", short["REF1"] == ("rs2 C/C", "rs2 C/C", "Reported with a higher risk (people)."), short["REF1"])
+        check("10 a finding with a sentence of the laboratory takes it", short["MIX1"] == ("rs4 C/C; rs5 T/C", "rs4 C/C", "SHORT MIX1"), short["MIX1"])
+        check("10 the summary names the position with a finding alone, the table every one", short["COMMON2"][:2] == ("rs17 C/C; rs18 A/G", "rs18 A/G"), short["COMMON2"])
+        check("10 a sentence for a finding stands beside no other state; a row for the state does", short["COMMON1"][1:] == (".", "Only an allele most people carry: no finding.") and short["OTHER1"][2] == "FOR THIS STATE"
+              and "other genotypes" in short["OTHER2"][2], (short["COMMON1"], short["OTHER1"], short["OTHER2"]))
+        check("10 not assessed: what was read, and no statement; the established test for a prescriptive one", short["NONE1"] == ("rs3 G/G", ".", "Read, but no source states which allele has an effect.")
+              and short["GAP1"] == ("not assessed", ".", "No statement is possible from this test.") and short["LOW1"][2] == "Use an established test before the drug is given.", (short["NONE1"], short["GAP1"], short["LOW1"]))
+        check("10 no source, count or level of an annotation in short", not any(w in " ".join(v) for v in short.values() for w in ("annotation", "level", "counted", "ClinPGx", "A paper", "PASS")), short)
+        check("10 a class of alleles that was not read is named in both sentences", all("for the alleles read. Not read: repeat-class." in got["PAIR1"][c] for c in ("meaning", "meaning_short")), got["PAIR1"])
+    own = (tmp / "own.tsv").read_text()
+    (tmp / "own2.tsv").write_text(own + "class_read_at repeat-class\trs40\n")
+    _d, (full, _p) = run("full", extra=("--entry-rules", str(tmp / "own2.tsv")))
+    check("11 a class the engine reads at a position with a call: nothing is missing, nothing is said", full and full["PAIR1"]["meaning"] == "LEAST" and "repeat-class" not in " ".join(full["PAIR1"].values()), full.get("PAIR1"))
+    t5 = engine_table(tmp / "t5.tsv")
+    t5.write_text(t5.read_text().replace("chrT:7", "rs40 (chrT:1600)", 1))
+    _d, (lost_, _p) = run("lost", table=t5, extra=("--entry-rules", str(tmp / "own2.tsv")))
+    check("11 without a call there the class is named", lost_ and "Not read: repeat-class." in lost_["PAIR1"]["meaning"] and "repeat-class: no caller yet" in lost_["PAIR1"]["detail"], lost_.get("PAIR1"))
+    for tag, line, words in (("position", "class_read_at repeat-class\trs15", "no position the engine reads for PAIR1"), ("class", "class_read_at other\trs40", "no such class")):
+        (tmp / "own3.tsv").write_text(own + line + "\n")
+        done, _g = run(f"bad_{tag}", extra=("--entry-rules", str(tmp / "own3.tsv")))
+        check(f"11 a rule for another {tag} stops the step", done.returncode == 1 and words in done.stderr, done.stderr)
     # 7
     done, _g = run("miss", table=engine_table(tmp / "t4.tsv", without=("ALT1",)))
     check("7 an entry without a row stops the step, by name", done.returncode == 1 and "ALT1" in done.stderr, done.stderr)

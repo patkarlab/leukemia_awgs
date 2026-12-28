@@ -2104,6 +2104,7 @@ PGX_MEANING = (
     ("MADEUP_PGX_1+MADEUP_PGX_6", "made-up intermediate function in both genes", "Made-up sentence for both entries: the lowest made-up dose.", "yes"),
     ("MADEUP_PGX_10", "any", "Made-up former sentence that is not printed.", "no"),
 )
+PGX_SHORT = {("MADEUP_PGX_4", "made-up poor function"): "Another made-up drug."}      # the sentence of the final report
 # entry, allele class, whether depth facts are read for it, the entry its depth is compared with
 PGX_PENDING = (
     ("MADEUP_PGX_2", "made-up class: deletion of the whole entry", "yes", "MADEUP_PGX_1"),
@@ -2157,13 +2158,15 @@ def make_pgx_entries(work, python, scratch, out, env):
     import pysam
     assets, order = REPO / "assets", list(read_pairs(REPO / "assets" / "report_drug_groups.tsv"))
     names = [e[0] for e in PGX_ENTRIES]
+    # the rules of the repository without the classes of its own panel
+    (scratch / "entry_rules.tsv").write_text("".join(line for line in (assets / "pgx_entry_rules.tsv").read_text().splitlines(True) if not line.startswith("class_read_at ")))
     write_table(scratch / "entries.tsv", "symbol drug_class reporting_class key_variants evidence hg38_chrom hg38_start hg38_end".split(),
                 [dict(symbol=e[0], drug_class=e[2], reporting_class=e[1], key_variants=f"made-up key variants of {e[0]}", evidence="made-up evidence",
                       hg38_chrom=REGION_INTERVALS[e[3]][0], hg38_start=REGION_INTERVALS[e[3]][1], hg38_end=REGION_INTERVALS[e[3]][1] + 200_000) for e in PGX_ENTRIES])
     write_table(scratch / "groups.tsv", ["entry", "drug_groups"], [dict(entry=f"MADEUP_PGX_{n}", drug_groups="|".join(order[i] for i in of)) for n, of in PGX_GROUPS.items()])
-    write_table(scratch / "meaning.tsv", "entry phenotype implication basis printed why".split(),
-                [dict(entry=e, phenotype=p, implication=s, basis="made-up basis", printed=y, why="none" if y == "yes" else "a made-up decision") for e, p, s, y in PGX_MEANING]
-                + [dict(entry=n, phenotype="any", implication=f"Made-up general sentence of {n}.", basis="made-up basis", printed="yes", why="none") for n in names])
+    write_table(scratch / "meaning.tsv", "entry phenotype implication short basis printed why".split(),
+                [dict(entry=e, phenotype=p, implication=s, short=PGX_SHORT.get((e, p), "none"), basis="made-up basis", printed=y, why="none" if y == "yes" else "a made-up decision") for e, p, s, y in PGX_MEANING]
+                + [dict(entry=n, phenotype="any", implication=f"Made-up general sentence of {n}.", short="none", basis="made-up basis", printed="yes", why="none") for n in names])
     gene_of, contigs = {e[0]: e[3] for e in PGX_ENTRIES}, sorted({c for c, _s in REGION_INTERVALS.values()})
     named, records, reads, at = [], [], [], {}
     for n, rsid, ref, alt, reading, effect, frequency, record, counted in PGX_NAMED:
@@ -2202,7 +2205,7 @@ def make_pgx_entries(work, python, scratch, out, env):
     here = scratch.relative_to(work)
     run([python, str(REPO / "bin" / "pgx_entries.py"), "--sample", CASE, "--table", str((out / f"{CASE}.pharmacogenomics.tsv").relative_to(work)),
          "--entries-table", str(here / "entries.tsv"), "--named-positions", str(here / "named.tsv"), "--drug-groups", str(here / "groups.tsv"), "--implications", str(here / "meaning.tsv"),
-         "--pending-table", str(here / "pgx_pending.tsv"), "--rules-table", str(assets / "pgx_rules.tsv"), "--entry-rules", str(assets / "pgx_entry_rules.tsv"),
+         "--pending-table", str(here / "pgx_pending.tsv"), "--rules-table", str(assets / "pgx_rules.tsv"), "--entry-rules", str(here / "entry_rules.tsv"),
          "--words", str(assets / "pgx_entry_words.tsv"), "--sex-table", str(here / "sex.tsv"), "--phased-vcf", str(here / "calls.vcf.gz"), "--bam", str(here / "reads.bam"),
          "--out", str((out / f"{CASE}.pgx_entries.tsv").relative_to(work)), "--out-positions", str((out / f"{CASE}.pgx_named_positions.tsv").relative_to(work))], cwd=work, env=env)
 

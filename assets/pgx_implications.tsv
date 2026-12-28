@@ -1,67 +1,73 @@
 # What a pharmacogenomic result means, as the laboratory handed it over on 27 Dec 2026.
 # phenotype   the phenotype the row is for, in lower case; any: for every result of the
 #             entry, and what is said beside an entry that was not assessed.
+# phenotype   finding, no variant, common allele or other genotype: for an entry read at its named
+#             positions, what the final report says in that state.
+# short       the sentence of the final report, on the drug and not on what the gene does; none: the
+#             implication itself, or for an entry read at its named positions what the source reports
+#             of the alleles found (bin/pgx_entries.py).
 # entry A+B   both entries have that phenotype.
 # printed     no: the sentence is not printed, and the last column says why. Where the same
 #             phenotype has a printed row, that one is the sentence of the report; where it
 #             has none, the report says that a sentence is held back.
-entry	phenotype	implication	basis	printed	why
-TPMT	normal metabolizer	No change of the starting dose of mercaptopurine or thioguanine because of this gene.	CPIC thiopurines 2025, PMID 41618934	yes	none
-TPMT	intermediate metabolizer	Start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more (thioguanine: 40 mg/m2 a day or more), and adjust to counts.	CPIC thiopurines 2025, PMID 41618934	yes	none
-TPMT	poor metabolizer	Start at a tenth of the standard dose, three times a week instead of daily.	CPIC thiopurines 2025, PMID 41618934	yes	none
-NUDT15	normal metabolizer	No change of the starting dose of mercaptopurine or thioguanine because of this gene.	CPIC thiopurines 2025, PMID 41618934	yes	none
-NUDT15	intermediate metabolizer	Start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more (thioguanine: 40 mg/m2 a day or more), and adjust to counts.	CPIC thiopurines 2025, PMID 41618934	yes	none
-NUDT15	poor metabolizer	Start at a tenth of the standard dose, three times a week instead of daily.	CPIC thiopurines 2025, PMID 41618934	yes	none
-TPMT+NUDT15	intermediate metabolizer in both genes	Start at 20 to 50% of the standard dose.	CPIC thiopurines 2025, PMID 41618934	yes	none
-G6PD	normal	No G6PD reason to withhold rasburicase.	CPIC G6PD 2022, PMID 36049896	yes	none
-G6PD	deficient	Rasburicase is contraindicated.	CPIC G6PD 2022, PMID 36049896	yes	none
-CYP2C19	normal metabolizer	No change for voriconazole because of this gene.	CPIC voriconazole 2016, PMID 27981572	yes	none
-CYP2C19	poor metabolizer	An antifungal other than voriconazole is advised.	CPIC voriconazole 2016, PMID 27981572	yes	none
-CYP2C19	ultrarapid metabolizer	An antifungal other than voriconazole is advised.	CPIC voriconazole 2016, PMID 27981572	yes	none
-CYP2C19	rapid metabolizer	An antifungal other than voriconazole is advised in adults.	CPIC voriconazole 2016, PMID 27981572	yes	none
-TPMT	any	Intermediate: start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more. Poor: a tenth of the dose, three times a week (CPIC 2025).	CPIC A / PharmGKB 1A / FDA §1 / DPWG essential	yes	none
-NUDT15	any	Intermediate: start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more; intermediate for both NUDT15 and TPMT: 20 to 50%. Poor: a tenth of the dose, three times a week (CPIC 2025).	CPIC A / PharmGKB 1A / FDA §1 / DPWG essential	yes	none
-G6PD	any	Deficient: rasburicase is contraindicated (haemolysis, methaemoglobinaemia).	CPIC A / FDA §1	yes	none
-CYP2C19	any	Poor, rapid or ultrarapid metaboliser: CPIC advises an antifungal other than voriconazole in adults.	CPIC A / FDA §1	yes	none
-CYP2C19	intermediate metabolizer	The standard dose of voriconazole: no change because of this gene.	CPIC voriconazole 2016, PMID 27981572	yes	none
-CYP2D6	any	Ultrarapid metaboliser: ondansetron may fail, another antiemetic is advised; codeine and tramadol are avoided in ultrarapid and poor metabolisers.	CPIC A / FDA §1	yes	none
-CYP2D7	any	No result of its own. Read with CYP2D6 to settle hybrid alleles and the *5 deletion.	CPIC A (as part of CYP2D6)	yes	none
-CD33	any	CC: gemtuzumab ozogamicin lowered relapse in one trial of the Children's Oncology Group (AAML0531). CT or TT: no benefit was seen there. UK trials in younger adults did not confirm this.	rs12459419: PMID 28644774 (AAML0531); UK trials: doi 10.1182/blood-2017-08-802157 (PMID 29229596), 536 randomised patients, no significant benefit for any genotype; PMID 36051360	yes	none
-SLCO1B1	any	Decreased function (*5, *15): slower methotrexate clearance has been reported.	PharmGKB 3 (MTX); CPIC A for statins	yes	none
-MTHFR	any	Studies of this variant and methotrexate toxicity disagree. No change of treatment is supported.	ClinPGx annotation 827848365, level 2A and annotation 699639332, level 4	yes	none
-MTHFR	any	677T and 1298C: reported with methotrexate toxicity, but no link with myelosuppression in the 2026 Indian meta-analysis.	PharmGKB 2A - highest MTX level, but null for myelosuppression in the 2026 Indian meta-analysis	no	the sentence the laboratory decided on, 28 Dec 2026, stands above it
-TYMS	any	28-base repeat 2R/3R: methotrexate response, and the strongest pooled signal for glucocorticoid osteonecrosis.	PharmGKB 3; osteonecrosis OR 6.66 (3.67-12.11) in the 2026 meta-analysis	yes	none
-DHFR	any	Promoter 19-base deletion: reported with liver injury and low counts on methotrexate.	PharmGKB 3	yes	none
-SLC19A1	any	Studies of this variant and methotrexate toxicity disagree. No change of treatment is supported.	ClinPGx annotation 1451254820, level 4	yes	none
-SLC19A1	any	rs1051266 (R27H): methotrexate uptake; reported with plasma level and toxicity.	PharmGKB 2A	no	the sentence the laboratory decided on, 28 Dec 2026, stands above it
-ATIC	any	rs4673993: reported with methotrexate response.	PharmGKB 2B	yes	none
-GGH	any	rs3758149: methotrexate polyglutamate breakdown; read together with FPGS.	PharmGKB 3	yes	none
-FPGS	any	rs1544105: methotrexate polyglutamate formation; read together with GGH.	PharmGKB 3	yes	none
-SHMT1	any	rs1979277 (L474F): reported with methotrexate toxicity.	PharmGKB 3	yes	none
-MTR	any	Studies of this variant and methotrexate toxicity disagree. No change of treatment is supported.	ClinPGx annotation 981237704, level 4	yes	none
-MTR	any	rs1805087 (D919G): reported with methotrexate toxicity of the central nervous system.	PharmGKB 3	no	the sentence the laboratory decided on, 28 Dec 2026, stands above it
-MTRR	any	rs1801394 (I22M): reported with methotrexate toxicity.	PharmGKB 3	yes	none
-ITPA	any	rs1127354 and rs7270101: reported with low white cell counts on mercaptopurine.	PharmGKB 3	yes	none
-PACSIN2	any	rs2413739: reported with mercaptopurine toxicity, through TPMT activity.	PharmGKB 3	yes	none
-ABCC4	any	rs3765534 (E757K): reduced efflux, reported with mercaptopurine toxicity.	PharmGKB 3	yes	none
-ABCB1	any	The 1236, 2677 and 3435 haplotype: reported with toxicity of vincristine, anthracyclines and methotrexate.	PharmGKB 3	yes	none
-ABCG2	any	rs2231142 (Q141K): reduced efflux. No significant link with methotrexate toxicity in ClinPGx (level 4); reported with anthracycline cardiotoxicity.	PharmGKB 3/4	yes	none
-CEP72	any	Research tier. rs924607 TT and vincristine neuropathy did not hold in four later cohorts.	PharmGKB 3, conflicting - RESEARCH-TIER from rev 5.2	yes	none
-CYP3A5	any	Research tier. No effect of *3 on vincristine neuropathy in the pooled studies.	no PharmGKB clinical annotation for vincristine - RESEARCH-TIER from rev 5.2	yes	none
-NFATC2	any	rs6021191: reported with asparaginase hypersensitivity (odds ratio 3.1).	PharmGKB 3 (OR 3.11, p=4.1e-8)	yes	none
-GRIA1	any	rs4958351: reported with asparaginase hypersensitivity.	PharmGKB 3 (HR 1.75)	yes	none
-PRSS1	any	rs10273639 T: lower risk of asparaginase pancreatitis (odds ratio 0.62), replicated.	replicated: Ponte di Legno OR 0.62 + AALL0232 HR 0.69	yes	none
-PRSS2	any	No result of its own. Same locus as PRSS1.	as PRSS1	yes	none
-ABO	any	Blood group other than O: higher risk of thrombosis on asparaginase.	2026 meta-analysis, 58 studies / 23,655 patients	yes	none
-CNOT3	any	rs73062673: pegaspargase hypersensitivity (odds ratio 3.7).	genome-wide significant (NOPHO)	yes	none
-HLA_REGION	any	DRB1*07:01 with DQA1*02:01 and DQB1*02:02: asparaginase hypersensitivity.	PharmGKB 3	yes	none
-NWD2	any	rs2973215: glucocorticoid osteonecrosis, replicated in three cohorts.	triple-replicated, meta p=3.05e-8	yes	none
-ACP1	any	rs11553746 and rs12714403: reported with osteonecrosis on glucocorticoids; in later treatment protocols the locus was reported with fractures.	PMC3062406 (rs12714403); PMID 31686588 (rs11553746); doi 10.1002/cpt.70371	yes	none
-SH3YL1	any	rs4241316: same locus as ACP1, read together with it.	doi 10.1002/cpt.70371	yes	none
-NR3C1	any	rs41423247 (BclI) and others: glucocorticoid sensitivity.	PharmGKB 3	yes	none
-BCL2L11	any	rs724710 and rs2241843: reported with osteonecrosis in earlier treatment protocols and with fractures in later ones, in children with acute lymphoblastic leukaemia on glucocorticoids.	PMID 29282361; doi 10.1002/cpt.70371	yes	none
-UGT1A6	any	*4 (rs17863783): anthracycline cardiotoxicity (pooled odds ratio 2.2).	CPNDS B; survived meta-analysis OR 2.24 (1.17-4.29)	yes	none
-SLC28A3	any	rs7853758 and rs885004: reported as protective against anthracycline cardiotoxicity.	PharmGKB 2B; CPNDS B	yes	none
-RARG	any	rs2229774 (S427L): reported with anthracycline cardiotoxicity; pooled result uncertain.	CPNDS B; PharmGKB 3 conflicting	yes	none
-CBR3	any	rs1056892 (V244M): reported with anthracycline cardiotoxicity; not significant when pooled.	PharmGKB 3	yes	none
-HFE	any	rs1799945 (H63D): reported as protective against anthracycline cardiotoxicity (pooled odds ratio 0.63).	2025 meta-analysis	yes	none
+entry	phenotype	implication	short	basis	printed	why
+TPMT	normal metabolizer	No change of the starting dose of mercaptopurine or thioguanine because of this gene.	Standard starting dose.	CPIC thiopurines 2025, PMID 41618934	yes	none
+TPMT	intermediate metabolizer	Start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more (thioguanine: 40 mg/m2 a day or more), and adjust to counts.	none	CPIC thiopurines 2025, PMID 41618934	yes	none
+TPMT	poor metabolizer	Start at a tenth of the standard dose, three times a week instead of daily.	none	CPIC thiopurines 2025, PMID 41618934	yes	none
+NUDT15	normal metabolizer	No change of the starting dose of mercaptopurine or thioguanine because of this gene.	Standard starting dose.	CPIC thiopurines 2025, PMID 41618934	yes	none
+NUDT15	intermediate metabolizer	Start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more (thioguanine: 40 mg/m2 a day or more), and adjust to counts.	none	CPIC thiopurines 2025, PMID 41618934	yes	none
+NUDT15	poor metabolizer	Start at a tenth of the standard dose, three times a week instead of daily.	none	CPIC thiopurines 2025, PMID 41618934	yes	none
+TPMT+NUDT15	intermediate metabolizer in both genes	Start at 20 to 50% of the standard dose.	none	CPIC thiopurines 2025, PMID 41618934	yes	none
+G6PD	normal	No G6PD reason to withhold rasburicase.	none	CPIC G6PD 2022, PMID 36049896	yes	none
+G6PD	deficient	Rasburicase is contraindicated.	none	CPIC G6PD 2022, PMID 36049896	yes	none
+CYP2C19	normal metabolizer	No change for voriconazole because of this gene.	Standard dose.	CPIC voriconazole 2016, PMID 27981572	yes	none
+CYP2C19	poor metabolizer	An antifungal other than voriconazole is advised.	none	CPIC voriconazole 2016, PMID 27981572	yes	none
+CYP2C19	ultrarapid metabolizer	An antifungal other than voriconazole is advised.	none	CPIC voriconazole 2016, PMID 27981572	yes	none
+CYP2C19	rapid metabolizer	An antifungal other than voriconazole is advised in adults.	none	CPIC voriconazole 2016, PMID 27981572	yes	none
+TPMT	any	Intermediate: start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more. Poor: a tenth of the dose, three times a week (CPIC 2025).	none	CPIC A / PharmGKB 1A / FDA §1 / DPWG essential	yes	none
+NUDT15	any	Intermediate: start mercaptopurine at 30 to 80% of the standard dose when that is 75 mg/m2 a day or more; intermediate for both NUDT15 and TPMT: 20 to 50%. Poor: a tenth of the dose, three times a week (CPIC 2025).	none	CPIC A / PharmGKB 1A / FDA §1 / DPWG essential	yes	none
+G6PD	any	Deficient: rasburicase is contraindicated (haemolysis, methaemoglobinaemia).	none	CPIC A / FDA §1	yes	none
+CYP2C19	any	Poor, rapid or ultrarapid metaboliser: CPIC advises an antifungal other than voriconazole in adults.	none	CPIC A / FDA §1	yes	none
+CYP2C19	intermediate metabolizer	The standard dose of voriconazole: no change because of this gene.	Standard dose.	CPIC voriconazole 2016, PMID 27981572	yes	none
+CYP2D6	any	Ultrarapid metaboliser: ondansetron may fail, another antiemetic is advised; codeine and tramadol are avoided in ultrarapid and poor metabolisers.	none	CPIC A / FDA §1	yes	none
+CYP2D7	any	No result of its own. Read with CYP2D6 to settle hybrid alleles and the *5 deletion.	none	CPIC A (as part of CYP2D6)	yes	none
+CD33	any	CC: gemtuzumab ozogamicin lowered relapse in one trial of the Children's Oncology Group (AAML0531). CT or TT: no benefit was seen there. UK trials in younger adults did not confirm this.	C/T or T/T: no benefit was seen in one trial (AAML0531). UK trials did not confirm this.	rs12459419: PMID 28644774 (AAML0531); UK trials: doi 10.1182/blood-2017-08-802157 (PMID 29229596), 536 randomised patients, no significant benefit for any genotype; PMID 36051360	yes	none
+CD33	no variant	C/C: lower relapse was seen in one trial (AAML0531). UK trials did not confirm this.	none	rs12459419: PMID 28644774 (AAML0531); UK trials: doi 10.1182/blood-2017-08-802157 (PMID 29229596); PMID 36051360	yes	none
+SLCO1B1	any	Decreased function (*5, *15): slower methotrexate clearance has been reported.	none	PharmGKB 3 (MTX); CPIC A for statins	yes	none
+MTHFR	any	Studies of this variant and methotrexate toxicity disagree. No change of treatment is supported.	Studies of methotrexate toxicity disagree. No change of treatment is supported.	ClinPGx annotation 827848365, level 2A and annotation 699639332, level 4	yes	none
+MTHFR	any	677T and 1298C: reported with methotrexate toxicity, but no link with myelosuppression in the 2026 Indian meta-analysis.	none	PharmGKB 2A - highest MTX level, but null for myelosuppression in the 2026 Indian meta-analysis	no	the sentence the laboratory decided on, 28 Dec 2026, stands above it
+TYMS	any	28-base repeat 2R/3R: methotrexate response, and the strongest pooled signal for glucocorticoid osteonecrosis.	none	PharmGKB 3; osteonecrosis OR 6.66 (3.67-12.11) in the 2026 meta-analysis	yes	none
+DHFR	any	Promoter 19-base deletion: reported with liver injury and low counts on methotrexate.	none	PharmGKB 3	yes	none
+SLC19A1	any	Studies of this variant and methotrexate toxicity disagree. No change of treatment is supported.	none	ClinPGx annotation 1451254820, level 4	yes	none
+SLC19A1	any	rs1051266 (R27H): methotrexate uptake; reported with plasma level and toxicity.	none	PharmGKB 2A	no	the sentence the laboratory decided on, 28 Dec 2026, stands above it
+ATIC	any	rs4673993: reported with methotrexate response.	none	PharmGKB 2B	yes	none
+GGH	any	rs3758149 A/A or A/G: increased response to methotrexate has been reported in acute lymphoblastic leukaemia.	none	ClinPGx annotation 1451551817, level 3	yes	none
+FPGS	any	rs1544105 T/T: increased response to methotrexate has been reported in acute lymphoblastic leukaemia.	none	ClinPGx annotation 1451547422, level 3	yes	none
+SHMT1	any	rs1979277 (L474F): reported with methotrexate toxicity.	none	PharmGKB 3	yes	none
+MTR	any	Studies of this variant and methotrexate toxicity disagree. No change of treatment is supported.	none	ClinPGx annotation 981237704, level 4	yes	none
+MTR	any	rs1805087 (D919G): reported with methotrexate toxicity of the central nervous system.	none	PharmGKB 3	no	the sentence the laboratory decided on, 28 Dec 2026, stands above it
+MTRR	any	rs1801394 (I22M): reported with methotrexate toxicity.	none	PharmGKB 3	yes	none
+ITPA	any	rs1127354 and rs7270101: reported with low white cell counts on mercaptopurine.	none	PharmGKB 3	yes	none
+PACSIN2	any	rs2413739: reported with mercaptopurine toxicity, through TPMT activity.	none	PharmGKB 3	yes	none
+ABCC4	any	rs3765534 (E757K): reduced efflux, reported with mercaptopurine toxicity.	none	PharmGKB 3	yes	none
+ABCB1	any	The 1236, 2677 and 3435 haplotype: reported with toxicity of vincristine, anthracyclines and methotrexate.	none	PharmGKB 3	yes	none
+ABCG2	any	rs2231142 (Q141K): reduced efflux. No significant link with methotrexate toxicity in ClinPGx (level 4); reported with anthracycline cardiotoxicity.	No significant link with methotrexate toxicity. Reported with anthracycline cardiotoxicity.	PharmGKB 3/4	yes	none
+CEP72	any	Research tier. rs924607 TT and vincristine neuropathy did not hold in four later cohorts.	The link with vincristine neuropathy did not hold in four later cohorts.	PharmGKB 3, conflicting - RESEARCH-TIER from rev 5.2	yes	none
+CYP3A5	any	Research tier. No effect of *3 on vincristine neuropathy in the pooled studies.	No effect on vincristine neuropathy in the pooled studies.	no PharmGKB clinical annotation for vincristine - RESEARCH-TIER from rev 5.2	yes	none
+NFATC2	any	rs6021191: reported with asparaginase hypersensitivity (odds ratio 3.1).	none	PharmGKB 3 (OR 3.11, p=4.1e-8)	yes	none
+GRIA1	any	rs4958351: reported with asparaginase hypersensitivity.	none	PharmGKB 3 (HR 1.75)	yes	none
+PRSS1	any	rs10273639 T: lower risk of asparaginase pancreatitis (odds ratio 0.62), replicated.	none	replicated: Ponte di Legno OR 0.62 + AALL0232 HR 0.69	yes	none
+PRSS2	any	No result of its own. Same locus as PRSS1.	none	as PRSS1	yes	none
+ABO	any	Blood group other than O: higher risk of thrombosis on asparaginase.	none	2026 meta-analysis, 58 studies / 23,655 patients	yes	none
+CNOT3	any	rs73062673: pegaspargase hypersensitivity (odds ratio 3.7).	none	genome-wide significant (NOPHO)	yes	none
+HLA_REGION	any	DRB1*07:01 with DQA1*02:01 and DQB1*02:02: asparaginase hypersensitivity.	none	PharmGKB 3	yes	none
+NWD2	any	rs2973215: glucocorticoid osteonecrosis, replicated in three cohorts.	none	triple-replicated, meta p=3.05e-8	yes	none
+ACP1	any	rs11553746 and rs12714403: reported with osteonecrosis on glucocorticoids; in later treatment protocols the locus was reported with fractures.	none	PMC3062406 (rs12714403); PMID 31686588 (rs11553746); doi 10.1002/cpt.70371	yes	none
+SH3YL1	any	rs4241316 C/C or C/T: increased risk of osteonecrosis on glucocorticoids has been reported in children with acute lymphoblastic leukaemia. Same locus as ACP1.	none	PMC3062406; doi 10.1002/cpt.70371	yes	none
+NR3C1	any	rs41423247 (BclI) and others: glucocorticoid sensitivity.	none	PharmGKB 3	yes	none
+BCL2L11	any	rs724710 and rs2241843: reported with osteonecrosis in earlier treatment protocols and with fractures in later ones, in children with acute lymphoblastic leukaemia on glucocorticoids.	Reported with osteonecrosis in earlier treatment protocols and with fractures in later ones.	PMID 29282361; doi 10.1002/cpt.70371	yes	none
+UGT1A6	any	*4 (rs17863783): anthracycline cardiotoxicity (pooled odds ratio 2.2).	none	CPNDS B; survived meta-analysis OR 2.24 (1.17-4.29)	yes	none
+SLC28A3	any	rs7853758 and rs885004: reported as protective against anthracycline cardiotoxicity.	none	PharmGKB 2B; CPNDS B	yes	none
+RARG	any	rs2229774 (S427L): reported with anthracycline cardiotoxicity; pooled result uncertain.	Reported with anthracycline cardiotoxicity. The pooled result is uncertain.	CPNDS B; PharmGKB 3 conflicting	yes	none
+CBR3	any	rs1056892 (V244M): reported with anthracycline cardiotoxicity; not significant when pooled.	Reported with anthracycline cardiotoxicity. Not significant when pooled.	PharmGKB 3	yes	none
+HFE	any	rs1799945 (H63D): reported as protective against anthracycline cardiotoxicity (pooled odds ratio 0.63).	none	2025 meta-analysis	yes	none

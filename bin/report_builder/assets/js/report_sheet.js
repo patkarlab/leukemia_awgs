@@ -67,6 +67,7 @@
         text = String(Math.trunc(numbers.reduce(function (a, b) { return a + b; }, 0)));
       } else {
         body.split("/").some(function (name, n, names) {
+          if (name.charAt(0) === '"') { text = name.replace(/"/g, ""); return true; }   /* words of its own, where no column before states anything */
           var cell = get(name.replace(/#+$/, "")), stop = cell ? cell.indexOf(": ") : -1;
           if (cell === null || cell === undefined || isWord(cell) || cell === "" || cell === ".") { return false; }
           /* Why there is nothing: said by the last of several columns only. */
@@ -566,6 +567,15 @@
     }
 
     /* ---- the tables of the findings */
+    /* The lines of a part in the reader's order, under the heading of their group. */
+    function grouped(part, columns, lines, met) {
+      var groups = cells[part.tables[0].table].group || [];
+      if (!groups.length) { return inOrder(part.id, lines); }
+      return groups.reduce(function (out, group, n) {
+        var mine = inOrder(part.id, lines.filter(function (l) { return met[l[0]] === n; }));
+        return mine.length ? out.concat([["tr", { "class": "fr-group" }, [text("group:" + part.id + ":" + group.heading, "th", { colspan: String(columns), scope: "colgroup", title: group.about }, [group.heading])]]], mine) : out;
+      }, []);
+    }
     function lineOf(table, row, width, drawn, below) {
       var out = [["tr", { "data-table": table, "data-key": row.key }, drawn]].concat(below || []);
       if (note(table, row)) { out.push(["tr", { "class": "fr-note", "data-note-of": table, "data-key": row.key }, [["td", { colspan: String(width) }, note(table, row)]]]); }
@@ -577,9 +587,12 @@
       if (!listed.length && (!part.empty || emptied(part))) { return; }
       full[part.id] = [part.title, listed.length > 0];
       if (listed.length) {
-        var columns = cells[part.tables[0].table].row, rows = [];
+        var columns = cells[part.tables[0].table].row, rows = [], metGroup = {};
         listed.forEach(function (x) {
           take(x.table, x.row);
+          /* the first group whose condition the row meets, else the last */
+          var groups = cells[x.table].group || [], met = groups.findIndex(function (g) { return Object.keys(g.filters).every(function (c) { return E.cellPasses(g.filters[c], x.get(c) || ""); }); });
+          metGroup[x.table + "|" + x.row.key] = met < 0 ? groups.length - 1 : met;
           var keep = keeps(manifest.tablets, chosenTablets, part.id, x.table, x.row.key), cell = tabletColumn ? x.get(tabletColumn) : null;
           if (cell && !isWord(cell) && cell.charAt(0) === "[") {
             (toldTablets[part.id] = toldTablets[part.id] || []).push(E.tabletsOf(cell, manifest.tablets, labels).map(function (t) { return [t.id, t.level, keep(t.id)]; }));
@@ -592,7 +605,7 @@
         });
         held = [["table", { "class": "fr-table" }, [
           ["thead", {}, [["tr", {}, columns.map(function (c) { return text("head:" + part.id + ":" + c.heading, "th", { scope: "col", title: c.about }, [c.heading]); })]]],
-          ["tbody", { "data-rows": part.id }, inOrder(part.id, rows)]]]].concat(follows(part.tables.map(function (t) { return t.table; })));
+          ["tbody", { "data-rows": part.id }, grouped(part, columns.length, rows, metGroup)]]]].concat(follows(part.tables.map(function (t) { return t.table; })));
       }
       blocks.push([part.id, ["section", { "class": "fr-part", "data-part": part.id, "data-block": part.id }, [heading("block:" + part.id, part.title, (final.under || {})[part.id])]
         .concat(held.length ? held : [text("block:" + part.id + ":none", "p", { "class": "fr-small" }, [word("final_none_included")])])]]);

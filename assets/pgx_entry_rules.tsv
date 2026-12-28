@@ -16,6 +16,9 @@
 # counted_min_reads            fewer counted reads: not assessed
 # counted_max_other_share      a share of reads with another base below this one: no variant;
 #                              from this share on without a call: not assessed, reads disagree
+# class_read_at CLASS          the position at which the star-allele engine reads an allele class of
+#                              assets/pgx_pending_alleles.tsv. Where that position had a call
+#                              the class was read, and nothing is said to be missing
 key	value
 common_allele_above	0.5
 frequency_population	South Asian
@@ -25,3 +28,4 @@ counted_min_mapping_quality	20
 counted_min_base_quality	10
 counted_min_reads	15
 counted_max_other_share	0.10
+class_read_at *6 and *9 (exon 1 GAGTCG repeat)	rs746071566

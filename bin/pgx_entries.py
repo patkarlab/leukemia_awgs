@@ -55,10 +55,23 @@ What it means
   assets/pgx_implications.tsv for the phenotype, else the row "any"; a prescriptive one
   never takes the row "any" and says that no sentence is held for the phenotype. A
   possible phenotype takes the row of the phenotype; an indeterminate one gets no dosing
-  sentence. Two entries that share a row (A+B) take it when both have its phenotype.
+  sentence. It never says more than was read: where an allele class of the table of pending
+  classes was not read, the sentence holds for the alleles read, and the class is named.
+  The engine reads such a class where assets/pgx_entry_rules.tsv names its position
+  (class_read_at) and that position had a call; then nothing is missing and nothing is said. Two entries that share a row (A+B) take it when both have its phenotype.
   Where the engine leaves several phenotypes open, the meaning of each is written out. A
   sentence marked as not printed is never printed; where no other stands for the same
   phenotype, the row says that one is held back.
+
+In short, for the final report
+  result_short   the genotype and the phenotype in plain words
+  result_finding of these the positions with a finding alone
+  meaning_short  one sentence on the drug. An entry of the engine: the column short of the
+                 table of meanings, else the sentence itself. An entry read at named
+                 positions: the row whose phenotype is the state of the entry; for a finding
+                 else the column short of the row "any"; else what the source reports of
+                 the alleles found, with the words of assets/pgx_entry_words.tsv. Sources,
+                 counts and levels stay in the detail.
 
 No gene, variant, drug or allele is named in this script.
 """
@@ -75,14 +88,16 @@ import pgx_prepare_calls as calls  # noqa: E402
 import pysam  # noqa: E402
 import sex_table  # noqa: E402
 
-__version__ = "0.4.0"
-SINGLE, NO_CALLER, NOT_READ = "single base", "no caller", "not read"
-ANY, EMPTY, NOT_STATED = "any", ".", "not stated"
+__version__ = "0.5.0"
+SINGLE, NO_CALLER, NOT_READ, ENGINE = "single base", "no caller", "not read", "engine"
+ANY, EMPTY, NOT_STATED, NONE = "any", ".", "not stated", "none"
+READ_AT = "class_read_at "     # before the name of an allele class, in the rules
+ONE_BASE = re.compile(r"(\S+) (?:reference|variant) \((\w+)\)")
 PRESCRIPTIVE = "prescriptive"
 IN_BRACKETS = re.compile(r"\s*\(([^()]*)\)")
 CORRECTED = ("key_variants", "evidence")    # the columns a correction may name
 COLUMNS = ["sample", "entry", "drug_groups", "drug_class", "reporting_class", "reporting_class_design", "class_reason", "state", "result", "detail",
-           "reason", "meaning", "meaning_general", "meaning_basis", "read_by", "positions_read", "key_variants", "evidence", "gene_mean_depth", "gene_min_depth",
+           "reason", "meaning", "meaning_general", "meaning_basis", "result_short", "result_finding", "meaning_short", "read_by", "positions_read", "key_variants", "evidence", "gene_mean_depth", "gene_min_depth",
            "status", "origin_note", "place"]
 POSITION_COLUMNS = ["sample", "entry", "rsid", "name", "chrom", "pos", "ref", "alts", "reading", "read_from", "state", "reason", "depth", "min_depth",
                     "counted_reads", "another_base_reads", "another_base_share", "copies",
@@ -191,6 +206,65 @@ def read_positions(rows, entry_rows, rules, sex, variants, bam, words):
     return out
 
 
+def in_plain_words(text, words):
+    """The text with the words of the engine written as the report writes them."""
+    for pair in words["plain_words"].split("|"):
+        text = text.replace(*pair.split("="))
+    return text
+
+
+def genotype_in_short(diplotype):
+    """A diplotype of one position as its two bases; any other as it stands."""
+    found = [ONE_BASE.fullmatch(half) for half in diplotype.split("/")]
+    if not all(found) or len({m.group(1) for m in found}) > 1:
+        return diplotype
+    return f"{found[0].group(1)} {'/'.join(m.group(2) for m in found)}"
+
+
+def for_the_alleles_read(text, unread, words):
+    """The sentence, and which classes of alleles were not read."""
+    return words["alleles_read"].format(meaning=text.rstrip("."), alleles="; ".join(IN_BRACKETS.sub("", c) for c in unread)) if unread and text else text
+
+
+def effects_of(entry_drugs, positions, words):
+    """What the sources report of the alleles found, each effect once."""
+    said = []
+    for p in positions:
+        drug = "" if p["drug"].lower() == entry_drugs.lower() else " " + words["short_drug"].format(drug=p["drug"])
+        said.append(p["effect"] + drug + ("" if p["population"] == NOT_STATED else " " + words["short_population"].format(population=p["population"])))
+    return in_plain_words(" and ".join(dict.fromkeys(said)), words)
+
+
+def short_of_positions(row, words):
+    """One sentence on an entry read at its named positions."""
+    if row["state"] == words["finding"]:
+        return words["short_finding"].format(effects=effects_of(row["drug_class"], row["carried"], words))
+    return words[{words["common"]: "short_common", words["other"]: "short_other", words["no_variant"]: "short_no_variant"}[row["state"]]]
+
+
+def short_of(row, phenotypes, table, held, both, words):
+    """The sentence of the final report."""
+    if row["state"] == words["not_assessed"]:
+        if row["reporting_class"] == PRESCRIPTIVE:
+            return words["established_test"]
+        return words["short_no_effect_stated" if row.get("only_unstated") else "short_partly_read" if row.get("shown") else "short_not_assessed"]
+    if "carried" in row and row["entry"] not in held:
+        # a row for the state itself, or a sentence of the laboratory for a finding
+        own, general = table.get((row["entry"], row["state"])), table.get((row["entry"], ANY))
+        if own:
+            return own["implication"] if own["short"] == NONE else own["short"]
+        if row["state"] == words["finding"] and general and general["short"] != NONE:
+            return general["short"]
+        return short_of_positions(row, words)
+    if "carried" not in row and row["reporting_class"] != PRESCRIPTIVE and row["state"] == words["no_variant"] and row["entry"] not in held \
+            and not any((row["entry"], p.lower()) in table for p in phenotypes):
+        return words["short_normal"]
+    short = {key: dict(m, implication=m["implication"] if m["short"] == NONE else m["short"]) for key, m in table.items()}
+    if both is not None:
+        both = dict(both, implication=both["implication"] if both["short"] == NONE else both["short"])
+    return meaning_of(row, phenotypes, short, held, both, words)[0]
+
+
 def meaning_of(row, phenotypes, table, held, both, words):
     """(what the result means, what is said of the entry in general, the basis)."""
     entry, prescriptive = row["entry"], row["reporting_class"] == PRESCRIPTIVE
@@ -229,17 +303,20 @@ def engine_row(row, table_row, pending, words):
     """State, result and detail of an entry the engine reads."""
     notes = [words["allele_pending"].format(allele=c) for c in pending]
     if table_row["not_assessed_reason"] != EMPTY:
-        row.update(state=words["not_assessed"], result=words["not_assessed"], reason=without_columns(table_row["not_assessed_reason"], table_row), detail=" ".join(notes))
+        row.update(state=words["not_assessed"], result=words["not_assessed"], reason=without_columns(table_row["not_assessed_reason"], table_row), detail=" ".join(notes),
+                   result_short=words["not_assessed"])
         return []
     phenotypes = list(dict.fromkeys(p.strip() for p in table_row["phenotype"].split(" OR ")))
     diplotypes = list(dict.fromkeys(d.strip() for d in table_row["diplotype"].split(" OR ")))
+    genotype = f" {words['short_or']} ".join(genotype_in_short(d) for d in diplotypes)
     if table_row["phenotype"] == "not assigned by the engine":
-        row.update(state=words["not_assessed"], result=" OR ".join(diplotypes), reason=words["no_phenotype"], detail=" ".join(notes))
+        row.update(state=words["not_assessed"], result=" OR ".join(diplotypes), reason=words["no_phenotype"], detail=" ".join(notes), result_short=genotype, shown=True)
         return []
     normal = all(p.lower().startswith(words["normal_phenotype"]) for p in phenotypes)
     phase = [table_row["phase_statement"]] if len(diplotypes) > 1 and table_row["phase_statement"] != EMPTY else []
     row.update(state=words["no_variant" if normal else "finding"], result=" OR ".join(diplotypes), reason=EMPTY,
-               detail=" ".join([" OR ".join(phenotypes) + "."] + phase + notes))
+               detail=" ".join([" OR ".join(phenotypes) + "."] + phase + notes),
+               result_short=", ".join([genotype, in_plain_words(f" {words['short_or']} ".join(phenotypes).lower(), words)]), result_finding=EMPTY if normal else genotype)
     return phenotypes
 
 
@@ -258,6 +335,7 @@ def positions_row(row, mine, table_row, words):
         else words["no_gene_depth"] if depth is None else words["low_gene"].format(depth=table_row["gene_mean_depth"], gate=table_row["gene_min_depth"]) \
         if gate is not None and depth < gate else None
     said, shown, open_ = [], [], {}      # open_: {(the sentence, its reason): [position]}
+    genotypes, found = [], []            # of every position read; the positions with a finding
     carried = usual = other = without = 0
     for p in mine:
         name = p["name"]
@@ -270,13 +348,16 @@ def positions_row(row, mine, table_row, words):
         counted = words["said_from_counts"].format(reason=p["reason"]) if p["read_from"] == words["from_counted_bases"] else ""
         another = p["genotype_stated"] == "no" and calls.number(p["copies_of_effect_allele"])
         common = not another and p["common"] == "yes" and calls.number(p["copies_of_effect_allele"])
-        shown.append(f"{p['rsid']} {p['genotype']}" + (f" ({words['common_allele']})" if common else ""))
+        genotypes.append(f"{p['rsid']} {p['genotype']}")
+        shown.append(genotypes[-1] + (f" ({words['common_allele']})" if common else ""))
         if p["effect_allele"] == NOT_STATED:
             open_.setdefault(("no_effect_allele", p["note"]), []).append(f"{name} {p['genotype']}{counted}")
             continue
         n, total = int(p["copies_of_effect_allele"]), len(p["genotype"].split("/"))
         annotation = words["annotation_text"].format(annotation=p["annotation"], level=p["level"]) if p["annotation"].isdigit() else ""
         carried, usual, other, without = carried + bool(n and not common and not another), usual + bool(common), other + bool(another), without + bool(not n)
+        if n and not common and not another:
+            found.append(p)
         if n:
             said.insert(len(said) if common or another else 0, words["carries"].format(
                 name=name, genotype=p["genotype"], zygosity=words["one_copy"] if total == 1 else words["homozygous"] if n == total else words["heterozygous"], allele=p["effect_allele"],
@@ -292,6 +373,8 @@ def positions_row(row, mine, table_row, words):
     said, why = [s.rstrip(".") for s in said], sentences(open_, words)
     said, why = (said, why) if state == "not_assessed" else (said + why, [])
     row.update(state=words[state], result="; ".join(shown) or words["not_assessed"],
+               result_short="; ".join(genotypes) or words["not_assessed"], result_finding="; ".join(f"{p['rsid']} {p['genotype']}" for p in found) or EMPTY,
+               carried=found, shown=bool(shown), only_unstated=bool(open_) and all(key == "no_effect_allele" for key, _why in open_),
                detail=". ".join(said) + "." if said else EMPTY, reason=". ".join(why) + "." if why else EMPTY,
                positions_read=str(sum(p["reading"] == SINGLE and not low and p["state"] != "no call" for p in mine)))
 
@@ -307,14 +390,31 @@ def correct(entries, corrections):
         known[c["entry"]][c["column"]] = c["text"]
 
 
+def unread_classes(entry, table_row, pending, positions, rules):
+    """The pending allele classes of an entry that the engine did not read. A class whose
+    position the rules name is read where that position had a call."""
+    out = []
+    for allele in pending.get(entry, []):
+        rsid = rules.get(READ_AT + allele)
+        if rsid and not any(p["entry"] == entry and p["rsid"] == rsid and p["reading"] == ENGINE for p in positions):
+            raise calls.PrepError(f"rules: {READ_AT}{allele}: {rsid} is no position the engine reads for {entry}")
+        if not rsid or rsid in re.findall(r"\w+", table_row["no_call_positions"]):
+            out.append(allele)
+    return out
+
+
 def make(sample, entries, groups, table_rows, positions, implications, pending, rules, words):
     """The rows of the table, in the order of the entries of the panel."""
+    known = {c for classes in pending.values() for c in classes}
+    wrong = [key for key in rules if key.startswith(READ_AT) and key.removeprefix(READ_AT) not in known]
+    if wrong:
+        raise calls.PrepError(f"rules: {', '.join(wrong)}: no such class in the table of pending classes")
     meanings = {(m["entry"], m["phenotype"].lower()): m for m in implications if m["printed"] != "no"}
     held = {}
     for m in implications:
         if m["printed"] == "no" and (m["entry"], m["phenotype"].lower()) not in meanings:
             held.setdefault(m["entry"], []).append(m["why"])
-    rows, found = [], {}
+    rows, found, unread = [], {}, {}
     for n, e in enumerate(entries, 1):
         name, t = e["symbol"], table_rows[e["symbol"]]
         row = dict(sample=sample, entry=name, drug_groups=groups[name], drug_class=e["drug_class"], reporting_class=t["reporting_class"],
@@ -325,7 +425,8 @@ def make(sample, entries, groups, table_rows, positions, implications, pending, 
         if t["diplotype"] != rules["no_caller"]:
             row["read_by"] = f"{t['engine']} {t['engine_version']}"
             row["positions_read"] = t["positions_defining"]
-            phenotypes = engine_row(row, t, pending.get(name, []), words)
+            unread[name] = unread_classes(name, t, pending, positions, rules)
+            phenotypes = engine_row(row, t, unread[name], words)
         elif mine:
             row["read_by"] = words["read_single"] if any(p["reading"] == SINGLE for p in mine) else words["read_by_none"]
             positions_row(row, mine, t, words)
@@ -333,7 +434,7 @@ def make(sample, entries, groups, table_rows, positions, implications, pending, 
             row["read_by"] = words["read_by_none"]
             listed = [words["allele_pending"].format(allele=c) for c in pending.get(name, [])]
             row.update(state=words["not_assessed"], result=words["not_assessed"], detail=EMPTY,
-                       reason=" ".join(listed) or words["no_position"])
+                       reason=" ".join(listed) or words["no_position"], result_short=words["not_assessed"])
         found[name] = phenotypes
         rows.append(row)
 
@@ -347,6 +448,10 @@ def make(sample, entries, groups, table_rows, positions, implications, pending, 
             if len(pair) > 1 and row["entry"] in pair and all(holds(x, phenotype.removesuffix(" in both genes")) for x in pair):
                 both = m
         row["meaning"], row["meaning_general"], row["meaning_basis"] = meaning_of(row, found[row["entry"]], meanings, held, both, words)
+        row["meaning_short"] = short_of(row, found[row["entry"]], meanings, held, both, words)
+        if row["state"] != words["not_assessed"]:
+            for column in ("meaning", "meaning_short"):
+                row[column] = for_the_alleles_read(row[column], unread.get(row["entry"]), words)
     return rows
 
 
@@ -391,11 +496,11 @@ def main(argv=None) -> int:
         named = calls.read_tsv(args.named_positions, ("entry", "rsid", "name", "chrom", "pos", "ref", "alts", "reading", "effect_allele", "effect_frequency",
                                                       "frequency_population", "stated_for", "effect", "source", "annotation", "level", "note"))
         groups = {r["entry"]: r["drug_groups"] for r in calls.read_tsv(args.drug_groups, ("entry", "drug_groups"))}
-        implications = calls.read_tsv(args.implications, ("entry", "phenotype", "implication", "basis", "printed", "why"))
+        implications = calls.read_tsv(args.implications, ("entry", "phenotype", "implication", "short", "basis", "printed", "why"))
         pending = {}
         for r in calls.read_tsv(args.pending_table, ("entry", "allele_class")):
             pending.setdefault(r["entry"], []).append(r["allele_class"])
-        table_rows = {r["entry"]: r for r in calls.read_tsv(args.table, ("entry", "row_type", "diplotype", "phenotype", "not_assessed_reason")) if r["row_type"] == "entry"}
+        table_rows = {r["entry"]: r for r in calls.read_tsv(args.table, ("entry", "row_type", "diplotype", "phenotype", "not_assessed_reason", "no_call_positions")) if r["row_type"] == "entry"}
         for what, names in (("drug groups", set(groups) ^ set(known)), ("table of the entries", set(table_rows) ^ set(known)),
                             ("named positions", {r["entry"] for r in named} - set(known)),
                             ("implications", {n for r in implications for n in r["entry"].split("+")} - set(known)),

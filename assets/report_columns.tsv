@@ -924,6 +924,9 @@ pgx_entries	status	20	Status	no	yes	none	The status of the row, word for word fr
 pgx_entries	origin_note	21	Origin	no	yes	none	The statement on origin: a germline result read from a sample of the leukaemia.
 pgx_entries	place	22	Place	no	no	none	The place of the entry in the table of the panel.
 pgx_entries	sample	99	Sample	no	no	none	The sample, as the pipeline names it.
+pgx_entries	result_short	23	Result in short	no	no	none	The genotype and the phenotype in plain words, as the final report prints them.
+pgx_entries	result_finding	24	Result, the finding alone	no	no	none	Of the result in short the positions with a finding, as the summary of the final report names them.
+pgx_entries	meaning_short	25	What it means, in short	no	no	none	The sentence of the final report on the drug: from the table of meanings, or what the source reports of the alleles found.
 pgx_named_positions	entry	1	Entry	yes	yes	none	The entry of the panel.
 pgx_named_positions	rsid	2	Variant	yes	yes	none	The variant, by its number in dbSNP.
 pgx_named_positions	genotype	3	Genotype	yes	yes	none	The bases read at the position, on the forward strand of GRCh38.
