@@ -383,7 +383,7 @@ which reading is the true one.
 ### 1. Tumour fraction on a flat genome and on normal samples
 
 - On the sample of this pipeline with no large copy number change (mixed
-  phenotype, 89% blasts stated) the chosen fit prints tumour fraction
+  phenotype) the chosen fit prints tumour fraction
   0.77; its six hypotheses print 0.97, 0.61, 0.68, 0.77, 0.97 and 0.97.
 - On the four stored runs of the two normal samples of the cohort (each in
   full and thinned) the chosen fit prints 0.88, 0.91, 0.87 and 0.86, with the

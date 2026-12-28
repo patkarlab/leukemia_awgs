@@ -132,7 +132,7 @@ an independent test of it.
   reading listed as not distinguishable, the lower ploidy first. Holds at
   ae53086.
 - **Known results.** Monosomy 7: found, purity 0.89 by depth, on-target
-  share and two-read rate alike (FISH 95% of cells; stated blasts 49%,
+  share and two-read rate alike (FISH 95% of cells
   beside). No loss of 5, 5q, 7, 7q, 17p and no trisomy 8 in the mixed
   phenotype sample: all seven arms at two copies, 1:1. The IKZF1 deletion
   (50.7 kb) is below a 1 Mb bin and belongs to the gene-level work.

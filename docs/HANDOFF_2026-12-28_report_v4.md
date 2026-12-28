@@ -131,20 +131,20 @@ By lesion, from `docs/copy_number_trials/WAKHAN_RESULT.md`:
 
 It adds nothing on these samples that the pipeline does not have. Nothing is wired in.
 
-## 7. Slips and an open question
+## 7. Slips and a repair
 
 - One command of the fourth round and one after it printed scratch labels in the output of the session, and one of
   the round before a stated blast level. They are in no file and no commit of these rounds.
-- **For the user to decide.** The handoffs of 21, 22 and 23 December, one sentence in
-  `docs/SPARSH_INTERFACE_REQUESTS.md` and 21 old patch scripts that quote a handoff hold stated blast
-  percentages beside the lesion. Rule 6 forbids that in a tracked file. They were pushed at the time. They can be
-  taken out of the present files; the history keeps them, because it is never rewritten. Nothing was changed.
+- Stated blast percentages stood beside the lesion in the handoffs of 21, 22 and 23 December, in
+  `docs/SPARSH_INTERFACE_REQUESTS.md` and in 21 old patch scripts that quote a handoff. At the user's word they are
+  taken out of the present files (`tools/patches/apply_stated_values_out_of_notes.py`, 29 Dec 2026). The history still
+  holds them, because it is never rewritten. Purities and fractions that were measured stay.
 
 ## 8. SPARSH multiome 0.6.8
 
 **The pin.** v0.6.8 (d7c0400e) stands beside the old clone. The 131 files of the weights are the same as at
-0.6.5. Both clones and both folders of weights under `/goast/leukemia_awgs_refs/sparsh_multiome/` stay until the
-user has accepted the results. The clone needs the history up to v0.5.9, because the test of the ported copy
+0.6.5. The user accepted the results on 29 December 2026, and the clone and the weights of 0.6.5 are deleted; the
+results of the runs a and b stay. The clone needs the history up to v0.5.9, because the test of the ported copy
 number functions reads its source there.
 
 **Three runs on the same three samples.** a: 0.6.5, all reads (the timed run). b: 0.6.5, only the reads outside the
@@ -228,5 +228,4 @@ The one permitted upload is made: `leukemia_reports_new_layout_v6.zip`, private 
 
 ## 9. What comes next
 
-Nothing is under way. Open for the user: the results at 0.6.8 to accept or not (then the old clone and its weights can go), and the
-question of section 7.
+Nothing is under way, and nothing is open for the user from this round.

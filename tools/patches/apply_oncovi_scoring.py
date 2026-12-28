@@ -33,14 +33,14 @@ fraction changes.
 
 **Scratch fits on the run's own bin counts** (tumour fraction):
 
-| setting | acute myeloid (49% blasts) | B-lymphoblastic (90%) | mixed phenotype (89%) |
+| setting | acute myeloid | B-lymphoblastic | mixed phenotype |
 |---|---|---|---|
 | as run (even chromosomes) | 0 | 0 | 0 |
 | train on all autosomes | 0.89 | 0 | 0 |
 | all autosomes, limits lowered to 5 bins and 0.1% | 0.89 | 0.77 | 0 |
 | even chromosomes, limits off | 0 | 0.77 | 0 |
 | started from 1 minus blasts, estimated | 0.89 | 0.77 | 0 |
-| fixed at 1 minus blasts | 0.49 | 0.90 | 0 (printed although the fit was fixed at 0.89) |
+| fixed at 1 minus blasts | the number put in | the number put in | 0 (printed although the fit was fixed) |
 
 Starting the fit from the blast percentage changes nothing. Fixing it there
 returns the number put in, and the reset rule still prints 0 when no segment
@@ -55,10 +55,10 @@ is altered.
   other autosomes; the major-allele group has median 0.906, one copy in 90% of
   cells. The minor-allele group (median 0.19) is biased upward because the
   caller misses the lowest fractions and is not relied on.
-- Known results: FISH 95%; blasts 49%.
+- Known results: FISH 95%.
 
 **Consequences for a purity rule.** The blast percentage is not the clone
-fraction (49% against about 90% here). A leukaemia without a chromosomal copy
+fraction. A leukaemia without a chromosomal copy
 change gives ichorCNA nothing to estimate from, so 0 means "not estimable",
 not "no tumour". The IKZF1 deletion of the B-lymphoblastic case (51 kb) is far
 below the 1 Mb bins and comes from the structural and gene-level calls.

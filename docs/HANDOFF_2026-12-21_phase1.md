@@ -10,9 +10,9 @@ Final tables of the December re-annotation (`t2t/fusions/<id>.leukemia_annotated
 
 | Case | Expected lesion | Call | Molecules | Callers | Orientation | Status |
 |---|---|---|---|---|---|---|
-| Acute myeloid, 49% blasts | MECOM rearrangement, FISH 50% of cells | inv(3)(q21.3q26.2), GATA2/RPN1 interval with MECOM, 118 kb from the EVI1 span; MECOM fires by window | 43 | Sniffles, Severus | ++ (an inversion, not t(3;3); no reciprocal junction called) | reported, "at floor" |
-| Mixed phenotype, 89% blasts | BCL11B rearrangement (methylation classifier) | t(6;14)(q25;q32), 3.8 to 4.3 kb from BCL11B with 6q25.3; partner matched by band; tier printed "defining?" | 26 | Sniffles, CuteSV, Severus | ++, +-, -+ | reported, "at floor" |
-| B-lymphoblastic, 90% blasts | IKZF1 deletion, FISH 90% of cells | deletion of 50.7 kb inside IKZF1, "IKZF1-del (fraction of gene deleted 50%)" | 25 | Sniffles, CuteSV, Severus | +- | reported, lesion table |
+| Acute myeloid | MECOM rearrangement, FISH 50% of cells | inv(3)(q21.3q26.2), GATA2/RPN1 interval with MECOM, 118 kb from the EVI1 span; MECOM fires by window | 43 | Sniffles, Severus | ++ (an inversion, not t(3;3); no reciprocal junction called) | reported, "at floor" |
+| Mixed phenotype | BCL11B rearrangement (methylation classifier) | t(6;14)(q25;q32), 3.8 to 4.3 kb from BCL11B with 6q25.3; partner matched by band; tier printed "defining?" | 26 | Sniffles, CuteSV, Severus | ++, +-, -+ | reported, "at floor" |
+| B-lymphoblastic | IKZF1 deletion, FISH 90% of cells | deletion of 50.7 kb inside IKZF1, "IKZF1-del (fraction of gene deleted 50%)" | 25 | Sniffles, CuteSV, Severus | +- | reported, lesion table |
 | B-lymphoblastic | ZNF384 rearrangement (methylation classifier) | ZNF362 with SMARCA2, anchor only, both derivative junctions, breakends inside both genes | 82 | Sniffles, CuteSV, Severus | ++, +-, -+ | reported, "at floor" |
 
 Reportable junctions per case: acute myeloid 1; mixed phenotype 1; B-lymphoblastic 3 (the two above and del(13)(q12.2q12.2), FLT3 to PAN3, 14 molecules, Sniffles and Severus, +-, tier emerging).
