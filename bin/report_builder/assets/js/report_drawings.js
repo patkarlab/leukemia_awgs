@@ -105,6 +105,34 @@
     });
     return out;
   }
+  /* The axis of the depth of a chromosome, of the exons of a gene and of a stretch: the
+   * same steps and lines on each. It ends at axis_low; lower only where a point stands
+   * for no copy and lies lower, down to axis_lowest at most. A point outside is drawn at
+   * the edge (dotTrack). points: [{value, copies}] */
+  function depthAxis(rules, points) {
+    var low = rules.axis_low, values = [];
+    points.forEach(function (p) {
+      if (p.value !== null && !isNaN(p.value) && copyKey(p.copies) === "0" && p.value < low) { low = Math.max(rules.axis_lowest, Math.floor(p.value / rules.axis_step) * rules.axis_step); }
+    });
+    for (var i = Math.round(low / rules.axis_step); i <= Math.round(rules.axis_high / rules.axis_step); i++) { values.push(i * rules.axis_step); }
+    return { low: low, high: rules.axis_high, values: values };
+  }
+  /* The lines of the axis with their numbers: `under` lies below the dots; `over`, the
+   * line at 0 and the dotted ones, above whatever else is drawn under the dots. */
+  function axisLines(axis, rules, x0, x1, Y) {
+    var out = { under: "", over: "" };
+    axis.values.forEach(function (v) {
+      var y = Y(v), dotted = Math.abs(v) === rules.axis_dotted, zero = v === 0;
+      out[dotted || zero ? "over" : "under"] += line(x0, y, x1, y, dotted ? rules.colour.axis_dotted : zero ? INK : HAIR, zero || dotted ? 1.4 : 0.8, { "stroke-dasharray": dotted ? "2 4" : null, "data-axis-line": v }) +
+        text(x0 - 8, y + 4, (v > 0 ? "+" : "") + v, { size: 11, fill: dotted ? rules.colour.axis_dotted_ink : "#33414E", weight: dotted || zero ? 700 : null, anchor: "end", part: "axis" });
+    });
+    return out;
+  }
+  /* How many dots lie outside the axis: said at the upper right of the track. */
+  function outsideNote(track, rules, right, top) {
+    var n = track.outside();
+    return n ? text(right - 4, top + 12, filled(rules.label.outside_axis, { n: thousands(n) }), { size: 11, fill: SOFT, anchor: "end", part: "outside" }) : "";
+  }
   function yOf(value, low, high, top, bottom) { return bottom - (Math.min(high, Math.max(low, value)) - low) / (high - low) * (bottom - top); }
 
   /* Many small marks as one path: marks that fall on one half of a point are
@@ -142,8 +170,14 @@
   /* Dots of one track: gathered by colour, each colour one path; a dot that is not
    * settled is hollow. Dots that fall on one half of a point are drawn once. */
   function dotTrack(rules) {
-    var held = {}, seen = Object.create(null), all = Object.create(null);
+    var held = {}, seen = Object.create(null), all = Object.create(null), edge = {}, n = 0;
     return {
+      /* A dot whose value lies outside the axis: a small arrow at the edge, -1 below, 1 above. */
+      beyond: function (c, x, y, side) {
+        var k = copyKey(c), a = Math.round(x * 2) / 2, of = edge[k] = edge[k] || { at: {}, n: 0 };
+        of.at[a + "," + side] = [a, y, side]; of.n++; n++;
+      },
+      outside: function () { return n; },
       add: function (c, x, y, allelic) {
         var k = copyKey(c, allelic), a = Math.round(x * 2) / 2, b = Math.round(y * 2) / 2, id = k + a + "," + b;
         all[k] = (all[k] || 0) + 1;
@@ -160,17 +194,27 @@
           }
           held[k].forEach(function (p) { d += "M" + p[0] + " " + p[1] + "h.01"; });
           return path(d, { stroke: colour, "stroke-opacity": usual ? 0.6 : 0.9, "stroke-width": n1(w), "stroke-linecap": "round", fill: "none", "data-marks": name, "data-copies": k, "data-n": all[k] });
+        }).join("") + Object.keys(edge).map(function (k) {
+          var d = Object.keys(edge[k].at).map(function (i) { var p = edge[k].at[i]; return "M" + n1(p[0] - 3.5) + " " + n1(p[1] - p[2]) + "h7l-3.5 " + (p[2] > 0 ? -6 : 6) + "z"; }).join("");
+          return tag("path", { d: d, fill: k === "not settled" ? "#FFFFFF" : rules.copies[k], stroke: rules.copies[k], "stroke-width": 0.8, "data-outside": name, "data-copies": k, "data-n": edge[k].n }, title(rules.label.outside_mark));
         }).join("");
       }
     };
   }
 
+  /* A dot of the depth: at its height, or as an arrow at the edge of the axis. */
+  function depthDot(track, axis, p, x, Y) {
+    if (p.value < axis.low) { track.beyond(p.copies, x, Y(axis.low), -1); }
+    else if (p.value > axis.high) { track.beyond(p.copies, x, Y(axis.high), 1); }
+    else { track.add(p.copies, x, Y(p.value)); }
+  }
+
   /* The lines at which one to four copies lie under the hypothesis. */
-  function copyLevels(v, x0, x1, Y, size) {
+  function copyLevels(v, x0, x1, Y, size, low, high) {
     var last = null;
     return [2, 1, 3, 4].map(function (n) {
       var at = v.levelOf ? v.levelOf(n) : null;
-      if (at === null || at < v.rules.depth_low || at > v.rules.depth_high) { return ""; }
+      if (at === null || at < (low === undefined ? v.rules.depth_low : low) || at > (high === undefined ? v.rules.depth_high : high)) { return ""; }
       var y = Y(at), room = last === null || last.every(function (o) { return Math.abs(o - y) >= 10; });
       if (room) { last = (last || []).concat([y]); }
       return line(x0, y, x1, y, v.rules.level[String(n)], 1, { "stroke-dasharray": "5 4", "data-level-line": n }) + (room ? text(x1 + 5, y + 4, n + "n", { size: size || 11.5, fill: SOFT }) : "");
@@ -184,7 +228,7 @@
     list.forEach(function (s) {
       var x0 = X(s.chrom, s.start), x1 = Math.max(x0 + 3, X(s.chrom, s.end));
       if (s.depth !== null && !isNaN(s.depth)) { d += "M" + n1(x0) + " " + n1(depthY(s.depth)) + "H" + n1(x1); }
-      if (s.share !== null && !isNaN(s.share) && s.copies && s.copies.n !== 0) {
+      if (shareY && s.share !== null && !isNaN(s.share) && s.copies && s.copies.n !== 0) {
         (Math.abs(s.share - 0.5) < 0.01 ? [0.5] : [s.share, 1 - s.share]).forEach(function (b) { d += "M" + n1(x0) + " " + n1(shareY(b)) + "H" + n1(x1); });
       }
     });
@@ -350,10 +394,12 @@
    * copies}], call}], ends: [{key, name, place}], empty: [arm], region (the one that
    * is open)} */
   function chromosome(v) {
-    var W = v.width || 1340, left = 58, right = W - 30, c = v.chrom, rules = v.rules, per = (right - left) / c.length;
+    var W = v.width || 1340, left = 70, right = W - 30, c = v.chrom, rules = v.rules, per = (right - left) / c.length;
     function X(chrom, place) { return left + place * per; }
-    var out = "", step = 50, d0 = 14, zero = d0 + 12 + rules.depth_high * step, d1 = zero - rules.depth_low * step + 4, s0 = d1 + 8, s1 = s0 + 112, t0 = s1 + 10, t1 = t0 + 66;
-    function depthY(value) { return zero - Math.max(rules.depth_low, Math.min(rules.depth_high, value)) * step; }
+    var points = (v.depth || []).filter(function (b) { return b.value !== null; }).map(function (b) { var m = (b.start + b.end) / 2; return { at: m, value: b.value, copies: v.copiesAt(c.name, m) }; });
+    var axis = depthAxis(rules, points), shared = (v.sites || []).length > 0;
+    var out = "", step = 50, d0 = 14, zero = d0 + 10 + axis.high * step, d1 = zero - axis.low * step + 10, s0 = d1 + 8, s1 = s0 + (shared ? 112 : 16), t0 = s1 + 10, t1 = t0 + 66;
+    function depthY(value) { return zero - Math.max(axis.low, Math.min(axis.high, value)) * step; }
     function shareY(value) { return s1 - 5 - value * (s1 - s0 - 10); }
     var top = 0.05;
     (v.twoRead || []).forEach(function (b) { top = Math.max(top, b.high || b.value || 0); });
@@ -361,10 +407,12 @@
     function twoY(value) { return t1 - 4 - Math.min(top, value) / top * (t1 - t0 - 8); }
     var middle = [left + c.centromere[0] * per, left + c.centromere[1] * per];
     out += rect(middle[0], d0, middle[1] - middle[0], t1 - d0, "#F1EDE9", { title: rules.label.centromere });
-    [[d0, d1], [s0, s1], [t0, t1]].forEach(function (b) { out += rect(left, b[0], right - left, b[1] - b[0], "none", { stroke: "#64748B" }); });
-    out += copyLevels(v, left, right, depthY) + line(left, shareY(0.5), right, shareY(0.5), SOFT, 1, { "stroke-dasharray": "5 4", opacity: 0.6 });
+    [[d0, d1]].concat(shared ? [[s0, s1]] : [], [[t0, t1]]).forEach(function (b) { out += rect(left, b[0], right - left, b[1] - b[0], "none", { stroke: "#64748B" }); });
+    var lines = axisLines(axis, rules, left, right, depthY);
+    out += lines.under + copyLevels(v, left, right, depthY, undefined, axis.low, axis.high) + lines.over;
+    out += shared ? line(left, shareY(0.5), right, shareY(0.5), SOFT, 1, { "stroke-dasharray": "5 4", opacity: 0.6 }) : text(left + 4, s0 + 12, rules.label.no_sites_chromosome, { size: 11, fill: SOFT, part: "no-sites" });
     var depth = dotTrack(rules), share = dotTrack(rules), two = dotTrack(rules);
-    (v.depth || []).forEach(function (b) { if (b.value !== null) { var m = (b.start + b.end) / 2; depth.add(v.copiesAt(c.name, m), X(0, m), depthY(b.value)); } });
+    points.forEach(function (p) { depthDot(depth, axis, p, X(0, p.at), depthY); });
     (v.sites || []).forEach(function (p) { share.add(v.copiesAt(c.name, p.pos), X(0, p.pos), shareY(p.share), true); });
     var bars = "";
     (v.twoRead || []).forEach(function (b) {
@@ -374,15 +422,14 @@
       two.add(one, X(0, m), twoY(b.value), true);
     });
     out += depth.svg(v.small ? 3 : 4.6, "depth") + share.svg(2.6, "sites") + bars + two.svg(4.8, "two-read");
-    out += segmentLines((v.segments || []).filter(function (s) { return s.chrom === c.name; }), X, depthY, shareY);
+    out += segmentLines((v.segments || []).filter(function (s) { return s.chrom === c.name; }), X, depthY, shared ? shareY : null) + outsideNote(depth, rules, right, d0);
     (v.empty || []).forEach(function (arm) {
       var a = arm === "p" ? left : middle[1], b = arm === "p" ? middle[0] : right;
       if (b - a > 4) { out += rect(a, d0, b - a, t1 - d0, "#FFFFFF", { opacity: 0.7 }) + text((a + b) / 2, (d0 + d1) / 2 + 4, b - a > 100 ? arm + " " + rules.label.arm_not_assessed : arm, { anchor: "middle", fill: SOFT, part: "not-assessed" }); }
     });
-    [1, 0, -1].forEach(function (m) { out += text(left - 6, depthY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
-    [0, 0.5, 1].forEach(function (m) { out += text(left - 6, shareY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
+    if (shared) { [0, 0.5, 1].forEach(function (m) { out += text(left - 6, shareY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); }); }
     [0, top].forEach(function (m) { out += text(left - 6, twoY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
-    [[rules.label.depth_short, d0 + 14], [rules.label.log2, d0 + 27], [rules.label.share_short, shareY(0.75) + 4], [rules.label.two_read_short, t0 + 28], [rules.label.two_read_rate, t0 + 41]].forEach(function (w) { out += text(2, w[1], w[0], { size: 11, fill: SOFT, part: "track" }); });
+    [[rules.label.depth_short, d0 + 14], [rules.label.log2, d0 + 27]].concat(shared ? [[rules.label.share_short, shareY(0.75) + 4]] : [], [[rules.label.two_read_short, t0 + 28], [rules.label.two_read_rate, t0 + 41]]).forEach(function (w) { out += text(2, w[1], w[0], { size: 11, fill: SOFT, part: "track" }); });
     /* the ends of rearrangements in view: marked on the axis; the junction lies
      * on the other reference, so each stands at its share of the arm */
     var y = t1 + 20, bar = 20;
@@ -444,15 +491,18 @@
    * level}], brackets: [{from, to, label, state, title}], note, chosen} */
   function geneExons(v) {
     var W = v.width || 1340, left = 64, right = W - 10, rules = v.rules, n = v.exons.length, w = (right - left) / n;
-    var low = rules.gene_depth_low, high = rules.gene_depth_high, lanes = [], out = "";
+    var points = [];
+    v.exons.forEach(function (e) { e.bins.forEach(function (b) { if (b.own !== null) { points.push({ value: b.own, copies: e.copies }); } }); });
+    var axis = depthAxis(rules, points), low = axis.low, high = axis.high, lanes = [], out = "", shared = v.exons.some(function (e) { return e.sites.length > 0; });
     (v.brackets || []).forEach(function (b) {
       var row = 0;
       while (lanes[row] !== undefined && lanes[row] >= b.from) { row++; }
       lanes[row] = b.to; b.row = row;
     });
-    var top = 14 + lanes.length * 26, d = [top + 6, top + 146], s = [d[1] + 24, d[1] + 104], box = s[1] + 14;
-    out += scale(left, right, d[0], d[1], low, high, [-3, -2, -1, 0, 1, 2].filter(function (m) { return m >= low && m <= high; }), 0);
-    out += scale(left, right, s[0], s[1], 0, 1, [0, 0.5, 1], 0.5);
+    var top = 14 + lanes.length * 26, d = [top + 6, top + 6 + (high - low) * 36], s = shared ? [d[1] + 24, d[1] + 104] : [d[1] + 8, d[1] + 24], box = s[1] + 14;
+    function depthY(value) { return yOf(value, low, high, d[0], d[1]); }
+    var lineOf = axisLines(axis, rules, left, right, depthY);
+    if (shared) { out += scale(left, right, s[0], s[1], 0, 1, [0, 0.5, 1], 0.5); }
     var bins = dotTrack(rules), sites = dotTrack(rules), lines = "";
     v.exons.forEach(function (e, i) {
       var x0 = left + i * w;
@@ -460,7 +510,7 @@
       if (v.chosen === e.n) { out += rect(x0, d[0], w, box + 18 - d[0], "#EAF1F8"); }
       e.bins.forEach(function (b, k) {
         if (b.own === null) { return; }
-        bins.add(e.copies, x0 + w * (k + 1) / (e.bins.length + 1), yOf(b.own, low, high, d[0], d[1]));
+        depthDot(bins, axis, { value: b.own, copies: e.copies }, x0 + w * (k + 1) / (e.bins.length + 1), depthY);
       });
       e.sites.forEach(function (p, k) { sites.add(e.copies, x0 + w * (k + 1) / (e.sites.length + 1), yOf(p.share, 0, 1, s[0], s[1]), true); });
       var m = median(e.bins.map(function (b) { return b.own; }));
@@ -469,7 +519,7 @@
         lines += line(x0 + w * 0.1, y, x0 + w * 0.9, y, copyKey(e.copies) === "2" ? INK : copyColour(rules, e.copies, "ink"), 2.2, { "data-exon-median": e.n, "data-copies": copyKey(e.copies) });
       }
     });
-    out += lines + bins.svg(w < 14 ? 3 : 4.4, "bins") + sites.svg(3.4, "sites");
+    out += lineOf.under + lineOf.over + lines + bins.svg(w < 14 ? 3 : 4.4, "bins") + sites.svg(3.4, "sites") + outsideNote(bins, rules, right, d[0]);
     (v.brackets || []).forEach(function (b) {
       var x0 = left + (b.from - 1) * w + Math.min(3, w * 0.15), x1 = left + b.to * w - Math.min(3, w * 0.15), y = 14 + b.row * 26 + 12, colour = copyColour(rules, b.copies, "ink");
       var said = b.label, room = Math.max(x1 - x0, right - x0);
@@ -478,7 +528,7 @@
         path("M" + n1(x0) + " " + n1(y + 6) + "V" + n1(y) + "H" + n1(x1) + "V" + n1(y + 6), { fill: "none", stroke: colour, "stroke-width": 1.8 }) +
         text(Math.min(x0, right - wide(said, 11.5)), y - 4, said, { size: 11.5, fill: colour, weight: 600 }));
     });
-    out += named(left + 4, d[1] - 5, rules.label.depth) + named(left + 4, s[0] + 12, rules.label.share);
+    out += named(left + 4, d[0] + 13, rules.label.depth) + (shared ? named(left + 4, s[0] + 12, rules.label.share) : text(left + 4, s[0] + 12, v.noSites || rules.label.no_sites_gene, { size: 11, fill: SOFT, part: "no-sites" }));
     var every = Math.max(1, Math.ceil(20 / w));
     v.exons.forEach(function (e, i) {
       var x0 = left + i * w, pad = Math.min(3, w * 0.14);
@@ -498,17 +548,18 @@
   function stretch(v) {
     var W = v.width || 1340, left = 64, right = W - 10, rules = v.rules, per = (right - left) / Math.max(1, v.end - v.start), out = "";
     function X(p) { return left + (Math.min(v.end, Math.max(v.start, p)) - v.start) * per; }
-    var low = rules.gene_depth_low, high = rules.gene_depth_high, bins = (v.bins || []).filter(function (b) { return b.own !== null; });
-    var top = 18, d = bins.length ? [top, top + (v.tall ? 130 : 70)] : [top, top];
+    var bins = (v.bins || []).filter(function (b) { return b.own !== null; }), axis = depthAxis(rules, bins.map(function (b) { return { value: b.own, copies: b.copies }; }));
+    var top = 18, d = bins.length ? [top, top + (axis.high - axis.low) * (v.tall ? 36 : 28)] : [top, top];
+    function depthY(value) { return yOf(value, axis.low, axis.high, d[0], d[1]); }
     out += text(left, 11, filled(rules.label.true_scale, { reference: v.reference }), { size: 11, fill: SOFT, part: "reference" });
     (v.brackets || []).forEach(function (b) {
       out += rect(X(b.start), d[0], Math.max(2, X(b.end) - X(b.start)), d[1] - d[0] + 30, copyColour(rules, b.copies), { opacity: 0.1, title: b.title || b.label, "data-bracket": b.label });
     });
     if (bins.length) {
-      out += scale(left, right, d[0], d[1], low, high, [low, 0, high], 0);
-      var scaled = dotTrack(rules);
-      bins.forEach(function (b) { scaled.add(b.copies, X((b.start + b.end) / 2), yOf(b.own, low, high, d[0], d[1])); });
-      out += scaled.svg(bins.length > 400 ? 2.4 : 3.4, "bins");
+      var scaled = dotTrack(rules), lines = axisLines(axis, rules, left, right, depthY);
+      out += lines.under + lines.over;
+      bins.forEach(function (b) { depthDot(scaled, axis, { value: b.own, copies: b.copies }, X((b.start + b.end) / 2), depthY); });
+      out += scaled.svg(bins.length > 400 ? 2.4 : 3.4, "bins") + named(left + 4, d[0] + 11, rules.label.depth) + outsideNote(scaled, rules, right, d[0]);
     } else if (v.none) { out += text(left, d[1] + 12, v.none, { fill: SOFT }); }
     var rows = [], y = d[1] + (bins.length ? 14 : 20);
     (v.genes || []).forEach(function (g) {

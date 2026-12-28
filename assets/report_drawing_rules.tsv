@@ -68,8 +68,6 @@ colour.band.stalk	#E9EDF0	none
 colour.band.acen	#C98A6B	The centromere.
 depth_low	-2	The depth track shows log2 ratios from here; a lower value is drawn at the edge.
 depth_high	1.6	To here.
-gene_depth_low	-3	The same for the exons of a gene.
-gene_depth_high	2	none
 label.depth	Depth, log2	none
 label.share	B-allele frequency	none
 label.two_read	Two-read rate	none
@@ -154,3 +152,15 @@ label.copies_one_parent	2 of one parent (cnLOH)	none
 label.copies_not_settled	not settled	none
 x_chromosome	chrX	Its depth is drawn against two copies, as that of the autosomes is.
 highlight_exon_needed	yes	yes: a change inside a gene is highlighted only where it also covers an exon of that gene, whole or in part, coding or not, in the transcript the report draws. What is left out stays behind the button at the end of the line and in every table.
+axis_low	-2	The depth axis of a chromosome, of the exons of a gene and of a stretch at true scale: log2 ratios from here.
+axis_high	2	To here. A dot outside the axis is drawn at its edge as a small arrow.
+axis_lowest	-6	Where dots stand for no copy the axis goes down to them, and to this at the most.
+axis_step	0.5	A line with its number at each of these steps.
+axis_dotted	0.5	The lines at this ratio, above and below 0, are dotted and have a colour of their own.
+colour.axis_dotted	#B45309	The dotted lines.
+colour.axis_dotted_ink	#8A3F06	Their numbers.
+label.outside_axis	{n} outside the axis, drawn at its edge as arrows	none
+label.outside_mark	outside the axis	none
+label.no_sites_gene	No informative allele site in this gene.	none
+label.no_sites_exons	No informative allele site in an exon of this gene.	none
+label.no_sites_chromosome	No informative allele site on this chromosome.	none

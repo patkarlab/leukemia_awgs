@@ -49,7 +49,7 @@ CALL = "REPORT_DATA.drawing("
 UNITS = 10000
 WHOLE_RULES = ("sites_columns", "sites_levels", "events_per_file", "event_spread_bp", "genes_named", "edge_near_bp", "arc_names", "changes_shown",
                "drivers_shown", "genes_of_change")
-NUMBER_RULES = ("depth_low", "depth_high", "gene_depth_low", "gene_depth_high", "copies_within")
+NUMBER_RULES = ("depth_low", "depth_high", "axis_low", "axis_high", "axis_lowest", "axis_step", "axis_dotted", "copies_within")
 OF = ("colour", "copies", "ink", "tint", "level", "label", "word", "call")
 COLOURS = ("colour", "copies", "ink", "tint", "level")
 COPIES = ("0", "1", "2", "3", "4", "5", "6", "one parent", "not settled")

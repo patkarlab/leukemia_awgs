@@ -779,7 +779,11 @@
         var hit = exons.filter(function (e) { return overlap(b, e); }).map(function (e) { return e.n; });
         if (hit.length) { b.from = Math.min.apply(null, hit); b.to = Math.max.apply(null, hit); b.label = (b.from === b.to ? fill(rules.label.exon, { n: b.from }) : fill(rules.label.exons, { from: b.from, to: b.to })) + ", " + b.label; }
       });
-      return { on: on, other: other, same: same, exons: exons, brackets: brackets };
+      /* Why the drawing has no allele sites: none in the gene, none in its exons, or the
+       * exons of the two references cannot be told one from the other. */
+      var ends = same ? [Math.min.apply(null, other.starts), Math.max.apply(null, other.ends)] : null, inGene = !!ends && sites.some(function (s) { return s.pos > ends[0] && s.pos <= ends[1]; });
+      var none = !same ? fill(rules.label.sites_not_given, { t2t: on.starts.length, hg38: other ? other.starts.length : 0 }) : inGene ? rules.label.no_sites_exons : rules.label.no_sites_gene;
+      return { on: on, other: other, same: same, exons: exons, brackets: brackets, noSites: none };
     }
 
     /* The drawings of a gene: exon by exon at equal width, then at true scale; a
@@ -794,7 +798,7 @@
           rules: rules, width: w, title: region, tall: true })];
       }
       var m = exonModel(region, name), low = Math.min.apply(null, m.on.starts), high = Math.max.apply(null, m.on.ends), around = Math.max(1000, (high - low) * 0.02);
-      out.push(D.geneExons({ name: name, gene: m.on, rules: rules, width: w, title: name + ", " + m.on.transcript, chosen: picked, exons: m.exons, brackets: m.brackets.filter(function (b) { return b.from; }) }));
+      out.push(D.geneExons({ name: name, gene: m.on, rules: rules, width: w, title: name + ", " + m.on.transcript, chosen: picked, exons: m.exons, noSites: m.noSites, brackets: m.brackets.filter(function (b) { return b.from; }) }));
       out.push(D.stretch({ start: low - around, end: high + around, bins: bins.filter(function (b) { return overlap(b, { start: low - around, end: high + around }); }), genes: [Object.assign({ name: name }, m.on)],
         brackets: m.brackets, reference: "T2T-CHM13", rules: rules, width: w, title: name }));
       return out;
@@ -835,7 +839,7 @@
           }
           geneDrawings(region, name, width(node), exon).forEach(function (d) { var box = svgBox(d.svg); go(box, open); node.appendChild(box); });
           if (m) {
-            node.appendChild(el("p", { class: "cr-about", text: m.same ? rules.label.sites_by_number : fill(rules.label.sites_not_given, { t2t: m.on.starts.length, hg38: m.other ? m.other.starts.length : 0 }) }));
+            if (m.exons.some(function (e) { return e.sites.length > 0; })) { node.appendChild(el("p", { class: "cr-about", text: rules.label.sites_by_number })); }
             node.appendChild(exonLine(m, g.t2t[0], region));
           }
           if (scroll) { node.scrollIntoView({ block: "start", behavior: "instant" }); }
