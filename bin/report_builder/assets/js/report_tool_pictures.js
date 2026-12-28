@@ -204,10 +204,10 @@
 
   /* --------------------------------------------------------- virtual flow plots */
 
-  /* v: {tube, rules, width, title}. The predicted value of the sample with its spread;
+  /* v: {tube, times: how many standard deviations an area reaches, rules, width, title}. The predicted value of the sample with its spread;
    * the ellipses are the middle and spread of the lineages; no cell is made up. */
   function flow(v) {
-    var rules = v.rules, w = rules.label, W = v.width, columns = Math.max(2, Math.min(4, Math.floor(W / 210))), gap = 14, cw = (W - 8 - gap * (columns - 1)) / columns, box = cw - 44, high = box + 48, out = "", seen = [], drawn = [], times = rules.tool_group_spread;
+    var rules = v.rules, w = rules.label, W = v.width, columns = Math.max(2, Math.min(4, Math.floor(W / 210))), gap = 14, cw = (W - 8 - gap * (columns - 1)) / columns, box = cw - 44, high = box + 48, out = "", seen = [], drawn = [], times = v.times;
     v.tube.plots.forEach(function (p) { p.groups.forEach(function (g) { if (seen.indexOf(g[0]) < 0) { seen.push(g[0]); } }); });
     var signs = meaning([[18, function (x, y) { return tag("circle", { cx: n1(x + 7), cy: y, r: 5, fill: INK }); }, w.tool_key_sample]].concat(seen.map(function (g) {
       return [18, function (x, y) { return tag("circle", { cx: n1(x + 7), cy: y, r: 6, fill: rules.colour["tool_group_" + g] || LINE, "fill-opacity": 0.13, stroke: rules.colour["tool_group_" + g] || LINE, "stroke-width": 1.2 }); }, w["tool_group_" + g] || g];
@@ -250,7 +250,8 @@
 
   /* --------------------------------------------------------- the reference map */
 
-  /* v: {plane, rules, width, title}. */
+  /* v: {plane, rules, width, title}. A plane can have an area (strip), and its sample an
+   * interval on each axis (spread) and an open mark, where its place is uncertain. */
   function map(v) {
     var p = v.plane, w = v.rules.label, W = v.width, under = W < 560, side = 222, bw = W - 40 - (under ? 12 : side), high = Math.min(bw * 0.72, 520), x0 = 40, y0 = 8, out = "", n = 0;
     function X(t) { return x0 + (t - p.ends[0][0]) / (p.ends[0][1] - p.ends[0][0]) * bw; }
@@ -266,9 +267,14 @@
       return list;
     }
     out += rect(x0, y0, bw, high, "#FFFFFF", { stroke: HAIR, "stroke-width": 1 });
-    var i;
-    for (i = Math.ceil(p.ends[0][0] / 2) * 2; i <= p.ends[0][1]; i += 2) { out += line(X(i), y0, X(i), y0 + high, GRID, 1) + text(X(i), y0 + high + 14, String(i), { size: 10.5, fill: SOFT, anchor: "middle" }); }
-    for (i = Math.ceil(p.ends[1][0] / 2) * 2; i <= p.ends[1][1]; i += 2) { out += line(x0, Y(i), x0 + bw, Y(i), GRID, 1) + text(x0 - 5, Y(i) + 4, String(i), { size: 10.5, fill: SOFT, anchor: "end" }); }
+    function ticks(ends) {
+      var by = ends[1] - ends[0] > 4 ? 2 : ends[1] - ends[0] > 1.2 ? 0.5 : 0.2, list = [], k;
+      for (k = Math.ceil(ends[0] / by - 1e-9); k * by <= ends[1] + 1e-9; k += 1) { list.push(Math.round(k * by * 10) / 10); }
+      return list;
+    }
+    ticks(p.ends[0]).forEach(function (i) { out += line(X(i), y0, X(i), y0 + high, GRID, 1) + text(X(i), y0 + high + 14, String(i), { size: 10.5, fill: SOFT, anchor: "middle" }); });
+    ticks(p.ends[1]).forEach(function (i) { out += line(x0, Y(i), x0 + bw, Y(i), GRID, 1) + text(x0 - 5, Y(i) + 4, String(i), { size: 10.5, fill: SOFT, anchor: "end" }); });
+    if (p.strip) { out += rect(X(p.strip.x[0]), Y(p.strip.y[1]), X(p.strip.x[1]) - X(p.strip.x[0]), Y(p.strip.y[0]) - Y(p.strip.y[1]), p.strip.colour, { "fill-opacity": 0.2, "data-part": "strip" }); }
     p.groups.forEach(function (g) {
       var points = g.points.filter(inside), d = "";
       n += g.points.length - points.length;
@@ -277,14 +283,19 @@
       if (d) { out += path(d, { fill: "none", stroke: g.colour, "stroke-opacity": 0.6, "stroke-width": 4, "stroke-linecap": "round", "data-group": g.name, "data-cases": points.length }); }
     });
     var own = [Math.max(p.ends[0][0], Math.min(p.ends[0][1], p.own[0])), Math.max(p.ends[1][0], Math.min(p.ends[1][1], p.own[1]))], x = X(own[0]), y = Y(own[1]);
-    out += tag("g", { "data-part": "own", "data-x": p.own[0], "data-y": p.own[1] }, title(fill(w.tool_plot_says, { x: "1", vx: n2(p.own[0]), y: "2", vy: n2(p.own[1]) })) +
+    function held(q, k) { return Math.max(p.ends[k][0], Math.min(p.ends[k][1], q)); }
+    var reach = (p.spread && p.spread[0] ? line(X(held(p.own[0] - p.spread[0], 0)), y, X(held(p.own[0] + p.spread[0], 0)), y, INK, 1.5) : "") + (p.spread && p.spread[1] ? line(x, Y(held(p.own[1] - p.spread[1], 1)), x, Y(held(p.own[1] + p.spread[1], 1)), INK, 1.5) : "");
+    out += reach + (p.open ? tag("g", { "data-part": "own", "data-x": p.own[0], "data-y": p.own[1], "data-open": "yes" }, title(w.tool_open_mark) + tag("circle", { cx: n1(x), cy: n1(y), r: 7, fill: "#FFFFFF", stroke: INK, "stroke-width": 2.5 }) +
+      text(x + (x > x0 + bw - 110 ? -12 : 12), y < y0 + 24 ? y + 18 : y - 9, w.tool_open_mark, { size: 12, weight: 700, anchor: x > x0 + bw - 110 ? "end" : "start", part: "open" })) : "");
+    out += p.open ? "" : tag("g", { "data-part": "own", "data-x": p.own[0], "data-y": p.own[1] }, title(fill(w.tool_plot_says, { x: "1", vx: n2(p.own[0]), y: "2", vy: n2(p.own[1]) })) +
       tag("circle", { cx: n1(x), cy: n1(y), r: 11, fill: "none", stroke: INK, "stroke-width": 2 }) + tag("circle", { cx: n1(x), cy: n1(y), r: 5, fill: INK, stroke: "#FFFFFF", "stroke-width": 1.5 }));
     out += text(x0 + bw / 2, y0 + high + 32, p.x, { size: 11.5, anchor: "middle" }) + tag("g", { transform: "translate(12 " + n1(y0 + high / 2) + ") rotate(-90)" }, text(0, 0, p.y, { size: 11.5, anchor: "middle" }));
     var kx = under ? x0 : x0 + bw + 16, ky = under ? y0 + high + 54 : y0 + 12;
-    out += tag("circle", { cx: n1(kx + 6), cy: n1(ky - 4), r: 5, fill: INK }) + text(kx + 18, ky, w.tool_key_sample, { size: 12, weight: 600 });
+    out += tag("circle", p.open ? { cx: n1(kx + 6), cy: n1(ky - 4), r: 4.5, fill: "#FFFFFF", stroke: INK, "stroke-width": 2 } : { cx: n1(kx + 6), cy: n1(ky - 4), r: 5, fill: INK }) + text(kx + 18, ky, w.tool_key_sample, { size: 12, weight: 600 });
+    if (p.strip) { ky += 20; out += rect(kx, ky - 10, 12, 12, p.strip.colour, { "fill-opacity": 0.3 }) + text(kx + 18, ky, p.strip.label, { size: 12 }); }
     p.groups.forEach(function (g) {
       ky += 20;
-      out += tag("circle", { cx: n1(kx + 6), cy: n1(ky - 4), r: 4.5, fill: g.colour, "fill-opacity": 0.75 }) + tag("g", {}, title(g.about) + text(kx + 18, ky, short(g.name, side - 72, 12) + " (" + g.points.length + ")", { size: 12 }));
+      out += tag("circle", { cx: n1(kx + 6), cy: n1(ky - 4), r: 4.5, fill: g.colour, "fill-opacity": 0.75 }) + tag("g", {}, title(g.about) + text(kx + 18, ky, short(g.name, side - 60, 12) + " (" + g.points.length + ")", { size: 12 }));
     });
     if (n) { out += text(kx, ky + 24, fill(w.tool_map_outside, { n: n }), { size: 10.5, fill: SOFT }); }
     return { svg: whole(W, under ? ky + (n ? 34 : 12) : y0 + high + 40, v.title, out, { "data-drawing": "map", "data-plane": p.id }), drawn: { own: p.own, groups: p.groups.map(function (g) { return [g.name, g.points.length]; }) } };
@@ -292,31 +303,49 @@
 
   /* ------------------------------------------------- the populations of the marrow */
 
-  /* v: {rows: [{name, group, share, low, high}], rules, width, title}. */
-  function populations(v) {
-    var rules = v.rules, w = rules.label, W = v.width, small = W < 500, nameW = Math.min(250, W * (small ? 0.45 : 0.3)), groupW = small ? 0 : Math.min(170, W * 0.2), room = W - nameW - groupW - (small ? 62 : 110), y = 26, out = "", most = 0;
-    v.rows.forEach(function (r) { [r.share, r.high].forEach(function (x) { if (known(x)) { most = Math.max(most, x); } }); });
-    var tick = most > 0.5 ? 0.2 : most > 0.2 ? 0.1 : 0.05, t, H = y + v.rows.length * 20;
-    most = Math.max(tick, Math.min(1, Math.ceil(most / tick - 1e-9) * tick));
-    function X(x) { return nameW + x / most * room; }
-    for (t = 0; t <= most + 1e-9; t += tick) { out += line(X(t), y - 6, X(t), H, GRID, 1) + text(X(t), 13, Math.round(t * 100) + "%", { size: 10.5, fill: SOFT, anchor: "middle" }); }
-    v.rows.forEach(function (r) {
-      var m = y + 8, part = title(r.name + ": " + (known(r.share) ? fill(w.tool_population_says, { share: n1(r.share * 100), low: known(r.low) ? n1(r.low * 100) : "?", high: known(r.high) ? n1(r.high * 100) : "?" }) : w.tool_no_value));
-      part += rect(0, y - 2, W, 20, "#FFFFFF", { "fill-opacity": 0 }) + text(nameW - 8, m + 4, short(r.name, nameW - 10, 12), { size: 12, anchor: "end" });
-      if (known(r.share)) {
-        part += rect(X(0), m - 5, Math.max(1, X(r.share) - X(0)), 10, rules.colour.tool_population, { rx: 1.5 });
-        if (known(r.low) && known(r.high)) { part += line(X(r.low), m, X(r.high), m, INK, 1.5, { "data-part": "range" }) + line(X(r.low), m - 3, X(r.low), m + 3, INK, 1.5) + line(X(r.high), m - 3, X(r.high), m + 3, INK, 1.5); }
-        part += text(Math.max(X(r.share), known(r.high) ? X(r.high) : 0) + 7, m + 4, n1(r.share * 100) + "%", { size: 11.5, weight: 600 });
-      }
-      if (!small) { part += text(W - 4, m + 4, short(r.group || "", groupW, 11), { size: 11, fill: SOFT, anchor: "end" }); }
-      out += tag("g", { "data-population": r.name, "data-share": r.share }, part);
-      y += 20;
+  /* Words under a drawing, in as many lines as its width needs: {svg, high}. */
+  function under(x, y, words, W, o) {
+    var size = (o || {}).size || 11, most = Math.max(12, Math.floor((W - x - 4) / (size * 0.54))), held = [""];
+    String(words).split(" ").forEach(function (word) {
+      var last = held[held.length - 1];
+      if (last && last.length + word.length + 1 > most) { held.push(word); } else { held[held.length - 1] = last ? last + " " + word : word; }
     });
-    out += text(nameW, H + 16, w.tool_population_scale, { size: 11, fill: SOFT, part: "scale" });
-    return { svg: whole(W, H + 24, v.title, out, { "data-drawing": "populations" }), drawn: v.rows.map(function (r) { return [r.name, r.share, r.low, r.high]; }) };
+    return { svg: held.map(function (l, i) { return text(x, y + i * (size + 4), l, Object.assign({ size: size, fill: SOFT }, o || {})); }).join(""), high: held.length * (size + 4) };
   }
 
-  var api = { expression: expression, signature: signature, phenotype: phenotype, flow: flow, map: map, populations: populations, ends: ends, step: step, colourOf: colourOf };
+  /* v: {rows: [{line, label, part_of, share, lower_95, upper_95, word, few, reads}], reads, note,
+   * rules, width, title}. The shares are whole per cents, as the tool rounds them. */
+  function populations(v) {
+    var rules = v.rules, w = rules.label, W = v.width, small = W < 500, nameW = Math.min(230, W * (small ? 0.42 : 0.3)), says = small ? 100 : 118, wordW = small ? 0 : Math.min(290, W * 0.3), room = W - nameW - says - wordW - 8, y = 26, out = "", most = 0;
+    v.rows.forEach(function (r) { [r.share, r.upper_95].forEach(function (x) { if (known(x)) { most = Math.max(most, x); } }); });
+    var tick = most > 50 ? 20 : most > 20 ? 10 : 5, t, rowH = small && v.rows.some(function (r) { return r.word || r.few; }) ? 34 : 22, H = y + v.rows.length * rowH;
+    most = Math.max(tick, Math.min(100, Math.ceil(most / tick) * tick));
+    if (room / (most / tick) < 30) { tick = most; }
+    function X(x) { return nameW + x / most * room; }
+    for (t = 0; t <= most; t += tick) { out += line(X(t), y - 6, X(t), H, GRID, 1) + text(X(t), 13, t + "%", { size: 10.5, fill: SOFT, anchor: "middle" }); }
+    v.rows.forEach(function (r) {
+      var m = y + 9, whole_ = known(r.share) ? fill(w.tool_population_says, { share: r.share, low: known(r.lower_95) ? r.lower_95 : "?", high: known(r.upper_95) ? r.upper_95 : "?" }) : w.tool_no_value, word = r.few ? w.tool_marrow_line_few : r.word || "";
+      var part = title(r.label + ": " + whole_ + (word ? ", " + word : "") + (r.reads !== v.reads ? ", " + fill(w.tool_marrow_reads, { n: D.thousands(r.reads) }) : ""));
+      part += rect(0, y - 2, W, rowH, "#FFFFFF", { "fill-opacity": 0 }) + text(4 + (r.part_of ? 16 : 0), m + 4, short(r.label, nameW - 10 - (r.part_of ? 16 : 0), 12.5), { size: r.part_of ? 12 : 12.5, weight: r.part_of ? null : 600, fill: r.part_of ? SOFT : INK });
+      if (known(r.share)) {
+        part += rect(X(0), m - (r.part_of ? 4 : 5.5), Math.max(1, X(r.share) - X(0)), r.part_of ? 8 : 11, rules.colour[r.part_of ? "tool_population_part" : "tool_population"], { rx: 1.5 });
+        if (known(r.lower_95) && known(r.upper_95)) { part += line(X(r.lower_95), m, X(r.upper_95), m, INK, 1.5, { "data-part": "range" }) + line(X(r.lower_95), m - 3, X(r.lower_95), m + 3, INK, 1.5) + line(X(r.upper_95), m - 3, X(r.upper_95), m + 3, INK, 1.5); }
+        part += text(nameW + room + 12, m + 4, r.share + "%", { size: 12.5, weight: 600 }) + text(nameW + room + 50, m + 4, known(r.lower_95) && known(r.upper_95) ? fill(w.tool_population_range, { low: r.lower_95, high: r.upper_95 }) : "", { size: 11, fill: SOFT });
+      }
+      if (word) { part += small ? text(nameW, m + 17, short(word, W - nameW - 4, 11), { size: 11, part: "word" }) : text(nameW + room + says, m + 4, short(word, wordW, 11.5), { size: 11.5, part: "word" }); }
+      out += tag("g", { "data-population": r.line, "data-share": r.share, "data-low": r.lower_95, "data-high": r.upper_95, "data-word": word || null }, part);
+      y += rowH;
+    });
+    y = H + 16;
+    [[w.tool_population_scale, "scale"], [fill(w.tool_marrow_reads, { n: D.thousands(v.reads) }) + ". " + w.tool_not_blast, "not-blast"], [v.note, "note"]].forEach(function (said) {
+      if (!said[0]) { return; }
+      var part = under(4, y, said[0], W, { part: said[1], fill: said[1] === "not-blast" ? INK : SOFT });
+      out += part.svg; y += part.high + 2;
+    });
+    return { svg: whole(W, y - 6, v.title, out, { "data-drawing": "populations" }), drawn: v.rows.map(function (r) { return [r.line, r.share, r.lower_95, r.upper_95, r.word]; }) };
+  }
+
+  var api = { expression: expression, signature: signature, phenotype: phenotype, flow: flow, map: map, populations: populations, marrow_map: map, ends: ends, step: step, colourOf: colourOf };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   root.ReportToolPictures = api;
 })(typeof window === "undefined" ? globalThis : window);

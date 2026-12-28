@@ -9,17 +9,22 @@ the distance of the sample from their middle, both as the tool's own page has th
 
   assets/report_tool_pictures.tsv   the pictures, their order, their words and
                                     what each needs
-  assets/report_flow_plots.tsv      the pairs of markers of the virtual flow plots
   assets/report_drawing_rules.tsv   how many genes, colours, limits and words
+  tool_tables.py                    the names that are not shown, the lines of the
+                                    marrow panel, its maps, what stands first
 
-The values of the tool come through one reader, `read_figures`: from a file of
-figures (JSON, plain or compressed) or from the data its page carries
-(window.__REPORT_DATA). Both have the same names (NAMES). A name that is missing
-leaves out the pictures that need it, and the report says which.
+The values of the tool come through one reader, `read_figures`, from the file of its
+figures (<sample>.figures.json) and from no other file: the page of the tool is no
+fallback. The file says what it is: `format` and `formatVersion` are looked at before
+anything else, and a file of another format or version stops the builder. A part that
+is missing leaves out the pictures that need it, and the report says which.
 
 A picture is shown only where the tool's own quality check passed, and a signature
-only where the tool says that it applies to the lineage. Neither the share of
-blasts the sample sheet states nor a level the tool chose by it is handed on.
+only where the tool shows it and says that it applies to the lineage. The share of
+blasts the sample sheet states decides whether a map of the marrow panel is drawn; the
+reader applies that rule and hands on what follows from it. Neither the share nor a
+level the tool chose by it leaves the reader. Nothing the tool says on mutations,
+fusions or copy number is read.
 
 `check` holds what was written against the file of the tool, value by value and by
 another way than the one that made it.
@@ -28,28 +33,32 @@ another way than the one that made it.
 from __future__ import annotations
 
 import base64
-import gzip
 import json
 import math
+import re
 import struct
 import sys
 from array import array
 from pathlib import Path
 
 import report_config
+import tool_tables
 
-FILE, FLOW_FILE = "report_tool_pictures.tsv", "report_flow_plots.tsv"
+FILE = "report_tool_pictures.tsv"
 COLUMNS = ["picture", "order", "kind", "title", "needs", "about"]
-FLOW_COLUMNS = ["tube", "label", "order", "gene_x", "name_x", "gene_y", "name_y"]
-KINDS = ("expression", "signatures", "phenotype", "flow", "map", "populations")
-NAMES = ("sample", "sig_detail", "vipt", "ellipses", "vip_ref_map", "vip_placement")
-PAGE_MARK = "window.__REPORT_DATA"
-SOURCE = "methylation_page"
+KINDS = ("expression", "signatures", "phenotype", "flow", "map", "populations", "marrow_map")
+NAMES = ("sample", "signature_rows", "sig_detail", "vipt", "ellipses", "gates", "vip_ref_map", "vip_placement", "marrowPanel")
+SOURCE = "methylation_figures"
+FORMAT, FORMAT_VERSION = "sparsh_multiome_figures", "1"
 # Of a marker and of the sample the reader keeps these and no more. What the page
 # says of the share of blasts, stated or chosen, is left where it is.
 OF_MARKER = ("cd", "gene", "sym", "g7", "plot_genes", "l2", "sd", "nb", "biaxial_nb", "default_not_assessed", "not_assessed_by_method",
              "plot_axis_only", "is_entity_pointer", "no_call_allowed", "summary_continuous_only", "no_line_reading", "ref_q")
+OF_PLACE = ("available", "qcFailed", "withheldLowBlast", "planes", "planeDisplay")
+STATED = "statedBlastPct"        # read by `outcome` alone
+ON_BLASTS = re.compile(r"stated_?blast|blast_?(pct|percent|level|given)|^level$", re.I)
 MISSING = 255                    # a cell of a reference case without a value
+DRAWN, OPEN, BY_RULE, NO_SCORE = "drawn", "open", "not drawn by the rule of the tool", "no score"
 
 
 class PictureError(report_config.ConfigError):
@@ -59,12 +68,13 @@ class PictureError(report_config.ConfigError):
 # -------------------------------------------------------------------- the tables
 
 def read(assets):
-    """{pictures: [...], tubes: [...]}, or None where the folder of assets has none."""
-    paths = [Path(assets) / FILE, Path(assets) / FLOW_FILE]
-    if not all(p.is_file() for p in paths):
+    """{pictures: [...], tables: what tool_tables holds}, or None where the folder of
+    assets has none."""
+    path, tables = Path(assets) / FILE, tool_tables.read(assets)
+    if not path.is_file() or tables is None:
         return None
     pictures = []
-    for row in report_config.read_asset(paths[0], COLUMNS):
+    for row in report_config.read_asset(path, COLUMNS):
         where = f"{FILE}, {row['picture']}"
         needs = [n.strip() for n in row["needs"].split("|")]
         wrong = [n for n in needs if not n.startswith("table:") and n not in NAMES]
@@ -75,53 +85,114 @@ def read(assets):
     if len({p["id"] for p in pictures}) != len(pictures):
         raise PictureError(f"{FILE}: a picture is named twice")
     pictures.sort(key=lambda p: p["order"])
-    tubes = {}
-    for row in report_config.read_asset(paths[1], FLOW_COLUMNS):
-        tube = tubes.setdefault(row["tube"], {"id": row["tube"], "label": row["label"], "plots": []})
-        if tube["label"] != row["label"]:
-            raise PictureError(f"{FLOW_FILE}, {row['tube']}: one group of plots has one label")
-        tube["plots"].append((report_config.whole(row["order"], f"{FLOW_FILE}, {row['tube']}"),
-                              {k: row[k] for k in ("gene_x", "name_x", "gene_y", "name_y")}))
-    for tube in tubes.values():
-        tube["plots"] = [p for _n, p in sorted(tube["plots"], key=lambda t: t[0])]
-    return {"pictures": [{k: v for k, v in p.items() if k != "order"} for p in pictures], "tubes": list(tubes.values())}
+    return {"pictures": [{k: v for k, v in p.items() if k != "order"} for p in pictures], "tables": tables}
 
 
 # -------------------------------------------------------------- the one reader
 
-def kept(held):
-    """The parts of what the tool wrote that the pictures are made of."""
-    out = {n: held[n] for n in NAMES if n in held}
-    if "sample" in out:
-        own = out["sample"] or {}
-        out["sample"] = {"qc": {"passed": (own.get("qc") or {}).get("passed")}, "defaultTubeId": own.get("defaultTubeId")}
-    if "vipt" in out:
-        out["vipt"] = [{k: m.get(k) for k in OF_MARKER} for m in out["vipt"] or []]
+def outcome(picture, maps, stated):
+    """What the rule of the tool on the stated share of blasts leaves of a map: DRAWN,
+    OPEN, BY_RULE, or NO_SCORE where the tool has no scores for it. The rule stands in
+    the tool's file as a sentence, which has to name the number of the asset table."""
+    rule = maps[picture["kind"]]["rule"]
+    if f"{rule['from']:g}" not in re.findall(r"\d+", str(picture.get("rule") or "")):
+        raise PictureError(f"the rule the tool writes beside its map {picture['kind']} does not name {rule['from']:g}, the number of "
+                           f"{tool_tables.MAPS_FILE}: the rule has changed, and the table has to be read again")
+    if not picture["scores_available"]:
+        return NO_SCORE
+    if rule["key"] == "open_below":
+        return OPEN if stated is None or stated < rule["from"] else DRAWN
+    return BY_RULE if stated is not None and stated < rule["from"] else DRAWN
+
+
+def marrow_of(panel, maps, stated):
+    """The marrow panel as the report reads it, or None where the tool wrote none."""
+    if not isinstance(panel, dict):
+        return None
+    if panel["status"] not in (tool_tables.OK, tool_tables.FEW, tool_tables.OTHER_BUILD):
+        raise PictureError(f"the marrow panel of the tool has a state this report does not know: {str(panel['status'])[:40]!r}")
+
+    def line(own):
+        return {"share": own.get("share_pct_rounded"), "lower_95": own.get("lower_95_rounded"), "upper_95": own.get("upper_95_rounded")}
+    out = {"status": panel["status"], "gate_lineage": panel["gate_lineage"], "informative_reads": int(panel["informative_reads"]), "table_kind": panel.get("table_kind"),
+           "lines": {}, "words": {k: v for k, v in panel.items() if k.endswith("_word")}, "picture": None}
+    if panel["status"] != tool_tables.OK:
+        return out
+    out["lines"] = {name: line(own) for name, own in panel["lines"].items()}
+    for name, own in panel.items():              # a line with reads of its own stands beside the others
+        if isinstance(own, dict) and "informative_reads" in own and "share" in own:
+            out["lines"][name] = dict(line(own), word=own.get("word"), reads=int(own["informative_reads"]), few=own["status"] == tool_tables.FEW)
+    picture = panel.get("picture")
+    if picture:
+        if picture["kind"] not in maps:
+            raise PictureError(f"the marrow panel of the tool brings a map this report does not know: {str(picture['kind'])[:40]!r}")
+        one, says = maps[picture["kind"]], outcome(picture, maps, stated)
+        out["picture"] = {"kind": picture["kind"], "outcome": says, "points": picture["points"] if says in (DRAWN, OPEN) else [],
+                          "own": [picture[one[a]["key"]] for a in "xy"] if says in (DRAWN, OPEN) else None,
+                          "spread": [picture[one[a]["spread"]] or 0 if one[a]["spread"] else 0 for a in "xy"] if says in (DRAWN, OPEN) else None}
     return out
 
 
-def read_figures(paths):
-    """{name: value} of what the tool wrote for its figures, or None where none of the
-    files holds any: a file of figures goes before the page."""
+def without_blasts(held):
+    """The same without any entry named after the share of blasts."""
+    if isinstance(held, dict):
+        return {k: without_blasts(v) for k, v in held.items() if not ON_BLASTS.search(str(k))}
+    return [without_blasts(v) for v in held] if isinstance(held, list) else held
+
+
+def kept(held, tables):
+    """The parts of what the tool wrote that the report is made of; a part the tool left
+    empty is a part that is missing."""
+    out = {n: held[n] for n in NAMES if held.get(n) is not None}
+    stated = (held.get("vip_placement") or {}).get(STATED)
+    names = tool_tables.hidden(tables)
+    if "sample" in out:
+        own = out["sample"]
+        out["sample"] = {"qc": {"passed": (own.get("qc") or {}).get("passed")}, "lineage": (own.get("gateLineage") or {}).get("gate_lineage")}
+    if "vipt" in out:
+        out["vipt"] = [{k: m.get(k) for k in OF_MARKER} for m in out["vipt"] if m.get("cd") not in names]
+    if "gates" in out:
+        out["gates"] = {"ellipseSd": out["gates"]["ellipseSd"], "tubes": [
+            {"id": t["id"], "label": t["baseLabel"], "gates": [{k: g[k] for k in ("gx", "cx", "gy", "cy")} for g in t["gates"] if not names & {g["cx"], g["cy"]}]}
+            for t in out["gates"]["tubes"]]}
+    if "vip_placement" in out:
+        out["vip_placement"] = {k: out["vip_placement"].get(k) for k in OF_PLACE}
+    if "signature_rows" in out:
+        out["signature_rows"] = {"all_rows": out["signature_rows"].get("all_rows")}
+    if "marrowPanel" in out:
+        out["marrowPanel"] = marrow_of(out["marrowPanel"], tables["maps"], stated if isinstance(stated, (int, float)) else None)
+    return without_blasts(out)
+
+
+def read_figures(paths, tables):
+    """{name: value} of the file of figures of the tool, or None where there is none.
+    What the file says it is comes first: nothing else of another file is looked at."""
     paths = [Path(p) for p in paths]
-    for path in paths:
-        if path.name.endswith((".json", ".json.gz")):
-            with (gzip.open if path.name.endswith(".gz") else open)(path, "rt", encoding="utf-8") as fh:
-                held = json.load(fh)
-            if isinstance(held, dict) and any(n in held for n in NAMES):
-                return kept(held)
-    for path in paths:
-        if path.suffix == ".html":
-            text = path.read_text(encoding="utf-8")
-            at = text.find(PAGE_MARK)
-            if at < 0:
-                continue
-            try:
-                held, _end = json.JSONDecoder().raw_decode(text, text.index("{", at))
-            except ValueError as exc:
-                raise PictureError(f"{path.name}: the data of the page cannot be read ({exc})") from exc
-            return kept(held)
-    return None
+    if not paths:
+        return None
+    if len(paths) != 1:
+        raise PictureError(f"one file of figures is read for a sample, not {len(paths)}")
+    try:
+        held = json.loads(paths[0].read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise PictureError(f"the file of figures of the tool cannot be read: {type(exc).__name__}") from exc
+    says = [held.get(k) if isinstance(held, dict) else None for k in ("format", "formatVersion")]
+    if says != [FORMAT, FORMAT_VERSION]:
+        raise PictureError(f"the file of figures of the tool has format {str(says[0])[:60]!r} and formatVersion {str(says[1])[:20]!r}; "
+                           f"this report reads format {FORMAT!r}, formatVersion {FORMAT_VERSION!r}")
+    return kept(held, tables)
+
+
+def figures_of(cfg, inputs):
+    """(the tables of tool_tables, the figures of the case): (None, None) without the
+    tables, (tables, None) without the file."""
+    tables = tool_tables.read(cfg.assets)
+    if tables is None:
+        return None, None
+    try:
+        return tables, read_figures(inputs.get(SOURCE, []), tables)
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise PictureError(f"the file of figures of the tool is not laid out as its version says: {exc!r}") from exc
 
 
 def numbers(kind, text):
@@ -181,9 +252,14 @@ def signature_share(sig):
 
 
 def signatures(data, words):
-    """(the signatures that apply, [[label, why not]])."""
+    """(the signatures that apply, [[label, why not]]), of those the tool shows and under
+    the label it shows."""
     detail, out, left = data["sig_detail"], [], []
+    labels = {str(i["key"]): str(i["label"]) for i in data["signature_rows"]["all_rows"] or []}
     for key, sig in detail["signatures"].items():
+        if key not in labels:
+            continue
+        sig = dict(sig, label=labels[key])
         if not sig["applicable"]:
             left.append([sig["label"], words["tool_not_for_lineage"]])
             continue
@@ -234,27 +310,60 @@ def phenotype(data):
     return {"rows": rows}
 
 
-def flow(data, tubes):
-    """The plots of each group whose two markers the tool predicts."""
+def flow(data, lineages):
+    """The plots of each group of the tool whose two markers it predicts."""
     def of(gene):
         return next((m for m in data["vipt"] if not m["not_assessed_by_method"] and m["l2"] is not None
                      and gene in [m["gene"], m["sym"]] + list(m.get("plot_genes") or [])), None)
     out = []
-    for tube in tubes:
+    for tube in data["gates"]["tubes"]:
         plots = []
-        for p in tube["plots"]:
-            x, y = of(p["gene_x"]), of(p["gene_y"])
+        for p in tube["gates"]:
+            x, y = of(p["gx"]), of(p["gy"])
             if x is None or y is None:
                 continue
-            ex, ey = data["ellipses"].get(p["gene_x"]), data["ellipses"].get(p["gene_y"])
-            plots.append({"x": p["name_x"], "y": p["name_y"], "own": [rounded(x["l2"]), rounded(y["l2"])], "sd": [rounded(x["sd"]), rounded(y["sd"])],
+            ex, ey = data["ellipses"].get(p["gx"]), data["ellipses"].get(p["gy"])
+            plots.append({"x": p["cx"], "y": p["cy"], "own": [rounded(x["l2"]), rounded(y["l2"])], "sd": [rounded(x["sd"]), rounded(y["sd"])],
                           "line": [line_of(x, "biaxial_nb"), line_of(y, "biaxial_nb")], "not_for_lineage": [x["default_not_assessed"], y["default_not_assessed"]],
                           "ends": [ex["b"] if ex else [-0.8, 10.4], ey["b"] if ey else [-0.8, 10.4]],
                           "groups": [[k, *[rounded(v) for v in ex["lin"][k]], *[rounded(v) for v in ey["lin"][k]]] for k in ex["lin"] if k in ey["lin"]] if ex and ey else []})
         if plots:
             out.append({"id": tube["id"], "label": tube["label"], "plots": plots})
-    start = (data.get("sample") or {}).get("defaultTubeId")
-    return {"tubes": out, "start": start if any(t["id"] == start for t in out) else out[0]["id"] if out else None}
+    start = (lineages.get((data.get("sample") or {}).get("lineage")) or {}).get("tube")
+    return {"tubes": out, "times": data["gates"]["ellipseSd"], "start": start if any(t["id"] == start for t in out) else out[0]["id"] if out else None}
+
+
+def populations(data, tables, words):
+    """(the lines of the marrow panel with what is said under them, why there is none)."""
+    panel = data["marrowPanel"]
+    why = tool_tables.state_of(panel, words)
+    if why:
+        return None, why
+    note = (tables["lineages"].get(panel["gate_lineage"]) or {}).get("note")
+    return {"rows": tool_tables.lines_of(tables, panel), "reads": panel["informative_reads"], "note": note}, None
+
+
+def marrow_map(data, tables, words):
+    """(the map of the marrow panel, why there is none)."""
+    panel = data["marrowPanel"]
+    why = tool_tables.state_of(panel, words)
+    if why:
+        return None, why
+    own = panel["picture"]
+    if own is None:
+        return None, words["tool_marrow_no_map"]
+    if own["outcome"] in (BY_RULE, NO_SCORE):
+        return None, words["tool_marrow_by_rule" if own["outcome"] == BY_RULE else "tool_marrow_no_score"]
+    one, groups = tables["maps"][own["kind"]], []
+    named = {g["key"] for g in one["groups"]}
+    for g in one["groups"]:
+        points = [[p[one["x"]["at"]], p[one["y"]["at"]]] for p in own["points"] if p[g["at"]] == g["key"] or g["key"] == "*" and p[g["at"]] not in named]
+        groups.append({"name": g["label"], "about": g["label"], "colour": g["colour"], "points": points, "ring": None, "unnamed": False})
+    lost = len(own["points"]) - sum(len(g["points"]) for g in groups)
+    if lost:
+        raise PictureError(f"the map {own['kind']} of the tool holds {lost} cases of a group that {tool_tables.MAPS_FILE} does not name")
+    return {"id": own["kind"], "title": "", "x": one["x"]["label"], "y": one["y"]["label"], "ends": [one["x"]["ends"], one["y"]["ends"]], "own": own["own"],
+            "spread": own["spread"], "open": own["outcome"] == OPEN, "strip": one["strip"] or None, "groups": groups, "cases": len(own["points"])}, None
 
 
 def planes(data, words):
@@ -289,15 +398,15 @@ def make(cfg, inputs, built, rules):
     tables = {n[6:] for p in (held or {}).get("pictures", []) for n in p["needs"] if n.startswith("table:")}
     if held is None or not paths and not tables & set(built):
         return None, {}
-    cfg.files["tool_pictures"], cfg.files["flow_plots"] = cfg.assets / FILE, cfg.assets / FLOW_FILE
+    cfg.files["tool_pictures"] = cfg.assets / FILE
     words = rules["label"]
-    data = read_figures(paths) if paths else None
+    _tables, data = figures_of(cfg, inputs)
     entry = {"pictures": [], "absent": [n for n in NAMES if n not in (data or {})], "file": None}
     passed = ((data or {}).get("sample") or {}).get("qc", {}).get("passed")
     payload = {}
     for p in held["pictures"]:
         one = {"id": p["id"], "kind": p["kind"], "title": p["title"], "about": p["about"], "why": None, "left": []}
-        lacking = [n for n in p["needs"] if (n[6:] not in built if n.startswith("table:") else n not in (data or {}))]
+        lacking = [n for n in p["needs"] if (n[6:] not in built if n.startswith("table:") else n not in (data or {}) and n != "marrowPanel")]
         if data is None or passed is None:
             one["why"] = words["tool_no_figures"]
         elif not passed:
@@ -310,11 +419,15 @@ def make(cfg, inputs, built, rules):
         elif p["kind"] == "phenotype":
             payload["phenotype"] = phenotype(data)
         elif p["kind"] == "flow":
-            payload["flow"] = flow(data, held["tubes"])
+            payload["flow"] = flow(data, held["tables"]["lineages"])
             one["parts"], one["start"] = [[t["id"], t["label"]] for t in payload["flow"]["tubes"]], payload["flow"]["start"]
         elif p["kind"] == "map":
             payload["map"], one["left"] = planes(data, words)
             one["parts"] = [[m["id"], m["title"]] for m in payload["map"]]
+        elif p["kind"] in ("populations", "marrow_map"):
+            made, one["why"] = (populations if p["kind"] == "populations" else marrow_map)(dict({"marrowPanel": None}, **data), held["tables"], words)
+            if made:
+                payload[p["kind"]] = made
         if one["why"] is None and one.get("parts") == []:
             one["why"] = words["tool_none_applies"] if p["kind"] == "signatures" else words["tool_no_place"]
         entry["pictures"].append(one)
@@ -387,4 +500,21 @@ def check(payload, data) -> list:
         got = sorted((round(x * 100), round(y * 100)) for g in plane["groups"] for x, y in g["points"])
         if want != got or any(abs(a - b) > 6e-5 for a, b in zip(own, plane["own"])):
             wrong.append(f"map {plane['id']}: a place")
+    return wrong + check_marrow(payload, data)
+
+
+def check_marrow(payload, data) -> list:
+    wrong, panel = [], data.get("marrowPanel") or {}
+    for row in (payload.get("populations") or {}).get("rows") or []:
+        own = panel["lines"][row["line"]]
+        if [row[k] for k in tool_tables.SHARES] != [own[k] for k in tool_tables.SHARES] or row["reads"] not in (own.get("reads"), panel["informative_reads"]):
+            wrong.append(f"marrow panel, {row['line']}")
+        if row["word"] and row["word"] not in [own.get("word"), *panel["words"].values()]:
+            wrong.append(f"marrow panel, {row['line']}: its word is not the tool's")
+    drawn = payload.get("marrow_map")
+    if drawn:
+        said = panel["picture"]
+        want = sorted(tuple(sorted(x for x in p if not isinstance(x, str))) for p in said["points"])
+        if want != sorted(tuple(sorted(p)) for g in drawn["groups"] for p in g["points"]) or drawn["own"] != said["own"] or drawn["open"] != (said["outcome"] == OPEN):
+            wrong.append("marrow map: a place")
     return wrong

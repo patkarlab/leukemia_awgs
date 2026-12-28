@@ -167,7 +167,6 @@ label.no_sites_chromosome	No informative allele site on this chromosome.	none
 tool_genes	100	So many genes at each end of the predicted expression are drawn.
 tool_z_span	3	A heatmap reaches its full blue and full red at so many standard deviations from the middle of the reference cases.
 tool_colour_steps	12	Steps of colour on each side of the middle.
-tool_group_spread	1.3	The area of a lineage on a virtual flow plot: so many standard deviations around its middle, as on the page of the tool.
 colour.tool_low	#2166AC	Low, in every picture of the methylation tool.
 colour.tool_middle	#F2F2F2	Neither high nor low.
 colour.tool_high	#B2182B	High.
@@ -216,7 +215,7 @@ label.tool_population_scale	Share of the cells; the line is the 95 per cent inte
 label.tool_not_for_lineage	the tool does not apply it to the lineage of this sample	none
 label.tool_no_score	the tool gives no score	none
 label.tool_no_cases	the file of the tool holds no reference cases for it	none
-label.tool_no_figures	The page of the tool holds no values for its pictures.	none
+label.tool_no_figures	The tool wrote no file of its figures for this sample, so its pictures are left out.	none
 label.tool_quality	The tool's own quality check did not pass: its pictures are not shown.	none
 label.tool_lacks	Not drawn: this version of the tool gives no {names}.	none
 label.tool_none_applies	The tool applies none of its signatures to the lineage of this sample.	none
@@ -234,3 +233,15 @@ final_size_least	25	The smallest size of a drawing of the final report, in perce
 final_size_step	5	One press of an arrow key on the corner of a drawing changes its size by so much.
 final_size.circle	50	The size a drawing starts with, by its name; every other starts at the full width.
 final_words	7	No word in a drawing of the final report is smaller than this many points on paper, at any size of the drawing.
+colour.tool_population_part	#A9BDCC	A part of a population.
+label.tool_population_range	{low} to {high}	none
+label.tool_marrow_reads	{n} informative reads	none
+label.tool_not_blast	The panel is not a blast count.	none
+label.tool_marrow_absent	The tool wrote no marrow panel for this sample.	none
+label.tool_marrow_few	Too few reads: {n} informative reads, and at least 2,000 are needed. No shares are given.	none
+label.tool_marrow_line_few	too few reads	none
+label.tool_marrow_build	Not given: the alignment the tool read is not on GRCh37.	none
+label.tool_marrow_no_map	The tool has no such map for the lineage of this sample.	none
+label.tool_marrow_by_rule	Not drawn by the rule of the tool.	none
+label.tool_marrow_no_score	Not drawn: the tool read no score for one of its axes.	none
+label.tool_open_mark	Place uncertain	none

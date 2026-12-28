@@ -463,10 +463,13 @@ def main():
                    else text_of(line) == (section["none_met"] if of else labels["final_none"]))
                   and len([n for n in nodes_of(below) if n[0] == "tr" and "data-key" in n[1] and "data-table" in n[1]]) == len(of), text_of(line))
         page, use = final_sheet.sheet(manifest, models["one row of every table"], blank), {t for t, c in final["cells"].items() if "beside" in c}
-        beside = {n[1]["data-beside"]: text_of(n) for n in nodes_of(page) if "data-beside" in n[1]}
+        beside, words = {}, {t: [p["text"] for c in final["cells"][t]["beside"] for p in c["pieces"]] for t in use}
+        for n in nodes_of(page):
+            if "data-beside" in n[1]:
+                beside.setdefault(n[1]["data-beside"], []).append(text_of(n))
         rest = {s["table"] for s in models["one row of every table"]["sections"]} & use
         check("14 what another tool made carries its statement of use beside its rows", rest and set(beside) == rest and all(
-            v == "Research use only: this result does not feed the classification." for v in beside.values()), (beside, use))
+            v == words[t] and v[0] == "Research use only: this result does not feed the classification." for t, v in beside.items()), (beside, use))
 
         # ---- 15 ---------------------------------------------------------------------
         page = final_sheet.sheet(dict(manifest, **partly), models["one row of every table"], blank)

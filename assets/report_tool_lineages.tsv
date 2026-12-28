@@ -1,0 +1,18 @@
+# What the report says and shows first by the lineage SPARSH multiome reads a sample in
+# (gate_lineage). A lineage without a row opens on the first group of plots and has no
+# note.
+#
+# lineage  the lineage, as the tool names it.
+# tube     the group of virtual flow plots that stands first (its id in the tool's file
+#          of figures, which does not say it itself).
+# note     what is said under the marrow panel, after the page of the tool.
+# about    where it is from.
+#
+# Read by bin/report_builder/tool_tables.py.
+lineage	tube	note	about
+B lineage	b	Low levels of leukaemia are read too low, so a small or missing abnormal share does not exclude disease.	The page of the tool at 0.6.8.
+T lineage	t	T holds normal and leukaemic T cells together.	The page of the tool at 0.6.8.
+myeloid	myeloid	Leukaemic and normal myeloid cells cannot be told apart by this view.	The page of the tool at 0.6.8.
+mixed phenotype	stem	No abnormal population of a single lineage is shown for this lineage.	The page of the tool at 0.6.8.
+BPDCN	stem	No abnormal population of a single lineage is shown for this lineage.	The page of the tool at 0.6.8.
+not assigned	stem	No lineage was assigned, so abnormal cells cannot be shown.	The page of the tool at 0.6.8.

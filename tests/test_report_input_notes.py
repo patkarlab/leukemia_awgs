@@ -79,11 +79,11 @@ def main():
                   w[0].startswith("Made without the reads on the targets") and "12.34x" in w[0]
                   and all(x in w[0] for x in ("mutations", "fusions", "structural variants", "copy number", "means nothing")) for w in told["page"].values()), told["page"])
         made_by = {t["id"] for t in cfg.tables if any("SPARSH_MULTIOME" in cfg.inputs[k]["step"].split("|") for k in t["kinds"])}
-        check("1 every table of the add-on says it, but its mutation check", set(told["table"]) == made_by - {"methylation_hotspot_reads"}, (told["table"].keys(), made_by))
+        check("1 every table of the add-on says it", set(told["table"]) == made_by, (told["table"].keys(), made_by))
         check("1 the outside classifiers state their input", "predicts" in told["table"]["outside_classifiers"][0] and "predicts" in told["summary"]["summary_outside"][0])
-        check("1 the mutation check is not expected in such a run",
-              ("parameter", "sparsh_multiome_off_target", False) in [tuple(c) for c in cfg.inputs["methylation_hotspot_reads"]["conditions"]],
-              cfg.inputs["methylation_hotspot_reads"]["conditions"])
+        check("1 what its page says of fusions and of mutations then means nothing, by its own sentences",
+              all(f'"{said}"' in w[0] for w in told["page"].values() for said in ("No fusion read seen", "No mutant read seen")), told["page"])
+        check("1 no mutation check of the tool is an input of the report", not [k for k in cfg.inputs if k.startswith("methylation") and "hotspot" in k])
         sheet = input_notes.on_sheet(cfg.sheet, told)
         lines = {s["id"]: s.get("notes") for s in sheet["sections"] if s.get("notes")}
         check("1 the two lines of the summary and the tables under it carry it",

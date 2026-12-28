@@ -298,6 +298,9 @@
 {%- for absent in item.get("absent") or [] %}
         <p class="cr-empty cr-absent" data-kind="{{ absent.kind }}">{{ not_in_table }}: {{ absent.reason }}</p>
 {%- endfor %}
+{%- if uses.get(item.id) %}
+        <p class="cr-research" data-use-of="{{ item.id }}">{{ uses[item.id] | join(" ") }}</p>
+{%- endif %}
 {%- for said in item.get("input_notes") or [] %}
         <p class="cr-small" data-input-note="{{ item.id }}">{{ said }}</p>
 {%- endfor %}

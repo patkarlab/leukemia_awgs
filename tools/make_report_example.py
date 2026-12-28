@@ -2376,21 +2376,14 @@ SIGNATURE_COLUMNS = ("sample signature gate_lineage status value reference_used 
 # signature, status, value, reference used, percentile, category word
 SIGNATURES = (("MADEUP_SIGNATURE_1", "report", "1.204", "MADEUP_COHORT_1 (n=40)", "81.0", "high | high"),
               ("MADEUP_SIGNATURE_2", "caution", "-0.310", "MADEUP_COHORT_1 (n=40)", "38.5", "indeterminate | indeterminate"),
+              ("MADEUP_SIGNATURE_RETIRED", "report", "0.700", "MADEUP_COHORT_1 (n=40)", "66.0", "high | high"),
               ("MADEUP_SIGNATURE_3", "not assessed", "", "", "", ""))
+# A signature the tool goes on writing and no longer shows, and the words its page shows
+# for the others.
+RETIRED = "MADEUP_SIGNATURE_RETIRED"
+SIGNATURE_LABELS = {"MADEUP_SIGNATURE_1": "Made-up signature one", "MADEUP_SIGNATURE_2": "Made-up signature two", "MADEUP_SIGNATURE_3": "Made-up signature three"}
 EXPRESSION_COLUMNS = ("gene_id predicted_log2_tpm1 fold_std predicted_tpm pseudo_counts_20m rnaseq_class "
                       "coding_tpm coding_log2_tpm1 ref_mean_log2_tpm1 log2fc_vs_ref zscore_vs_ref").split()
-HOTSPOT_COLUMNS = ("sample build site gene status spanning_reads mutant_reads other_net_change_reads "
-                   "low_base_quality_reads indel_in_codon_reads more_than_one_change_reads "
-                   "synonymous_change_reads changes_or_types display_changes base_qualities strands "
-                   "read_names").split()
-# site, gene, spanning reads, mutant reads
-HOTSPOTS = (("MADEUP_SITE_1", "GENE1", "31", "0"), ("MADEUP_SITE_2", "GENE2", "28", "0"),
-            ("MADEUP_SITE_3", "GENE2", "17", "0"))
-POPULATION_COLUMNS = "sample cell_type lineage share lower_95 upper_95 informative_reads".split()
-# cell type, lineage, share, lower bound, upper bound
-POPULATIONS = (("MADEUP_CELL_TYPE_1", "MADEUP_LINEAGE_1", "0.6120", "0.5840", "0.6390"),
-               ("MADEUP_CELL_TYPE_2", "MADEUP_LINEAGE_2", "0.2710", "0.2480", "0.2950"),
-               ("MADEUP_CELL_TYPE_3", "MADEUP_LINEAGE_2", "0.1170", "0.1010", "0.1340"))
 MARKERS = (("MADEUP_MARKER_1", "GENE1", "7.412", "MADEUP_LINEAGE_1", "2.050", "MADEUP_COHORT_1"),
            ("MADEUP_MARKER_2", "GENE2", "0.318", "MADEUP_LINEAGE_1", "1.400", "MADEUP_COHORT_1"),
            ("MADEUP_MARKER_3", "GENE5", "3.906", "", "", ""),
@@ -2435,10 +2428,51 @@ def packed(kind, values):
     return base64.b64encode(array(kind, values).tobytes()).decode()
 
 
-def tool_figures():
-    """The values behind the pictures of the multiome tool, under the names its page
-    has them (window.__REPORT_DATA): made up by a formula, no case behind any. The
-    markers are those of the first plots of report_flow_plots.tsv, whatever they are."""
+def not_shown():
+    """The names of markers the report does not show (report_tool_rows.tsv)."""
+    return next(row["values"] for row in read_table(REPO / "assets" / "report_tool_rows.tsv") if row["rule"] == "not").split("|")
+
+
+def marrow_panel(lineage="T lineage", state="ok", wave=math.sin):
+    """A made-up marrow panel in the layout of the tool's file of figures: the state ok,
+    too_few_reads or not_grch37, or absent (the tool wrote none)."""
+    if state == "absent":
+        return None
+    out = {"status": state, "gate_lineage": lineage, "informative_reads": 0 if state == "not_grch37" else 1204 if state == "too_few_reads" else 48210,
+           "table_kind": None if state != "ok" else {"B lineage": "B table", "T lineage": "T table", "myeloid": "base table (R0s)"}.get(lineage, "R1"),
+           "lines": None, "abnormal_b_word": None, "thymus_type_t": None, "thymus_map": None, "picture": None}
+    if state != "ok":
+        return out
+
+    def line(share, low, high):
+        return {"share": share, "lower_95": low, "upper_95": high, "share_pct_rounded": int(share + 0.5), "lower_95_rounded": int(low + 0.5), "upper_95_rounded": int(high + 0.5)}
+    out["lines"] = {"T": line(61.42, 58.9, 63.51), "B": line(3.21, 2.4, 4.6), "normal_B": line(2.61, 1.9, 3.7), "abnormal_B": line(0.6, 0.0, 1.4),
+                    "myeloid_with_erythroid": line(35.37, 33.2, 37.9), "monocytes": line(9.5, 7.72, 11.3), "other_myeloid_and_erythroid": line(25.87, 23.6, 28.2)}
+    if lineage == "B lineage":
+        out["abnormal_b_word"] = "made-up word on abnormal B"
+    if lineage in ("T lineage", "not assigned"):
+        out["thymus_type_t"] = dict(line(22.3, 19.4, 25.1), status="ok", informative_reads=9120, word="made-up word on thymus-type T")
+    if lineage in ("T lineage", "myeloid"):
+        t, kind = lineage == "T lineage", "t_map" if lineage == "T lineage" else "aml_map"
+        spec = [row for row in read_table(REPO / "assets" / "report_tool_maps.tsv") if row["map"] == kind]
+        x, y, rule = (next(row for row in spec if row["part"] == part) for part in ("axis_x", "axis_y", "rule"))
+        codes = [row["key"].replace("*", "a code of none") for row in spec if row["part"] == "group"]
+        points = []
+        for i in range(120):
+            point = [None, None, codes[i % len(codes)]]
+            for axis, shift in ((x, 0), (y, 1)):
+                low, high = float(axis["from"]), float(axis["to"])
+                point[int(axis["at"]) - 1] = round(low + (high - low) * (0.5 + 0.42 * wave(1.3 * (i % len(codes)) + 2 * shift + 0.11 * wave(9.7 * i + shift))), 3)
+            points.append(point)
+        out["picture"] = {"kind": kind, "scores_available": True, "missing_reason": "", "points": points, "rule": f"Made-up rule at {rule['from']} percent stated blasts.",
+                          x["key"]: 0.62 if t else -5.4, y["key"]: 0.31 if t else 1.2, **({x["spread"]: 0.04, y["spread"]: 0.12} if t else {})}
+    return out
+
+
+def tool_figures(lineage="T lineage", panel="ok", stated=None, version="1"):
+    """The file of figures of the multiome tool: made up by a formula, no case behind any
+    value. It holds a signature the tool no longer shows, and a marker the report does
+    not show; what the report must not take from it says so."""
     def wave(i, j, size):
         return size * math.sin(1.7 * i + 0.61 * j + 0.013 * i * j)
     n = 90
@@ -2465,11 +2499,20 @@ def tool_figures():
                        "beta_u16_b64": packed("H", [65535 if (i * c) % 41 == 40 else round(10000 * (0.5 + wave(i, c, 0.45))) for i in range(8) for c in range(n)])}}
     signatures["MADEUP_OTHER"] = {"key": "MADEUP_OTHER", "label": "Made-up signature of another lineage", "applicable": False, "ref_lineage": "MADEUP_LINEAGE_2",
                                   "sample_score": 0.4, "sample_pct": 60.0, "genes": []}
-    pairs = [row for row in read_table(REPO / "assets" / "report_flow_plots.tsv") if row["tube"] in ("stem", "b")]
+    signatures[RETIRED] = dict(signatures["MADEUP_SCORE_1"], key=RETIRED, label="Made-up signature the tool no longer shows")
+    left_out = not_shown()[0]
+    tubes = [("stem", "Made-up group of plots 1", ((1, 2), (3, 2), (4, 2), (5, 2))), ("b", "Made-up group of plots 2", ((6, 2), (6, 7), (8, 7), (9, 10))),
+             ("t", "Made-up group of plots 3", ((11, 12), (3, 5), (11, 0), (1, 12))), ("myeloid", "Made-up group of plots 4", ((4, 5), (10, 1)))]
+    def named(i):
+        return {"g": f"GENE{i}" if i else "GENE_NOT_SHOWN", "c": f"MARKER{i}" if i else left_out}
+    gates = [{"id": tube, "baseLabel": label, "mapping": "made up", "gates": [
+        {"id": f"{tube}_{n}", "gx": named(x)["g"], "cx": named(x)["c"], "gy": named(y)["g"], "cy": named(y)["c"], "title": "made up"} for n, (x, y) in enumerate(plots)]}
+        for tube, label, plots in tubes]
     names = {}
-    for row in pairs:
-        names.setdefault(row["gene_x"], row["name_x"])
-        names.setdefault(row["gene_y"], row["name_y"])
+    for tube in gates:
+        for gate in tube["gates"]:
+            names.setdefault(gate["gx"], gate["cx"])
+            names.setdefault(gate["gy"], gate["cy"])
     markers = []
     for i, (gene, name) in enumerate(names.items()):
         value, bound = round(4 + wave(i, 2, 3.4), 2), round(3.2 + wave(i, 5, 0.8), 2)
@@ -2488,8 +2531,14 @@ def tool_figures():
     territories = [{"idx": k, "name": f"Made-up group of cases {k + 1}", "short": f"Group {k + 1}", "color": colour, "edge": colour, "n": 50, "noLabel": k == 2}
                    for k, colour in enumerate(("#b45309", "#0284c7", "#7c3aed"))]
     planes = [f"plane{k}" for k in (1, 2, 3)]
+    listed = [{"key": key, "label": label} for key, label in SIGNATURE_LABELS.items()] + [
+        {"key": key, "label": sig["label"] + ", as shown"} for key, sig in signatures.items() if key != RETIRED]
     return {
-        "sample": {"qc": {"passed": True}, "defaultTubeId": "b", "statedBlastPct": "MADEUP_NOT_FOR_THE_REPORT"},
+        "format": "sparsh_multiome_figures", "formatVersion": version, "packageVersion": "0.0.0", "modelLabel": "MADEUP_MODEL", "genomeBuild": "made-up reference",
+        "gates": {"tubes": gates, "ellipseSd": 1.3, "axisRange": "made up", "line": "made up"}, "mapEncoding": "made up",
+        "signature_rows": {"all_rows": listed, "rows": listed[:1], "not_assessed": listed[2:3], "default_hidden_rows": [], "stated_blast_pct": stated},
+        "hotspot_reads": {"MADEUP_SITE_1": "MADEUP_NOT_FOR_THE_REPORT"}, "marrowPanel": marrow_panel(lineage, panel),
+        "sample": {"qc": {"passed": True}, "gateLineage": {"gate_lineage": lineage, "gate_lineage_source": "made up", "gate_lineage_probability": 0.97}, "markerRule": "made up", "blastLevelUsed": "MADEUP_NOT_FOR_THE_REPORT"},
         "sig_detail": {"sample_id": CASE, "eff_lineage": "MADEUP_LINEAGE_1", "signatures": signatures, "cohorts": {"MADEUP_LINEAGE_1": {
             "n_cases": n, "genes": genes, "gene_means": means, "gene_sds": sds, "z_scale": 30.0, "z_int8_b64": packed("b", cells),
             "sig_scores_f32_b64": {key: packed("f", held) for key, held in scores.items()}}}},
@@ -2500,7 +2549,7 @@ def tool_figures():
                          for p, plane in enumerate(planes)},
             "planesMeta": [{"id": plane, "title": f"Made-up plane {k + 1}", "xLabel": "Made-up axis 1", "yLabel": "Made-up axis 2", "xLim": [-4, 4], "yLim": [-4, 4],
                             "focusIdx": [0, 1, 2] if k != 1 else [0, 1]} for k, plane in enumerate(planes)]},
-        "vip_placement": {"available": True, "qcFailed": False, "withheldLowBlast": False, "planes": {plane: [0.8 - k, 1.1] for k, plane in enumerate(planes)},
+        "vip_placement": {"available": True, "qcFailed": False, "withheldLowBlast": False, "statedBlastPct": stated, "planes": {plane: [0.8 - k, 1.1] for k, plane in enumerate(planes)},
                           "planeDisplay": {plane: {"muted": k == 2} for k, plane in enumerate(planes)}}}
 
 
@@ -2574,8 +2623,9 @@ def make_methylation(work, python):
         # sample; the page of the sample links it and it links that page back.
         batch = (f"../{CASE}_batch_report.html", "Made-up link to the page of the batch") if where == "sample" else None
         shown = tool_page(f"Made-up page of the add-on {addon}", [made, "The report shows this page whole, in a frame of the tab."], batch)
-        if batch:                     # the values of its pictures, as the page of the tool carries them
-            shown = shown.replace("</body>", f"<script>window.__REPORT_DATA = {json.dumps(tool_figures(), sort_keys=True)};</script></body>")
+        if batch:                     # the page carries values as well, which the report does not read
+            shown = shown.replace("</body>", f"<script>window.__REPORT_DATA = {json.dumps({'sample': {'qc': {'passed': True}}, 'vipt': 'MADEUP_NOT_FOR_THE_REPORT'})};</script></body>")
+            (folder / f"{CASE}.figures.json").write_text(json.dumps(tool_figures(), sort_keys=True, ensure_ascii=False))
         (folder / f"{CASE}.{page}.html").write_text(shown)
         if batch:
             (folder.parent / f"{CASE}_batch_report.html").write_text(tool_page(
@@ -2589,7 +2639,7 @@ def make_methylation(work, python):
     multiome = out / "sparsh_multiome" / CASE / f"{CASE}.sparsh_multiome" / CASE
     write_table(multiome / f"{CASE}.class_call.tsv", MULTIOME_CLASS_COLUMNS, [multiome_row])
     rows = []
-    for marker, gene, value, level, bound, reference in MARKERS:
+    for marker, gene, value, level, bound, reference in MARKERS + ((not_shown()[0], "GENE9", "1.250", "MADEUP_LINEAGE_1", "0.900", "MADEUP_COHORT_1"),):
         row = dict.fromkeys(MARKER_COLUMNS, "")
         row.update(sample=CASE, marker=marker, gene=gene, predicted_value=value, level_used=level,
                    negative_bound=bound, negative_reference=reference)
@@ -2616,17 +2666,6 @@ def make_methylation(work, python):
     with open(plain, "rb") as fh, gzip.GzipFile(str(plain) + ".gz", "wb", mtime=0) as packed:
         packed.write(fh.read())
     plain.unlink()
-    rows = []
-    for site, gene, spanning, mutant in HOTSPOTS:
-        row = dict.fromkeys(HOTSPOT_COLUMNS, "")
-        row.update(sample=CASE, build="made-up reference", site=site, gene=gene, status="ok", spanning_reads=spanning,
-                   mutant_reads=mutant, other_net_change_reads="0", low_base_quality_reads="1",
-                   indel_in_codon_reads="0", more_than_one_change_reads="0", synonymous_change_reads="0")
-        rows.append(row)
-    write_table(multiome / f"{CASE}.hotspot_reads.tsv", HOTSPOT_COLUMNS, rows)
-    write_table(multiome / f"{CASE}.populations.tsv", POPULATION_COLUMNS,
-                [dict(zip(POPULATION_COLUMNS, (CASE, cell, lineage, share, low, high, "5200")))
-                 for cell, lineage, share, low, high in POPULATIONS])
     # The outside classifiers of the multiome tool: made-up answers in the
     # files and columns the classifiers write, read by the pipeline's script.
     answers = multiome.parent / "classifiers"

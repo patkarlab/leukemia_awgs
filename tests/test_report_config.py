@@ -208,7 +208,7 @@ def main():
         changes = (cfg.forms.get(table["id"]) or {}).get("changes_of")
         check(f"{where}: its kinds are tables of the inputs",
               all(cfg.inputs[k]["use"] == ("page" if (cfg.forms.get(table["id"]) or {}).get("index_of")
-                                           else "facts" if changes and k == changes["kind"] else "table")
+                                           else "facts" if changes and k == changes["kind"] or (cfg.forms.get(table["id"]) or {}).get("panel_of") else "table")
                   for k in table["kinds"]),
               str([(k, cfg.inputs[k]["use"]) for k in table["kinds"]]))
         check(f"{where}: its kinds are read by its tab",

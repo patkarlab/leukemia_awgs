@@ -172,8 +172,7 @@ methylation_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{i
 methylation_batch_page	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}_batch_report.html	SPARSH_MULTIOME	sparsh_multiome	no	page	methylation	the add-on's page of the batch, which is the one sample of the sheet the pipeline gives the tool; the page of the sample links it
 methylation_signatures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/cohort_signature_rows.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the transcriptomic signature readings of the add-on, one row per signature
 methylation_expression	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.virtual_rnaseq_tpm.tsv.gz	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the expression the add-on predicts from methylation, one row per gene
-methylation_hotspot_reads	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.hotspot_reads.tsv	SPARSH_MULTIOME	sparsh_multiome and not sparsh_multiome_off_target	no	table	methylation	what the add-on's single-read check found at each of its hotspot sites
-methylation_populations	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.populations.tsv	SPARSH_MULTIOME	sparsh_multiome	no	table	methylation	the shares of the marrow populations the add-on reads from single reads
+methylation_figures	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/{id}/{id}.figures.json	SPARSH_MULTIOME	sparsh_multiome	no	facts	methylation	the figures of the add-on in a file of its own, with a format and a version of the format: the values behind its pictures, the signatures it shows and its marrow panel
 methylation_folder	sample	addons/sparsh_multiome/{id}/{id}.sparsh_multiome/	SPARSH_MULTIOME	sparsh_multiome	no	listed	files	everything the add-on wrote
 #
 # Methylation classifier

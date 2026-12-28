@@ -1,0 +1,42 @@
+# The two maps the marrow panel of SPARSH multiome can bring: the sample among published
+# cases. The points and the two scores of the sample are the tool's own; this table
+# holds the frame, the groups and the rule on the stated share of blasts, as the page of
+# the tool has them at version 0.6.8.
+#
+# map     the kind of the picture in the tool's file (marrowPanel.picture.kind).
+# part    axis_x, axis_y: an axis. key is the name of the sample's score in the file,
+#                 at its place in a point, from and to the ends of the axis, spread the
+#                 name of the half width of its interval, or none.
+#         group:  a group of cases. key is its code in the points, whose place is `at`.
+#         strip:  an area. key is x or y, from and to its ends on that axis.
+#         rule:   what the stated share of blasts decides. key is one of
+#                 not_drawn_below: the map is not drawn where the stated share is below
+#                         `from`; without a stated share it is drawn;
+#                 open_below: the mark of the sample is open, its place uncertain, where
+#                         the stated share is below `from` or none was stated.
+#                 The rule the tool writes beside its picture has to name the same
+#                 number, or the builder stops. The share itself is never handed on.
+# label   the words. colour: of a group or an area, as on the page of the tool.
+#
+# Read by bin/report_builder/tool_tables.py.
+map	part	key	at	from	to	spread	label	colour	about
+aml_map	axis_x	jung_score	1	-11.6	-1	none	stem cell signature (Jung), more stem-like to the right	none	The Jung signature of regions.
+aml_map	axis_y	monocyte_like_z	2	-3.1	3.6	none	monocyte-like score	none	It shows monocytic maturation only.
+aml_map	group	z	3	none	none	none	other or not known	#9AA3AE	The morphology of the published case.
+aml_map	group	a	3	none	none	none	M0, M1	#0072B2	none
+aml_map	group	b	3	none	none	none	M2	#7A5195	none
+aml_map	group	c	3	none	none	none	M3	#4A4A4A	none
+aml_map	group	d	3	none	none	none	M4	#946400	none
+aml_map	group	e	3	none	none	none	M5	#C1440E	none
+aml_map	rule	not_drawn_below	none	50	none	none	none	none	Normal marrow pulls the scores.
+t_map	axis_x	cimp_score	2	0	1	cimp_ci_half	methylator phenotype, higher to the right	none	The share of methylated reads at the sites of the signature.
+t_map	axis_y	thymus_score	1	-0.4	1.55	thymus_ci_half	thymus maturity, mature at the top	none	none
+t_map	group	HOXA9	3	none	none	none	HOXA9, early T-precursor	#C1440E	The group of the published case.
+t_map	group	DNMT3A/IDH	3	none	none	none	DNMT3A or IDH	#7A5195	none
+t_map	group	TLX3	3	none	none	none	TLX3	#946400	none
+t_map	group	TLX1	3	none	none	none	TLX1	#0072B2	none
+t_map	group	TAL1	3	none	none	none	TAL1	#00805E	none
+t_map	group	*	3	none	none	none	no group	#8A8A8A	Every other code.
+t_map	strip	x	none	0	0.105	none	normal cells	#64748B	Normal cells in the sample pull a case toward this area.
+t_map	strip	y	none	-0.1	1.25	none	normal cells	#64748B	none
+t_map	rule	open_below	none	80	none	none	none	none	Normal cells pull a case toward the area of the normal cells.

@@ -1,19 +1,22 @@
 # The pictures of the methylation tool, drawn by the report (tool_pictures.py) from
-# the values the tool wrote. Part "Pictures" of the tab Methylation.
+# the values the tool wrote into its file of figures. Part "Pictures" of the tab
+# Methylation.
 #
 # picture  the name of the picture.
 # order    its place on the tab.
-# kind     what is drawn: expression, signatures, phenotype, flow, map, populations.
+# kind     what is drawn: expression, signatures, phenotype, flow, map, populations,
+#          marrow_map.
 # title    the heading, and the title in the final report.
 # needs    what it is made of, joined by |: a part of the file of the tool's figures by
-#          its name there (sig_detail, vipt, ellipses, vip_ref_map, vip_placement), or
-#          table:NAME, a table of the report. Where one is missing the picture is left
-#          out and the report says which.
+#          its name there (NAMES of tool_pictures.py), or table:NAME, a table of the
+#          report. Where one is missing the picture is left out and the report says which.
+#          The plots of the kind flow and their markers are those of the part gates.
 # about    what the reader sees.
 picture	order	kind	title	needs	about
 expression	1	expression	Genes predicted highest and lowest	table:methylation_expression	Every gene of the table of predicted expression, in order of its z-score against the reference cases of the tool: the ends of that order. The log2 fold change stands in the text of a bar.
-signatures	2	signatures	Expression signatures among the reference cases	sig_detail	The reference cases of the lineage stand from the lowest score to the highest, the sample framed at its own place. A signature is drawn only where the tool applies it to the lineage of the sample.
+signatures	2	signatures	Expression signatures among the reference cases	sig_detail|signature_rows	The reference cases of the lineage stand from the lowest score to the highest, the sample framed at its own place. A signature is drawn only where the page of the tool shows it and the tool applies it to the lineage of the sample.
 phenotype	3	phenotype	Virtual immunophenotype	vipt	Predicted expression of the genes behind the markers. Above and below are read against the upper end of the tool's negative reference. Borderline is up to 0.5 over it, or up to 0.25 under it where the value is at least 0.9.
-flow	4	flow	Virtual flow plots	vipt|ellipses	Two predicted values against each other, the sample with one standard deviation. The areas are the middle and spread of the lineages in the reference cases of the tool. No single cells are shown: the tool predicts one value for the whole sample.
+flow	4	flow	Virtual flow plots	vipt|ellipses|gates	Two predicted values against each other, the sample with one standard deviation. The areas are the middle and spread of the lineages in the reference cases of the tool. No single cells are shown: the tool predicts one value for the whole sample.
 map	5	map	Reference map	vip_ref_map|vip_placement	The sample among the reference cases on the planes the tool places it on. A place on the map is no class.
-populations	6	populations	Marrow populations	table:methylation_populations	The share of each population as the tool estimates it from single reads, with its 95 per cent interval.
+populations	6	populations	Marrow panel	marrowPanel	The share of each population as the tool estimates it from the methylation of single reads, with its 95 per cent interval and the word of the tool. The panel is not a blast count.
+marrow_map	7	marrow_map	The sample among published cases	marrowPanel	The map the marrow panel of the tool brings for the myeloid and for the T lineage. Each dot is a published case. Whether it is drawn, and whether the place of the sample is certain, follows the tool's own rule.

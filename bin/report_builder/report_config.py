@@ -64,6 +64,9 @@ report_forms.tsv):
   changes_of    KIND|TABLE: the rows are the changes of copy number, from the
                 karyotype records of that kind and the segments of that table
                 (change_table.py)
+  panel_of      KIND: the rows are the lines of the marrow panel of the
+                methylation tool, from its file of figures of that kind
+                (tool_tables.py)
   pictures      KIND by COLUMN: each row has the picture of that kind whose
                 file name holds the cell of COLUMN where the path of the
                 kind has its *
@@ -216,7 +219,7 @@ BY = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)$")
 BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?$")
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
-              "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "drivers_of",
+              "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "panel_of", "drivers_of",
               "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
@@ -1015,7 +1018,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None,
+                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1064,7 +1067,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None,
+            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1147,6 +1150,11 @@ class ReportConfig:
                 raise ConfigError(f"{where}: changes_of is KIND|TABLE, and the kinds of the table are "
                                   f"that kind and those of {source}")
             form["changes_of"] = {"kind": kind, "table": source}
+        if "panel_of" in of:
+            kind = of["panel_of"]
+            if made or kind not in self.inputs or by_id[table]["kinds"] != [kind]:
+                raise ConfigError(f"{where}: panel_of is KIND, the one kind of the table")
+            form["panel_of"] = kind
         if "drivers_of" in of:
             source, _bar, changes = of["drivers_of"].partition("|")
             if made or source not in by_id or changes not in by_id or table in (source, changes) \

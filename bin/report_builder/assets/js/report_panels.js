@@ -1075,8 +1075,8 @@
 
     /* Which there are, and why one is not shown, is said by tool_pictures.py; the values
      * are those of the tool, or of its tables in this report. */
-    var TOOL = root.ReportToolPictures, EXPRESSION = "methylation_expression", POPULATIONS = "methylation_populations", toolPart = {};
-    var OF_TABLE = { expression: [EXPRESSION, ["gene_id", "zscore_vs_ref", "log2fc_vs_ref", "rnaseq_class"]], populations: [POPULATIONS, ["cell_type", "lineage", "share", "lower_95", "upper_95"]] };
+    var TOOL = root.ReportToolPictures, EXPRESSION = "methylation_expression", toolPart = {};
+    var OF_TABLE = { expression: [EXPRESSION, ["gene_id", "zscore_vs_ref", "log2fc_vs_ref", "rnaseq_class"]] };
     function toolOf(name) { return ((manifest.tool_pictures || {}).pictures || []).filter(function (p) { return p.id === name; })[0] || null; }
     function toolData(name, done) {
       var of = OF_TABLE[toolOf(name).kind];
@@ -1091,9 +1091,10 @@
       var kind = toolOf(name).kind, v = { rules: rules, width: width, title: title }, held = P.drawn.tool || {};
       function one(list, by) { return list.filter(function (x) { return x[by] === part; })[0]; }
       if (kind === "expression") { v.rows = toolRows(kind).map(function (c) { return { name: c[0], z: num(c[1]), change: num(c[2]), about: c[3].replace(/_/g, " ") }; }); return TOOL.expression(v); }
-      if (kind === "populations") { v.rows = toolRows(kind).map(function (c) { return { name: c[0].replace(/_/g, " "), group: c[1].replace(/_/g, " "), share: num(c[2]), low: num(c[3]), high: num(c[4]) }; }); return TOOL.populations(v); }
+      if (kind === "populations") { return TOOL.populations(Object.assign(v, held.populations)); }
+      if (kind === "marrow_map") { v.plane = held.marrow_map; return TOOL.map(v); }
       if (kind === "signatures") { v.signature = one(held.signatures, "key"); return TOOL.signature(v); }
-      if (kind === "flow") { v.tube = one(held.flow.tubes, "id"); return TOOL.flow(v); }
+      if (kind === "flow") { v.tube = one(held.flow.tubes, "id"); v.times = held.flow.times; return TOOL.flow(v); }
       if (kind === "map") { v.plane = one(held.map, "id"); return TOOL.map(v); }
       v.rows = held.phenotype.rows;
       return TOOL.phenotype(v);

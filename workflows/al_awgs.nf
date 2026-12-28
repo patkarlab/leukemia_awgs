@@ -432,7 +432,8 @@ workflow AL_AWGS {
                                'gene_findings', 'drug_groups',
                                'filter_bar', 'tablets', 'tablet_rules',
                                'final_sections', 'final_cells', 'karyotype_words', 'abbreviations', 'final_arcs',
-                               'tool_pictures', 'flow_plots'].collect { name ->
+                               'tool_pictures', 'tool_rows', 'tool_marrow', 'tool_lineages',
+                               'tool_maps'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) } +
         [file("${projectDir}/assets/panel_virtual_panels.tsv", checkIfExists: true)]
 
@@ -683,11 +684,11 @@ workflow AL_AWGS {
     //     class table and its page of the sample with the index that names
     //     the row of the status table the page belongs to; of the multiome
     //     add-on also its page of the batch and its own tables as it wrote
-    //     them (markers, signature readings, predicted expression, the
-    //     single-read check of its hotspot sites, the marrow populations).
-    //     Where the add-on was given only the reads outside the targets, the
-    //     table of what was left out comes with them, and the check of the
-    //     hotspot sites does not: their reads were not given to the tool.
+    //     them (markers, signature readings, predicted expression) and its
+    //     file of figures, the one source of the pictures and of the marrow
+    //     panel. Nothing on mutations is taken from this tool. Where it was
+    //     given only the reads outside the targets, the table of what was
+    //     left out comes with them.
     if (!params.skip_case_report && !params.skip_t2t_track && !params.skip_hg38_track) {
         def cn_ran    = params.copy_number
         def cn_files  = cn_ran ? COPY_NUMBER.out.results : Channel.empty()
@@ -793,11 +794,9 @@ workflow AL_AWGS {
             methylation_batch_page  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '_batch_report.html')) },
             methylation_signatures  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, 'cohort_signature_rows.tsv')) },
             methylation_expression  : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.virtual_rnaseq_tpm.tsv.gz')) },
-            methylation_hotspot_reads : multiome_files.filter { meta, _files -> !readsOutsideTargets(meta) }
-                                          .map { meta, files -> tuple(meta, filesEnding(files, '.hotspot_reads.tsv')) },
             multiome_reads          : (params.sparsh_multiome && canLeaveOutTargets())
                                           ? OFF_TARGET_READS.out.table : Channel.empty(),
-            methylation_populations : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.populations.tsv')) },
+            methylation_figures     : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.figures.json')) },
             outside_classifiers     : params.sparsh_multiome ? SPARSH_MULTIOME.out.outside : Channel.empty(),
             sparsh_status           : params.sparsh ? SPARSH.out.status : Channel.empty(),
             sparsh_class            : classifier_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },

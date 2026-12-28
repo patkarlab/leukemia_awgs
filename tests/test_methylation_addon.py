@@ -477,8 +477,8 @@ check("21 the status row of such a sample is completed, and published by the ste
       and "params.sparsh_multiome ? ch_multiome_status : Channel.empty()" in workflow
       and "fn.endsWith('.sparsh_multiome.status.tsv') && params.sparsh_multiome_off_target" in publish
       and "withName: OFF_TARGET_STATUS {" in publish)
-check("21 the report then takes no mutation check of the tool",
-      "methylation_hotspot_reads : multiome_files.filter { meta, _files -> !readsOutsideTargets(meta) }" in workflow)
+check("21 the report takes no mutation check of the tool, whatever reads it was given", "hotspot" not in "".join(
+    ln for ln in workflow.split("def report_kinds = [", 1)[1].split("\n        ]", 1)[0].split("\n") if "methylation" in ln or "multiome" in ln))
 with tempfile.TemporaryDirectory() as folder:
     at = Path(folder)
     (at / "status.tsv").write_text("sample\ttool_options\tuse_note\nS\t--one: done\tresearch\n")
@@ -519,7 +519,7 @@ check("22 the workflow hands the report the status row, the class table and the 
       "methylation_status      : params.sparsh_multiome ? ch_multiome_status : Channel.empty()," in handed
       and "sparsh_status           : params.sparsh ? SPARSH.out.status : Channel.empty()," in handed
       and all(f"{kind} " in handed for kind in ("methylation_class", "methylation_markers", "methylation_page",
-                                                "sparsh_class", "sparsh_page"))
+                                                "sparsh_class", "sparsh_page", "methylation_figures"))
       and "filesEnding(files, '.expr_report.html') + filesEnding(files, '.expr_report.pages.tsv')" in handed
       and "filesEnding(files, '.report.html') + filesEnding(files, '.report.pages.tsv')" in handed)
 check("22 and reads the folders of the two tools only where their switches are on",
@@ -706,20 +706,19 @@ by_table = {}
 for row in described:
     by_table.setdefault(row["table"], []).append(row)
 written = {"methylation_class": example.MULTIOME_CLASS_COLUMNS, "methylation_markers": example.MARKER_COLUMNS,
-           "methylation_signatures": example.SIGNATURE_COLUMNS,
-           "methylation_expression": example.EXPRESSION_COLUMNS,
-           "methylation_hotspot_reads": example.HOTSPOT_COLUMNS,
-           "methylation_populations": example.POPULATION_COLUMNS}
+           "methylation_signatures": [n for c in example.SIGNATURE_COLUMNS for n in ((c, "label") if c == "signature" else (c,))],
+           "methylation_expression": example.EXPRESSION_COLUMNS}
 check("26 the tables of the report that read a table of the multiome tool are the ones described",
       sorted(by_table) == sorted(written)
       and sorted(t["id"] for t in cfg.tables if t["tab"] == "methylation"
-                 and t["id"] not in ("methylation_classifiers", "sparsh_class", "outside_classifiers")) == sorted(written),
+                 and t["id"] not in ("methylation_classifiers", "sparsh_class", "outside_classifiers")
+                 and not cfg.forms.get(t["id"], {}).get("panel_of")) == sorted(written),
       sorted(by_table))
 for table, header in sorted(written.items()):
     listed = sorted(cfg.columns.get(table, []), key=lambda c: c["order"])
     check(f"26 {table}: every column of the tool's file, in its order, under its own name",
           [c["column"] for c in listed] == list(header) == [c["label"] for c in listed]
-          == [r["column"] for r in by_table.get(table, [])], [c["column"] for c in listed])
+          and sorted(header) == sorted(r["column"] for r in by_table.get(table, [])), [c["column"] for c in listed])
     check(f"26 {table}: every meaning opens in one of the four ways, and names file and line where "
           f"the tool has words",
           all(c["meaning"].startswith(("The tool's own words (", "The tool gives a label only (",
@@ -748,12 +747,12 @@ with tempfile.TemporaryDirectory(prefix="addon_meanings_") as tmp_dir:
         assert text.count(old) >= 1, (file_name, old)
         (folder / file_name).write_text(text.replace(old, new, 1))
 
-    one = by_table["methylation_populations"][2]
+    one = by_table["methylation_expression"][2]
     folder = copy_assets("meaning")
     change(folder, "report_columns.tsv", meanings.meaning_of(one), "A meaning written by hand.")
     done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
     check("26 a meaning changed by hand fails the check, which names the column",
-          done[0] == 1 and f"methylation_populations.{one['column']}" in done[2], done[2])
+          done[0] == 1 and f"methylation_expression.{one['column']}" in done[2], done[2])
     done = run(REPO / "tools" / "addon_column_meanings.py", "--write", "--assets", folder)
     check("26 --write puts the tool's words back, and nothing else changes",
           done[0] == 0 and "1 written" in done[1]
@@ -767,22 +766,22 @@ with tempfile.TemporaryDirectory(prefix="addon_meanings_") as tmp_dir:
           done[0] == 2 and "collect the tool's words again at the pin" in done[2], done[2])
     folder = copy_assets("lacking")
     line = next(ln for ln in (folder / "addon_column_descriptions.tsv").read_text().split("\n")
-                if f"\tmethylation_populations\t{one['column']}\t" in ln)
+                if f"\tmethylation_expression\t{one['column']}\t" in ln)
     change(folder, "addon_column_descriptions.tsv", line + "\n", "")
     done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
     check("26 a column of such a table without words of the tool is refused",
           done[0] == 2 and "has no row in addon_column_descriptions.tsv" in done[2], done[2])
     folder = copy_assets("unlisted")
     line = next(ln for ln in (folder / "report_columns.tsv").read_text().split("\n")
-                if ln.startswith(f"methylation_populations\t{one['column']}\t"))
+                if ln.startswith(f"methylation_expression\t{one['column']}\t"))
     change(folder, "report_columns.tsv", line + "\n", "")
     done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
     check("26 a described column that the columns table does not list is refused",
-          done[0] == 2 and f"no row for methylation_populations.{one['column']}" in done[2],
+          done[0] == 2 and f"no row for methylation_expression.{one['column']}" in done[2],
           done[2])
     folder = copy_assets("form")
-    change(folder, "addon_column_descriptions.tsv", f"\tmethylation_populations\t{one['column']}\t{one['describes']}\t",
-           f"\tmethylation_populations\t{one['column']}\tsomething\t")
+    change(folder, "addon_column_descriptions.tsv", f"\tmethylation_expression\t{one['column']}\t{one['describes']}\t",
+           f"\tmethylation_expression\t{one['column']}\tsomething\t")
     done = run(REPO / "tools" / "addon_column_meanings.py", "--check", "--assets", folder)
     check("26 a row that does not say what the tool's words describe is refused",
           done[0] == 2 and "describes is one of" in done[2], done[2])

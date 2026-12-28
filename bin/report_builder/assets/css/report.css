@@ -120,6 +120,7 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .cr-tools { padding: 0; border: 0; background: none; }
 .cr-tool { background: #fff; border: 1px solid var(--cr-line); border-radius: 8px; padding: 10px 14px 12px; margin-bottom: 12px; }
 .cr-research { font-size: 13px; color: #7a4b00; }
+p.cr-research { margin: 0 0 2px; }
 .cr-tool > .cr-chips { margin: 2px 0 8px; }
 .cr-tool-part { height: 26px; padding: 0 10px; font: inherit; font-size: 13px; background: #fff; color: #45515d; border: 1px solid var(--cr-line); border-radius: 13px; cursor: pointer; }
 .cr-tool-part[aria-pressed="true"] { background: #eaf1f8; border-color: var(--cr-link); color: var(--cr-link); font-weight: 600; }

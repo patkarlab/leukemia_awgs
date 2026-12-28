@@ -108,6 +108,7 @@ import service_tablets  # noqa: E402
 import tab_parts  # noqa: E402
 import table_view  # noqa: E402
 import tool_pictures  # noqa: E402
+import tool_tables  # noqa: E402
 
 # igv_page_parts.py is a script of bin/, the folder above the builder's. The
 # gate of reports (bin/check_report_interactive.py) has that folder on its
@@ -209,6 +210,33 @@ def check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, 
     if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
         problems.add(tid, "its rows are not the changes the records of the hypotheses and the "
                           "table of segments give")
+
+
+def check_panel(tid, cfg, entry, store, inputs, problems):
+    """The table of the marrow panel, made again from the file of figures of the tool; and
+    its shares and its number of reads, looked up in that file by themselves."""
+    try:
+        names, cells = build_report.marrow_table(cfg, inputs)
+    except build_report.BuildError as exc:
+        problems.add(tid, f"it cannot be worked out again: {exc}")
+        return
+    if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
+        problems.add(tid, "its rows are not the lines the file of figures of the tool gives")
+    panel = (json.loads(inputs[entry["panel_of"]][0].read_text()).get("marrowPanel") or {})
+    parts = list((panel.get("lines") or {}).values()) + [v for v in panel.values() if isinstance(v, dict) and "share" in v]
+    known = {tuple(str(p.get(k) if p.get(k) is not None else "") for k in ("share_pct_rounded", "lower_95_rounded", "upper_95_rounded")) for p in parts}
+    for r in range(entry["rows"]):
+        three = tuple(store[k][r] for k in tool_tables.SHARES)
+        if any(three) and three not in known:
+            problems.add(tid, f"row {r + 1}: its share and interval are no line of the file of the tool")
+
+
+def check_shown(tid, tables, store, rows, problems):
+    """No row of the page holds a name that is not shown (report_tool_rows.tsv)."""
+    names = tool_tables.hidden(tables)
+    for name, cells in store.items():
+        if name in ("marker", (tables or {"rows": {}})["rows"].get(tid, {}).get("column")) and names & set(cells):
+            problems.add(tid, f"column {name} holds a name that the report does not show")
 
 
 def check_drivers(tid, cfg, form, entry, store, held, problems, groups, rule_files):
@@ -595,6 +623,7 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         problems.add("tables", f"the report holds {sorted(entries)}, the asset "
                                f"table {[t['id'] for t in cfg.tables]}")
     by_id = {t["id"]: t for t in cfg.tables}
+    tool_rules = tool_tables.read(cfg.assets)
     # The tables as the page holds them, read once: a table made from
     # another and the figures of a form are worked out from these.
     stores, held = {}, {}
@@ -629,6 +658,9 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
             if entry.get("status") != "not run" or not entry.get("reason"):
                 problems.add(tid, "no file of its kinds was given, and the report "
                                   "does not say 'not run' with a reason")
+            continue
+        if entry.get("status") == "not run" and entry.get("reason") and tool_tables.needs_figures(tool_rules, tid) \
+                and not inputs.get(tool_pictures.SOURCE):
             continue
         if entry.get("status") != "built":
             problems.add(tid, f"{len(files)} file(s) were given and the table is "
@@ -685,6 +717,9 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         if form["changes_of"]:
             check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, wording)
             files, offset = [], rows
+        if form["panel_of"]:
+            check_panel(tid, cfg, entry, store, inputs, problems)
+            files, offset = [], rows
         if form["drivers_of"]:
             check_drivers(tid, cfg, form, entry, store, held, problems, groups, rule_files or {})
             files, offset = [], rows
@@ -692,7 +727,10 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
             check_index(report, tid, cfg, entry, store, entries, held, wording, problems)
             files, offset = [], rows
         for kind, path in files:
-            source = column_store.read_source(path)
+            source, left = build_report.shown_rows(tid, cfg, column_store.read_source(path), inputs)
+            if left != entry.get("rows_not_shown", 0):
+                problems.add(tid, f"{left} rows of the tool are not shown, the report says {entry.get('rows_not_shown', 0)}")
+            check_shown(tid, tool_rules, store, rows, problems)
             origin.extend((path.name, r + 1) for r in range(source.rows))
             label = build_report.source_label(cfg, kind, manifest["case"], path.name)
             where = f"{tid}, {path.name}"
@@ -914,7 +952,7 @@ def check_drawings(report, manifest, cfg, inputs, held, rule_files, problems):
     if json.loads(json.dumps(pictured)) != manifest.get("tool_pictures"):
         problems.add("tool pictures", "the entry of the report is not the one its sources give")
     for name, (called, payload) in more.items():
-        data = tool_pictures.read_figures(inputs.get(tool_pictures.SOURCE, []))
+        data = tool_pictures.figures_of(cfg, inputs)[1]
         for wrong in tool_pictures.check(payload, data)[:4]:
             problems.add("tool pictures", f"not as the file of the tool has it: {wrong}")
     files = {**files, **more}

@@ -171,11 +171,21 @@ Of the two together (25 Dec 2026):
    - The tables, each with the columns that name one row:
      `<sample>.class_call.tsv` (class, family, lineage),
      `<sample>.markers.tsv` (marker, gene), `cohort_signature_rows.tsv`
-     (signature), `<sample>.virtual_rnaseq_tpm.tsv.gz` (gene_id),
-     `<sample>.hotspot_reads.tsv` (site, gene) and
-     `<sample>.populations.tsv` (cell_type). A row must stay named by those
-     columns; a column may be added without notice, and is then listed in
-     the report under its own name.
+     (signature) and `<sample>.virtual_rnaseq_tpm.tsv.gz` (gene_id). A row
+     must stay named by those columns; a column may be added without notice,
+     and is then listed in the report under its own name.
+     `<sample>.hotspot_reads.tsv` and `<sample>.populations.tsv` are no
+     longer read (29 Dec 2026): nothing on mutations is taken from this
+     tool, and the marrow panel stands in the file of figures.
+   - The file of figures, `<sample>.figures.json` (from 0.6.8), and no
+     other source, for the pictures. The report reads format
+     `sparsh_multiome_figures` at formatVersion `1` and stops at any other
+     value, naming both. It relies on the names `sample`, `signature_rows`
+     (`all_rows`: the signatures shown, with their labels), `sig_detail`,
+     `vipt`, `ellipses`, `gates`, `vip_ref_map`, `vip_placement` and
+     `marrowPanel` (`status`, `gate_lineage`, `table_kind`, `lines`,
+     `thymus_type_t`, `abnormal_b_word`, `picture`). A picture whose name is
+     missing is left out and said to be.
    - The meaning the report gives each column is the tool's own wording,
      with file and line (`assets/addon_column_descriptions.tsv`), read at
      the pin. Request 20 asks for one file that says it.
@@ -308,7 +318,7 @@ Of the two together (25 Dec 2026):
    `prediction/prediction_info.json` (the folder of the model and two files
    of it) and in its log.
 20. **A description of the columns of each table** (26 Dec 2026). The case
-   report shows six tables of the tool as the tool wrote them and gives each
+   report shows six tables (four since 29 Dec 2026) of the tool as the tool wrote them and gives each
    column the tool's own description. No file of the tool describes the
    columns, so the words were collected from its documents, the help of its
    options, the comments of its code and the headings of its page: 71

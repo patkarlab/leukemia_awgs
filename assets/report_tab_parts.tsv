@@ -32,7 +32,7 @@ pharmacogenomics	depth	3	Depth facts	pgx_depth_facts
 pharmacogenomics	tables	4	Tables of the entries	pgx_entries|pharmacogenomics
 methylation	classifiers	1	Classifiers	methylation_classifiers|panel:gaps|outside_classifiers
 methylation	pages	3	Pages of the two tools	methylation_pages
-methylation	tables	4	Tables of the two tools	sparsh_class|methylation_class|methylation_markers|methylation_signatures|methylation_expression|methylation_hotspot_reads|methylation_populations
+methylation	tables	4	Tables of the two tools	sparsh_class|methylation_class|methylation_markers|methylation_signatures|methylation_expression|methylation_marrow_panel
 methylation	pictures	2	Pictures	panel:tool_pictures
 quality	figures	1	Depth and fragments	qc_raised|qc_cards|qc_regions|qc_depth|qc_lengths|qc_quality|qc_way|qc_region_depth
 quality	enrichment	2	Enrichment and sex	enrichment_status|enrichment_depth|enrichment_file_record|not_assessed|enrichment_intervals|sample_sex|sample_sex_readings|xy_window

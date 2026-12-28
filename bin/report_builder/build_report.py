@@ -106,6 +106,7 @@ import service_tablets  # noqa: E402
 import tab_parts  # noqa: E402
 import table_view  # noqa: E402
 import tool_pictures  # noqa: E402
+import tool_tables  # noqa: E402
 
 __version__ = "0.10.0"
 
@@ -476,6 +477,54 @@ def changes_table(cfg, form, inputs, held, groups, wording, key=None):
         return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]), groups, here,
                                  region_words(wording) if here is not None else None)
     except change_table.ChangeError as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def said_of_use(cfg, tables):
+    """{table: [words]}: what stands over a table of the tab on what its rows may be used
+    for: the sentence of the asset table of the drawings where the description of the
+    table holds it, and what the final report says beside its rows."""
+    path, out = cfg.assets / drawings.RULES_FILE, {}
+    research = drawings.read_rules(cfg.assets)["label"].get("tool_research", "") if path.is_file() else ""
+    for table in tables:
+        said = [research] if research and research in table["about"] else []
+        for one in ((cfg.sheet or {}).get("cells", {}).get(table["id"], {}).get("beside") or []):
+            words = "".join(p.get("text", "") for p in one["pieces"])
+            said += [words] if words and words not in said else []
+        if said and table["status"] == "built":
+            out[table["id"]] = said
+    return out
+
+
+def tool_figures(cfg, inputs):
+    """(the tables of tool_tables, the figures of the methylation tool of the case)."""
+    try:
+        return tool_pictures.figures_of(cfg, inputs)
+    except report_config.ConfigError as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def marrow_table(cfg, inputs):
+    """(names, {name: [cells]}) of the table of the marrow panel of the methylation tool."""
+    tables, figures = tool_figures(cfg, inputs)
+    if tables is None:
+        raise BuildError(f"panel_of of report_forms.tsv, and no {tool_tables.MARROW_FILE} among the asset tables")
+    return tool_tables.marrow_table(tables, figures, drawings.read_rules(cfg.assets)["label"])
+
+
+def shown_rows(tid, cfg, table, inputs):
+    """(the table with the rows of the tool that the report shows, how many it leaves out):
+    report_tool_rows.tsv. Without the file of figures a table that is held to one of its
+    lists cannot be shown: None."""
+    tables = tool_tables.read(cfg.assets)
+    if tables is None or tid not in tables["rows"]:
+        return table, 0
+    figures = tool_figures(cfg, inputs)[1] if tool_tables.needs_figures(tables, tid) else {}
+    if figures is None:
+        return None, 0
+    try:
+        return tool_tables.shown(tables, tid, table, figures)
+    except report_config.ConfigError as exc:
         raise BuildError(str(exc)) from exc
 
 
@@ -1202,6 +1251,14 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
                     "sha256": column_store.sha256_file(path)} for kind, path in files]
         origin, added = [], list(names)
         entry["changes_of"] = form["changes_of"]["table"]
+    elif form["panel_of"]:
+        # The lines of the marrow panel, from the file of figures of the tool.
+        names, cells = marrow_table(cfg, inputs)
+        table = column_store.table_of(names, cells, len(cells[names[0]]))
+        sources = [{"kind": kind, "file": path.name, "rows": 0, "columns": [],
+                    "sha256": column_store.sha256_file(path)} for kind, path in files]
+        origin, added = [], list(names)
+        entry["panel_of"] = form["panel_of"]
     elif form["drivers_of"]:
         # The genes marked for a loss or a gain in the segments of the report.
         names, cells = drivers_table(cfg, form, {t: h for t, (_e, h) in made.items()}, groups, rule_files or {})
@@ -1218,6 +1275,13 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         entry["index_of"] = [source for source, _name, _columns in form["index_of"]]
     else:
         table, sources, origin, added = source_table(spec, cfg, files, case)
+        table, left = shown_rows(tid, cfg, table, inputs)
+        if table is None:
+            entry.update(status="not run", reason=why_no_file([tool_pictures.SOURCE], cfg, wording, run_state))
+            return entry
+        if left:
+            entry["rows_not_shown"] = left
+        added += [n for n in table.names if n not in added and n not in {c for s in sources for c in s["columns"]}]
     if spec["pages"]:
         folder = spec["pages"][0]
         given = [path for kind in report_config.page_kinds(spec["pages"])
@@ -1639,7 +1703,7 @@ def build(args) -> int:
         not_in_table=wording.get("not_in_table", ""),
         nothing_of_tab=wording.get("nothing_of_tab", ""),
         how_titles=[wording.get(name, "") for name in HOW_TEXTS],
-        titles={t["id"]: t["title"] for t in tables},
+        titles={t["id"]: t["title"] for t in tables}, uses=said_of_use(cfg, tables),
         facts=[b for b in manifest["tab_blocks"] or [] if b["shape"] == "facts"], styles=LOOKS,
         tab_labels={t["id"]: t["label"] for t in tabs}, tabs=laid)
     (out / "index.html").write_text(page)

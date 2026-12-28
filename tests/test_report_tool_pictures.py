@@ -6,10 +6,12 @@ The pictures of the methylation tool, drawn by the report (tool_pictures.py,
 report_tool_pictures.js). The values are those of the constructed example, which no
 patient ever was.
 
-  1. the tables      what the tables of the pictures and of the flow plots may say
-  2. the reader      a file of figures, plain and compressed, gives what the page gives,
-                     under the same names; a name that is missing leaves out the pictures
-                     that need it, by name; nothing about blasts is kept
+  1. the tables      what the tables of the pictures, of the rows that are shown, of the
+                     marrow panel and of its maps may say
+  2. the reader      only the file of figures of the tool is read, and only at the format
+                     and the version this report knows; the page is no fallback; a name that
+                     is missing leaves out the pictures that need it, by name; nothing about
+                     blasts is kept
   3. when            without a passed quality check no picture; a signature the tool does
                      not apply is not drawn and says why; a plane the tool leaves out too
   4. the drawing     every cell of every heatmap, read back from the drawing by its place
@@ -21,6 +23,11 @@ patient ever was.
                      use and a switch of its own; what is switched on stands in the final
                      report, the same in the browser and from the command line
 
+  7. what is shown   a marker the laboratory does not show and a signature the tool no longer
+                     shows stand in no table, drawing or plot; a label is the tool's
+  8. marrow panel    each state, each lineage, the rule on the stated share of blasts: only
+                     what follows from it is handed on
+
 Usage
 -----
   python3 tests/test_report_tool_pictures.py
@@ -28,7 +35,7 @@ Usage
 
 import base64
 import copy
-import gzip
+import importlib.util
 import json
 import os
 import re
@@ -48,11 +55,16 @@ import column_store     # noqa: E402
 import drawings         # noqa: E402
 import final_report     # noqa: E402
 import tool_pictures    # noqa: E402
+import tool_tables      # noqa: E402
+
+SPEC = importlib.util.spec_from_file_location("make_report_example", REPO / "tools" / "make_report_example.py")
+example = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(example)
 
 ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
 DEFAULT_ENV = "/goast/leukemia_awgs_refs/envs/report_test"
 RESEARCH = "Research use only: this result does not feed the classification."
-TABLES = {"methylation_expression", "methylation_populations"}
+TABLES = {"methylation_expression"}
 DONE = [0, 0]
 RUN = """
 const T = require(process.argv[1]), jobs = JSON.parse(require('fs').readFileSync(0, 'utf8'));
@@ -69,7 +81,7 @@ def check(name, ok, more=""):
 def refused(name, act, needle):
     try:
         act()
-    except (tool_pictures.PictureError, ValueError) as exc:
+    except (tool_pictures.PictureError, tool_tables.ToolTableError, ValueError) as exc:
         check(name, needle in str(exc), exc)
         return
     check(name, False, "it was taken")
@@ -89,7 +101,7 @@ def drive(report, out):
         page.goto(report.as_uri() + "/index.html")
         page.wait_for_function("() => window.REPORT_PAGE")
         page.evaluate("() => REPORT_PAGE.showTab('methylation', 'pictures')")
-        page.wait_for_function("() => document.querySelectorAll('.cr-tool svg').length >= 6")
+        page.wait_for_function("() => document.querySelectorAll('.cr-tool svg').length >= 7")
         seen["boxes"] = page.evaluate("""() => Array.from(document.querySelectorAll('.cr-tool')).map(b => ({id: b.dataset.picture, title: b.querySelector('h3').textContent,
           research: (b.querySelector('.cr-research') || {}).textContent, switch: (b.querySelector('[data-switch]') || {getAttribute: () => null}).getAttribute('data-switch'),
           svg: b.querySelectorAll('svg').length, parts: Array.from(b.querySelectorAll('.cr-tool-part')).map(p => p.dataset.partOf), left: Array.from(b.querySelectorAll('.cr-tool-left li')).map(l => l.textContent)}))""")
@@ -145,17 +157,20 @@ def main():
 
     # 1 ---- the tables
     held = tool_pictures.read(assets)
-    check("1 six kinds of picture", {p["kind"] for p in held["pictures"]} == set(tool_pictures.KINDS))
+    check("1 every kind of picture", {p["kind"] for p in held["pictures"]} == set(tool_pictures.KINDS))
     check("1 the words beside each", words["tool_research"] == RESEARCH)
     with tempfile.TemporaryDirectory(prefix="report_tool_pictures_") as tmp:
         tmp = Path(tmp)
         check("1 a folder of assets without the tables gives none", tool_pictures.read(tmp) is None)
-        for name, old, new, needle in (
+        files = [tool_pictures.FILE, *tool_tables.COLUMNS]
+        for n, (name, old, new, needle) in enumerate((
                 (tool_pictures.FILE, "\tflow\t", "\tpicture_of_nothing\t", "kind is one of"), (tool_pictures.FILE, "vipt|ellipses", "vipt|unknown", "needs names"),
-                (tool_pictures.FILE, "phenotype\t3", "flow\t3", "named twice"), (tool_pictures.FLOW_FILE, "b\tB lineage\t2", "b\tAnother label\t2", "one label")):
-            folder = tmp / f"assets_{needle[:4]}_{len(old)}"
+                (tool_pictures.FILE, "phenotype\t3", "flow\t3", "named twice"), (tool_tables.ROWS_FILE, "\tlisted\tsignature_rows", "\tperhaps\tsignature_rows", "rule is one of"),
+                (tool_tables.MARROW_FILE, "\nB\t3\t", "\nT\t3\t", "named once"), (tool_tables.MARROW_FILE, "\nB\t3\t", "\nB\t9\t", "a part stands after"),
+                (tool_tables.MAPS_FILE, "\topen_below\t", "\tnever\t", "a rule one of"), (tool_tables.MAPS_FILE, "\tstrip\tx", "\trule\topen_below", "one rule"))):
+            folder = tmp / f"assets_{n}"
             folder.mkdir()
-            for file in (tool_pictures.FILE, tool_pictures.FLOW_FILE):
+            for file in files:
                 shutil.copyfile(assets / file, folder / file)
             text = (folder / name).read_text()
             check(f"1 the text to change is there: {old!r}", old in text)
@@ -166,20 +181,24 @@ def main():
         with zipfile.ZipFile(ZIP) as zf:
             zf.extractall(tmp)
         report = tmp / "constructed_case" / "report"
+        rules_of = held["tables"]
         page = next(p for p in (tmp / "constructed_case" / "published").rglob("*.expr_report.html"))
-        raw = json.loads(re.search(r"window\.__REPORT_DATA = (\{.*\});</script>", page.read_text()).group(1))
-        data = tool_pictures.read_figures([page])
-        (tmp / "figures.json").write_text(json.dumps(raw))
-        with gzip.open(tmp / "figures.json.gz", "wt") as fh:
-            json.dump(raw, fh)
-        check("2 the page holds every name", set(data) == set(tool_pictures.NAMES))
-        check("2 a file of figures gives the same", tool_pictures.read_figures([tmp / "figures.json"]) == data)
-        check("2 compressed too, and before the page", tool_pictures.read_figures([page, tmp / "figures.json.gz"]) == data)
-        check("2 what the page says of blasts is not kept", "NOT_FOR_THE_REPORT" in json.dumps(raw) and "NOT_FOR_THE_REPORT" not in json.dumps(data) and "blast_level" not in json.dumps(data))
-        (tmp / "plain.html").write_text("<html><body>no values</body></html>")
-        check("2 a page without values gives none", tool_pictures.read_figures([tmp / "plain.html"]) is None)
-        (tmp / "broken.html").write_text("<script>window.__REPORT_DATA = {\"sample\": [</script>")
-        refused("2 values that cannot be read stop the builder", lambda: tool_pictures.read_figures([tmp / "broken.html"]), "cannot be read")
+        file = next(p for p in (tmp / "constructed_case" / "published").rglob("*.figures.json"))
+        raw = json.loads(file.read_text())
+        data = tool_pictures.read_figures([file], rules_of)
+        check("2 the file of figures holds every name", set(data) == set(tool_pictures.NAMES))
+        check("2 the example is what its maker gives", raw == json.loads(json.dumps(example.tool_figures())))
+        check("2 what is not for the report is not kept", "NOT_FOR_THE_REPORT" in json.dumps(raw) and "NOT_FOR_THE_REPORT" not in json.dumps(data) and "blast" not in json.dumps(data).lower().replace("withheldlowblast", ""))
+        refused("2 the page of the tool is never read for it", lambda: tool_pictures.read_figures([page], rules_of), "cannot be read")
+        check("2 without the file there is nothing", tool_pictures.read_figures([], rules_of) is None)
+        for n, other in enumerate((example.tool_figures(version="2"), {"formatVersion": "1", "sample": {}}, {"format": "another", "formatVersion": "1"}, dict(raw, formatVersion=1), [1, 2])):
+            path = tmp / f"other_{n}.json"
+            path.write_text(json.dumps(other))
+            says = other if isinstance(other, dict) else {}
+            refused(f"2 a file of another format or version stops the builder ({n})", lambda q=path: tool_pictures.read_figures([q], rules_of), "this report reads format 'sparsh_multiome_figures', formatVersion '1'")
+            refused(f"2 and the message names what the file says ({n})", lambda q=path: tool_pictures.read_figures([q], rules_of), f"format {str(says.get('format'))!r} and formatVersion {str(says.get('formatVersion'))!r}")
+        (tmp / "broken.json").write_text('{"format": [')
+        refused("2 a file that cannot be read stops the builder", lambda: tool_pictures.read_figures([tmp / "broken.json"], rules_of), "cannot be read")
 
         def made(figures, tables=TABLES):
             path = tmp / "one.json"
@@ -189,12 +208,12 @@ def main():
             return {p["id"]: p for p in entry["pictures"]}, (files["tool.js"][1] if files else {}), entry
         all_, payload, entry = made(raw)
         check("2 with every name every picture is made", all(p["why"] is None for p in all_.values()) and entry["absent"] == [])
-        for lacking in ("sig_detail", "vipt", "ellipses", "vip_ref_map", "vip_placement"):
-            some, part, entry = made({k: v for k, v in raw.items() if k != lacking})
+        for lacking in ("sig_detail", "signature_rows", "vipt", "ellipses", "gates", "vip_ref_map", "vip_placement"):
+            some, part, entry = made(dict(raw, **{lacking: None}) if lacking == "vipt" else {k: v for k, v in raw.items() if k != lacking})
             out = {n for n, p in some.items() if p["why"]}
             needs = {p["id"] for p in held["pictures"] if lacking in p["needs"]}
             check(f"2 without {lacking} the pictures that need it are left out, and it is named", out == needs and all(lacking in some[n]["why"] for n in out) and entry["absent"] == [lacking], (out, needs))
-        some, _part, _entry = made(raw, {"methylation_populations"})
+        some, _part, _entry = made(raw, set())
         check("2 without the table of the expression that picture is left out, by the name of the table", [n for n, p in some.items() if p["why"]] == ["expression"] and "methylation_expression" in some["expression"]["why"])
 
         # 3 ---- when a picture is shown
@@ -204,10 +223,12 @@ def main():
             some, part, entry = made(other)
             check(f"3 quality {passed}: no picture, and nothing of the tool is written", all(p["why"] for p in some.values()) and part == {} and entry["file"] is None)
             check(f"3 quality {passed}: the reason is said", {p["why"] for p in some.values()} == {words["tool_quality" if passed is False else "tool_no_figures"]})
-        applies = [k for k, s in raw["sig_detail"]["signatures"].items() if s["applicable"]]
-        check("3 the example holds a signature that does not apply", 0 < len(applies) < len(raw["sig_detail"]["signatures"]))
+        no_file = tool_pictures.make(SimpleNamespace(assets=assets, files={}), {"methylation_page": [page]}, TABLES, rules)
+        check("3 without the file no picture is drawn, though the page is there, and the report says so", {p["why"] for p in no_file[0]["pictures"]} == {words["tool_no_figures"]} and no_file[1] == {})
+        applies = [k for k, s in raw["sig_detail"]["signatures"].items() if s["applicable"] and k != example.RETIRED]
+        check("3 the example holds a signature that does not apply", 0 < len(applies) < len(raw["sig_detail"]["signatures"]) - 1)
         check("3 only a signature that applies is written", [s["key"] for s in payload["signatures"]] == applies and [p[0] for p in all_["signatures"]["parts"]] == applies)
-        check("3 the other one is named with the reason", all_["signatures"]["left"] == [[s["label"], words["tool_not_for_lineage"]] for s in raw["sig_detail"]["signatures"].values() if not s["applicable"]])
+        check("3 the other one is named with the reason", all_["signatures"]["left"] == [[s["label"] + ", as shown", words["tool_not_for_lineage"]] for s in raw["sig_detail"]["signatures"].values() if not s["applicable"]])
         other = copy.deepcopy(raw)
         for s in other["sig_detail"]["signatures"].values():
             s["applicable"] = False
@@ -221,9 +242,9 @@ def main():
 
         # 4 ---- the drawing against the file
         rows = [{"name": f"GENE{i}", "z": round((i - 130) / 37, 4), "change": round((i - 130) / 50, 4), "about": ""} for i in range(260)]
-        people = [{"name": "one", "group": "a", "share": 0.612, "low": 0.58, "high": 0.64}, {"name": "two", "group": "b", "share": 0.03, "low": None, "high": None}]
-        jobs = [{"what": "signature", "v": {"signature": s}} for s in payload["signatures"]] + [{"what": "flow", "v": {"tube": t}} for t in payload["flow"]["tubes"]] \
-            + [{"what": "map", "v": {"plane": m}} for m in payload["map"]] + [{"what": "phenotype", "v": payload["phenotype"]}, {"what": "expression", "v": {"rows": rows}}, {"what": "populations", "v": {"rows": people}}]
+        people = dict(payload["populations"], rows=payload["populations"]["rows"] + [{"line": "last", "label": "Last", "part_of": None, "share": 3, "lower_95": None, "upper_95": None, "word": None, "few": False, "reads": 1}])
+        jobs = [{"what": "signature", "v": {"signature": s}} for s in payload["signatures"]] + [{"what": "flow", "v": {"tube": t, "times": payload["flow"]["times"]}} for t in payload["flow"]["tubes"]] \
+            + [{"what": "map", "v": {"plane": m}} for m in payload["map"]] + [{"what": "phenotype", "v": payload["phenotype"]}, {"what": "expression", "v": {"rows": rows}}, {"what": "marrow_map", "v": {"plane": payload["marrow_map"]}}, {"what": "populations", "v": people}]
         for job in jobs:
             job["v"] = dict(job["v"], rules=rules, width=850, title="Made-up title")
         ran = subprocess.run([node, "-e", RUN, str(BUILDER / "assets/js/report_tool_pictures.js")], input=json.dumps(jobs), capture_output=True, text=True)
@@ -278,7 +299,9 @@ def main():
                 check(f"4 {key}, {name}: the sample has the value of the file", want is None and value == "" or want is not None and abs(float(value) - want) < 0.001, (value, want))
         svg = drawn[[j["what"] for j in jobs].index("phenotype")]
         marks = {n: (v, s) for n, v, s in re.findall(r'<g data-marker="([^"]*)"(?: data-value="([^"]*)")? data-reads="([^"]*)"', svg)}
-        for m in raw["vipt"]:
+        off_list = tool_tables.hidden(rules_of)
+        check("4 no marker is drawn that is not shown", not off_list & set(marks) and len(marks) == len([m for m in raw["vipt"] if m["cd"] not in off_list]))
+        for m in (m for m in raw["vipt"] if m["cd"] not in off_list):
             off = m["default_not_assessed"] or m["not_assessed_by_method"]
             line = None if m["nb"] is None or m["no_call_allowed"] else m["nb"]
             d = None if off or line is None else m["l2"] - line
@@ -302,7 +325,15 @@ def main():
         ranked = sorted(rows, key=lambda r: -r["z"])
         most = rules["tool_genes"]
         check("4 expression: the highest and the lowest, that many of each", most == 100 and got == [(r["name"], r["z"]) for r in ranked[:most]] + [(r["name"], r["z"]) for r in ranked[::-1][:most]])
-        check("4 populations: each with its share, an interval where there is one", re.findall(r'data-population="([^"]*)" data-share="([^"]*)"', drawn[-1]) == [("one", "0.612"), ("two", "0.03")] and drawn[-1].count('data-part="range"') == 1)
+        got = re.findall(r'data-population="([^"]*)" data-share="([^"]*)"(?: data-low="([^"]*)" data-high="([^"]*)")?(?: data-word="([^"]*)")?', drawn[-1])
+        lines = dict(raw["marrowPanel"]["lines"], thymus_type_t=raw["marrowPanel"]["thymus_type_t"])
+        want = [tuple(str(lines[n][k]) for k in ("share_pct_rounded", "lower_95_rounded", "upper_95_rounded")) + (lines[n].get("word", ""),) for n, *_rest in got[:-1]]
+        check("4 the marrow panel: each line with the share, the interval and the word of the file", [g[1:] for g in got[:-1]] == want and len(want) == 6 and got[-1] == ("last", "3", "", "", ""), got)
+        check("4 an interval is drawn where there is one, and the drawing says what the panel is not", drawn[-1].count('data-part="range"') == 6 and words["tool_not_blast"] in drawn[-1] and "48,210 informative reads" in drawn[-1])
+        svg, own = drawn[-2], raw["marrowPanel"]["picture"]
+        got = re.search(r'data-part="own" data-x="([^"]*)" data-y="([^"]*)" data-open="yes"', svg)
+        check("4 the map of the panel: the place of the sample, open where no share of blasts is stated", got is not None and [float(v) for v in got.groups()] == [own["cimp_score"], own["thymus_score"]] and words["tool_open_mark"] in svg)
+        check("4 the map of the panel: every case of the file", sum(int(n) for n in re.findall(r'data-cases="(\d+)"', svg)) == len(own["points"]))
 
         def rgb(c):
             return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
@@ -325,7 +356,9 @@ def main():
         for name, act in (("a cell", one_cell), ("the place of the sample", lambda p: p["signatures"][1].update(place=p["signatures"][1]["place"] + 1)),
                           ("a value of the sample", lambda p: p["signatures"][1]["rows"][0].update(own=9.9)), ("a marker", lambda p: p["phenotype"]["rows"][0].update(own=0.01)),
                           ("a plot", lambda p: p["flow"]["tubes"][0]["plots"][0].update(own=[0.0123, 1])), ("a case of the map", lambda p: p["map"][0]["groups"][0]["points"].pop()),
-                          ("the place on the map", lambda p: p["map"][0].update(own=[0, 0]))):
+                          ("the place on the map", lambda p: p["map"][0].update(own=[0, 0])),
+                          ("a share", lambda p: p["populations"]["rows"][0].update(share=1)), ("a word", lambda p: p["populations"]["rows"][1].update(word="another")),
+                          ("a case of the map of the panel", lambda p: p["marrow_map"]["groups"][0]["points"].pop()), ("an open mark", lambda p: p["marrow_map"].update(open=False))):
             check(f"5 {name} that was changed is found", bool(changed(act)))
         done = subprocess.run([sys.executable, str(BUILDER / "check_report.py"), "--help"], capture_output=True, text=True)
         check("5 the check of the report reads this module", done.returncode == 0 and "tool_pictures.check(" in (BUILDER / "check_report.py").read_text())
@@ -334,6 +367,79 @@ def main():
         check("5 the file of the report is what the module gives", text == drawings.file_text("tool", payload))
         spec = {t["id"]: t for t in manifest["tables"]}["methylation_expression"]
         z = column_store.read_columns(report / "data", spec["id"], spec["files"], spec["rows"])["zscore_vs_ref"]
+
+        # 7 ---- what is shown
+        out = example.not_shown()[0]
+        check("7 the example holds a marker and a signature that are not shown", out in json.dumps(raw["gates"]) and any(m["cd"] == out for m in raw["vipt"])
+              and example.RETIRED in raw["sig_detail"]["signatures"] and any(s[0] == example.RETIRED for s in example.SIGNATURES))
+        published = tmp / "constructed_case" / "published" / "addons"
+        check("7 the tables of the tool hold them", any(out in p.read_text() for p in published.rglob("*.markers.tsv")) and any(example.RETIRED in p.read_text() for p in published.rglob("cohort_signature_rows.tsv")))
+        drawn_from = (report / "data" / "drawing" / manifest["tool_pictures"]["file"]).read_text()
+        check("7 no picture holds them", out not in drawn_from and example.RETIRED not in drawn_from and "no longer shows" not in drawn_from)
+        by_id = {t["id"]: t for t in manifest["tables"]}
+
+        def cells(tid):
+            return column_store.read_columns(report / "data", tid, by_id[tid]["files"], by_id[tid]["rows"])
+        markers, signs = cells("methylation_markers"), cells("methylation_signatures")
+        check("7 no table holds them", out not in markers["marker"] and len(markers["marker"]) == len(example.MARKERS) and signs["signature"] == list(example.SIGNATURE_LABELS))
+        check("7 the report counts what it left out", by_id["methylation_markers"]["rows_not_shown"] == 1 == by_id["methylation_signatures"]["rows_not_shown"])
+        check("7 a signature has the label the tool shows", signs["label"] == list(example.SIGNATURE_LABELS.values()))
+        texts = "".join(p.read_text(errors="replace") for p in [report / "index.html", *(report / "data").rglob("*.js")])
+        check("7 nothing on mutations is taken from the tool", "MADEUP_SITE_1" not in texts and not [k for k in manifest["inputs"] if "hotspot" in k] if "inputs" in manifest else "MADEUP_SITE_1" not in texts)
+        gated = {(g["cx"], g["cy"]) for t in raw["gates"]["tubes"] for g in t["gates"]}
+        check("7 the plots are those of the tool", {(p["x"], p["y"]) for t in payload["flow"]["tubes"] for p in t["plots"]} <= gated and payload["flow"]["start"] == "t", payload["flow"]["start"])
+        for lineage, start in (("B lineage", "b"), ("myeloid", "myeloid"), ("mixed phenotype", "stem"), ("a lineage of none", "stem")):
+            check(f"7 the group of plots that stands first: {lineage}", made(example.tool_figures(lineage=lineage))[1]["flow"]["start"] == start)
+
+        # 8 ---- the marrow panel
+        def panel(**how):
+            some, part, _entry = made(json.loads(json.dumps(example.tool_figures(**how))))
+            return some["populations"], some["marrow_map"], part, tool_tables.marrow_table(rules_of, tool_pictures.read_figures([tmp / "one.json"], rules_of), words)
+        for state, name, say in (("too_few_reads", "tool_marrow_few", "1,204"), ("not_grch37", "tool_marrow_build", "GRCh37"), ("absent", "tool_marrow_absent", "no marrow panel")):
+            one, two, part, (_names, table) = panel(panel=state)
+            want = words[name].replace("{n}", "1,204")
+            check(f"8 {state}: no share, and the reason in words", one["why"] == two["why"] == want and say in want and "populations" not in part and "marrow_map" not in part)
+            check(f"8 {state}: the table has one row that says why", table["word"] == [want] and table["share"] == table["lower_95"] == table["upper_95"] == [""], table)
+        shown = {}
+        for lineage in ("B lineage", "T lineage", "myeloid", "mixed phenotype", "BPDCN", "not assigned"):
+            _one, _two, part, (names, table) = panel(lineage=lineage)
+            shown[lineage] = [r["line"] for r in part["populations"]["rows"]]
+            check(f"8 {lineage}: the table has the lines of the drawing", table["line"] == [r["label"] for r in part["populations"]["rows"]] and names == tool_tables.MARROW_COLUMNS)
+            check(f"8 {lineage}: a word where the tool gives one", [r["word"] for r in part["populations"]["rows"] if r["word"]] == {"B lineage": ["made-up word on abnormal B"], "T lineage": ["made-up word on thymus-type T"], "not assigned": ["made-up word on thymus-type T"]}.get(lineage, []))
+            check(f"8 {lineage}: what the tool says under it", part["populations"]["note"] == rules_of["lineages"][lineage]["note"])
+        whole = ["T", "B", "myeloid_with_erythroid"]
+        check("8 the parts of a line are shown for the lineages of the tool alone", {k: [x for x in v if x not in whole] for k, v in shown.items()} == {
+            "B lineage": ["abnormal_B", "normal_B", "monocytes", "other_myeloid_and_erythroid"], "T lineage": ["thymus_type_t", "monocytes", "other_myeloid_and_erythroid"],
+            "myeloid": ["monocytes", "other_myeloid_and_erythroid"], "mixed phenotype": [], "BPDCN": [], "not assigned": ["thymus_type_t"]} and all(set(whole) <= set(v) for v in shown.values()), shown)
+        few = example.tool_figures()
+        few["marrowPanel"]["thymus_type_t"] = {"status": "too_few_reads", "informative_reads": 312, "share": None, "share_pct_rounded": None, "lower_95_rounded": None, "upper_95_rounded": None, "word": None}
+        some, part, _entry = made(few)
+        row = next(r for r in part["populations"]["rows"] if r["line"] == "thymus_type_t")
+        check("8 a line with too few reads of its own says so, without a share", row["few"] and row["share"] is None and row["reads"] == 312)
+        low = "not drawn by the rule of the tool"
+        for lineage, stated, want in (("myeloid", None, "drawn"), ("myeloid", 50, "drawn"), ("myeloid", 49.9, low), ("myeloid", 0, low), ("T lineage", None, "open"), ("T lineage", 79.9, "open"), ("T lineage", 80, "drawn"), ("T lineage", 100, "drawn"), ("B lineage", 90, None)):
+            _one, two, part, _table = panel(lineage=lineage, stated=stated)
+            got = part.get("marrow_map")
+            if want in ("drawn", "open"):
+                check(f"8 {lineage}, {stated}: {want}", two["why"] is None and got["open"] == (want == "open"))
+            else:
+                check(f"8 {lineage}, {stated}: {want}", got is None and two["why"] == words["tool_marrow_by_rule" if want else "tool_marrow_no_map"], two["why"])
+        for stated in (43.21, 66.77):
+            _one, two, part, table = panel(lineage="myeloid", stated=stated)
+            kept = tool_pictures.read_figures([tmp / "one.json"], rules_of)
+            check(f"8 the stated share itself does not leave the reader ({stated})", str(stated) in (tmp / "one.json").read_text() and str(stated) not in json.dumps([two, part, table, kept]))
+        other = example.tool_figures(lineage="myeloid", stated=90)
+        other["marrowPanel"]["picture"]["rule"] = "Not drawn below 61 percent stated blasts."
+        refused("8 a rule of the tool with another number stops the builder", lambda: made(other), "does not name 50")
+        other = example.tool_figures(lineage="myeloid", stated=90)
+        other["marrowPanel"]["picture"]["points"][3][2] = "unheard of"
+        refused("8 a case of a group nobody named stops the builder", lambda: made(other), "1 cases of a group")
+        other = example.tool_figures(lineage="myeloid", stated=90)
+        other["marrowPanel"]["picture"]["scores_available"] = False
+        check("8 without a score there is no map", made(other)[0]["marrow_map"]["why"] == words["tool_marrow_no_score"])
+        other = example.tool_figures()
+        other["marrowPanel"]["status"] = "a new state"
+        refused("8 a state nobody knows stops the builder", lambda: made(other), "a new state")
 
         # 6 ---- the page
         env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=os.environ.get("PLAYWRIGHT_BROWSERS_PATH", str(env_dir / "browsers")))
