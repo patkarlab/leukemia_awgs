@@ -3146,7 +3146,7 @@
   /* What the reader wrote and drew, for the page: the drawings made for paper,
    * and under a classifier what it has no class for. */
   function withSaid(done) {
-    var said = { drawings: [], gaps: {}, build: selection.build || null, order: selection.order };
+    var said = { drawings: [], gaps: {}, build: selection.build || null, order: selection.order, tablets: selection.tablets };
     gaps(function (found) {
       var of = said.gaps[GAPS_OF] = {};
       Object.keys(found).forEach(function (name) { of[name] = filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }); });
@@ -3205,6 +3205,7 @@
       disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
     box.appendChild(page);
     onScreen(page, report);
+    tabletsOnScreen(page, report);
     movable(page);
     box.setAttribute("data-drawings", String(said.drawings.length));
     document.body.classList.add("final-open");
@@ -3216,6 +3217,84 @@
       if (button) { button.focus(); }
       movedNow = null;
     }
+    if (tabletNow) {       /* and so does the one who switched a tablet */
+      var held = page.querySelector(tabletNow);
+      if (held) { held.focus(); }
+      tabletNow = null;
+    }
+  }
+
+  /* ---- the tablets the final report prints */
+
+  var tabletNow = null;
+  /* On the screen every tablet of a row stands, one that is not printed pale and struck
+   * through; a click takes it out or puts it back. Above the rows stand the switches of the
+   * part. Where one that is left out says otherwise than one that is printed, the page says
+   * so. Nothing of this is on paper. */
+  function tabletsOnScreen(page, report) {
+    var labels = manifest.labels || {}, column = (manifest.tablets || {}).column, cells = {};
+    if (!column) { return; }
+    report.sections.forEach(function (s) {
+      var at = s.columns.map(function (c) { return c.name; }).indexOf(column);
+      if (at >= 0) { s.rows.forEach(function (r) { cells[s.table + "|" + r.key] = r.cells[at]; }); }
+    });
+    function after(selector) { tabletNow = selector; remember(); openFinal(); }
+    Array.prototype.forEach.call(page.querySelectorAll("[data-block]"), function (block) {
+      var part = block.getAttribute("data-block"), there = {}, starts = {}, chosen = selection.tablets.parts[part] || {};
+      Array.prototype.forEach.call(block.querySelectorAll(".fr-below"), function (tr) {
+        var table = tr.getAttribute("data-under-of"), key = tr.getAttribute("data-key"), name = table + "|" + key, box = tr.querySelector(".fr-tablets");
+        if (!box || !cells[name] || cells[name].charAt(0) !== "[") { return; }
+        var keep = window.ReportSheet.keeps(manifest.tablets, selection.tablets, part, table, key), all = E.tabletsOf(cells[name], manifest.tablets, labels), printed = {};
+        var follows = window.ReportSheet.keeps(manifest.tablets, { parts: selection.tablets.parts, rows: {} }, part, table, key);
+        Array.prototype.forEach.call(box.querySelectorAll("[data-tablet]"), function (n) { printed[n.getAttribute("data-tablet")] = n; });
+        clear(box);
+        var behind = false;      /* a printed tablet stands before: the space between two is printed, any other is not */
+        all.forEach(function (t) {
+          there[t.id] = true;
+          var node = printed[t.id], put = !!node;
+          starts[t.id] = starts[t.id] || window.ReportSheet.keeps(manifest.tablets, { parts: {}, rows: {} }, part, table, key)(t.id);
+          node = node || el("span", { class: "fr-screen tb tb-" + t.level.replace(/ /g, "-") + (t.level === "none" ? "" : " tb-out"), "data-tablet": t.id, title: t.title, text: t.said });
+          if (box.childNodes.length) { box.appendChild(put && behind ? document.createTextNode(" ") : el("span", { class: "fr-screen", text: " " })); }
+          behind = behind || put;
+          box.appendChild(node);
+          if (t.level === "none") { node.title += "\n" + labels.final_tablet_no_record; return; }
+          node.setAttribute("role", "button");
+          node.setAttribute("tabindex", "0");
+          node.setAttribute("aria-pressed", String(put));
+          node.title += "\n" + (put ? labels.final_tablet_take_out : labels.final_tablet_put_back);
+          function turn() {
+            var on = !keep(t.id);
+            selection.setTablet("rows", name, t.id, on === follows(t.id) ? null : on);
+            after('.fr-below[data-under-of="' + CSS.escape(table) + '"][data-key="' + CSS.escape(key) + '"] [data-tablet="' + CSS.escape(t.id) + '"]');
+          }
+          node.addEventListener("click", turn);
+          node.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); turn(); } });
+        });
+        var shown = all.filter(function (t) { return printed[t.id]; }), other = all.filter(function (t) {
+          return !printed[t.id] && t.says && shown.some(function (p) { return p.says && p.says !== "both" && p.says !== t.says; });
+        });
+        if (other.length) {
+          box.parentNode.appendChild(el("div", { class: "fr-screen fr-otherwise", role: "note", text: filled(labels.final_tablets_otherwise, { list: other.map(function (t) { return t.said; }).join(", ") }) }));
+        }
+      });
+      var names = manifest.tablets.tablets.filter(function (t) { return there[t.id]; });
+      if (!names.length) { return; }
+      var line = el("div", { class: "fr-screen fr-switches", role: "group", "aria-label": labels.final_tablets_choose }, [el("span", { class: "fr-label", text: labels.final_tablets_choose + ":" })]);
+      names.forEach(function (t) {
+        var box = el("input", { type: "checkbox", "data-tablet-switch": t.id, onchange: function () {
+          selection.setTablet("parts", part, t.id, box.checked);
+          after('[data-block="' + part + '"] [data-tablet-switch="' + CSS.escape(t.id) + '"]');
+        } });
+        box.checked = t.id in chosen ? chosen[t.id] : starts[t.id];
+        line.appendChild(el("label", { class: "fr-tick", title: t.about }, [box, el("span", { text: t.label })]));
+      });
+      line.appendChild(el("button", { type: "button", class: "cr-button", "data-act": "tablets-start", title: labels.final_tablets_own_stay, text: labels.final_tablets_start, disabled: Object.keys(chosen).length ? null : "disabled",
+        onclick: function () { selection.startTablets(part); after('[data-block="' + part + '"] [data-act="tablets-all"]'); } }));
+      line.appendChild(el("button", { type: "button", class: "cr-button", "data-act": "tablets-all", title: labels.final_tablets_own_stay, text: labels.final_tablets_all,
+        onclick: function () { names.forEach(function (t) { selection.setTablet("parts", part, t.id, true); }); after('[data-block="' + part + '"] [data-act="tablets-start"]'); } }));
+      var heading = block.querySelector(".fr-heading");
+      heading.parentNode.insertBefore(line, heading.nextSibling);
+    });
   }
 
   /* ---- the order of the parts, the drawings and the rows of the final report */

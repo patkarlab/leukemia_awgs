@@ -604,7 +604,20 @@
     /* The order the reader gave the parts, the drawings and the rows of the final
      * report: the names of the parts, and for each part the names of its rows. */
     this.order = { blocks: [], rows: {} };
+    /* The tablets the final report prints, where the reader chose other than the
+     * starting set: {parts: {part: {tablet: yes or no}}, rows: {"table|key": {...}}}. */
+    this.tablets = { parts: {}, rows: {} };
   }
+
+  /* Switches a tablet on or off, for a part of the final report or for one row. For a row
+   * null takes its own choice back: it follows the part again. */
+  Selection.prototype.setTablet = function (level, name, tablet, on) {
+    var of = this.tablets[level][name] = this.tablets[level][name] || {};
+    if (on === null) { delete of[tablet]; } else { of[tablet] = !!on; }
+    if (!Object.keys(of).length) { delete this.tablets[level][name]; }
+  };
+  Selection.prototype.startTablets = function (part) { delete this.tablets.parts[part]; };
+  Selection.prototype.hasTablets = function () { return Object.keys(this.tablets.parts).length + Object.keys(this.tablets.rows).length > 0; };
 
   /* Puts one name of a list before (or behind) another, and keeps the list as the
    * order of the parts, or of the rows of a part. */
@@ -703,6 +716,7 @@
       this.signed = { diagnosis: "", reviewer: "", date: "" };
       this.drawings = Object.create(null);
       this.standardOrder();
+      this.tablets = { parts: {}, rows: {} };
     }
     else { delete this.tables[table]; }
   };
@@ -779,6 +793,7 @@
     if (signed.diagnosis || signed.reviewer || signed.date) { out.signed = signed; }
     if (this.drawingIds().length) { out.drawings = this.drawingIds().map(function (id) { return { id: id, caption: self.drawings[id] }; }); }
     if (this.hasOrder()) { out.order = { blocks: this.order.blocks.slice(), rows: Object.assign({}, this.order.rows) }; }
+    if (this.hasTablets()) { out.tablets = JSON.parse(JSON.stringify(this.tablets)); }
     return out;
   };
 
@@ -812,6 +827,12 @@
     var order = data.order && typeof data.order === "object" ? data.order : {};
     selection.order.blocks = Array.isArray(order.blocks) ? order.blocks.map(String) : [];
     Object.keys(order.rows || {}).forEach(function (part) { if (Array.isArray(order.rows[part])) { selection.order.rows[part] = order.rows[part].map(String); } });
+    ["parts", "rows"].forEach(function (level) {
+      var held = data.tablets && typeof data.tablets === "object" ? data.tablets[level] || {} : {};
+      Object.keys(held).forEach(function (name) {
+        Object.keys(held[name] || {}).forEach(function (t) { if (typeof held[name][t] === "boolean") { selection.setTablet(level, name, t, held[name][t]); } });
+      });
+    });
     selection.choices = data.choices || {};
     selection.build = data.build;
     return selection;
@@ -922,9 +943,8 @@
         var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
         var saved = selection.tables[spec.id].get(key) || {};
         spec.final_columns.forEach(function (name, i) {
-          if (name in saved && String(saved[name]) !== cells[i]) {
-            changed.push({ table: spec.id, key: key, column: name, was: String(saved[name]), is: cells[i] });
-          }
+          var apart = name in saved ? toldApart(String(saved[name]), cells[i]) : null;
+          if (apart) { changed.push({ table: spec.id, key: key, column: name, was: apart[0], is: apart[1] }); }
         });
         rows.push({ row: row, key: key, cells: cells });
       });
@@ -940,9 +960,8 @@
         var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
         var saved = selection.excluded[spec.id].get(key).cells || {};
         spec.final_columns.forEach(function (name, i) {
-          if (name in saved && String(saved[name]) !== cells[i]) {
-            changed.push({ table: spec.id, key: key, column: name, was: String(saved[name]), is: cells[i] });
-          }
+          var apart = name in saved ? toldApart(String(saved[name]), cells[i]) : null;
+          if (apart) { changed.push({ table: spec.id, key: key, column: name, was: apart[0], is: apart[1] }); }
         });
         out.push({ row: row, key: key, cells: cells, reason: selection.reason(spec.id, key) });
       });
@@ -1015,7 +1034,7 @@
              filters: filters, case_interpretation: selection.caseInterpretation.trim() === "" ? "" : selection.caseInterpretation, signed: selection.signedText() };
   }
 
-  /* The tablets of a cell (service_tablets.py) in words: [{id, level, said, title}]. The
+  /* The tablets of a cell (service_tablets.py) in words: [{id, level, said, title, says}]. The
    * page and the final report write the same. */
   function tabletsOf(cell, tablets, words) {
     var of = Object.create(null);
@@ -1023,9 +1042,21 @@
     return JSON.parse(cell).map(function (t) {
       var known = of[t[0]] || { label: t[0], kind: "", about: "" }, level = t[2];
       var said = level === "none" ? "\u2013" : level === "not asked" ? words.tablet_not_asked : level === "failed" ? words.tablet_failed : t[1];
-      return { id: t[0], level: level, said: known.kind === "flag" && level === "strong" ? known.label : known.label + " " + said,
+      return { id: t[0], level: level, says: t[4] || "", said: known.kind === "flag" && level === "strong" ? known.label : known.label + " " + said,
         title: known.label + ": " + (level === "none" ? words.tablet_no_record : said) + (t[3] ? ". " + t[3] : "") + (known.about ? "\n" + known.about : "") };
     });
+  }
+
+  /* [was, now] of a cell that no longer reads as it did when the row was included, or
+   * null (told_apart of service_tablets.py): of tablets only the words count. */
+  function toldApart(was, now) {
+    if (was === now) { return null; }
+    var a = null, b = null;
+    function words(cell) { var of = Object.create(null); JSON.parse(cell).forEach(function (t) { of[t[0]] = t[1] || t[2]; }); return of; }
+    if (was.indexOf("[[") === 0 && now.indexOf("[[") === 0) { try { a = words(was); b = words(now); } catch (e) { a = null; } }
+    if (!a) { return [was, now]; }
+    var names = Object.keys(a).concat(Object.keys(b).filter(function (n) { return !(n in a); })).filter(function (n) { return a[n] !== b[n]; });
+    return names.length ? [a, b].map(function (of) { return names.map(function (n) { return n + " " + (n in of ? of[n] : "none"); }).join("; "); }) : null;
   }
 
   return {

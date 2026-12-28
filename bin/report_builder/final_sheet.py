@@ -252,15 +252,36 @@ def shown_as(styles, name, cell) -> str:
     return of[cell]["shown_as"] if cell in of else words_inside(of, cell)
 
 
-def tablet_nodes(cell, tablets, labels) -> list:
-    """What the outside services say, as coloured words (tabletNodes of report_sheet.js)."""
+def tablets_of(selection) -> dict:
+    """What a saved selection says of the tablets the final report prints:
+    {parts: {part: {tablet: yes or no}}, rows: {"table|key": {tablet: yes or no}}}."""
+    held = selection.get("tablets")
+    held = held if isinstance(held, dict) else {}
+    return {level: {str(name): {str(t): on for t, on in of.items() if isinstance(on, bool)}
+                    for name, of in (held.get(level) if isinstance(held.get(level), dict) else {}).items() if isinstance(of, dict)}
+            for level in ("parts", "rows")}
+
+
+def keeps(tablets, saved, part, table, key):
+    """Which tablets of a row are switched on: what the reader chose for the row, else for
+    the part, else the starting set of the table. (keeps of report_sheet.js.)"""
+    start = {t["id"] for t in (tablets or {}).get("tablets") or [] if table in t["final"]}
+    own, all_ = saved["rows"].get(f"{table}|{key}") or {}, saved["parts"].get(part) or {}
+    return lambda name: own.get(name, all_.get(name, name in start))
+
+
+def tablet_nodes(cell, tablets, labels, keep=None) -> list:
+    """What the outside services say, as coloured words (tabletNodes of report_sheet.js):
+    those that are switched on and hold a record, or did not answer."""
     out = []
     for t in service_tablets.said_of(cell, tablets, labels):
+        if t["level"] == "none" or keep and not keep(t["id"]):
+            continue
         out += ([" "] if out else []) + [["span", {"class": "tb tb-" + t["level"].replace(" ", "-"), "data-tablet": t["id"], "title": t["title"]}, [t["said"]]]]
     return out
 
 
-def cell_nodes(pieces, get, styles, words, tablets=None, labels=None) -> list:
+def cell_nodes(pieces, get, styles, words, tablets=None, labels=None, keep=None) -> list:
     """The nodes of a cell: its pieces, one whose columns state nothing left
     out."""
     def value(inside):
@@ -297,7 +318,7 @@ def cell_nodes(pieces, get, styles, words, tablets=None, labels=None) -> list:
         if piece["look"] == "tablets":
             cell = get(names_in(piece["text"])[0])
             if cell and cell not in words and cell.startswith("["):
-                out.append(["div", {"class": "fr-tablets"}, tablet_nodes(cell, tablets, labels)])
+                out.append(["div", {"class": "fr-tablets"}, tablet_nodes(cell, tablets, labels, keep)])
             continue
         found = [value(inside) for inside in IN_BRACES.findall(piece["text"])]
         if any(f is None for f in found):
@@ -322,6 +343,27 @@ def joined(lists, between) -> list:
         block = out and isinstance(out[-1], list) and out[-1][0] == "div"
         out += ([between] if out and not block else []) + one
     return out
+
+
+def not_printed(told, parts, tablets, word) -> str:
+    """The sources that were consulted for the rows of a part and are not printed, by
+    part: those the reader leaves out, and those without a record; of how many of the
+    rows, where others print it. One that did not answer was not consulted."""
+    names, out = [(t["id"], t["label"]) for t in (tablets or {}).get("tablets") or []], []
+    for part in parts:
+        rows = told.get(part["id"]) if part["kind"] == "table" else None
+        if not rows:
+            continue
+
+        def listed(wanted):
+            found = [(name, label, sum(any(name == t and wanted(level, on) for t, level, on in row) for row in rows)) for name, label in names]
+            some = {t for row in rows for t, level, on in row if on and level != "none"}      # printed for others
+            return ", ".join(label if name not in some else f"{label} ({filled(word('final_tablets_of'), n=n, m=len(rows))})" for name, label, n in found if n)
+        left = listed(lambda level, on: not on and level not in ("not asked", "failed"))
+        without = listed(lambda level, on: on and level == "none")
+        if left or without:
+            out.append(f"{part['title']}: " + "; ".join(([left] if left else []) + ([f"{word('tablet_no_record')}: {without}"] if without else [])))
+    return ". ".join(out)
 
 
 def arranged(standard, saved) -> list:
@@ -359,6 +401,9 @@ def sheet(manifest, model, said) -> list:
     choice = {c["table"]: c for c in model["choices"]}
     signed = model["signed"]
     order = said.get("order") or {"blocks": [], "rows": {}}
+    chosen_tablets = said.get("tablets") or {"parts": {}, "rows": {}}
+    tablet_column = (manifest.get("tablets") or {}).get("column")
+    told_tablets = {}    # {part: [[(tablet, level, switched on)] of each row]}
     blocks = []          # [(name, node)]: the parts and drawings that can be moved, in the standard order
     taken = set()
 
@@ -397,9 +442,9 @@ def sheet(manifest, model, said) -> list:
         """What a line says of what its tool was given (input_notes.py)."""
         return [["div", {"class": "fr-small", "data-input-note": part["id"]}, [words_]] for words_ in part.get("notes") or []]
 
-    def nodes(table, which, n, get):
+    def nodes(table, which, n, get, keep=None):
         styles = (specs[table].get("form") or {}).get("styles") or {}
-        return cell_nodes(cells[table][which][n]["pieces"], get, styles, words, manifest.get("tablets"), labels) or [["span", {"class": "fr-small"}, [word("not_given")]]]
+        return cell_nodes(cells[table][which][n]["pieces"], get, styles, words, manifest.get("tablets"), labels, keep) or [["span", {"class": "fr-small"}, [word("not_given")]]]
 
     def note(row):
         return [["span", {"class": "fr-label"}, [word("interpretation") + ": "]], row["interpretation"]] if row.get("interpretation") else None
@@ -547,9 +592,15 @@ def sheet(manifest, model, said) -> list:
                 put = lines[-1][1]
                 put.append(["tr", {"data-table": table, "data-key": row["key"]},
                             [["td", {}, nodes(table, "row", n, get)] for n in range(len(columns))]])
+                keep = keeps(manifest.get("tablets"), chosen_tablets, part["id"], table, row["key"])
                 for n, cell in enumerate(cells[table].get("under") or []):
-                    put.append(["tr", {"class": "fr-below", "data-under-of": table, "data-key": row["key"], "title": cell["about"]},
-                                [["td", {"colspan": str(len(columns))}, nodes(table, "under", n, get)]]])
+                    inside = nodes(table, "under", n, get, keep)
+                    bare = inside == [["div", {"class": "fr-tablets"}, []]]
+                    put.append(["tr", {"class": "fr-below fr-bare" if bare else "fr-below", "data-under-of": table, "data-key": row["key"], "title": cell["about"]},
+                                [["td", {"colspan": str(len(columns))}, inside]]])
+                cell = get(tablet_column) if tablet_column else None
+                if cell and cell not in words and cell.startswith("["):
+                    told_tablets.setdefault(part["id"], []).append([(t["id"], t["level"], keep(t["id"])) for t in service_tablets.said_of(cell, manifest["tablets"], labels)])
                 if note(row):
                     put.append(["tr", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]},
                                 [["td", {"colspan": str(len(columns))}, note(row)]]])
@@ -606,6 +657,9 @@ def sheet(manifest, model, said) -> list:
         if model.get("bar"):
             told_of.insert(0, f"{word('filters_of_two_tabs')}: {', '.join(model['bar'])}")
         fine.append(["p", {"data-part": "filters"}, [["b", {}, [word("final_filters_changed") + ": "]], "; ".join(told_of) or word("final_filters_none")]])
+    left_out = not_printed(told_tablets, parts, manifest.get("tablets"), word)
+    if left_out:
+        fine.append(["p", {"data-part": "tablets"}, [["b", {}, [word("final_tablets_left") + ": "]], left_out]])
     printed = [v for v in final.get("versions") or [] if v["id"] in (final.get("printed") or [])]
     if printed:
         fine.append(["p", {"data-part": "versions"}, [["b", {}, [word("final_versions") + ": "]], ". ".join(

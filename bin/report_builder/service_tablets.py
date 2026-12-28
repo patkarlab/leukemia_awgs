@@ -17,7 +17,8 @@ nothing of the variant.
 
 A table with the rule `tablets` of report_forms.tsv gets four columns:
 
-  service_tablets   the tablets as JSON: [[tablet, words, level, text], ...]
+  service_tablets   the tablets as JSON: [[tablet, words, level, text, says], ...]; says is
+                    the side of the value: for, against, both, or "" for none
   service_sources   how many of the sources that count say oncogenic or pathogenic,
                     "likely" and the tiers I and II among them (levels strong, warm)
   service_unasked   how many of those sources were not asked or failed: the number
@@ -26,6 +27,9 @@ A table with the rule `tablets` of report_forms.tsv gets four columns:
 
 The number of sources sorts and filters the lines. It is no classification: where the
 services disagree all of them are shown and none is chosen.
+
+The tabs show every tablet. The final report prints the starting set, the column `final`
+of report_tablets.tsv, until the reader chooses otherwise (keeps, final_sheet.py).
 """
 
 from __future__ import annotations
@@ -36,12 +40,13 @@ import report_config
 import service_blocks
 
 FILE, RULE_FILE = "report_tablets.tsv", "report_tablet_rules.tsv"
-COLUMNS = ["tablet", "order", "label", "reads", "kind", "shows", "text", "tables", "about"]
-RULE_COLUMNS = ["tablet", "order", "match", "value", "shown_as", "level", "basis"]
+COLUMNS = ["tablet", "order", "label", "reads", "kind", "shows", "text", "tables", "final", "about"]
+RULE_COLUMNS = ["tablet", "order", "match", "value", "shown_as", "level", "says", "basis"]
 KINDS = ("counts", "flag", "shown")
 STATED = ("strong", "warm", "uncertain", "benign", "neutral")       # from the strongest
 UNSTATED = ("none", "not asked", "failed")
 SAYS = ("strong", "warm")
+SIDES = ("for", "against", "both")
 MATCHES = service_blocks.MATCHES + ("none",)
 NONE, ALL = "none", "*"
 CELL = "column"
@@ -76,7 +81,10 @@ def read(cfg):
                         "shows": shows[0], "decimals": int(shows[1]) if len(shows) > 1 else None,
                         "reads": [source(r, where) for r in row["reads"].split("|")],
                         "text": [(label.strip(), source(path, where)) for label, _sign, path in text],
-                        "tables": [t.strip() for t in row["tables"].split("|")], "about": row["about"]})
+                        "tables": [t.strip() for t in row["tables"].split("|")], "about": row["about"],
+                        "final": [] if row["final"].strip() == NONE else [t.strip() for t in row["final"].split("|")]})
+        if not set(tablets[-1]["final"]) <= set(tablets[-1]["tables"]):
+            raise TabletError(f"{where}: final names a table whose lines do not have the tablet")
     tablets.sort(key=lambda t: t["order"])
     names = {t["id"] for t in tablets}
     if sum(t["kind"] == "flag" for t in tablets) > 1:
@@ -87,6 +95,8 @@ def read(cfg):
             raise TabletError(f"{where}: a tablet of {FILE}, a match ({', '.join(MATCHES)}) and a level ({', '.join(STATED + UNSTATED)})")
         if (row["level"] in UNSTATED) != (row["tablet"] == ALL):
             raise TabletError(f"{where}: the levels {', '.join(UNSTATED)} are those of the reasons, under the tablet {ALL}, and no others are")
+        if row["says"] not in SIDES + (NONE,) or (row["level"] in UNSTATED and row["says"] != NONE):
+            raise TabletError(f"{where}: says is {', '.join(SIDES)} or {NONE}, and {NONE} for a reason")
         if row["match"] == "at_least" and service_blocks.number(row["value"]) is None:
             raise TabletError(f"{where}: at_least needs a number")
         rules.setdefault(row["tablet"], []).append(dict(row, order=report_config.whole(row["order"], where)))
@@ -155,12 +165,13 @@ class Tablets:
         return f"<{least:g}%" if 0 < number * 100 < least else f"{number * 100:.{tablet['decimals']}f}%"
 
     def one(self, tablet, cell, entries):
-        """[id, words, level, text] of one tablet."""
-        rules, found, states, said = self.rules[tablet["id"]], [], [], []
+        """[id, words, level, text, says] of one tablet."""
+        rules, found, states, said, sides = self.rules[tablet["id"]], [], [], [], set()
         for at in tablet["reads"]:
             text, state, reason = self.value(at, cell, entries)
             if text:
                 rule = next(r for r in rules if r["match"] != "none" and fits(r, text))
+                sides |= {rule["says"]} - {NONE}
                 found.append((STATED.index(rule["level"]), len(found), self.shown(tablet, rule, text), rule["level"], at[0]))
             else:
                 states.append((state, reason))
@@ -177,7 +188,7 @@ class Tablets:
             text = self.value(at, cell, entries)[0]
             if text:
                 said.append(f"{label}: {text.replace('_', ' ')}")
-        return [tablet["id"], words, level, ". ".join(said)]
+        return [tablet["id"], words, level, ". ".join(said), "both" if len(sides) > 1 else next(iter(sides), "")]
 
     def row(self, cell, entries):
         """The four cells of a row."""
@@ -214,21 +225,37 @@ def cells_of(held, table_id, table, answers, blocks, words, reason=""):
 
 
 def said_of(cell, tablets, words) -> list:
-    """The tablets of a cell in words: [{id, level, said, title}] (tabletsOf of
+    """The tablets of a cell in words: [{id, level, said, title, says}] (tabletsOf of
     report_engine.js). `tablets` is what manifest_entry gave the page."""
     of, out = {t["id"]: t for t in (tablets or {}).get("tablets") or []}, []
-    for name, text, level, more in json.loads(cell):
+    for name, text, level, more, *side in json.loads(cell):
         known = of.get(name) or {"label": name, "kind": "", "about": ""}
         said = {"none": "\u2013", "not asked": words.get("tablet_not_asked"), "failed": words.get("tablet_failed")}.get(level, text)
-        out.append({"id": name, "level": level, "said": known["label"] if known["kind"] == "flag" and level == "strong" else f"{known['label']} {said}",
+        out.append({"id": name, "level": level, "says": side[0] if side else "", "said": known["label"] if known["kind"] == "flag" and level == "strong" else f"{known['label']} {said}",
                     "title": f"{known['label']}: {words.get('tablet_no_record') if level == 'none' else said}" + (f". {more}" if more else "")
                     + (f"\n{known['about']}" if known["about"] else "")})
     return out
 
 
+def told_apart(was, now):
+    """(was, now) of a cell that no longer reads as it did when the row was included, or
+    None. Of a cell of tablets only the words count, and only those that differ are named:
+    a colour or a side that a later table gives is no change of what a source says."""
+    if was == now:
+        return None
+    try:
+        a, b = ({t[0]: t[1] or t[2] for t in json.loads(c)} for c in (was, now)) if was.startswith("[[") and now.startswith("[[") else (None, None)
+    except (ValueError, IndexError, TypeError):
+        a = b = None
+    if a is None:
+        return was, now
+    names = [n for n in dict.fromkeys([*a, *b]) if a.get(n) != b.get(n)]
+    return tuple("; ".join(f"{n} {of.get(n, NONE)}" for n in names) for of in (a, b)) if names else None
+
+
 def manifest_entry(held):
     """What the page needs: the tablets in their order with their words, and the rules
     for the page that says what a colour means."""
-    return {"column": ADDED[0], "tablets": [{"id": t["id"], "label": t["label"], "kind": t["kind"], "about": t["about"]} for t in held["tablets"]],
+    return {"column": ADDED[0], "tablets": [{"id": t["id"], "label": t["label"], "kind": t["kind"], "about": t["about"], "final": t["final"]} for t in held["tablets"]],
             "rules": [{"tablet": r["tablet"], "match": r["match"], "value": r["value"], "shown_as": r["shown_as"], "level": r["level"], "basis": r["basis"]}
                       for listed in held["rules"].values() for r in listed]}

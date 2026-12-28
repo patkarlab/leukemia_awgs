@@ -41,6 +41,7 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import column_store
+import service_tablets
 import table_view
 
 FORMAT = "case report selection, version 1"
@@ -188,9 +189,10 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             cells = [cells_of[name][row] for name in spec["final_columns"]]
             saved = entry.get("cells") or {}
             for name, cell in zip(spec["final_columns"], cells):
-                if name in saved and str(saved[name]) != cell:
+                apart = service_tablets.told_apart(str(saved[name]), cell) if name in saved else None
+                if apart:
                     changed.append({"table": spec["id"], "key": key, "column": name,
-                                    "was": str(saved[name]), "is": cell})
+                                    "was": apart[0], "is": apart[1]})
             rows.append((row, key, cells))
         out = []
         for entry in left:
@@ -209,9 +211,10 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             cells = [cells_of[name][row] for name in spec["final_columns"]]
             saved = entry.get("cells") or {}
             for name, cell in zip(spec["final_columns"], cells):
-                if name in saved and str(saved[name]) != cell:
+                apart = service_tablets.told_apart(str(saved[name]), cell) if name in saved else None
+                if apart:
                     changed.append({"table": spec["id"], "key": key, "column": name,
-                                    "was": str(saved[name]), "is": cell})
+                                    "was": apart[0], "is": apart[1]})
             out.append((row, key, cells, str(entry.get("reason") or "")))
         if not rows and not out:
             continue

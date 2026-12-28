@@ -635,6 +635,13 @@ strong.cr-pgx-result { font-weight: 700; }
 .fr-drop-before { box-shadow: 0 -3px 0 0 var(--cr-link); }
 .fr-drop-behind { box-shadow: 0 3px 0 0 var(--cr-link); }
 .fr-drawing { position: relative; }
+@media screen { .final .fr-bare { display: table-row; } }
+.fr-switches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 6px 0 4px; font-size: 13px; }
+.fr-switches .cr-button { padding: 2px 10px; min-height: 0; font-size: 13px; line-height: 1.4; }
+.fr .tb[role="button"] { cursor: pointer; }
+.fr .tb[role="button"]:hover { outline: 1px solid var(--cr-link); }
+.fr .tb-out { background: #fff; border: 1px solid #d5dbe0; color: #5b6773; text-decoration: line-through; font-weight: 400; }
+.fr-otherwise { color: #7a4a00; font-size: 12px; margin: 1px 0 3px; }
 .fr-tools { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 3px 0; }
 .fr-write { display: block; width: 100%; margin: 2px 0; padding: 3px 6px; border: 1px solid var(--cr-line); border-radius: 4px; background: #fcfcfd; font: inherit; font-size: 8.5pt; resize: vertical; overflow: hidden; }
 @media screen { .final .fr-note[data-note-of], .final #case-interpretation { display: none; } }

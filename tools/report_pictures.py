@@ -5,7 +5,7 @@ report_pictures.py
 Takes the pictures of the report that the repository keeps: one of every tab,
 one more of a tab whose table is shown as a browser, with a line opened, one of a
 chromosome, of a gene and of a region without a gene, one of every kind of
-event, one of the printed final report, one of its page on the screen and one of an
+event, one of the printed final report, two of its page on the screen and one of an
 IGV page.
 
 A maintainer's tool, not a pipeline step: it lives in tools/, which is not
@@ -45,6 +45,8 @@ What it takes
                     reason, and drawings with captions
   final_screen.png  the upper part of the same report on the screen, with what
                     the reader moves its parts, drawings and rows with
+  final_tablets.png the small variants of that page: the switches of the sources,
+                    one tablet of one variant taken out by a click
   igv_page.png      the first IGV page that the open report links, by the
                     order of the page; where no link is drawn until a row is
                     opened, the first page of the report's igv folder by name
@@ -97,6 +99,7 @@ TABLE = "pictures.tsv"
 COLUMNS = ["picture", "shows", "width", "height", "bytes"]
 FINAL = "final_report.png"
 SCREEN = "final_screen.png"
+TABLETS = "final_tablets.png"
 IGV = "igv_page.png"
 PNG = b"\x89PNG\r\n\x1a\n"
 LEVELS = (("copy_number_chromosome.png", "one chromosome: its arms, both tracks, the bands and the regions of the panel"),
@@ -200,6 +203,8 @@ def expected(manifest, models):
                        "made-up reason, and included drawings with captions"))
     out.append((SCREEN, "the upper part of the final report on the screen: the handle and the arrows that move its parts, "
                         "drawings and rows"))
+    out.append((TABLETS, "the small variants of the final report on the screen: which sources are printed, for all variants and "
+                         "for one"))
     out.append((IGV, "an IGV page that the report links"))
     return out
 
@@ -379,6 +384,12 @@ def drive(report, out_dir, scale, width):
             page.fill(f'[data-writes="{name}"]', text)
         page.wait_for_timeout(300)
         page.screenshot(path=str(out_dir / SCREEN), full_page=True, clip={"x": 0, "y": 0, "width": page.viewport_size["width"], "height": 1500})
+        part = page.locator("#final-body [data-block]:has(.fr-switches)").first
+        part.locator(".fr-below").last.locator("[role=button][aria-pressed=true]").nth(1).click()
+        page.wait_for_timeout(900)
+        part.screenshot(path=str(out_dir / TABLETS))
+        part.locator(".fr-below").last.locator("[role=button]").nth(1).click()
+        page.wait_for_timeout(900)
         page.pdf(path=str(out_dir / "final.pdf"), format="A4", prefer_css_page_size=True, print_background=True)
         subprocess.run(["pdftoppm", "-png", "-r", "96", str(out_dir / "final.pdf"), str(out_dir / "page")], check=True)
         sheets = sorted(out_dir.glob("page-*.png"))

@@ -41,14 +41,24 @@
     return Object.prototype.hasOwnProperty.call(of, cell) ? of[cell].shown_as : E.wordsInside(of, cell);
   }
 
-  /* What the outside services say, as coloured words. */
-  function tabletNodes(cell, tablets, labels) {
+  /* Which tablets of a row are switched on: what the reader chose for the row, else for
+   * the part, else the starting set of the table. */
+  function keeps(tablets, saved, part, table, key) {
+    var start = ((tablets || {}).tablets || []).filter(function (t) { return t.final.indexOf(table) >= 0; }).map(function (t) { return t.id; });
+    var own = saved.rows[table + "|" + key] || {}, all = saved.parts[part] || {};
+    return function (name) { return name in own ? own[name] : name in all ? all[name] : start.indexOf(name) >= 0; };
+  }
+
+  /* What the outside services say, as coloured words: those that are switched on and hold
+   * a record, or did not answer. */
+  function tabletNodes(cell, tablets, labels, keep) {
     return E.tabletsOf(cell, tablets, labels).reduce(function (out, t) {
+      if (t.level === "none" || (keep && !keep(t.id))) { return out; }
       return out.concat(out.length ? [" "] : [], [["span", { "class": "tb tb-" + t.level.replace(/ /g, "-"), "data-tablet": t.id, title: t.title }, [t.said]]]);
     }, []);
   }
   /* The nodes of a cell: its pieces, one whose columns state nothing left out. */
-  function cellNodes(pieces, get, styles, isWord, tablets, labels) {
+  function cellNodes(pieces, get, styles, isWord, tablets, labels, keep) {
     function value(inside) {
       var colon = inside.indexOf(":"), body = colon < 0 ? inside : inside.slice(0, colon), rest = colon < 0 ? "" : inside.slice(colon + 1), text = null;
       if (body.indexOf("+") >= 0) {
@@ -77,7 +87,7 @@
     pieces.forEach(function (piece) {
       if (piece.look === "tablets") {
         var cell = get(piece.text.replace(/[{}]/g, ""));
-        if (cell && !isWord(cell) && cell.charAt(0) === "[") { out.push(["div", { "class": "fr-tablets" }, tabletNodes(cell, tablets, labels)]); }
+        if (cell && !isWord(cell) && cell.charAt(0) === "[") { out.push(["div", { "class": "fr-tablets" }, tabletNodes(cell, tablets, labels, keep)]); }
         return;
       }
       var lost = false, text = piece.text.replace(/\{([^{}]+)\}/g, function (_all, inside) {
@@ -106,6 +116,24 @@
       out = out.concat(out.length && !block ? [between] : [], one);
     });
     return out;
+  }
+
+  /* The sources that were consulted for the rows of a part and are not printed, by part
+   * (not_printed of final_sheet.py). */
+  function notPrinted(told, parts, tablets, word) {
+    var names = ((tablets || {}).tablets || []);
+    return parts.reduce(function (out, part) {
+      var rows = part.kind === "table" ? told[part.id] : null;
+      if (!rows) { return out; }
+      function listed(wanted) {
+        var some = function (id) { return rows.some(function (row) { return row.some(function (r) { return r[0] === id && r[2] && r[1] !== "none"; }); }); };   /* printed for others */
+        return names.map(function (t) { return [t.label, rows.filter(function (row) { return row.some(function (r) { return r[0] === t.id && wanted(r[1], r[2]); }); }).length, t.id]; })
+          .filter(function (f) { return f[1]; }).map(function (f) { return !some(f[2]) ? f[0] : f[0] + " (" + filled(word("final_tablets_of"), { n: f[1], m: rows.length }) + ")"; }).join(", ");
+      }
+      var left = listed(function (level, on) { return !on && level !== "not asked" && level !== "failed"; }), without = listed(function (level, on) { return on && level === "none"; });
+      if (left || without) { out.push(part.title + ": " + [left, without ? word("tablet_no_record") + ": " + without : ""].filter(Boolean).join("; ")); }
+      return out;
+    }, []).join(". ");
   }
 
   /* Before the name of a drawing, where it stands among the parts of the page. */
@@ -156,8 +184,8 @@
       });
       return out;
     }
-    function nodes(table, which, n, get) {
-      var made = cellNodes(cells[table][which][n].pieces, get, (specs[table].form || {}).styles || {}, isWord, manifest.tablets, labels);
+    function nodes(table, which, n, get, keep) {
+      var made = cellNodes(cells[table][which][n].pieces, get, (specs[table].form || {}).styles || {}, isWord, manifest.tablets, labels, keep);
       return made.length ? made : [["span", { "class": "fr-small" }, [word("not_given")]]];
     }
     function note(row) {
@@ -183,6 +211,7 @@
     }
 
     var order = said.order || { blocks: [], rows: {} };
+    var chosenTablets = said.tablets || { parts: {}, rows: {} }, tabletColumn = (manifest.tablets || {}).column, toldTablets = {};   /* {part: [[[tablet, level, switched on]] of each row]} */
     var blocks = [];   /* [name, node]: the parts and drawings that can be moved, in the standard order */
     /* The groups of lines ([name, [line]]) of a part, as the reader put them. */
     function inOrder(name, groups) {
@@ -327,9 +356,14 @@
         var columns = cells[part.tables[0].table].row, rows = [];
         listed.forEach(function (x) {
           take(x.table, x.row);
+          var keep = keeps(manifest.tablets, chosenTablets, part.id, x.table, x.row.key), cell = tabletColumn ? x.get(tabletColumn) : null;
+          if (cell && !isWord(cell) && cell.charAt(0) === "[") {
+            (toldTablets[part.id] = toldTablets[part.id] || []).push(E.tabletsOf(cell, manifest.tablets, labels).map(function (t) { return [t.id, t.level, keep(t.id)]; }));
+          }
           rows.push([x.table + "|" + x.row.key, lineOf(x.table, x.row, columns.length, columns.map(function (_c, n) { return ["td", {}, nodes(x.table, "row", n, x.get)]; }),
             (cells[x.table].under || []).map(function (c, n) {
-              return ["tr", { "class": "fr-below", "data-under-of": x.table, "data-key": x.row.key, title: c.about }, [["td", { colspan: String(columns.length) }, nodes(x.table, "under", n, x.get)]]];
+              var inside = nodes(x.table, "under", n, x.get, keep), bare = inside.length === 1 && inside[0][1]["class"] === "fr-tablets" && !inside[0][2].length;
+              return ["tr", { "class": bare ? "fr-below fr-bare" : "fr-below", "data-under-of": x.table, "data-key": x.row.key, title: c.about }, [["td", { colspan: String(columns.length) }, inside]]];
             }))]);
         });
         held = [["table", { "class": "fr-table" }, [
@@ -382,6 +416,8 @@
       if ((model.bar || []).length) { toldOf.unshift(word("filters_of_two_tabs") + ": " + model.bar.join(", ")); }
       fine.push(["p", { "data-part": "filters" }, [["b", {}, [word("final_filters_changed") + ": "]], toldOf.join("; ") || word("final_filters_none")]]);
     }
+    var leftOut = notPrinted(toldTablets, parts, manifest.tablets, word);
+    if (leftOut) { fine.push(["p", { "data-part": "tablets" }, [["b", {}, [word("final_tablets_left") + ": "]], leftOut]]); }
     var printed = (final.versions || []).filter(function (v) { return (final.printed || []).indexOf(v.id) >= 0; });
     if (printed.length) {
       fine.push(["p", { "data-part": "versions" }, [["b", {}, [word("final_versions") + ": "]], printed.map(function (v) {
@@ -418,5 +454,5 @@
     return made;
   }
 
-  return { sheet: sheet, arranged: arranged, build: build, cellNodes: cellNodes };
+  return { sheet: sheet, arranged: arranged, keeps: keeps, build: build, cellNodes: cellNodes };
 });

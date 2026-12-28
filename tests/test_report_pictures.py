@@ -117,7 +117,7 @@ def main() -> int:
               all(any(part in name for name in events) for part in (
                   "between", "within", "deletion", "duplication", "inversion", "insertion", "element", "reciprocal",
                   "not_settled", "more_than_two")), str(events))
-        want += events + ["final_report.png", "final_screen.png", "igv_page.png"]
+        want += events + ["final_report.png", "final_screen.png", "final_tablets.png", "igv_page.png"]
         have = sorted(f.name for f in PICTURES.iterdir())
         check("2. one picture of every tab of the example, one more of a tab of cards with a card opened, "
               "the levels under the genome, the final report and an IGV page",

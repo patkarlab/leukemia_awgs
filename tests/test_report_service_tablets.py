@@ -85,7 +85,8 @@ def main():
         made = service_tablets.Tablets(held, TABLE, blocks, WORDS, "no record")
         limits = {n: [next(r["level"] for r in rules[n] if r["match"] != "none" and service_tablets.fits(r, v)) for v in values]
                   for n, values in (("alphamissense", ("0.9", "0.5", "0.1")), ("revel", ("0.7", "0.5", "0.290")), ("spliceai", ("0.5", "0.3", "0.1")))}
-        check("1 a damaging score is pale red, one between is yellow, a low one green", all(v == ["warm", "uncertain", "benign"] for v in limits.values()), limits)
+        check("1 a damaging score is pale red, one between is yellow, a low one green; a low one for splicing is grey",
+              limits == {"alphamissense": ["warm", "uncertain", "benign"], "revel": ["warm", "uncertain", "benign"], "spliceai": ["warm", "uncertain", "neutral"]}, limits)
 
         reasons = {r["key"]: r["value"] for r in report_config.read_asset(REPO / "assets/small_variant_service_rules.tsv", ["rule", "key", "value"]) if r["rule"] == "services_reason"}
         failed = {"refused", "unreachable", "http", "not_read", "no_entry", "record_not_read", "down"}

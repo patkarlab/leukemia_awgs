@@ -62,6 +62,7 @@
 tr.fr-note td { background: #f7f9fa; }
 .fr-table tr:has(+ .fr-below) > td { border-bottom: 0; padding-bottom: 1pt; }
 .fr-below td { padding-top: 0; }
+.fr-bare { display: none; }
 
 /* what the outside services say of a variant, on the page and on paper: the words carry
  * the meaning, the colour repeats it */

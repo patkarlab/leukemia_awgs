@@ -295,6 +295,9 @@ def main():
         blank = {"drawings": [], "gaps": {}, "build": None}
         wrote = dict(blank, drawings=[drawing, other],
                      gaps={"methylation_classifiers": {"sparsh": "no class for a made up lesion"}}, build="another")
+        moved = dict(wrote, order={"blocks": ["drawing:genome", "drugs", "gone", "variants"], "rows": {"variants": ["gone"], "summary": ["summary_drugs"]}},
+                     tablets={"parts": {"variants": {"acmg": True, "oncokb": False}},
+                              "rows": {f"variants_pass|{chosen['one row of every table']['tables']['variants_pass'][0]['key']}": {"oncokb": True, "population": True, "hotspot": False}}})
         models = {name: final_report.final_model(manifest, report, s) for name, s in chosen.items()}
         stale = copy.deepcopy(chosen["one row of every table"])
         table = next(i for i, rows in stale["tables"].items() if i == "variants_pass")
@@ -302,7 +305,7 @@ def main():
         stale["tables"][table][0]["cells"][column] = "what it was"
         stale["tables"][table].append(dict(stale["tables"][table][0], key="gone"))
         models["a row gone and a cell changed"] = final_report.final_model(manifest, report, stale)
-        jobs = [(name, model, said, {}) for name, model in models.items() for said in (blank, wrote)]
+        jobs = [(name, model, said, {}) for name, model in models.items() for said in (blank, wrote, moved)]
         jobs.append(("without what the final report always states", models["one row of every table"], blank, {"final": {
             k: manifest["final"][k] for k in ("sections", "cells", "filters") if k in manifest["final"]}}))
         given = {"page": {}, "table": {"methylation_markers": ["given a part <b>"]}, "summary": {"summary_multiome": ["read from a part"]}}
@@ -368,7 +371,7 @@ def main():
         for (name, model, said, more), theirs in zip(jobs, seen["pages"]):
             mine = final_sheet.sheet(dict(manifest, **more), model, said)
             same = mine == theirs
-            check(f"7 {name}{'' if said is blank else ', with what the reader wrote'}: node for node the page of the browser", same,
+            check(f"7 {name}{'' if said is blank else ', with what the reader wrote' if said is wrote else ', with the order and the tablets the reader chose'}: node for node the page of the browser", same,
                   "" if same else next((f"{a} / {b}" for a, b in zip(nodes_of(mine), nodes_of(theirs)) if a[:2] != b[:2]), "texts"))
         for name in ("one row of every table", "six rows of every table of findings"):
             page = final_sheet.sheet(manifest, models[name], blank)
@@ -382,9 +385,9 @@ def main():
             wanted, under = {k for k in held if k[0] in below}, [n for n in nodes_of(page) if "data-under-of" in n[1]]
             check(f"16 {name}: every small variant has one line of what the outside services say, and no other row has",
                   wanted and len(under) == len(wanted) and {(n[1]["data-under-of"], n[1]["data-key"]) for n in under} == wanted, (len(under), len(wanted)))
-            names = {s["table"]: [t["id"] for t in tablets if s["table"] in t["tables"]] for s in models[name]["sections"]}
-            check(f"16 {name}: every source in its order, each with a word beside its colour",
-                  all([t[1]["data-tablet"] for t in nodes_of(n) if "data-tablet" in t[1]] == names[n[1]["data-under-of"]] for n in under)
+            names = {s["table"]: [t["id"] for t in tablets if s["table"] in t["final"]] for s in models[name]["sections"]}
+            check(f"16 {name}: the sources of its starting set in their order, each with a word beside its colour",
+                  all(ids == [i for i in names[n[1]["data-under-of"]] if i in ids] for n in under for ids in [[t[1]["data-tablet"] for t in nodes_of(n) if "data-tablet" in t[1]]])
                   and all(text_of(t).strip() for n in under for t in nodes_of(n) if "data-tablet" in t[1]))
         for name, model in models.items():
             if name.startswith("hypothesis"):

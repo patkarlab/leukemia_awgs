@@ -277,3 +277,13 @@ label_final_move_up	Move up: {name}
 label_final_move_down	Move down: {name}
 label_final_move_top	To the top: {name}
 label_final_moved	{name}: place {n} of {m}
+label_final_tablets_choose	Sources to print
+label_final_tablets_start	Starting set
+label_final_tablets_all	All
+label_final_tablets_own_stay	For all variants of this part. What was chosen for a single variant stays.
+label_final_tablet_take_out	Click to leave it out of the final report, for this variant.
+label_final_tablet_put_back	Not printed. Click to print it, for this variant.
+label_final_tablet_no_record	Without a record it is not printed.
+label_final_tablets_otherwise	Not printed, and it says otherwise than a printed source: {list}
+label_final_tablets_left	Sources consulted and not printed
+label_final_tablets_of	{n} of {m}
