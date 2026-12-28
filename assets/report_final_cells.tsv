@@ -3,7 +3,8 @@
 # table    the table. Several tables that share the cell, joined by |.
 # part     row: a cell of the part that holds the row (kinds table, drivers and
 #          karyotype of assets/report_final_sections.tsv). summary: what the
-#          diagnostic summary says of it, one cell.
+#          diagnostic summary says of it, one cell. under: a line of its own under
+#          the row, as wide as the table.
 # order    its place, from the left.
 # heading  the words above it; none in the summary and in lines. The tables of
 #          one part have the same headings.
@@ -12,7 +13,8 @@
 #          out, and the first that is printed loses the comma or dash before it.
 #          The first character of a piece may say how it is set: * bold,
 #          _ the name of a gene (bold, slanted), ~ small, - small on a line of
-#          its own. In the braces:
+#          its own, % the tablets of the outside services (one column,
+#          bin/report_builder/service_tablets.py). In the braces:
 #            {A/B}        the first of the columns that states something; where
 #                         none does, the reason in the last of them
 #            {A+B}        the sum of two counts
@@ -94,15 +96,17 @@ variants_pass	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|-{
 variants_pass	row	3	Share	{VAF_pct}%	The measured share of the reads with the change.
 variants_pass	row	4	Reads	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	Reads with the change, of those with either allele.
 variants_pass	row	5	Callers	{VariantCaller_Count}	How many callers report it.
-variants_pass	row	6	Reading	*{reader_tier}|-{OncoVI_Classification}|-ClinVar: {ClinVar}	The tier the reader gave it, the classification of OncoVI and that of ClinVar.
+variants_pass	row	6	Tier	*{reader_tier}	The tier the reader gave it.
 variants_all	row	1	Gene	_{Gene}	The gene of the consequence shown.
 variants_all	row	2	Change	{CAVA_HGVSp#/HGVSp#/CAVA_HGVSc#/HGVSc#/HGVSg}|-{CAVA_HGVSc/HGVSc/HGVSg}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
 variants_all	row	3	Share	{VAF_pct}%	The measured share of the reads with the change.
 variants_all	row	4	Reads	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	Reads with the change, of those with either allele.
 variants_all	row	5	Callers	{VariantCaller_Count}	How many callers report it.
-variants_all	row	6	Reading	*{reader_tier}|-ClinVar: {ClinVar}	The tier the reader gave it, the classification of OncoVI and that of ClinVar.
+variants_all	row	6	Tier	*{reader_tier}	The tier the reader gave it.
 variants_pass	summary	1	none	_{Gene}| {VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|~ {VAF_pct}%	The gene, the change and the share of the reads.
+variants_pass	under	1	none	%{service_tablets}	What the outside services, the databases and the scores say of the variant; where they differ all are shown. A dash: no record.
 variants_all	summary	1	none	_{Gene}| {CAVA_HGVSp#/HGVSp#/CAVA_HGVSc#/HGVSc#/HGVSg}|~ {VAF_pct}%	The gene, the change and the share of the reads.
+variants_all	under	1	none	%{service_tablets}	What the outside services, the databases and the scores say of the variant; where they differ all are shown. A dash: no record.
 germline_candidates	row	1	Gene	_{Gene}	The gene of the consequence shown.
 germline_candidates	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|-{VV_HGVSc/HGVSc/HGVSg/HGVS_ITD}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
 germline_candidates	row	3	Share	{VAF_pct}%	The measured share of the reads with the change.

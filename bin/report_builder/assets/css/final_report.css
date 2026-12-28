@@ -60,6 +60,20 @@
 .fr-wide th, .fr-wide td { padding-right: 3.5pt; }
 .fr-note td, div.fr-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 tr.fr-note td { background: #f7f9fa; }
+.fr-table tr:has(+ .fr-below) > td { border-bottom: 0; padding-bottom: 1pt; }
+.fr-below td { padding-top: 0; }
+
+/* what the outside services say of a variant, on the page and on paper: the words carry
+ * the meaning, the colour repeats it */
+.tb { display: inline-block; border: 1px solid transparent; border-radius: 4px; padding: 0 6px; margin: 0 0 3px; font-size: 11.5px; font-weight: 600; line-height: 1.6; white-space: nowrap; }
+.tb-strong { background: #b3261e; border-color: #b3261e; color: #fff; }
+.tb-warm { background: #fbe3e1; border-color: #e7a7a1; color: #8c1d18; }
+.tb-uncertain { background: #fdf1c9; border-color: #dcc36a; color: #654a00; }
+.tb-benign { background: #dff2e4; border-color: #9fceab; color: #14532d; }
+.tb-neutral { background: #e9edf0; border-color: #e9edf0; color: #33414e; }
+.tb-none { background: #fff; border-color: #d5dbe0; color: #5b6773; font-weight: 400; }
+.tb-not-asked, .tb-failed { background: #fff; border: 1px dashed #6d5a94; color: #54407d; font-weight: 400; font-style: italic; }
+.fr .tb { font-size: 8pt; padding: 0 3pt; margin: 0 0 1.5pt; line-height: 1.4; border-radius: 2.5pt; }
 .fr-drawing { margin: 4pt 0 6pt; }
 .fr-drawing svg { display: block; max-width: 100%; height: auto; }
 .fr-drawing[data-drawing-of="circle"] svg { width: 62%; }
@@ -80,6 +94,6 @@ tr.fr-note td { background: #f7f9fa; }
    * of a page, and a heading stays with what follows it. */
   .fr tr, .fr-ring, .fr-head, .fr-drawing, .fr-drawing svg, .fr-karyotype > *, .fr-foot, .fr-signed, .fr-fine p { break-inside: avoid; }
   .fr-heading, .fr h3, .fr thead { break-after: avoid; }
-  tr.fr-note { break-before: avoid; }
+  tr.fr-note, tr.fr-below { break-before: avoid; }
   .fr thead { display: table-header-group; }
 }

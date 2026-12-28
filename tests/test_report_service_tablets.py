@@ -21,11 +21,15 @@ answer and value is made up; nothing is asked of any service.
                                      answers
   6. what the tables are refused for a kind, a level, a match, a tablet
                                      without a rule for every other value
+  7. the words of the final report   the same by the page's engine and by the
+                                     command line, for every level (node is
+                                     taken from REPORT_TEST_ENV/bin or the path)
 """
 
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -142,6 +146,21 @@ def main():
                 check(f"6 refused: {name}", False, "it was read")
             except service_tablets.TabletError:
                 check(f"6 refused: {name}", True)
+
+        entry = service_tablets.manifest_entry(held)
+        cell = json.dumps([["hotspot", "yes", "strong", ""], ["hotspot", "no", "neutral", ""], ["oncokb", "Likely oncogenic", "warm", "Effect: <b>made up</b>"], ["clinvar", "", "none", ""],
+                           ["acmg", "", "failed", "it did not answer"], ["cancervar", "", "not asked", ""], ["oncovi", "Benign", "benign", ""], ["no_such", "x", "uncertain", ""]])
+        words = {"tablet_not_asked": "not asked", "tablet_failed": "failed", "tablet_no_record": "no record"}
+        mine = service_tablets.said_of(cell, entry, words)
+        check("7 the words", [t["said"] for t in mine] == ["Hotspot", "Hotspot no", "OncoKB Likely oncogenic", "ClinVar \u2013", "ACMG failed", "CancerVar not asked", "OncoVI Benign", "no_such x"],
+              [t["said"] for t in mine])
+        check("7 no record, not asked and failed differ in the text too", ["no record" in mine[3]["title"], "it did not answer" in mine[4]["title"], "not asked" in mine[5]["title"]] == [True] * 3, mine[3:6])
+        env = os.environ.get("REPORT_TEST_ENV", "")
+        node = next((str(p) for p in ([Path(env) / "bin/node"] if env else []) if p.is_file()), None) or shutil.which("node")
+        check("7 node is there (REPORT_TEST_ENV, or node on the path)", node is not None)
+        ran = subprocess.run([node or "node", "-e", "const E=require(process.argv[1]),a=JSON.parse(process.argv[2]);console.log(JSON.stringify(E.tabletsOf(a[0],a[1],a[2])))",
+                              str(REPO / "bin/report_builder/assets/js/report_engine.js"), json.dumps([cell, entry, words])], capture_output=True, text=True)
+        check("7 the page's engine says the same", ran.returncode == 0 and json.loads(ran.stdout) == mine, ran.stderr[-300:] or ran.stdout[:300])
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print(f"{DONE[0]} passed, {DONE[1]} failed")

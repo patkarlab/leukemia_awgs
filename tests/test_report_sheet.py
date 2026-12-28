@@ -42,6 +42,8 @@ The page
   15. what a tool was given                 stands under its line of the summary where a row
                                              of it is included, and beside its rows
   12. a selection of an earlier report       loads; the diagnosis stays open
+  16. what the outside services say          one line under each small variant, every
+                                             source in its order, a word beside each colour
 
 Usage
 -----
@@ -72,6 +74,7 @@ import final_report  # noqa: E402
 import final_sheet  # noqa: E402
 import input_notes  # noqa: E402
 import report_config  # noqa: E402
+import service_tablets  # noqa: E402
 import table_view  # noqa: E402
 
 PASSES, FAILURES = 0, []
@@ -374,6 +377,15 @@ def main():
             quiet = {t for t, _k in held - told}
             allowed = {choice["id"]} | {t["table"] for s in sheet["sections"] if s["kind"] == "drivers" for t in s["tables"]}
             check(f"7 {name}: every included row stands on the page", held and quiet <= allowed, quiet)
+            tablets = service_tablets.read(report_config.ReportConfig(REPO / "assets"))["tablets"]
+            below = {t for t, of in sheet["cells"].items() if of.get("under")}
+            wanted, under = {k for k in held if k[0] in below}, [n for n in nodes_of(page) if "data-under-of" in n[1]]
+            check(f"16 {name}: every small variant has one line of what the outside services say, and no other row has",
+                  wanted and len(under) == len(wanted) and {(n[1]["data-under-of"], n[1]["data-key"]) for n in under} == wanted, (len(under), len(wanted)))
+            names = {s["table"]: [t["id"] for t in tablets if s["table"] in t["tables"]] for s in models[name]["sections"]}
+            check(f"16 {name}: every source in its order, each with a word beside its colour",
+                  all([t[1]["data-tablet"] for t in nodes_of(n) if "data-tablet" in t[1]] == names[n[1]["data-under-of"]] for n in under)
+                  and all(text_of(t).strip() for n in under for t in nodes_of(n) if "data-tablet" in t[1]))
         for name, model in models.items():
             if name.startswith("hypothesis"):
                 key = model["choices"][0]["key"]

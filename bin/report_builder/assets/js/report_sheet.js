@@ -41,8 +41,14 @@
     return Object.prototype.hasOwnProperty.call(of, cell) ? of[cell].shown_as : E.wordsInside(of, cell);
   }
 
+  /* What the outside services say, as coloured words. */
+  function tabletNodes(cell, tablets, labels) {
+    return E.tabletsOf(cell, tablets, labels).reduce(function (out, t) {
+      return out.concat(out.length ? [" "] : [], [["span", { "class": "tb tb-" + t.level.replace(/ /g, "-"), "data-tablet": t.id, title: t.title }, [t.said]]]);
+    }, []);
+  }
   /* The nodes of a cell: its pieces, one whose columns state nothing left out. */
-  function cellNodes(pieces, get, styles, isWord) {
+  function cellNodes(pieces, get, styles, isWord, tablets, labels) {
     function value(inside) {
       var colon = inside.indexOf(":"), body = colon < 0 ? inside : inside.slice(0, colon), rest = colon < 0 ? "" : inside.slice(colon + 1), text = null;
       if (body.indexOf("+") >= 0) {
@@ -69,6 +75,11 @@
     }
     var out = [], told = [];   /* a line that says a piece before it again is left out */
     pieces.forEach(function (piece) {
+      if (piece.look === "tablets") {
+        var cell = get(piece.text.replace(/[{}]/g, ""));
+        if (cell && !isWord(cell) && cell.charAt(0) === "[") { out.push(["div", { "class": "fr-tablets" }, tabletNodes(cell, tablets, labels)]); }
+        return;
+      }
       var lost = false, text = piece.text.replace(/\{([^{}]+)\}/g, function (_all, inside) {
         var v = value(inside);
         if (v === null) { lost = true; return ""; }
@@ -129,7 +140,7 @@
       return out;
     }
     function nodes(table, which, n, get) {
-      var made = cellNodes(cells[table][which][n].pieces, get, (specs[table].form || {}).styles || {}, isWord);
+      var made = cellNodes(cells[table][which][n].pieces, get, (specs[table].form || {}).styles || {}, isWord, manifest.tablets, labels);
       return made.length ? made : [["span", { "class": "fr-small" }, [word("not_given")]]];
     }
     function note(row) {
@@ -276,8 +287,8 @@
     }
 
     /* ---- the tables of the findings */
-    function lineOf(table, row, width, drawn) {
-      var out = [["tr", { "data-table": table, "data-key": row.key }, drawn]];
+    function lineOf(table, row, width, drawn, below) {
+      var out = [["tr", { "data-table": table, "data-key": row.key }, drawn]].concat(below || []);
       if (note(row)) { out.push(["tr", { "class": "fr-note", "data-note-of": table, "data-key": row.key }, [["td", { colspan: String(width) }, note(row)]]]); }
       return out;
     }
@@ -289,7 +300,10 @@
         var columns = cells[part.tables[0].table].row, rows = [];
         listed.forEach(function (x) {
           take(x.table, x.row);
-          rows = rows.concat(lineOf(x.table, x.row, columns.length, columns.map(function (_c, n) { return ["td", {}, nodes(x.table, "row", n, x.get)]; })));
+          rows = rows.concat(lineOf(x.table, x.row, columns.length, columns.map(function (_c, n) { return ["td", {}, nodes(x.table, "row", n, x.get)]; }),
+            (cells[x.table].under || []).map(function (c, n) {
+              return ["tr", { "class": "fr-below", "data-under-of": x.table, "data-key": x.row.key, title: c.about }, [["td", { colspan: String(columns.length) }, nodes(x.table, "under", n, x.get)]]];
+            })));
         });
         held = [["table", { "class": "fr-table" }, [
           ["thead", {}, [["tr", {}, columns.map(function (c) { return ["th", { scope: "col", title: c.about }, [c.heading]]; })]]],

@@ -3252,6 +3252,8 @@
       var said = Array.prototype.filter.call((below || node.parentNode).children, function (n) {
         return n.getAttribute("data-note-of") === table && n.getAttribute("data-key") === key;
       })[0] || null;
+      var last = node;   /* what the services say stands under the row, the words of the reader under both */
+      while (row && last.nextSibling && last.nextSibling.getAttribute("data-under-of") === table && last.nextSibling.getAttribute("data-key") === key) { last = last.nextSibling; }
       function line(text) {
         var inside = (gene ? named.map(function (n) { return n.cloneNode(true); }).concat([" "]) : []).concat([el("span", { class: "fr-label", text: words + ": " }), text]);
         return row ? el("tr", { class: "fr-note", "data-note-of": table, "data-key": key }, [el("td", { colspan: node.children.length }, inside)])
@@ -3260,11 +3262,11 @@
       var area = writeInto(gene ? name + ": " + words : words, selection.interpretation(table, key), { "data-interpretation-of": table, "data-row": key }, function (text) {
         selection.setInterpretation(table, key, text);
         if (said) { said.parentNode.removeChild(said); said = null; }
-        if (text.trim() !== "") { said = line(text); if (gene) { below.insertBefore(said, area); } else { node.parentNode.insertBefore(said, node.nextSibling); } }
+        if (text.trim() !== "") { said = line(text); if (gene) { below.insertBefore(said, area); } else { node.parentNode.insertBefore(said, last.nextSibling); } }
       });
       if (gene) { below.insertBefore(area, said ? said.nextSibling : null); return; }
       var holder = row ? el("tr", { class: "fr-screen" }, [el("td", { colspan: node.children.length }, [area])]) : area;
-      node.parentNode.insertBefore(holder, (said || node).nextSibling);
+      node.parentNode.insertBefore(holder, (said || last).nextSibling);
     });
     /* The heading of the column of the switches, and an empty cell in every other row. */
     Array.prototype.forEach.call(page.querySelectorAll("table"), function (t) {

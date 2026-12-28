@@ -213,6 +213,19 @@ def cells_of(held, table_id, table, answers, blocks, words, reason=""):
     return out
 
 
+def said_of(cell, tablets, words) -> list:
+    """The tablets of a cell in words: [{id, level, said, title}] (tabletsOf of
+    report_engine.js). `tablets` is what manifest_entry gave the page."""
+    of, out = {t["id"]: t for t in (tablets or {}).get("tablets") or []}, []
+    for name, text, level, more in json.loads(cell):
+        known = of.get(name) or {"label": name, "kind": "", "about": ""}
+        said = {"none": "\u2013", "not asked": words.get("tablet_not_asked"), "failed": words.get("tablet_failed")}.get(level, text)
+        out.append({"id": name, "level": level, "said": known["label"] if known["kind"] == "flag" and level == "strong" else f"{known['label']} {said}",
+                    "title": f"{known['label']}: {words.get('tablet_no_record') if level == 'none' else said}" + (f". {more}" if more else "")
+                    + (f"\n{known['about']}" if known["about"] else "")})
+    return out
+
+
 def manifest_entry(held):
     """What the page needs: the tablets in their order with their words, and the rules
     for the page that says what a colour means."""

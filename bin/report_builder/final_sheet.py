@@ -28,6 +28,7 @@ import math
 import re
 
 import report_config
+import service_tablets
 import table_view
 
 SECTIONS_FILE = "report_final_sections.tsv"
@@ -37,8 +38,8 @@ SECTION_COLUMNS = ["section", "order", "kind", "title", "tables", "empty", "belo
 CELL_COLUMNS = ["table", "part", "order", "heading", "said", "about"]
 WORD_COLUMNS = ["change", "words", "about"]
 KINDS = ("summary", "karyotype", "drivers", "table")
-PARTS = ("row", "summary", "beside")
-LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line"}
+PARTS = ("row", "summary", "beside", "under")
+LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line", "%": "tablets"}
 IN_BRACES = re.compile(r"\{([^{}]+)\}")
 TIER = "reader_tier"
 DRIVER_COLUMNS = ["reading", "state"]
@@ -248,7 +249,15 @@ def shown_as(styles, name, cell) -> str:
     return of[cell]["shown_as"] if cell in of else words_inside(of, cell)
 
 
-def cell_nodes(pieces, get, styles, words) -> list:
+def tablet_nodes(cell, tablets, labels) -> list:
+    """What the outside services say, as coloured words (tabletNodes of report_sheet.js)."""
+    out = []
+    for t in service_tablets.said_of(cell, tablets, labels):
+        out += ([" "] if out else []) + [["span", {"class": "tb tb-" + t["level"].replace(" ", "-"), "data-tablet": t["id"], "title": t["title"]}, [t["said"]]]]
+    return out
+
+
+def cell_nodes(pieces, get, styles, words, tablets=None, labels=None) -> list:
     """The nodes of a cell: its pieces, one whose columns state nothing left
     out."""
     def value(inside):
@@ -282,6 +291,11 @@ def cell_nodes(pieces, get, styles, words) -> list:
 
     out, told = [], set()   # a line that says a piece before it again is left out
     for piece in pieces:
+        if piece["look"] == "tablets":
+            cell = get(names_in(piece["text"])[0])
+            if cell and cell not in words and cell.startswith("["):
+                out.append(["div", {"class": "fr-tablets"}, tablet_nodes(cell, tablets, labels)])
+            continue
         found = [value(inside) for inside in IN_BRACES.findall(piece["text"])]
         if any(f is None for f in found):
             continue
@@ -352,7 +366,7 @@ def sheet(manifest, model, said) -> list:
 
     def nodes(table, which, n, get):
         styles = (specs[table].get("form") or {}).get("styles") or {}
-        return cell_nodes(cells[table][which][n]["pieces"], get, styles, words) or [["span", {"class": "fr-small"}, [word("not_given")]]]
+        return cell_nodes(cells[table][which][n]["pieces"], get, styles, words, manifest.get("tablets"), labels) or [["span", {"class": "fr-small"}, [word("not_given")]]]
 
     def note(row):
         return [["span", {"class": "fr-label"}, [word("interpretation") + ": "]], row["interpretation"]] if row.get("interpretation") else None
@@ -497,6 +511,9 @@ def sheet(manifest, model, said) -> list:
                 taken.add((table, row["key"]))
                 lines.append(["tr", {"data-table": table, "data-key": row["key"]},
                               [["td", {}, nodes(table, "row", n, get)] for n in range(len(columns))]])
+                for n, cell in enumerate(cells[table].get("under") or []):
+                    lines.append(["tr", {"class": "fr-below", "data-under-of": table, "data-key": row["key"], "title": cell["about"]},
+                                  [["td", {"colspan": str(len(columns))}, nodes(table, "under", n, get)]]])
                 if note(row):
                     lines.append(["tr", {"class": "fr-note", "data-note-of": table, "data-key": row["key"]},
                                   [["td", {"colspan": str(len(columns))}, note(row)]]])
