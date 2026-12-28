@@ -63,9 +63,10 @@ import pgx_prepare_calls as calls  # noqa: E402
 import pysam  # noqa: E402
 import sex_table  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 SINGLE, NO_CALLER, NOT_READ = "single base", "no caller", "not read"
 ANY, EMPTY, NOT_STATED = "any", ".", "not stated"
+CORRECTED = ("key_variants", "evidence")    # the columns a correction may name
 COLUMNS = ["sample", "entry", "drug_groups", "drug_class", "reporting_class", "reporting_class_design", "class_reason", "state", "result", "detail",
            "reason", "meaning", "meaning_general", "meaning_basis", "read_by", "positions_read", "key_variants", "evidence", "gene_mean_depth", "gene_min_depth",
            "status", "origin_note", "place"]
@@ -259,6 +260,17 @@ def positions_row(row, mine, table_row, words):
                positions_read=str(sum(p["reading"] == SINGLE and not low and p["state"] != "no call" for p in mine)))
 
 
+def correct(entries, corrections):
+    """Puts the corrected words in place of those of the panel design."""
+    known = {e["symbol"]: e for e in entries}
+    for c in corrections:
+        if c["entry"] not in known or c["column"] not in CORRECTED:
+            raise calls.PrepError(f"corrections: {c['entry']}, {c['column']}: no such entry, or not one of {', '.join(CORRECTED)}")
+        if known[c["entry"]][c["column"]] != c["design"]:
+            raise calls.PrepError(f"corrections: {c['entry']}, {c['column']}: the panel's table no longer says {c['design']!r}")
+        known[c["entry"]][c["column"]] = c["text"]
+
+
 def make(sample, entries, groups, table_rows, positions, implications, pending, rules, words):
     """The rows of the table, in the order of the entries of the panel."""
     meanings = {(m["entry"], m["phenotype"].lower()): m for m in implications if m["printed"] != "no"}
@@ -317,6 +329,7 @@ def main(argv=None) -> int:
     ap.add_argument("--sample", required=True)
     ap.add_argument("--table", required=True, type=Path, help="the table of pgx_table.py")
     ap.add_argument("--entries-table", required=True, type=Path)
+    ap.add_argument("--corrections", type=Path, help="words of the table of the entries the laboratory has corrected")
     ap.add_argument("--named-positions", required=True, type=Path)
     ap.add_argument("--drug-groups", required=True, type=Path)
     ap.add_argument("--implications", required=True, type=Path)
@@ -336,6 +349,8 @@ def main(argv=None) -> int:
         rules = dict(calls.read_rules(args.rules_table), **{r["key"]: r["value"] for r in calls.read_tsv(args.entry_rules, ("key", "value"))})
         words = {r["key"]: r["value"] for r in calls.read_tsv(args.words, ("key", "value"))}
         entries = calls.read_tsv(args.entries_table, ("symbol", "drug_class", "reporting_class", "key_variants", "evidence", "hg38_chrom", "hg38_start", "hg38_end"))
+        if args.corrections:
+            correct(entries, calls.read_tsv(args.corrections, ("entry", "column", "design", "text", "why")))
         known = {e["symbol"]: e for e in entries}
         named = calls.read_tsv(args.named_positions, ("entry", "rsid", "name", "chrom", "pos", "ref", "alts", "reading", "effect_allele", "effect_frequency",
                                                       "frequency_population", "stated_for", "effect", "source", "annotation", "level", "note"))

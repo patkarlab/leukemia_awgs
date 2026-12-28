@@ -107,7 +107,8 @@ workflow PGX {
                 tuple(meta, row[1], row[2], call_files, row[3], row[4],
                       file(params.panels[meta.panel].pgx_entries, checkIfExists: true))
             },
-        rules, file(params.pgx_entry_rules, checkIfExists: true), pending, named,
+        rules, file(params.pgx_entry_rules, checkIfExists: true), pending,
+        file(params.pgx_entry_corrections, checkIfExists: true), named,
         file(params.pgx_drug_groups,  checkIfExists: true),
         file(params.pgx_implications, checkIfExists: true),
         file(params.pgx_entry_words,  checkIfExists: true)

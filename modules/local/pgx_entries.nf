@@ -19,6 +19,7 @@ process PGX_ENTRIES {
     path  rules_table
     path  entry_rules
     path  pending_table
+    path  corrections
     path  named_positions
     path  drug_groups
     path  implications
@@ -41,6 +42,7 @@ process PGX_ENTRIES {
         --sample          ${meta.id} \\
         --table           ${table} \\
         --entries-table   ${entries_table} \\
+        --corrections     ${corrections} \\
         --named-positions ${named_positions} \\
         --drug-groups     ${drug_groups} \\
         --implications    ${implications} \\

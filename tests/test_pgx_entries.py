@@ -22,6 +22,8 @@ pgx_entries.py
      assessed, with the reason, never negative
   6. one copy: one allele, the gate of the single X
   7. an entry without a row in a table stops the step
+     a corrected word stands in place of that of the panel's table; a correction of a
+     text the panel's table no longer says, or of another column, stops the step
 check_pgx_named_positions.py
   8. a place, a base, a level, an allele or a genotype that is not that of the answers is
      named; an allele the annotation does not name is refused; the frequency is that of
@@ -157,12 +159,12 @@ with tempfile.TemporaryDirectory() as d:
     (tmp / "sex.tsv").write_text("sample\tsex\tsex_source\tx_copies\ty_copies\tx_chromosome\ty_chromosome\tx_two_copy_regions_hg38\ty_masked_regions_hg38\tsex_from_depth\tx_to_autosome\ty_to_autosome\t"
                                  "autosomal_reads\tmeasured_on\tstatement\nS\tmale\tdepth\t1\t1\tchrU\tchrV\tchrU:1-150\tchrV:1-100\tmale\t0.5\t0.4\t5000000\ttest\tSTATEMENT\n")
 
-    def run(tag, **other):
+    def run(tag, extra=(), **other):
         files = dict(table=tmp / "table.tsv", groups=tmp / "groups.tsv", imp=tmp / "imp.tsv", **other) if "table" not in other else dict(groups=tmp / "groups.tsv", imp=tmp / "imp.tsv", **other)
         done = subprocess.run([sys.executable, str(REPO / "bin" / "pgx_entries.py"), "--sample", "S", "--table", str(files["table"]), "--entries-table", str(tmp / "entries.tsv"), "--named-positions", str(tmp / "named.tsv"),
                                "--drug-groups", str(files["groups"]), "--implications", str(files["imp"]), "--pending-table", str(tmp / "pending.tsv"), "--rules-table", str(tmp / "rules.tsv"),
                                "--entry-rules", str(tmp / "own.tsv"), "--words", str(REPO / "assets" / "pgx_entry_words.tsv"), "--sex-table", str(tmp / "sex.tsv"), "--phased-vcf", str(tmp / "calls.vcf.gz"), "--bam", str(tmp / "s.bam"),
-                               "--bcftools", BCFTOOLS, "--out", str(tmp / f"{tag}.tsv"), "--out-positions", str(tmp / f"{tag}.pos.tsv")], capture_output=True, text=True)
+                               "--bcftools", BCFTOOLS, "--out", str(tmp / f"{tag}.tsv"), "--out-positions", str(tmp / f"{tag}.pos.tsv"), *extra], capture_output=True, text=True)
         return done, ({r["entry"]: r for r in table(tmp / f"{tag}.tsv")}, {r["rsid"]: r for r in table(tmp / f"{tag}.pos.tsv")}) if done.returncode == 0 else ({}, {})
     done, (got, pos) = run("one")
     check("the step runs", done.returncode == 0, done.stderr[-500:])
@@ -220,6 +222,17 @@ with tempfile.TemporaryDirectory() as d:
         "--entry-rules", str(tmp / "own.tsv"), "--words", str(REPO / "assets" / "pgx_entry_words.tsv"), "--sex-table", str(tmp / "sex.tsv"), "--phased-vcf", str(tmp / "calls.vcf.gz"), "--bam", str(tmp / "s.bam"), "--out", str(tmp / "x"), "--out-positions", str(tmp / "y")],
         capture_output=True, text=True), None)
     check("7 an entry without a group of drugs stops it too", done.returncode == 1 and "REF1" in done.stderr, done.stderr)
+
+    def corrected(tag, *row):
+        path = tsv(tmp / f"{tag}.corrections.tsv", "entry column design text why", [row])
+        return run(tag, extra=("--corrections", str(path)))
+    done, (got, _p) = corrected("right", "ALT1", "evidence", "ev", "BETTER WORDS", "decided")
+    check("7 a corrected word stands in place of that of the panel, in its cell alone", done.returncode == 0 and got["ALT1"]["evidence"] == "BETTER WORDS" and got["ALT1"]["key_variants"] == "kv"
+          and got["REF1"]["evidence"] == "ev", done.stderr)
+    for tag, row, words in (("moved", ("ALT1", "evidence", "other words", "x", "decided"), "no longer says"), ("column", ("ALT1", "drug_class", "a drug", "x", "decided"), "not one of"),
+                            ("nobody", ("NOBODY", "evidence", "ev", "x", "decided"), "no such entry")):
+        done, _g = corrected(tag, *row)
+        check(f"7 a correction that does not fit ({tag}) stops the step", done.returncode == 1 and words in done.stderr, done.stderr)
 
 # ---- 8
 def spdi(position, ref, inserted):
@@ -286,5 +299,7 @@ check("9 a frequency of the first population rests on enough alleles", all(r["fr
 check("9 one printed sentence for each phenotype of an entry", len({(r["entry"], r["phenotype"]) for r in meanings if r["printed"] == "yes"}) == sum(r["printed"] == "yes" for r in meanings))
 check("9 a sentence that is held back says why", all((r["printed"] == "yes") == (r["why"] == "none") for r in meanings) and any(r["printed"] == "no" for r in meanings))
 check("9 no phase or class is decided here: the words say so", all(k in {r["key"] for r in table(A / "pgx_entry_words.tsv")} for k in ("finding", "no_variant", "not_assessed", "indeterminate_meaning", "withheld_meaning")))
+design, fixes = {r["symbol"]: r for r in table(A / "aWGS_AL_v2_pgx_entries.tsv")}, table(A / "pgx_entry_corrections.tsv")
+check("9 every correction replaces what the panel's table says, and says why", all(design[r["entry"]][r["column"]] == r["design"] != r["text"] and r["why"] for r in fixes), fixes)
 print(f"test_pgx_entries: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
