@@ -147,6 +147,8 @@ lead out of the zip, as before.
 3. The pin of the multiome tool stays at 0.6.5 until the user says otherwise.
 4. The open points 3 and 4 of `docs/HANDOFF_2026-12-27_report_layout.md`, section 7.
 
+**Answered on 28 Dec 2026: see section 8.** Point 1 for CD33 and BCL2L11, and point 2.
+
 ## 7. Slips and corrections
 
 | What | Now |
@@ -156,3 +158,46 @@ lead out of the zip, as before.
 | A long summary left the first page nearly empty | it goes on over the page |
 | The reason in an empty cell was printed as the change of a variant from the duplication caller | the genomic change is printed |
 | An attempt to copy the user's earlier message into the notes was stopped by a safety check | not repeated; the file on the design branch made it needless |
+| The rebuild of section 8 was first started with a list of allowed steps that left out the pages for IGV; the guard stopped it after 30 s | both steps read the folder of the report builder, so a change to the builder runs them again: they belong on the list |
+
+## 8. After the closing: three decisions of the user, 28 Dec 2026
+
+| Commit | What |
+|---|---|
+| 4e7dc80 | CD33 and BCL2L11 |
+| f16c35a | the highlighted genes |
+
+1. **CD33 rs12459419: T counts**, for CT and TT (COG AAML0531, PMID 28644774: relapse 26% against 49% with
+   CC, 39% against 40% with CT or TT). T is not the common allele (0.145, South Asian, 876 alleles). The
+   sentence says that later studies in adults did not confirm it. Read: the abstract of the trial and that
+   of the PETHEMA group (PMID 36051360); of the UK letter (PMID 29229596) only the title, "No evidence that
+   CD33 splicing SNP impacts the response to GO in younger adults with AML treated on UK MRC/NCRI trials".
+   The entry stays informational. The eight others keep the genotype only.
+2. **BCL2L11: osteonecrosis, not fractures** (PMID 29282361, abstract read). The table of the entries is
+   generated from the panel bundle and also said fractures. It is not edited: `assets/pgx_entry_corrections.tsv`
+   holds the corrected words, and the step stops where the design no longer says what a row replaces. The
+   engine's own table keeps the design's words in a column that is hidden at the start (`key_variants` of
+   `pharmacogenomics`), since a change there would run the star-allele engine again.
+3. **Highlighted genes:** those of a changed chromosome or part of one, and a change inside a gene only
+   with a junction at both edges. The last button of the line counts the others and shows them. The same
+   holds for the marks on a chromosome and the arrows of the tab Genes. No table, finding or count changed.
+
+The three reports were built again at f16c35a (204 s, exit 0; ran: entries, pages for IGV, reports, checks,
+versions, page of the run). Beside the entries and those pages every published file is the same byte for
+byte, and the known results hold line for line (16 of 16). The reports of section 4 lie in
+`report_before_v3/`. The zip in the user's Drive folder is that of section 4; it does not have these changes.
+
+| | B-lymphoblastic | acute myeloid | mixed phenotype |
+|---|---|---|---|
+| Highlighted before | 23 | 18 | 9 |
+| Highlighted now: in a changed chromosome / inside a gene | 0 / 3 | 7 / 1 | 0 / 1 |
+| Pharmacogenomics: finding / no variant / not assessed | 6 / 16 / 20 | 4 / 18 / 20 | 5 / 18 / 19 |
+
+**Open for the user**
+
+- **One highlighted loss is the same in all three samples**: a segment of 5 kb in the region of IKZF1
+  (T2T-CHM13 chr7:49,842,274-49,847,274), no copy, a junction at both edges. It covers no exon and lies
+  about 620 kb from the nearest one. It is not the IKZF1 deletion of exons 4 to 7, which only the
+  B-lymphoblastic sample has. The TET2 loss of that sample covers no exon either. If a change also had to
+  cover an exon, 1 / 7 / 0 genes would be highlighted.
+- ACP1 says fractures too, from the same "2025 bone-toxicity study" as BCL2L11 did. It was not changed.
