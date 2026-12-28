@@ -1,271 +1,201 @@
 # leukemia_awgs
 
-**Adaptive whole-genome sequencing (Oxford Nanopore) for acute leukaemia —
-a dual-reference, multi-caller pipeline covering AML and B/T-ALL, ported from
-[patkarlab/mm-awgs-nextflow](https://github.com/patkarlab/mm-awgs-nextflow).**
+**Adaptive whole-genome sequencing (Oxford Nanopore) for acute leukaemia: one panel, two references, one
+report per case.** AML, B-ALL and T-ALL, from the reads of the sequencer to a page the reader signs.
 
-Status: `v0.1.0-dev`. See [Scope](#scope) and [Known limitations](#known-limitations).
+Version `0.2.0`. **Proof of concept on three samples. Not validated for clinical use.**
 
-## Why dual reference
+What the pipeline writes is evidence for a reader. It describes; the reader filters, decides and signs. What
+was tested is that a change of the code does not change stored results without being seen (regression). Which
+calls are true has not been measured. See [Known limitations](#known-limitations).
+
+It began as a port of [patkarlab/mm-awgs-nextflow](https://github.com/patkarlab/mm-awgs-nextflow). What is new
+in this version is on one page in [`CHANGELOG.md`](CHANGELOG.md).
+
+## What it does
+
+```
+sample sheet
+    │
+    ├── gates ───────► panel files and checksums, panel against tables, target file of the sequencer against depth
+    │
+    ├── T2T-CHM13 ──┬► structural variants, five callers ► names, anchors, support ► junctions and events
+    │               ├► copy number of every panel gene, exon by exon
+    │               ├► duplications inside a gene (partial tandem duplications)
+    │               └► depth, read length and quality on target; sex from depth
+    │
+    ├── GRCh38 ─────┬► copy number of the whole genome: ploidy, purity and allele state, as hypotheses
+    │               ├► small variants, three callers ► annotation ► rules ► PASS or a reason
+    │               ├► internal tandem duplications
+    │               └► germline candidates; pharmacogenomics
+    │
+    ├── add-ons ────► SPARSH and SPARSH multiome: classes from the methylation of the same reads
+    │
+    └── report ─────► one page per case, IGV pages, the final report the reader makes from it
+```
+
+| Part | How |
+|---|---|
+| **Structural variants** | Sniffles2, cuteSV, Severus and SAVANA, merged with SURVIVOR; nanomonsv confirms and gates nothing. Named pairs come from a dictionary, promiscuous genes from a table of anchors that are reported whatever the partner is, deletions of single genes from a table of their own. An anchor of an enhancer also fires in a window outside the gene. Every junction keeps its reads, its molecules and its callers. |
+| **Copy number and ploidy** | A fit of ploidy, purity and allele state over the whole genome. It gives a set of hypotheses, each a complete result with its own karyotype line in ISCN form, and a rule picks the one to start from; the reader can name another. Beside it: every gene and exon of the panel from depth on target, and ichorCNA as a second opinion at a ploidy of 2. |
+| **Small variants** | The union of ClairS-TO, DeepSomatic and Clair3. Listed positions with a copy elsewhere in the reference are counted in both places, because part of their reads lies on the copy. VEP, ANNOVAR, CAVA, gnomAD and ClinVar annotate them; VariantValidator writes the names; OncoVI counts points of oncogenicity. The rules follow the laboratory's targeted pipeline. When the report is built, GeneBe, CancerVar, OncoKB and MobiDetails can be asked. |
+| **Germline** | Clair3 with phasing. Candidates in the germline genes of the panel, with the copy state of the place in the leukaemia beside them. A switch turns the table off (`--germline_disclosure false`). |
+| **Pharmacogenomics** | 42 entries of the panel. PharmCAT reads the genes that have star alleles; the other entries are read position by position. Each result says what it means, for which genotype and from which source. A position without enough reads says "not assessed" and is never taken as normal. |
+| **Methylation classifiers** | SPARSH 1.1.0 and SPARSH multiome 0.6.8, both off by default (`--sparsh`, `--sparsh_multiome`). Both are pinned to a commit and their weights to checksums. With the second come predicted expression, signatures and three outside classifiers (AMLmapR, ALLCatchR2, MD-ALL). Research use only: no other step reads them. |
+| **Report** | One folder per case that opens without a network: Case, Genes, Rearrangements, Copy number, Variants, Germline, Pharmacogenomics, Methylation, Quality, Files. The reader includes rows and writes the diagnosis; the final report is made from that, on A4, in the browser or on the command line. |
+
+### Why two references
 
 | Reference | Used for | Why |
 |---|---|---|
-| **T2T-CHM13v2.0** | **Adaptive sampling on the P2i**, SV calling, fusion annotation, intragenic duplication, on-target QC | Fusion partners cluster in regions hg38 represents poorly. KMT2A sits in a segmentally duplicated stretch of 11q23 where hg38 alt-contigs pull away the supplementary alignments that intragenic duplication calling depends on. The Ig and TR loci are fully assembled in T2T and fragmented in hg38. |
-| **hg38** | SNV, indel, large CNV, phased germline, VEP annotation, tandem duplication | Mature tooling. ClairS-TO, ichorCNA, Clair3 and VEP all ship hg38-coordinate reference panels. Clinical exon numbering and the ELN 2022 risk tables assume hg38. |
+| **T2T-CHM13v2.0** | adaptive sampling, structural variants, gene-level copy number, duplications inside a gene, quality on target | Many fusion partners lie in regions GRCh38 represents poorly. The immunoglobulin and T-cell receptor loci are complete in T2T and in pieces in GRCh38. |
+| **GRCh38** | small variants, whole-genome copy number, germline, pharmacogenomics, internal tandem duplications | The callers, the population data and the annotation are made for it. |
 
-Both tracks consume the same MinKNOW BAM and run in parallel, but they are not
-equal partners. Adaptive sampling runs against T2T on the P2i, so the
-NC_-named T2T BED is the contract with the instrument and decides whether
-reads exist at all; reads outside it are ejected mid-strand. The hg38 BED is
-downstream only and decides whether data that already exists gets analysed.
+Both start from the same reads. They are not equal: the sequencer selects by the T2T target file, so that
+file decides which reads exist. A region on T2T but not on GRCh38 was sequenced and can be analysed later; a
+region on GRCh38 but not on T2T was never enriched. `bin/check_panel_consistency.py` reports both.
 
-That asymmetry matters when the two disagree. A region on T2T but not hg38 was
-sequenced and merely goes unanalysed, which a rebuilt hg38 BED and a re-run of
-the hg38 track recovers from the existing BAMs. A region on hg38 but not T2T
-was never enriched, so downstream callers run over it and find close to
-nothing, and no reanalysis recovers it. `bin/check_panel_consistency.py`
-reports both, worst first.
+## The panel
 
-## One panel, and two legacy panels
-
-New runs use `AL_v2`: aWGS_AL_v2, the laboratory's unified acute-leukaemia
-panel, with the BEDs as released at rev 5.2. One panel serves AML and ALL, so
-every row of the fusion dictionary, every anchor and every focal duplication
-target applies to every sample. The first AML and ALL panels are kept as the
-blocks `AML` and `ALL`, so that runs sequenced on them can be reanalysed with
-the same result. They are not for new runs.
-
-Panel selection is per sample, by the `panel` column of the sample sheet,
-falling back to `--panel` (default `AL_v2`). A batch spanning several flow
-cells runs in one invocation and each sample resolves its own files.
+New runs use `AL_v2` (aWGS_AL_v2, target files as released at rev 5.2): one panel for AML and ALL. The first
+two panels stay as `AML` and `ALL`, so that runs sequenced on them can be analysed again with the same result.
+They are not for new runs, and the newer parts (the case report, the small-variant rules, ploidy,
+pharmacogenomics) run on `AL_v2` only.
 
 | | AL_v2 | AML (legacy) | ALL (legacy) |
 |---|---|---|---|
 | T2T intervals / bases | 472 / 177.77 Mb | 117 / 31.83 Mb | 129 / 41.60 Mb |
-| hg38 intervals / bases | 455 / 176.27 Mb | 117 / 31.32 Mb | 128 / 40.59 Mb |
-| Fraction of T2T-CHM13v2.0 | 5.70% | 1.02% | 1.33% |
-| Rows of the disease-scoped tables that apply | all | AML and BOTH | ALL and BOTH |
+| GRCh38 intervals / bases | 455 / 176.27 Mb | 117 / 31.32 Mb | 128 / 40.59 Mb |
+| Share of T2T-CHM13v2.0 | 5.70% | 1.02% | 1.33% |
 
-Two gates run before any sample is processed. The panel-consistency gate
-checks that the BEDs, the dictionary, the anchors and the lesion targets of
-each panel in the sheet agree. The enrichment gate asks, for every `AL_v2`
-sample, which target BED MinKNOW was loaded with: the sheet gives the first
-eight characters of that file's MD5 (`enrichment_bed_md5`), a value that is
-not one of the accepted three stops the run, and the depth over the intervals
-that only the current release enriches must agree with the declared value.
-Both are described in [`assets/PANEL_README.md`](assets/PANEL_README.md).
+The panel is chosen per sample in the sample sheet; one run can hold samples of several panels. The files, the
+checksums and the gates are described in [`assets/PANEL_README.md`](assets/PANEL_README.md). A new panel is a
+new block in `conf/panels.config` and its files in `assets/`.
 
-Adding a panel means adding a block to `conf/panels.config` and dropping its
-BEDs in `assets/`. No workflow code changes.
+## How to run it
 
-## What this pipeline does
-
-```
-sample sheet (sample_id, minknow_bam, panel, enrichment_bed_md5, ...)
-    │
-    ├── gates ──────┬─► panel consistency, once per panel in the sheet
-    │               └─► enrichment BED: declared checksum against measured depth
-    │
-    ├── T2T track ──┬─► Sniffles2 + CuteSV + Severus ─► SURVIVOR merge
-    │               │        └─► AL fusion annotation ─► support enrichment ─► junction merge
-    │               ├─► on-target QC (per-region coverage, read length, Q)
-    │               ├─► gene-level copy number from panel depth
-    │               └─► intragenic duplication (split reads + insertions + exon coverage)
-    │
-    └── hg38 track ─┬─► ClairS-TO (somatic SNV/indel, panel-restricted)
-                    ├─► ichorCNA (large CNV from off-target reads)
-                    ├─► Clair3 phased germline ─► VEP ─► AL panel filter
-                    └─► tandem duplication (CIGAR insertions + tandem verification)
-```
-
-The results of both tracks go into a report bundle per run, with an HTML
-dashboard and IGV snapshots.
-
-## Nothing biological is hardcoded
-
-Every clinical prior, gene list, coordinate and synonym lives in a TSV or BED
-under `assets/`. No gene symbol, genomic coordinate or known mutation appears
-in any `.py`, `.nf` or `.config` file.
-
-| Asset | What it drives | Extend by |
-|---|---|---|
-| `al_fusion_dictionary.tsv` | the named recurrent pairs | adding a row |
-| `al_fusion_anchors.tsv` | the promiscuous anchors, reported whatever the partner; its column `dispersed_breakpoints` says which anchors have breakpoints scattered over a wide locus, so that the table of merged translocations joins their junctions on the partner side | adding a row |
-| `al_lesion_targets.tsv` | single-gene deletions that are findings in their own right | adding a row |
-| `focal_duplication_targets.tsv` | which genes are scanned for ITD/PTD, on which reference, with which thresholds | adding a row |
-| `gene_aliases.tsv` | synonyms VEP emits that no BED label carries | adding a row |
-| `excluded_loci.tsv` | loci excluded from the SNV report (Ig, TR) | adding a row |
-| `panel_consistency_exceptions.tsv` | findings of the panel-consistency gate that are accepted, each with its reason | adding a row |
-| `aWGS_AL_v2_*.bed` | panel membership, calling regions, gene intervals of `AL_v2` | copying a release from the panel bundle and updating the checksums in `conf/panels.config` |
-| `<PANEL>_panel_*.bed` | the same for the legacy panels | rebuilding with `bin/build_panel.py` |
-
-The focal-duplication callers take a gene symbol and resolve its interval from
-the panel BED at runtime, so they cannot drift out of step with the panel.
-The aWGS_AL_v2 BEDs are copied from the panel bundle, not built here, and are
-checked against their checksums at launch. For the legacy panels,
-`build_panel.py` builds the hg38 BEDs from a target table plus RefSeq.
-
-## Two priors acute leukaemia needs that myeloma did not
-
-**Promiscuous anchors.** KMT2A has over a hundred described partners, NUP98
-more than thirty, and any RARA junction is APL until proven otherwise. A
-named-pair dictionary cannot cover these, and missing a KMT2A junction because
-its partner was novel would be a clinically material false negative. Anchors
-are reported whenever they appear on either side of a junction, whatever the
-partner is, including when the partner is off-panel.
-
-**Single-sided cytoband matching.** On the legacy ALL panel two defining
-B-ALL entities have an off-panel partner by design: PBX1 in TCF3::PBX1, and
-DUX4 in IGH::DUX4. aWGS_AL_v2 carries both, and the band remains the fallback
-for any partner a panel does not carry. When one side is on-panel
-and the other resolves only to a cytoband, a dictionary row carrying the
-expected band for its partner still names the event. Band comparison is
-tiered — exact sub-band, then major band, then arm — because T2T-CHM13 band
-boundaries differ from GRCh38's and exact-string matching would lose a
-defining entity to a one-band shift. Arm-level agreement is recorded as
-`partial_arm` and should be read as a lead, not a call.
-
-## Quick start
+Needed: Nextflow 25.04 or later (developed with 25.10), conda, docker, and the references and tools of
+[Settings](#settings).
 
 ```bash
 git clone https://github.com/patkarlab/leukemia_awgs
 cd leukemia_awgs
 
-# Tests of the scripts: plain Python, no data needed
-for t in tests/test_*.py; do python3 "$t" || break; done
+# The whole workflow without data: every step replaced by its stub
+nextflow run main.nf -profile stub -stub-run
 
-# Smoke test, no real data needed
-nextflow run main.nf -profile stub -stub-run --sample_sheet tests/sample_sheet_stub.csv
-
-# Real run
-# Every AL_v2 row needs enrichment_bed_md5: the first eight characters of
-# the MD5 of the target BED that was loaded in MinKNOW for that sample.
-cp assets/sample_sheet_template.csv my_samples.csv
-$EDITOR my_samples.csv
+# A real run
+cp assets/sample_sheet_template.csv my_samples.csv      # one row per sample; then fill it in
 nextflow run main.nf -profile conda,docker,gandalf \
-    --sample_sheet my_samples.csv --outdir results/
+    --sample_sheet my_samples.csv --outdir results/ \
+    --sparsh --sparsh_multiome
 ```
 
-Reference paths default to the gandalf locations; override any with
-`--<name> <value>`. See `--help`.
+- **The sample sheet** needs `sample_id`, `minknow_bam` (the folder of the sequencer's BAM files) and, for
+  `AL_v2`, `enrichment_bed_md5`: the first eight characters of the MD5 of the target file that was loaded in
+  the sequencer. The run stops where that value is not one of the panel, or where the depth contradicts it.
+  The other columns are optional and described in `subworkflows/local/prepare_input.nf`. Use a sequencing
+  identifier, never a patient's.
+- **The methylation classifiers** are the two switches at the end. SPARSH multiome is given the reads outside
+  the targets, which needs `--sparsh` as well; `--sparsh_multiome_off_target false` gives it all reads.
+- **The outside services** of the report need the laboratory's credentials, which come from the environment
+  only: `bin/with_service_credentials.py -- nextflow run ...`. Only chromosome, position, alleles and HGVS
+  names are sent. `--variant_services_offline true` sends nothing; a service that is off or does not answer
+  reads "not assessed".
+- **All options:** `nextflow run main.nf --help`.
+- **Room:** a run of three samples took 2 h 42 min on the laboratory's server and kept a work folder of about
+  550 GB.
 
-A run names the commit it was made with, in
-`pipeline_info/software_versions.tsv`. Started in a git checkout, it reads
-the commit from the checkout, when no tracked file has a local change. To
-run from a plain copy of the pipeline, make the copy with
+The report of a case is `results/report/<sample>/index.html`; `results/report/index.html` lists the cases of
+the run. The final report of a saved selection can also be printed on the command line with
+`bin/render_final_report.py`. An example of a case that no patient ever was lies in
+[`tests/constructed_case/`](tests/constructed_case/): unpack the zip and open `constructed_case/report/index.html`.
 
-```bash
-bin/pipeline_commit.py record --checkout /path/to/leukemia_awgs --copy /path/to/run/pipeline
-```
+A run writes the commit it was made with into `pipeline_info/software_versions.tsv`. From a plain copy of the
+pipeline it can do so only when the copy was made with `bin/pipeline_commit.py record`.
 
-which writes the commit and the checksum of every file beside the code; the
-run checks the copy against that record. A copy that was changed after it
-was made, or a checkout with local changes, reads `pipeline commit: not
-found`, with the reason in the row beside it.
+## Settings
 
-The pipeline runs the panel-consistency check itself, before any sample. The
-command to run it by hand is in
-[`assets/PANEL_README.md`](assets/PANEL_README.md).
+| Where | What |
+|---|---|
+| `nextflow.config` | every parameter with its reason: references, tools, thresholds of the callers, switches |
+| `conf/panels.config` | the panels: files, checksums, and which steps a panel has |
+| `conf/envs.config` | the environment of every step |
+| `conf/gandalf.config` | the laboratory's server: processors, memory, work folder |
+| `assets/*.tsv` | everything clinical: genes, pairs, coordinates, thresholds, wording, the tabs and columns of the report |
 
-## Scope
+**The absolute paths in these files (`/goast/...`, `/home/hemat/...`) are settings of this laboratory's
+server.** They lead to nothing elsewhere. On another machine, give each reference and tool its own path with
+`--<name> <value>` or in a configuration file of your own (`-c my.config`). The large resources (genomes, model
+weights, gnomAD, ClinVar, the VEP cache, ANNOVAR) are not part of this repository, and some have licences of
+their own.
 
-**In:** dual-reference realignment; the panel-consistency gate and the
-enrichment gate; three-caller SV ensemble with SURVIVOR merge; AL fusion
-annotation with named pairs, promiscuous anchors, single-gene lesion targets
-and cytoband fallback; ClairS-TO, ichorCNA, Clair3 phased germline and VEP; AL
-panel variant filter; tandem-duplication and intragenic-duplication callers;
-gene-level copy number from panel depth; on-target QC; per-sample panel
-resolution; report bundle, HTML dashboard and IGV snapshots.
+**Nothing clinical is in the code.** No gene, coordinate or known mutation stands in a script; a gate
+(`bin/check_code_symbols.py`) looks for them at the start of every run, and the few accepted places are listed in
+`assets/code_symbol_exceptions.tsv`. To change what is reported, change a
+row of a table:
 
-**Not yet:** the pharmacogenomic entries of aWGS_AL_v2, which are sequenced
-and not analysed; focal copy number against a panel of normals; enhancer
-rearrangements with a partner the dictionary does not name (limitation 1);
-BAF/LOH screen; ELN 2022 risk assignment; cohort summary assembly; the SPARSH
-methylation classifier hook; iAMP21 detection from on-target depth; ploidy
-classification.
+| Table | What it decides |
+|---|---|
+| `al_fusion_dictionary.tsv`, `al_fusion_anchors.tsv` | which pairs have a name, which genes are reported with any partner ([notes](assets/al_fusion_dictionary.README)) |
+| `al_lesion_targets.tsv`, `focal_duplication_targets.tsv` | deletions and duplications of single genes that are findings |
+| `small_variant_rules.tsv`, `small_variant_hotspots.tsv`, `small_variant_blacklist.tsv` | the rules of the small variants |
+| `copy_number_rules.tsv`, `gene_cnv_rules.tsv` | every number that decides a copy number result, with its basis |
+| `pgx_*.tsv` | the entries of pharmacogenomics, their sources and sentences |
+| `report_*.tsv` | the tabs, tables, columns, filters and words of the report |
 
 ## Known limitations
 
-1. **On aWGS_AL_v2 an enhancer rearrangement with a partner the dictionary
-   does not name is not reported.** An anchor fires only for a breakend
-   inside the gene body, and the breakpoints of an enhancer rearrangement lie
-   outside it. A negative result at TLX3, LMO2, TLX1, MYC or MEF2C is
-   therefore not yet reliable. A pair the dictionary names is reported
-   wherever in the interval the breakend lies.
+1. **Three samples, one run.** The current panel has been run on three samples of one sequencing run. There is
+   no measured sensitivity, specificity or limit of detection. Any finding needs an established test before
+   it is used.
+2. **No panel of normals.** Copy number of genes is read against the other samples of the run, so a change in
+   one sample can look like the opposite change in another, and a sample alone in its run has no reference.
+   Recurrent artefacts of the small-variant and structural callers are known only as far as three samples show
+   them.
+3. **No matched normal.** A small variant of the leukaemia and an inherited one cannot be told apart with
+   certainty. The table of germline candidates is a list to check, not a germline result.
+4. **Many thresholds are provisional.** Those taken over from the myeloma and the targeted pipeline (such as
+   the depth for quality, 15, and the support of the structural callers, 2 reads) were not derived again. The
+   rules tables mark provisional values. The check of the target file rests on three samples; no sample
+   enriched with the rev 5.1 file has been measured.
+5. **Several hypotheses of ploidy can fit the same data.** The report shows them all. The one it starts from
+   is chosen by a rule, not by a diagnosis.
+6. **The duplication callers** were tested on constructed reads. The allelic ratio they give is a ratio of
+   reads and not the mutant to wild-type ratio of a fragment analysis.
+7. **Pharmacogenomics has gaps.** CYP2D6, HLA types and several structural and repeat alleles are not called
+   and say so. A sentence on a drug is not a dosing instruction.
+8. **The methylation classifiers** are research tools with training data of their own, and see only what their
+   training holds.
+9. **Four rows of the fusion dictionary** (`panel:` in the column of references) rest on the design of the
+   panel and not on a citation.
+10. **Not in it:** risk groups (ELN 2022), intrachromosomal amplification of chromosome 21 as a named finding,
+    a summary over a cohort.
+11. **Not every tool is pinned.** The ClairS-TO image is `latest`; the versions of a run are written into its
+    table of versions.
 
-2. **The enrichment thresholds rest on three samples.** The depth check that
-   tells a sample enriched with the rev 5.2 BED from one enriched with rev 5.1
-   uses two ratios (`enrichment_ratio_enriched_min`,
-   `enrichment_ratio_not_enriched_max` in `nextflow.config`). They were set
-   from three rev 5.2 samples and confirmed by the laboratory. No sample enriched with the rev 5.1 BED has
-   been measured.
+The limitations of the legacy panels are in [`assets/PANEL_README.md`](assets/PANEL_README.md).
 
-3. **QC and caller thresholds are inherited, not re-derived.**
-   `qc_depth_threshold = 15` and the SV callers' `min_support = 2` come from
-   the myeloma pipeline, where the panel was 0.776% of the genome. They have
-   not been derived again for aWGS_AL_v2 (5.7% of the genome) or for the
-   legacy panels (1.0% and 1.3%). Where depth is low, `min_support = 2` pushes
-   toward false negatives, so it is sensitivity that needs rechecking against
-   real AL runs, not specificity.
+## Tests
 
-   The history and the limitations of the legacy panels, among them the
-   regions whose T2T span exceeds the hg38 one, are in
-   [`assets/PANEL_README.md`](assets/PANEL_README.md).
+```bash
+for t in tests/test_*.py; do python3 "$t" || break; done     # constructed data only
+bash tools/run_panel_gates.sh                                # the gates of the panel and of the code
+nextflow lint .
+```
 
-4. **The duplication callers are untested against real data.** The
-   tandem-duplication caller recovers a synthetic 45 bp duplication at the
-   correct position, length, frame and allelic ratio, and correctly rejects a
-   gene absent from the panel BED. The intragenic-duplication caller has no
-   test beyond stub execution. Both report evidence, not diagnoses; confirm
-   with an orthogonal assay before clinical reporting.
+They need `pysam`, `pandas`, `scipy`, `matplotlib`, `jinja2`, `beautifulsoup4`, node, samtools, bcftools,
+tabix and mosdepth. The tests of the report also need a browser: how that environment is made is in
+[`docs/REPORT_TESTS.md`](docs/REPORT_TESTS.md).
 
-5. **Allelic ratio is a read-level ratio.** The clinical ELN mutant:wild-type
-   ratio from fragment-analysis PCR is a different measurement. They are not
-   interchangeable without local validation.
+## Documentation
 
-6. **Three `emerging`-tier dictionary rows carry `panel:` references** rather
-   than citations, meaning they reflect the panel design's own designation and
-   have not been independently verified. Curate them before clinical use.
+- [`CHANGELOG.md`](CHANGELOG.md): what each version brings
+- [`assets/PANEL_README.md`](assets/PANEL_README.md): the panels, their files and the gates
+- [`docs/REPORT_TESTS.md`](docs/REPORT_TESTS.md): how the report is tested, and the constructed example
+- `docs/HANDOFF_*.md`: the working notes of the development, the newest last
 
-## Panel and dictionary documentation
+## Licence
 
-- [`assets/PANEL_README.md`](assets/PANEL_README.md) — the three panel
-  blocks, the aWGS_AL_v2 files and their checksums, which step reads which
-  file, the two gates, what is not analysed yet, and the legacy panels
-- [`assets/al_fusion_dictionary.README`](assets/al_fusion_dictionary.README) —
-  dictionary and anchor schema, matching semantics, curation status
-
-## Environment
-
-| Step | Mechanism |
-|---|---|
-| SV callers, realignment, annotation, QC, duplication callers | conda `awgs_sv` (needs pysam) |
-| ClairS-TO | docker `hkubal/clairs-to:latest` |
-| ichorCNA | conda env `ichorCNA`, absolute paths, no activation |
-| Clair3 | docker `hkubal/clair3:latest` |
-| VEP | docker `ensemblorg/ensembl-vep:release_113.0` |
-
-Docker-based steps invoke `docker run` inline rather than via Nextflow's
-`container` directive, which would nest docker in docker. See
-`conf/envs.config`.
-
-## Porting notes
-
-Four patterns in the myeloma repository do not compile on Nextflow 24.10 and
-later and were rewritten here in a form that parses on 23.10 through 26.04: a
-`def check_max()` function inside `conf/base.config`; top-level statements in
-`main.nf`; an unescaped `${CONDA_PREFIX}` in a process script block; and a
-bare-string `publishDir` referencing `meta`. A fifth is version-independent:
-inside a workflow body the name `workflow` is shadowed, so completion handlers
-must capture the metadata reference at registration time.
-
-## Roadmap
-
-- [x] v0.1 — dual-reference tracks, AL fusion annotation, duplication callers, panel switch
-- [ ] v0.2 — in: the unified panel aWGS_AL_v2 with its two gates, report bundle, dashboard, IGV snapshots; not yet: BAF/LOH, ELN 2022 risk
-- [ ] v0.3 — SPARSH methylation hook, iAMP21, ploidy classification
-- [ ] v1.0 — validation cohort, peer-reviewed publication
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+MIT for the code of this repository, see [LICENSE](LICENSE). The files under `assets/vendor/` keep their own
+licences, listed beside them. The tools and databases the pipeline calls have theirs.

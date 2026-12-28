@@ -1,0 +1,53 @@
+# Changelog
+
+## 0.2.0, 29 December 2026
+
+**Proof of concept on three samples with the panel aWGS_AL_v2. Not validated for clinical use.** The changes were
+tested by regression: stored results are compared before and after each change. How often a call is right was not
+measured.
+
+**Panel.** One panel for AML and ALL, aWGS_AL_v2, with its target files as released at rev 5.2. Every file is held
+to a checksum, the tables are checked against the panel before a sample is touched, and the target file that was
+loaded in the sequencer is checked against the depth. The first AML and ALL panels stay for reanalysis and give the
+same result as before.
+
+**Rearrangements.** SAVANA joins Sniffles2, cuteSV and Severus; nanomonsv confirms. Junctions are typed by their
+orientation, joined into events, and counted in molecules. Genes with many partners and enhancers fire in a window
+of their own. Artefacts seen in several patients are listed and excluded by a table. Nothing is dropped for weak
+support: the table keeps it and the report starts from a filter the reader can change.
+
+**Copy number.** New: ploidy, purity and allele state of the whole genome as a set of hypotheses, each with a
+karyotype line in ISCN form; loss of one parent's copy inside an arm; one picture per hypothesis. Copy number of
+every panel gene by exon, with the junctions at its edges. The sex of a sample is read from depth where the sheet
+does not give it.
+
+**Small variants.** New path: ClairS-TO, DeepSomatic and Clair3 in one table, annotated by VEP, ANNOVAR, CAVA,
+gnomAD and ClinVar, named by VariantValidator, scored by OncoVI, and sorted by the rules of the laboratory's
+targeted pipeline. Every row that does not pass keeps its reason. GeneBe, CancerVar, OncoKB and MobiDetails are
+asked for the report, with every answer cached.
+
+**Duplications inside a gene.** Exons, reading frame, repeats at the site and carriers in the run stand beside each
+row.
+
+**Germline and pharmacogenomics.** New: a table of germline candidates, and 42 entries of pharmacogenomics, by
+PharmCAT and position by position. A place that was not read says "not assessed".
+
+**Methylation classifiers.** New and off by default: SPARSH 1.1.0 and SPARSH multiome 0.6.8, with AMLmapR,
+ALLCatchR2 and MD-ALL. Research use only.
+
+**Report.** New: one folder per case that opens without a network, with ten tabs, IGV pages for its rows and a
+check of everything the run should have published. The reader includes, excludes and annotates; the final report
+follows from that choice, on A4, with every part, text and drawing in the reader's hand. The browser and the
+command line make the same page.
+
+**Under the hood.** Tools outside the repository are pinned and checked at the start of a step. Every run records its
+commit and its versions. Genes, coordinates, thresholds and wording stand in tables and not in code, and a gate
+holds the code to it. 139 test files; GitHub runs the lint, the stub run and the tests on every change of `main`.
+
+**Known limitations** are in the [README](README.md#known-limitations).
+
+## 0.1.0
+
+The first version: two references, three structural callers, names from a dictionary and anchors, ClairS-TO,
+ichorCNA, Clair3 with VEP, the duplication callers, the AML and the ALL panel. Ported from
+[patkarlab/mm-awgs-nextflow](https://github.com/patkarlab/mm-awgs-nextflow).

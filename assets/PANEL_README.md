@@ -85,8 +85,9 @@ files in `assets/` are what it would write.
 | ichorCNA | `hg38` | the regions left out: it works from the reads outside the panel |
 | `REPORT_BUNDLE` | `t2t_chr` and `hg38` of each sample's own panel | slicing the alignments for the report |
 
-No step reads the four pharmacogenomic BEDs yet. They are checked at launch
-and wait for the pharmacogenomic module.
+The pharmacogenomic steps read `pgx_t2t`, `pgx_genes_t2t`, `pgx_hg38` and
+`pgx_genes_hg38`: the depth of every entry, the regions of the reference calls
+and the copies of a gene.
 
 ## Interval labels
 
@@ -303,16 +304,17 @@ panel intervals and has no panel of normals yet. ichorCNA works from
 off-target reads in 1 Mb bins with ploidy fixed at 2, normal fraction 0.1 to
 0.5 and a maximum copy number of 4 (`ichorcna_ploidy`, `ichorcna_normal`,
 `ichorcna_max_cn` in `nextflow.config`); it is a screen for large changes,
-not a ploidy classifier. Hyperdiploidy, hypodiploidy and intrachromosomal
-amplification of chromosome 21 are not classified by the pipeline.
+not a ploidy classifier. On aWGS_AL_v2 the ploidy, the purity and the allele
+state come from the fit of the whole genome (the `COPY_NUMBER_*` steps), which
+gives a set of hypotheses, each with its class of chromosome count
+(`assets/karyotype_classes.tsv`). Intrachromosomal amplification of chromosome
+21 is not named as a finding.
 
 ## Not analysed yet on aWGS_AL_v2
 
-- The pharmacogenomic entries: sequenced, checked at launch, read by no
-  step.
+- The pharmacogenomic entries that need a caller of their own: CYP2D6, the
+  HLA types and several structural and repeat alleles. Their rows say so.
 - Focal copy number against a panel of normals.
-- Enhancer rearrangements with a partner the dictionary does not name (see
-  "Flank classes").
 - The 18 DUX4L and D4Z4 arrays on hg38: they exist on T2T only, so the
   hg38 track has nothing to analyse there.
 
