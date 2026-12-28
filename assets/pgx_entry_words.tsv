@@ -32,3 +32,12 @@ heterozygous	heterozygous
 homozygous	homozygous
 one_copy	one copy
 strand	bases on the forward strand of GRCh38
+from_call_file	main call file
+from_counted_bases	counted bases
+too_few_reads	{reads} reads counted, below {least}{beside}
+reads_disagree	reads disagree: {other} of {reads} counted reads ({share}) have another base, and the call file has no call{beside}
+counted_reference	{other} of {reads} counted reads have another base ({share}){beside}
+other_verdict	; a record of the call file has the verdict {verdict}
+said_from_counts	 (counted bases: {reason})
+read_single	main call file, else counted bases
+read_by_none	no caller

@@ -23,12 +23,20 @@ An entry of the engine
   the reason why an entry is not assessed are its words. Nothing is called again.
 
 An entry read at its named positions
-  Every position of assets/pgx_named_positions.tsv marked "single base" is read as
-  pgx_prepare_calls.py reads a position of the engine, by its own function: a variant is
-  a record of the main call file with the required verdict of the caller and a depth at
-  or above the gate of the class; the reference is a block of the reference calls at or
-  above it; everything else is a no call with its reason. A record that is not a change
-  of that one base is a no call. The gates on the depth of the sub-panel and of the gene
+  Every position of assets/pgx_named_positions.tsv marked "single base" is read from two
+  sources, and the row names the one it was read from:
+    call file       a record of the main call file with the required verdict of the caller
+                    is read as pgx_prepare_calls.py reads a position of the engine, by its
+                    own function and with the depth gate of the class. A record that is
+                    not a change of that one base is a no call.
+    counted bases   without such a record the reads are counted: those of
+                    counted_min_mapping_quality with a base of counted_min_base_quality at
+                    the position; a deletion of the base counts as another base. Reference:
+                    at least counted_min_reads of them, and the share with another base
+                    below counted_max_other_share. From that share on without a call the
+                    reads disagree, and the position is not assessed. The four values are
+                    rows of assets/pgx_entry_rules.tsv.
+  The gates on the depth of the sub-panel and of the gene
   interval are those of pgx_table.py, read from its row. Which allele carries the effect
   is a column of the table, from the source named there; it may be the reference base.
 
@@ -52,6 +60,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pgx_prepare_calls as calls  # noqa: E402
+import pysam  # noqa: E402
 import sex_table  # noqa: E402
 
 __version__ = "0.1.0"
@@ -60,7 +69,8 @@ ANY, EMPTY, NOT_STATED = "any", ".", "not stated"
 COLUMNS = ["sample", "entry", "drug_groups", "drug_class", "reporting_class", "reporting_class_design", "class_reason", "state", "result", "detail",
            "reason", "meaning", "meaning_general", "meaning_basis", "read_by", "positions_read", "key_variants", "evidence", "gene_mean_depth", "gene_min_depth",
            "status", "origin_note", "place"]
-POSITION_COLUMNS = ["sample", "entry", "rsid", "name", "chrom", "pos", "ref", "reading", "state", "reason", "depth", "min_depth", "copies",
+POSITION_COLUMNS = ["sample", "entry", "rsid", "name", "chrom", "pos", "ref", "reading", "read_from", "state", "reason", "depth", "min_depth",
+                    "counted_reads", "another_base_reads", "another_base_share", "copies",
                     "genotype_quality", "genotype", "allele_fraction", "phase_set", "effect_allele", "copies_of_effect_allele", "effect", "stated_for", "drug",
                     "population", "effect_frequency", "frequency_population", "frequency_alleles", "common", "source", "annotation", "level", "note"]
 
@@ -85,13 +95,39 @@ def is_common(row, rules):
     return frequency is not None and frequency > float(rules["common_allele_above"])
 
 
-def read_positions(rows, entry_rows, rules, sex, variants, blocks):
+def count_bases(bam, position, rules):
+    """(reads counted, reads with another base) at a position."""
+    reads = other = 0
+    for column in bam.pileup(position["chrom"], position["pos"] - 1, position["pos"], truncate=True, min_base_quality=0, max_depth=1000000,
+                             ignore_overlaps=False, ignore_orphans=False, stepper="nofilter",
+                             flag_filter=pysam.FUNMAP | pysam.FSECONDARY | pysam.FSUPPLEMENTARY | pysam.FQCFAIL | pysam.FDUP):
+        for read in column.pileups:
+            if read.is_refskip or read.alignment.mapping_quality < int(rules["counted_min_mapping_quality"]):
+                continue
+            if not read.is_del and read.alignment.query_qualities[read.query_position] < int(rules["counted_min_base_quality"]):
+                continue
+            reads += 1
+            other += read.is_del or read.alignment.query_sequence[read.query_position].upper() != position["ref"]
+    return reads, other
+
+
+def from_counts(reads, other, beside, rules, words):
+    """(state, reason) of a position without a call."""
+    least, most = int(rules["counted_min_reads"]), float(rules["counted_max_other_share"])
+    said = dict(reads=reads, other=other, share=f"{other / reads:.1%}" if reads else "none", least=least, most=f"{most:.0%}", beside=beside)
+    if reads < least:
+        return "no call", words["too_few_reads"].format(**said)
+    return ("no call", words["reads_disagree"].format(**said)) if other / reads >= most else ("reference", words["counted_reference"].format(**said))
+
+
+def read_positions(rows, entry_rows, rules, sex, variants, bam, words):
     """The named positions with what was read there."""
     verdict, single_gate = rules["position_caller_verdict"], float(rules["single_x_min_depth"])
     out = []
     for r in rows:
         e = entry_rows[r["entry"]]
-        got = dict(r, state="not assessed", reason=r["note"], depth=EMPTY, min_depth=EMPTY, copies=EMPTY, genotype_quality=EMPTY, genotype=EMPTY,
+        got = dict(r, read_from=EMPTY, state="not assessed", reason=r["note"], depth=EMPTY, min_depth=EMPTY, counted_reads=EMPTY,
+                   another_base_reads=EMPTY, another_base_share=EMPTY, copies=EMPTY, genotype_quality=EMPTY, genotype=EMPTY,
                    allele_fraction=EMPTY, phase_set=EMPTY, copies_of_effect_allele=EMPTY, common="yes" if is_common(r, rules) else "no")
         out.append(got)
         if r["reading"] != SINGLE:
@@ -99,14 +135,25 @@ def read_positions(rows, entry_rows, rules, sex, variants, blocks):
         one = sex_table.copies(sex, e["hg38_chrom"], e["hg38_start"], e["hg38_end"], "hg38") == "1"
         gate = single_gate if one else calls.class_value(rules, "position_min_depth", e["reporting_class"])
         p = {"chrom": r["chrom"], "pos": int(r["pos"]), "ref": r["ref"], "alt": r["alts"], "id": r["rsid"]}
-        state, reason, depth, genotype, phase, records = calls.state_of(p, variants, blocks, gate, verdict, one)
+        here = [v for v in variants if v[0] == p["chrom"] and v[1] <= p["pos"] <= v[2]]
+        accepted = [v for v in here if v[3][6] == verdict]
+        reads, other = count_bases(bam, p, rules)
+        got.update(counted_reads=str(reads), another_base_reads=str(other), another_base_share=f"{other / reads:.3f}" if reads else EMPTY)
+        if accepted:
+            source = words["from_call_file"]
+            state, reason, depth, genotype, phase, records = calls.state_of(p, accepted, [], gate, verdict, one)
+        else:
+            source, gate = words["from_counted_bases"], int(rules["counted_min_reads"])
+            beside = "".join(words["other_verdict"].format(verdict=v[3][6]) for v in here)
+            state, reason = from_counts(reads, other, beside, rules, words)
+            depth, genotype, phase, records = str(reads), "0" if one else "0/0", EMPTY, None
         shown = None
         if state != "no call":
             shown = bases(state, genotype, p, records)
             if shown is None:
                 state, reason = "no call", "the record of the call file is no change of this one base"
-        got.update(state=state, reason=reason, depth=depth, min_depth=f"{gate:g}", copies="1" if one else "2",
-                   genotype_quality=calls.quality_of(p, variants, blocks), allele_fraction=calls.fraction_of(p, variants), phase_set=phase)
+        got.update(read_from=source, state=state, reason=reason, depth=depth, min_depth=f"{gate:g}", copies="1" if one else "2",
+                   genotype_quality=calls.quality_of(p, accepted, []), allele_fraction=calls.fraction_of(p, accepted), phase_set=phase)
         if shown:
             order = [r["ref"]] + r["alts"].split(",")
             got["genotype"] = "/".join(sorted(shown, key=order.index))
@@ -185,10 +232,11 @@ def positions_row(row, mine, table_row, words):
             said.append(words["no_call"].format(name=name, reason=reason))
             reasons.append(words["no_call"].format(name=name, reason=reason))
             continue
+        counted = words["said_from_counts"].format(reason=p["reason"]) if p["read_from"] == words["from_counted_bases"] else ""
         common = p["common"] == "yes" and calls.number(p["copies_of_effect_allele"])
         shown.append(f"{p['rsid']} {p['genotype']}" + (f" ({words['common_allele']})" if common else ""))
         if p["effect_allele"] == NOT_STATED:
-            said.append(words["no_effect_allele"].format(name=name, genotype=p["genotype"], note=p["note"]))
+            said.append(words["no_effect_allele"].format(name=name, genotype=p["genotype"], note=p["note"]) + counted)
             reasons.append(words["no_effect_state"])
             continue
         n, total = int(p["copies_of_effect_allele"]), len(p["genotype"].split("/"))
@@ -199,9 +247,11 @@ def positions_row(row, mine, table_row, words):
                 name=name, genotype=p["genotype"], zygosity=words["one_copy"] if total == 1 else words["homozygous"] if n == total else words["heterozygous"], allele=p["effect_allele"],
                 common=words["common_detail"].format(frequency=p["effect_frequency"], population=p["frequency_population"]) if common else "",
                 source=p["source"], effect=p["effect"], drug=p["drug"], population=p["population"], annotation=annotation,
-                stated="" if p["stated_for"] == NOT_STATED else words["stated_genotypes"].format(genotypes=p["stated_for"].replace("|", ", "))))
+                stated="" if p["stated_for"] == NOT_STATED else words["stated_genotypes"].format(genotypes=p["stated_for"].replace("|", ", ")))
+                + counted)
         else:
-            said.append(words["carries_not"].format(name=name, genotype=p["genotype"], allele=p["effect_allele"], source=p["source"], annotation=annotation))
+            said.append(words["carries_not"].format(name=name, genotype=p["genotype"], allele=p["effect_allele"], source=p["source"], annotation=annotation)
+                        + counted)
     missing = [p for p in mine if p["effect_allele"] not in (NOT_STATED, "not applicable") and (low or p["state"] == "no call")]
     state = "finding" if carried else "no_variant" if without and not missing else "not_assessed"
     row.update(state=words[state], result="; ".join(shown) or words["not_assessed"], detail=". ".join(s.rstrip(".") for s in said) + ".",
@@ -229,10 +279,10 @@ def make(sample, entries, groups, table_rows, positions, implications, pending, 
             row["positions_read"] = t["positions_defining"]
             phenotypes = engine_row(row, t, pending.get(name, []), words)
         elif mine:
-            row["read_by"] = "single-base positions" if any(p["reading"] == SINGLE for p in mine) else "no caller"
+            row["read_by"] = words["read_single"] if any(p["reading"] == SINGLE for p in mine) else words["read_by_none"]
             positions_row(row, mine, t, words)
         else:
-            row["read_by"] = "no caller"
+            row["read_by"] = words["read_by_none"]
             listed = [words["allele_pending"].format(allele=c) for c in pending.get(name, [])]
             row.update(state=words["not_assessed"], result=words["not_assessed"], detail=" ".join(listed) or EMPTY,
                        reason=" ".join(listed) or words["no_position"])
@@ -276,7 +326,7 @@ def main(argv=None) -> int:
     ap.add_argument("--words", required=True, type=Path)
     ap.add_argument("--sex-table", required=True, type=Path)
     ap.add_argument("--phased-vcf", required=True, type=Path, help="the caller's phased call file (indexed)")
-    ap.add_argument("--gvcf", required=True, type=Path, help="the reference calls (indexed)")
+    ap.add_argument("--bam", required=True, type=Path, help="the alignment on hg38 (indexed)")
     ap.add_argument("--bcftools", default="bcftools")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--out-positions", required=True, type=Path)
@@ -307,9 +357,10 @@ def main(argv=None) -> int:
             raise calls.PrepError(str(exc))
         regions = args.out.with_suffix(".regions.tsv")
         regions.write_text("".join(f"{r['chrom']}\t{r['pos']}\t{r['pos']}\n" for r in named if r["reading"] == SINGLE))
-        variants, blocks = calls.fetch(args.bcftools, args.phased_vcf, regions), calls.fetch(args.bcftools, args.gvcf, regions)
+        variants = calls.fetch(args.bcftools, args.phased_vcf, regions)
         regions.unlink()
-        positions = read_positions(named, known, rules, sex, variants, blocks)
+        with pysam.AlignmentFile(args.bam) as bam:
+            positions = read_positions(named, known, rules, sex, variants, bam, words)
         rows = make(args.sample, entries, groups, table_rows, positions, implications, pending, rules, words)
     except calls.PrepError as exc:
         sys.stderr.write(f"pgx_entries: {exc}\n")

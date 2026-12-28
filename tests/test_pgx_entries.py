@@ -6,9 +6,11 @@ bin/pgx_entries.py and tools/check_pgx_named_positions.py on constructed files: 
 entries, variants, drugs and answers.
 
 pgx_entries.py
-  1. a named position: a variant and a reference block are read as those of the engine,
-     in bases; another verdict, a depth below the gate of the class, no block, or a
-     record that is no change of that one base are no calls with their reason
+  1. a named position: a variant is read as one of the engine, in bases; a depth below
+     the gate of the class, or a record that is no change of that one base, is a no call
+     with its reason. Without a call the reads are counted: reference with enough reads
+     and below the share of another base, else not assessed; a deletion counts as another
+     base, a read or a base of low quality does not count; the row names its source
   2. the effect allele counts, whether it is the alternate or the reference base; the
      alternate base without a stated effect is no finding
      an effect allele above the frequency of the rules is "the common allele": genotype
@@ -38,6 +40,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "bin"), str(REPO / "tools")]
+import pysam  # noqa: E402
 import check_pgx_named_positions as held  # noqa: E402
 
 ENV_BIN = Path(os.environ.get("PYTHON", sys.executable)).parent
@@ -79,7 +82,7 @@ with tempfile.TemporaryDirectory() as d:
     ENTRIES = [("PAIR1", "prescriptive", "chrT"), ("PAIR2", "prescriptive", "chrT"), ("STAR3", "prescriptive", "chrT"), ("STAR4", "informational", "chrT"), ("STAR5", "prescriptive", "chrT"),
                ("ALT1", "informational", "chrT"), ("REF1", "informational", "chrT"), ("NONE1", "informational", "chrT"), ("MIX1", "informational", "chrT"), ("LOW1", "prescriptive", "chrT"),
                ("BAD1", "informational", "chrT"), ("INS1", "informational", "chrT"), ("GAP1", "informational", "chrT"), ("REPEAT1", "informational", "chrT"), ("AWAY1", "informational", "chrT"),
-               ("BARE1", "informational", "chrT"), ("ONEX", "informational", "chrU"), ("SHALLOW", "informational", "chrT"), ("HELD1", "informational", "chrT"),
+               ("BARE1", "informational", "chrT"), ("ONEX", "informational", "chrU"), ("SHALLOW", "informational", "chrT"), ("HELD1", "informational", "chrT"), ("COUNT1", "informational", "chrT"), ("COUNT2", "informational", "chrT"),
                ("COMMON1", "informational", "chrT"), ("COMMON2", "informational", "chrT")]
     tsv(tmp / "entries.tsv", "symbol drug_class reporting_class key_variants evidence hg38_chrom hg38_start hg38_end",
         [[n, "a drug", c, "kv", "ev", ch, 1000 if ch == "chrU" else 0, 90000] for n, c, ch in ENTRIES])
@@ -102,7 +105,7 @@ with tempfile.TemporaryDirectory() as d:
     engine_table(tmp / "table.tsv")
     (tmp / "rules.tsv").write_text("key\tvalue\nposition_min_depth:prescriptive\t25\nposition_min_depth:other\t20\nsingle_x_min_depth\t13\nposition_caller_verdict\tPASS\nno_caller\tno caller text\n"
                                    "status\tSTATUS TEXT\norigin_note\tORIGIN TEXT\n")
-    (tmp / "own.tsv").write_text("key\tvalue\ncommon_allele_above\t0.5\n")
+    (tmp / "own.tsv").write_text("key\tvalue\ncommon_allele_above\t0.5\ncounted_min_mapping_quality\t20\ncounted_min_base_quality\t10\ncounted_min_reads\t15\ncounted_max_other_share\t0.10\n")
     P = "entry rsid name chrom pos ref alts reading effect_allele effect_frequency frequency_population frequency_alleles stated_for effect drug population source annotation level note"
 
     def named(entry, rs, chrom, pos, ref, alts, reading, allele, note="none", frequency="0.5"):
@@ -114,6 +117,8 @@ with tempfile.TemporaryDirectory() as d:
              named("REPEAT1", "rs10", "chrT", 1000, "not applicable", "not applicable", "no caller", "not applicable", "the repeat has no caller"), named("AWAY1", "rs11", "chrT", 1100, "A", "G", "not read", "not applicable", "not where it was said to be"),
              named("ONEX", "rs12", "chrU", 5000, "C", "T", "single base", "T"), named("SHALLOW", "rs13", "chrT", 1300, "A", "G", "single base", "G"), named("HELD1", "rs14", "chrT", 1400, "A", "G", "single base", "G"),
              named("STAR3", "rs15", "chrT", 1500, "A", "G", "engine", "not applicable"),
+             named("COUNT1", "rs20", "chrT", 2000, "A", "G", "single base", "G"), named("COUNT2", "rs21", "chrT", 2200, "A", "G", "single base", "G"),
+             named("COUNT2", "rs22", "chrT", 2400, "A", "G", "single base", "not stated", "names none"),
              named("COMMON1", "rs16", "chrT", 220, "C", "T", "single base", "C", frequency="0.501"), named("COMMON2", "rs17", "chrT", 230, "C", "T", "single base", "C", frequency="0.8"),
              named("COMMON2", "rs18", "chrT", 1400, "A", "G", "single base", "G")]
     NAMED[-2][-4:] = ["A paper", "not applicable", "not applicable", "none"]
@@ -129,11 +134,26 @@ with tempfile.TemporaryDirectory() as d:
     def record(chrom, pos, ref, alt, gt, depth, verdict="PASS", af="0.5"):
         return [chrom, pos, ".", ref, alt, 30, verdict, ".", "GT:GQ:DP:AF", f"{gt}:40:{depth}:{af}"]
 
-    def block(chrom, first, last, depth):
-        return [chrom, first, ".", "A", "<NON_REF>", 0, ".", f"END={last}", "GT:GQ:MIN_DP", f"0/0:50:{depth}"]
+    def alignment(path, sites):
+        """Reads of one base over each site: {(chrom, pos): [(base or None for a deletion, base quality, mapping quality, how many)]}."""
+        names, n = ["chrT", "chrU"], 0
+        with pysam.AlignmentFile(str(path), "wb", header={"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": c, "LN": 100000} for c in names]}) as out:
+            for (chrom, pos), given in sorted(sites.items()):
+                for base, quality, mapped, many in given:
+                    for _i in range(many):
+                        r, n = pysam.AlignedSegment(), n + 1
+                        r.query_name, r.reference_id, r.reference_start, r.mapping_quality, r.flag = f"r{n}", names.index(chrom), pos - 4, mapped, 0
+                        r.query_sequence = "TTT" + (base or "") + "TTT"
+                        r.cigartuples = [(0, 7)] if base else [(0, 3), (2, 1), (0, 3)]
+                        r.query_qualities = pysam.qualitystring_to_array(chr(33 + 40) * 3 + (chr(33 + quality) if base else "") + chr(33 + 40) * 3)
+                        out.write(r)
+        pysam.index(str(path))
+        return path
     vcf(tmp / "calls.vcf.gz", [record("chrT", 100, "A", "G", "0|1", 41), record("chrT", 400, "T", "C", "1/1", 33), record("chrT", 500, "T", "C", "0/1", 33), record("chrT", 600, "A", "G", "0/1", 24),
                                record("chrT", 700, "A", "G", "0/1", 40, "LowQual"), record("chrT", 799, "CA", "C", "0/1", 40), record("chrU", 5000, "C", "T", "1/1", 15), record("chrT", 1400, "A", "G", "0/1", 44)], tmp / "c.vcf")
-    vcf(tmp / "ref.gvcf.gz", [block("chrT", 150, 250, 38), block("chrT", 260, 350, 36), block("chrT", 1250, 1350, 40)], tmp / "g.vcf")
+    alignment(tmp / "s.bam", {("chrT", 200): [("C", 30, 60, 38)], ("chrT", 220): [("C", 30, 60, 38)], ("chrT", 230): [("C", 30, 60, 38)], ("chrT", 300): [("G", 30, 60, 36)], ("chrT", 700): [("A", 30, 60, 22), ("G", 30, 60, 18)],
+                              ("chrT", 1300): [("A", 30, 60, 40)], ("chrT", 2000): [("A", 30, 60, 19), ("G", 30, 60, 1), (None, 0, 60, 1), ("G", 9, 60, 30), ("G", 30, 19, 30)],
+                              ("chrT", 2200): [("A", 30, 60, 18), ("T", 30, 60, 1), (None, 0, 60, 1)], ("chrT", 2400): [("A", 30, 60, 14)]})
     (tmp / "sex.tsv").write_text("sample\tsex\tsex_source\tx_copies\ty_copies\tx_chromosome\ty_chromosome\tx_two_copy_regions_hg38\ty_masked_regions_hg38\tsex_from_depth\tx_to_autosome\ty_to_autosome\t"
                                  "autosomal_reads\tmeasured_on\tstatement\nS\tmale\tdepth\t1\t1\tchrU\tchrV\tchrU:1-150\tchrV:1-100\tmale\t0.5\t0.4\t5000000\ttest\tSTATEMENT\n")
 
@@ -141,7 +161,7 @@ with tempfile.TemporaryDirectory() as d:
         files = dict(table=tmp / "table.tsv", groups=tmp / "groups.tsv", imp=tmp / "imp.tsv", **other) if "table" not in other else dict(groups=tmp / "groups.tsv", imp=tmp / "imp.tsv", **other)
         done = subprocess.run([sys.executable, str(REPO / "bin" / "pgx_entries.py"), "--sample", "S", "--table", str(files["table"]), "--entries-table", str(tmp / "entries.tsv"), "--named-positions", str(tmp / "named.tsv"),
                                "--drug-groups", str(files["groups"]), "--implications", str(files["imp"]), "--pending-table", str(tmp / "pending.tsv"), "--rules-table", str(tmp / "rules.tsv"),
-                               "--entry-rules", str(tmp / "own.tsv"), "--words", str(REPO / "assets" / "pgx_entry_words.tsv"), "--sex-table", str(tmp / "sex.tsv"), "--phased-vcf", str(tmp / "calls.vcf.gz"), "--gvcf", str(tmp / "ref.gvcf.gz"),
+                               "--entry-rules", str(tmp / "own.tsv"), "--words", str(REPO / "assets" / "pgx_entry_words.tsv"), "--sex-table", str(tmp / "sex.tsv"), "--phased-vcf", str(tmp / "calls.vcf.gz"), "--bam", str(tmp / "s.bam"),
                                "--bcftools", BCFTOOLS, "--out", str(tmp / f"{tag}.tsv"), "--out-positions", str(tmp / f"{tag}.pos.tsv")], capture_output=True, text=True)
         return done, ({r["entry"]: r for r in table(tmp / f"{tag}.tsv")}, {r["rsid"]: r for r in table(tmp / f"{tag}.pos.tsv")}) if done.returncode == 0 else ({}, {})
     done, (got, pos) = run("one")
@@ -152,8 +172,13 @@ with tempfile.TemporaryDirectory() as d:
         check("no cell is empty", all(v for r in list(got.values()) + list(pos.values()) for v in r.values()))
         # 1
         check("1 a variant in bases, with depth, gate and fraction", (pos["rs1"]["state"], pos["rs1"]["genotype"], pos["rs1"]["depth"], pos["rs1"]["min_depth"], pos["rs1"]["allele_fraction"]) == ("variant", "A/G", "41", "20", "0.5"), pos["rs1"])
-        check("1 a reference block in bases", (pos["rs2"]["state"], pos["rs2"]["genotype"], pos["rs2"]["depth"]) == ("reference", "C/C", "38"), pos["rs2"])
-        for rs, words in (("rs6", "depth 24 below 25"), ("rs7", "verdict LowQual"), ("rs8", "no change of this one base"), ("rs9", "no reference block")):
+        check("1 counted bases as reference, in bases, with the source", (pos["rs2"]["state"], pos["rs2"]["genotype"], pos["rs2"]["depth"], pos["rs2"]["min_depth"], pos["rs2"]["read_from"], pos["rs1"]["read_from"]) ==
+              ("reference", "C/C", "38", "15", "counted bases", "main call file") and "counted bases: 0 of 38 counted reads" in got["REF1"]["detail"], pos["rs2"])
+        check("1 a base and a read of low quality do not count, a deletion does; 2 of 21 are below the share", (pos["rs20"]["counted_reads"], pos["rs20"]["another_base_reads"], pos["rs20"]["state"]) == ("21", "2", "reference"), pos["rs20"])
+        check("1 a share of exactly the limit disagrees", (pos["rs21"]["another_base_share"], pos["rs21"]["state"]) == ("0.100", "no call") and "reads disagree: 2 of 20" in pos["rs21"]["reason"]
+              and got["COUNT2"]["state"] == "not assessed" and "reads disagree" in got["COUNT2"]["reason"], pos["rs21"])
+        check("1 too few reads are no call", pos["rs22"]["state"] == "no call" and "14 reads counted, below 15" in pos["rs22"]["reason"], pos["rs22"])
+        for rs, words in (("rs6", "depth 24 below 25"), ("rs7", "verdict LowQual"), ("rs7", "reads disagree: 18 of 40"), ("rs8", "no change of this one base"), ("rs9", "0 reads counted, below 15")):
             check(f"1 {rs}: a no call, with its reason", pos[rs]["state"] == "no call" and words in pos[rs]["reason"] and pos[rs]["genotype"] == ".", pos[rs])
         check("1 a position of the engine is not read here", "rs15" not in pos)
         # 2
@@ -165,7 +190,7 @@ with tempfile.TemporaryDirectory() as d:
         check("2 the common allele: genotype and meaning, no finding", (got["COMMON1"]["state"], got["COMMON1"]["result"], got["COMMON1"]["meaning"]) == ("no variant", "rs16 C/C (the common allele)", "GENERAL COMMON1")
               and "the common allele (frequency 0.501, folk): no finding is counted" in got["COMMON1"]["detail"] and (pos["rs16"]["common"], pos["rs2"]["common"]) == ("yes", "no"), got["COMMON1"])
         check("2 beside a common one the other allele counts, and stands first", got["COMMON2"]["state"] == "finding" and got["COMMON2"]["result"] == "rs17 C/C (the common allele); rs18 A/G" and got["COMMON2"]["detail"].startswith("rs18")
-              and "A paper: increased risk, a drug (people)." in got["COMMON2"]["detail"], got["COMMON2"]["detail"])
+              and "A paper: increased risk, a drug (people) (counted bases" in got["COMMON2"]["detail"], got["COMMON2"]["detail"])
         # 3, 4
         check("3 a phenotype other than normal is a finding, a normal one is none", [got[n]["state"] for n in ("PAIR1", "STAR3", "STAR4", "STAR5")] == ["finding", "no variant", "finding", "finding"] and got["PAIR1"]["result"] == "*1/*3"
               and got["PAIR1"]["read_by"] == "EngineX 9.9" and "repeat-class: no caller yet. Not a negative result." in got["PAIR1"]["detail"], got["PAIR1"])
@@ -177,7 +202,7 @@ with tempfile.TemporaryDirectory() as d:
         check("4 a sentence that is held back is not printed, and the row says so", "HELD BACK SENTENCE" not in " ".join(got["HELD1"].values()) and "holds this one back" in got["HELD1"]["meaning"] and got["HELD1"]["state"] == "finding", got["HELD1"])
         check("4 a former sentence never hides the one that stands", "FORMER SENTENCE" not in " ".join(got["ALT1"].values()))
         # 5
-        for name, words in (("REPEAT1", "the repeat has no caller"), ("AWAY1", "not where it was said to be"), ("BARE1", "whole-gene: no caller yet"), ("GAP1", "no reference block"), ("LOW1", "depth 24 below 25"), ("SHALLOW", "mean depth over the gene interval 5 below 20")):
+        for name, words in (("REPEAT1", "the repeat has no caller"), ("AWAY1", "not where it was said to be"), ("BARE1", "whole-gene: no caller yet"), ("GAP1", "0 reads counted, below 15"), ("LOW1", "depth 24 below 25"), ("SHALLOW", "mean depth over the gene interval 5 below 20")):
             check(f"5 {name}: not assessed, with its reason", got[name]["state"] == "not assessed" and words in got[name]["reason"] and "no variant" not in " ".join((got[name]["state"], got[name]["result"], got[name]["detail"])), got[name])
         check("5 no caller is never negative", all("Not a negative result" in got[n]["reason"] for n in ("REPEAT1", "BARE1")))
         # 6
@@ -192,7 +217,7 @@ with tempfile.TemporaryDirectory() as d:
     tsv(tmp / "g2.tsv", "entry drug_groups", [[n, "One"] for n, _c, _h in ENTRIES if n != "REF1"])
     done, _g = run("miss2", table=tmp / "table.tsv") if False else (subprocess.run([sys.executable, str(REPO / "bin" / "pgx_entries.py"), "--sample", "S", "--table", str(tmp / "table.tsv"), "--entries-table", str(tmp / "entries.tsv"),
         "--named-positions", str(tmp / "named.tsv"), "--drug-groups", str(tmp / "g2.tsv"), "--implications", str(tmp / "imp.tsv"), "--pending-table", str(tmp / "pending.tsv"), "--rules-table", str(tmp / "rules.tsv"),
-        "--entry-rules", str(tmp / "own.tsv"), "--words", str(REPO / "assets" / "pgx_entry_words.tsv"), "--sex-table", str(tmp / "sex.tsv"), "--phased-vcf", str(tmp / "calls.vcf.gz"), "--gvcf", str(tmp / "ref.gvcf.gz"), "--out", str(tmp / "x"), "--out-positions", str(tmp / "y")],
+        "--entry-rules", str(tmp / "own.tsv"), "--words", str(REPO / "assets" / "pgx_entry_words.tsv"), "--sex-table", str(tmp / "sex.tsv"), "--phased-vcf", str(tmp / "calls.vcf.gz"), "--bam", str(tmp / "s.bam"), "--out", str(tmp / "x"), "--out-positions", str(tmp / "y")],
         capture_output=True, text=True), None)
     check("7 an entry without a group of drugs stops it too", done.returncode == 1 and "REF1" in done.stderr, done.stderr)
 

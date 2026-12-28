@@ -4,8 +4,9 @@
 // Entries of the star-allele engine keep the words of the table of
 // PHARMACOGENOMICS; nothing is called again for them. The entries whose variants
 // are single bases are read at their named positions (params.pgx_named_positions)
-// from the main call file and from the reference calls, with the depth gates, the
-// caller verdict and the copies of that step. Which allele carries the reported
+// from the main call file, with the depth gates, the caller verdict and the copies
+// of that step, and where that has no call from the counted bases of the alignment
+// (params.pgx_entry_rules); every row names its source. Which allele carries the reported
 // effect stands in that table, from the source it names.
 
 process PGX_ENTRIES {
@@ -14,7 +15,7 @@ process PGX_ENTRIES {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(table), path(sex_table), path(calls), path(gvcf), path(entries_table)
+    tuple val(meta), path(table), path(sex_table), path(calls), path(bam), path(bai), path(entries_table)
     path  rules_table
     path  entry_rules
     path  pending_table
@@ -30,7 +31,6 @@ process PGX_ENTRIES {
 
     script:
     def calls_vcf = (calls instanceof List ? calls : [calls]).find { it.name.endsWith('.vcf.gz') }
-    def gvcf_file = (gvcf  instanceof List ? gvcf  : [gvcf]).find  { it.name.endsWith('.gvcf.gz') }
     """
     set -euo pipefail
     # Scripts that the command below imports. Named here so that a change in
@@ -50,7 +50,7 @@ process PGX_ENTRIES {
         --words           ${words} \\
         --sex-table       ${sex_table} \\
         --phased-vcf      ${calls_vcf} \\
-        --gvcf            ${gvcf_file} \\
+        --bam             ${bam} \\
         --out             ${meta.id}.pgx_entries.tsv \\
         --out-positions   ${meta.id}.pgx_named_positions.tsv
     check_table_cells.py --table ${meta.id}.pgx_entries.tsv
