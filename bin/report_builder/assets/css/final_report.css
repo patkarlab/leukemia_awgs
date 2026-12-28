@@ -1,0 +1,82 @@
+/* final_report.css: the page of the final report. The page of the case report
+ * links this file and bin/render_final_report.py writes it into its page, so
+ * that both print the same. A4 upright; no text of the page is smaller than 8
+ * points and no label of a drawing smaller than 6. */
+.fr { background: #fff; color: #17212b; width: 190mm; max-width: 100%; margin: 0 auto; box-sizing: border-box;
+  font-family: Inter, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Liberation Sans", "DejaVu Sans Condensed", sans-serif; font-size: 9pt; line-height: 1.36; }
+.fr * { box-sizing: border-box; }
+.fr h1, .fr h2, .fr h3, .fr p, .fr dl, .fr dd, .fr figure { margin: 0; }
+.fr h1 { font-size: 16pt; font-weight: 700; line-height: 1.15; }
+.fr h3 { font-size: 9pt; font-weight: 700; margin: 6pt 0 2pt; }
+.fr b { font-weight: 700; }
+.fr table { width: 100%; border-collapse: collapse; }
+.fr th, .fr td { text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.fr-small, .fr-under, .fr-fine, .fr-caption { font-size: 8pt; color: #45515d; font-weight: 400; }
+.fr-label { font-size: 8pt; color: #45515d; font-weight: 600; }
+
+.fr-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; border-bottom: 1.6pt solid #111; padding-bottom: 5pt; }
+.fr-brand { color: #b91c1c; font-weight: 700; font-size: 8pt; letter-spacing: 0.06em; }
+.fr-fields { display: grid; grid-template-columns: repeat(3, auto); gap: 2pt 6mm; font-size: 8.5pt; max-width: 104mm; }
+.fr-fields dt { font-weight: 400; color: #45515d; font-size: 8pt; }
+.fr-fields dd { font-weight: 700; overflow-wrap: break-word; }
+.fr-blank { min-width: 26mm; border-bottom: 0.6pt solid #8a96a2; min-height: 11pt; }
+.fr-quality { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1pt 5mm; padding: 4pt 0; border-bottom: 0.6pt solid #d5dade; }
+.fr-always { padding: 4pt 0; border-bottom: 0.6pt solid #d5dade; }
+.fr-always b { color: #9a3412; }
+.fr-warning { margin: 5pt 0; padding: 4pt 8pt 4pt 18pt; border: 0.8pt solid #b45309; background: #fff7ed; }
+
+.fr-two { display: grid; grid-template-columns: 62mm minmax(0, 1fr); gap: 6mm; margin-top: 7pt; }
+.fr-ring { position: relative; width: 62mm; }
+.fr-ring svg { display: block; width: 100%; height: auto; }
+.fr-ring text { font-family: inherit; }
+.fr-diagnosis { position: absolute; left: 21%; right: 21%; top: 22%; bottom: 22%; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.fr-ring > .fr-diagnosis:only-child { position: static; padding: 12mm 0; }
+.fr-diagnosis .fr-said { color: #b91c1c; font-weight: 700; font-size: 9.5pt; overflow-wrap: anywhere; white-space: pre-wrap; }
+.fr-said.fr-open { color: #45515d; font-weight: 400; font-style: italic; font-size: 8.5pt; }
+.fr-caption { text-align: center; margin-top: 2pt; }
+.fr-summary th { width: 32mm; font-weight: 600; padding: 3pt 6pt 3pt 0; color: #2b3947; }
+.fr-summary td { padding: 3pt 0; }
+.fr-summary tr + tr > * { border-top: 0.5pt solid #e1e6ea; }
+
+.fr-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 5mm; border-bottom: 1.3pt solid #111; margin: 10pt 0 3pt; padding-bottom: 1.5pt; }
+.fr-two .fr-heading { margin-top: 0; }
+.fr-heading h2 { font-size: 9pt; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.fr-under { text-align: right; }
+.fr-karyotype { display: grid; grid-template-columns: 78mm minmax(0, 1fr); gap: 5mm; margin-top: 4pt; }
+.fr-karyotype p + p { margin-top: 2.5pt; }
+.fr-iscn { border-left: 0.6pt solid #d5dade; padding-left: 5mm; font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 8pt; overflow-wrap: anywhere; }
+.fr-iscn:empty { border: 0; }
+.fr-loss { color: #166534; }
+.fr-gain { color: #9a4f00; }
+
+.fr-table th { font-weight: 600; padding: 2.5pt 7pt 2.5pt 0; border-bottom: 0.7pt solid #8a96a2; }
+.fr-table td { padding: 2.5pt 7pt 2.5pt 0; border-bottom: 0.4pt solid #e1e6ea; }
+.fr-table th:last-child, .fr-table td:last-child { padding-right: 0; }
+.fr-part[data-part="drugs"] th:nth-child(2) { width: 24mm; }
+.fr-wide { font-size: 8pt; }
+.fr-wide th, .fr-wide td { padding-right: 3.5pt; }
+.fr-note td, div.fr-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+tr.fr-note td { background: #f7f9fa; }
+.fr-drawing { margin: 4pt 0 6pt; }
+.fr-drawing svg { display: block; width: 100%; height: auto; }
+.fr-drawing[data-drawing-of="circle"] svg { width: 62%; }
+.fr-drawing figcaption { font-size: 8pt; color: #45515d; margin-top: 1.5pt; }
+#case-interpretation { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fr-foot { display: flex; justify-content: space-between; gap: 6mm; border-top: 0.7pt solid #8a96a2; margin-top: 12pt; padding-top: 5pt; }
+.fr-signed + .fr-signed { margin-left: 6mm; }
+.fr-line { display: inline-block; width: 42mm; border-bottom: 0.6pt solid #17212b; }
+.fr-fine { margin-top: 5pt; overflow-wrap: anywhere; }
+.fr-fine p + p { margin-top: 2pt; }
+
+@page { size: A4 portrait; margin: 10mm; }
+@media print {
+  .fr { width: auto; }
+  .fr-screen { display: none !important; }
+  .fr, .fr * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* No line of a table, no drawing and no block of the head is cut by the end
+   * of a page, and a heading stays with what follows it. */
+  .fr tr, .fr-two, .fr-head, .fr-drawing, .fr-drawing svg, .fr-karyotype > *, .fr-foot, .fr-signed, .fr-fine p { break-inside: avoid; }
+  .fr-heading, .fr h3, .fr thead { break-after: avoid; }
+  tr.fr-note { break-before: avoid; }
+  .fr thead { display: table-header-group; }
+}

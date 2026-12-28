@@ -88,6 +88,9 @@ import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import final_report_page  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "bin" / "report_builder"
 ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
@@ -476,22 +479,13 @@ def drive(report, out_json, shots):
         # ---- 17: the final report -------------------------------------------------
         page.click("#final-open")
         page.wait_for_selector("#final-body[data-drawings]")
-        seen["final_sections"] = page.eval_on_selector_all(
-            "#final-body h3", "els => els.map(e => e.textContent)")
-        seen["final_rows"] = page.eval_on_selector_all(
-            "#final-body table", "els => els.map(e => [e.getAttribute('data-table'), "
-                                 "e.querySelectorAll('tbody tr[data-key]').length])")
-        seen["final_views"] = page.eval_on_selector_all(
-            "#final-body dd[data-filters-of]", "els => els.map(e => [e.getAttribute('data-filters-of'), e.textContent])")
-        seen["final_above"] = page.eval_on_selector_all("#final-body p.final-view[data-table]", "els => els.map(e => e.textContent)")
-        seen["final_cells"] = page.eval_on_selector_all(
-            "#final-body table tbody tr[data-key]",
-            "els => els.map(tr => [tr.parentNode.parentNode.getAttribute('data-table'), "
-            "tr.getAttribute('data-key'), Array.from(tr.children).map(td => "
-            "[td.getAttribute('data-cell'), td.textContent, "
-            "Array.from(td.querySelectorAll('a')).map(a => a.getAttribute('href'))])])")
+        seen["final_page"] = page.evaluate(final_report_page.READ)
         shot(page, "08_final_report.png")
         page.click("#final-close")
+        page.evaluate("() => window.REPORT_PAGE.showTab('files', 'record')")
+        page.wait_for_selector('.cr-part:not([hidden]) [data-panel="record"] [data-part="excluded"]')
+        seen["final_views"] = page.evaluate(final_report_page.RECORD)["filters"]
+        view(first_events or tables[0]["id"])
 
         # ---- 18, 19: opened again, cleared, loaded --------------------------------
         page.reload()
@@ -1069,12 +1063,14 @@ def main(argv=None):
 
         # ---- 17 -------------------------------------------------------------------
         with_rows = [t for t in built if included_rows[t["id"]]]
-        check("17 the final report: one section per table with rows, with their number",
-              seen["final_sections"] == [f"{t['title']} ({len(included_rows[t['id']])})"
-                                         for t in with_rows], str(seen["final_sections"]))
-        check("17 and the rows themselves",
-              seen["final_rows"] == [[t["id"], len(included_rows[t["id"]])] for t in with_rows],
-              str(seen["final_rows"]))
+        told = final_report_page.read(final_page) if final_page else {"rows": []}
+        got = seen["final_page"]
+        wanted = {(t["id"], key_of(t, r)) for t in with_rows for r in included_rows[t["id"]]}
+        apart = {t["id"] for t in built if t["choice"]}
+        check("17 the final report holds every included row, and no other",
+              {tuple(r[:2]) for r in got["rows"]} == {w for w in wanted if w[0] not in apart}, len(got["rows"]))
+        check("17 the page of the browser is that of the command line: rows cell for cell, parts, lines, words",
+              all(told.get(k) == got[k] for k in got), [k for k in got if told.get(k) != got[k]])
         want_views = []
         for table in event_tables:
             tid, form = table["id"], table["form"]
@@ -1083,15 +1079,11 @@ def main(argv=None):
             line = " · ".join(table_view.describe_view(form, combined[tid], table["labels"])
                               + table_view.describe_sort(form, table["default_sort"], table["labels"]))
             want_views.append([tid, line])
-            if final_page is not None:
-                check(f"17 {tid}: the command line prints the same values in force",
-                      line in final_page.replace("<wbr>", ""), line)
         events_seen = [[v[0], v[1].rsplit(" (", 1)[0]] for v in seen["final_views"] if v[0] in {t["id"] for t in event_tables}]
-        check("17 the closing section prints the values that were in force on a table of events",
+        check("17 the tab Files gives the values that are in force on a table of events",
               all(v in events_seen for v in want_views), f"{events_seen} for {want_views}")
-        check("17 and they stand there once: no line of them above a table",
-              seen["final_above"] == [] and len({v[0] for v in seen["final_views"]}) == len(seen["final_views"]),
-              str(seen["final_above"])[:300])
+        check("17 and they stand there once",
+              len({v[0] for v in seen["final_views"]}) == len(seen["final_views"]), str(seen["final_views"])[:300])
         if selection:
             model = final_report.final_model(manifest, report, selection)
             # So does a plain table with a row in the report and controls: the
@@ -1104,39 +1096,19 @@ def main(argv=None):
                 stated = [v[1].rsplit(" (", 1)[0] for v in seen["final_views"] if v[0] == table["id"]]
                 if not table["form"]["controls"] and not stated:
                     continue
-                check(f"17 {table['id']}: a plain table's values that were in force stand in the closing section",
+                check(f"17 {table['id']}: a plain table's values that are in force stand there too",
                       stated == [line], f"{stated} for {line}")
-                if final_page is not None:
-                    check(f"17 {table['id']}: the command line prints the same", line in final_page.replace("<wbr>", ""), line)
             for section in model["sections"]:
                 table = by_id[section["table"]]
                 if table not in event_tables:
                     continue
-                printed = final_report.printed_form(table, section, words)
-                page_rows = [r for r in seen["final_cells"] if r[0] == table["id"]]
-                check(f"17 {table['id']}: the rows are printed in the form, the rows of the command line",
-                      [r[1] for r in page_rows] == [r["key"] for r in printed["rows"]],
-                      str([r[1] for r in page_rows]))
+                page_rows = [r for r in got["rows"] if r[0] == table["id"] and len(r[2]) > 1]
                 in_tab = [key_of(table, r) for r in table_view.sort_rows(
                     sorted(included_rows[table["id"]]), store[table["id"]],
                     table["default_sort"], words)]
                 check(f"17 {table['id']}: in the order of the table in the page (its sort), "
                       f"not of the source",
                       [r[1] for r in page_rows] == in_tab, f"{[r[1] for r in page_rows]} for {in_tab}")
-                unlike = []
-                for page_row, row in zip(page_rows, printed["rows"]):
-                    for (cell, text, hrefs), mine in zip(page_row[2], row["cells"]):
-                        want_text = "".join(p["text"] for p in mine["parts"])
-                        want_hrefs = [p["href"] for p in mine["parts"] if p["kind"] == "link"]
-                        if (cell != mine["cell"] or squeezed(text) != squeezed(want_text)
-                                or hrefs != want_hrefs):
-                            unlike.append(f"{page_row[1]}.{cell}: {text!r} {hrefs} for "
-                                          f"{want_text!r} {want_hrefs}")
-                check(f"17 {table['id']}: cell for cell what the command line prints, links included",
-                      not unlike and len(page_rows) > 0, "; ".join(unlike[:3]))
-                sides = [c for c in table["form"]["cells"]["final"] or table["form"]["cells"]["row"] if c["kind"] == "side"]
-                check(f"17 {table['id']}: a side is printed with its start and its end",
-                      all(len(c["columns"]) == 5 for c in sides) and len(sides) >= 1)
 
         # ---- 18, 19 ----------------------------------------------------------------
         check("18 the selection is kept when the page is opened again",

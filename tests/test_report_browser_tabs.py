@@ -143,6 +143,9 @@ import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import final_report_page  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "bin" / "report_builder"
 ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
@@ -250,29 +253,11 @@ DRAWN = """(q) => {
            }) };
 }"""
 
-FINAL = """() => {
-  const body = document.getElementById('final-body');
-  return { sections: Array.from(body.querySelectorAll('h3')).map(e => e.textContent),
-           views: Array.from(body.querySelectorAll('p.final-view[data-table]')).map(p =>
-             [p.getAttribute('data-table'), p.textContent]),
-           cells: Array.from(body.querySelectorAll('table.final-table tbody tr[data-key]')).map(tr =>
-             [tr.parentNode.parentNode.getAttribute('data-table'), tr.getAttribute('data-key'),
-              Array.from(tr.parentNode.parentNode.querySelectorAll('thead th')).map(th => th.getAttribute('title')),
-              Array.from(tr.children).map(td => td.textContent)]),
-           rows: Array.from(body.querySelectorAll('table.final-table tbody tr[data-key]')).map(tr =>
-             [tr.parentNode.parentNode.getAttribute('data-table'), tr.getAttribute('data-key')]),
-           choices: Array.from(body.querySelectorAll('p.final-choice')).map(p => [p.getAttribute('data-choice'), p.textContent]),
-           pictures: body.querySelectorAll('img, figure, svg').length,
-           not_chosen: Array.from(body.querySelectorAll('#final-not-chosen li')).map(li => li.textContent),
-           chosen: Array.from(body.querySelectorAll('.final-chosen')).map(d => [d.getAttribute('data-choice-of'),
-             Array.from(d.querySelectorAll('[data-card]')).map(c => [c.getAttribute('data-card'), c.querySelector('strong').textContent]),
-             Array.from(d.querySelectorAll('dd[data-line]')).map(l => [l.getAttribute('data-line'), l.textContent])]),
-           filters: Array.from(body.querySelectorAll('dd[data-filters-of]')).map(d => [d.getAttribute('data-filters-of'), d.textContent]),
-           always: Array.from(body.querySelectorAll('dd[data-item]')).map(d => [d.getAttribute('data-item'), d.textContent]),
-           widest: Array.from(body.querySelectorAll('table, dl')).map(t =>
-             [t.getAttribute('data-table') || t.className || t.tagName, t.getBoundingClientRect().width]),
-           none: !!body.querySelector('.final-none') };
-}"""
+FINAL = """() => { const body = document.getElementById('final-body'), root = body.querySelector('article.fr'); return Object.assign((""" + final_report_page.READ + """)(), {
+  pictures: root.querySelectorAll('.fr-part img, .fr-part figure, .fr-part svg').length,
+  chosen: (root.querySelector('[data-part="karyotype"] .fr-under') || {}).textContent, lines_of_chosen: Array.from(root.querySelector('.fr-iscn').childNodes).map(n => n.textContent),
+  follows: Array.from(root.querySelectorAll('[data-follows]')).map(p => [p.dataset.follows, p.textContent]),
+  widest: Array.from(root.querySelectorAll('table, dl')).map(t => [t.className || t.tagName, t.getBoundingClientRect().width]) }); }"""
 
 
 def drive(report, out_json, shots):
@@ -802,6 +787,7 @@ def main(argv=None):
     sys.path.insert(0, str(BUILDER))
     import column_store
     import final_report
+    import final_sheet
     import report_config as rc
     import table_view
 
@@ -1023,15 +1009,13 @@ def main(argv=None):
                   got["before"] == counted(0) and got["ticked"] == counted(1)
                   and "1 included" in got["counter_ticked"] and "0 included" in got["counter_before"],
                   f"{got['before']} | {got['ticked']} | {got['counter_ticked']}")
-            check(f"2 {tid}: the final report holds that row in the section of the table, and nothing else",
-                  got["final_ticked"]["rows"] == [[tid, got["key"]]]
-                  and got["final_ticked"]["sections"] == [f"{table['title']} (1)"]
-                  and not got["final_ticked"]["none"],
-                  f"{got['final_ticked']['rows']} {got['final_ticked']['sections']}")
+            apart = tid in {c["table"] for c in plan["choices"]}
+            check(f"2 {tid}: the final report holds that row, and nothing else",
+                  bool(got["final_ticked"]["lines_of_chosen"]) if apart
+                  else {tuple(r[:2]) for r in got["final_ticked"]["rows"]} == {(tid, got["key"])}, f"{got['final_ticked']['rows']}"[:300])
             check(f"3 {tid}: unticked, the count is back and the final report has lost the row",
-                  got["unticked"] == counted(0) and got["final_unticked"]["rows"] == []
-                  and got["final_unticked"]["sections"] == [] and got["final_unticked"]["none"],
-                  f"{got['unticked']} {got['final_unticked']['rows']}")
+                  got["unticked"] == counted(0) and got["final_unticked"]["rows"] == [] and got["final_unticked"]["lines_of_chosen"] == [],
+                  f"{got['unticked']} {got['final_unticked']['rows']}"[:300])
             check(f"4 {tid}: \"Include all shown\" includes every row shown; \"Clear included\" none",
                   got["all"] == counted(len(shown)) and f"{len(shown)} included" in got["counter_all"]
                   and got["none"] == counted(0) and "0 included" in got["counter_none"],
@@ -1098,41 +1082,37 @@ def main(argv=None):
                   ["follows-columns", line] in got["grid"]["inforce"],
                   f"{got['grid']['inforce']} for {line}")
 
+        parts_of = {t["table"]: s["kind"] for s in reversed(manifest["final"]["sections"]) for t in s["tables"]}
+        labels_general = manifest["labels"]
+
+        def printed_cells(table, cells):
+            """The cells of a row on the page of the final report: what
+            assets/report_final_cells.tsv says of it, or its columns where no
+            part of the page names its table."""
+            if table["id"] not in parts_of:
+                return [" ".join(cells[n].split()) for n in table["final_columns"]]
+            of = manifest["final"]["cells"][table["id"]]
+            return [" ".join("".join(final_report_page.text_of(n) for n in final_sheet.cell_nodes(
+                c["pieces"], cells.get, table["form"]["styles"], set(words))).split()) or labels_general["not_given"]
+                    for c in of.get("row") or of["summary"]]
+
         def final_following(label, table, got, key, row_key):
             """The row of such a table in the final report of the page: its
-            cells are those of the row `key`, and the section says so."""
+            cells are those of the row `key`, and the page says so."""
             rule = table["following"]
             want = cells_at(table["id"], key)
             row = next(r for r in range(table["rows"]) if key_of(table, r) == row_key)
-            mine = [c for c in got["cells"] if c[0] == table["id"] and c[1] == row_key]
+            mine = [c for c in got["rows"] if c[0] == table["id"] and c[1] == row_key]
             followed = [n for n in table["final_columns"] if n in rule["columns"]]
-            if is_browser(table):
-                # A browser prints the row in the cells of its form: what
-                # the command line prints for the cells as they read for
-                # the chosen row. The place of the row and its tier are
-                # the reader's (tests/test_report_browser_variants.py).
-                cells = [want[name][row] if name in rule["columns"] else store[table["id"]][name][row]
-                         for name in table["final_columns"]]
-                printed = final_report.printed_form(
-                    table, {"columns": [{"name": n} for n in table["final_columns"]],
-                            "rows": [{"key": row_key, "cells": cells}]}, words)["rows"][0]["cells"]
-                form = [c for c in table["form"]["cells"].get("final") or table["form"]["cells"]["row"]]
-                ok = len(mine) == 1 and len(mine[0][3]) == len(printed) and all(
-                    cell["kind"] in ("index", "tier")
-                    or "".join(text.split()) == "".join("".join(p["text"] for p in one["parts"]).split())
-                    for cell, text, one in zip(form, mine[0][3], printed))
-            else:
-                ok = len(mine) == 1 and mine[0][2] == table["final_columns"] and all(
-                    cell == (want[name][row] if name in rule["columns"] else store[table["id"]][name][row])
-                    for name, cell in zip(mine[0][2], mine[0][3]))
-            check(f"{label}: the final report prints the row of {table['id']} with its columns as they read "
-                  f"for the chosen row",
-                  bool(followed) and ok, f"{mine[:1]} for {[want[n][row] for n in followed]}")
+            cells = {name: want[name][row] if name in rule["columns"] else store[table["id"]][name][row]
+                     for name in table["final_columns"]}
+            # The last cell of a variant begins with its tier, which is the reader's (tests/test_report_browser_variants.py).
+            wanted = printed_cells(table, cells)
+            ok = bool(mine) and any(len(c[2]) == len(wanted) and c[2][:-1] == wanted[:-1]
+                                    and c[2][-1].endswith("" if wanted[-1] == labels_general["not_given"] else wanted[-1]) for c in mine)
             line = filled(labels_of(by_id[rule["table"]])["follows_columns"], {"key": key})
-            views = [text for tid, text in got["views"] if tid == table["id"]]
-            said = [text for tid, text in got["choices"] if tid == rule["table"]]
-            check(f"{label}: the head of the report says which row they are of; the section only where it is another",
-                  views == [] and len(said) == 1 and f": {key} (" in said[0], f"{views} {said} for {line}")
+            check(f"{label}: the page says which row is chosen, and no line that the columns are of another",
+                  f": {key} (" in got["chosen"] and got["follows"] == [], f"{got['chosen']} {got['follows']} for {line}")
 
         def snapshot_checks(label, mine, got, chosen, included=None, picture=True):
             table = by_id[mine["table"]]
@@ -1419,42 +1399,25 @@ def main(argv=None):
         model = final_report.final_model(manifest, report, selection)
 
         def final_checks(label, got, model):
-            check(f"{label}: one section per table, with the number of its rows",
-                  got["sections"] == [f"{s['title']} ({len(s['rows'])})" for s in model["sections"]],
-                  f"{got['sections']}")
-            check(f"{label}: and its rows, in the order of the table",
-                  got["rows"] == [[s["table"], r["key"]] for s in model["sections"] for r in s["rows"]],
-                  str(got["rows"])[:300])
-            lines = []
-            for one in model["choices"]:
-                labels = labels_of(by_id[one["table"]])
-                same = one["key"] == one["start"]
-                lines.append([one["table"], f"{labels['chosen']}: {one['key']} ("
-                              + (labels["chosen_start"] if same
-                                 else filled(labels["chosen_other"], {"start": one["start"]})) + ")"
-                              + ("" if same or not labels.get("rerun")
-                                 else ". " + filled(labels["rerun"], {"key": one["key"]}))])
-            check(f"{label}: the chosen row is a value in force of the report, with how a rerun follows it",
-                  got["choices"] == lines, f"{got['choices']} for {lines}")
-            check(f"{label}: the chosen row with its cards and its lines",
-                  got["chosen"] == [[one["table"], [[c["name"], c["text"]] for c in one["cards"]],
-                                     [[c["name"], c["text"]] for c in one["lines"]]]
-                                    for one in model["choices"]], str(got["chosen"])[:400])
-            check(f"{label}: the values in force of every filter, whether or not a row is included",
-                  got["filters"] == [[f["table"], " · ".join(f["view"]) + f" ({f['included']} included, "
-                                      f"{f['excluded']} excluded)"] for f in model["filters"]]
-                  and len(got["filters"]) >= 5, f"{got['filters']} for {model['filters']}"[:700])
-            check(f"{label}: the sample and the versions, as the report holds them",
-                  got["always"] == [[i["id"], i["text"] + (f" ({i['under']})" if i["under"] else "")]
-                                    for part in ("sample", "versions") for i in manifest["final"][part]],
-                  str(got["always"])[:400])
+            held = {(s["table"], r["key"]) for s in model["sections"] for r in s["rows"]}
+            chosen_rows = {(c["table"], c["key"]) for c in model["choices"]}
+            check(f"{label}: every included row stands on the page, and no other",
+                  {tuple(r[:2]) for r in got["rows"]} == held - chosen_rows, str({tuple(r[:2]) for r in got["rows"]} ^ held)[:300])
+            one = model["choices"][0]
+            labels, same = labels_of(by_id[one["table"]]), one["key"] == one["start"]
+            check(f"{label}: the chosen row is said beside its heading",
+                  got["chosen"] == f"{labels['chosen']}: {one['key']} (" + (labels["chosen_start"] if same
+                                                                         else filled(labels["chosen_other"], {"start": one["start"]})) + ")", got["chosen"])
+            lines = {c["name"]: c["text"] for c in one["lines"]}
+            check(f"{label}: and its lines where it is included", got["lines_of_chosen"] == (
+                [lines["iscn_karyotype"], lines["iscn_sequence_based"]] if (one["table"], one["key"]) in held else []), got["lines_of_chosen"])
             check(f"{label}: no section is wider than a printed A4 page",
                   got["widest"] and max(w for _t, w in got["widest"]) <= A4 + 0.5, str(got["widest"])[:500])
             check(f"{label}: no picture and no drawing the reader did not include", got["pictures"] == 0,
                   str(got["pictures"]))
             wanted = [filled(labels_of(by_id[n["of"]])["not_chosen"], n) for n in model["not_chosen"]]
-            check(f"{label}: the included rows that belong to a row that is not chosen are said, row by row",
-                  got["not_chosen"] == wanted, f"{got['not_chosen']} for {wanted}")
+            check(f"{label}: the included rows that belong to a row that is not chosen are said at the head, row by row",
+                  got["warnings"][len(model["changed"]):] == [" ".join(w.split()) for w in wanted], f"{got['warnings']} for {wanted}"[:500])
 
         final_checks("16 the final report in the page", everything["final"], model)
         following = [(mine, by_id[dep["id"]]) for mine in plan["choices"] for dep in mine["dependents"]
@@ -1484,27 +1447,15 @@ def main(argv=None):
                                "--out", str(tmp / "final.html"), "--strict"], capture_output=True, text=True)
         fresh = seen["untouched"]
         check("0 nothing is in the final report before the reader includes it",
-              fresh["none"] and fresh["sections"] == [] and fresh["rows"] == [] and fresh["pictures"] == 0
-              and len(fresh["chosen"]) == len(plan["choices"]) and fresh["always"], str(fresh)[:300])
+              fresh["rows"] == [] and fresh["pictures"] == 0 and fresh["lines_of_chosen"] == [] and fresh["lines"], str(fresh)[:300])
         check("17 the command line makes the final report from the saved file, every row found",
               done.returncode == 0 and (tmp / "final.html").is_file(), (done.stdout + done.stderr)[-300:])
         if (tmp / "final.html").is_file():
             page = (tmp / "final.html").read_text()
-            plain = [[t, html.unescape(re.sub(r"<[^>]+>", "", p)).strip()] for t, p in
-                     re.findall(r'<p class="view" data-choice="([^"]+)">(.*?)</p>', page, flags=re.S)]
-            check("17 it prints the same line of the chosen row", plain == everything["final"]["choices"],
-                  f"{plain} for {everything['final']['choices']}")
-            check("23 the command line says it at the head too, and above no table",
-                  not re.findall(r'<p class="view" data-table=', page) and len(plain) == len(plan["choices"]), str(plain))
-            check("17 the same sections with the same rows",
-                  all(f"{s['title']} ({len(s['rows'])})" in html.unescape(page) for s in model["sections"])
-                  and len(re.findall(r'<tr data-key="', page)) == total, str(len(re.findall(r'<tr data-key="', page))))
-            check("17 and the values in force of every filter, the sample and the versions",
-                  [[t, html.unescape(re.sub(r"<[^>]+>", "", d)).strip()] for t, d in
-                   re.findall(r'<dd data-filters-of="([^"]+)">(.*?)</dd>', page, flags=re.S)] == everything["final"]["filters"]
-                  and [[t, html.unescape(re.sub(r"<[^>]+>", "", d)).strip()] for t, d in
-                       re.findall(r'<dd data-item="([^"]+)">(.*?)</dd>', page, flags=re.S)] == everything["final"]["always"])
-            check("17 and no picture either", "<img" not in page and "<figure" not in page and "<svg" not in page)
+            told = final_report_page.read(page)
+            check("17 the page of the command line is that of the browser: rows cell for cell, parts, lines, words",
+                  all(told[k] == everything["final"][k] for k in told), [k for k in told if told[k] != everything["final"][k]])
+            check("17 and no picture either", "<img" not in page and "<figure" not in page)
 
         # ---- 18-21 ---------------------------------------------------------------------
         def state_checks(label, got, chosen, count, included):

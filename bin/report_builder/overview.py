@@ -78,7 +78,8 @@ WORD = re.compile(r"^(stated|report) ([a-z][a-z0-9_.]*)$")
 ROWS = re.compile(r"^([a-z][a-z0-9_]*)(?: where (.+?))? show ([A-Za-z0-9_|]+)$")
 LOOK = re.compile(r"^([a-z]+) unless (.+)$")
 WORDS = re.compile(r'^"([^"]+)" (.+)$')
-REPORT_VALUES = ("build", "builder", "panel", "igv.js")
+FIXED = re.compile(r'^fixed "([^"]+)"$')
+REPORT_VALUES = ("build", "builder", "case", "panel", "igv.js")
 
 
 class OverviewError(Exception):
@@ -88,6 +89,9 @@ class OverviewError(Exception):
 def parse_value(text, tables, where) -> dict:
     """A value cell, read: {kind, table, column, filters, name}."""
     text = text.strip()
+    fixed = FIXED.match(text)
+    if fixed:
+        return {"kind": "fixed", "text": fixed.group(1), "table": None}
     before = WORDS.match(text)
     if before:
         return dict(parse_value(before.group(2), tables, where), words=before.group(1))
@@ -198,6 +202,8 @@ def value_of(value, held, entries, stated, about, where) -> dict:
 def plain_value(value, held, entries, stated, about, where) -> dict:
     """{text} of a value; one that follows a choice also has {table, column,
     texts: {key of a row that can be chosen: text}}."""
+    if value["kind"] == "fixed":
+        return {"text": value["text"]}
     if value["kind"] == "stated":
         return {"text": stated.get(value["name"], NOT_STATED)}
     if value["kind"] == "report":
@@ -283,13 +289,15 @@ def build(blocks, cfg, held, entries, stated, about, words, file=TAB_FILE) -> li
 
 
 FINAL_FILE = "report_final.tsv"
-FINAL_COLUMNS = ["part", "item", "order", "label", "value", "under", "about"]
-FINAL_PARTS = ("sample", "filters", "versions")
+FINAL_COLUMNS = ["part", "item", "order", "label", "value", "unit", "under", "about"]
+FINAL_PARTS = ("field", "quality", "always", "under", "circle", "filters", "versions")
+LISTS = {"filters": "tables", "circle": "columns"}   # one item, whose value names several
 
 
 def read_final(assets, cfg):
-    """What every final report states, from the asset table: {sample: [items],
-    versions: [items], filters: [tables]}, or None where the folder has none."""
+    """What every final report states beside the rows the reader included, from
+    the asset table: {part: [items]}, the filters and the figures of the circle
+    as lists of names; None where the folder has no such table."""
     path = assets / FINAL_FILE
     if not path.is_file():
         return None
@@ -302,35 +310,72 @@ def read_final(assets, cfg):
         order = report_config.whole(row["order"], f"{where}, order")
         if any(order == o or row["item"] == i for o, i, _held in parts[row["part"]]):
             raise OverviewError(f"{where}: its order or its name is there twice")
-        if row["part"] == "filters":
+        if row["part"] in LISTS:
             names = [n.strip() for n in row["value"].split("|")]
-            wrong = [n for n in names if n not in tables]
-            if wrong or parts["filters"] or len(set(names)) != len(names):
-                raise OverviewError(f"{where}: one item, whose value names tables, each once"
+            wrong = [n for n in names if n not in tables] if row["part"] == "filters" else []
+            if wrong or parts[row["part"]] or len(set(names)) != len(names):
+                raise OverviewError(f"{where}: one item, whose value names {LISTS[row['part']]}, each once"
                                     + (f"; no table {', '.join(wrong)}" if wrong else ""))
             held = names
         else:
-            held = {"id": row["item"], "label": row["label"], "about": row["about"],
-                    "value": parse_value(row["value"], tables, where),
+            held = {"id": row["item"], "label": "" if row["label"] == NONE else row["label"], "about": row["about"],
+                    "value": parse_value(row["value"], tables, where), "unit": "" if row["unit"] == NONE else row["unit"],
                     "under": None if row["under"].strip() == NONE else parse_value(row["under"], tables, where)}
             if any(v and v["kind"] == "chosen" for v in (held["value"], held["under"])):
                 raise OverviewError(f"{where}: the chosen row stands in every final report with its lines")
         parts[row["part"]].append((order, row["item"], held))
     out = {part: [held for _order, _item, held in sorted(parts[part], key=lambda p: p[0])] for part in FINAL_PARTS}
-    out["filters"] = out["filters"][0] if out["filters"] else []
+    for part in LISTS:
+        out[part] = out[part][0] if out[part] else []
     return out
 
 
-def build_final(final, held, entries, stated, about) -> dict:
+def with_unit(text, unit) -> str:
+    """A value with its unit: a sign stands at the value, a word after it. Of a
+    unit A|B, A alone is said of a count of 0, and B of any other."""
+    if "|" in unit:
+        none, _, some = unit.partition("|")
+        return none if text == "0" else f"{text} {some}"
+    text = re.sub(r"\B(?=([0-9]{3})+(?![0-9]))", ",", text) if re.fullmatch(r"[0-9]+", text) else text
+    return f"{text}{unit}" if unit in ("", "%", "x") else f"{text} {unit}"
+
+
+def build_final(final, held, entries, stated, about, sheet=None, copies=None) -> dict:
     """What every final report states, for the manifest. A table of the
-    filters that is not in this report is left out."""
-    out = {"filters": [t for t in final["filters"] if entries[t]["status"] == "built" and entries[t].get("form")]}
-    for part in ("sample", "versions"):
+    filters that is not in this report is left out; a field of the patient that
+    is not stated is a blank line; what is always printed is left out where
+    there is none. `sheet` holds the parts and cells of the page
+    (final_sheet.read) and `copies` what it says and draws of each hypothesis."""
+    out = {"filters": [t for t in final["filters"] if entries[t]["status"] == "built" and entries[t].get("form")],
+           "circle_cards": final["circle"], "under": {}}
+    nothing = (NONE, NOT_RUN, NOT_APPLICABLE, NOT_STATED, None)
+    for part in ("field", "quality", "always", "versions"):
         out[part] = []
         for item in final[part]:
             where = f"{FINAL_FILE}, {part}.{item['id']}"
-            under = value_of(item["under"], held, entries, stated, about, where)["text"] if item["under"] else NONE
-            out[part].append({"id": item["id"], "label": item["label"], "about": item["about"],
-                              "text": value_of(item["value"], held, entries, stated, about, where)["text"],
-                              "under": None if under == NONE else under})
+            text = value_of(item["value"], held, entries, stated, about, where)["text"]
+            under = value_of(item["under"], held, entries, stated, about, where)["text"] if item["under"] else None
+            under = None if under in nothing else under
+            made = {"id": item["id"], "label": item["label"], "about": item["about"]}
+            if part == "field":
+                made["text"] = "" if text in nothing else with_unit(text, item["unit"])
+            elif part == "always":
+                if text == "0" or text in nothing:
+                    continue
+                made["text"] = with_unit(text, item["unit"]) + (f": {under}" if under else "")
+            else:
+                made["text"] = text if text in nothing else with_unit(text, item["unit"])
+            if part == "versions":
+                made["under"] = under
+            out[part].append(made)
+    # The words beside the heading of a part: NAME of the part, then what is counted.
+    for item in final["under"]:
+        text = value_of(item["value"], held, entries, stated, about, f"{FINAL_FILE}, under.{item['id']}")["text"]
+        if text not in nothing:
+            out["under"].setdefault(item["id"].partition(".")[0], []).append(f"{text} {item['label']}".strip())
+    out["under"] = {name: " \u00b7 ".join(said) for name, said in out["under"].items()}
+    if sheet:
+        out.update(sections=[dict(s, tables=[t for t in s["tables"] if entries[t["table"]]["status"] == "built"]) for s in sheet["sections"]],
+                   cells=sheet["cells"], copies=copies)
+        out["sections"] = [s for s in out["sections"] if s["tables"]]
     return out

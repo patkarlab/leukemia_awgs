@@ -118,7 +118,6 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .cr-bins > button:disabled { color: #8a96a2; cursor: default; }
 .cr-part-of { font-weight: 600; }
 .cr-gap { margin: 2px 0 6px; font-weight: 400; font-size: 13px; color: #7a4b00; }
-.final-gap { margin: 2px 0 6px; font-size: 12px; }
 .cr-inner { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 5px; vertical-align: 1px; }
 .cr-rows tbody tr { cursor: pointer; }
 .cr-rows tbody tr:hover > * { background: #f3f5f7; }
@@ -304,8 +303,6 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .final { padding: 1.25rem 1.5rem 3rem; }
 .final-bar { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
 .final-bar h2 { font-size: 1.4rem; margin: 0 1rem 0 0; }
-.final-about { color: #495057; margin-bottom: 0.3rem; }
-.final-warning { background: #fff3cd; border: 1px solid #ffe69c; padding: 0.75rem 1rem; margin: 0.75rem 0; }
 /* Blocks and charts among the tables of a tab. */
 .cr-tabblock { margin-bottom: 1.1rem; }
 .cr-tabblock .ov-block { grid-column: span 12 !important; }
@@ -344,10 +341,7 @@ tr.rt-out > td { color: #6c757d; background: #f8f9fa; }
 .final-note-label { color: #495057; font-weight: 600; }
 .final-note-text { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 .final-note-box { font-size: 9pt; resize: vertical; overflow: hidden; }
-.final-note-row > td { background: #fcfcfd; }
-/* The final report has the width of a printed page (A4 less its margins) on
-   the screen too: what the reader sees is what is printed. */
-#final-body { max-width: 190mm; }
+/* The rows the reader excluded, in the tab Files. */
 .final-table { font-size: 8pt; width: auto; max-width: 100%; }
 .final-table > :not(caption) > * > * { padding: 0.12rem 0.2rem; }
 .final-table td, .final-table th { overflow-wrap: break-word; }
@@ -356,15 +350,8 @@ tr.rt-out > td { color: #6c757d; background: #f8f9fa; }
 .final-items dt { font-weight: 400; color: #495057; }
 .final-items dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 .final-under { color: #6c757d; }
-.final-cards { font-size: 9pt; margin: 0 0 0.3rem; display: flex; flex-wrap: wrap; gap: 0.1rem 1.2rem; }
 .final-view { color: #495057; font-size: 0.875rem; margin-bottom: 0.4rem; }
-.final h3 { font-size: 1.1rem; margin-top: 1.5rem; }
 .final { background: #fff; min-height: 100vh; }
-.final-drawing { margin: 0.5rem 0 0.7rem; }
-.final-drawing svg { display: block; width: 100%; height: auto; }
-.final-drawing[data-drawing-of="circle"] svg { width: 62%; }
-.final-drawing figcaption { font-size: 8.5pt; color: #45515d; margin-top: 0.2rem; }
-.final-caption { color: var(--cr-ink); }
 body.final-open .cr-main, body.final-open .cr-header { display: none; }
 
 /* the values in force of a grid, the chosen row and its lines */
@@ -407,7 +394,6 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
 .pv-open { font-size: 0.85rem; margin-left: 0.6rem; }
 .pv-frame { width: 100%; height: 82vh; border: 1px solid #ced4da; border-radius: 0.25rem; background: #fff; }
-.final-choice strong { color: #212529; }
 
 /* ---- a table shown as a browser ---------------------------------------- */
 /* After the variant browser of nf-core-tspipe: a panel of filters, one card
@@ -489,7 +475,6 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .vb-transcripts { margin-top: 0.7rem; font-size: 0.85rem; }
 .vb-transcripts summary { cursor: pointer; font-weight: 600; }
 .vb-transcripts td, .vb-transcripts th { word-break: break-word; }
-.final-excluded-title { font-size: 1rem; margin-top: 1rem; }
 /* A narrow window: the opened row under the cards, which give it room
    (NARROW of report_page.js is the same number). */
 @media (max-width: 1340px) {
@@ -501,12 +486,11 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 @media print {
   .final-note-box { display: none; }
   .final-note-text { display: inline; }
-  .final-note.is-empty, .final-note-row.is-empty { display: none; }
+  .final-note.is-empty { display: none; }
   .final-table tr { break-inside: avoid; }
   /* a badge keeps its colour on paper, and a heading its table */
   .final .badge, .final-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .final h3, .final-excluded-title, .final-view { break-after: avoid; break-inside: avoid; }
-  .cr-header, .final-bar button, .ev-pair, .ch-tip { display: none !important; }
+  .cr-header, .final-bar, .ev-pair, .ch-tip { display: none !important; }
   body { background: #fff; }
   /* without the final report open, the tab in view is printed */
   .cr-main { padding: 0; }
@@ -514,9 +498,6 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
   .cr-card-box, .cr-panel, .cr-table { border: 0; padding: 0; }
   .cr-parts, .cr-controls, .cr-switch { display: none; }
   body.final-open .cr-main { display: none !important; }
-  /* a drawing is never cut by the end of a page */
-  .final-drawing, .final-drawing-row, .final-drawing svg { break-inside: avoid; }
-  .final-drawing svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .final { padding: 0; }
 }
 
@@ -600,3 +581,18 @@ strong.cr-pgx-result { font-weight: 700; }
   .cr-variations .cr-kindcol { display: none; }
   .cr-change .cr-kind { display: table; }
 }
+
+/* the final report on the screen: what only the screen has. The page itself is
+   styled by final_report.css. */
+.final { background: #eef1f3; }
+.final .fr { padding: 9mm 10mm; width: 210mm; max-width: 100%; border: 1px solid var(--cr-line); }
+#final-count { max-width: 210mm; margin: 0 auto 10px; color: var(--cr-soft); }
+.fr-tick { display: inline-flex; align-items: center; gap: 4px; margin: 0 8px 0 0; font-size: 8pt; color: #45515d; cursor: pointer; }
+[data-table][data-key] > td > .fr-tick { float: right; margin: 0 0 0 6px; }
+.fr-gene > .fr-tick { margin: 0 3px 0 0; }
+.fr-gene > .fr-tick span { display: none; }
+.fr-one > .fr-tick { float: right; margin: 0 0 0 6px; }
+.fr-tools { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 3px 0; }
+.fr-write { display: block; width: 100%; margin: 2px 0; padding: 3px 6px; border: 1px solid var(--cr-line); border-radius: 4px; background: #fcfcfd; font: inherit; font-size: 8.5pt; resize: vertical; overflow: hidden; }
+@media screen { .final .fr-note[data-note-of], .final #case-interpretation { display: none; } .final .fr { overflow-x: auto; } }
+@media print { .final { background: #fff; } .final .fr { border: 0; padding: 0; width: auto; } }

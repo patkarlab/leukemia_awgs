@@ -9,36 +9,24 @@ saved from.
   render_final_report.py --report REPORT_FOLDER --selection CASE.selection.json \\
       --out CASE.final_report.html [--model CASE.final_report.json] [--strict]
 
-The page that comes out needs no script and no other file. It holds the rows
-the reader included, in the order of their tables, with the columns the
-asset tables mark for the final report; the same rows and the same columns
-the page of the report shows under "Final report". A table the report shows
-as events is printed in that form: both sides of each event with start and
-end, its name, its support, and the links to its IGV pages, which lead into
-the folder of the report. A table the report shows as a browser is printed
-in the cells of its form, each row with the tier the reader gave it. Under
-the included rows of a table of findings stand the rows the reader excluded,
-each with the reason; a table of which only rows were excluded is printed
-too. What the reader wrote of a finding stands under its row, what the reader
-wrote of the case at the head; an empty field prints nothing.
+The page that comes out needs no script and no other file. It is the page the
+report shows under "Final report", laid out by the same rules from the same
+asset tables (bin/report_builder/final_sheet.py): the fields of the patient, the
+line of quality, the circle of the chromosomes beside the diagnostic summary,
+the strip of the genome with the karyotype, the tables of the findings, the
+drawings, and what the reader wrote. It holds the rows the reader included and
+no other; a part without one says so.
 
 Every included row is looked up again in the tables of the report. A row
 that is no longer there, a cell that differs from the cell saved with the
 selection, and a selection made on another build of the report are stated
-at the head of the page and on the standard error. With --strict any of the
+on the page and on the standard error. With --strict any of the
 first two is exit status 1, so a script cannot pass on a final report that
 no longer matches its tables.
 
-Beside the rows it states what every final report of the case states
-(assets/report_final.tsv): the sample, the row chosen in a table on which the
-reader chooses one with its lines, the values in force of every filter, and
-the versions. It is as wide as a printed A4 page.
-
-The drawings the reader included stand where the page of the report prints
-them: under the chosen row, under their finding, or in a section of their own.
-The file of the selection carries each as vector graphics, as it was drawn
-when the selection was saved; a drawing that holds anything but marks and words
-is refused.
+The file of the selection carries each included drawing as vector graphics, as
+it was drawn when the selection was saved; a drawing that holds anything but
+marks and words is refused.
 
 The report proposes; the selection is the reader's. This script chooses no
 row.
@@ -48,7 +36,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -57,33 +44,24 @@ sys.path.insert(0, str(HERE / "report_builder"))
 import column_store  # noqa: E402
 import classifier_gaps  # noqa: E402
 import final_report  # noqa: E402
-import table_view  # noqa: E402
-from markupsafe import Markup, escape  # noqa: E402
+import final_sheet  # noqa: E402
+from markupsafe import escape  # noqa: E402
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
-def filled(wording, **values):
-    """The wording with each {name} replaced by its value."""
-    for name, value in values.items():
-        wording = wording.replace("{" + name + "}", str(value))
-    return wording
-
-
-def shown_as(specs, table, column, value):
-    """A value in the words of the report (report_value_styles.tsv)."""
-    styles = (specs[table].get("form") or {}).get("styles") or {}
-    return ((styles.get(column) or {}).get(value) or {}).get("shown_as", value)
-
-
-def broken(text):
-    """A text of a cell with the places at which a long word may break."""
-    pieces = table_view.breakable(text)
-    out = Markup("")
-    for n, piece in enumerate(pieces):
-        if n and not pieces[n - 1][-1].isspace() and not piece[0].isspace():
-            out += Markup("<wbr>")
-        out += escape(piece)
-    return out
+PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{title}: {case}</title>
+<style>
+{style}</style>
+</head>
+<body>
+{page}
+</body>
+</html>
+"""
 
 
 def main(argv=None) -> int:
@@ -104,84 +82,22 @@ def main(argv=None) -> int:
         manifest = final_report.read_manifest(args.report)
         selection = final_report.read_selection(args.selection, manifest["case"])
         model = final_report.final_model(manifest, args.report, selection)
-        drawings = final_report.drawings_of(manifest, model, selection)
+        drawings = final_report.drawings_of(manifest, selection)
     except (final_report.FinalError, column_store.StoreError) as exc:
         sys.stderr.write(f"render_final_report: {exc}\n")
         return 1
 
-    # A table shown as events is printed in its form. The links of its
-    # cells lead from the page that is written into the folder of the report.
-    prefix = os.path.relpath(args.report.resolve(), args.out.resolve().parent)
-    prefix = "" if prefix == "." else prefix.replace(os.sep, "/") + "/"
-    specs = {t["id"]: t for t in manifest["tables"]}
-    columns_of, left_out, printed = {}, {}, {}
-    general = manifest.get("labels") or {}
-    chosen_keys = {choice["table"]: choice["key"] for choice in model["choices"]}
-    for section in model["sections"]:
-        form = specs[section["table"]].get("form") or {}
-        words = dict(general, **(form.get("labels") or {}))
-        # The columns that follow the chosen row are said to be of another row
-        # only where they are.
-        of = section.get("columns_of")
-        if of and chosen_keys.get(of["table"]) != of["key"]:
-            columns_of[section["table"]] = filled(
-                specs[of["table"]]["form"]["labels"]["follows_columns"], key=of["key"])
-        if form.get("shape", "grid") == "grid" and section.get("excluded"):
-            at = {c["name"]: n for n, c in enumerate(section["columns"])}
-            names = form["excluded_columns"]
-            left_out[section["table"]] = {
-                "title": words["excluded"], "headings": [section["columns"][at[n]]["label"] for n in names] + [words["reason"]],
-                "rows": [{"key": row["key"], "cells": [row["cells"][at[n]] for n in names],
-                          "reason": row["reason"] or words["not_given"]} for row in section["excluded"]]}
-        if form.get("shape") in ("browser", "events"):
-            # The included rows, then the rows the reader excluded.
-            pieces = [dict(final_report.printed_form(specs[section["table"]], section,
-                                                     manifest["words"], prefix, part, words["not_given"]),
-                           part=part, title=title)
-                      for part, title, rows in (
-                          ("row", "", section["rows"]),
-                          ("excluded", words["excluded"],
-                           section.get("excluded") or []))
-                      if rows]
-            printed[section["table"]] = {"pieces": pieces, "shape": form["shape"]}
-    # The row chosen in a table on which the reader chooses one is a value
-    # in force of the report: every included row of the tables that follow
-    # it was read under it. Its own cells are in the report where the
-    # reader included the row, like those of any other row.
-    choices = []
-    for choice in model["choices"]:
-        labels = specs[choice["table"]]["form"]["labels"]
-        same = choice["key"] == choice["start"]
-        choices.append(dict(
-            choice, chosen=labels["chosen"],
-            by=labels["chosen_start"] if same
-            else filled(labels["chosen_other"], start=choice["start"]),
-            rerun="" if same or not labels.get("rerun")
-            else filled(labels["rerun"], key=choice["key"])))
-    not_chosen = [filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n)
-                  for n in model["not_chosen"]]
-
-    from jinja2 import Environment, FileSystemLoader, StrictUndefined
-    env = Environment(loader=FileSystemLoader(str(HERE / "report_builder" / "templates")),
-                      autoescape=True, undefined=StrictUndefined)
-    env.filters["broken"] = broken
-    page = env.get_template("final_report.html.j2").render(
-        case=manifest["case"], panel=manifest["panel"], build=manifest["build"],
-        final_statement=manifest["final_statement"],
-        included=final_report.included(selection),
-        saved=selection.get("saved") or "not stated",
-        selection_build=selection.get("build") or "not stated",
-        sections=model["sections"], missing=model["missing"], changed=model["changed"],
-        printed=printed, columns_of=columns_of, left_out=left_out, choices=choices,
-        case_interpretation=model["case_interpretation"],
-        not_chosen=not_chosen, final=manifest.get("final"), filters=model["filters"],
-        labels=manifest.get("labels") or {}, tab_labels={t["id"]: t["label"] for t in manifest["tabs"]},
-        no_filter={t["id"]: ((t.get("form") or {}).get("labels") or {}).get("no_filter", "") for t in manifest["tables"]},
-        drawings=drawings, gaps={classifier_gaps.OF: [
-            (shown_as(specs, classifier_gaps.OF, classifier_gaps.NAME, name), filled(general["no_class_for"], lesion="; ".join(lesions)))
-            for name, lesions in sorted(classifier_gaps.found(manifest, args.report, chosen_keys).items())
-            if any(r["key"] == name for s in model["sections"] if s["table"] == classifier_gaps.OF for r in s["rows"])]}
-            if "no_class_for" in general else {})
+    general, specs = manifest.get("labels") or {}, {t["id"]: t for t in manifest["tables"]}
+    chosen = {choice["table"]: choice["key"] for choice in model["choices"]}
+    said = {
+        "diagnosis": "", "reviewer": "", "date": "", "drawings": drawings["made"], "build": selection.get("build"),
+        "gaps": {classifier_gaps.OF: {
+            name: final_sheet.filled(general["no_class_for"], lesion="; ".join(lesions))
+            for name, lesions in classifier_gaps.found(manifest, args.report, chosen).items()}} if "no_class_for" in general else {}}
+    tree = final_sheet.sheet(manifest, model, said)
+    style = (HERE / "report_builder" / "assets" / "css" / "final_report.css").read_text()
+    page = PAGE.format(case=escape(manifest["case"]), title=escape(general.get("final_title") or "Final report"),
+                       style=style, page=final_sheet.markup(tree))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(page)
     if args.model:
@@ -200,7 +116,7 @@ def main(argv=None) -> int:
     for c in model["changed"]:
         sys.stderr.write(f"render_final_report: table {c['table']}, row {c['key']}, "
                          f"{c['column']}: was {c['was']!r}, is now {c['is']!r}\n")
-    for line in not_chosen:
+    for line in [final_sheet.filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n) for n in model["not_chosen"]]:
         sys.stderr.write(f"render_final_report: {line}\n")
     for name in drawings["lacking"]:
         sys.stderr.write(f"render_final_report: the drawing {name} is included and the file does not carry it; "

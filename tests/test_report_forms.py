@@ -76,9 +76,8 @@ The final report
  16. the values in force are printed          as the page saved them with the
                                               selection; the engine under
                                               node and the command line agree
- 17. the rows are printed in the form         both sides with start and end,
-                                              the links to the IGV pages
-                                              from where the page is written
+ 17. the page of the command line             the rows of a table no part of
+                                              the page names, cell by cell
 
 node is taken from REPORT_TEST_ENV/bin (default: the environment on the
 laboratory's server) or from the path. Without node this test fails and says
@@ -92,6 +91,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import final_report_page  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "bin" / "report_builder"
@@ -822,32 +824,6 @@ def main():
               got == ["X1", "J3", "J4"] and model["sections"][0]["view"] is None
               and model == seen["finals"][5], str(got))
 
-        printed = final_report.printed_form(events, section, manifest["words"], "the_report/")
-        check("17 the rows are printed in the form: the cells of a row but the controls",
-              printed["headings"] == ["IGV", "Side A", "Side B", "Name / tier", "Reads", "Callers",
-                                      "Confirmed", "Flag"]
-              and [r["key"] for r in printed["rows"]] == ["X1", "J4"], str(printed["headings"]))
-        cells = {c["cell"]: c["parts"] for c in printed["rows"][0]["cells"]}
-        check("17 a side: the name, the band, then the chromosome with start and end",
-              [p["text"] for p in cells["side_a"]] == ["LOCUSA", "Ap1", "ctgA:98-132"]
-              and [p["text"] for p in cells["side_b"]] == ["LOCUSB", "Bp1", "ctgB:498-522"],
-              str(cells["side_a"]))
-        check("17 the links to the IGV pages, from where the page is written, at the place of each end",
-              [(p["text"], p.get("href")) for p in cells["pages"] if p["kind"] == "link"]
-              == [("Page A", "the_report/igv/records/R1.A.html#at=ctgA:100"),
-                  ("Page B", "the_report/igv/records/R1.B.html#at=ctgB:500")], str(cells["pages"]))
-        check("17 the name with its tier, the reads with their unit, the callers, the flag with its reason",
-              [(p["kind"], p["text"]) for p in cells["name"]] == [("strong", "t(A;B)"), ("badge", "top")]
-              and cells["reads"][0]["text"] == "20 reads"
-              and [p["text"] for p in cells["callers"]] == ["3", "two, three, one"]
-              and [(p["kind"], p["text"]) for p in cells["flag"]]
-              == [("flag", "flag"), ("small", "matched in part (1 of 2 records)")],
-              f"{cells['name']} {cells['reads']} {cells['callers']} {cells['flag']}")
-        other_row = {c["cell"]: c["parts"] for c in printed["rows"][1]["cells"]}
-        check("17 a row without a page says so for each end, with the place",
-              [p["text"] for p in other_row["pages"]]
-              == [f"Page A: {NO_PAGE}", "ctgA:800", f"Page B: {NO_PAGE}", "ctgC:50"],
-              str(other_row["pages"]))
         saved = tmp / "saved.selection.json"
         saved.write_text(json.dumps(selection))
         out = tmp / "elsewhere" / "final.html"
@@ -858,13 +834,10 @@ def main():
               (done.stdout + done.stderr)[-400:])
         if out.is_file():
             text = out.read_text()
-            check("17 the values in force do not stand above the table: they are in the closing section, where the report has one",
-                  "In force:" not in text,
-                  text[text.find("In force"):][:160])
-            check("17 and the rows in the form, with links that hold from where it was written",
-                  'data-form="events"' in text and "ctgA:98-132" in text.replace("<wbr>", "")
-                  and re.search(r'href="\.\./moved/igv/records/R1\.A\.html#at=ctgA:100"', text)
-                  is not None, str(re.findall(r'href="[^"]*R1[^"]*"', text)[:2]))
+            told = final_report_page.read(text)
+            rows = [r for r in told["rows"] if r[0] == section["table"]]
+            check("17 a table no part of the page names prints its rows with its columns, in the order of the table",
+                  [r[1:] for r in rows] == [[r["key"], [" ".join(c.split()) for c in r["cells"]]] for r in section["rows"]], str(rows)[:400])
             check("17 and holds no internet address", base.ADDRESS.search(text) is None)
     return finish()
 

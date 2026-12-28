@@ -20,12 +20,9 @@ Small parts of the report builder, each on made-up data:
   4. the drawings of a saved selection        written anew from shapes and
      (final_report.safe_drawing)              words; anything that loads, links
                                               or runs is refused
-  5. where a saved drawing is printed         under the chosen row, under the
-     (final_report.drawings_of)               first of its findings that is in
-                                              the report, or in the section of
-                                              the drawings, by the order of the
-                                              tabs; one the file does not carry
-                                              is named
+  5. the drawings of a saved selection        by the order of the tabs, each with
+     in the final report                      its title and its caption; one the
+     (final_report.drawings_of)               file does not carry is named
  6. the name of an event                      that of the dictionary, else its
      (event_table.py, called)                 genes once, or its bands, and the
                                               kind of change; never a word for
@@ -292,19 +289,16 @@ def drawings():
         check(f"4 {name} is refused, with the name of the drawing", said is True, str(said))
 
     manifest = {"tabs": [{"id": "one"}, {"id": "two"}]}
-    model = {"sections": [{"table": "a", "rows": [{"key": "k2"}]}], "choices": [{"table": "c"}]}
 
     def one(name, **more):
         return dict({"id": name, "svg": GOOD, "title": name, "tab": "two"}, **more)
-    got = final_report.drawings_of(manifest, model, {"drawings": [
-        one("late"), one("early", tab="one"), one("found", findings=[["a", "k1"], ["a", "k2"]], caption="<b>"), one("gone", findings=[["a", "k1"]]),
-        one("chosen", under_choice="c"), {"id": "bare"}]})
-    check("5 under the chosen row, and under the first of its findings that is in the report",
-          [d["id"] for d in got["choice"]["c"]] == ["chosen"] and [d["id"] for d in got["row"][("a", "k2")]] == ["found"] and got["row"][("a", "k2")][0]["caption"] == "<b>", str(got)[:300])
-    check("5 the others in the order of the tabs", [d["id"] for d in got["rest"]] == ["early", "late", "gone"], str([d["id"] for d in got["rest"]]))
-    check("5 one the file does not carry is named, and none is counted for it", got["lacking"] == ["bare"] and got["count"] == 5, str(got["lacking"]))
-    none = final_report.drawings_of(manifest, model, {})
-    check("5 a selection without drawings", none["count"] == 0 and not none["rest"] and not none["row"] and not none["choice"], str(none))
+    got = final_report.drawings_of(manifest, {"drawings": [
+        one("late"), one("early", tab="one"), one("found", findings=[["a", "k1"], ["a", "k2"]], caption="<b>"), one("chosen", under_choice="c", chosen="guess 1"), {"id": "bare"}]})
+    check("5 the drawings in the order of the tabs", [d["id"] for d in got["made"]] == ["early", "late", "found", "chosen"], str([d["id"] for d in got["made"]]))
+    check("5 each with its title, its caption and the choice it is of", got["made"][2]["caption"] == "<b>" and got["made"][3]["said"] == ["guess 1"]
+          and all(d["svg"].startswith("<svg") for d in got["made"]), str(got)[:300])
+    check("5 one the file does not carry is named, and none is printed for it", got["lacking"] == ["bare"], str(got["lacking"]))
+    check("5 a selection without drawings", final_report.drawings_of(manifest, {}) == {"made": [], "lacking": []})
 
 
 def names():

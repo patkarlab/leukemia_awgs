@@ -459,24 +459,17 @@ def main():
 
         ran, text = render(2)
         check("17 the command line writes the final report", ran.returncode == 0, ran.stderr[-500:])
-        check("17 it states the chosen row in the words of the table, and the row the step took",
-              'data-choice="guesses"' in text and "Chosen guess" in text
-              and "chosen here; the step took guess 2" in text, text[:0])
-        check("17 and what a rerun needs", "For a rerun write 1 into the sheet" in text)
-        check("17 the rows of another choice are listed, each with the guess it belongs to",
-              'id="not-chosen"' in text
-              and all(f"row {k} belongs to guess 2, not to guess 1" in text for k in of_two))
+        check("17 the rows of another choice are listed at the head, each with the guess it belongs to",
+              all(f"row {k} belongs to guess 2, not to guess 1" in text for k in of_two)
+              and text.index("belongs to guess 2") < text.index("<table"))
         (tmp / "other_chosen.json").write_text(json.dumps(selection(manifest, {"guesses": ["2"]}, chosen={"guesses": "1"})))
-        ran, text = render(1)
-        check("17 on the starting row no rerun is spoken of", "For a rerun" not in text
-              and "the row the pipeline selected" in text)
         ran, text = render(3)
+        check("17 nothing is said of another choice where the rows are of the chosen one", "belongs to guess" not in text)
         check("17 the final report holds no picture the reader did not include, of the chosen row or of an "
               "included one", ran.returncode == 0 and "<figure" not in text and "image/png" not in text
               and "pictures/guesses" not in text)
         ran, text = render(0, "--selection", tmp / "other_chosen.json")
         check("17 nor under another choice", "<figure" not in text and "image/png" not in text)
-        check("17 the lines of the chosen row stand under it", "data-choice-of=" in text and "data-line=" in text)
         ran, _text = render(1, "--strict")
         check("17 --strict fails where a row belongs to another choice", ran.returncode == 1,
               ran.stderr[-300:])

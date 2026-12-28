@@ -379,7 +379,8 @@ workflow AL_AWGS {
                                'drawing_rules', 'tab_parts', 'case_cards',
                                'classifier_gaps',
                                'gene_groups', 'gene_group_notes', 'therapy_markers',
-                               'gene_findings', 'drug_groups'].collect { name ->
+                               'gene_findings', 'drug_groups',
+                               'final_sections', 'final_cells', 'karyotype_words'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) }
 
     // 4. IGV pages. Needs both alignments, and draws a page for each table

@@ -92,6 +92,7 @@ import gene_findings  # noqa: E402
 import gene_groups  # noqa: E402
 import igv_pages  # noqa: E402
 import change_table  # noqa: E402
+import final_sheet  # noqa: E402
 import charts  # noqa: E402
 import classifier_gaps  # noqa: E402
 import drawings  # noqa: E402
@@ -117,6 +118,9 @@ NOT_STATED = "not stated"
 NONE = "none"
 BRACES = re.compile(r"\{([a-z_]+)\}")
 BRACKETS = re.compile(r"\[([^\[\]]*)\]")
+# The styles and scripts of the page, copied into every report.
+CARRIED = ("css/report.css", "css/final_report.css", "js/report_engine.js", "js/report_sheet.js", "js/report_drawings.js",
+           "js/report_panels.js", "js/report_page.js")
 LABEL = "label_"
 # The words every table and every figure of the page needs, whatever its
 # form: report_texts.tsv holds each as label_NAME.
@@ -495,6 +499,21 @@ def drivers_table(form, held, groups, rule_files):
     return gene_groups.drivers(groups, regions, bands, segments, held.get(rule["changes"]))
 
 
+def final_copies(cfg, inputs, rule_files):
+    """What the final report says and draws of each hypothesis of the copy
+    number fit, from the karyotype records the table of the changes is made
+    from; None where the page has no such part."""
+    kinds = [f["changes_of"]["kind"] for f in cfg.forms.values() if f["changes_of"]]
+    if not cfg.sheet or not kinds:
+        return None
+    file, rules = drawings.REFERENCES["hg38"]["bands"], drawings.read_rules(cfg.assets)
+    try:
+        return final_sheet.copies(cfg.sheet, inputs.get(kinds[0], []),
+                                  drawings.read_bands(rule_files[file]) if file in (rule_files or {}) else None, rules)
+    except (KeyError, ValueError) as exc:
+        raise BuildError(f"the karyotype records of the final report cannot be read: {exc!r}") from exc
+
+
 def marked_thousands(text):
     """A text with the marks of the thousands in its whole numbers of five
     digits and more; the cell itself is not changed."""
@@ -503,7 +522,7 @@ def marked_thousands(text):
 
 def report_values(manifest):
     """What an item of the Overview may state of the report itself."""
-    return {"build": manifest["build"], "builder": manifest["builder"], "panel": manifest["panel"],
+    return {"build": manifest["build"], "builder": manifest["builder"], "case": manifest["case"], "panel": manifest["panel"],
             "igv.js": manifest["viewer"]["version"]}
 
 
@@ -982,7 +1001,7 @@ def check_form_columns(tid, cfg, table_names, source_names, final, key=(),
     table and `following` its columns that follow a choice."""
     form = cfg.form_of(tid)
     problems = []
-    for part in ("row", "excluded", "final"):
+    for part in ("row", "excluded"):
         for cell in form["cells"][part]:
             names = cell["columns"] + ([cell["sort"]["column"]] if cell["sort"] else [])
             problems += [f"cell {cell['cell']}: no column {n}" for n in names
@@ -1374,8 +1393,7 @@ def build(args) -> int:
     for sub in ("css", "js"):
         (out / "assets" / sub).mkdir(parents=True, exist_ok=True)
     carried = {}
-    for rel in ("css/report.css", "js/report_engine.js", "js/report_drawings.js", "js/report_panels.js",
-                "js/report_page.js"):
+    for rel in CARRIED:
         shutil.copyfile(HERE / "assets" / rel, out / "assets" / rel)
         carried["assets/" + rel] = column_store.sha256_file(out / "assets" / rel)
     style = carried_rows["bootstrap css"]
@@ -1465,7 +1483,8 @@ def build(args) -> int:
             words) if tab_blocks is not None else None
         manifest["charts"] = charts.build(cfg.charts, held, entries, stated, report_values(manifest))
         manifest["final"] = overview.build_final(
-            final, held, entries, stated, report_values(manifest)) if final is not None else None
+            final, held, entries, stated, report_values(manifest), cfg.sheet,
+            final_copies(cfg, inputs, rule_files)) if final is not None else None
     except (overview.OverviewError, charts.ChartError) as exc:
         raise BuildError(str(exc)) from exc
     (out / "data").mkdir(exist_ok=True)

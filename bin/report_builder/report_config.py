@@ -98,8 +98,9 @@ report_forms.tsv):
                 excludes it with a reason, or leaves it; an included row has a
                 field for the reader's interpretation in the final report. A
                 table shown as a browser is always one of findings
-  excluded_columns  COLUMN|COLUMN: the columns the final report prints of an
-                excluded row of a plain table of findings, before the reason;
+  excluded_columns  COLUMN|COLUMN: the columns the list of excluded rows
+                (part record of the tab Files) gives of an excluded row of a
+                plain table of findings, before the reason;
                 a table shown as events has cells of the part excluded
                 (report_form_cells.tsv)
   file_links    COLUMN: the cell is a path under the output folder of the
@@ -126,7 +127,7 @@ of filters, a menu of sorts and three states per row. Its rules:
                 left out where a column of it states nothing
   card_page     the link column whose page a card opens
   mark:NAME     a badge: `places; label; style; condition`. places are
-                head, foot or the name of a cell of the final report,
+                head, foot or the name of a cell of an excluded row,
                 joined by |; the label may hold {COLUMN}; the condition is
                 `COLUMN stated` or one condition of a default_filter; the
                 about cell of the row is what the pointer shows
@@ -214,14 +215,13 @@ CONTROL_COLUMNS = ["table", "control", "order", "kind", "label", "column",
 FORM_TEXT_COLUMNS = ["table", "part", "order", "name", "wording"]
 STYLE_COLUMNS = ["table", "column", "value", "shown_as", "style", "rank"]
 SHAPES = ("events", "grid", "browser")
-CELL_PARTS = ("row", "record", "excluded", "final")
+CELL_PARTS = ("row", "record", "excluded")
 CELL_KINDS = ("open", "pages", "side", "breakend", "stack", "named", "number",
               "count", "code", "badge", "flag", "text", "include",
-              "first", "index", "tier", "reason")
-# The kinds of cell a browser prints in the final report: a table of
-# included rows (part row) and one of excluded rows (part excluded).
+              "first", "index", "reason")
+# The kinds of cell of a row of a browser that is not reported.
 PRINT_KINDS = ("stack", "named", "number", "count", "code", "badge", "text",
-               "first", "index", "tier", "reason")
+               "first", "index", "reason")
 CONTROL_KINDS = ("show", "steps", "box", "lowest", "highest", "ticks", "contains")
 # The kinds of control that take no number: a list of ticks and a text box.
 OPEN_KINDS = ("ticks", "contains")
@@ -789,6 +789,14 @@ class ReportConfig:
         self.forms = {}
         self.styles = {}
         self.read_forms(ids)
+        # The parts of the final report and what they say of a row; None where
+        # the folder of assets has no such tables. It reads its rows with the
+        # functions of this module.
+        import final_sheet
+        self.sheet = final_sheet.read(assets, self.tables, lambda t: {c["column"] for c in self.columns.get(t, [])})
+        if self.sheet:
+            self.files.update(final_sections=assets / final_sheet.SECTIONS_FILE, final_cells=assets / final_sheet.CELLS_FILE,
+                              karyotype_words=assets / final_sheet.WORDS_FILE)
         self.page_views = []
         self.read_page_views(names, ids)
         # it reads this module, so it is read here and not at the head
@@ -1027,8 +1035,10 @@ class ReportConfig:
             self.forms[table] = form
 
     def final_columns(self, table):
-        """The columns of a table that the final report prints."""
-        return self.form_of(table)["report_columns"] or [c["column"] for c in self.columns[table] if c["final"]]
+        """The columns of a table that the final report prints: those of its
+        rows, and those the cells of the page are made from."""
+        own = self.form_of(table)["report_columns"] or [c["column"] for c in self.columns[table] if c["final"]]
+        return list(dict.fromkeys(own + (self.sheet["columns"].get(table, []) if self.sheet else [])))
 
     def form_of(self, table):
         """The form of a table: the one report_forms.tsv gives it, or that
@@ -1301,7 +1311,7 @@ class ReportConfig:
             raise ConfigError(f"{where}: shape events, and no cell in "
                               f"report_form_cells.tsv")
         for cell in form["cells"]["excluded"]:
-            if cell["kind"] in ("open", "pages", "include", "index", "tier") or cell["sort"] \
+            if cell["kind"] in ("open", "pages", "include", "index") or cell["sort"] \
                     or (cell["kind"] == "reason") == bool(cell["columns"]):
                 raise ConfigError(f"report_form_cells.tsv, {table}.excluded.{cell['cell']}: a cell of an excluded "
                                   f"event is printed, has no sort, and reads columns unless it is the reason")
@@ -1318,7 +1328,7 @@ class ReportConfig:
         self.check_controls(form, spec, where)
 
     def check_browser(self, table, form, spec, where):
-        """A table shown as a browser has the cells of its final report,
+        """A table shown as a browser has the cells of its excluded rows,
         its words and a menu of sorts that holds its starting sort; a mark
         stands at the head or the foot of a card or in a cell that is
         there."""
@@ -1326,26 +1336,23 @@ class ReportConfig:
         if form["made_from"] or form["choice"] or form["follows"] or form["pictures"]:
             raise ConfigError(f"{where}: a browser is read from files, and has "
                               f"neither a choice nor pictures")
-        if not form["cells"]["row"] or form["cells"]["record"]:
-            raise ConfigError(f"{where}: shape browser: the cells of the final "
-                              f"report in report_form_cells.tsv (part row), and "
-                              f"none of the part record")
+        if not form["cells"]["excluded"] or form["cells"]["row"] or form["cells"]["record"]:
+            raise ConfigError(f"{where}: shape browser: cells of the part "
+                              f"excluded in report_form_cells.tsv, and none "
+                              f"of the parts row and record")
         named = set()
-        for part in ("row", "excluded"):
-            for cell in form["cells"][part]:
-                if cell["kind"] not in PRINT_KINDS or cell["sort"]:
-                    raise ConfigError(
-                        f"report_form_cells.tsv, {table}.{part}.{cell['cell']}: a "
-                        f"cell of a browser is one of {', '.join(PRINT_KINDS)} and "
-                        f"has no sort")
-                if cell["kind"] in ("index", "tier", "reason") and cell["columns"] \
-                        or cell["kind"] not in ("index", "tier", "reason") \
-                        and not cell["columns"]:
-                    raise ConfigError(
-                        f"report_form_cells.tsv, {table}.{part}.{cell['cell']}: the "
-                        f"kinds index, tier and reason read no column, every other "
-                        f"kind at least one")
-                named.add(cell["cell"])
+        for cell in form["cells"]["excluded"]:
+            if cell["kind"] not in PRINT_KINDS or cell["sort"]:
+                raise ConfigError(
+                    f"report_form_cells.tsv, {table}.excluded.{cell['cell']}: a "
+                    f"cell of a browser is one of {', '.join(PRINT_KINDS)} and "
+                    f"has no sort")
+            if (cell["kind"] in ("index", "reason")) == bool(cell["columns"]):
+                raise ConfigError(
+                    f"report_form_cells.tsv, {table}.excluded.{cell['cell']}: the "
+                    f"kinds index and reason read no column, every other "
+                    f"kind at least one")
+            named.add(cell["cell"])
         have = {name for _o, name, _w in form["texts"].get("label", [])}
         absent = [n for n in BROWSER_LABELS if n not in have]
         if absent:
@@ -1359,8 +1366,8 @@ class ReportConfig:
             stray = [p for p in mark["places"] if p not in MARK_PLACES and p not in named]
             if stray:
                 raise ConfigError(f"{where}, mark:{mark['name']}: no place "
-                                  f"{', '.join(stray)}: head, foot or a cell of the "
-                                  f"final report")
+                                  f"{', '.join(stray)}: head, foot or a cell of "
+                                  f"an excluded row")
         left = browser["left_out"]
         if left and not any(c["name"] == left["control"] and c["kind"] == "ticks"
                             and c["start"] != ANY for c in form["controls"]):

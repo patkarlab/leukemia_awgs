@@ -1,0 +1,38 @@
+# The parts of the final report between its head and its foot: which rows the
+# reader includes stand where. A row that is included and whose table no part
+# names is printed under the words final_other of report_texts.tsv, with the
+# columns of its table, so that nothing the reader included is left out.
+#
+# section  a short name of its own.
+# order    its place among the parts of its kind.
+# kind     summary: a line of the diagnostic summary. karyotype: the chosen
+#          row of the table on which the reader chooses a hypothesis, where it
+#          is included: the changes in words, the lines of the row, the circle.
+#          drivers: lines under the karyotype, one for each reading.
+#          table: a part of its own with one line for each row.
+# title    the words beside or above it.
+# tables   the tables whose included rows it holds, joined by ;. After a table,
+#          where and a condition (the grammar of report_tables.tsv) for the part
+#          of its rows. What is said of a row: assets/report_final_cells.tsv,
+#          part summary for a line of the summary and part row for the others.
+# empty    yes: the part stands in every final report and says that none is
+#          included. no: it is left out where it has no row.
+# about    what it is.
+#
+# Read by bin/report_builder/final_sheet.py.
+section	order	kind	title	tables	empty	about
+summary_rearrangements	1	summary	Rearrangement	rearrangement_events; duplication_rows; junctions; junctions_excluded; duplications	yes	The events, duplications and junctions the reader included.
+summary_variants	2	summary	Small variants	variants_pass; variants_all	yes	The small variants the reader included.
+summary_copies	3	summary	Copy number	cn_hypotheses; cn_changes; cn_segments; cn_arms; cn_stretches; gene_regions; gene_segments	yes	How many chromosomes and changes the chosen hypothesis reads, where it is included, and the changes the reader included.
+summary_germline	4	summary	Germline candidates	germline_candidates; germline_gene_sv	yes	The candidates the reader included.
+summary_sparsh	5	summary	Methylation (SPARSH)	methylation_classifiers where addon = sparsh; sparsh_class	yes	The class of SPARSH, where the reader included it.
+summary_multiome	6	summary	Methylation (multiome)	methylation_classifiers where addon = sparsh_multiome; methylation_class	yes	The class of SPARSH multiome, where the reader included it.
+summary_outside	7	summary	Outside classifiers	outside_classifiers	no	The results of the classifiers outside this pipeline the reader included.
+summary_drugs	8	summary	Drug response	pgx_entries; pharmacogenomics	yes	The pharmacogenomic entries the reader included.
+karyotype	1	karyotype	Karyotype	cn_hypotheses	yes	The chosen hypothesis: its changes in words and its lines of the karyotype.
+drivers	1	drivers	Genes a loss or a gain is highlighted for	cn_drivers	no	The included genes, by what the change means for them.
+changes	1	table	Changes of copy number	cn_changes; cn_segments; cn_arms; cn_stretches; gene_regions; gene_segments	no	The changes, segments and arms the reader included beside the karyotype.
+rearrangements	2	table	Rearrangements	rearrangement_events; duplication_rows; junctions; junctions_excluded; duplications	yes	The events, duplications and junctions the reader included.
+variants	3	table	Small variants	variants_pass; variants_all	yes	The small variants the reader included.
+germline	4	table	Germline candidates	germline_candidates; germline_gene_sv	yes	The candidates the reader included.
+drugs	5	table	Pharmacogenomics	pgx_entries; pharmacogenomics	yes	The pharmacogenomic entries the reader included.

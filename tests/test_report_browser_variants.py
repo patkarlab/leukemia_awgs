@@ -106,6 +106,9 @@ import time
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import final_report_page  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "bin" / "report_builder"
 VENDOR = REPO / "assets" / "vendor"
@@ -249,20 +252,7 @@ OPENED_CELLS = """(id) => {
   return out;
 }"""
 
-FINAL = """() => {
-  const body = document.getElementById('final-body');
-  return { sections: Array.from(body.querySelectorAll('h3')).map(e => e.textContent),
-           above: Array.from(body.querySelectorAll('p.final-view[data-table]')).map(p => p.textContent),
-           views: Array.from(body.querySelectorAll('dd[data-filters-of]')).map(p =>
-             [p.getAttribute('data-filters-of'), p.textContent]),
-           titles: Array.from(body.querySelectorAll('.final-excluded-title')).map(h =>
-             [h.getAttribute('data-table'), h.textContent]),
-           tables: Array.from(body.querySelectorAll('table.final-table[data-part]')).map(t => ({
-             table: t.getAttribute('data-table'), part: t.getAttribute('data-part'),
-             headings: Array.from(t.querySelectorAll('thead th')).map(th => th.textContent),
-             rows: Array.from(t.querySelectorAll('tbody tr[data-key]')).map(tr => [tr.getAttribute('data-key'),
-               Array.from(tr.children).map(td => [td.getAttribute('data-cell'), td.textContent])]) })) };
-}"""
+FINAL = final_report_page.READ
 
 
 def included_in(words):
@@ -319,6 +309,16 @@ def drive(report, large, out_json):
             page.wait_for_selector("#final-report:not([hidden])")
             got = page.evaluate(FINAL)
             page.click("#final-close")
+            return got
+
+        def record():
+            """What the tab Files says; the tab in view before is in view again."""
+            at = page.evaluate("() => location.hash")
+            page.evaluate("() => window.REPORT_PAGE.showTab('files', 'record')")
+            page.wait_for_selector('.cr-part:not([hidden]) [data-panel="record"] [data-part="excluded"]')
+            got = page.evaluate(final_report_page.RECORD)
+            page.evaluate("(h) => { location.hash = h; }", at)
+            page.wait_for_timeout(300)
             return got
 
         def header():
@@ -541,6 +541,7 @@ def drive(report, large, out_json):
         # ---- 15: the final report, the selection saved ----
         seen["header"] = header()
         seen["final"] = final()
+        seen["record"] = record()
         with page.expect_download() as download:
             page.click("#selection-save")
         saved = Path(out_json).with_name("saved.selection.json")
@@ -1155,37 +1156,30 @@ def main(argv=None):
                 tier = block_line(table, browser["tier"]["service"], browser["tier"]["label"], row_of[a])
             one = t["included"]
 
-            def part(final, name):
-                return next((x for x in final["tables"] if x["table"] == tid and x["part"] == name), None)
-
-            def cell(row, name):
-                return next(text for c, text in row[1] if c == name)
-
-            tier_cell = next(c["cell"] for c in form["cells"]["row"] if c["kind"] == "tier")
-            reason_cell = next(c["cell"] for c in form["cells"]["excluded"] if c["kind"] == "reason")
+            def lines(final):
+                """The rows of the table in its part of the page: [key, the cell that begins with the tier]."""
+                return [[k, cells[-1]] for t_id, k, cells in final["rows"] if t_id == tid and len(cells) > 1]
             check(f"9 {tid}: a row included is counted in the table and in the header, and its card says so",
                   one["state"]["counter"].endswith("; 1 included") and one["card"]["included"]
                   and not one["card"]["excluded"] and " rt-in" in one["card"]["classes"]
                   and header_says(one["header"], 1), f"{one['state']['counter']} {one['header']}")
             check(f"9 {tid}: its tier is what the service of the form answered for the row, else empty",
                   one["card"]["tier"] == (tier or ""), f"{one['card']['tier']!r} for {tier!r}")
-            rows = (part(one["final"], "row") or {"rows": []})["rows"]
-            check(f"9 {tid}: the final report holds the row, with that tier or the words that none is stated",
-                  [r[0] for r in rows] == [a] and cell(rows[0], tier_cell) == (tier or labels["not_given"]),
-                  str(rows)[:300])
-            rows = (part(t["tier"]["final"], "row") or {"rows": []})["rows"]
+            check(f"9 {tid}: the final report holds the row, with that tier where there is one",
+                  [r[0] for r in lines(one["final"])] == [a] and lines(one["final"])[0][1].startswith(tier or ""), str(lines(one["final"]))[:300])
+            rows = lines(t["tier"]["final"])
             check(f"10 {tid}: a tier written on the card is in the final report at once",
                   t["tier"]["card"]["tier"] == "a made-up tier" and [r[0] for r in rows] == [a]
-                  and cell(rows[0], tier_cell) == "a made-up tier", str(rows)[:300])
+                  and rows[0][1].startswith("a made-up tier"), str(rows)[:300])
             check(f"11 {tid}: unticked, the row is neither included nor excluded and the final report has lost it",
                   t["unticked"]["state"]["counter"].endswith("; 0 included")
                   and not t["unticked"]["card"]["included"] and not t["unticked"]["card"]["excluded"]
-                  and part(t["unticked"]["final"], "row") is None and header_says(t["unticked"]["header"], 0),
+                  and lines(t["unticked"]["final"]) == [] and header_says(t["unticked"]["header"], 0),
                   t["unticked"]["state"]["counter"])
-            rows = (part(t["again"]["final"], "row") or {"rows": []})["rows"]
+            rows = lines(t["again"]["final"])
             check(f"11 {tid}: ticked again, the final report has the row again, with the tier the reader wrote",
                   t["again"]["card"]["tier"] == "a made-up tier" and [r[0] for r in rows] == [a]
-                  and cell(rows[0], tier_cell) == "a made-up tier", str(rows)[:300])
+                  and rows[0][1].startswith("a made-up tier"), str(rows)[:300])
             one = t["excluded"]
             check(f"12 {tid}: a row excluded is counted beside the included rows, not among them; the place to "
                   f"write the reason is ready",
@@ -1194,12 +1188,8 @@ def main(argv=None):
                   and not one["card"]["included"] and " vb-out" in one["card"]["classes"]
                   and "vb-reason" in t["focus"] and header_says(one["header"], 1),
                   f"{one['state']['excluded']} {one['state']['counter']} {t['focus']}")
-            out_rows = (part(one["final"], "excluded") or {"rows": []})["rows"]
-            check(f"12 {tid}: the final report lists it under the heading of the form with its number, and the "
-                  f"reason as the reader wrote it, as text",
-                  [r[0] for r in out_rows] == [b] and cell(out_rows[0], reason_cell) == "a made-up reason <b>"
-                  and [tid, f"{labels['excluded']} (1)"] in one["final"]["titles"]
-                  and [r[0] for r in part(one["final"], "row")["rows"]] == [a], str(out_rows)[:300])
+            check(f"12 {tid}: the final report holds the included row and not the excluded one",
+                  [r[0] for r in lines(one["final"])] == [a], str(lines(one["final"]))[:300])
             check(f"13 {tid}: the excluded row, included, is no longer excluded",
                   t["excluded_included"]["card"]["included"] and not t["excluded_included"]["card"]["excluded"]
                   and t["excluded_included"]["state"]["excluded"] == ""
@@ -1275,30 +1265,13 @@ def main(argv=None):
                       sorted(r["key"] for r in section["rows"]) == sorted([a, c])
                       and [r.get("tier") for r in section["rows"] if r["key"] == a] == ["a made-up tier"]
                       and [r["key"] for r in section.get("excluded") or []] == [b])
-                check(f"15 {tid}: the page heads the section by the number of its included rows",
-                      f"{table['title']} ({len(section['rows'])})" in seen["final"]["sections"],
-                      str(seen["final"]["sections"]))
-                for name in ("row", "excluded"):
-                    printed = final_report.printed_form(table, section, manifest["words"], part=name)
-                    page_part = next((x for x in seen["final"]["tables"]
-                                      if x["table"] == tid and x["part"] == name), {"headings": [], "rows": []})
-                    check(f"15 {tid}, {name}: the headings of the form, the rows in the order of the table",
-                          page_part["headings"] == printed["headings"]
-                          and [r[0] for r in page_part["rows"]] == [r["key"] for r in printed["rows"]],
-                          f"{[r[0] for r in page_part['rows']]} for {[r['key'] for r in printed['rows']]}")
-                    unlike = []
-                    for page_row, row in zip(page_part["rows"], printed["rows"]):
-                        for (cell_name, text), want in zip(page_row[1], row["cells"]):
-                            want_text = "".join(p["text"] for p in want["parts"])
-                            if cell_name != want["cell"] or squeezed(text) != squeezed(want_text):
-                                unlike.append(f"{page_row[0]}.{cell_name}: {text!r} for {want_text!r}")
-                    check(f"15 {tid}, {name}: cell for cell what the command line prints: the place, the cells "
-                          f"of the form, the marks, the tier or the reason",
-                          not unlike and bool(page_part["rows"]), "; ".join(unlike[:3]))
-                said = [text for t_id, text in seen["final"]["views"] if t_id == tid]
+                listed = next((t for t in seen["record"]["excluded"] if t["table"] == tid), {"headings": [], "rows": []})
+                check(f"15 {tid}: the tab Files lists the excluded row under the headings of the form, with the reason as text",
+                      listed["headings"] == [c["heading"] for c in form["cells"]["excluded"]]
+                      and listed["rows"] == [[b, "a made-up reason <b>"]] and f"{table['title']} (1)" in seen["record"]["titles"], str(listed)[:300])
+                said = [text for t_id, text in seen["record"]["filters"] if t_id == tid]
                 line = " · ".join(section.get("view") or [])
-                check(f"15 {tid}: the values that were in force stand in the closing section, once", len(said) == 1
-                      and said[0].startswith(line) and not seen["final"]["above"], f"{said} for {line}")
+                check(f"15 {tid}: and the values that are in force, once", len(said) == 1 and said[0].startswith(line), f"{said} for {line}")
             done = subprocess.run(
                 [sys.executable, str(REPO / "bin" / "render_final_report.py"), "--report", str(report),
                  "--selection", str(saved), "--out", str(tmp / "final.html"), "--strict"],
@@ -1307,9 +1280,9 @@ def main(argv=None):
                   done.stderr[-300:])
             if done.returncode == 0:
                 text = (tmp / "final.html").read_text()
-                check("15 with the excluded rows of each table under the heading of its form, the reason as text",
-                      all(f'data-part="excluded">{t["form"]["labels"]["excluded"]} (1)</h3>' in text for t in shown)
-                      and text.count("a made-up reason &lt;b&gt;") == len(shown) and "<b>" not in text)
+                told = final_report_page.read(text)
+                check("15 the page of the command line is that of the browser", all(told[k] == seen["final"][k] for k in told), [k for k in told if told[k] != seen["final"][k]])
+                check("15 with no excluded row and no reason", "a made-up reason" not in text and text.count("a made-up tier") >= len(shown))
 
         # ---- 16 ---------------------------------------------------------------------
         for table in shown:

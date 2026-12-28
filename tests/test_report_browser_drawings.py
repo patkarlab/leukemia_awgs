@@ -181,18 +181,14 @@ SVG = """(q) => {
 
 FINAL = """() => {
   const body = document.getElementById('final-body');
-  return { drawings: Array.from(body.querySelectorAll('.final-drawing')).map(f => {
-             const row = f.closest('tr.final-drawing-row'), svg = Array.from(f.querySelectorAll('svg')).map(s => s.getBoundingClientRect());
-             let above = row ? row.previousElementSibling : null;
-             while (above && !above.hasAttribute('data-key')) { above = above.previousElementSibling; }
-             return { id: f.dataset.drawingOf, under: above ? [above.closest('table').dataset.table, above.dataset.key]
-                        : f.closest('.final-chosen') ? ['chosen', f.closest('.final-chosen').dataset.choiceOf]
-                        : f.closest('.final-part') ? ['section', f.closest('.final-part').dataset.part] : null,
+  return { drawings: Array.from(body.querySelectorAll('.fr-drawing')).map(f => {
+             const svg = Array.from(f.querySelectorAll('svg')).map(s => s.getBoundingClientRect());
+             return { id: f.dataset.drawingOf, under: f.closest('.fr-part').dataset.part,
                       svg: svg.length, images: f.querySelectorAll('img, canvas').length, width: Math.max(...svg.map(r => r.width)),
                       height: f.getBoundingClientRect().height, cut: getComputedStyle(f).breakInside, words: f.querySelector('figcaption').textContent }; }),
-           events: Array.from(body.querySelectorAll('.final-table[data-table="rearrangement_events"] thead th')).map(h => h.textContent),
+           events: Array.from(body.querySelectorAll('[data-part="rearrangements"] tr[data-key]')).map(r => r.dataset.key),
            arcs: Array.from(body.querySelectorAll('[data-part="arc-name"]')).map(t => t.textContent),
-           count: body.dataset.drawings, pictures: body.querySelectorAll('svg, img, canvas, figure').length };
+           count: body.dataset.drawings, pictures: body.querySelectorAll('.fr-part svg, .fr-part img, .fr-part canvas, .fr-part figure').length };
 }"""
 
 SWITCHES = """() => Array.from(document.querySelectorAll('[data-switch]')).map(b => [b.dataset.switch,
@@ -279,8 +275,11 @@ def drive(report, out_json):
             on.wait_for_selector("#final-body[data-drawings]", state="attached")
             on.wait_for_timeout(300)
             on.emulate_media(media="print")
+            seen_size = on.viewport_size
+            on.set_viewport_size({"width": 718, "height": 1000})
             got = on.evaluate(FINAL)
             on.emulate_media(media="screen")
+            on.set_viewport_size(seen_size)
             on.click("#final-close")
             return got
 
@@ -909,12 +908,11 @@ def main(argv=None):
         on = seen["final_on"]["drawings"]
         where = {d["id"]: d["under"] for d in on}
         check("16 the final report prints every included drawing once", sorted(where) == sorted(switches) and len(on) == n, where)
-        check("16 the genome stands with the chosen hypothesis", where.get("genome") == ["chosen", HYP], where.get("genome"))
-        check("16 a drawing whose finding is included stands under it", where.get(switches[3]) == ["cn_changes", gene_row] and where.get(switches[4]) == [EVENTS, end_key], where)
-        rest = [d["id"] for d in on if d["under"] == ["section", "drawings"]]
-        tab_of = {"circle": "rearrangements", "chromosome": "copy_number", "chart": "quality"}
+        check("16 the genome stands with the karyotype", where.get("genome") == "karyotype", where.get("genome"))
+        rest = [d["id"] for d in on if d["under"] == "drawings"]
+        tab_of = {"circle": "rearrangements", "event": "rearrangements", "chromosome": "copy_number", "gene": "copy_number", "chart": "quality"}
         places = [[t["id"] for t in manifest["tabs"]].index(tab_of[r.split(":")[0]]) for r in rest]
-        check("16 the others stand in a section of their own, in the order of the tabs", len(rest) == n - 3 and places == sorted(places), rest)
+        check("16 the others stand in a section of their own, in the order of the tabs", len(rest) == n - 1 and places == sorted(places), rest)
         check("16 vector graphics, never wider than A4, never higher than a page, never cut", all(d["svg"] >= 1 and d["images"] == 0 and d["width"] <= A4 + 1
               and d["height"] <= PAGE and d["cut"] == "avoid" for d in on), [(d["id"], d["width"], d["height"], d["cut"]) for d in on])
         check("16 with its caption as text, and the hypothesis it is of", captions["genome"] in next(d["words"] for d in on if d["id"] == "genome")
@@ -932,7 +930,7 @@ def main(argv=None):
                 check("17 in the same order, the caption as text", [html.unescape(f) for f in found] == [d["id"] for d in on] and "&lt;b&gt;of the genome" in text and "<b>of the genome" not in text,
                       (found, [d["id"] for d in on]))
             else:
-                check(f"18 the command line, nothing switched on ({name}): no trace of a drawing", ran.returncode == 0 and text and not found and "<svg" not in text and "<figure" not in text, found)
+                check(f"18 the command line, nothing switched on ({name}): no trace of a drawing", ran.returncode == 0 and text and not found and "<figure" not in text and text.count("<svg") == 1, found)
         check("18 switched off, no trace is left in the final report", seen["final_off"]["drawings"] == [] and seen["final_off"]["pictures"] == 0 and seen["head"][4] == head(2, 0), seen["head"])
         check("19 opened again, the switches, the captions and the final report are as they were", seen["head"][3] == head(2, n)
               and all(s[1] == "true" and s[2] == captions["genome"] for s in seen["reloaded"]) and seen["reloaded"]
@@ -965,8 +963,7 @@ def main(argv=None):
         check("26 the card and the arcs over the genome carry it", c["card_names"] == [named[event_keys.index(k)] for k in in_view[:len(c["card_names"])]]
               and sorted(c["arc_names"]) == sorted(named[event_keys.index(k)] for k in between), (c["card_names"], c["arc_names"]))
         check("26 in print the arcs carry their names", sorted(seen["final_on"]["arcs"]) == sorted(named[event_keys.index(k)] for k in between), seen["final_on"]["arcs"])
-        heads = seen["final_on"]["events"]
-        check("27 the printed events begin with the event, without IGV and Flag", heads and heads[0] == "Event" and not {"IGV", "Flag"} & set(heads), heads)
+        check("27 the printed event is the one the reader included", seen["final_on"]["events"] == [end_key], seen["final_on"]["events"])
         check("28 the chromosome without data opens on a click and says why", c["empty_hit"] and c["empty"] == [plan["no_data"], words["chromosome_no_data"]], c["empty"])
         FINDINGS = {EVENTS, REPEATS, "cn_changes", "variants_pass", "variants_all", "germline_candidates", "pharmacogenomics", "methylation_classifiers"}
         for wide, listed in c["widths"].items():

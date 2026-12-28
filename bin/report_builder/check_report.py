@@ -264,7 +264,7 @@ def check_drugs(manifest, cfg, held, problems):
         problems.add("groups of drugs", "they are not those of report_drug_groups.tsv")
 
 
-def check_overview(manifest, cfg, assets, held, words, problems):
+def check_overview(manifest, cfg, assets, held, words, problems, inputs, rule_files):
     """The blocks of figures, worked out again from the tables as the page holds
     them, are the same; so are the parts of the tabs and the cards of the case."""
     try:
@@ -278,8 +278,8 @@ def check_overview(manifest, cfg, assets, held, words, problems):
         final = overview.read_final(Path(assets), cfg)
         want_final = None if final is None else json.loads(json.dumps(overview.build_final(
             final, held, {t["id"]: t for t in manifest.get("tables", [])}, manifest.get("stated") or {},
-            build_report.report_values(manifest))))
-    except (overview.OverviewError, tab_parts.PartError, KeyError) as exc:
+            build_report.report_values(manifest), cfg.sheet, build_report.final_copies(cfg, inputs, rule_files))))
+    except (overview.OverviewError, tab_parts.PartError, build_report.BuildError, KeyError) as exc:
         problems.add("blocks of a tab", f"they cannot be worked out again: {exc}")
         return
     if [[t["id"], [[p["id"], p["title"], p["items"]] for p in t.get("parts", [])]] for t in manifest.get("tabs", [])] \
@@ -978,9 +978,7 @@ def check_carried(report, manifest, vendor, problems):
             problems.add(rel, "recorded in the manifest and not there")
         elif column_store.sha256_file(path) != recorded:
             problems.add(rel, "is not the file the manifest records")
-    own = {"assets/css/report.css": HERE / "assets" / "css" / "report.css",
-           "assets/js/report_engine.js": HERE / "assets" / "js" / "report_engine.js",
-           "assets/js/report_page.js": HERE / "assets" / "js" / "report_page.js"}
+    own = {"assets/" + rel: HERE / "assets" / rel for rel in build_report.CARRIED}
     try:
         rows = igv_pages.vendored(Path(vendor))
     except igv_pages.PagesError as exc:
@@ -1017,7 +1015,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
         problems.add("manifest", "the words that are not a value are not the asset table's")
     manifest["columns_followed"], held = check_tables(
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
-    check_overview(manifest, cfg, assets, held, cfg.words, problems)
+    check_overview(manifest, cfg, assets, held, cfg.words, problems, inputs, rule_files)
     check_findings(manifest, cfg, held, rule_files or {}, problems)
     check_drugs(manifest, cfg, held, problems)
     check_charts(manifest, cfg, held, problems)

@@ -73,14 +73,9 @@ The pieces of rows
                                                    fails and names the table
 The final report without a browser
 ----------------------------------
- 13. the cells of a form, drawn                    the place, the first
-                                                   column that states
-                                                   something, the tier and
-                                                   the reason, "not stated",
-                                                   the marks in their cells
- 14. the example, a saved selection                the included rows, then the
-                                                   excluded ones under their
-                                                   heading, each table once
+ 14. the example, a saved selection                the included rows with the
+                                                   tier of the one that has
+                                                   it, and no excluded one
 No address is loaded
 --------------------
  15. the files of the built example                none holds an address with
@@ -103,6 +98,9 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import final_report_page  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "bin" / "report_builder"
@@ -284,12 +282,10 @@ def main():
         check(f"1 {tid}: a card has a title, the columns of its main line and of its place, and measures",
               bool(browser["card"]["title"]) and bool(browser["card"]["main"])
               and len(browser["card"]["locus"]) == 4 and bool(browser["card"]["measures"]), str(browser["card"]))
-        kinds = {part: [c["kind"] for c in form["cells"][part]] for part in ("row", "excluded")}
-        check(f"1 {tid}: the cells of its final report end on the tier, those of an excluded row on the reason, "
-              f"and both begin with the place of the row",
-              kinds["row"][:1] == ["index"] and kinds["row"][-1:] == ["tier"]
-              and kinds["excluded"][:1] == ["index"] and kinds["excluded"][-1:] == ["reason"]
-              and not form["cells"]["record"], str(kinds))
+        kinds = [c["kind"] for c in form["cells"]["excluded"]]
+        check(f"1 {tid}: the cells of an excluded row begin with the place of the row and end on the reason, and it has "
+              f"no others", kinds[:1] == ["index"] and kinds[-1:] == ["reason"]
+              and not form["cells"]["record"] and not form["cells"]["row"], str(kinds))
         have = {name for _o, name, _w in form["texts"].get("label", [])}
         check(f"1 {tid}: it has every word of a browser",
               set(report_config.BROWSER_LABELS) <= have, str(set(report_config.BROWSER_LABELS) - have))
@@ -777,59 +773,6 @@ def main():
               (said.stdout + said.stderr)[-400:])
         shutil.rmtree(bent)
 
-        # ---- 13 ---------------------------------------------------------------
-        made_spec = {"links": {}, "form": {
-            "styles": {}, "labels": {"not_given": "nothing written"},
-            "cells": {
-                "row": [{"cell": "number", "heading": "#", "kind": "index", "columns": []},
-                        {"cell": "what", "heading": "What", "kind": "first", "columns": ["a", "b"]},
-                        {"cell": "tier", "heading": "Tier", "kind": "tier", "columns": []}],
-                "excluded": [{"cell": "number", "heading": "#", "kind": "index", "columns": []},
-                             {"cell": "what", "heading": "What", "kind": "first", "columns": ["a", "b"]},
-                             {"cell": "why", "heading": "Why", "kind": "reason", "columns": []}]},
-            "browser": {"marks": [
-                {"name": "one", "places": ["head", "what"], "label": "said of {b}", "style": "warm",
-                 "columns": ["b"], "test": {"column": "c", "stated": False,
-                                            "filter": {"kind": "in", "values": ["yes"]}}},
-                {"name": "two", "places": ["what"], "label": "stated", "style": "plain", "columns": [],
-                 "test": {"column": "c", "stated": True}},
-                {"name": "three", "places": ["foot"], "label": "never in a cell", "style": "cool",
-                 "columns": [], "test": None}]}}}
-        section = {"columns": [{"name": n, "label": n} for n in ("a", "b", "c")],
-                   "rows": [{"key": "k1", "cells": ["A1", "B1", "yes"], "tier": "made-up tier"},
-                            {"key": "k2", "cells": [".", "B2", "."]},
-                            {"key": "k3", "cells": [".", "not assessed", "no"], "tier": ""}],
-                   "excluded": [{"key": "k4", "cells": ["A4", "B4", "."], "reason": "made-up reason"},
-                                {"key": "k5", "cells": ["A5", "B5", "."], "reason": ""}]}
-        drawn = final_report.printed_form(made_spec, section, [".", "not assessed", ""])
-
-        def texts(row):
-            return [[(p["kind"], p["text"]) + ((p["look"],) if p["kind"] == "badge" else ()) for p in c["parts"]]
-                    for c in row["cells"]]
-
-        check("13 the headings of the form", drawn["headings"] == ["#", "What", "Tier"])
-        check("13 the place of the row; the first column that states something; the tier; the marks that "
-              "stand on the row, in the cell the form places them in",
-              texts(drawn["rows"][0]) == [[("text", "1")],
-                                          [("text", "A1"), ("badge", "said of B1", "warm"), ("badge", "stated", "plain")],
-                                          [("text", "made-up tier")]], str(texts(drawn["rows"][0])))
-        check("13 the second column where the first states nothing; no mark that does not stand; a row "
-              "without a tier says so",
-              texts(drawn["rows"][1]) == [[("text", "2")], [("text", "B2")], [("muted", "nothing written")]],
-              str(texts(drawn["rows"][1])))
-        check("13 where no column states anything, the first as it reads; an empty tier says so",
-              texts(drawn["rows"][2]) == [[("text", "3")], [("muted", "."), ("badge", "stated", "plain")],
-                                          [("muted", "nothing written")]], str(texts(drawn["rows"][2])))
-        out_rows = final_report.printed_form(made_spec, section, [".", "not assessed", ""], part="excluded")
-        check("13 the excluded rows in their own cells, each with its reason, counted from one",
-              out_rows["headings"] == ["#", "What", "Why"]
-              and [texts(r) for r in out_rows["rows"]] == [
-                  [[("text", "1")], [("text", "A4")], [("text", "made-up reason")]],
-                  [[("text", "2")], [("text", "A5")], [("muted", "nothing written")]]],
-              str([texts(r) for r in out_rows["rows"]]))
-        check("13 the place of a row is at the end of its cell, as a number is",
-              drawn["rows"][0]["cells"][0]["end"] and not drawn["rows"][0]["cells"][1]["end"])
-
         # ---- 14 ---------------------------------------------------------------
         one, two = shown[0], shown[1]
         columns = {t["id"]: column_store.read_columns(report / "data", t["id"], t["files"], t["rows"],
@@ -841,11 +784,7 @@ def main():
             return dict({"key": "|".join(cells[n][row] for n in spec["key"]),
                          "cells": {n: cells[n][row] for n in spec["final_columns"]}}, **more)
 
-        marked = next(r for r in range(one["rows"]) if any(
-            c["cell"] in m["places"] and (
-                columns[one["id"]][m["test"]["column"]][r] not in manifest["words"] if m["test"]["stated"]
-                else table_view.passes(m["test"]["filter"], columns[one["id"]][m["test"]["column"]][r]))
-            for m in one["form"]["browser"]["marks"] for c in one["form"]["cells"]["row"]))
+        marked = 0
         plain_row = next(r for r in range(one["rows"]) if r != marked)
         excluded_row = next(r for r in range(one["rows"]) if r not in (marked, plain_row))
         selection = {
@@ -877,36 +816,14 @@ def main():
                   and by_table[two["id"]]["rows"] == [] and len(by_table[two["id"]]["excluded"]) == 1,
                   json.dumps({k: [len(v["rows"]), len(v.get("excluded") or [])] for k, v in by_table.items()}))
 
-            def printed(table, part):
-                found = re.search(rf'<table data-table="{table}" data-form="browser" data-part="{part}">(.*?)</table>',
-                                  page, flags=re.S)
-                return found.group(1) if found else None
-
-            rows_one, out_one = printed(one["id"], "row"), printed(one["id"], "excluded")
-            check("14 the page: the table of the included rows in the cells of the form, with its headings",
-                  rows_one is not None
-                  and re.findall(r'<th scope="col">(.*?)</th>', rows_one)
-                  == [c["heading"] for c in one["form"]["cells"]["row"]]
-                  and len(re.findall(r"<tr data-key=", rows_one)) == 2, str(rows_one)[:200])
-            check("14 the tier the reader wrote, and for the row without one the words of the form",
-                  rows_one is not None and "made-up tier" in rows_one
-                  and f'<span class="muted">{one["form"]["labels"]["not_given"]}</span>' in rows_one)
-            check("14 a mark that stands on an included row is printed in its cell",
-                  rows_one is not None and '<span class="badge ' in rows_one, str(rows_one)[:300])
-            check("14 then the heading of the excluded rows with their number, and their table with the reason, "
-                  "written as text",
-                  out_one is not None
-                  and f'data-part="excluded">{one["form"]["labels"]["excluded"]} (1)</h3>' in page
-                  and "made-up reason &lt;not markup&gt;" in out_one
-                  and re.findall(r'<th scope="col">(.*?)</th>', out_one)
-                  == [c["heading"] for c in one["form"]["cells"]["excluded"]], str(out_one)[:300])
-            check("14 the table of which only a row was excluded: its heading counts no row, no table of "
-                  "included rows, the excluded row, the reason said to be not stated",
-                  f'<h2>{two["title"]} (0)</h2>' in page and printed(two["id"], "row") is None
-                  and printed(two["id"], "excluded") is not None
-                  and two["form"]["labels"]["not_given"] in printed(two["id"], "excluded"))
-            check("14 the values that were in force do not stand above a table",
-                  not any(f'<p class="view" data-table="{t["id"]}">' in page for t in shown))
+            told = final_report_page.read(page)
+            mine = [[k, cells] for t, k, cells in told["rows"] if t == one["id"] and len(cells) > 1]
+            check("14 the page: the included rows, the one with a tier says it, the other does not",
+                  sorted(k for k, _c in mine) == sorted(e["key"] for e in selection["tables"][one["id"]])
+                  and [c[-1].startswith("made-up tier") for k, c in mine if k == entry(one, marked)["key"]] == [True]
+                  and page.count("made-up tier") == 1, str(mine)[:300])
+            check("14 no excluded row, no reason, no row of a table of which only a row was excluded",
+                  "made-up reason" not in page and not [r for r in told["rows"] if r[0] == two["id"]])
             check("14 the page holds no address with its scheme", not SCHEME.search(page))
 
         # ---- 15 ---------------------------------------------------------------

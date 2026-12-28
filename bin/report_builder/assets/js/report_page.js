@@ -1466,7 +1466,8 @@
    *   styles   how the values of the columns are drawn
    *   links    {column: link}: the links of the table the columns are of
    *   title    what the cell is about, for a pair of pages
-   *   print    true in the final report: links and words, no control */
+   *   print    true in the list of excluded rows: the reason of a flag in
+   *            words, not under the pointer */
   function formCell(cell, get, ctx) {
     var c = cell.columns, form = ctx.form, styles = ctx.styles, td, text, line;
     if (cell.kind === "side") {
@@ -1497,13 +1498,7 @@
         return l ? pageSide(l, get(name), get(l.chromosome), get(l.positions[0]), l.text || name) : null;
       }).filter(function (s) { return s; });
       var built = sides.filter(function (s) { return s.href; });
-      if (ctx.print) {
-        sides.forEach(function (s) {
-          td.appendChild(s.href ? el("a", { href: s.href, target: "_blank", rel: "noopener", text: s.label })
-                                : el("span", { class: "text-muted", text: s.label + ": " + s.none }));
-          td.appendChild(el("div", { class: "small text-muted", text: s.locus }));
-        });
-      } else if (!built.length) {
+      if (!built.length) {
         td.appendChild(el("span", { class: "small text-muted ev-nopage", text: sides.length ? sides[0].none : "",
           title: sides.map(function (s) { return s.locus; }).join(" / ") }));
       } else if (sides.length === 1) {
@@ -1561,9 +1556,9 @@
       return td;
     }
     if (cell.kind === "index") { return el("td", { class: "text-end", text: String(ctx.index) }); }
-    if (cell.kind === "tier" || cell.kind === "reason") {
+    if (cell.kind === "reason") {
       /* What the reader wrote; a row the reader wrote nothing for says so. */
-      text = ctx[cell.kind] === undefined || ctx[cell.kind] === null ? "" : String(ctx[cell.kind]);
+      text = ctx.reason === undefined || ctx.reason === null ? "" : String(ctx.reason);
       return el("td", text === "" ? { class: "small text-muted" } : {}, [text === "" ? ctx.nothing : text]);
     }
     if (cell.kind === "first") {
@@ -2881,45 +2876,37 @@
     });
   };
 
-  /* The section of a table shown as a browser in the final report: the
-   * values in force, the included rows in the cells of its form, then the
-   * rows that were reviewed and are not reported, each with its reason. */
-  function browserSection(box, spec, section) {
-    var form = spec.form, labels = labelsOf(spec), at = {};
-    section.columns.forEach(function (c, i) { at[c.name] = i; });
-    function drawn(part, rows) {
-      var cells = form.cells[part];
-      return el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": part }, [
-        el("thead", {}, [el("tr", {}, cells.map(function (c) { return el("th", { scope: "col", title: c.about, text: c.heading }); }))]),
-        el("tbody", {}, rows.map(function (r, n) {
-          function get(name) { return r.cells[at[name]]; }
-          var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true,
-                      index: n + 1, tier: r.tier, reason: r.reason, nothing: labels.not_given };
-          var tr = el("tr", { "data-key": r.key }, cells.map(function (c) {
-            var td = formCell(c, get, ctx);
-            td.setAttribute("data-cell", c.cell);
-            form.browser.marks.forEach(function (mark) {
-              if (mark.places.indexOf(c.cell) < 0 || !meets(mark.test, get)) { return; }
-              td.appendChild(document.createTextNode(" "));
-              td.appendChild(markNode(mark, get));
-            });
-            return td;
-          }));
-          return part === "row" ? [tr, interpretationRow(spec, r, cells.length)] : [tr];
-        }).reduce(joined, []))]);
-    }
-    if (section.rows.length) { box.appendChild(drawn("row", section.rows)); }
-    if ((section.excluded || []).length) {
-      box.appendChild(excludedTitle(spec, section));
-      box.appendChild(drawn("excluded", section.excluded));
-    }
-  }
-
   function joined(a, b) { return a.concat(b); }
 
-  function excludedTitle(spec, section) {
-    return el("h4", { class: "final-excluded-title", "data-table": section.table,
-      text: labelsOf(spec).excluded + " (" + section.excluded.length + ")" });
+  /* The rows of a table that were reviewed and are not reported, each with its
+   * reason, in the form of the table. They stand in the tab Files; the final
+   * report prints what the reader included. */
+  function excludedTable(spec, section) {
+    var form = spec.form, words = labelsOf(spec), at = {}, printed = form.shape === "events" || form.shape === "browser";
+    section.columns.forEach(function (c, i) { at[c.name] = i; });
+    var cells = printed ? form.cells.excluded.filter(function (c) { return c.kind !== "open" && c.kind !== "include"; }) : null, names = form.excluded_columns;
+    var heads = printed ? cells.map(function (c) { return el("th", { scope: "col", title: c.about, text: c.heading }); })
+      : names.map(function (n) { return el("th", { scope: "col", title: n, text: section.columns[at[n]].label }); }).concat([el("th", { scope: "col", text: words.reason })]);
+    return el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": "excluded" }, [
+      el("thead", {}, [el("tr", {}, heads)]),
+      el("tbody", {}, section.excluded.map(function (r, n) {
+        function get(name) { return r.cells[at[name]]; }
+        if (!printed) {
+          return el("tr", { "data-key": r.key }, names.map(function (name) { return el("td", { text: get(name) }); })
+            .concat([el("td", { "data-cell": "reason", text: r.reason || words.not_given })]));
+        }
+        var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true, index: n + 1, reason: r.reason, nothing: words.not_given };
+        return el("tr", { "data-key": r.key }, cells.map(function (c) {
+          var td = formCell(c, get, ctx);
+          td.setAttribute("data-cell", c.cell);
+          ((form.browser || {}).marks || []).forEach(function (mark) {
+            if (mark.places.indexOf(c.cell) < 0 || !meets(mark.test, get)) { return; }
+            td.appendChild(document.createTextNode(" "));
+            td.appendChild(markNode(mark, get));
+          });
+          return td;
+        }));
+      }))]);
   }
 
   /* A field the reader writes into: on the screen a box that grows with its
@@ -2939,21 +2926,12 @@
     return node;
   }
 
-  /* Under an included finding: the field for what the reader makes of it. */
-  function interpretationRow(spec, r, width) {
-    if (!spec.form || !spec.form.findings) { return null; }
-    var labels = labelsOf(spec), field = noteField(labels.interpretation, r.interpretation || "",
-      { "data-interpretation-of": spec.id, "data-row": r.key },
-      function (text) { selection.setInterpretation(spec.id, r.key, text); });
-    return el("tr", { class: "final-note-row" + (field.classList.contains("is-empty") ? " is-empty" : ""),
-      oninput: function () { this.classList.toggle("is-empty", field.classList.contains("is-empty")); } }, [el("td", { colspan: width }, [field])]);
-  }
-
   function finalSpecs() {
     return manifest.tables.filter(function (t) { return t.status === "built"; });
   }
 
-  function openFinal() {
+  /* Gives the model of the final report, once the columns it reads are there. */
+  function withFinal(done) {
     /* The tables with included rows, and the tables on which a row is
      * chosen: the chosen row is stated in the report whatever is included. */
     var withRows = finalSpecs().filter(function (t) {
@@ -2962,8 +2940,7 @@
     var left = withRows.length, failed = null;
     function show() {
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
-      drawFinal(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final));
-      if (panels) { panels.final(document.getElementById("final-body")); }
+      done(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final));
     }
     if (!left) { show(); return; }
     /* The columns the rows are printed from, and those their order is
@@ -2980,6 +2957,27 @@
         if (--left === 0) { show(); }
       });
     });
+  }
+
+  /* What the reader wrote and drew, for the page: the drawings made for paper,
+   * and under a classifier what it has no class for. */
+  function withSaid(done) {
+    var said = { diagnosis: "", reviewer: "", date: "", drawings: [], gaps: {}, build: null };
+    gaps(function (found) {
+      var of = said.gaps[GAPS_OF] = {};
+      Object.keys(found).forEach(function (name) { of[name] = filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }); });
+      if (!panels) { done(said); return; }
+      panels.printed(function (list) {
+        said.drawings = list.map(function (d) {
+          return { id: d.id, title: d.title, said: [d.chosen, d.note].filter(Boolean), caption: d.caption || "", svg: d.svg };
+        });
+        done(said);
+      });
+    });
+  }
+
+  function openFinal() {
+    withFinal(function (report) { withSaid(function (said) { drawFinal(report, said); }); });
   }
 
   /* A long word in a cell of the final report may break after each mark
@@ -3010,145 +3008,119 @@
     return list;
   }
 
-  function drawFinal(report) {
-    var box = document.getElementById("final-body"), always = manifest.final, general = manifest.labels || {};
+  /* The page of the final report (report_sheet.js), with what only the screen
+   * has: a box to take a finding out and the fields the reader writes into. */
+  function drawFinal(report, said) {
+    var box = document.getElementById("final-body"), labels = manifest.labels || {}, n = selection.count(), d = selection.drawingIds().length;
+    var top = document.body.classList.contains("final-open") ? window.pageYOffset : 0;
     clear(box);
-    box.appendChild(el("p", { class: "final-about", text: manifest.final_statement }));
-    box.appendChild(el("p", { class: "final-about", text: "Case " + manifest.case + " · panel " + manifest.panel +
-      " · report build " + manifest.build + " · " + selection.count() + " rows included" +
-      (selection.drawingIds().length ? " · " + selection.drawingIds().length + " drawings" : "") }));
-    box.appendChild(noteField(general.case_interpretation, report.case_interpretation || "", { id: "case-interpretation" },
-      function (text) { selection.caseInterpretation = text; }));
-    if (always && always.sample.length) {
-      box.appendChild(el("div", { class: "final-part", "data-part": "sample" }, [
-        el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_sample }), statedList(always.sample, "data-item")]));
-    }
-    /* The row chosen in a table on which the reader chooses one is a
-     * value in force of the report: the included rows of the tables that
-     * follow it were read under it. Its own cells are in the report where
-     * the reader included the row. */
-    report.choices.forEach(function (choice) {
-      var labels = labelsOf(specs[choice.table]), same = choice.key === choice.start;
-      box.appendChild(el("p", { class: "final-view final-choice", "data-choice": choice.table }, [
-        labels.chosen + ": ", el("strong", { text: choice.key }),
-        " (" + (same ? labels.chosen_start : filled(labels.chosen_other, { start: choice.start })) + ")" +
-        (!same && labels.rerun ? ". " + filled(labels.rerun, { key: choice.key }) : "")]));
-      var more = el("div", { class: "final-part final-chosen", "data-choice-of": choice.table }, [
-        choice.cards.length ? el("p", { class: "final-cards" }, choice.cards.map(function (c) {
-          return el("span", { "data-card": c.name }, [c.label + " ", el("strong", { text: c.text })]); })) : "",
-        statedList(choice.lines, "data-line")]);
-      box.appendChild(more);
-    });
-    if (report.not_chosen.length) {
-      var other = el("ul");
-      report.not_chosen.forEach(function (n) { other.appendChild(el("li", { text: filled(labelsOf(specs[n.of]).not_chosen, n) })); });
-      box.appendChild(el("div", { class: "final-warning", id: "final-not-chosen", role: "alert" }, [other]));
-    }
-    if (!report.sections.length) {
-      box.appendChild(el("p", { class: "final-none", text: "No row is included. Tick Include on the rows that belong in the final report." }));
-    }
-    if (report.missing.length || report.changed.length) {
-      var warn = el("div", { class: "final-warning", role: "alert" }, [el("strong", { text: "The tables have changed since this selection was made." })]);
-      var list = el("ul");
-      report.missing.forEach(function (m) { list.appendChild(el("li", { text: "Table " + m.table + ": the included row " + m.key + " is no longer in the table. It is not in this report." })); });
-      report.changed.forEach(function (c) { list.appendChild(el("li", { text: "Table " + c.table + ", row " + c.key + ", " + c.column + ": was “" + c.was + "”, is now “" + c.is + "”." })); });
-      warn.appendChild(list);
-      box.appendChild(warn);
-    }
-    var tab = null, shownChoice = {};
-    report.choices.forEach(function (c) { shownChoice[c.table] = c.key; });
-    report.sections.forEach(function (section) {
-      if (section.tab !== tab) {
-        tab = section.tab;
-        box.appendChild(el("div", { class: "final-heading final-tab", role: "heading", "aria-level": "3", "data-tab-of": tab,
-          text: manifest.tabs.filter(function (t) { return t.id === tab; })[0].label }));
-      }
-      var spec = specs[section.table], form = spec.form && spec.form.shape === "events" ? spec.form : null;
-      var table = el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table });
-      box.appendChild(el("h3", { text: section.title + " (" + section.rows.length + ")" }));
-      /* The columns that follow the chosen row are said to be of another row
-       * only where they are. */
-      if (section.columns_of && shownChoice[section.columns_of.table] !== section.columns_of.key) {
-        box.appendChild(el("p", { class: "final-view", "data-table": section.table,
-          text: filled(labelsOf(specs[section.columns_of.table]).follows_columns, { key: section.columns_of.key }) }));
-      }
-      if (spec.form && spec.form.shape === "browser") { browserSection(box, spec, section); return; }
-      var at = {}, words = labelsOf(spec);
-      section.columns.forEach(function (c, i) { at[c.name] = i; });
-      if (!form) {
-        table.appendChild(el("thead", {}, [el("tr", {}, section.columns.map(function (c) { return el("th", { scope: "col", title: c.name, text: c.label }); }))]));
-        table.appendChild(el("tbody", {}, section.rows.map(function (r) {
-          return [el("tr", { "data-key": r.key }, r.cells.map(function (c) { return el("td", { text: c }); })), interpretationRow(spec, r, section.columns.length)];
-        }).reduce(joined, [])));
-        if (section.rows.length) { box.appendChild(table); }
-        if ((section.excluded || []).length) {
-          var names = spec.form.excluded_columns;
-          box.appendChild(excludedTitle(spec, section));
-          box.appendChild(el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": "excluded" }, [
-            el("thead", {}, [el("tr", {}, names.map(function (n) { return el("th", { scope: "col", title: n, text: section.columns[at[n]].label }); })
-              .concat([el("th", { scope: "col", text: words.reason })]))]),
-            el("tbody", {}, section.excluded.map(function (r) {
-              return el("tr", { "data-key": r.key }, names.map(function (n) { return el("td", { text: r.cells[at[n]] }); })
-                .concat([el("td", { "data-cell": "reason", text: r.reason || words.not_given })]));
-            }))]));
-        }
-        return;
-      }
-      /* A table shown as events is printed in its form: the cells of the
-       * row, without its controls; then the rows the reader excluded. */
-      function drawnEvents(part, rows, into) {
-        var printed = part === "row" && (form.cells.final || []).length ? "final" : part;
-        var cells = form.cells[printed].filter(function (c) { return c.kind !== "open" && c.kind !== "include"; });
-        into.appendChild(el("thead", {}, [el("tr", {}, cells.map(function (c) { return el("th", { scope: "col", title: c.about, text: c.heading }); }))]));
-        into.appendChild(el("tbody", {}, rows.map(function (r) {
-          function get(name) { return r.cells[at[name]]; }
-          var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true, reason: r.reason, nothing: words.not_given };
-          var tr = el("tr", { "data-key": r.key }, cells.map(function (c) {
-            var td = formCell(c, get, ctx);
-            td.setAttribute("data-cell", c.cell);
-            return td;
-          }));
-          return part === "row" ? [tr, interpretationRow(spec, r, cells.length)] : [tr];
-        }).reduce(joined, [])));
-        box.appendChild(into);
-      }
-      if (section.rows.length) { drawnEvents("row", section.rows, table); }
-      if ((section.excluded || []).length) {
-        box.appendChild(excludedTitle(spec, section));
-        drawnEvents("excluded", section.excluded, el("table", { class: "table table-sm table-bordered final-table", "data-table": section.table, "data-part": "excluded" }));
-      }
-    });
-    finalGaps(box);
-    if (report.filters.length) {
-      box.appendChild(el("div", { class: "final-part", "data-part": "filters" }, [
-        el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_filters }),
-        el("p", { class: "final-view", text: general.final_filters_about }),
-        statedList(report.filters.map(function (f) {
-          return { id: f.table, label: f.title, text: f.view.length ? f.view.join(" \u00b7 ") : labelsOf(specs[f.table]).no_filter,
-                   under: filled(general.final_counts, f) };
-        }), "data-filters-of")]));
-    }
-    if (always && always.versions.length) {
-      box.appendChild(el("div", { class: "final-part", "data-part": "versions" }, [
-        el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: general.final_versions }), statedList(always.versions, "data-item")]));
-    }
-    Array.prototype.forEach.call(box.querySelectorAll(".final-table thead, .final-table tbody tr[data-key], .final-items dd"), breakLong);
+    box.appendChild(el("p", { class: "fr-screen", id: "final-count", text: filled(labels.final_holds, {
+      findings: filled(n === 1 ? labels.one_finding : labels.n_findings, { n: thousands(n) }), drawings: filled(d === 1 ? labels.one_drawing : labels.n_drawings, { n: d }) }) }));
+    var page = window.ReportSheet.build(window.ReportSheet.sheet(manifest, report, said), document);
+    box.appendChild(page);
+    onScreen(page, report);
+    box.setAttribute("data-drawings", String(said.drawings.length));
     document.body.classList.add("final-open");
     document.getElementById("final-report").hidden = false;
-    window.scrollTo(0, 0);
+    window.scrollTo(0, top);
   }
 
-  /* Under the printed classifiers: what each has no class for. */
-  function finalGaps(box) {
-    gaps(function (found) {
-      var after = box.querySelector('.final-table[data-table="' + GAPS_OF + '"]');
-      if (!after) { return; }
-      Object.keys(found).sort().forEach(function (name) {
-        var row = tables[GAPS_OF].rowOf(name);
-        if (row < 0 || !selection.has(GAPS_OF, name)) { return; }
-        after.parentNode.insertBefore(el("p", { class: "final-gap", "data-gap-of": name, text: shownAs((specs[GAPS_OF].form || {}).styles, GAPS_NAME, name) + ": " +
-          filled(manifest.labels.no_class_for, { lesion: found[name].join("; ") }) }), after.nextSibling);
+  /* A row was ticked or taken out in the final report itself. */
+  function putInFinal(table, key, on) {
+    ensureColumns(table, specs[table].key.concat(specs[table].final_columns), function (problem) {
+      if (problem) { return; }
+      selection.set(table, key, on, on ? finalCells(table, tables[table].rowOf(key)) : null);
+      remember();
+      if (frames[table]) { frames[table].redraw(); }
+      openFinal();
+    });
+  }
+
+  function tickOf(table, key, text) {
+    var box = el("input", { type: "checkbox", "data-final-of": table, "data-final-key": key, onchange: function () { putInFinal(table, key, box.checked); } });
+    box.checked = selection.has(table, key);
+    return el("label", { class: "fr-screen fr-tick", title: text }, [box, el("span", { text: text })]);
+  }
+
+  /* A field of the page the reader writes into: on the screen a box, on paper
+   * the words of the page. `put` writes the words. */
+  function writeInto(label, text, attributes, put) {
+    var area = el("textarea", { class: "fr-screen fr-write", rows: "1", "aria-label": label, placeholder: label });
+    Object.keys(attributes).forEach(function (name) { area.setAttribute(name, attributes[name]); });
+    area.value = text;
+    function grow() { area.style.height = "auto"; if (area.scrollHeight) { area.style.height = area.scrollHeight + 2 + "px"; } }
+    area.addEventListener("input", function () { put(area.value); grow(); remember(); });
+    window.setTimeout(grow, 0);
+    return area;
+  }
+
+  function onScreen(page, report) {
+    var labels = manifest.labels || {};
+    /* Each finding with its own switch, and the field for what the reader makes of it. */
+    Array.prototype.forEach.call(page.querySelectorAll("[data-table][data-key]"), function (node) {
+      var table = node.getAttribute("data-table"), key = node.getAttribute("data-key"), row = node.tagName === "TR", place = row ? node.lastChild : node;
+      var gene = node.tagName === "SPAN", name = gene ? node.textContent : "";
+      var named = gene ? Array.prototype.map.call(node.childNodes, function (n) { return n.cloneNode(true); }) : [];
+      place.insertBefore(tickOf(table, key, labels.final_take_out), place.firstChild);
+      if (!specs[table].form || !specs[table].form.findings) { return; }
+      var words = labelsOf(specs[table]).interpretation, below = gene ? node.closest(".fr-words") : null;
+      var said = Array.prototype.filter.call((below || node.parentNode).children, function (n) {
+        return n.getAttribute("data-note-of") === table && n.getAttribute("data-key") === key;
+      })[0] || null;
+      function line(text) {
+        var inside = (gene ? named.map(function (n) { return n.cloneNode(true); }).concat([" "]) : []).concat([el("span", { class: "fr-label", text: words + ": " }), text]);
+        return row ? el("tr", { class: "fr-note", "data-note-of": table, "data-key": key }, [el("td", { colspan: node.children.length }, inside)])
+                   : el("div", { class: "fr-note", "data-note-of": table, "data-key": key }, inside);
+      }
+      var area = writeInto(gene ? name + ": " + words : words, selection.interpretation(table, key), { "data-interpretation-of": table, "data-row": key }, function (text) {
+        selection.setInterpretation(table, key, text);
+        if (said) { said.parentNode.removeChild(said); said = null; }
+        if (text.trim() !== "") { said = line(text); if (gene) { below.insertBefore(said, area); } else { node.parentNode.insertBefore(said, node.nextSibling); } }
       });
+      if (gene) { below.insertBefore(area, said ? said.nextSibling : null); return; }
+      var holder = row ? el("tr", { class: "fr-screen" }, [el("td", { colspan: node.children.length }, [area])]) : area;
+      node.parentNode.insertBefore(holder, (said || node).nextSibling);
+    });
+    /* The chosen hypothesis and the drawing of the genome, where they stand. */
+    var copies = page.querySelector('[data-part="karyotype"]');
+    if (copies && report.choices.length) {
+      var choice = report.choices[0], tools = el("div", { class: "fr-screen fr-tools" }, [tickOf(choice.table, choice.key, labels.final_with_karyotype)]);
+      if (panels) {
+        var draw = el("input", { type: "checkbox", id: "final-strip", onchange: function () { selection.setDrawing("genome", draw.checked); remember(); openFinal(); } });
+        draw.checked = selection.hasDrawing("genome");
+        tools.appendChild(el("label", { class: "fr-tick" }, [draw, el("span", { text: labels.final_with_strip })]));
+      }
+      copies.insertBefore(tools, copies.children[1] || null);
+    }
+    var whole = page.querySelector("#case-interpretation");
+    whole.parentNode.insertBefore(writeInto(labels.case_interpretation, selection.caseInterpretation, { "data-writes": "case-interpretation" }, function (text) {
+      selection.caseInterpretation = text;
+      whole.textContent = text.trim() === "" ? labels.final_no_interpretation : text;
+      whole.classList.toggle("fr-open", text.trim() === "");
+    }), whole.nextSibling);
+  }
+
+  /* What the final report rests on, in the tab Files: the values in force of
+   * every filter, the versions, and the rows the reader reviewed and does not
+   * report. */
+  function drawRecord(node) {
+    withFinal(function (report) {
+      var labels = manifest.labels || {}, always = manifest.final || {};
+      clear(node);
+      function part(name, title, inside) {
+        node.appendChild(el("div", { class: "final-part", "data-part": name }, [el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: title })].concat(inside)));
+      }
+      if (report.filters.length) {
+        part("filters", labels.final_filters, [el("p", { class: "final-view", text: labels.final_filters_about }), statedList(report.filters.map(function (f) {
+          return { id: f.table, label: f.title, text: f.view.length ? f.view.join(" \u00b7 ") : labelsOf(specs[f.table]).no_filter, under: filled(labels.final_counts, f) };
+        }), "data-filters-of")]);
+      }
+      if ((always.versions || []).length) { part("versions", labels.final_versions, [statedList(always.versions, "data-item")]); }
+      var left = report.sections.filter(function (s) { return (s.excluded || []).length; });
+      part("excluded", labels.excluded, left.length ? left.map(function (s) {
+        return [el("h4", { text: s.title + " (" + s.excluded.length + ")" }), excludedTable(specs[s.table], s)];
+      }).reduce(joined, []) : [el("p", { class: "final-none", text: labels.excluded_none })]);
+      Array.prototype.forEach.call(node.querySelectorAll(".final-table thead, .final-table tbody tr[data-key], .final-items dd"), breakLong);
     });
   }
 
@@ -3262,6 +3234,8 @@
       if (frame && !frame.getAttribute("src")) { showPage(view, frame.getAttribute("data-src")); }
     });
     if (panels) { panels.shown(node); }
+    var record = node.querySelector('[data-panel="record"]');
+    if (record) { drawRecord(record); }
   }
 
   function showTab(id, part) {

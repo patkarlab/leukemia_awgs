@@ -47,11 +47,36 @@ label_blocks	What outside services say of this variant
 label_blocks_field	Field
 label_blocks_value	Value
 label_blocks_not_assessed	not assessed
-label_final_sample	The sample
 label_final_filters	Values in force of every filter
-label_final_filters_about	What each table of findings showed when this report was made. A row outside these values was not in view; it is not a negative result.
+label_final_filters_about	What each table of findings shows at this moment. A row outside these values is not in view; it is not a negative result.
 label_final_counts	{included} included, {excluded} excluded
 label_final_versions	Versions
+label_final_brand	AWGS ACUTE LEUKAEMIA · MOLECULAR HAEMATOPATHOLOGY
+label_final_title	Integrated Acute Leukaemia Report
+label_final_case	Patient ID
+label_final_diagnosis	FINAL DIAGNOSIS
+label_final_diagnosis_open	Final diagnosis: to be entered by the reviewer
+label_final_summary	Diagnostic summary
+label_final_none	none included
+label_final_none_included	None included.
+label_excluded_none	No row is excluded.
+label_final_copies	Copy number and allele balance
+label_final_no_strip	The drawing of the genome is not included.
+label_final_no_karyotype	The karyotype is not included.
+label_final_other	Other included rows
+label_final_no_interpretation	None written.
+label_final_reviewer	Reviewer
+label_final_date	Date
+label_final_no_diagnosis	The software makes no diagnosis.
+label_final_abbreviations_title	Abbreviations
+label_final_abbreviations	ISCN, International System for Human Cytogenomic Nomenclature; cnLOH or hmz, every copy from one parent with the number of copies unchanged; N50, half of the bases lie in reads of this length and longer; VUS, variant of uncertain significance; DEL, deletion; DUP, duplication; INS, insertion; INV, inversion; TRA, translocation.
+label_final_holds	This is the page that prints. It holds what you included: {findings}, {drawings}.
+label_final_take_out	In the report
+label_final_with_karyotype	Print the karyotype and the circle of the chosen hypothesis
+label_final_with_strip	Print the drawing of the genome
+label_final_missing	The tables have changed since this selection was made. Table {table}: the included row {key} is no longer in the table. It is not in this report.
+label_final_changed	The tables have changed since this selection was made. Table {table}, row {key}, {column}: was “{was}”, is now “{is}”.
+label_final_other_build	The selection was made on report build {was}; this report is build {now}. Every included row was looked up again in the tables of this build.
 label_exclude	Exclude
 label_reason	Reason not reported
 label_excluded	Excluded: reviewed, not reported

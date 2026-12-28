@@ -1,0 +1,336 @@
+/* report_sheet.js
+ *
+ * The page of the final report: what stands on it and in which order, as a
+ * tree of marks and words. final_sheet.py works out the same tree for the
+ * printer without a browser; the two are held to each other by
+ * tests/test_report_sheet.py, so that both print one page. What the reader
+ * writes into the page and takes out of it on the screen is added by
+ * report_page.js and is not printed.
+ *
+ * A node of the tree is a text; or [tag, {attribute: value}, [nodes]]; or
+ * {svg: text}, a drawing; or {long: text}, a text of a wide table that may
+ * break inside a long word.
+ *
+ * The software writes no diagnosis: the page prints what the reader typed.
+ * No page and no network in the first part: the same file runs under node.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(require("./report_engine.js"));
+  } else {
+    root.ReportSheet = factory(root.ReportEngine);
+  }
+})(typeof self !== "undefined" ? self : this, function (E) {
+  "use strict";
+
+  var TIER = "reader_tier";
+
+  function filled(wording, values) {
+    Object.keys(values).forEach(function (name) { wording = wording.split("{" + name + "}").join(String(values[name])); });
+    return wording;
+  }
+
+  function thousands(text) {
+    var t = String(text).trim();
+    return /^[0-9]+$/.test(t) ? t.replace(/\B(?=([0-9]{3})+(?![0-9]))/g, ",") : String(text);
+  }
+
+  /* The nodes of a cell: its pieces, one whose columns state nothing left out. */
+  function cellNodes(pieces, get, styles, isWord) {
+    function value(inside) {
+      var colon = inside.indexOf(":"), body = colon < 0 ? inside : inside.slice(0, colon), rest = colon < 0 ? "" : inside.slice(colon + 1), text = null;
+      if (body.indexOf("+") >= 0) {
+        var numbers = body.split("+").map(function (n) { return E.toNumber(get(n)); });
+        if (numbers.some(function (n) { return n === null || isNaN(n); })) { return null; }
+        text = String(Math.trunc(numbers.reduce(function (a, b) { return a + b; }, 0)));
+      } else {
+        body.split("/").some(function (name) {
+          var cell = get(name.replace(/#+$/, ""));
+          if (cell === null || cell === undefined || isWord(cell) || cell === "" || cell === ".") { return false; }
+          if (/#$/.test(name) && cell.indexOf(":") >= 0) { cell = cell.slice(cell.indexOf(":") + 1); }
+          var style = (styles[name] || {})[cell];
+          text = style ? style.shown_as : cell;
+          return true;
+        });
+        if (text === null) { return null; }
+      }
+      if (rest) {
+        var cut = rest.indexOf(":");
+        return thousands(text) + " " + (text === "1" ? rest.slice(0, cut) : rest.slice(cut + 1));
+      }
+      return thousands(text);
+    }
+    var out = [];
+    pieces.forEach(function (piece) {
+      var lost = false, text = piece.text.replace(/\{([^{}]+)\}/g, function (_all, inside) {
+        var v = value(inside);
+        if (v === null) { lost = true; return ""; }
+        return v;
+      });
+      if (lost) { return; }
+      if (!out.length) { text = text.replace(/^[\s,;:\/–-]+/, ""); }
+      out.push(piece.look === "strong" ? ["b", {}, [text]]
+        : piece.look === "gene" ? ["b", {}, [["i", {}, [text]]]]
+        : piece.look === "small" ? ["span", { "class": "fr-small" }, [text]]
+        : piece.look === "line" ? ["div", { "class": "fr-small" }, [text]] : text);
+    });
+    return out;
+  }
+
+  function joined(lists, between) {
+    var out = [];
+    lists.forEach(function (one, n) { out = out.concat(n ? [between] : [], one); });
+    return out;
+  }
+
+  /* The page. `model` is what finalReport() of report_engine.js gives; `said`
+   * holds what the reader wrote and drew: {diagnosis, reviewer, date, drawings:
+   * [{id, title, said, caption, svg}], gaps: {table: {key: text}}, build}. */
+  function sheet(manifest, model, said) {
+    var final = manifest.final || {}, labels = manifest.labels || {}, words = manifest.words || {}, specs = Object.create(null), of = Object.create(null), choice = Object.create(null);
+    manifest.tables.forEach(function (t) { specs[t.id] = t; });
+    model.sections.forEach(function (s) { of[s.table] = s; });
+    model.choices.forEach(function (c) { choice[c.table] = c; });
+    var parts = final.sections || [], cells = final.cells || {}, taken = Object.create(null);
+
+    function isWord(text) { return Object.prototype.hasOwnProperty.call(words, text); }
+    function word(name) { return labels[name] || ""; }
+    function take(table, row) { taken[JSON.stringify([table, row.key])] = true; }
+    function getter(table, row) {
+      var at = Object.create(null);
+      of[table].columns.forEach(function (c, i) { at[c.name] = i; });
+      return function (name) { return name === TIER ? String(row.tier || "") : name in at ? row.cells[at[name]] : null; };
+    }
+    /* The included rows of a part: [{table, row, get}]. */
+    function rowsOf(part) {
+      var out = [];
+      part.tables.forEach(function (held) {
+        ((of[held.table] || {}).rows || []).forEach(function (row) {
+          var get = getter(held.table, row);
+          if (Object.keys(held.filters).every(function (column) { return E.cellPasses(held.filters[column], get(column) || ""); })) {
+            out.push({ table: held.table, row: row, get: get });
+          }
+        });
+      });
+      return out;
+    }
+    function nodes(table, which, n, get) {
+      var made = cellNodes(cells[table][which][n].pieces, get, (specs[table].form || {}).styles || {}, isWord);
+      return made.length ? made : [["span", { "class": "fr-small" }, [word("not_given")]]];
+    }
+    function note(row) {
+      return row.interpretation ? [["span", { "class": "fr-label" }, [word("interpretation") + ": "]], row.interpretation] : null;
+    }
+    function heading(text, under) {
+      return ["div", { "class": "fr-heading" }, [["h2", {}, [text]], ["span", { "class": "fr-under" }, [under || ""]]]];
+    }
+    /* Where the columns that follow the chosen row are of another row. */
+    function follows(list) {
+      var out = [];
+      list.forEach(function (table) {
+        var other = (of[table] || {}).columns_of;
+        if (other && choice[other.table] && choice[other.table].key !== other.key) {
+          out.push(["p", { "class": "fr-small", "data-follows": table }, [filled(specs[other.table].form.labels.follows_columns, { key: other.key })]]);
+        }
+      });
+      return out;
+    }
+    function figure(d) {
+      var under = d.said.map(function (t) { return ". " + t; }).join("") + (d.caption ? ". " + d.caption : "");
+      return ["figure", { "class": "fr-drawing", "data-drawing-of": d.id }, [{ svg: d.svg }, ["figcaption", {}, [["b", {}, [d.title]], under]]]];
+    }
+
+    /* The chosen hypothesis, where the reader included it. */
+    var copiesPart = parts.filter(function (p) { return p.kind === "karyotype"; })[0] || null, chosen = null, chosenRow = null, copiesTable = null;
+    if (copiesPart) {
+      copiesTable = copiesPart.tables[0].table;
+      chosen = choice[copiesTable] || null;
+      chosenRow = rowsOf(copiesPart).filter(function (x) { return chosen && x.row.key === chosen.key; })[0] || null;
+    }
+    var made = final.copies || { words: {}, circles: {}, blank: null };
+    var told = chosenRow ? made.words[chosen.key] || null : null;
+
+    /* ---- the head */
+    var page = [["header", { "class": "fr-head" }, [
+      ["div", {}, [["div", { "class": "fr-brand" }, [word("final_brand")]], ["h1", {}, [word("final_title")]]]],
+      ["dl", { "class": "fr-fields" }, (final.field || [{ id: "case", label: word("final_case"), text: manifest["case"] }]).map(function (f) {
+        return ["div", { "data-field": f.id }, [["dt", {}, [f.label]], ["dd", { "class": f.text ? "" : "fr-blank" }, [f.text || ""]]]];
+      })]]]];
+    if ((final.quality || []).length) {
+      page.push(["div", { "class": "fr-quality" }, final.quality.map(function (q) {
+        return ["span", { "data-figure": q.id }, [q.label + " ", ["b", {}, [q.text]]]];
+      })]);
+    }
+    if ((final.always || []).length) {
+      page.push(["div", { "class": "fr-always" }, final.always.map(function (a) {
+        return ["p", { "data-always": a.id }, [["b", {}, [a.label + ": "]], a.text]];
+      })]);
+    }
+    var wrong = [];
+    if (said.build && said.build !== manifest.build) { wrong.push(filled(word("final_other_build"), { was: said.build, now: manifest.build })); }
+    model.missing.forEach(function (m) { wrong.push(filled(word("final_missing"), m)); });
+    model.changed.forEach(function (c) { wrong.push(filled(word("final_changed"), c)); });
+    model.not_chosen.forEach(function (n) { wrong.push(filled(specs[n.of].form.labels.not_chosen, n)); });
+    if (wrong.length) { page.push(["ul", { "class": "fr-warning", role: "alert" }, wrong.map(function (t) { return ["li", {}, [t]]; })]); }
+
+    /* ---- the circle beside the summary */
+    var ring = (chosenRow ? made.circles[chosen.key] : null) || made.blank, caption = [];
+    if (told) {
+      caption = [["b", {}, [told.count]], chosen.cards.filter(function (c) { return (final.circle_cards || []).indexOf(c.name) >= 0; })
+        .map(function (c) { return " · " + c.label.toLowerCase() + " " + c.text; }).join("")];
+    } else if (copiesPart) { caption = [word("final_no_karyotype")]; }
+    var left = ["div", { "class": "fr-circle" }, [
+      ["div", { "class": "fr-ring" }, (ring ? [{ svg: ring }] : []).concat([
+        ["div", { "class": "fr-diagnosis" }, [
+          ["div", { "class": "fr-label" }, [word("final_diagnosis")]],
+          ["div", { id: "final-diagnosis", "class": said.diagnosis ? "fr-said" : "fr-said fr-open" }, [said.diagnosis || word("final_diagnosis_open")]]]]])],
+      ["p", { "class": "fr-caption" }, caption]]];
+    var lines = [];
+    parts.forEach(function (part) {
+      if (part.kind !== "summary") { return; }
+      var listed = [];
+      rowsOf(part).forEach(function (x) {
+        if (copiesPart && x.table === copiesTable) {
+          if (told && x.row.key === chosen.key) { listed.push([["b", {}, [told.head]], ["span", { "class": "fr-small" }, [" " + told.summary]]]); }
+          return;
+        }
+        take(x.table, x.row);
+        var one = nodes(x.table, "summary", 0, x.get), gap = ((said.gaps || {})[x.table] || {})[x.row.key];
+        if (gap) { one.push(["div", { "class": "fr-small", "data-gap-of": x.row.key }, [gap]]); }
+        /* A finding that no other part prints keeps what the reader wrote of it. */
+        var alone = !parts.some(function (p) { return p.kind !== "summary" && p.tables.some(function (t) { return t.table === x.table; }); });
+        if (!alone) { listed.push(one); return; }
+        var text = note(x.row);
+        listed.push([["div", { "class": "fr-one", "data-table": x.table, "data-key": x.row.key }, one]]
+          .concat(text ? [["div", { "class": "fr-note", "data-note-of": x.table, "data-key": x.row.key }, text]] : []));
+      });
+      if (listed.length || part.empty) {
+        lines.push(["tr", { "data-part": part.id }, [["th", { scope: "row" }, [part.title]], ["td", {}, listed.length ? joined(listed, "; ") : [word("final_none")]]]]);
+      }
+    });
+    page.push(["div", { "class": "fr-two" }, [left, ["div", { "class": "fr-summary" }, [
+      heading(word("final_summary")), ["table", {}, [["tbody", {}, lines]]]]]]]);
+
+    /* ---- copy number: the strip, the karyotype, the genes */
+    var drawings = said.drawings || [], strip = drawings.filter(function (d) { return d.id === "genome"; })[0] || null;
+    if (copiesPart) {
+      var body = [strip ? figure(strip) : ["p", { "class": "fr-small", "data-strip": "none" }, [word("final_no_strip")]]];
+      var wordsOf = [["p", { "class": "fr-small" }, [word("final_no_karyotype")]]];
+      if (told) {
+        take(chosenRow.table, chosenRow.row);
+        wordsOf = [["p", {}, [["b", {}, [told.head + ": " + told.changes + "."]]].concat(
+          told.parent ? [" " + told.parent.charAt(0).toUpperCase() + told.parent.slice(1) + "."] : [])]];
+      }
+      parts.forEach(function (part) {
+        if (part.kind !== "drivers") { return; }
+        var by = [], written = [];
+        rowsOf(part).forEach(function (x) {
+          take(x.table, x.row);
+          var reading = x.get("reading"), state = x.get("state"), held = by.filter(function (b) { return b.reading === reading && b.state === state; })[0];
+          if (!held) { held = { reading: reading, state: state, genes: [] }; by.push(held); }
+          var gene = nodes(x.table, "row", 0, x.get);
+          held.genes.push([["span", { "class": "fr-gene", "data-table": x.table, "data-key": x.row.key }, gene]]);
+          if (note(x.row)) { written.push(["div", { "class": "fr-note", "data-note-of": x.table, "data-key": x.row.key }, gene.concat([" "], note(x.row))]); }
+        });
+        by.forEach(function (b) {
+          wordsOf.push(["p", { "class": "fr-driver fr-" + (b.state === "loss" ? "loss" : "gain") },
+            [["b", {}, [(b.state === "loss" ? "▼" : "▲") + " " + b.reading + ": "]]].concat(joined(b.genes, ", "))]);
+        });
+        wordsOf = wordsOf.concat(written);
+      });
+      var right = told ? nodes(chosenRow.table, "row", 0, chosenRow.get) : [];
+      if (told && note(chosenRow.row)) { right.push(["div", { "class": "fr-note" }, note(chosenRow.row)]); }
+      var same = !!chosen && chosen.key === chosen.start, own = chosen ? specs[chosen.table].form.labels : {};
+      var under = chosen ? own.chosen + ": " + chosen.key + " (" + (same ? own.chosen_start : filled(own.chosen_other, { start: chosen.start })) + ")" : "";
+      page.push(["section", { "class": "fr-part", "data-part": copiesPart.id }, [heading(word("final_copies"), under)].concat(body, [
+        ["div", { "class": "fr-karyotype" }, [["div", { "class": "fr-words" }, wordsOf], ["div", { "class": "fr-iscn" }, right]]]],
+        chosen && !same && own.rerun ? [["p", { "class": "fr-small" }, [filled(own.rerun, { key: chosen.key })]]] : [])]);
+    }
+
+    /* ---- the tables of the findings */
+    function lineOf(table, row, width, drawn) {
+      var out = [["tr", { "data-table": table, "data-key": row.key }, drawn]];
+      if (note(row)) { out.push(["tr", { "class": "fr-note", "data-note-of": table, "data-key": row.key }, [["td", { colspan: String(width) }, note(row)]]]); }
+      return out;
+    }
+    parts.forEach(function (part) {
+      if (part.kind !== "table") { return; }
+      var listed = rowsOf(part), held = [];
+      if (!listed.length && !part.empty) { return; }
+      if (listed.length) {
+        var columns = cells[part.tables[0].table].row, rows = [];
+        listed.forEach(function (x) {
+          take(x.table, x.row);
+          rows = rows.concat(lineOf(x.table, x.row, columns.length, columns.map(function (_c, n) { return ["td", {}, nodes(x.table, "row", n, x.get)]; })));
+        });
+        held = [["table", { "class": "fr-table" }, [
+          ["thead", {}, [["tr", {}, columns.map(function (c) { return ["th", { scope: "col", title: c.about }, [c.heading]]; })]]],
+          ["tbody", {}, rows]]]].concat(follows(part.tables.map(function (t) { return t.table; })));
+      }
+      page.push(["section", { "class": "fr-part", "data-part": part.id }, [heading(part.title, (final.under || {})[part.id])]
+        .concat(held.length ? held : [["p", { "class": "fr-small" }, [word("final_none_included")]]])]);
+    });
+
+    /* ---- the included rows no part names, with the columns of their table */
+    var rest = [];
+    model.sections.forEach(function (section) {
+      var rows = section.rows.filter(function (r) { return !taken[JSON.stringify([section.table, r.key])]; }), drawn = [];
+      if (!rows.length) { return; }
+      rows.forEach(function (row) {
+        drawn = drawn.concat(lineOf(section.table, row, section.columns.length, row.cells.map(function (c) { return ["td", {}, [{ "long": c }]]; })));
+      });
+      rest = rest.concat([["h3", {}, [section.title]], ["table", { "class": "fr-table fr-wide" }, [
+        ["thead", {}, [["tr", {}, section.columns.map(function (c) { return ["th", { scope: "col" }, [{ "long": c.label }]]; })]]],
+        ["tbody", {}, drawn]]]], follows([section.table]));
+    });
+    if (rest.length) { page.push(["section", { "class": "fr-part", "data-part": "other" }, [heading(word("final_other"))].concat(rest)]); }
+
+    /* ---- the drawings, what the reader made of the case, the foot */
+    var others = drawings.filter(function (d) { return !(copiesPart && d.id === "genome"); });
+    if (others.length) { page.push(["section", { "class": "fr-part", "data-part": "drawings" }, [heading(word("drawings"))].concat(others.map(figure))]); }
+    page.push(["section", { "class": "fr-part", "data-part": "interpretation" }, [
+      heading(word("case_interpretation")),
+      ["p", { id: "case-interpretation", "class": model.case_interpretation ? "fr-said" : "fr-said fr-open" }, [model.case_interpretation || word("final_no_interpretation")]]]]);
+    function signed(name) {
+      var text = said[name] || "";
+      return ["span", { "class": "fr-signed" }, [["b", {}, [word("final_" + name) + ": "]], ["span", { id: "final-" + name, "class": text ? "" : "fr-line" }, [text]]]];
+    }
+    page.push(["footer", { "class": "fr-foot" }, [["div", {}, [signed("reviewer"), signed("date")]], ["b", {}, [word("final_no_diagnosis")]]]]);
+    var fine = [];
+    if ((final.versions || []).length) {
+      fine.push(["p", { "data-part": "versions" }, [["b", {}, [word("final_versions") + ": "]], final.versions.map(function (v) {
+        return v.label + " " + v.text + (v.under ? " (" + v.under + ")" : "");
+      }).join("; ")]]);
+    }
+    if (word("final_abbreviations")) { fine.push(["p", {}, [["b", {}, [word("final_abbreviations_title") + ": "]], word("final_abbreviations")]]); }
+    page.push(["div", { "class": "fr-fine" }, fine]);
+    return ["article", { "class": "fr" }, page];
+  }
+
+  /* ---------------------------------------------------- the tree, on the page */
+
+  function build(node, document) {
+    if (typeof node === "string") { return document.createTextNode(node); }
+    if (!Array.isArray(node)) {
+      var part = document.createDocumentFragment();
+      if ("svg" in node) {
+        var holder = document.createElement("div");
+        holder.innerHTML = node.svg;
+        while (holder.firstChild) { part.appendChild(holder.firstChild); }
+        return part;
+      }
+      var pieces = E.breakable(node["long"]);
+      pieces.forEach(function (piece, n) {
+        if (n && !/\s$/.test(pieces[n - 1]) && !/^\s/.test(piece)) { part.appendChild(document.createElement("wbr")); }
+        part.appendChild(document.createTextNode(piece));
+      });
+      return part;
+    }
+    var made = document.createElement(node[0]);
+    Object.keys(node[1]).forEach(function (name) { if (node[1][name] !== "") { made.setAttribute(name, node[1][name]); } });
+    node[2].forEach(function (child) { made.appendChild(build(child, document)); });
+    return made;
+  }
+
+  return { sheet: sheet, build: build, cellNodes: cellNodes };
+});

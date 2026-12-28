@@ -1,0 +1,34 @@
+# The changes of a hypothesis of the copy number fit in words, for the final
+# report. The changes, their copies and their bands are those of the karyotype
+# record of the hypothesis; nothing here calls a change.
+#
+# change   KIND.SCOPE: the kind of a change of the record (loss, gain, one
+#          parent) and what it takes (whole chromosome, arm, part of an arm);
+#          or the name of a sentence.
+# words    what the report says. In braces: {chrom}, {arm}, {band} (the bands of
+#          the sequence-based line), {copies}, {n}, {level} (the class of
+#          assets/karyotype_classes.tsv, left out where it only counts
+#          chromosomes), {count}.
+# about    where it stands.
+#
+# Read by bin/report_builder/final_sheet.py.
+change	words	about
+loss.whole	loss of chromosome {chrom} ({copies})	A lost chromosome.
+loss.arm	loss of {chrom}{arm} ({copies})	A lost arm.
+loss.part	deletion at {band} ({copies})	A deletion inside an arm.
+gain.whole	gain of chromosome {chrom} ({copies})	A gained chromosome.
+gain.arm	gain of {chrom}{arm} ({copies})	A gained arm.
+gain.part	gain at {band} ({copies})	A gain inside an arm.
+one parent.whole	every copy of chromosome {chrom} from one parent ({copies})	A chromosome with every copy of one parent.
+one parent.arm	every copy of {chrom}{arm} from one parent ({copies})	An arm with every copy of one parent.
+one parent.part	every copy at {band} from one parent ({copies})	A part of an arm with every copy of one parent.
+copies.none	no copy	None left.
+copies.one	1 copy	One.
+copies.several	{n} copies	Several.
+chromosomes	{n} chromosomes	The count of chromosomes.
+head	{level}, {count}	The head of the sentence.
+normal	no change of copy number is read	A hypothesis without a change.
+summary	{n} changes of copy number	In the summary.
+summary_one	1 change of copy number	In the summary.
+summary_parent	{n} regions with every copy from one parent	In the summary.
+summary_parent_one	1 region with every copy from one parent	In the summary.

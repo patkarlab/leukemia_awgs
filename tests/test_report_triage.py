@@ -18,9 +18,10 @@ screen.
                                             longer excluded; excluded again:
                                             no longer included; the button a
                                             second time: neither
-  4. the final report                       under each table its included rows,
-                                            then "Excluded: reviewed, not
-                                            reported" with the reason
+  4. the final report                       every included row, each with a
+                                            switch of its own, and no excluded
+                                            one; the tab Files lists those with
+                                            their reasons
   5. the fields                             one under every included row of a
                                             table of findings, one for the
                                             case; empty before the reader
@@ -31,13 +32,15 @@ screen.
   7. saved, cleared, loaded                 the file holds the states, the
                                             reasons and the interpretations;
                                             after loading, all are back
-  8. the command line                       prints the same rows, reasons and
+  8. the command line                       prints the same rows and
                                             interpretations, and nothing for
                                             an empty field; text is text
   9. "Clear all triage" of a tab            after one question the tab's rows,
                                             reasons and interpretations are
                                             gone; those of the other tabs and
-                                            the words on the case stay
+                                            the words on the case stay. A
+                                            finding taken out by its switch in
+                                            the final report is gone from it
  10. no page error; nothing from outside; no section wider than A4
 
 Usage
@@ -45,7 +48,6 @@ Usage
   python3 tests/test_report_triage.py
 """
 
-import html
 import json
 import os
 import re
@@ -54,6 +56,9 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import final_report_page  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "bin" / "report_builder"
@@ -79,16 +84,12 @@ def check(name, ok, detail=""):
         print(f"  FAILED: {name}  {str(detail)[:600]}")
 
 
-FINAL = """() => { const b = document.getElementById('final-body'); return {
-  included: Array.from(b.querySelectorAll('table.final-table:not([data-part="excluded"]) tr[data-key]')).map(tr =>
-    [tr.closest('table').dataset.table, tr.dataset.key]),
-  excluded: Array.from(b.querySelectorAll('table.final-table[data-part="excluded"] tr[data-key]')).map(tr =>
-    [tr.closest('table').dataset.table, tr.dataset.key, tr.querySelector('[data-cell="reason"]').textContent]),
-  titles: Array.from(b.querySelectorAll('.final-excluded-title')).map(h => [h.dataset.table, h.textContent]),
+FINAL = """() => { const b = document.getElementById('final-body'); return Object.assign((""" + final_report_page.READ + """)(), {
   fields: Array.from(b.querySelectorAll('[data-interpretation-of]')).map(a => [a.dataset.interpretationOf, a.dataset.row, a.value]),
-  of_case: b.querySelector('#case-interpretation').value,
-  widest: Math.max(...Array.from(b.querySelectorAll('table')).map(t => t.getBoundingClientRect().width)),
-  printed: Array.from(b.querySelectorAll('.final-note')).filter(n => n.getClientRects().length).map(n => n.innerText.trim()) }; }"""
+  of_case: b.querySelector('[data-writes="case-interpretation"]').value,
+  switches: Array.from(b.querySelectorAll('[data-final-of]')).map(a => [a.dataset.finalOf, a.dataset.finalKey, a.checked]),
+  shown: Array.from(b.querySelectorAll('textarea, input')).filter(n => n.getClientRects().length).length,
+  widest: Math.max(...Array.from(b.querySelectorAll('table')).map(t => t.getBoundingClientRect().width)) }); }"""
 
 
 def drive(report, out_json, tables_json):
@@ -119,6 +120,11 @@ def drive(report, out_json, tables_json):
             page.wait_for_timeout(500)
             got = page.evaluate(FINAL)
             return got
+
+        def record():
+            page.evaluate("() => window.REPORT_PAGE.showTab('files', 'record')")
+            page.wait_for_selector('.cr-part:not([hidden]) [data-panel="record"] [data-part="excluded"]')
+            return page.evaluate(final_report_page.RECORD)
 
         seen["empty"] = final()
         page.click("#final-close")
@@ -151,7 +157,7 @@ def drive(report, out_json, tables_json):
             entry["both"] = counts(tid)
             entry["said"] = page.locator(q + ".rt-excluded-count, " + q + ".vb-excluded-count").inner_text()
         seen["before"] = final()
-        page.fill("#case-interpretation", "Made-up words on the case <i>\nin two lines.")
+        page.fill('[data-writes="case-interpretation"]', "Made-up words on the case <i>\nin two lines.")
         fields = page.locator("#final-body [data-interpretation-of]")
         for n in range(0, fields.count(), 2):
             fields.nth(n).fill(f"made-up words {n} <b>")
@@ -160,6 +166,8 @@ def drive(report, out_json, tables_json):
         page.set_viewport_size({"width": 718, "height": 1000})
         seen["paper"] = page.evaluate(FINAL)
         page.emulate_media(media="screen")
+        page.click("#final-close")
+        seen["record"] = record()
         page.set_viewport_size({"width": 1500, "height": 950})
         with page.expect_download() as download:
             page.evaluate("() => document.getElementById('selection-save').click()")
@@ -174,12 +182,21 @@ def drive(report, out_json, tables_json):
         page.wait_for_timeout(900)
         seen["loaded"] = final()
         page.click("#final-close")
+        seen["loaded_record"] = record()
         tab = next(t for t in tables if t["findings"])
         opened(tab["id"])
         page.locator(f'.rt[data-table="{tab["id"]}"] .cr-menu > summary').click()
         page.locator(f'.rt[data-table="{tab["id"]}"] [data-act="clear-triage"]').click()
         page.wait_for_timeout(300)
         seen["after_clear"] = dict(final(), tab=tab["tab"])
+        # A row taken out in the final report itself, by its own switch.
+        switch = page.locator('#final-body [data-final-of]:checked').nth(0)
+        seen["taken_out"] = [switch.get_attribute("data-final-of"), switch.get_attribute("data-final-key")]
+        switch.click()
+        page.wait_for_timeout(900)
+        seen["after_taken_out"] = page.evaluate(FINAL)
+        page.click("#final-close")
+        seen["cleared_record"] = record()
         browser.close()
     Path(out_json).write_text(json.dumps(seen))
     return 0
@@ -254,25 +271,32 @@ def main(argv=None):
 
         # ---- 4, 5 --------------------------------------------------------------------
         before, written = seen["before"], seen["written"]
-        follow_dropped = [r for r in included if r not in before["included"]]
-        check("4 every included row is in the final report", not follow_dropped, follow_dropped)
-        check("4 and every excluded row, with its reason, under its own heading",
-              sorted(before["excluded"]) == sorted(excluded)
-              and all(text == "Excluded: reviewed, not reported (1)" for _t, text in before["titles"])
-              and len(before["titles"]) == len(excluded), (before["excluded"][:3], before["titles"][:3]))
+
+        def on_page(got):
+            """Every included row that can be taken out on the page: each finding, and the chosen hypothesis."""
+            return [r[:2] for r in got["switches"] if r[2]]
+        dropped = [r for r in included if r not in on_page(before)]
+        check("4 every included row is in the final report, each with a switch of its own", not dropped, dropped)
+        check("4 no excluded row is in it", not [r for r in excluded if r[:2] in [n[:2] for n in before["rows"]]])
+        listed = [[t["table"], *r] for t in seen["record"]["excluded"] for r in t["rows"]]
+        check("4 the tab Files lists every excluded row with its reason, table by table with its number",
+              sorted(listed) == sorted(excluded) and len(seen["record"]["titles"]) == len(excluded)
+              and all(t.endswith(" (1)") for t in seen["record"]["titles"]), (listed[:3], seen["record"]["titles"][:3]))
         check("5 a field under every included finding, none under another row, all empty; one for the case, empty",
               sorted(f[:2] for f in before["fields"]) == sorted(r for r in included if r[0] in found)
-              and all(f[2] == "" for f in before["fields"]) and before["of_case"] == "", before["fields"][:4])
+              and all(f[2] == "" for f in before["fields"]) and before["of_case"] == "", (len(before["fields"]), [r for r in included if r[0] in found and r not in [f[:2] for f in before["fields"]]]))
         check("5 the pipeline wrote nothing: an untouched report has no text of a reader",
-              seen["empty"]["of_case"] == "" and seen["empty"]["fields"] == [] and seen["empty"]["included"] == [])
+              seen["empty"]["of_case"] == "" and seen["empty"]["fields"] == [] and seen["empty"]["rows"] == [])
 
         # ---- 6 -------------------------------------------------------------------------
         texts = [f[2] for f in written["fields"] if f[2]]
-        said = sorted(re.sub(r"\s+", " ", t) for t in seen["paper"]["printed"])
-        want = sorted([f"Interpretation of this finding: {t}" for t in texts]
-                      + ["Interpretation of the case: Made-up words on the case <i> in two lines."])
+        paper = seen["paper"]
+        said = sorted(text for _t, _k, text in paper["notes"])
         check("6 on paper what was written is printed, and nothing for an empty field",
-              said == want and 0 < len(texts) < len(written["fields"]), (said[:3], want[:3]))
+              len(said) == len(texts) and 0 < len(texts) < len(written["fields"])
+              and all(any(s.endswith(f"Interpretation of this finding: {t}") for s in said) for t in texts)
+              and paper["texts"]["case"] == "Made-up words on the case <i> in two lines.", (said[:3], texts[:3]))
+        check("6 and no field, box or switch", paper["shown"] == 0, paper["shown"])
         check("10 no section is wider than a printed A4 page", seen["paper"]["widest"] <= A4 + 0.5, seen["paper"]["widest"])
 
         # ---- 7 -------------------------------------------------------------------------
@@ -281,9 +305,10 @@ def main(argv=None):
               saved.get("case_interpretation") == "Made-up words on the case <i>\nin two lines."
               and sum(len(v) for v in saved["interpretations"].values()) == len(texts))
         check("7 with the storage cleared nothing is left",
-              seen["cleared"]["included"] == [] and seen["cleared"]["excluded"] == [] and seen["cleared"]["of_case"] == "")
+              seen["cleared"]["rows"] == [] and on_page(seen["cleared"]) == [] and seen["cleared"]["of_case"] == "")
         check("7 loaded, the states, the reasons and the interpretations are back",
-              all(seen["loaded"][part] == written[part] for part in ("included", "excluded", "fields", "of_case")))
+              all(seen["loaded"][part] == paper[part] for part in ("rows", "notes", "fields", "of_case", "switches"))
+              and seen["loaded_record"] == seen["record"])
 
         # ---- 8 -------------------------------------------------------------------------
         page_file = tmp / "final.html"
@@ -293,35 +318,33 @@ def main(argv=None):
         check("8 the command line writes the final report", done.returncode == 0, done.stderr[-600:])
         if page_file.is_file():
             text = page_file.read_text()
-            parts = re.findall(r'<table data-table="([^"]+)"([^>]*)>(.*?)</table>', text, flags=re.S)
-            keys = [[t, html.unescape(k)] for t, a, body in parts if 'data-part="excluded"' not in a
-                    for k in re.findall(r'<tr data-key="([^"]*)"', body)]
-            left = [[t, html.unescape(k), html.unescape(re.sub(r"<[^>]+>", "", r)).strip()] for t, a, body in parts
-                    if 'data-part="excluded"' in a
-                    for k, r in re.findall(r'<tr data-key="([^"]*)">.*?<td data-cell="reason"[^>]*>(.*?)</td>', body, flags=re.S)]
-            check("8 the same included rows", keys == written["included"], keys[:3])
-            check("8 the same excluded rows with their reasons", left == written["excluded"], (left[:3], written["excluded"][:3]))
-            check("8 the same interpretations, as text, and none for an empty field",
-                  [html.unescape(t) for t in re.findall(r"data-interpretation>(.*?)</span>", text, flags=re.S)] == texts
-                  and text.count("Interpretation of this finding") == len(texts))
-            check("8 the words on the case at the head, as text",
-                  "Made-up words on the case &lt;i&gt;\nin two lines." in text
-                  and text.index('id="case-interpretation"') < text.index("<table"))
+            told = final_report_page.read(text)
+            check("8 the same rows, cell for cell", told["rows"] == paper["rows"], str([(a, b) for a, b in zip(told["rows"], paper["rows"]) if a != b][:2]))
+            check("8 the same interpretations, as text, and none for an empty field", told["notes"] == paper["notes"] and "Made-up words on the case &lt;i&gt;\nin two lines." in text
+                  and text.count("Interpretation of this finding") == len(texts), told["notes"][:2])
+            check("8 the same parts, the same lines at the head, the same words on the case",
+                  all(told[k] == paper[k] for k in ("parts", "lines", "warnings", "texts")), [(told[k], paper[k]) for k in ("parts", "lines", "warnings", "texts") if told[k] != paper[k]][:1])
+            check("8 no reason of an excluded row", "made-up reason" not in text)
         blank = json.loads(json.dumps(saved))
         blank["case_interpretation"], blank["interpretations"] = "  ", {t: {k: " " for k in v} for t, v in saved["interpretations"].items()}
         (tmp / "blank.json").write_text(json.dumps(blank))
         subprocess.run([sys.executable, str(REPO / "bin" / "render_final_report.py"), "--report", str(report),
                         "--selection", str(tmp / "blank.json"), "--out", str(tmp / "blank.html")], capture_output=True)
-        check("8 fields that hold spaces only print nothing", (tmp / "blank.html").is_file()
-              and "Interpretation of" not in (tmp / "blank.html").read_text())
+        told = final_report_page.read((tmp / "blank.html").read_text()) if (tmp / "blank.html").is_file() else {"notes": None}
+        check("8 fields that hold spaces only print nothing", told["notes"] == [] and told["texts"]["case"] == seen["empty"]["texts"]["case"], told["notes"])
 
         # ---- 9, 10 -----------------------------------------------------------------------
         after = seen["after_clear"]
         gone = {t["id"] for t in built if t["tab"] == after["tab"]}
         check("9 cleared after one question", len(seen["dialogs"]) == 1 and "interpretation" in seen["dialogs"][0], seen["dialogs"])
         check("9 the tab's rows, reasons and interpretations are gone; the rest stays",
-              all(after[part] == [r for r in written[part] if r[0] not in gone] for part in ("included", "excluded", "fields"))
-              and after["of_case"] == written["of_case"] and any(r[0] in gone for r in written["included"]), after["included"][:4])
+              all(after[part] == [r for r in paper[part] if r[0] not in gone] for part in ("rows", "notes", "fields", "switches") if part != "switches")
+              and after["of_case"] == written["of_case"] and any(r[0] in gone for r in paper["rows"])
+              and [t["table"] for t in seen["cleared_record"]["excluded"]] == [t["table"] for t in seen["record"]["excluded"] if t["table"] not in gone], after["rows"][:4])
+        out_of = seen["taken_out"]
+        check("9 a finding taken out by its switch in the final report is gone from it, and nothing else is",
+              seen["after_taken_out"]["rows"] == [r for r in after["rows"] if r[:2] != out_of]
+              and [s for s in seen["after_taken_out"]["switches"] if s[2]] == [s for s in after["switches"] if s[2] and s[:2] != out_of], out_of)
         check("10 no page error and nothing from outside", not seen["errors"] and not seen["outside"],
               seen["errors"][:3] + seen["outside"][:3])
         check("1 the constructed example has every table built", len(by_id) == len(manifest["tables"]))

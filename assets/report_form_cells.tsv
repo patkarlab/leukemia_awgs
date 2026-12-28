@@ -4,11 +4,12 @@
 #
 # table    the table. Several tables that share the row, joined by |: the
 #          row stands for each.
-# part     row: a cell of the row of an event. final: a cell of that row in the
-#          final report, where it prints other cells than the page shows; a
-#          table without one prints the cells of its row.
+# part     row: a cell of the row of an event. excluded: a cell of a row that
+#          was reviewed and is not reported, in the list of the tab Files (the
+#          part record). record: a cell of
 #          one record, in the list a row shows when it is opened; its columns
-#          are columns of the table the event table is made from.
+#          are columns of the table the event table is made from. What the final
+#          report says of a row stands in report_final_cells.tsv.
 # cell     a short name of its own.
 # order    its place, from the left.
 # heading  the words above it.
@@ -34,7 +35,6 @@
 #            include   the Include control of the row
 #            first     the first of its columns that states something
 #            index     the place of the row in the table that is printed
-#            tier      the tier the reader gave the row
 #            reason    the reason the reader gave for not reporting the row
 # columns  the columns the cell reads, joined by |; none for a cell that
 #          reads none. In a record cell, ? stands for the letter of an end:
@@ -61,15 +61,6 @@ rearrangement_events	row	callers	9	Callers	number	callers_n	callers_n:desc	How m
 rearrangement_events	row	nanomonsv	10	nanomonsv	badge	nanomonsv_state	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Its reads and its filter stand among the fields of the opened event.
 rearrangement_events	row	igv	11	IGV	pages	igv_page_a|igv_page_b	none	Opens the IGV page of side A or of side B at the breakend. Pages are built for the records of the default view and for named records; an event without a page says so, and every record of it gives its position when the row is opened.
 rearrangement_events	row	flag	12	Flag	flag	flag|flag_reason	none	Present where the annotator flags a record of the event. Rest the pointer on it for the reason.
-rearrangement_events	final	name	1	Event	named	event_name|tier|entity|known_freq	none	The name of the event: that of the dictionary, with its tier, entity and frequency, or its genes or bands and the kind of change. A tier with a question mark was matched in part (by band, not by gene).
-rearrangement_events	final	side_a	2	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end: the gene or panel window in bold, its band, then the chromosome with the lowest start and the highest end among the records of the event (T2T-CHM13).
-rearrangement_events	final	side_b	3	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end, written the same way.
-rearrangement_events	final	type	4	Type · size · orientation	stack	sv_type|sv_len|orientation	none	The type of the lead record. Size in bases and orientation are given for an event on one chromosome; between two chromosomes the callers' own orientations are columns of the records.
-rearrangement_events	final	molecules	5	Molecules	number	support_molecules	none	Molecules that carry the junction, counted once each, for the junction of the event with the most.
-rearrangement_events	final	reads	6	Reads	number	support_reads	none	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
-rearrangement_events	final	callers	7	Callers	count	callers_n|callers	none	How many callers report the event, and which.
-rearrangement_events	final	filter	8	Worst filter	code	filter_worst	none	The worst filter any caller put on the lead record.
-rearrangement_events	final	nanomonsv	9	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Below it, the reads nanomonsv gives it and nanomonsv's own filter.
 duplication_rows	row	include	1	Include	include	none	none	Puts the row into the final report.
 duplication_rows	row	open	2	#	open	none	none	Click a row to open it: every column of the row is listed under it.
 duplication_rows	row	igv	3	IGV	pages	igv_page	none	Opens the IGV page that shows the row, at its position. Pages are built for the rows of the starting view, for the rows inside the gene they are named for and for the rows of high confidence.
@@ -93,24 +84,9 @@ rearrangement_events	record	molecules	6	Molecules	number	support_molecules	none	
 rearrangement_events	record	callers	7	Callers	count	n_callers|callers	none	The callers of the record.
 rearrangement_events	record	filter	8	Filter	code	filter_worst	none	The worst filter on the record.
 rearrangement_events	record	nanomonsv	9	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the record, with its reads and its own filter.
-# The two variant tables are shown as a browser. Their cells are the two
-# tables the final report prints: part row the included rows, part excluded
+# The two variant tables are shown as a browser: their only cells are those of
 # the rows that were reviewed and are not reported. The columns follow the
 # Reporting table of nf-core-tspipe (commit 1199a60).
-variants_pass|variants_all	row	number	1	#	index	none	none	The place of the row among the included rows of the table.
-variants_pass|variants_all	row	gene	2	Gene	text	Gene	none	The gene of the consequence shown.
-variants_pass	row	genomic	3	Genomic variant	first	VV_HGVSg|HGVSg	none	The genomic description of VariantValidator, or that of VEP where VariantValidator gave none.
-variants_all	row	genomic	3	Genomic variant	first	HGVSg	none	The genomic description of VEP. VariantValidator is asked for the rows of the clinical table only.
-variants_pass	row	protein	4	Protein variant	first	VV_HGVSp|CAVA_HGVSp|HGVSp	none	The protein change of VariantValidator, else that of CAVA, else that of VEP.
-variants_all	row	protein	4	Protein variant	first	CAVA_HGVSp|HGVSp	none	The protein change of CAVA, else that of VEP.
-variants_pass	row	transcript	5	Transcript variant	first	VV_HGVSc|CAVA_HGVSc|HGVSc	none	The coding change of VariantValidator, else that of CAVA, else that of VEP.
-variants_all	row	transcript	5	Transcript variant	first	CAVA_HGVSc|HGVSc	none	The coding change of CAVA, else that of VEP.
-variants_pass|variants_all	row	cava	6	CAVA (MANE RefSeq)	stack	CAVA_HGVSc|CAVA_HGVSp	none	The coding and the protein change CAVA gives on the MANE RefSeq transcript, with a badge where it gives a second alignment and one where its protein change is not that of VEP.
-variants_pass	row	exon	7	Exon	first	VV_Exon|EXON	none	The exon VariantValidator names, else the exon of VEP.
-variants_all	row	exon	7	Exon	text	EXON	none	The exon of VEP.
-variants_pass|variants_all	row	cosmic	8	COSMIC	text	COSMIC_ID	none	The COSMIC identifiers of the variant.
-variants_pass|variants_all	row	fraction	9	Allele fraction, per cent	number	VAF_pct	none	The measured allele fraction in per cent of reads.
-variants_pass|variants_all	row	tier	10	Tier	tier	none	none	The tier the reader gave the row: free text, filled with the tier of CancerVar when a row of the clinical table is first included.
 variants_pass|variants_all	excluded	number	1	#	index	none	none	The place of the row among the excluded rows of the table.
 variants_pass|variants_all	excluded	gene	2	Gene	text	Gene	none	The gene of the consequence shown.
 variants_pass	excluded	genomic	3	Genomic variant	first	VV_HGVSg|HGVSg	none	The genomic description of VariantValidator, or that of VEP.

@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.parse
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
@@ -318,197 +317,22 @@ def safe_drawing(text, where) -> str:
     return "".join(ElementTree.tostring(child, encoding="unicode", short_empty_elements=False) for child in tree)
 
 
-def drawings_of(manifest: dict, model: dict, selection: dict) -> dict:
-    """The drawings of a saved selection where the page of the report prints them:
-    {choice: {table: [drawing]}, row: {(table, key): [drawing]}, rest: [drawing],
-    lacking: [id], count}. Under the chosen row, under the first of its findings
-    that is in the report, or in a section of their own in the order of the tabs."""
+def drawings_of(manifest: dict, selection: dict) -> dict:
+    """The drawings of a saved selection, in the order of the tabs: {made: [{id,
+    title, said, caption, svg}], lacking: [id]}. One the file does not carry is
+    lacking."""
     order = [t["id"] for t in manifest["tabs"]]
-    out = {"choice": {}, "row": {}, "rest": [], "lacking": [], "count": 0}
-    there = {(s["table"], r["key"]) for s in model["sections"] for r in s["rows"]}
-    chosen = {c["table"] for c in model["choices"]}
+    out, lacking = [], []
     for d in selection.get("drawings") or []:
         name = str(d.get("id") or "")
         if not d.get("svg"):
-            out["lacking"].append(name)
+            lacking.append(name)
             continue
-        one = {"id": name, "svg": safe_drawing(str(d["svg"]), f"drawing {name}"), "title": str(d.get("title") or ""),
-               "said": [str(t) for t in (d.get("chosen"), d.get("note")) if t], "caption": str(d.get("caption") or ""),
-               "tab": d.get("tab")}
-        out["count"] += 1
-        under = next((tuple(f) for f in d.get("findings") or [] if tuple(f) in there), None)
-        if d.get("under_choice") in chosen:
-            out["choice"].setdefault(d["under_choice"], []).append(one)
-        elif under:
-            out["row"].setdefault(under, []).append(one)
-        else:
-            out["rest"].append(one)
-    out["rest"].sort(key=lambda d: order.index(d["tab"]) if d["tab"] in order else len(order))
-    return out
-
-
-def thousands(text) -> str:
-    """A whole number with its thousands marked; any other cell as it is
-    (thousands of report_page.js)."""
-    t = str(text).strip()
-    if not re.fullmatch(r"[0-9]+", t):
-        return str(text)
-    return re.sub(r"\B(?=([0-9]{3})+(?![0-9]))", ",", t)
-
-
-def printed_form(spec: dict, section: dict, words, prefix="", part="row", not_given="") -> dict:
-    """The rows of a section of a table shown as events or as a browser, as
-    its form draws them: {headings, rows: [{key, cells: [{cell, end,
-    parts}]}]}. A part is one piece of a cell, {kind, text} with a look for
-    a badge and an address for a link; the kinds are strong, text, muted,
-    small, code, badge, flag and link. `prefix` leads from the page that is
-    written to the folder of the report, so that the links to the IGV pages
-    hold. `part` is the part of the form that is drawn: "row", the included
-    rows, or "excluded", the rows the reader reviewed and
-    does not report. The marks of a browser stand in the cells its form
-    places them in. It draws what formCell() and browserSection() of
-    report_page.js draw for the final report."""
-    form = spec["form"]
-    styles, units = form.get("styles") or {}, form.get("units") or {}
-    links = spec.get("links") or {}
-    words = set(words)
-    at = {c["name"]: i for i, c in enumerate(section["columns"])}
-    printed = "final" if part == "row" and form["cells"].get("final") else part
-    cells = [c for c in form["cells"][printed] if c["kind"] not in ("open", "include")]
-    marks = (form.get("browser") or {}).get("marks") or []
-    nothing = (form.get("labels") or {}).get("not_given") or not_given
-
-    def style_of(column, value):
-        return (styles.get(column) or {}).get(value)
-
-    def shown_as(column, value):
-        style = style_of(column, value)
-        return style["shown_as"] if style else value
-
-    def with_unit(column, text):
-        return thousands(text) + (f" {units[column]}" if units.get(column) else "")
-
-    def badge(column, value):
-        style = style_of(column, value)
-        return {"kind": "badge", "text": style["shown_as"] if style else value,
-                "look": style["style"] if style else "plain"}
-
-    def small_line(columns, get):
-        parts = [with_unit(c, shown_as(c, get(c))) for c in columns
-                 if get(c) not in words]
-        return [{"kind": "small", "text": " · ".join(parts)}] if parts else []
-
-    def locus(chromosome, start, end=None):
-        text = f"{chromosome}:{thousands(start)}"
-        return text if end is None or end in words or end == start \
-            else f"{text}-{thousands(end)}"
-
-    def draw(cell, get, row, number):
-        c, kind, parts, end = cell["columns"], cell["kind"], [], False
-        if kind == "index":
-            parts, end = [{"kind": "text", "text": str(number)}], True
-        elif kind in ("tier", "reason"):
-            # What the reader wrote; a row the reader wrote nothing for says so.
-            text = str(row.get(kind) or "")
-            parts = [{"kind": "text", "text": text}] if text \
-                else [{"kind": "muted", "text": nothing}]
-        elif kind == "first":
-            # The first of its columns that states something; where none
-            # does, the first as it reads.
-            text = next((get(name) for name in c if get(name) not in words), get(c[0]))
-            parts = [{"kind": "muted" if text in words else "text", "text": text}]
-        elif kind == "side":
-            parts = [{"kind": "strong", "text": get(c[0])}]
-            if get(c[1]) not in words:
-                parts.append({"kind": "muted", "text": get(c[1])})
-            parts.append({"kind": "small", "text": locus(get(c[2]), get(c[3]), get(c[4]))})
-        elif kind == "pages":
-            for name in c:
-                link = links.get(name)
-                if not link:
-                    continue
-                page = get(name)
-                chromosome = get(link["chromosome"]) if link["chromosome"] else ""
-                position = get(link["positions"][0]) if link["positions"] else ""
-                numbered = re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", position.strip(), re.I)
-                label = link.get("text") or name
-                if page and page != link.get("none") and page not in words:
-                    where = (f"#at={urllib.parse.quote(chromosome, safe='')}:"
-                             f"{urllib.parse.quote(position, safe='')}") if numbered else ""
-                    parts.append({"kind": "link", "text": label,
-                                  "href": f"{prefix}{link['folder']}/"
-                                          f"{urllib.parse.quote(page, safe='')}{where}"})
-                else:
-                    parts.append({"kind": "muted",
-                                  "text": f"{label}: {link.get('none') or 'no page built'}"})
-                if link["chromosome"]:
-                    parts.append({"kind": "small", "text": chromosome
-                                  + (f":{thousands(position)}" if numbered else "")})
-        elif kind == "stack":
-            text = get(c[0])
-            parts = [{"kind": "muted" if text in words else "text",
-                      "text": with_unit(c[0], shown_as(c[0], text))}] + small_line(c[1:], get)
-        elif kind == "named":
-            text = get(c[0])
-            if text in words:
-                parts = [{"kind": "muted", "text": text}]
-            else:
-                parts = [{"kind": "strong", "text": text}]
-                if len(c) > 1 and get(c[1]) not in words:
-                    parts.append(badge(c[1], get(c[1])))
-                parts += small_line(c[2:], get)
-        elif kind == "number":
-            text, end = get(c[0]), True
-            parts = [{"kind": "muted" if text in words else "text",
-                      "text": with_unit(c[0], text)}]
-        elif kind == "count":
-            parts = [{"kind": "text", "text": thousands(get(c[0]))}]
-            if get(c[1]) not in words:
-                parts.append({"kind": "muted",
-                              "text": re.sub(r",(?=\S)", ", ", get(c[1]))})
-        elif kind == "code":
-            text = get(c[0])
-            parts = [{"kind": "muted" if text in words else "code", "text": text}]
-        elif kind == "badge":
-            parts = [badge(c[0], get(c[0]))] + small_line(c[1:], get)
-        elif kind == "flag":
-            if get(c[0]) == "yes":
-                parts = [{"kind": "flag", "text": form["labels"]["flag"]}]
-                if len(c) > 1:
-                    parts.append({"kind": "small", "text": get(c[1])})
-        else:
-            text = get(c[0]) if c else ""
-            parts = [{"kind": "muted" if text in words else "text",
-                      "text": with_unit(c[0] if c else "", shown_as(c[0] if c else "", text))}]
-        return {"cell": cell["cell"], "end": end, "parts": parts}
-
-    def stands(mark, get):
-        """Whether a mark stands on the row (meets() of report_page.js)."""
-        test = mark.get("test")
-        if not test:
-            return True
-        text = get(test["column"])
-        return text not in words if test["stated"] else table_view.passes(test["filter"], text)
-
-    rows = []
-    for number, row in enumerate(section["rows"] if part == "row"
-                                 else section.get("excluded") or [], 1):
-        def get(name, row=row):
-            return row["cells"][at[name]]
-        drawn = []
-        for cell in cells:
-            one = draw(cell, get, row, number)
-            for mark in marks:
-                if cell["cell"] in mark["places"] and stands(mark, get):
-                    label = mark["label"]
-                    for name in mark["columns"]:
-                        label = label.replace("{" + name + "}", get(name))
-                    one["parts"].append({"kind": "badge", "text": label,
-                                         "look": mark["style"]})
-            drawn.append(one)
-        rows.append(dict({"key": row["key"], "cells": drawn},
-                         **({"interpretation": row["interpretation"]} if row.get("interpretation") else {})))
-    return {"headings": [c["heading"] for c in cells], "rows": rows}
+        out.append((order.index(d.get("tab")) if d.get("tab") in order else len(order), {
+            "id": name, "title": str(d.get("title") or ""), "said": [str(t) for t in (d.get("chosen"), d.get("note")) if t],
+            "caption": str(d.get("caption") or ""), "svg": safe_drawing(str(d["svg"]), f"drawing {name}")}))
+    out.sort(key=lambda d: d[0])
+    return {"made": [d for _tab, d in out], "lacking": lacking}
 
 
 def included(selection: dict) -> int:

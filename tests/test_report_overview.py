@@ -174,8 +174,8 @@ def asset_table(tmp):
 
     # what every final report states
     final = overview.read_final(REPO / "assets", cfg)
-    check("14 the table of what every final report states loads, with its three parts",
-          final["sample"] and final["versions"] and len(final["filters"]) >= 5)
+    check("14 the table of what every final report states loads, with its parts",
+          final["field"] and final["quality"] and final["always"] and final["versions"] and len(final["filters"]) >= 5)
     lines = [ln for ln in (REPO / "assets" / overview.FINAL_FILE).read_text().splitlines() if not ln.startswith("#")]
     at = {name: n for n, name in enumerate(lines[0].split("\t"))}
     for what, item, column, value, said in (
@@ -183,7 +183,7 @@ def asset_table(tmp):
             ("a table of the filters that is not one", "filters", "value", "nothing", "no table"),
             ("a value that is not read", "sex", "value", "the sex", "not read"),
             ("a value of the chosen row", "sex", "value", "chosen cn_hypotheses.purity", "chosen row"),
-            ("two items at one place", "sex", "order", "2", "twice")):
+            ("two items at one place", "sex", "order", "1", "twice")):
         cells = [ln.split("\t") for ln in lines]
         for row in cells:
             if row[at["item"]] == item:

@@ -121,6 +121,7 @@ DEFAULT_ENV = "/goast/leukemia_awgs_refs/envs/report_test"
 CASE = "CASE_ONE"
 NO_PAGE = "no page drawn"
 ADDRESS = re.compile(r"https?://")
+WARNED = re.compile(r'<ul class="fr-warning"[^>]*>(.*?)</ul>', re.S)
 
 PASSES = 0
 FAILURES = []
@@ -867,20 +868,18 @@ def main():
               done.returncode == 1 and "not a built report" in done.stderr)
 
         final = (tmp / "final" / "clean.html").read_text()
-        check("18 the page holds the rows and the statement",
-              '<tr data-key="E1"><td>TRA</td><td>ctgA</td><td>1200</td><td>24</td></tr>' in final
-              and "This report proposes and signs off nothing." in final
-              and "3 rows included" in final and "<h2>Events (2)</h2>" in final)
+        check("18 the page holds the rows, table by table",
+              '<tr data-table="events" data-key="E1"><td>TRA</td><td>ctgA</td><td>1200</td><td>24</td></tr>' in final
+              and len(re.findall(r"<tr data-table=", final)) == 3 and "<h3>Events</h3>" in final, final[-1500:])
         check("18 it needs no other file and holds no internet address",
               ADDRESS.search(final) is None and "<script" not in final and "<link" not in final
               and 'src="' not in final)
         check("18 a selection that matches gets no warning",
-              'id="stale"' not in final and 'id="other-build"' not in final)
+              'class="fr-warning"' not in final)
         warned = (tmp / "final" / "stale.html").read_text()
         check("18 a selection that no longer matches is warned about at the head of the page",
-              'id="stale"' in warned and 'id="other-build"' in warned
-              and "the included row E99 is no longer in the table" in warned
-              and warned.index('id="stale"') < warned.index("<h2>"))
+              "E99" in WARNED.search(warned).group(1) and "0123456789ab" in WARNED.search(warned).group(1)
+              and warned.index('class="fr-warning"') < warned.index("<table"), str(WARNED.search(warned))[:300])
         check("18 a cell of a table is text, not markup",
               "<td>ctg&lt;b&gt;C</td>" in final and "ctg<b>C" not in final)
 

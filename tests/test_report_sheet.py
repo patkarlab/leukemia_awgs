@@ -1,0 +1,393 @@
+#!/usr/bin/env python3
+"""
+test_report_sheet.py
+
+The page of the final report: bin/report_builder/final_sheet.py, its twin
+assets/js/report_sheet.js, and bin/render_final_report.py. The report is the
+constructed example (tests/constructed_case/constructed_case.zip): a made up
+report that no patient ever was.
+
+The asset tables (assets/report_final_sections.tsv, report_final_cells.tsv,
+report_karyotype_words.tsv)
+--------------------------------------------------------------------------
+   1. the tables of the repository           load, and every table the reader
+                                             can include has a place
+   2. a row that does not hold               refused, with the reason
+What is said of a row, and of a hypothesis
+------------------------------------------
+   3. the pieces of a cell, one by one       the same in Python and under node
+   4. a made up karyotype record             its changes in words, by kind and
+                                             by how much they take
+   5. the circle                             a gain outside, a loss inside, one
+                                             parent on the line; a Y only where
+                                             the record names it
+The page
+--------
+   6. nothing included                       every part in its order says so;
+                                             the diagnosis is to be entered;
+                                             what always stands stands
+   7. selections of many kinds               the page of the command line is, node
+                                             for node, that of the browser
+   8. a row that is gone, a cell that        said at the head of the page
+      changed, another build
+   9. a table no part names                  its rows are printed with its columns
+  10. what the reader wrote                  is text, never marks
+
+Usage
+-----
+  python3 tests/test_report_sheet.py
+"""
+
+import copy
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+BUILDER = REPO / "bin" / "report_builder"
+ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
+DEFAULT_ENV = "/goast/leukemia_awgs_refs/envs/report_test"
+CASE = "CONSTRUCTED_CASE"
+sys.path[:0] = [str(REPO / "bin"), str(BUILDER)]
+
+import column_store  # noqa: E402
+import final_report  # noqa: E402
+import final_sheet  # noqa: E402
+import report_config  # noqa: E402
+
+PASSES, FAILURES = 0, []
+HARNESS = """
+const S = require(process.argv[2]), jobs = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));
+const out = { cells: jobs.cells.map(j => S.cellNodes(j.pieces, n => n in j.row ? j.row[n] : null, j.styles, t => jobs.words.indexOf(t) >= 0)),
+  pages: jobs.pages.map(j => S.sheet(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said)) };
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+def check(name, ok, detail=""):
+    global PASSES
+    if ok:
+        PASSES += 1
+    else:
+        FAILURES.append(name)
+        print(f"  FAILED: {name}  {str(detail)[:700]}")
+
+
+def pieces_of(said):
+    out = []
+    for piece in said.split("|"):
+        look = final_sheet.LOOKS.get(piece[:1])
+        out.append({"look": look or "text", "text": piece[1:] if look else piece})
+    return out
+
+
+def nodes_of(node, found=None):
+    """Every element of a tree, from the top."""
+    found = [] if found is None else found
+    if isinstance(node, list):
+        found.append(node)
+        for child in node[2]:
+            nodes_of(child, found)
+    return found
+
+
+def text_of(node):
+    if isinstance(node, str):
+        return node
+    if isinstance(node, dict):
+        return node.get("long", "")
+    return "".join(text_of(c) for c in node[2])
+
+
+def one(tree, **attributes):
+    wanted = {k.replace("_", "-"): v for k, v in attributes.items()}
+    return next((n for n in nodes_of(tree) if all(n[1].get(k) == v for k, v in wanted.items())), None)
+
+
+def assets_tables(tmp):
+    cfg = report_config.ReportConfig(REPO / "assets")
+    sheet = cfg.sheet
+    check("1 the tables of the repository load", bool(sheet) and bool(sheet["sections"]) and bool(sheet["cells"]))
+    kinds = [s["kind"] for s in sheet["sections"]]
+    check("1 one part is the karyotype, and the summary has its lines",
+          kinds.count("karyotype") == 1 and kinds.count("summary") >= 7, kinds)
+    # The order of the page of the drawing: rearrangements, small variants, germline candidates, pharmacogenomics.
+    tables = [s["id"] for s in sheet["sections"] if s["kind"] == "table"]
+    check("1 the parts of the findings stand in their order", tables[-4:] == ["rearrangements", "variants", "germline", "drugs"], tables)
+    named = {t["table"] for s in sheet["sections"] for t in s["tables"]}
+    main = [t for t, form in cfg.forms.items() if form["shape"] in ("events", "browser")]
+    check("1 every table of events and of variants has a place", main and set(main) <= named, set(main) - named)
+    check("1 the page reads its cells among the columns a selection saves",
+          all(set(sheet["columns"].get(t, [])) <= set(cfg.final_columns(t)) for t in sheet["columns"]))
+
+    assets = tmp / "assets"
+    shutil.copytree(REPO / "assets", assets, ignore=shutil.ignore_patterns("vendor"))
+
+    def refused(name, change):
+        path = REPO / "assets" / name
+        lines = path.read_text().splitlines()
+        head = next(n for n, ln in enumerate(lines) if not ln.startswith("#"))
+        rows = [ln.split("\t") for ln in lines[head + 1:] if ln]
+        at = {c: n for n, c in enumerate(lines[head].split("\t"))}
+        rows = change(rows, at) or rows
+        (assets / name).write_text("\n".join(lines[:head + 1] + ["\t".join(r) for r in rows]) + "\n")
+        try:
+            report_config.ReportConfig(assets)
+            got = None
+        except report_config.ConfigError as exc:
+            got = str(exc)
+        shutil.copy(path, assets / name)
+        return got
+
+    def put(where, column, value):
+        def change(rows, at):
+            row = next(r for r in rows if all(r[at[c]] == v for c, v in where.items()))
+            row[at[column]] = value
+        return change
+    sections, cells, words = final_sheet.SECTIONS_FILE, final_sheet.CELLS_FILE, final_sheet.WORDS_FILE
+    check("2 the tables as they are, copied, load", refused(sections, lambda rows, at: None) is None)
+    for what, name, change, said in (
+            ("a kind of part that is not one", sections, put({"section": "variants"}, "kind", "list"), "kind is"),
+            ("a table that is not one", sections, put({"section": "variants"}, "tables", "nothing"), "no table"),
+            ("a part named twice", sections, put({"section": "variants"}, "section", "germline"), "twice"),
+            ("a table of a part without cells", sections, put({"section": "variants"}, "tables", "variants_pass; chromosome_depth"), "no cells"),
+            ("tables of one part with other headings", sections, put({"section": "variants"}, "tables", "variants_pass; pgx_entries"), "headings"),
+            ("a cell that reads a column that is not there", cells, put({"table": "cn_drivers"}, "said", "_{nothing}"), "no column"),
+            ("a cell of a part that is not one", cells, put({"table": "cn_drivers"}, "part", "foot"), "a part of"),
+            ("a change without words", words, lambda rows, at: [r for r in rows if r[0] != "gain.arm"], "gain.arm")):
+        got = refused(name, change)
+        check(f"2 {what} is refused", got is not None and said in got, got)
+    return sheet
+
+
+CELLS = [  # what the cell says, the row, what stands on the page
+    ("*{a}|~ {b}", {"a": "A", "b": "2"}, [["b", {}, ["A"]], ["span", {"class": "fr-small"}, [" 2"]]]),
+    ("_{a}", {"a": "A"}, [["b", {}, [["i", {}, ["A"]]]]]),
+    ("{a}|, {b}", {"a": ".", "b": "2"}, ["2"]),
+    ("{a}|, {b}", {"a": "not assessed", "b": ""}, []),
+    ("{a/b/c}", {"a": ".", "b": "second", "c": "third"}, ["second"]),
+    ("{a#}", {"a": "NM_1.1:c.3A>G"}, ["c.3A>G"]),
+    ("{a#}", {"a": "c.3A>G"}, ["c.3A>G"]),
+    ("{a} of {a+b}", {"a": "1200", "b": "34"}, ["1,200 of 1,234"]),
+    ("{a} of {a+b}", {"a": "12", "b": "."}, []),
+    ("{n:read:reads}", {"n": "1"}, ["1 read"]),
+    ("{n:read:reads}", {"n": "12345"}, ["12,345 reads"]),
+    ("{s}|-{t}", {"s": "x", "t": "under"}, ["the x", ["div", {"class": "fr-small"}, ["under"]]]),
+    ("only words", {}, ["only words"]),
+    ("{a}", {"a": "<b>&amp;"}, ["<b>&amp;"]),
+]
+STYLES = {"s": {"x": {"shown_as": "the x"}}}
+WORDS = [".", "not assessed", ""]
+
+
+def abnormality(kind, scope, chrom, copies, arm="whole", start=0, end=100, label=None):
+    return {"kind": kind, "scope": scope, "chrom": chrom, "arm": arm, "total_copies": copies, "start": start, "end": end,
+            "label": label or f"{kind} {scope} {chrom}{arm}"}
+
+
+def hypotheses(sheet):
+    words = sheet["words"]
+    listed = [abnormality("loss", "whole", "chr7", 1), abnormality("loss", "arm", "chr9", 0, "p"),
+              abnormality("loss", "part of arm", "chr5", 1, "q", 40, 60, "D"), abnormality("gain", "whole", "chr8", 3),
+              abnormality("one parent", "arm", "chr17", 2, "p"), abnormality("other", "whole", "chr1", 2)]
+    record = {"hypothesis": "1", "chromosomes": 45, "class": "near-diploid", "sex_chromosomes": "XY", "abnormalities": listed,
+              "iscn_terms_of_changes": [{"label": "D", "sequence_based": "5q13.2q23.3(1_2)x1[0.7]"}]}
+    got = final_sheet.in_words(record, words)
+    check("4 the changes in words, each with its copies, a part of an arm by its bands",
+          got["changes"] == "loss of chromosome 7 (1 copy), loss of 9p (no copy), deletion at 5q13.2q23.3 (1 copy), gain of chromosome 8 (3 copies)",
+          got["changes"])
+    check("4 one parent apart, the class before the count, and the numbers of the summary",
+          got["parent"] == "every copy of 17p from one parent (2 copies)" and got["head"] == "Near-diploid, 45 chromosomes"
+          and got["summary"] == "4 changes of copy number, 1 region with every copy from one parent", got)
+    plain = final_sheet.in_words({"chromosomes": 46, "class": "46 chromosomes", "abnormalities": []}, words)
+    check("4 a hypothesis without a change says so; a class that only counts is not said twice",
+          plain == {"head": "46 chromosomes", "changes": words["normal"], "parent": "", "count": "46 chromosomes",
+                    "summary": "0 changes of copy number"}, plain)
+    chroms = [{"name": f"chr{n}", "length": 100} for n in ("1", "5", "7", "8", "9", "17", "X", "Y")]
+    rules = {"copies": {k: f"#00000{n}" for n, k in enumerate(("0", "1", "2", "3", "4", "5", "6", "one parent"))}}
+    with tempfile.TemporaryDirectory() as folder:
+        paths = []
+        for n, sexes in (("1", "XY"), ("2", "XX")):
+            paths.append(Path(folder) / f"{n}.json")
+            paths[-1].write_text(json.dumps(dict(record, hypothesis=n, sex_chromosomes=sexes)))
+        made = final_sheet.copies(sheet, paths, chroms, rules)
+    ring = made["circles"]["1"]
+    # M x y A r r: the radius of an arc says where it lies.
+    arcs = [(int(r), colour) for r, colour in re.findall(r'A(\d+) \d+ [^"]*" fill="none" stroke="(#[0-9A-Fa-f]+)" stroke-width="8"', ring)]
+    check("5 a loss lies inside the circle, a gain outside, one parent on it, each in the colour of its copies",
+          sorted(arcs) == sorted([(109, "#000001"), (109, "#000000"), (109, "#000001"), (127, "#000003"), (118, "#000007")]), arcs)
+    check("5 Y is drawn where the record names it, and in no other",
+          ">Y</text>" in ring and ">Y</text>" not in made["circles"]["2"] and ">Y</text>" not in made["blank"], "")
+    check("5 a record without a list of chromosomes has words and no circle",
+          final_sheet.copies(sheet, [], None, None) == {"words": {}, "circles": {}, "blank": None})
+
+
+def entries(report, spec, rows, **more):
+    names = list(dict.fromkeys(spec["key"] + spec["final_columns"]))
+    cells = column_store.read_columns(report / "data", spec["id"], spec["files"], spec["rows"], names)
+    return [dict({"key": "|".join(cells[n][r] for n in spec["key"]), "cells": {n: cells[n][r] for n in spec["final_columns"]}}, **more)
+            for r in rows if r < spec["rows"]]
+
+
+def selections(report, manifest):
+    """{name: selection}: nothing, one row of every table, many rows, another hypothesis."""
+    built = {t["id"]: t for t in manifest["tables"] if t["status"] == "built"}
+    bare = {"format": final_report.FORMAT, "case": CASE, "build": manifest["build"], "saved": "made up", "tables": {}}
+    first = {i: entries(report, t, [0]) for i, t in built.items() if t["rows"]}
+    many = {i: entries(report, t, range(6)) for i, t in built.items() if t["rows"] and (t["form"] or {}).get("findings")}
+    made_of = {i: {rows[0]["key"]: f"what the reader makes of {i} <b>"} for i, rows in many.items()}
+    choice = next(t for t in built.values() if t["choice"])
+    keys = [e["key"] for e in entries(report, choice, range(choice["rows"]))]
+    out = {"nothing": bare, "one row of every table": dict(bare, tables=first),
+           "six rows of every table of findings": dict(bare, tables=many, interpretations=made_of, case_interpretation="made up words\non two lines <i>")}
+    for key in keys[:3]:
+        out[f"hypothesis {key} chosen and included"] = dict(
+            bare, tables={choice["id"]: [e for e in entries(report, choice, range(choice["rows"])) if e["key"] == key]},
+            choices={"chosen": {choice["id"]: {"key": key}}})
+    return out, choice
+
+
+def main():
+    tmp = Path(tempfile.mkdtemp(prefix="report_sheet_"))
+    try:
+        sheet = assets_tables(tmp)
+        hypotheses(sheet)
+        with zipfile.ZipFile(ZIP) as z:
+            z.extractall(tmp)
+        report = next(tmp.glob("**/data/manifest.js")).parent.parent
+        manifest = final_report.read_manifest(report)
+        chosen, choice = selections(report, manifest)
+        drawing = {"id": "genome", "title": "The strip", "said": ["one"], "caption": "a caption <b>", "svg": '<svg viewBox="0 0 1 1"></svg>'}
+        other = dict(drawing, id="circle", title="A circle")
+        blank = {"diagnosis": "", "reviewer": "", "date": "", "drawings": [], "gaps": {}, "build": None}
+        wrote = dict(blank, diagnosis="made up <i>words</i>", reviewer="A reader", date="a day", drawings=[drawing, other],
+                     gaps={"methylation_classifiers": {"sparsh": "no class for a made up lesion"}}, build="another")
+        models = {name: final_report.final_model(manifest, report, s) for name, s in chosen.items()}
+        stale = copy.deepcopy(chosen["one row of every table"])
+        table = next(i for i, rows in stale["tables"].items() if i == "variants_pass")
+        column = manifest["tables"][[t["id"] for t in manifest["tables"]].index(table)]["final_columns"][-1]
+        stale["tables"][table][0]["cells"][column] = "what it was"
+        stale["tables"][table].append(dict(stale["tables"][table][0], key="gone"))
+        models["a row gone and a cell changed"] = final_report.final_model(manifest, report, stale)
+        jobs = [(name, model, said, {}) for name, model in models.items() for said in (blank, wrote)]
+        jobs.append(("without what the final report always states", models["one row of every table"], blank, {"final": {
+            k: manifest["final"][k] for k in ("sections", "cells", "filters") if k in manifest["final"]}}))
+        jobs.append(("without any part", models["one row of every table"], blank, {"final": {}}))
+
+        node = Path(os.environ.get("REPORT_TEST_ENV", DEFAULT_ENV)) / "bin" / "node"
+        node = str(node) if node.is_file() else shutil.which("node")
+        check("node is there (REPORT_TEST_ENV; docs/REPORT_TESTS.md says how it is made)", bool(node))
+        if not node:
+            return stop()
+        (tmp / "harness.js").write_text(HARNESS)
+        (tmp / "jobs.json").write_text(json.dumps({
+            "words": WORDS, "manifest": manifest,
+            "cells": [{"pieces": pieces_of(said), "row": row, "styles": STYLES} for said, row, _w in CELLS],
+            "pages": [{"model": m, "said": s, "manifest": more} for _n, m, s, more in jobs]}))
+        done = subprocess.run([node, str(tmp / "harness.js"), str(BUILDER / "assets" / "js" / "report_sheet.js"), str(tmp / "jobs.json")],
+                              capture_output=True, text=True)
+        check("the page is worked out under node", done.returncode == 0, done.stderr[-600:])
+        if done.returncode:
+            return stop()
+        seen = json.loads(done.stdout)
+
+        # ---- 3 ----------------------------------------------------------------------
+        for (said, row, want), theirs in zip(CELLS, seen["cells"]):
+            got = final_sheet.cell_nodes(pieces_of(said), lambda n, row=row: row.get(n), STYLES, set(WORDS))
+            check(f"3 {said} of {json.dumps(row)}: as wanted, and the same under node", got == want and theirs == want, (got, theirs))
+
+        # ---- 6 ----------------------------------------------------------------------
+        labels, final = manifest["labels"], manifest["final"]
+        tree = final_sheet.sheet(manifest, models["nothing"], blank)
+        parts = [n[1]["data-part"] for n in nodes_of(tree) if n[0] == "section"]
+        check("6 the parts in their order: copy number, rearrangements, variants, germline, drugs, the interpretation",
+              parts == ["karyotype", "rearrangements", "variants", "germline", "drugs", "interpretation"], parts)
+        tags = [n[0] + "." + n[1].get("class", "") for n in tree[2]]
+        check("6 the head first, the line of quality under it, then the circle beside the summary; the foot and the small print last",
+              tags[:2] == ["header.fr-head", "div.fr-quality"] and "div.fr-two" in tags[:4] and tags[-2:] == ["footer.fr-foot", "div.fr-fine"], tags)
+        check("6 every part of the findings says that none is included",
+              all(labels["final_none_included"] in text_of(one(tree, data_part=p)) for p in parts[1:5]))
+        lines = [n for n in nodes_of(tree) if n[0] == "tr" and n[1].get("data-part", "").startswith("summary_")]
+        check("6 and so does every line of the summary", len(lines) >= 7 and all(text_of(n[2][1]) == labels["final_none"] for n in lines),
+              [text_of(n) for n in lines])
+        check("6 the diagnosis is to be entered by the reviewer; the software fills none",
+              text_of(one(tree, id="final-diagnosis")) == labels["final_diagnosis_open"] == "Final diagnosis: to be entered by the reviewer")
+        fields = {n[1]["data-field"]: text_of(n[2][1]) for n in nodes_of(tree) if "data-field" in n[1]}
+        lacking = [f["id"] for f in final["field"] if not f["text"]]
+        check("6 a field of the patient the sample sheet does not hold is a blank line",
+              fields["case"] == CASE and lacking and all(one(tree, data_field=f)[2][1][1]["class"] == "fr-blank" for f in lacking), fields)
+        always = [n[1]["data-always"] for n in nodes_of(tree) if "data-always" in n[1]]
+        check("6 failed checks, targets not assessed and regions below the threshold stand with nothing included",
+              always == ["checks", "not_assessed", "below"], always)
+        without = final_sheet.sheet(dict(manifest, final=dict(final, always=[])), models["nothing"], blank)
+        check("6 and where there is none, there is no line of them", one(without, **{"class": "fr-always"}) is None)
+        check("6 the sentence of the foot, and lines to sign on",
+              "The software makes no diagnosis." in text_of(one(tree, **{"class": "fr-foot"}))
+              and one(tree, id="final-reviewer")[1]["class"] == one(tree, id="final-date")[1]["class"] == "fr-line")
+        check("6 no circle with a change, no word of a hypothesis the reader did not include",
+              'stroke-width="8"' not in json.dumps(tree) and labels["final_no_karyotype"] in text_of(one(tree, data_part="karyotype")))
+
+        # ---- 7 ----------------------------------------------------------------------
+        for (name, model, said, more), theirs in zip(jobs, seen["pages"]):
+            mine = final_sheet.sheet(dict(manifest, **more), model, said)
+            same = mine == theirs
+            check(f"7 {name}{'' if said is blank else ', with what the reader wrote'}: node for node the page of the browser", same,
+                  "" if same else next((f"{a} / {b}" for a, b in zip(nodes_of(mine), nodes_of(theirs)) if a[:2] != b[:2]), "texts"))
+        for name in ("one row of every table", "six rows of every table of findings"):
+            page = final_sheet.sheet(manifest, models[name], blank)
+            held = {(s["table"], r["key"]) for s in models[name]["sections"] for r in s["rows"]}
+            told = {(n[1]["data-table"], n[1]["data-key"]) for n in nodes_of(page) if "data-key" in n[1] and "data-table" in n[1]}
+            quiet = {t for t, _k in held - told}
+            allowed = {choice["id"]} | {t["table"] for s in sheet["sections"] if s["kind"] == "drivers" for t in s["tables"]}
+            check(f"7 {name}: every included row stands on the page", held and quiet <= allowed, quiet)
+        for name, model in models.items():
+            if name.startswith("hypothesis"):
+                key = model["choices"][0]["key"]
+                page = final_sheet.sheet(manifest, model, blank)
+                words = final["copies"]["words"][key]
+                check(f"7 {name}: its own words, its own circle and both of its lines",
+                      words["changes"] in text_of(page) and any(n == {"svg": final["copies"]["circles"][key]} for e in nodes_of(page) for n in e[2])
+                      and all(text_of(n) for n in one(page, **{"class": "fr-iscn"})[2]))
+
+        # ---- 8 ----------------------------------------------------------------------
+        page = final_sheet.sheet(manifest, models["a row gone and a cell changed"], wrote)
+        warned = text_of(one(page, **{"class": "fr-warning"}))
+        check("8 a row that is gone, a cell that changed and another build are said at the head",
+              "gone" in warned and "what it was" in warned and "another" in warned, warned)
+        check("8 and a selection that matches is not warned of", one(tree, **{"class": "fr-warning"}) is None)
+
+        # ---- 9 ----------------------------------------------------------------------
+        page = final_sheet.sheet(manifest, models["one row of every table"], blank)
+        rest = one(page, data_part="other")
+        named = {t["table"] for s in sheet["sections"] for t in s["tables"]}
+        want = [s["table"] for s in models["one row of every table"]["sections"] if s["table"] not in named]
+        check("9 the rows of a table no part names stand under a heading of their own, table by table, with its columns",
+              want and [n[1]["data-table"] for n in nodes_of(rest) if n[0] == "tr" and "data-table" in n[1]] == want, want[:5])
+
+        # ---- 10 ---------------------------------------------------------------------
+        page = final_sheet.markup(final_sheet.sheet(manifest, models["six rows of every table of findings"], wrote))
+        check("10 the diagnosis, the interpretations and the caption are text",
+              "made up &lt;i&gt;words&lt;/i&gt;" in page and "on two lines &lt;i&gt;" in page and "a caption &lt;b&gt;" in page
+              and "makes of rearrangement_events &lt;b&gt;" in page and "<i>words" not in page)
+        check("10 the reviewer and the day stand where they were lines", 'id="final-reviewer">A reader<' in page and 'id="final-date">a day<' in page)
+        check("10 a class the classifier has not is said under it", "no class for a made up lesion" in page)
+        check("10 the strip stands with the karyotype, the other drawing in the part of the drawings",
+              page.index('data-drawing-of="genome"') < page.index('data-part="rearrangements"') < page.index('data-part="drawings"') < page.index('data-drawing-of="circle"'))
+    finally:
+        shutil.rmtree(tmp)
+    return stop()
+
+
+def stop():
+    print(f"test_report_sheet: {PASSES} passed, {len(FAILURES)} failed")
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

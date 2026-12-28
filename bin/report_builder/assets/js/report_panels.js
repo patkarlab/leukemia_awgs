@@ -1388,36 +1388,6 @@
         prepare(id, function (problem) { one(problem ? null : make(id, PRINT, { print: true }), a.kind === "circle" ? rules.label.placed_by_share_circle : ""); });
       });
     }
-    function figureOf(d) {
-      var box = el("figure", { class: "final-drawing", "data-drawing-of": d.id });
-      box.innerHTML = d.svg;
-      box.appendChild(el("figcaption", {}, [el("strong", { text: d.title }), [d.chosen, d.note].filter(Boolean).map(function (t) { return ". " + t; }).join(""), d.caption ? el("span", { class: "final-caption", text: ". " + d.caption }) : null]));
-      return box;
-    }
-    /* Puts the included drawings into the final report: under their finding
-     * where it is in the report, else in a section of their own. */
-    function final(box) {
-      printed(function (list) {
-        var rest = [];
-        list.forEach(function (d) {
-          var chosen = d.under_choice ? box.querySelector('.final-chosen[data-choice-of="' + d.under_choice + '"]') : null, row = null;
-          if (chosen) { chosen.appendChild(figureOf(d)); return; }
-          d.findings.forEach(function (f) {
-            if (row) { return; }
-            Array.prototype.forEach.call(box.querySelectorAll('.final-table[data-table="' + f[0] + '"]:not([data-part="excluded"]) tr[data-key]'), function (tr) { if (tr.getAttribute("data-key") === f[1]) { row = row || tr; } });
-          });
-          if (!row) { rest.push(d); return; }
-          var after = row.nextSibling;
-          while (after && !after.hasAttribute("data-key")) { after = after.nextSibling; }
-          row.parentNode.insertBefore(el("tr", { class: "final-drawing-row" }, [el("td", { colspan: row.children.length }, [figureOf(d)])]), after);
-        });
-        if (rest.length) {
-          var part = el("div", { class: "final-part", "data-part": "drawings" }, [el("div", { class: "final-heading", role: "heading", "aria-level": "3", text: words.drawings })].concat(rest.map(figureOf)));
-          box.insertBefore(part, box.querySelector('.final-part[data-part="filters"]') || box.querySelector('.final-part[data-part="versions"]') || null);
-        }
-        box.setAttribute("data-drawings", String(list.length));
-      });
-    }
     /* Gives the drawings of a saved file what the printer without a browser
      * needs of them. */
     function carry(list, done) {
@@ -1466,7 +1436,7 @@
       timer = window.setTimeout(function () { drawGenome(); drawChromosome(); drawGene(); drawCircle(); Object.keys(openedRow).forEach(function (id) { if (P.frames[id]) { openRow(P.frames[id], P.tables[id].rowOf(openedRow[id])); } }); }, 150);
     });
 
-    return { shown: shown, changed: changed, chosen: chosen, viewed: viewed, openRow: openRow, rowClicked: rowClicked, final: final, carry: carry, loaded: changed, printed: printed,
+    return { shown: shown, changed: changed, chosen: chosen, viewed: viewed, openRow: openRow, rowClicked: rowClicked, carry: carry, loaded: changed, printed: printed,
              openChromosome: openChromosome, openGene: openGene, openEvent: openEvent, state: function () { return { chrom: chrom, gene: gene, exon: exon, opened: openedRow }; } };
   };
 })(window);
