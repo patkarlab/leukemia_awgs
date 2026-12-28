@@ -886,10 +886,10 @@ germline_gene_sv	igv_page_a	81	IGV page, end A (name)	no	no	none	The name of the
 germline_gene_sv	igv_page_b	82	IGV page, end B (name)	no	no	none	The name of the page of end B where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
 pgx_entries	entry	1	Entry	yes	yes	none	The entry of the panel, by its name there.
 pgx_entries	result	2	Result	yes	yes	none	The diplotype of the engine, or the genotype at each named position; not assessed where nothing was read.
-pgx_entries	state	3	State	yes	yes	none	finding, no variant, or not assessed. An effect allele that is the common one counts no finding.
+pgx_entries	state	3	State	yes	yes	none	finding, common allele, no variant, or not assessed. An entry that carries only an effect allele most people carry reads common allele; it is no finding.
 pgx_entries	drug_class	4	Drugs	yes	yes	none	The drugs the panel's table gives for the entry.
 pgx_entries	reporting_class	5	Class	yes	yes	none	The class in force for the entry: prescriptive, informational or research tier. Only the prescriptive class supports a dosing decision.
-pgx_entries	detail	6	Detail	yes	yes	none	The phenotype, or what was read at each position and what its source says of the allele.
+pgx_entries	detail	6	Detail	yes	yes	none	The phenotype, or what was read at each position and what its source says of the allele. What is missing in an entry that was not assessed stands under Why not assessed alone.
 pgx_entries	reason	7	Why not assessed	yes	yes	none	Why the entry has no result.
 pgx_entries	meaning	8	What it means	yes	yes	none	What the result means: the sentence of the phenotype found, else the sentence of the entry.
 pgx_entries	meaning_general	9	In general	no	yes	none	What is said of the entry whatever its result.
@@ -1208,6 +1208,7 @@ cn_changes	hypothesis	22	Hypothesis	no	no	none	The hypothesis a change of the ge
 cn_changes	size_bp	23	Size, bases	no	no	none	The length in bases, for sorting.
 cn_changes	change_id	24	Key	no	no	none	The key of the row.
 cn_changes	place	25	Order	no	no	none	The place of the row in the starting order.
+cn_changes	gene_exons	28	Exons of the gene	no	no	none	The exons the segment covers of the gene in the column Gene, whole or in part, in the transcript the report draws; none where it covers no exon of it.
 cn_drivers	gene	1	Gene	yes	yes	none	The entry of the panel.
 cn_drivers	reading	2	Reading	yes	yes	none	Tumour suppressor gene loss: the gene is marked as a tumour suppressor and has fewer copies than expected. Oncogene gain: it is marked as an oncogene and has more.
 cn_drivers	copies	3	Copies	yes	yes	none	The copies the chosen hypothesis gives the segment the gene lies in.

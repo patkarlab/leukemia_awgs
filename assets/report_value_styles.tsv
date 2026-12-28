@@ -121,8 +121,9 @@ pgx_entries	reporting_class	prescriptive	Prescriptive	cool	1
 pgx_entries	reporting_class	informational	Informational	plain	2
 pgx_entries	reporting_class	research tier	Research tier	text	3
 pgx_entries	state	finding	Finding	strong	1
-pgx_entries	state	no variant	No variant	good	2
-pgx_entries	state	not assessed	Not assessed	warm	3
+pgx_entries	state	no variant	No variant	good	3
+pgx_entries	state	not assessed	Not assessed	warm	4
+pgx_entries	state	common allele	Common allele	plain	2
 pipeline_checks	status	passed	passed	good	2
 pipeline_checks	status	failed	failed	strong	1
 pipeline_checks	status	noted	noted	warm	3

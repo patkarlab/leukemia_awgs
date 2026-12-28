@@ -10,5 +10,8 @@
 # text      what stands there instead.
 # why       who decided it, and the source.
 entry	column	design	text	why
-BCL2L11	key_variants	rs724710, rs2241843 - fractures HR 2.0	rs724710, rs2241843 - osteonecrosis	Decision of the laboratory, 28 Dec 2026: the study reports osteonecrosis, not fractures (PMID 29282361).
-BCL2L11	evidence	2025 bone-toxicity study	Plesa et al., Pharmacogenomics J 2019, PMID 29282361	Decision of the laboratory, 28 Dec 2026: the source of the association.
+BCL2L11	key_variants	rs724710, rs2241843 - fractures HR 2.0	rs724710 (osteonecrosis; fractures HR 2.0 with CC), rs2241843 (osteonecrosis)	Decision of the laboratory, 28 Dec 2026: both outcomes are published (PMID 29282361, doi 10.1002/cpt.70371); the hazard ratio is that of the second paper, for CC of rs724710.
+BCL2L11	evidence	2025 bone-toxicity study	Plesa et al., Pharmacogenomics J 2019, PMID 29282361; Abaji et al., Clin Pharmacol Ther 2026;120:786-794, doi 10.1002/cpt.70371	Decision of the laboratory, 28 Dec 2026: the two sources.
+ACP1	key_variants	rs11553746 (fractures HR 2.2), rs12714403	rs11553746 (osteonecrosis; fractures HR 2.2 with TT), rs12714403 (osteonecrosis)	Decision of the laboratory, 28 Dec 2026: both outcomes are published; the hazard ratio is that of doi 10.1002/cpt.70371.
+ACP1	evidence	2025 bone-toxicity study	Kawedia et al., Blood 2011, PMC3062406; Gagné et al., Pharmacogenomics 2019, PMID 31686588; Abaji et al., Clin Pharmacol Ther 2026;120:786-794, doi 10.1002/cpt.70371	Decision of the laboratory, 28 Dec 2026: the study the design names, and the two before it.
+SH3YL1	evidence	2025 bone-toxicity study	Abaji et al., Clin Pharmacol Ther 2026;120:786-794, doi 10.1002/cpt.70371; risk allele: Kawedia et al., Blood 2011, PMC3062406	Decision of the laboratory, 28 Dec 2026: the study the design names, and the paper that names the allele.

@@ -14,12 +14,13 @@ pgx_entries.py
   2. the effect allele counts, whether it is the alternate or the reference base; the
      alternate base without a stated effect is no finding
      an effect allele above the frequency of the rules is "the common allele": genotype
-     and meaning, no finding
+     and meaning, a state of its own, no finding
   3. an entry of the engine keeps its words; its state follows its phenotype
   4. what it means: the row of the phenotype, a possible phenotype, an indeterminate one,
      several open ones, the row of two entries, the row "any", a sentence held back, one that another stands for
   5. no caller, a position that is not read, a depth below the gate of the entry: not
-     assessed, with the reason, never negative
+     assessed, with the reason, never negative; what stands in the reason stands once,
+     and never in the detail too; positions with one reason share its sentence
   6. one copy: one allele, the gate of the single X
   7. an entry without a row in a table stops the step
      a corrected word stands in place of that of the panel's table; a correction of a
@@ -116,7 +117,7 @@ with tempfile.TemporaryDirectory() as d:
     NAMED = [named("ALT1", "rs1", "chrT", 100, "A", "G", "single base", "G"), named("REF1", "rs2", "chrT", 200, "C", "T", "single base", "C"), named("NONE1", "rs3", "chrT", 300, "G", "A", "single base", "not stated", "names none"),
              named("MIX1", "rs4", "chrT", 400, "T", "C", "single base", "C"), named("MIX1", "rs5", "chrT", 500, "T", "C", "single base", "not stated", "names none"), named("LOW1", "rs6", "chrT", 600, "A", "G", "single base", "G"),
              named("BAD1", "rs7", "chrT", 700, "A", "G", "single base", "G"), named("INS1", "rs8", "chrT", 800, "A", "G", "single base", "G"), named("GAP1", "rs9", "chrT", 900, "A", "G", "single base", "G"),
-             named("REPEAT1", "rs10", "chrT", 1000, "not applicable", "not applicable", "no caller", "not applicable", "the repeat has no caller"), named("AWAY1", "rs11", "chrT", 1100, "A", "G", "not read", "not applicable", "not where it was said to be"),
+             named("REPEAT1", "rs10", "chrT", 1000, "not applicable", "not applicable", "no caller", "not applicable", "the repeat has no caller"), named("REPEAT1", "rs23", "chrT", 1010, "not applicable", "not applicable", "no caller", "not applicable", "the repeat has no caller"), named("AWAY1", "rs11", "chrT", 1100, "A", "G", "not read", "not applicable", "not where it was said to be"),
              named("ONEX", "rs12", "chrU", 5000, "C", "T", "single base", "T"), named("SHALLOW", "rs13", "chrT", 1300, "A", "G", "single base", "G"), named("HELD1", "rs14", "chrT", 1400, "A", "G", "single base", "G"),
              named("STAR3", "rs15", "chrT", 1500, "A", "G", "engine", "not applicable"),
              named("COUNT1", "rs20", "chrT", 2000, "A", "G", "single base", "G"), named("COUNT2", "rs21", "chrT", 2200, "A", "G", "single base", "G"),
@@ -189,7 +190,7 @@ with tempfile.TemporaryDirectory() as d:
         check("2 it can be the reference base", got["REF1"]["state"] == "finding" and "homozygous for C" in got["REF1"]["detail"], got["REF1"]["detail"])
         check("2 without a stated allele the genotype is shown and nothing is counted", got["NONE1"]["state"] == "not assessed" and got["NONE1"]["result"] == "rs3 G/G" and "effect allele" in got["NONE1"]["reason"], got["NONE1"])
         check("2 of two positions the stated one decides, both are shown", got["MIX1"]["state"] == "finding" and got["MIX1"]["result"] == "rs4 C/C; rs5 T/C" and "rs5 (name) T/C: effect allele not stated" in got["MIX1"]["detail"], got["MIX1"])
-        check("2 the common allele: genotype and meaning, no finding", (got["COMMON1"]["state"], got["COMMON1"]["result"], got["COMMON1"]["meaning"]) == ("no variant", "rs16 C/C (the common allele)", "GENERAL COMMON1")
+        check("2 the common allele: genotype and meaning, no finding", (got["COMMON1"]["state"], got["COMMON1"]["result"], got["COMMON1"]["meaning"]) == ("common allele", "rs16 C/C (the common allele)", "GENERAL COMMON1")
               and "the common allele (frequency 0.501, folk): no finding is counted" in got["COMMON1"]["detail"] and (pos["rs16"]["common"], pos["rs2"]["common"]) == ("yes", "no"), got["COMMON1"])
         check("2 beside a common one the other allele counts, and stands first", got["COMMON2"]["state"] == "finding" and got["COMMON2"]["result"] == "rs17 C/C (the common allele); rs18 A/G" and got["COMMON2"]["detail"].startswith("rs18")
               and "A paper: increased risk, a drug (people) (counted bases" in got["COMMON2"]["detail"], got["COMMON2"]["detail"])
@@ -206,6 +207,10 @@ with tempfile.TemporaryDirectory() as d:
         # 5
         for name, words in (("REPEAT1", "the repeat has no caller"), ("AWAY1", "not where it was said to be"), ("BARE1", "whole-gene: no caller yet"), ("GAP1", "0 reads counted, below 15"), ("LOW1", "depth 24 below 25"), ("SHALLOW", "mean depth over the gene interval 5 below 20")):
             check(f"5 {name}: not assessed, with its reason", got[name]["state"] == "not assessed" and words in got[name]["reason"] and "no variant" not in " ".join((got[name]["state"], got[name]["result"], got[name]["detail"])), got[name])
+        lost = [r for r in got.values() if r["state"] == "not assessed"]
+        check("5 each reason once: no sentence of the reason in the detail, none twice", all(len(s) == len(set(s)) and not any(x in r["detail"] for x in s) for r in lost for s in [
+            [x.strip(".") for x in r["reason"].split(". ") if x.strip(".") != "Not a negative result"]]), [(r["reason"], r["detail"]) for r in lost])
+        check("5 positions with one reason share its sentence", got["REPEAT1"]["reason"] == "rs10 (name), rs23 (name): the repeat has no caller. Not a negative result." and got["REPEAT1"]["detail"] == ".", got["REPEAT1"])
         check("5 no caller is never negative", all("Not a negative result" in got[n]["reason"] for n in ("REPEAT1", "BARE1")))
         # 6
         check("6 one copy: one allele at the gate of the single X", (pos["rs12"]["genotype"], pos["rs12"]["min_depth"], pos["rs12"]["copies"]) == ("T", "13", "1") and "one copy for T" in got["ONEX"]["detail"] and got["ONEX"]["state"] == "finding", (pos["rs12"], got["ONEX"]["detail"]))

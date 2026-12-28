@@ -4,6 +4,7 @@ normal_phenotype	normal
 possible_phenotype	possible
 no_dosing_phenotype	indeterminate
 finding	finding
+common	common allele
 no_variant	no variant
 not_assessed	not assessed
 indeterminate_meaning	Indeterminate phenotype: no dosing sentence is given.
@@ -13,10 +14,9 @@ one_of_several	If {phenotype}: {meaning}
 several_open	The phenotype is open between these; they are not ranked.
 allele_pending	{allele}: no caller yet. Not a negative result.
 no_position	No result of its own: no position of this entry is read.
-no_caller_position	{name}: {note}. Not a negative result.
-not_read_position	{name}: {note}.
-no_effect_allele	{name} {genotype}: effect allele not stated ({note})
-no_effect_state	ClinPGx states no effect allele; the genotype is shown and no finding is counted
+no_caller_position	{name}: {reason}. Not a negative result.
+not_read_position	{name}: {reason}.
+no_effect_allele	{name}: effect allele not stated ({reason}), no finding is counted
 carries	{name} {genotype}: {zygosity} for {allele}{common}. {source}: {effect}, {drug} ({population}){stated}{annotation}
 carries_not	{name} {genotype}: without {allele}, the allele {source} gives the effect{annotation}
 common_allele	the common allele

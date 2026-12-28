@@ -13,7 +13,8 @@ that is chosen; the segments inside a gene are read from depth in bins of
 1,000 bases, whatever the hypothesis, and stand under EVERY. Each names the gene it
 is read for and, where that gene is marked for such a change
 (report_gene_groups.tsv), the reading: a tumour suppressor that is lost or an
-oncogene that is gained.
+oncogene that is gained. gene_exons are the exons of that gene alone, in the
+transcript the report draws; a region can hold more genes than one.
 
   rule of report_forms.tsv
   changes_of  KARYOTYPES|SEGMENTS: the kind of the karyotype records and the
@@ -30,7 +31,7 @@ EVERY = "every hypothesis"
 NOT_ASSESSED, NONE = "not assessed", "none"
 COLUMNS = ["change_id", "hypothesis", "change", "state", "size", "size_bp", "copies", "copies_expected", "major_minor",
            "cells", "cells_interval", "allele_share", "allele_sites", "junction", "junction_reads", "junction_molecules",
-           "chrom", "start", "end", "found_in", "region", "gene", "reading", "exons", "iscn_karyotype", "iscn_sequence_based", "place"]
+           "chrom", "start", "end", "found_in", "region", "gene", "reading", "exons", "gene_exons", "iscn_karyotype", "iscn_sequence_based", "place"]
 IN_GENOME, IN_GENE = "bins of 1 Mb, GRCh38", "bins of 1 kb, T2T-CHM13"
 # How the junctions at the edges of a segment rank in the order of the rows.
 JUNCTIONS = {"a junction at both edges": 1, "a junction at one edge": 2}
@@ -70,9 +71,16 @@ def genome_rows(paths) -> list:
                 junction="not looked for", junction_reads="not applicable", junction_molecules="not applicable",
                 chrom=a["chrom"], start=a["start"], end=a["end"], found_in=IN_GENOME, region="not applicable",
                 gene="not applicable", reading="not applicable",
-                exons="not applicable", iscn_karyotype=said(term.get("karyotype_style"), "not stated"),
+                exons="not applicable", gene_exons="not applicable", iscn_karyotype=said(term.get("karyotype_style"), "not stated"),
                 iscn_sequence_based=said(term.get("sequence_based"), "not stated"), place=n))
     return rows
+
+
+def exons_of(gene, genes, exons) -> str:
+    """The exons a segment covers of one gene: `exons` holds one part for each
+    transcript of the region, in the order of `genes`."""
+    held = dict(zip(genes.split(";"), exons.split(";")))
+    return held.get(gene, NONE)
 
 
 def gene_rows(held, groups=None) -> list:
@@ -99,7 +107,8 @@ def gene_rows(held, groups=None) -> list:
             junction={"a junction at both edges": "at both edges", "a junction at one edge": "at one edge"}.get(junction, junction),
             junction_reads=cells["junction_reads"][r], junction_molecules=cells["junction_molecules"][r],
             chrom=cells["chrom"][r], start=cells["start"][r], end=cells["end"][r], found_in=IN_GENE,
-            region=cells["region"][r], gene=gene, reading=reading, exons=exons, iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0)))
+            region=cells["region"][r], gene=gene, reading=reading, exons=exons,
+            gene_exons=exons_of(gene, cells["transcript_gene"][r], exons), iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0)))
     rows.sort(key=lambda x: x[:2])
     for n, (_rank, _row, row) in enumerate(rows, 1):
         row["place"] = 1000 + n

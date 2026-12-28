@@ -187,11 +187,11 @@ def main():
                     if state in g["highlight"]:
                         out[name] = [state, str(min(6, n)), region, place[0]]
             return out
-        inside, quiet = {}, {}      # with a junction at both edges, and without
+        inside, quiet = {}, {}      # with a junction at both edges and an exon of the gene, and without
         for r in rows("cn_changes"):
             if r["region"] != "not applicable" and r["state"] in (marks.get(r["gene"]) or {"highlight": []})["highlight"]:
                 n = float(r["copies"])
-                (inside if r["junction"] == rules["junction_both"] else quiet).setdefault(r["gene"], []).append([r["state"], str(round(n)) if abs(n - round(n)) <= rules["copies_within"] else "not settled", r["region"], regions[r["region"]]["hg38"] and regions[r["region"]]["hg38"][0]])
+                (inside if r["junction"] == rules["junction_both"] and (r["gene_exons"] != "none" or rules["highlight_exon_needed"] == "no") else quiet).setdefault(r["gene"], []).append([r["state"], str(round(n)) if abs(n - round(n)) <= rules["copies_within"] else "not settled", r["region"], regions[r["region"]]["hg38"] and regions[r["region"]]["hg38"][0]])
         expected = {k: highlighted(k) for k in plan["hypotheses"]}
         lost = next(g for g, v in inside.items() if v[0][0] == "loss")
         part = next(s for s in segments if s["source_label"] == start and s["state_against_expected"] == "loss" and s["total_copies"] == "1" and s["chrom"] != "chrX")
@@ -218,13 +218,15 @@ def main():
                     row, shut = (next((c for c in seen_ if c[0] == state), [state, words, [], None]) for seen_ in (g["chips"], seen["of"][key]["closed"]))
                     n = "4" if key == start else "5"
                     check(f"{n} hypothesis {key}: {words[2:]}, a button for each gene with its copies", row[1] == words and sorted(c[:2] for c in row[2]) == sorted(want + more), (row, want, more))
-                    check(f"{n} hypothesis {key}: {words[2:]}, those without a junction at both edges stand last and only in the opened line",
+                    check(f"{n} hypothesis {key}: {words[2:]}, those without a junction at both edges or without an exon stand last and only in the opened line",
                           sorted(c[:2] for c in row[2] if c[3] == "yes") == sorted(more) and [c[3] for c in row[2]] == sorted(c[3] for c in row[2])
                           and len(shut[2]) == min(len(want), rules["drivers_shown"]) and all(c[3] == "no" and c[:2] in want for c in shut[2]), (row, shut))
                     total = len(want) + len(more)
                     check(f"{n} hypothesis {key}: {words[2:]}, the last button counts what is left out", shut[3] == (
-                        f"All {total}, {len(more)} of them inside a gene without a junction at both edges" if more else f"All {total}" if len(want) > rules["drivers_shown"] else None), shut)
+                        f"All {total}, {len(more)} of them inside a gene without a junction at both edges or without an exon" if more else f"All {total}" if len(want) > rules["drivers_shown"] else None), shut)
             check("4 (the example holds a change inside a gene with a junction at both edges, and one without)", inside and quiet, (inside, quiet))
+            check("4 (and one with a junction at both edges that covers no exon: left out)",
+                  any(r["junction"] == rules["junction_both"] and r["gene_exons"] == "none" and r["gene"] in quiet for r in rows("cn_changes")))
             for key in plan["hypotheses"]:
                 for name in plan["chroms"]:
                     first, coarse, again = seen["of"][key]["chrom"][name]

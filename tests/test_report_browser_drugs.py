@@ -185,7 +185,8 @@ def main():
                 want = rows[r[0]]
                 check(f"3 {r[0]}: drug, class, result and meaning in the words of the table", r[2] == want["drug_class"] and r[3].startswith(styles["reporting_class"][want["reporting_class"]]["shown_as"])
                       and (want["result"] in r[4] or want["result"] == "not assessed" and r[4].startswith("Not assessed")) and want["meaning"] in r[5], r)
-                check(f"3 {r[0]}: its detail, and why it was not assessed", (want["detail"] == "." or want["detail"] in r[4]) and (want["reason"] == "." or all(p in r[4] for p in want["reason"].split("; "))), r[4])
+                check(f"3 {r[0]}: its detail, and why it was not assessed", (want["detail"] == "." or want["detail"] in r[4]) and (want["reason"] == "." or want["reason"] in r[4]), r[4])
+                check(f"3 {r[0]}: its reason stands there once", want["reason"] == "." or r[4].count(want["reason"]) == 1, r[4])
                 check(f"3 {r[0]}: what is not assessed says so and never reads as negative", want["state"] != "not assessed" or ("Not assessed" in r[4] and "No variant" not in r[4]), r[4])
             check("3 the buttons of the states count", seen["groups"]["All"]["shows"] == [["all", f"All {len(rows)}"]] + [[s, {"finding": "With a finding"}.get(s, styles["state"][s]["shown_as"]) + f" {sum(r['state'] == s for r in rows.values())}"] for s in states],
                   seen["groups"]["All"]["shows"])
@@ -193,7 +194,7 @@ def main():
             check("3 a long text is folded, and all of it is one click away", seen["fold"][0] > 0 and seen["fold"] == [seen["fold"][0], seen["fold"][0] - 1, seen["fold"][0]], seen["fold"])
             # 4
             for what, held in (("a finding of the engine", lambda r: r["state"] == "finding" and "/" in r["result"] and "*" in r["result"]), ("a finding at a named position", lambda r: r["state"] == "finding" and "_rs" in r["result"]),
-                               ("no variant", lambda r: r["state"] == "no variant"), ("the common allele", lambda r: r["state"] == "no variant" and "(the common allele)" in r["result"]),
+                               ("no variant", lambda r: r["state"] == "no variant"), ("the common allele", lambda r: r["state"] == "common allele" and "(the common allele)" in r["result"]),
                                ("a genotype without a stated effect allele", lambda r: r["state"] == "not assessed" and "_rs" in r["result"]), ("reads that disagree", lambda r: "reads disagree" in r["reason"]),
                                ("no caller", lambda r: "Not a negative result" in r["reason"]), ("several open phenotypes", lambda r: "The phenotype is open" in r["meaning"]),
                                ("no dosing sentence for an indeterminate one", lambda r: "no dosing sentence" in r["meaning"]), ("the sentence of two entries", lambda r: "both entries" in r["meaning"]),

@@ -25,7 +25,7 @@ G6PD	any	Deficient: rasburicase is contraindicated (haemolysis, methaemoglobinae
 CYP2C19	any	Poor, rapid or ultrarapid metaboliser: CPIC advises an antifungal other than voriconazole in adults.	CPIC A / FDA §1	yes	none
 CYP2D6	any	Ultrarapid metaboliser: ondansetron may fail, another antiemetic is advised; codeine and tramadol are avoided in ultrarapid and poor metabolisers.	CPIC A / FDA §1	yes	none
 CYP2D7	any	No result of its own. Read with CYP2D6 to settle hybrid alleles and the *5 deletion.	CPIC A (as part of CYP2D6)	yes	none
-CD33	any	rs12459419 T lowers the full-length CD33 that gemtuzumab ozogamicin binds. In COG AAML0531 the drug lowered relapse with CC (26% against 49%) and not with CT or TT (39% against 40%); later studies in adults did not confirm this.	PMID 28644774; not confirmed: PMID 29229596, PMID 36051360	yes	none
+CD33	any	CC: gemtuzumab ozogamicin lowered relapse in one trial of the Children's Oncology Group (AAML0531). CT or TT: no benefit was seen there. UK trials in younger adults did not confirm this.	rs12459419: PMID 28644774 (AAML0531); UK trials: doi 10.1182/blood-2017-08-802157 (PMID 29229596), 536 randomised patients, no significant benefit for any genotype; PMID 36051360	yes	none
 SLCO1B1	any	Decreased function (*5, *15): slower methotrexate clearance has been reported.	PharmGKB 3 (MTX); CPIC A for statins	yes	none
 MTHFR	any	Studies of this variant and methotrexate toxicity disagree. No change of treatment is supported.	ClinPGx annotation 827848365, level 2A and annotation 699639332, level 4	yes	none
 MTHFR	any	677T and 1298C: reported with methotrexate toxicity, but no link with myelosuppression in the 2026 Indian meta-analysis.	PharmGKB 2A - highest MTX level, but null for myelosuppression in the 2026 Indian meta-analysis	no	the sentence the laboratory decided on, 28 Dec 2026, stands above it
@@ -55,10 +55,10 @@ ABO	any	Blood group other than O: higher risk of thrombosis on asparaginase.	202
 CNOT3	any	rs73062673: pegaspargase hypersensitivity (odds ratio 3.7).	genome-wide significant (NOPHO)	yes	none
 HLA_REGION	any	DRB1*07:01 with DQA1*02:01 and DQB1*02:02: asparaginase hypersensitivity.	PharmGKB 3	yes	none
 NWD2	any	rs2973215: glucocorticoid osteonecrosis, replicated in three cohorts.	triple-replicated, meta p=3.05e-8	yes	none
-ACP1	any	rs11553746 and rs12714403: reported with fractures on glucocorticoids.	2025 bone-toxicity study	yes	none
-SH3YL1	any	rs4241316: same locus as ACP1.	2025 bone-toxicity study	yes	none
+ACP1	any	rs11553746 and rs12714403: reported with osteonecrosis on glucocorticoids; in later treatment protocols the locus was reported with fractures.	PMC3062406 (rs12714403); PMID 31686588 (rs11553746); doi 10.1002/cpt.70371	yes	none
+SH3YL1	any	rs4241316: same locus as ACP1, read together with it.	doi 10.1002/cpt.70371	yes	none
 NR3C1	any	rs41423247 (BclI) and others: glucocorticoid sensitivity.	PharmGKB 3	yes	none
-BCL2L11	any	rs724710 and rs2241843: reported with osteonecrosis on glucocorticoids in children with acute lymphoblastic leukaemia.	PMID 29282361	yes	none
+BCL2L11	any	rs724710 and rs2241843: reported with osteonecrosis in earlier treatment protocols and with fractures in later ones, in children with acute lymphoblastic leukaemia on glucocorticoids.	PMID 29282361; doi 10.1002/cpt.70371	yes	none
 UGT1A6	any	*4 (rs17863783): anthracycline cardiotoxicity (pooled odds ratio 2.2).	CPNDS B; survived meta-analysis OR 2.24 (1.17-4.29)	yes	none
 SLC28A3	any	rs7853758 and rs885004: reported as protective against anthracycline cardiotoxicity.	PharmGKB 2B; CPNDS B	yes	none
 RARG	any	rs2229774 (S427L): reported with anthracycline cardiotoxicity; pooled result uncertain.	CPNDS B; PharmGKB 3 conflicting	yes	none

@@ -42,7 +42,9 @@ always	below	3	Panel regions below the depth threshold	cell qc_figures.value whe
 under	germline.note	1	none	fixed "not a germline diagnosis"	none	none	What the part is not.
 under	drugs.entries	2	entries read	count pgx_entries	none	none	The entries of the panel.
 under	drugs.finding	3	with a finding	count pgx_entries where state = finding	none	none	Those with a finding.
-under	drugs.not_assessed	4	not assessed	count pgx_entries where state = not assessed	none	none	Those that were not assessed.
+under	drugs.not_assessed	6	not assessed	count pgx_entries where state = not assessed	none	none	Those that were not assessed.
+under	drugs.common	4	common allele	count pgx_entries where state = common allele	none	none	Those that carry only an effect allele most people carry: no finding.
+under	drugs.no_variant	5	no variant	count pgx_entries where state = no variant	none	none	Those read without a finding.
 circle	figures	1	none	ploidy|purity	none	none	The figures of the hypothesis under the circle.
 filters	filters	1	none	rearrangement_events|duplications|gene_regions|variants_pass|variants_all|germline_candidates|germline_gene_sv	none	none	The tables of findings that a row of controls or a starting filter narrows.
 versions	commit	1	Pipeline commit	cell software_versions.version where tool = pipeline commit	none	cell pipeline_checks.status where check = pipeline_commit	The commit the run was made with, and whether it was found.

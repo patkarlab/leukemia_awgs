@@ -194,6 +194,16 @@
           ["div", { "class": "fr-label" }, [word("final_diagnosis")]],
           ["div", { id: "final-diagnosis", "class": signed.diagnosis ? "fr-said" : "fr-said fr-open" }, [signed.diagnosis || word("final_diagnosis_open")]]]]])],
       ["p", { "class": "fr-caption" }, caption]]];
+    /* What a line without a row says: rows are included below, or none is. */
+    function noneOf(part) {
+      var below = parts.filter(function (p) { return part.below && p.id === part.below; });
+      return below.length && rowsOf(below[0]).length ? part.none_met : word("final_none");
+    }
+    function beside(table) {
+      return ((cells[table] || {}).beside || []).map(function (c) {
+        return ["p", { "class": "fr-small", "data-beside": table }, cellNodes(c.pieces, function () { return null; }, {}, isWord)];
+      });
+    }
     var lines = [];
     parts.forEach(function (part) {
       if (part.kind !== "summary") { return; }
@@ -214,7 +224,7 @@
           .concat(text ? [["div", { "class": "fr-note", "data-note-of": x.table, "data-key": x.row.key }, text]] : []));
       });
       if (listed.length || part.empty) {
-        lines.push(["tr", { "data-part": part.id }, [["th", { scope: "row" }, [part.title]], ["td", {}, listed.length ? joined(listed, "; ") : [word("final_none")]]]]);
+        lines.push(["tr", { "data-part": part.id }, [["th", { scope: "row" }, [part.title]], ["td", {}, listed.length ? joined(listed, "; ") : [noneOf(part)]]]]);
       }
     });
     page.push(["div", { "class": "fr-two" }, [left, ["div", { "class": "fr-summary" }, [
@@ -288,7 +298,7 @@
       rows.forEach(function (row) {
         drawn = drawn.concat(lineOf(section.table, row, section.columns.length, row.cells.map(function (c) { return ["td", {}, [{ "long": c }]]; })));
       });
-      rest = rest.concat([["h3", {}, [section.title]], ["table", { "class": "fr-table fr-wide" }, [
+      rest = rest.concat([["h3", {}, [section.title]]], beside(section.table), [["table", { "class": "fr-table fr-wide" }, [
         ["thead", {}, [["tr", {}, section.columns.map(function (c) { return ["th", { scope: "col" }, [{ "long": c.label }]]; })]]],
         ["tbody", {}, drawn]]]], follows([section.table]));
     });

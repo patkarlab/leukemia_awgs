@@ -67,7 +67,7 @@
     /* ---------------------------------------------- what is under the choice */
 
     function key() { return built(HYP) ? P.chosenKey(HYP) : null; }
-    var CHANGE_COLUMNS = ["region", "chrom", "change", "state", "copies", "copies_expected", "junction", "hypothesis", "place", "gene", "reading", "exons", "start", "end"];
+    var CHANGE_COLUMNS = ["region", "chrom", "change", "state", "copies", "copies_expected", "junction", "hypothesis", "place", "gene", "reading", "gene_exons", "start", "end"];
     var DRIVER_COLUMNS = ["hypothesis", "gene", "reading", "state", "copies", "copies_expected", "minor_copies", "change", "band", "chrom", "region", "place"];
     var SEGMENT_COLUMNS = ["source_label", "chrom", "start", "end", "arms", "log2_predicted", "on_target_predicted", "state_against_expected", "total_copies", "minor_copies", "copies_expected"];
     var ARM_COLUMNS = ["source_label", "chrom", "start", "end", "arms", "log2_median", "log2_predicted", "on_target_minor_share", "on_target_predicted", "state_against_expected", "total_copies", "minor_copies", "copies_expected"];
@@ -165,18 +165,19 @@
     /* A tumour suppressor with fewer copies than the chosen hypothesis expects, or an
      * oncogene with more: the genes of the altered segments (cn_drivers), and the
      * changes inside a gene that carry the same reading (cn_changes), those with a
-     * junction at both edges first. One without is quiet: it is not highlighted,
-     * and stands in the lines only when the reader opens them. */
+     * junction at both edges and an exon of the gene first. One without is quiet:
+     * it is not highlighted, and stands in the lines only when the reader opens them. */
     function drivers(only) {
       var out = [], late = [], r, k = key();
       if (built(CHANGES)) {
         for (r = 0; r < P.tables[CHANGES].rows; r++) {
           var reading = column(CHANGES, "reading").cell(r);
           if (P.isWord(reading) || reading === "none") { continue; }
-          var region = column(CHANGES, "region").cell(r), exons = column(CHANGES, "exons").cell(r), copies = column(CHANGES, "copies").cell(r), both = column(CHANGES, "junction").cell(r) === rules.junction_both;
-          (both ? out : late).push({ table: CHANGES, row: r, place: num(column(CHANGES, "place").cell(r)), gene: column(CHANGES, "gene").cell(r), region: region, state: column(CHANGES, "state").cell(r), reading: reading,
+          var region = column(CHANGES, "region").cell(r), exons = column(CHANGES, "gene_exons").cell(r), copies = column(CHANGES, "copies").cell(r), both = column(CHANGES, "junction").cell(r) === rules.junction_both;
+          var loud = both && (rules.highlight_exon_needed !== "yes" || !(P.isWord(exons) || exons === "none"));
+          (loud ? out : late).push({ table: CHANGES, row: r, place: num(column(CHANGES, "place").cell(r)), gene: column(CHANGES, "gene").cell(r), region: region, state: column(CHANGES, "state").cell(r), reading: reading,
             chrom: regionChrom(region), copies: copiesInside(copies, num(column(CHANGES, "copies_expected").cell(r))), 
-            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + copies + " " + words.copies, more: both ? words.with_junction : "", quiet: !both });
+            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + copies + " " + words.copies, more: both ? words.with_junction : "", quiet: !loud });
         }
         [out, late].forEach(function (list) { list.sort(function (a, b) { return a.place - b.place; }); });
       }
@@ -1188,7 +1189,7 @@
         if (!built(PGX)) { nothing(node, whyNot(PGX)); return; }
         columnsOf(PGX, [], function (problem) {
           if (problem) { nothing(node, "data/" + problem); return; }
-          var v = drugsView, groups = manifest.drug_groups || [], styles = (P.specs[PGX].form || {}).styles || {}, states = Object.keys(styles.state || {});
+          var v = drugsView, groups = manifest.drug_groups || [], styles = (P.specs[PGX].form || {}).styles || {}, states = Object.keys(styles.state || {}).sort(function (a, b) { return styles.state[a].rank - styles.state[b].rank; });
           states.sort(function (a, b) { return styles.state[a].rank - styles.state[b].rank; });
           function rank(name, value) { var s = P.styleOf(styles, name, value); return s ? s.rank : 99; }
           var rows = [];
@@ -1241,7 +1242,7 @@
           function result(e) {
             var read = e.result !== e.state, out = [broken(el("strong", { class: "cr-pgx-result", text: read ? e.result : shownState(e.state) }))];
             if (read && e.state !== FINDING) { out.push(el("div", { class: "cr-small cr-pgx-state", text: shownState(e.state) })); }
-            if (stated(e.reason) && !e.reason.split("; ").some(function (t) { return e.detail.indexOf(t) >= 0; })) { out.push(folded(e.reason)); }
+            if (stated(e.reason)) { out.push(folded(e.reason)); }
             if (stated(e.detail)) { out.push(folded(e.detail)); }
             return out;
           }
@@ -1304,6 +1305,7 @@
           return c["else"].map(function (n) { return table.column(n).cell(row); }).filter(function (x, n, list) { return list.indexOf(x) === n; }).join(" / ");
         }
         box.appendChild(head(el("span", { class: "text-muted", text: rows.length > shown ? fill(words.shown_of, { n: shown, m: P.thousands(rows.length) }) : "" })));
+        if (card.note) { box.appendChild(el("p", { class: "cr-small cr-use", text: card.note })); }
         if (!rows.length) { box.appendChild(el("p", { class: "text-muted", text: card.none })); }
         else {
           box.appendChild(el("table", { class: "cr-rows" }, [

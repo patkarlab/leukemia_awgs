@@ -33,11 +33,11 @@ import table_view
 SECTIONS_FILE = "report_final_sections.tsv"
 CELLS_FILE = "report_final_cells.tsv"
 WORDS_FILE = "report_karyotype_words.tsv"
-SECTION_COLUMNS = ["section", "order", "kind", "title", "tables", "empty", "about"]
+SECTION_COLUMNS = ["section", "order", "kind", "title", "tables", "empty", "below", "none_met", "about"]
 CELL_COLUMNS = ["table", "part", "order", "heading", "said", "about"]
 WORD_COLUMNS = ["change", "words", "about"]
 KINDS = ("summary", "karyotype", "drivers", "table")
-PARTS = ("row", "summary")
+PARTS = ("row", "summary", "beside")
 LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line"}
 IN_BRACES = re.compile(r"\{([^{}]+)\}")
 TIER = "reader_tier"
@@ -82,9 +82,14 @@ def read(assets, tables, columns) -> dict | None:
             held.append({"table": table, "filters": filters})
             needed.setdefault(table, []).extend(list(filters) + (DRIVER_COLUMNS if row["kind"] == "drivers" else []))
         sections.append({"id": row["section"], "order": report_config.whole(row["order"], f"{where}, order"),
-                         "kind": row["kind"], "title": row["title"], "tables": held, "empty": row["empty"] == "yes"})
+                         "kind": row["kind"], "title": row["title"], "tables": held, "empty": row["empty"] == "yes",
+                         "below": "" if row["below"] == report_config.NONE else row["below"],
+                         "none_met": "" if row["none_met"] == report_config.NONE else row["none_met"]})
     if len({s["id"] for s in sections}) != len(sections):
         raise SheetError(f"{SECTIONS_FILE}: a part is named twice")
+    for s in sections:
+        if bool(s["below"]) != bool(s["none_met"]) or s["below"] and s["below"] not in {o["id"] for o in sections if o["kind"] == "table"}:
+            raise SheetError(f"{SECTIONS_FILE}, {s['id']}: below names a part of the kind table, and none_met what is said")
     sections.sort(key=lambda s: (KINDS.index(s["kind"]), s["order"]))
     for row in report_config.per_table(report_config.read_asset(files[1], CELL_COLUMNS), CELLS_FILE):
         where = f"{CELLS_FILE}, {row['table']}.{row['part']}.{row['order']}"
@@ -319,6 +324,15 @@ def sheet(manifest, model, said) -> list:
                     out.append((held["table"], row, get))
         return out
 
+    def none_of(part):
+        """What a line without a row says: rows are included below, or none is."""
+        below = [p for p in parts if part["below"] and p["id"] == part["below"]]
+        return part["none_met"] if below and rows_of(below[0]) else word("final_none")
+
+    def beside(table):
+        return [["p", {"class": "fr-small", "data-beside": table}, cell_nodes(c["pieces"], lambda _n: None, {}, words)]
+                for c in (cells.get(table) or {}).get("beside") or []]
+
     def nodes(table, which, n, get):
         styles = (specs[table].get("form") or {}).get("styles") or {}
         return cell_nodes(cells[table][which][n]["pieces"], get, styles, words) or [["span", {"class": "fr-small"}, [word("not_given")]]]
@@ -412,7 +426,7 @@ def sheet(manifest, model, said) -> list:
                           if alone else one)
         if listed or part["empty"]:
             lines.append(["tr", {"data-part": part["id"]}, [["th", {"scope": "row"}, [part["title"]]],
-                                                            ["td", {}, joined(listed, "; ") if listed else [word("final_none")]]]])
+                                                            ["td", {}, joined(listed, "; ") if listed else [none_of(part)]]]])
     page.append(["div", {"class": "fr-two"}, [left, ["div", {"class": "fr-summary"}, [
         heading(word("final_summary")), ["table", {}, [["tbody", {}, lines]]]]]]])
 
@@ -487,7 +501,7 @@ def sheet(manifest, model, said) -> list:
             if note(row):
                 lines.append(["tr", {"class": "fr-note", "data-note-of": section["table"], "data-key": row["key"]},
                               [["td", {"colspan": str(len(section["columns"]))}, note(row)]]])
-        rest += [["h3", {}, [section["title"]]], ["table", {"class": "fr-table fr-wide"}, [
+        rest += [["h3", {}, [section["title"]]]] + beside(section["table"]) + [["table", {"class": "fr-table fr-wide"}, [
             ["thead", {}, [["tr", {}, [["th", {"scope": "col"}, [{"long": c["label"]}]] for c in section["columns"]]]]],
             ["tbody", {}, lines]]]] + follows([section["table"]])
     if rest:

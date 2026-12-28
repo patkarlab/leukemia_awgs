@@ -1076,6 +1076,8 @@ REGION_SEGMENTS = {
     "GENE4": [(4, 2, -0.58, "shown by the sample's own depth", "4", ("ID_108_1", "TRA", "start", 0, 6, 5, "Sniffles,CuteSV"))],
     "GENE5": [(2, 2, -0.31, "mirror of a change in a run-mate", "2", None)],
     "GENE6": [(1, 2, 0.33, "not shown by the sample's own depth", "none", None)],
+    # a junction at both edges and no exon between them: in every table, and not highlighted
+    "GENE7": [(3, 1, -0.95, "shown by the sample's own depth", "none", ("ID_146_1", "DEL", "both edges", "90;70", 9, 9, "Sniffles,CuteSV"))],
 }
 REGION_STATE = {"LOSS": "#257de0", "GAIN": "#ec4647"}
 # The same for the regions at the scale of chromosomes: a segment is given by the
@@ -1170,7 +1172,8 @@ def make_gene_level(work, python, rng):
                 covers = exons != "none"
                 mirror = own.startswith("mirror")
                 shown = own.startswith("shown")
-                reasons = [w for w, on in (("covers no exon", not covers),
+                joined = bool(junction) and junction[2] == "both edges"
+                reasons = [w for w, on in (("covers no exon", not covers and not joined),
                                           (own, not shown)) if on]
                 default = not reasons
                 inside += default
@@ -2068,6 +2071,7 @@ PGX_NAMED = (
     (12, "madeup_rs26", "A", "C", "single base", "C", "0.200", None, (40, 9)),
     (12, "madeup_rs27", "T", "G", "single base", "G", "0.150", None, (9, 0)),
     (13, "madeup_repeat", "not applicable", "not applicable", "no caller", None, None, None, None),
+    (13, "madeup_repeat_2", "not applicable", "not applicable", "no caller", None, None, None, None),
 )
 PGX_MEANING = (
     ("MADEUP_PGX_1", "made-up intermediate function", "Made-up sentence: start made-up drug A at a lower made-up dose.", "yes"),

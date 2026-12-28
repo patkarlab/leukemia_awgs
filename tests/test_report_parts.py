@@ -126,10 +126,10 @@ def parts(folder):
 
 def cards(folder):
     cfg = Settings(folder)
-    row = ["shown", 1, "left", "Shown", "a", "state = gain", "name or left_end and right_end=Name|size", 6, "none here", "{n} more", "state = lost"]
+    row = ["shown", 1, "left", "Shown", "a", "state = gain", "name or left_end and right_end=Name|size", 6, "none here", "{n} more", "state = lost", "what it may be used for"]
     tsv(cfg.assets / tab_parts.CARDS_FILE, tab_parts.CARD_COLUMNS, [row])
     got = tab_parts.read_cards(cfg)
-    check("2 a card as it is written", len(got) == 1 and got[0]["tab"] == "one" and got[0]["most"] == 6
+    check("2 a card as it is written", len(got) == 1 and got[0]["tab"] == "one" and got[0]["most"] == 6 and got[0]["note"] == "what it may be used for"
           and got[0]["columns"] == [{"column": "name", "heading": "Name", "else": ["left_end", "right_end"]}, {"column": "size", "heading": "", "else": []}], str(got))
     entry = {"a": {"status": "built", "columns": ["name", "left_end", "right_end", "size", "state"]}}
     check("2 its columns are columns of its table", tab_parts.check_cards(got, entry) is None)
@@ -168,6 +168,9 @@ def changes(folder):
     check("3 a segment inside a gene belongs to every hypothesis and names its exons",
           rows[3]["hypothesis"] == change_table.EVERY and rows[3]["change"] == "R1 loss, exon 7" and rows[4]["change"] == "R1 gain, exons 2-4" and rows[3]["junction"] == "at both edges"
           and rows[4]["size"] == "1.5 kb", str(rows[3:]))
+    check("3 the exons of the gene a change is read for, not those of another gene of the region",
+          [change_table.exons_of(*x) for x in (("A", "A", "2-4"), ("B", "A;B", "2-4;none"), ("A", "A;B", "2-4;none"), ("B", "A;B", "none;7"), ("C", "A;B", "1;2"), ("A", "none", "none"))]
+          == ["2-4", "none", "2-4", "7", "none", "none"] and "gene_exons" in names and rows[0]["gene_exons"] == "not applicable")
     check("3 without the table of segments: the genome alone", len(change_table.make(files, None)[1]["change_id"]) == 3)
     files[0].write_text(json.dumps({"hypothesis": 1, "abnormalities": [{"label": "x"}]}))
     said = refused(lambda: change_table.make(files, None), change_table.ChangeError)

@@ -128,5 +128,6 @@ pgx_entries	summary	1	none	_{entry}| {result}	The entry and its result.
 pharmacogenomics	summary	1	none	_{entry}| {diplotype}|, {phenotype}	The entry and its result.
 methylation_classifiers	summary	1	none	*{class_call/status}| {call_level}|, score {call_score}|~ {use_note}	The class with its score, and what the result may be used for.
 sparsh_class	summary	1	none	*{reported_call}|, {reported_level}|, {confidence}|~ {note}	The call of the tool with its confidence.
-methylation_class	summary	1	none	*{class}|, {family}|, {lineage}|, probability {probability}	The class of the tool with its probability.
+methylation_class	summary	1	none	*{class}|, {family}|, {lineage}|, probability {probability}|~ Research use only: this result does not feed the classification.	The class of the tool with its probability.
 outside_classifiers	summary	1	none	*{tool}|: {call/status}|, {score}|~ {use_note}	The tool and its result.
+methylation_markers|methylation_signatures|methylation_expression|methylation_hotspot_reads|methylation_populations	beside	1	none	Research use only: this result does not feed the classification.	What the rows may be used for.

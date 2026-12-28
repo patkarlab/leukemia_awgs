@@ -24,7 +24,7 @@ import report_config
 FILE = "report_tab_parts.tsv"
 COLUMNS = ["tab", "part", "order", "title", "holds"]
 CARDS_FILE = "report_case_cards.tsv"
-CARD_COLUMNS = ["card", "order", "side", "title", "table", "where", "columns", "most", "none", "also", "also_where"]
+CARD_COLUMNS = ["card", "order", "side", "title", "table", "where", "columns", "most", "none", "also", "also_where", "note"]
 PANELS = ("genome", "chromosome", "gene", "circle", "event", "cards", "gaps", "genes", "drugs", "record")
 PANEL = "panel:"
 SIDES = ("left", "right")
@@ -118,6 +118,7 @@ def read_cards(cfg) -> list:
                     "filters": {} if row["where"].strip() == report_config.NONE
                     else report_config.parse_filter(row["where"], f"{where}, where"),
                     "most": report_config.whole(row["most"], f"{where}, most"), "none": row["none"],
+                    "note": "" if row["note"].strip() == report_config.NONE else row["note"],
                     "also": "" if row["also"].strip() == report_config.NONE else row["also"],
                     "also_filters": {} if row["also_where"].strip() == report_config.NONE
                     else report_config.parse_filter(row["also_where"], f"{where}, also_where")})

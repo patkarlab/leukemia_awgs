@@ -238,4 +238,4 @@ label_depth_line	mean depth {depth}x
 label_why_not_assessed	Not assessed: {reason}
 label_drug_whole_group	back to the whole group
 label_drug_tables	The positions, the phase, the depth facts and the tables with every column stand in the other parts of this tab.
-label_all_n_quiet	All {n}, {m} of them inside a gene without a junction at both edges
+label_all_n_quiet	All {n}, {m} of them inside a gene without a junction at both edges or without an exon

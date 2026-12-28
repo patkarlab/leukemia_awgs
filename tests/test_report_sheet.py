@@ -36,6 +36,9 @@ The page
                                              starting view, by table; of the
                                              versions those the asset table
                                              names
+  13. the line of a part with a condition     holds the rows that meet it; where rows
+                                             are included and none does, it says so
+  14. words beside the rows of a table       printed under its heading
   12. a selection of an earlier report       loads; the diagnosis stays open
 
 Usage
@@ -57,6 +60,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "bin" / "report_builder"
 ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
+ENTRIES = "pgx_entries"     # a table a line of the summary shows with a condition
 DEFAULT_ENV = "/goast/leukemia_awgs_refs/envs/report_test"
 CASE = "CONSTRUCTED_CASE"
 sys.path[:0] = [str(REPO / "bin"), str(BUILDER)]
@@ -259,6 +263,10 @@ def selections(report, manifest):
     keys = [e["key"] for e in entries(report, choice, range(choice["rows"]))]
     out = {"nothing": bare, "one row of every table": dict(bare, tables=first),
            "six rows of every table of findings": dict(bare, tables=many, interpretations=made_of, signed=signed, case_interpretation="made up words\non two lines <i>")}
+    held = built[ENTRIES]
+    state = column_store.read_columns(report / "data", ENTRIES, held["files"], held["rows"], ["state"])["state"]
+    out["entries without a finding"] = dict(bare, tables={ENTRIES: entries(report, held, [r for r, s in enumerate(state) if s != "finding"])})
+    out["every entry"] = dict(bare, tables={ENTRIES: entries(report, held, range(held["rows"]))})
     for key in keys[:3]:
         out[f"hypothesis {key} chosen and included"] = dict(
             bare, tables={choice["id"]: [e for e in entries(report, choice, range(choice["rows"])) if e["key"] == key]},
@@ -367,6 +375,25 @@ def main():
                 check(f"7 {name}: its own words, its own circle and both of its lines",
                       words["changes"] in text_of(page) and any(n == {"svg": final["copies"]["circles"][key]} for e in nodes_of(page) for n in e[2])
                       and all(text_of(n) for n in one(page, **{"class": "fr-iscn"})[2]))
+
+        # ---- 13, 14 -----------------------------------------------------------------
+        section = next(s for s in final["sections"] if any(t["table"] == ENTRIES and t["filters"] for t in s["tables"]))
+        for name in ("nothing", "entries without a finding", "every entry"):
+            page = final_sheet.sheet(manifest, models[name], blank)
+            line, below = one(page, data_part=section["id"])[2][1], one(page, data_part=section["below"])
+            rows = [r["cells"] for s in models[name]["sections"] for r in s["rows"]]
+            at = [c["name"] for s in models[name]["sections"] for c in s["columns"]]
+            of = [dict(zip(at, r)) for r in rows]
+            found = [r["entry"] for r in of if r["state"] == "finding"]
+            check(f"13 {name}: the summary holds the findings alone, the table below every row",
+                  (len([n for n in nodes_of(line) if n[0] == "i"]) == len(found) and all(e in text_of(line) for e in found) if found
+                   else text_of(line) == (section["none_met"] if of else labels["final_none"]))
+                  and len([n for n in nodes_of(below) if n[0] == "tr" and "data-key" in n[1] and "data-table" in n[1]]) == len(of), text_of(line))
+        page, use = final_sheet.sheet(manifest, models["one row of every table"], blank), {t for t, c in final["cells"].items() if "beside" in c}
+        beside = {n[1]["data-beside"]: text_of(n) for n in nodes_of(page) if "data-beside" in n[1]}
+        rest = {s["table"] for s in models["one row of every table"]["sections"]} & use
+        check("14 what another tool made carries its statement of use beside its rows", rest and set(beside) == rest and all(
+            v == "Research use only: this result does not feed the classification." for v in beside.values()), (beside, use))
 
         # ---- 11, 12 -----------------------------------------------------------------
         fine = {k: text_of(one(tree, data_part=k)) for k in ("filters", "versions")}

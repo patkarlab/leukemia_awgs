@@ -13,10 +13,14 @@ The states
                  is not the common one. A common allele (its frequency is above the one
                  of assets/pgx_entry_rules.tsv) is shown with genotype and meaning, named
                  as such, and counts no finding.
+  common allele  an entry read at its named positions: every position with a stated
+                 effect allele has a call, and the only effect alleles are common ones.
+                 No finding.
   no variant     an entry of the engine: every phenotype it gives is normal. Any other
-                 entry: every position with a stated effect allele has a call, none a finding.
+                 entry: every position with a stated effect allele has a call, none holds it.
   not assessed   anything else, with its reason: a depth below its gate, a position
-                 without a call, no caller, no stated effect allele.
+                 without a call, no caller, no stated effect allele. What was read stands
+                 in the detail, what is missing in the reason, and nothing in both.
 
 An entry of the engine
   The row of the table of pgx_table.py is taken as it stands: diplotypes, phenotypes and
@@ -63,7 +67,7 @@ import pgx_prepare_calls as calls  # noqa: E402
 import pysam  # noqa: E402
 import sex_table  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 SINGLE, NO_CALLER, NOT_READ = "single base", "no caller", "not read"
 ANY, EMPTY, NOT_STATED = "any", ".", "not stated"
 CORRECTED = ("key_variants", "evidence")    # the columns a correction may name
@@ -210,6 +214,11 @@ def engine_row(row, table_row, pending, words):
     return phenotypes
 
 
+def sentences(open_, words):
+    """What is missing in one sentence for each reason, with the names of its positions."""
+    return [words[key].format(name=", ".join(names), reason=why).rstrip(".") for (key, why), names in open_.items()]
+
+
 def positions_row(row, mine, table_row, words):
     """State, result and detail of an entry read at its named positions."""
     def number(text):
@@ -219,30 +228,25 @@ def positions_row(row, mine, table_row, words):
     low = words["low_subpanel"].format(depth=table_row["subpanel_mean_depth"], gate=table_row["subpanel_min_depth"]) if sub is not None and sub_gate is not None and sub < sub_gate \
         else words["no_gene_depth"] if depth is None else words["low_gene"].format(depth=table_row["gene_mean_depth"], gate=table_row["gene_min_depth"]) \
         if gate is not None and depth < gate else None
-    said, shown, reasons = [], [], []
-    carried = without = 0
+    said, shown, open_ = [], [], {}      # open_: {(the sentence, its reason): [position]}
+    carried = usual = without = 0
     for p in mine:
         name = p["name"]
         if p["reading"] in (NO_CALLER, NOT_READ):
-            text = words["no_caller_position" if p["reading"] == NO_CALLER else "not_read_position"].format(name=name, note=p["note"])
-            said.append(text)
-            reasons.append(text)
+            open_.setdefault(("no_caller_position" if p["reading"] == NO_CALLER else "not_read_position", p["note"]), []).append(name)
             continue
         if low or p["state"] == "no call":
-            reason = low or p["reason"]
-            said.append(words["no_call"].format(name=name, reason=reason))
-            reasons.append(words["no_call"].format(name=name, reason=reason))
+            open_.setdefault(("no_call", low or p["reason"]), []).append(name)
             continue
         counted = words["said_from_counts"].format(reason=p["reason"]) if p["read_from"] == words["from_counted_bases"] else ""
         common = p["common"] == "yes" and calls.number(p["copies_of_effect_allele"])
         shown.append(f"{p['rsid']} {p['genotype']}" + (f" ({words['common_allele']})" if common else ""))
         if p["effect_allele"] == NOT_STATED:
-            said.append(words["no_effect_allele"].format(name=name, genotype=p["genotype"], note=p["note"]) + counted)
-            reasons.append(words["no_effect_state"])
+            open_.setdefault(("no_effect_allele", p["note"]), []).append(f"{name} {p['genotype']}{counted}")
             continue
         n, total = int(p["copies_of_effect_allele"]), len(p["genotype"].split("/"))
         annotation = words["annotation_text"].format(annotation=p["annotation"], level=p["level"]) if p["annotation"].isdigit() else ""
-        carried, without = carried + bool(n and not common), without + bool(common or not n)
+        carried, usual, without = carried + bool(n and not common), usual + bool(common), without + bool(not n)
         if n:
             said.insert(len(said) if common else 0, words["carries"].format(
                 name=name, genotype=p["genotype"], zygosity=words["one_copy"] if total == 1 else words["homozygous"] if n == total else words["heterozygous"], allele=p["effect_allele"],
@@ -254,9 +258,11 @@ def positions_row(row, mine, table_row, words):
             said.append(words["carries_not"].format(name=name, genotype=p["genotype"], allele=p["effect_allele"], source=p["source"], annotation=annotation)
                         + counted)
     missing = [p for p in mine if p["effect_allele"] not in (NOT_STATED, "not applicable") and (low or p["state"] == "no call")]
-    state = "finding" if carried else "no_variant" if without and not missing else "not_assessed"
-    row.update(state=words[state], result="; ".join(shown) or words["not_assessed"], detail=". ".join(s.rstrip(".") for s in said) + ".",
-               reason="; ".join(dict.fromkeys(r.rstrip(".") for r in reasons)) if state == "not_assessed" else EMPTY,
+    state = "finding" if carried else "not_assessed" if missing or not usual + without else "common" if usual else "no_variant"
+    said, why = [s.rstrip(".") for s in said], sentences(open_, words)
+    said, why = (said, why) if state == "not_assessed" else (said + why, [])
+    row.update(state=words[state], result="; ".join(shown) or words["not_assessed"],
+               detail=". ".join(said) + "." if said else EMPTY, reason=". ".join(why) + "." if why else EMPTY,
                positions_read=str(sum(p["reading"] == SINGLE and not low and p["state"] != "no call" for p in mine)))
 
 
@@ -296,7 +302,7 @@ def make(sample, entries, groups, table_rows, positions, implications, pending, 
         else:
             row["read_by"] = words["read_by_none"]
             listed = [words["allele_pending"].format(allele=c) for c in pending.get(name, [])]
-            row.update(state=words["not_assessed"], result=words["not_assessed"], detail=" ".join(listed) or EMPTY,
+            row.update(state=words["not_assessed"], result=words["not_assessed"], detail=EMPTY,
                        reason=" ".join(listed) or words["no_position"])
         found[name] = phenotypes
         rows.append(row)
@@ -385,8 +391,8 @@ def main(argv=None) -> int:
     write(args.out_positions, POSITION_COLUMNS, [dict(p, sample=args.sample) for p in positions if p["reading"] != "engine"],
           [f"pgx_entries.py {__version__}; the named positions no allele of the engine is defined by; {words['strand']}",
            f"caller verdict required: {rules['position_caller_verdict']}; sex: {sex['sex']} ({sex['sex_source']})"])
-    count = {s: sum(r["state"] == words[s] for r in rows) for s in ("finding", "no_variant", "not_assessed")}
-    sys.stderr.write(f"pgx_entries: {len(rows)} entries: {count['finding']} finding, {count['no_variant']} no variant, {count['not_assessed']} not assessed\n")
+    count = ", ".join(f"{sum(r['state'] == words[s] for r in rows)} {words[s]}" for s in ("finding", "common", "no_variant", "not_assessed"))
+    sys.stderr.write(f"pgx_entries: {len(rows)} entries: {count}\n")
     return 0
 
 

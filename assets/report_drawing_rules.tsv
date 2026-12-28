@@ -21,7 +21,7 @@ element_classes	enhancer_hijack,enhancer_target	Classes of an anchor (al_fusion_
 orientation_columns	orientation_	The columns of the junction table that hold what each caller states begin with this.
 arc_names	12	On the screen the arcs over the genome carry their names when there are at most this many; in print always.
 changes_shown	6	So many changes inside genes have a button under the genome; the others stand behind "All".
-junction_both	at both edges	The cell of the column junction of the table of the changes that gives a change such a button, and that a change inside a gene needs for its gene to be highlighted.
+junction_both	at both edges	The cell of the column junction of the table of the changes that gives a change such a button, and that a change inside a gene needs for its gene to be highlighted (highlight_exon_needed says what else it needs).
 edge_near_bp	2000	A page of the alignments whose place lies this close to an exon is offered at the exon.
 copies.0	#1d4ed8	The colour of a dot by the number of copies under the chosen hypothesis, on every drawing. No copy.
 copies.1	#16a34a	One copy.
@@ -135,7 +135,7 @@ call.HOMOZYGOUS_LOSS	loss	none
 call.NEUTRAL	unchanged	none
 call.not assessed	not assessed	none
 copies_within	0.35	A number of copies read inside a gene that lies further than this from a whole number is not settled: its dots are hollow.
-drivers_shown	8	So many genes of each of the two kinds have a button over the genome; the others, and the changes inside genes without a junction at both edges, stand behind "All".
+drivers_shown	8	So many genes of each of the two kinds have a button over the genome; the others, and the changes inside genes without a junction at both edges or without an exon, stand behind "All".
 genes_of_change	3	So many drivers are named beside a change on the genome.
 label.depth_short	Depth	none
 label.log2	log2	none
@@ -153,3 +153,4 @@ label.copies_6	6 or more	none
 label.copies_one_parent	2 of one parent (cnLOH)	none
 label.copies_not_settled	not settled	none
 x_chromosome	chrX	Its depth is drawn against two copies, as that of the autosomes is.
+highlight_exon_needed	yes	yes: a change inside a gene is highlighted only where it also covers an exon of that gene, whole or in part, coding or not, in the transcript the report draws. What is left out stays behind the button at the end of the line and in every table.
