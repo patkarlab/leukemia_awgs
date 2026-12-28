@@ -1,0 +1,538 @@
+gene	virtual_panels	used_for
+GNB1	Myeloid leukemia|MDS/MPN	mutated
+PRDM16	Myeloid leukemia|MDS/MPN	rearranged
+MAD2L2	Germline	germline
+MTHFR	Other	drug response
+RPL11	Germline	germline
+STMN1	Lymphoid leukemia|T-lymphoblastic	rearranged
+ARID1A	Myeloid leukemia|Lymphoma	mutated|lost or gained
+ZNF362	Lymphoid leukemia	rearranged
+SFPQ	Lymphoid leukemia|B-lymphoblastic	rearranged
+CSF3R	Myeloid leukemia|MDS/MPN|Germline	mutated|germline
+MPL	Myeloid leukemia|MDS/MPN|Germline	mutated|germline
+TAL1	Lymphoid leukemia|T-lymphoblastic	lost or gained|rearranged
+STIL	Lymphoid leukemia|T-lymphoblastic	rearranged
+EPS15	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+NFIA	Myeloid leukemia	rearranged
+JAK1	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma	mutated|lost or gained
+GFI1	Germline	germline
+RPL5	Lymphoid leukemia|T-lymphoblastic|Germline	mutated|lost or gained|germline
+RBM15	Myeloid leukemia	rearranged
+DCLRE1B	Germline	germline
+NRAS	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma|MDS/MPN|Germline|Therapy resistance	mutated|lost or gained|germline
+CD58	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Therapy resistance	mutated|lost or gained
+BCL9	Lymphoid leukemia|B-lymphoblastic	lost or gained|rearranged
+VPS45	Germline	germline
+ARNT	Myeloid leukemia	rearranged
+MLLT11	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+HAX1	Germline	germline
+RIT1	Myeloid leukemia|MDS/MPN	mutated
+MEF2D	Lymphoid leukemia|B-lymphoblastic	rearranged
+PBX1	Lymphoid leukemia|B-lymphoblastic	rearranged
+RCSD1	Lymphoid leukemia|B-lymphoblastic	rearranged
+PRRX1	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+ABL2	Lymphoid leukemia|B-lymphoblastic	lost or gained|rearranged
+TPR	Lymphoid leukemia|B-lymphoblastic	rearranged
+BRINP3	Myeloid leukemia	mutated
+UBE2T	Germline	germline
+EGLN1	Myeloid leukemia|MDS/MPN	mutated
+IRF2BP2	Myeloid leukemia|Lymphoma	rearranged
+MTR	Other	drug response
+SH3YL1	Other	drug response
+ACP1	Other	drug response
+MYCN	Myeloid leukemia	mutated|lost or gained
+DNMT3A	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic|Lymphoma|MDS/MPN	mutated|lost or gained
+ASXL2	Myeloid leukemia|MDS/MPN	mutated
+ALK	Lymphoma	lost or gained|rearranged
+STRN	Lymphoid leukemia|B-lymphoblastic	rearranged
+SOS1	Myeloid leukemia|Germline	mutated|germline
+ZFP36L2	Lymphoid leukemia|T-lymphoblastic	mutated|lost or gained
+THADA	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+EPAS1	Myeloid leukemia|MDS/MPN	mutated
+MSH2	Lymphoid leukemia|B-lymphoblastic|Germline|Therapy resistance	mutated|lost or gained|germline
+MSH6	Lymphoid leukemia|B-lymphoblastic|Germline|Therapy resistance	mutated|lost or gained|germline
+FANCL	Germline	germline
+BCL11A	Lymphoid leukemia|Lymphoma	lost or gained|rearranged
+XPO1	Lymphoid leukemia|T-lymphoblastic|Lymphoma	lost or gained|rearranged
+PLEK	Other	rearranged
+IGK_LOCUS	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Myeloma	rearranged
+AFF3	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+RANBP2	Lymphoid leukemia|B-lymphoblastic	rearranged
+BCL2L11	Myeloid leukemia|Lymphoid leukemia|Lymphoma|Therapy resistance	mutated|lost or gained
+ZEB2	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma	mutated|rearranged
+HOXD13	Myeloid leukemia	rearranged
+NABP1	Myeloid leukemia	rearranged
+SF3B1	Myeloid leukemia|Lymphoma|MDS/MPN	mutated
+IDH1	Myeloid leukemia|Myeloma|MDS/MPN|Therapy resistance	mutated
+IKZF2	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	mutated|lost or gained|rearranged
+ATIC	Other	drug response
+FEV	Other	rearranged
+UGT1A6	Other	drug response
+JAGN1	Germline	germline
+FANCD2	Germline	germline
+RAF1	Myeloid leukemia|Germline	mutated|germline
+ANKRD28	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+RARB	Myeloid leukemia	rearranged
+TOP2B	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+MLH1	Germline	lost or gained|germline
+CTNNB1	Myeloid leukemia|Lymphoma	mutated
+SETD2	Myeloid leukemia|Lymphoma|Myeloma|Therapy resistance	mutated|lost or gained
+FOXP1	Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+DUX4L_3q12	Lymphoid leukemia|B-lymphoblastic	rearranged
+LNP1	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+CBLB	Myeloid leukemia|MDS/MPN	mutated
+GOLGB1	Lymphoid leukemia|B-lymphoblastic	rearranged
+RUVBL1	Other	rearranged
+GATA2	Myeloid leukemia|MDS/MPN|Germline	mutated|rearranged|germline
+RPN1	Myeloid leukemia	rearranged
+MBD4	Germline	germline
+PPP2R3A	Other	rearranged
+MBNL1	Lymphoid leukemia|B-lymphoblastic	rearranged
+MLF1	Myeloid leukemia	rearranged
+MECOM	Myeloid leukemia|MDS/MPN|Germline	mutated|lost or gained|rearranged|germline
+TERC	Germline	germline
+FNDC3B	Myeloid leukemia	rearranged
+TBL1XR1	Myeloid leukemia|Lymphoma	mutated|lost or gained|rearranged
+PIK3CA	Lymphoid leukemia|T-lymphoblastic|Lymphoma|Myeloma	mutated|lost or gained
+IQCG	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+NSD2	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma	mutated|lost or gained
+DHX15	Myeloid leukemia	mutated
+NWD2	Other	drug response
+FIP1L1	Myeloid leukemia|MDS/MPN	rearranged
+PDGFRA	Lymphoid leukemia|B-lymphoblastic|MDS/MPN	lost or gained|rearranged
+KIT	Myeloid leukemia|MDS/MPN	mutated|lost or gained
+SRP72	Germline	germline
+CENPC	Lymphoid leukemia|B-lymphoblastic	rearranged
+BMP2K	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+AFF1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+ABCG2	Other	drug response
+RAP1GDS1	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+TET2	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic|Lymphoma|Myeloma|MDS/MPN|Germline	mutated|lost or gained|germline
+LEF1	Lymphoid leukemia|T-lymphoblastic|Lymphoma	mutated|lost or gained
+FBXW7	Lymphoid leukemia|T-lymphoblastic|Lymphoma|Myeloma	mutated|lost or gained
+NAF1	Germline	germline
+DUX4_D4Z4_4q35_array	Lymphoid leukemia|B-lymphoblastic	rearranged
+DUX4	Lymphoid leukemia|B-lymphoblastic	rearranged
+CEP72	Other	drug response
+BRD9	Lymphoid leukemia|B-lymphoblastic	rearranged
+TERT	Lymphoma|Germline	germline
+MTRR	Other	drug response
+DUX4L_5p	Lymphoid leukemia|B-lymphoblastic	rearranged
+DNAJC21	Germline	germline
+IL7R	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	mutated|lost or gained
+NIPBL	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+PIK3R1	Lymphoid leukemia|T-lymphoblastic|Lymphoma	mutated
+IQGAP2	Lymphoid leukemia|B-lymphoblastic	rearranged
+AGGF1	Lymphoid leukemia|B-lymphoblastic	rearranged
+DHFR	Other	drug response
+SSBP2	Lymphoid leukemia|B-lymphoblastic	rearranged
+MEF2C	Lymphoid leukemia|T-lymphoblastic|Lymphoma	rearranged
+TSLP	Lymphoid leukemia|B-lymphoblastic	rearranged
+SNX2	Lymphoid leukemia|B-lymphoblastic	rearranged
+IL3	Lymphoid leukemia|B-lymphoblastic	rearranged
+IRF1	Myeloid leukemia|MDS/MPN	mutated|lost or gained
+AFF4	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+TCF7	Lymphoid leukemia|T-lymphoblastic	rearranged
+EGR1	Lymphoma|Myeloma|MDS/MPN	mutated|lost or gained
+NR3C1	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Myeloma|Therapy resistance	mutated|lost or gained
+CSNK1A1	Myeloid leukemia|MDS/MPN	mutated|lost or gained
+CSF1R	Lymphoid leukemia|B-lymphoblastic|MDS/MPN	mutated|lost or gained|rearranged
+PDGFRB	Lymphoid leukemia|B-lymphoblastic|MDS/MPN	lost or gained|rearranged
+RPS14	MDS/MPN	mutated|lost or gained
+TNIP1	Lymphoid leukemia|B-lymphoblastic	rearranged
+GRIA1	Other	drug response
+EBF1	Lymphoid leukemia|B-lymphoblastic|Lymphoma	mutated|lost or gained|rearranged
+TLX3	Lymphoid leukemia|T-lymphoblastic	lost or gained|rearranged
+NPM1	Myeloid leukemia|Lymphoma|MDS/MPN	mutated|rearranged
+NKX2-5	Lymphoid leukemia|T-lymphoblastic	rearranged
+NSD1	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+DDX41	Myeloid leukemia|MDS/MPN|Germline	mutated|lost or gained|germline
+NHP2	Germline	germline
+HNRNPH1	Lymphoid leukemia|T-lymphoblastic|Lymphoma	rearranged
+TPMT	Other	drug response
+DEK	Myeloid leukemia	rearranged
+HFE	Other	drug response
+HLA_REGION	Myeloid leukemia|Lymphoid leukemia|Lymphoma|Therapy resistance	none
+FANCE	Germline	germline
+CCND3	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma	mutated|lost or gained
+ZNF318	Myeloid leukemia	mutated
+PHIP	Myeloid leukemia|Lymphoma	mutated
+MANEA	Other	rearranged
+CCNC	Myeloid leukemia	mutated
+FOXO3	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+CD164	Other	rearranged
+LAMA2	Other	rearranged
+ARHGAP18	Other	rearranged
+MYB	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	mutated|lost or gained|rearranged
+CCDC28A	Myeloid leukemia	rearranged
+ARID1B	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma	rearranged
+CEP43	Lymphoid leukemia|B-lymphoblastic	rearranged
+AFDN	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+PMS2	Germline	lost or gained|germline
+USP42	Myeloid leukemia	rearranged
+HOXA_CLUSTER	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+ELMO1	Other	rearranged
+TRG_LOCUS	Lymphoid leukemia|T-lymphoblastic|Lymphoma	none
+IKZF1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma|Germline|Therapy resistance	mutated|lost or gained|rearranged|germline
+SBDS	Germline	germline
+AUTS2	Lymphoid leukemia|B-lymphoblastic	rearranged
+ELN	Lymphoid leukemia|B-lymphoblastic	rearranged
+GTF2I	Myeloid leukemia	rearranged
+ABCB1	Other	drug response
+CDK6	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic|Lymphoma	lost or gained|rearranged
+SAMD9	Myeloid leukemia|MDS/MPN|Germline	mutated|germline
+SAMD9L	Myeloid leukemia|MDS/MPN|Germline	mutated|germline
+CYP3A5	Other	drug response
+CUX1	Myeloid leukemia|MDS/MPN	mutated|lost or gained
+POT1	Lymphoma|Germline	lost or gained|germline
+BPGM	Myeloid leukemia|MDS/MPN	mutated
+TRIM24	Lymphoid leukemia|B-lymphoblastic	rearranged
+ZC3HAV1	Lymphoid leukemia|B-lymphoblastic	rearranged
+LUC7L2	Myeloid leukemia|MDS/MPN	mutated|lost or gained
+BRAF	Myeloid leukemia|Lymphoma|Myeloma	mutated|lost or gained
+TRB_LOCUS	Lymphoid leukemia|T-lymphoblastic|Lymphoma	rearranged
+PRSS1	Other	drug response
+PRSS2	Other	drug response
+EZH2	Myeloid leukemia|Lymphoma|MDS/MPN	mutated|lost or gained
+KMT2C	Myeloid leukemia|Lymphoma|Myeloma	mutated|lost or gained
+XRCC2	Germline	germline
+MNX1	Myeloid leukemia	rearranged
+CSMD1	Myeloid leukemia	mutated
+PCM1	Lymphoid leukemia|B-lymphoblastic|MDS/MPN	rearranged
+PTK2B	Lymphoid leukemia|B-lymphoblastic	rearranged
+NSD3	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+FGFR1	Lymphoid leukemia|B-lymphoblastic|Lymphoma|MDS/MPN	lost or gained|rearranged
+KAT6A	Myeloid leukemia	rearranged
+CEBPD	Lymphoid leukemia|B-lymphoblastic	rearranged
+LYN	Lymphoid leukemia|B-lymphoblastic|Lymphoma|MDS/MPN	lost or gained|rearranged
+GGH	Other	drug response
+MYBL1	Myeloid leukemia	lost or gained|rearranged
+NCOA2	Myeloid leukemia	rearranged
+ZFHX4	Myeloid leukemia	mutated
+PAG1	Lymphoid leukemia|B-lymphoblastic	rearranged
+NBN	Germline	lost or gained|germline
+RUNX1T1	Myeloid leukemia	rearranged
+ANGPT1	Other	rearranged
+RAD21	Myeloid leukemia|MDS/MPN	mutated
+MYC	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma	lost or gained|rearranged
+CCDC26	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+RECQL4	Germline	germline
+SMARCA2	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+RFX3	Lymphoid leukemia|B-lymphoblastic	rearranged
+GLIS3	Other	rearranged
+JAK2	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|Lymphoma|MDS/MPN|Germline	mutated|lost or gained|rearranged|germline
+PSIP1	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+MLLT3	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	mutated|rearranged
+CDKN2A	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma	mutated|lost or gained
+CDKN2B	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma	mutated|lost or gained
+SMU1	Lymphoid leukemia|B-lymphoblastic	rearranged
+FANCG	Germline	germline
+PAX5	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Myeloma|Germline	mutated|lost or gained|rearranged|germline
+ZCCHC7	Lymphoid leukemia|B-lymphoblastic	rearranged
+GRHPR	Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+DUX4L_9p	Lymphoid leukemia|B-lymphoblastic	rearranged
+CEMIP2	Lymphoid leukemia|B-lymphoblastic	rearranged
+HNRNPK	Myeloid leukemia	mutated|lost or gained
+SLC28A3	Other	drug response
+SYK	Lymphoma|MDS/MPN	lost or gained|rearranged
+FANCC	Germline	germline
+ERCC6L2	Germline	germline
+TAL2	Lymphoid leukemia|T-lymphoblastic	rearranged
+ZNF618	Lymphoid leukemia|B-lymphoblastic	rearranged
+CDK5RAP2	Lymphoid leukemia|B-lymphoblastic	rearranged
+CNTRL	Lymphoid leukemia|B-lymphoblastic	rearranged
+FPGS	Other	drug response
+SET	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+ABL1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|MDS/MPN|Therapy resistance	lost or gained|rearranged
+NUP214	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+ABO	Other	drug response
+SEC16A	Lymphoid leukemia|T-lymphoblastic	rearranged
+NOTCH1	Lymphoid leukemia|T-lymphoblastic|Lymphoma	mutated|lost or gained|rearranged
+GATA3	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	mutated|lost or gained
+MLLT10	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+ABI1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+ANKRD26	Germline	germline
+KIF5B	Lymphoid leukemia|B-lymphoblastic	rearranged
+RET	Myeloid leukemia	lost or gained|rearranged
+TET1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+ZMIZ1	Lymphoid leukemia|B-lymphoblastic	rearranged
+PTEN	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma	mutated|lost or gained
+RPP30	Myeloid leukemia	rearranged
+HHEX	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+CYP2C19	Other	drug response
+TLX1	Lymphoid leukemia|T-lymphoblastic	lost or gained|rearranged
+NT5C2	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Therapy resistance	mutated
+ADD3	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+SMC3	Myeloid leukemia|MDS/MPN	mutated
+SHOC2	Myeloid leukemia|Germline	mutated|germline
+FGFR2	Other	rearranged
+DUX4L_10q26_array_A	Lymphoid leukemia|B-lymphoblastic	rearranged
+DUX4L_10q26_array_B	Lymphoid leukemia|B-lymphoblastic	rearranged
+HRAS	Myeloid leukemia	mutated|lost or gained
+CD81	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Therapy resistance	mutated
+NUP98	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+LMO1	Lymphoid leukemia|T-lymphoblastic	lost or gained|rearranged
+RRAS2	Myeloid leukemia	mutated
+FANCF	Germline	germline
+WT1	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic|MDS/MPN	mutated|lost or gained
+LMO2	Lymphoid leukemia|T-lymphoblastic	lost or gained|rearranged
+ELF5	Lymphoid leukemia	rearranged
+SPI1	Lymphoid leukemia|T-lymphoblastic	rearranged
+MTA2	Myeloid leukemia	mutated
+SF1	Myeloid leukemia|MDS/MPN	mutated
+NUMA1	Myeloid leukemia	rearranged
+PICALM	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+EED	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|MDS/MPN	mutated|lost or gained
+ATM	Myeloid leukemia|Lymphoma|Myeloma|Germline	mutated|lost or gained|germline
+DDX10	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+ZBTB16	Myeloid leukemia	rearranged
+KMT2A	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|MDS/MPN	mutated|lost or gained|rearranged
+CBL	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|MDS/MPN|Germline	mutated|rearranged|germline
+USP2	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+ARHGEF12	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+FLI1	Myeloid leukemia	lost or gained|rearranged
+KDM5A	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+CCND2	Myeloid leukemia|Lymphoma|Myeloma	mutated|lost or gained
+CHD4	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|Therapy resistance	mutated
+ZNF384	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+FOXJ2	Lymphoid leukemia|B-lymphoblastic	rearranged
+ETV6	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|MDS/MPN|Germline	mutated|lost or gained|rearranged|germline
+CDKN1B	Myeloid leukemia|Lymphoma	mutated|lost or gained
+ATF7IP	Lymphoid leukemia|B-lymphoblastic	rearranged
+SLCO1B1	Other	drug response
+ETNK1	Myeloid leukemia|MDS/MPN	mutated
+KRAS	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma|MDS/MPN|Germline|Therapy resistance	mutated|lost or gained|germline
+PPFIBP1	Lymphoid leukemia|B-lymphoblastic	rearranged
+DUX4L_12p	Lymphoid leukemia|B-lymphoblastic	rearranged
+KMT2D	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Therapy resistance	mutated|lost or gained
+PRPF40B	Myeloid leukemia|MDS/MPN	mutated
+RARG	Myeloid leukemia	rearranged|drug response
+HOXC13	Myeloid leukemia	rearranged
+NFE2	Myeloid leukemia|MDS/MPN	mutated
+RPS26	Germline	germline
+DUX4L_12q	Lymphoid leukemia|B-lymphoblastic	rearranged
+CPSF6	Myeloid leukemia	rearranged
+NAP1L1	Lymphoid leukemia|T-lymphoblastic	rearranged
+BTG1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma	mutated|lost or gained
+SH2B3	Myeloid leukemia|Lymphoma|MDS/MPN	mutated|lost or gained
+PTPN11	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|MDS/MPN|Germline|Therapy resistance	mutated|germline
+SETD1B	Myeloid leukemia|Lymphoma	mutated
+ZCCHC8	Germline	germline
+FBRSL1	Lymphoid leukemia|B-lymphoblastic	rearranged
+ZMYM2	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+CDX2	Lymphoid leukemia|B-lymphoblastic	rearranged
+FLT3	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|MDS/MPN|Therapy resistance	mutated|lost or gained|rearranged
+PAN3	Lymphoid leukemia|B-lymphoblastic	rearranged
+BRCA2	Germline	lost or gained|germline
+NUDT15	Other	drug response
+RB1	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma	mutated|lost or gained
+DACH1	Lymphoid leukemia|B-lymphoblastic	rearranged
+ABCC4	Other	drug response
+LIG4	Myeloid leukemia	mutated
+DUX4L_14q	Lymphoid leukemia|B-lymphoblastic	rearranged
+HNRNPC	Myeloid leukemia	rearranged
+TRA_TRD_LOCUS	Lymphoid leukemia|T-lymphoblastic|Lymphoma	rearranged
+ACIN1	Lymphoid leukemia|B-lymphoblastic	rearranged
+CEBPE	Lymphoid leukemia|B-lymphoblastic	rearranged
+TINF2	Germline	germline
+STRN3	Lymphoid leukemia|B-lymphoblastic	rearranged
+SRP54	Germline	germline
+NKX2-1	Lymphoid leukemia|T-lymphoblastic	lost or gained|rearranged
+FANCM	Germline	germline
+RAD51B	Other	rearranged
+YLPM1	Myeloid leukemia	mutated
+ESRRB	Lymphoid leukemia|B-lymphoblastic	rearranged
+CCDC88C	Lymphoid leukemia|B-lymphoblastic	rearranged
+TRIP11	Lymphoid leukemia|B-lymphoblastic	rearranged
+GOLGA5	Lymphoid leukemia|B-lymphoblastic	rearranged
+BCL11B	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	mutated|lost or gained|rearranged
+EML1	Lymphoid leukemia|B-lymphoblastic	rearranged
+AKT1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	mutated|lost or gained
+IGH_LOCUS	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Myeloma	rearranged
+SLC12A6	Lymphoid leukemia|B-lymphoblastic	rearranged
+NOP10	Germline	germline
+NUTM1	Lymphoid leukemia|B-lymphoblastic	rearranged
+KNL1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+RAD51	Myeloid leukemia	mutated
+MGA	Lymphoma	lost or gained|rearranged
+MAP2K1	Myeloid leukemia|Lymphoma	mutated
+PML	Myeloid leukemia	rearranged
+EFL1	Germline	germline
+NTRK3	Lymphoid leukemia|B-lymphoblastic	rearranged
+FANCI	Germline	germline
+IDH2	Myeloid leukemia|Lymphoma|Myeloma|MDS/MPN|Therapy resistance	mutated
+BLM	Germline	germline
+SLX4	Germline	germline
+CREBBP	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Therapy resistance	mutated|lost or gained|rearranged
+GLIS2	Myeloid leukemia	rearranged
+USP7	Lymphoid leukemia|T-lymphoblastic|Lymphoma	mutated
+DEXI	Other	rearranged
+SNX29	Lymphoid leukemia|B-lymphoblastic	rearranged
+ERCC4	Germline	germline
+PARN	Germline	germline
+MYH11	Myeloid leukemia	rearranged
+PALB2	Germline	lost or gained|germline
+RBBP6	Germline	germline
+CD19	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Therapy resistance	mutated|rearranged
+CORO1A	Other	rearranged
+SRCAP	Myeloid leukemia	mutated
+FUS	Myeloid leukemia	rearranged
+DUX4L_16p	Lymphoid leukemia|B-lymphoblastic	rearranged
+CBFB	Myeloid leukemia	mutated|rearranged
+CTCF	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	mutated|lost or gained
+ACD	Germline	germline
+TERF2	Lymphoid leukemia|B-lymphoblastic	rearranged
+RFWD3	Germline	germline
+FENDRR	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+FOXF1	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+SLC7A5	Other	rearranged
+CBFA2T3	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+FANCA	Germline	lost or gained|germline
+YWHAE	Lymphoid leukemia|T-lymphoblastic	rearranged
+PRPF8	Myeloid leukemia|MDS/MPN	mutated
+RPA1	Germline	germline
+PHF23	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+TP53	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|Myeloma|MDS/MPN|Germline|Therapy resistance	mutated|lost or gained|germline
+WRAP53	Germline	germline
+KDM6B	Myeloid leukemia	mutated
+CTC1	Germline	germline
+GAS7	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+NCOR1	Lymphoid leukemia|B-lymphoblastic	rearranged
+SHMT1	Other	drug response
+NF1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|MDS/MPN|Germline|Therapy resistance	mutated|lost or gained|germline
+SUZ12	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma|MDS/MPN	mutated|lost or gained
+TAF15	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+SYNRG	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+MLLT6	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+IKZF3	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Myeloma|Therapy resistance	mutated|lost or gained
+RARA	Myeloid leukemia	rearranged
+STAT5B	Myeloid leukemia|Lymphoma	mutated|lost or gained|rearranged
+STAT3	Myeloid leukemia|Lymphoma|Myeloma|MDS/MPN	mutated|lost or gained|rearranged
+BRCA1	Germline	lost or gained|germline
+G6PC3	Germline	germline
+ATXN7L3	Lymphoid leukemia|B-lymphoblastic	rearranged
+UBTF	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	mutated|rearranged
+HOXB_CLUSTER	Myeloid leukemia	rearranged
+IGF2BP1	Lymphoid leukemia|B-lymphoblastic	lost or gained|rearranged
+HLF	Lymphoid leukemia|B-lymphoblastic	rearranged
+RAD51C	Germline	germline
+CLTC	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+PPM1D	Myeloid leukemia|MDS/MPN	mutated
+BRIP1	Germline	germline
+PRKAR1A	Myeloid leukemia	rearranged
+SRSF2	Myeloid leukemia|Lymphoma|MDS/MPN	mutated
+SEPTIN9	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+TYMS	Other	drug response
+PTPN2	Lymphoid leukemia|T-lymphoblastic|Lymphoma	mutated|lost or gained
+ZNF521	Lymphoid leukemia	rearranged
+SS18	Lymphoid leukemia|B-lymphoblastic	rearranged
+SETBP1	Myeloid leukemia|MDS/MPN	mutated|lost or gained|rearranged
+HAUS1	Myeloid leukemia	rearranged
+TCF4	Lymphoid leukemia|B-lymphoblastic	rearranged
+PMAIP1	Myeloid leukemia|Lymphoid leukemia|Therapy resistance	mutated|lost or gained
+BCL2	Lymphoma|Myeloma|Therapy resistance	lost or gained|rearranged
+ELANE	Germline	germline
+DAZAP1	Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+TCF3	Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+ZBTB7A	Myeloid leukemia	mutated
+MAP2K2	Myeloid leukemia|Germline	mutated|germline
+MLLT1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+MYO1F	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+DNMT1	Myeloid leukemia	mutated
+TYK2	Lymphoid leukemia|B-lymphoblastic|Lymphoma	lost or gained|rearranged
+DNM2	Lymphoid leukemia|T-lymphoblastic	mutated
+SMARCA4	Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+EPOR	Lymphoid leukemia|B-lymphoblastic	lost or gained|rearranged
+CALR	Myeloid leukemia|MDS/MPN	mutated
+LYL1	Lymphoid leukemia|T-lymphoblastic	rearranged
+NOTCH3	Myeloid leukemia	mutated
+JAK3	Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma	mutated|lost or gained
+ELL	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+GATAD2A	Lymphoid leukemia|B-lymphoblastic	rearranged
+ZNF91	Myeloid leukemia	mutated
+CEBPA	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|MDS/MPN|Germline	mutated|germline
+LSM14A	Lymphoid leukemia|B-lymphoblastic	rearranged
+CD22	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Therapy resistance	mutated|rearranged
+ACTN4	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+HNRNPUL1	Lymphoid leukemia|B-lymphoblastic	rearranged
+RPS19	Germline	germline
+BAX	Myeloid leukemia|Therapy resistance	mutated|lost or gained
+RRAS	Myeloid leukemia|MDS/MPN	mutated
+CD33	Myeloid leukemia	mutated|drug response
+CNOT3	Lymphoid leukemia|T-lymphoblastic	mutated|lost or gained
+LAIR1	Lymphoid leukemia|B-lymphoblastic	rearranged
+U2AF2	Myeloid leukemia|MDS/MPN	mutated
+ITPA	Other	drug response
+TASP1	Other	rearranged
+NKX2-4	Lymphoid leukemia|T-lymphoblastic	rearranged
+NKX2-2	Lymphoid leukemia|T-lymphoblastic	rearranged
+DUX4L_20p_A	Lymphoid leukemia|B-lymphoblastic	rearranged
+DUX4L_20p_B	Lymphoid leukemia|B-lymphoblastic	rearranged
+DUX4L_20p_C	Lymphoid leukemia|B-lymphoblastic	rearranged
+DUX4L_20p_D	Lymphoid leukemia|B-lymphoblastic	rearranged
+DUX4L_20p_E	Lymphoid leukemia|B-lymphoblastic	rearranged
+KIF3B	Lymphoid leukemia|B-lymphoblastic	rearranged
+ASXL1	Myeloid leukemia|MDS/MPN	mutated|lost or gained
+NOL4L	Lymphoid leukemia|B-lymphoblastic	rearranged
+CBFA2T2	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+TOP1	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+NCOA5	Other	rearranged
+ZMYND8	Lymphoid leukemia|B-lymphoblastic	rearranged
+NCOA3	Myeloid leukemia	rearranged
+CEBPB	Lymphoid leukemia|B-lymphoblastic	rearranged
+NFATC2	Other	drug response
+GNAS	Myeloid leukemia	mutated
+RTEL1	Germline	germline
+RUNX1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|MDS/MPN|Germline	mutated|lost or gained|rearranged|germline
+CBR3	Other	drug response
+ERG	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	mutated|lost or gained|rearranged
+U2AF1	Myeloid leukemia|Lymphoma|MDS/MPN	mutated
+SLC19A1	Other	drug response
+DUX4L_22q	Lymphoid leukemia|B-lymphoblastic	rearranged
+SEPTIN5	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+LZTR1	Germline	lost or gained|germline
+IGL_LOCUS	Lymphoid leukemia|B-lymphoblastic|Lymphoma|Myeloma	rearranged
+BCR	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|Lymphoma|MDS/MPN	rearranged
+MN1	Myeloid leukemia|MDS/MPN	rearranged
+CHEK2	Germline	mutated|lost or gained|germline
+EWSR1	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic	rearranged
+SF3A1	Myeloid leukemia|MDS/MPN	mutated
+MYH9	Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+IL2RB	Lymphoid leukemia|B-lymphoblastic	rearranged
+MRTFA	Myeloid leukemia	rearranged
+EP300	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic|Lymphoma	mutated|lost or gained|rearranged
+CYP2D6	Other	drug response
+CYP2D7	Other	drug response
+PACSIN2	Other	drug response
+CRLF2	Lymphoid leukemia|B-lymphoblastic	mutated|lost or gained|rearranged
+CSF2RA	Lymphoid leukemia|B-lymphoblastic	none
+P2RY8	Lymphoid leukemia|B-lymphoblastic|Lymphoma	rearranged
+OFD1	Lymphoid leukemia|B-lymphoblastic	rearranged
+FANCB	Germline	germline
+PIGA	Myeloid leukemia|MDS/MPN	mutated
+ZRSR2	Myeloid leukemia|Lymphoma|MDS/MPN	mutated|lost or gained
+BCOR	Myeloid leukemia|Lymphoma|MDS/MPN	mutated|lost or gained
+USP9X	Myeloid leukemia	mutated|lost or gained
+DDX3X	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic|Lymphoma	mutated|rearranged
+KDM6A	Myeloid leukemia|Lymphoma|Myeloma|MDS/MPN	mutated|lost or gained
+UBA1	Myeloid leukemia|MDS/MPN	mutated
+WAS	Lymphoma|Germline	germline
+GATA1	Myeloid leukemia	mutated|rearranged
+SMC1A	Myeloid leukemia|MDS/MPN	mutated
+ALAS2	Myeloid leukemia|MDS/MPN	mutated
+MED12	Lymphoid leukemia|T-lymphoblastic|Lymphoma	mutated
+BRWD3	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+BTK	Myeloid leukemia|Lymphoma|Therapy resistance	mutated
+PRPS1	Lymphoid leukemia|B-lymphoblastic|Therapy resistance	mutated
+SEPTIN6	Myeloid leukemia|Lymphoid leukemia|B-lymphoblastic|T-lymphoblastic	rearranged
+ZBTB33	Myeloid leukemia|MDS/MPN	mutated
+STAG2	Myeloid leukemia|MDS/MPN	mutated|lost or gained
+BCORL1	Myeloid leukemia|MDS/MPN	mutated|lost or gained
+PHF6	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic|Lymphoma|MDS/MPN	mutated|lost or gained
+HMGB3	Myeloid leukemia|Lymphoid leukemia|T-lymphoblastic	rearranged
+RPL10	Lymphoid leukemia|T-lymphoblastic	mutated
+G6PD	Other	drug response
+DKC1	Germline	germline
+BRCC3	Myeloid leukemia|MDS/MPN	mutated
+DUX4L_Yq_A	Lymphoid leukemia|B-lymphoblastic	rearranged
+DUX4L_Yq_B	Lymphoid leukemia|B-lymphoblastic	rearranged
