@@ -869,10 +869,10 @@ def make_copy_number(work, python):
     out.mkdir(parents=True)
     bins = sim.synthetic_bins()
     male = True
-    # One copy more of chr8, two of chr14; 60 Mb of the long arm of chr5 lost, 6 Mb
+    # One copy more of chr8, two of chr14, one copy less of chr16; 60 Mb of the long arm of chr5 lost, 6 Mb
     # of chr13 on both; five copies of a part of chr19 and six of a part of chr21;
     # the first 30 Mb of chr9 of one parent at two copies.
-    cn = sim.copies(bins, male, {"chr8": 3, "chr14": 4}, [
+    cn = sim.copies(bins, male, {"chr8": 3, "chr14": 4, "chr16": 1}, [
         ("chr5", 70 * MB, 130 * MB, 1.0), ("chr13", 45 * MB, 51 * MB, 0.0), ("chr19", 36 * MB, 46 * MB, 5.0), ("chr21", 33 * MB, 41 * MB, 6.0)])
     minor = np.floor(cn / 2.0)
     minor[cn == 3] = 1
@@ -959,7 +959,7 @@ def make_copy_number(work, python):
             parts += [(ch, 0, a, 2), (ch, a, b, copies), (ch, b, length, 2)]
         elif ch != "chrX":
             # the second method is run on the autosomes
-            parts.append((ch, 0, length, {"chr8": 3, "chr14": 4}.get(ch, 2)))
+            parts.append((ch, 0, length, {"chr8": 3, "chr14": 4, "chr16": 1}.get(ch, 2)))
     with open(seg, "w") as fh:
         fh.write("\t".join(SEG_HEADER) + "\n")
         for ch, a, b, copies in parts:
