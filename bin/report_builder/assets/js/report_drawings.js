@@ -904,7 +904,8 @@
   }
 
   var api = { copyKey: copyKey, copyColour: copyColour, genome: genome, chromosome: chromosome, geneExons: geneExons, stretch: stretch, event: event, circle: circle, shareOf: shareOf, atShare: atShare,
-              median: median, bases: bases, thousands: thousands, escape: esc, filled: filled, endText: endText, placeText: placeText };
+              median: median, bases: bases, thousands: thousands, escape: esc, filled: filled, endText: endText, placeText: placeText,
+              tools: { tag: tag, title: title, text: text, rect: rect, line: line, path: path, whole: whole, n1: n1, n2: n2 } };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   root.ReportDrawings = api;
 })(typeof window === "undefined" ? globalThis : window);

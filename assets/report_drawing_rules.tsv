@@ -164,3 +164,64 @@ label.outside_mark	outside the axis	none
 label.no_sites_gene	No informative allele site in this gene.	none
 label.no_sites_exons	No informative allele site in an exon of this gene.	none
 label.no_sites_chromosome	No informative allele site on this chromosome.	none
+tool_genes	100	So many genes at each end of the predicted expression are drawn.
+tool_z_span	3	A heatmap reaches its full blue and full red at so many standard deviations from the middle of the reference cases.
+tool_colour_steps	12	Steps of colour on each side of the middle.
+tool_group_spread	1.3	The area of a lineage on a virtual flow plot: so many standard deviations around its middle, as on the page of the tool.
+colour.tool_low	#2166AC	Low, in every picture of the methylation tool.
+colour.tool_middle	#F2F2F2	Neither high nor low.
+colour.tool_high	#B2182B	High.
+colour.tool_between	#7B6D8D	Borderline.
+colour.tool_none	#D9D4C5	No value.
+colour.tool_population	#5B7C99	The share of a population.
+colour.tool_group_AML	#B45309	The lineages keep the colours of the reference map of the tool.
+colour.tool_group_BALL	#0284C7	none
+colour.tool_group_TALL	#7C3AED	none
+colour.tool_group_MPAL	#DB2777	none
+label.tool_research	Research use only: this result does not feed the classification.	none
+label.tool_up	Predicted higher than in the reference cases: {n} genes	none
+label.tool_down	Predicted lower than in the reference cases: {n} genes	none
+label.tool_gene_says	z-score {z}, log2 fold change {change}	none
+label.tool_no_gene	no gene on this side	none
+label.tool_expression_scale	Length of a bar: the z-score against the reference cases. Red higher, blue lower.	none
+label.tool_score	Score	none
+label.tool_sample_at	This sample: score {score}, above {place} of {n} reference cases	none
+label.tool_no_value	no value	none
+label.tool_share_says	share of methylated reads {value}	none
+label.tool_z_says	z-score {value}	none
+label.tool_scale_z	z-score against the reference cases	none
+label.tool_scale_share	share of methylated reads	none
+label.tool_rows_say	{n} reference cases, one column each, from the lowest score to the highest. + raises the score, − lowers it.	none
+label.tool_marker_none	not assessed	none
+label.tool_marker_says	log2(TPM+1) {value}, standard deviation {sd}	none
+label.tool_line_says	upper end of the negative reference {value}	none
+label.tool_reads_above	above	none
+label.tool_reads_below	below	none
+label.tool_reads_borderline	borderline	none
+label.tool_reads_no_line	no reference	none
+label.tool_reads_not_assessed	not assessed	none
+label.tool_key_reference	reference cases: the middle half, and 10 to 90 per cent	none
+label.tool_key_line	end of the negative reference	none
+label.tool_key_sample	this sample	none
+label.tool_log2_short	log2(TPM+1)	none
+label.tool_plot_says	{x} {vx}, {y} {vy}	none
+label.tool_group_AML	AML	none
+label.tool_group_BALL	B-ALL	none
+label.tool_group_TALL	T-ALL	none
+label.tool_group_MPAL	MPAL	none
+label.tool_star	* the tool does not read this marker in the lineage of the sample	none
+label.tool_map_outside	{n} cases lie outside the frame	none
+label.tool_population_says	{share}% (95% interval {low}% to {high}%)	none
+label.tool_population_scale	Share of the cells; the line is the 95 per cent interval	none
+label.tool_not_for_lineage	the tool does not apply it to the lineage of this sample	none
+label.tool_no_score	the tool gives no score	none
+label.tool_no_cases	the file of the tool holds no reference cases for it	none
+label.tool_no_figures	The page of the tool holds no values for its pictures.	none
+label.tool_quality	The tool's own quality check did not pass: its pictures are not shown.	none
+label.tool_lacks	Not drawn: this version of the tool gives no {names}.	none
+label.tool_none_applies	The tool applies none of its signatures to the lineage of this sample.	none
+label.tool_no_place	The tool places this sample on no plane of its map.	none
+label.tool_other_plane	the tool does not place this sample on it	none
+label.tool_left_out	Not drawn: {n}	none
+label.tool_choose	Show	none
+label.tool_picture	Picture	none

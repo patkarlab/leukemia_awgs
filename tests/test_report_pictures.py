@@ -108,7 +108,7 @@ def main() -> int:
             want.append(f"tab_{n:02d}_{tab}.png")
             if tab in cards:
                 want.append(f"tab_{n:02d}_{tab}_opened.png")
-        want += ["copy_number_chromosome.png", "copy_number_gene.png", "copy_number_region.png"]
+        want += ["copy_number_chromosome.png", "copy_number_gene.png", "copy_number_region.png", "methylation_pictures.png"]
         sys.path.insert(0, str(TOOL.parent))
         import report_pictures
         events = [name for name, _key, _shows in report_pictures.events_of(report_pictures.zip_drawings())]

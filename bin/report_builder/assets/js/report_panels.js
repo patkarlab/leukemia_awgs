@@ -277,6 +277,10 @@
         var chart = (manifest.charts || []).filter(function (c) { return c.id === rest && c.status === "built"; })[0];
         return chart ? { kind: kind, name: rest, tab: chart.tab, title: chart.title, findings: [] } : null;
       }
+      if (kind === "tool") {
+        var held = toolOf(bar < 0 ? rest : rest.slice(0, bar)), part = bar < 0 ? null : (held && held.parts || []).filter(function (p) { return p[0] === rest.slice(bar + 1); })[0];
+        return held && !held.why && (held.parts ? part : bar < 0) ? { kind: kind, name: held.id, part: part ? part[0] : null, tab: "methylation", title: held.title + (part ? ": " + part[1] : ""), findings: [], note: rules.label.tool_research } : null;
+      }
       if (!ready) { return null; }
       if (kind === "genome" && built(HYP)) { return { kind: kind, tab: "copy_number", title: words.drawing_genome, findings: [], under_choice: HYP, follows: true }; }
       if (kind === "circle" && built(EVENTS)) { return { kind: kind, tab: "rearrangements", title: words.drawing_circle, findings: [], follows: built(HYP) }; }
@@ -322,6 +326,7 @@
       if (a.kind === "genome" || a.kind === "circle") { genomeData(done); return; }
       if (a.kind === "chromosome") { chromosomeData(a.name, done); return; }
       if (a.kind === "gene") { geneData(a.name, done); return; }
+      if (a.kind === "tool") { toolData(a.name, done); return; }
       eventData(a.table, a.name, done);
     }
 
@@ -332,6 +337,7 @@
       if (a.kind === "circle") { return circleDrawing(Math.min(width, 560), extra).svg; }
       if (a.kind === "chromosome") { return chromosomeDrawing(a.name, width).svg; }
       if (a.kind === "gene") { return geneDrawings(a.name, a.gene, width, null).map(function (d) { return d.svg; }).join(""); }
+      if (a.kind === "tool") { return toolDrawing(a.name, a.part, a.title, width).svg; }
       return eventDrawing(a.table, a.name, width).svg;
     }
 
@@ -1064,6 +1070,68 @@
       });
     }
 
+    /* ------------------------------------------ the pictures of the methylation tool */
+
+    /* Which there are, and why one is not shown, is said by tool_pictures.py; the values
+     * are those of the tool, or of its tables in this report. */
+    var TOOL = root.ReportToolPictures, EXPRESSION = "methylation_expression", POPULATIONS = "methylation_populations", toolPart = {};
+    var OF_TABLE = { expression: [EXPRESSION, ["gene_id", "zscore_vs_ref", "log2fc_vs_ref", "rnaseq_class"]], populations: [POPULATIONS, ["cell_type", "lineage", "share", "lower_95", "upper_95"]] };
+    function toolOf(name) { return ((manifest.tool_pictures || {}).pictures || []).filter(function (p) { return p.id === name; })[0] || null; }
+    function toolData(name, done) {
+      var of = OF_TABLE[toolOf(name).kind];
+      if (of) { columnsOf(of[0], of[1], done); } else { load([["tool", manifest.tool_pictures.file]], done); }
+    }
+    function toolRows(kind) {
+      var id = OF_TABLE[kind][0], cells = OF_TABLE[kind][1].map(function (n) { return column(id, n); }), out = [], r;
+      for (r = 0; r < P.tables[id].rows; r += 1) { out.push(cells.map(function (c) { return c.cell(r); })); }
+      return out;
+    }
+    function toolDrawing(name, part, title, width) {
+      var kind = toolOf(name).kind, v = { rules: rules, width: width, title: title }, held = P.drawn.tool || {};
+      function one(list, by) { return list.filter(function (x) { return x[by] === part; })[0]; }
+      if (kind === "expression") { v.rows = toolRows(kind).map(function (c) { return { name: c[0], z: num(c[1]), change: num(c[2]), about: c[3].replace(/_/g, " ") }; }); return TOOL.expression(v); }
+      if (kind === "populations") { v.rows = toolRows(kind).map(function (c) { return { name: c[0].replace(/_/g, " "), group: c[1].replace(/_/g, " "), share: num(c[2]), low: num(c[3]), high: num(c[4]) }; }); return TOOL.populations(v); }
+      if (kind === "signatures") { v.signature = one(held.signatures, "key"); return TOOL.signature(v); }
+      if (kind === "flow") { v.tube = one(held.flow.tubes, "id"); return TOOL.flow(v); }
+      if (kind === "map") { v.plane = one(held.map, "id"); return TOOL.map(v); }
+      v.rows = held.phenotype.rows;
+      return TOOL.phenotype(v);
+    }
+    function drawTools() {
+      panel("tool_pictures").forEach(function (node) {
+        if (!visible(node)) { return; }
+        var all_ = (manifest.tool_pictures || {}).pictures || [], w = rules ? rules.label : {};
+        clear(node);
+        node.classList.add("cr-tools");
+        if (!all_.length) { nothing(node, words.drawing_no_data); return; }
+        all_.forEach(function (p) {
+          var box = el("section", { class: "cr-tool", "data-picture": p.id }), at = toolPart[p.id] || p.start || ((p.parts || [])[0] || [null])[0], id = "tool:" + p.id + (p.parts ? "|" + at : "");
+          node.appendChild(box);
+          if (p.why) {
+            box.appendChild(el("div", { class: "cr-line" }, [el("h3", { text: p.title })]));
+            box.appendChild(el("p", { class: "cr-empty", "data-status": "not drawn", text: p.why }));
+          } else {
+            box.appendChild(el("div", { class: "cr-line" }, [el("h3", { text: p.title }), el("span", { class: "cr-research", text: w.tool_research }), el("span", { class: "cr-right" }, [drawingSwitch(id)])]));
+            box.appendChild(el("p", { class: "cr-about", text: p.about }));
+            if (p.parts && p.parts.length > 1) {
+              box.appendChild(el("div", { class: "cr-chips", role: "group", "aria-label": p.title }, p.parts.map(function (one) {
+                return el("button", { type: "button", class: "cr-tool-part", "data-act": "tool-part", "data-part-of": one[0], "aria-pressed": one[0] === at ? "true" : "false", text: one[1], onclick: function () { toolPart[p.id] = one[0]; drawTools(); } });
+              })));
+            } else if (p.parts) { box.appendChild(el("p", { class: "cr-tool-one", text: p.parts[0][1] })); }
+            var place = el("div", { class: "dr-box" });
+            box.appendChild(place);
+            toolData(p.id, function (problem) {
+              if (problem) { nothing(place, problem); return; }
+              place.innerHTML = toolDrawing(p.id, p.parts ? at : null, about(id).title, Math.min(1100, width(node))).svg;
+            });
+          }
+          if ((p.left || []).length) {
+            box.appendChild(el("details", { class: "cr-tool-left" }, [el("summary", { text: fill(w.tool_left_out, { n: p.left.length }) }), el("ul", {}, p.left.map(function (l) { return el("li", { text: l[0] + ": " + l[1] }); }))]));
+          }
+        });
+      });
+    }
+
     /* ------------------------------------------------- the genes and their purposes */
 
     /* The entries of the panel that pass the filters above, and beside them the findings of
@@ -1462,7 +1530,7 @@
         function one(svg, note) {
           if (svg) {
             a = about(id);
-            out.push({ id: id, title: a.kind === "event" ? eventTitle(a.table, a.name) : a.title, caption: P.selection().caption(id), note: note || "", tab: a.tab,
+            out.push({ id: id, title: a.kind === "event" ? eventTitle(a.table, a.name) : a.title, caption: P.selection().caption(id), note: note || a.note || "", tab: a.tab,
                        findings: a.findings, under_choice: a.under_choice || null, hypothesis: a.follows ? key() : null, chosen: a.follows ? chosenWords() : "", svg: svg });
           }
           if (--left === 0) { end(); }
@@ -1499,6 +1567,7 @@
       if (node.querySelector('[data-panel="genome"]')) { drawGenome(); }
       if (node.querySelector('[data-panel="cards"]')) { drawCards(); }
       if (node.querySelector('[data-panel="gaps"]')) { drawGaps(); }
+      if (node.querySelector('[data-panel="tool_pictures"]')) { drawTools(); }
       if (node.querySelector('[data-panel="genes"]')) { drawGenes(); }
       if (node.querySelector('[data-panel="drugs"]')) { drawDrugs(); }
       if (node.querySelector('[data-panel="chromosome"]')) { load(ready ? [fileOf("base")] : [], function () { drawChromosome(); drawGene(); }); }
@@ -1517,7 +1586,7 @@
     var timer = null;
     window.addEventListener("resize", function () {
       window.clearTimeout(timer);
-      timer = window.setTimeout(function () { drawGenome(); drawChromosome(); drawGene(); drawCircle(); Object.keys(openedRow).forEach(function (id) { if (P.frames[id]) { openRow(P.frames[id], P.tables[id].rowOf(openedRow[id])); } }); }, 150);
+      timer = window.setTimeout(function () { drawGenome(); drawChromosome(); drawGene(); drawCircle(); drawTools(); Object.keys(openedRow).forEach(function (id) { if (P.frames[id]) { openRow(P.frames[id], P.tables[id].rowOf(openedRow[id])); } }); }, 150);
     });
 
     return { shown: shown, changed: changed, filtered: drawGenes, barCounts: function () { return genesCounts; }, chosen: chosen, viewed: viewed, openRow: openRow, rowClicked: rowClicked, carry: carry, loaded: changed, printed: printed,

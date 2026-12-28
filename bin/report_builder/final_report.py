@@ -298,7 +298,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
 SHAPES = {"svg", "g", "path", "rect", "line", "circle", "ellipse", "polyline", "polygon", "text", "tspan", "title"}
 ATTRIBUTES = re.compile(
     r"^(class|role|aria-label|d|x|y|x1|x2|y1|y2|dx|dy|r|rx|ry|cx|cy|width|height|points|viewBox|fill|fill-opacity|stroke|"
-    r"stroke-[a-z]+|opacity|transform|font-[a-z]+|text-anchor|dominant-baseline|paint-order|preserveAspectRatio|data-[a-z0-9-]+)$")
+    r"stroke-[a-z]+|shape-rendering|opacity|transform|font-[a-z]+|text-anchor|dominant-baseline|paint-order|preserveAspectRatio|data-[a-z0-9-]+)$")
 
 
 def safe_drawing(text, where) -> str:

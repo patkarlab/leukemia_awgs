@@ -105,6 +105,7 @@ import service_blocks  # noqa: E402
 import service_tablets  # noqa: E402
 import tab_parts  # noqa: E402
 import table_view  # noqa: E402
+import tool_pictures  # noqa: E402
 
 __version__ = "0.10.0"
 
@@ -126,7 +127,7 @@ BRACES = re.compile(r"\{([a-z_]+)\}")
 BRACKETS = re.compile(r"\[([^\[\]]*)\]")
 # The styles and scripts of the page, copied into every report.
 CARRIED = ("css/report.css", "css/final_report.css", "js/report_engine.js", "js/report_sheet.js", "js/report_drawings.js",
-           "js/report_bar.js", "js/report_panels.js", "js/report_page.js")
+           "js/report_tool_pictures.js", "js/report_bar.js", "js/report_panels.js", "js/report_page.js")
 LABEL = "label_"
 # The words every table and every figure of the page needs, whatever its
 # form: report_texts.tsv holds each as label_NAME.
@@ -1475,8 +1476,14 @@ def build(args) -> int:
         drawn, drawing_files = drawings.make(cfg, inputs, held, rule_files, args.case)
     except drawings.DrawingError as exc:
         raise BuildError(str(exc)) from exc
+    pictured = None
     if drawn is not None:
         cfg.files["drawing_rules"] = args.assets / drawings.RULES_FILE
+        try:
+            pictured, picture_files = tool_pictures.make(cfg, inputs, held, drawn["rules"])
+        except (tool_pictures.PictureError, KeyError, ValueError) as exc:
+            raise BuildError(f"the pictures of the methylation tool: {exc!r}") from exc
+        drawing_files = {**drawing_files, **picture_files}
         drawings.write(drawing_files, out)
     try:
         tab_blocks = overview.read(args.assets, cfg)
@@ -1584,7 +1591,7 @@ def build(args) -> int:
                    "licence": viewer["licence"], "sha256": viewer["sha256"]},
         "carried": carried, "other_projects": others, "tabs": tabs,
         "tables": tables, "page_views": views,
-        "drawings": drawn, "case_cards": cards, "classifier_gaps": gaps,
+        "drawings": drawn, "tool_pictures": pictured, "case_cards": cards, "classifier_gaps": gaps,
         "gene_groups": None if groups is None else gene_groups.manifest_entry(groups, panel_regions(rule_files)),
         "filter_bar": bar, "tablets": None if tablets is None else service_tablets.manifest_entry(tablets),
         "gene_findings": gene_finds, "drug_groups": drug_groups_of(cfg, held),

@@ -117,6 +117,15 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .cr-chip em { font-weight: 700; }
 .cr-bins > button:disabled { color: #8a96a2; cursor: default; }
 .cr-part-of { font-weight: 600; }
+.cr-tools { padding: 0; border: 0; background: none; }
+.cr-tool { background: #fff; border: 1px solid var(--cr-line); border-radius: 8px; padding: 10px 14px 12px; margin-bottom: 12px; }
+.cr-research { font-size: 13px; color: #7a4b00; }
+.cr-tool > .cr-chips { margin: 2px 0 8px; }
+.cr-tool-part { height: 26px; padding: 0 10px; font: inherit; font-size: 13px; background: #fff; color: #45515d; border: 1px solid var(--cr-line); border-radius: 13px; cursor: pointer; }
+.cr-tool-part[aria-pressed="true"] { background: #eaf1f8; border-color: var(--cr-link); color: var(--cr-link); font-weight: 600; }
+.cr-tool .dr-box { max-width: 1240px; }
+.cr-tool-one { font-weight: 600; margin: 0 0 6px; }
+.cr-tool-left { font-size: 13px; color: #45515d; margin-top: 6px; }
 .cr-gap { margin: 2px 0 6px; font-weight: 400; font-size: 13px; color: #7a4b00; }
 .cr-inner { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 5px; vertical-align: 1px; }
 .cr-rows tbody tr { cursor: pointer; }

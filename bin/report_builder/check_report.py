@@ -107,6 +107,7 @@ import service_blocks  # noqa: E402
 import service_tablets  # noqa: E402
 import tab_parts  # noqa: E402
 import table_view  # noqa: E402
+import tool_pictures  # noqa: E402
 
 # igv_page_parts.py is a script of bin/, the folder above the builder's. The
 # gate of reports (bin/check_report_interactive.py) has that folder on its
@@ -904,11 +905,19 @@ def check_drawings(report, manifest, cfg, inputs, held, rule_files, problems):
     Returns the number of events, sites and bins held to their sources."""
     try:
         entry, files = drawings.make(cfg, inputs, held, rule_files or {}, manifest.get("case"))
+        pictured, more = tool_pictures.make(cfg, inputs, held, entry["rules"]) if entry else (None, {})
     except (drawings.DrawingError, KeyError, ValueError) as exc:
         problems.add("drawings", f"cannot be made again: {exc}")
         return {}
     if json.loads(json.dumps(entry)) != manifest.get("drawings"):
         problems.add("drawings", "the entry of the report is not the one its sources give")
+    if json.loads(json.dumps(pictured)) != manifest.get("tool_pictures"):
+        problems.add("tool pictures", "the entry of the report is not the one its sources give")
+    for name, (called, payload) in more.items():
+        data = tool_pictures.read_figures(inputs.get(tool_pictures.SOURCE, []))
+        for wrong in tool_pictures.check(payload, data)[:4]:
+            problems.add("tool pictures", f"not as the file of the tool has it: {wrong}")
+    files = {**files, **more}
     folder = Path(report) / "data" / drawings.FOLDER
     there = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
     if there != set(files):

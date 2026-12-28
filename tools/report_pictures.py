@@ -32,6 +32,8 @@ What it takes
                     the three levels under the genome: the chromosome of a
                     gene with a change inside, that gene with an exon opened,
                     and a region that has no gene
+  methylation_pictures.png
+                    the pictures of the methylation tool, drawn by the report
   event_KIND.png    the drawing of one event of every kind the example holds:
                     between two chromosomes, inside one, a deletion, a
                     duplication, an inversion, an insertion; with an element,
@@ -96,6 +98,7 @@ PNG = b"\x89PNG\r\n\x1a\n"
 LEVELS = (("copy_number_chromosome.png", "one chromosome: its arms, both tracks, the bands and the regions of the panel"),
           ("copy_number_gene.png", "one gene exon by exon and at true scale, with an exon opened"),
           ("copy_number_region.png", "a region without a gene, at true scale by its bins"))
+TOOL = ("methylation_pictures.png", "the pictures of the methylation tool, drawn by the report from its values (all made up)")
 EVENTS = "rearrangement_events"
 REASON = "a reason the reader wrote (made up for this picture)"
 WRITTEN = (("diagnosis", "A made-up final diagnosis"), ("reviewer", "a made-up reader"),
@@ -186,6 +189,8 @@ def expected(manifest, models):
             out.append((opened_name(number, tab["id"]),
                         f"the tab \"{tab['label']}\" with the first line of its table opened"))
     out += LEVELS
+    if manifest.get("tool_pictures"):
+        out.append(TOOL)
     out += [(name, shows) for name, _key, shows in events_of(models)]
     out.append((FINAL, "the printed final report, page by page: findings of every tab, one row excluded with a "
                        "made-up reason, and included drawings with captions"))
@@ -212,7 +217,8 @@ def plan_of(report, manifest, models):
     gene, events = cells["region"][row], events_of(models)
     exons = [int(n) for n in cells["exons"][row].split("-")]
     fused = next(k for n, k, _s in events if n.startswith("event_between") and "element" not in n and "settled" not in n)
-    return {"gene": gene, "exon": sum(exons) // len(exons), "region": next(n for n in placed if n not in genes),
+    tool = next(([t["id"], p["id"]] for t in manifest["tabs"] for p in t["parts"] if ["panel", "tool_pictures"] in p["items"]), None)
+    return {"tool": tool if manifest.get("tool_pictures") else None, "gene": gene, "exon": sum(exons) // len(exons), "region": next(n for n in placed if n not in genes),
             "events": [[n, k] for n, k, _s in events], "change": "|".join(cells[k][row] for k in spec["key"]),
             "drawings": [["genome", "A caption the reader wrote (made up for this picture)"], ["circle", ""], [f"event:{EVENTS}|{fused}", ""],
                          [f"gene:{gene}|{gene}", "The exons that are missing"]]
@@ -316,6 +322,16 @@ def drive(report, out_dir, scale, width):
         page.evaluate("(r) => window.REPORT_PAGE.panels.openGene(r, null, true)", plan["region"])
         page.wait_for_timeout(900)
         panel("gene", "copy_number").screenshot(path=str(out_dir / LEVELS[2][0]))
+
+        # ---- the pictures of the methylation tool ------------------------------
+        if plan["tool"]:
+            page.evaluate("([t, p]) => window.REPORT_PAGE.showTab(t, p)", plan["tool"])
+            page.wait_for_selector(".cr-tool svg")
+            page.wait_for_timeout(900)
+            # the head of the page stays in view when it is scrolled: not over a picture
+            page.evaluate("() => { document.querySelector('.cr-header').style.position = 'static'; }")
+            panel("tool_pictures", plan["tool"][0]).screenshot(path=str(out_dir / TOOL[0]))
+            page.evaluate("() => { document.querySelector('.cr-header').style.position = ''; }")
 
         # ---- one event of every kind ------------------------------------------
         open_tab("rearrangements")
