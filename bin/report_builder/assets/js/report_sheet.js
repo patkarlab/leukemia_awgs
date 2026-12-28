@@ -102,13 +102,13 @@
         if (cell && !isWord(cell) && cell.charAt(0) === "[") { out.push(["div", { "class": "fr-tablets" }, tabletNodes(cell, tablets, labels, keep)]); }
         return;
       }
-      var lost = false, text = piece.text.replace(/\{([^{}]+)\}/g, function (_all, inside) {
+      /* The comma or dash before the first piece goes; the sign of a value stays. */
+      var lost = false, text = (out.length ? piece.text : piece.text.replace(/^[\s,;:\/–-]+/, "")).replace(/\{([^{}]+)\}/g, function (_all, inside) {
         var v = value(inside);
         if (v === null) { lost = true; return ""; }
         return v;
       });
       if (lost) { return; }
-      if (!out.length) { text = text.replace(/^[\s,;:\/–-]+/, ""); }
       if (piece.look === "line" && told.indexOf(text) >= 0) { return; }
       told.push(text);
       out.push(piece.look === "strong" ? ["b", {}, [text]]

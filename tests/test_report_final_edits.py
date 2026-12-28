@@ -27,6 +27,7 @@ Usage
 """
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -61,8 +62,18 @@ def main():
         return final_driver.drive(*sys.argv[2:5])
     held = {}
 
-    def tasks(tmp, _manifest, given, _report):
+    def tasks(tmp, manifest, given, report):
         given["drawings"] = [{"id": "circle"}]
+        # as after another build of the report, in which one figure of the head differs
+        again, later = tmp / "again" / "report", json.loads(json.dumps(manifest))
+        shutil.copytree(report, again)
+        later["build"] = "0" * 12
+        next(q for q in later["final"]["quality"] if q["id"] == "n50")["text"] = "9.9 kb"
+        held.update(n50=next(q["text"] for q in manifest["final"]["quality"] if q["id"] == "n50"))
+        text = (report / "data" / "manifest.js").read_text()
+        start = text.index("{")
+        (again / "data" / "manifest.js").write_text(text[:start] + json.dumps(later) + ");\n")
+        rebuilt = str(tmp / "rebuilt.selection.json")
         rows = {t: [e["key"] for e in entries] for t, entries in given["tables"].items()}
         cell, gene = f"cell:variants_pass|{rows['variants_pass'][0]}:Share", f"cell:variants_pass|{rows['variants_pass'][1]}:Change"
         drug = f"cell:pgx_entries|{rows['pgx_entries'][0]}:Result"
@@ -88,6 +99,8 @@ def main():
             ["", "save", changed], ["", "load", changed], ["waiting", "ask", LOOK], ["waiting paper", "paper"],
             ["", "click", f'[data-waits="{cell}"] [data-act="keep-edit"]'], ["", "click", f'[data-waits="{drug}"] [data-act="take-original"]'], ["chosen", "ask", LOOK],
             ["command", "command", saved, str(tmp / "final.html")], ["command waiting", "command", changed, str(tmp / "waiting.html")],
+            ["", "type", at("quality:n50"), "a length of the reader"], ["", "save", rebuilt],
+            ["", "show", str(again / "index.html")], ["", "load", rebuilt], ["rebuilt", "ask", LOOK],
             ["", "show", str(tmp / "final.html")], ["command page", "paper"], ["", "show", str(tmp / "waiting.html")], ["command waiting page", "paper"]]
     seen = final_driver.run(__file__, tasks)
     check("the browser is there and did what was asked", seen and "failed" not in seen, seen and seen.get("failed"))
@@ -143,6 +156,12 @@ def main():
           and not [w for w in chosen["warnings"] if "is not applied" in w], chosen["texts"][cell])
     check("6 the command line does the same and says so", seen["command waiting"][0] == 0 and seen["command waiting"][1].count("has changed: the edit is not applied") == 2
           and final_driver.words(seen["command waiting page"]) == final_driver.words(seen["waiting paper"]), seen["command waiting"][1])
+
+    rebuilt = seen["rebuilt"]
+    check("6 after a rebuild the edits stay whose original is the same", rebuilt["texts"]["title"][:2] == ["A made-up title", True] and rebuilt["texts"][gene][:2] == ["plain <b>words</b>", True]
+          and rebuilt["edits"] == dict(chosen["edits"], **{"quality:n50": rebuilt["edits"]["quality:n50"]}), rebuilt["texts"]["title"])
+    check("6 after a rebuild the one whose original is another waits", held["n50"] != "9.9 kb" and rebuilt["texts"]["quality:n50"][:2] == [start["texts"]["quality:n50"][0].replace(held["n50"], "9.9 kb"), False]
+          and "quality:n50" in {w[0] for w in rebuilt["waits"]}, [rebuilt["texts"]["quality:n50"], rebuilt["waits"]])
 
     # ---- 7, 8
     check("7 the diagnosis is typed where it prints; the button takes its bold away, for the place is bold", '<span class="fr-regular">A made-up diagnosis</span>' in seen["paper"]

@@ -189,6 +189,8 @@ CELLS = [  # what the cell says, the row, what stands on the page
     ("_{a}", {"a": "A"}, [["b", {}, [["i", {}, ["A"]]]]]),
     ("{a}|, {b}", {"a": ".", "b": "2"}, ["2"]),
     ("{a}|, {b}", {"a": "not assessed", "b": ""}, []),
+    ("{a}|, {b}", {"a": "", "b": "-16"}, ["-16"]),       # the comma goes, the sign of the value stays
+    ("*{a}|~ {b}", {"a": "-16", "b": "1"}, [["b", {}, ["-16"]], ["span", {"class": "fr-small"}, [" 1"]]]),
     ("{a/b/c}", {"a": ".", "b": "second", "c": "third"}, ["second"]),
     ("{a#}", {"a": "NM_1.1:c.3A>G"}, ["c.3A>G"]),
     ("{a#}", {"a": "c.3A>G"}, ["c.3A>G"]),

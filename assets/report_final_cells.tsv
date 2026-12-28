@@ -70,7 +70,7 @@ cn_changes	row	3	Copies	{copies:copy:copies}|~ {major_minor}	The copies read the
 cn_changes	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
 cn_changes	row	5	Reading	{state}|-share of the cells {cells}	What was read of it.
 cn_segments|cn_arms	row	1	Change	*{state_against_expected}	The name of the change, segment or gene.
-cn_segments|cn_arms	row	2	Size	{bins:million bases:million bases}	Its size.
+cn_segments|cn_arms	row	2	Size	{bins:Mb:Mb}	Its size.
 cn_segments|cn_arms	row	3	Copies	{total_copies:copy:copies}|~ {major_to_minor}	The copies read there, and those of the two parents.
 cn_segments|cn_arms	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
 cn_segments|cn_arms	row	5	Reading	{allelic_reading}|-share of the cells {cell_fraction_from_depth}	What was read of it.

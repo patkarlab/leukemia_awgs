@@ -488,8 +488,8 @@ def cell_nodes(pieces, get, styles, words, tablets=None, labels=None, keep=None)
         if any(f is None for f in found):
             continue
         put = iter(found)
-        text = IN_BRACES.sub(lambda _m: next(put), piece["text"])
-        text = text if out else LEAD.sub("", text)
+        # The comma or dash before the first piece goes; the sign of a value stays.
+        text = IN_BRACES.sub(lambda _m: next(put), piece["text"] if out else LEAD.sub("", piece["text"]))
         if piece["look"] == "line" and text in told:
             continue
         told.add(text)
