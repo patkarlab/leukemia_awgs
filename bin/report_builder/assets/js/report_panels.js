@@ -165,7 +165,8 @@
     /* A tumour suppressor with fewer copies than the chosen hypothesis expects, or an
      * oncogene with more: the genes of the altered segments (cn_drivers), and the
      * changes inside a gene that carry the same reading (cn_changes), those with a
-     * junction at both edges first. */
+     * junction at both edges first. One without is quiet: it is not highlighted,
+     * and stands in the lines only when the reader opens them. */
     function drivers(only) {
       var out = [], late = [], r, k = key();
       if (built(CHANGES)) {
@@ -175,7 +176,7 @@
           var region = column(CHANGES, "region").cell(r), exons = column(CHANGES, "exons").cell(r), copies = column(CHANGES, "copies").cell(r), both = column(CHANGES, "junction").cell(r) === rules.junction_both;
           (both ? out : late).push({ table: CHANGES, row: r, place: num(column(CHANGES, "place").cell(r)), gene: column(CHANGES, "gene").cell(r), region: region, state: column(CHANGES, "state").cell(r), reading: reading,
             chrom: regionChrom(region), copies: copiesInside(copies, num(column(CHANGES, "copies_expected").cell(r))), 
-            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + copies + " " + words.copies, more: both ? words.with_junction : "" });
+            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + copies + " " + words.copies, more: both ? words.with_junction : "", quiet: !both });
         }
         [out, late].forEach(function (list) { list.sort(function (a, b) { return a.place - b.place; }); });
       }
@@ -194,21 +195,24 @@
       out = out.concat(late);
       return only ? out.filter(function (d) { return d.chrom === only; }) : out;
     }
+    function highlighted(only) { return drivers(only).filter(function (d) { return !d.quiet; }); }
     function regionChrom(region) { var g = placeOf(region); return g ? (g.hg38 || g.t2t)[0] : null; }
     var ARROW = { loss: "\u25bc", gain: "\u25b2" };
     var allDrivers = {};
-    /* The buttons of the drivers: one row for each kind, the most telling first. */
+    /* The buttons of the drivers: one row for each kind, the most telling first.
+     * What is left out, by their number or as quiet, is counted on the last button. */
     function driverRows(only, again) {
       var list = drivers(only);
       return ["loss", "gain"].map(function (state) {
-        var mine = list.filter(function (d) { return d.state === state; }), name = state + (only || ""), open_ = allDrivers[name], most = rules.drivers_shown;
+        var mine = list.filter(function (d) { return d.state === state; }), name = state + (only || ""), open_ = allDrivers[name];
+        var quiet = mine.filter(function (d) { return d.quiet; }).length, first = mine.filter(function (d) { return !d.quiet; }).slice(0, rules.drivers_shown);
         if (!mine.length) { return null; }
         return el("div", { class: "cr-line cr-drivers", "data-drivers": state }, [el("strong", { class: "cr-driver-kind", text: ARROW[state] + " " + mine[0].reading })].concat(
-          mine.slice(0, open_ ? mine.length : most).map(function (d) {
-            return el("button", { type: "button", class: "cr-chip", "data-driver": d.gene, "data-copies": D.copyKey(d.copies), title: d.reading + ": " + d.gene + ", " + d.said + (d.change || d.more ? ", " + (d.change || d.more) : ""),
+          (open_ ? mine : first).map(function (d) {
+            return el("button", { type: "button", class: "cr-chip", "data-driver": d.gene, "data-quiet": d.quiet ? "yes" : null, "data-copies": D.copyKey(d.copies), title: d.reading + ": " + d.gene + ", " + d.said + (d.change || d.more ? ", " + (d.change || d.more) : ""),
               style: "border-color:" + D.copyColour(rules, d.copies) + ";color:" + D.copyColour(rules, d.copies, "ink") + ";background:" + D.copyColour(rules, d.copies, "tint"), onclick: function () { openGene(d.region, d.gene, true); } },
               [el("em", { text: d.gene }), " " + d.said]);
-          }), mine.length > most ? [el("button", { type: "button", class: "cr-link", "data-act": "all-drivers", "aria-expanded": open_ ? "true" : "false", text: open_ ? words.show_fewer : fill(words.all_n, { n: mine.length }),
+          }), mine.length > first.length ? [el("button", { type: "button", class: "cr-link", "data-act": "all-drivers", "aria-expanded": open_ ? "true" : "false", text: open_ ? words.show_fewer : fill(quiet ? words.all_n_quiet : words.all_n, { n: mine.length, m: quiet }),
             onclick: function () { allDrivers[name] = !open_; again(); } })] : []));
       });
     }
@@ -530,7 +534,7 @@
     function chromosomeDrawing(name, w) {
       var c = base().hg38[name], arms = armRows(name), ends = [];
       eventsInView(false).forEach(function (e) { [e.a, e.b].forEach(function (s) { if (s.chrom === name) { ends.push({ key: e.key, name: e.name, place: s }); } }); });
-      var there = {}, small = useSmall(name), of = drivers(name);
+      var there = {}, small = useSmall(name), of = highlighted(name);
       arms.forEach(function (a) { if (a.arm === "p" || a.arm === "q") { there[a.arm] = true; } });
       return D.chromosome({ chrom: c, rules: rules, width: w, key: key(), title: fill(words.drawing_chromosome, { name: name.replace(/^chr/, "") }) + ". " + chosenWords(),
         depth: small ? fineBins(name) : depthBins(name), small: small, copiesAt: copiesAt, levelOf: levelOf, segments: segmentRows(name), sites: sitesOn(name), region: (gene || {}).region,
@@ -590,7 +594,7 @@
           node.appendChild(box);
           node.appendChild(reader(box, made, name));
           node.appendChild(el("div", { class: "cr-genes", role: "group", "aria-label": words.genes_here }, regionsOf(name).map(function (g) {
-            var d = drivers(name).filter(function (x) { return x.region === g.name; })[0], inner = innerOf(g.name);
+            var d = highlighted(name).filter(function (x) { return x.region === g.name; })[0], inner = innerOf(g.name);
             return el("button", { type: "button", "data-region": g.name, "data-state": stateOf(g.name), "data-driver": d ? d.state : null, "aria-pressed": g.name === (gene || {}).region ? "true" : "false",
               style: d ? "border-color:" + D.copyColour(rules, d.copies) + ";color:" + D.copyColour(rules, d.copies, "ink") + ";font-weight:700" : null,
               "data-inner": inner.length || null, title: [callOf(g.name) || words.not_read].concat(inner.map(function (c) { return c.text; })).join("; "), onclick: function () { openGene(g.name, null, true); } },
@@ -1071,7 +1075,7 @@
           var v = genesView, rows = findingsNow(), of = Object.create(null), entry = Object.create(null), marks = Object.create(null);
           held.genes.forEach(function (g) { entry[g.gene] = g; of[g.gene] = []; });
           rows.forEach(function (f) { f.genes.forEach(function (g) { of[g].push(f); }); });
-          drivers().forEach(function (d) { if (!marks[d.gene]) { marks[d.gene] = d; } });
+          highlighted().forEach(function (d) { if (!marks[d.gene]) { marks[d.gene] = d; } });
           function inGroup(g, i) { return i < 0 || g.groups.indexOf(i) >= 0; }
           function lies(f, i) { return i < 0 || f.genes.some(function (g) { return inGroup(entry[g], i); }); }
           function again(more) { Object.keys(more).forEach(function (k) { v[k] = more[k]; }); drawGenes(); }

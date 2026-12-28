@@ -16,8 +16,10 @@ expected is worked out here from the tables of the report, not asked of the page
   3. the X of a man       in the colour of one copy, on the line of one copy, said to be
                           expected, and never among the highlighted genes
   4. highlighted genes    tumour suppressors with fewer copies than expected, oncogenes
-                          with more, a loss inside a gene among them; a button each,
-                          which opens the gene; marked on the chromosome and under it
+                          with more; a button each, which opens the gene; marked on the
+                          chromosome and under it. A change inside a gene is among them
+                          only with a junction at both edges; the others are counted on the
+                          last button, which shows them
   5. another hypothesis   near three copies: dots, buttons and marks are of it; what is
                           expected is then three
   6. nothing is asked of any host, no error of the page
@@ -60,7 +62,8 @@ SEEN = """(q) => {
   const levels = {};
   s.querySelectorAll('[data-level-line]').forEach(l => { levels[l.dataset.levelLine] = l.getBoundingClientRect().top; });
   const chips = Array.from(node.querySelectorAll('.cr-drivers')).map(r => [r.dataset.drivers, r.querySelector('.cr-driver-kind').textContent,
-    Array.from(r.querySelectorAll('[data-driver]')).map(b => [b.dataset.driver, b.dataset.copies, b.textContent])]);
+    Array.from(r.querySelectorAll('[data-driver]')).map(b => [b.dataset.driver, b.dataset.copies, b.textContent, b.dataset.quiet || 'no']),
+    (r.querySelector('[data-act="all-drivers"]') || {}).textContent || null]);
   return { marks: marks, levels: levels, chips: chips, chosen: s.dataset.chosen,
            dots: (node.querySelector('[data-dots]') || {dataset: {}}).dataset.dots || null, words: (node.querySelector('[data-dots]') || {}).textContent || null,
            bins: Array.from(node.querySelectorAll('.cr-bins button')).map(b => [b.textContent, b.getAttribute('aria-pressed')]),
@@ -88,10 +91,15 @@ def drive(report, out_json):
         for key in plan["hypotheses"]:
             page.select_option(genome + ' [data-act="hypothesis"]', key)
             page.wait_for_timeout(600)
-            for act in page.query_selector_all(genome + ' [data-act="all-drivers"]'):
-                act.click()
+            lines = genome + ' [data-act="all-drivers"][aria-expanded="%s"]'
+            while page.locator(lines % "true").count():
+                page.locator(lines % "true").first.click()
                 page.wait_for_timeout(200)
-            held = seen["of"][key] = {"genome": page.evaluate(SEEN, genome), "chrom": {}}
+            closed = page.evaluate(SEEN, genome)["chips"]
+            while page.locator(lines % "false").count():
+                page.locator(lines % "false").first.click()
+                page.wait_for_timeout(200)
+            held = seen["of"][key] = {"genome": page.evaluate(SEEN, genome), "closed": closed, "chrom": {}}
             for name in plan["chroms"]:
                 page.evaluate("(c) => REPORT_PAGE.panels.openChromosome(c, false)", name)
                 page.wait_for_timeout(450)
@@ -179,15 +187,16 @@ def main():
                     if state in g["highlight"]:
                         out[name] = [state, str(min(6, n)), region, place[0]]
             return out
-        inside = {}
+        inside, quiet = {}, {}      # with a junction at both edges, and without
         for r in rows("cn_changes"):
             if r["region"] != "not applicable" and r["state"] in (marks.get(r["gene"]) or {"highlight": []})["highlight"]:
                 n = float(r["copies"])
-                inside.setdefault(r["gene"], []).append([r["state"], str(round(n)) if abs(n - round(n)) <= rules["copies_within"] else "not settled", r["region"], regions[r["region"]]["hg38"] and regions[r["region"]]["hg38"][0]])
+                (inside if r["junction"] == rules["junction_both"] else quiet).setdefault(r["gene"], []).append([r["state"], str(round(n)) if abs(n - round(n)) <= rules["copies_within"] else "not settled", r["region"], regions[r["region"]]["hg38"] and regions[r["region"]]["hg38"][0]])
         expected = {k: highlighted(k) for k in plan["hypotheses"]}
         lost = next(g for g, v in inside.items() if v[0][0] == "loss")
         part = next(s for s in segments if s["source_label"] == start and s["state_against_expected"] == "loss" and s["total_copies"] == "1" and s["chrom"] != "chrX")
-        plan["chroms"] = list(dict.fromkeys([part["chrom"], "chrX", inside[lost][0][3], next(iter(expected[start].values()))[3]]))
+        plan["chroms"] = list(dict.fromkeys([part["chrom"], "chrX", inside[lost][0][3], next(iter(expected[start].values()))[3]]
+                                            + [v[3] for held in quiet.values() for v in held if v[3]][:1]))
         plan["opens"] = {start: [lost, next(iter(expected[start]))], near_three: []}
         out = tmp / "seen.json"
         done = subprocess.run([str(python), str(Path(__file__).resolve()), "--drive", str(report), str(out)], capture_output=True, text=True, timeout=600,
@@ -204,9 +213,19 @@ def main():
                 check(f"{n} hypothesis {key}: in the colour of the copies, depth and allele share alike",
                       all(v[1].lower() == HEX[k] for m in g["marks"].values() for k, v in m.items()), g["marks"])
                 for state, words in (("loss", "▼ Tumour suppressor gene loss"), ("gain", "▲ Oncogene gain")):
-                    want = sorted([name, v[1]] for name, v in expected[key].items() if v[0] == state) + sorted([name, v[1]] for name, held in inside.items() for v in held if v[0] == state)
-                    row = next((c for c in g["chips"] if c[0] == state), [state, words, []])
-                    check(f"{'4' if key == start else '5'} hypothesis {key}: {words[2:]}, a button for each gene with its copies", row[1] == words and sorted([c[0], c[1]] for c in row[2]) == sorted(want), (row, want))
+                    want = [[name, v[1]] for name, v in expected[key].items() if v[0] == state] + [[name, v[1]] for name, held in inside.items() for v in held if v[0] == state]
+                    more = [[name, v[1]] for name, held in quiet.items() for v in held if v[0] == state]
+                    row, shut = (next((c for c in seen_ if c[0] == state), [state, words, [], None]) for seen_ in (g["chips"], seen["of"][key]["closed"]))
+                    n = "4" if key == start else "5"
+                    check(f"{n} hypothesis {key}: {words[2:]}, a button for each gene with its copies", row[1] == words and sorted(c[:2] for c in row[2]) == sorted(want + more), (row, want, more))
+                    check(f"{n} hypothesis {key}: {words[2:]}, those without a junction at both edges stand last and only in the opened line",
+                          sorted(c[:2] for c in row[2] if c[3] == "yes") == sorted(more) and [c[3] for c in row[2]] == sorted(c[3] for c in row[2])
+                          and len(shut[2]) == min(len(want), rules["drivers_shown"]) and all(c[3] == "no" and c[:2] in want for c in shut[2]), (row, shut))
+                    total = len(want) + len(more)
+                    check(f"{n} hypothesis {key}: {words[2:]}, the last button counts what is left out", shut[3] == (
+                        f"All {total}, {len(more)} of them inside a gene without a junction at both edges" if more else f"All {total}" if len(want) > rules["drivers_shown"] else None), shut)
+            check("4 (the example holds a change inside a gene with a junction at both edges, and one without)", inside and quiet, (inside, quiet))
+            for key in plan["hypotheses"]:
                 for name in plan["chroms"]:
                     first, coarse, again = seen["of"][key]["chrom"][name]
                     fine_ = small(name)
