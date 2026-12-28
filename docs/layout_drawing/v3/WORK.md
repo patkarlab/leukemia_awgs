@@ -90,6 +90,28 @@ Commit and push after each part.
     follows it, in the browser and on the command line. The title, failed checks, the reviewer line and the small print keep
     their places. Selections saved earlier still load.
 
+## F2. Tablets in the final report (added 28 December, evening; after F, before G)
+
+The laboratory likes the tablets. On the tabs all of them stay. The final report prints fewer, and the reader decides which.
+
+26. `report_tablets.tsv` gets a column for the starting set of the final report, one for each table:
+    - small variants: Hotspot, OncoKB, ClinVar, CancerVar, OncoVI;
+    - germline candidates: ClinVar, ACMG, Population.
+    The others start switched off. A change of the starting set is a change of the table, no code.
+27. Above the small variants and above the germline candidates of the final report stands one row of switches, one for each tablet,
+    for all variants of that section. Beside it "Starting set" and "All". The row is on the screen only, never on paper.
+28. One tablet of one variant is taken out by a click on it and put back the same way. On the screen it stays, pale and struck
+    through; on paper it is absent. The choice for one variant goes before the switch of the section, both ways.
+29. A tablet with no record is not printed. A service that is switched on and failed or was not asked is printed as such, because a
+    missing answer is not a negative one.
+30. Nothing is hidden unseen. Where a tablet left out says the opposite of one that is printed (oncogenic or pathogenic against
+    benign, or conflicting), the screen says so beside the variant; the reader decides. The small print has one line with the names
+    of the sources consulted and not printed. The tablets left out change neither the number of sources, the sort nor the filters.
+31. The choices are saved with the selection. Browser and command line print the same. A selection saved earlier loads with the
+    starting set. Tests on the constructed example for 26 to 31, with a variant whose services disagree and a service that failed.
+32. A low SpliceAI score is grey, not green, on all tabs: it says that no change of splicing is predicted, not that the variant is
+    benign.
+
 ## G. Proof and rebuild
 
 22. Tests for every part on the constructed example, which gets a gene on a lost chromosome, services that disagree, a service that
