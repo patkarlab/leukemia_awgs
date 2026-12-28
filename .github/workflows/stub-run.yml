@@ -62,11 +62,21 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install samtools and the report builder's Python packages
+      - name: Install the command-line tools and the Python packages the tests need
         run: |
           sudo apt-get update
-          sudo apt-get install -y samtools
-          pip install jinja2 pandas beautifulsoup4
+          sudo apt-get install -y samtools bcftools tabix mosdepth
+          pip install jinja2 pandas beautifulsoup4 pysam scipy matplotlib
+
+      # The environment of the browser tests, as docs/REPORT_TESTS.md makes it.
+      - name: Make the test environment of the report
+        run: |
+          ENV="$RUNNER_TEMP/report_test"
+          python3 -m venv "$ENV"
+          "$ENV/bin/pip" install playwright==1.66.1
+          PLAYWRIGHT_BROWSERS_PATH="$ENV/browsers" "$ENV/bin/playwright" install --with-deps --only-shell chromium
+          ln -s "$(command -v node)" "$ENV/bin/node"
+          echo "REPORT_TEST_ENV=$ENV" >> "$GITHUB_ENV"
 
       - name: Python tests
         run: |
