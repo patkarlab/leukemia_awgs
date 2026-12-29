@@ -633,6 +633,9 @@
      * large circle is printed; null while the reader chose nothing: the starting choice. */
     this.circle = null;
     this.big = null;
+    /* The rows the reader had chosen (a hypothesis) that are no longer in their table: {table: key},
+     * until the reader accepts it or chooses another. */
+    this.gone = {};
   }
 
   /* Runs as a file may hold them: texts with looks of bold, italic, small and regular; null for anything else. */
@@ -765,6 +768,7 @@
       this.dropEdit();
       this.looks = Object.create(null);
       this.tablets = { parts: {}, rows: {} };
+      this.gone = {};
     }
     else { delete this.tables[table]; }
   };
@@ -847,6 +851,7 @@
     if (this.circle) { out.circle = this.circle; }
     if (this.big !== null) { out.big_circle = this.big; }
     if (Object.keys(this.removed).length) { out.removed = Object.assign({}, this.removed); }
+    if (Object.keys(this.gone).length) { out.gone_choices = Object.assign({}, this.gone); }
     if (this.hasTablets()) { out.tablets = JSON.parse(JSON.stringify(this.tablets)); }
     return out;
   };
@@ -898,16 +903,34 @@
     Object.keys(data.looks && typeof data.looks === "object" ? data.looks : {}).forEach(function (name) { if (runs(data.looks[name])) { selection.setLooks(name, data.looks[name]); } });
     selection.circle = ["copies", "rearrangements", "none"].indexOf(data.circle) >= 0 ? data.circle : null;
     selection.big = typeof data.big_circle === "boolean" ? data.big_circle : null;
+    Object.keys(data.gone_choices && typeof data.gone_choices === "object" ? data.gone_choices : {}).forEach(function (t) { selection.gone[t] = String(data.gone_choices[t]); });
     selection.choices = data.choices || {};
     selection.build = data.build;
     return selection;
   };
 
+  /* Accepts what a final report (finalReport) found to differ from the selection: every row in it
+   * keeps the cells the tables hold by now, and a row that is no longer in its table leaves the
+   * selection. What the reader wrote stays: an edit whose original changed waits for its own choice. */
+  Selection.prototype.accept = function (report) {
+    var self = this;
+    report.sections.forEach(function (section) {
+      function cellsOf(row) { var of = {}; section.columns.forEach(function (c, i) { of[c.name] = row.cells[i]; }); return of; }
+      section.rows.forEach(function (row) { self.tables[section.table].set(row.key, cellsOf(row)); });
+      (section.excluded || []).forEach(function (row) { self.excluded[section.table].get(row.key).cells = cellsOf(row); });
+    });
+    this.gone = {};
+    report.missing.forEach(function (m) {
+      if (self.tables[m.table]) { self.tables[m.table].delete(m.key); }
+      if (self.excluded[m.table]) { self.excluded[m.table].delete(m.key); }
+    });
+  };
+
   /* The final report of a selection: for each table, in the order given,
    * the included rows in the order of the source file, with the columns
    * marked for the final report. A key that the table no longer holds, and
-   * a row whose cells differ from the cells saved with the selection, are
-   * listed and not silently dropped or shown as unchanged. So is every row
+   * a row whose results (the columns `results` of its table) differ from the
+   * cells saved with the selection, are listed; another wording is not. So is every row
    * of a table the selection names and the report does not hold.
    *
    * A table also says which values of its controls, which other filters
@@ -919,7 +942,8 @@
    * listed under choices with the key of the chosen row and the lines of
    * that row the form names: `chosen` gives the key per table, {table:
    * key}; without it the keys saved with the selection are read, and where
-   * none is saved the row the report starts on. A table that follows such
+   * none is saved the row the report starts on. A chosen row that is no longer
+   * there is listed as missing, and the row the report starts on stands for it. A table that follows such
    * a table shows the rows of the chosen row only: an included row that
    * belongs to another is listed under not_chosen and is not in the
    * report. A table some of whose columns follow the chosen row
@@ -979,8 +1003,13 @@
     specs.forEach(function (spec) { titles[spec.id] = spec.title; });
     specs.forEach(function (spec) {
       if (!spec.choice) { return; }
+      if (spec.id in selection.gone) { missing.push({ table: spec.id, key: selection.gone[spec.id] }); }
       var table = tables[spec.id], key = chosen[spec.id], row = table.rowOf(key);
-      if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
+      if (row < 0) {
+        missing.push({ table: spec.id, key: key });
+        key = chosen[spec.id] = spec.choice.start; row = table.rowOf(key);
+        if (row < 0) { return; }
+      }
       choices.push({
         table: spec.id, tab: spec.tab, title: spec.title, key: key, start: spec.choice.start,
         cards: stated(spec, table, row, spec.form.choice.cards || []),
@@ -1008,7 +1037,7 @@
         var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
         var saved = selection.tables[spec.id].get(key) || {};
         spec.final_columns.forEach(function (name, i) {
-          var apart = name in saved ? toldApart(String(saved[name]), cells[i]) : null;
+          var apart = name in saved && (spec.results || spec.final_columns).indexOf(name) >= 0 ? toldApart(String(saved[name]), cells[i]) : null;
           if (apart) { changed.push({ table: spec.id, key: key, column: name, was: apart[0], is: apart[1] }); }
         });
         rows.push({ row: row, key: key, cells: cells });
@@ -1025,7 +1054,7 @@
         var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
         var saved = selection.excluded[spec.id].get(key).cells || {};
         spec.final_columns.forEach(function (name, i) {
-          var apart = name in saved ? toldApart(String(saved[name]), cells[i]) : null;
+          var apart = name in saved && (spec.results || spec.final_columns).indexOf(name) >= 0 ? toldApart(String(saved[name]), cells[i]) : null;
           if (apart) { changed.push({ table: spec.id, key: key, column: name, was: apart[0], is: apart[1] }); }
         });
         out.push({ row: row, key: key, cells: cells, reason: selection.reason(spec.id, key) });

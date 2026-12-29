@@ -122,7 +122,8 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         saved = saved_choice.get(spec["id"]) or {}
         key = str(saved["key"]) if saved.get("key") is not None \
             else spec["choice"]["start"]
-        chosen[spec["id"]] = key
+        if spec["id"] in (selection.get("gone_choices") or {}):
+            missing.append({"table": spec["id"], "key": str(selection["gone_choices"][spec["id"]])})
         column = spec["form"]["choice"]["column"]
         lines = spec["form"]["choice"]["lines"]
         cards = spec["form"]["choice"].get("cards") or []
@@ -130,7 +131,11 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             Path(report) / "data", spec["id"], spec["files"], spec["rows"],
             list(dict.fromkeys([column] + cards + lines)))
         if key not in cells_of[column]:
+            # the row the report starts on stands for a chosen row that is no longer there
             missing.append({"table": spec["id"], "key": key})
+            key = spec["choice"]["start"]
+        chosen[spec["id"]] = key
+        if key not in cells_of[column]:
             continue
         row = cells_of[column].index(key)
         labels = spec.get("labels") or {}
@@ -189,7 +194,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             cells = [cells_of[name][row] for name in spec["final_columns"]]
             saved = entry.get("cells") or {}
             for name, cell in zip(spec["final_columns"], cells):
-                apart = service_tablets.told_apart(str(saved[name]), cell) if name in saved else None
+                apart = service_tablets.told_apart(str(saved[name]), cell) if name in saved and name in (spec.get("results") or spec["final_columns"]) else None
                 if apart:
                     changed.append({"table": spec["id"], "key": key, "column": name,
                                     "was": apart[0], "is": apart[1]})
@@ -211,7 +216,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             cells = [cells_of[name][row] for name in spec["final_columns"]]
             saved = entry.get("cells") or {}
             for name, cell in zip(spec["final_columns"], cells):
-                apart = service_tablets.told_apart(str(saved[name]), cell) if name in saved else None
+                apart = service_tablets.told_apart(str(saved[name]), cell) if name in saved and name in (spec.get("results") or spec["final_columns"]) else None
                 if apart:
                     changed.append({"table": spec["id"], "key": key, "column": name,
                                     "was": apart[0], "is": apart[1]})

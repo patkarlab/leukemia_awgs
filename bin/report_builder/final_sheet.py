@@ -868,13 +868,11 @@ def whole(manifest, model, said) -> dict:
                                                   (lambda inside, a=a, kind=kind: inside if a.get("stays") else [text(f"{kind}:{a['id']}", "span", {}, inside)])(
                                                       [a["label"] + " ", ["b", {}, [a["text"]]]] if kind == "quality" else [["b", {}, [a["label"] + ": "]], a["text"]])] for a in stand]])
     wrong = []
-    wrong += [filled(word("final_missing"), **m) for m in model["missing"]]
-    wrong += [filled(word("final_changed"), **c) for c in model["changed"]]
     wrong += [filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n) for n in model["not_chosen"]]
     warned = len(page)
 
     def warnings(wrong):
-        """The box of what no longer matches, before the circle; asked once every text has its name."""
+        """The box of the rows that belong to another choice, before the circle; asked once every text has its name."""
         wrong = [t for t in wrong if not goes(f"warning:{t}", t)]
         return [["ul", {"class": "fr-warning", "role": "alert"}, [["li", {"data-cut": f"warning:{t}"}, [t]] for t in wrong]]] if wrong else []
 

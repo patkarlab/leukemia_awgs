@@ -126,20 +126,20 @@ def write_assets(folder, parts=None):
         ["marks", "states", 5, "Marks", "marks", "chrom|pos", "none", "none", "none",
          "What was measured."]])
     tsv(folder / "report_columns.tsv", report_config.COLUMN_COLUMNS, [
-        ["guesses", "guess", 1, "Guess", "yes", "yes", "none", "The number of the guess."],
-        ["guesses", "best", 2, "Best", "yes", "no", "none", "yes on the best guess."],
-        ["guesses", "line_one", 3, "First line", "yes", "yes", "none", "The guess in one line."],
-        ["guesses", "line_two", 4, "Second line", "yes", "yes", "none", "The guess in another."],
-        ["guesses", "weight", 5, "Weight", "yes", "no", "none", "How heavy the guess is."],
-        ["parts", "source_label", 1, "Guess", "no", "yes", "none", "The guess the part belongs to."],
-        ["parts", "chrom", 2, "Contig", "yes", "yes", "none", "Where the part lies."],
-        ["parts", "start", 3, "Start", "yes", "yes", "none", "Where it starts."],
-        ["parts", "end", 4, "End", "yes", "yes", "none", "Where it ends."],
-        ["parts", "level", 5, "Level", "yes", "yes", "none", "The level the guess gives it."],
-        ["parts", "state", 6, "State", "yes", "yes", "none", "up, down or same."],
-        ["others", "name", 1, "Name", "yes", "yes", "none", "The name of the row."],
-        ["marks", "chrom", 1, "Contig", "yes", "yes", "none", "Where the mark lies."],
-        ["marks", "pos", 2, "Place", "yes", "yes", "none", "Its place."]])
+        ["guesses", "guess", 1, "Guess", "yes", "yes", "result", "none", "The number of the guess."],
+        ["guesses", "best", 2, "Best", "yes", "no", "result", "none", "yes on the best guess."],
+        ["guesses", "line_one", 3, "First line", "yes", "yes", "result", "none", "The guess in one line."],
+        ["guesses", "line_two", 4, "Second line", "yes", "yes", "result", "none", "The guess in another."],
+        ["guesses", "weight", 5, "Weight", "yes", "no", "result", "none", "How heavy the guess is."],
+        ["parts", "source_label", 1, "Guess", "no", "yes", "result", "none", "The guess the part belongs to."],
+        ["parts", "chrom", 2, "Contig", "yes", "yes", "result", "none", "Where the part lies."],
+        ["parts", "start", 3, "Start", "yes", "yes", "result", "none", "Where it starts."],
+        ["parts", "end", 4, "End", "yes", "yes", "result", "none", "Where it ends."],
+        ["parts", "level", 5, "Level", "yes", "yes", "result", "none", "The level the guess gives it."],
+        ["parts", "state", 6, "State", "yes", "yes", "result", "none", "up, down or same."],
+        ["others", "name", 1, "Name", "yes", "yes", "result", "none", "The name of the row."],
+        ["marks", "chrom", 1, "Contig", "yes", "yes", "result", "none", "Where the mark lies."],
+        ["marks", "pos", 2, "Place", "yes", "yes", "result", "none", "Its place."]])
     tsv(folder / "report_forms.tsv", report_config.FORM_COLUMNS, [
         ["guesses", "shape", "grid", "A plain table on which one row is chosen."],
         ["guesses", "choice", "guess", "The reader chooses a guess."],
@@ -427,9 +427,9 @@ def main():
         check("14 an included row whose table has pictures names none: including a row does not include what is "
               "drawn of it", [r["key"] for r in with_picture["sections"][0]["rows"]] == ["2", "3"]
               and "picture" not in json.dumps(with_picture), str(with_picture["sections"])[:300])
-        check("15 a chosen row that the table does not hold is listed as missing, and nothing is "
-              "printed under it",
-              {"table": "guesses", "key": "9"} in gone["missing"] and gone["choices"] == [],
+        check("15 a chosen row that the table does not hold is listed as missing, and the row the "
+              "report starts on stands for it",
+              {"table": "guesses", "key": "9"} in gone["missing"] and [(c["key"], c["start"]) for c in gone["choices"]] == [("2", "2")],
               str(gone)[:300])
         selections = tmp / "selections.json"
         selections.write_text(json.dumps(asked))

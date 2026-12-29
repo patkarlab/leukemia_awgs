@@ -499,11 +499,12 @@ def main():
               and text_of(one(page, id="final-diagnosis")) == labels["final_diagnosis_open"], (model["missing"][:2], model["changed"][:2]))
 
         # ---- 8 ----------------------------------------------------------------------
-        page = final_sheet.sheet(manifest, models["a row gone and a cell changed"], wrote)
-        warned = text_of(one(page, **{"class": "fr-warning"}))
-        check("8 a row that is gone and a cell that changed are said at the head, another build is not",
-              "gone" in warned and "what it was" in warned and "another" not in warned and manifest["build"] not in warned, warned)
-        check("8 and a selection that matches is not warned of", one(tree, **{"class": "fr-warning"}) is None)
+        model = models["a row gone and a cell changed"]
+        page = final_sheet.sheet(manifest, model, wrote)
+        printed = text_of(page)
+        check("8 a row that is gone and a result that changed are in the model and nowhere on the page, nor is another build",
+              len(model["missing"]) == 1 and [c["was"] for c in model["changed"]] == ["what it was"] and "what it was" not in printed
+              and one(page, **{"class": "fr-warning"}) is None and one(tree, **{"class": "fr-warning"}) is None, (model["missing"], model["changed"]))
 
         # ---- 9 ----------------------------------------------------------------------
         page = final_sheet.sheet(manifest, models["one row of every table"], blank)

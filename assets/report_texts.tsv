@@ -76,9 +76,6 @@ label_final_abbreviations_title	Abbreviations
 label_final_holds	This is the page that prints. It holds what you included: {findings}, {drawings}.
 label_final_with_karyotype	Print the karyotype and the circle of the chosen hypothesis
 label_final_with_strip	Print the drawing of the genome
-label_final_missing	The tables have changed since this selection was made. Table {table}: the included row {key} is no longer in the table. It is not in this report.
-label_final_changed	The tables have changed since this selection was made. Table {table}, row {key}, {column}: was “{was}”, is now “{is}”.
-label_final_other_build	The selection was made on report build {was}; this report is build {now}. Every included row was looked up again in the tables of this build.
 label_exclude	Exclude
 label_reason	Reason not reported
 label_excluded	Excluded: reviewed, not reported
@@ -307,7 +304,6 @@ label_final_edit_keep	Use my text
 label_final_edit_take	Use the original of now
 label_final_edit_waits	An edited text is not applied, because its original has changed since: it was “{was}”, it is now “{now}”, and the edit reads “{text}”.
 label_final_type_here	click to type
-label_final_close	Close
 label_final_circle	Circle on page 1
 label_final_circle_copies	Copy number
 label_final_circle_rearrangements	Rearrangements and copy number
@@ -318,3 +314,12 @@ label_final_size	Size
 label_final_size_grip	Size of the drawing in percent of the width of the page. Drag, or use the arrow keys.
 label_final_size_or	or drag the blue corner
 label_said_in_general	In general: {text}
+label_final_differs_one	1 result differs from the one you selected. The report shows the new one.
+label_final_differs_many	{n} results differ from those you selected. The report shows the new ones.
+label_final_gone_one	1 row you selected is no longer in the tables. The report does not hold it.
+label_final_gone_many	{n} rows you selected are no longer in the tables. The report does not hold them.
+label_final_accept	Accept
+label_final_show_them	Show the list
+label_final_differs	{name}, {column}: was “{was}”, is now “{is}”. ({title})
+label_final_gone	{name}: no longer in the table. ({title})
+label_final_open_sure	Not accepted yet: {said} Go on all the same?

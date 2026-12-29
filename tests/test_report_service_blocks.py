@@ -202,11 +202,11 @@ def write_assets(folder, blocks=BLOCK_ROWS, values=VALUE_ROWS):
         ["calls", "calls", 1, "Calls", "calls", "Chr|Start|Ref|Alt", "none", "none", "none",
          "One row per call."]])
     tsv(folder / "report_columns.tsv", report_config.COLUMN_COLUMNS, [
-        ["calls", "Chr", 1, "Contig", "yes", "yes", "none", "Where the call lies."],
-        ["calls", "Start", 2, "Start", "yes", "yes", "none", "Its first base."],
-        ["calls", "Ref", 3, "Reference", "yes", "yes", "none", "The bases of the reference."],
-        ["calls", "Alt", 4, "Alternate", "yes", "yes", "none", "The bases of the call."],
-        ["calls", "Gene", 5, "Gene", "yes", "yes", "none", "The made-up gene."]])
+        ["calls", "Chr", 1, "Contig", "yes", "yes", "result", "none", "Where the call lies."],
+        ["calls", "Start", 2, "Start", "yes", "yes", "result", "none", "Its first base."],
+        ["calls", "Ref", 3, "Reference", "yes", "yes", "result", "none", "The bases of the reference."],
+        ["calls", "Alt", 4, "Alternate", "yes", "yes", "result", "none", "The bases of the call."],
+        ["calls", "Gene", 5, "Gene", "yes", "yes", "result", "none", "The made-up gene."]])
     tsv(folder / "report_forms.tsv", report_config.FORM_COLUMNS, [
         ["calls", "shape", "grid", "A plain table."],
         ["calls", "blocks", "answers", "What the made-up services said of each call."]])

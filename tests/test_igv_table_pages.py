@@ -194,21 +194,21 @@ def write_assets(folder, rules=RULES):
         ["pair", "repeats", 3, "Pair", "pair_table", "name", "none", "none",
          "igv/pair=pair_pages", "A table with a page for each of two ends."]])
     write_tsv(folder / "report_columns.tsv",
-              ["table", "column", "order", "label", "shown", "final_report", "link", "meaning"], [
-        ["repeats", "name", 1, "Name", "yes", "yes", "none", "The name of the repeat."],
-        ["repeats", "chrom", 2, "Chromosome", "yes", "yes", "none", "Where it lies."],
-        ["repeats", "start", 3, "Start", "yes", "yes", "none", "Where it starts, first caller."],
-        ["repeats", "other_start", 4, "Start (other)", "yes", "yes", "none",
+              ["table", "column", "order", "label", "shown", "final_report", "compared", "link", "meaning"], [
+        ["repeats", "name", 1, "Name", "yes", "yes", "result", "none", "The name of the repeat."],
+        ["repeats", "chrom", 2, "Chromosome", "yes", "yes", "result", "none", "Where it lies."],
+        ["repeats", "start", 3, "Start", "yes", "yes", "result", "none", "Where it starts, first caller."],
+        ["repeats", "other_start", 4, "Start (other)", "yes", "yes", "result", "none",
          "Where it starts, second caller."],
-        ["repeats", "reads", 5, "Reads", "yes", "yes", "none", "Reads that show it."],
-        ["repeats", "grade", 6, "Grade", "yes", "no", "none", "How well it is shown."],
-        ["repeats", "page", 7, "IGV", "yes", "no",
+        ["repeats", "reads", 5, "Reads", "yes", "yes", "result", "none", "Reads that show it."],
+        ["repeats", "grade", 6, "Grade", "yes", "no", "result", "none", "How well it is shown."],
+        ["repeats", "page", 7, "IGV", "yes", "no", "result",
          "pages:igv/repeats; locus:chrom,start/other_start; text:open", "The page of the repeat."],
-        ["plain", "name", 1, "Name", "yes", "yes", "none", "The name of the row."],
-        ["pair", "name", 1, "Name", "yes", "yes", "none", "The name of the row."],
-        ["pair", "page_a", 2, "IGV A", "yes", "no",
+        ["plain", "name", 1, "Name", "yes", "yes", "result", "none", "The name of the row."],
+        ["pair", "name", 1, "Name", "yes", "yes", "result", "none", "The name of the row."],
+        ["pair", "page_a", 2, "IGV A", "yes", "no", "result",
          "pages:igv/pair; locus:chrom,start; text:open", "The page of the first end."],
-        ["pair", "page_b", 3, "IGV B", "yes", "no",
+        ["pair", "page_b", 3, "IGV B", "yes", "no", "result",
          "pages:igv/pair; locus:chrom,end; text:open", "The page of the second end."]])
     return folder
 

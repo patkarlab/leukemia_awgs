@@ -773,7 +773,7 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         want = {"default_filters": spec["default_filters"],
                 "default_sort": spec["default_sort"],
                 "default_columns": [c["column"] for c in listed if c["shown"]],
-                "final_columns": cfg.final_columns(tid),
+                "final_columns": cfg.final_columns(tid), "results": cfg.results(tid),
                 "labels": {c["column"]: c["label"] for c in listed}}
         for name, value in want.items():
             if entry.get(name) != value:

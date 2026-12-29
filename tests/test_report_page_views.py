@@ -126,7 +126,7 @@ def write_assets(folder, views=VIEW_ROWS):
         ["listing", "notes", 1, "Listing", "listing", "name", "none", "none", "none",
          "One row per name."]])
     tsv(folder / "report_columns.tsv", report_config.COLUMN_COLUMNS, [
-        ["listing", "name", 1, "Name", "yes", "yes", "none", "The name of the row."]])
+        ["listing", "name", 1, "Name", "yes", "yes", "result", "none", "The name of the row."]])
     tsv(folder / "report_page_views.tsv", report_config.PAGE_VIEW_COLUMNS,
         views + [["lone_pages", "frames", 1, "A page by itself", "A tab that holds a view only.",
                   "lone", 1, "lone_page", "tools/three", "Tool three", "The page of tool three."]])

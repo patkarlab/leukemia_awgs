@@ -18,11 +18,14 @@ drawings, and what the reader wrote. It holds the rows the reader included and
 no other; a part without one says so.
 
 Every included row is looked up again in the tables of the report. A row
-that is no longer there, a cell that differs from the cell saved with the
-selection, and a selection made on another build of the report are stated
-on the page and on the standard error. With --strict any of the
-first two is exit status 1, so a script cannot pass on a final report that
-no longer matches its tables.
+that is no longer there, a result that differs from the one saved with the
+selection (the columns "result" of assets/report_columns.tsv), and a selection made
+on another build of the report are stated on the standard error, and the last
+line counts them. The page holds what the tables hold by now and says
+nothing of it: the reader accepts it in the page of the report. Another
+wording is not a difference. With --strict a row that is gone and a result that
+differs are exit status 1, so a script cannot pass on a final report that
+no longer matches its selection.
 
 The file of the selection carries each included drawing as vector graphics, as
 it was drawn when the selection was saved; a drawing that holds anything but
@@ -47,7 +50,7 @@ import final_report  # noqa: E402
 import final_sheet  # noqa: E402
 from markupsafe import escape  # noqa: E402
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -74,7 +77,7 @@ def main(argv=None) -> int:
     ap.add_argument("--model", type=Path, default=None,
                     help="also write what the page holds as JSON")
     ap.add_argument("--strict", action="store_true",
-                    help="exit 1 when a row is gone or a cell has changed")
+                    help="exit 1 when a row is gone or a result has changed")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args(argv)
 
@@ -126,6 +129,9 @@ def main(argv=None) -> int:
     for name in whole["waiting"]:
         sys.stderr.write(f"render_final_report: the original of the edited text {name} has changed: the edit is not applied; "
                          f"choose in the page of the report\n")
+    if model["missing"] or model["changed"]:
+        sys.stderr.write(f"render_final_report: not accepted by the reader: {len(model['changed'])} result(s) differ from the selection, "
+                         f"{len(model['missing'])} selected row(s) are no longer in the tables; the page holds what the tables hold\n")
     if args.strict and (model["missing"] or model["changed"] or model["not_chosen"] or whole["waiting"]):
         return 1
     return 0

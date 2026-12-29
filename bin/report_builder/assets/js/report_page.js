@@ -479,7 +479,7 @@
     });
     ensureColumns(this.spec.id, names, function (problem) {
       if (problem) { self.fail(problem); return; }
-      if (self.spec.choice && self.table.rowOf(chosenKey(self.spec.id)) < 0) { delete chosen[self.spec.id]; }
+      if (self.spec.choice) { stillThere(self.spec.id); }
       self.rows = E.evaluate(self.table, self.effective(state));
       self.scope = Object.keys(forced).length ? E.evaluate(self.table, { filters: forced, sort: [] }).length : self.table.rows;
       showControls(self, E.readControls(self.viewForm.controls, state.filters));
@@ -1453,6 +1453,18 @@
     });
   }
 
+  /* A chosen row that is no longer in its loaded table: the report starts on its own again, and
+   * the final report says so until the reader accepts it or chooses another. */
+  function stillThere(tableId) {
+    if (chosen[tableId] === undefined || tables[tableId].rowOf(chosen[tableId]) >= 0) { return; }
+    selection.gone[tableId] = chosen[tableId];
+    delete chosen[tableId];
+    followers(tableId).forEach(function (t) { if (frames[t.id]) { frames[t.id].hideDetail(); frames[t.id].refresh(); } });
+    dependents(tableId).forEach(followChoice);
+    lostAgain();
+    if (panels) { panels.chosen(tableId); }
+  }
+
   function changeChoice(tableId, key) {
     var old = chosenKey(tableId), labels = labelsOf(specs[tableId]), drop = [];
     if (key === old) { return true; }
@@ -1474,6 +1486,7 @@
     }
     drop.forEach(function (d) { if (d[2]) { selection.exclude(d[0], d[1], false); } else { selection.set(d[0], d[1], false); } });
     chosen[tableId] = key;
+    delete selection.gone[tableId];
     remember();
     if (frames[tableId]) { frames[tableId].draw(); frames[tableId].drawChoice(); }
     followers(tableId).forEach(function (t) { frames[t.id].hideDetail(); frames[t.id].refresh(); });
@@ -3140,7 +3153,7 @@
   }
 
   /* Gives the model of the final report, once the columns it reads are there. */
-  function withFinal(done) {
+  function withFinal(done, without) {
     /* The tables with included rows, and the tables on which a row is
      * chosen: the chosen row is stated in the report whatever is included. */
     function rowsOf() {
@@ -3148,7 +3161,9 @@
     }
     var withRows = rowsOf(), left = withRows.length, failed = null;
     function show() {
+      if (failed && without) { without(); return; }
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
+      finalSpecs().forEach(function (t) { if (t.choice) { stillThere(t.id); } });
       done(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final, withBar({}).filter_bar));
     }
     if (!left) { show(); return; }
@@ -3169,7 +3184,7 @@
         if (--left > 0) { return; }
         /* a row included while the files were on their way may ask for more */
         var wait = failed ? [] : rowsOf().filter(function (one) { return !tables[one.id].holds(columnsFor(one)); });
-        if (wait.length) { withFinal(done); } else { show(); }
+        if (wait.length) { withFinal(done, without); } else { show(); }
       });
     });
   }
@@ -3234,11 +3249,7 @@
     var made = window.ReportSheet.whole(manifest, report, said), page = window.ReportSheet.build(made.page, document);
     box.appendChild(el("p", { class: "fr-screen", id: "final-order" }, [labels.final_order_about + " ", el("button", { type: "button", class: "cr-button", id: "final-standard-order",
       disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
-    var was = selection.build;       /* for the screen only: the rows were looked up again, and what does not match stands on the page */
-    if (was && was !== manifest.build && was !== buildClosed) {
-      box.appendChild(el("div", { class: "fr-screen", id: "final-build", role: "note" }, [el("span", { text: filled(labels.final_other_build, { was: was, now: manifest.build }) }),
-        el("button", { type: "button", class: "fr-x", title: labels.final_close, "aria-label": labels.final_close, text: "\u00d7", onclick: function () { buildClosed = was; box.removeChild(document.getElementById("final-build")); } })]));
-    }
+    drawOpen(box, report, made);
     box.appendChild(page);
     onPage = function () { return smallPrint(page, made); };
     removable(page, made);
@@ -3264,8 +3275,46 @@
     }
   }
 
-  /* The build whose box the reader closed, and what brings the small print up to date. */
-  var buildClosed = null, onPage = null;
+  /* What the reader has not accepted yet: the results that differ from those selected, and the rows
+   * that are no longer in their table. One line above the page, on the screen only, with the list
+   * and a button that stores the new values; another wording is used and not said. */
+  function openItems(report, made) {
+    var labels = manifest.labels || {}, n = report.changed.length, gone = report.missing.length;
+    function named(m) { var part = made && made.parts["row:" + m.table + "|" + m.key]; return part ? part.title : m.key.split("|").join(" "); }
+    function title(m) { return (specs[m.table] || {}).title || m.table; }
+    return {
+      of: JSON.stringify([report.changed, report.missing]),
+      said: [n ? filled(n === 1 ? labels.final_differs_one : labels.final_differs_many, { n: thousands(n) }) : "",
+             gone ? filled(gone === 1 ? labels.final_gone_one : labels.final_gone_many, { n: thousands(gone) }) : ""].filter(Boolean).join(" "),
+      list: report.changed.map(function (c) {
+        return filled(labels.final_differs, { name: named(c), column: (specs[c.table].labels || {})[c.column] || c.column, was: c.was, is: c.is, title: title(c) });
+      }).concat(report.missing.map(function (m) { return filled(labels.final_gone, { name: named(m), title: title(m) }); }))
+    };
+  }
+  function drawOpen(box, report, made) {
+    var open = openItems(report, made), labels = manifest.labels || {};
+    lastOpen = open;
+    if (!open.said) { return; }
+    box.appendChild(el("div", { class: "fr-screen", id: "final-differs", role: "status" }, [el("strong", { text: open.said }), " ",
+      el("button", { type: "button", class: "cr-button", id: "final-accept", text: labels.final_accept, onclick: function () { accept(report); } }),
+      el("details", {}, [el("summary", { text: labels.final_show_them }), el("ul", {}, open.list.map(function (t) { return el("li", { text: t }); }))])]));
+  }
+  function accept(report) {
+    selection.accept(report);
+    remember();
+    openFinal();
+  }
+  /* Before the page is printed or the selection is saved with something open: asked once, and
+   * never again for the same list. */
+  var lastOpen = null, askedOf = null;
+  function evenSo(open, go) {
+    if (!open.said || open.of === askedOf) { go(); return; }
+    askedOf = open.of;
+    if (window.confirm(filled(manifest.labels.final_open_sure, { said: open.said }))) { go(); }
+  }
+
+  /* What brings the small print up to date. */
+  var onPage = null;
 
   /* The small print again after the reader wrote into the page: the abbreviations that occur by
    * now, as they come out when the page is worked out from the start. */
@@ -3826,6 +3875,10 @@
    * in the final report, so that the report can be printed without a browser
    * (bin/render_final_report.py); what the browser remembers does not. */
   function saveSelection() {
+    withFinal(function (report) { evenSo(openItems(report), gatherSelection); }, gatherSelection);
+  }
+
+  function gatherSelection() {
     var choices = Object.keys(chosenKeys()), left = choices.length;
     function next() { if (--left <= 0) { writeSelection(); } }
     if (!left) { next(); }
@@ -4093,7 +4146,7 @@
     });
     document.getElementById("final-open").addEventListener("click", openFinal);
     document.getElementById("final-close").addEventListener("click", closeFinal);
-    document.getElementById("final-print").addEventListener("click", function () { window.print(); });
+    document.getElementById("final-print").addEventListener("click", function () { evenSo(lastOpen, function () { window.print(); }); });
     document.getElementById("selection-save").addEventListener("click", saveSelection);
     document.getElementById("selection-load").addEventListener("change", function (ev) {
       if (ev.target.files.length) { loadSelection(ev.target.files[0]); }

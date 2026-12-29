@@ -14,6 +14,14 @@ has one of them. Any other patient reads that an effect is reported for other ge
 found; the sentence itself stands below, called "In general". `pgx_implications.tsv` has a new column `made_for` with
 the phenotypes a general sentence of the star-allele engine is made for. No genotype, state or finding changes.
 
+**A selection made on an earlier report.** The box "The tables have changed since this selection was made" is gone from
+the final report. `report_columns.tsv` says of each column whether it holds a result or a wording (`compared`). Another
+wording is used and nothing is said. Where a result differs, or a selected row or the chosen hypothesis is no longer in
+the tables, one line above the page says how many, on the screen only, with a list and the button Accept, which stores
+the new values. Printing and saving ask once while something is not accepted. `render_final_report.py` writes the
+differences to its log and counts them in its last line; the page says nothing of them. A chosen hypothesis that is gone
+is named there, and the one the report starts on stands for it.
+
 **Workflows on GitHub.** The stub run and the tests run on GitHub's machines without the laboratory's server.
 
 ## 0.2.0, 29 December 2026

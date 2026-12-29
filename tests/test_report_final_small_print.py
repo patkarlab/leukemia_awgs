@@ -11,8 +11,8 @@ constructed example (tests/constructed_case/constructed_case.zip).
   2. each can be left out   and put back, and written over; so can the whole line
   3. what has left the page the filters, the versions and the sources that are not printed stand
                             on the tab Files
-  4. another build          the box is on the screen only, and can be closed; on paper and from
-                            the command line there is none; the standard error says it
+  4. another build          the page says nothing of it, on the screen or on paper; the standard
+                            error of the command line does
   5. saved and loaded       the command line prints the page of the browser
 
 Usage
@@ -29,10 +29,10 @@ import final_driver  # noqa: E402
 
 PASSES, FAILURES = 0, []
 OTHER = "0123456789ab"
-LOOK = r"""() => { const p = document.querySelector('article.fr'), box = document.getElementById('final-build');
+LOOK = r"""() => { const p = document.querySelector('article.fr'), box = document.getElementById('final-differs');
   const said = n => { const c = n.cloneNode(true); c.querySelectorAll('.fr-screen').forEach(x => x.remove()); return c.textContent; };
   return { held: Array.from(p.querySelectorAll('[data-abbreviation]')).map(n => n.dataset.abbreviation), fine: Array.from(p.querySelectorAll('.fr-fine')).map(said),
-    x: p.querySelectorAll('.fr-fine .fr-x').length, build: box ? [box.textContent, getComputedStyle(box).display] : null, removed: window.REPORT_PAGE.selection().removed }; }"""
+    x: p.querySelectorAll('.fr-fine .fr-x').length, notice: box ? box.textContent : null, body: document.getElementById('final-body').textContent, removed: window.REPORT_PAGE.selection().removed }; }"""
 FILES = r"""() => { const n = document.querySelector('[data-panel=record]'); window.REPORT_PAGE.showTab(n.closest('.cr-tab').dataset.tab, n.closest('.cr-part').dataset.part);
   return Array.from(n.querySelectorAll('.final-part')).map(p => [p.dataset.part, p.textContent.length]); }"""
 
@@ -57,7 +57,7 @@ def main():
         saved = str(tmp / "saved.selection.json")
         n50 = '[data-text="quality:n50"]'
         return [["", "load", str(tmp / "given.selection.json")], ["start", "ask", LOOK], ["paper", "paper"], ["early", "command", str(tmp / "given.selection.json"), str(tmp / "early.html")],
-                ["", "click", "#final-build button"], ["closed", "ask", LOOK], ["", "click", '[data-leaves="field:sex"]'], ["still closed", "ask", LOOK],
+                ["", "click", '[data-leaves="field:sex"]'],
                 ["", "type", n50, "half of the bases"], ["", "type", '[data-text="title"]', "A title that says VUS"], ["written", "ask", LOOK],
                 ["", "type", '[data-text="abbr:VUS"]', "VUS, a meaning of the reader"], ["", "save", saved], ["paper saved", "paper"],
                 ["command", "command", saved, str(tmp / "final.html")],
@@ -90,11 +90,10 @@ def main():
     check("3 the tab Files holds the filters, the sources and the versions", all(files.get(k, 0) > 40 for k in ("filters", "sources", "versions")), files)
 
     # ---- 4
-    check("4 another build is said on the screen, with both builds", start["build"] and OTHER in start["build"][0] and held["build"] in start["build"][0], start["build"])
-    check("4 the box can be closed and stays closed", seen["closed"]["build"] is None and seen["still closed"]["build"] is None)
+    check("4 another build with the same results is not said on the screen", start["notice"] is None and OTHER not in start["body"], start["notice"])
     check("4 it is not on paper and not on the page of the command line", OTHER not in seen["paper"] and OTHER not in seen["early page"] and seen["early"][0] == 0)
     check("4 the standard error says it", f"the selection was made on build {OTHER}" in seen["early"][1], seen["early"][1])
-    check("4 a selection saved now is of this build", json.loads(seen["files"]["saved.selection.json"])["build"] == held["build"] and seen["loaded"]["build"] is None)
+    check("4 a selection saved now is of this build", json.loads(seen["files"]["saved.selection.json"])["build"] == held["build"])
 
     # ---- 5
     check("5 the command line prints the page of the browser", seen["command"][0] == 0 and words(seen["command page"]) == words(seen["paper saved"]), (words(seen["command page"])[-300:], words(seen["paper saved"])[-300:]))

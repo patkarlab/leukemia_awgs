@@ -448,11 +448,9 @@
       })]);
     });
     var wrong = [];
-    model.missing.forEach(function (m) { wrong.push(filled(word("final_missing"), m)); });
-    model.changed.forEach(function (c) { wrong.push(filled(word("final_changed"), c)); });
     model.not_chosen.forEach(function (n) { wrong.push(filled(specs[n.of].form.labels.not_chosen, n)); });
     var warned = page.length;
-    /* The box of what no longer matches, before the circle; asked once every text has its name. */
+    /* The box of the rows that belong to another choice, before the circle; asked once every text has its name. */
     function warnings(list) {
       list = list.filter(function (t) { return !goes("warning:" + t, t); });
       return list.length ? [["ul", { "class": "fr-warning", role: "alert" }, list.map(function (t) { return ["li", { "data-cut": "warning:" + t }, [t]]; })]] : [];

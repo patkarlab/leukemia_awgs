@@ -616,8 +616,8 @@ def main():
                   and [r["cells"] for r in section["rows"]] == [list(cells_for(other).values())]
                   and not model["changed"] and not model["missing"], f"{str(section)[:200]} {model['changed'][:2]}")
             section, model = model_of(other, start)
-            differ = [n for n in followed if cells_for(other)[n] != cells_for(start)[n]]
-            check(f"15 {tid}: saved cells that are of another row than the chosen one are said, cell by cell",
+            differ = [n for n in followed if n in entry["results"] and cells_for(other)[n] != cells_for(start)[n]]
+            check(f"15 {tid}: saved results that are of another row than the chosen one are said, cell by cell",
                   bool(differ) and [(c["table"], c["key"], c["column"], c["was"], c["is"]) for c in model["changed"]]
                   == [(tid, key, n, cells_for(start)[n], cells_for(other)[n]) for n in differ],
                   str(model["changed"])[:300])

@@ -1425,7 +1425,7 @@ def main(argv=None):
                   str(got["pictures"]))
             wanted = [filled(labels_of(by_id[n["of"]])["not_chosen"], n) for n in model["not_chosen"]]
             check(f"{label}: the included rows that belong to a row that is not chosen are said at the head, row by row",
-                  got["warnings"][len(model["changed"]):] == [" ".join(w.split()) for w in wanted], f"{got['warnings']} for {wanted}"[:500])
+                  got["warnings"] == [" ".join(w.split()) for w in wanted], f"{got['warnings']} for {wanted}"[:500])
 
         final_checks("16 the final report in the page", everything["final"], model)
         following = [(mine, by_id[dep["id"]]) for mine in plan["choices"] for dep in mine["dependents"]

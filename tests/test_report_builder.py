@@ -196,19 +196,19 @@ def write_assets(folder):
         ["later", "events", 3, "Later", "later_table", "id", "none", "none", "none",
          "A table whose step did not run."]])
     write_tsv(folder / "report_columns.tsv",
-              ["table", "column", "order", "label", "shown", "final_report", "link", "meaning"], [
-        ["events", "kind", 1, "Type", "yes", "yes", "none", "The type of the event."],
-        ["events", "chrom", 2, "Chromosome", "yes", "yes", "none", "Where it lies."],
-        ["events", "pos", 3, "Position", "yes", "yes", "none", "Where it lies."],
-        ["events", "reads", 4, "Reads", "yes", "yes", "none", "Reads that show it."],
-        ["events", "page_a", 5, "IGV A", "yes", "no",
+              ["table", "column", "order", "label", "shown", "final_report", "compared", "link", "meaning"], [
+        ["events", "kind", 1, "Type", "yes", "yes", "result", "none", "The type of the event."],
+        ["events", "chrom", 2, "Chromosome", "yes", "yes", "result", "none", "Where it lies."],
+        ["events", "pos", 3, "Position", "yes", "yes", "wording", "none", "Where it lies."],
+        ["events", "reads", 4, "Reads", "yes", "yes", "result", "none", "Reads that show it."],
+        ["events", "page_a", 5, "IGV A", "yes", "no", "result",
          "pages:igv/events; locus:chrom,pos; text:open", "The page of the event."],
-        ["repeats", "name", 1, "Name", "yes", "yes", "none", "The name of the repeat."],
-        ["repeats", "start", 2, "Start", "yes", "yes", "none", "Where it starts."],
-        ["repeats", "grade", 3, "Grade", "yes", "no", "none", "How well it is shown."],
-        ["repeats", "page", 4, "IGV", "yes", "no",
+        ["repeats", "name", 1, "Name", "yes", "yes", "result", "none", "The name of the repeat."],
+        ["repeats", "start", 2, "Start", "yes", "yes", "result", "none", "Where it starts."],
+        ["repeats", "grade", 3, "Grade", "yes", "no", "result", "none", "How well it is shown."],
+        ["repeats", "page", 4, "IGV", "yes", "no", "result",
          "pages:igv/repeats; locus:chrom,start; text:open", "The page of the repeat."],
-        ["later", "id", 1, "Id", "yes", "yes", "none", "The id of the row."]])
+        ["later", "id", 1, "Id", "yes", "yes", "result", "none", "The id of the row."]])
 
 
 # --------------------------------------------------------------------------
@@ -774,7 +774,7 @@ def main():
         stale = selection({
             "events": [entry("events", "E2", {"kind": "INV", "reads": "30"}),
                        entry("events", "E99", {"kind": "TRA"}),
-                       entry("events", "E1", {"kind": "TRA"}),
+                       entry("events", "E1", {"kind": "TRA", "pos": "another wording"}),
                        entry("events", "E2", {"kind": "DEL", "reads": "3"})],
             "a_table_not_held": [entry("x", "k2"), entry("x", "k1")],
             "later": [entry("later", "L1")]}, build_id="0123456789ab")
@@ -836,7 +836,10 @@ def main():
                                   {"table": "a_table_not_held", "key": "k2"},
                                   {"table": "a_table_not_held", "key": "k1"},
                                   {"table": "later", "key": "L1"}], str(gone["missing"]))
-        check("16 a cell that has changed is listed with both values",
+        check("16 the columns that hold a result are named, and another wording is not listed",
+              next(t for t in final_report.read_manifest(report)["tables"] if t["id"] == "events")["results"] == ["kind", "chrom", "reads"]
+              and stale["tables"]["events"][2]["cells"]["pos"] == "another wording")
+        check("16 a result that has changed is listed with both values",
               gone["changed"] == [{"table": "events", "key": "E2", "column": "kind",
                                    "was": "DEL", "is": "INV"}], str(gone["changed"]))
         check("16 a key that is in the file twice counts once",
@@ -849,6 +852,7 @@ def main():
               and "was 'DEL', is now 'INV'" in strict.stderr
               and "the selection was made on build 0123456789ab" in strict.stderr,
               strict.stderr[-500:])
+        strict_said = strict.stderr
         strict = run(REPO / "bin" / "render_final_report.py", "--report", report, "--selection",
                      tmp / "clean.selection.json", "--out", tmp / "final" / "strict.html", "--strict")
         check("16 --strict passes a selection that still matches", strict.returncode == 0)
@@ -878,9 +882,10 @@ def main():
         check("18 a selection that matches gets no warning",
               'class="fr-warning"' not in final)
         warned = (tmp / "final" / "stale.html").read_text()
-        check("18 a selection that no longer matches is warned about at the head of the page",
-              "E99" in WARNED.search(warned).group(1) and "0123456789ab" not in warned
-              and warned.index('class="fr-warning"') < warned.index("<table"), str(WARNED.search(warned))[:300])
+        check("18 a selection that no longer matches gets none either: the page holds what the tables hold, the log says the rest",
+              WARNED.search(warned) is None and "E99" not in warned and "0123456789ab" not in warned
+              and "not accepted by the reader: 1 result(s) differ from the selection, 4 selected row(s) are no longer in the tables" in strict_said,
+              strict_said[-400:])
         check("18 a cell of a table is text, not markup",
               "<td>ctg&lt;b&gt;C</td>" in final and "ctg<b>C" not in final)
 
@@ -902,10 +907,10 @@ def main():
             ["tools", "events", 1, "Tools", "tool_one|tool_two", "tool", "none", "none",
              "tools/pages=tool_one_page|tool_two_page", "One row per tool."]])
         write_tsv(tools / "assets" / "report_columns.tsv",
-                  ["table", "column", "order", "label", "shown", "final_report", "link", "meaning"], [
-            ["tools", "tool", 1, "Tool", "yes", "yes", "none", "The tool."],
-            ["tools", "result", 2, "Result", "yes", "yes", "none", "What it says."],
-            ["tools", "tool_page", 3, "Its page", "yes", "no",
+                  ["table", "column", "order", "label", "shown", "final_report", "compared", "link", "meaning"], [
+            ["tools", "tool", 1, "Tool", "yes", "yes", "result", "none", "The tool."],
+            ["tools", "result", 2, "Result", "yes", "yes", "result", "none", "What it says."],
+            ["tools", "tool_page", 3, "Its page", "yes", "no", "result",
              "pages:tools/pages; locus:none; text:open the page", "The page the tool wrote."]])
         made = tools / "made"
         first = write_tsv(made / f"{CASE}.tool_one.tsv", ["tool", "result"], [["one", "A"]])

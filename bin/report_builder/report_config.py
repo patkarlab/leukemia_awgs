@@ -202,7 +202,8 @@ TAB_COLUMNS = ["tab", "order", "title", "first", "empty"]
 TABLE_COLUMNS = ["table", "tab", "order", "title", "kinds", "key_columns",
                  "default_filter", "default_sort", "igv_pages", "about"]
 COLUMN_COLUMNS = ["table", "column", "order", "label", "shown",
-                  "final_report", "link", "meaning"]
+                  "final_report", "compared", "link", "meaning"]
+COMPARED = ("result", "wording")
 WORD_COLUMNS = ["word", "meaning"]
 INPUT_COLUMNS = ["kind", "scope", "path", "step", "required", "use", "tabs"]
 # When the step of a kind runs (assets/report_inputs.tsv). A table of kinds
@@ -794,6 +795,8 @@ class ReportConfig:
             for table in named:
                 if table not in self.columns:
                     raise ConfigError(f"{where}: no table {table}")
+                if r["compared"] not in COMPARED:
+                    raise ConfigError(f"{where}, compared: {r['compared']!r} is not one of {', '.join(COMPARED)}")
                 if any(c["column"] == r["column"] for c in self.columns[table]):
                     raise ConfigError(f"{where}: listed twice"
                                       + (f" for {table}" if len(named) > 1 else ""))
@@ -802,6 +805,7 @@ class ReportConfig:
                     "order": whole(r["order"], f"{where}, order"),
                     "shown": yes_no(r["shown"], f"{where}, shown"),
                     "final": yes_no(r["final_report"], f"{where}, final_report"),
+                    "compared": r["compared"],
                     "link": parse_link(r["link"], f"{where}, link"),
                     "meaning": r["meaning"]})
         for listed in self.columns.values():
@@ -1060,6 +1064,13 @@ class ReportConfig:
         rows, and those the cells of the page are made from."""
         own = self.form_of(table)["report_columns"] or [c["column"] for c in self.columns[table] if c["final"]]
         return list(dict.fromkeys(own + (self.sheet["columns"].get(table, []) if self.sheet else [])))
+
+    def results(self, table):
+        """The columns of the final report that hold a result. Only these are compared with
+        what stood there when the reader selected the row; a column that is not listed counts
+        as one."""
+        wording = {c["column"] for c in self.columns[table] if c["compared"] == "wording"}
+        return [name for name in self.final_columns(table) if name not in wording]
 
     def form_of(self, table):
         """The form of a table: the one report_forms.tsv gives it, or that

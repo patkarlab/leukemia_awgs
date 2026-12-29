@@ -246,20 +246,20 @@ def write_assets(folder, change=None):
             ["removed", "events", 3, "Removed", "removed_table", "rec", "none", "none", "none",
              "The records that were taken out."]])
     columns = [["events", name, n, name.replace("_", " ").capitalize(), "yes",
-                "no" if name in ("record_rows", "record_sides") else "yes",
+                "no" if name in ("record_rows", "record_sides") else "yes", "result",
                 {"page_a": "pages:igv/records; locus:a_chrom,at_a; text:Page A",
                  "page_b": "pages:igv/records; locus:b_chrom,at_b; text:Page B"}.get(name, "none"),
                 f"What {name} holds."]
                for n, (name, _how) in enumerate(SPECS, 1)]
-    columns += [["records", name, n, name.replace("_", " ").capitalize(), "yes", "yes",
+    columns += [["records", name, n, name.replace("_", " ").capitalize(), "yes", "yes", "result",
                  {"page_a": "pages:igv/records; locus:chrom_a,pos_a; text:open",
                   "page_b": "pages:igv/records; locus:chrom_b,pos_b; text:open"}.get(name, "none"),
                  f"What {name} holds for a record."]
                 for n, name in enumerate(HEADER, 1)]
-    columns += [["removed", "rec", 1, "Record", "yes", "yes", "none", "The record."],
-                ["removed", "why", 2, "Why", "yes", "yes", "none", "Why it was taken out."]]
+    columns += [["removed", "rec", 1, "Record", "yes", "yes", "result", "none", "The record."],
+                ["removed", "why", 2, "Why", "yes", "yes", "wording", "none", "Why it was taken out."]]
     tables["columns"] = (
-        ["table", "column", "order", "label", "shown", "final_report", "link", "meaning"], columns)
+        ["table", "column", "order", "label", "shown", "final_report", "compared", "link", "meaning"], columns)
     tables["forms"] = (["table", "rule", "value", "about"], [
         ["events", "shape", "events", "Drawn as events."],
         ["events", "made_from", "records", "Made from the records."],
