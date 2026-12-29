@@ -128,7 +128,7 @@ BRACES = re.compile(r"\{([a-z_]+)\}")
 BRACKETS = re.compile(r"\[([^\[\]]*)\]")
 # The styles and scripts of the page, copied into every report.
 CARRIED = ("css/report.css", "css/final_report.css", "js/report_engine.js", "js/report_sheet.js", "js/report_drawings.js",
-           "js/report_tool_pictures.js", "js/report_bar.js", "js/report_panels.js", "js/report_page.js")
+           "js/report_tool_pictures.js", "js/report_signatures.js", "js/report_bar.js", "js/report_panels.js", "js/report_page.js")
 LABEL = "label_"
 # The words every table and every figure of the page needs, whatever its
 # form: report_texts.tsv holds each as label_NAME.
@@ -1553,7 +1553,7 @@ def build(args) -> int:
     if drawn is not None:
         cfg.files["drawing_rules"] = args.assets / drawings.RULES_FILE
         try:
-            pictured, picture_files = tool_pictures.make(cfg, inputs, held, drawn["rules"])
+            pictured, picture_files = tool_pictures.make(cfg, inputs, held, drawn["rules"], rule_files)
         except (tool_pictures.PictureError, KeyError, ValueError) as exc:
             raise BuildError(f"the pictures of the methylation tool: {exc!r}") from exc
         drawing_files = {**drawing_files, **picture_files}
@@ -1708,6 +1708,8 @@ def build(args) -> int:
         tab_labels={t["id"]: t["label"] for t in tabs}, tabs=laid)
     (out / "index.html").write_text(page)
 
+    for line in ((pictured or {}).get("signatures") or {}).get("log") or []:
+        sys.stderr.write(f"build_report: signature {line}\n")
     for view in views:
         sys.stderr.write(f"build_report: view {view['id']}: " + "; ".join(
             f"{p['id']} {p['source']['bytes']} bytes" if p["status"] == "built"

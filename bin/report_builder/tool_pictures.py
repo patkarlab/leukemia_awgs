@@ -41,7 +41,9 @@ import sys
 from array import array
 from pathlib import Path
 
+import drawings
 import report_config
+import signature_rows
 import tool_tables
 
 FILE = "report_tool_pictures.tsv"
@@ -158,7 +160,7 @@ def kept(held, tables):
     if "vip_placement" in out:
         out["vip_placement"] = {k: out["vip_placement"].get(k) for k in OF_PLACE}
     if "signature_rows" in out:
-        out["signature_rows"] = {"all_rows": out["signature_rows"].get("all_rows")}
+        out["signature_rows"] = signature_rows.kept(out["signature_rows"])
     if "marrowPanel" in out:
         out["marrowPanel"] = marrow_of(out["marrowPanel"], tables["maps"], stated if isinstance(stated, (int, float)) else None)
     return without_blasts(out)
@@ -390,7 +392,24 @@ def planes(data, words):
 
 # ----------------------------------------------------------- what the page is given
 
-def make(cfg, inputs, built, rules):
+def signatures_read(cfg, inputs, data, rule_files, labels):
+    """What the tool reads of its signatures, in words (signature_rows.make), or None."""
+    table = signature_rows.read_words(cfg.assets)
+    if table is None:
+        return None
+    cfg.files["signature_words"] = cfg.assets / signature_rows.WORDS_FILE
+    places, targets, reach = signature_rows.read_places(cfg.assets), None, None
+    if places:
+        cfg.files["signature_regions"] = cfg.assets / signature_rows.REGIONS_FILE
+    if inputs.get(signature_rows.GIVEN) and signature_rows.PANEL in rule_files:
+        targets, reach = {}, signature_rows.distance(inputs[signature_rows.GIVEN][0])
+        for region in drawings.read_regions(rule_files[signature_rows.PANEL]).values():
+            for chrom, start, end in region:
+                targets.setdefault(chrom, []).append((start, end))
+    return signature_rows.make(data, table, places, targets, reach, labels)
+
+
+def make(cfg, inputs, built, rules, rule_files=None):
     """(entry of the manifest, {file: payload}), or (None, {}) without the tables of this
     module or without the add-on. `built` holds the ids of the tables of the report."""
     held = read(cfg.assets)
@@ -401,7 +420,7 @@ def make(cfg, inputs, built, rules):
     cfg.files["tool_pictures"] = cfg.assets / FILE
     words = rules["label"]
     _tables, data = figures_of(cfg, inputs)
-    entry = {"pictures": [], "absent": [n for n in NAMES if n not in (data or {})], "file": None}
+    entry = {"pictures": [], "absent": [n for n in NAMES if n not in (data or {})], "file": None, "signatures": None}
     passed = ((data or {}).get("sample") or {}).get("qc", {}).get("passed")
     payload = {}
     for p in held["pictures"]:
@@ -416,6 +435,12 @@ def make(cfg, inputs, built, rules):
         elif p["kind"] == "signatures":
             payload["signatures"], one["left"] = signatures(data, words)
             one["parts"] = [[s["key"], s["label"]] for s in payload["signatures"]]
+            entry["signatures"] = signatures_read(cfg, inputs, data, rule_files or {}, words)
+            spans = {s["key"]: [s["scores"][0], s["scores"][-1]] for s in payload["signatures"]}
+            if entry["signatures"]:
+                entry["signatures"].update(title=p["title"], research=words["tool_research"])
+            for row in (entry["signatures"] or {"rows": []})["rows"]:
+                row["span"] = spans.get(row["key"])          # the scores its curve runs over; None: there is none to draw
         elif p["kind"] == "phenotype":
             payload["phenotype"] = phenotype(data)
         elif p["kind"] == "flow":
@@ -428,7 +453,7 @@ def make(cfg, inputs, built, rules):
             made, one["why"] = (populations if p["kind"] == "populations" else marrow_map)(dict({"marrowPanel": None}, **data), held["tables"], words)
             if made:
                 payload[p["kind"]] = made
-        if one["why"] is None and one.get("parts") == []:
+        if one["why"] is None and one.get("parts") == [] and not (p["kind"] == "signatures" and entry["signatures"]):
             one["why"] = words["tool_none_applies"] if p["kind"] == "signatures" else words["tool_no_place"]
         entry["pictures"].append(one)
     entry["file"] = "tool.js" if payload else None
@@ -518,3 +543,8 @@ def check_marrow(payload, data) -> list:
         if want != sorted(tuple(sorted(p)) for g in drawn["groups"] for p in g["points"]) or drawn["own"] != said["own"] or drawn["open"] != (said["outcome"] == OPEN):
             wrong.append("marrow map: a place")
     return wrong
+
+
+def check_signatures(entry, data) -> list:
+    """What the report says of the signatures against the file of the tool."""
+    return signature_rows.check(entry["signatures"], data) if entry and entry.get("signatures") else []

@@ -919,6 +919,7 @@
       section.rows.forEach(function (row) { self.tables[section.table].set(row.key, cellsOf(row)); });
       (section.excluded || []).forEach(function (row) { self.excluded[section.table].get(row.key).cells = cellsOf(row); });
     });
+    (report.signatures || []).forEach(function (row) { self.tables[SIGNATURES].set(row.key, Object.assign({}, row.cells)); });
     this.gone = {};
     report.missing.forEach(function (m) {
       if (self.tables[m.table]) { self.tables[m.table].delete(m.key); }
@@ -989,7 +990,11 @@
     return out;
   }
 
-  function finalReport(tables, specs, selection, views, chosen, final, bar) {
+  /* The included signatures of the methylation tool stand in the selection as the rows of a table
+   * do, under this name; their results are in the manifest (signature_rows.py). */
+  var SIGNATURES = "tool_signatures";
+
+  function finalReport(tables, specs, selection, views, chosen, final, bar, signatures) {
     bar = bar || (selection.choices || {}).filter_bar;
     var sections = [], missing = [], changed = [], choices = [], notChosen = [];
     views = views || (selection.choices || {}).views || {};
@@ -1090,8 +1095,22 @@
       }
       sections.push(section);
     });
-    var held = Object.create(null);
+    var held = Object.create(null), read = [];
     specs.forEach(function (spec) { held[spec.id] = true; });
+    if (signatures) {
+      held[SIGNATURES] = true;
+      signatures.rows.forEach(function (row) {
+        if (!selection.has(SIGNATURES, row.key)) { return; }
+        var saved = selection.tables[SIGNATURES].get(row.key) || {};
+        Object.keys(row.results).forEach(function (name) {
+          if (name in saved && String(saved[name]) !== row.results[name]) { changed.push({ table: SIGNATURES, key: row.key, column: name, was: String(saved[name]), is: row.results[name] }); }
+        });
+        read.push({ key: row.key, cells: Object.assign({}, row.results) });
+      });
+      selection.keys(SIGNATURES).forEach(function (key) {
+        if (!signatures.rows.some(function (row) { return row.key === key; })) { missing.push({ table: SIGNATURES, key: key }); }
+      });
+    }
     Object.keys(selection.tables).sort().forEach(function (t) {
       if (held[t]) { return; }
       selection.keys(t).forEach(function (key) { missing.push({ table: t, key: key }); });
@@ -1124,7 +1143,7 @@
                      changed: describeChanged(spec.form, at, spec.default_filters || {}, spec.labels, final.filter_off || "{value}"),
                      included: selection.count(id), excluded: selection.excludedKeys(id).length });
     });
-    return { choices: choices, sections: sections, missing: missing, changed: changed, not_chosen: notChosen, bar: bar ? (bar.said || []).map(String) : [],
+    return { choices: choices, sections: sections, signatures: read, missing: missing, changed: changed, not_chosen: notChosen, bar: bar ? (bar.said || []).map(String) : [],
              filters: filters, case_interpretation: selection.caseInterpretation.trim() === "" ? "" : selection.caseInterpretation, signed: selection.signedText() };
   }
 

@@ -221,6 +221,65 @@ label.tool_lacks	Not drawn: this version of the tool gives no {names}.	none
 label.tool_none_applies	The tool applies none of its signatures to the lineage of this sample.	none
 label.tool_no_place	The tool places this sample on no plane of its map.	none
 label.tool_other_plane	the tool does not place this sample on it	none
+label.sig_not_assessed	Not assessed	none
+label.sig_no_cutoff	No cutoff	none
+label.sig_low	Low below {value}	none
+label.sig_high	High above {value}	none
+label.sig_at_least	At or above {value}	none
+label.sig_place	above {share}% of {n} {group}cases	none
+label.sig_no_place	not given	none
+label.sig_group_adult	adult	none
+label.sig_group_pediatric	paediatric	none
+label.sig_basis_place	mean of the {n} reference cases of the lineage, one standard deviation either side	none
+label.sig_place_only	The word describes the place among the reference cases of the lineage; it is not a tested cutoff.	none
+label.sig_caution	The tool reports this signature with a caution.	none
+label.sig_read_genes	{read} of {total} genes are in the score.	none
+label.sig_read_regions	{read} of {total} regions were read.	none
+label.sig_read_sites	{read} of {total} sites were read.	none
+label.sig_by_design	{n} of those without a read lie at a target of the panel or within {reach} bases of one: the tool is given only the reads outside the targets, so they are missing by design.	none
+label.sig_other_reference	The curve shows {n} reference cases. The cutoffs come from another reference ({references}), so the rank and the word need not agree, and the lines are not the standard deviation of this curve.	none
+label.sig_differ	The adult and the paediatric reading differ. No age is given, so both stand.	none
+label.sig_no_meaning	No sentence stands for this reading.	none
+label.sig_none_assessed	The tool assesses none of its signatures in the lineage of this sample.	none
+label.sig_not_at_level	not assessed at the blast level the tool uses	none
+label.sig_reader_cutoff	Cutoff set by the reader.	none
+label.sig_tools	The tool's: {cutoffs}.	none
+label.sig_tools_none	The tool gives none.	none
+label.sig_cutoffs_of	Cutoffs: {basis}.	none
+label.sig_no_reading	No high or low is given.	none
+label.sig_head_report	In the report	none
+label.sig_head_signature	Signature	none
+label.sig_head_reading	Reading	none
+label.sig_head_score	Score	none
+label.sig_head_cutoffs	Cutoffs	none
+label.sig_head_place	Place	none
+label.sig_head_meaning	What it means	none
+label.sig_head_limits	Limits	none
+label.sig_head_source	Source	none
+label.sig_about	Every word, cutoff and sentence can be changed, here and in the final report. A change is marked in yellow and the original is kept.	none
+label.sig_undo	Undo all edits	none
+label.sig_undo_one	Back to the original	none
+label.sig_left	Not assessed by the tool in this lineage: {n}	none
+label.sig_left_about	The tool does not read these signatures here: in its own check their predicted score did not follow the measured one well enough in this lineage, or they were made for another. The reader may set a cutoff.	none
+label.sig_names	Names of those not read: {n}	none
+label.sig_name_design	missing by design	none
+label.sig_tool_text	The text of the tool	none
+label.sig_this_sample	This sample {score}	none
+label.sig_edited	Edited. The original: {was}	none
+label.sig_waits	The original of this edit has changed, so the edit does not stand. Yours: {mine}	none
+label.sig_keep	Keep mine	none
+label.sig_take	Take the original	none
+label.sig_low_field	Low below	none
+label.sig_high_field	High above	none
+label.sig_least_field	At or above	none
+label.sig_legend_z	red: more than in the reference cases; blue: less	none
+label.sig_legend_share	red: more methylated; blue: less methylated	none
+label.sig_legend_none	not read	none
+label.sig_legend_sample	this sample	none
+label.sig_legend_cutoffs	cutoffs{group}	none
+label.sig_choose	Choose a line of the table for its scale, cutoffs, limits, source and picture.	none
+label.sig_cut_order	The lower cutoff must lie below the higher one. The change was taken back.	none
+label.sig_no_picture	The file of the tool holds no reference cases of this signature to draw.	none
 label.tool_left_out	Not drawn: {n}	none
 label.tool_choose	Show	none
 label.tool_picture	Picture	none

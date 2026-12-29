@@ -127,6 +127,48 @@ p.cr-research { margin: 0 0 2px; }
 .cr-tool .dr-box { max-width: 1240px; }
 .cr-tool-one { font-weight: 600; margin: 0 0 6px; }
 .cr-tool-left { font-size: 13px; color: #45515d; margin-top: 6px; }
+/* the signatures: a table, and the card of the one that is chosen */
+.cr-sig-soft { color: #56636f; font-size: 13px; }
+p.cr-sig-soft { margin: 4px 0; max-width: 78rem; }
+.cr-sig small { color: #56636f; font-size: 12.5px; }
+.cr-sig-wrap { overflow-x: auto; }
+.cr-sig-table { border-collapse: collapse; width: 100%; min-width: 900px; }
+.cr-sig-table th, .cr-sig-table td { text-align: left; vertical-align: top; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--cr-line); }
+.cr-sig-table td:first-child, .cr-sig-table th:first-child { padding-left: 8px; width: 76px; }
+.cr-sig-table th { font-size: 12.5px; color: #2b3945; }
+.cr-sig-table th[data-heading="signature"] { width: 21%; }
+.cr-sig-table th[data-heading="cutoffs"], .cr-sig-table th[data-heading="place"] { width: 15%; }
+.cr-sig-table th[data-heading="meaning"] { width: 30%; }
+.cr-sig-table tbody tr { cursor: pointer; }
+.cr-sig-table tbody tr:hover td { background: #f7fafd; }
+.cr-sig-table tr.cr-sig-on td { background: #edf4fc; }
+.cr-sig-table .sig { margin-bottom: 2px; }
+.cr-sig-name { font: inherit; font-weight: 600; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.cr-sig-name:hover { text-decoration: underline; }
+.cr-sig-mine { color: #7a4b00; }
+.cr-sig [contenteditable] { border-radius: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cr-sig [contenteditable]:hover { background: #eef5fd; }
+.cr-sig [contenteditable]:focus { outline: 2px solid var(--cr-link); }
+.cr-sig-undo { font: inherit; font-size: 13px; line-height: 1; border: 0; background: none; color: #7a4b00; cursor: pointer; padding: 0 4px; }
+.cr-sig-waits { display: block; background: #fff8e6; border: 1px solid #e8d08a; border-radius: 6px; padding: 5px 9px; margin: 4px 0; font-size: 13px; font-weight: 400; }
+.cr-sig-card { border: 1px solid var(--cr-line); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+.cr-sig-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; }
+.cr-sig-head h4 { font-size: 15px; font-weight: 700; margin: 0; }
+.cr-sig-head select, .cr-sig-cut { font: inherit; font-size: 13px; padding: 2px 6px; border: 1px solid #b9c3cc; border-radius: 6px; background: #fff; }
+.cr-sig-cut { width: 92px; }
+.cr-sig-cuts label { margin-right: 12px; }
+.cr-sig [contenteditable]:empty::before { content: "\2013"; color: #56636f; }
+.cr-sig-two { display: grid; grid-template-columns: 1.1fr 1fr; gap: 26px; }
+.cr-sig-two > div { min-width: 0; }
+@media (max-width: 800px) { .cr-sig-two { grid-template-columns: 1fr; } }
+.cr-sig-scale { max-width: 560px; }
+.cr-sig-k { font-weight: 700; font-size: 13px; margin-top: 10px; }
+.cr-sig-two > div > .cr-sig-k:first-child { margin-top: 0; }
+.cr-sig-warn { background: #fff8e6; border: 1px solid #e8d08a; border-radius: 7px; padding: 7px 11px; margin: 8px 0; font-size: 13px; }
+.cr-sig-left { padding-left: 0; list-style: none; }
+.cr-sig-left li { padding: 4px 0; border-bottom: 1px solid var(--cr-line); }
+.cr-sig-left .cr-sig-name { font-size: 13.5px; }
+.cr-sig-card ul { margin: 4px 0; padding-left: 20px; }
 .cr-gap { margin: 2px 0 6px; font-weight: 400; font-size: 13px; color: #7a4b00; }
 .cr-inner { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 5px; vertical-align: 1px; }
 .cr-rows tbody tr { cursor: pointer; }

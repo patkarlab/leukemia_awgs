@@ -283,7 +283,7 @@
       }
       if (kind === "tool") {
         var held = toolOf(bar < 0 ? rest : rest.slice(0, bar)), part = bar < 0 ? null : (held && held.parts || []).filter(function (p) { return p[0] === rest.slice(bar + 1); })[0];
-        return held && !held.why && (held.parts ? part : bar < 0) ? { kind: kind, name: held.id, part: part ? part[0] : null, tab: "methylation", title: held.title + (part ? ": " + part[1] : ""), findings: [], note: rules.label.tool_research } : null;
+        return held && !held.why && (held.parts ? part : bar < 0) ? { kind: kind, name: held.id, part: part ? part[0] : null, tab: "methylation", title: held.title + (part ? ": " + part[1] : ""), findings: [], note: [rules.label.tool_research, part && (root.ReportSignatures.rowOf(manifest, part[0]) || {}).curve].filter(Boolean).join(" ") } : null;
       }
       if (!ready) { return null; }
       if (kind === "genome" && built(HYP)) { return { kind: kind, tab: "copy_number", title: words.drawing_genome, findings: [], under_choice: HYP, follows: true }; }
@@ -1111,12 +1111,27 @@
       if (kind === "expression") { v.rows = toolRows(kind).map(function (c) { return { name: c[0], z: num(c[1]), change: num(c[2]), about: c[3].replace(/_/g, " ") }; }); return TOOL.expression(v); }
       if (kind === "populations") { return TOOL.populations(Object.assign(v, held.populations)); }
       if (kind === "marrow_map") { v.plane = held.marrow_map; return TOOL.map(v); }
-      if (kind === "signatures") { v.signature = one(held.signatures, "key"); return TOOL.signature(v); }
+      if (kind === "signatures") {
+        /* with the cutoffs that stand beside it, the reader's too */
+        var read = root.ReportSignatures.of(manifest), row = root.ReportSignatures.rowOf(manifest, part);
+        v.signature = one(held.signatures, "key");
+        v.cutoffs = row ? root.ReportSignatures.resolved(row, P.selection().edits, read.words).readings.filter(function (r) { return r.cut; }).map(function (r) { return { about: r.about, low: r.cut[0], high: r.cut[1] }; }) : [];
+        return TOOL.signature(v);
+      }
       if (kind === "flow") { v.tube = one(held.flow.tubes, "id"); v.times = held.flow.times; return TOOL.flow(v); }
       if (kind === "map") { v.plane = one(held.map, "id"); return TOOL.map(v); }
       v.rows = held.phenotype.rows;
       return TOOL.phenotype(v);
     }
+    var signatures = root.ReportSignatures.of(manifest) ? root.ReportSignatures.panel(P, { picture: function (row) {
+      var id = "tool:" + signaturesOf().id + "|" + row.key, place = el("div", { class: "dr-box" });
+      toolData(signaturesOf().id, function (problem) {
+        if (problem) { nothing(place, problem); return; }
+        window.setTimeout(function () { if (place.isConnected) { place.innerHTML = toolDrawing(signaturesOf().id, row.key, about(id).title, Math.min(1100, width(panel("tool_pictures")[0]))).svg; } }, 0);
+      });
+      return [el("div", { class: "cr-line" }, [el("span", { class: "cr-right" }, [drawingSwitch(id)])]), place];
+    } }) : null;
+    function signaturesOf() { return manifest.tool_pictures.pictures.filter(function (p) { return p.kind === "signatures"; })[0]; }
     function drawTools() {
       panel("tool_pictures").forEach(function (node) {
         if (!visible(node)) { return; }
@@ -1130,6 +1145,13 @@
           if (p.why) {
             box.appendChild(el("div", { class: "cr-line" }, [el("h3", { text: p.title })]));
             box.appendChild(el("p", { class: "cr-empty", "data-status": "not drawn", text: p.why }));
+          } else if (signatures && p.kind === "signatures") {
+            box.appendChild(el("div", { class: "cr-line" }, [el("h3", { text: p.title }), el("span", { class: "cr-research", text: w.tool_research })]));
+            box.appendChild(el("p", { class: "cr-about", text: p.about }));
+            var read = el("div", { class: "cr-sig" });
+            box.appendChild(read);
+            signatures.draw(read);
+            return;                       /* those not assessed stand in its own list */
           } else {
             box.appendChild(el("div", { class: "cr-line" }, [el("h3", { text: p.title }), el("span", { class: "cr-research", text: w.tool_research }), el("span", { class: "cr-right" }, [drawingSwitch(id)])]));
             box.appendChild(el("p", { class: "cr-about", text: p.about }));
@@ -1676,7 +1698,7 @@
       timer = window.setTimeout(function () { drawGenome(); drawChromosome(); drawGene(); drawCircle(); drawTools(); Object.keys(openedRow).forEach(function (id) { if (P.frames[id]) { openRow(P.frames[id], P.tables[id].rowOf(openedRow[id])); } }); }, 150);
     });
 
-    return { shown: shown, changed: changed, filtered: drawGenes, barCounts: function () { return genesCounts; }, chosen: chosen, viewed: viewed, openRow: openRow, rowClicked: rowClicked, carry: carry, loaded: changed, printed: printed, has: function (id) { return !!about(id); },
+    return { shown: shown, changed: changed, filtered: drawGenes, barCounts: function () { return genesCounts; }, chosen: chosen, viewed: viewed, openRow: openRow, rowClicked: rowClicked, carry: carry, loaded: function () { changed(); drawTools(); }, back: function () { drawTools(); }, signatures: signatures, printed: printed, has: function (id) { return !!about(id); },
              openChromosome: openChromosome, openGene: openGene, openEvent: openEvent, state: function () { return { chrom: chrom, gene: gene, exon: exon, opened: openedRow }; } };
   };
 })(window);

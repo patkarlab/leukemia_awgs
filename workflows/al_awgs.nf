@@ -433,7 +433,8 @@ workflow AL_AWGS {
                                'filter_bar', 'tablets', 'tablet_rules',
                                'final_sections', 'final_cells', 'karyotype_words', 'abbreviations', 'final_arcs',
                                'tool_pictures', 'tool_rows', 'tool_marrow', 'tool_lineages',
-                               'tool_maps'].collect { name ->
+                               'tool_maps',
+                               'signature_words', 'signature_regions'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) } +
         [file("${projectDir}/assets/panel_virtual_panels.tsv", checkIfExists: true)]
 

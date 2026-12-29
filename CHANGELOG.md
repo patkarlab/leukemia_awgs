@@ -9,6 +9,19 @@ The page now keeps nothing it read from a table that was not loaded yet, and wha
 no table of a case is touched. A report built with 0.2.0 shows it at times on a slow computer; loading the page
 again puts it right.
 
+**Signatures of the methylation tool.** The report now says of every signature what the tool reads of it: its word,
+the cutoffs and what they rest on, the score, the place among the reference cases, what the reading means, its limits
+and what was not read. A signature the tool does not assess in the lineage of the sample prints "Not assessed" and
+nothing else, although the file of the tool holds a high or low for it; those stand in a closed list. Without an age the
+adult and the paediatric reading both stand, and the report says where they differ. Where the tool gives a signature
+neither a word nor a cutoff the report says "No cutoff". Words, cutoffs and sentences come from the tool: the sentences
+are rows of `report_signature_words.tsv`, taken from its texts, and `report_signature_regions.tsv` says where its
+regions lie, so that a region without a read because it lies at a target of the panel is named as missing by design.
+Everything can be changed, on the tab and in the final report: a changed cutoff works the word out again and is marked
+"Cutoff set by the reader", with the tool's beside it. An included signature stands in a table of its own in the final
+report; its picture is included by its own box, and shows the cutoffs as lines and a legend. The signatures are for
+research use and feed no rule.
+
 **Drug response, the meaning.** A sentence made for named genotypes is printed as the meaning only of a patient who
 has one of them. Any other patient reads that an effect is reported for other genotypes, or that no such allele was
 found; the sentence itself stands below, called "In general". `pgx_implications.tsv` has a new column `made_for` with

@@ -2470,6 +2470,30 @@ def marrow_panel(lineage="T lineage", state="ok", wave=math.sin):
     return out
 
 
+def signature_readings():
+    """The rows the tool reads its signatures in, one of every kind: a place among the reference
+    cases only, two cutoffs for each of two age groups that disagree, two cutoffs of a signature
+    of regions, one limit, neither word nor cutoff, and one not assessed at the level of the case."""
+    def row(key, label, value, *readings, assessed=True, band="report", **more):
+        return dict({"key": key, "label": label, "value": value, "text": "", "second_line": None, "note": None, "reference_line": None, "score_note": None, "coverage_flag_line": None,
+                     "exception_line": None, "unscored_genes": [], "etp_lower_end": None, "etp_reading_short": None, "etp_reading_line": None, "etp_ref_n": None},
+                    levels={"100": {"assessed": assessed, "band": band, "readings": list(readings)}, "50": {"assessed": False, "band": "MADEUP_NOT_FOR_THE_REPORT", "readings": []}}, **more)
+
+    def read(group, word, low, high, share, n):
+        return {"age_group": group, "reference": f"made-up {group or 'whole'} reference", "n_reference": n, "percentile": share, "word": word, "cut_low": low, "cut_high": high,
+                "cut_words": "made-up middle and one made-up half either side"}
+    return [
+        row("MADEUP_SCORE_1", "Made-up signature 1", 0.9, read(None, None, None, None, 81.1, 90), text="Made-up signature 1: a made-up text of the tool."),
+        row("MADEUP_SCORE_2", "Made-up signature 2", -2.5, read("adult", "low", -2.0, -1.2, 8.0, 300), read("pediatric", "indeterminate", -2.8, -1.6, 21.0, 120), band="caution",
+            text="Made-up signature 2: low in one made-up age group.", note="A made-up limit of this signature.", reference_line="A made-up source"),
+        row("MADEUP_REGIONS", "Made-up signature of regions", 0.52, read("adult", "high", 0.35, 0.5, 71.0, 300), text="Made-up signature of regions: high.", reference_line="Another made-up source",
+            n_regions_with_read=7, n_regions_total=8),
+        row("MADEUP_LIMIT", "Made-up signature with one limit", 0.61, text="Made-up signature with one limit: at or above it.", etp_lower_end=0.4, etp_reading_short="0.61; resembles the made-up group",
+            etp_reading_line="made-up lower end of the made-up group", etp_ref_n=40),
+        row("MADEUP_OPEN", "Made-up signature without a cutoff", 1.25, read(None, None, None, None, 55.0, 90), text="Made-up signature without a cutoff: the tool gives no word."),
+        row("MADEUP_LEVEL", "Made-up signature of another level", 0.2, assessed=False)]
+
+
 def tool_figures(lineage="T lineage", panel="ok", stated=None, version="1"):
     """The file of figures of the multiome tool: made up by a formula, no case behind any
     value. It holds a signature the tool no longer shows, and a marker the report does
@@ -2537,7 +2561,8 @@ def tool_figures(lineage="T lineage", panel="ok", stated=None, version="1"):
     return {
         "format": "sparsh_multiome_figures", "formatVersion": version, "packageVersion": "0.0.0", "modelLabel": "MADEUP_MODEL", "genomeBuild": "made-up reference",
         "gates": {"tubes": gates, "ellipseSd": 1.3, "axisRange": "made up", "line": "made up"}, "mapEncoding": "made up",
-        "signature_rows": {"all_rows": listed, "rows": listed[:1], "not_assessed": listed[2:3], "default_hidden_rows": [], "stated_blast_pct": stated},
+        "signature_rows": {"all_rows": listed, "rows": signature_readings(), "default_state": "not set", "input_line": "",
+                           "not_assessed": [{"key": "MADEUP_OTHER", "label": "Made-up signature of another lineage", "reading": "not read in this made-up lineage"}], "default_hidden_rows": [], "stated_blast_pct": stated},
         "hotspot_reads": {"MADEUP_SITE_1": "MADEUP_NOT_FOR_THE_REPORT"}, "marrowPanel": marrow_panel(lineage, panel),
         "sample": {"qc": {"passed": True}, "gateLineage": {"gate_lineage": lineage, "gate_lineage_source": "made up", "gate_lineage_probability": 0.97}, "markerRule": "made up", "blastLevelUsed": "MADEUP_NOT_FOR_THE_REPORT"},
         "sig_detail": {"sample_id": CASE, "eff_lineage": "MADEUP_LINEAGE_1", "signatures": signatures, "cohorts": {"MADEUP_LINEAGE_1": {

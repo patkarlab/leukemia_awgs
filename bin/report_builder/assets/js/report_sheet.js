@@ -16,11 +16,11 @@
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(require("./report_engine.js"));
+    module.exports = factory(require("./report_engine.js"), require("./report_signatures.js"));
   } else {
-    root.ReportSheet = factory(root.ReportEngine);
+    root.ReportSheet = factory(root.ReportEngine, root.ReportSignatures);
   }
-})(typeof self !== "undefined" ? self : this, function (E) {
+})(typeof self !== "undefined" ? self : this, function (E, S) {
   "use strict";
 
   var TIER = "reader_tier";
@@ -624,6 +624,55 @@
         .concat(held.length ? held : [text("block:" + part.id + ":none", "p", { "class": "fr-small" }, [word("final_none_included")])])]]);
     });
 
+    /* ---- the included signatures of the methylation tool */
+    var sigs = S.of(manifest) || { rows: [] };
+    parts.forEach(function (part) {
+      if (part.kind !== "signatures") { return; }
+      var own = (model.signatures || []).map(function (one) { return S.rowOf(manifest, one.key); }).filter(function (row) { return !goes("row:" + S.TABLE + "|" + row.key, row.title); });
+      if (!own.length) { return; }
+      var w = sigs.words, heads = ["signature", "reading", "score", "cutoffs", "meaning"], lines = [];
+      full[part.id] = [part.title, true];
+      function small(words_) { return ["span", { "class": "fr-small" }, [words_]]; }
+      /* A field of a signature (resolved of report_signatures.js). */
+      function put(f, tag, attributes) {
+        var inside = f.original ? [f.original] : [];
+        if (Object.prototype.hasOwnProperty.call(edits, f.name) && !f.edited && !f.waiting) {      /* a cutoff that is no number */
+          texts[f.name] = runsOf(inside);
+          return [tag || "span", Object.assign({}, attributes, { "data-text": f.name }), inside];
+        }
+        return text(f.name, tag || "span", attributes || {}, inside);
+      }
+      function around(wording, f) {
+        var at = wording.indexOf("{value}");
+        return [wording.slice(0, at), put(f), wording.slice(at + 7)].filter(function (t) { return t !== ""; });
+      }
+      function cutoffs(r, limit) {
+        var age = r.about ? [small(r.about + ": ")] : [];
+        var said = limit ? [["div", {}, age.concat(around(w.sig_at_least, r.high))]] : [["div", {}, age.concat(around(w.sig_low, r.low))], ["div", {}, age.concat(around(w.sig_high, r.high))]];
+        return said.concat(r.mine ? [["div", { "class": "fr-small" }, [w.sig_reader_cutoff + " " + (r.tools ? filled(w.sig_tools, { cutoffs: r.tools }) : w.sig_tools_none)]]] : []);
+      }
+      own.forEach(function (row) {
+        var one = S.resolved(row, edits, w), basis = [];
+        var shown = one.readings.map(function (r) { return ["div", {}, [put(r.word, "span", { "class": "sig sig-" + S.lookOf(sigs, r) })].concat(r.about ? [small(" " + r.about)] : [])]; });
+        var cuts = one.readings.reduce(function (a, r) { return r.cut ? a.concat(cutoffs(r, one.limit)) : a; }, []);
+        var says = one.meanings.map(function (m) { return ["div", {}, (one.meanings.length > 1 ? [small(m.word + ": ")] : []).concat([put(m.field)])]; });
+        one.readings.forEach(function (r) { if (r.cut && !r.mine && r.basis && basis.indexOf(r.basis) < 0) { basis.push(r.basis); } });
+        var under = (one.limits.runs.length ? [["div", {}, [["span", { "class": "fr-label" }, [w.sig_head_limits + ": "]], put(one.limits)]]] : [])
+          .concat(one.lines.concat([one.note]).filter(function (f) { return f.runs.length; }).map(function (f) { return ["div", {}, [put(f)]]; }),
+            basis.map(function (t) { return ["div", {}, [filled(w.sig_cutoffs_of, { basis: t })]]; }),
+            one.source.runs.length ? [["div", {}, [["span", { "class": "fr-label" }, [w.sig_head_source + ": "]], put(one.source)]]] : []);
+        lines.push([S.TABLE + "|" + row.key, [
+          ["tr", { "data-table": S.TABLE, "data-key": row.key }, [["td", {}, [put(one.title, "b")]], ["td", {}, shown], ["td", {}, [put(one.score), ["div", { "class": "fr-small" }, [put(one.place)]]]],
+            ["td", {}, cuts.length ? cuts : [small(w.sig_no_reading)]], ["td", {}, says]]]]
+          .concat(under.length ? [["tr", { "class": "fr-below", "data-under-of": S.TABLE, "data-key": row.key }, [["td", { colspan: String(heads.length), "class": "fr-small" }, under]]]] : [])]);
+      });
+      blocks.push([part.id, ["section", { "class": "fr-part", "data-part": part.id, "data-block": part.id }, [
+        heading("block:" + part.id, part.title, sigs.research),
+        ["table", { "class": "fr-table fr-signatures" }, [
+          ["thead", {}, [["tr", {}, heads.map(function (h) { return text("head:" + part.id + ":" + h, "th", { scope: "col" }, [w["sig_head_" + h]]); })]]],
+          ["tbody", { "data-rows": part.id }, inOrder(part.id, lines)]]]]]]);
+    });
+
     /* ---- the included rows no part names, with the columns of their table */
     var rest = [];
     model.sections.forEach(function (section) {
@@ -644,7 +693,7 @@
     names.forEach(function (n) { below[n] = []; });
     drawings.forEach(function (d) {
       if ((d.id === "genome" && !movedOut) || (d.id === "circle" && !big)) { return; }
-      var homes = parts.filter(function (p) { return names.indexOf(p.id) >= 0 && (p.drawings || []).some(function (k) { return d.id === k || (/:$/.test(k) && d.id.indexOf(k) === 0); }); })
+      var homes = parts.filter(function (p) { return names.indexOf(p.id) >= 0 && (p.drawings || []).some(function (k) { return d.id === k || (/[:|]$/.test(k) && d.id.indexOf(k) === 0); }); })
         .map(function (p) { return names.indexOf(p.id); });
       var home = names[homes.length ? Math.max.apply(null, homes) : names.length - 1];
       full[DRAWING + d.id] = [d.title, true];
@@ -675,9 +724,11 @@
       return held.length ? [["div", { "class": "fr-fine" }, [["p", { "data-cut": "fine:abbreviations" }, [text("fine:abbreviations", "b", {}, [word("final_abbreviations_title") + ": "])].concat(joined(held, "; "), ["."])]]]] : [];
     }
     page = page.concat(fine(printedWords(["div", {}, page])));
-    return { page: ["article", { "class": "fr" }, page], sources: notPrinted(toldTablets, parts, manifest.tablets, word), circle: mode, big: big, fine: fine,
+    /* the edits of a signature that stands on its tab only are not lost */
+    var elsewhere = Object.keys(edits).filter(function (name) { return !(name in texts) && sigs.rows.some(function (r) { return name.indexOf(S.nameOf(r.key, "")) === 0; }); });
+    return { page: ["article", { "class": "fr" }, page], elsewhere: elsewhere, sources: notPrinted(toldTablets, parts, manifest.tablets, word), circle: mode, big: big, fine: fine,
              ring: function (diagnosis) { return ringOf(fit(diagnosis).reach); }, fit: fit, parts: named, removed: removed, texts: texts, waiting: waiting,
-             lost: Object.keys(edits).filter(function (name) { return !(name in texts) && !removed.some(function (r) { return name.indexOf(r) === 0 || (r.indexOf("row:") === 0 && name.indexOf(r.slice(4)) >= 0); }); }) };
+             lost: Object.keys(edits).filter(function (name) { return !(name in texts) && elsewhere.indexOf(name) < 0 && !removed.some(function (r) { return name.indexOf(r) === 0 || (r.indexOf("row:") === 0 && name.indexOf(r.slice(4)) >= 0); }); }) };
   }
 
   /* ---------------------------------------------------- the tree, on the page */

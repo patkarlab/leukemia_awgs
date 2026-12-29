@@ -42,10 +42,12 @@ from pathlib import Path
 
 import column_store
 import service_tablets
+import signature_rows
 import table_view
 
 FORMAT = "case report selection, version 1"
 MANIFEST_CALL = "REPORT_DATA.manifest("
+SIGNATURES = signature_rows.TABLE        # where a selection keeps the included signatures
 
 
 class FinalError(Exception):
@@ -251,7 +253,18 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             section["columns_of"] = {"table": spec["following"]["table"],
                                      "key": columns_of}
         sections.append(section)
-    known = {spec["id"] for spec in built}
+    known, read = {spec["id"] for spec in built}, []
+    signatures = (manifest.get("tool_pictures") or {}).get("signatures")
+    if signatures:                      # the included signatures of the methylation tool (signature_rows.py)
+        known.add(SIGNATURES)
+        entries, rows = once(selection["tables"].get(SIGNATURES) or []), {row["key"]: row["results"] for row in signatures["rows"]}
+        saved = {entry["key"]: entry.get("cells") or {} for entry in entries}
+        for key, now in rows.items():
+            if key in saved:
+                changed += [{"table": SIGNATURES, "key": key, "column": name, "was": str(saved[key][name]), "is": cell}
+                            for name, cell in now.items() if name in saved[key] and str(saved[key][name]) != cell]
+                read.append({"key": key, "cells": dict(now)})
+        missing += [{"table": SIGNATURES, "key": entry["key"]} for entry in entries if entry["key"] not in rows]
     for table in sorted(selection["tables"]):
         if table not in known:
             for entry in once(selection["tables"][table] or []):
@@ -292,7 +305,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                             spec["form"], at, spec.get("default_filters") or {}, spec.get("labels") or {},
                             manifest["final"].get("filter_off") or "{value}"),
                         "included": len(taken), "excluded": len(left - taken)})
-    return {"choices": choices, "sections": sections, "missing": missing,
+    return {"choices": choices, "sections": sections, "signatures": read, "missing": missing,
             "changed": changed, "not_chosen": not_chosen, "filters": filters,
             "bar": [str(x) for x in ((selection.get("choices") or {}).get("filter_bar") or {}).get("said") or []],
             "case_interpretation": str(selection.get("case_interpretation") or "")

@@ -3164,7 +3164,7 @@
       if (failed && without) { without(); return; }
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
       finalSpecs().forEach(function (t) { if (t.choice) { stillThere(t.id); } });
-      done(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final, withBar({}).filter_bar));
+      done(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final, withBar({}).filter_bar, window.ReportSignatures.of(manifest)));
     }
     if (!left) { show(); return; }
     /* The columns the rows are printed from, and those their order is
@@ -3281,13 +3281,15 @@
   function openItems(report, made) {
     var labels = manifest.labels || {}, n = report.changed.length, gone = report.missing.length;
     function named(m) { var part = made && made.parts["row:" + m.table + "|" + m.key]; return part ? part.title : m.key.split("|").join(" "); }
-    function title(m) { return (specs[m.table] || {}).title || m.table; }
+    var read = window.ReportSignatures.of(manifest) || { words: {} };
+    function title(m) { return (specs[m.table] || {}).title || (m.table === window.ReportSignatures.TABLE && read.title) || m.table; }
+    function column(c) { return specs[c.table] ? (specs[c.table].labels || {})[c.column] || c.column : read.words["sig_head_" + c.column] || c.column; }
     return {
       of: JSON.stringify([report.changed, report.missing]),
       said: [n ? filled(n === 1 ? labels.final_differs_one : labels.final_differs_many, { n: thousands(n) }) : "",
              gone ? filled(gone === 1 ? labels.final_gone_one : labels.final_gone_many, { n: thousands(gone) }) : ""].filter(Boolean).join(" "),
       list: report.changed.map(function (c) {
-        return filled(labels.final_differs, { name: named(c), column: (specs[c.table].labels || {})[c.column] || c.column, was: c.was, is: c.is, title: title(c) });
+        return filled(labels.final_differs, { name: named(c), column: column(c), was: c.was, is: c.is, title: title(c) });
       }).concat(report.missing.map(function (m) { return filled(labels.final_gone, { name: named(m), title: title(m) }); }))
     };
   }
@@ -3435,7 +3437,7 @@
 
   /* Makes a node a field the reader types into where it stands. `on` holds: write(runs), called at
    * every change; end(runs), when the reader leaves it; back, null or a function that takes the
-   * original back. Pasted and dropped text comes in as words alone. */
+   * original back; bare, for a field outside the final report, without the small bar over it. Pasted and dropped text comes in as words alone. */
   function field(node, label, on) {
     node.setAttribute("contenteditable", "true");
     node.setAttribute("role", "textbox");
@@ -3453,9 +3455,20 @@
       if (ev.key === "Enter") { ev.preventDefault(); document.execCommand("insertLineBreak"); }
       if (ev.key === "Escape") { node.blur(); }
     });
-    node.addEventListener("focus", function () { if (on.begin) { on.begin(); } writeTools(node, on); });
+    node.addEventListener("focus", function () { if (on.begin) { on.begin(); } if (!on.bare) { writeTools(node, on); } });
     node.addEventListener("input", function () { on.write(runsIn(node)); });
-    node.addEventListener("blur", function () { on.end(runsIn(node)); writeTools(null); if (!node.closest(".fr-fine")) { onPage(); } });
+    node.addEventListener("blur", function () { on.end(runsIn(node)); if (on.bare) { return; } writeTools(null); if (!node.closest(".fr-fine")) { onPage(); } });
+  }
+
+  /* Runs once the click that took the reader out of a field is over: drawing the page again before
+   * would take away what is clicked. */
+  var pressed = false;
+  document.addEventListener("pointerdown", function () { pressed = true; }, true);
+  ["pointerup", "pointercancel"].forEach(function (n) { document.addEventListener(n, function () { pressed = false; }, true); });
+  function settled(run) {
+    function go() { ["pointerup", "pointercancel"].forEach(function (n) { document.removeEventListener(n, go, true); }); window.setTimeout(run, 0); }
+    if (!pressed) { window.setTimeout(run, 0); return; }
+    ["pointerup", "pointercancel"].forEach(function (n) { document.addEventListener(n, go, true); });
   }
 
   /* The small bar over the field in use: bold, italic, back to the original. */
@@ -3490,15 +3503,28 @@
         if (on) { node.title = filled(labels.final_edited, { was: window.ReportSheet.saidIn(original) }); } else { node.removeAttribute("title"); }
         countEdits(made);
       }
-      var blank = ["fr-blank", "fr-line"].filter(function (c) { return node.classList.contains(c); });
+      var blank = ["fr-blank", "fr-line"].filter(function (c) { return node.classList.contains(c); }), before = null;
+      /* A word or a cutoff of a signature changes its other words: the page is drawn again. */
+      function steered() {
+        var was = before;
+        before = null;
+        if (!was || JSON.stringify(was[name]) === JSON.stringify(selection.edits[name]) || !window.ReportSignatures.settle(manifest, name, was, selection)) { return; }
+        remember();
+        settled(function () {
+          var at = document.activeElement, there = at && at.closest("#final-report") ? at.getAttribute("data-text") : null;
+          if (there) { focusAgain('[data-text="' + CSS.escape(there) + '"]'); }
+          if (document.body.classList.contains("final-open")) { openFinal(); }
+        });
+      }
       field(node, filled(labels.final_edit, { name: window.ReportSheet.saidIn(original).slice(0, 60) }), {
+        begin: function () { before = JSON.parse(JSON.stringify(selection.edits)); },
         write: function (runs) {
           if (sameRuns(runs, original)) { selection.dropEdit(name); } else { selection.setEdit(name, original, runs); }
           blank.forEach(function (c) { node.classList.toggle(c, !runs.length); });
           mark();
           remember();
         },
-        end: function () { fill(node, name in selection.edits ? selection.edits[name].is : original); },
+        end: function () { steered(); fill(node, name in selection.edits ? selection.edits[name].is : original); },
         back: function () { selection.dropEdit(name); fill(node, original); blank.forEach(function (c) { node.classList.add(c); }); mark(); remember(); }
       });
       if (name in selection.edits) { mark(); }
@@ -3516,7 +3542,7 @@
   }
   /* How many texts are edited, in the bar. */
   function countEdits(made) {
-    var labels = manifest.labels || {}, box = document.getElementById("final-edited"), n = Object.keys(selection.edits).filter(function (name) { return made.lost.indexOf(name) < 0; }).length;
+    var labels = manifest.labels || {}, box = document.getElementById("final-edited"), n = Object.keys(selection.edits).filter(function (name) { return made.lost.indexOf(name) < 0 && made.elsewhere.indexOf(name) < 0; }).length;
     if (!box) { return; }
     box.textContent = filled(labels.final_n_edited, { n: n }) + (made.waiting.length ? ", " + filled(labels.final_n_waiting, { n: made.waiting.length }) : "") +
       (made.lost.length ? ", " + filled(labels.final_n_lost, { n: made.lost.length }) : "");
@@ -3787,7 +3813,7 @@
       var table = node.getAttribute("data-table"), key = node.getAttribute("data-key"), row = node.tagName === "TR";
       var gene = node.tagName === "SPAN", name = gene ? shownWords(node) : "";
       var named = gene ? Array.prototype.filter.call(node.childNodes, function (n) { return !(n.classList && n.classList.contains("fr-screen")); }).map(function (n) { return n.cloneNode(true); }) : [];
-      if (!specs[table].form || !specs[table].form.findings) { return; }
+      if (!specs[table] || !specs[table].form || !specs[table].form.findings) { return; }
       var words = labelsOf(specs[table]).interpretation, below = gene ? node.closest(".fr-words") : null;
       var said = Array.prototype.filter.call((below || node.parentNode).children, function (n) {
         return n.getAttribute("data-note-of") === table && n.getAttribute("data-key") === key;
@@ -3869,6 +3895,7 @@
   function closeFinal() {
     document.body.classList.remove("final-open");
     document.getElementById("final-report").hidden = true;
+    if (panels) { panels.back(); }
   }
 
   /* The file of a selection also carries each included drawing as it stands
@@ -4127,7 +4154,7 @@
       selection: function () { return selection; }, remember: remember, finalCells: finalCells, ensureColumns: ensureColumns, loadFile: loadFile, drawn: drawn,
       chosenKey: chosenKey, choose: setChoice, breakLong: breakLong, gaps: gaps, gapsName: GAPS_NAME, gapsOf: GAPS_OF, showTab: showTab, showPart: showPart, partWith: partWith, startingRows: startingRows, stateNodes: stateNodes,
       bar: function () { return bar; }, barState: function () { return barState; }, barCounts: barCounts, tabletsNode: tabletsNode,
-      noteField: noteField, shownAs: shownAs, styleOf: styleOf, isWord: isWord, unsaid: unsaid, pageAddress: pageAddress, hasPage: hasPage, labelsOf: labelsOf, frameOf: frameOf,
+      noteField: noteField, field: field, fill: fill, settled: settled, shownAs: shownAs, styleOf: styleOf, isWord: isWord, unsaid: unsaid, pageAddress: pageAddress, hasPage: hasPage, labelsOf: labelsOf, frameOf: frameOf,
       drawChart: function (holder, chart, done, width) { return new ChartFrame(holder, chart, done, width); }
     };
     if (window.ReportPanels) { panels = window.ReportPanels(page); }

@@ -388,7 +388,7 @@ def build_final(final, held, entries, stated, about, sheet=None, copies=None, fi
     if sheet:
         out.update(sections=[dict(s, tables=[t for t in s["tables"] if entries[t["table"]]["status"] == "built"]) for s in sheet["sections"]],
                    cells=sheet["cells"], copies=copies, abbreviations=sheet["abbreviations"], arcs=sheet["arcs"], arc_colours=(copies or {}).get("arc_colours") or ["#5B6773"])
-        out["sections"] = [s for s in out["sections"] if s["tables"]]
+        out["sections"] = [s for s in out["sections"] if s["tables"] or s["kind"] == "signatures"]
     if sizes:
         out["sizes"] = sizes
     return out

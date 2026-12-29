@@ -31,6 +31,7 @@ import re
 
 import report_config
 import service_tablets
+import signature_rows
 import table_view
 
 SECTIONS_FILE = "report_final_sections.tsv"
@@ -46,7 +47,7 @@ WORD_COLUMNS = ["change", "words", "about"]
 ABBREVIATION_COLUMNS = ["abbreviation", "order", "words", "meaning", "about"]
 ARC_COLUMNS = ["table", "chrom_a", "place_a", "chrom_b", "place_b", "name", "about"]
 CIRCLES = ("copies", "rearrangements", "none")      # what stands around the final diagnosis
-KINDS = ("summary", "karyotype", "drivers", "table")
+KINDS = ("summary", "karyotype", "drivers", "table", "signatures")
 PARTS = ("row", "summary", "beside", "under", "group")
 LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line", "%": "tablets"}
 IN_BRACES = re.compile(r"\{([^{}]+)\}")
@@ -118,7 +119,9 @@ def read(assets, tables, columns) -> dict | None:
         if row["kind"] not in KINDS or row["empty"] not in ("yes", "no"):
             raise SheetError(f"{where}: kind is one of {', '.join(KINDS)}, and empty is yes or no")
         held = []
-        for one in row["tables"].split(";"):
+        if (row["tables"] == report_config.NONE) != (row["kind"] == "signatures"):
+            raise SheetError(f"{where}: a part of the kind signatures holds no table, and any other holds one")
+        for one in row["tables"].split(";") if row["kind"] != "signatures" else ():
             table, _, condition = one.strip().partition(" where ")
             if table not in known:
                 raise SheetError(f"{where}: no table {table} in report_tables.tsv")
@@ -698,7 +701,8 @@ def whole(manifest, model, said) -> dict:
     and can be written over (said.edits, edits_of): the reader signs, so that holds for measured values
     too. `texts` holds the originals. An edit is applied while its original is the one it was written
     over; where that has changed the page prints the original of today and says that an edit waits
-    for a choice (`waiting`). `lost`: the edits of texts this page does not have.
+    for a choice (`waiting`). `lost`: the edits of texts this page does not have; `elsewhere`: those of
+    the texts of a signature that stands on its tab only.
 
     The small print explains the abbreviations that occur on this page. `sources`: the sources
     that were consulted and are not printed; the tab Files says them.
@@ -1024,6 +1028,60 @@ def whole(manifest, model, said) -> dict:
         blocks.append((part["id"], ["section", {"class": "fr-part", "data-part": part["id"], "data-block": part["id"]},
                                     [heading(f"block:{part['id']}", part["title"], under)] + (body or [text(f"block:{part['id']}:none", "p", {"class": "fr-small"}, [word("final_none_included")])])]))
 
+    # ---- the included signatures of the methylation tool
+    sigs = (manifest.get("tool_pictures") or {}).get("signatures") or {"rows": []}
+    for part in parts:
+        if part["kind"] != "signatures":
+            continue
+        by, own = {r["key"]: r for r in sigs["rows"]}, []
+        for one in model.get("signatures") or []:
+            if not goes(f"row:{signature_rows.TABLE}|{one['key']}", by[one["key"]]["title"]):
+                own.append(one["key"])
+        if not own:
+            continue
+        w, table = sigs["words"], signature_rows.TABLE
+        full[part["id"]] = part["title"], True
+
+        def small(words_):
+            return ["span", {"class": "fr-small"}, [words_]]
+
+        def put(f, tag="span", attributes=None):
+            """A field of a signature (signature_rows.resolved)."""
+            inside = [f["original"]] if f["original"] else []
+            if f["name"] in edits and not f["edited"] and not f["waiting"]:      # a cutoff that is no number
+                texts[f["name"]] = runs_of(inside)
+                return [tag, dict(attributes or {}, **{"data-text": f["name"]}), inside]
+            return text(f["name"], tag, attributes or {}, inside)
+
+        def around(wording, f):
+            before, _, after = wording.partition("{value}")
+            return [t for t in (before, put(f), after) if t]
+
+        def cutoffs(r):
+            age = [small(r["about"] + ": ")] if r["about"] else []
+            said = [["div", {}, age + around(w["sig_at_least"], r["high"])]] if r["limit"] else [
+                ["div", {}, age + around(w["sig_low"], r["low"])], ["div", {}, age + around(w["sig_high"], r["high"])]]
+            return said + ([["div", {"class": "fr-small"}, [w["sig_reader_cutoff"] + " " + (filled(w["sig_tools"], cutoffs=r["tools"]) if r["tools"] else w["sig_tools_none"])]]] if r["mine"] else [])
+
+        heads, lines = ("signature", "reading", "score", "cutoffs", "meaning"), []
+        for key in own:
+            one = signature_rows.resolved(by[key], edits, w)
+            shown = [["div", {}, [put(r["word"], "span", {"class": f"sig sig-{signature_rows.look_of(sigs, r)}"})] + ([small(" " + r["about"])] if r["about"] else [])] for r in one["readings"]]
+            cuts = [node for r in one["readings"] if r["cut"] for node in cutoffs(dict(r, limit=one["limit"]))] or [small(w["sig_no_reading"])]
+            says = [["div", {}, ([small(m["word"] + ": ")] if len(one["meanings"]) > 1 else []) + [put(m["field"])]] for m in one["meanings"]]
+            under = [["div", {}, [["span", {"class": "fr-label"}, [w["sig_head_limits"] + ": "]], put(one["limits"])]]] if one["limits"]["runs"] else []
+            under += [["div", {}, [put(f)]] for f in one["lines"] + [one["note"]] if f["runs"]]
+            under += [["div", {}, [filled(w["sig_cutoffs_of"], basis=t)]] for t in dict.fromkeys(r["basis"] for r in one["readings"] if r["cut"] and not r["mine"] and r["basis"])]
+            under += [["div", {}, [["span", {"class": "fr-label"}, [w["sig_head_source"] + ": "]], put(one["source"])]]] if one["source"]["runs"] else []
+            lines.append((f"{table}|{key}", [
+                ["tr", {"data-table": table, "data-key": key}, [["td", {}, [put(one["title"], "b")]], ["td", {}, shown], ["td", {}, [put(one["score"]), ["div", {"class": "fr-small"}, [put(one["place"])]]]], ["td", {}, cuts], ["td", {}, says]]]]
+                + ([["tr", {"class": "fr-below", "data-under-of": table, "data-key": key}, [["td", {"colspan": str(len(heads)), "class": "fr-small"}, under]]]] if under else [])))
+        blocks.append((part["id"], ["section", {"class": "fr-part", "data-part": part["id"], "data-block": part["id"]}, [
+            heading(f"block:{part['id']}", part["title"], sigs["research"]),
+            ["table", {"class": "fr-table fr-signatures"}, [
+                ["thead", {}, [["tr", {}, [text(f"head:{part['id']}:{h}", "th", {"scope": "col"}, [w[f"sig_head_{h}"]]) for h in heads]]]],
+                ["tbody", {"data-rows": part["id"]}, in_order(part["id"], lines)]]]]]))
+
     # ---- the included rows no part names, with the columns of their table
     rest = []
     for section in model["sections"]:
@@ -1051,7 +1109,7 @@ def whole(manifest, model, said) -> dict:
     for d in said.get("drawings") or []:
         if d["id"] == "genome" and not moved_out or d["id"] == "circle" and not big:
             continue
-        homes = [p["id"] for p in parts if p["id"] in below and any(d["id"] == k or k.endswith(":") and d["id"].startswith(k) for k in p.get("drawings") or [])]
+        homes = [p["id"] for p in parts if p["id"] in below and any(d["id"] == k or k[-1] in ":|" and d["id"].startswith(k) for k in p.get("drawings") or [])]
         home = max(homes, key=list(below).index) if homes else list(below)[-1]
         full[DRAWING + d["id"]] = d["title"], True
         below[home].append((DRAWING + d["id"], ["section", sized(d, "fr-part fr-picture", {"data-part": "drawings", "data-block": DRAWING + d["id"]}), [figure(d)]]))
@@ -1082,8 +1140,9 @@ def whole(manifest, model, said) -> dict:
         return [["div", {"class": "fr-fine"}, [["p", {"data-cut": "fine:abbreviations"}, [
             text("fine:abbreviations", "b", {}, [word("final_abbreviations_title") + ": "])] + joined([[h] for h in held], "; ") + ["."]]]]] if held else []
     page += fine()
-    return {"page": ["article", {"class": "fr"}, page], "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
-            "lost": [name for name in edits if name not in texts and not any(name.startswith(r) or r.startswith("row:") and r[4:] in name for r in removed)]}
+    elsewhere = [name for name in edits if name not in texts and any(name.startswith(signature_rows.name_of(r["key"], "")) for r in sigs["rows"])]
+    return {"page": ["article", {"class": "fr"}, page], "elsewhere": elsewhere, "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
+            "lost": [name for name in edits if name not in texts and name not in elsewhere and not any(name.startswith(r) or r.startswith("row:") and r[4:] in name for r in removed)]}
 
 
 # -------------------------------------------------------- the tree, as a page

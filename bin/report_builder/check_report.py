@@ -943,7 +943,7 @@ def check_drawings(report, manifest, cfg, inputs, held, rule_files, problems):
     Returns the number of events, sites and bins held to their sources."""
     try:
         entry, files = drawings.make(cfg, inputs, held, rule_files or {}, manifest.get("case"))
-        pictured, more = tool_pictures.make(cfg, inputs, held, entry["rules"]) if entry else (None, {})
+        pictured, more = tool_pictures.make(cfg, inputs, held, entry["rules"], rule_files or {}) if entry else (None, {})
     except (drawings.DrawingError, KeyError, ValueError) as exc:
         problems.add("drawings", f"cannot be made again: {exc}")
         return {}
@@ -954,6 +954,9 @@ def check_drawings(report, manifest, cfg, inputs, held, rule_files, problems):
     for name, (called, payload) in more.items():
         data = tool_pictures.figures_of(cfg, inputs)[1]
         for wrong in tool_pictures.check(payload, data)[:4]:
+            problems.add("tool pictures", f"not as the file of the tool has it: {wrong}")
+    if pictured and pictured.get("signatures"):
+        for wrong in tool_pictures.check_signatures(manifest.get("tool_pictures"), tool_pictures.figures_of(cfg, inputs)[1])[:4]:
             problems.add("tool pictures", f"not as the file of the tool has it: {wrong}")
     files = {**files, **more}
     folder = Path(report) / "data" / drawings.FOLDER

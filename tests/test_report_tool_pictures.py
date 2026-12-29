@@ -89,7 +89,7 @@ def refused(name, act, needle):
 
 def drive(report, out):
     from playwright.sync_api import sync_playwright
-    report, out, seen = Path(report).resolve(), Path(out), {"errors": [], "outside": [], "parts": {}, "over": {}}
+    report, out, seen = Path(report).resolve(), Path(out), {"errors": [], "outside": [], "bare": [], "parts": {}, "over": {}}
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         ctx = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
@@ -101,18 +101,24 @@ def drive(report, out):
         page.goto(report.as_uri() + "/index.html")
         page.wait_for_function("() => window.REPORT_PAGE")
         page.evaluate("() => REPORT_PAGE.showTab('methylation', 'pictures')")
-        page.wait_for_function("() => document.querySelectorAll('.cr-tool svg').length >= 7")
+        page.wait_for_function("() => document.querySelectorAll('.cr-tool .dr-box svg').length >= 7")
         seen["boxes"] = page.evaluate("""() => Array.from(document.querySelectorAll('.cr-tool')).map(b => ({id: b.dataset.picture, title: b.querySelector('h3').textContent,
           research: (b.querySelector('.cr-research') || {}).textContent, switch: (b.querySelector('[data-switch]') || {getAttribute: () => null}).getAttribute('data-switch'),
-          svg: b.querySelectorAll('svg').length, parts: Array.from(b.querySelectorAll('.cr-tool-part')).map(p => p.dataset.partOf), left: Array.from(b.querySelectorAll('.cr-tool-left li')).map(l => l.textContent)}))""")
+          svg: b.querySelectorAll('.dr-box svg').length, parts: Array.from(b.querySelectorAll('.cr-tool-part, .cr-sig-table .cr-sig-name')).map(p => p.dataset.partOf || p.dataset.key), left: Array.from(b.querySelectorAll('.cr-tool-left li')).map(l => l.textContent)}))""")
         for box in seen["boxes"]:
+            here = f'.cr-tool[data-picture="{box["id"]}"] '
             for part in box["parts"]:
-                page.click(f'.cr-tool[data-picture="{box["id"]}"] .cr-tool-part[data-part-of="{part}"]')
+                page.click(here + f':is(.cr-tool-part[data-part-of="{part}"], .cr-sig-name[data-key="{part}"])')
                 page.wait_for_timeout(150)
-                here = f'.cr-tool[data-picture="{box["id"]}"] '
-                seen["parts"][f"{box['id']}|{part}"] = [page.get_attribute(here + "[data-switch]", "data-switch"), page.locator(here + "svg").count()]
-                if part == box["parts"][-1]:
-                    page.click(here + '[data-act="drawing-yes"]')
+                if not page.locator(here + "[data-switch]").count():
+                    seen["bare"].append([part, page.locator(here + ".dr-box").count()])
+                    continue
+                page.wait_for_selector(here + ".dr-box svg")
+                seen["parts"][f"{box['id']}|{part}"] = [page.get_attribute(here + "[data-switch]", "data-switch"), page.locator(here + ".dr-box svg").count()]
+            box["parts"] = [part for part in box["parts"] if part not in [b[0] for b in seen["bare"]]]
+            if box["parts"]:
+                page.click(here + f':is(.cr-tool-part[data-part-of="{box["parts"][-1]}"], .cr-sig-name[data-key="{box["parts"][-1]}"])')
+                page.click(here + '[data-act="drawing-yes"]')
             if not box["parts"]:
                 page.click(f'.cr-tool[data-picture="{box["id"]}"] [data-act="drawing-yes"]')
         for width in (1100, 1280, 1440, 2560):
@@ -232,8 +238,13 @@ def main():
         other = copy.deepcopy(raw)
         for s in other["sig_detail"]["signatures"].values():
             s["applicable"] = False
-        some, _part, _entry = made(other)
-        check("3 where none applies one line says so", some["signatures"]["why"] == words["tool_none_applies"])
+        some, _part, entry = made(other)
+        check("3 a signature without reference cases to draw keeps its reading", some["signatures"]["why"] is None and some["signatures"]["parts"] == [] and any(r["state"] != "not assessed" for r in entry["signatures"]["rows"])
+              and all(r["span"] is None for r in entry["signatures"]["rows"]))
+        for row in other["signature_rows"]["rows"]:
+            del row["levels"]
+        some, _part, entry = made(other)
+        check("3 of a file that holds no readings either one line says so", some["signatures"]["why"] == words["tool_none_applies"] and entry["signatures"] is None)
         shown = [p for p in raw["vip_ref_map"]["planesMeta"] if not raw["vip_placement"]["planeDisplay"][p["id"]]["muted"]]
         check("3 a plane the tool leaves out is not drawn", [m["id"] for m in payload["map"]] == [p["id"] for p in shown] and len(shown) < 3 and len(all_["map"]["left"]) == 3 - len(shown))
         other = copy.deepcopy(raw)
@@ -451,7 +462,8 @@ def main():
             check("6 every picture in the order of the table", [b["id"] for b in seen["boxes"]] == [p["id"] for p in held["pictures"]])
             check("6 each with the sentence of its use, a drawing and a switch of its own", all(b["research"] == RESEARCH and b["svg"] == 1 for b in seen["boxes"]) and len({b["switch"] for b in seen["boxes"]}) == len(seen["boxes"]), seen["boxes"])
             check("6 every signature, group of plots and plane has its own", all(v == [f"tool:{k}", 1] for k, v in seen["parts"].items()) and len(seen["parts"]) > 6, seen["parts"])
-            check("6 what is not drawn is named", [bool(b["left"]) for b in seen["boxes"]] == [b["id"] in ("signatures", "map") for b in seen["boxes"]])
+            check("6 what is not drawn is named", [bool(b["left"]) for b in seen["boxes"]] == [b["id"] == "map" for b in seen["boxes"]])
+            check("6 a signature the tool gives no cases of has its card and no drawing", seen["bare"] == [["MADEUP_LIMIT", 0], ["MADEUP_OPEN", 0]], seen["bare"])
             check("6 no width hides a part of the page", all(v <= 0 for v in seen["over"].values()), seen["over"])
             want = ["tool:" + b["id"] + (f"|{b['parts'][-1]}" if b["parts"] else "") for b in seen["boxes"]]
             check("6 what is switched on stands in the final report, with the sentence", sorted(d[0] for d in seen["final"]) == sorted(want) and all(d[1] and d[2] >= 1 for d in seen["final"]), seen["final"])

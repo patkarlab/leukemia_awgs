@@ -83,18 +83,26 @@
   function valueOf(unit, byte) { return byte === 255 ? null : (byte - unit.zero) / unit.scale; }
   function place(unit, value, rules) { return value === null ? null : unit.of === "share" ? value * 2 - 1 : value / rules.tool_z_span; }
 
-  /* v: {signature, rules, width, title}. The cases stand from the lowest score to the
-   * highest, the sample between them at its place, wide enough to be seen. */
+  /* v: {signature, rules, width, title, cutoffs}. The cases stand from the lowest score to the
+   * highest, the sample between them at its place, wide enough to be seen. cutoffs: [{about, low, high}],
+   * those that stand beside the signature, drawn over the curve. */
+  var DASHES = ["none", "5 3", "2 3"];
   function signature(v) {
     var s = v.signature, rules = v.rules, w = rules.label, W = v.width, cells = bytes(s.cells), n = s.n, nameW = Math.min(118, W * 0.32), own = 14, x0 = nameW, room = W - nameW - 8 - own - 4;
     var rowH = s.rows.length > 50 ? 11 : 13, size = rowH > 11 ? 11 : 10, top = 88, cw = room / n, before = x0 + s.place * cw, after = before + own + 4, H = top + s.rows.length * rowH, out = "";
-    var low = Math.min(s.own, s.scores[0]), high = Math.max(s.own, s.scores[n - 1]), span = high - low || 1;
+    var cuts = v.cutoffs || [], all = cuts.reduce(function (a, c) { return a.concat([c.low, c.high].filter(known)); }, []);
+    var low = Math.min.apply(null, [s.own, s.scores[0]].concat(all)), high = Math.max.apply(null, [s.own, s.scores[n - 1]].concat(all)), span = high - low || 1;
     function Y(score) { return 70 - (score - low) / span * 48; }
     function X(c) { return c < s.place ? x0 + (c + 0.5) * cw : after + (c - s.place + 0.5) * cw; }
     /* the scores */
     out += text(nameW - 8, Y(low) + 4, n2(low), { size: 10.5, fill: SOFT, anchor: "end" }) + text(nameW - 8, Y(high) + 4, n2(high), { size: 10.5, fill: SOFT, anchor: "end" }) + text(nameW - 8, 50, w.tool_score, { size: 11, fill: SOFT, anchor: "end" });
     out += line(x0, 72, W - 8, 72, HAIR, 1);
     out += path(s.scores.map(function (y, c) { return (c ? "L" : "M") + n1(X(c)) + " " + n1(Y(y)); }).join(""), { fill: "none", stroke: LINE, "stroke-width": 1.5, "data-part": "scores" });
+    cuts.forEach(function (c, i) {
+      [["low", c.low], ["high", c.high]].forEach(function (one) {
+        if (known(one[1])) { out += line(x0, Y(one[1]), W - 8, Y(one[1]), rules.colour["tool_" + one[0]], 1, { "stroke-dasharray": DASHES[i % DASHES.length], "data-part": "cutoff", "data-cutoff": one[0], "data-value": one[1] }); }
+      });
+    });
     var right = before > x0 + room * 0.6, middle = before + 2 + own / 2;
     out += tag("circle", { cx: n1(middle), cy: n1(Y(s.own)), r: 4.5, fill: INK, stroke: "#FFFFFF", "stroke-width": 1.5, "data-part": "sample-score" });
     var place_ = fill(w.tool_sample_at, { score: n2(s.own), place: s.place, n: D.thousands(n), percentile: known(s.percentile) ? n1(s.percentile) : "?" }), lift = lines(place_, 12, W);
@@ -128,9 +136,21 @@
     out += rect(before + 2, top, own, s.rows.length * rowH, "none", { stroke: INK, "stroke-width": 1.5, "data-part": "sample" });
     var span_ = rules.tool_z_span, wideScale = Math.min(180, W - x0 - 12);
     out += s.unit.of === "share" ? scale(x0, H + 14, wideScale, rules, "0", "0.5", "1", w.tool_scale_share, W) : scale(x0, H + 14, wideScale, rules, "≤ −" + span_, "0", "≥ +" + span_, w.tool_scale_z, W);
-    out += text(x0, H + (W < 560 ? 70 : 54), fill(w.tool_rows_say, { n: D.thousands(n) }), { size: 11, fill: SOFT });
-    return { svg: whole(W, H + (W < 560 ? 78 : 62) + lift, v.title, says + (lift ? tag("g", { transform: "translate(0 " + lift + ")" }, out) : out), { "data-drawing": "signature", "data-signature": s.key }),
-             drawn: { place: s.place, own: s.rows.map(function (r) { return r.own; }), cells: cells } };
+    var y = H + (W < 560 ? 70 : 54);
+    out += text(x0, y, fill(w.tool_rows_say, { n: D.thousands(n) }), { size: 11, fill: SOFT });
+    /* what the marks mean */
+    function square(colour) { return function (x, at) { return rect(x, at - 6, 12, 12, colour, { stroke: HAIR, "stroke-width": 1 }); }; }
+    var signs = meaning([[18, function (x, at) { return square(colourOf(rules.tool_colour_steps, rules))(x, at); }, (s.unit.of === "share" ? w.sig_legend_share : w.sig_legend_z).split("; ")[0]],
+      [18, function (x, at) { return square(colourOf(-rules.tool_colour_steps, rules))(x, at); }, (s.unit.of === "share" ? w.sig_legend_share : w.sig_legend_z).split("; ")[1]],
+      [18, square(rules.colour.tool_none), w.sig_legend_none],
+      [18, function (x, at) { return rect(x, at - 6, 12, 12, "none", { stroke: INK, "stroke-width": 1.5 }); }, w.sig_legend_sample]].concat(cuts.map(function (c, i) {
+        return [32, function (x, at) { return line(x, at - 3, x + 26, at - 3, rules.colour.tool_high, 1.5, { "stroke-dasharray": DASHES[i % DASHES.length] }) + line(x, at + 3, x + 26, at + 3, rules.colour.tool_low, 1.5, { "stroke-dasharray": DASHES[i % DASHES.length] }); },
+          fill(w.sig_legend_cutoffs, { group: c.about ? ", " + c.about : "" }) + ": " + [c.low, c.high].filter(known).map(n2).join(" / ")];
+      })), W, y + 20);
+    out += tag("g", { "data-part": "legend" }, signs.svg);
+    y += 20 + signs.more + 8;
+    return { svg: whole(W, y + 4 + lift, v.title, says + (lift ? tag("g", { transform: "translate(0 " + lift + ")" }, out) : out), { "data-drawing": "signature", "data-signature": s.key }),
+             drawn: { place: s.place, cutoffs: cuts, own: s.rows.map(function (r) { return r.own; }), cells: cells } };
   }
 
   /* The height of the lines after the first that words take up in a drawing of the width W. */

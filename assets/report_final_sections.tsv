@@ -10,6 +10,8 @@
 #          is included: the changes in words, the lines of the row, the circle.
 #          drivers: lines under the karyotype, one for each reading.
 #          table: a part of its own with one line for each row.
+#          signatures: a part of its own with the included signatures of the methylation
+#          tool (assets/report_signature_words.tsv); it names no table.
 # title    the words beside or above it.
 # tables   the tables whose included rows it holds, joined by ;. After a table,
 #          where and a condition (the grammar of report_tables.tsv) for the part
@@ -21,7 +23,7 @@
 #          for a line that shows only those that meet a condition; or none.
 # none_met what the line says where rows stand there and none meets its condition.
 # drawings the drawings that stand below the part until the reader moves them, by their
-#          names joined by ;: a name that ends in : stands for all that begin with it;
+#          names joined by ;: a name that ends in : or | stands for all that begin with it;
 #          or none. Of several parts that name one, the last that stands has it. A
 #          drawing no part names stands before the interpretation.
 # about    what it is.
@@ -43,3 +45,4 @@ rearrangements	2	table	Rearrangements	rearrangement_events; duplication_rows; ju
 variants	3	table	Small variants	variants_pass; variants_all	yes	none	none	none	The small variants the reader included.
 germline	4	table	Germline candidates	germline_candidates; germline_gene_sv	yes	none	none	none	The candidates the reader included.
 drugs	5	table	Pharmacogenomics	pgx_entries; pharmacogenomics where row_type = entry	yes	none	none	none	The pharmacogenomic entries the reader included.
+signatures	1	signatures	Signatures of the methylation tool	none	no	none	none	tool:signatures|	The signatures the reader included, each with its reading, score, cutoffs, meaning and limits.
