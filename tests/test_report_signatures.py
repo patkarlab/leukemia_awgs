@@ -146,6 +146,14 @@ def kinds(words):
     check("1 the place says that it is no tested cutoff, and only the place", all((r["says"] == [words["sig_place_only"]]) == (r["state"] == "place") for r in entry["rows"]))
     check("1 no word is positive or negative where the tool does not say so", not re.search(r"positive|negative", json.dumps([r["results"] for r in entry["rows"]]), re.I))
 
+    curve = {"C": {"n_cases": 80}}
+    for n, said in ((90, True), (80, False)):
+        for one in (row("P", 2.0, read()), row("B", 0.5, read("high", 0.2, 0.4, n=n))):
+            data = file_of([one], {one["key"]: {"cut_minus1_sd": -1.0, "cut_plus1_sd": 1.0, "ref_n": n, "ref_lineage": "C"}})
+            data["sig_detail"]["cohorts"] = curve
+            got = S.make(data, TABLE, {}, None, None, words)["rows"][0]
+            check(f"1 {got['state']}: it is said where the cutoffs rest on other cases than the curve shows ({n})", bool(got["curve"]) == said and (not said or "80 reference cases" in got["curve"] and f"{n})" in got["curve"]), got["curve"])
+
     # ---- 2
     for key in ("LEFT", "LEVEL"):
         got = one_of(entry, key)

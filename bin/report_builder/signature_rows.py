@@ -278,7 +278,8 @@ def one(row, detail, drawn, table, places, targets, reach, words, log) -> dict:
     ours = sum(1 for _name, design in gone["names"] if design) if gone else 0
     out["note"] = " ".join(t for t in (out["count"], own["unread"], filled(words["sig_by_design"], n=ours, reach=thousands(reach)) if ours else "") if t) if gone and gone["total"] > gone["read"] else ""
     # the curve and the cutoffs: two sets of reference cases
-    others = sorted({(r["reference"], r["n_reference"]) for r in row["readings"] if r["word"] and drawn and r["n_reference"] != drawn}) if state == CUTOFFS else []
+    rest_on = [(r["reference"], r["n_reference"]) for r in row["readings"] if r["word"]] if state == CUTOFFS else [(words["sig_reference_place"], r["n"]) for r in readings] if state == PLACE else []
+    others = sorted({(name, n) for name, n in rest_on if drawn and n and n != drawn})
     out["curve"] = filled(words["sig_other_reference"], n=thousands(drawn), references="; ".join(f"{name}, {thousands(n)}" for name, n in others)) if others else ""
     out["tool_says"] = list(dict.fromkeys(tools))
     out["results"] = results(out)

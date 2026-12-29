@@ -304,3 +304,4 @@ label.tool_marrow_no_map	The tool has no such map for the lineage of this sample
 label.tool_marrow_by_rule	Not drawn by the rule of the tool.	none
 label.tool_marrow_no_score	Not drawn: the tool read no score for one of its axes.	none
 label.tool_open_mark	Place uncertain	none
+label.sig_reference_place	reference cases of the lineage	none
