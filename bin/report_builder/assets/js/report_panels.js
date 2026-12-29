@@ -1101,23 +1101,14 @@
     /* ------------------------------------------ the pictures of the methylation tool */
 
     /* Which there are, and why one is not shown, is said by tool_pictures.py; the values
-     * are those of the tool, or of its tables in this report. */
-    var TOOL = root.ReportToolPictures, EXPRESSION = "methylation_expression", toolPart = {};
-    var OF_TABLE = { expression: [EXPRESSION, ["gene_id", "zscore_vs_ref", "log2fc_vs_ref", "rnaseq_class"]] };
+     * are those of the tool. */
+    var TOOL = root.ReportToolPictures, toolPart = {};
     function toolOf(name) { return ((manifest.tool_pictures || {}).pictures || []).filter(function (p) { return p.id === name; })[0] || null; }
-    function toolData(name, done) {
-      var of = OF_TABLE[toolOf(name).kind];
-      if (of) { columnsOf(of[0], of[1], done); } else { load([["tool", manifest.tool_pictures.file]], done); }
-    }
-    function toolRows(kind) {
-      var id = OF_TABLE[kind][0], cells = OF_TABLE[kind][1].map(function (n) { return column(id, n); }), out = [], r;
-      for (r = 0; r < P.tables[id].rows; r += 1) { out.push(cells.map(function (c) { return c.cell(r); })); }
-      return out;
-    }
+    function toolData(name, done) { load([["tool", manifest.tool_pictures.file]], done); }
     function toolDrawing(name, part, title, width) {
       var kind = toolOf(name).kind, v = { rules: rules, width: width, title: title }, held = P.drawn.tool || {};
       function one(list, by) { return list.filter(function (x) { return x[by] === part; })[0]; }
-      if (kind === "expression") { v.rows = toolRows(kind).map(function (c) { return { name: c[0], z: num(c[1]), change: num(c[2]), about: c[3].replace(/_/g, " ") }; }); return TOOL.expression(v); }
+      if (kind === "expression") { return TOOL.expression(Object.assign(v, held.expression)); }
       if (kind === "populations") { return TOOL.populations(Object.assign(v, held.populations)); }
       if (kind === "marrow_map") { v.plane = held.marrow_map; return TOOL.map(v); }
       if (kind === "signatures") {

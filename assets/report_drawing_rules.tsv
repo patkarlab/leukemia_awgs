@@ -164,7 +164,6 @@ label.outside_mark	outside the axis	none
 label.no_sites_gene	No informative allele site in this gene.	none
 label.no_sites_exons	No informative allele site in an exon of this gene.	none
 label.no_sites_chromosome	No informative allele site on this chromosome.	none
-tool_genes	100	So many genes at each end of the predicted expression are drawn.
 tool_z_span	3	A heatmap reaches its full blue and full red at so many standard deviations from the middle of the reference cases.
 tool_colour_steps	12	Steps of colour on each side of the middle.
 colour.tool_low	#2166AC	Low, in every picture of the methylation tool.
@@ -178,11 +177,11 @@ colour.tool_group_BALL	#0284C7	none
 colour.tool_group_TALL	#7C3AED	none
 colour.tool_group_MPAL	#DB2777	none
 label.tool_research	Research use only: this result does not feed the classification.	none
-label.tool_up	Predicted higher than in the reference cases: {n} genes	none
-label.tool_down	Predicted lower than in the reference cases: {n} genes	none
-label.tool_gene_says	z-score {z}, log2 fold change {change}	none
+label.tool_up	Marked by the tool as higher than in its reference cases: {n}	none
+label.tool_down	Marked by the tool as lower than in its reference cases: {n}	none
+label.tool_gene_says	z {z}, predicted log2(TPM+1) {own}, mean of the reference cases {mean}, correlation {correlation}	none
 label.tool_no_gene	no gene on this side	none
-label.tool_expression_scale	Length of a bar: the z-score against the reference cases. Red higher, blue lower.	none
+label.tool_expression_scale	Length of a bar: the z of the tool against its reference cases. Red higher, blue lower.	none
 label.tool_score	Score	none
 label.tool_sample_at	This sample: score {score}, above {place} of {n} reference cases	none
 label.tool_no_value	no value	none
@@ -306,3 +305,6 @@ label.tool_marrow_by_rule	Not drawn by the rule of the tool.	none
 label.tool_marrow_no_score	Not drawn: the tool read no score for one of its axes.	none
 label.tool_open_mark	Place uncertain	none
 label.sig_reference_place	reference cases of the lineage	none
+label.tool_reference	Predicted from methylation, not measured. Compared by the tool with {n} reference cases: lineage {lineage}, blast level {level} percent.	none
+label.tool_not_assessable	Gene expression: not assessable in this lineage by this method.	none
+label.tool_no_mark	The tool marks no gene: none that it assesses lies outside the range of its reference cases.	none

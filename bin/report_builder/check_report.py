@@ -334,7 +334,7 @@ def check_overview(manifest, cfg, assets, held, words, problems, inputs, rule_fi
         cards = tab_parts.read_cards(cfg)
         tab_parts.check_cards(cards, {t["id"]: t for t in manifest.get("tables", [])})
         final = overview.read_final(Path(assets), cfg)
-        notes = input_notes.given(cfg, inputs)
+        notes = build_report.notes_of(cfg, inputs)
         want_final = None if final is None else json.loads(json.dumps(overview.build_final(
             final, held, {t["id"]: t for t in manifest.get("tables", [])}, manifest.get("stated") or {},
             build_report.report_values(manifest), input_notes.on_sheet(cfg.sheet, notes), build_report.final_copies(cfg, inputs, rule_files),
@@ -727,9 +727,11 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
             check_index(report, tid, cfg, entry, store, entries, held, wording, problems)
             files, offset = [], rows
         for kind, path in files:
-            source, left = build_report.shown_rows(tid, cfg, column_store.read_source(path), inputs)
+            source, left, away = build_report.shown_rows(tid, cfg, column_store.read_source(path), inputs)
             if left != entry.get("rows_not_shown", 0):
                 problems.add(tid, f"{left} rows of the tool are not shown, the report says {entry.get('rows_not_shown', 0)}")
+            if away != entry.get("columns_not_shown", []) or set(away) & set(store):
+                problems.add(tid, f"{len(away)} columns of the tool are not shown, the report leaves out {len(entry.get('columns_not_shown', []))}")
             check_shown(tid, tool_rules, store, rows, problems)
             origin.extend((path.name, r + 1) for r in range(source.rows))
             label = build_report.source_label(cfg, kind, manifest["case"], path.name)
@@ -1115,6 +1117,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
     cfg = report_config.ReportConfig(assets)
     wording = build_report.texts(cfg)
     inputs = build_report.read_inputs(inputs_file, cfg)
+    build_report.fit_columns(cfg, inputs)
     if case is not None and manifest.get("case") != case:
         problems.add("manifest", f"the report is of case {manifest.get('case')}, not {case}")
     if set(manifest.get("words") or {}) != set(cfg.words) | {""}:

@@ -72,6 +72,19 @@ methylation signatures the block of the panel names (`multiome_second_alignment_
 the alignment of all reads, as a second alignment, so that regions near a target are read again. The report says beside such
 a signature that it was read from all reads, with the count of its regions, and no longer calls a region missing by design.
 
+**Predicted gene expression.** The report marks a gene only where SPARSH multiome 0.7.0 marks it, against reference cases of
+the same lineage and blast level, and says what they were: the lineage, the level as the tool names it and the number of
+cases. The tool makes this comparison in one lineage; in every other the report prints its one line, "Gene expression: not
+assessable in this lineage by this method.", and no z value and no mark, in the drawing, the tables, the filters and the
+final report. Which case it is comes from the tool's own state. A gene it could not judge reads "not assessed", which does not
+mean normal. The three columns that rested on the wrong reference file (`ref_mean_log2_tpm1`, `log2fc_vs_ref`,
+`zscore_vs_ref`) are in no report any more; `columns_not_shown` of the manifest names them. A file of 0.7.0 or later
+without the comparison or one of its fields stops the builder. The heat map of a signature is another thing: it
+shows each gene of that signature among the signature's own reference cases, as the page of the tool does.
+
+**CD66c** is left out of the markers, at the laboratory's decision. Over the table of the signatures stands which of them were read
+from all reads.
+
 **Workflows on GitHub.** The stub run and the tests run on GitHub's machines without the laboratory's server.
 
 ## 0.2.0, 29 December 2026

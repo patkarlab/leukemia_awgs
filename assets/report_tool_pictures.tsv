@@ -13,7 +13,7 @@
 #          The plots of the kind flow and their markers are those of the part gates.
 # about    what the reader sees.
 picture	order	kind	title	needs	about
-expression	1	expression	Genes predicted highest and lowest	table:methylation_expression	Every gene of the table of predicted expression, in order of its z-score against the reference cases of the tool: the ends of that order. The log2 fold change stands in the text of a bar.
+expression	1	expression	Genes marked by their predicted expression	table:methylation_expression|expression_reference	The genes the tool marks as higher or lower than in the reference cases of the same lineage, and no others: no mark is this report's. A gene that is high in many cases of the lineage is marked only where it is unusual even among them. A gene without a comparison is not assessed, which does not mean normal.
 signatures	2	signatures	Expression signatures among the reference cases	sig_detail|signature_rows	The reference cases of the lineage stand from the lowest score to the highest, the sample framed at its own place. A signature is drawn only where the page of the tool shows it and the tool applies it to the lineage of the sample.
 phenotype	3	phenotype	Virtual immunophenotype	vipt	Predicted expression of the genes behind the markers. Above and below are read against the upper end of the tool's negative reference. Borderline is up to 0.5 over it, or up to 0.25 under it where the value is at least 0.9.
 flow	4	flow	Virtual flow plots	vipt|ellipses|gates	Two predicted values against each other, the sample with one standard deviation. The areas are the middle and spread of the lineages in the reference cases of the tool. No single cells are shown: the tool predicts one value for the whole sample.

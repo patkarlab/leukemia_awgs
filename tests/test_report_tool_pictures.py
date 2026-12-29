@@ -25,6 +25,10 @@ patient ever was.
 
   7. what is shown   a marker the laboratory does not show and a signature the tool no longer
                      shows stand in no table, drawing or plot; a label is the tool's
+  9. expression      only a gene the tool marks is marked, and only in a lineage the tool compares;
+                     else one line of the tool stands and no value of a comparison is on the page,
+                     in a table or on paper; from its version 0.7.0 on what the comparison needs
+                     has to be there, and what does not fit together stops the builder
   8. marrow panel    each state, each lineage, the rule on the stated share of blasts: only
                      what follows from it is handed on
 
@@ -172,6 +176,7 @@ def main():
         for n, (name, old, new, needle) in enumerate((
                 (tool_pictures.FILE, "\tflow\t", "\tpicture_of_nothing\t", "kind is one of"), (tool_pictures.FILE, "vipt|ellipses", "vipt|unknown", "needs names"),
                 (tool_pictures.FILE, "phenotype\t3", "flow\t3", "named twice"), (tool_tables.ROWS_FILE, "\tlisted\tsignature_rows", "\tperhaps\tsignature_rows", "rule is one of"),
+                (tool_tables.ROWS_FILE, "\tnone\tnever\t", "\tzscore_vs_ref\tnever\t", "the rule never stands once"), (tool_tables.ROWS_FILE, "\tnone\tnever\t", "\tnone\tassessed\t", "the rule assessed stands once"),
                 (tool_tables.MARROW_FILE, "\nB\t3\t", "\nT\t3\t", "named once"), (tool_tables.MARROW_FILE, "\nB\t3\t", "\nB\t9\t", "a part stands after"),
                 (tool_tables.MAPS_FILE, "\topen_below\t", "\tnever\t", "a rule one of"), (tool_tables.MAPS_FILE, "\tstrip\tx", "\trule\topen_below", "one rule"))):
             folder = tmp / f"assets_{n}"
@@ -213,14 +218,15 @@ def main():
             entry, files = tool_pictures.make(cfg, {tool_pictures.SOURCE: [path]}, tables, rules)
             return {p["id"]: p for p in entry["pictures"]}, (files["tool.js"][1] if files else {}), entry
         all_, payload, entry = made(raw)
-        check("2 with every name every picture is made", all(p["why"] is None for p in all_.values()) and entry["absent"] == [])
+        check("2 with every name every picture is made, but for the comparison the tool does not make in this lineage",
+              {n: p["why"] for n, p in all_.items() if p["why"]} == {"expression": words["tool_not_assessable"]} and entry["absent"] == [])
         for lacking in ("sig_detail", "signature_rows", "vipt", "ellipses", "gates", "vip_ref_map", "vip_placement"):
             some, part, entry = made(dict(raw, **{lacking: None}) if lacking == "vipt" else {k: v for k, v in raw.items() if k != lacking})
-            out = {n for n, p in some.items() if p["why"]}
+            out = {n for n, p in some.items() if p["why"] and n != "expression"}
             needs = {p["id"] for p in held["pictures"] if lacking in p["needs"]}
             check(f"2 without {lacking} the pictures that need it are left out, and it is named", out == needs and all(lacking in some[n]["why"] for n in out) and entry["absent"] == [lacking], (out, needs))
         some, _part, _entry = made(raw, set())
-        check("2 without the table of the expression that picture is left out, by the name of the table", [n for n, p in some.items() if p["why"]] == ["expression"] and "methylation_expression" in some["expression"]["why"])
+        check("2 without the table of the expression that picture is left out, by the name of the table", [n for n, p in some.items() if p["why"]] == ["expression"] and "table:methylation_expression" in some["expression"]["why"])
 
         # 3 ---- when a picture is shown
         for passed in (False, None):
@@ -252,10 +258,11 @@ def main():
         check("3 a sample without a place has no map", made(other)[0]["map"]["why"] == words["tool_no_place"])
 
         # 4 ---- the drawing against the file
-        rows = [{"name": f"GENE{i}", "z": round((i - 130) / 37, 4), "change": round((i - 130) / 50, 4), "about": ""} for i in range(260)]
+        myeloid = json.loads(json.dumps(example.tool_figures(lineage="myeloid")))
+        marked = made(myeloid)[1]["expression"]
         people = dict(payload["populations"], rows=payload["populations"]["rows"] + [{"line": "last", "label": "Last", "part_of": None, "share": 3, "lower_95": None, "upper_95": None, "word": None, "few": False, "reads": 1}])
         jobs = [{"what": "signature", "v": {"signature": s}} for s in payload["signatures"]] + [{"what": "flow", "v": {"tube": t, "times": payload["flow"]["times"]}} for t in payload["flow"]["tubes"]] \
-            + [{"what": "map", "v": {"plane": m}} for m in payload["map"]] + [{"what": "phenotype", "v": payload["phenotype"]}, {"what": "expression", "v": {"rows": rows}}, {"what": "marrow_map", "v": {"plane": payload["marrow_map"]}}, {"what": "populations", "v": people}]
+            + [{"what": "map", "v": {"plane": m}} for m in payload["map"]] + [{"what": "phenotype", "v": payload["phenotype"]}, {"what": "expression", "v": marked}, {"what": "marrow_map", "v": {"plane": payload["marrow_map"]}}, {"what": "populations", "v": people}]
         for job in jobs:
             job["v"] = dict(job["v"], rules=rules, width=850, title="Made-up title")
         ran = subprocess.run([node, "-e", RUN, str(BUILDER / "assets/js/report_tool_pictures.js")], input=json.dumps(jobs), capture_output=True, text=True)
@@ -333,9 +340,9 @@ def main():
                 check("4 map: the cases of its groups and no other", sum(int(n) for n in re.findall(r'data-cases="(\d+)"', svg)) == sum(c in focus for c in base64.b64decode(raw["vip_ref_map"]["codesU8B64"])))
         svg = drawn[[j["what"] for j in jobs].index("expression")]
         got = [(n, float(z)) for n, z in re.findall(r'<g data-gene="([^"]*)" data-z="([^"]*)"', svg)]
-        ranked = sorted(rows, key=lambda r: -r["z"])
-        most = rules["tool_genes"]
-        check("4 expression: the highest and the lowest, that many of each", most == 100 and got == [(r["name"], r["z"]) for r in ranked[:most]] + [(r["name"], r["z"]) for r in ranked[::-1][:most]])
+        high, low = (sorted(((g["gene"], g["lineage_z"]) for g in myeloid["expr"] if g["abn"] == word), key=lambda g: -abs(g[1])) for word in ("Overexpressed", "Underexpressed"))
+        check("4 expression: the genes the tool marks, each on its side, and no other", got == high + low and len(high) > 1 and len(low) == 1 and len(got) < sum(g["lineage_shown"] for g in myeloid["expr"]), got)
+        check("4 expression: it says what the genes were compared with", all(t in svg for t in ("1,234 reference cases", "lineage myeloid", "blast level 60 percent")))
         got = re.findall(r'data-population="([^"]*)" data-share="([^"]*)"(?: data-low="([^"]*)" data-high="([^"]*)")?(?: data-word="([^"]*)")?', drawn[-1])
         lines = dict(raw["marrowPanel"]["lines"], thymus_type_t=raw["marrowPanel"]["thymus_type_t"])
         want = [tuple(str(lines[n][k]) for k in ("share_pct_rounded", "lower_95_rounded", "upper_95_rounded")) + (lines[n].get("word", ""),) for n, *_rest in got[:-1]]
@@ -376,8 +383,6 @@ def main():
         manifest = final_report.read_manifest(report)
         text = (report / "data" / "drawing" / manifest["tool_pictures"]["file"]).read_text()
         check("5 the file of the report is what the module gives", text == drawings.file_text("tool", payload))
-        spec = {t["id"]: t for t in manifest["tables"]}["methylation_expression"]
-        z = column_store.read_columns(report / "data", spec["id"], spec["files"], spec["rows"])["zscore_vs_ref"]
 
         # 7 ---- what is shown
         out = example.not_shown()[0]
@@ -452,9 +457,64 @@ def main():
         other["marrowPanel"]["status"] = "a new state"
         refused("8 a state nobody knows stops the builder", lambda: made(other), "a new state")
 
-        # 6 ---- the page
+        # 9 ---- the predicted expression
+        old = {"ref_mean_log2_tpm1", "log2fc_vs_ref", "zscore_vs_ref"}
+        case = tmp / "myeloid"
+        shutil.copytree(tmp / "constructed_case", case, ignore=shutil.ignore_patterns("report", "report_check.txt"))
+        there = next(case.rglob("*.figures.json"))
+        there.write_text(json.dumps(myeloid, sort_keys=True, ensure_ascii=False))
+        example.write_expression(there.parent, "myeloid")
+        said = example.build_report(case, sys.executable)
+        check("9 a report of a myeloid case is built and passes its check", said.startswith("check_report: passed"), said)
+        own, tool_rows = final_report.read_manifest(case / "report"), example.predicted_expression("myeloid")[2]
+        for name, folder, one, compared in (("a lineage the tool does not compare", report, manifest, False), ("the myeloid lineage", case / "report", own, True)):
+            spec = {t["id"]: t for t in one["tables"]}["methylation_expression"]
+            store = column_store.read_columns(folder / "data", spec["id"], spec["files"], spec["rows"])
+            new = {n for n in example.EXPRESSION_COLUMNS if n.startswith("lineage_")}
+            check(f"9 {name}: the columns of the wrong reference are in no table", not old & set(store) and old <= set(spec["columns_not_shown"]) and not old & set(spec["final_columns"]) and not old & set(spec["labels"]))
+            check(f"9 {name}: the columns of the comparison stand only where there is one", new & set(store) == (new if compared else set()) and bool(new & set(spec["final_columns"])) == compared and bool(new & set(spec["labels"])) == compared)
+            whole = [r["label"] for r in json.loads((there if compared else next((tmp / "constructed_case").rglob("*.figures.json"))).read_text())["signature_rows"]["rows"] if r.get("alignment_source") == "second_alignment"]
+            over = {t["id"]: t for t in one["tables"]}["methylation_signatures"].get("input_notes") or []
+            check(f"9 {name}: over the table of the signatures stands which were read from all reads", bool(whole) and [n for n in over if words["sig_all_reads"] in n] == [f"{', '.join(whole)}: {words['sig_all_reads']}"], over)
+            check(f"9 {name}: the predicted values stay", store["predicted_log2_tpm1"] == [r["predicted_log2_tpm1"] for r in tool_rows])
+            want = words["tool_reference"].replace("{n}", "1,234").replace("{lineage}", "myeloid").replace("{level}", "60") if compared else words["tool_not_assessable"]
+            check(f"9 {name}: what stands over the table", want in (spec.get("input_notes") or []), spec.get("input_notes"))
+            drawn_ = next(p for p in one["tool_pictures"]["pictures"] if p["id"] == "expression")
+            check(f"9 {name}: a drawing, or the line of the tool", drawn_["why"] == (None if compared else words["tool_not_assessable"]) and ('"expression": {' in (folder / "data" / "drawing" / one["tool_pictures"]["file"]).read_text().replace('"expression":{', '"expression": {')) == compared, drawn_["why"])
+            if compared:
+                check("9 an empty cell of the comparison reads not assessed, never empty", store["lineage_z"] == [r["lineage_z"] or "not assessed" for r in tool_rows] and "not assessed" in store["lineage_z"])
+
+        def of_expr(act, version="0.7.0", lineage="myeloid"):
+            other = json.loads(json.dumps(example.tool_figures(lineage=lineage)))
+            other["packageVersion"] = version
+            act(other)
+            return lambda: made(other)
+        refused("9 at 0.7.0 a file without the comparison stops the builder", of_expr(lambda f: f.pop("expression_reference")), "no expression_reference")
+        refused("9 at a later version too", of_expr(lambda f: f.pop("expression_reference"), "0.12.1"), "no expression_reference")
+        refused("9 a gene without a field of the comparison stops the builder", of_expr(lambda f: f["expr"][3].pop("lineage_z")), "without lineage_z")
+        refused("9 also in a lineage the tool does not compare", of_expr(lambda f: f["expr"][3].pop("lineage_shown"), lineage="T lineage"), "without lineage_shown")
+        refused("9 a comparison without its number of cases stops the builder", of_expr(lambda f: f["expression_reference"].update(n_cases=None)), "without n_cases")
+        refused("9 a state nobody knows stops the builder", of_expr(lambda f: f["expression_reference"].update(status="perhaps")), "does not know")
+        refused("9 a mark on a gene that was not assessed stops the builder", of_expr(lambda f: f["expr"][3].update(abn="Overexpressed")), "does not say that it assessed it")
+        refused("9 a mark in a lineage the tool does not compare stops the builder", of_expr(lambda f: f["expr"][0].update(abn="Overexpressed"), lineage="T lineage"), "does not say that it assessed it")
+        refused("9 a mark of another word stops the builder", of_expr(lambda f: f["expr"][0].update(abn="abnormal")), "as 'abnormal'")
+        refused("9 a file that does not name the version of the tool stops the builder", of_expr(lambda f: f.pop("expression_reference"), ""), "does not name its version")
+        some, _part, entry = of_expr(lambda f: (f.pop("expression_reference"), f.pop("expr")), "0.6.8")()
+        check("9 a file of an older version leaves the drawing out, by name", "expression_reference" in some["expression"]["why"] and entry["absent"] == ["expression_reference"] and [n for n, p in some.items() if p["why"]] == ["expression"])
+        some, part, _entry = of_expr(lambda f: [g.update(abn=None) for g in f["expr"]])()
+        check("9 where the tool marks no gene one line says so, although values lie far from the mean", some["expression"]["why"] == words["tool_no_mark"] and "expression" not in part)
+        path = tmp / "one.json"
+        path.write_text(json.dumps(myeloid))
+        mine = tool_pictures.read_figures([path], rules_of)
+        for name, act in (("a gene that is not marked", lambda p: p["rows"].append(dict(p["rows"][0], name="GENE5"))), ("a mark left out", lambda p: p["rows"].pop()), ("another value", lambda p: p["rows"][0].update(z=9.9)), ("the other side", lambda p: p["rows"][0].update(side="-"))):
+            other = copy.deepcopy(marked)
+            act(other)
+            check(f"5 the check finds {name}", any("predicted expression" in w for w in tool_pictures.check({"expression": other}, mine)))
+        check("5 and nothing in what was written", tool_pictures.check({"expression": marked}, mine) == [])
+
+        # 6 ---- the page, in the lineage the tool compares: there every kind of picture is drawn
         env = dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=os.environ.get("PLAYWRIGHT_BROWSERS_PATH", str(env_dir / "browsers")))
-        done = subprocess.run([str(env_dir / "bin" / "python"), __file__, "--drive", str(report), str(tmp)], capture_output=True, text=True, env=env)
+        done = subprocess.run([str(env_dir / "bin" / "python"), __file__, "--drive", str(case / "report"), str(tmp)], capture_output=True, text=True, env=env)
         check("6 the page was driven", done.returncode == 0, done.stderr[-800:])
         if done.returncode == 0:
             seen = json.loads((tmp / "seen.json").read_text())
@@ -467,12 +527,11 @@ def main():
             check("6 no width hides a part of the page", all(v <= 0 for v in seen["over"].values()), seen["over"])
             want = ["tool:" + b["id"] + (f"|{b['parts'][-1]}" if b["parts"] else "") for b in seen["boxes"]]
             check("6 what is switched on stands in the final report, with the sentence", sorted(d[0] for d in seen["final"]) == sorted(want) and all(d[1] and d[2] >= 1 for d in seen["final"]), seen["final"])
-            done = subprocess.run([sys.executable, str(REPO / "bin" / "render_final_report.py"), "--report", str(report), "--selection", str(tmp / "saved.selection.json"), "--out", str(tmp / "final.html")], capture_output=True, text=True)
+            done = subprocess.run([sys.executable, str(REPO / "bin" / "render_final_report.py"), "--report", str(case / "report"), "--selection", str(tmp / "saved.selection.json"), "--out", str(tmp / "final.html")], capture_output=True, text=True)
             check("6 the command line prints it", done.returncode == 0, done.stderr[-500:])
             if done.returncode == 0:
                 text = (tmp / "final.html").read_text()
                 check("6 the same drawings from the command line", re.findall(r'data-drawing-of="(tool:[^"]*)"', text) == [d[0] for d in seen["final"]] and text.count(RESEARCH) >= len(want), re.findall(r'data-drawing-of="([^"]*)"', text))
-            check("6 the bars of the example are the z-scores of its table", len(z) == spec["rows"] and len({v for v in z}) > 1)
     print(f"test_report_tool_pictures: {DONE[0]} passed, {DONE[1]} failed")
     return 1 if DONE[1] else 0
 

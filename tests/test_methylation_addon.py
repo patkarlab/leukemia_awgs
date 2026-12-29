@@ -720,6 +720,11 @@ for row in described:
 written = {"methylation_class": example.MULTIOME_CLASS_COLUMNS, "methylation_markers": example.MARKER_COLUMNS,
            "methylation_signatures": [n for c in example.SIGNATURE_COLUMNS for n in ((c, "label") if c == "signature" else (c,))],
            "methylation_expression": example.EXPRESSION_COLUMNS}
+sys.path.insert(0, str(REPO / "bin" / "report_builder"))
+import tool_tables  # noqa: E402
+for table, rules in tool_tables.read(REPO / "assets")["columns"].items():      # a column no report shows has no meaning to tell
+    check(f"26 {table}: the columns the report never shows are columns of the tool", set(rules["never"]["names"]) <= set(written[table]))
+    written[table] = [n for n in written[table] if n not in rules["never"]["names"]]
 check("26 the tables of the report that read a table of the multiome tool are the ones described",
       sorted(by_table) == sorted(written)
       and sorted(t["id"] for t in cfg.tables if t["tab"] == "methylation"

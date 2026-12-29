@@ -5,7 +5,7 @@ tool_tables.py
 What the report shows of the rows the methylation tool wrote, and the table of its
 marrow panel.
 
-  assets/report_tool_rows.tsv      rows of the tool's tables that are not shown
+  assets/report_tool_rows.tsv      rows and columns of the tool's tables that are not shown
   assets/report_tool_marrow.tsv    the lines of the marrow panel
   assets/report_tool_lineages.tsv  what stands first, and what is said, by lineage
   assets/report_tool_maps.tsv      the maps the marrow panel can bring
@@ -21,6 +21,7 @@ from pathlib import Path
 
 import column_store
 import report_config
+import signature_rows
 
 ROWS_FILE, MARROW_FILE = "report_tool_rows.tsv", "report_tool_marrow.tsv"
 LINEAGE_FILE, MAPS_FILE = "report_tool_lineages.tsv", "report_tool_maps.tsv"
@@ -30,6 +31,7 @@ COLUMNS = {
     LINEAGE_FILE: ["lineage", "tube", "note", "about"],
     MAPS_FILE: ["map", "part", "key", "at", "from", "to", "spread", "label", "colour", "about"]}
 RULES = ("not", "listed")
+COLUMN_RULES = ("never", "assessed")
 MAP_PARTS = ("axis_x", "axis_y", "group", "strip", "rule")
 MAP_RULES = ("not_drawn_below", "open_below")
 NONE, ALL = "none", "all"
@@ -37,6 +39,7 @@ LABEL = "label"                                 # the column that `listed` adds
 SHARES = ("share", "lower_95", "upper_95")
 MARROW_COLUMNS = ["line", "part_of", *SHARES, "word", "informative_reads"]
 OK, FEW, OTHER_BUILD = "ok", "too_few_reads", "not_grch37"
+ASSESSED, NOT_ASSESSED = "assessed", "not assessed"         # the state of a comparison, and what an empty cell of it reads
 
 
 class ToolTableError(report_config.ConfigError):
@@ -79,15 +82,22 @@ def read_maps(assets) -> dict:
 
 
 def read(assets):
-    """{rows, marrow, lineages, maps}, or None where the folder of assets has none of
+    """{rows, columns, marrow, lineages, maps}, or None where the folder of assets has none of
     the tables. {file: path} of them stands under `files`."""
     paths = {name: Path(assets) / name for name in COLUMNS}
     if not any(p.is_file() for p in paths.values()):
         return None
-    rows = {}
+    rows, columns = {}, {}
     for row in report_config.read_asset(paths[ROWS_FILE], COLUMNS[ROWS_FILE]):
+        if row["rule"] in COLUMN_RULES:
+            own = columns.setdefault(row["table"], {})
+            if row["rule"] in own or (row["column"] == NONE) != (row["rule"] == "never"):
+                raise ToolTableError(f"{ROWS_FILE}, {row['table']}: the rule {row['rule']} stands once for a table, and its column is "
+                                     f"{'none' if row['rule'] == 'never' else 'the part of the file of figures that has the state'}")
+            own[row["rule"]] = {"of": row["column"], "names": row["values"].split("|")}
+            continue
         if row["rule"] not in RULES or row["table"] in rows:
-            raise ToolTableError(f"{ROWS_FILE}, {row['table']}: one row for a table, and rule is one of {', '.join(RULES)}")
+            raise ToolTableError(f"{ROWS_FILE}, {row['table']}: one row for a table, and rule is one of {', '.join(RULES + COLUMN_RULES)}")
         rows[row["table"]] = {"column": row["column"], "rule": row["rule"],
                               "values": row["values"].split("|") if row["rule"] == "not" else row["values"]}
     lines = []
@@ -101,7 +111,7 @@ def read(assets):
         raise ToolTableError(f"{MARROW_FILE}: a line is named once, and a part stands after the line it is a part of")
     lineages = {row["lineage"]: {"tube": row["tube"], "note": row["note"]}
                 for row in report_config.read_asset(paths[LINEAGE_FILE], COLUMNS[LINEAGE_FILE])}
-    return {"rows": rows, "marrow": lines, "lineages": lineages, "maps": read_maps(assets), "files": paths}
+    return {"rows": rows, "columns": columns, "marrow": lines, "lineages": lineages, "maps": read_maps(assets), "files": paths}
 
 
 def hidden(held) -> set:
@@ -110,6 +120,36 @@ def hidden(held) -> set:
 
 
 # -------------------------------------------------------- the rows that are shown
+
+def columns_left(held, tid, figures) -> list:
+    """The columns of a table of the tool that are not shown for a case: those the report never
+    shows, and those of a comparison the tool did not make for it."""
+    rules = (held or {"columns": {}})["columns"].get(tid) or {}
+    out = list(rules["never"]["names"]) if "never" in rules else []
+    if "assessed" in rules and state_in(figures, rules["assessed"]["of"]) != ASSESSED:
+        out += rules["assessed"]["names"]
+    return out
+
+
+def state_in(figures, part):
+    return ((figures or {}).get(part) or {}).get("status")
+
+
+def shown_columns(held, tid, table, figures):
+    """(the table without the columns that are not shown, which those are). Where the tool made a
+    comparison, an empty cell of it reads `not assessed`: a gene it could not judge is not a normal one."""
+    rules = (held or {"columns": {}})["columns"].get(tid) or {}
+    if not rules:
+        return table, []
+    compared = rules["assessed"] if "assessed" in rules else {"names": [], "of": NONE}
+    lacking = [n for n in compared["names"] if n not in table.names]
+    if lacking and state_in(figures, compared["of"]):
+        raise ToolTableError(f"table {tid}: the tool gives {compared['of']}, and its table has no column {', '.join(lacking)}")
+    away = set(columns_left(held, tid, figures))
+    names = [n for n in table.names if n not in away]
+    columns = {n: [c or NOT_ASSESSED for c in table.column(n)] if n in compared["names"] else table.column(n) for n in names}
+    return column_store.table_of(names, columns, table.rows), [n for n in table.names if n in away]
+
 
 def needs_figures(held, tid) -> bool:
     return bool(held) and held["rows"].get(tid, {}).get("rule") == "listed"
@@ -147,6 +187,29 @@ def shown(held, tid, table, figures):
         names.insert(names.index(rule["column"]) + 1, LABEL)
         columns[LABEL] = extra
     return column_store.table_of(names, columns, len(keep)), len(cells) - len(keep)
+
+
+def said_of_reference(part, words) -> str:
+    """What the values of a comparison were compared with, or that the tool makes none here."""
+    if part["status"] != ASSESSED:
+        return words["tool_not_assessable"]
+    return words["tool_reference"].replace("{n}", f"{part['cases']:,}").replace("{lineage}", part["lineage"]).replace("{level}", str(part["at"]))
+
+
+def notes(held, figures, words) -> dict:
+    """{table: what stands over it}: of a table with a comparison of the tool what that rests on,
+    of a table held to a list of the tool which of its rows were read from all reads."""
+    held, out = held or {"columns": {}, "rows": {}}, {}
+    for tid, rules in held["columns"].items():
+        part = (figures or {}).get(rules["assessed"]["of"]) if "assessed" in rules else None
+        if part:
+            out[tid] = said_of_reference(part, words)
+    for tid, rule in held["rows"].items():
+        listed = ((figures or {}).get(rule["values"]) or {}).get("rows") if rule["rule"] == "listed" else None
+        names = [str(item["label"]) for item in listed or [] if item.get("alignment_source") == signature_rows.ALL_READS]
+        if names:
+            out[tid] = f"{', '.join(names)}: {words['sig_all_reads']}"
+    return out
 
 
 # --------------------------------------------------------------- the marrow panel

@@ -2384,7 +2384,8 @@ SIGNATURES = (("MADEUP_SIGNATURE_1", "report", "1.204", "MADEUP_COHORT_1 (n=40)"
 RETIRED = "MADEUP_SIGNATURE_RETIRED"
 SIGNATURE_LABELS = {"MADEUP_SIGNATURE_1": "Made-up signature one", "MADEUP_SIGNATURE_2": "Made-up signature two", "MADEUP_SIGNATURE_3": "Made-up signature three"}
 EXPRESSION_COLUMNS = ("gene_id predicted_log2_tpm1 fold_std predicted_tpm pseudo_counts_20m rnaseq_class "
-                      "coding_tpm coding_log2_tpm1 ref_mean_log2_tpm1 log2fc_vs_ref zscore_vs_ref").split()
+                      "coding_tpm coding_log2_tpm1 ref_mean_log2_tpm1 log2fc_vs_ref zscore_vs_ref "
+                      "lineage_used lineage_level lineage_mean lineage_z lineage_correlation lineage_shown").split()
 MARKERS = (("MADEUP_MARKER_1", "GENE1", "7.412", "MADEUP_LINEAGE_1", "2.050", "MADEUP_COHORT_1"),
            ("MADEUP_MARKER_2", "GENE2", "0.318", "MADEUP_LINEAGE_1", "1.400", "MADEUP_COHORT_1"),
            ("MADEUP_MARKER_3", "GENE5", "3.906", "", "", ""),
@@ -2494,6 +2495,38 @@ def signature_readings():
         row("MADEUP_LEVEL", "Made-up signature of another level", 0.2, assessed=False)]
 
 
+def predicted_expression(lineage):
+    """(what the tool compared with, its genes in the file of figures, the rows of its table),
+    made up. As the tool does, only the myeloid lineage is compared: there a gene is judged
+    or not, and marked or not; in any other no gene has a value of a comparison."""
+    compared, genes, rows = lineage == "myeloid", [], []
+    for number in range(1, 13):
+        tpm = round(0.4 * number * number, 3)
+        log2 = round(math.log2(tpm + 1), 4)
+        judged, mean = compared and number % 4 != 0, 3.4 if number == 1 else 2.5
+        z = round((log2 - mean) / 1.2, 4)
+        marked = None if not judged or abs(z) < 2 else "Overexpressed" if z > 0 else "Underexpressed"
+        rows.append(dict(zip(EXPRESSION_COLUMNS, (
+            f"GENE{number}", f"{log2:.4f}", "0.2100", f"{tpm:.3f}", str(round(tpm * 14)),
+            "nuclear_protein_coding" if number % 4 else "noncoding_rna", f"{tpm:.3f}", f"{log2:.4f}",
+            "7.7777", f"{log2 - 7.7777:.4f}", f"{(log2 - 7.7777) / 1.2:.4f}", lineage if compared else "", "60" if compared else "",
+            f"{mean:.6f}" if compared else "", f"{z:.6f}" if judged else "", "0.710000" if judged else "0.310000" if compared else "", str(judged)))))
+        genes.append({"gene": f"GENE{number}", "l2": log2, "sd": 0.21, "ref": mean if judged else None, "z": z if judged else None, "abn": marked, "role": "MADEUP_NOT_FOR_THE_REPORT",
+                      "status": "assessed" if judged else "not_assessed" if compared else "not_assessable", "lineage_used": lineage if compared else None, "lineage_level": 60 if compared else None,
+                      "lineage_mean": mean if judged else None, "lineage_z": z if judged else None, "lineage_correlation": 0.71 if judged else None, "lineage_shown": judged})
+    part = {"status": "assessed", "lineage": lineage, "level": 60, "n_cases": 1234, "bar": 0.6, "file": "made up", "sha256": "made up"} if compared else {"status": "not_assessable"}
+    return part, genes, rows
+
+
+def write_expression(folder, lineage):
+    """The table of the predicted expression as the tool writes it, packed."""
+    plain = folder / f"{CASE}.virtual_rnaseq_tpm.tsv"
+    write_table(plain, EXPRESSION_COLUMNS, predicted_expression(lineage)[2])
+    with open(plain, "rb") as fh, gzip.GzipFile(str(plain) + ".gz", "wb", mtime=0) as packed_:
+        packed_.write(fh.read())
+    plain.unlink()
+
+
 def tool_figures(lineage="T lineage", panel="ok", stated=None, version="1"):
     """The file of figures of the multiome tool: made up by a formula, no case behind any
     value. It holds a signature the tool no longer shows, and a marker the report does
@@ -2556,10 +2589,11 @@ def tool_figures(lineage="T lineage", panel="ok", stated=None, version="1"):
     territories = [{"idx": k, "name": f"Made-up group of cases {k + 1}", "short": f"Group {k + 1}", "color": colour, "edge": colour, "n": 50, "noLabel": k == 2}
                    for k, colour in enumerate(("#b45309", "#0284c7", "#7c3aed"))]
     planes = [f"plane{k}" for k in (1, 2, 3)]
+    compared, expr, _rows = predicted_expression(lineage)
     listed = [{"key": key, "label": label} for key, label in SIGNATURE_LABELS.items()] + [
         {"key": key, "label": sig["label"] + ", as shown"} for key, sig in signatures.items() if key != RETIRED]
     return {
-        "format": "sparsh_multiome_figures", "formatVersion": version, "packageVersion": "0.0.0", "modelLabel": "MADEUP_MODEL", "genomeBuild": "made-up reference",
+        "format": "sparsh_multiome_figures", "formatVersion": version, "packageVersion": "0.7.0", "expression_reference": compared, "expr": expr, "modelLabel": "MADEUP_MODEL", "genomeBuild": "made-up reference",
         "gates": {"tubes": gates, "ellipseSd": 1.3, "axisRange": "made up", "line": "made up"}, "mapEncoding": "made up",
         "signature_rows": {"all_rows": listed, "rows": signature_readings(), "default_state": "not set", "input_line": "",
                            "not_assessed": [{"key": "MADEUP_OTHER", "label": "Made-up signature of another lineage", "reading": "not read in this made-up lineage"}], "default_hidden_rows": [], "stated_blast_pct": stated},
@@ -2679,19 +2713,7 @@ def make_methylation(work, python):
                    row_marked="no" if value else "", diluted_status="not assessed")
         rows.append(row)
     write_table(multiome.parent / "cohort_signature_rows.tsv", SIGNATURE_COLUMNS, rows)
-    rows = []
-    for number in range(1, 13):
-        tpm = round(0.4 * number * number, 3)
-        log2 = round(math.log2(tpm + 1), 4)
-        rows.append(dict(zip(EXPRESSION_COLUMNS, (
-            f"GENE{number}", f"{log2:.4f}", "0.2100", f"{tpm:.3f}", str(round(tpm * 14)),
-            "nuclear_protein_coding" if number % 4 else "noncoding_rna", f"{tpm:.3f}", f"{log2:.4f}",
-            "2.5000", f"{log2 - 2.5:.4f}", f"{(log2 - 2.5) / 1.2:.4f}"))))
-    plain = multiome / f"{CASE}.virtual_rnaseq_tpm.tsv"
-    write_table(plain, EXPRESSION_COLUMNS, rows)
-    with open(plain, "rb") as fh, gzip.GzipFile(str(plain) + ".gz", "wb", mtime=0) as packed:
-        packed.write(fh.read())
-    plain.unlink()
+    write_expression(multiome, "T lineage")
     # The outside classifiers of the multiome tool: made-up answers in the
     # files and columns the classifiers write, read by the pipeline's script.
     answers = multiome.parent / "classifiers"

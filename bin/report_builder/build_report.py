@@ -514,19 +514,41 @@ def marrow_table(cfg, inputs):
 
 
 def shown_rows(tid, cfg, table, inputs):
-    """(the table with the rows of the tool that the report shows, how many it leaves out):
-    report_tool_rows.tsv. Without the file of figures a table that is held to one of its
-    lists cannot be shown: None."""
+    """(the table with the rows and the columns of the tool that the report shows, how many rows
+    and which columns it leaves out): report_tool_rows.tsv. Without the file of figures a table
+    that is held to one of its lists cannot be shown: None."""
     tables = tool_tables.read(cfg.assets)
-    if tables is None or tid not in tables["rows"]:
-        return table, 0
-    figures = tool_figures(cfg, inputs)[1] if tool_tables.needs_figures(tables, tid) else {}
-    if figures is None:
-        return None, 0
+    if tables is None or tid not in tables["rows"] and tid not in tables["columns"]:
+        return table, 0, []
+    figures = tool_figures(cfg, inputs)[1] if tool_tables.needs_figures(tables, tid) or tid in tables["columns"] else {}
+    if figures is None and tool_tables.needs_figures(tables, tid):
+        return None, 0, []
     try:
-        return tool_tables.shown(tables, tid, table, figures)
+        table, left = tool_tables.shown(tables, tid, table, figures)
+        table, away = tool_tables.shown_columns(tables, tid, table, figures)
+        return table, left, away
     except report_config.ConfigError as exc:
         raise BuildError(str(exc)) from exc
+
+
+def fit_columns(cfg, inputs):
+    """Takes the columns of the methylation tool that this case does not show out of the
+    tables of `cfg`: what is listed, printed and asked for is then what is there."""
+    tables, figures = tool_figures(cfg, inputs)
+    for tid in (tables or {"columns": {}})["columns"]:
+        if tid in cfg.columns:
+            cfg.leave_out(tid, tool_tables.columns_left(tables, tid, figures))
+
+
+def notes_of(cfg, inputs):
+    """What stands beside the results: what a tool was given, and what the methylation tool
+    compared its values with."""
+    notes = input_notes.given(cfg, inputs)
+    tables, figures = tool_figures(cfg, inputs)
+    if figures:
+        for tid, said in tool_tables.notes(tables, figures, drawings.read_rules(cfg.assets)["label"]).items():
+            notes["table"].setdefault(tid, []).append(said)
+    return notes
 
 
 def panel_groups(cfg, rule_files):
@@ -1276,12 +1298,14 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         entry["index_of"] = [source for source, _name, _columns in form["index_of"]]
     else:
         table, sources, origin, added = source_table(spec, cfg, files, case)
-        table, left = shown_rows(tid, cfg, table, inputs)
+        table, left, away = shown_rows(tid, cfg, table, inputs)
         if table is None:
             entry.update(status="not run", reason=why_no_file([tool_pictures.SOURCE], cfg, wording, run_state))
             return entry
         if left:
             entry["rows_not_shown"] = left
+        if away:
+            entry["columns_not_shown"] = away
         added += [n for n in table.names if n not in added and n not in {c for s in sources for c in s["columns"]}]
     if spec["pages"]:
         folder = spec["pages"][0]
@@ -1501,6 +1525,7 @@ def build(args) -> int:
             if name not in wording:
                 raise BuildError(f"report_texts.tsv: no text {name}")
     inputs = read_inputs(args.inputs, cfg)
+    fit_columns(cfg, inputs)
     out = args.outdir
     if out.exists() and any(out.iterdir()):
         raise BuildError(f"{out} is not empty: a report is built into a "
@@ -1567,7 +1592,7 @@ def build(args) -> int:
         tab_parts.check_cards(cards, entries)
         gaps = classifier_gaps.read(cfg)
         classifier_gaps.check(gaps, entries)
-        notes = input_notes.given(cfg, inputs)
+        notes = notes_of(cfg, inputs)
         input_notes.beside(notes, tables, views)
     except (overview.OverviewError, tab_parts.PartError, classifier_gaps.GapError,
             report_config.ConfigError) as exc:

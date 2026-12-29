@@ -1065,6 +1065,14 @@ class ReportConfig:
         own = self.form_of(table)["report_columns"] or [c["column"] for c in self.columns[table] if c["final"]]
         return list(dict.fromkeys(own + (self.sheet["columns"].get(table, []) if self.sheet else [])))
 
+    def leave_out(self, table, columns):
+        """Takes columns out of a table for one case: they are neither listed nor printed."""
+        away = set(columns)
+        self.columns[table] = [c for c in self.columns[table] if c["column"] not in away]
+        form = self.forms.get(table)
+        if form and form["report_columns"]:
+            form["report_columns"] = [n for n in form["report_columns"] if n not in away]
+
     def results(self, table):
         """The columns of the final report that hold a result. Only these are compared with
         what stood there when the reader selected the row; a column that is not listed counts

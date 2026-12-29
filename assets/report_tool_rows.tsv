@@ -1,18 +1,25 @@
-# Which rows of a table of the methylation tool the report shows. The tool goes on
-# writing rows that the laboratory, or the tool itself on its own page, no longer
+# Which rows and columns of a table of the methylation tool the report shows. The tool
+# goes on writing some that the laboratory, or the tool itself on its own page, no longer
 # shows; the report leaves them out of its tables, its pictures and the final report.
 #
 # table    a table of report_tables.tsv.
-# column   the column the rule reads.
+# column   the column the rule reads. never: none. assessed: the part of the tool's file
+#          of figures whose status says whether the comparison was made.
 # rule     not:    a row whose cell is one of the values is not shown. The same names
 #                  are left out of the phenotype drawing and of the flow plots.
 #          listed: only a row whose cell is a key of the list `values` of the tool's
 #                  file of figures is shown, and the column `label` gives the label
 #                  the tool shows for it. Without that file the table is not shown.
-# values   the values, joined by |, or the name of the list.
+#          never:    the columns named in values are not shown for any case.
+#          assessed: they are shown where the status is assessed, an empty cell as "not
+#                  assessed"; else they are left out. What the values were compared with, or
+#                  that the tool does not compare here, stands over the table.
+# values   the values or the columns, joined by |, or the name of the list.
 # about    why.
 #
 # Read by bin/report_builder/tool_tables.py.
 table	column	rule	values	about
-methylation_markers	marker	not	CD203c|FcεRIα|FceRIa|NG2|CD15	The laboratory's ruling of 28 December 2026: these four markers are not shown. The tool leaves them out of its page as well and keeps them in its table.
+methylation_markers	marker	not	CD203c|FcεRIα|FceRIa|NG2|CD15|CD66c	The laboratory's rulings of 28 and 29 December 2026: these five markers are not shown. The tool leaves them out of its page as well and keeps them in its table.
 methylation_signatures	signature	listed	signature_rows	The tool goes on writing the scores of signatures its page no longer shows.
+methylation_expression	none	never	ref_mean_log2_tpm1|log2fc_vs_ref|zscore_vs_ref	Up to 0.6.8 these three rested on a wrong reference file. The tool goes on writing them; the report reads the comparison within the lineage.
+methylation_expression	expression_reference	assessed	lineage_used|lineage_level|lineage_mean|lineage_z|lineage_correlation|lineage_shown	The comparison with the reference cases of the lineage. In a lineage for which the tool makes none, one line of the tool stands instead.

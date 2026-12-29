@@ -5,7 +5,8 @@ tool_pictures.py
 The pictures of the methylation tool, drawn by the report: which there are, what
 each is made of, and why one is not shown. The values are those the tool wrote;
 nothing is worked out here but the order of the reference cases by their score and
-the distance of the sample from their middle, both as the tool's own page has them.
+the distance of the sample from their middle, both as the tool's own page has them. A gene
+of the predicted expression is marked where the tool marks it, and nowhere else.
 
   assets/report_tool_pictures.tsv   the pictures, their order, their words and
                                     what each needs
@@ -23,8 +24,9 @@ A picture is shown only where the tool's own quality check passed, and a signatu
 only where the tool shows it and says that it applies to the lineage. The share of
 blasts the sample sheet states decides whether a map of the marrow panel is drawn; the
 reader applies that rule and hands on what follows from it. Neither the share nor a
-level the tool chose by it leaves the reader. Nothing the tool says on mutations,
-fusions or copy number is read.
+level the tool chose by it leaves the reader, but for one: the level of the cases the
+predicted expression was compared with is part of the name of that reference, and is said
+with it. Nothing the tool says on mutations, fusions or copy number is read.
 
 `check` holds what was written against the file of the tool, value by value and by
 another way than the one that made it.
@@ -49,9 +51,15 @@ import tool_tables
 FILE = "report_tool_pictures.tsv"
 COLUMNS = ["picture", "order", "kind", "title", "needs", "about"]
 KINDS = ("expression", "signatures", "phenotype", "flow", "map", "populations", "marrow_map")
-NAMES = ("sample", "signature_rows", "sig_detail", "vipt", "ellipses", "gates", "vip_ref_map", "vip_placement", "marrowPanel")
+NAMES = ("sample", "signature_rows", "sig_detail", "vipt", "ellipses", "gates", "vip_ref_map", "vip_placement", "marrowPanel", "expression_reference")
 SOURCE = "methylation_figures"
 FORMAT, FORMAT_VERSION = "sparsh_multiome_figures", "1"
+# From this version of the tool on the comparison of the predicted expression has to be there;
+# the version of the format did not move with it.
+COMPARED_FROM = (0, 7, 0)
+OF_GENE = ("abn", "status", "l2", "lineage_used", "lineage_level", "lineage_mean", "lineage_z", "lineage_correlation", "lineage_shown")
+SIDES = {"Overexpressed": "+", "Underexpressed": "-"}       # the marks of the tool
+NO_REFERENCE = "not_assessable"
 # Of a marker and of the sample the reader keeps these and no more. What the page
 # says of the share of blasts, stated or chosen, is left where it is.
 OF_MARKER = ("cd", "gene", "sym", "g7", "plot_genes", "l2", "sd", "nb", "biaxial_nb", "default_not_assessed", "not_assessed_by_method",
@@ -135,6 +143,40 @@ def marrow_of(panel, maps, stated):
     return out
 
 
+def version_of(held):
+    found = re.match(r"(\d+)\.(\d+)\.(\d+)", str(held.get("packageVersion") or ""))
+    if not found:
+        raise PictureError(f"the file of figures of the tool does not name its version: packageVersion {str(held.get('packageVersion'))[:20]!r}")
+    return tuple(int(n) for n in found.groups())
+
+
+def expression_of(held):
+    """What the tool compared the predicted expression with and the genes it marks, or None
+    where its version gives no such comparison: {status, lineage, at, cases, marks}. A
+    mark is taken only as the tool sets it, and only on a gene it says it assessed."""
+    part, genes = held.get("expression_reference"), held.get("expr")
+    if not isinstance(part, dict):
+        if version_of(held) >= COMPARED_FROM:
+            raise PictureError("the file of figures of the tool has no expression_reference, which its version writes")
+        return None
+    status = part.get("status")
+    if status not in (tool_tables.ASSESSED, NO_REFERENCE):
+        raise PictureError(f"the comparison of the predicted expression has a state this report does not know: {str(status)[:40]!r}")
+    lacking = sorted({k for g in genes or [] for k in OF_GENE if k not in g} | {k for k in ("lineage", "level", "n_cases") if status == tool_tables.ASSESSED and part.get(k) is None})
+    if not isinstance(genes, list) or lacking:
+        raise PictureError(f"the file of figures of the tool gives the predicted expression without {', '.join(lacking) or 'expr'}")
+    out = {"status": status, "lineage": None, "at": None, "cases": None, "marks": []}
+    if status == tool_tables.ASSESSED:
+        out.update(lineage=str(part["lineage"]), at=int(part["level"]), cases=int(part["n_cases"]))
+    for g in genes:
+        if g["abn"] is None:
+            continue
+        if g["abn"] not in SIDES or status != tool_tables.ASSESSED or g["status"] != tool_tables.ASSESSED or not g["lineage_shown"] or g["lineage_z"] is None:
+            raise PictureError(f"the tool marks {g['gene']} as {str(g['abn'])[:40]!r} and does not say that it assessed it")
+        out["marks"].append({"name": g["gene"], "side": SIDES[g["abn"]], "z": rounded(g["lineage_z"]), "own": rounded(g["l2"]), "mean": rounded(g["lineage_mean"]), "correlation": rounded(g["lineage_correlation"])})
+    return out
+
+
 def without_blasts(held):
     """The same without any entry named after the share of blasts."""
     if isinstance(held, dict):
@@ -145,7 +187,10 @@ def without_blasts(held):
 def kept(held, tables):
     """The parts of what the tool wrote that the report is made of; a part the tool left
     empty is a part that is missing."""
-    out = {n: held[n] for n in NAMES if held.get(n) is not None}
+    out = {n: held[n] for n in NAMES if held.get(n) is not None and n != "expression_reference"}
+    compared = expression_of(held)
+    if compared:
+        out["expression_reference"] = compared
     stated = (held.get("vip_placement") or {}).get(STATED)
     names = tool_tables.hidden(tables)
     if "sample" in out:
@@ -312,6 +357,14 @@ def phenotype(data):
     return {"rows": rows}
 
 
+def expression(data, words):
+    """(the genes the tool marks and what it compared them with, why there is nothing to draw)."""
+    part = data["expression_reference"]
+    if part["status"] != tool_tables.ASSESSED or not part["marks"]:
+        return None, words["tool_not_assessable" if part["status"] != tool_tables.ASSESSED else "tool_no_mark"]
+    return {"rows": sorted(part["marks"], key=lambda r: (-r["z"], r["name"])), "reference": tool_tables.said_of_reference(part, words)}, None
+
+
 def flow(data, lineages):
     """The plots of each group of the tool whose two markers it predicts."""
     def of(gene):
@@ -441,6 +494,10 @@ def make(cfg, inputs, built, rules, rule_files=None):
                 entry["signatures"].update(title=p["title"], research=words["tool_research"])
             for row in (entry["signatures"] or {"rows": []})["rows"]:
                 row["span"] = spans.get(row["key"])          # the scores its curve runs over; None: there is none to draw
+        elif p["kind"] == "expression":
+            made, one["why"] = expression(data, words)
+            if made:
+                payload["expression"] = made
         elif p["kind"] == "phenotype":
             payload["phenotype"] = phenotype(data)
         elif p["kind"] == "flow":
@@ -525,6 +582,11 @@ def check(payload, data) -> list:
         got = sorted((round(x * 100), round(y * 100)) for g in plane["groups"] for x, y in g["points"])
         if want != got or any(abs(a - b) > 6e-5 for a, b in zip(own, plane["own"])):
             wrong.append(f"map {plane['id']}: a place")
+    held = data.get("expression_reference") or {"marks": [], "status": None}
+    marked = {m["name"]: m for m in held["marks"]}
+    rows = (payload.get("expression") or {}).get("rows") or []
+    if len(rows) != len(marked) or any(row != marked.get(row["name"]) or (row["z"] > 0) != (row["side"] == "+") for row in rows) or rows and held["status"] != tool_tables.ASSESSED:
+        wrong.append("predicted expression: its genes are not those the tool marks")
     return wrong + check_marrow(payload, data)
 
 

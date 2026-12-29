@@ -1,7 +1,7 @@
 /* report_tool_pictures.js
  *
- * The pictures of the methylation tool as vector graphics: the genes predicted
- * highest and lowest, a signature among the reference cases, the virtual
+ * The pictures of the methylation tool as vector graphics: the genes the tool
+ * marks by their predicted expression, a signature among the reference cases, the virtual
  * phenotype, the virtual flow plots, the reference map and the populations of
  * the marrow. Every function takes the values the tool wrote (tool_pictures.py)
  * and gives {svg, drawn}: the text of an svg element, and the values it shows,
@@ -43,15 +43,16 @@
       text(x + w, y + 21, right, { size: 11, fill: SOFT, anchor: "end" }) + text(under ? x : x + w + 10, under ? y + 36 : y + 9, name, { size: 11, fill: SOFT, part: "scale" });
   }
 
-  /* ------------------------------------- the genes predicted highest and lowest */
+  /* -------------------- the genes the tool marks by their predicted expression */
 
-  /* v: {rows: [{name, z, change, about}], rules, width, title}. */
-  function ends(rows, most) {
-    var held = rows.filter(function (r) { return known(r.z); }).sort(function (a, b) { return b.z - a.z || (a.name < b.name ? -1 : 1); });
-    return { up: held.filter(function (r) { return r.z > 0; }).slice(0, most), down: held.filter(function (r) { return r.z < 0; }).slice(-most).reverse() };
+  /* v: {rows: [{name, side, z, own, mean, correlation}], reference, rules, width, title}: the
+   * genes the tool marks, and what it compared them with. The side is the mark of the tool. */
+  function ends(rows) {
+    var held = rows.slice().sort(function (a, b) { return b.z - a.z || (a.name < b.name ? -1 : 1); });
+    return { up: held.filter(function (r) { return r.side === "+"; }), down: held.filter(function (r) { return r.side === "-"; }).reverse() };
   }
   function expression(v) {
-    var rules = v.rules, w = rules.label, both = ends(v.rows, rules.tool_genes), W = v.width, columns = W < 360 ? 1 : W < 560 ? 2 : W < 760 ? 3 : 4, gap = 22, cw = (W - 8 - gap * (columns - 1)) / columns;
+    var rules = v.rules, w = rules.label, both = ends(v.rows), W = v.width, columns = W < 360 ? 1 : W < 560 ? 2 : W < 760 ? 3 : 4, gap = 22, cw = (W - 8 - gap * (columns - 1)) / columns;
     var most = Math.max.apply(null, both.up.concat(both.down).map(function (r) { return Math.abs(r.z); }).concat([1])), name = Math.min(92, cw * 0.42), room = cw - name - 44, y = 14, out = "";
     [["up", w.tool_up, 1, rules.colour.tool_high], ["down", w.tool_down, -1, rules.colour.tool_low]].forEach(function (side) {
       var list = both[side[0]], high = Math.ceil(list.length / columns);
@@ -60,7 +61,7 @@
       y += 10;
       list.forEach(function (r, i) {
         var x = 4 + Math.floor(i / high) * (cw + gap), at = y + (i % high) * 14;
-        out += tag("g", { "data-gene": r.name, "data-z": r.z }, title(r.name + ": " + fill(w.tool_gene_says, { z: signed(r.z), change: known(r.change) ? signed(r.change) : "?" }) + (r.about ? ", " + r.about : "")) +
+        out += tag("g", { "data-gene": r.name, "data-z": r.z }, title(r.name + ": " + fill(w.tool_gene_says, { z: signed(r.z), own: known(r.own) ? n2(r.own) : "?", mean: known(r.mean) ? n2(r.mean) : "?", correlation: known(r.correlation) ? n2(r.correlation) : "?" })) +
           rect(x, at, cw, 14, "#FFFFFF", { "fill-opacity": 0 }) + text(x + name - 5, at + 11, short(r.name, name - 6, 11), { size: 11, anchor: "end", italic: true }) +
           rect(x + name, at + 2.5, Math.max(1, room * Math.abs(r.z) / most), 9, side[3], { rx: 1.5 }) +
           text(x + name + Math.max(1, room * Math.abs(r.z) / most) + 4, at + 11, signed(r.z), { size: 10.5, fill: SOFT }));
@@ -69,6 +70,9 @@
       y += Math.max(1, high) * 14 + 26;
     });
     out += text(4, y - 8, w.tool_expression_scale, { size: 11, fill: SOFT, part: "scale" });
+    y += lines(w.tool_expression_scale, 11, W) + 16;
+    out += text(4, y - 8, v.reference, { size: 11, fill: SOFT, part: "reference" });
+    y += lines(v.reference, 11, W);
     return { svg: whole(W, y, v.title, out, { "data-drawing": "expression" }), drawn: { up: both.up.map(function (r) { return [r.name, r.z]; }), down: both.down.map(function (r) { return [r.name, r.z]; }) } };
   }
 
