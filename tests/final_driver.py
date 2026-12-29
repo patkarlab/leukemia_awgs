@@ -17,6 +17,7 @@ the file calls itself with --drive. A task is [name, what, ...]:
   load    FILE            a selection, and the final report opened again
   save    FILE
   paper                   the words of the page as it prints
+  look    FILE            the page printed to FILE.pdf and the screen drawn to FILE.png, for a person
   show    FILE            another page: a file the command line wrote
   command FILE OUT        bin/render_final_report.py on a saved selection
   answer  yes|no          to the next questions of the page
@@ -46,6 +47,8 @@ def words(html):
 
 def drive(report, tasks, out):
     from playwright.sync_api import sync_playwright
+    if os.environ.get("FINAL_ONE"):
+        os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})          # the browser inherits it
     report, seen, answers = Path(report).resolve(), {"errors": [], "questions": []}, {"say": "yes"}
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -104,13 +107,18 @@ def drive(report, tasks, out):
                 saved.value.save_as(given[0])
             elif what == "paper":
                 seen[name] = page.evaluate(PAPER)
+            elif what == "look":
+                Path(given[0]).parent.mkdir(parents=True, exist_ok=True)
+                page.evaluate("() => window.scrollTo(0, 0)")
+                page.screenshot(path=given[0] + ".png")
+                page.pdf(path=given[0] + ".pdf", format="A4", prefer_css_page_size=True, print_background=True)
             elif what == "show":
                 page.goto(Path(given[0]).as_uri())
                 page.wait_for_timeout(400)
             elif what == "command":
                 done = subprocess.run([os.environ["FINAL_PYTHON"], str(REPO / "bin" / "render_final_report.py"), "--report", str(report), "--selection", given[0], "--out", given[1]],
                                       capture_output=True, text=True)
-                seen[name] = [done.returncode, done.stderr[-900:]]
+                seen[name] = [done.returncode, done.stderr[-9000:]]
             elif what == "answer":
                 answers["say"] = given[0]
         browser.close()
@@ -118,10 +126,10 @@ def drive(report, tasks, out):
     return 0
 
 
-def run(test, tasks_of, rows=None):
+def run(test, tasks_of, rows=None, one=False):
     """What the browser saw: {name: value}, or None without the environment. tasks_of(tmp,
     manifest, selection, report) gives the tasks and may change the selection, which is
-    written to given.selection.json before they run."""
+    written to given.selection.json before they run. `one`: the browser is held to one processor."""
     sys.dont_write_bytecode = True
     sys.path[:0] = [str(REPO / "bin" / "report_builder"), str(REPO / "bin"), str(REPO / "tests")]
     import final_report
@@ -144,7 +152,7 @@ def run(test, tasks_of, rows=None):
         (tmp / "given.selection.json").write_text(json.dumps(given))
         (tmp / "tasks.json").write_text(json.dumps(tasks))
         done = subprocess.run([str(env / "bin" / "python"), test, "--drive", str(report), str(tmp / "tasks.json"), str(tmp / "seen.json")], capture_output=True, text=True,
-                              env=dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(env / "browsers"), FINAL_PYTHON=sys.executable))
+                              env=dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=str(env / "browsers"), FINAL_PYTHON=sys.executable, FINAL_ONE="1" if one else ""))
         if done.returncode:
             return {"failed": done.stderr[-1500:]}
         seen = json.loads((tmp / "seen.json").read_text())

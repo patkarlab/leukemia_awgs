@@ -19,7 +19,8 @@ Which reading a signature has, in this order:
   limit          the tool reads it against one limit
   cutoffs        its reading has a word and two cutoffs
   place          neither, but the file has the two ends of the middle of the reference
-                 cases: high, low or average by them, as the tool's own page reads them
+                 cases: high, low or average by them. The word is worked out here and does not
+                 rest on a word of the tool; what it is stands beside it (of_word)
   none           the tool gives neither a word nor a cutoff
 
 `resolved` is what stands on the tab and in the final report, with what the reader wrote
@@ -189,7 +190,7 @@ def readings_of(row, detail, state) -> list:
                 for r in row["readings"] if r["word"]]
     if state == PLACE:
         low, high = float(detail["cut_minus1_sd"]), float(detail["cut_plus1_sd"])
-        word = str(detail.get("tag") or "").strip().lower() or {"above": "high", "below": "low", "between": "average"}[at_of(row["value"], low, high, False)]
+        word = {"above": "high", "below": "low", "between": "average"}[at_of(row["value"], low, high, False)]
         return [{"group": "", "word": word, "low": low, "high": high, "basis": None, "n": detail.get("ref_n")}]
     return [{"group": "", "word": None, "low": None, "high": None, "basis": "", "n": None}]
 
@@ -366,7 +367,8 @@ def resolved(row, edits, words) -> dict:
             meaning = next((w["meaning"] for w in row["words"] if w["word"].lower() == said.lower()), "") or words["sig_no_meaning"]
             out["meanings"].append({"word": said, "about": r["about"], "field": field("meaning:" + said.lower(), meaning)})
     apart = len({said_in(r["word"]["runs"]).lower() for r in out["readings"]}) > 1
-    out["lines"] = [field(f"{kind}:{n}", said) for kind in ("cautions", "says") for n, said in enumerate(row[kind])] + ([field("differ", words["sig_differ"])] if apart else [])
+    out["lines"] = [field(f"cautions:{n}", said) for n, said in enumerate(row["cautions"])] + ([field("differ", words["sig_differ"])] if apart else [])
+    out["of_word"] = [field(f"says:{n}", said) for n, said in enumerate(row["says"])]       # stands beside the word wherever the word stands
     return out
 
 

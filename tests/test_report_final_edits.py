@@ -151,7 +151,7 @@ def main():
     check("6 the others stay", waiting["texts"]["title"][0] == "A made-up title" and len(waiting["edits"]) == 8)
     check("6 the screen shows the original of then, that of now and the edit",
           {w[0] for w in waiting["waits"]} == {cell, drug} and all("what it was" in w[1] and edited["texts"][w[0]][0] in w[1] and "2 to be decided" in waiting["bar"] for w in waiting["waits"]), waiting["waits"])
-    check("6 the paper says that an edit waits", sum("is not applied" in w for w in waiting["warnings"]) == 2 and "is not applied" in seen["waiting paper"])
+    check("6 the paper says nothing of an edit that waits", waiting["warnings"] == [] and "is not applied" not in seen["waiting paper"] and "what it was" not in seen["waiting paper"])
     check("6 the reader takes the one and leaves the other", chosen["texts"][cell][:2] == ["41.5%", True] and chosen["edits"][cell]["was"] == edited["edits"][cell]["was"] and drug not in chosen["edits"] and not chosen["waits"]
           and not [w for w in chosen["warnings"] if "is not applied" in w], chosen["texts"][cell])
     check("6 the command line does the same and says so", seen["command waiting"][0] == 0 and seen["command waiting"][1].count("has changed: the edit is not applied") == 2

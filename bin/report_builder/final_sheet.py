@@ -60,6 +60,7 @@ CHANGES = [f"{kind}.{scope}" for kind in ("loss", "gain", "one parent") for scop
 NAMED = "summary."                                  # before a change, as the summary names it
 WORDS = CHANGES + [NAMED + c for c in CHANGES] + ["copies.none", "copies.one", "copies.several", "chromosomes", "head", "normal",
                                                   "summary_normal", "summary_most", "summary_more", "summary_level_unsaid"]
+TITLE = 60                                          # the letters of a title a notice names a part by
 SCOPES = ("whole", "arm", "part")                   # the order in which the summary names the changes
 
 
@@ -700,10 +701,12 @@ def whole(manifest, model, said) -> dict:
     Every text but those two and what a selection that no longer matches says has a name (data-text)
     and can be written over (said.edits, edits_of): the reader signs, so that holds for measured values
     too. `texts` holds the originals. An edit is applied while its original is the one it was written
-    over; where that has changed the page prints the original of today and says that an edit waits
-    for a choice (`waiting`). `others`: the included rows that belong to another choice than the one
-    this page is printed for (not_chosen of the model), each with its name; the page says nothing of
-    them (said_of_others). `lost`: the edits of texts this page does not have; `elsewhere`: those of
+    over; where that has changed the page prints the original of today, and the edit waits for a
+    choice (`waiting`). `others`: the included rows that belong to another choice than the one
+    this page is printed for (not_chosen of the model), each with its name (said_of_others). `notices`:
+    [{kind, said, name, part}], what the reader is to know and the page does not say: an edit that waits
+    (its name, and the part it stands in), the drawing of the genome or the karyotype that is not
+    there, and how a rerun follows the choice. The screen says them above the page, the command line in its log. `lost`: the edits of texts this page does not have; `elsewhere`: those of
     the texts of a signature that stands on its tab only.
 
     The small print explains the abbreviations that occur on this page. `sources`: the sources
@@ -834,14 +837,23 @@ def whole(manifest, model, said) -> dict:
     def heading(name, title, under=""):
         return ["div", {"class": "fr-heading"}, [text(f"{name}:title", "h2", {}, [title])] + ([text(f"{name}:under", "span", {"class": "fr-under"}, [under])] if under else [])]
 
-    def follows(tables):
-        """Where the columns that follow the chosen row are of another row."""
+    def follows(tables, printed, label="follows_printed"):
+        """Where printed columns that follow the chosen row are of another row: one sentence, which the
+        reader can neither write over nor leave out. `printed`: whether a column of a table is printed.
+        The summary holds the chosen row as well, so there the sentence names the table (follows_in_summary)."""
         out = []
-        for table in tables:
+        for table in dict.fromkeys(tables):
             other = (of.get(table) or {}).get("columns_of")
-            if other and other["table"] in choice and choice[other["table"]]["key"] != other["key"]:
-                out.append(text(f"follows:{table}", "p", {"class": "fr-small", "data-follows": table}, [filled(specs[other["table"]]["form"]["labels"]["follows_columns"], key=other["key"])]))
+            if other and other["table"] in choice and choice[other["table"]]["key"] != other["key"] and any(printed(table, c) for c in specs[table]["following"]["columns"]):
+                own_ = specs[other["table"]]["form"]["labels"]
+                said_ = [filled(own_.get(label) or own_["follows_columns"], key=other["key"], chosen=choice[other["table"]]["key"], title=specs[table]["title"])]
+                if said_ not in [node[2] for node in out]:
+                    out.append(["p", {"class": "fr-small", "data-follows": table}, said_])
         return out
+
+    def in_cells(*which):
+        """Whether the cells of these parts read a column of a table."""
+        return lambda table, column: any(column in names_in(piece["text"]) for w in which for c in (cells.get(table) or {}).get(w) or [] for piece in c["pieces"])
 
     def sized(d, name, attributes):
         """What holds a drawing, at the size of the drawing; small ones stand side by side."""
@@ -877,12 +889,6 @@ def whole(manifest, model, said) -> dict:
             page.append(["div", {"class": box}, [[tag, dict({attribute: a["id"]}, **({} if a.get("stays") else {"data-cut": f"{kind}:{a['id']}"})),
                                                   (lambda inside, a=a, kind=kind: inside if a.get("stays") else [text(f"{kind}:{a['id']}", "span", {}, inside)])(
                                                       [a["label"] + " ", ["b", {}, [a["text"]]]] if kind == "quality" else [["b", {}, [a["label"] + ": "]], a["text"]])] for a in stand]])
-    warned = len(page)
-
-    def warnings(wrong):
-        """The box of the edits that wait for a choice, before the circle; asked once every text has its name."""
-        wrong = [t for t in wrong if not goes(f"warning:{t}", t)]
-        return [["ul", {"class": "fr-warning", "role": "alert"}, [["li", {"data-cut": f"warning:{t}"}, [t]] for t in wrong]]] if wrong else []
 
     # ---- the circle beside the summary
     places, met = made.get("places"), {}      # met: {(table, key): (place in the list of all included, angles, name, left out)}
@@ -911,8 +917,6 @@ def whole(manifest, model, said) -> dict:
     if told:
         figures = [f"{c['label'].lower()} {c['text']}" for c in chosen["cards"] if c["name"] in (final.get("circle_cards") or [])]
         caption = [["b", {}, [told["count"]]], "".join(f" · {f}" for f in figures)]
-    elif copies_part:
-        caption = [word("final_no_karyotype")]
     left = ["div", {"class": "fr-circle"}, [
         ["div", {"class": "fr-ring" if size["fits"] else "fr-ring fr-under"}, ([{"svg": ring}] if ring else []) + [
             ["div", {"class": "fr-diagnosis"}, [
@@ -920,8 +924,8 @@ def whole(manifest, model, said) -> dict:
                 ["div", {"id": "final-diagnosis", "class": "fr-said" if signed["diagnosis"] else "fr-said fr-open",
                          "style": f"font-size:{size['size']:g}pt;max-width:{size['width']:.1f}pt" if ring else ""},
                  typed("diagnosis", signed["diagnosis"]) if signed["diagnosis"] else [word("final_diagnosis_open")]]]]]],
-        ] + under_circle + ([] if mode == "none" or goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, [text("caption:circle", "span", {}, caption)]]])]
-    lines = []
+        ] + under_circle + ([] if mode == "none" or not caption or goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, [text("caption:circle", "span", {}, caption)]]])]
+    lines, in_lines = [], []       # in_lines: the tables whose rows a line of the summary names
     for part in parts:
         if part["kind"] != "summary":
             continue
@@ -945,10 +949,11 @@ def whole(manifest, model, said) -> dict:
             continue
         nothing = not listed and none_of(part) == word("final_none")
         if (listed or part["empty"]) and not goes(f"line:{part['id']}", part["title"], not nothing):
+            in_lines += [table for table, _row, _get in rows_of(part)]
             lines.append((part["id"], [["tr", {"data-part": part["id"], "data-cut": f"line:{part['id']}"}, [text(f"line:{part['id']}:title", "th", {"scope": "row"}, [part["title"]]),
                 (lambda inside: ["td", {}, inside] if apart else text(f"line:{part['id']}", "td", {}, inside))(joined(listed, "; ") + input_note(part) if listed else [none_of(part)])]]]))
     right = [["div", {"class": "fr-summary", "data-cut": "summary:lines"}, [
-        heading("summary", word("final_summary")), ["table", {}, [["tbody", {"data-rows": "summary"}, in_order("summary", lines)]]]]]]
+        heading("summary", word("final_summary")), ["table", {}, [["tbody", {"data-rows": "summary"}, in_order("summary", lines)]]]] + follows(in_lines, in_cells("summary"), "follows_in_summary")]]
     blocks.append(("summary", ["div", {"class": "fr-two" if ring else "fr-two fr-no-circle", "data-block": "summary"}, [left] + (right if lines and not goes("summary:lines", word("final_summary")) else [])]))
 
     # ---- copy number: the strip, the karyotype, the genes
@@ -956,8 +961,7 @@ def whole(manifest, model, said) -> dict:
     moved_out = bool(strip) and (not copies_part or DRAWING + "genome" in order["blocks"])      # moved out of the part
     if copies_part:
         shown = strip and not goes(f"block:{DRAWING}genome", strip["title"]) if not moved_out else False
-        body = [figure(strip, True)] if shown else [] if strip or goes("copies:strip", word("final_no_strip"), False) else [["p", {"class": "fr-small", "data-strip": "none", "data-cut": "copies:strip"}, [text("copies:strip", "span", {}, [word("final_no_strip")])]]]
-        words_of = [] if goes("copies:changes", word("final_no_karyotype"), told) else [["p", {"class": "fr-small", "data-cut": "copies:changes"}, [text("copies:changes", "span", {}, [word("final_no_karyotype")])]]]
+        body, words_of = [figure(strip, True)] if shown else [], []
         if told:
             taken.add((chosen_row[0], chosen_row[1]["key"]))
             words_of = [] if goes("copies:changes", told["head"]) else [["p", {"data-cut": "copies:changes"}, [text("copies:changes", "span", {}, [["b", {}, [told["head"] + ": " + told["changes"] + "."]]] + ([" " + told["parent"][:1].upper() + told["parent"][1:] + "."] if told["parent"] else []))]]]
@@ -988,9 +992,9 @@ def whole(manifest, model, said) -> dict:
         own = specs[chosen["table"]]["form"]["labels"] if chosen else {}
         under = f"{own['chosen']}: {chosen['key']} ({own['chosen_start'] if same else filled(own['chosen_other'], start=chosen['start'])})" if chosen else ""
         full[copies_part["id"]] = word("final_copies"), bool(told or strip or any(rows_of(p) for p in parts if p["kind"] == "drivers"))
-        blocks.append((copies_part["id"], ["section", {"class": "fr-part", "data-part": copies_part["id"], "data-block": copies_part["id"]}, [heading(f"block:{copies_part['id']}", word("final_copies"), under)] + body + [
+        blocks.append((copies_part["id"], ["section", {"class": "fr-part", "data-part": copies_part["id"], "data-block": copies_part["id"]}, [heading(f"block:{copies_part['id']}", word("final_copies"), under)] + body + ([
             ["div", {"class": "fr-karyotype"}, [["div", {"class": "fr-words"}, words_of], ["div", dict({"class": "fr-iscn"}, **({"data-cut": "copies:iscn"} if right else {})), right]]]]
-            + ([text("copies:rerun", "p", {"class": "fr-small"}, [filled(own["rerun"], key=chosen["key"])])] if chosen and not same and own.get("rerun") else [])]))
+            if words_of or right else [])]))
 
     # ---- the tables of the findings
     for part in parts:
@@ -1028,7 +1032,7 @@ def whole(manifest, model, said) -> dict:
                                 [["td", {"colspan": str(len(columns))}, note(table, row)]]])
             body = [["table", {"class": "fr-table"}, [
                 ["thead", {}, [["tr", {}, [text(f"head:{part['id']}:{c['heading']}", "th", {"scope": "col", "title": c["about"]}, [c["heading"]]) for c in columns]]]],
-                ["tbody", {"data-rows": part["id"]}, grouped(part, len(columns), lines, met_group)]]]] + follows([t["table"] for t in part["tables"]])
+                ["tbody", {"data-rows": part["id"]}, grouped(part, len(columns), lines, met_group)]]]] + follows([table for table, _row, _get in listed], in_cells("row", "under"))
         blocks.append((part["id"], ["section", {"class": "fr-part", "data-part": part["id"], "data-block": part["id"]},
                                     [heading(f"block:{part['id']}", part["title"], under)] + (body or [text(f"block:{part['id']}:none", "p", {"class": "fr-small"}, [word("final_none_included")])])]))
 
@@ -1074,6 +1078,7 @@ def whole(manifest, model, said) -> dict:
             cuts = [node for r in one["readings"] if r["cut"] for node in cutoffs(dict(r, limit=one["limit"]))] or [small(w["sig_no_reading"])]
             says = [["div", {}, ([small(m["word"] + ": ")] if len(one["meanings"]) > 1 else []) + [put(m["field"])]] for m in one["meanings"]]
             under = [["div", {}, [["span", {"class": "fr-label"}, [w["sig_head_limits"] + ": "]], put(one["limits"])]]] if one["limits"]["runs"] else []
+            shown += [["div", {"class": "fr-small", "data-of-word": key}, [put(f)]] for f in one["of_word"] if f["runs"]]
             under += [["div", {}, [put(f)]] for f in one["lines"] + [one["note"]] if f["runs"]]
             under += [["div", {}, [filled(w["sig_cutoffs_of"], basis=t)]] for t in dict.fromkeys(r["basis"] for r in one["readings"] if r["cut"] and not r["mine"] and r["basis"])]
             under += [["div", {}, [["span", {"class": "fr-label"}, [w["sig_head_source"] + ": "]], put(one["source"])]]] if one["source"]["runs"] else []
@@ -1102,7 +1107,7 @@ def whole(manifest, model, said) -> dict:
                      [["td", {"colspan": str(len(section["columns"]))}, note(section["table"], row)]]]] if note(section["table"], row) else [])))
         rest += [text(f"title:{section['table']}", "h3", {}, [section["title"]])] + beside(section["table"]) + [["table", {"class": "fr-table fr-wide"}, [
             ["thead", {}, [["tr", {}, [text(f"head:{section['table']}:{c['name']}", "th", {"scope": "col"}, [{"long": c["label"].replace("_", " ")}]) for c in section["columns"]]]]],
-            ["tbody", {"data-rows": section["table"]}, in_order(section["table"], lines)]]]] + follows([section["table"]])
+            ["tbody", {"data-rows": section["table"]}, in_order(section["table"], lines)]]]] + follows([section["table"]], lambda _table, column, section=section: any(c["name"] == column for c in section["columns"]))
     if rest:
         full["other"] = word("final_other"), True
         blocks.append(("other", ["section", {"class": "fr-part", "data-part": "other", "data-block": "other"}, [heading("block:other", word("final_other"))] + rest]))
@@ -1131,7 +1136,6 @@ def whole(manifest, model, said) -> dict:
         return ["span", {"class": "fr-signed", "data-cut": f"foot:{name}"}, [text(f"foot:{name}", "b", {}, [word("final_" + name) + ": "]),
                                                  ["span", {"id": "final-" + name, "class": "" if words_ else "fr-line"}, typed(name, words_)]]]
     page.append(["footer", {"class": "fr-foot"}, [["div", {}, [line_of(n) for n in ("reviewer", "date") if not goes(f"foot:{n}", word("final_" + n))]], ["b", {}, [word("final_no_diagnosis")]]]])
-    page[warned:warned] = warnings([filled(word("final_edit_waits"), text=said_in(edits[name]["is"]), was=said_in(edits[name]["was"]), now=said_in(texts[name])) for name in waiting])
 
     def fine():
         """The small print: the abbreviations that occur on the page."""
@@ -1144,9 +1148,38 @@ def whole(manifest, model, said) -> dict:
         return [["div", {"class": "fr-fine"}, [["p", {"data-cut": "fine:abbreviations"}, [
             text("fine:abbreviations", "b", {}, [word("final_abbreviations_title") + ": "])] + joined([[h] for h in held], "; ") + ["."]]]]] if held else []
     page += fine()
+
+    # ---- what the page does not say
+    stands, there = {}, set()       # {name of a text: the titles of what it stands in}, and the parts of the copy number on the page
+
+    def walk(node, within):
+        if not isinstance(node, list):
+            return
+        at = node[1]
+        block, table = at.get("data-block"), at.get("data-table") or at.get("data-under-of") or at.get("data-note-of")
+        name = "block:" + block if block else at.get("data-cut") or (f"row:{table}|{at['data-key']}" if table and "data-key" in at else "")
+        title = word("final_summary") if block == "summary" else (named.get(name) or {}).get("title")
+        there.update(x for x in (at.get("data-cut"), at.get("data-drawing-of") and DRAWING + at["data-drawing-of"]) if x)
+        within = within + [title] if title and title not in within else within
+        if "data-text" in at:
+            stands.setdefault(at["data-text"], within)
+        for child in node[2]:
+            walk(child, within)
+    walk(["div", {}, page], [])
+    waiting = [name for name in dict.fromkeys(waiting) if name in stands]
+    notices = []
+    for name in waiting:
+        titles = [t if len(t) <= TITLE else t[:TITLE].rstrip() + "…" for t in stands[name][:1] + stands[name][1:][-1:]]
+        notices.append({"kind": "waits", "name": name, "part": ": ".join(titles) or word("final_page_head"),
+                        "said": filled(word("final_edit_waits"), text=said_in(edits[name]["is"]), was=said_in(edits[name]["was"]), now=said_in(texts[name]))})
+    lacking = [lacks for lacks, held in (("final_no_strip", DRAWING + "genome" in there), ("final_no_karyotype", bool(there & {"copies:changes", "copies:iscn"}))) if copies_part and not held]
+    if lacking:
+        notices.append({"kind": "lacking", "name": "", "part": "", "said": len(lacking) == 2 and word("final_no_strip_karyotype") or " ".join(word(lacks) for lacks in lacking)})
+    if chosen and chosen["key"] != chosen["start"] and specs[chosen["table"]]["form"]["labels"].get("rerun"):
+        notices.append({"kind": "rerun", "name": "", "part": "", "said": filled(specs[chosen["table"]]["form"]["labels"]["rerun"], key=chosen["key"])})
     elsewhere = [name for name in edits if name not in texts and any(name.startswith(signature_rows.name_of(r["key"], "")) for r in sigs["rows"])]
     others = [dict({k: n[k] for k in ("table", "key", "of", "belongs")}, name=name_of(n["table"], n, getter(n["table"], n))) for n in model["not_chosen"] if not n["excluded"]]
-    return {"page": ["article", {"class": "fr"}, page], "others": others, "elsewhere": elsewhere, "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
+    return {"page": ["article", {"class": "fr"}, page], "others": others, "notices": notices, "elsewhere": elsewhere, "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
             "lost": [name for name in edits if name not in texts and name not in elsewhere and not any(name.startswith(r) or r.startswith("row:") and r[4:] in name for r in removed)]}
 
 

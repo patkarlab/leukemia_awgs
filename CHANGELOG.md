@@ -43,6 +43,20 @@ their hypothesis is chosen. The header, the tabs and the counter of a table coun
 included" of a table leaves the ticks of another hypothesis. `render_final_report.py` names the rows and counts them in
 its log; `--strict` ends with 1 on them, as before. The word for the choice is the label `choice_word` of the table.
 
+**What the printed page no longer says.** An edited text that is not applied because its original has changed, how a rerun
+follows another hypothesis, and that the drawing of the genome or the karyotype is not included stand above the page on the
+screen only; the line of an edited text names the part it stands in and has a button that goes to it.
+`render_final_report.py` writes the same sentences to its log. In the table of hypotheses only the chosen one is printed:
+another one that is ticked keeps its tick and is named on the screen and in the log like the rows of another
+hypothesis, so `--strict` ends with 1 on it too. Without a finding the line of the drug response reads "No finding among the included entries."
+Two things stay on the page: "chosen in this report; the pipeline selected hypothesis ...", and, where a table prints
+copy numbers of another hypothesis than the chosen one, a sentence that names both. It can be neither written over
+nor left out, and it no longer stands at a table that prints none of these columns; under the summary it names the table.
+
+**The word of a signature read from its place.** High, average or low is worked out by the report from the two ends of the
+middle of the reference cases and rests on no word of the tool. "The word describes the place among the reference cases
+of the lineage; it is not a tested cutoff." stands beside each such word, on the tab and in the final report.
+
 **Workflows on GitHub.** The stub run and the tests run on GitHub's machines without the laboratory's server.
 
 ## 0.2.0, 29 December 2026

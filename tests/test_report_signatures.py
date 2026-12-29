@@ -144,6 +144,12 @@ def kinds(words):
     check("1 one limit is one cutoff", one_of(entry, "C_IN")["results"]["cutoffs"] == "0.40" and [r["low"] for r in one_of(entry, "C_IN")["readings"]] == [None])
     check("1 numbers keep their order when they are shortened", one_of(entry, "C_OUT")["said"] == "0.39" and entry_of([row("NEAR", 0.4004, read("high", 0.2, 0.4))])[0]["rows"][0]["said"] == "0.4004")
     check("1 the place says that it is no tested cutoff, and only the place", all((r["says"] == [words["sig_place_only"]]) == (r["state"] == "place") for r in entry["rows"]))
+    # the word of the place is worked out here: a file whose signatures have no word of the tool, in whatever way, reads the same
+    for name, tag in (("no field", None), ("an empty one", ""), ("a word that is none", "not tested"), ("another word", "Low")):
+        place = {"cut_minus1_sd": -1.0, "cut_plus1_sd": 1.0, "ref_n": 90, **({} if tag is None else {"tag": tag})}
+        bare, wrong_ = entry_of([row(k, x, read()) for k, x in (("P_LOW", -2.0), ("P_MID", 0.0), ("P_HIGH", 2.0))], {k: dict(place) for k in ("P_LOW", "P_MID", "P_HIGH")}, words=words)
+        check(f"1 without a word of the tool ({name}) high, average and low stand, each with what the word is",
+              [r["results"]["reading"] for r in bare["rows"]] == ["Low", "Average", "High"] and all([S.said_in(f["runs"]) for f in S.resolved(r, {}, words)["of_word"]] == [words["sig_place_only"]] for r in bare["rows"]) and not wrong_, wrong_)
     check("1 no word is positive or negative where the tool does not say so", not re.search(r"positive|negative", json.dumps([r["results"] for r in entry["rows"]]), re.I))
 
     curve = {"C": {"n_cases": 80}}
@@ -255,7 +261,7 @@ def battery(entry, seed):
     dice, jobs, values = random.Random(seed), [], ["0.1", "0,3", "−1.5", "5", "none", "", ".5", "1e3", "-0"]
     for row_ in entry["rows"]:
         base = S.resolved(row_, {}, entry["words"])
-        fields = [r[n] for r in base["readings"] for n in ("low", "high", "word")] + [m["field"] for m in base["meanings"]] + base["lines"] + [base[n] for n in ("title", "place", "limits", "source", "note", "score")]
+        fields = [r[n] for r in base["readings"] for n in ("low", "high", "word")] + [m["field"] for m in base["meanings"]] + base["lines"] + base["of_word"] + [base[n] for n in ("title", "place", "limits", "source", "note", "score")]
         jobs.append((row_, {}))
         for _ in range(14):
             edits = {}

@@ -26,7 +26,6 @@
 .fr-quality { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1pt 5mm; padding: 4pt 0; border-bottom: 0.6pt solid #d5dade; }
 .fr-always { padding: 4pt 0; border-bottom: 0.6pt solid #d5dade; }
 .fr-always b { color: #9a3412; }
-.fr-warning { margin: 5pt 0; padding: 4pt 8pt 4pt 18pt; border: 0.8pt solid #b45309; background: #fff7ed; }
 
 .fr-two { display: grid; grid-template-columns: 73mm minmax(0, 1fr); gap: 6mm; margin-top: 7pt; }
 .fr-ring { position: relative; width: 73mm; }

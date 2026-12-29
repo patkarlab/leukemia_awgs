@@ -973,7 +973,8 @@
 
   /* The row of another table that a row belongs to, where that is not the row chosen there: {of,
    * belongs}; null where the row is printed. `chosen` is {table: key}. The column that tells is loaded. */
-  function belongsToOther(spec, table, row, chosen) {
+  function belongsToOther(spec, table, row, chosen, key) {
+    if (spec.choice && key !== undefined) { return spec.id in chosen && key !== chosen[spec.id] ? { of: spec.id, belongs: key } : null; }
     var follows = spec.form && spec.form.follows;
     if (!follows || !(follows.table in chosen)) { return null; }
     var belongs = table.column(follows.column).cell(row);
@@ -1037,7 +1038,7 @@
       var sort = ((view && view.sort) ? view.sort : (spec.default_sort || []))
         .filter(function (s) { return table.has(s.column); });
       function ofOther(row, key, cells, excluded) {
-        var other = belongsToOther(spec, table, row, chosen);
+        var other = belongsToOther(spec, table, row, chosen, excluded ? undefined : key);
         if (other) {
           notChosen.push({ table: spec.id, key: key, belongs: other.belongs, of: other.of, title: titles[other.of] || other.of,
                            chosen: chosen[other.of], cells: cells, excluded: excluded });

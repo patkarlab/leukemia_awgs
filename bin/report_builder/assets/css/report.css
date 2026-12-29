@@ -130,6 +130,7 @@ p.cr-research { margin: 0 0 2px; }
 /* the signatures: a table, and the card of the one that is chosen */
 .cr-sig-soft { color: #56636f; font-size: 13px; }
 p.cr-sig-soft { margin: 4px 0; max-width: 78rem; }
+.cr-sig-of-word { color: #56636f; font-size: 12.5px; margin: 3px 0 0; max-width: 30rem; }
 .cr-sig small { color: #56636f; font-size: 12.5px; }
 .cr-sig-wrap { overflow-x: auto; }
 .cr-sig-table { border-collapse: collapse; width: 100%; min-width: 900px; }
@@ -725,9 +726,10 @@ strong.cr-pgx-result { font-weight: 700; }
 .fr-write-tools[hidden] { display: none; }
 .fr-write-tools button { border: 0; background: none; color: #fff; min-width: 28px; height: 26px; padding: 0 8px; border-radius: 4px; font-size: 13px; cursor: pointer; }
 .fr-write-tools button:hover { background: #3a4754; }
-#final-differs, .fr-others { max-width: 210mm; margin: 0 auto 10px; padding: 8px 12px; border: 1px solid #e8d08a; border-radius: 6px; background: #fff8e6; font-size: 13px; }
-#final-differs .cr-button, .fr-others .cr-button { padding: 2px 10px; min-height: 0; font-size: 12.5px; line-height: 1.4; margin-left: 4px; }
+#final-differs, .fr-others, .fr-notice { max-width: 210mm; margin: 0 auto 10px; padding: 8px 12px; border: 1px solid #e8d08a; border-radius: 6px; background: #fff8e6; font-size: 13px; }
+#final-differs .cr-button, .fr-others .cr-button, .fr-notice .cr-button { padding: 2px 10px; min-height: 0; font-size: 12.5px; line-height: 1.4; margin-left: 4px; }
 .fr-others .cr-button { margin: 6px 0 0; }
+.fr-notice > div + div { margin-top: 6px; }
 #final-differs details, .fr-others details { margin-top: 6px; } #final-differs ul, .fr-others ul { margin: 4px 0 0; padding-left: 18px; }
 .fr-waits { margin: 3px 0; padding: 5px 8px; border: 1px solid #b45309; border-radius: 6px; background: #fff7ed; color: #17212b; font-size: 12px; font-weight: 400; font-style: normal; text-transform: none; letter-spacing: 0; text-align: left; }
 .fr-waits .cr-button { padding: 2px 10px; min-height: 0; font-size: 12.5px; line-height: 1.4; margin: 4px 6px 0 0; }

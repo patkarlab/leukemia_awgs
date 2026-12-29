@@ -110,9 +110,12 @@ def files_at(spec: dict, chosen: dict) -> tuple:
             {name: key for name in following["columns"]}, key)
 
 
-def belongs_to_other(spec: dict, cells_of: dict, row: int, chosen: dict):
+def belongs_to_other(spec: dict, cells_of: dict, row: int, chosen: dict, key=None):
     """The row of another table that a row belongs to, where that is not the row chosen
-    there: (table, row it belongs to); None where the row is printed."""
+    there: (table, row it belongs to); None where the row is printed. Of the table on which the
+    row is chosen itself only the chosen one is printed: `key`, the key of an included row."""
+    if spec.get("choice") and key is not None:
+        return (spec["id"], key) if spec["id"] in chosen and key != chosen[spec["id"]] else None
     follows = (spec.get("form") or {}).get("follows")
     if not follows or follows["table"] not in chosen:
         return None
@@ -190,7 +193,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             row_of["|".join(cells_of[k][row] for k in spec["key"])] = row
 
         def of_other(row, key, cells, excluded, spec=spec, cells_of=cells_of):
-            other = belongs_to_other(spec, cells_of, row, chosen)
+            other = belongs_to_other(spec, cells_of, row, chosen, None if excluded else key)
             if other:
                 not_chosen.append({"table": spec["id"], "key": key, "belongs": other[1], "of": other[0], "title": titles.get(other[0], other[0]),
                                    "chosen": chosen[other[0]], "cells": cells, "excluded": excluded})

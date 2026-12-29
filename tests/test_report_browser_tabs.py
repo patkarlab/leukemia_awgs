@@ -255,7 +255,7 @@ DRAWN = """(q) => {
 
 FINAL = """() => { const body = document.getElementById('final-body'), root = body.querySelector('article.fr'); return Object.assign((""" + final_report_page.READ + """)(), {
   pictures: root.querySelectorAll('.fr-part img, .fr-part figure, .fr-part svg').length,
-  chosen: (root.querySelector('[data-part="karyotype"] .fr-under') || {}).textContent, lines_of_chosen: Array.from((root.querySelector('.fr-iscn > [data-text]') || root.querySelector('.fr-iscn')).childNodes).filter(n => !(n.classList && n.classList.contains('fr-screen'))).map(n => n.textContent),
+  chosen: (root.querySelector('[data-part="karyotype"] .fr-under') || {}).textContent, lines_of_chosen: Array.from((root.querySelector('.fr-iscn > [data-text]') || root.querySelector('.fr-iscn') || { childNodes: [] }).childNodes).filter(n => !(n.classList && n.classList.contains('fr-screen'))).map(n => n.textContent),
   follows: Array.from(root.querySelectorAll('[data-follows]')).map(p => [p.dataset.follows, p.textContent]),
   widest: Array.from(root.querySelectorAll('table, dl')).map(t => [t.className || t.tagName, t.getBoundingClientRect().width]) }); }"""
 
@@ -1024,7 +1024,7 @@ def main(argv=None):
                   got["unticked"] == counted(0) and got["final_unticked"]["rows"] == [] and got["final_unticked"]["lines_of_chosen"] == [],
                   f"{got['unticked']} {got['final_unticked']['rows']}"[:300])
             check(f"4 {tid}: \"Include all shown\" includes every row shown; \"Clear included\" none",
-                  got["all"] == counted(len(shown)) and f"{len(shown)} included" in got["counter_all"]
+                  got["all"] == counted(1 if table.get("choice") else len(shown)) and f"{len(shown)} included" in got["counter_all"]
                   and got["none"] == counted(0) and "0 included" in got["counter_none"],
                   f"{got['all']} | {got['counter_all']} | {got['none']} for {len(shown)}")
             if len(shown) > MANY:
@@ -1372,7 +1372,9 @@ def main(argv=None):
               and all(len(ticked[c["table"]]) == 2 for c in plan["choices"])
               and all(set(ticked[t["id"]]) <= {key_of(t, r) for r in range(t["rows"])} for t in with_row),
               str({k: len(v) for k, v in ticked.items()}))
-        check("15 the header counts them", everything["header"] == counted(total), everything["header"])
+        # of the table on which a row is chosen the chosen one alone prints; the other tick is kept
+        printed = total - len(plan["choices"])
+        check("15 the header counts those that print", everything["header"] == counted(printed), everything["header"])
         saved = out.with_name("saved.selection.json")
         try:
             selection, problem = final_report.read_selection(saved, manifest["case"]), ""
@@ -1403,7 +1405,7 @@ def main(argv=None):
         def final_checks(label, got, model):
             held = {(s["table"], r["key"]) for s in model["sections"] for r in s["rows"]}
             chosen_rows = {(c["table"], c["key"]) for c in model["choices"]}
-            check(f"{label}: every included row stands on the page, and no other",
+            check(f"{label}: every included row that prints stands on the page, and no other",
                   {tuple(r[:2]) for r in got["rows"]} == held - chosen_rows, str({tuple(r[:2]) for r in got["rows"]} ^ held)[:300])
             one = model["choices"][0]
             labels, same = labels_of(by_id[one["table"]]), one["key"] == one["start"]
@@ -1444,12 +1446,15 @@ def main(argv=None):
         # ---- 17: the command line ----------------------------------------------------
         done = subprocess.run([sys.executable, str(REPO / "bin" / "render_final_report.py"),
                                "--report", str(report), "--selection", str(saved),
-                               "--out", str(tmp / "final.html"), "--strict"], capture_output=True, text=True)
+                               "--out", str(tmp / "final.html")], capture_output=True, text=True)
         fresh = seen["untouched"]
         check("0 nothing is in the final report before the reader includes it",
               fresh["rows"] == [] and fresh["pictures"] == 0 and fresh["lines_of_chosen"] == [] and fresh["lines"], str(fresh)[:300])
         check("17 the command line makes the final report from the saved file, every row found",
-              done.returncode == 0 and (tmp / "final.html").is_file(), (done.stdout + done.stderr)[-300:])
+              done.returncode == 0 and (tmp / "final.html").is_file() and not model["missing"] and not model["changed"], (done.stdout + done.stderr)[-300:])
+        check("17 of the table on which a row is chosen it prints the chosen one, and its log names the other that is ticked",
+              [(n["table"], n["key"]) for n in model["not_chosen"]] == [(c["table"], k) for c in plan["choices"] for k in ticked[c["table"]] if k != c["other"]]
+              and all(manifest["labels"]["final_others_one"].replace("{choice}", labels_of(by_id[c["table"]])["choice_word"]) in done.stderr for c in plan["choices"]), (model["not_chosen"], done.stderr[-300:]))
         if (tmp / "final.html").is_file():
             page = (tmp / "final.html").read_text()
             told = final_report_page.read(page)
@@ -1469,11 +1474,11 @@ def main(argv=None):
 
         one_each = {f: 1 for c in plan["choices"] for f in c["followers"]}
         state_checks("18 opened again, the choice and the selection are kept", everything["reloaded"],
-                     chosen, total, one_each)
+                     chosen, printed, one_each)
         state_checks("19 the storage cleared and opened again, the row the report starts on",
                      everything["cleared"], start, 0, {})
         state_checks("20 the file loaded, the choice and the rows are back", everything["loaded"],
-                     chosen, total, one_each)
+                     chosen, printed, one_each)
         final_checks("20 the final report after loading", everything["loaded_final"], model)
         for mine, table in following:
             final_following("23 the final report after loading", table, everything["loaded_final"],
@@ -1484,7 +1489,7 @@ def main(argv=None):
                                               final_report.read_selection(saved.with_name("bent.selection.json"),
                                                                           manifest["case"]))
         check("21 (the file names the row the report starts on as chosen, with rows of another row)",
-              len(bent_model["not_chosen"]) == sum(len(ticked[f]) for c in plan["choices"] for f in c["followers"])
+              len(bent_model["not_chosen"]) == sum(len(ticked[f]) for c in plan["choices"] for f in c["followers"]) + len(plan["choices"])
               and len(bent_model["not_chosen"]) > 0 and bool(bent), str(bent_model["not_chosen"])[:200])
         final_checks("21 a file whose included rows belong to a row that is not chosen", everything["bent_final"],
                      bent_model)

@@ -28,9 +28,14 @@ differs are exit status 1, so a script cannot pass on a final report that
 no longer matches its selection.
 
 An included row that belongs to another choice than the one the selection names (a copy
-number hypothesis) is not in the page, which says nothing of it. It is named on the standard
+number hypothesis), and an included one of the choices that is not the chosen one, is not in the
+page, which says nothing of it. It is named on the standard
 error, and a line counts such rows; with --strict it is exit status 1 too, as is an edited
 text whose original has changed.
+
+The standard error also has what the page of the report says on the screen only: which edited text
+is not applied and where it stands, that the drawing of the genome or the karyotype is not included, and how a
+rerun of the pipeline follows the chosen row.
 
 The file of the selection carries each included drawing as vector graphics, as
 it was drawn when the selection was saved; a drawing that holds anything but
@@ -55,7 +60,7 @@ import final_report  # noqa: E402
 import final_sheet  # noqa: E402
 from markupsafe import escape  # noqa: E402
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -135,9 +140,13 @@ def main(argv=None) -> int:
     for name in drawings["lacking"]:
         sys.stderr.write(f"render_final_report: the drawing {name} is included and the file does not carry it; "
                          f"save the selection again in the page of the report\n")
-    for name in whole["waiting"]:
-        sys.stderr.write(f"render_final_report: the original of the edited text {name} has changed: the edit is not applied; "
-                         f"choose in the page of the report\n")
+    for one in whole["notices"]:
+        if one["kind"] == "waits":
+            sys.stderr.write(f"render_final_report: the original of the edited text {one['name']} has changed: the edit is not applied; "
+                             f"choose in the page of the report\n")
+        said_now = ": ".join(t for t in (one["part"], one["said"]) if t)
+        if said_now:
+            sys.stderr.write(f"render_final_report: {said_now}\n")
     if model["missing"] or model["changed"]:
         sys.stderr.write(f"render_final_report: not accepted by the reader: {len(model['changed'])} result(s) differ from the selection, "
                          f"{len(model['missing'])} selected row(s) are no longer in the tables; the page holds what the tables hold\n")

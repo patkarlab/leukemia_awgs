@@ -65,9 +65,10 @@
     });
     var apart = {};
     out.readings.forEach(function (r) { apart[saidIn(r.word.runs).toLowerCase()] = 1; });
-    out.lines = [];
-    ["cautions", "says"].forEach(function (kind) { row[kind].forEach(function (said, n) { out.lines.push(field(kind + ":" + n, said)); }); });
+    function each(kind) { return row[kind].map(function (said, n) { return field(kind + ":" + n, said); }); }
+    out.lines = each("cautions");
     if (Object.keys(apart).length > 1) { out.lines.push(field("differ", words.sig_differ)); }
+    out.of_word = each("says");       /* stands beside the word wherever the word stands */
     return out;
   }
   function lookOf(entry, reading) {
@@ -220,7 +221,7 @@
     function line(row) {
       var one = resolved(row, edits(), w);
       return el("tr", { "data-sig-row": row.key, class: chosen === row.key ? "cr-sig-on" : null, onclick: function (ev) { if (!ev.target.closest("[contenteditable], input, button")) { pick(row.key); } } }, [
-        el("td", {}, [tick(row)]), el("td", {}, [choose(row, one)]), el("td", {}, chips(one)), el("td", { text: saidIn(one.score.runs) }), el("td", { class: "cr-sig-soft" }, cutLines(one)),
+        el("td", {}, [tick(row)]), el("td", {}, [choose(row, one)]), el("td", {}, chips(one).concat(one.of_word.map(function (f) { return el("div", { class: "cr-sig-of-word", text: saidIn(f.runs) }); }))), el("td", { text: saidIn(one.score.runs) }), el("td", { class: "cr-sig-soft" }, cutLines(one)),
         el("td", { class: "cr-sig-soft", text: saidIn(one.place.runs) }), el("td", {}, meanings(one))]);
     }
     /* The word of a reading, chosen by hand. */
@@ -270,6 +271,7 @@
       if (row.tool_says.length) { right.push(more("tool", w.sig_tool_text, row.tool_says.map(function (t) { return el("p", { class: soft, text: t }); }))); }
       var head = [el("h4", {}, [put(one.title, w.sig_head_signature)])];
       one.readings.forEach(function (r) { head.push(el("span", { class: "cr-sig-word" }, [r.about ? el("small", { text: r.about + " " }) : null, chip(r), " ", wordOf(row, r), undo(r.word)])); });
+      one.of_word.forEach(function (f) { head.push(el("p", { class: "cr-sig-of-word" }, [put(f, w.sig_head_limits)])); });
       return el("div", { class: "cr-sig-card", "data-sig": "card", "data-card": row.key }, [el("div", { class: "cr-sig-head" }, head), el("div", { class: "cr-sig-two" }, [el("div", {}, left), el("div", {}, right)])]
         .concat(row.curve ? [el("p", { class: soft, "data-part": "curve", text: row.curve })] : [], row.span ? h.picture(row) : row.state === "not assessed" ? [] : [el("p", { class: soft, text: w.sig_no_picture })]));
     }

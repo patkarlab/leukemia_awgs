@@ -392,6 +392,7 @@ def main():
             selection(manifest, {"guesses": ["2", "3"]}),
             selection(manifest, {"parts": of_two}, chosen={"guesses": "9"}),
             selection(manifest, {"parts": of_one[:1] + of_every}, chosen={"guesses": "3"}),
+            dict(selection(manifest, {"guesses": ["2"]}), excluded={"guesses": [{"key": "3", "cells": {}, "reason": "a reason"}]}),
         ]
         models = []
         for n, data in enumerate(asked):
@@ -399,7 +400,7 @@ def main():
             path.write_text(json.dumps(data))
             models.append(final_report.final_model(
                 manifest, report, final_report.read_selection(path, CASE)))
-        none, two, one, with_picture, gone, every = models
+        none, two, one, with_picture, gone, every, out_of = models
         check("11 nothing included: the chosen row is stated, with the row the report started on",
               [(c["table"], c["key"], c["start"]) for c in none["choices"]] == [("guesses", "2", "2")]
               and none["sections"] == [], str(none)[:300])
@@ -425,8 +426,12 @@ def main():
               [r["key"] for r in every["sections"][0]["rows"]] == of_every
               and [n["key"] for n in every["not_chosen"]] == of_one[:1], str(every)[:300])
         check("14 an included row whose table has pictures names none: including a row does not include what is "
-              "drawn of it", [r["key"] for r in with_picture["sections"][0]["rows"]] == ["2", "3"]
+              "drawn of it", [r["key"] for r in with_picture["sections"][0]["rows"]] == ["2"]
               and "picture" not in json.dumps(with_picture), str(with_picture["sections"])[:300])
+        check("14 of the table on which a row is chosen the chosen one is printed, another that is included is listed with the parts of another choice",
+              [(n["table"], n["key"], n["belongs"], n["chosen"], n["of"], n["excluded"]) for n in with_picture["not_chosen"]] == [("guesses", "3", "3", "2", "guesses", False)], str(with_picture["not_chosen"]))
+        check("14 one the reader excluded keeps its reason, whatever is chosen",
+              [(e["key"], e["reason"]) for e in out_of["sections"][0]["excluded"]] == [("3", "a reason")] and out_of["not_chosen"] == [], str(out_of)[:300])
         check("15 a chosen row that the table does not hold is listed as missing, and the row the "
               "report starts on stands for it",
               {"table": "guesses", "key": "9"} in gone["missing"] and [(c["key"], c["start"]) for c in gone["choices"]] == [("2", "2")],
@@ -445,7 +450,7 @@ def main():
                       got["model"] == want, json.dumps(got["model"])[:400] + " | " + json.dumps(want)[:400])
             check("16 the chosen rows as the engine reads them: the saved one, else the starting one",
                   [o["chosen"] for o in out] == [{"guesses": "2"}, {"guesses": "2"}, {"guesses": "1"},
-                                                 {"guesses": "2"}, {"guesses": "9"}, {"guesses": "3"}],
+                                                 {"guesses": "2"}, {"guesses": "9"}, {"guesses": "3"}, {"guesses": "2"}],
                   str([o["chosen"] for o in out]))
 
         # ---- 17 -------------------------------------------------------------
@@ -465,7 +470,7 @@ def main():
               and (f"{len(of_two)} included rows belong to another guess and are not printed." if len(of_two) > 1 else "1 included row belongs to another guess and is not printed.") in ran.stderr, ran.stderr[-500:])
         (tmp / "other_chosen.json").write_text(json.dumps(selection(manifest, {"guesses": ["2"]}, chosen={"guesses": "1"})))
         ran, text = render(3)
-        check("17 nothing is said of another choice where the rows are of the chosen one", "belongs to guess" not in text)
+        check("17 nor of a guess that is included and not chosen: the log names it", "belongs to" not in text and 'data-key="3"' not in text and "1 included row belongs to another guess and is not printed." in ran.stderr, ran.stderr[-300:])
         check("17 the final report holds no picture the reader did not include, of the chosen row or of an "
               "included one", ran.returncode == 0 and "<figure" not in text and "image/png" not in text
               and "pictures/guesses" not in text)
@@ -475,6 +480,8 @@ def main():
         check("17 --strict fails where a row belongs to another choice", ran.returncode == 1,
               ran.stderr[-300:])
         ran, _text = render(3, "--strict")
+        check("17 also where another row is included on the table of the choice", ran.returncode == 1, ran.stderr[-300:])
+        ran, _text = render(6, "--strict")
         check("17 and passes where none does", ran.returncode == 0, ran.stderr[-300:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

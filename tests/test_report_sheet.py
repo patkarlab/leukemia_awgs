@@ -83,7 +83,7 @@ HARNESS = """
 const S = require(process.argv[2]), jobs = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));
 const out = { cells: jobs.cells.map(j => S.cellNodes(j.pieces, n => n in j.row ? j.row[n] : null, j.styles, t => jobs.words.indexOf(t) >= 0)),
   pages: jobs.pages.map(j => S.sheet(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said)),
-  whole: jobs.pages.map(j => { const w = S.whole(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said); return [w.parts, w.removed, w.sources, w.circle, w.big]; }) };
+  whole: jobs.pages.map(j => { const w = S.whole(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said); return [w.parts, w.removed, w.sources, w.circle, w.big, w.notices]; }) };
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -410,13 +410,16 @@ def main():
               "The software makes no diagnosis." in text_of(one(tree, **{"class": "fr-foot"}))
               and one(tree, id="final-reviewer")[1]["class"] == one(tree, id="final-date")[1]["class"] == "fr-line")
         check("6 no circle with a change, no word of a hypothesis the reader did not include",
-              'stroke-width="8"' not in json.dumps(tree) and labels["final_no_karyotype"] in text_of(one(tree, data_part="karyotype")))
+              'stroke-width="8"' not in json.dumps(tree) and one(tree, **{"class": "fr-karyotype"}) is None
+              and labels["final_no_karyotype"] not in text_of(tree) and labels["final_no_strip"] not in text_of(tree) and one(tree, data_cut="caption:circle") is None)
+        check("6 what is not included is not said on the page but beside it, in one line",
+              [n["said"] for n in final_sheet.whole(manifest, models["nothing"], blank)["notices"]] == [labels["final_no_strip_karyotype"]])
 
         # ---- 7 ----------------------------------------------------------------------
         for (name, model, said, more), theirs, told in zip(jobs, seen["pages"], seen["whole"]):
             whole = final_sheet.whole(dict(manifest, **more), model, said)
             mine = whole["page"]
-            same = mine == theirs and [whole[k] for k in ("parts", "removed", "sources", "circle", "big")] == told
+            same = mine == theirs and [whole[k] for k in ("parts", "removed", "sources", "circle", "big", "notices")] == told
             name += ", with parts the reader left out" if said is fewer else ", with every empty part left out" if said is bare_out else ""
             check(f"7 {name}{'' if said is blank else ', with what the reader wrote' if said is wrote else ', with the order and the tablets the reader chose'}: node for node the page of the browser", same,
                   "" if same else next((f"{a} / {b}" for a, b in zip(nodes_of(mine), nodes_of(theirs)) if a[:2] != b[:2]), "texts"))

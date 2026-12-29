@@ -326,3 +326,9 @@ label_final_others_one	1 included row belongs to another {choice} and is not pri
 label_final_others_many	{n} included rows belong to another {choice} and are not printed.
 label_final_others_row	{name}: {choice} {belongs}. ({title})
 label_final_others_out	Remove these rows from the selection
+label_follows_printed	The columns of this table that follow the chosen row are those of {key}, not of the chosen {chosen}.
+label_final_no_strip_karyotype	The drawing of the genome and the karyotype are not included.
+label_final_edit_waits_here	an edited text is not applied, because its original has changed since.
+label_final_go_to	Go to it
+label_final_page_head	Head of the page
+label_follows_in_summary	{title}: the columns that follow the chosen row are those of {key}, not of the chosen {chosen}.

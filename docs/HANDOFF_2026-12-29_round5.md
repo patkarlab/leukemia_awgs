@@ -128,14 +128,23 @@ table that follows a choice (`form.follows`). The screen says it in one line wit
 again with its hypothesis (`tests/test_report_final_other_choice.py`). Testing is regression only. The three reports were not
 built again: they show this after their next build. **Part B of round 6 waits until SPARSH multiome 0.7.0 is tagged; nothing of it is begun.**
 
-What can still reach the printed page and speaks of the working of the report, named for the user, not changed:
+What then still reached the printed page and spoke of the working of the report was named for the user, who decided:
 
-- the box "An edited text is not applied, because its original has changed since ...". It also comes when a text that names the hypothesis
+- the box "An edited text is not applied, because its original has changed since ...": on the screen only, above the page, with the name of the
+  part and a button that goes to it. It also comes when a text that names the hypothesis
   (the line beside the heading, the karyotype) is edited and another hypothesis is then chosen;
-- "To make a rerun of the pipeline read hypothesis ..., write ... in the column ... of the sample sheet", where the chosen hypothesis is not
-  the one the pipeline selected; beside the heading and under the drawings, "chosen in this report; the pipeline selected hypothesis ...";
-- "copy state columns: hypothesis ..., chosen in the table of hypotheses", where the report holds no columns for the chosen one;
-- "The drawing of the genome is not included." and "The karyotype is not included." (the second also under the circle);
-- "none of the included entries has a finding; the table below keeps them all", in the line of the drug response;
-- a ticked row of the table of hypotheses that is not the chosen one is printed under "Other included rows". It does not follow a choice,
-  so part A leaves it as it was.
+- "To make a rerun of the pipeline read hypothesis ...": on the screen only;
+- "chosen in this report; the pipeline selected hypothesis ...", beside the heading and under the drawings: stays in print;
+- the sentence at copy numbers of another hypothesis than the chosen one: stays in print as "The copy numbers in this table are those of
+  hypothesis X, not of the chosen hypothesis Y.", can be neither written over nor left out, and stands only at a table that prints such a
+  number. The summary holds the chosen hypothesis as well, so there the sentence names the table it is about. The reports as built hold
+  the columns of every hypothesis, so it is met only where a file of one is lacking;
+- "The drawing of the genome is not included." and "The karyotype is not included.": not printed, one line on the screen says which is
+  missing, also where the reader took the part out. **To judge:** without the karyotype the circle on page 1 is printed without a colour and now
+  without a word under it, as it would be for a genome without a change; the button "None" of the circle leaves it out;
+- the line of the drug response: "No finding among the included entries.";
+- in the table of hypotheses only the chosen one is printed; another that is ticked is treated like the rows of part A.
+
+The log of `render_final_report.py` has what left the page. High, average and low of a signature that is read from its place among the
+reference cases are worked out by the report alone, so a tool that gives no word changes nothing; what the word is stands beside
+each, on the tab and in print. Tests: `tests/test_report_final_off_paper.py`, `tests/test_report_signatures.py`.

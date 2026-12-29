@@ -310,10 +310,12 @@
   }
 
   /* The included rows of a table that the final report leaves out because they belong to another
-   * row of the table they follow than the chosen one, by their keys. They stay included, and are in the
+   * row of the table they follow than the chosen one, by their keys; of the table on which the row is
+   * chosen, every included row but the chosen one. They stay included, and are in the
    * report again when their row is chosen. None is known before the column that tells is loaded. */
   function ofOther(id) {
     var spec = specs[id], table = tables[id], follows = spec && spec.form && spec.form.follows, now = chosenKeys();
+    if (id in now) { return selection.keys(id).filter(function (key) { return key !== now[id] && (!table.holds() || table.rowOf(key) >= 0); }); }
     if (!follows || spec.status !== "built" || !table.holds([follows.column])) { return []; }
     return selection.keys(id).filter(function (key) {
       var row = table.rowOf(key);
@@ -321,15 +323,18 @@
     });
   }
 
-  /* How many included rows of a table print, and stand among the rows it shows; without a table, of all. */
+  /* How many included rows of a table print; without a table, of all. */
   function printing(id) {
     if (id !== undefined) { return selection.count(id) - ofOther(id).length; }
     return manifest.tables.reduce(function (n, t) { return n - ofOther(t.id).length; }, selection.count());
   }
 
+  /* How many included rows stand among those a table can show: the table on which a row is chosen shows them all. */
+  function inView(id) { return id in chosenKeys() ? selection.count(id) : printing(id); }
+
   /* Takes the ticks out of the rows a table shows; those of another choice are not in view and stay. */
   function clearIncluded(spec) {
-    var stay = ofOther(spec.id);
+    var stay = spec.id in chosenKeys() ? [] : ofOther(spec.id);
     if (!stay.length) { selection.clear(spec.id); return; }
     selection.keys(spec.id).forEach(function (key) { if (stay.indexOf(key) < 0) { selection.set(spec.id, key, false); } });
   }
@@ -530,8 +535,8 @@
   };
 
   Frame.prototype.drawCounter = function () {
-    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.scope), printing(this.spec.id));
-    this.counter.title = E.counterText(this.rows.length, this.scope, printing(this.spec.id));
+    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.scope), inView(this.spec.id));
+    this.counter.title = E.counterText(this.rows.length, this.scope, inView(this.spec.id));
     if (this.excludedCount) { drawTriage(this); }
     this.columnsButton.title = this.state.shown.length + " of " + this.spec.columns.length + " columns are shown";
     var reset = this.root.querySelector('[data-act="reset"]');
@@ -3231,7 +3236,11 @@
     box.appendChild(el("p", { class: "fr-screen", id: "final-order" }, [labels.final_order_about + " ", el("button", { type: "button", class: "cr-button", id: "final-standard-order",
       disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
     drawOpen(box, report, made);
+    drawWaits(box, made);
     drawOthers(box, made);
+    made.notices.forEach(function (one) {
+      if (one.kind !== "waits") { box.appendChild(el("div", { class: "fr-screen fr-notice", "data-notice": one.kind, role: "status", text: one.said })); }
+    });
     box.appendChild(page);
     onPage = function () { return smallPrint(page, made); };
     removable(page, made);
@@ -3282,6 +3291,20 @@
     box.appendChild(el("div", { class: "fr-screen", id: "final-differs", role: "status" }, [el("strong", { text: open.said }), " ",
       el("button", { type: "button", class: "cr-button", id: "final-accept", text: labels.final_accept, onclick: function () { accept(report); } }),
       el("details", {}, [el("summary", { text: labels.final_show_them }), el("ul", {}, open.list.map(function (t) { return el("li", { text: t }); }))])]));
+  }
+  /* The edits that wait because their original has changed: above the page, on the screen only, each with
+   * the part it stands in and a button that goes to it, where both texts stand and the reader chooses. */
+  function drawWaits(box, made) {
+    var labels = manifest.labels || {}, list = made.notices.filter(function (one) { return one.kind === "waits"; });
+    if (!list.length) { return; }
+    box.appendChild(el("div", { class: "fr-screen fr-notice", id: "final-waits", "data-notice": "waits", role: "status" }, list.map(function (one) {
+      return el("div", { "data-waits-for": one.name }, [el("strong", { text: one.part + ": " }), labels.final_edit_waits_here + " ",
+        el("button", { type: "button", class: "cr-button", "data-act": "go-to", "aria-label": labels.final_go_to + ": " + one.part, text: labels.final_go_to, onclick: function () {
+          var at = document.querySelector('#final-body .fr-waits[data-waits="' + CSS.escape(one.name) + '"]');
+          at.scrollIntoView({ block: "center", behavior: "instant" });
+          at.querySelector("button").focus({ preventScroll: true });
+        } })]);
+    })));
   }
   /* The included rows that belong to another choice than the one the report is printed for: one line above
    * the page, on the screen only, with the list and a button that takes their ticks out. Nothing is

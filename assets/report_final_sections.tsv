@@ -37,7 +37,7 @@ summary_germline	4	summary	Germline candidates	germline_candidates; germline_gen
 summary_sparsh	5	summary	Methylation (SPARSH)	methylation_classifiers where addon = sparsh; sparsh_class	yes	none	none	none	The class of SPARSH, where the reader included it.
 summary_multiome	6	summary	Methylation (multiome)	methylation_classifiers where addon = sparsh_multiome; methylation_class	yes	none	none	none	The class of SPARSH multiome, where the reader included it.
 summary_outside	7	summary	Outside classifiers	outside_classifiers	no	none	none	none	The results of the classifiers outside this pipeline the reader included.
-summary_drugs	8	summary	Drug response	pgx_entries where state = finding	yes	drugs	none of the included entries has a finding; the table below keeps them all	none	The included pharmacogenomic entries with a finding.
+summary_drugs	8	summary	Drug response	pgx_entries where state = finding	yes	drugs	No finding among the included entries.	none	The included pharmacogenomic entries with a finding.
 karyotype	1	karyotype	Karyotype	cn_hypotheses	yes	none	none	chromosome:; gene:	The chosen hypothesis: its changes in words and its lines of the karyotype.
 drivers	1	drivers	Genes a loss or a gain is highlighted for	cn_drivers	no	none	none	none	The included genes, by what the change means for them.
 changes	1	table	Changes of copy number	cn_changes; cn_segments; cn_arms; cn_stretches; gene_regions; gene_segments	no	none	none	chromosome:; gene:	The changes, segments and arms the reader included beside the karyotype.
