@@ -1,5 +1,16 @@
 # Changelog
 
+## After 0.2.0
+
+**Report page, repaired.** Where the table of the copy number hypotheses arrived after the drawings, the page kept
+an empty list of its rows until it was loaded again: another hypothesis chosen by the reader fell back to the
+pipeline's, and the final report said of its row that it is no longer in the table and stood without the karyotype.
+The page now keeps nothing it read from a table that was not loaded yet, and what asks too early waits. No call and
+no table of a case is touched. A report built with 0.2.0 shows it at times on a slow computer; loading the page
+again puts it right.
+
+**Workflows on GitHub.** The stub run and the tests run on GitHub's machines without the laboratory's server.
+
 ## 0.2.0, 29 December 2026
 
 **Proof of concept on three samples with the panel aWGS_AL_v2. Not validated for clinical use.** The changes were
