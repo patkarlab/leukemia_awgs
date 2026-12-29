@@ -241,6 +241,7 @@
       throw new Error("column " + column.name + " of table " + this.id + " has " + column.rows + " rows, the table " + this.rows);
     }
     this.columns[column.name] = column;
+    if (this.keyColumns.indexOf(column.name) >= 0) { this._keys = null; }
   };
 
   Table.prototype.has = function (name) { return name in this.columns; };
@@ -261,14 +262,23 @@
     return parts.join("|");
   };
 
+  /* Whether the named columns are loaded, and those of the key with them: before
+   * that the table can say nothing of a row, not even that it has none. */
+  Table.prototype.holds = function (names) { return this.keyColumns.concat(names || []).every(this.has, this); };
+
+  /* The row of a key, -1 where the table has none. The list of the keys is kept
+   * once it is complete: a question that comes before the key is loaded is an
+   * error, and leaves nothing behind for the next one. */
   Table.prototype.rowOf = function (key) {
     if (!this._keys) {
-      this._keys = new Map();
+      var keys = new Map();
       for (var i = 0; i < this.rows; i++) {
         var k = this.key(i);
-        if (this._keys.has(k)) { throw new Error("two rows of table " + this.id + " have the key " + k); }
-        this._keys.set(k, i);
+        if (keys.has(k)) { throw new Error("two rows of table " + this.id + " have the key " + k); }
+        keys.set(k, i);
       }
+      if (!this.holds()) { throw new Error("the key of table " + this.id + " is not loaded"); }
+      this._keys = keys;
     }
     var found = this._keys.get(key);
     return found === undefined ? -1 : found;

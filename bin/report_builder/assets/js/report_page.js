@@ -54,6 +54,7 @@
   var frames = {};       // id -> Frame
   var drawnCharts = {};          // {chart: the frame that draws it}
   var chosen = {};       // id of a table on which a row is chosen -> the key of that row
+  var asked = {};        // id of such a table -> the key asked for last, until its followers are loaded
   var selection = new E.Selection();
   var files = {};        // file -> "loading" | "loaded" | "failed"
   var kept = {};         // table -> key of a row that can be chosen -> column -> what its file holds
@@ -300,8 +301,7 @@
     var out = {};
     Object.keys(chosenKeys()).forEach(function (id) {
       var spec = specs[id], table = tables[id], key = chosenKey(id), lines = {};
-      var loaded = spec.key.every(function (n) { return table.has(n); });
-      var row = loaded ? table.rowOf(key) : -1;
+      var row = table.holds() ? table.rowOf(key) : -1;
       spec.form.choice.lines.forEach(function (name) {
         if (row >= 0 && table.has(name)) { lines[name] = table.column(name).cell(row); }
       });
@@ -325,6 +325,7 @@
    * report starts on. */
   function takeChosen(saved) {
     chosen = {};
+    asked = {};
     Object.keys(saved || {}).forEach(function (id) {
       var spec = specs[id];
       if (spec && spec.status === "built" && spec.choice && saved[id] && saved[id].key !== undefined) { chosen[id] = String(saved[id].key); }
@@ -829,8 +830,9 @@
    * chose it, its lines with a button that copies each, an Include box
    * that is the box of that row, and the picture of the row. */
   Frame.prototype.drawChoice = function () {
-    if (!this.choiceBox) { return; }
     var self = this, spec = this.spec, table = this.table, labels = this.labels;
+    /* before its columns are loaded: refresh draws it once they are */
+    if (!this.choiceBox || !table.holds(this.form.choice.lines.concat(this.form.choice.cards || []))) { return; }
     var key = chosenKey(spec.id), row = table.rowOf(key);
     clear(this.choiceBox);
     if (row < 0) { return; }
@@ -913,7 +915,7 @@
 
   Frame.prototype.includeDefault = function () {
     var self = this, start = this.effective(E.startingState(this.spec));
-    ensureColumns(this.spec.id, E.columnsNeeded(start), function (problem) {
+    ensureColumns(this.spec.id, E.columnsNeeded(start).concat(this.spec.key, this.spec.final_columns), function (problem) {
       if (problem) { self.fail(problem); return; }
       self.includeRows(E.evaluate(self.table, start));
     });
@@ -1420,15 +1422,38 @@
     });
   }
 
-  /* Chooses a row. The included rows of the tables that follow, which
-   * belong to another row, would no longer be shown: the reader is asked,
-   * and they leave the selection, or the choice stays as it was. */
   /* The charts that mark rows by a table that follows a choice. */
   function lostAgain() {
     Object.keys(drawnCharts).forEach(function (id) { var c = drawnCharts[id]; if (c.ready) { c.withLost(function () { c.draw(); }); } });
   }
 
+  /* Chooses a row. The included rows of the tables that follow, which
+   * belong to another row, would no longer be shown: the reader is asked,
+   * and they leave the selection, or the choice stays as it was. Which rows
+   * those are is known once the tables are loaded: until then the choice
+   * waits, and the last row that was asked for counts. */
   function setChoice(tableId, key) {
+    var follow = followers(tableId).filter(function (t) { return selection.count(t.id) || selection.excludedKeys(t.id).length; });
+    var left = follow.length, failed = null;
+    asked[tableId] = key;
+    function go() {
+      if (asked[tableId] !== key) { return; }
+      delete asked[tableId];
+      if (!failed) { changeChoice(tableId, key); return; }
+      frames[failed.id].fail(failed.file);
+      if (frames[tableId]) { frames[tableId].draw(); }
+      if (panels) { panels.chosen(tableId); }
+    }
+    if (!left) { go(); return; }
+    follow.forEach(function (t) {
+      ensureColumns(t.id, t.key.concat(t.form.follows.column), function (problem) {
+        if (problem) { failed = { id: t.id, file: problem }; }
+        if (--left === 0) { go(); }
+      });
+    });
+  }
+
+  function changeChoice(tableId, key) {
     var old = chosenKey(tableId), labels = labelsOf(specs[tableId]), drop = [];
     if (key === old) { return true; }
     followers(tableId).forEach(function (t) {
@@ -3118,10 +3143,10 @@
   function withFinal(done) {
     /* The tables with included rows, and the tables on which a row is
      * chosen: the chosen row is stated in the report whatever is included. */
-    var withRows = finalSpecs().filter(function (t) {
-      return selection.count(t.id) > 0 || selection.excludedKeys(t.id).length > 0 || t.choice;
-    });
-    var left = withRows.length, failed = null;
+    function rowsOf() {
+      return finalSpecs().filter(function (t) { return selection.count(t.id) > 0 || selection.excludedKeys(t.id).length > 0 || t.choice; });
+    }
+    var withRows = rowsOf(), left = withRows.length, failed = null;
     function show() {
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
       done(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final, withBar({}).filter_bar));
@@ -3130,15 +3155,21 @@
     /* The columns the rows are printed from, and those their order is
      * read from: the sort of the table in the page. */
     var seen = views();
-    withRows.forEach(function (t) {
+    function columnsFor(t) {
       var sort = (seen[t.id] && seen[t.id].sort) || t.default_sort || [];
       var names = t.key.concat(t.final_columns);
       if (t.form && t.form.follows) { names.push(t.form.follows.column); }
       if (t.choice) { names = names.concat(t.form.choice.cards || [], t.form.choice.lines); }
       sort.forEach(function (s) { if (t.files[s.column] && names.indexOf(s.column) < 0) { names.push(s.column); } });
-      ensureColumns(t.id, names, function (problem) {
+      return names;
+    }
+    withRows.forEach(function (t) {
+      ensureColumns(t.id, columnsFor(t), function (problem) {
         failed = failed || problem;
-        if (--left === 0) { show(); }
+        if (--left > 0) { return; }
+        /* a row included while the files were on their way may ask for more */
+        var wait = failed ? [] : rowsOf().filter(function (one) { return !tables[one.id].holds(columnsFor(one)); });
+        if (wait.length) { withFinal(done); } else { show(); }
       });
     });
   }
@@ -3795,6 +3826,14 @@
    * in the final report, so that the report can be printed without a browser
    * (bin/render_final_report.py); what the browser remembers does not. */
   function saveSelection() {
+    var choices = Object.keys(chosenKeys()), left = choices.length;
+    function next() { if (--left <= 0) { writeSelection(); } }
+    if (!left) { next(); }
+    /* the file names each choice with its lines, which its table holds */
+    choices.forEach(function (id) { ensureColumns(id, specs[id].key.concat(specs[id].form.choice.lines), next); });
+  }
+
+  function writeSelection() {
     var data = selection.toJSON(about());
     selection.build = manifest.build;
     function write() {
@@ -3939,14 +3978,14 @@
   /* The rows of the starting view of a table that meet further filters, for
    * the row that is chosen where the table follows one; null where its data
    * could not be loaded. `names` are the columns the caller reads. */
-  function startingRows(spec, filters, names, done) {
+  function startingRows(spec, filters, names, done) {    /* done(rows, null) or done(null, file) */
     var state = E.startingState(spec), follows = spec.form && spec.form.follows, all = merged(state.filters, filters);
     if (follows && specs[follows.table] && specs[follows.table].status === "built") {
       all[follows.column] = { kind: "in", values: [chosenKey(follows.table)].concat(follows.every ? [follows.every] : []) };
     }
     var want = { filters: all, sort: state.sort, shown: [] };
     ensureColumns(spec.id, E.columnsNeeded(want).concat(spec.key, names), function (problem) {
-      done(problem ? null : E.evaluate(tables[spec.id], want));
+      done(problem ? null : E.evaluate(tables[spec.id], want), problem);
     });
   }
 
