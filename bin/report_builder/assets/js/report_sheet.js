@@ -296,10 +296,10 @@
 
   function sheet(manifest, model, said) { return whole(manifest, model, said).page; }
 
-  /* {page, parts, removed, texts, waiting, lost, sources, circle, big, fine, ring} (whole of final_sheet.py; fit too): the tree of the page,
+  /* {page, others, parts, removed, texts, waiting, lost, sources, circle, big, fine, ring} (whole of final_sheet.py; fit too): the tree of the page,
    * what of it can be left out by its name, what of this page the reader left out (said.removed),
    * the original of every text the reader can write over (said.edits), by its name, the edits whose
-   * original has changed, those whose text this page does not have, and the sources that were
+   * original has changed, the included rows that belong to another choice (others), the edits whose text this page does not have, and the sources that were
    * consulted and are not printed. fine(words) gives the small print again for the words the page
    * holds by now: the abbreviations that occur in them. circle and big: what stands around the
    * final diagnosis, and whether the large circle is printed; ring(text) gives the drawing around
@@ -345,14 +345,16 @@
     function take(table, row) { taken[JSON.stringify([table, row.key])] = true; }
     function getter(table, row) {
       var at = Object.create(null);
-      of[table].columns.forEach(function (c, i) { at[c.name] = i; });
+      specs[table].final_columns.forEach(function (name, i) { at[name] = i; });
       return function (name) { return name === TIER ? String(row.tier || "") : name in at ? row.cells[at[name]] : null; };
     }
-    /* Whether the reader left out an included row, by the words of its cells. */
-    function rowGoes(table, row, get) {
+    /* A row by the words of its cells. */
+    function nameOf(table, row, get) {
       var of_ = cells[table] || {}, which = ["summary", "row"].filter(function (w) { return (of_[w] || []).length; })[0];
-      return goes("row:" + table + "|" + row.key, which ? plain(nodes(table, which, 0, get)) : specs[table].title + ": " + row.key);
+      return which ? plain(nodes(table, which, 0, get)) : specs[table].title + ": " + row.key;
     }
+    /* Whether the reader left out an included row. */
+    function rowGoes(table, row, get) { return goes("row:" + table + "|" + row.key, nameOf(table, row, get)); }
     /* The included rows of a part that the reader did not leave out: [{table, row, get}];
      * with `every` those as well. */
     function rowsOf(part, every) {
@@ -447,10 +449,8 @@
         return [of_[2], at, a.stays ? inside : [text(kind + ":" + a.id, "span", {}, inside)]];
       })]);
     });
-    var wrong = [];
-    model.not_chosen.forEach(function (n) { wrong.push(filled(specs[n.of].form.labels.not_chosen, n)); });
     var warned = page.length;
-    /* The box of the rows that belong to another choice, before the circle; asked once every text has its name. */
+    /* The box of the edits that wait for a choice, before the circle; asked once every text has its name. */
     function warnings(list) {
       list = list.filter(function (t) { return !goes("warning:" + t, t); });
       return list.length ? [["ul", { "class": "fr-warning", role: "alert" }, list.map(function (t) { return ["li", { "data-cut": "warning:" + t }, [t]]; })]] : [];
@@ -712,7 +712,7 @@
       return ["span", { "class": "fr-signed", "data-cut": "foot:" + name }, [text("foot:" + name, "b", {}, [word("final_" + name) + ": "]), ["span", { id: "final-" + name, "class": words_ ? "" : "fr-line" }, typed(name, words_)]]];
     }
     page.push(["footer", { "class": "fr-foot" }, [["div", {}, ["reviewer", "date"].filter(function (n) { return !goes("foot:" + n, word("final_" + n)); }).map(lineFor)], ["b", {}, [word("final_no_diagnosis")]]]]);
-    var box = warnings(wrong.concat(waiting.map(function (name) { return filled(word("final_edit_waits"), { text: saidIn(edits[name].is), was: saidIn(edits[name].was), now: saidIn(texts[name]) }); })));
+    var box = warnings(waiting.map(function (name) { return filled(word("final_edit_waits"), { text: saidIn(edits[name].is), was: saidIn(edits[name].was), now: saidIn(texts[name]) }); }));
     page = page.slice(0, warned).concat(box, page.slice(warned));
     /* The small print: the abbreviations that occur in the words of the page. */
     function fine(onPage) {
@@ -726,9 +726,29 @@
     page = page.concat(fine(printedWords(["div", {}, page])));
     /* the edits of a signature that stands on its tab only are not lost */
     var elsewhere = Object.keys(edits).filter(function (name) { return !(name in texts) && sigs.rows.some(function (r) { return name.indexOf(S.nameOf(r.key, "")) === 0; }); });
-    return { page: ["article", { "class": "fr" }, page], elsewhere: elsewhere, sources: notPrinted(toldTablets, parts, manifest.tablets, word), circle: mode, big: big, fine: fine,
+    /* the included rows that belong to another choice: the page says nothing of them */
+    var others = model.not_chosen.filter(function (n) { return !n.excluded; }).map(function (n) {
+      return { table: n.table, key: n.key, of: n.of, belongs: n.belongs, name: nameOf(n.table, n, getter(n.table, n)) };
+    });
+    return { page: ["article", { "class": "fr" }, page], others: others, elsewhere: elsewhere, sources: notPrinted(toldTablets, parts, manifest.tablets, word), circle: mode, big: big, fine: fine,
              ring: function (diagnosis) { return ringOf(fit(diagnosis).reach); }, fit: fit, parts: named, removed: removed, texts: texts, waiting: waiting,
              lost: Object.keys(edits).filter(function (name) { return !(name in texts) && elsewhere.indexOf(name) < 0 && !removed.some(function (r) { return name.indexOf(r) === 0 || (r.indexOf("row:") === 0 && name.indexOf(r.slice(4)) >= 0); }); }) };
+  }
+
+  /* What is said outside the page of the included rows that belong to another choice (`others` of
+   * whole): [{of, said, list, rows}], one for each table on which a row is chosen. The word for
+   * the choice is the label choice_word of that table (said_of_others of final_sheet.py). */
+  function saidOfOthers(manifest, others) {
+    var general = manifest.labels || {}, specs = Object.create(null), out = [];
+    manifest.tables.forEach(function (t) { specs[t.id] = t; });
+    others.forEach(function (n) { if (!out.some(function (o) { return o.of === n.of; })) { out.push({ of: n.of }); } });
+    out.forEach(function (o) {
+      var choice = specs[o.of].form.labels.choice_word;
+      o.rows = others.filter(function (n) { return n.of === o.of; });
+      o.said = filled(o.rows.length === 1 ? general.final_others_one : general.final_others_many, { n: String(o.rows.length), choice: choice });
+      o.list = o.rows.map(function (n) { return filled(general.final_others_row, { name: n.name, choice: choice, belongs: n.belongs, title: specs[n.table].title }); });
+    });
+    return out;
   }
 
   /* ---------------------------------------------------- the tree, on the page */
@@ -756,5 +776,5 @@
     return made;
   }
 
-  return { sheet: sheet, whole: whole, plain: plain, runNodes: runNodes, saidIn: saidIn, arranged: arranged, keeps: keeps, fitted: fitted, fitStyle: fitStyle, sizeOf: sizeOf, BESIDE: BESIDE, build: build, cellNodes: cellNodes };
+  return { sheet: sheet, whole: whole, saidOfOthers: saidOfOthers, plain: plain, runNodes: runNodes, saidIn: saidIn, arranged: arranged, keeps: keeps, fitted: fitted, fitStyle: fitStyle, sizeOf: sizeOf, BESIDE: BESIDE, build: build, cellNodes: cellNodes };
 });

@@ -35,6 +35,14 @@ the new values. Printing and saving ask once while something is not accepted. `r
 differences to its log and counts them in its last line; the page says nothing of them. A chosen hypothesis that is gone
 is named there, and the one the report starts on stands for it.
 
+**A row of another hypothesis.** A row of a table that follows the chosen hypothesis, ticked under one hypothesis and left
+ticked after another is chosen, is left out of the final report, and the page no longer says so in a box. One line above
+the page, on the screen only, counts such rows, with a list and a button that takes their ticks out. Choosing another
+hypothesis no longer asks and no longer takes ticks, exclusions or reasons out: the rows are in the report again when
+their hypothesis is chosen. The header, the tabs and the counter of a table count the rows that print, and "Clear
+included" of a table leaves the ticks of another hypothesis. `render_final_report.py` names the rows and counts them in
+its log; `--strict` ends with 1 on them, as before. The word for the choice is the label `choice_word` of the table.
+
 **Workflows on GitHub.** The stub run and the tests run on GitHub's machines without the laboratory's server.
 
 ## 0.2.0, 29 December 2026

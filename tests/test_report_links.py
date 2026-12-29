@@ -159,8 +159,7 @@ def write_assets(folder, parts=None):
         ["guesses", "label", 1, "chosen", "Chosen guess"],
         ["guesses", "label", 2, "chosen_other", "chosen here; the step took guess {start}"],
         ["guesses", "label", 3, "rerun", "For a rerun write {key} into the sheet"],
-        ["guesses", "label", 4, "not_chosen",
-         "Table {table}: row {key} belongs to guess {belongs}, not to guess {chosen}."],
+        ["guesses", "label", 4, "choice_word", "guess"],
         ["guesses", "label", 5, "picture", "The drawing of the guess"]])
     tsv(folder / "report_value_styles.tsv", report_config.STYLE_COLUMNS, [
         ["parts", "state", "up", "up", "strong", 1],
@@ -416,6 +415,7 @@ def main():
         check("12 the parts of the other guess are listed with the guess they belong to and the one chosen",
               sorted((n["key"], n["belongs"], n["chosen"], n["of"], n["title"]) for n in two["not_chosen"])
               == sorted((k, "1", "2", "guesses", "Guesses") for k in of_one[:2]), str(two["not_chosen"]))
+        check("12 with their cells, and as included rows", all(not n["excluded"] and len(n["cells"]) == len(next(t for t in manifest["tables"] if t["id"] == "parts")["final_columns"]) for n in two["not_chosen"]), str(two["not_chosen"]))
         check("12 and they are neither missing nor changed", two["missing"] == [] and two["changed"] == [])
         check("13 another row chosen in the selection: it is the one stated, beside the starting row",
               [(c["key"], c["start"]) for c in one["choices"]] == [("1", "2")]
@@ -459,9 +459,10 @@ def main():
 
         ran, text = render(2)
         check("17 the command line writes the final report", ran.returncode == 0, ran.stderr[-500:])
-        check("17 the rows of another choice are listed at the head, each with the guess it belongs to",
-              all(f"row {k} belongs to guess 2, not to guess 1" in text for k in of_two)
-              and text.index("belongs to guess 2") < text.index("<table"))
+        check("17 the page says nothing of the rows of another choice", "belongs to" not in text and "fr-warning" not in text.split("</style>")[1])
+        check("17 the log names each with the guess it belongs to, and counts them",
+              ran.stderr.count(": guess 2.") == len(of_two)
+              and (f"{len(of_two)} included rows belong to another guess and are not printed." if len(of_two) > 1 else "1 included row belongs to another guess and is not printed.") in ran.stderr, ran.stderr[-500:])
         (tmp / "other_chosen.json").write_text(json.dumps(selection(manifest, {"guesses": ["2"]}, chosen={"guesses": "1"})))
         ran, text = render(3)
         check("17 nothing is said of another choice where the rows are of the chosen one", "belongs to guess" not in text)

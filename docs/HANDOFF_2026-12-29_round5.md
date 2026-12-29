@@ -118,7 +118,24 @@ and the reports were made again.
    the two cutoffs the tool stores there. No cutoff is ours.
 3. **Point 7.** Whether the tool should be given the reads at the targets for this score is the user's to decide.
 4. **Age.** With an age in the sample sheet one reading would stand instead of two.
-5. **A row of another hypothesis.** A row of the copy number changes that was ticked under one hypothesis, and left ticked after another
-   was chosen, is still named in a box on the printed page. Part B did not ask for a change there.
+5. **A row of another hypothesis.** Done after this round, see section 7.
 6. Speed, and the pan-heme panel with its normals, as in the note of the release: neither is begun; both need a plan first.
 
+## 7. After round 5: round 6, part A
+
+A row ticked under one hypothesis is left out of the final report without a word on the page after another is chosen, in every
+table that follows a choice (`form.follows`). The screen says it in one line with a list; the tick is kept, and the row is printed
+again with its hypothesis (`tests/test_report_final_other_choice.py`). Testing is regression only. The three reports were not
+built again: they show this after their next build. **Part B of round 6 waits until SPARSH multiome 0.7.0 is tagged; nothing of it is begun.**
+
+What can still reach the printed page and speaks of the working of the report, named for the user, not changed:
+
+- the box "An edited text is not applied, because its original has changed since ...". It also comes when a text that names the hypothesis
+  (the line beside the heading, the karyotype) is edited and another hypothesis is then chosen;
+- "To make a rerun of the pipeline read hypothesis ..., write ... in the column ... of the sample sheet", where the chosen hypothesis is not
+  the one the pipeline selected; beside the heading and under the drawings, "chosen in this report; the pipeline selected hypothesis ...";
+- "copy state columns: hypothesis ..., chosen in the table of hypotheses", where the report holds no columns for the chosen one;
+- "The drawing of the genome is not included." and "The karyotype is not included." (the second also under the circle);
+- "none of the included entries has a finding; the table below keeps them all", in the line of the drug response;
+- a ticked row of the table of hypotheses that is not the chosen one is printed under "Other included rows". It does not follow a choice,
+  so part A leaves it as it was.

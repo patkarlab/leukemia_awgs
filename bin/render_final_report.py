@@ -27,6 +27,11 @@ wording is not a difference. With --strict a row that is gone and a result that
 differs are exit status 1, so a script cannot pass on a final report that
 no longer matches its selection.
 
+An included row that belongs to another choice than the one the selection names (a copy
+number hypothesis) is not in the page, which says nothing of it. It is named on the standard
+error, and a line counts such rows; with --strict it is exit status 1 too, as is an edited
+text whose original has changed.
+
 The file of the selection carries each included drawing as vector graphics, as
 it was drawn when the selection was saved; a drawing that holds anything but
 marks and words is refused.
@@ -50,7 +55,7 @@ import final_report  # noqa: E402
 import final_sheet  # noqa: E402
 from markupsafe import escape  # noqa: E402
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -77,7 +82,7 @@ def main(argv=None) -> int:
     ap.add_argument("--model", type=Path, default=None,
                     help="also write what the page holds as JSON")
     ap.add_argument("--strict", action="store_true",
-                    help="exit 1 when a row is gone or a result has changed")
+                    help="exit 1 when a row is gone or belongs to another choice, a result has changed, or an edit waits")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args(argv)
 
@@ -90,7 +95,7 @@ def main(argv=None) -> int:
         sys.stderr.write(f"render_final_report: {exc}\n")
         return 1
 
-    general, specs = manifest.get("labels") or {}, {t["id"]: t for t in manifest["tables"]}
+    general = manifest.get("labels") or {}
     chosen = {choice["table"]: choice["key"] for choice in model["choices"]}
     said = {
         "drawings": drawings["made"], "order": final_sheet.order_of(selection), "tablets": final_sheet.tablets_of(selection),
@@ -121,8 +126,12 @@ def main(argv=None) -> int:
     for c in model["changed"]:
         sys.stderr.write(f"render_final_report: table {c['table']}, row {c['key']}, "
                          f"{c['column']}: was {c['was']!r}, is now {c['is']!r}\n")
-    for line in [final_sheet.filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n) for n in model["not_chosen"]]:
-        sys.stderr.write(f"render_final_report: {line}\n")
+    if "final_others_row" in general:
+        for one in final_sheet.said_of_others(manifest, whole["others"]):
+            sys.stderr.write("".join(f"render_final_report: {line}\n" for line in one["list"] + [one["said"]]))
+    else:                   # a report built before these texts
+        for n in whole["others"]:
+            sys.stderr.write(f"render_final_report: table {n['table']}: the included row {n['key']} belongs to {n['belongs']}, which is not chosen, and is not printed\n")
     for name in drawings["lacking"]:
         sys.stderr.write(f"render_final_report: the drawing {name} is included and the file does not carry it; "
                          f"save the selection again in the page of the report\n")
@@ -132,7 +141,7 @@ def main(argv=None) -> int:
     if model["missing"] or model["changed"]:
         sys.stderr.write(f"render_final_report: not accepted by the reader: {len(model['changed'])} result(s) differ from the selection, "
                          f"{len(model['missing'])} selected row(s) are no longer in the tables; the page holds what the tables hold\n")
-    if args.strict and (model["missing"] or model["changed"] or model["not_chosen"] or whole["waiting"]):
+    if args.strict and (model["missing"] or model["changed"] or whole["others"] or whole["waiting"]):
         return 1
     return 0
 

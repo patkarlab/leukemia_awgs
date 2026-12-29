@@ -40,8 +40,6 @@ label_copy	Copy
 label_follows	the rows of {key}
 label_follows_columns	the columns that follow the chosen row read for {key}
 label_chosen_in_report	the reader, in this report (the pipeline selected {start})
-label_change_drops	{n} included or excluded row(s) of the tables that follow this one belong to {key}. Choosing another row takes them out of the selection. Go on?
-label_not_chosen	Table {table}: the row {key} belongs to {belongs}; the row chosen in the table "{title}" is {chosen}. It is not in this report.
 label_picture	The picture of this row
 label_blocks	What outside services say of this variant
 label_blocks_field	Field
@@ -323,3 +321,8 @@ label_final_show_them	Show the list
 label_final_differs	{name}, {column}: was “{was}”, is now “{is}”. ({title})
 label_final_gone	{name}: no longer in the table. ({title})
 label_final_open_sure	Not accepted yet: {said} Go on all the same?
+label_choice_word	choice
+label_final_others_one	1 included row belongs to another {choice} and is not printed.
+label_final_others_many	{n} included rows belong to another {choice} and are not printed.
+label_final_others_row	{name}: {choice} {belongs}. ({title})
+label_final_others_out	Remove these rows from the selection

@@ -945,9 +945,9 @@
    * key}; without it the keys saved with the selection are read, and where
    * none is saved the row the report starts on. A chosen row that is no longer
    * there is listed as missing, and the row the report starts on stands for it. A table that follows such
-   * a table shows the rows of the chosen row only: an included row that
-   * belongs to another is listed under not_chosen and is not in the
-   * report. A table some of whose columns follow the chosen row
+   * a table shows the rows of the chosen row only: an included or excluded row
+   * that belongs to another is listed under not_chosen with its cells and is not in
+   * the report; the selection keeps it. A table some of whose columns follow the chosen row
    * (following of its entry) is printed with those columns as the tables
    * hold them, which the page loads for the chosen row; its section says
    * which row that is (columns_of).
@@ -969,6 +969,15 @@
         : saved[spec.id] && saved[spec.id].key !== undefined ? String(saved[spec.id].key) : spec.choice.start;
     });
     return out;
+  }
+
+  /* The row of another table that a row belongs to, where that is not the row chosen there: {of,
+   * belongs}; null where the row is printed. `chosen` is {table: key}. The column that tells is loaded. */
+  function belongsToOther(spec, table, row, chosen) {
+    var follows = spec.form && spec.form.follows;
+    if (!follows || !(follows.table in chosen)) { return null; }
+    var belongs = table.column(follows.column).cell(row);
+    return belongs === chosen[follows.table] || belongs === follows.every ? null : { of: follows.table, belongs: belongs };
   }
 
   /* A text in the pieces between which a line may break. A word of the
@@ -1027,19 +1036,19 @@
       var table = tables[spec.id], rows = [], out = [], view = views[spec.id];
       var sort = ((view && view.sort) ? view.sort : (spec.default_sort || []))
         .filter(function (s) { return table.has(s.column); });
-      var follows = spec.form && spec.form.follows;
+      function ofOther(row, key, cells, excluded) {
+        var other = belongsToOther(spec, table, row, chosen);
+        if (other) {
+          notChosen.push({ table: spec.id, key: key, belongs: other.belongs, of: other.of, title: titles[other.of] || other.of,
+                           chosen: chosen[other.of], cells: cells, excluded: excluded });
+        }
+        return !!other;
+      }
       keys.forEach(function (key) {
         var row = table.rowOf(key);
         if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
-        if (follows && follows.table in chosen) {
-          var belongs = table.column(follows.column).cell(row);
-          if (belongs !== chosen[follows.table] && belongs !== follows.every) {
-            notChosen.push({ table: spec.id, key: key, belongs: belongs, of: follows.table,
-                             title: titles[follows.table] || follows.table, chosen: chosen[follows.table] });
-            return;
-          }
-        }
         var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
+        if (ofOther(row, key, cells, false)) { return; }
         var saved = selection.tables[spec.id].get(key) || {};
         spec.final_columns.forEach(function (name, i) {
           var apart = name in saved && (spec.results || spec.final_columns).indexOf(name) >= 0 ? toldApart(String(saved[name]), cells[i]) : null;
@@ -1050,13 +1059,8 @@
       left.forEach(function (key) {
         var row = table.rowOf(key);
         if (row < 0) { missing.push({ table: spec.id, key: key }); return; }
-        if (follows && follows.table in chosen && table.column(follows.column).cell(row) !== chosen[follows.table] &&
-            table.column(follows.column).cell(row) !== follows.every) {
-          notChosen.push({ table: spec.id, key: key, belongs: table.column(follows.column).cell(row), of: follows.table,
-                           title: titles[follows.table] || follows.table, chosen: chosen[follows.table] });
-          return;
-        }
         var cells = spec.final_columns.map(function (name) { return table.column(name).cell(row); });
+        if (ofOther(row, key, cells, true)) { return; }
         var saved = selection.excluded[spec.id].get(key).cells || {};
         spec.final_columns.forEach(function (name, i) {
           var apart = name in saved && (spec.results || spec.final_columns).indexOf(name) >= 0 ? toldApart(String(saved[name]), cells[i]) : null;
@@ -1202,6 +1206,7 @@
     sameState: sameState,
     Selection: Selection,
     chosenKeys: chosenKeys,
+    belongsToOther: belongsToOther,
     finalReport: finalReport
   };
 });

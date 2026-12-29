@@ -25,8 +25,9 @@ selection and holds them to each other.
   - a table on which the reader chooses a row is listed under choices with
     the key of the chosen row (choices.chosen of the selection; the row the
     report starts on where none is saved) and the lines of that row; an
-    included row of a table that follows it and belongs to another row is
-    listed under not_chosen and is not in the report;
+    included or excluded row of a table that follows it and belongs to another
+    row is listed under not_chosen with its cells and is not in the report. The
+    selection keeps it: it is in the report again when its row is chosen;
   - a table some of whose columns follow the chosen row (following of its
     entry) is printed with those columns as they read for that row, from
     the files the report holds for it; its section says which row that is
@@ -109,6 +110,16 @@ def files_at(spec: dict, chosen: dict) -> tuple:
             {name: key for name in following["columns"]}, key)
 
 
+def belongs_to_other(spec: dict, cells_of: dict, row: int, chosen: dict):
+    """The row of another table that a row belongs to, where that is not the row chosen
+    there: (table, row it belongs to); None where the row is printed."""
+    follows = (spec.get("form") or {}).get("follows")
+    if not follows or follows["table"] not in chosen:
+        return None
+    belongs = cells_of[follows["column"]][row]
+    return None if belongs in (chosen[follows["table"]], follows.get("every")) else (follows["table"], belongs)
+
+
 def final_model(manifest: dict, report: Path, selection: dict) -> dict:
     """{sections, missing, changed}: what the final report shows and what
     it has to say about rows that are gone or have changed."""
@@ -177,6 +188,13 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
         row_of = {}
         for row in range(spec["rows"]):
             row_of["|".join(cells_of[k][row] for k in spec["key"])] = row
+
+        def of_other(row, key, cells, excluded, spec=spec, cells_of=cells_of):
+            other = belongs_to_other(spec, cells_of, row, chosen)
+            if other:
+                not_chosen.append({"table": spec["id"], "key": key, "belongs": other[1], "of": other[0], "title": titles.get(other[0], other[0]),
+                                   "chosen": chosen[other[0]], "cells": cells, "excluded": excluded})
+            return other is not None
         rows = []
         for entry in entries:
             key = entry["key"]
@@ -184,16 +202,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             if row is None:
                 missing.append({"table": spec["id"], "key": key})
                 continue
-            if follows and follows["table"] in chosen:
-                belongs = cells_of[follows["column"]][row]
-                if belongs not in (chosen[follows["table"]], follows.get("every")):
-                    not_chosen.append({
-                        "table": spec["id"], "key": key, "belongs": belongs,
-                        "of": follows["table"],
-                        "title": titles.get(follows["table"], follows["table"]),
-                        "chosen": chosen[follows["table"]]})
-                    continue
             cells = [cells_of[name][row] for name in spec["final_columns"]]
+            if of_other(row, key, cells, False):
+                continue
             saved = entry.get("cells") or {}
             for name, cell in zip(spec["final_columns"], cells):
                 apart = service_tablets.told_apart(str(saved[name]), cell) if name in saved and name in (spec.get("results") or spec["final_columns"]) else None
@@ -208,14 +219,9 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
             if row is None:
                 missing.append({"table": spec["id"], "key": key})
                 continue
-            if follows and follows["table"] in chosen \
-                    and cells_of[follows["column"]][row] not in (chosen[follows["table"]], follows.get("every")):
-                not_chosen.append({
-                    "table": spec["id"], "key": key, "belongs": cells_of[follows["column"]][row],
-                    "of": follows["table"], "title": titles.get(follows["table"], follows["table"]),
-                    "chosen": chosen[follows["table"]]})
-                continue
             cells = [cells_of[name][row] for name in spec["final_columns"]]
+            if of_other(row, key, cells, True):
+                continue
             saved = entry.get("cells") or {}
             for name, cell in zip(spec["final_columns"], cells):
                 apart = service_tablets.told_apart(str(saved[name]), cell) if name in saved and name in (spec.get("results") or spec["final_columns"]) else None

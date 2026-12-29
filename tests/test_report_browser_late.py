@@ -25,9 +25,10 @@ findings, the drawings of the genome, the circle, a chromosome and a gene. Then:
      held back and a selection loaded     arrives
   3. the same, and the selection saved    the file is written when the table arrives and
                                           names the chosen row with its lines
-  4. the tables that follow are held      the choice waits, the page asks once about the
-     back and another hypothesis chosen   included rows of the old one, then changes; of
-                                          two asked for one after the other the last counts
+  4. the tables that follow are held      it is chosen at once, the last of two asked for
+     back and another hypothesis chosen   one after the other counts, and nothing is asked;
+                                          when the tables arrive, the included rows of the
+                                          old one are named beside the page, not counted
   5. the files of the drawings are held   it opens when they arrive
      back and a change clicked
 
@@ -171,6 +172,7 @@ def drive(report, out_json):
         got.value.save_as(file)
         act(page, OPEN)
         first["final"], first["files"] = final(page), page.evaluate("() => window.LATE.files")
+        first["counted"] = page.evaluate("() => document.getElementById('final-open').textContent")
         page.close()
 
         for name in [n for n in plan["late"] if any(n in f for f in first["files"])]:
@@ -205,12 +207,13 @@ def drive(report, out_json):
         seen["choice"] = into = {}
         page = opened([t + "/" for t in plan["follow"]], into)
         act(page, "([id, a, b]) => { window.REPORT_PAGE.choose(id, a); window.REPORT_PAGE.choose(id, b); }", [HYP, plan["third"], plan["start"]])
-        into["before"], into["asked before"] = chosen(page), len(into["asked"])
+        into["before"] = chosen(page)
         page.evaluate("() => window.LATE.release()")
         quiet(page)
         into["after"] = chosen(page)
         act(page, OPEN)
         into["final"] = final(page)
+        into["counted"], into["held"] = page.evaluate("() => [document.getElementById('final-open').textContent, document.querySelectorAll('.fr-others li').length]")
         page.close()
 
         # a change clicked while the files of the drawings are not there
@@ -286,9 +289,13 @@ def main():
     lines = specs[HYP]["form"]["choice"]["lines"]
     check("a selection saved early names the chosen row with its lines", got["saved"][HYP]["key"] == plan["other"] and sorted(got["saved"][HYP]["lines"]) == sorted(lines), got["saved"][HYP])
     got = seen["choice"]
+
+    def number(text):
+        return int(re.search(r"\d+", text).group())
     check("another hypothesis early: no error", not got["errors"], got["errors"][:2])
-    check("another hypothesis early: the choice waits for the tables that follow", got["before"] == plan["other"] and not got["asked before"], [got["before"], got["asked before"]])
-    check("another hypothesis early: the last one asked for counts", got["after"] == plan["start"] and not got["final"]["warnings"] and len(got["asked"]) == 1, [got["after"], got["asked"], got["final"]["warnings"][:2]])
+    check("another hypothesis early: it is chosen at once, the last one counts, and nothing is asked", got["before"] == got["after"] == plan["start"] and not got["asked"], [got["before"], got["after"], got["asked"]])
+    check("another hypothesis early: when the tables are there, the rows of the hypothesis of before are named beside the page and not counted",
+          got["held"] > 0 and not got["final"]["warnings"] and number(got["counted"]) == number(first["counted"]) - got["held"], [got["held"], got["counted"], first.get("counted"), got["final"]["warnings"][:2]])
     got = seen["clicked"]
     check("a change clicked early opens when the drawings arrive", got["row"] and not got["errors"] and got["before"] == [None, None] and got["after"] != [None, None], got)
     print(f"test_report_browser_late: {PASSES} passed, {len(FAILURES)} failed")

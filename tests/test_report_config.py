@@ -482,7 +482,7 @@ def main():
               str([n for n in choice["cards"] if n not in names]))
         own = {name for _order, name, _wording in form["texts"].get("label", [])}
         check(f"22 {tid}: it says in its own words what is chosen and what follows",
-              {"chosen", "chosen_start", "chosen_other", "follows", "change_drops", "not_chosen"} <= own,
+              {"chosen", "chosen_start", "chosen_other", "follows", "choice_word"} <= own,
               str(sorted(own)))
     for tid in following:
         form, table = cfg.forms[tid], by_id[tid]

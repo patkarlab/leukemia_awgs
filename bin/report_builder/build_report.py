@@ -135,7 +135,7 @@ LABEL = "label_"
 GENERAL_LABELS = ("show", "in_force", "any", "custom", "sorted", "whole_number",
                   "any_number", "detail_other",
                   "no_filter", "choose", "chosen", "chosen_start", "chosen_other",
-                  "copy", "follows", "follows_columns", "chosen_in_report", "change_drops", "not_chosen", "picture",
+                  "copy", "follows", "follows_columns", "chosen_in_report", "choice_word", "picture",
                   "blocks", "blocks_field", "blocks_value", "blocks_not_assessed",)
 PICTURES = "pictures"
 # The columns of a table that lists the pages of other tables (rule index_of).

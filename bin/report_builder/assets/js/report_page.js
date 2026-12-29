@@ -54,7 +54,6 @@
   var frames = {};       // id -> Frame
   var drawnCharts = {};          // {chart: the frame that draws it}
   var chosen = {};       // id of a table on which a row is chosen -> the key of that row
-  var asked = {};        // id of such a table -> the key asked for last, until its followers are loaded
   var selection = new E.Selection();
   var files = {};        // file -> "loading" | "loaded" | "failed"
   var kept = {};         // table -> key of a row that can be chosen -> column -> what its file holds
@@ -310,6 +309,31 @@
     return out;
   }
 
+  /* The included rows of a table that the final report leaves out because they belong to another
+   * row of the table they follow than the chosen one, by their keys. They stay included, and are in the
+   * report again when their row is chosen. None is known before the column that tells is loaded. */
+  function ofOther(id) {
+    var spec = specs[id], table = tables[id], follows = spec && spec.form && spec.form.follows, now = chosenKeys();
+    if (!follows || spec.status !== "built" || !table.holds([follows.column])) { return []; }
+    return selection.keys(id).filter(function (key) {
+      var row = table.rowOf(key);
+      return row >= 0 && !!E.belongsToOther(spec, table, row, now);
+    });
+  }
+
+  /* How many included rows of a table print, and stand among the rows it shows; without a table, of all. */
+  function printing(id) {
+    if (id !== undefined) { return selection.count(id) - ofOther(id).length; }
+    return manifest.tables.reduce(function (n, t) { return n - ofOther(t.id).length; }, selection.count());
+  }
+
+  /* Takes the ticks out of the rows a table shows; those of another choice are not in view and stay. */
+  function clearIncluded(spec) {
+    var stay = ofOther(spec.id);
+    if (!stay.length) { selection.clear(spec.id); return; }
+    selection.keys(spec.id).forEach(function (key) { if (stay.indexOf(key) < 0) { selection.set(spec.id, key, false); } });
+  }
+
   function withBar(choices) {
     if (bar) { choices.filter_bar = { state: barState, said: ReportBar.said(bar, barState) }; }
     return choices;
@@ -325,7 +349,6 @@
    * report starts on. */
   function takeChosen(saved) {
     chosen = {};
-    asked = {};
     Object.keys(saved || {}).forEach(function (id) {
       var spec = specs[id];
       if (spec && spec.status === "built" && spec.choice && saved[id] && saved[id].key !== undefined) { chosen[id] = String(saved[id].key); }
@@ -337,7 +360,7 @@
     catch (e) { /* a browser that keeps nothing: the selection lives until the page is closed */ }
     var button = document.getElementById("final-open");
     if (button) {
-      var n = selection.count(), d = selection.drawingIds().length, words = manifest.labels;
+      var n = printing(), d = selection.drawingIds().length, words = manifest.labels;
       button.textContent = filled(words.final_button, { findings: filled(n === 1 ? words.one_finding : words.n_findings, { n: thousands(n) }),
         drawings: filled(d === 1 ? words.one_drawing : words.n_drawings, { n: d }) });
     }
@@ -352,7 +375,7 @@
   function drawBlocks() {
     Array.prototype.forEach.call(document.querySelectorAll("[data-included-tab]"), function (cell) {
       var tab = cell.getAttribute("data-included-tab"), n = 0;
-      manifest.tables.forEach(function (t) { if (t.tab === tab) { n += selection.count(t.id); } });
+      manifest.tables.forEach(function (t) { if (t.tab === tab) { n += printing(t.id); } });
       cell.textContent = String(n);
     });
     (manifest.tab_blocks || []).forEach(function (block) {
@@ -446,7 +469,7 @@
     var line = controlLine(this, this.form.controls || [], this.labels, [
       menuButton("include-default", "Include the default view", function () { self.includeDefault(); }, "Includes every row of the starting view of this table"),
       menuButton("include-shown", "Include all shown", function () { self.includeRows(self.rows); }),
-      menuButton("include-none", "Clear included", function () { selection.clear(self.spec.id); remember(); self.draw(); self.drawChoice(); }),
+      menuButton("include-none", "Clear included", function () { clearIncluded(self.spec); remember(); self.draw(); self.drawChoice(); }),
       this.clearButton], [
       this.moreColumns,
       linkButton("reset", manifest.labels.reset, function () { self.reset(); }, "Back to the starting view: its rows, its columns and its order"),
@@ -489,7 +512,7 @@
       self.scroll.scrollTop = 0;
       self.draw();
       self.drawChoice();
-      if (self.spec.choice) { remember(); }
+      if (self.spec.choice || self.form.follows) { remember(); }
     });
   };
 
@@ -507,8 +530,8 @@
   };
 
   Frame.prototype.drawCounter = function () {
-    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.scope), selection.count(this.spec.id));
-    this.counter.title = E.counterText(this.rows.length, this.scope, selection.count(this.spec.id));
+    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.scope), printing(this.spec.id));
+    this.counter.title = E.counterText(this.rows.length, this.scope, printing(this.spec.id));
     if (this.excludedCount) { drawTriage(this); }
     this.columnsButton.title = this.state.shown.length + " of " + this.spec.columns.length + " columns are shown";
     var reset = this.root.querySelector('[data-act="reset"]');
@@ -1427,32 +1450,6 @@
     Object.keys(drawnCharts).forEach(function (id) { var c = drawnCharts[id]; if (c.ready) { c.withLost(function () { c.draw(); }); } });
   }
 
-  /* Chooses a row. The included rows of the tables that follow, which
-   * belong to another row, would no longer be shown: the reader is asked,
-   * and they leave the selection, or the choice stays as it was. Which rows
-   * those are is known once the tables are loaded: until then the choice
-   * waits, and the last row that was asked for counts. */
-  function setChoice(tableId, key) {
-    var follow = followers(tableId).filter(function (t) { return selection.count(t.id) || selection.excludedKeys(t.id).length; });
-    var left = follow.length, failed = null;
-    asked[tableId] = key;
-    function go() {
-      if (asked[tableId] !== key) { return; }
-      delete asked[tableId];
-      if (!failed) { changeChoice(tableId, key); return; }
-      frames[failed.id].fail(failed.file);
-      if (frames[tableId]) { frames[tableId].draw(); }
-      if (panels) { panels.chosen(tableId); }
-    }
-    if (!left) { go(); return; }
-    follow.forEach(function (t) {
-      ensureColumns(t.id, t.key.concat(t.form.follows.column), function (problem) {
-        if (problem) { failed = { id: t.id, file: problem }; }
-        if (--left === 0) { go(); }
-      });
-    });
-  }
-
   /* A chosen row that is no longer in its loaded table: the report starts on its own again, and
    * the final report says so until the reader accepts it or chooses another. */
   function stillThere(tableId) {
@@ -1465,26 +1462,11 @@
     if (panels) { panels.chosen(tableId); }
   }
 
-  function changeChoice(tableId, key) {
-    var old = chosenKey(tableId), labels = labelsOf(specs[tableId]), drop = [];
-    if (key === old) { return true; }
-    followers(tableId).forEach(function (t) {
-      var table = tables[t.id], column = t.form.follows.column;
-      selection.keys(t.id).forEach(function (k) {
-        var row = table.rowOf(k);
-        if (row >= 0 && table.column(column).cell(row) !== key && table.column(column).cell(row) !== t.form.follows.every) { drop.push([t.id, k]); }
-      });
-      selection.excludedKeys(t.id).forEach(function (k) {
-        var row = table.rowOf(k);
-        if (row >= 0 && table.column(column).cell(row) !== key && table.column(column).cell(row) !== t.form.follows.every) { drop.push([t.id, k, true]); }
-      });
-    });
-    if (drop.length && !window.confirm(filled(labels.change_drops, { n: drop.length, key: old }))) {
-      if (frames[tableId]) { frames[tableId].draw(); }
-      if (panels) { panels.changed(); }
-      return false;
-    }
-    drop.forEach(function (d) { if (d[2]) { selection.exclude(d[0], d[1], false); } else { selection.set(d[0], d[1], false); } });
+  /* Chooses a row. The included and excluded rows of the tables that follow keep their marks: those that
+   * belong to another row are not in the final report, which says so on the screen (drawOthers), and
+   * are in it again when their row is chosen. */
+  function setChoice(tableId, key) {
+    if (key === chosenKey(tableId)) { return; }
     chosen[tableId] = key;
     delete selection.gone[tableId];
     remember();
@@ -1494,7 +1476,6 @@
     lostAgain();
     drawCounts();
     if (panels) { panels.chosen(tableId); }
-    return true;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1734,7 +1715,7 @@
     }
     var row = controlLine(this, form.controls, form.labels, [
       menuButton("include-shown", form.labels.include_shown, function () { self.includeRows(self.rows); }),
-      menuButton("include-none", form.labels.clear, function () { selection.clear(self.spec.id); remember(); self.draw(); }),
+      menuButton("include-none", form.labels.clear, function () { clearIncluded(self.spec); remember(); self.draw(); }),
       this.clearButton], [
       linkButton("reset", manifest.labels.reset, function () { self.reset(); }, "Back to the starting view: its rows and its order")]);
     this.inForce = el("div", { class: "ev-inforce" });
@@ -1789,8 +1770,8 @@
 
   EventFrame.prototype.drawCounter = function () {
     if (this.excludedCount) { drawTriage(this); }
-    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.table.rows), selection.count(this.spec.id));
-    this.counter.title = this.words("count", { shown: this.rows.length, rows: this.table.rows, included: selection.count(this.spec.id) });
+    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.table.rows), printing(this.spec.id));
+    this.counter.title = this.words("count", { shown: this.rows.length, rows: this.table.rows, included: printing(this.spec.id) });
   };
 
   EventFrame.prototype.drawHead = function () {
@@ -2620,7 +2601,7 @@
       this.moreButton, this.counter, this.leftOut, this.excludedCount,
       el("span", { class: "cr-right" }, [selectMenu([
         menuButton("include-shown", "Include all shown", function () { self.includeRows(self.rows); }),
-        menuButton("include-none", "Clear included", function () { selection.clear(self.spec.id); remember(); self.draw(); }),
+        menuButton("include-none", "Clear included", function () { clearIncluded(self.spec); remember(); self.draw(); }),
         this.clearButton]), howButton(this.spec.id)])]);
     clear(this.root);
     this.root.appendChild(el("div", { class: "vb" }, [this.filters,
@@ -2770,8 +2751,8 @@
     var id = this.spec.id;
     /* A browser can hold hundreds of thousands of rows: its numbers carry
      * the marks of their thousands. */
-    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.scope), selection.count(id));
-    this.counter.title = E.counterText(thousands(this.rows.length), thousands(this.scope), thousands(selection.count(id)));
+    this.counter.textContent = E.shortCounter(thousands(this.rows.length), thousands(this.scope), printing(this.spec.id));
+    this.counter.title = E.counterText(thousands(this.rows.length), thousands(this.scope), thousands(printing(this.spec.id)));
     drawTriage(this);
     this.root.querySelector('[data-act="reset"]').disabled = E.sameState(this.state, E.startingState(this.spec));
   };
@@ -3241,7 +3222,7 @@
   /* The page of the final report (report_sheet.js), with what only the screen
    * has: a box to take a finding out and the fields the reader writes into. */
   function drawFinal(report, said) {
-    var box = document.getElementById("final-body"), labels = manifest.labels || {}, n = selection.count(), d = selection.drawingIds().length;
+    var box = document.getElementById("final-body"), labels = manifest.labels || {}, n = printing(), d = selection.drawingIds().length;
     var top = document.body.classList.contains("final-open") ? window.pageYOffset : 0;
     clear(box);
     box.appendChild(el("p", { class: "fr-screen", id: "final-count", text: filled(labels.final_holds, {
@@ -3250,6 +3231,7 @@
     box.appendChild(el("p", { class: "fr-screen", id: "final-order" }, [labels.final_order_about + " ", el("button", { type: "button", class: "cr-button", id: "final-standard-order",
       disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
     drawOpen(box, report, made);
+    drawOthers(box, made);
     box.appendChild(page);
     onPage = function () { return smallPrint(page, made); };
     removable(page, made);
@@ -3300,6 +3282,22 @@
     box.appendChild(el("div", { class: "fr-screen", id: "final-differs", role: "status" }, [el("strong", { text: open.said }), " ",
       el("button", { type: "button", class: "cr-button", id: "final-accept", text: labels.final_accept, onclick: function () { accept(report); } }),
       el("details", {}, [el("summary", { text: labels.final_show_them }), el("ul", {}, open.list.map(function (t) { return el("li", { text: t }); }))])]));
+  }
+  /* The included rows that belong to another choice than the one the report is printed for: one line above
+   * the page, on the screen only, with the list and a button that takes their ticks out. Nothing is
+   * asked: the rows are in the report again when their row is chosen. */
+  function drawOthers(box, made) {
+    var labels = manifest.labels || {};
+    window.ReportSheet.saidOfOthers(manifest, made.others).forEach(function (one) {
+      box.appendChild(el("div", { class: "fr-screen fr-others", "data-others-of": one.of, role: "status" }, [el("strong", { text: one.said }),
+        el("details", {}, [el("summary", { text: labels.final_show_them }), el("ul", {}, one.list.map(function (t) { return el("li", { text: t }); })),
+          el("button", { type: "button", class: "cr-button", "data-act": "others-out", text: labels.final_others_out, onclick: function () {
+            one.rows.forEach(function (n) { selection.set(n.table, n.key, false); });
+            remember();
+            one.rows.forEach(function (n) { if (frames[n.table]) { frames[n.table].redraw(); } });
+            openFinal();
+          } })])]));
+    });
   }
   function accept(report) {
     selection.accept(report);

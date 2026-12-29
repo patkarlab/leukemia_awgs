@@ -49,10 +49,9 @@ A table on which the reader chooses one row
                                             report started on and how a
                                             rerun follows the choice; the
                                             tables that follow hold its rows
-  8. a row of a following table is          the page asks first. "No": the
-     included, then another row chosen      row and the choice stay. "Yes":
-                                            the row leaves the selection
-                                            and the choice changes
+  8. a row of a following table is          nothing is asked: the choice
+     included, then another row chosen,     changes, the row is not counted;
+     then the first one again               it is included again with its row
 A plain table with a row of controls
 ------------------------------------
  13. each Show button; a number typed       the rows the table says, and
@@ -80,8 +79,9 @@ The selection and the final report
  19. the storage cleared, opened again      the row the report starts on;
                                             nothing included
  20. the file loaded                        the choice and the rows are back
- 21. a file whose included rows belong to   the final report says so, row
-     a row that is not the chosen one       by row, and leaves them out
+ 21. a file whose included rows belong to   they are not on the page, which
+     a row that is not the chosen one       says nothing; the line above it,
+                                            on the screen only, names them
  22. nothing is asked of any host           no request but to files of the
                                             report; no error
 A table whose columns follow the chosen row
@@ -538,17 +538,16 @@ def drive(report, out_json, shots):
                 page.check(first_box(held))
                 e["held_header"] = header()
                 view(cid)
-                answer["yes"], at = False, len(seen["dialogs"])
+                at = len(seen["dialogs"])
                 choose(cid, choice["third"])
-                e["refused"] = snapshot(choice)
-                e["refused_dialogs"] = seen["dialogs"][at:]
+                e["away"] = snapshot(choice)
+                choose(cid, choice["other"])
+                e["again"] = snapshot(choice)
+                e["asked"] = seen["dialogs"][at:]
                 view(held["id"])
-                e["refused_held"] = page.is_checked(first_box(held))
+                e["again_held"] = page.is_checked(first_box(held))
+                page.uncheck(first_box(held))
                 view(cid)
-                answer["yes"], at = True, len(seen["dialogs"])
-                choose(cid, choice["third"])
-                e["accepted"] = snapshot(choice)
-                e["accepted_dialogs"] = seen["dialogs"][at:]
             choose(cid, choice["start"])
             e["back"] = snapshot(choice)
 
@@ -732,6 +731,7 @@ def drive(report, out_json, shots):
         page.wait_for_timeout(700)
         everything["bent"] = state()
         everything["bent_final"] = final("tabs_08_final_not_chosen.png")
+        everything["bent_others"] = page.evaluate("() => Array.from(document.querySelectorAll('.fr-others.fr-screen')).map(n => [n.querySelector('strong').textContent, n.querySelectorAll('li').length])")
         browser.close()
     Path(out_json).write_text(json.dumps(seen, indent=1))
     return 0
@@ -1157,18 +1157,12 @@ def main(argv=None):
                 check(f"8 {cid}: a row of {held} is included", got["held_header"] == counted(1)
                       and got["held_key"] in follower_wanted(by_id[held], other)["keys"],
                       f"{got['held_header']} {got['held_key']}")
-                asked = filled(labels_of(by_id[cid])["change_drops"], {"n": 1, "key": mine["other"]})
-                check(f"8 {cid}: another row chosen, the page asks first, in the words of the asset table",
-                      [d[:2] for d in got["refused_dialogs"]] == [["confirm", asked]]
-                      and [d[:2] for d in got["accepted_dialogs"]] == [["confirm", asked]],
-                      f"{got['refused_dialogs']} {got['accepted_dialogs']} for {asked}")
-                snapshot_checks(f"8 {cid}, the answer no", mine, got["refused"], other, {held: 1}, picture=False)
-                check(f"8 {cid}: the answer no keeps the row included",
-                      got["refused"]["header"] == counted(1) and got["refused_held"] is True,
-                      f"{got['refused']['header']} {got['refused_held']}")
-                snapshot_checks(f"8 {cid}, the answer yes", mine, got["accepted"], third, picture=False)
-                check(f"8 {cid}: the answer yes takes the row out of the selection",
-                      got["accepted"]["header"] == counted(0), got["accepted"]["header"])
+                check(f"8 {cid}: another row chosen and the first one again, nothing is asked", got["asked"] == [], str(got["asked"]))
+                snapshot_checks(f"8 {cid}, another row chosen", mine, got["away"], third, picture=False)
+                check(f"8 {cid}: the row that belongs to the first is not counted", got["away"]["header"] == counted(0), got["away"]["header"])
+                snapshot_checks(f"8 {cid}, the first row again", mine, got["again"], other, {held: 1}, picture=False)
+                check(f"8 {cid}: and the row is included as before", got["again"]["header"] == counted(1) and got["again_held"] is True,
+                      f"{got['again']['header']} {got['again_held']}")
             snapshot_checks(f"7 {cid}, back on the row the report starts on", mine, got["back"], start,
                             picture=False)
 
@@ -1423,9 +1417,7 @@ def main(argv=None):
                   got["widest"] and max(w for _t, w in got["widest"]) <= A4 + 0.5, str(got["widest"])[:500])
             check(f"{label}: no picture and no drawing the reader did not include", got["pictures"] == 0,
                   str(got["pictures"]))
-            wanted = [filled(labels_of(by_id[n["of"]])["not_chosen"], n) for n in model["not_chosen"]]
-            check(f"{label}: the included rows that belong to a row that is not chosen are said at the head, row by row",
-                  got["warnings"] == [" ".join(w.split()) for w in wanted], f"{got['warnings']} for {wanted}"[:500])
+            check(f"{label}: the page says nothing of included rows that belong to a row that is not chosen", got["warnings"] == [], got["warnings"])
 
         final_checks("16 the final report in the page", everything["final"], model)
         following = [(mine, by_id[dep["id"]]) for mine in plan["choices"] for dep in mine["dependents"]
@@ -1496,6 +1488,10 @@ def main(argv=None):
               and len(bent_model["not_chosen"]) > 0 and bool(bent), str(bent_model["not_chosen"])[:200])
         final_checks("21 a file whose included rows belong to a row that is not chosen", everything["bent_final"],
                      bent_model)
+        labels, n = manifest["labels"], len(bent_model["not_chosen"])
+        check("21 one line above the page counts them, and its list names each with the row it belongs to",
+              everything["bent_others"] == [[labels["final_others_one" if n == 1 else "final_others_many"].replace("{n}", str(n)).replace("{choice}", labels_of(by_id[c["table"]])["choice_word"]), n]
+                                            for c in plan["choices"] if c["followers"]], str(everything["bent_others"]))
         check("21 those rows are in no section of the report",
               not any(r[0] in {f for c in plan["choices"] for f in c["followers"]}
                       for r in everything["bent_final"]["rows"]), str(everything["bent_final"]["rows"])[:200])

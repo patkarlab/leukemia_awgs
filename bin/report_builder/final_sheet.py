@@ -701,7 +701,9 @@ def whole(manifest, model, said) -> dict:
     and can be written over (said.edits, edits_of): the reader signs, so that holds for measured values
     too. `texts` holds the originals. An edit is applied while its original is the one it was written
     over; where that has changed the page prints the original of today and says that an edit waits
-    for a choice (`waiting`). `lost`: the edits of texts this page does not have; `elsewhere`: those of
+    for a choice (`waiting`). `others`: the included rows that belong to another choice than the one
+    this page is printed for (not_chosen of the model), each with its name; the page says nothing of
+    them (said_of_others). `lost`: the edits of texts this page does not have; `elsewhere`: those of
     the texts of a signature that stands on its tab only.
 
     The small print explains the abbreviations that occur on this page. `sources`: the sources
@@ -770,14 +772,18 @@ def whole(manifest, model, said) -> dict:
         return labels.get(name) or ""
 
     def getter(table, row):
-        at = {c["name"]: i for i, c in enumerate(of[table]["columns"])}
+        at = {name: i for i, name in enumerate(specs[table]["final_columns"])}
         return lambda name: str(row.get("tier") or "") if name == TIER else row["cells"][at[name]] if name in at else None
 
-    def row_goes(table, row, get):
-        """Whether the reader left out an included row, by the words of its cells."""
+    def name_of(table, row, get):
+        """A row by the words of its cells."""
         said_ = cells.get(table) or {}
         which = next((w for w in ("summary", "row") if said_.get(w)), None)
-        return goes(f"row:{table}|{row['key']}", plain(nodes(table, which, 0, get)) if which else f"{specs[table]['title']}: {row['key']}")
+        return plain(nodes(table, which, 0, get)) if which else f"{specs[table]['title']}: {row['key']}"
+
+    def row_goes(table, row, get):
+        """Whether the reader left out an included row."""
+        return goes(f"row:{table}|{row['key']}", name_of(table, row, get))
 
     def rows_of(part, every=False):
         """The included rows of a part that the reader did not leave out: [(table, row, get)];
@@ -871,12 +877,10 @@ def whole(manifest, model, said) -> dict:
             page.append(["div", {"class": box}, [[tag, dict({attribute: a["id"]}, **({} if a.get("stays") else {"data-cut": f"{kind}:{a['id']}"})),
                                                   (lambda inside, a=a, kind=kind: inside if a.get("stays") else [text(f"{kind}:{a['id']}", "span", {}, inside)])(
                                                       [a["label"] + " ", ["b", {}, [a["text"]]]] if kind == "quality" else [["b", {}, [a["label"] + ": "]], a["text"]])] for a in stand]])
-    wrong = []
-    wrong += [filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n) for n in model["not_chosen"]]
     warned = len(page)
 
     def warnings(wrong):
-        """The box of the rows that belong to another choice, before the circle; asked once every text has its name."""
+        """The box of the edits that wait for a choice, before the circle; asked once every text has its name."""
         wrong = [t for t in wrong if not goes(f"warning:{t}", t)]
         return [["ul", {"class": "fr-warning", "role": "alert"}, [["li", {"data-cut": f"warning:{t}"}, [t]] for t in wrong]]] if wrong else []
 
@@ -1127,7 +1131,7 @@ def whole(manifest, model, said) -> dict:
         return ["span", {"class": "fr-signed", "data-cut": f"foot:{name}"}, [text(f"foot:{name}", "b", {}, [word("final_" + name) + ": "]),
                                                  ["span", {"id": "final-" + name, "class": "" if words_ else "fr-line"}, typed(name, words_)]]]
     page.append(["footer", {"class": "fr-foot"}, [["div", {}, [line_of(n) for n in ("reviewer", "date") if not goes(f"foot:{n}", word("final_" + n))]], ["b", {}, [word("final_no_diagnosis")]]]])
-    page[warned:warned] = warnings(wrong + [filled(word("final_edit_waits"), text=said_in(edits[name]["is"]), was=said_in(edits[name]["was"]), now=said_in(texts[name])) for name in waiting])
+    page[warned:warned] = warnings([filled(word("final_edit_waits"), text=said_in(edits[name]["is"]), was=said_in(edits[name]["was"]), now=said_in(texts[name])) for name in waiting])
 
     def fine():
         """The small print: the abbreviations that occur on the page."""
@@ -1141,8 +1145,22 @@ def whole(manifest, model, said) -> dict:
             text("fine:abbreviations", "b", {}, [word("final_abbreviations_title") + ": "])] + joined([[h] for h in held], "; ") + ["."]]]]] if held else []
     page += fine()
     elsewhere = [name for name in edits if name not in texts and any(name.startswith(signature_rows.name_of(r["key"], "")) for r in sigs["rows"])]
-    return {"page": ["article", {"class": "fr"}, page], "elsewhere": elsewhere, "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
+    others = [dict({k: n[k] for k in ("table", "key", "of", "belongs")}, name=name_of(n["table"], n, getter(n["table"], n))) for n in model["not_chosen"] if not n["excluded"]]
+    return {"page": ["article", {"class": "fr"}, page], "others": others, "elsewhere": elsewhere, "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
             "lost": [name for name in edits if name not in texts and name not in elsewhere and not any(name.startswith(r) or r.startswith("row:") and r[4:] in name for r in removed)]}
+
+
+def said_of_others(manifest, others) -> list:
+    """What is said outside the page of the included rows that belong to another choice
+    (`others` of whole): [{of, said, list, rows}], one for each table on which a row is
+    chosen. The word for the choice is the label choice_word of that table."""
+    general, specs, out = manifest.get("labels") or {}, {t["id"]: t for t in manifest["tables"]}, []
+    for of in dict.fromkeys(n["of"] for n in others):
+        rows = [n for n in others if n["of"] == of]
+        choice = specs[of]["form"]["labels"]["choice_word"]
+        out.append({"of": of, "rows": rows, "said": filled(general["final_others_one" if len(rows) == 1 else "final_others_many"], n=str(len(rows)), choice=choice),
+                    "list": [filled(general["final_others_row"], name=n["name"], choice=choice, belongs=n["belongs"], title=specs[n["table"]]["title"]) for n in rows]})
+    return out
 
 
 # -------------------------------------------------------- the tree, as a page
