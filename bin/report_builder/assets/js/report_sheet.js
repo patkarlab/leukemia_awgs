@@ -158,6 +158,10 @@
   /* Before the name of a drawing, where it stands among the parts of the page. */
   var DRAWING = "drawing:";
   var TITLE = 60;         /* the letters of a title a notice names a part by */
+  /* Whether a drawing of copy number holds copy numbers (copies_in of final_sheet.py), and whether a
+   * drawing holds rearrangements, which it shows without them too (arcs_in). */
+  function copiesIn(d) { return !/^<svg[^>]*\sdata-copy-number="none"/.test(d.svg); }
+  function arcsIn(d) { return /^<svg[^>]*\sdata-events="[1-9]/.test(d.svg); }
   var BESIDE = 50;        /* percent: drawings up to this size stand side by side */
 
   /* The size of a drawing in percent of the width of the page: the reader's, or the one it
@@ -304,11 +308,12 @@
 
   function sheet(manifest, model, said) { return whole(manifest, model, said).page; }
 
-  /* {page, others, notices, parts, removed, texts, waiting, lost, sources, circle, big, fine, ring} (whole of final_sheet.py; fit too): the tree of the page,
+  /* {page, others, notices, withheld, parts, removed, texts, waiting, lost, sources, circle, big, fine, ring} (whole of final_sheet.py; fit too): the tree of the page,
    * what of it can be left out by its name, what of this page the reader left out (said.removed),
    * the original of every text the reader can write over (said.edits), by its name, the edits whose
    * original has changed, the included rows that belong to another choice (others), the edits whose text this page does not have, and the sources that were
-   * consulted and are not printed. fine(words) gives the small print again for the words the page
+   * consulted and are not printed. withheld: the included drawings that are not printed because they have
+   * no copy number. fine(words) gives the small print again for the words the page
    * holds by now: the abbreviations that occur in them. circle and big: what stands around the
    * final diagnosis, and whether the large circle is printed; ring(text) gives the drawing around
    * a final diagnosis that reads `text`, and fit(text) its type. `model` is what
@@ -426,7 +431,8 @@
       var said = d.said.concat(d.caption ? [d.caption] : []);
       var under = said.map(function (t, i) { return ". " + t.replace(/\.+$/, i === said.length - 1 ? "." : ""); }).join("");
       var held = { "data-drawing-of": d.id };
-      return ["figure", inside ? sized(d, "fr-drawing", Object.assign(held, { "data-cut": "block:" + DRAWING + d.id })) : Object.assign({ "class": "fr-drawing" }, held), [{ svg: d.svg }, text("drawing:" + d.id, "figcaption", {}, [["b", {}, [d.title]], under])]];
+      var bare = copiesIn(d) ? [] : [["p", { "class": "fr-caption", "data-only-arcs": d.id }, [word("final_only_arcs")]]];
+      return ["figure", inside ? sized(d, "fr-drawing", Object.assign(held, { "data-cut": "block:" + DRAWING + d.id })) : Object.assign({ "class": "fr-drawing" }, held), [{ svg: d.svg }].concat(bare, [text("drawing:" + d.id, "figcaption", {}, [["b", {}, [d.title]], under])])];
     }
 
     var order = said.order || { blocks: [], rows: {} };
@@ -488,7 +494,9 @@
       underCircle.push(["p", { "class": "fr-arc", "data-cut": "arc:" + m.name }, [
         ["span", { "class": "fr-dot", style: "border-color:" + colour + (hollow ? "" : ";background:" + colour) }, []], text("arc:" + m.name, "span", {}, m.said)]]);
     });
-    var bare = mode === "none" ? null : (chosenRow ? made.circles[chosen.key] : null) || made.blank, size = fit(signed.diagnosis), caption = [];
+    /* Without the copies of the chosen hypothesis the circle holds the rearrangements alone, or is not printed. */
+    var coloured = (chosenRow ? made.circles[chosen.key] : null) || null, uncoloured = mode !== "none" && !coloured && !!made.blank;
+    var bare = mode === "none" ? null : coloured || (events.length ? made.blank : null) || null, size = fit(signed.diagnosis), caption = [];
     function fit(diagnosis) { return diagnosis ? fitted(diagnosis) : fitted(word("final_diagnosis_open"), OPEN_SIZE); }
     function ringOf(reach) { return bare ? bare.replace("</svg>", arcs(events, reach) + "</svg>") : null; }
     var ring = ringOf(size.reach);
@@ -501,6 +509,7 @@
         ["div", { "class": "fr-diagnosis" }, [
           text("diagnosis:label", "div", { "class": "fr-label" }, [word("final_diagnosis")]),
           ["div", { id: "final-diagnosis", "class": signed.diagnosis ? "fr-said" : "fr-said fr-open", style: ring ? fitStyle(size) : "" }, signed.diagnosis ? typed("diagnosis", signed.diagnosis) : [word("final_diagnosis_open")]]]]])]].concat(underCircle,
+      uncoloured && ring ? [["p", { "class": "fr-caption", "data-only-arcs": "page" }, [word("final_only_arcs")]]] : [],
       mode === "none" || !caption.length || goes("caption:circle", plain(caption)) ? [] : [["p", { "class": "fr-caption", "data-cut": "caption:circle" }, [text("caption:circle", "span", {}, caption)]]])];
     /* What a line without a row says: rows are included below, or none is. */
     function noneOf(part) {
@@ -550,7 +559,9 @@
     blocks.push(["summary", ["div", { "class": ring ? "fr-two" : "fr-two fr-no-circle", "data-block": "summary" }, [left].concat(lines.length && !goes("summary:lines", word("final_summary")) ? beside_ : [])]]);
 
     /* ---- copy number: the strip, the karyotype, the genes */
-    var drawings = said.drawings || [], strip = drawings.filter(function (d) { return d.id === "genome"; })[0] || null;
+    /* a drawing of copy number that has none is not printed, unless it shows rearrangements too */
+    var drawings = (said.drawings || []).filter(function (d) { return copiesIn(d) || arcsIn(d); }), bareOnes = (said.drawings || []).filter(function (d) { return !copiesIn(d); });
+    var strip = drawings.filter(function (d) { return d.id === "genome"; })[0] || null;
     var movedOut = !!strip && (!copiesPart || order.blocks.indexOf(DRAWING + "genome") >= 0);   /* moved out of the part */
     if (copiesPart) {
       var shown = strip && !movedOut ? !goes("block:" + DRAWING + "genome", strip.title) : false;
@@ -752,7 +763,16 @@
       var titles = stands[name].slice(0, 1).concat(stands[name].slice(1).slice(-1)).map(function (t) { var held = Array.from(t); return held.length <= TITLE ? t : held.slice(0, TITLE).join("").replace(/\s+$/, "") + "…"; });
       return { kind: "waits", name: name, part: titles.join(": ") || word("final_page_head"), said: filled(word("final_edit_waits"), { text: saidIn(edits[name].is), was: saidIn(edits[name].was), now: saidIn(texts[name]) }) };
     });
-    var lacking = copiesPart ? [["final_no_strip", there[DRAWING + "genome"]], ["final_no_karyotype", there["copies:changes"] || there["copies:iscn"]]].filter(function (l) { return !l[1]; }).map(function (l) { return word(l[0]); }) : [];
+    if (uncoloured) {
+      notices.push({ kind: "circle", name: "", part: "", said: filled(word(ring ? "final_circle_arcs" : "final_circle_out"), { why: word(chosen && !chosenRow ? "final_why_karyotype" : "final_why_no_copies") }) });
+    }
+    var withheld = [];
+    bareOnes.forEach(function (d) {
+      if (asked["block:" + DRAWING + d.id] === "part" || (d.id === "circle" && !big)) { return; }   /* the reader left it out */
+      if (!arcsIn(d)) { withheld.push(d.id); }
+      notices.push({ kind: "drawing", name: d.id, part: "", said: filled(word(arcsIn(d) ? "final_drawing_arcs" : "final_drawing_out"), { title: d.title, why: word("final_why_no_copies") }) });
+    });
+    var lacking = copiesPart ? [["final_no_strip", there[DRAWING + "genome"] || withheld.indexOf("genome") >= 0], ["final_no_karyotype", there["copies:changes"] || there["copies:iscn"]]].filter(function (l) { return !l[1]; }).map(function (l) { return word(l[0]); }) : [];
     if (lacking.length) { notices.push({ kind: "lacking", name: "", part: "", said: (lacking.length === 2 && word("final_no_strip_karyotype")) || lacking.join(" ") }); }
     if (chosen && chosen.key !== chosen.start && specs[chosen.table].form.labels.rerun) {
       notices.push({ kind: "rerun", name: "", part: "", said: filled(specs[chosen.table].form.labels.rerun, { key: chosen.key }) });
@@ -763,7 +783,7 @@
     var others = model.not_chosen.filter(function (n) { return !n.excluded; }).map(function (n) {
       return { table: n.table, key: n.key, of: n.of, belongs: n.belongs, name: nameOf(n.table, n, getter(n.table, n)) };
     });
-    return { page: ["article", { "class": "fr" }, page], others: others, notices: notices, elsewhere: elsewhere, sources: notPrinted(toldTablets, parts, manifest.tablets, word), circle: mode, big: big, fine: fine,
+    return { page: ["article", { "class": "fr" }, page], others: others, notices: notices, elsewhere: elsewhere, sources: notPrinted(toldTablets, parts, manifest.tablets, word), circle: mode, withheld: withheld, big: big, fine: fine,
              ring: function (diagnosis) { return ringOf(fit(diagnosis).reach); }, fit: fit, parts: named, removed: removed, texts: texts, waiting: waiting.slice(),
              lost: Object.keys(edits).filter(function (name) { return !(name in texts) && elsewhere.indexOf(name) < 0 && !removed.some(function (r) { return name.indexOf(r) === 0 || (r.indexOf("row:") === 0 && name.indexOf(r.slice(4)) >= 0); }); }) };
   }

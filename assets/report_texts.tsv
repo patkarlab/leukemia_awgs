@@ -332,3 +332,11 @@ label_final_edit_waits_here	an edited text is not applied, because its original 
 label_final_go_to	Go to it
 label_final_page_head	Head of the page
 label_follows_in_summary	{title}: the columns that follow the chosen row are those of {key}, not of the chosen {chosen}.
+label_final_only_arcs	Rearrangements only; copy number is not shown.
+label_final_circle_out	The circle on page 1 is not printed: {why}, and a circle without copy number reads as no change.
+label_final_circle_arcs	The circle on page 1 is printed without copy number, with the rearrangements only: {why}.
+label_final_drawing_out	“{title}” is not printed: {why}, and a drawing without copy number reads as no change.
+label_final_drawing_arcs	“{title}” is printed without copy number, with the rearrangements only: {why}.
+label_final_why_karyotype	the karyotype is not included
+label_final_why_no_copies	this report holds no copy numbers for it
+label_drawing_circle_arcs	Circle of the genome: the events in view

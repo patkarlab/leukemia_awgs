@@ -255,12 +255,13 @@ def layout_of(chroms) -> dict:
 
 
 def circle(chroms, changes, rules) -> str:
-    """The circle of the chromosomes; a change has the colour of its copies on the inner ring."""
+    """The circle of the chromosomes; a change has the colour of its copies on the inner ring.
+    Without changes (None, not an empty list) that ring is not drawn: an empty one reads as no change."""
     out, at = [], layout_of(chroms)
     for c in chroms:
         start, width = at[c["name"]]
-        out.append(ring_part(start, start + width, *CHROMOSOMES, "#AEB7C0") + ring_part(start, start + width, *COPIES[:2], "#EDF0F2"))
-        own = [x for x in changes if x["chrom"] == c["name"]]
+        out.append(ring_part(start, start + width, *CHROMOSOMES, "#AEB7C0") + ("" if changes is None else ring_part(start, start + width, *COPIES[:2], "#EDF0F2")))
+        own = [x for x in changes or [] if x["chrom"] == c["name"]]
         for x in own:
             a = start + min(x["start"], c["length"]) / c["length"] * width
             b = max(start + min(x["end"], c["length"]) / c["length"] * width, a + 0.035)
@@ -268,14 +269,14 @@ def circle(chroms, changes, rules) -> str:
         x, y = 200 + NAMES * math.sin(start + width / 2), 200 - NAMES * math.cos(start + width / 2)
         out.append(f'<text x="{x:.1f}" y="{y + 4.8:.1f}" text-anchor="middle" font-size="13.5" '
                    f'font-weight="{700 if own else 400}" fill="{"#17212B" if own else "#46535F"}">{short(c["name"])}</text>')
-    return ('<svg viewBox="0 0 400 400" role="img" aria-label="The chromosomes in a circle, with the changes of copy number">'
+    return ('<svg viewBox="0 0 400 400" role="img" aria-label="The chromosomes in a circle' + ("" if changes is None else ", with the changes of copy number") + '">'
             + "".join(out) + "</svg>")
 
 
 def copies(asset, records, chroms, rules, others=None) -> dict:
     """What the final report says and draws of each hypothesis, from the
     karyotype records: {words: {hypothesis: ...}, circles: {hypothesis: svg},
-    blank: the circle without a change, places: what an end of a rearrangement is placed by}. A Y chromosome is drawn where the sex
+    blank: the circle without the ring of the copies, places: what an end of a rearrangement is placed by}. A Y chromosome is drawn where the sex
     chromosomes of the record name it. `others`: the chromosomes of the other reference, on
     which the rearrangements lie. places holds chroms, {chromosome: [[length, centromere] on the reference of the
     circle, then on the other]}, layouts with and without Y, and with_y, the hypotheses drawn with it. arc_colours: the colours of the rearrangements
@@ -284,7 +285,7 @@ def copies(asset, records, chroms, rules, others=None) -> dict:
     drawn = chroms is not None and rules is not None
     if drawn:
         no_y = [c for c in chroms if short(c["name"]) != "Y"]
-        out["blank"] = circle(no_y, [], rules)
+        out["blank"] = circle(no_y, None, rules)
         out["arc_colours"] = [colour for name, colour in sorted((rules.get("colour") or {}).items()) if name.startswith("arc_")]
         there = {c["name"]: c for c in others or []}
         out["places"] = {"chroms": {c["name"]: [[of["length"], list(of["centromere"])] for of in (c, there[c["name"]])] for c in chroms if c["name"] in there},
@@ -651,6 +652,8 @@ def circle_of(selection) -> dict:
     return {"circle": held if held in CIRCLES else None, "big": big if isinstance(big, bool) else None}
 
 
+NO_COPIES, HAS_ARCS = re.compile(r'<svg[^>]*\sdata-copy-number="none"'), re.compile(r'<svg[^>]*\sdata-events="[1-9]')
+
 BESIDE = 50         # percent: drawings up to this size stand side by side
 
 
@@ -680,6 +683,17 @@ def looks_of(selection) -> dict:
     return {name: runs for name, runs in made.items() if runs is not None}
 
 
+def copies_in(d) -> bool:
+    """Whether a drawing of copy number holds copy numbers: report_drawings.js writes on one that
+    was made without any that it has none, for its dots or its ring would be plain grey. (copiesIn of report_sheet.js.)"""
+    return not NO_COPIES.match(d["svg"])
+
+
+def arcs_in(d) -> bool:
+    """Whether a drawing holds rearrangements, which it shows without copy numbers too. (arcsIn of report_sheet.js.)"""
+    return bool(HAS_ARCS.match(d["svg"]))
+
+
 def sheet(manifest, model, said) -> list:
     """The page: the tree that whole() gives."""
     return whole(manifest, model, said)["page"]
@@ -706,14 +720,16 @@ def whole(manifest, model, said) -> dict:
     this page is printed for (not_chosen of the model), each with its name (said_of_others). `notices`:
     [{kind, said, name, part}], what the reader is to know and the page does not say: an edit that waits
     (its name, and the part it stands in), the drawing of the genome or the karyotype that is not
-    there, and how a rerun follows the choice. The screen says them above the page, the command line in its log. `lost`: the edits of texts this page does not have; `elsewhere`: those of
+    there, a circle or another drawing that is not printed, or printed without copy number, because it has
+    none (it would be plain grey, which reads as no change), and how a rerun follows the choice. The screen says them above the page, the command line in its log. `lost`: the edits of texts this page does not have; `elsewhere`: those of
     the texts of a signature that stands on its tab only.
 
     The small print explains the abbreviations that occur on this page. `sources`: the sources
     that were consulted and are not printed; the tab Files says them.
 
     `circle`: what stands around the final diagnosis (said.circle, else the rearrangements where
-    one is included, else the copy number). `big`: whether the large circle is printed (said.big,
+    one is included, else the copy number); it stays the choice of the reader where the circle is not printed.
+    `withheld`: the included drawings that are not printed because they have no copy number. `big`: whether the large circle is printed (said.big,
     else where page 1 does not hold the rearrangements)."""
     final, labels = manifest.get("final") or {}, manifest.get("labels") or {}
     words = set(manifest.get("words") or {})
@@ -864,8 +880,13 @@ def whole(manifest, model, said) -> dict:
         said = d["said"] + ([d["caption"]] if d["caption"] else [])
         under = "".join(f". {FULL_STOP.sub('.' if i == len(said) - 1 else '', t)}" for i, t in enumerate(said))
         held = {"data-drawing-of": d["id"]}
+        bare = [] if copies_in(d) else [["p", {"class": "fr-caption", "data-only-arcs": d["id"]}, [word("final_only_arcs")]]]
         return ["figure", sized(d, "fr-drawing", dict(held, **{"data-cut": f"block:{DRAWING}{d['id']}"})) if inside else dict({"class": "fr-drawing"}, **held), [
-            {"svg": d["svg"]}, text(f"drawing:{d['id']}", "figcaption", {}, [["b", {}, [d["title"]]], under])]]
+            {"svg": d["svg"]}, *bare, text(f"drawing:{d['id']}", "figcaption", {}, [["b", {}, [d["title"]]], under])]]
+
+    # A drawing of copy number that has none is not printed, unless it shows rearrangements too.
+    drawings = [d for d in said.get("drawings") or [] if copies_in(d) or arcs_in(d)]
+    bare_ones = [d for d in said.get("drawings") or [] if not copies_in(d)]
 
     # The chosen hypothesis, where the reader included it.
     copies_part = next((p for p in parts if p["kind"] == "karyotype"), None)
@@ -911,7 +932,10 @@ def whole(manifest, model, said) -> dict:
         under_circle.append(["p", {"class": "fr-arc", "data-cut": f"arc:{table}|{key}"}, [
             ["span", {"class": "fr-dot", "style": f"border-color:{colour}" + ("" if hollow else f";background:{colour}")}, []], text(f"arc:{table}|{key}", "span", {}, name)]])
     size = fitted(signed["diagnosis"]) if signed["diagnosis"] else fitted(word("final_diagnosis_open"), OPEN_SIZE)
-    ring = (made["circles"].get(chosen["key"]) if chosen_row else None) or made["blank"] if mode != "none" else None
+    # Without the copies of the chosen hypothesis the circle holds the rearrangements alone, or is not printed.
+    coloured = made["circles"].get(chosen["key"]) if chosen_row else None
+    ring = None if mode == "none" else coloured or (made["blank"] if events else None)
+    uncoloured = mode != "none" and not coloured and bool(made["blank"])
     ring = ring.replace("</svg>", arcs(events, size["reach"]) + "</svg>") if ring else None
     caption = []
     if told:
@@ -924,7 +948,7 @@ def whole(manifest, model, said) -> dict:
                 ["div", {"id": "final-diagnosis", "class": "fr-said" if signed["diagnosis"] else "fr-said fr-open",
                          "style": f"font-size:{size['size']:g}pt;max-width:{size['width']:.1f}pt" if ring else ""},
                  typed("diagnosis", signed["diagnosis"]) if signed["diagnosis"] else [word("final_diagnosis_open")]]]]]],
-        ] + under_circle + ([] if mode == "none" or not caption or goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, [text("caption:circle", "span", {}, caption)]]])]
+        ] + under_circle + ([["p", {"class": "fr-caption", "data-only-arcs": "page"}, [word("final_only_arcs")]]] if uncoloured and ring else []) + ([] if mode == "none" or not caption or goes("caption:circle", plain(caption)) else [["p", {"class": "fr-caption", "data-cut": "caption:circle"}, [text("caption:circle", "span", {}, caption)]]])]
     lines, in_lines = [], []       # in_lines: the tables whose rows a line of the summary names
     for part in parts:
         if part["kind"] != "summary":
@@ -957,7 +981,7 @@ def whole(manifest, model, said) -> dict:
     blocks.append(("summary", ["div", {"class": "fr-two" if ring else "fr-two fr-no-circle", "data-block": "summary"}, [left] + (right if lines and not goes("summary:lines", word("final_summary")) else [])]))
 
     # ---- copy number: the strip, the karyotype, the genes
-    strip = next((d for d in said.get("drawings") or [] if d["id"] == "genome"), None)
+    strip = next((d for d in drawings if d["id"] == "genome"), None)
     moved_out = bool(strip) and (not copies_part or DRAWING + "genome" in order["blocks"])      # moved out of the part
     if copies_part:
         shown = strip and not goes(f"block:{DRAWING}genome", strip["title"]) if not moved_out else False
@@ -1115,7 +1139,7 @@ def whole(manifest, model, said) -> dict:
     # ---- the drawings, what the reader made of the case, the foot
     big = said["big"] if said.get("big") is not None else not events
     below = {name: [] for name, _node in blocks}        # the drawings under the last part that names their kind
-    for d in said.get("drawings") or []:
+    for d in drawings:
         if d["id"] == "genome" and not moved_out or d["id"] == "circle" and not big:
             continue
         homes = [p["id"] for p in parts if p["id"] in below and any(d["id"] == k or k[-1] in ":|" and d["id"].startswith(k) for k in p.get("drawings") or [])]
@@ -1172,14 +1196,23 @@ def whole(manifest, model, said) -> dict:
         titles = [t if len(t) <= TITLE else t[:TITLE].rstrip() + "…" for t in stands[name][:1] + stands[name][1:][-1:]]
         notices.append({"kind": "waits", "name": name, "part": ": ".join(titles) or word("final_page_head"),
                         "said": filled(word("final_edit_waits"), text=said_in(edits[name]["is"]), was=said_in(edits[name]["was"]), now=said_in(texts[name]))})
-    lacking = [lacks for lacks, held in (("final_no_strip", DRAWING + "genome" in there), ("final_no_karyotype", bool(there & {"copies:changes", "copies:iscn"}))) if copies_part and not held]
+    if uncoloured:
+        why = "final_why_karyotype" if chosen and not chosen_row else "final_why_no_copies"
+        notices.append({"kind": "circle", "name": "", "part": "", "said": filled(word("final_circle_arcs" if ring else "final_circle_out"), why=word(why))})
+    withheld = []
+    for d in bare_ones:
+        if asked.get(f"block:{DRAWING}{d['id']}") == "part" or d["id"] == "circle" and not big:
+            continue        # the reader left it out
+        withheld += [] if arcs_in(d) else [d["id"]]
+        notices.append({"kind": "drawing", "name": d["id"], "part": "", "said": filled(word("final_drawing_arcs" if arcs_in(d) else "final_drawing_out"), title=d["title"], why=word("final_why_no_copies"))})
+    lacking = [lacks for lacks, held in (("final_no_strip", DRAWING + "genome" in there or "genome" in withheld), ("final_no_karyotype", bool(there & {"copies:changes", "copies:iscn"}))) if copies_part and not held]
     if lacking:
         notices.append({"kind": "lacking", "name": "", "part": "", "said": len(lacking) == 2 and word("final_no_strip_karyotype") or " ".join(word(lacks) for lacks in lacking)})
     if chosen and chosen["key"] != chosen["start"] and specs[chosen["table"]]["form"]["labels"].get("rerun"):
         notices.append({"kind": "rerun", "name": "", "part": "", "said": filled(specs[chosen["table"]]["form"]["labels"]["rerun"], key=chosen["key"])})
     elsewhere = [name for name in edits if name not in texts and any(name.startswith(signature_rows.name_of(r["key"], "")) for r in sigs["rows"])]
     others = [dict({k: n[k] for k in ("table", "key", "of", "belongs")}, name=name_of(n["table"], n, getter(n["table"], n))) for n in model["not_chosen"] if not n["excluded"]]
-    return {"page": ["article", {"class": "fr"}, page], "others": others, "notices": notices, "elsewhere": elsewhere, "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
+    return {"page": ["article", {"class": "fr"}, page], "others": others, "notices": notices, "elsewhere": elsewhere, "sources": not_printed(told_tablets, parts, manifest.get("tablets"), word), "circle": mode, "withheld": withheld, "big": big, "parts": named, "removed": removed, "texts": texts, "waiting": waiting,
             "lost": [name for name in edits if name not in texts and name not in elsewhere and not any(name.startswith(r) or r.startswith("row:") and r[4:] in name for r in removed)]}
 
 

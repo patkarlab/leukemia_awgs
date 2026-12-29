@@ -140,11 +140,27 @@ What then still reached the printed page and spoke of the working of the report 
   number. The summary holds the chosen hypothesis as well, so there the sentence names the table it is about. The reports as built hold
   the columns of every hypothesis, so it is met only where a file of one is lacking;
 - "The drawing of the genome is not included." and "The karyotype is not included.": not printed, one line on the screen says which is
-  missing, also where the reader took the part out. **To judge:** without the karyotype the circle on page 1 is printed without a colour and now
-  without a word under it, as it would be for a genome without a change; the button "None" of the circle leaves it out;
+  missing, also where the reader took the part out;
 - the line of the drug response: "No finding among the included entries.";
 - in the table of hypotheses only the chosen one is printed; another that is ticked is treated like the rows of part A.
 
 The log of `render_final_report.py` has what left the page. High, average and low of a signature that is read from its place among the
 reference cases are worked out by the report alone, so a tool that gives no word changes nothing; what the word is stands beside
 each, on the tab and in print. Tests: `tests/test_report_final_off_paper.py`, `tests/test_report_signatures.py`.
+
+Then the user decided on drawings that would be plain grey, which reads as "no change":
+
+- the karyotype out, and the circle on page 1 shows copy number only or has no arc: the circle is not printed;
+- the karyotype out, and the circle shows an included rearrangement: the arcs and their names stay, the ring of the copies is not drawn, and
+  "Rearrangements only; copy number is not shown." stands under it, which can be neither written over nor left out;
+- the diagnosis stays on page 1 in both; one line on the screen says what was left out and why; the three buttons keep the reader's choice, and
+  with the karyotype in again the circle is as it was;
+- the drawing of the genome, of a chromosome and of a gene is not printed where the report holds no copy numbers for it, and is named on the
+  screen; the large circle keeps its rearrangements without the ring. Such a drawing says so itself (`data-copy-number="none"`,
+  `report_drawings.js`), so the command line knows it from the file of the selection. A gene whose copies were measured and are not settled is
+  an answer and prints, hollow dots and all;
+- "the karyotype out" means that the chosen hypothesis is not included. These drawings read the tables of the chosen hypothesis, so they keep
+  their colours then. Where the hypothesis is included and only its part of the page is taken out by its x, the circle keeps its colours too.
+
+A report built before this carries the circle with its ring and shows the change after its next build. Test:
+`tests/test_report_final_no_copies.py`.

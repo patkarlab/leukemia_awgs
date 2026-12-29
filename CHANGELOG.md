@@ -53,6 +53,13 @@ Two things stay on the page: "chosen in this report; the pipeline selected hypot
 copy numbers of another hypothesis than the chosen one, a sentence that names both. It can be neither written over
 nor left out, and it no longer stands at a table that prints none of these columns; under the summary it names the table.
 
+**No plain grey drawing of copy number in the final report.** With the karyotype left out the circle on page 1 is not
+printed, for a grey ring reads as no change. Where it shows an included rearrangement it stays with the arcs and their names, without the
+ring of the copies, and under it stands "Rearrangements only; copy number is not shown." The diagnosis stays on page 1 in both cases, the
+buttons keep the reader's choice, and the circle comes back with the karyotype. The same holds for the drawing of the genome, a
+chromosome, a gene and the large circle where the report holds no copy numbers for them. The screen says in one line for each what was
+left out and why; `render_final_report.py` 0.12.0 does the same and writes it to its log.
+
 **The word of a signature read from its place.** High, average or low is worked out by the report from the two ends of the
 middle of the reference cases and rests on no word of the tool. "The word describes the place among the reference cases
 of the lineage; it is not a tested cutoff." stands beside each such word, on the tab and in the final report.

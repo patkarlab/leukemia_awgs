@@ -102,6 +102,15 @@
                  state: column(SEGMENTS, "state_against_expected").cell(r), copies: copiesOfRow(SEGMENTS, r) };
       });
     }
+    /* Whether the report holds no segment of the chosen hypothesis, on one chromosome or at
+     * all: a drawing of it would be plain grey. Not told while the table is on its way. */
+    function noSegments(only) { return !built(SEGMENTS) || (holds(SEGMENTS, SEGMENT_COLUMNS) && !rowsOfChoice(SEGMENTS, only).length); }
+    /* The same of a region: neither copies nor a level of its own, and no stretch inside it
+     * whose copies are settled. Copies that are measured and not settled are an answer. */
+    function noCopiesOf(region) {
+      var c = copiesOfRegion(region), level = c && regionSays(region, "copies_measured_here");
+      return (!c || (c.n === null && (level === null || num(level) === null))) && !bracketsOf(region).some(function (b) { return b.copies && b.copies.n !== null; });
+    }
     /* The copies at a place of GRCh38 under the chosen hypothesis; null where no
      * segment lies. */
     var segmentsAt = null, segmentsFor = null;
@@ -287,7 +296,7 @@
       }
       if (!ready) { return null; }
       if (kind === "genome" && built(HYP)) { return { kind: kind, tab: "copy_number", title: words.drawing_genome, findings: [], under_choice: HYP, follows: true }; }
-      if (kind === "circle" && built(EVENTS)) { return { kind: kind, tab: "rearrangements", title: words.drawing_circle, findings: [], follows: built(HYP) }; }
+      if (kind === "circle" && built(EVENTS)) { return { kind: kind, tab: "rearrangements", title: noSegments() ? words.drawing_circle_arcs : words.drawing_circle, findings: [], follows: built(HYP) }; }
       if (kind === "chromosome" && drawings.files.chrom[rest]) {
         return { kind: kind, name: rest, tab: "copy_number", title: fill(words.drawing_chromosome, { name: rest.replace(/^chr/, "") }), follows: true, findings: onChromosome(rest) };
       }
@@ -351,11 +360,11 @@
       drivers().forEach(function (d) { if (d.change) { (of[d.change] = of[d.change] || []).push(d.gene); } });
       return D.genome({ chroms: P.drawn.base.references.hg38, rules: rules, width: width, key: key(), title: words.drawing_genome + ". " + chosenWords(), depth: depthBins(), copiesAt: copiesAt, levelOf: levelOf,
         segments: segmentRows(), sites: P.drawn.base.sites, changes: changesNow().map(function (c) { return Object.assign({}, c, { genes: (of[c.name] || []).slice(0, rules.genes_of_change) }); }),
-        arcs: eventsInView(true), chosen: extra.chosen, print: extra.print, low: extra.low });
+        arcs: eventsInView(true), chosen: extra.chosen, print: extra.print, low: extra.low, no_copies: noSegments() });
     }
     function circleDrawing(width, extra) {
-      return D.circle({ chroms: P.drawn.base.references.hg38, rules: rules, width: width, title: words.drawing_circle, events: eventsInView(false),
-        segments: built(SEGMENTS) ? segmentRows() : [], chosen: (extra || {}).chosen });
+      return D.circle({ chroms: P.drawn.base.references.hg38, rules: rules, width: width, title: about("circle").title, events: eventsInView(false),
+        segments: built(SEGMENTS) ? segmentRows() : [], no_copies: noSegments(), chosen: (extra || {}).chosen });
     }
 
     /* ---------------------------------------------------------- the switch */
@@ -570,7 +579,7 @@
           of.forEach(function (d) { if (d.region === g.name && !mine.some(function (m) { return m.gene === d.gene; })) { mine.push(d); } });
           return { name: g.name, start: g.hg38[1], end: g.hg38[2], drivers: mine, call: regionSays(g.name, "copies_here_said"), inner: innerOf(g.name) };
         }),
-        ends: ends, empty: ["p", "q"].filter(function (a) { return !there[a]; }) });
+        ends: ends, empty: ["p", "q"].filter(function (a) { return !there[a]; }), no_copies: noSegments(name) });
     }
     /* Which size of bin a chromosome is drawn with: the small ones where the run
      * counted them and the reader did not choose otherwise. */
@@ -813,17 +822,17 @@
     /* The drawings of a gene: exon by exon at equal width, then at true scale; a
      * region without a gene at true scale by its bins. */
     function geneDrawings(region, name, w, picked) {
-      var g = placeOf(region), bins = binsInCopies(region, bracketsOf(region)), out = [];
-      if (!g.t2t) { return [D.stretch({ start: g.hg38[1], end: g.hg38[2], bins: [], genes: [], none: rules.label.no_bins, reference: "GRCh38", rules: rules, width: w, title: region })]; }
+      var g = placeOf(region), bins = binsInCopies(region, bracketsOf(region)), out = [], none = noCopiesOf(region);
+      if (!g.t2t) { return [D.stretch({ no_copies: none, start: g.hg38[1], end: g.hg38[2], bins: [], genes: [], none: rules.label.no_bins, reference: "GRCh38", rules: rules, width: w, title: region })]; }
       /* A gene without exons there, as a saved selection may name one: the
        * stretch of the region is drawn. */
       if (!name || !((P.drawn["genes:" + g.t2t[0]] || {})[name] || {}).t2t) {
-        return [D.stretch({ start: g.t2t[1], end: g.t2t[2], bins: bins, genes: neighbours(region), brackets: bracketsOf(region), none: rules.label.no_bins, reference: "T2T-CHM13",
+        return [D.stretch({ no_copies: none, start: g.t2t[1], end: g.t2t[2], bins: bins, genes: neighbours(region), brackets: bracketsOf(region), none: rules.label.no_bins, reference: "T2T-CHM13",
           rules: rules, width: w, title: region, tall: true })];
       }
       var m = exonModel(region, name), low = Math.min.apply(null, m.on.starts), high = Math.max.apply(null, m.on.ends), around = Math.max(1000, (high - low) * 0.02);
-      out.push(D.geneExons({ name: name, gene: m.on, rules: rules, width: w, title: name + ", " + m.on.transcript, chosen: picked, exons: m.exons, noSites: m.noSites, brackets: m.brackets.filter(function (b) { return b.from; }) }));
-      out.push(D.stretch({ start: low - around, end: high + around, bins: bins.filter(function (b) { return overlap(b, { start: low - around, end: high + around }); }), genes: [Object.assign({ name: name }, m.on)],
+      out.push(D.geneExons({ no_copies: none, name: name, gene: m.on, rules: rules, width: w, title: name + ", " + m.on.transcript, chosen: picked, exons: m.exons, noSites: m.noSites, brackets: m.brackets.filter(function (b) { return b.from; }) }));
+      out.push(D.stretch({ no_copies: none, start: low - around, end: high + around, bins: bins.filter(function (b) { return overlap(b, { start: low - around, end: high + around }); }), genes: [Object.assign({ name: name }, m.on)],
         brackets: m.brackets, reference: "T2T-CHM13", rules: rules, width: w, title: name }));
       return out;
     }

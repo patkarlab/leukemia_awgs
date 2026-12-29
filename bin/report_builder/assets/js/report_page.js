@@ -3227,12 +3227,12 @@
   /* The page of the final report (report_sheet.js), with what only the screen
    * has: a box to take a finding out and the fields the reader writes into. */
   function drawFinal(report, said) {
-    var box = document.getElementById("final-body"), labels = manifest.labels || {}, n = printing(), d = selection.drawingIds().length;
+    var box = document.getElementById("final-body"), labels = manifest.labels || {}, n = printing();
+    var made = window.ReportSheet.whole(manifest, report, said), page = window.ReportSheet.build(made.page, document), d = selection.drawingIds().length - made.withheld.length;
     var top = document.body.classList.contains("final-open") ? window.pageYOffset : 0;
     clear(box);
     box.appendChild(el("p", { class: "fr-screen", id: "final-count", text: filled(labels.final_holds, {
       findings: filled(n === 1 ? labels.one_finding : labels.n_findings, { n: thousands(n) }), drawings: filled(d === 1 ? labels.one_drawing : labels.n_drawings, { n: d }) }) }));
-    var made = window.ReportSheet.whole(manifest, report, said), page = window.ReportSheet.build(made.page, document);
     box.appendChild(el("p", { class: "fr-screen", id: "final-order" }, [labels.final_order_about + " ", el("button", { type: "button", class: "cr-button", id: "final-standard-order",
       disabled: selection.hasOrder() ? null : "disabled", text: labels.final_standard_order, onclick: function () { selection.standardOrder(); remember(); openFinal(); } })]));
     drawOpen(box, report, made);
@@ -3779,7 +3779,7 @@
   /* The button that brings the large circle back under the part that names it, or leaves it out. */
   function bigCircle(page, made) {
     var labels = manifest.labels || {}, home = (manifest.final.sections || []).filter(function (p) { return (p.drawings || []).indexOf("circle") >= 0; })[0];
-    var part = home && page.querySelector('[data-block="' + home.id + '"]'), there = !!page.querySelector('[data-block="drawing:circle"]');
+    var part = home && page.querySelector('[data-block="' + home.id + '"]'), there = !!page.querySelector('[data-block="drawing:circle"]') || made.withheld.indexOf("circle") >= 0;
     if (!part || !panels || !panels.has("circle")) { return; }
     part.appendChild(el("p", { class: "fr-screen fr-tools" }, [el("button", { type: "button", class: "cr-button", id: "final-big", "aria-pressed": String(there), text: there ? labels.final_big_out : labels.final_big_add,
       onclick: function () {

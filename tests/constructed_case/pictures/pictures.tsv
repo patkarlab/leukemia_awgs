@@ -1,17 +1,17 @@
-# report_pictures.py 0.3.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 e58793bdfa4d88a1a3c4118ce84aab76c94f11f3454ea6f23254a6b2bf19b243, build fba84353c371; page 1440 pixels wide, 2 device pixels per page pixel
+# report_pictures.py 0.3.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 2ed16e703d3f8600815d275a9f40b9fdf0653015c6b2e4018fffa7d9eb2bb675, build 1675de58041a; page 1440 pixels wide, 2 device pixels per page pixel
 picture	shows	width	height	bytes
-tab_01_case.png	the tab "Case" as it opens	2880	3868	1190924
-tab_02_genes.png	the tab "Genes" as it opens	2880	3072	906927
-tab_03_rearrangements.png	the tab "Rearrangements" as it opens	2880	3268	648154
-tab_04_copy_number.png	the tab "Copy number" as it opens	2880	4036	1205565
-tab_05_variants.png	the tab "Variants" as it opens	2880	2512	619753
-tab_05_variants_opened.png	the tab "Variants" with the first line of its table opened	2880	2230	537002
-tab_06_germline.png	the tab "Germline" as it opens	2880	1670	454039
-tab_07_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	2880	2098	638156
-tab_08_methylation.png	the tab "Methylation" as it opens	2880	1640	379545
-tab_09_quality.png	the tab "Quality" as it opens	2880	5270	801701
-tab_10_files.png	the tab "Files" as it opens	2880	1640	602116
-copy_number_chromosome.png	one chromosome: its arms, both tracks, the bands and the regions of the panel	2768	1622	329287
+tab_01_case.png	the tab "Case" as it opens	2880	3868	1191134
+tab_02_genes.png	the tab "Genes" as it opens	2880	3072	907151
+tab_03_rearrangements.png	the tab "Rearrangements" as it opens	2880	3268	648374
+tab_04_copy_number.png	the tab "Copy number" as it opens	2880	4036	1205753
+tab_05_variants.png	the tab "Variants" as it opens	2880	2512	619981
+tab_05_variants_opened.png	the tab "Variants" with the first line of its table opened	2880	2230	537226
+tab_06_germline.png	the tab "Germline" as it opens	2880	1670	454253
+tab_07_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	2880	2098	638395
+tab_08_methylation.png	the tab "Methylation" as it opens	2880	1640	379750
+tab_09_quality.png	the tab "Quality" as it opens	2880	5270	801947
+tab_10_files.png	the tab "Files" as it opens	2880	1640	602348
+copy_number_chromosome.png	one chromosome: its arms, both tracks, the bands and the regions of the panel	2768	1622	329494
 copy_number_gene.png	one gene exon by exon and at true scale, with an exon opened	2768	1288	214652
 copy_number_region.png	a region without a gene, at true scale by its bins	2768	712	123424
 methylation_pictures.png	the pictures of the methylation tool, drawn by the report from its values (all made up)	2768	8908	1477823

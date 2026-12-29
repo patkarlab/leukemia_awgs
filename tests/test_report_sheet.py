@@ -83,7 +83,7 @@ HARNESS = """
 const S = require(process.argv[2]), jobs = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));
 const out = { cells: jobs.cells.map(j => S.cellNodes(j.pieces, n => n in j.row ? j.row[n] : null, j.styles, t => jobs.words.indexOf(t) >= 0)),
   pages: jobs.pages.map(j => S.sheet(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said)),
-  whole: jobs.pages.map(j => { const w = S.whole(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said); return [w.parts, w.removed, w.sources, w.circle, w.big, w.notices]; }) };
+  whole: jobs.pages.map(j => { const w = S.whole(Object.assign({}, jobs.manifest, j.manifest || {}), j.model, j.said); return [w.parts, w.removed, w.sources, w.circle, w.big, w.notices, w.withheld]; }) };
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -277,6 +277,9 @@ def hypotheses(sheet):
     check("5 each change stands on the inner ring in the colour of its copies", sorted(changed) == sorted(["#000001", "#000000", "#000001", "#000003", "#000007"]), changed)
     check("5 Y is drawn where the record names it, and in no other",
           ">Y</text>" in ring and ">Y</text>" not in made["circles"]["2"] and ">Y</text>" not in made["blank"], "")
+    inner = '"#EDF0F2"'
+    check("5 the circle for a hypothesis that is not included has no ring of the copies; one without a change has an empty one",
+          inner not in made["blank"] and made["blank"].count("<path") == 7 and "copy number" not in made["blank"] and final_sheet.circle(chroms, [], rules).count(inner) == 8 and ring.count(inner) == 8, made["blank"][:300])
     check("5 a record without a list of chromosomes has words and no circle",
           final_sheet.copies(sheet, [], None, None) == {"words": {}, "circles": {}, "blank": None, "places": None, "arc_colours": []})
 
@@ -352,6 +355,19 @@ def main():
                   for n, words_ in (("short", "a made-up diagnosis"), ("long", "a made-up diagnosis of Many Words and (some) signs, " * 4), ("one word", "W" * 60), ("lines", "one\ntwo\n\nthree"))}
         circles = [("events, " + n, model, dict(wrote, **more)) for n, model in around.items() for more in (
             {}, {"circle": "copies"}, {"circle": "none"}, {"circle": "rearrangements", "big": True}, {"big": False}, {"removed": {f"row:{events['id']}|{placed[0]['key']}": "part", f"arc:{events['id']}|{placed[1]['key']}": "part"}})]
+        # Without the chosen hypothesis, and with drawings of copy number that hold none.
+        choice_id = next(t["id"] for t in manifest["tables"] if t["choice"])
+        no_karyotype = final_report.final_model(manifest, report, dict(with_events, tables=dict(with_events["tables"], **{choice_id: []})))
+        no_events = final_report.final_model(manifest, report, dict(with_events, tables={}))
+        grey = [dict(drawing, id=name, title=f"Drawing {name} <b>", svg=f'<svg class="dr" aria-label="a &gt; b"{more} data-copy-number="none"><path data-events="5"></path></svg>')
+                for name, more in (("genome", ""), ("circle", ' data-events="2"'), ("chromosome:chr1", ""), ("gene:R|G", ""), ("event:rearrangement_events|x", ""))]
+        no_arcs = [dict(grey[1], svg=grey[1]["svg"].replace('data-events="2"', 'data-events="0"')), dict(grey[0], svg=drawing["svg"])]
+        coloured = [(f"{n}, {i}", model, said) for n, model in (("the karyotype out, with rearrangements", no_karyotype), ("the karyotype out, without", no_events), ("the karyotype in", around["short"]))
+                   for i, said in enumerate((blank, dict(blank, circle="copies"), dict(blank, circle="none"), dict(blank, circle="rearrangements"),
+                                             dict(blank, removed={f"arc:{events['id']}|{e['key']}": "part" for e in placed}),
+                                             dict(wrote, drawings=grey, big=True), dict(wrote, drawings=no_arcs, big=True), dict(wrote, drawings=grey, big=False, removed={"block:drawing:genome": "part"}),
+                                             dict(blank, removed={"block:karyotype": "part"})))]
+        jobs += [(name, model, said, {}) for name, model, said in coloured]
         jobs += [(name, model, said, {}) for name, model, said in circles] + [("nothing, a circle asked for", models["nothing"], dict(blank, circle="rearrangements"), {})]
         given = {"page": {}, "table": {"methylation_markers": ["given a part <b>"]}, "summary": {"summary_multiome": ["read from a part"]}}
         partly = {"final": dict(manifest["final"], **{k: v for k, v in input_notes.on_sheet(manifest["final"], given).items() if k in ("sections", "cells")})}
@@ -388,8 +404,8 @@ def main():
         check("6 the parts in their order: copy number, rearrangements, variants, germline, drugs, the interpretation",
               parts == ["karyotype", "rearrangements", "variants", "germline", "drugs", "interpretation"], parts)
         tags = [n[0] + "." + n[1].get("class", "") for n in tree[2]]
-        check("6 the head first, the line of quality under it, then the circle beside the summary; the foot and the small print last",
-              tags[:2] == ["header.fr-head", "div.fr-quality"] and "div.fr-two" in tags[:4] and tags[-2:] == ["footer.fr-foot", "div.fr-fine"], tags)
+        check("6 the head first, the line of quality under it, then the diagnosis beside the summary; the foot and the small print last",
+              tags[:2] == ["header.fr-head", "div.fr-quality"] and "div.fr-two fr-no-circle" in tags[:4] and tags[-2:] == ["footer.fr-foot", "div.fr-fine"], tags)
         check("6 every part of the findings says that none is included",
               all(labels["final_none_included"] in text_of(one(tree, data_part=p)) for p in parts[1:5]))
         lines = [n for n in nodes_of(tree) if n[0] == "tr" and n[1].get("data-part", "").startswith("summary_")]
@@ -413,13 +429,44 @@ def main():
               'stroke-width="8"' not in json.dumps(tree) and one(tree, **{"class": "fr-karyotype"}) is None
               and labels["final_no_karyotype"] not in text_of(tree) and labels["final_no_strip"] not in text_of(tree) and one(tree, data_cut="caption:circle") is None)
         check("6 what is not included is not said on the page but beside it, in one line",
-              [n["said"] for n in final_sheet.whole(manifest, models["nothing"], blank)["notices"]] == [labels["final_no_strip_karyotype"]])
+              [n["said"] for n in final_sheet.whole(manifest, models["nothing"], blank)["notices"]] == [final_sheet.filled(labels["final_circle_out"], why=labels["final_why_karyotype"]), labels["final_no_strip_karyotype"]])
+
+        # ---- 6: the circle and the drawings of copy number without copy number
+        def state(name):
+            whole = final_sheet.whole(manifest, *next((model, said) for n, model, said in coloured if n == name))
+            page = whole["page"]
+            return {"ring": "fr-no-circle" not in json.dumps(page), "inner": '#EDF0F2' in json.dumps(page), "arcs": json.dumps(page).count("data-arc="), "names": sum(n[1].get("class") == "fr-arc" for n in nodes_of(page)),
+                    "only": [n[1]["data-only-arcs"] for n in nodes_of(page) if "data-only-arcs" in n[1]], "drawings": [n[1]["data-drawing-of"] for n in nodes_of(page) if "data-drawing-of" in n[1]],
+                    "diagnosis": text_of(one(page, id="final-diagnosis")), "said": [n["said"] for n in whole["notices"] if n["kind"] in ("circle", "drawing")], "lacking": [n["said"] for n in whole["notices"] if n["kind"] == "lacking"],
+                    "mode": whole["circle"], "withheld": whole["withheld"]}
+        why, none = labels["final_why_karyotype"], labels["final_why_no_copies"]
+        out, only = final_sheet.filled(labels["final_circle_out"], why=why), final_sheet.filled(labels["final_circle_arcs"], why=why)
+        kept_, gone_ = state("the karyotype out, with rearrangements, 0"), state("the karyotype out, without, 0")
+        check("6 the karyotype out, a rearrangement in: the arcs and their names without the ring of the copies, and the sentence under them",
+              kept_["ring"] and not kept_["inner"] and kept_["arcs"] == kept_["names"] == len(placed) and kept_["only"] == ["page"] and kept_["said"] == [only] and kept_["mode"] == "rearrangements", kept_)
+        check("6 the karyotype out and nothing to draw: no circle, the diagnosis stays, and one line says why",
+              not gone_["ring"] and not gone_["only"] and gone_["diagnosis"] == "a made-up diagnosis of some length" and gone_["said"] == [out], gone_)
+        copies_only, none_asked, no_arc = (state(f"the karyotype out, with rearrangements, {n}") for n in (1, 2, 4))
+        check("6 the karyotype out and copy number asked for: no circle, and the choice is kept", not copies_only["ring"] and copies_only["said"] == [out] and copies_only["mode"] == "copies" and not copies_only["names"], copies_only)
+        check("6 no circle asked for: none, and nothing is said of it", not none_asked["ring"] and not none_asked["said"] and none_asked["mode"] == "none", none_asked)
+        check("6 every arc left out: no circle", not no_arc["ring"] and no_arc["said"] == [out] and no_arc["diagnosis"], no_arc)
+        back = state("the karyotype in, 0")
+        check("6 the karyotype in: the ring of the copies, the arcs, and no such sentence", back["ring"] and back["inner"] and back["arcs"] == len(placed) and not back["only"] and not back["said"], back)
+        part_out = state("the karyotype in, 8")
+        check("6 the hypothesis included and only its part of the page taken out: the circle keeps its copies", part_out["inner"] and not part_out["only"] and not part_out["said"], part_out)
+        bare_, few, left = (state(f"the karyotype in, {n}") for n in (5, 6, 7))
+        names_ = [d["id"] for d in grey]
+        check("6 a drawing without copy number is not printed, and each is named with the reason; the large circle keeps its rearrangements",
+              bare_["drawings"] == ["circle"] and bare_["only"] == ["circle"] and bare_["withheld"] == [n for n in names_ if n != "circle"] and not bare_["lacking"]
+              and bare_["said"] == [final_sheet.filled(labels["final_drawing_arcs" if n == "circle" else "final_drawing_out"], title=f"Drawing {n} <b>", why=none) for n in names_], bare_)
+        check("6 the large circle without a rearrangement is not printed either; a drawing that has copy numbers is", few["drawings"] == ["genome"] and few["withheld"] == ["circle"] and len(few["said"]) == 1, few)
+        check("6 one the reader left out is not named as withheld", "genome" not in left["withheld"] and "circle" not in left["withheld"] and len(left["said"]) == 3 and left["lacking"] == [labels["final_no_strip"]], left)
 
         # ---- 7 ----------------------------------------------------------------------
         for (name, model, said, more), theirs, told in zip(jobs, seen["pages"], seen["whole"]):
             whole = final_sheet.whole(dict(manifest, **more), model, said)
             mine = whole["page"]
-            same = mine == theirs and [whole[k] for k in ("parts", "removed", "sources", "circle", "big", "notices")] == told
+            same = mine == theirs and [whole[k] for k in ("parts", "removed", "sources", "circle", "big", "notices", "withheld")] == told
             name += ", with parts the reader left out" if said is fewer else ", with every empty part left out" if said is bare_out else ""
             check(f"7 {name}{'' if said is blank else ', with what the reader wrote' if said is wrote else ', with the order and the tablets the reader chose'}: node for node the page of the browser", same,
                   "" if same else next((f"{a} / {b}" for a, b in zip(nodes_of(mine), nodes_of(theirs)) if a[:2] != b[:2]), "texts"))

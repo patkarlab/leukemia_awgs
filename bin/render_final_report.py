@@ -34,8 +34,9 @@ error, and a line counts such rows; with --strict it is exit status 1 too, as is
 text whose original has changed.
 
 The standard error also has what the page of the report says on the screen only: which edited text
-is not applied and where it stands, that the drawing of the genome or the karyotype is not included, and how a
-rerun of the pipeline follows the chosen row.
+is not applied and where it stands, that the drawing of the genome or the karyotype is not included, which circle
+or drawing of copy number is not printed or printed with its rearrangements only, because without copy number it
+would be plain grey and read as no change, and how a rerun of the pipeline follows the chosen row.
 
 The file of the selection carries each included drawing as vector graphics, as
 it was drawn when the selection was saved; a drawing that holds anything but
@@ -60,7 +61,7 @@ import final_report  # noqa: E402
 import final_sheet  # noqa: E402
 from markupsafe import escape  # noqa: E402
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">

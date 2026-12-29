@@ -76,6 +76,10 @@
   /* The width of a text in px, near enough to keep names apart. */
   function wide(words, size) { return String(words).length * (size || 12) * 0.56; }
 
+  /* A drawing of copy number for which the report holds none (v.no_copies) says so on its outermost
+   * element, data-copy-number="none": the final report does not print it (report_sheet.js, final_sheet.py). */
+  function noCopies(v, o) { return Object.assign(o, { "data-copy-number": v.no_copies ? "none" : null }); }
+
   function whole(width, height, label, inner, o) {
     return tag("svg", Object.assign({ "class": "dr", viewBox: "0 0 " + n1(width) + " " + n1(height), role: "img", "aria-label": label,
       "data-width": n1(width), "data-height": n1(height), "font-family": FONT }, o || {}), inner);
@@ -334,7 +338,7 @@
     [0, 0.5, 1].forEach(function (m) { out += text(left - 6, shareY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
     var signs = copyKeyLine(rules, left, bottom + 32, 11.5, W);
     out += signs.svg;
-    return { svg: whole(W, bottom + 42 + signs.more, v.title || "", out, { "data-drawing": "genome", "data-chosen": v.key }), at: at, perBase: perBase, left: left, right: right };
+    return { svg: whole(W, bottom + 42 + signs.more, v.title || "", out, noCopies(v, { "data-drawing": "genome", "data-chosen": v.key })), at: at, perBase: perBase, left: left, right: right };
   }
 
   /* The names of the changes, each beside its level in the colour of its copies:
@@ -474,7 +478,7 @@
     for (var m = 0; m * 1e6 <= c.length; m += stepMb) { out += text(left + m * 1e6 * per, foot, m + (m ? "" : " Mb"), { size: 10.5, fill: SOFT, anchor: m ? "middle" : "start", part: "tick" }); }
     var signs = copyKeyLine(rules, left, foot + 18, 11, W);
     out += signs.svg;
-    return { svg: whole(W, foot + 28 + signs.more, v.title || "", out, { "data-drawing": "chromosome", "data-chrom": c.name, "data-chosen": v.key, "data-bins": v.small ? "small" : "large" }), left: left, right: right, perBase: per };
+    return { svg: whole(W, foot + 28 + signs.more, v.title || "", out, noCopies(v, { "data-drawing": "chromosome", "data-chrom": c.name, "data-chosen": v.key, "data-bins": v.small ? "small" : "large" })), left: left, right: right, perBase: per };
   }
 
   /* --------------------------------------------------------------- a gene */
@@ -541,7 +545,7 @@
       if (i % every === 0 || i === n - 1 && n % every > every / 2) { out += text(x0 + w / 2, box + 29, String(e.n), { size: 11, anchor: "middle", fill: v.chosen === e.n ? INK : SOFT, weight: v.chosen === e.n ? 700 : null, part: "exon" }); }
       out += tag("rect", { x: n1(x0), y: n1(d[0]), width: n1(w), height: n1(box + 32 - d[0]), fill: "transparent", "data-go": "exon:" + e.n, "class": "dr-go" }, title(e.title));
     });
-    return { svg: whole(W, box + 38, v.title || "", out, { "data-drawing": "gene", "data-gene": v.name }), left: left, right: right, width: w };
+    return { svg: whole(W, box + 38, v.title || "", out, noCopies(v, { "data-drawing": "gene", "data-gene": v.name })), left: left, right: right, width: w };
   }
 
   /* A stretch at true scale: the bins of the sample, the genes with exons and
@@ -589,7 +593,7 @@
     for (var p = Math.ceil(v.start / step) * step; p <= v.end; p += step) {
       out += line(X(p), foot - 10, X(p), foot - 6, HAIR, 1) + text(X(p), foot + 5, thousands(p), { size: 10.5, fill: SOFT, anchor: X(p) > right - 40 ? "end" : X(p) < left + 40 ? "start" : "middle", part: "tick" });
     }
-    return { svg: whole(W, foot + 12, v.title || "", out, { "data-drawing": "stretch" }), left: left, right: right, perBase: per, start: v.start };
+    return { svg: whole(W, foot + 12, v.title || "", out, noCopies(v, { "data-drawing": "stretch" })), left: left, right: right, perBase: per, start: v.start };
   }
 
   function arrows(a, b, y, strand) {
@@ -874,7 +878,7 @@
   /* ----------------------------------------------------- the circle */
 
   /* v: {chroms, rules, width, title, events: [{key, name, a: {chrom, arm, share},
-   * b}], segments: [{chrom, start, end, state}], chosen} */
+   * b}], segments: [{chrom, start, end, state}], no_copies (no ring of the copies), chosen} */
   function circle(v) {
     var W = v.width || 400, mid = W / 2, R = mid - 20, rules = v.rules, gap = 0.018, out = "";
     var total = v.chroms.reduce(function (s, c) { return s + c.length; }, 0), per = (2 * Math.PI - gap * v.chroms.length) / total, at = Object.create(null), angle = -Math.PI / 2;
@@ -888,7 +892,7 @@
       var q0 = at[c.name].from, q1 = q0 + c.length * per, qm = (q0 + q1) / 2;
       out += tag("path", { d: ring(R - 9, R, q0, q1), fill: "#AEB7C0", "data-chrom": c.name }, title(filled(rules.label.chromosome, { name: bare(c.name) })));
       out += path(ring(R - 9, R, q0 + c.centromere[0] * per, q0 + c.centromere[1] * per), { fill: rules.colour["band.acen"] });
-      out += path(ring(R - 20, R - 13, q0, q1), { fill: "#EDF0F2" });
+      if (!v.no_copies) { out += path(ring(R - 20, R - 13, q0, q1), { fill: "#EDF0F2" }); }   /* an empty ring reads as no change */
       out += text(mid + (R + 11) * Math.cos(qm), mid + (R + 11) * Math.sin(qm) + 4, bare(c.name), { size: 10.5, anchor: "middle", fill: SOFT });
     });
     (v.segments || []).forEach(function (s) {
@@ -907,7 +911,7 @@
         path(d, { fill: "none", stroke: "transparent", "stroke-width": many ? 3 : 10 }));
       if (on) { last = one; } else { body += one; }
     });
-    return { svg: whole(W, W, v.title || "", title(rules.label.placed_by_share_circle) + out + body + last, { "data-drawing": "circle", "data-events": v.events.length }) };
+    return { svg: whole(W, W, v.title || "", title(rules.label.placed_by_share_circle) + out + body + last, noCopies(v, { "data-drawing": "circle", "data-events": v.events.length })) };
   }
 
   var api = { copyKey: copyKey, copyColour: copyColour, genome: genome, chromosome: chromosome, geneExons: geneExons, stretch: stretch, event: event, circle: circle, shareOf: shareOf, atShare: atShare,
