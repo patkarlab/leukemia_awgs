@@ -85,6 +85,22 @@ MANY = 'sleep 0.3\nfor i in $(seq 1 3000); do echo "line $i of the usage text"; 
 BCFTOOLS = 'echo "bcftools 1.23.1"\necho "Using htslib 1.23.1"\n' + MANY
 
 
+def shell_tools(folder):
+    """The programs of the system's own folders by link, but for the two of the
+    step. A system may have a real bcftools there (apt installs it so), and it
+    must not answer for the one a case leaves out."""
+    for place in ("/usr/bin", "/bin"):
+        for path in Path(place).iterdir():
+            link = Path(folder) / path.name
+            if path.name not in ("SURVIVOR", "bcftools") and not link.is_symlink():
+                link.symlink_to(path)
+    return str(folder)
+
+
+TOOLS = tempfile.TemporaryDirectory()
+SHELL_TOOLS = shell_tools(TOOLS.name)
+
+
 def run(block, survivor, bcftools=BCFTOOLS):
     """Run the block under the task's shell options; (exit status, lines)."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -96,7 +112,7 @@ def run(block, survivor, bcftools=BCFTOOLS):
         env = dict(os.environ)
         # only the constructed programs and the shell's own tools: a real
         # SURVIVOR further down the path must not answer for a missing one
-        env["PATH"] = tmp + ":/usr/bin:/bin"
+        env["PATH"] = tmp + ":" + SHELL_TOOLS
         done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=env)
         return done.returncode, done.stdout.split("\n")[:-1]
 

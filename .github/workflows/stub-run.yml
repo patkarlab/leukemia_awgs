@@ -65,7 +65,7 @@ jobs:
       - name: Install the command-line tools and the Python packages the tests need
         run: |
           sudo apt-get update
-          sudo apt-get install -y samtools bcftools tabix mosdepth
+          sudo apt-get install -y samtools bcftools tabix mosdepth poppler-utils
           pip install jinja2 pandas beautifulsoup4 pysam scipy matplotlib
 
       # The environment of the browser tests, as docs/REPORT_TESTS.md makes it.
