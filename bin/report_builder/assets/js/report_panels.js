@@ -35,6 +35,8 @@
     function num(text) { var n = P.E.toNumber(text); return isNaN(n) ? null : n; }
     function fill(text, values) { return D.filled(text, values); }
     function column(id, name) { return P.tables[id].column(name); }
+    /* Whether a table is there with its key and the named columns loaded. */
+    function holds(id, names) { return built(id) && P.tables[id].holds(names); }
 
     /* ---------------------------------------------------- the files */
 
@@ -105,8 +107,9 @@
     var segmentsAt = null, segmentsFor = null;
     function copiesAt(chrom, place) {
       if (segmentsFor !== key()) {
-        segmentsFor = key(); segmentsAt = Object.create(null);
-        segmentRows().forEach(function (s) { (segmentsAt[s.chrom] = segmentsAt[s.chrom] || []).push(s); });
+        var at = Object.create(null);
+        segmentRows().forEach(function (s) { (at[s.chrom] = at[s.chrom] || []).push(s); });
+        segmentsFor = key(); segmentsAt = at;
       }
       var list = segmentsAt[chrom] || [];
       for (var i = 0; i < list.length; i++) { if (place >= list[i].start && place < list[i].end) { return list[i].copies; } }
@@ -238,7 +241,7 @@
     function viewData(done) { columnsOf(EVENTS, SIDES, function (problem) {
       if (problem || !built(EVENTS)) { done(problem); return; }
       if (P.frames[EVENTS] && P.frames[EVENTS].ready) { done(null); return; }
-      P.startingRows(P.specs[EVENTS], {}, SIDES, function (rows) { startRows = rows || []; done(null); });
+      P.startingRows(P.specs[EVENTS], {}, SIDES, function (rows, failed) { if (rows) { startRows = rows; } done(failed); });
     }); }
     var startRows = [];
     /* The events in the present view: those the table shows, or those it starts
@@ -303,7 +306,7 @@
     function onChromosome(name) {
       var out = [];
       [CHANGES, ARMS, SEGMENTS].forEach(function (id) {
-        if (!built(id) || !P.tables[id].has("chrom") || !P.specs[id].key.every(function (k) { return P.tables[id].has(k); })) { return; }
+        if (!holds(id, id === CHANGES ? ["chrom", "region"] : ["chrom"])) { return; }
         P.selection().keys(id).forEach(function (k) {
           var r = P.tables[id].rowOf(k);
           if (r >= 0 && column(id, "chrom").cell(r) === name && !(id === CHANGES && !P.isWord(column(id, "region").cell(r)))) { out.push([id, k]); }
@@ -314,7 +317,7 @@
     function ofRegion(region) {
       var out = [];
       [CHANGES, REGIONS, INNER].forEach(function (id) {
-        if (!built(id) || !P.tables[id].has("region")) { return; }
+        if (!holds(id, ["region"])) { return; }
         P.selection().keys(id).forEach(function (k) { var r = P.tables[id].rowOf(k); if (r >= 0 && column(id, "region").cell(r) === region) { out.push([id, k]); } });
       });
       return out;
@@ -457,6 +460,7 @@
         if (!ready) { nothing(node, words.drawing_no_data + " " + missing()); return; }
         genomeData(function (problem) {
           if (problem) { nothing(node, "data/" + problem); return; }
+          if (node.closest('[data-tab="copy_number"]')) { startChromosome(); }
           var t = P.tables[HYP], k = key(), row = t.rowOf(k);
           function get(n) { return t.column(n).cell(row); }
           clear(node);
@@ -523,19 +527,20 @@
     var sitesHeld = {};
     function sitesOn(name) {
       if (!sitesHeld[name]) {
-        var held = (P.drawn["chrom:" + name] || {}).sites || { pos: [], share: [] }, at = 0;
+        if (!P.drawn["chrom:" + name]) { return []; }
+        var held = P.drawn["chrom:" + name].sites || { pos: [], share: [] }, at = 0;
         sitesHeld[name] = held.pos.map(function (step, i) { at += step; return { pos: at, share: held.share[i] / UNITS }; });
       }
       return sitesHeld[name];
     }
     function callOf(region) {
-      if (!built(REGIONS) || !P.tables[REGIONS].has("call")) { return null; }
+      if (!holds(REGIONS, ["call"])) { return null; }
       var r = P.tables[REGIONS].rowOf(region);
       return r < 0 ? null : column(REGIONS, "call").cell(r);
     }
     /* A cell of the columns that say the copies of a region (region_copies.py). */
     function regionSays(region, name) {
-      if (!built(REGIONS) || !P.tables[REGIONS].has(name)) { return null; }
+      if (!holds(REGIONS, [name])) { return null; }
       var r = P.tables[REGIONS].rowOf(region);
       return r < 0 ? null : column(REGIONS, name).cell(r);
     }
@@ -594,7 +599,13 @@
       panel("chromosome").forEach(function (node) {
         if (!visible(node)) { return; }
         if (!built(HYP) || !ready) { clear(node); return; }
-        if (!chrom) { chrom = firstChromosome(); }
+        if (!chrom) {
+          genomeData(function (problem) {
+            if (problem) { nothing(node, "data/" + problem); return; }
+            if (startChromosome()) { drawChromosome(); } else { clear(node); }
+          });
+          return;
+        }
         var name = chrom;
         chromosomeData(name, function (problem) {
           if (problem) { nothing(node, "data/" + problem); return; }
@@ -623,9 +634,15 @@
         });
       });
     }
-    function firstChromosome() {
-      var c = (P.drawn.base && changesNow()[0]) || null, names = Object.keys(drawings.files.chrom || {});
-      return c && drawings.files.chrom[c.chrom] ? c.chrom : names[0] || null;
+    /* The chromosome the level starts on: that of the first change. Which one it is
+     * is known once the data of the genome are loaded (genomeData); asked before,
+     * the answer would be kept for good. */
+    function startChromosome() {
+      if (!chrom) {
+        var c = changesNow()[0], names = Object.keys(drawings.files.chrom || {});
+        chrom = c && drawings.files.chrom[c.chrom] ? c.chrom : names[0] || null;
+      }
+      return chrom;
     }
     /* One row for each arm: its cells under the chosen hypothesis. */
     function armTable(name) {
@@ -920,17 +937,18 @@
      * junctions lie on T2T-CHM13, as the exons drawn do. */
     function pagesNear(name, e) {
       if (!pageRows) {
-        pageRows = [];
+        var found = [];
         PAGES.filter(built).forEach(function (id) {
           linksOf(id).forEach(function (l) {
             var page = column(id, l[0]), where = l[1].chromosome ? column(id, l[1].chromosome) : null;
             for (var r = 0; where && r < P.tables[id].rows; r++) {
               if (!P.hasPage(l[1], page.cell(r))) { continue; }
               var place = l[1].positions.map(function (c) { return num(column(id, c).cell(r)); }).filter(function (x) { return x !== null; })[0];
-              pageRows.push({ chrom: where.cell(r), pos: place, href: P.pageAddress(l[1], page.cell(r), where.cell(r), String(place)), of: P.tables[id].key(r) });
+              found.push({ chrom: where.cell(r), pos: place, href: P.pageAddress(l[1], page.cell(r), where.cell(r), String(place)), of: P.tables[id].key(r) });
             }
           });
         });
+        pageRows = found;
       }
       return pageRows.filter(function (p) { return p.chrom === name && p.pos >= e.start - rules.edge_near_bp && p.pos <= e.end + rules.edge_near_bp; }).slice(0, 4);
     }
@@ -1622,10 +1640,14 @@
 
     /* A click on a row of the table of changes opens its place. */
     function rowClicked(frame, row) {
-      if (frame.spec.id === DRIVERS && ready) { openGene(column(DRIVERS, "region").cell(row), column(DRIVERS, "gene").cell(row), true); return true; }
-      if (frame.spec.id !== CHANGES || !ready) { return false; }
-      var region = column(CHANGES, "region").cell(row);
-      if (P.isWord(region)) { openChromosome(column(CHANGES, "chrom").cell(row), true); } else { openGene(region, null, true); }
+      var id = frame.spec.id, place = ["region", "chrom", "gene"];
+      if ((id !== DRIVERS && id !== CHANGES) || !ready) { return false; }
+      all([function (d) { load([fileOf("base")], d); }, function (d) { columnsOf(id, place, d); }], function (problem) {
+        if (problem) { return; }
+        var region = column(id, "region").cell(row);
+        if (id === DRIVERS) { openGene(region, column(DRIVERS, "gene").cell(row), true); }
+        else if (P.isWord(region)) { openChromosome(column(CHANGES, "chrom").cell(row), true); } else { openGene(region, null, true); }
+      });
       return true;
     }
     function shown(node) {
@@ -1635,7 +1657,7 @@
       if (node.querySelector('[data-panel="tool_pictures"]')) { drawTools(); }
       if (node.querySelector('[data-panel="genes"]')) { drawGenes(); }
       if (node.querySelector('[data-panel="drugs"]')) { drawDrugs(); }
-      if (node.querySelector('[data-panel="chromosome"]')) { load(ready ? [fileOf("base")] : [], function () { drawChromosome(); drawGene(); }); }
+      if (node.querySelector('[data-panel="chromosome"]')) { drawChromosome(); drawGene(); }
       if (node.querySelector('[data-panel="circle"]')) { drawCircle(); }
       Array.prototype.forEach.call(node.querySelectorAll(".cr-switch[data-drawing]"), function (place) {
         if (about(place.getAttribute("data-drawing"))) { place.parentNode.replaceChild(drawingSwitch(place.getAttribute("data-drawing")), place); }
