@@ -1,7 +1,7 @@
 # leukemia_awgs: notes for an assistant working in this repository
 
-**Read `docs/HANDOFF_2026-12-28_report_v4.md` first, whole:** the state, the results and the open
-points; then `docs/HANDOFF_2026-12-28_report_v3.md` and `docs/HANDOFF_2026-12-28_report_v2.md`. Then section 2 of `docs/HANDOFF_2026-12-27_report_phase_end.md`, the known results that must
+**Read `docs/HANDOFF_2026-12-29_v0.2.0.md` first, whole:** the state, the results and the open
+points; then `docs/HANDOFF_2026-12-28_report_v4.md`, `docs/HANDOFF_2026-12-28_report_v3.md` and `docs/HANDOFF_2026-12-28_report_v2.md`. Then section 2 of `docs/HANDOFF_2026-12-27_report_phase_end.md`, the known results that must
 hold, and `docs/HANDOFF_2026-12-27_report_phase.md`, sections 2 to 5: every standing rule in full, the
 user's decisions, the working procedure and the paths. Then read
 `docs/OVERHAUL_BRIEF.md` (on the server, untracked) and the earlier `docs/HANDOFF_*.md` notes.
@@ -9,10 +9,10 @@ user's decisions, the working procedure and the paths. Then read
 Standing rules in brief. The handoff has the full wording; where this list and the handoff differ,
 the handoff wins.
 
-1. Work on `overhaul/v0.2`. Never commit to, push to, merge into or rebase onto `main`. Never
-   rewrite history, fetch or force.
+1. Work on `develop/v0.3`. `overhaul/v0.2` is closed: no more commits, neither deleted nor changed.
+   Never commit to, push to, merge into or rebase onto `main`. Never rewrite history, fetch or force.
 2. After a commit has passed its checks and its scan is zero on the strict accession pattern, the
-   scratch labels and the flow-cell ids, push it to `overhaul/v0.2` on origin without asking, and
+   scratch labels and the flow-cell ids, push it to `develop/v0.3` on origin without asking, and
    name the commit origin holds in every report. No pull request unless asked.
 3. General rules only: no gene, sample or case in code, tests or tools. What carries clinical
    meaning (genes, coordinates, thresholds, wording) is a row of a table under `assets/`. The
