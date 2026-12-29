@@ -16,12 +16,28 @@ tool states the rest and `<id>.figures.json` carries it.
    `n_reference`, `percentile`, `label`. `tool_pictures.py` now keeps only `all_rows` of it.
    `sig_detail.signatures[<key>]` holds for every signature the tag and `cut_minus1_sd`,
    `cut_plus1_sd`, `ref_mean`, `ref_sd`.
-2. **Which word.** First the word and cutoffs of `signature_rows` (stem cell scores, venetoclax axis,
-   cell states, Jung 2015, methylator phenotype). Where a row has none there, the tag of `sig_detail`
-   (high, average, low at one standard deviation), with the sentence that this describes the place among
-   the reference cases and is not a tested cutoff. Where neither has one: "No cutoff". Never derive a
-   word or a cutoff of our own, and never turn high and low into positive and negative: only the
-   methylator phenotype is positive or negative, as the tool says.
+2. **Which word: every signature the tool assesses gets one, in every lineage.** In this order:
+   a. **Not assessed comes first.** A signature that stands in `signature_rows.not_assessed`, or is
+      assessed false at the level used, prints "Not assessed" and no word and no cutoff, although
+      `sig_detail` holds a tag and two cutoffs for it. The tool's own check found that its predicted
+      score does not follow the measured one well enough in that lineage. This holds for most signatures
+      of the B, T and mixed lineages, so the tag of `sig_detail` alone must never be printed.
+   b. A signature with a word and cutoffs in its reading of `signature_rows` (stem cell scores,
+      venetoclax axis, cell states, Jung 2015, methylator phenotype): print these.
+   c. A signature with one limit of its own (early T-precursor likeness: `etp_lower_end`,
+      `etp_reading_short`, `etp_reading_line`): print that limit and the tool's reading, one line on the
+      scale and not two.
+   d. Every other assessed signature: the tag of `sig_detail` (high, average, low at one standard
+      deviation of the reference cases of the lineage), with the sentence that this describes the place
+      among the reference cases and is not a tested cutoff.
+   e. A signature the tool shows as an exception, or in the band "caution", carries the tool's sentence
+      or the word caution beside its reading.
+   Never derive a word or a cutoff of our own, and never turn high and low into positive and negative:
+   only the methylator phenotype is positive or negative, as the tool says. The signatures not assessed
+   stand together in a closed list below the table, each with its reason. A reader may still type a
+   cutoff there; it prints as "Cutoff set by the reader". If all signatures of a lineage are not
+   assessed, the block says so in one sentence. The rows come from the file, never from a list in code.
+   Test: for every signature of every lineage in the tool's own tables, exactly one of a to d applies.
 3. **Which level and age.** The level the tool itself uses for the case (`level`, `default_state`).
    With no age given the tool returns an adult and a paediatric reading: show both, each with its own
    cutoffs. If they differ, say so; do not pick one. With an age, show the one.
@@ -86,7 +102,8 @@ becomes a line on the page, in every case. It says nothing about the patient and
 
 ## D. Checks
 
-18. Tests with invented signatures: every word; one without cutoffs; one with two ages that disagree;
+18. Tests with invented signatures: every word; one not assessed although a tag exists; one with a
+    single limit; one without cutoffs; one with two ages that disagree;
     one with regions not read; a changed cutoff; an edit carried into the final report and through a
     reload. Tests of section B: wording only, a result, a missing row, accepted once and gone.
 19. Print the final report to PDF and look at it: no box, no line about builds.
