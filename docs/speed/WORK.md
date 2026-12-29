@@ -47,6 +47,9 @@ records at one position differs, that is not identical: stop and show it.
    of samples. Make a step of its own that counts the depth of one alignment once (`sample_bins` of `bin/call_gene_cnv.py`, same
    bins, same mapping quality) and writes it without rounding. GENE_CNV reads these files. The same files will later hold the normals, so the file
    names in its head the panel file by checksum, the bin size and the mapping quality, and GENE_CNV stops if they differ between files.
+   The counting step takes its bins from a file and does not make them itself. The same step will later count the target and background bins of
+   CNVkit. CNVkit's own count (`samtools bedcov` without `-j`) gives full depth to a deletion that lies inside a read, which
+   `bin_depth` avoids on purpose, so its count will not be used. Nothing of CNVkit is built in this round.
 9. Proof: all tables of GENE_CNV identical on the three samples, byte for byte. State the time for 3 samples before and after, and
    the time expected for 21 from the time of one count.
 
