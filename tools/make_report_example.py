@@ -2104,6 +2104,7 @@ PGX_MEANING = (
     ("MADEUP_PGX_1+MADEUP_PGX_6", "made-up intermediate function in both genes", "Made-up sentence for both entries: the lowest made-up dose.", "yes"),
     ("MADEUP_PGX_10", "any", "Made-up former sentence that is not printed.", "no"),
 )
+PGX_MADE_FOR = {"MADEUP_PGX_4": "made-up intermediate function"}      # the phenotypes a general sentence is made for
 PGX_SHORT = {("MADEUP_PGX_4", "made-up poor function"): "Another made-up drug."}      # the sentence of the final report
 # entry, allele class, whether depth facts are read for it, the entry its depth is compared with
 PGX_PENDING = (
@@ -2164,9 +2165,9 @@ def make_pgx_entries(work, python, scratch, out, env):
                 [dict(symbol=e[0], drug_class=e[2], reporting_class=e[1], key_variants=f"made-up key variants of {e[0]}", evidence="made-up evidence",
                       hg38_chrom=REGION_INTERVALS[e[3]][0], hg38_start=REGION_INTERVALS[e[3]][1], hg38_end=REGION_INTERVALS[e[3]][1] + 200_000) for e in PGX_ENTRIES])
     write_table(scratch / "groups.tsv", ["entry", "drug_groups"], [dict(entry=f"MADEUP_PGX_{n}", drug_groups="|".join(order[i] for i in of)) for n, of in PGX_GROUPS.items()])
-    write_table(scratch / "meaning.tsv", "entry phenotype implication short basis printed why".split(),
-                [dict(entry=e, phenotype=p, implication=s, short=PGX_SHORT.get((e, p), "none"), basis="made-up basis", printed=y, why="none" if y == "yes" else "a made-up decision") for e, p, s, y in PGX_MEANING]
-                + [dict(entry=n, phenotype="any", implication=f"Made-up general sentence of {n}.", short="none", basis="made-up basis", printed="yes", why="none") for n in names])
+    write_table(scratch / "meaning.tsv", "entry phenotype implication short basis printed why made_for".split(),
+                [dict(entry=e, phenotype=p, implication=s, short=PGX_SHORT.get((e, p), "none"), basis="made-up basis", printed=y, why="none" if y == "yes" else "a made-up decision", made_for="none") for e, p, s, y in PGX_MEANING]
+                + [dict(entry=n, phenotype="any", implication=f"Made-up general sentence of {n}.", short="none", basis="made-up basis", printed="yes", why="none", made_for=PGX_MADE_FOR.get(n, "none")) for n in names])
     gene_of, contigs = {e[0]: e[3] for e in PGX_ENTRIES}, sorted({c for c, _s in REGION_INTERVALS.values()})
     named, records, reads, at = [], [], [], {}
     for n, rsid, ref, alt, reading, effect, frequency, record, counted in PGX_NAMED:

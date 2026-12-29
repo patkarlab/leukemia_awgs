@@ -9,6 +9,11 @@ The page now keeps nothing it read from a table that was not loaded yet, and wha
 no table of a case is touched. A report built with 0.2.0 shows it at times on a slow computer; loading the page
 again puts it right.
 
+**Drug response, the meaning.** A sentence made for named genotypes is printed as the meaning only of a patient who
+has one of them. Any other patient reads that an effect is reported for other genotypes, or that no such allele was
+found; the sentence itself stands below, called "In general". `pgx_implications.tsv` has a new column `made_for` with
+the phenotypes a general sentence of the star-allele engine is made for. No genotype, state or finding changes.
+
 **Workflows on GitHub.** The stub run and the tests run on GitHub's machines without the laboratory's server.
 
 ## 0.2.0, 29 December 2026

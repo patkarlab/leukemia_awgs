@@ -53,7 +53,12 @@ What it means
   An entry that was not assessed gets no statement of what a result would mean: it says
   so, and a prescriptive one names the established test. Any other entry has the row of
   assets/pgx_implications.tsv for the phenotype, else the row "any"; a prescriptive one
-  never takes the row "any" and says that no sentence is held for the phenotype. A
+  never takes the row "any" and says that no sentence is held for the phenotype. The row
+  "any" is made for named genotypes. It is the meaning only where the sample has one: an
+  entry read at its named positions in the state finding or common allele, an entry of the
+  engine with a phenotype of the column made_for. Else the meaning says that an effect is
+  reported for other genotypes, or that no such allele was found, and the sentence stands
+  under meaning_general. A
   possible phenotype takes the row of the phenotype; an indeterminate one gets no dosing
   sentence. It never says more than was read: where an allele class of the table of pending
   classes was not read, the sentence holds for the alleles read, and the class is named.
@@ -88,7 +93,7 @@ import pgx_prepare_calls as calls  # noqa: E402
 import pysam  # noqa: E402
 import sex_table  # noqa: E402
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 SINGLE, NO_CALLER, NOT_READ, ENGINE = "single base", "no caller", "not read", "engine"
 ANY, EMPTY, NOT_STATED, NONE = "any", ".", "not stated", "none"
 READ_AT = "class_read_at "     # before the name of an allele class, in the rules
@@ -273,7 +278,15 @@ def meaning_of(row, phenotypes, table, held, both, words):
     general = None if prescriptive else table.get((entry, ANY))
     if entry in held:
         return words["withheld_meaning"], "", "; ".join(held[entry])
-    said, basis = [], []
+    # The general sentence is made for named genotypes: it is this patient's meaning only where the
+    # patient has one of them. Else the meaning says so, and the sentence stands as what is said in general.
+    other = words["short_other"] if row["state"] == words["finding"] else words["short_normal"]
+    if "carried" in row and row["state"] in (words["other"], words["no_variant"]):
+        own = table.get((entry, row["state"]))
+        return (own["implication"] if own else words["short_other" if row["state"] == words["other"] else "short_no_variant"],
+                general["implication"] if general else "", (own or general or {"basis": EMPTY})["basis"])
+    made_for = [] if general is None or general["made_for"] == NONE else general["made_for"].split("|")
+    said, basis, for_this = [], [], False
     if both is not None:
         said, basis = [both["implication"]], [both["basis"]]
     else:
@@ -288,12 +301,17 @@ def meaning_of(row, phenotypes, table, held, both, words):
                 basis.append(one["basis"])
             elif prescriptive:
                 said.append((phenotype, words["no_phenotype_row"]))
+            elif made_for:
+                fits = plain.removeprefix(words["possible_phenotype"] + " ") in made_for
+                said.append((phenotype, general["implication"] if fits else other))
+                basis.append(general["basis"])
+                for_this = for_this or fits
         if len(phenotypes) > 1 and said:
             said = [words["one_of_several"].format(phenotype=p.lower(), meaning=m) for p, m in said] + [words["several_open"]]
         else:
             said = [m for _p, m in said]
     open_ = any(words["no_dosing_phenotype"] in p.lower() for p in phenotypes)
-    text = "" if general is None or open_ else general["implication"]
+    text = "" if general is None or open_ or for_this else general["implication"]
     if not said and text:
         said, basis, text = [text], [general["basis"]], ""
     return " ".join(said) or words["no_phenotype_row" if prescriptive else "no_meaning"], text, "; ".join(dict.fromkeys(basis)) or EMPTY
@@ -496,7 +514,7 @@ def main(argv=None) -> int:
         named = calls.read_tsv(args.named_positions, ("entry", "rsid", "name", "chrom", "pos", "ref", "alts", "reading", "effect_allele", "effect_frequency",
                                                       "frequency_population", "stated_for", "effect", "source", "annotation", "level", "note"))
         groups = {r["entry"]: r["drug_groups"] for r in calls.read_tsv(args.drug_groups, ("entry", "drug_groups"))}
-        implications = calls.read_tsv(args.implications, ("entry", "phenotype", "implication", "short", "basis", "printed", "why"))
+        implications = calls.read_tsv(args.implications, ("entry", "phenotype", "implication", "short", "basis", "printed", "why", "made_for"))
         pending = {}
         for r in calls.read_tsv(args.pending_table, ("entry", "allele_class")):
             pending.setdefault(r["entry"], []).append(r["allele_class"])

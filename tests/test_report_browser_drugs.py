@@ -185,6 +185,8 @@ def main():
                 want = rows[r[0]]
                 check(f"3 {r[0]}: drug, class, result and meaning in the words of the table", r[2] == want["drug_class"] and r[3].startswith(styles["reporting_class"][want["reporting_class"]]["shown_as"])
                       and (want["result"] in r[4] or want["result"] == "not assessed" and r[4].startswith("Not assessed")) and want["meaning"] in r[5], r)
+                check(f"3 {r[0]}: what is said in general is called so, and stands after the meaning", want["meaning_general"] == "." and "In general:" not in r[5]
+                      or f"In general: {want['meaning_general']}" in r[5] and r[5].startswith(want["meaning"]), r[5])
                 check(f"3 {r[0]}: its detail, and why it was not assessed", (want["detail"] == "." or want["detail"] in r[4]) and (want["reason"] == "." or want["reason"] in r[4]), r[4])
                 check(f"3 {r[0]}: its reason stands there once", want["reason"] == "." or r[4].count(want["reason"]) == 1, r[4])
                 check(f"3 {r[0]}: what is not assessed says so and never reads as negative", want["state"] != "not assessed" or ("Not assessed" in r[4] and "No variant" not in r[4]), r[4])
@@ -198,7 +200,9 @@ def main():
                                ("a genotype without a stated effect allele", lambda r: r["state"] == "not assessed" and "_rs" in r["result"]), ("reads that disagree", lambda r: "reads disagree" in r["reason"]),
                                ("no caller", lambda r: "Not a negative result" in r["reason"]), ("several open phenotypes", lambda r: "The phenotype is open" in r["meaning"]),
                                ("no dosing sentence for an indeterminate one", lambda r: "no dosing sentence" in r["meaning"]), ("the sentence of two entries", lambda r: "both entries" in r["meaning"]),
-                               ("counted bases", lambda r: "counted bases" in r["detail"])):
+                               ("counted bases", lambda r: "counted bases" in r["detail"]),
+                               ("another genotype than the stated ones, whose meaning is no other patient's", lambda r: r["state"] == "other genotype" and r["meaning"].startswith("An effect is reported for other genotypes") and r["meaning_general"] != "."),
+                               ("a phenotype the general sentence is not made for", lambda r: r["state"] == "finding" and r["meaning"] and r["meaning_general"] != "." and "*" in r["result"])):
                 check(f"4 the example holds {what}", any(held(r) for r in rows.values()))
             # 5
             check("5 one entry alone", all([r[0] for r in v["rows"]] == [n] for n, v in seen["one"].items()))

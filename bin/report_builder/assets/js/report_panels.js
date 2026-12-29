@@ -1425,7 +1425,7 @@
                 var look = P.styleOf(styles, "reporting_class", e.reporting_class);
                 return el("tr", { "data-pgx-row": e.entry, "data-pgx-state": e.state }, [el("td", {}, [stateOfRow(PGX, e.row)]), el("th", { scope: "row" }, [el("em", { text: label(e.entry) })]), el("td", { text: e.drug_class }),
                   el("td", {}, [el("span", { class: "cr-class", "data-look": look ? look.style : "plain", text: P.shownAs(styles, "reporting_class", e.reporting_class) }), stated(e.class_reason) ? small(e.class_reason) : null].filter(Boolean)),
-                  el("td", { class: "cr-pgx-what" }, result(e)), el("td", { class: "cr-pgx-meaning" }, [el(e.state === FINDING ? "strong" : "span", { text: e.meaning }), stated(e.meaning_general) ? small(e.meaning_general) : null, el("div", { class: "cr-evidence-below" }, evidence(e))].filter(Boolean)), el("td", { class: "cr-evidence" }, evidence(e))]);
+                  el("td", { class: "cr-pgx-what" }, result(e)), el("td", { class: "cr-pgx-meaning" }, [el(e.state === FINDING ? "strong" : "span", { text: e.meaning }), stated(e.meaning_general) ? small(fill(words.said_in_general, { text: e.meaning_general })) : null, el("div", { class: "cr-evidence-below" }, evidence(e))].filter(Boolean)), el("td", { class: "cr-evidence" }, evidence(e))]);
               }))])]) : el("p", { class: "cr-nothing", text: words.no_entry_of_state }),
             el("p", { class: "cr-small", text: words.drug_tables })]);
           node.appendChild(el("div", { class: "cr-genes-two cr-drugs-two" }, [left, right]));
