@@ -94,7 +94,7 @@ process OFF_TARGET_STATUS {
     if [ -s "${given}/${meta.id}.multiome_reads.tsv" ]; then
         status_words.py --status ${status} --column tool_options \\
             --table ${given}/${meta.id}.multiome_reads.tsv --words statement \\
-            --before "the tool was given only the " \\
+            --before "as its main input the tool was given only the " \\
             --after "; what it says of mutations, fusions, structural variants and copy number means nothing" \\
             --out ${meta.id}.sparsh_multiome.status.tsv
     else

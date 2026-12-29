@@ -43,6 +43,15 @@
 // a target (a mutation, a fusion, a structural variant, a copy number)
 // cannot be read from such a run, and the report takes none from it.
 //
+// All reads as a second alignment: a methylation signature whose sites lie
+// near targets loses them in such a run. For a panel whose block names
+// signatures in multiome_second_alignment_signatures the folder with all
+// reads on the classifier's reference is an input beside the first, and the
+// tool reads it at the sites of those signatures alone, by its own columns
+// second_bam and second_bam_signatures. Everything else rests on the first.
+// Without it the input is the placeholder. Which was done is on the status
+// row and in the versions file.
+//
 // A resumed run repeats this step when a word between its script marks,
 // a parameter it names or anything in params.panels changes, for it
 // reads the whole map of the panels.
@@ -99,7 +108,7 @@ process SPARSH_MULTIOME {
     conda    params.conda_sparsh_multiome
 
     input:
-    tuple val(meta), path(bam), path(bai), path(shared, stageAs: 'shared_alignment/*'), path(classifier, stageAs: 'classifier/*'), env('STATED_BLAST_PERCENT'), env('STATED_AGE_YEARS')
+    tuple val(meta), path(bam), path(bai), path(shared, stageAs: 'shared_alignment/*'), path(all_reads, stageAs: 'all_reads/*'), path(classifier, stageAs: 'classifier/*'), env('STATED_BLAST_PERCENT'), env('STATED_AGE_YEARS')
     path  pin_table
     path  weights_table
     path  log_masks
@@ -119,6 +128,8 @@ process SPARSH_MULTIOME {
     def copy_number_word = params.sparsh_multiome_no_ichorcna ? 'skipped by --no_ichorcna' : 'run'
     def predictions      = classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${classifier}/prediction"
     def shared_folder    = shared.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${shared}"
+    def all_folder       = all_reads.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${all_reads}"
+    def second_list      = all_folder ? params.panels[meta.panel]?.multiome_second_alignment_signatures ?: '' : ''
     def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"
     // The outside classifiers: the tool's own option, for a panel that asks
     // for them. ClinAML is told of a model folder that does not exist, so
@@ -169,6 +180,16 @@ process SPARSH_MULTIOME {
         reads_word="its own, of the reads aligned to the classifier's reference"
     fi
 
+    # All reads as a second alignment, for the signatures the panel block names.
+    second_args=()
+    second_note=""
+    second_word="none"
+    if [ -n "${second_list}" ] && [ -s "${all_folder}/${meta.id}.grch37.bam" ]; then
+        second_args=(--column "second_bam=${all_folder}/${meta.id}.grch37.bam" --column "second_bam_signatures=${second_list}")
+        second_note="; all reads were given beside the main input, as a second alignment read for ${second_list} alone (second_bam)"
+        second_word="all reads, for ${second_list} alone"
+    fi
+
     # The R environment of the outside classifiers is the pinned one, and
     # nothing of a user's own R is read.
     outside_note=""
@@ -186,7 +207,7 @@ process SPARSH_MULTIOME {
         # The tool's own sample sheet, one row. The stated values come from
         # the environment; the line printed names which were stated, by name.
         stated_note=\$(addon_sample_sheet.py \\
-            --column "sample=${meta.id}" --column "bam=\$reads" \\
+            --column "sample=${meta.id}" --column "bam=\$reads" "\${second_args[@]}" \\
             --stated "blast_pct=STATED_BLAST_PERCENT=blast percentage" \\
             --stated "age_years=STATED_AGE_YEARS=age in years" \\
             --out ${meta.id}.tsv)
@@ -256,7 +277,7 @@ process SPARSH_MULTIOME {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
-        --tool-options    "${copy_number_note}; \$predictions_note; \$reads_note; \$stated_note\$outside_note; \$paths_note" \\
+        --tool-options    "${copy_number_note}; \$predictions_note; \$reads_note\$second_note; \$stated_note\$outside_note; \$paths_note" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh_multiome.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
@@ -267,6 +288,7 @@ process SPARSH_MULTIOME {
         sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}
         sparsh_multiome predictions of the classifier: \$predictions_word
         sparsh_multiome methylation extraction: \$reads_word
+        sparsh_multiome second alignment: \$second_word
         sparsh_multiome outside classifiers: ${outside_word}
         outside_classifiers.py: \$(outside_classifiers.py --version | awk '{print \$NF}')
         check_r_packages.py: \$(check_r_packages.py --version | awk '{print \$NF}')

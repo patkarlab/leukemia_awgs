@@ -1,8 +1,10 @@
 # Checksums of the SPARSH multiome weights folder (params.sparsh_multiome_weights), checked at the
 # start of SPARSH_MULTIOME by bin/check_resource_files.py: the folder must hold exactly these files.
-# The folder was made on 28 Dec 2026 for the pinned commit (tag v0.6.8) by the tool's own
+# The folder was made on 29 Dec 2026 for the pinned commit (tag v0.7.0) by the tool's own
 # scripts/setup_weights.py, model version 0.4.3, from the laboratory's archive of the weights; it is
-# read, never written. Every file is the same as at 0.6.5. Written by --write-table.
+# read, never written. Every file of 0.6.8 is the same; new is the reference of
+# the genes by lineage, lineage_gene_reference_v043_bar060.npz, which the tool's script puts into both
+# folders. Written by --write-table.
 path	sha256	bytes
 rescue_targets_v023/allcatchr2_immature_genes.tsv	57c14fec1b55aa021846737806ccb556c0dac63ab01cca14bfb02d169d4bcd65	7844
 rescue_targets_v023/allcatchr2_immature_reference.tsv	b8e5c4bbe21d86777511cc0b592efd4fca4344619f8cb29aa87a741de195ac0c	3191
@@ -36,6 +38,7 @@ rescue_targets_v023/jung84_region_values_reference.tsv	1d75bd3fff60555c4e19d9dc4
 rescue_targets_v023/jung84_region_values_reference.tsv.gz	6dd0dd3f1071ad3391d27037b47c1251c3dad34952310152adaa6032fe5e9f63	228492
 rescue_targets_v023/jung84_score_reference.tsv	348ec652b0642ed03b6d2205d5c44bcb055121689a4ce30faabe72a9eac3a2cc	2218
 rescue_targets_v023/jung84_sites.tsv	5823dd8b70f7b4539728f287b8b304663ce6c3951d874ff5c6f20590918825ab	25979
+rescue_targets_v023/lineage_gene_reference_v043_bar060.npz	c4df1bb8f2dfb52e37a94bf4403df0c028bd1f4c4f7c6672cc0446ec814d721e	11086908
 rescue_targets_v023/marker_cutoffs_v043.json	a48b7dbd80a2a0c14cfddb21911c22b2ce6c97e94dc3125b859e7ae7fda6b854	309801
 rescue_targets_v023/marker_negative_bounds.json	7f39077437faa044c2d14724788c8bab0b35640814624d3bf31cb3071b1c1776	74784
 rescue_targets_v023/marker_negative_bounds_by_lineage_v050.json	f427c17432fde008f6c97c458f78d2d0cb5a1389313008903c95bcf27f2ec2d8	444100
@@ -114,6 +117,7 @@ sparsh_expr_v043_pan_leukemia/jung84_region_reference.tsv	6069959789cd27c3a9f9da
 sparsh_expr_v043_pan_leukemia/jung84_region_values_reference.tsv.gz	6dd0dd3f1071ad3391d27037b47c1251c3dad34952310152adaa6032fe5e9f63	228492
 sparsh_expr_v043_pan_leukemia/jung84_score_reference.tsv	348ec652b0642ed03b6d2205d5c44bcb055121689a4ce30faabe72a9eac3a2cc	2218
 sparsh_expr_v043_pan_leukemia/jung84_sites.tsv	5823dd8b70f7b4539728f287b8b304663ce6c3951d874ff5c6f20590918825ab	25979
+sparsh_expr_v043_pan_leukemia/lineage_gene_reference_v043_bar060.npz	c4df1bb8f2dfb52e37a94bf4403df0c028bd1f4c4f7c6672cc0446ec814d721e	11086908
 sparsh_expr_v043_pan_leukemia/marker_cutoffs_v043.json	a48b7dbd80a2a0c14cfddb21911c22b2ce6c97e94dc3125b859e7ae7fda6b854	309801
 sparsh_expr_v043_pan_leukemia/marker_negative_bounds.json	7f39077437faa044c2d14724788c8bab0b35640814624d3bf31cb3071b1c1776	74784
 sparsh_expr_v043_pan_leukemia/marker_negative_bounds_by_lineage_v050.json	f427c17432fde008f6c97c458f78d2d0cb5a1389313008903c95bcf27f2ec2d8	444100

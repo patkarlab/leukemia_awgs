@@ -62,6 +62,7 @@ def verifyPanelFiles() {
                     'small_variant_union', 'copy_number_fit',
                     'event_merge_complete_rows', 'junctions_by_orientation',
                     'support_from_merged_records', 'case_report', 'multiome_outside_classifiers',
+                    'multiome_second_alignment_signatures',
                     'duplication_facts']
     def problems = []
     def nFiles = 0

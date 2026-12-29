@@ -54,6 +54,13 @@ def readsOutsideTargets(meta) {
     return params.sparsh_multiome_off_target && meta.panel in params.sparsh_multiome_off_target_panels.toString().tokenize(',')
 }
 
+// Whether the add-on gets the alignment of all reads as well, as a second
+// alignment for the signatures the panel block names. Where the main input
+// is all reads there is nothing a second one could add.
+def allReadsBeside(meta) {
+    return canLeaveOutTargets() && readsOutsideTargets(meta) && params.panels[meta.panel]?.multiome_second_alignment_signatures
+}
+
 // Whether this run can leave out those reads at all: they are chosen among
 // the reads the classifier's step aligned and kept.
 def canLeaveOutTargets() {
@@ -355,6 +362,17 @@ workflow AL_AWGS {
                 .filter { meta, _shared -> !readsOutsideTargets(meta) }
                 .mix(OFF_TARGET_READS.out.input)
         }
+        // All reads beside them, for the signatures the panel block names; the
+        // placeholder where there is no second alignment.
+        ch_all_reads = HG38_TRACK.out.hg38_bam_bai
+            .filter { meta, _bam, _bai -> !allReadsBeside(meta) }
+            .map { meta, _bam, _bai -> [meta, no_classifier] }
+        if (canLeaveOutTargets()) {
+            ch_all_reads = ch_all_reads.mix(
+                SPARSH_PILEUP.out.input
+                    .filter { meta, _gate, _folder -> allReadsBeside(meta) }
+                    .map { meta, _gate, folder -> [meta, folder] })
+        }
         ch_classifier_results = (params.sparsh && params.sparsh_multiome_predictions)
             ? SPARSH.out.results
             : HG38_TRACK.out.hg38_bam_bai.map { meta, bam, bai -> [meta, no_classifier] }
@@ -364,11 +382,11 @@ workflow AL_AWGS {
         ch_stated_for_addon = PREPARE_INPUT.out.stated_values
             .map { meta, values -> [meta.id, values.blast_percent ?: '.', values.age_years ?: '.'] }
         SPARSH_MULTIOME(
-            HG38_TRACK.out.hg38_bam_bai.join(ch_shared_alignment).join(ch_classifier_results)
-                .map { meta, bam, bai, shared, classifier -> [meta.id, meta, bam, bai, shared, classifier] }
+            HG38_TRACK.out.hg38_bam_bai.join(ch_shared_alignment).join(ch_all_reads).join(ch_classifier_results)
+                .map { meta, bam, bai, shared, all_reads, classifier -> [meta.id, meta, bam, bai, shared, all_reads, classifier] }
                 .join(ch_stated_for_addon)
-                .map { _id, meta, bam, bai, shared, classifier, blast, age ->
-                    [meta, bam, bai, shared, classifier, blast, age] },
+                .map { _id, meta, bam, bai, shared, all_reads, classifier, blast, age ->
+                    [meta, bam, bai, shared, all_reads, classifier, blast, age] },
             file(params.sparsh_multiome_pin,           checkIfExists: true),
             file(params.sparsh_multiome_weights_table, checkIfExists: true),
             file(params.addon_log_masks,               checkIfExists: true),

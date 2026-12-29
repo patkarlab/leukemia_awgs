@@ -3,12 +3,14 @@
 # bin/check_pinned_clone.py. The step fails unless the checkout is the commit
 # below with no tracked file changed and no file added.
 #
-# The commit is the one the tag v0.6.8 leads to. The pin was moved to it on
-# 28 Dec 2026 from version 0.6.5 (commit 0617b884, which had no tag), at the
-# laboratory's word: the version writes a file of its figures, with a format
-# and a version of the format, and a new view of the cell populations, from
-# which the case report draws (docs/HANDOFF_2026-12-28_report_v4.md). The
-# weights are the same files as those of 0.6.5, byte for byte. The
+# The commit is the one the tag v0.7.0 leads to. The pin was moved to it on
+# 29 Dec 2026 from version 0.6.8 (commit d7c0400e), at the laboratory's word:
+# up to 0.6.8 the predicted expression was compared with a wrong reference
+# file, and what the outside classifiers read was corrected with it; the
+# version compares a gene with cases of its own lineage and blast level, and
+# reads chosen methylation signatures from a second alignment
+# (docs/HANDOFF_2026-12-29_multiome_070.md). The weights are those of 0.6.8,
+# byte for byte, and one new file, the reference of the genes by lineage. The
 # checkout is a separate clone made for this pipeline under the reference
 # folder, beside the one of the earlier pin; the maintainer's working clone
 # on the same server changes by the hour and is neither used nor touched.
@@ -27,7 +29,7 @@
 # To move the pin: change the commit row through a patch script, with the
 # reason, and write the weights table again if the weights changed.
 kind	path	sha256	bytes	note
-commit	.	d7c0400e0ac95e4a64c794cdad33f6d8b9ed0e2d	.	tag v0.6.8 (annotated), VERSION 0.6.8, 28 Dec 2026
+commit	.	90ce33c7c99aa7da1802c3a0d974cf02a18d4618	.	tag v0.7.0 (annotated), VERSION 0.7.0, 29 Dec 2026
 r_version	R	4.4.3	.	.
 r_package	ALLCatchR2	1.1	.	ThomasBeder/ALLCatchR2 5362ef7f360c385c11722add8bf0bffcd052b628
 r_package	AMLmapR	0.1.0	.	jeppeseverens/AMLmapR a3e227dc2dbf77a647eb7a4d4a58c95fc617f9c4

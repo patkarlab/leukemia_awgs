@@ -64,6 +64,12 @@ left out and why; `render_final_report.py` 0.12.0 does the same and writes it to
 middle of the reference cases and rests on no word of the tool. "The word describes the place among the reference cases
 of the lineage; it is not a tested cutoff." stands beside each such word, on the tab and in the final report.
 
+**SPARSH multiome 0.7.0.** The pin moves from 0.6.8 at the laboratory's word. Up to 0.6.8 the tool compared the predicted
+expression with a wrong reference file, so the z values, the fold changes and the marks of genes in earlier reports do not
+hold, and the outside classifiers read uncorrected values. The main input stays the reads outside the targets. For the
+methylation signatures the block of the panel names (`multiome_second_alignment_signatures`) the tool also gets
+the alignment of all reads, as a second alignment, so that regions near a target are read again.
+
 **Workflows on GitHub.** The stub run and the tests run on GitHub's machines without the laboratory's server.
 
 ## 0.2.0, 29 December 2026

@@ -436,13 +436,13 @@ check("20 the tool makes its own extraction: the classifier's pileup is handed t
 check("20 the reference of the shared alignment is the classifier's",
       'def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"' in module)
 check("20 which reads the extraction was made from is on the status row and in the versions file",
-      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$reads_note; \\$stated_note\\$outside_note; \\$paths_note"' in module
+      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$reads_note\\$second_note; \\$stated_note\\$outside_note; \\$paths_note"' in module
       and "sparsh_multiome methylation extraction: \\$reads_word" in module
       and module.count("reads_note=") == 2 and module.count("reads_word=") == 2)
 check("20 the workflow hands the folder over only when both run and the parameter says so",
       "ch_shared_alignment = (params.sparsh && params.methylation_shared_alignment)\n"
       "            ? SPARSH_PILEUP.out.input.map { meta, gate, folder -> [meta, folder] }\n" in workflow
-      and "HG38_TRACK.out.hg38_bam_bai.join(ch_shared_alignment).join(ch_classifier_results)" in workflow)
+      and "HG38_TRACK.out.hg38_bam_bai.join(ch_shared_alignment).join(ch_all_reads).join(ch_classifier_results)" in workflow)
 check("20 the parameter is on unless a run turns it off, and the old name is gone",
       [ln.split("=")[1].strip() for ln in config.splitlines()
        if ln.strip().startswith("methylation_shared_alignment")] == ["true"]
@@ -465,10 +465,22 @@ check("21 an alignment that passed the gate and is not there stops the step",
 check("21 the workflow replaces the folder of the multiome add-on only, for the panels named",
       "return params.sparsh_multiome_off_target && meta.panel in params.sparsh_multiome_off_target_panels.toString().tokenize(',')\n" in workflow
       and "return params.sparsh_multiome_off_target && params.sparsh && params.methylation_shared_alignment\n" in workflow
-      and workflow.count("if (canLeaveOutTargets()) {") == 2
+      and workflow.count("if (canLeaveOutTargets()) {") == 3
       and ".filter { meta, _shared -> !readsOutsideTargets(meta) }\n                .mix(OFF_TARGET_READS.out.input)" in workflow
       and "file(params.panels[meta.panel].hg38, checkIfExists: true)" in workflow
       and "SPARSH(\n            SPARSH_PILEUP.out.input" in workflow)
+# all reads beside them, for the signatures the block of the panel names
+panels_text = (REPO / "conf" / "panels.config").read_text()
+check("21 all reads go to the tool as a second alignment, for the signatures of the panel block alone",
+      "return canLeaveOutTargets() && readsOutsideTargets(meta) && params.panels[meta.panel]?.multiome_second_alignment_signatures\n" in workflow
+      and ".filter { meta, _gate, _folder -> allReadsBeside(meta) }\n                    .map { meta, _gate, folder -> [meta, folder] })" in workflow
+      and '--column "second_bam=${all_folder}/${meta.id}.grch37.bam" --column "second_bam_signatures=${second_list}"' in module
+      and '"\\${second_args[@]}"' in module and "path(all_reads, stageAs: 'all_reads/*')" in module)
+check("21 which signatures is a key of the block, and the step names none",
+      panels_text.count("            multiome_second_alignment_signatures = '") == 1
+      and not any(name in module for name in re.search(r"multiome_second_alignment_signatures = '([^']+)'", panels_text).group(1).split(",")))
+check("21 a panel without the key gets no second alignment, and the note of the step then says nothing of one",
+      'second_args=()\n    second_note=""\n    second_word="none"\n    if [ -n "${second_list}" ]' in module and "$reads_note\\$second_note;" in module)
 stop = workflow.split("PREPARE_INPUT()\n", 1)[1].split("PANEL_GATE(", 1)[0]
 check("21 a run it cannot serve stops at the start, and only for a sample of a panel that is named",
       "if (params.sparsh_multiome && !canLeaveOutTargets()) {" in stop and "if (readsOutsideTargets(row[0])) {" in stop and 'error "${row[0].id}' in stop)
@@ -544,8 +556,8 @@ check("23 the tool is run with a sheet of one row, written inside the task and r
       and '--stated "blast_pct=STATED_BLAST_PERCENT=blast percentage"' in module
       and '--stated "age_years=STATED_AGE_YEARS=age in years"' in module
       and module.count("rm -f ${meta.id}.tsv") == 2 and "--sample       ${meta.id}" not in module)
-check("23 the sheet holds the sample, its reads and the two stated values, and no more: no patient number, specimen, date or sex",
-      re.findall(r'--(?:column|stated) "(\w+)=', module) == ["sample", "bam", "blast_pct", "age_years"])
+check("23 the sheet holds the sample, its reads, all reads with the signatures read from them, and the two stated values, and no more: no patient number, specimen, date or sex",
+      re.findall(r'--(?:column|stated) "(\w+)=', module) == ["second_bam", "second_bam_signatures", "sample", "bam", "blast_pct", "age_years"])
 check("23 the tool's output goes through the mask before any log is written, and the tail on failure is of the masked log",
       "2>&1 | mask_stated_values.py --rules ${log_masks} --addon sparsh_multiome" in module
       and "> sparsh_multiome.log || { rm -f ${meta.id}.tsv; tail -30 sparsh_multiome.log >&2; exit 1; }" in module

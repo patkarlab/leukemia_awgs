@@ -21,7 +21,8 @@ Which reading a signature has, in this order:
   place          neither, but the file has the two ends of the middle of the reference
                  cases: high, low or average by them. The word is worked out here and does not
                  rest on a word of the tool; what it is stands beside it (of_word)
-  none           the tool gives neither a word nor a cutoff
+  none           the tool gives neither a word nor a cutoff, or the table of words has a row for the
+                 signature without a reading: then its place gives it no word either
 
 `resolved` is what stands on the tab and in the final report, with what the reader wrote
 over it; report_signatures.js does the same in the browser (tests/test_report_signatures.py
@@ -168,15 +169,15 @@ def cut_text(words, low, high, limit) -> str:
     return filled(words["sig_low"], value=low) + ", " + filled(words["sig_high"], value=high)
 
 
-def state_of(row, detail) -> str:
-    """Which of the five a signature is (the head of this file)."""
+def state_of(row, detail, words=()) -> str:
+    """Which of the five a signature is (the head of this file); `words`: the readings the table has for it."""
     if not row["assessed"]:
         return LEFT
     if row["etp_lower_end"] is not None:
         return LIMIT
     if any(r["word"] and r["cut_low"] is not None and r["cut_high"] is not None for r in row["readings"]):
         return CUTOFFS
-    if detail and detail.get("cut_minus1_sd") is not None and detail.get("cut_plus1_sd") is not None:
+    if NONE not in words and detail and detail.get("cut_minus1_sd") is not None and detail.get("cut_plus1_sd") is not None:
         return PLACE
     return OPEN
 
@@ -242,8 +243,9 @@ def cases_of(detail, cohorts):
 
 def one(row, detail, drawn, table, places, targets, reach, words, log) -> dict:
     """A signature that is assessed, as the report holds it."""
-    state, score = state_of(row, detail), float(row["value"])
-    readings, own = readings_of(row, detail, state), table.get(row["key"])
+    own, score = table.get(row["key"]), float(row["value"])
+    state = state_of(row, detail, (own or {"words": ()})["words"])
+    readings = readings_of(row, detail, state)
     general, own = table.get(ANY, {"words": {}}), own or {"words": {}, "limits": None, "source": None, "unread": None}
     digits = digits_of(score, [(r["low"], r["high"]) for r in readings])
     tools = [str(t) for t in (row["text"], row["second_line"], row["note"], row["coverage_flag_line"], row["exception_line"], (detail or {}).get("definition"), (detail or {}).get("reading_line")) if t]

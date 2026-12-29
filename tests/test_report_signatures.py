@@ -143,6 +143,12 @@ def kinds(words):
         check(f"1 {key}", (got["state"], got["results"]["reading"]) == (state, word), got["results"])
     check("1 one limit is one cutoff", one_of(entry, "C_IN")["results"]["cutoffs"] == "0.40" and [r["low"] for r in one_of(entry, "C_IN")["readings"]] == [None])
     check("1 numbers keep their order when they are shortened", one_of(entry, "C_OUT")["said"] == "0.39" and entry_of([row("NEAR", 0.4004, read("high", 0.2, 0.4))])[0]["rows"][0]["said"] == "0.4004")
+    # a signature the table of words gives a row without a reading gets no word from its place
+    without = dict(TABLE, P_HIGH={"words": {"none": {"shown": None, "at": "none", "meaning": "An invented meaning."}}, "limits": None, "source": None, "unread": None})
+    rows, detail = [row("P_HIGH", 2.0, read()), row("P_LOW", -2.0, read())], {k: {"cut_minus1_sd": -1.0, "cut_plus1_sd": 1.0, "ref_n": 90, "tag": ""} for k in ("P_HIGH", "P_LOW")}
+    got, wrong = entry_of(rows, detail, table=without, words=words)
+    check("1 where the table of words has a row without a reading, the place gives no word", wrong == [] and [(r["state"], r["readings"][0]["word"]) for r in got["rows"]] == [("none", words["sig_no_cutoff"]), ("place", "Low")]
+          and got["rows"][0]["says"] == [] and got["rows"][0]["words"][-1]["meaning"] != "" and got["rows"][0]["results"]["cutoffs"] == "", [r["readings"] for r in got["rows"]])
     check("1 the place says that it is no tested cutoff, and only the place", all((r["says"] == [words["sig_place_only"]]) == (r["state"] == "place") for r in entry["rows"]))
     # the word of the place is worked out here: a file whose signatures have no word of the tool, in whatever way, reads the same
     for name, tag in (("no field", None), ("an empty one", ""), ("a word that is none", "not tested"), ("another word", "Low")):
@@ -332,7 +338,7 @@ def of_the_tool(words):
             a = not level["assessed"]
             b = not a and any(r["word"] and r["cut_low"] is not None for r in level["readings"])
             c = not a and own.get("etp_lower_end") is not None
-            d = not a and not b and not c and detail.get("cut_minus1_sd") is not None
+            d = not a and not b and not c and detail.get("cut_minus1_sd") is not None and "none" not in (table.get(got["key"]) or {"words": ()})["words"]
             applies = [name for name, holds in (("not assessed", a), ("cutoffs", b), ("limit", c), ("place", d)) if holds]
             seen |= {(case["at"], got["state"])}
             if not applies:
