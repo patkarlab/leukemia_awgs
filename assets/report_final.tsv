@@ -1,0 +1,58 @@
+# What every final report of a case states beside the rows the reader
+# included. The parts for those rows: assets/report_final_sections.tsv.
+#
+# part    field: a field of the patient at the head; one that is not stated is
+#         a blank line. quality: the line of quality under it.
+#         always: a line that is printed whatever the reader included, and left
+#         out where there is none (0): what follows the count are its names.
+#         under: the words beside the heading of a part of the page; the name of
+#         the item is that of the part, a point, and a name of its own.
+#         circle: one item; its value names the figures of the chosen
+#         hypothesis (choice_cards of report_forms.tsv) under the circle.
+#         filters: one item; its value names the tables, joined by |, whose
+#         filters are stated.
+#         versions: the versions, which the tab Files lists.
+# order   the place of the item in its part.
+# label   its name in the report; none where there is none.
+# value   a value of the grammar of bin/report_builder/overview.py; also
+#         pairs TABLE COLUMN|COLUMN [where CONDITION]: the cells of the rows
+#         that meet the condition, side by side, each pair once; and
+#         fixed "TEXT": the text as it stands here.
+# unit    what stands after the value, or none. A|B: the word A alone where the
+#         count is 0, and the count with the word B where it is not. x: a depth,
+#         with one decimal. length: a number of bases, in kb or Mb.
+# under   a second value after the first, or none.
+# stays   yes: the line cannot be left out of the final report while it counts something (a
+#         failed check). no: the reader can leave it out.
+# about   what it is.
+part	item	order	label	value	unit	under	stays	about
+field	case	1	Patient ID	report case	none	none	no	The identifier of the sample sheet.
+field	sex	2	Sex	cell sample_sex.sex	none	none	no	The sex the steps of the pipeline follow.
+field	sample_type	3	Sample type	cell sample_sheet.value where item = Sample type	none	none	no	As the sample sheet gives it; a blank line where the sheet has no such item.
+field	received	4	Date received	cell sample_sheet.value where item = Date received	none	none	no	As the sample sheet gives it; a blank line where the sheet has no such item.
+field	panel	5	Panel	report panel	none	none	no	The panel of the sample.
+field	reference	6	Reference	fixed "GRCh38, T2T-CHM13"	none	none	no	The references the reads were aligned to.
+quality	depth	1	Depth on the panel	cell qc_figures.value where figure = median_depth_per_base	x	none	no	Median depth per base of the panel.
+quality	share	2	Panel bases at 15x	cell qc_figures.value where figure = share_at_15	%	none	no	The share of the bases of the panel that are covered at least 15 times.
+quality	off_panel	3	Depth off the panel	cell enrichment_depth.median_depth_off_panel	x	none	no	Median depth of intervals off the panel.
+quality	n50	4	Fragment N50	cell qc_figures.value where figure = fragment_n50	length	none	no	Half of the bases lie in reads of this length and longer.
+quality	checks	5	Pipeline checks	count pipeline_checks where status = failed	passed|failed	none	yes	Whether every check of what the run published passed, and how many failed.
+always	checks	1	Pipeline checks failed	count pipeline_checks where status = failed	none	cell pipeline_checks.check where status = failed	yes	Which checks of what the run published failed.
+always	not_assessed	2	Targets not assessed	count not_assessed	none	cell not_assessed.name	no	Targets the file the sample was enriched with does not hold.
+always	below	3	Panel regions below the depth threshold	cell qc_figures.value where figure = regions_below_threshold	none	"mean depth below" cell qc_figures.value where figure = depth_threshold	no	How many panel regions have a mean depth below qc_depth_threshold, and that threshold.
+under	germline.note	1	none	fixed "not a germline diagnosis"	none	none	no	What the part is not.
+under	drugs.entries	2	entries read	count pgx_entries	none	none	no	The entries of the panel.
+under	drugs.finding	3	with a finding	count pgx_entries where state = finding	none	none	no	Those with a finding.
+under	drugs.not_assessed	7	not assessed	count pgx_entries where state = not assessed	none	none	no	Those that were not assessed.
+under	drugs.common	5	common allele	count pgx_entries where state = common allele	none	none	no	Those that carry only an effect allele most people carry: no finding.
+under	drugs.no_variant	6	no variant	count pgx_entries where state = no variant	none	none	no	Those read without a finding.
+under	drugs.other	4	other genotype	count pgx_entries where state = other genotype	none	none	no	Those with an effect allele in a genotype the source makes no statement for: no finding.
+circle	figures	1	none	ploidy|purity	none	none	no	The figures of the hypothesis under the circle.
+filters	filters	1	none	rearrangement_events|duplications|gene_regions|variants_pass|variants_all|germline_candidates|germline_gene_sv	none	none	no	The tables of findings that a row of controls or a starting filter narrows.
+versions	commit	1	Pipeline commit	cell software_versions.version where tool = pipeline commit	none	cell pipeline_checks.status where check = pipeline_commit	no	The commit the run was made with, and whether it was found.
+versions	engine	2	Nextflow	cell software_versions.version where tool = Nextflow	none	none	no	The version of Nextflow.
+versions	builder	3	Report builder	report builder	none	report build	no	The version of the builder and the build of the report.
+versions	callers	4	Callers	pairs software_versions tool|version where tool = clair3|clairs-to|deepsomatic|sniffles|cuteSV|severus|savana|SURVIVOR|nanomonsv|mosdepth|ichorCNA	none	none	no	The callers of small variants, of rearrangements and of copy number.
+versions	annotation	5	Annotation	pairs software_versions tool|version where tool = vep|annovar|annovar_protocol|cava|cava_catalogue|oncovi|pharmcat	none	none	no	The tools and the data the variants were annotated with.
+versions	classifiers	6	Methylation classifiers	pairs software_versions tool|version where tool = sparsh|sparsh_multiome|modkit	none	none	no	The classifiers, where they ran.
+versions	alignment	7	Alignment	pairs software_versions tool|version where tool = minimap2|samtools	none	none	no	The aligner and the tool that wrote the alignments.

@@ -1,0 +1,134 @@
+# Every number that decides a result of the copy number steps
+# (bin/copy_number_bins.py, copy_number_alleles.py, copy_number_fit.py,
+# copy_number_karyotype.py). Nothing here names a gene or a sample.
+#
+# status   provisional  taken over or chosen without a calibration on cases
+#                       with a known result
+#          calibrated   set on cases with a known result; the basis says which
+#          definition   not a threshold: a unit, a flag mask, a chromosome name
+# basis    what the number rests on. "No basis recorded" is a valid basis: the
+#          source gives the number without saying where it comes from.
+# source   where the number was taken from: a file and line of the SPARSH
+#          multiome ploidy engine at tag v0.5.9 (commit 785c7d7e), or "this port".
+#
+# A row without status or basis stops the step that reads the table.
+key	value	status	basis	source	note
+bin_size_bp	1000000	definition	Size of the bins of the reference bin table	ichorcna_ploidy.py:267	.
+count_exclude_flags	3844	definition	Unmapped, secondary, failed, duplicate and supplementary reads are not counted	data/bam_read_filters.py:31	A read is counted once at its leftmost aligned base; no mapping quality limit
+bin_min_gc	0.20	provisional	No basis recorded	ichorcna_ploidy.py:508	Bins at or below this GC share are not used
+bin_min_mappability	0.85	provisional	No basis recorded; the same limit as ichorCNA's 1 Mb tables	ichorcna_ploidy.py:485	.
+min_valid_autosomal_bins	80	provisional	No basis recorded	ichorcna_ploidy.py:522	Below this the fit is not attempted
+panel_only_zero_fraction	0.80	provisional	No basis recorded	ichorcna_ploidy.py:515	If more than this share of the bins without panel bases hold no read, only bins with panel bases are used
+bias_huber_scale	0.22	provisional	No basis recorded	ichorcna_ploidy.py:549	Scale of the robust loss of the bias fit, in log2
+bias_log2_clip	5.0	provisional	No basis recorded	ichorcna_ploidy.py:556	Largest correction applied to a bin, in log2
+bias_panel_offset_bp	1000	provisional	No basis recorded; the engine uses the same offset for its own targets	ichorcna_ploidy.py:529	The enrichment term is log2(panel bases in the bin + this)
+depth_mean_trim_percentile	99	provisional	No basis recorded	ichorcna_ploidy.py:560	Corrected depth above this percentile is capped when the autosomal mean is taken
+exclude_bin_min_overlap_bp	1	provisional	Chosen for this port: the regions of the exclusion list are whole megabases, so any overlap is the whole bin	this port	A bin with at least this many bases in a region of the exclusion list is not used
+artefact_bin_max_log2_below_arm	-0.5	provisional	Chosen for this port on the three samples of the first run: the bins that the engine printed as focal deletions in every sample read -1.0 or lower	this port	A bin is a candidate when it reads at or below this against its arm's median in every sample of the run
+artefact_bin_max_spread	0.35	provisional	Chosen for this port on the same three samples: the spread of those bins was at most 0.2	this port	Equally low: the highest and lowest reading of the bin differ by at most this
+artefact_bin_min_samples	2	provisional	A bin low in one sample cannot be told from a loss	this port	Fewer samples in the run: the list reads not assessed
+sex_x_chromosome	chrX	definition	Name of the X chromosome in the reference bin table	this port	.
+sex_y_chromosome	chrY	definition	Name of the Y chromosome in the alignment	this port	.
+sex_y_window_start	14000000	provisional	No basis recorded; described as the clean male-specific window of Y, the same on both builds	allele_balance.py:75	.
+sex_y_window_end	26500000	provisional	No basis recorded	allele_balance.py:75	.
+sex_min_mapq	20	provisional	No basis recorded	allele_balance.py:70	Reads below this do not count for the sex reading
+sex_male_min_y_density	0.05	provisional	No basis recorded	allele_balance.py:76	Y density against autosomes at or above this reads male
+sex_female_max_y_density	0.01	provisional	No basis recorded	allele_balance.py:77	At or below this reads female; between the two limits reads not determined
+sex_min_autosomal_reads	15000	provisional	No basis recorded	allele_balance.py:78	.
+sex_autosome_min_mappability	0.60	provisional	No basis recorded	allele_balance.py:561	Bins counted as the autosomal megabases of the Y density
+sex_autosome_min_gc	0.25	provisional	No basis recorded	allele_balance.py:561	.
+allele_min_mapq	20	provisional	No basis recorded	allele_balance.py:70	Reads below this are not read for alleles, off target or on target
+allele_min_baseq	10	provisional	No basis recorded	allele_balance.py:71	Bases below this quality are not counted
+allele_indel_flank_bp	2	provisional	No basis recorded	allele_balance.py:72	Bases within this distance of an insertion or deletion of the read are not counted
+two_read_counter_cap	3	definition	The two-read method needs to know only whether a site has exactly two reads	allele_balance.py:407	Counters of the off-target sites stop here
+two_read_site_list_build	b38	definition	Prefix of the GRCh38 arrays in the packed site list	allele_balance.py:177	.
+on_target_min_depth	15	provisional	Chosen for this port; median depth at on-target sites was 44 to 79 in the three samples of the first run	this port	On-target sites below this depth are not assessed
+het_band_low	0.25	provisional	Chosen for this port; used only to count heterozygous-looking sites per window, never to set a state	this port	Lowest alternate share counted as heterozygous-looking
+het_band_high	0.75	provisional	Chosen for this port	this port	Highest alternate share counted as heterozygous-looking
+window_min_sites	60	provisional	Chosen for this port; the first look at the three samples used the same number	this port	A panel interval with fewer assessed sites is not assessed on its own
+artefact_window_max_seen_to_expected	0.35	provisional	Chosen for this port on the three samples of the first run: intervals with under 15% heterozygous-looking sites where about 45% are expected	this port	An interval at or below this in every sample of the run is left out of the allele readings
+artefact_window_min_samples	2	provisional	An interval low in one sample cannot be told from a one-parent region	this port	Fewer samples in the run: the list reads not assessed
+on_target_max_het_prior	0.95	definition	Keeps the chance of heterozygosity of a site below one	this port	.
+on_target_share_grid_points	101	definition	Minor-allele shares from 0 to 0.50 in steps of 0.005	this port	.
+on_target_start_bias	0.90	provisional	Starting value of the search; the result is measured per sample	this port	Relative weight of reads of the alternate allele
+on_target_start_spread	0.02	provisional	Starting value of the search	this port	.
+on_target_start_error	0.02	provisional	Starting value of the search	this port	.
+on_target_start_error_spread	0.02	provisional	Starting value of the search	this port	.
+on_target_start_het_scale	1.0	provisional	Starting value of the search	this port	.
+on_target_calibration_rounds	4	provisional	Chosen for this port; the search stops earlier when no arm's share moves	this port	.
+two_groups_min_share	0.05	provisional	Chosen for this port: below this the heterozygous sites cannot be told from homozygous sites with read errors. On a constructed one-parent genome at purity 0.97 a share of 0.029 was read as 0.010 and the missing reads were taken up by the error share; on one at purity 0.93 a share of 0.065 was read as 0.060. No calibration on cases	this port	An arm forms the two groups of heterozygous sites only at or above this minor share. Minor shares below it are not read as a number: every share below it counts as equally likely, the tables write 'below' this value, and the state rests on the deficit of heterozygous sites
+two_groups_min_sites	30	provisional	Chosen for this port	this port	and with at least this many sites read as heterozygous
+fit_start_ploidies	1.25,1.60,2.00,2.50,3.00,4.00	provisional	No basis recorded; described as one start per ploidy class	ichorcna_ploidy.py:755	Starting ploidies of the fit; one result is always shown for each
+fit_start_normal_fractions	0.10,0.26,0.52	provisional	No basis recorded	ichorcna_ploidy.py:756	Starting normal fractions, crossed with the starting ploidies
+fit_max_rounds	8	provisional	No basis recorded	ichorcna_ploidy.py:757	.
+fit_convergence	0.25	provisional	No basis recorded	ichorcna_ploidy.py:818	A round that moves the log-likelihood by less than this ends the fit
+fit_student_t_df	6	provisional	No basis recorded	ichorcna_ploidy.py:570	Degrees of freedom of the noise model
+fit_sigma_floor	0.045	provisional	No basis recorded	ichorcna_ploidy.py:572	Smallest noise width used when a bin is scored
+fit_self_stay	0.9992	provisional	No basis recorded	ichorcna_ploidy.py:636	Chance that the next bin is in the same copy state
+fit_zero_copy_value	0.05	provisional	No basis recorded	ichorcna_ploidy.py:56	Copy value used for the zero-copy state, so that its log is finite
+fit_normal_fraction_clip	0.01,0.96	provisional	No basis recorded	ichorcna_ploidy.py:579	.
+fit_ploidy_clip	1.0,5.0	provisional	No basis recorded	ichorcna_ploidy.py:580	.
+fit_ploidy_window	0.38,0.42	provisional	No basis recorded	ichorcna_ploidy.py:785	How far below and above its start the ploidy of a fit may move
+fit_ploidy_bounds	1.05,4.60	provisional	No basis recorded	ichorcna_ploidy.py:785	.
+fit_normal_fraction_bounds	0.03,0.92	provisional	No basis recorded	ichorcna_ploidy.py:809	.
+fit_ploidy_pull	35.0	provisional	No basis recorded	ichorcna_ploidy.py:804	Weight that holds the ploidy parameter near the mean copy number of the round
+fit_sigma_factor	0.85	provisional	No basis recorded	ichorcna_ploidy.py:816	.
+fit_sigma_min	0.055	provisional	No basis recorded	ichorcna_ploidy.py:816	.
+fit_sigma_min_share_of_start	0.65	provisional	No basis recorded	ichorcna_ploidy.py:816	.
+fit_sigma_max	0.42	provisional	No basis recorded	ichorcna_ploidy.py:816	.
+fit_sigma_start_factor	1.05	provisional	No basis recorded	ichorcna_ploidy.py:780	The starting noise width is this times the median absolute difference of neighbouring bins
+fit_sigma_start_bounds	0.06,0.35	provisional	No basis recorded	ichorcna_ploidy.py:780	.
+fit_sigma_start_default	0.12	provisional	No basis recorded	ichorcna_ploidy.py:779	.
+fit_state_prior_upto_1.45	0.01,0.46,0.44,0.05,0.02,0.01,0.01	provisional	No basis recorded	ichorcna_ploidy.py:739	Chance of 0 to 6 copies at the start of a chromosome, for starting ploidies below 1.45
+fit_state_prior_upto_1.80	0.01,0.36,0.52,0.07,0.02,0.01,0.01	provisional	No basis recorded	ichorcna_ploidy.py:741	.
+fit_state_prior_upto_2.20	0.01,0.07,0.76,0.09,0.04,0.02,0.01	provisional	No basis recorded	ichorcna_ploidy.py:743	.
+fit_state_prior_upto_2.75	0.01,0.04,0.48,0.36,0.08,0.02,0.01	provisional	No basis recorded	ichorcna_ploidy.py:745	.
+fit_state_prior_upto_3.40	0.01,0.04,0.34,0.24,0.32,0.03,0.02	provisional	No basis recorded	ichorcna_ploidy.py:747	.
+fit_state_prior_above	0.01,0.02,0.28,0.14,0.46,0.06,0.03	provisional	No basis recorded	ichorcna_ploidy.py:749	.
+fit_x_prior_male	0.01,0.25,0.75,0.005	provisional	No basis recorded	ichorcna_ploidy.py:617	Male X: floor of the zero-copy chance; share of the one-copy chance moved to zero copies; share moved to one copy; chance of the highest state
+engine_penalty_one_state	120.0	provisional	No basis recorded	ichorcna_ploidy.py:846	Engine's addition when the whole genome is one state other than two copies. Printed as the engine's penalty; not part of the joint penalty
+engine_penalty_doubled_flat	28.0	provisional	No basis recorded	ichorcna_ploidy.py:849	Ploidy above 3.25, under 6% of bins at 1 or 3 copies, 68% or more at 4
+engine_penalty_three_copy_flat	22.0	provisional	No basis recorded	ichorcna_ploidy.py:852	Ploidy above 2.75, 82% or more of bins at 3 copies, under 14% at 2
+engine_penalty_high_two_states	14.0	provisional	No basis recorded	ichorcna_ploidy.py:854	Ploidy above 2.85, under 3% of bins at 1 or 3 copies, at most two states
+engine_penalty_zero_copy_bins	24.0	provisional	No basis recorded	ichorcna_ploidy.py:857	18 or more bins at zero copies
+engine_penalty_low_with_gains	48.0	provisional	No basis recorded	ichorcna_ploidy.py:860	Ploidy below 1.65 with 1.2% or more of bins at 3 copies or above
+engine_penalty_diluted_monosomy	36.0	provisional	No basis recorded	ichorcna_ploidy.py:863	Over 52% of bins at one copy or below, the two largest chromosomes monosomic, tumour fraction under 0.68
+engine_penalty_largest_chromosomes	chr1,chr2	definition	The two largest chromosomes, used by the row above	ichorcna_ploidy.py:774	.
+same_solution_max_ploidy_gap	0.16	provisional	No basis recorded	ichorcna_ploidy.py:893	Two fits are the same solution when their ploidies differ by less than this
+same_solution_max_fraction_gap	0.12	provisional	No basis recorded	ichorcna_ploidy.py:893	and their tumour fractions by less than this
+max_ranked_solutions	6	provisional	No basis recorded	ichorcna_ploidy.py:897	Distinct solutions kept by penalty; the best fit of every starting ploidy is added to them
+engine_two_copy_band	30.0	provisional	No basis recorded	ichorcna_ploidy.py:110	Band of the engine's two-copy-majority rule; used only for the engine's choice, which is printed beside the result
+min_segment_bins	5	provisional	The engine counts a change as an abnormality from 5 Mb (ichorcna_ploidy.py:124); chosen for this port as the smallest segment that takes part in the choice of the fit	this port	Bins that lie in a shorter segment under any hypothesis are scored under none; shorter segments are listed and do not count as abnormalities
+tie_band	6.0	provisional	Chosen for this port. No basis recorded beyond that choice; no calibration on cases	this port	Joint penalties within this of the lowest are a tie: such hypotheses are written as not distinguishable by the evidence in hand. Exact multiples (every total and minor copy number doubled or tripled) are tied by rule whatever their penalty. A hypothesis is written as set behind the default only when its fit alone is worse by more than this
+detection_limit_log2	0.06	provisional	Measured for this port on five runs read as having no change: the four stored runs of two normal samples (whole genome without enrichment, each in full and thinned) and one enriched sample of the closing run. Among arms of 20 bins or more, the arm furthest from the middle arm lies 0.024, 0.050, 0.024, 0.052 and 0.020 log2 away. A shift smaller than a genome with no change shows cannot be told from none. The value is set just above the largest of the five. No calibration on cases with a known result	this port	Detection limit in depth. A hypothesis lies below the detection limit when no long segment that takes part in the choice is predicted, at its purity, further than this from the middle of the scored bins, and no predicted minor share lies further from one half than detection_limit_minor_share. Such a hypothesis is not preferred over a reading with no change where the list holds one: it takes no part in the choice of the default, the index says 'by convention', and it stays listed and selectable. One value for every sample, whatever its depth and noise
+detection_limit_minor_share	0.06	provisional	Measured for this port on the three enriched samples of the closing run: the arms that the default reads as balanced show an on-target minor share of 0.445 to 0.500, the lowest of each sample at 0.445, 0.455 and 0.455, since noise can only pull a minor share below one half. A predicted share nearer one half than the lowest balanced arm cannot be told from balance. The value is set just above the largest distance seen (0.055). The two-read rate resolves less than this; no separate value is set for it. No calibration on cases with a known result	this port	Detection limit in alleles: the largest distance of a predicted minor share from one half, over the regions with allele evidence, that still counts as below the detection limit. See detection_limit_log2
+purity_grid	0.02,0.99,98	definition	Purities searched: lowest, highest, number of values	this port	.
+two_read_floor_prior	0.010	provisional	Engine: provisional empirical constant from 5 tuning cases	allele_balance.py:59	One-parent level of the two-read rate, used when the sample gives none
+two_read_balanced_prior	0.090	provisional	Engine: provisional empirical constant from 5 tuning cases	allele_balance.py:60	Balanced level of the two-read rate, used when the sample gives none
+two_read_floor_max_x_rate	0.030	provisional	No basis recorded	allele_balance.py:918	A single X reading above this is not used as the one-parent level
+two_read_floor_prior_weight	500	provisional	No basis recorded	allele_balance.py:919	Sites' worth of the prior in the one-parent level
+two_read_floor_bounds	0.003,0.025	provisional	No basis recorded	allele_balance.py:922	.
+two_read_balanced_prior_weight	1000	provisional	No basis recorded	allele_balance.py:951	Sites' worth of the prior in the balanced level
+two_read_balanced_max	0.135	provisional	No basis recorded	allele_balance.py:952	.
+two_read_balanced_min_above_floor	0.035	provisional	No basis recorded	allele_balance.py:952	.
+two_read_min_region_sites	250	provisional	No basis recorded	allele_balance.py:66	A region with fewer two-read sites is not assessed off target
+two_read_min_sample_sites	15000	provisional	No basis recorded	allele_balance.py:64	Fewer two-read sites on the autosomes: off-target allele evidence is not used
+two_read_group_z	-2.5	provisional	Chosen for this port; the engine uses the same value for its word 'supports' (allele_balance.py:128)	this port	A chromosome joins the highest group of two-read rates while it is not lower than the group by more than this many standard errors
+two_read_extra_sd	0.006	provisional	Chosen for this port on the three samples of the first run: unchanged arms of one sample ranged from 9.2 to 12.3%, wider than counting noise	this port	Spread of the two-read rate between regions beyond counting noise
+on_target_min_region_sites	40	provisional	Chosen for this port	this port	A region with fewer assessed on-target sites is not assessed on target
+whole_chromosome_min_share	0.80	provisional	Engine uses 80% for a chromosome in one state (allele_balance.py:901)	this port	A chromosome or arm is in one state when at least this share of its scored bins is
+centromere_flank_bins	5	provisional	Chosen for this port	this port	The copy number of a chromosome, for the chromosome count, is read from this many bins on each side of the centromere
+agreement_max_difference	0.08	provisional	Chosen for this port	this port	On-target and off-target readings agree when their minor shares differ by at most this, or their intervals overlap
+on_target_spread_profile_factors	0.5,0.71,1,1.41,2,2.83,4	provisional	Chosen for this port. The model cannot tell a minor share slightly below 0.50 with little spread from 0.50 with more spread; on the flat sample of the first run the spread fitted with every arm at 0.50 was 1.8 times the one fitted with each arm at its own share. The spread is therefore fitted again for every hypothesis, among these multiples of the calibrated value	this port	Multiples of the calibrated spread of heterozygous sites that a hypothesis may take
+design_effect_min_interval_sites	10	provisional	No basis recorded	this port	A panel interval enters the measurement of the design effect with at least this many sites read as heterozygous
+design_effect_min_intervals_per_arm	3	provisional	No basis recorded	this port	and its arm with at least this many such intervals
+design_effect_min_intervals	30	provisional	No basis recorded	this port	Below this many intervals the design effect is not measured and the on-target evidence takes no part in the choice
+allele_exception_start_chance	0.02	provisional	Starting value of the search; the chance is measured per sample	this port	Chance that a bin is an exception to its segment: a focal change, a run of homozygosity, inherited copy number or a mapping fault
+allele_exception_chance_bounds	0.001,0.30	provisional	No basis recorded	this port	Lowest and highest value the measured chance may take
+allele_exception_rounds	30	definition	Rounds of the search; it stops earlier when the chance no longer moves	this port	.
+allele_segment_penalty	6	provisional	Chosen for this step. A bin that does not hold the share of its stretch counts as an exception, at the log of the chance of an exception (measured per sample; 2.9 at the 0.054 of one sample of the closing run), so three such bins fit a stretch of their own better by up to 8.7. At 6 a constructed balanced genome is not cut; the three enriched samples of the closing run give one cut at 6, none at 10, and 4 to 15 at 3	this port	What a cut of an arm into stretches of one minor share costs, in log-likelihood after the design effect. A cut is taken only where the read counts fit better by more than this
+allele_segment_min_bins	3	provisional	Chosen for this step	this port	A stretch of one minor share inside an arm holds at least this many bins with on-target sites, and at least on_target_min_region_sites sites; an arm with fewer than twice as many such bins is not cut
+reading_purity_bounds	0.05,0.99	provisional	No basis recorded	allele_balance.py:1019	The purity at which the readings of the alleles are made is kept inside these bounds
+two_read_one_parent_margin	0.020	provisional	No basis recorded	allele_balance.py:1038	A two-read rate is in the range of one parent up to this far above the one-parent level, or up to half way to the level of three copies to one, whichever is higher
+two_read_two_parent_min_above_floor	0.012	provisional	No basis recorded	allele_balance.py:1068	The interval of a two-read rate that reads as two parents lies above the one-parent level of the region, or this far above the one-parent level of the sample, whichever is lower
+run_mate_one_parent_min_covered	0.5	provisional	No basis recorded: half of the row	this port	A fact column only: a run-mate counts for a stretch or an arm when its regions of one parent at unchanged copies cover at least this share of it (copy_number_run_mates.py)

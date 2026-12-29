@@ -1,0 +1,28 @@
+# The cards of the tab of the case: the rows a table starts on, a few columns of
+# each, with the tick of the row. A tick here is the tick of the row on its tab.
+#
+# card     a short name of its own.
+# order    its place on its side.
+# side     left or right.
+# title    the words above it.
+# table    the table the rows are of: those of its starting view.
+# where    a further condition the rows meet, written as default_filter of
+#          report_tables.tsv, or none.
+# columns  what a row shows, joined by |: COLUMN or COLUMN=HEADING. The first is
+#          printed in bold. COLUMN or COLUMN and COLUMN: the last two, side by
+#          side, where the first states nothing.
+# most     at most this many rows; then a line that says how many more there are
+#          and opens the tab.
+# none     what the card says where no row is there.
+# also     a line under the rows with a number, {n}: how many rows of the table
+#          meet also_where; left out where none does. none: no such line.
+# note     words under the title, whatever the card holds. none: no such words.
+#
+# Read by bin/report_builder/tab_parts.py. The report leaves no row out: every
+# row is on its tab.
+card	order	side	title	table	where	columns	most	none	also	also_where	note
+events	1	left	Rearrangements	rearrangement_events	none	event_name=Event|sv_type=Type|support_molecules=Molecules|support_reads=Reads|callers_n=Callers|nanomonsv_state=nanomonsv	6	No event is in the starting view.	none	none	none
+variants	2	left	Small variants	variants_pass	none	Gene=Gene|VV_HGVSp=Protein change|VAF_pct=Allele fraction, %|ALT_COUNT=Reads|OncoVI_Classification=OncoVI|ClinVar=ClinVar	6	No variant is in the starting view.	none	none	none
+methylation	1	right	Methylation class	methylation_classifiers	none	class_call=Class|addon=Classifier|call_score=Score|tool_quality_check=Quality gate	6	No methylation classifier ran.	none	none	Research use only: this result does not feed the classification.
+germline	2	right	Germline candidates	germline_candidates	none	Gene=Gene|VV_HGVSp=Protein change|zygosity=Zygosity|VAF_pct=Allele fraction, %|ClinVar=ClinVar	6	No candidate is in the starting view.	none	none	none
+pharmacogenomics	3	right	Pharmacogenomics	pgx_entries	state = finding	entry=Gene|result=Result|drug_class=Drugs|reporting_class=Class	6	No entry of the panel has a finding.	Not assessed in this sample: {n}	state = not assessed	none

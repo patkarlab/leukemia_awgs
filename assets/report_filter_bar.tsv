@@ -1,0 +1,35 @@
+# The filters that stand above the tables of the tabs Genes and Variants, one state for
+# both. They choose what is in view; no finding is changed by them, and an included finding
+# stays in the final report when they hide it.
+#
+# control  the name of the filter
+# order    its place; line: the words before its line of buttons
+# kind     panels   the virtual panels of the entries of a finding, several at once;
+#                   values: the words for any of them and for all of them
+#          uses     what an entry is on the panel for, one at a time;
+#                   values: LABEL=USE|USE ; ...
+#          least    the lowest number; most: the highest. values: a number, any, or
+#                   LABEL=NUMBER, joined by |. A cell with no number is kept, and counted
+#                   as unknown; with `most` a cell "." is a place no source lists, which
+#                   is below every limit. `least box`: with a box for a number of one's own
+#          hide     leaves out the cells equal to the value; only: keeps those equal to it
+#          choice   one of several: LABEL=CONDITION ; ..., all of its conditions on the
+#                   columns of the table it reads, or none
+#          text     the name of a gene, or a part of it
+# start    the value the report starts with, and returns to
+# reads    TABLE:COLUMN, joined by |: the column of each table the filter reads. A table
+#          that is not named is not touched by it. TABLE:COLUMN+COLUMN with least: the second
+#          column says by how much the first may be too low. `genes`: the entries of a finding
+# Read by bin/report_builder/filter_bar.py.
+control	order	line	kind	label	values	start	reads	about
+panels	1	Virtual panel	panels	none	any of them|all of them	any of them	genes	The findings in the genes of the panels chosen. The number is the genes of the panel that belong to it.
+uses	2	Genes used for	uses	none	Driver genes=mutated|lost or gained ; mutated=mutated ; lost or gained=lost or gained ; rearranged=rearranged ; germline=germline ; drug response=drug response	none	genes	What a gene is on the panel for. Driver genes: those looked at for mutations or for a loss or a gain.
+callers	3	Reads	least	Min callers	1=0|2|3	0	variants_pass:VariantCaller_Count | variants_all:VariantCaller_Count | germline_candidates:VariantCaller_Count | rearrangement_events:callers_n	The lowest number of callers that call the finding. At 1 the rows no caller called and the rescue read from the alignment stand there as well.
+reads	4	Reads	least box	Min alternate reads	2|3|4|5|6|7|8|9|10	2	variants_pass:ALT_COUNT | variants_all:ALT_COUNT | germline_candidates:ALT_COUNT | rearrangement_events:support_reads | duplication_rows:reads	The lowest number of reads that carry the finding. Type any whole number.
+share	5	Reads	least	Min share	any|5%=5|10%=10|20%=20	any	variants_pass:VAF_pct | variants_all:VAF_pct | germline_candidates:VAF_pct	The lowest share of the reads that carry the variant.
+synonymous	6	Variant	hide	Hide synonymous	synonymous_variant	off	variants_pass:Consequence | variants_all:Consequence | germline_candidates:Consequence	Leaves out the variants whose only consequence is synonymous. One that also lies in a splice region stays.
+population	7	Variant	most	Frequency at most	any|1%=0.01|0.1%=0.001|0.01%=0.0001	any	variants_pass:Max_AF | variants_all:Max_AF | germline_candidates:Max_AF	The highest frequency in any population VEP knows. A variant no source lists stays.
+hotspot	8	Variant	only	Hotspots	yes	off	variants_pass:service_hotspot | variants_all:service_hotspot | germline_candidates:service_hotspot	The variants at a position a source lists as a hotspot.
+sources	9	Variant	least	Oncogenic potential	Any=0|One source calls it oncogenic or pathogenic=1|Two or more=2	0	variants_pass:service_sources+service_unasked | variants_all:service_sources+service_unasked | germline_candidates:service_sources+service_unasked	How many of OncoKB, ClinVar, ACMG of GeneBe, CancerVar (tier I or II) and OncoVI say oncogenic or pathogenic; "likely" counts. AlphaMissense, REVEL and SpliceAI are shown and do not count.
+inner	10	Copy number	choice	changes inside genes	with a junction at both edges and an exon=junction = at both edges & exons != none ; all=none	with a junction at both edges and an exon	cn_changes	Which changes inside a gene are in view.
+gene	11	Showing	text	Find a gene	none	none	genes	The name of the gene, or a part of it.

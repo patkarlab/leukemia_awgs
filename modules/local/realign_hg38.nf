@@ -8,7 +8,7 @@ process REALIGN_HG38 {
 
     output:
     tuple val(meta), path("${meta.id}.hg38.bam"), path("${meta.id}.hg38.bam.bai"), emit: bam_bai
-    path "versions.yml",                                                            emit: versions
+    path "versions.yml",                                                            emit: versions, topic: versions
 
     script:
     // Critical difference from REALIGN_T2T:

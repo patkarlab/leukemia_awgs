@@ -1,0 +1,26 @@
+# The tabs of the report of a case, in the order they are shown.
+#
+# tab    the key that the other report tables name a tab by.
+# order  the place of the tab in the row above the page, from 1.
+# title  the words on the tab.
+# first  yes on the one tab the report opens on; no on the others.
+# empty  what the tab says while no table of it is in the report. A tab is
+#        never left out of the row: it says what is missing and why.
+# count  the table whose rows the number beside the words counts: those of its
+#        starting view, for the row that is chosen where the table follows one.
+#        none: no number.
+#
+# What stands on a tab, and in which part of it, is report_tab_parts.tsv.
+# The report builder and bin/report_inputs.py read this table. A tab is
+# added, renamed or moved here and nowhere else.
+tab	order	title	first	empty	count
+case	1	Case	yes	No table of this tab was given to the report.	none
+genes	2	Genes	no	No table of this tab was given to the report.	none
+rearrangements	3	Rearrangements	no	No table of this tab was given to the report.	rearrangement_events
+copy_number	4	Copy number	no	No table of this tab was given to the report.	cn_changes
+variants	5	Variants	no	No table of this tab was given to the report.	variants_pass
+germline	6	Germline	no	No table of this tab was given to the report.	germline_candidates
+pharmacogenomics	7	Pharmacogenomics	no	No table of this tab was given to the report.	pgx_entries
+methylation	8	Methylation	no	No table of this tab was given to the report.	none
+quality	9	Quality	no	No table of this tab was given to the report.	none
+files	10	Files	no	No table of this tab was given to the report.	none

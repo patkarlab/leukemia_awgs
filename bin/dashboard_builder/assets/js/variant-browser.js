@@ -345,7 +345,6 @@
       ["Blacklist_Reason", "Blacklist reason"],
       ["Blacklist_Date", "Blacklist date"],
       ["HGVS_ITD", "HGVS-ITD"],
-      ["Confirmed_by_FLT3_ITD_ensemble", "Confirmed by FLT3 ITD ensemble"],
     ]],
   ];
 

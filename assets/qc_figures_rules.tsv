@@ -1,0 +1,20 @@
+# What the quality figures of a case are counted with (bin/qc_figures.py, step
+# QC_FIGURES), for a panel whose block names this table (qc_figures_rules).
+# None of these values passes or fails a sample: the one limit of the report
+# is the parameter qc_depth_threshold.
+#
+# key      what the row sets.
+# value    its value.
+# status   settled, or provisional: for the laboratory to judge.
+# note     why.
+key	value	status	note
+depth_cutoffs	10|15|20|30	settled	The depths at which the share of the panel bases is given. Laboratory, 27 Dec 2026.
+depth_count_max	1000	settled	Bases are counted at every depth up to this one, in the pass that gives the means of the regions. A median above it reads "not assessed".
+end_reason_tag	none	settled	The tag of a read that says why the sequencer ended it. The sequencer files of this assay seen so far (basecalled by MinKNOW 6.10) carry none, and no run record is handed over that does.
+rejected_reasons	none	settled	The values of that tag that mean the sequencer rejected the read, joined by |.
+fragment_floor_bp	1500	provisional	Where the reads do not say why they ended: the fragment figures are given for all reads on the panel and, beside them, for reads of at least this length. A read the sequencer rejected is cut short, so most of them lie below. Laboratory, 27 Dec 2026.
+length_from_bp	100	settled	The length at which the picture of the read lengths starts.
+length_bins_per_decade	25	settled	Classes of length between one power of ten and the next.
+length_axis_share	0.999	settled	The picture ends at the class up to which this share of the reads and of the bases lies; how many reads lie beyond is said.
+quality_cutoffs	10|20	settled	The qualities at which the share of the reads is given. Laboratory, 27 Dec 2026.
+quality_bin	0.5	settled	The width of a class of read quality.

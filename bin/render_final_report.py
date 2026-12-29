@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""
+render_final_report.py
+
+Writes the final report of a case without a browser: from a selection saved
+in the page of the report ("Save selection") and the built report it was
+saved from.
+
+  render_final_report.py --report REPORT_FOLDER --selection CASE.selection.json \\
+      --out CASE.final_report.html [--model CASE.final_report.json] [--strict]
+
+The page that comes out needs no script and no other file. It is the page the
+report shows under "Final report", laid out by the same rules from the same
+asset tables (bin/report_builder/final_sheet.py): the fields of the patient, the
+line of quality, the circle of the chromosomes beside the diagnostic summary,
+the strip of the genome with the karyotype, the tables of the findings, the
+drawings, and what the reader wrote. It holds the rows the reader included and
+no other; a part without one says so.
+
+Every included row is looked up again in the tables of the report. A row
+that is no longer there, a cell that differs from the cell saved with the
+selection, and a selection made on another build of the report are stated
+on the page and on the standard error. With --strict any of the
+first two is exit status 1, so a script cannot pass on a final report that
+no longer matches its tables.
+
+The file of the selection carries each included drawing as vector graphics, as
+it was drawn when the selection was saved; a drawing that holds anything but
+marks and words is refused.
+
+The report proposes; the selection is the reader's. This script chooses no
+row.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "report_builder"))
+import column_store  # noqa: E402
+import classifier_gaps  # noqa: E402
+import final_report  # noqa: E402
+import final_sheet  # noqa: E402
+from markupsafe import escape  # noqa: E402
+
+__version__ = "0.8.0"
+
+PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{title}: {case}</title>
+<style>
+{style}</style>
+</head>
+<body class="fr-page">
+{page}
+</body>
+</html>
+"""
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--report", required=True, type=Path,
+                    help="the folder of a built report (it holds index.html and data/)")
+    ap.add_argument("--selection", required=True, type=Path)
+    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--model", type=Path, default=None,
+                    help="also write what the page holds as JSON")
+    ap.add_argument("--strict", action="store_true",
+                    help="exit 1 when a row is gone or a cell has changed")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    args = ap.parse_args(argv)
+
+    try:
+        manifest = final_report.read_manifest(args.report)
+        selection = final_report.read_selection(args.selection, manifest["case"])
+        model = final_report.final_model(manifest, args.report, selection)
+        drawings = final_report.drawings_of(manifest, selection)
+    except (final_report.FinalError, column_store.StoreError) as exc:
+        sys.stderr.write(f"render_final_report: {exc}\n")
+        return 1
+
+    general, specs = manifest.get("labels") or {}, {t["id"]: t for t in manifest["tables"]}
+    chosen = {choice["table"]: choice["key"] for choice in model["choices"]}
+    said = {
+        "drawings": drawings["made"], "order": final_sheet.order_of(selection), "tablets": final_sheet.tablets_of(selection),
+        "removed": final_sheet.removed_of(selection), "edits": final_sheet.edits_of(selection), "looks": final_sheet.looks_of(selection), **final_sheet.circle_of(selection),
+        "gaps": {classifier_gaps.OF: {
+            name: final_sheet.filled(general["no_class_for"], lesion="; ".join(lesions))
+            for name, lesions in classifier_gaps.found(manifest, args.report, chosen).items()}} if "no_class_for" in general else {}}
+    whole = final_sheet.whole(manifest, model, said)
+    tree = whole["page"]
+    style = (HERE / "report_builder" / "assets" / "css" / "final_report.css").read_text()
+    page = PAGE.format(case=escape(manifest["case"]), title=escape(general.get("final_title") or "Final report"),
+                       style=style, page=final_sheet.markup(tree))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(page)
+    if args.model:
+        args.model.write_text(json.dumps(model, indent=1) + "\n")
+
+    rows = sum(len(s["rows"]) for s in model["sections"])
+    sys.stderr.write(f"render_final_report: case {manifest['case']}, build "
+                     f"{manifest['build']}: {rows} row(s) in {len(model['sections'])} "
+                     f"table(s) -> {args.out}\n")
+    if selection.get("build") != manifest["build"]:
+        sys.stderr.write(f"render_final_report: the selection was made on build "
+                         f"{selection.get('build')}\n")
+    for m in model["missing"]:
+        sys.stderr.write(f"render_final_report: table {m['table']}: the included "
+                         f"row {m['key']} is no longer in the table\n")
+    for c in model["changed"]:
+        sys.stderr.write(f"render_final_report: table {c['table']}, row {c['key']}, "
+                         f"{c['column']}: was {c['was']!r}, is now {c['is']!r}\n")
+    for line in [final_sheet.filled(specs[n["of"]]["form"]["labels"]["not_chosen"], **n) for n in model["not_chosen"]]:
+        sys.stderr.write(f"render_final_report: {line}\n")
+    for name in drawings["lacking"]:
+        sys.stderr.write(f"render_final_report: the drawing {name} is included and the file does not carry it; "
+                         f"save the selection again in the page of the report\n")
+    for name in whole["waiting"]:
+        sys.stderr.write(f"render_final_report: the original of the edited text {name} has changed: the edit is not applied; "
+                         f"choose in the page of the report\n")
+    if args.strict and (model["missing"] or model["changed"] or model["not_chosen"] or whole["waiting"]):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

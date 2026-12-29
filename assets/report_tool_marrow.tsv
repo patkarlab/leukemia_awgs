@@ -1,0 +1,26 @@
+# The lines of the marrow panel of SPARSH multiome, as its page of version 0.6.8 shows
+# them. The shares, their intervals and the words are the tool's own; this table says
+# which lines there are, in which order, and for which lineage a line is shown.
+#
+# line      the name of the line in the part marrowPanel of the tool's file of figures.
+# order     its place.
+# label     the words the page of the tool shows for it.
+# part_of   the line it is a part of, or none.
+# lineages  the lineages of the tool (gate_lineage) for which it is shown, joined by |;
+#           all: for each. A share of a part has no meaning in another lineage.
+# not_from  the kind of table of the tool (table_kind) from which it is not shown, or
+#           none: that table holds no parts.
+# word      where the tool gives its word for the line, or none: abnormal_b_word is a
+#           name of marrowPanel; own is the word inside the line.
+# about     what it is.
+#
+# Read by bin/report_builder/tool_tables.py.
+line	order	label	part_of	lineages	not_from	word	about
+T	1	T	none	all	none	none	Every T cell, normal and leukaemic together.
+thymus_type_t	2	Thymus-type T cells	T	T lineage|not assigned	none	own	T cells of the kind of the thymus, which are not expected in blood or marrow. Read from reads of their own, so it has a number of informative reads of its own.
+B	3	B	none	all	none	none	Every B cell.
+abnormal_B	4	Abnormal B	B	B lineage	R1	abnormal_b_word	Shown in the B lineage only. Leukaemic cells can also read as normal B.
+normal_B	5	Normal B	B	B lineage	R1	none	Shown in the B lineage only.
+myeloid_with_erythroid	6	Myeloid and erythroid	none	all	none	none	Leukaemic and normal myeloid cells cannot be told apart by this view.
+monocytes	7	Monocytes (provisional)	myeloid_with_erythroid	B lineage|T lineage|myeloid	R1	none	The tool calls this line provisional.
+other_myeloid_and_erythroid	8	Other myeloid and erythroid	myeloid_with_erythroid	B lineage|T lineage|myeloid	R1	none	What of the myeloid and erythroid cells is not a monocyte.

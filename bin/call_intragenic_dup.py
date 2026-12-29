@@ -4,7 +4,7 @@ call_intragenic_dup.py
 ======================
 
 Detects large intragenic duplications from long-read alignments, for any gene
-named on the command line. The motivating case is KMT2A-PTD.
+named on the command line. The motivating example is KMT2A-PTD.
 
 NOTHING GENE-SPECIFIC IS HARDCODED
 ----------------------------------
@@ -53,6 +53,17 @@ two or three signals agree on a duplication of plausible size within the gene.
 Confirm with an orthogonal assay before clinical reporting; the intended use
 here is triage and MRD-target identification.
 
+WHAT A PANEL MAY ASK TO BE ADDED
+--------------------------------
+--gene-model adds the column inside_named_gene and --no-empty-cells writes
+the reason in words into a cell that has nothing to say. --site-facts adds
+where a row lies and how its reads agree: whether the stretch between its
+two positions overlaps coding exon sequence of the reference transcript of
+the gene (--coding-exons), whether one of its two positions lies in a simple
+repeat of the reference (--simple-repeats), and the spread of the spans its
+split reads give. Without these options the table is what it always was
+(bin/duplication_facts.py).
+
 Dependencies: pysam (present in the awgs_sv conda env).
 """
 
@@ -67,13 +78,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+# Shared reading of panel labels; lives beside this script in bin/.
+import panel_labels
+# What a panel may ask to be added to the table; lives beside this script.
+import duplication_facts
+
 try:
     import pysam
 except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 BAM_CINS, BAM_CSOFT_CLIP, BAM_CHARD_CLIP = 1, 4, 5
 CONSUMES_QUERY = {0, 1, 4, 7, 8}
@@ -87,6 +103,7 @@ class Junction:
     acceptor: int
     donor: int
     reads: List[str] = field(default_factory=list)
+    spans: List[int] = field(default_factory=list)   # donor less acceptor, read by read
 
     @property
     def span(self) -> int:
@@ -109,15 +126,23 @@ def parse_region(region: str) -> Tuple[str, int, int]:
 
 def gene_region_from_bed(bed: Path, gene: str) -> Optional[str]:
     """Look the gene interval up in the panel BED, so the caller does not
-    carry its own coordinates and cannot drift from the panel."""
+    carry its own coordinates and cannot drift from the panel.
+
+    Supports gene names separated by '/', ',' or '_'.
+    """
     with open(bed) as fh:
         for line in fh:
             parts = line.rstrip("\n").split("\t")
-            if len(parts) >= 4 and gene.upper() in \
-                    {t for t in parts[3].upper().replace("_", "/").split("/")}:
-                return f"{parts[0]}:{int(parts[1]) + 1}-{parts[2]}"
-    return None
 
+            if len(parts) < 4:
+                continue
+
+            genes = panel_labels.norm_tokens(parts[3])
+
+            if gene.strip().upper() in genes:
+                return f"{parts[0]}:{int(parts[1]) + 1}-{parts[2]}"
+
+    return None
 
 # -----------------------------------------------------------------------------
 # Signal 1: split-read junctions from supplementary alignments
@@ -167,10 +192,11 @@ def collect_split_junctions(bam, chrom, start, end, min_mapq, tol
         for c in clusters:
             if abs(a - c.acceptor) <= tol and abs(b - c.donor) <= tol:
                 c.reads.append(name)
+                c.spans.append(b - a)
                 placed = True
                 break
         if not placed:
-            clusters.append(Junction(acceptor=a, donor=b, reads=[name]))
+            clusters.append(Junction(acceptor=a, donor=b, reads=[name], spans=[b - a]))
     return clusters
 
 
@@ -272,7 +298,7 @@ def main() -> int:
                     help="Gene symbol. Its interval is resolved from "
                          "--panel-bed; no coordinates live in this script.")
     ap.add_argument("--label", default="",
-                    help="Reporting label for this target, e.g. KMT2A-PTD.")
+                    help="Reporting label for this target, from the targets table.")
     ap.add_argument("--region", default=None,
                     help="Gene interval chrom:start-end. If omitted, resolved "
                          "from --panel-bed.")
@@ -287,6 +313,37 @@ def main() -> int:
     ap.add_argument("--max-span", type=int, default=100000)
     ap.add_argument("--min-split-support", type=int, default=2)
     ap.add_argument("--min-insertion-length", type=int, default=500)
+    ap.add_argument("--gene-model", type=Path, default=None,
+                    help="The panel's gene model (BED: chromosome, start, "
+                         "end, gene). Adds the column inside_named_gene: "
+                         "whether both breakpoints lie inside --gene itself "
+                         "and not only inside the panel interval searched "
+                         "(bin/duplication_facts.py). Without it the table "
+                         "has no such column.")
+    ap.add_argument("--site-facts", action="store_true",
+                    help="Adds three columns: whether the row overlaps "
+                         "coding exon sequence of the reference transcript "
+                         "of the gene (exon_overlap), whether its site lies "
+                         "in a simple repeat of the reference "
+                         "(in_simple_repeat) and the longest length among "
+                         "its reads less the shortest "
+                         "(read_length_spread_bp) "
+                         "(bin/duplication_facts.py). Without it the table "
+                         "has no such columns.")
+    ap.add_argument("--coding-exons", type=Path, default=None,
+                    help="Table of the coding exons of the panel on this "
+                         "reference (bin/derive_coding_exons.py), read for "
+                         "exon_overlap. Without it the column reads "
+                         "'not assessed'.")
+    ap.add_argument("--simple-repeats", type=Path, default=None,
+                    help="BED of the simple repeats of this reference "
+                         "(chromosome, start, end), plain or gzip, read "
+                         "for in_simple_repeat. Without it the column "
+                         "reads 'not assessed'.")
+    ap.add_argument("--no-empty-cells", action="store_true",
+                    help="A cell with nothing to say holds the reason in "
+                         "words. Without it such a cell is empty, as it "
+                         "always was.")
     ap.add_argument("--min-mapq", type=int, default=20)
     ap.add_argument("--junction-tolerance", type=int, default=200)
     ap.add_argument("--coverage-ratio-threshold", type=float, default=1.30,
@@ -359,6 +416,8 @@ def main() -> int:
                 "confidence": "high" if n_sig >= 2 else "low",
                 "note": "confirm with an orthogonal assay before reporting",
             })
+            if args.site_facts:
+                rows[-1][duplication_facts.SPREAD_COLUMN] = duplication_facts.length_spread(j.spans)
     elif cov_call == "yes":
         # Coverage alone. Emitted so the finding is visible, but flagged as
         # the weakest possible evidence: no junction was observed.
@@ -374,8 +433,50 @@ def main() -> int:
                     "may be a depth artefact",
         })
 
+    columns = list(COLUMNS)
+    if args.gene_model:
+        # Whether both breakpoints lie inside the gene itself (the panel
+        # interval searched can be far wider). A fact; it feeds no grade. A
+        # row without a junction has no position and is not assessed.
+        gene = duplication_facts.gene_interval(args.gene_model, args.gene)
+        columns.append(duplication_facts.INSIDE_COLUMN)
+        for r in rows:
+            r[duplication_facts.INSIDE_COLUMN] = duplication_facts.inside(
+                gene, r["chrom"], [r["acceptor_pos"], r["donor_pos"]])
+    if args.site_facts:
+        # Where each row lies: it covers the stretch between its two
+        # positions; its site, for the simple repeats, is the two positions
+        # themselves. A row without a junction has no position and no read:
+        # it is not assessed, and the spread does not apply to it. Facts;
+        # they feed no grade.
+        exons = duplication_facts.coding_exons(args.coding_exons, args.gene)
+        repeats = duplication_facts.simple_repeats(args.simple_repeats, chrom)
+        columns.extend(duplication_facts.SITE_COLUMNS)
+        for r in rows:
+            covered = duplication_facts.junction_stretch(r["acceptor_pos"], r["donor_pos"])
+            ends = [duplication_facts.junction_stretch(r[c], r[c])
+                    for c in ("acceptor_pos", "donor_pos")]
+            r[duplication_facts.EXON_COLUMN] = duplication_facts.exon_overlap(
+                exons, r["chrom"], covered)
+            r[duplication_facts.REPEAT_COLUMN] = duplication_facts.in_simple_repeat(
+                repeats, ends)
+            r.setdefault(duplication_facts.SPREAD_COLUMN, duplication_facts.NOT_APPLICABLE)
+    if args.no_empty_cells:
+        # A row without a junction has no breakpoints, and a junction that
+        # no insertion corroborates has no insertion length. The exons were
+        # compared (none elevated) or they were not (not assessed).
+        compared = cov_call in ("yes", "no")
+        words = {"acceptor_pos": duplication_facts.NOT_APPLICABLE,
+                 "donor_pos": duplication_facts.NOT_APPLICABLE,
+                 "duplication_span_bp": duplication_facts.NOT_APPLICABLE,
+                 "insertion_length_bp": duplication_facts.NOT_APPLICABLE,
+                 "elevated_exons": (duplication_facts.NONE if compared
+                                    else duplication_facts.NOT_ASSESSED),
+                 "max_exon_ratio": duplication_facts.NOT_ASSESSED}
+        rows = [duplication_facts.fill(r, words) for r in rows]
+
     with open(args.output, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS, delimiter="\t",
+        w = csv.DictWriter(fh, fieldnames=columns, delimiter="\t",
                            lineterminator="\n")
         w.writeheader()
         w.writerows(rows)

@@ -1,0 +1,15 @@
+# The included rows that stand as arcs in the circle around the final diagnosis
+# (bin/report_builder/final_sheet.py). A table that is not listed has none.
+#
+# table              a table of report_tables.tsv whose rows lie on T2T-CHM13.
+# chrom_a, place_a   the columns with the chromosome and the place of one end.
+# chrom_b, place_b   those of the other end.
+# name               the name under the circle, in the pieces of
+#                    report_final_cells.tsv; a piece whose words the name
+#                    holds already is left out.
+# about              what is drawn.
+table	chrom_a	place_a	chrom_b	place_b	name	about
+rearrangement_events	side_a_chrom	side_a_start	side_b_chrom	side_b_start	*{event_name}|{side_a_name} – {side_b_name}	An event, from its first end to its second.
+junctions	chrom_a	start_a	chrom_b	start_b	*{gene_a}|* / {gene_b}	A junction the reader included by itself.
+junctions_excluded	chrom_a	pos_a	chrom_b	pos_b	*{gene_a}|* / {gene_b}	A junction the reader included although the list took it out.
+duplication_rows	chrom	start	chrom	end	*{gene}|{kind} duplication	A duplication: both ends in one gene.

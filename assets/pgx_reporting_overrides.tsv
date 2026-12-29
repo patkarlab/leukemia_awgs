@@ -1,0 +1,7 @@
+# Entries whose reporting class is, for now, not the class of the panel
+# design (section 9.1 of the sequencing procedure). The row of the entry shows
+# both: the class of the design and the class in force with its reason. The
+# depth gates follow the class of the design.
+entry	reporting_class	reason
+CYP2D6	informational	Prescriptive in the panel design; informational until the CYP2D6 copy-number validation (panel of normals specification, section 7) passes. No ondansetron recommendation is issued from an unvalidated copy-number call.
+CYP2D7	informational	Tiled with CYP2D6 to resolve hybrid alleles and the deletion breakpoints; informational until the CYP2D6 copy-number validation passes.

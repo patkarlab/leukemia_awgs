@@ -11,12 +11,14 @@ process REPORT_BUNDLE {
     // ignored in the script body.
     val  ready_signals
     path bundle_script
-    // The panel BEDs are staged rather than resolved relative to the script,
-    // because inside a work directory bin/ is staged alone with no assets/
-    // beside it. Without them the alignment slicing skips silently and the
-    // bundle ships without the reads its calls were made from.
-    path panel_bed_t2t
-    path panel_bed_hg38
+    // One row per sample: id, panel, T2T BED name, hg38 BED name, tab
+    // separated. Each sample's alignments are sliced to its own panel, so a
+    // run that mixes panels does not cut every sample to the default one.
+    val  sample_panels
+    // Every BED those rows name. Staged rather than resolved relative to the
+    // script, because inside a work directory bin/ is staged alone with no
+    // assets/ beside it.
+    path panel_beds, stageAs: 'panel_beds/*'
     val  outdir
     val  bundle_name
 
@@ -24,7 +26,7 @@ process REPORT_BUNDLE {
     path "${bundle_name}",        emit: bundle
     path "${bundle_name}.zip",    optional: true, emit: archive
     path "${bundle_name}.tar.gz", optional: true, emit: tarball
-    path "versions.yml",          emit: versions
+    path "versions.yml",          emit: versions, topic: versions
 
     script:
     // The results directory is resolved to an absolute path because the script
@@ -32,11 +34,17 @@ process REPORT_BUNDLE {
     def results_dir = outdir.toString().startsWith('/')
         ? outdir.toString()
         : "${workflow.launchDir}/${outdir}"
+    // Each row becomes one quoted argument; the tabs inside it are real.
+    def panel_rows = sample_panels.collect { row -> "'${row}'" }.join(' ')
     """
     set -euo pipefail
 
-    export PANEL_BED_T2T="\$(readlink -f ${panel_bed_t2t})"
-    export PANEL_BED_HG38="\$(readlink -f ${panel_bed_hg38})"
+    printf '%s\\n' 'sample	panel	t2t_bed	hg38_bed' ${panel_rows} > sample_panels.tsv
+    export PANEL_TABLE="\$PWD/sample_panels.tsv"
+    export PANEL_BED_DIR="\$PWD/panel_beds"
+    # The samples of this bundle are the rows of that table: a sample that
+    # has the report of a case may lie in the same results folder.
+    export BUNDLE_ONLY_PANEL_TABLE=1
 
     if [ ! -d "${results_dir}" ]; then
         echo "ERROR: results directory not found: ${results_dir}" >&2

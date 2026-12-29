@@ -1,0 +1,5 @@
+# Reference files of the copy number steps (params.copy_number_refs), set on 23 Dec 2026: the 1 Mb bin table (GRCh38 rows of the engine's bin table, exported), the site list of the two-read method (the engine's packed list, as it is), and the on-target site list (1000 Genomes, biallelic single-base sites of frequency 0.25 to 0.75).
+path	sha256	bytes
+g1000_biallelic_af025_075.GRCh38.sites.tsv.gz	7508009a31c815d4c3fa4b7c1d5cbcda5d50bb8227e6ee89299a455a27e1e122	24840293
+omni25_biallelic_snps_grch37_grch38.npz	f71a5c9dc4bbd7ebebad6d302bf2de661ab815d92109c1cfe2847e2c94d526c6	8917670
+reference_bins_1000kb.GRCh38.tsv	ac2108124a5114aff98348a3524486b34e11c1078f89500933ad7f6cb9286324	224350

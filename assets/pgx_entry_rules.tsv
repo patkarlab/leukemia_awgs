@@ -1,0 +1,31 @@
+# Settings of the table of the pharmacogenomic entries (bin/pgx_entries.py), beside those
+# of assets/pgx_rules.tsv, which the run of the star-allele engine reads. They stand
+# apart so that a change here never runs that engine again.
+#
+# common_allele_above        an effect allele with a frequency above this one is "the common
+#                            allele": genotype and meaning are shown, no finding is counted
+# frequency_population       the population whose frequency is taken
+# frequency_min_alleles      where it rests on at least this many alleles, else
+# frequency_population_else  the frequency in these
+# A named position without a call is read from the counted bases. Decision of the
+# laboratory, 28 Dec 2026, after one attempt with a run of the germline caller of its own
+# over a cut alignment, which writes no result where no candidate is uncertain.
+# counted_min_mapping_quality  a read is counted from this mapping quality on, and
+# counted_min_base_quality     with a base of at least this quality at the position (both
+#                              as in assets/copy_number_rules.tsv for the reading of alleles)
+# counted_min_reads            fewer counted reads: not assessed
+# counted_max_other_share      a share of reads with another base below this one: no variant;
+#                              from this share on without a call: not assessed, reads disagree
+# class_read_at CLASS          the position at which the star-allele engine reads an allele class of
+#                              assets/pgx_pending_alleles.tsv. Where that position had a call
+#                              the class was read, and nothing is said to be missing
+key	value
+common_allele_above	0.5
+frequency_population	South Asian
+frequency_min_alleles	200
+frequency_population_else	all populations
+counted_min_mapping_quality	20
+counted_min_base_quality	10
+counted_min_reads	15
+counted_max_other_share	0.10
+class_read_at *6 and *9 (exon 1 GAGTCG repeat)	rs746071566

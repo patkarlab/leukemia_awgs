@@ -1,0 +1,15 @@
+# Copy-number plots shown first in the report, in this order. label is the
+# plot label as the panel BED writes it. Read by the report builder
+# (--cnv-priority, params.cnv_priority_regions). A label without a plot is skipped.
+order	label	note
+1	KMT2A	
+2	IKZF1	
+3	CDKN2A	
+4	CDKN2B	
+5	PTPN	BED label of the legacy myeloid panel for the PTPN11 locus
+6	ETV6	
+7	TET2	
+8	TP53	
+9	NF1	
+10	ATM	not on the legacy panels; listed so that it surfaces if a plot appears
+11	RUNX1	

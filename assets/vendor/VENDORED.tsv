@@ -1,0 +1,24 @@
+# Files of other projects that the report of a case carries, each with its
+# version, its licence, where it was fetched from and its checksum.
+#
+# The report builder checks each file against its checksum before it copies
+# it into a report, and the check of a built report checks the copy. To take
+# a new version: fetch the package, verify it against the registry's own
+# checksum, replace the file and its row here in one commit.
+#
+# These files are kept under assets/ and not beside the builder: they are
+# not code of the pipeline, and the gate that reads the pipeline's code for
+# genes and sample labels does not read them.
+#
+# name     what the builder calls it.
+# file     the file, under this folder.
+# version  the version of the project the file is from.
+# licence  its licence; the licence text is a row of its own.
+# source   the address it was fetched from, and the file inside the package.
+# sha256   the checksum of the file.
+# fetched  the day it was fetched.
+name	file	version	licence	source	sha256	fetched
+igv.js	igv/igv.min.js	3.5.2	MIT	https://registry.npmjs.org/igv/-/igv-3.5.2.tgz (package/dist/igv.min.js)	0efd638a0997aa90791ce6c83a8b33912d4bc06aed5e28741fc74f32a20998d6	2026-12-24
+igv.js licence	igv/LICENSE	3.5.2	MIT	https://registry.npmjs.org/igv/-/igv-3.5.2.tgz (package/LICENSE)	fd69572836ffc3e7e17d19177bcd55c62c74c5c8a3db0d7a5f867759d7f9d443	2026-12-24
+bootstrap css	bootstrap/bootstrap.min.css	5.3.3	MIT	https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.3.tgz (package/dist/css/bootstrap.min.css)	3c8f27e6009ccfd710a905e6dcf12d0ee3c6f2ac7da05b0572d3e0d12e736fc8	2026-12-24
+bootstrap licence	bootstrap/LICENSE	5.3.3	MIT	https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.3.tgz (package/LICENSE)	8c14611ae41ac6fd543c13349f22188eb12c69b3e59105c5eca3925a8e4eca3e	2026-12-24

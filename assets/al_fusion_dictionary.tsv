@@ -1,18 +1,22 @@
-partner_a	partner_b	name	disease	tier	frequency	entity	partner_b_band	references	notes	min_span_bp
+partner_a	partner_b	name	disease	tier	frequency	entity	partner_b_band	references	notes	min_span_bp	with_row	tier_with	entity_with	expected_junction	expected_junction_panels
 RUNX1	RUNX1T1	t(8;21)(q22;q22.1)	AML	defining	5-10%	AML with RUNX1::RUNX1T1		WHO-5; ICC 2022; ELN 2022	ELN favourable; KIT comutation modifies risk	
 CBFB	MYH11	inv(16)(p13.1q22)/t(16;16)	AML	defining	5-8%	AML with CBFB::MYH11		WHO-5; ICC 2022; ELN 2022	ELN favourable; pericentric inv, may be cryptic	
 PML	RARA	t(15;17)(q24.1;q21.2)	AML	defining	5-8%	APL with PML::RARA		WHO-5; ICC 2022	ATRA/ATO responsive; oncologic emergency	
 RARA	ZBTB16	t(11;17)(q23.2;q21.2)	AML	defining	<1%	APL with other RARA rearrangement		WHO-5	ATRA-resistant variant APL	
 RARA	NUMA1	t(11;17)(q13;q21.2)	AML	defining	<1%	APL with other RARA rearrangement		WHO-5	variant APL	
-RARA	STAT5B	der(17)	AML	defining	<1%	APL with other RARA rearrangement		WHO-5	ATRA-resistant variant APL	
+RARA	STAT5B	der(17)	AML	defining	<1%	APL with other RARA rearrangement		WHO-5	ATRA-resistant variant APL					INV,DEL
 RARA	FIP1L1	t(4;17)(q12;q21.2)	AML	defining	<1%	APL with other RARA rearrangement		WHO-5	variant APL	
 RARA	IRF2BP2	t(1;17)(q42;q21.2)	AML	defining	<1%	APL with other RARA rearrangement		WHO-5	variant APL	
 RARG	NUP98	t(11;12)(p15;q13)	AML	emerging	<1%	APL-like with RARG rearrangement		PMID:31501154	ATRA/ATO resistant; treat as non-APL	
-RARB	TBL1XR1	t(3;X)	AML	emerging	<1%	APL-like with RARB rearrangement	3q26.32	PMID:31501154	reported in paediatric APL-like disease; TBL1XR1 is on the ALL panel only; on the AML panel this side resolves to cytoband	
+RARB	TBL1XR1	inv(3)(p24.2q26.32)	AML	emerging	<1%	APL-like with RARB rearrangement	3q26.32	doi:10.1158/0008-5472.CAN-18-0840 (Osumi 2018)	reported in paediatric APL-like disease; TBL1XR1 is on the ALL panel only; on the AML panel this side resolves to cytoband. Name inferred from gene orientation: RARB (3p24.2, plus strand) and TBL1XR1 (3q26.32, minus strand) are on opposite strands, an inversion whichever gene is 5'. Not read in the paper, of which only the abstract was read. Until 21 Dec 2026 the name was t(3;X) and the reference PMID:31501154, an unrelated paper	
 DEK	NUP214	t(6;9)(p22.3;q34.1)	AML	defining	1-2%	AML with DEK::NUP214		WHO-5; ICC 2022; ELN 2022	ELN adverse; often FLT3-ITD co-occurrent	
-MECOM	RPN1	inv(3)(q21.3q26.2)/t(3;3)	AML	defining	1-2%	AML with MECOM rearrangement		WHO-5; ICC 2022; ELN 2022	GATA2 distal enhancer hijack; ELN adverse	
+GATA2/RPN1	MECOM	inv(3)(q21.3q26.2)/t(3;3)	AML	defining	1-2%	AML with MECOM rearrangement		WHO-5; ICC 2022; ELN 2022; doi:10.1016/j.cell.2014.02.019 (Groschel 2014); doi:10.1016/j.ccr.2014.02.008 (Yamazaki 2014)	GATA2 distal enhancer hijack; ELN adverse. GATA2::MECOM since 21 Dec 2026 (review table A12): the 3q21 breakend lies at the GATA2 distal enhancer, between GATA2 and RPN1, and takes whichever label the panel gives it. RPN1 is an alias of the same junction, written in the partner column so that either label finds this one row and the junction has one name	
 MECOM	RUNX1	t(3;21)(q26.2;q22)	AML	defining	<1%	AML with MECOM rearrangement		WHO-5; ELN 2022	therapy-related; ELN adverse	
 MECOM	ETV6	t(3;12)(q26.2;p13)	AML	defining	<1%	AML with MECOM rearrangement		WHO-5	ELN adverse	
+MECOM	MYC	t(3;8)(q26.2;q24)	AML	defining	rare	AML with MECOM rearrangement	8q24.21	WHO-5; doi:10.1016/j.jmoldx.2018.10.005 (Tang 2019); doi:10.1038/s41467-021-25862-3 (Ottema 2021); doi:10.1016/j.cancergencyto.2005.10.007 (Lin 2006); doi:10.1182/blood.2019003701 (Ottema 2020)	MYC super-enhancer hijacked by EVI1; the chromosome 8 breakends lie downstream of MYC, which stays intact, and the chromosome 3 breakends upstream of the EVI1 promoter (Ottema 2021). The band lets the row match when the mate lies outside the MYC interval; such a match is flagged and subject to the support floor. Name as published (Tang 2019). Review table H01, laboratory 21 Dec 2026.	
+MECOM	THADA	t(2;3)(p21;q26)	AML	defining	rare	AML with MECOM rearrangement	2p21	WHO-5; doi:10.1038/sj.leu.2404020 (Trubia 2006); doi:10.1038/s41467-021-25862-3 (Ottema 2021)	Enhancer near THADA translocated to EVI1 (Ottema 2021). In Trubia 2006 the 2p breakpoint lay within THADA in 1 of 6 patients and within BCL11A (2p16.1, another band) in most of the others: a t(2;3) with a BCL11A breakpoint is not named by this row. Band match flagged and subject to the support floor. Name as published (Ottema 2021). Review table H02, laboratory 21 Dec 2026.	
+MECOM	CDK6	t(3;7)(q26;q21)	AML	defining	rare	AML with MECOM rearrangement	7q21.2	WHO-5; doi:10.1007/s00277-003-0778-y (Storlazzi 2004); doi:10.1182/blood.2019003701 (Ottema 2020); doi:10.1038/s41467-021-25862-3 (Ottema 2021)	Position effect on EVI1, no CDK6 fusion transcript (Storlazzi 2004). Band match flagged and subject to the support floor. Name as published (Storlazzi 2004). The text of Ottema 2021 prints CDK6 with 6q11 and t(3;6), and ARID1B with 7q24 and t(3;7); CDK6 lies at 7q21.2 and the name here follows Storlazzi. Review table H03, laboratory 21 Dec 2026.	
+MECOM	ARID1B	t(3;6)(q26.2;q25)	AML	defining	rare	AML with MECOM rearrangement	6q25.3	WHO-5; doi:10.1038/s41467-021-25862-3 (Ottema 2021)	Enhancer near ARID1B translocated to EVI1 (Ottema 2021). Name inferred from gene positions (MECOM 3q26.2, ARID1B 6q25.3): the one source prints 't(3;6)(q26;q11)' and pairs ARID1B with 7q24, which cannot both be right. Band match flagged and subject to the support floor. Review table H04, laboratory 21 Dec 2026.	
 PRDM16	RPN1	t(1;3)(p36.3;q21.3)	AML	emerging	<1%	AML with PRDM16 rearrangement		PMID:11090076	MEL1; EVI1-like expression phenotype	
 NPM1	MLF1	t(3;5)(q25.3;q35.1)	AML	emerging	<1%	AML with NPM1::MLF1		PMID:8630977	distinct from NPM1 exon-12 insertion	
 CBFA2T3	GLIS2	inv(16)(p13.3q24.3)	AML	defining	3% paed	AML with CBFA2T3::GLIS2		WHO-5; ICC 2022	cryptic; paediatric non-DS AMKL; adverse	
@@ -25,7 +29,7 @@ RUNX1	CBFA2T3	t(16;21)(q24.3;q22)	AML	emerging	<1%	AML with RUNX1 rearrangement	
 RUNX1	CBFA2T2	t(20;21)(q11;q22)	AML	emerging	<1%	AML with RUNX1 rearrangement		PMID:9858551	rare RUNX1 partner	
 PICALM	MLLT10	t(10;11)(p13;q14.2)	BOTH	defining	<1%	AML/T-ALL with PICALM::MLLT10		WHO-5	HOXA activation; adverse	
 SET	NUP214	del(9)(q34.11q34.13)	BOTH	defining	3% T-ALL	T-ALL/AML with SET::NUP214		WHO-5	cryptic deletion; HOXA activation	
-NUP214	ABL1	episomal amplification	ALL	actionable	6% T-ALL	T-ALL with NUP214::ABL1		WHO-5	ABL-TKI sensitive; extrachromosomal amplicon	
+NUP214	ABL1	episomal amplification	ALL	actionable	6% T-ALL	NUP214::ABL1: T-ALL (episomal amplification) or Ph-like B-ALL, ABL-class		WHO-5; doi:10.1038/ng1425 (Graux 2004); doi:10.1016/j.ccr.2012.06.005 (Roberts 2012)	ABL-TKI sensitive (dasatinib); extrachromosomal amplicon. Name as published: the region from ABL1 to NUP214 is circularised and amplified on episomes (Graux 2004, read), and Ph-like B-ALL shows episomal amplification of 9q34 as well (Roberts 2012, author manuscript read); neither paper prints a karyotype. Expected junction: duplication-type, between NUP214 and ABL1, 416 kb apart (both genes on the plus strand, the 5' partner NUP214 downstream of ABL1); that is inferred from gene orientation. One row since 21 Dec 2026; there were two, one for each lineage, and the first won					DUP
 NUP98	NSD1	t(5;11)(q35.3;p15.4)	AML	defining	4-7% paed	AML with NUP98 rearrangement		WHO-5; ICC 2022; ELN 2022	cryptic; ELN adverse; FLT3-ITD/WT1 comutation	
 NUP98	KDM5A	t(11;12)(p15.4;p13.33)	AML	defining	2-3% paed	AML with NUP98 rearrangement		WHO-5; ICC 2022	paediatric AMKL/AML; adverse	
 NUP98	HOXA9	t(7;11)(p15.2;p15.4)	AML	defining	<1%	AML with NUP98 rearrangement		WHO-5	classical HOXA hijack	
@@ -33,14 +37,14 @@ NUP98	HOXD13	t(2;11)(q31.1;p15.4)	AML	defining	<1%	AML with NUP98 rearrangement	
 NUP98	PRRX1	t(1;11)(q24.2;p15.4)	AML	defining	<1%	AML with NUP98 rearrangement		WHO-5		
 NUP98	TOP1	t(11;20)(p15.4;q12)	AML	defining	<1%	AML with NUP98 rearrangement		WHO-5	therapy-related	
 NUP98	PHF23	t(11;17)(p15.4;p13.1)	AML	defining	<1%	AML with NUP98 rearrangement		WHO-5		
-NUP98	JADE2	t(5;11)(q31;p15.4)	AML	emerging	<1%	AML with NUP98 rearrangement		PMID:26492932	PHF15	
-NUP98	BPTF	t(11;17)(p15.4;q24.3)	AML	emerging	<1%	AML with NUP98 rearrangement		PMID:26492932		
+NUP98	JADE2	t(5;11)(q31;p15.4)	AML	emerging	<1%	AML with NUP98 rearrangement	5q31.1	PMID:26492932	PHF15. JADE2 is not on aWGS_AL_v2; partner_b_band 5q31.1 is its T2T band, added on 21 Dec 2026 (review table E02)	
+NUP98	BPTF	t(11;17)(p15.4;q24.3)	AML	emerging	<1%	AML with NUP98 rearrangement	17q24.2	PMID:26492932	BPTF is not on aWGS_AL_v2; partner_b_band 17q24.2 is its T2T band, added on 21 Dec 2026 (review table E03)	
 NUP98	LNP1	t(3;11)(q12.2;p15.4)	AML	emerging	<1%	AML with NUP98 rearrangement		PMID:26492932		
 NUP98	HOXA_cluster	t(7;11)(p15;p15)	AML	defining	<1%	AML with NUP98 rearrangement		WHO-5	breakpoint may fall anywhere in HOXA cluster	
 KMT2A	AFF1	t(4;11)(q21.3;q23.3)	ALL	defining	2% B-ALL; 50% infant	KMT2A-rearranged		WHO-5; ICC 2022	AF4; infant B-ALL; adverse	
 KMT2A	MLLT3	t(9;11)(p21.3;q23.3)	AML	defining	2-4%	AML with KMT2A rearrangement		WHO-5; ELN 2022	AF9; ELN intermediate (the only non-adverse KMT2A-r)	
 KMT2A	MLLT1	t(11;19)(q23.3;p13.3)	BOTH	defining	1-2%	KMT2A-rearranged		WHO-5; ELN 2022	ENL; ELN adverse	
-KMT2A	MLLT10	t(10;11)(p12;q23.3)	BOTH	defining	1-2%	KMT2A-rearranged		WHO-5; ELN 2022	AF10; ELN adverse	
+KMT2A	MLLT10	t(10;11)(p12;q23.3)	BOTH	defining	1-2%	KMT2A-rearranged		WHO-5; ELN 2022	AF10; ELN adverse. In T-ALL: <2%, with HOXA activation. Until 21 Dec 2026 a second row said that for ALL (review table D02); it could never be chosen, because this row comes first and covers both diseases	
 KMT2A	ELL	t(11;19)(q23.3;p13.1)	AML	defining	<1%	AML with KMT2A rearrangement		WHO-5; ELN 2022	ELN adverse	
 KMT2A	AFDN	t(6;11)(q27;q23.3)	AML	defining	<1%	AML with KMT2A rearrangement		WHO-5; ELN 2022	MLLT4/AF6; ELN adverse	
 KMT2A	MLLT6	t(11;17)(q23.3;q12)	AML	defining	<1%	AML with KMT2A rearrangement		WHO-5; ELN 2022	AF17; ELN adverse	
@@ -53,39 +57,39 @@ FIP1L1	PDGFRA	del(4)(q12q12)	AML	actionable	common in MLN-eo	MLN with FIP1L1::PD
 PDGFRA	CHIC2	del(4)(q12)	AML	actionable		MLN with PDGFRA rearrangement		WHO-5	CHIC2 loss marks the FIP1L1::PDGFRA deletion	
 PDGFRB	ETV6	t(5;12)(q32;p13.2)	AML	actionable		MLN with PDGFRB rearrangement		WHO-5	imatinib-responsive	
 PDGFRB	CCDC88C	t(5;14)(q32;q32)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
-PDGFRB	GOLGA4	t(5;3)(q32;p21)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
-PDGFRB	HIP1	t(5;7)(q32;q11.2)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
-PDGFRB	RABEP1	t(5;17)(q32;p13)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
-PDGFRB	SPTBN1	t(2;5)(p16;q32)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
-PDGFRB	TP53BP1	t(5;15)(q32;q22)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
+PDGFRB	GOLGA4	t(3;5)(p21;q32)	AML	actionable	rare	MLN with PDGFRB rearrangement	3p22.2	WHO-5	GOLGA4 is not on aWGS_AL_v2; partner_b_band 3p22.2 is its T2T band, added on 21 Dec 2026 (review table E05)	
+PDGFRB	HIP1	t(5;7)(q32;q11.2)	AML	actionable	rare	MLN with PDGFRB rearrangement	7q11.23	WHO-5	HIP1 is not on aWGS_AL_v2; partner_b_band 7q11.23 is its T2T band, added on 21 Dec 2026 (review table E06)	
+PDGFRB	RABEP1	t(5;17)(q32;p13)	AML	actionable	rare	MLN with PDGFRB rearrangement	17p13.2	WHO-5	RABEP1 is not on aWGS_AL_v2; partner_b_band 17p13.2 is its T2T band, added on 21 Dec 2026 (review table E07)	
+PDGFRB	SPTBN1	t(2;5)(p16;q32)	AML	actionable	rare	MLN with PDGFRB rearrangement	2p16.2	WHO-5	SPTBN1 is not on aWGS_AL_v2; partner_b_band 2p16.2 is its T2T band, added on 21 Dec 2026 (review table E08)	
+PDGFRB	TP53BP1	t(5;15)(q32;q22)	AML	actionable	rare	MLN with PDGFRB rearrangement	15q15.3	WHO-5	TP53BP1 is not on aWGS_AL_v2; partner_b_band 15q15.3 is its T2T band, added on 21 Dec 2026 (review table E09)	
 PDGFRB	TRIM24	t(5;7)(q32;q34)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
-PDGFRB	MYO18A	t(5;17)(q32;q11)	AML	actionable	rare	MLN with PDGFRB rearrangement		WHO-5		
+PDGFRB	MYO18A	t(5;17)(q32;q11)	AML	actionable	rare	MLN with PDGFRB rearrangement	17q11.2	WHO-5	MYO18A is not on aWGS_AL_v2; partner_b_band 17q11.2 is its T2T band, added on 21 Dec 2026 (review table E10)	
 FGFR1	ZMYM2	t(8;13)(p11.2;q12)	AML	defining	most common FGFR1	MLN with FGFR1 rearrangement		WHO-5	8p11 myeloproliferative syndrome; aggressive	
 FGFR1	CNTRL	t(8;9)(p11.2;q33)	AML	defining	rare	MLN with FGFR1 rearrangement		WHO-5	CEP110	
 FGFR1	CEP43	t(6;8)(q27;p11.2)	AML	defining	rare	MLN with FGFR1 rearrangement		WHO-5	FGFR1OP	
-FGFR1	LRRFIP1	t(2;8)(q37;p11.2)	AML	defining	rare	MLN with FGFR1 rearrangement		WHO-5		
-FGFR1	MYO18A	t(8;17)(p11.2;q11)	AML	defining	rare	MLN with FGFR1 rearrangement		WHO-5		
+FGFR1	LRRFIP1	t(2;8)(q37;p11.2)	AML	defining	rare	MLN with FGFR1 rearrangement	2q37.3	WHO-5	LRRFIP1 is not on aWGS_AL_v2; partner_b_band 2q37.3 is its T2T band, added on 21 Dec 2026 (review table E11)	
+FGFR1	MYO18A	t(8;17)(p11.2;q11)	AML	defining	rare	MLN with FGFR1 rearrangement	17q11.2	WHO-5	MYO18A is not on aWGS_AL_v2; partner_b_band 17q11.2 is its T2T band, added on 21 Dec 2026 (review table E12)	
 FGFR1	TRIM24	t(7;8)(q34;p11.2)	AML	defining	rare	MLN with FGFR1 rearrangement		WHO-5		
 JAK2	PCM1	t(8;9)(p22;p24.1)	AML	defining	most common JAK2	MLN with JAK2 rearrangement		WHO-5	ruxolitinib reported active	
 JAK2	ETV6	t(9;12)(p24.1;p13.2)	BOTH	defining	rare	MLN with JAK2 rearrangement		WHO-5		
 JAK2	BCR	t(9;22)(p24.1;q11.2)	BOTH	defining	rare	MLN with JAK2 rearrangement		WHO-5	distinct from BCR::ABL1	
 FLT3	ETV6	t(12;13)(p13.2;q12.2)	AML	actionable	rare	MLN with FLT3 rearrangement		WHO-5	FLT3-inhibitor sensitive	
-FLT3	ZMYM2	t(13;13)	AML	actionable	rare	MLN with FLT3 rearrangement		WHO-5		
+FLT3	ZMYM2	inv(13)(q12.11q12.2)	AML	actionable	rare	MLN with FLT3 rearrangement		WHO-5; doi:10.1038/leu.2017.240 (Jawhar 2017)	Published as an inversion of about 8 Mb, the two genes in opposite orientations at 13q12 (Jawhar 2017, author manuscript read). The paper prints no karyotype, so the bands are the T2T ones (ZMYM2 13q12.11, FLT3 13q12.2). Until 21 Dec 2026 the name was t(13;13)	
 FLT3	TRIM24	t(7;13)	AML	actionable	rare	MLN with FLT3 rearrangement		WHO-5		
-FLT3	MYO18A	t(13;17)	AML	actionable	rare	MLN with FLT3 rearrangement		WHO-5		
-FLT3	SPTBN1	t(2;13)	AML	actionable	rare	MLN with FLT3 rearrangement		WHO-5		
+FLT3	MYO18A	t(13;17)	AML	actionable	rare	MLN with FLT3 rearrangement	17q11.2	WHO-5	MYO18A is not on aWGS_AL_v2; partner_b_band 17q11.2 is its T2T band, added on 21 Dec 2026 (review table E13)	
+FLT3	SPTBN1	t(2;13)	AML	actionable	rare	MLN with FLT3 rearrangement	2p16.2	WHO-5	SPTBN1 is not on aWGS_AL_v2; partner_b_band 2p16.2 is its T2T band, added on 21 Dec 2026 (review table E14)	
 ABL1	ETV6	t(9;12)(q34.1;p13.2)	BOTH	actionable	rare	MLN/ALL with ABL1 rearrangement		WHO-5	ABL-TKI sensitive	
 ETV6	SYK	t(9;12)(q22;p13.2)	AML	emerging	rare	MDS/MPN with ETV6::SYK		PMID:16769584		
-ETV6	NTRK3	t(12;15)(p13.2;q25)	AML	actionable	rare	kinase-fusion myeloid neoplasm		PMID:9736674	TRK-inhibitor sensitive	
+ETV6	NTRK3	t(12;15)(p13.2;q25)	BOTH	actionable	rare	ETV6::NTRK3: Ph-like B-ALL (other kinase) or myeloid neoplasm with kinase fusion		PMID:9736674; WHO-5	TRK-inhibitor sensitive; tumour-agnostic approval. One row since 21 Dec 2026 (review table D03). There were two: ETV6, NTRK3 for AML and NTRK3, ETV6 for ALL, the latter named t(12;15)(p13;q25). On aWGS_AL_v2 every row applies, so the AML row won and an ALL sample was reported as a myeloid neoplasm	
 ETV6	ABL2	t(1;12)	BOTH	actionable	rare	kinase-fusion neoplasm	1q25.2	PMID:22323482	ABL2 is on the ALL panel only; on the AML panel this side resolves to cytoband	
 ETV6	LYN	t(8;12)	AML	emerging	rare	kinase-fusion myeloid neoplasm		PMID:22323482		
 ETV6	RET	t(10;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm		PMID:22323482	RET-inhibitor sensitive	
-ETV6	ROS1	t(6;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm		PMID:22323482		
+ETV6	ROS1	t(6;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm	6q22.1	PMID:22323482	ROS1 is not on aWGS_AL_v2; partner_b_band 6q22.1 is its T2T band, added on 21 Dec 2026 (review table E15)	
 ETV6	ALK	t(2;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm		PMID:22323482		
 ETV6	RAF1	t(3;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm		PMID:22323482	MEK-inhibitor rationale	
-ETV6	NTRK2	t(9;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm		PMID:22323482		
-ETV6	NTRK1	t(1;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm		PMID:22323482		
-BCL11B	TLX3	t(5;14)(q32;q32.2)	ALL	defining	20% paed T-ALL	T-ALL with TLX3 rearrangement		WHO-5	BCL11B distal enhancer hijack	
+ETV6	NTRK2	t(9;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm	9q21.33	PMID:22323482	NTRK2 is not on aWGS_AL_v2; partner_b_band 9q21.33 is its T2T band, added on 21 Dec 2026 (review table E16)	
+ETV6	NTRK1	t(1;12)	AML	actionable	rare	kinase-fusion myeloid neoplasm	1q23.1	PMID:22323482	NTRK1 is not on aWGS_AL_v2; partner_b_band 1q23.1 is its T2T band, added on 21 Dec 2026 (review table E17)	
+BCL11B	TLX3	t(5;14)(q35;q32)	ALL	defining	20% paed T-ALL	T-ALL with TLX3 rearrangement		WHO-5; doi:10.1038/sj.leu.2402249 (Bernard 2001)	cryptic; BCL11B 3' enhancer (distal enhancer hijack). Name as published (Bernard 2001, title). Until 21 Dec 2026 this row gave TLX3 as 5q32, and a second row wrote the same pair as BCL11B, TLX3_enhancer; the two matched the same junctions, so one row stays	
 EWSR1	FEV	t(2;22)	AML	emerging	<1%	emerging AML entity		panel:CAM2026_new_entities	curate against source before clinical reporting	
 NFIA	CBFA2T3	t(1;16)(p31;q24)	AML	emerging	<1% paed	emerging AML entity		panel:CAM2026_new_entities	paediatric erythroid/megakaryoblastic phenotype reported	
 HNRNPH1	ERG	t(5;21)	AML	emerging	<1%	ERG-rearranged AML		panel:CAM2026_new_entities	curate against source before clinical reporting	
@@ -94,21 +98,20 @@ ETV6	RUNX1	t(12;21)(p13.2;q22.1)	ALL	defining	25% paed	B-ALL with ETV6::RUNX1		W
 TCF3	PBX1	t(1;19)(q23;p13.3)	ALL	defining	5%	B-ALL with TCF3::PBX1	1q23.3	WHO-5; ICC 2022	PBX1 is OFF-PANEL: partner side resolves to cytoband 1q23.3 only	
 TCF3	HLF	t(17;19)(q22;p13.3)	ALL	defining	<1%	B-ALL with TCF3::HLF		WHO-5; ICC 2022	very poor outcome; hypercalcaemia	
 IGH	CRLF2	t(X;14)/t(Y;14)(p22;q32)	ALL	defining	3-5%	B-ALL with CRLF2 rearrangement		WHO-5; ICC 2022	JAK/STAT activation; Ph-like overlap	
-P2RY8	CRLF2	PAR1 deletion	ALL	defining	5-7% paed	B-ALL with CRLF2 rearrangement		WHO-5; ICC 2022	intrachromosomal PAR1 deletion; check PAR1_CRLF2_P2RY8 interval	100000
+P2RY8	CRLF2	PAR1 deletion	ALL	defining	5-7% paed	B-ALL with CRLF2 rearrangement		WHO-5; ICC 2022	intrachromosomal PAR1 deletion; check PAR1_CRLF2_P2RY8 interval	100000				DEL	AL_v2
 IGH	DUX4	t(4;14)(q35;q32)	ALL	defining	5-10%	B-ALL with DUX4 rearrangement	4q35.2	WHO-5; ICC 2022	DUX4 is OFF-PANEL (D4Z4 macrosatellite); infer from IGH breakpoint at 4q35 plus ERG intragenic deletion	
-IGH	ID4	t(6;14)(p22;q32)	ALL	emerging	<1%	B-ALL with IGH::ID4		PMID:22160010		
-IGH	CEBPE	t(14;14)(q11;q32)	ALL	defining	<1%	B-ALL with IGH rearrangement		WHO-5		
+IGH	ID4	t(6;14)(p22;q32)	ALL	emerging	<1%	B-ALL with IGH::ID4	6p22.3	PMID:22160010	ID4 is not on aWGS_AL_v2; partner_b_band 6p22.3 is its T2T band, added on 21 Dec 2026 (review table E18)	
+IGH	CEBPE	inv(14)(q11q32)/t(14;14)(q11;q32)	ALL	defining	<1%	B-ALL with mutated ZEB2 (p.H1038R)/IGH::CEBPE (ICC 2022, provisional entity)		WHO-5; ICC 2022; doi:10.1182/blood-2006-08-041012 (Akasaka 2007, Blood 109:3451); doi:10.1073/pnas.1814397115 (Li 2018)	Name from the abstract of Akasaka 2007: 'inv(14)(q11q32)/t(14;14)(q11;q32) involved CEBPE'. The IGH enhancer is brought to CEBPE, an enhancer juxtaposition, so the published form is used and not the orientation rule. Entity: the subgroup is defined by IGH-CEBPE fusion and ZEB2 p.H1038R (Li 2018, abstract: 'G12 with IGH-CEBPE fusion and mutations in ZEB2 (p.H1038R)'); it is not a gene pair, and the row ZEB2, CEBPE that stood for it was removed on 21 Dec 2026. The point mutation is not something this table can name. The entity wording follows the ICC 2022 list of provisional entities, whose table I could not re-read; its text says that ZEB2 H1038R cases co-cluster with IGH::CEBPE cases	
 IGH	CEBPD	t(8;14)(q11;q32)	ALL	defining	<1%	B-ALL with IGH rearrangement		WHO-5		
 IGH	CEBPB	t(14;20)(q32;q13)	ALL	defining	<1%	B-ALL with IGH rearrangement		WHO-5		
 IGH	EPOR	t(14;19)(q32;p13)	ALL	actionable	<1%	Ph-like B-ALL		WHO-5	JAK-class; ruxolitinib rationale	
 IGH	ZNF521	t(14;18)(q32;q11)	ALL	emerging	<1%	B-ALL with IGH rearrangement		PMID:11719377		
 IGH	MYC	t(8;14)(q24;q32)	ALL	defining	<1%	B-ALL with MYC rearrangement		WHO-5	Burkitt-like; distinguish from Burkitt lymphoma/leukaemia	
-ZEB2	CEBPE	inv(14)/t(2;14)	ALL	emerging	<1%	B-ALL, ZEB2/CEBPE subtype		PMID:30643249	transcriptomic subtype	
 MEF2D	BCL9	del(1)(q22)	ALL	defining	4% adol/adult	B-ALL with MEF2D rearrangement		WHO-5; ICC 2022	commonest MEF2D partner; cryptic	30000
 MEF2D	HNRNPUL1	t(1;19)(q22;q13)	ALL	defining	<1%	B-ALL with MEF2D rearrangement		WHO-5		
 MEF2D	SS18	t(1;18)(q22;q11)	ALL	defining	<1%	B-ALL with MEF2D rearrangement		WHO-5		
 MEF2D	DAZAP1	t(1;19)(q22;p13)	ALL	defining	<1%	B-ALL with MEF2D rearrangement		WHO-5		
-MEF2D	CSF1R	t(1;5)(q22;q32)	ALL	actionable	<1%	B-ALL with MEF2D rearrangement		WHO-5	kinase partner; TKI rationale	
+MEF2D	CSF1R	t(1;5)(q22;q32)	ALL	actionable	<1%	B-ALL with MEF2D rearrangement; CSF1R fusion, ABL-class		WHO-5	kinase partner; TKI rationale. One row since 21 Dec 2026 (review table D04); a second row, CSF1R, MEF2D, gave the entity as Ph-like B-ALL, ABL-class, and never won	
 MEF2D	FOXP1	t(1;3)(q22;p13)	ALL	emerging	<1%	B-ALL with MEF2D rearrangement		PMID:27824051		
 ZNF384	EP300	t(12;22)(p13;q13)	ALL	defining	5% B-ALL	B-ALL with ZNF384 rearrangement		WHO-5; ICC 2022	frequent B/myeloid antigen coexpression	
 ZNF384	TCF3	t(12;19)(p13;p13)	ALL	defining	2%	B-ALL with ZNF384 rearrangement		WHO-5; ICC 2022		
@@ -117,85 +120,114 @@ ZNF384	CREBBP	t(12;16)(p13;p13)	ALL	defining	<1%	B-ALL with ZNF384 rearrangement
 ZNF384	EWSR1	t(12;22)(p13;q12)	ALL	defining	<1%	B-ALL with ZNF384 rearrangement	22q12.2	WHO-5	EWSR1 is on the AML panel only; on the ALL panel this side resolves to cytoband	
 ZNF384	SYNRG	t(12;17)(p13;q12)	ALL	defining	<1%	B-ALL with ZNF384 rearrangement		WHO-5		
 ZNF362	TAF15	t(1;17)	ALL	emerging	<1%	B-ALL, ZNF362-rearranged		PMID:33450002	ZNF384 paralogue; same expression subtype	
+ZNF362	SMARCA2	t(1;9)(p35.1;p24.3)	ALL	emerging	<1%	B-ALL, ZNF384 rearranged-like (ICC 2022, provisional)	9p24.3	doi:10.1073/pnas.1814397115 (Li 2018); doi:10.1182/blood.2022015850 (Arber 2022, ICC); doi:10.1007/s00428-022-03448-8 (ICC, B-ALL paper)	Name inferred from the genes' positions (ZNF362 1p35.1, SMARCA2 9p24.3), not from a published karyotype. Published as SMARCA2::ZNF362: 3 of 1,223 B-ALL in Li 2018, in the expression group of the ZNF384 fusions. The two ICC texts differ on whether ZNF362 belongs under 'ZNF384(362) rearrangement' or under the provisional ZNF384 rearranged-like category; WHO-5 does not name ZNF362. Accepted by the laboratory, 22 Dec 2026 (review table I01)	
 NUTM1	ACIN1	t(14;15)(q11;q14)	ALL	defining	1-2% infant	B-ALL with NUTM1 rearrangement		WHO-5; ICC 2022	infant KMT2A-germline B-ALL; favourable	
 NUTM1	IKZF1	t(7;15)(p12;q14)	ALL	defining	<1%	B-ALL with NUTM1 rearrangement		WHO-5		
 NUTM1	CUX1	t(7;15)(q22;q14)	ALL	defining	<1%	B-ALL with NUTM1 rearrangement	7q22.1	WHO-5	CUX1 off-panel; resolves to cytoband	
 NUTM1	BRD9	t(5;15)(p15;q14)	ALL	defining	<1%	B-ALL with NUTM1 rearrangement	5p15.33	WHO-5	BRD9 off-panel; resolves to cytoband	
 PAX5	AUTS2	t(7;9)(q11;p13)	ALL	defining		B-ALL, PAX5alt		WHO-5; ICC 2022		
 PAX5	DACH1	t(9;13)(p13;q21)	ALL	defining		B-ALL, PAX5alt		WHO-5		
-PAX5	DACH2	t(X;9)(q21;p13)	ALL	defining		B-ALL, PAX5alt		WHO-5		
+PAX5	DACH2	t(X;9)(q21;p13)	ALL	defining		B-ALL, PAX5alt	Xq21.2	WHO-5	DACH2 is not on aWGS_AL_v2; partner_b_band Xq21.2 is its T2T band, added on 21 Dec 2026 (review table E19)	
 PAX5	ELN	t(7;9)(q11;p13)	ALL	defining		B-ALL, PAX5alt		WHO-5		
 PAX5	ETV6	dic(9;12)(p13;p13)	ALL	defining		B-ALL, PAX5alt		WHO-5		
 PAX5	FBRSL1	t(9;12)(p13;q24)	ALL	defining		B-ALL, PAX5alt		WHO-5		
 PAX5	FOXP1	t(3;9)(p13;p13)	ALL	defining		B-ALL, PAX5alt		WHO-5		
 PAX5	NOL4L	t(9;20)(p13;q11)	ALL	defining		B-ALL, PAX5alt		WHO-5		
-PAX5	POM121	t(7;9)(q11;p13)	ALL	defining		B-ALL, PAX5alt		WHO-5		
-PAX5	SOX5	t(9;12)(p13;p12)	ALL	defining		B-ALL, PAX5alt		WHO-5		
-PAX5	ZCCHC7	t(9;9)(p13;p13)	ALL	defining		B-ALL, PAX5alt		WHO-5	intrachromosomal 9p13	30000
-PAX5	JAK2	t(9;9)(p13;p24)	ALL	actionable		B-ALL, PAX5alt / Ph-like overlap		WHO-5	JAK-class kinase partner	
+PAX5	POM121	t(7;9)(q11;p13)	ALL	defining		B-ALL, PAX5alt	7q11.23	WHO-5	POM121 is not on aWGS_AL_v2; partner_b_band 7q11.23 is its T2T band, added on 21 Dec 2026 (review table E20)	
+PAX5	SOX5	t(9;12)(p13;p12)	ALL	defining		B-ALL, PAX5alt	12p12.1	WHO-5	SOX5 is not on aWGS_AL_v2; partner_b_band 12p12.1 is its T2T band, added on 21 Dec 2026 (review table E21)	
+PAX5	ZCCHC7	inv(9)(p13.2p13.2)	ALL	defining		B-ALL, PAX5alt		WHO-5; doi:10.1016/j.ccr.2012.06.005 (Roberts 2012)	intrachromosomal 9p13. Published as an inversion involving PAX5 and the adjacent gene ZCCHC7 (Roberts 2012, author manuscript read). The paper prints no karyotype, so the bands are the T2T ones. The genes are 287 kb apart and share a panel interval, hence the span guard. Until 21 Dec 2026 the name was t(9;9)(p13;p13)	30000
+PAX5	JAK2	inv(9)(p13.2p24.1)	ALL	actionable		B-ALL, PAX5alt / Ph-like overlap, JAK-class		WHO-5; doi:10.1056/NEJMoa1403088 (Roberts 2014)	JAK-class kinase partner. Name inferred from gene orientation: PAX5 (9p13.2, minus strand) and JAK2 (9p24.1, plus strand) are on opposite strands, an inversion. PAX5 is the 5' gene (Roberts 2014, Table 1, author manuscript read), which gives no mechanism. Until 21 Dec 2026 the name was t(9;9)(p13;p24). Ruxolitinib rationale. One row since 21 Dec 2026 (review table D05); a second row, JAK2, PAX5, gave the entity as Ph-like B-ALL, JAK-class, and never won	
 PAX5	CBFA2T3	t(9;16)(p13;q24)	ALL	defining		B-ALL, PAX5alt		WHO-5		
 PAX5	TBL1XR1	t(3;9)(q26;p13)	ALL	emerging		B-ALL, PAX5alt		PMID:30643249		
-ABL1	NUP214	t(9;9)(q34;q34)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5	dasatinib-sensitive	
 ABL1	RCSD1	t(1;9)(q24;q34)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
-ABL1	SNX2	t(5;9)(q15;q34)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
+ABL1	SNX2	t(5;9)(q23;q34)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5; doi:10.1111/j.1365-2141.2010.08457.x (Ernst 2011)	Name as published: t(5;9)(q23;q34), SNX2 exon 3 joined in frame to ABL1 exon 4 (Ernst 2011, read as full-text passages). Until 21 Dec 2026 the name put SNX2 at 5q15	
 ABL1	ZMIZ1	t(9;10)(q34;q22)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
 ABL1	SFPQ	t(1;9)(p34;q34)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
 ABL1	RANBP2	t(2;9)(q13;q34)	ALL	actionable		Ph-like B-ALL, ABL-class	2q13	WHO-5	RANBP2 removed from the panel: T2T RefSeq annotates it as a 1.12 Mb model spanning the 2q13 RGPD duplication block. Detection comes off the ABL1 breakpoint; this side resolves to cytoband.	
 ABL2	PAG1	t(1;8)(q25;q21)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
-ABL2	RCSD1	t(1;1)(q24;q25)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
+ABL2	RCSD1	inv(1)(q24.2q25.2)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5; doi:10.1056/NEJMoa1403088 (Roberts 2014)	Name inferred from gene orientation: RCSD1 (1q24.2, plus strand) and ABL2 (1q25.2, minus strand) are on opposite strands, 11.5 Mb apart, an inversion. RCSD1 is the 5' gene (Roberts 2014, Table 1, author manuscript read), which gives no mechanism. Until 21 Dec 2026 the name was t(1;1)(q24;q25)	
 ABL2	ZC3HAV1	t(1;7)(q25;q34)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
 PDGFRB	EBF1	del(5)(q33)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5	commonest PDGFRB fusion in Ph-like ALL	
-PDGFRB	SSBP2	t(5;5)(q14;q32)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
+PDGFRB	SSBP2	intrachromosomal 5q rearrangement	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5; doi:10.1056/NEJMoa1403088 (Roberts 2014)	Named in words by the laboratory's decision of 21 Dec 2026; no cytogenetic name is written. Expected junction: duplication-type (both genes on the minus strand, the 5' partner SSBP2 at 5q14.1 downstream of PDGFRB at 5q32, 68.8 Mb apart), inferred from gene orientation. SSBP2 is the 5' gene (Roberts 2014, Table 1, author manuscript read), which gives no mechanism. Until then the name was t(5;5)(q14;q32)					DUP
 PDGFRB	ATF7IP	t(5;12)(q32;p13)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
 PDGFRB	ZEB2	t(2;5)(q22;q32)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
-PDGFRB	TNIP1	t(5;5)(q33;q32)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
-CSF1R	SSBP2	t(5;5)(q14;q32)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
+PDGFRB	TNIP1	del(5)(q32q33.1)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5; doi:10.1056/NEJMoa1403088 (Roberts 2014)	Name inferred from gene orientation: both genes on the minus strand, the 5' partner TNIP1 (5q33.1) upstream of PDGFRB (5q32), 916 kb apart, a deletion, as EBF1::PDGFRB is. TNIP1 is the 5' gene (Roberts 2014, Table 1, author manuscript read), which gives no mechanism. Until 21 Dec 2026 the name was t(5;5)(q33;q32)	
+CSF1R	SSBP2	intrachromosomal 5q rearrangement	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5; doi:10.1056/NEJMoa1403088 (Roberts 2014)	Named in words by the laboratory's decision of 21 Dec 2026; no cytogenetic name is written. Expected junction: duplication-type (both genes on the minus strand, the 5' partner SSBP2 at 5q14.1 downstream of CSF1R at 5q32, 68.7 Mb apart), inferred from gene orientation. SSBP2 is the 5' gene (Roberts 2014, Table 1, author manuscript read), which gives no mechanism. Until then the name was t(5;5)(q14;q32)					DUP
 CSF1R	TBL1XR1	t(3;5)(q26;q32)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
-CSF1R	MEF2D	t(1;5)(q22;q32)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5		
 LYN	NCOR1	t(8;17)(q12;p11)	ALL	actionable		Ph-like B-ALL, ABL-class		WHO-5	ABL-class; dasatinib-sensitive	
-JAK2	PAX5	t(9;9)(p24;p13)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5	ruxolitinib rationale	
 JAK2	SSBP2	t(5;9)(q14;p24)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	STRN3	t(9;14)(p24;q12)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	TERF2	t(9;16)(p24;q22)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	ATF7IP	t(9;12)(p24;p13)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	TPR	t(1;9)(q31;p24)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	EBF1	t(5;9)(q33;p24)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
-JAK2	RFX3	t(9;9)(p24;p24)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
-JAK2	PPFIBP1	t(9;12)(p24;p12)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
-JAK2	USP25	t(9;21)(p24;q11)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
+JAK2	RFX3	inv(9)(p24.1p24.2)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5	Name inferred from gene orientation: RFX3 (9p24.2, minus strand) and JAK2 (9p24.1, plus strand) are on opposite strands, 1.77 Mb apart, an inversion whichever gene is 5'. The paper that reports the fusion was not identified. Until 21 Dec 2026 the name was t(9;9)(p24;p24)	
+JAK2	PPFIBP1	t(9;12)(p24;p11.2)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5	PPFIBP1 is written with its T2T band, 12p11.2, since 21 Dec 2026 (it was 12p12); no publication was read for this name, and a published karyotype would take its place	
+JAK2	USP25	t(9;21)(p24;q11)	ALL	actionable		Ph-like B-ALL, JAK-class	21q21.1	WHO-5	USP25 is not on aWGS_AL_v2; partner_b_band 21q21.1 is its T2T band, added on 21 Dec 2026 (review table E22)	
 JAK2	ZC3HAV1	t(7;9)(q34;p24)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 JAK2	GOLGA4	t(3;9)(p22;p24)	ALL	actionable		Ph-like B-ALL, JAK-class	3p22.2	WHO-5	GOLGA4 was trimmed from the ALL panel with the other MPN/eosinophilia partners; this side now resolves to cytoband	
-EPOR	LAIR1	t(19;19)	ALL	actionable		Ph-like B-ALL, JAK-class	19q13.42	WHO-5	LAIR1 off-panel; resolves to cytoband	
+EPOR	LAIR1	inv(19)(p13.2q13.42)	ALL	actionable		Ph-like B-ALL, JAK-class	19q13.42	WHO-5; doi:10.1016/j.ccell.2015.12.013 (Iacobucci 2016)	LAIR1 off-panel; resolves to cytoband. Published as an intrachromosomal inversion of chromosome 19 that juxtaposes EPOR to the region upstream of LAIR1 (Iacobucci 2016, author manuscript read): a truncation of EPOR, so the published form is used and not the orientation rule. The paper prints no karyotype, so the bands are the T2T ones. Until 21 Dec 2026 the name was t(19;19)	
 TYK2	MYB	t(6;19)(q23;p13)	ALL	actionable		Ph-like B-ALL, JAK-class		WHO-5		
 TYK2	SMU1	t(9;19)(p21;p13)	ALL	actionable		Ph-like B-ALL, JAK-class	9p21.1	WHO-5	SMU1 off-panel; resolves to cytoband	
-NTRK3	ETV6	t(12;15)(p13;q25)	ALL	actionable		Ph-like B-ALL, other kinase		WHO-5	TRK-inhibitor sensitive; tumour-agnostic approval	
-DGKH	ZFAND3	t(13;6)	ALL	emerging		Ph-like B-ALL, other kinase	6p21.2	PMID:25207766	ZFAND3 off-panel	
-IL2RB	MYH9	t(22;22)(q12;q12)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766		
+DGKH	ZFAND3	t(6;13)	ALL	emerging		Ph-like B-ALL, other kinase	6p21.2	PMID:25207766	ZFAND3 off-panel	
+IL2RB	MYH9	dup(22)(q12.3q12.3)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766	Name inferred from gene orientation: both genes on the minus strand, the 5' partner MYH9 downstream of IL2RB, 844 kb apart in one band, a duplication-type junction. MYH9 is the 5' gene (Roberts 2014, Table 1, author manuscript read), which gives no mechanism. Until 21 Dec 2026 the name was t(22;22)(q12;q12)	
 FLT3	OFD1	t(X;13)	ALL	actionable		Ph-like B-ALL, other kinase		PMID:25207766		
-HDAC9	GATAD2A	t(7;19)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766		
-PTK2B	STAG2	t(8;X)	ALL	emerging		Ph-like B-ALL, other kinase	Xq25	PMID:25207766		
-KANK1	PDGFRB	t(9;5)(p24;q32)	ALL	actionable		Ph-like B-ALL, ABL-class		PMID:25207766		
-ELMO1	STRN	t(7;2)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766		
+GATAD2A	HDAC9	t(7;19)	ALL	emerging		Ph-like B-ALL, other kinase	7p21.1	PMID:25207766	HDAC9 is not on aWGS_AL_v2. Until 21 Dec 2026 the row was written HDAC9, GATAD2A; the band fallback is read for partner_b only, so the partners were swapped and HDAC9 given its T2T band, 7p21.1 (review table E24)	
+PTK2B	STAG2	t(X;8)	ALL	emerging		Ph-like B-ALL, other kinase	Xq25	PMID:25207766		
+PDGFRB	KANK1	t(5;9)(q32;p24)	ALL	actionable		Ph-like B-ALL, ABL-class	9p24.3	PMID:25207766	KANK1 is not on aWGS_AL_v2. Until 21 Dec 2026 the row was written KANK1, PDGFRB; the band fallback is read for partner_b only, so the partners were swapped and KANK1 given its T2T band, 9p24.3 (review table E25)	
+ELMO1	STRN	t(2;7)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766		
 STIL	TAL1	del(1)(p33p33)	ALL	defining	10-25% T-ALL	T-ALL with TAL1 rearrangement		WHO-5	SIL-TAL1; cryptic interstitial deletion	30000
-TRB_locus	TAL1	t(1;14)(p33;q11.2)	ALL	defining	<3% T-ALL	T-ALL with TAL1 rearrangement		WHO-5		
+TRB_locus	TAL1	t(1;7)(p33;q34)	ALL	defining	<3% T-ALL	T-ALL with TAL1 rearrangement		WHO-5; doi:10.1182/blood.v78.10.2686.2686 (Fitzgerald 1991)	Named with the bands this table uses for TAL1 (1p33) and TRB (7q34). The paper that described the translocation writes t(1;7)(p32;q35) (Fitzgerald 1991, title; text not read). Until 21 Dec 2026 the row carried the name of the TRA/TRD translocation, t(1;14)(p33;q11.2)	
 TRA_TRD_locus	TAL1	t(1;14)(p33;q11.2)	ALL	defining	<3% T-ALL	T-ALL with TAL1 rearrangement		WHO-5		
-TRB_locus	TAL2	t(7;9)(q34;p32)	ALL	defining	<1% T-ALL	T-ALL with TAL2 rearrangement		WHO-5		
+TRB_locus	TAL2	t(7;9)(q34;q32)	ALL	defining	<1% T-ALL	T-ALL with TAL2 rearrangement		WHO-5; doi:10.1073/pnas.88.24.11416 (Xia 1991)	Name as published (Xia 1991, title). T2T places TAL2 at 9q31.2; the published band stands. Until 21 Dec 2026 the name put TAL2 at 9p32, a band chromosome 9 does not have	
 TRA_TRD_locus	TLX1	t(10;14)(q24;q11.2)	ALL	defining	5-10% T-ALL	T-ALL with TLX1 rearrangement		WHO-5	HOX11; favourable in adults	
 TRB_locus	TLX1	t(7;10)(q34;q24)	ALL	defining	<1% T-ALL	T-ALL with TLX1 rearrangement		WHO-5		
-TRB_locus	LMO1	t(11;14)(p15;q11.2)	ALL	defining	<2% T-ALL	T-ALL with LMO1 rearrangement		WHO-5		
-TRB_locus	LMO2	t(11;14)(p13;q11.2)	ALL	defining	3-8% T-ALL	T-ALL with LMO2 rearrangement		WHO-5	also non-coding LMO2 enhancer deletion	
-TRB_locus	LMO3	t(7;12)(q34;p12)	ALL	emerging	<1% T-ALL	T-ALL with LMO3 rearrangement		PMID:28671688		
+TRB_locus	LMO1	t(7;11)(q34;p15)	ALL	emerging	<2% T-ALL	T-ALL with LMO1 rearrangement		WHO-5	no primary report found; kept by analogy with TRB/LMO2. Until 21 Dec 2026 this row carried t(11;14)(p15;q11.2), the name of the TRA/TRD translocation, at tier defining; that translocation now has its own row (TRA_TRD_locus, LMO1). The frequency and the reference of this row were written under the old name and were not looked up again	
+TRB_locus	LMO2	t(7;11)(q34;p13)	ALL	defining	3-8% T-ALL	T-ALL with LMO2 rearrangement		WHO-5; Sanchez-Garcia 1991, Oncogene 6:577 (openalex.org/W2418167729)	also non-coding LMO2 enhancer deletion. Named with the bands this table uses for TRB (7q34) and LMO2 (11p13); the paper was found by its title and the bands it prints were not read. Until 21 Dec 2026 the row carried the name of the TRA/TRD translocation, t(11;14)(p13;q11.2)	
+TRB_locus	LMO3	t(7;12)(q34;p12)	ALL	emerging	<1% T-ALL	T-ALL with LMO3 rearrangement	12p12.3	PMID:28671688	LMO3 is not on aWGS_AL_v2; partner_b_band 12p12.3 is its T2T band, added on 21 Dec 2026 (review table E26)	
 TRB_locus	LYL1	t(7;19)(q34;p13)	ALL	defining	<2% T-ALL	T-ALL with LYL1 rearrangement		WHO-5	immature/ETP phenotype	
 TRB_locus	NKX2-1	t(7;14)(q34;q13)	ALL	defining	<5% T-ALL	T-ALL with NKX2-1 rearrangement		WHO-5		
 TRA_TRD_locus	NKX2-5	t(5;14)(q35;q11.2)	ALL	defining	<1% T-ALL	T-ALL with NKX2-5 rearrangement		WHO-5		
 BCL11B	NKX2-5	t(5;14)(q35;q32)	ALL	defining	<1% T-ALL	T-ALL with NKX2-5 rearrangement		WHO-5	BCL11B enhancer hijack	
 TRB_locus	MYB	t(6;7)(q23;q34)	ALL	defining	<2% T-ALL	T-ALL with MYB rearrangement		WHO-5	also MYB tandem duplication at 6q23	
 TRB_locus	HOXA_cluster	inv(7)(p15q34)/t(7;7)	ALL	defining	<5% T-ALL	T-ALL with HOXA activation		WHO-5		
-STMN1	SPI1	del(1)(p36)	ALL	defining	4% paed T-ALL	T-ALL with SPI1 fusion		WHO-5; PMID:28671688	very poor outcome	30000
-TCF7	SPI1	t(5;11)(q31;p11)	ALL	defining	<1% T-ALL	T-ALL with SPI1 fusion		WHO-5; PMID:28671688	very poor outcome	
-BCL11B	TLX3_enhancer	t(5;14)(q35;q32)	ALL	defining	20% paed T-ALL	T-ALL with TLX3 rearrangement		WHO-5	cryptic; BCL11B 3' enhancer	
+STMN1	SPI1	t(1;11)(p36.11;p11.2)	ALL	defining	4% paed T-ALL	T-ALL with SPI1 fusion		WHO-5; PMID:28671688; doi:10.1038/ng.3900 (Seki 2017)	very poor outcome. Name from the T2T bands of the two genes (laboratory, 21 Dec 2026). The abstract of Seki 2017 names STMN1-SPI1 and gives no karyotype; its full text was not opened. Until then the row was named del(1)(p36) with a span guard; the partners are on different chromosomes, so the guard is gone	
+TCF7	SPI1	t(5;11)(q31;p11.2)	ALL	defining	<1% T-ALL	T-ALL with SPI1 fusion		WHO-5; PMID:28671688	very poor outcome. SPI1 is written 11p11.2 in both SPI1 rows since 21 Dec 2026; this row had 11p11	
 MEF2C	BCL11B	t(5;14)(q14;q32)	ALL	emerging	<2% T-ALL	immature/ETP T-ALL, MEF2C-dysregulated		PMID:28671688		
 BCL11B	ARID1B	t(6;14)(q25;q32)	ALL	defining	<1%	ALAL with BCL11B rearrangement	6q25.3	WHO-5	ARID1B off-panel; BCL11B enhancer amplification (BETA) also occurs	
 TRG_locus	TLX3	t(5;7)(q35;p14)	ALL	emerging	<1% T-ALL	T-ALL with TLX3 rearrangement		PMID:28671688		
-KMT2A	MLLT10	t(10;11)(p12;q23.3)	ALL	defining	<2% T-ALL	T-ALL with KMT2A rearrangement		WHO-5	HOXA activation	
 MYC	TRA_TRD_locus	t(8;14)(q24;q11.2)	ALL	defining	<1% T-ALL	T-ALL with MYC rearrangement		WHO-5		
+RARA	NABP1	t(2;17)(q32;q21)	AML	defining		APL with other RARA rearrangement		doi:10.1182/blood-2012-04-423129 (Won 2013, as OBFC2A::RARA)	variant APL. NABP1 is the current symbol of OBFC2A. Name as published: the paper's karyotype is der(2)t(2;17)(q32;q21) (abstract). The T2T bands are 2q32.3 and 17q21.2; the published bands stand. Tier and entity as the other variant RARA rows.	
+IKZF2	NOTCH1	t(2;9)(q34;q34.3)	ALL	emerging		T-LBL with NOTCH1 fusion (provisional)		doi:10.1002/pbc.29926 (Salmeron-Villalobos 2022, Pediatr Blood Cancer 69:e29926, as NOTCH1-IKZF2)	IKZF2 is the 5' partner: the paper's Results give IKZF2 exon 6 joined to NOTCH1 exon 27, a protein with the DNA-binding domains of IKZF2 and the transmembrane and intracellular part of NOTCH1 (read as full-text passages; figures not seen). The paper writes the fusion NOTCH1-IKZF2, and its Discussion says NOTCH1 loses its C-terminal PEST domain, which does not fit a 3' NOTCH1. Name as published, t(2;9)(q34;q34.3); the T2T bands are the same. Reported in paediatric T-LBL. Entity text from the design summary.	
+TRA_TRD_locus	LMO2	t(11;14)(p13;q11.2)	ALL	defining		T-ALL with LMO2 rearrangement		doi:10.1073/pnas.88.10.4367 (Boehm 1991); Royer-Pokora 1991, Oncogene (openalex.org/W206615838)	Row added on 21 Dec 2026 (review table B10), written like the row TRA_TRD_locus, TAL1. Until then such a junction was reported through the TRA/TRD anchor without a name, and the t(11;14) name sat on the TRB_locus row. Papers found by title, which name the gene by its old names; not read. No frequency is given because none was looked up.	
+TRA_TRD_locus	LMO1	t(11;14)(p15;q11.2)	ALL	defining		T-ALL with LMO1 rearrangement		doi:10.1073/pnas.88.10.4367 (Boehm 1991)	Row added on 21 Dec 2026 (review table B11), written like the row TRA_TRD_locus, TAL1. Until then such a junction was reported through the TRA/TRD anchor without a name, and the t(11;14) name sat on the TRB_locus row. Paper found by title, which names the gene family by its old name (rhombotin) and translocations to 11p15; not read. No frequency is given because none was looked up.	
+NFIA	RUNX1T1	t(1;8)(p31.3;q21.3)	AML	emerging		emerging AML entity		doi:10.1093/ajcp/aqaa216 (King 2021)	erythroid lineage; name as published (title and abstract). Entity text as the NFIA::CBFA2T3 row	
+KAT6A	NCOA2	inv(8)(p11.2q13)	AML	emerging		AML with KAT6A rearrangement		doi:10.1182/blood.v91.9.3127 (Carapeti 1998, as MOZ-TIF2)	Name as the karyotype this paper is cited for, inv(8)(p11q13), with the band the dictionary uses for KAT6A; the record could not be retrieved on 21 Dec 2026, so the karyotype is from recall and unchecked. Both genes are on the minus strand, so gene orientation does not give the chimeric transcript by a simple inversion; the published karyotype stands (laboratory, 21 Dec 2026)	
+KAT6A	NCOA3	t(8;20)(p11.2;q13)	AML	emerging		AML with KAT6A rearrangement		doi:10.1038/sj.leu.2404930 (Esteyries 2008, as MOZ/MYST3-NCOA3)	Name inferred from the genes' positions, not from a published karyotype (KAT6A as the dictionary's other rows; NCOA3 at 20q13.12); the paper's record has no abstract	
+NPM1	CCDC28A	t(5;6)(q35.1;q24.1)	AML	emerging		AML with NPM1 rearrangement		doi:10.1182/blood.2021012732 (Martelli 2021)	cytoplasmic NPM1 by fusion. Name inferred from the genes' positions, not from a published karyotype; the abstract names NPM1/CCDC28A among three NPM1 rearrangements and gives no karyotype	
+NPM1	RPP30	t(5;10)(q35.1;q23.31)	AML	emerging		AML with NPM1 rearrangement		doi:10.1182/blood.2021012732 (Martelli 2021)	cytoplasmic NPM1 by fusion. Name inferred from the genes' positions, not from a published karyotype; the abstract names NPM1/RPP30 among three NPM1 rearrangements and gives no karyotype	
+NPM1	HAUS1	t(5;18)(q35.1;q21.1)	AML	emerging		AML with NPM1 rearrangement		doi:10.3324/haematol.2015.137364 (Campregher 2016)	cytoplasmic NPM1 by fusion. Name inferred from the genes' positions, not from a published karyotype; the paper's title names the recurrent fusion NPM1-HAUS1; its record has no abstract	
+CPSF6	RARG	inv(12)(q13.13q15)	AML	emerging		APL-like with RARG rearrangement		doi:10.1182/blood-2017-11-818716 (Liu 2018)	ATRA/ATO resistant; treat as non-APL. Name inferred from gene orientation (laboratory rule, 21 Dec 2026): CPSF6 (12q15, plus strand) and RARG (12q13.13, minus strand) lie on opposite strands, so an inversion. Not from a published karyotype	
+HNRNPC	RARG	t(12;14)(q13.13;q11.2)	AML	emerging		APL-like with RARG rearrangement		doi:10.3324/haematol.2019.244715 (Su 2020)	ATRA/ATO resistant; treat as non-APL. Name inferred from the genes' positions, not from a published karyotype; the paper's record has no abstract. HNRNPC lies in the panel interval of the TRA/TRD locus	
+NIPBL	HOXB_cluster	t(5;17)(p13.2;q21.32)	AML	emerging		AMKL with HOX rearrangement		doi:10.1038/ng.3772 (de Rooij 2017)	published as NIPBL-HOXB9; partner written as the panel entry HOXB_cluster. Name inferred from the genes' positions, not from a published karyotype; the abstract does not name this pair (design summary 5.1 does)	
+MYB	GATA1	t(X;6)(p11;q23)	AML	emerging		acute basophilic leukaemia with MYB::GATA1		doi:10.1182/blood-2011-01-333013 (Quelen 2011)	male infants; name as published (abstract)	
+PAN3	CDX2/FLT3	del(13)(q12.2q12.2), FLT3 to PAN3	ALL	emerging		B-ALL with a 13q12.2 deletion between FLT3 and PAN3		doi:10.1182/blood.2019004684 (Yang 2020); doi:10.1182/blood.2022015444 (Kimura 2022); doi:10.1182/blood.2021014723 (Passet 2022); doi:10.1182/blood.2021011921 (Yasuda 2022, CDX2-high subtype)	Deletion between FLT3 and PAN3. Two kinds are published. (1) Yang 2020, full text read: 27 of 1418 B-ALL, 3.9% of high-hyperdiploid and 0.48% of other paediatric cases; 39 to 160 kb, median 129 kb; proximal breakpoints immediately upstream of FLT3, distal ones in PAN3 introns (intron 6 in 74%); PAN3 is the only gene in the deleted region; FLT3 expression rises through an enhancer in PAN3 intron 8 after loss of a domain border. Subclonal in two cases and lost or gained at relapse; the paper does not call it defining or secondary, that it is a cooperating lesion is this file's reading. (2) Kimura 2022, full text read, calls those type I and the deletions of CDX2/UBTF B-ALL type II: type II includes the promoter and exon 1 of FLT3 and the promoter of PAN3, FLT3 expression is low and CDX2 is switched on by the PAN3 enhancer; every analysed CDX2/UBTF case had both this deletion and the UBTF deletion, and neither was seen in 2754 other samples. Passet 2022, full text read: minimal deleted region 41 kb; one case with a deletion involving FLT3 and high CDX2 had no UBTF::ATXN7L3 and did not cluster with the subtype. Yasuda 2022: abstract only, it names neither deletion. Hence (laboratory, 21 Dec 2026): tier emerging on its own; defining, entity B-ALL, CDX2/UBTF, only when del(17)(q21.31q21.31) is called in the same sample (columns with_row, tier_with, entity_with). The row does not test whether FLT3 exon 1 is deleted, which is what separates the two kinds in Kimura 2022. FLT3 lies between PAN3 and CDX2 and the CDX2-side breakend may carry its label, hence partner_b CDX2/FLT3. min_span_bp 30000: PAN3 to FLT3 is 37,970 bp and PAN3 to CDX2 is 170,394 bp in the T2T gene model, so 30000 keeps every deletion that reaches from PAN3 to either gene and drops smaller events inside the shared panel interval; the value rests on the gene model.	30000	del(17)(q21.31q21.31)	defining	B-ALL, CDX2/UBTF
+UBTF	ATXN7L3	del(17)(q21.31q21.31)	ALL	defining		B-ALL, CDX2/UBTF		doi:10.1182/blood.2022015444 (Kimura 2022); doi:10.1182/blood.2021014723 (Passet 2022)	focal deletion of UBTF exons 18-21 giving UBTF::ATXN7L3 (abstracts); name as published. min_span_bp 5000, not 30000: the two genes together span 29.5 kb and lie 5,155 bp apart, so 5000 keeps every deletion that reaches from one gene to the other. UBTF exon 13 tandem duplication is a self-pair and is not this row	5000
+TCF4	HLF	t(17;18)(q22;q21.2)	ALL	defining		B-ALL with HLF rearrangement		doi:10.1007/s00428-022-03448-8 (Duffield 2022, ICC ALL); doi:10.1073/pnas.1814397115 (Li 2018)	Name inferred from the genes' positions, not from a published karyotype (HLF as in the TCF3::HLF row; TCF4 at 18q21.2). Papers found by full-text search, not read	
+IQGAP2	TSLP	del(5)(q13.3q22.1)	ALL	emerging		Ph-like B-ALL, JAK-class		doi:10.1056/nejmoa1403088 (Roberts 2014)	Name inferred from gene orientation (laboratory rule, 21 Dec 2026): both genes on the plus strand with the 5' partner IQGAP2 upstream, 34.4 Mb apart, so a deletion. Not from a published karyotype. The abstract names TSLP rearrangement, not IQGAP2	
+PTK2B	KDM6A	t(X;8)(p11.3;p21.2)	ALL	emerging		Ph-like B-ALL, other kinase		PMID:25207766; doi:10.1182/blood.v126.23.2618.2618 (Roberts 2015, abstract)	Name inferred from the genes' positions, not from a published karyotype. Sources found by full-text search, not read	
+PTK2B	CEMIP2	t(8;9)(p21.2;q21.13)	ALL	emerging		Ph-like B-ALL, other kinase		doi:10.1182/blood.v126.23.2618.2618 (Roberts 2015, abstract); doi:10.1200/jco.2016.69.0073 (Roberts 2017)	published as TMEM2-PTK2B; CEMIP2 is the current symbol. Name inferred from the genes' positions, not from a published karyotype. Sources found by full-text search, not read	
+SEC16A	NOTCH1	dup(9)(q34.3q34.3)	ALL	emerging		T-ALL with NOTCH1 rearrangement		doi:10.1182/blood-2018-99-111092 (Kimura 2018, abstract)	Name inferred from gene orientation (laboratory rule, 21 Dec 2026): both genes on the minus strand with the 5' partner SEC16A downstream of NOTCH1 in the direction of transcription, so a duplication-type junction. Not from a published karyotype; the source is a conference abstract (two fusions among 176 paediatric T-ALL) that gives no mechanism. min_span_bp 9000: the genes lie 9,673 bp apart in the T2T gene model, so 9000 keeps every junction that reaches from one gene to the other	9000
+STAG2	LMO2	t(X;11)(q25;p13)	ALL	emerging		T-ALL with LMO2 rearrangement		doi:10.1158/2159-8290.cd-23-1452 (Kimura 2024)	gamma-delta T-ALL, very high risk: LMO2 activation with STAG2 inactivation (abstract). Name inferred from the genes' positions, not from a published karyotype	
+BCL11B	FOXF1/FENDRR	t(14;16)(q32;q24)	BOTH	emerging		T-ALL / ALAL with FOXF1/FENDRR deregulation		doi:10.1182/blood.2025031402 (Di Giacomo 2026); doi:10.1182/blood.2025031466 (Mimura 2026)	BCL11B enhancer brought to FOXF1 and FENDRR; name as published (titles and abstracts of both papers)	
+IGH	IL3	t(5;14)(q31;q32)	ALL	defining		B-ALL with IGH::IL3		doi:10.1182/blood.v73.8.2081.2081 (Grimaldi 1989); WHO-5; ICC 2022	eosinophilia; IGH enhancer activates IL3. Name as published (abstract); WHO 2016 writes t(5;14)(q31.1;q32.3)	
+IGH	CEBPA	t(14;19)(q32;q13)	ALL	defining		B-ALL with IGH rearrangement		doi:10.1182/blood-2006-08-041012 (Akasaka 2007)	name as published (abstract). Tier as its sibling rows CEBPB, CEBPD, CEBPE	
+IGH	IGF2BP1	t(14;17)(q32;q21)	ALL	emerging		B-ALL with IGH::IGF2BP1		doi:10.1016/j.cancergen.2014.07.002 (Gu 2014); doi:10.1182/blood.2023019765 (Li 2023)	name as published (abstract of Gu 2014). IGF2BP1 lies in the panel interval of the HOXB cluster	
+IGH	BCL2	t(14;18)(q32;q21)	ALL	emerging		IGH::BCL2 (lymphoma differential)		doi:10.1038/s41375-022-01620-2 (WHO-5 lymphoid, Alaggio 2022)	not an ALL entity: listed so that a lymphoma is not read as ALL. Classification membership not looked up	
+MN1	ETV6	t(12;22)(p13;q11)	AML	emerging		myeloid neoplasm with MN1::ETV6		Buijs 1995, Oncogene (openalex.org/W1490335075)	name as published (the paper's title). MN1 lies at 22q12.1 in T2T; the published band stands	
+RUNX1	PRDM16	t(1;21)(p36;q22)	AML	emerging		AML with PRDM16 rearrangement		doi:10.1002/gcc.20241 (Sakai 2005); doi:10.1111/j.1365-2141.2011.08918.x (Duhoux 2012)	name as published (title of Sakai 2005)	
+ETV6	PRDM16	t(1;12)(p36;p13)	AML	emerging		AML with PRDM16 rearrangement		doi:10.1111/j.1365-2141.2011.08918.x (Duhoux 2012)	the abstract names ETV6 among the novel PRDM16 partners and gives no karyotype for it. Name inferred from the genes' positions, not from a published karyotype, with the bands the dictionary uses for the two loci	
+RUNX1	USP42	t(7;21)(p22;q22)	AML	emerging		AML with RUNX1::USP42		doi:10.1038/sj.leu.2404076 (Paulsson 2006)	cytogenetically cryptic; name as published (title)	
+RARA	NPM1	t(5;17)(q35.1;q21.2)	AML	defining		APL with other RARA rearrangement		doi:10.1182/blood.v87.3.882.bloodjournal873882 (Redner 1996); WHO-5	variant APL. Bands as the dictionary uses for the two loci; the 1996 paper wrote t(5;17)(q32;q12) (abstract). Tier and entity as the other variant RARA rows	
+TRB_locus	NOTCH1	t(7;9)(q34;q34.3)	ALL	emerging		T-ALL with NOTCH1 rearrangement		doi:10.1016/0092-8674(91)90111-b (Ellisen 1991, as TAN-1)	truncates NOTCH1; name as published (abstract)	
+TRA_TRD_locus	NKX2-1	inv(14)(q11.2q13)	ALL	defining		T-ALL with NKX2-1 rearrangement		doi:10.1016/j.ccr.2011.02.008 (Homminga 2011)	enhancer juxtaposition. Name inferred from the genes' positions, not from a published karyotype (both loci on 14q, NKX2-1 at 14q13.3); the abstract names NKX2-1 rearrangements and gives no karyotype. Tier as the NKX2-5 rows	

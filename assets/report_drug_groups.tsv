@@ -1,0 +1,9 @@
+# The groups of drugs of the tab Pharmacogenomics, in the order of their buttons.
+group	order
+Thiopurines	1
+Methotrexate	2
+Asparaginase	3
+Glucocorticoids	4
+Anthracyclines	5
+Vincristine	6
+Other drugs	7

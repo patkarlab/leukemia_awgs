@@ -1,0 +1,319 @@
+# Sentences the report of a case shows that belong to no one table.
+#
+# text     the name the builder asks for. A name that begins with label_
+#          is one of the words every table and every figure of the page
+#          has; a table's own label of the same name (part label of
+#          report_form_texts.tsv) stands in its place.
+# wording  what the report says. A word in braces is filled in by the page,
+#          or, in the texts not_run_because and condition_, by the builder:
+#          {step} the step of assets/report_inputs.tsv that writes the file,
+#          {conditions} the conditions of that step (column expected) that the
+#          run did not meet, {name} the parameter or the key of the panel
+#          block a condition names.
+text	wording
+final_statement	This report proposes. It signs off nothing: the rows in the final report are the ones the reader included, and the diagnosis is made by the laboratory.
+no_page	no page built
+not_run	no file of this kind was given to the report: the step that writes it did not run, or had nothing to write
+not_run_because	its step did not run in this run ({step}): {conditions}
+condition_off	the parameter {name} is off
+condition_on	the parameter {name} is on
+condition_panel	the panel block of the sample names no {name}
+condition_not_panel	the panel block of the sample names {name}
+not_in_table	Not in this table
+nothing_of_tab	Nothing of this tab is in this report
+how_to_read_tab	How to read this tab
+how_to_read_table	How to read this table
+label_show	Show
+label_in_force	In force
+label_any	any
+label_custom	a view of its own (no button)
+label_sorted	sorted by
+label_whole_number	a whole number, or empty for any
+label_any_number	a number that is not below zero, or empty for any
+label_detail_other	Other columns
+label_no_filter	no filter: every row of the table is shown
+label_choose	Choose
+label_chosen	Chosen row
+label_chosen_start	the row the pipeline selected
+label_chosen_other	chosen in this report; the pipeline selected {start}
+label_copy	Copy
+label_follows	the rows of {key}
+label_follows_columns	the columns that follow the chosen row read for {key}
+label_chosen_in_report	the reader, in this report (the pipeline selected {start})
+label_change_drops	{n} included or excluded row(s) of the tables that follow this one belong to {key}. Choosing another row takes them out of the selection. Go on?
+label_not_chosen	Table {table}: the row {key} belongs to {belongs}; the row chosen in the table "{title}" is {chosen}. It is not in this report.
+label_picture	The picture of this row
+label_blocks	What outside services say of this variant
+label_blocks_field	Field
+label_blocks_value	Value
+label_blocks_not_assessed	not assessed
+label_final_filters	Values in force of every filter
+label_final_filters_about	What each table of findings shows at this moment. A row outside these values is not in view; it is not a negative result.
+label_final_counts	{included} included, {excluded} excluded
+label_final_versions	Versions
+label_final_filter_off	not in force: {value}
+label_final_brand	aWGS ACUTE LEUKAEMIA · MOLECULAR HAEMATOPATHOLOGY
+label_final_title	Integrated Acute Leukaemia Report
+label_final_case	Patient ID
+label_final_diagnosis	FINAL DIAGNOSIS
+label_final_diagnosis_open	Final diagnosis: to be entered by the reviewer
+label_final_summary	Diagnostic summary
+label_final_none	none included
+label_final_none_included	None included.
+label_excluded_none	No row is excluded.
+label_final_copies	Copy number and allele balance
+label_final_no_strip	The drawing of the genome is not included.
+label_final_no_karyotype	The karyotype is not included.
+label_final_other	Other included rows
+label_final_no_interpretation	None written.
+label_final_reviewer	Reviewer
+label_final_date	Date
+label_final_write_diagnosis	Type the final diagnosis
+label_final_write_reviewer	Reviewer
+label_final_write_date	Date of the review
+label_final_no_diagnosis	The software makes no diagnosis.
+label_final_abbreviations_title	Abbreviations
+label_final_holds	This is the page that prints. It holds what you included: {findings}, {drawings}.
+label_final_with_karyotype	Print the karyotype and the circle of the chosen hypothesis
+label_final_with_strip	Print the drawing of the genome
+label_final_missing	The tables have changed since this selection was made. Table {table}: the included row {key} is no longer in the table. It is not in this report.
+label_final_changed	The tables have changed since this selection was made. Table {table}, row {key}, {column}: was “{was}”, is now “{is}”.
+label_final_other_build	The selection was made on report build {was}; this report is build {now}. Every included row was looked up again in the tables of this build.
+label_exclude	Exclude
+label_reason	Reason not reported
+label_excluded	Excluded: reviewed, not reported
+label_excluded_count	{n} excluded
+label_not_given	not stated
+label_clear_triage	Clear all triage
+label_clear_triage_sure	Clear all triage of this tab? {included} included and {excluded} excluded row(s), the reasons written, {tiers} tier(s) and {interpretations} interpretation(s) are removed. This cannot be undone.
+label_interpretation	Interpretation of this finding
+label_case_interpretation	Interpretation of the case
+label_more_filters	More filters
+label_how	How to read this
+label_reset	Reset
+label_columns	Columns
+label_select	Select
+label_final_button	Final report: {findings}, {drawings}
+label_one_finding	1 finding
+label_n_findings	{n} findings
+label_one_drawing	1 drawing
+label_n_drawings	{n} drawings
+label_drawing	Drawing
+label_drawing_yes	Include
+label_drawing_no	Exclude
+label_drawings	Drawings
+label_caption	Caption, printed under the drawing
+label_finding	Finding
+label_tick	Include this row in the final report
+label_tick_karyotype	Include the karyotype in the final report
+label_drawing_genome	Genome: depth and B-allele frequency
+label_drawing_circle	Circle of the genome: the events in view, gains and losses on the inner ring
+label_drawing_chromosome	Chromosome {name}
+label_drawing_no_data	This cannot be drawn: its data are not in this report.
+label_hypothesis	Hypothesis
+label_hypothesis_entry	{key}, {n} chromosomes
+label_hypothesis_start	{entry} (pipeline)
+label_purity	purity
+label_ploidy	ploidy
+label_changes	Changes
+label_no_changes	no change under this hypothesis
+label_genome_hint	Click a chromosome, a gene or an exon to open it
+label_previous	Previous
+label_next	Next
+label_arm	Arm
+label_genes_here	Genes and regions of the panel on this chromosome
+label_not_read	not read
+label_read_hint	Move the pointer over the drawing to read a place.
+label_nothing_here	nothing here
+label_allele_sites	allele sites
+label_copies	copies
+label_reads	reads
+label_depth	depth
+label_duplication	duplication
+label_gene_line	{transcript}, {n} exons, strand {strand}
+label_exon_hint	Click an exon to read its place, size, depth, copies and allele sites.
+label_igv	Open in IGV
+label_no_igv	no IGV page at this exon
+label_circle_count	{n} of {m} events in view lie on chromosomes and are drawn. Click an arc to open its event.
+label_by_caller	Reads by caller
+label_all_fields	All {n} fields of this event
+label_shown_of	{n} of {m} shown
+label_more_rows	{n} more, open the tab
+label_no_finding_here	No change is found inside this gene, compared with its own chromosome.
+label_changes_in_genes	Inside genes, junction at both edges
+label_all_n	All {n}
+label_show_fewer	Show fewer
+label_chromosome_no_data	No data: the copy number step has no bin on this chromosome, so no depth and no allele share is drawn. Its regions of the panel are read by the gene-level step and open below.
+label_no_class_for	This classifier has no class for: {lesion}
+label_more_columns	{n} more columns to the right
+label_exons	exons
+label_exon_one	exon
+label_copy_one	copy
+label_with_junction	junction at both edges
+label_dots_of_depth	{n} dots of depth
+label_bins_large	1 Mb
+label_bins_small	100 kb
+label_no_small_bins	This run did not count the bins of 100 kb.
+label_small_bins_noisy	At 100 kb the dots scatter by {scatter} (log2), more than the step from two to three copies ({step}): read the lines, not single dots.
+label_one_x	expected in a man
+label_part_of_arm	part: {copies}, {from} to {to} Mb
+label_copies_one_parent	2 of one parent
+label_no_gene_groups	not run: the asset tables of the genes' purposes were not given
+label_gene_one	gene
+label_gene_many	genes
+label_genes_heading	Genes
+label_find_gene	Find a gene
+label_with_finding	With a finding
+label_gene	Gene
+label_role	Role
+label_role_loss	TSG
+label_role_gain	oncogene
+label_role_gain_loss	both
+label_yes	yes
+label_no	no
+label_copies_heading	Copies
+label_variants_heading	Findings
+label_not_assessed	not assessed
+label_no_gene_found	No gene passes these filters.
+label_open_gene	open its exons
+label_all_kinds	All
+label_include	Include
+label_kind	Kind
+label_change	Change
+label_support	Support
+label_reading	Reading
+label_known_for_gene	Known for this gene
+label_known_is_not_reading	Known for this gene: what is known of the gene and the therapy. It is no reading of the variant found.
+label_no_entry	no entry of the panel
+label_no_variation	No variation found.
+label_no_variation_of_kind	No variation of this kind found.
+label_region_read	The region was read at {depth}x on average, {share}% of its bases at 15x or more, with {copies}.
+label_copies_not_settled	a number of copies that is not settled
+label_copies_expected	{n} expected
+label_not_assessed_gene	Not assessed:
+label_no_depth_stated	the run states no depth for this entry
+label_no_base_read	no base of the region was read at 15x or more (mean depth {depth}x)
+label_on_their_tab	on their tab
+label_included_beyond	Rows you included that lie outside the starting view of their tab: {n}. They stand on that tab and in the final report.
+label_findings_are	A finding is a row of the starting view of the other tabs; the tick and the exclusion are the same as there.
+label_whole_text	all of it
+label_less_text	less
+label_drug_groups	Groups of drugs
+label_all_drugs	All
+label_all_drugs_name	all drugs
+label_drug	Drug
+label_class	Class
+label_result	Result
+label_results_and_meaning	Results and what they mean
+label_result_in	Result in
+label_what_it_means	What it means
+label_positions_and_evidence	Positions read and evidence
+label_only_prescriptive	Only the prescriptive class supports a dosing decision.
+label_no_entry_of_state	No entry of this kind in the group.
+label_basis_of	Basis: {basis}
+label_read_by_line	Read by {by}
+label_depth_line	mean depth {depth}x
+label_why_not_assessed	Not assessed: {reason}
+label_drug_whole_group	back to the whole group
+label_drug_tables	The positions, the phase, the depth facts and the tables with every column stand in the other parts of this tab.
+label_all_n_quiet	All {n}, {m} of them inside a gene without a junction at both edges or without an exon
+label_here_change	{copies}, because {why}
+label_here_expected	({n} expected)
+label_here_as_expected	{copies}, as expected
+label_here_one_parent	{copies} of one parent
+label_here_whole	chromosome {chrom} is {state}
+label_here_part	of {change}
+label_here_altered	the fit reads an altered segment here
+label_here_lost	lost
+label_here_gained	gained
+label_here_lower	lower
+label_here_higher	higher
+label_here_none_left	{copies}, because nothing of it is left; its chromosome has {total} here
+label_here_open	copies not settled: the hypothesis gives {total}, and the gene reads {state} than its own chromosome
+label_here_depth	{copies}, read from its own depth: the copy number fit has no bin here
+label_here_no_bin	copies not settled: the copy number fit has no bin here
+label_here_not_settled	not settled
+label_here_not_measured	not assessed
+label_own_unchanged	no difference from its own chromosome ({ratio} times its depth)
+label_own_loss	lower than its own chromosome ({ratio} times its depth)
+label_own_gain	higher than its own chromosome ({ratio} times its depth)
+label_own_not_assessed	not read against its own chromosome
+label_here_measured	Measured {copies} copies in the whole sample.
+label_here_no_measure	The copies in the whole sample are not measured.
+label_here_hypothesis	Hypothesis {key}: {karyotype}.
+label_here_whole_gene	The gene as a whole: {reading}.
+label_gene_has	gene: {copies}
+label_part_copies	part {copies}
+label_exons_have	{exons}: {copies}
+label_clear_all_filters	Clear all filters
+label_n_of_n	{n} of {of} {what}
+label_small_variants	small variants
+label_other_findings	other findings
+label_filters_hide	{n} hidden by the filters
+label_filters_no_gene	{n} of them lie in no gene of the panel
+label_filters_unknown	{n} shown although a value a filter reads is unknown
+label_filters_included	{n} included in the final report and hidden here: they stay in the report
+label_services_say	What outside services say
+label_tablet_not_asked	not asked
+label_tablet_failed	failed
+label_tablet_no_record	no record
+label_filters_of_two_tabs	Genes and Variants
+label_findings_heading	Findings
+label_findings_in	Findings in
+label_show_all_genes	show all
+label_callers	Callers
+label_share	Share
+label_none_passes	No finding passes these filters.
+label_heading_reads	Reads
+label_final_order_about	Drag a part, a drawing or a row by its handle, or use the arrows. The order is saved with the selection and printed. The head, failed checks, the reviewer line and the small print keep their places.
+label_final_standard_order	Standard order
+label_final_move_handle	Drag to move
+label_final_move_up	Move up: {name}
+label_final_move_down	Move down: {name}
+label_final_move_top	To the top: {name}
+label_final_moved	{name}: place {n} of {m}
+label_final_tablets_choose	Sources to print
+label_final_tablets_start	Starting set
+label_final_tablets_all	All
+label_final_tablets_own_stay	For all variants of this part. What was chosen for a single variant stays.
+label_final_tablet_take_out	Click to leave it out of the final report, for this variant.
+label_final_tablet_put_back	Not printed. Click to print it, for this variant.
+label_final_tablet_no_record	Without a record it is not printed.
+label_final_tablets_otherwise	Not printed, and it says otherwise than a printed source: {list}
+label_final_tablets_left	Sources consulted and not printed
+label_final_tablets_of	{n} of {m}
+label_final_leave_out	Leave out: {name}
+label_final_leave_out_sure	{name}: {n} included rows stand here. Leave the part out of the final report? The rows stay included on their tabs.
+label_final_remove_empty	Remove empty parts
+label_final_removed	{n} removed
+label_final_removed_none	Nothing is left out.
+label_final_put_back	Put back
+label_final_put_back_all	Put back all
+label_final_edit	Edit: {name}
+label_final_edited	Edited. The original: {was}
+label_final_edit_back	Back to the original
+label_final_bold	Bold
+label_final_italic	Italic
+label_final_n_edited	{n} edited
+label_final_n_waiting	{n} to be decided
+label_final_n_lost	{n} without a place on this page
+label_final_undo_edits	Undo all edits
+label_final_undo_edits_sure	Take the original back in every one of the {n} edited texts? What you typed yourself (the diagnosis, the interpretations, reviewer and date) stays.
+label_final_edit_changed	You wrote over this text, and its original has changed since.
+label_final_edit_was	Original then
+label_final_edit_now	Original now
+label_final_edit_mine	Your text
+label_final_edit_keep	Use my text
+label_final_edit_take	Use the original of now
+label_final_edit_waits	An edited text is not applied, because its original has changed since: it was “{was}”, it is now “{now}”, and the edit reads “{text}”.
+label_final_type_here	click to type
+label_final_close	Close
+label_final_circle	Circle on page 1
+label_final_circle_copies	Copy number
+label_final_circle_rearrangements	Rearrangements and copy number
+label_final_circle_none	None
+label_final_big_add	Add the large circle
+label_final_big_out	Leave out the large circle
+label_final_size	Size
+label_final_size_grip	Size of the drawing in percent of the width of the page. Drag, or use the arrow keys.
+label_final_size_or	or drag the blue corner

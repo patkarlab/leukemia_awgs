@@ -1,0 +1,47 @@
+The ALL panel block pointed at the aWGS_AL_v2 BEDs
+==================================================
+
+What this is. Before conf/panels.config had a block for the unified panel,
+aWGS_AL_v2 samples were run by editing the ALL block in the working tree so
+that it named the AL_v2 BEDs. The edit was never committed. The December
+78 h run was launched in that state. This patch preserves the edit so that
+run can be reproduced; it is not meant to be applied for new work.
+
+To reproduce the state the December run was launched from:
+
+  1. check out commit bb59933 on overhaul/v0.2 (336c9e0 plus the three
+     edits that were also uncommitted at the time: the PARmask_v2
+     reference, the ichorCNA genome flags, and the comma split in the two
+     focal duplication callers);
+  2. place the ten rev 5.2 BEDs of the panel bundle (bed/aWGS_AL_v2_*.bed)
+     in assets/ - they were untracked there at the time;
+  3. git apply docs/patches/december_run_ALL_block_as_AL_v2.patch
+
+Known consequences of running AL_v2 under the name ALL, recorded in
+docs/OVERHAUL_AUDIT.md (risks 4 and 5): breakends in the flank of a
+comma-labelled merged interval match no dictionary row and no anchor, and
+AML-scoped dictionary rows, anchors and focal targets are filtered out. The
+fusion tables of runs made this way are provisional until re-annotated.
+
+diff --git a/conf/panels.config b/conf/panels.config
+index c89d416..3abea49 100644
+--- a/conf/panels.config
++++ b/conf/panels.config
+@@ -25,13 +25,13 @@ params {
+             gene_model_t2t = "${projectDir}/assets/AML_gene_model_t2t.bed"
+         }
+         ALL {
+-            t2t_chr  = "${projectDir}/assets/ALL_panel_t2t_chr.bed"
+-            t2t_nc   = "${projectDir}/assets/ALL_panel_t2t_NC.bed"
+-            hg38     = "${projectDir}/assets/ALL_panel_hg38.bed"
++            t2t_chr  = "${projectDir}/assets/aWGS_AL_v2_t2t_chr.bed"
++            t2t_nc   = "${projectDir}/assets/aWGS_AL_v2_t2t_NC_forMaskedY.bed"
++            hg38     = "${projectDir}/assets/aWGS_AL_v2_hg38_chr.bed"
+             targets  = "${projectDir}/assets/ALL_panel_targets.tsv"
+             // One feature per gene, unmerged and unflanked. Names a
+             // breakpoint's gene; panel membership stays with t2t_chr.
+-            gene_model_t2t = "${projectDir}/assets/ALL_gene_model_t2t.bed"
++            gene_model_t2t = "${projectDir}/assets/aWGS_AL_v2_t2t_genes_chr.bed"
+         }
+     }
+ }

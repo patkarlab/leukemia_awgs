@@ -12,7 +12,7 @@ process CLAIR3_PHASED {
                      path("clair3_out/merge_output.vcf.gz.tbi"),                                        emit: merge_output
     tuple val(meta), path("clair3_out/phased_merge_output.vcf.gz"),
                      path("clair3_out/phased_merge_output.vcf.gz.tbi"),     optional: true,            emit: phased
-    path "versions.yml",                                                                                  emit: versions
+    path "versions.yml",                                                                                  emit: versions, topic: versions
 
     script:
     // Model location:

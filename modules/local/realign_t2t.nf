@@ -8,7 +8,7 @@ process REALIGN_T2T {
 
     output:
     tuple val(meta), path("${meta.id}.t2t.bam"), path("${meta.id}.t2t.bam.bai"), emit: bam_bai
-    path "versions.yml",                                                          emit: versions
+    path "versions.yml",                                                          emit: versions, topic: versions
 
     script:
     // Critical: NO -T on samtools fastq, NO -y on minimap2.

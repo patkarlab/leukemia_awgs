@@ -3,18 +3,44 @@ process ANNOTATE_AL_FUSIONS {
     label 'process_low'
 
     input:
-    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model)
+    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*'), path(evidence_rules, stageAs: 'evidence_rules/*')
     path cytoband_bed
     path dictionary
     path anchors
     path excluded_junctions
+    // Staged in its own folder: when both this table and the excluded
+    // junctions are switched off, both inputs are the NO_FILE placeholder,
+    // and two inputs may not share a name in one task directory.
+    path lesion_targets, stageAs: 'lesion_targets/*'
 
     output:
     tuple val(meta), path("${meta.id}.al_fusions.tsv"), emit: tsv
-    path "versions.yml",                                emit: versions
+    // The junctions the exclusion list dropped, for the dashboard's
+    // switch. Written only for a panel with a derived exclusion list.
+    tuple val(meta), path("${meta.id}.excluded_junctions.tsv"), emit: excluded, optional: true
+    path "versions.yml",                                emit: versions, topic: versions
 
     script:
+    // The input is staged inside a folder, so compare the last path element.
+    def lesion_off = lesion_targets.toString().tokenize('/').last() == 'NO_FILE'
+    def lesion_arg = lesion_off ? '' : "--lesion-targets ${lesion_targets}"
+    // The panel's derived exclusion list, read after the hand-kept one. A
+    // panel without one sends the placeholder.
+    def derived_arg = excluded_derived.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${excluded_derived}"
+    def excluded_out = derived_arg ? "--excluded-output ${meta.id}.excluded_junctions.tsv" : ''
+    // The panel's anchor windows; a panel without them sends the
+    // placeholder and every anchor follows the gene-body rule.
+    def windows_arg = anchor_windows.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--anchor-windows ${anchor_windows}"
+    // named_near_v1: the panel's evidence rules. With them the table says
+    // whether each breakend of a named junction lies at the gene the name
+    // rests on. A panel without rules sends the placeholder, and its
+    // table has neither column.
+    def rules_arg = evidence_rules.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--evidence-rules ${evidence_rules}"
     """
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   panel_labels.py evidence_rules.py
     annotate_al_fusions.py \\
         --vcf          ${merged_vcf} \\
         --panel-bed    ${panel_bed} \\
@@ -23,8 +49,10 @@ process ANNOTATE_AL_FUSIONS {
         --dictionary   ${dictionary} \\
         --anchors      ${anchors} \\
         --panel        ${meta.panel} \\
+        --disease-scope ${meta.disease_scope} \\
         --sample       ${meta.id} \\
-        --excluded-junctions ${excluded_junctions} \\
+        --excluded-junctions ${excluded_junctions} ${derived_arg} \\
+        ${lesion_arg} ${windows_arg} ${rules_arg} ${excluded_out} \\
         --output       ${meta.id}.al_fusions.tsv
 
     cat <<-END_VERSIONS > versions.yml

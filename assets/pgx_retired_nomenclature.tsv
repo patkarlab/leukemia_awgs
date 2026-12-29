@@ -1,0 +1,8 @@
+# Allele names that are retired and may not appear in a result (section 9.2,
+# point 2 of the sequencing procedure). bin/check_retired_names.py fails the
+# step when a row of the entry carries the name as a whole allele.
+entry	retired	current
+NUDT15	*2	sub-allele *3.002
+SLCO1B1	*17	none stated
+SLCO1B1	*1A	*1
+SLCO1B1	*1B	*37

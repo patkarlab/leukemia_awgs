@@ -1,0 +1,19 @@
+# What bin/mask_stated_values.py masks in the log of an add-on tool before the log is kept.
+#
+# A stated value of a sample (the blast percentage, the age) is handed to an add-on tool because
+# the tool computes with it. The tool's own tables and page show it; a log line must not
+# (laboratory, 26 Dec 2026). The tool is not edited: its output is piped through the script.
+#
+# addon   the add-on as the pipeline calls it, or * for every add-on
+# kind    pattern: "match" is a regular expression and every match is replaced by "with"
+#                  (\1 is the first group of the expression)
+#         value:   "match" names the lines to look at and "with" names the environment variable that
+#                  holds a stated value; in such a line every number equal to it reads "masked"
+# The rows of kind pattern are applied first, in the order written here.
+addon	kind	match	with	note
+sparsh_multiome	pattern	(stated_blasts=)[^ |]*	\1masked	the tool's line [MarrowViewCheck] names the stated blast percentage
+sparsh_multiome	pattern	(\[MarrowViewCheck\].*?\bdiff=)[^ |]*	\1masked	the same line: the stated value follows from this difference and the total beside it
+*	pattern	(?i)\b((?:stated_)?blasts?(?:_pct|_percent|_percentage)?\s*[=:]\s*)[0-9][0-9.]*	\1masked	a blast percentage written as a name and a value
+*	pattern	(?i)\b((?:stated_)?age(?:_years|_yrs)?\s*[=:]\s*)[0-9][0-9.]*	\1masked	an age written as a name and a value
+*	value	(?i)blast	STATED_BLAST_PERCENT	a line that speaks of blasts and holds the stated value itself
+*	value	(?i)\bage(?:_years|_yrs)?\b	STATED_AGE_YEARS	a line that speaks of the age and holds the stated value itself

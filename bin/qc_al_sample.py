@@ -52,7 +52,7 @@ def eprint(*a):
     print(*a, file=sys.stderr)
 
 
-def run_mosdepth(bam, bed, sample, outdir, threshold, threads):
+def run_mosdepth(bam, bed, sample, outdir, threshold, threads, depth_counts=0):
     """Run mosdepth restricted to the panel; return path to regions.bed.gz.
 
     --by <bed>        : per-region summary (mean depth in col 5 of regions.bed.gz)
@@ -61,13 +61,19 @@ def run_mosdepth(bam, bed, sample, outdir, threshold, threads):
     --mapq 0          : keep MAPQ-0 reads (IGH-side reads are MAPQ-0 on T2T; the
                         project relies on these for translocation detection, so
                         excluding them would understate on-target coverage)
+
+    With depth_counts N the thresholds are every depth from 1 to N, in the
+    same pass: thresholds.bed.gz then holds, for every region, how many of its
+    bases have each depth or more, from which bin/qc_figures.py works out the
+    medians per base. The means of the regions are the same either way.
     """
     prefix = os.path.join(outdir, sample)
     cmd = [
         "mosdepth",
         "--by", bed,
         "--no-per-base",
-        "--thresholds", str(threshold),
+        "--thresholds", (",".join(str(d) for d in range(1, depth_counts + 1))
+                         if depth_counts else str(threshold)),
         "--mapq", "0",
         "--threads", str(threads),
         prefix,
@@ -101,11 +107,13 @@ def parse_region_coverage(regions_gz, thresholds_gz, threshold):
     if thresholds_gz and os.path.exists(thresholds_gz):
         with gzip.open(thresholds_gz, "rt") as fh:
             header = fh.readline().rstrip("\n").split("\t")
-            # last column is the count of bases >= threshold
+            # the column of the threshold: the last one, unless every depth was
+            # counted
+            at = header.index("%dX" % threshold) if len(header) > 5 else -1
             for line in fh:
                 f = line.rstrip("\n").split("\t")
                 chrom, start, end = f[0], f[1], f[2]
-                bases_ge = int(f[-1])
+                bases_ge = int(f[at])
                 ge[(chrom, start, end)] = bases_ge
 
     rows = []
@@ -127,13 +135,43 @@ def parse_region_coverage(regions_gz, thresholds_gz, threshold):
     return rows
 
 
-def ontarget_read_stats(bam, bed):
+def figures_rules(path, outdir, sample):
+    """(depths counted, table of reads, tag of the end reason) as the rules
+    table of the quality figures says; nothing without one."""
+    if not path:
+        return 0, None, None
+    with open(path) as fh:
+        rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip() and not ln.startswith("#")]
+    rules = {r[0]: r[1] for r in rows[1:]}
+    tag = rules["end_reason_tag"]
+    return (int(rules["depth_count_max"]), os.path.join(outdir, "%s.panel_reads.tsv.gz" % sample),
+            None if tag == "none" else tag)
+
+
+def error_q(qualities):
+    """The quality of a read from the mean of the error probabilities of its
+    bases, as the basecaller and the cut-offs Q10 and Q20 mean it."""
+    return float(-10.0 * np.log10(np.mean(ERROR_OF_Q[qualities])))
+
+
+ERROR_OF_Q = 10.0 ** (-np.arange(256) / 10.0)
+
+
+def ontarget_read_stats(bam, bed, read_table=None, reason_tag=None):
     """Collect read length and per-read mean Q for reads overlapping the panel.
 
     De-dup by read name: a read overlapping two adjacent regions is fetched
     once per region by pysam, so we track seen names. Uses each region from the
     BED to fetch, which is far faster than scanning the whole BAM.
+
+    read_table: also writes one line per read, its length, its quality from
+    the mean error and why the sequencer ended it (the tag reason_tag of the
+    read; "." where it has none), for bin/qc_figures.py. No read name is in
+    it.
     """
+    out = gzip.open(read_table, "wt", compresslevel=4) if read_table else None
+    if out:
+        out.write("length\tq_mean_error\tend_reason\n")
     # load regions
     regions = []
     with open(bed) as fh:
@@ -167,7 +205,13 @@ def ontarget_read_stats(bam, bed):
             q = r.query_qualities
             if q is not None and len(q) > 0:
                 qmeans.append(float(np.mean(q)))
+            if out:
+                reason = r.get_tag(reason_tag) if reason_tag and r.has_tag(reason_tag) else "."
+                out.write("%s\t%s\t%s\n" % (
+                    rl or 0, "%.2f" % error_q(np.asarray(q)) if q is not None and len(q) > 0 else ".", reason))
     bf.close()
+    if out:
+        out.close()
     return lengths, qmeans
 
 
@@ -255,20 +299,31 @@ def main():
     ap.add_argument("--threshold", type=int, default=15,
                     help="depth threshold for pct-covered and region flag (default 15)")
     ap.add_argument("--threads", type=int, default=4, help="mosdepth threads")
+    ap.add_argument("--figures-rules", default=None, metavar="TABLE",
+                    help="also write what bin/qc_figures.py counts from, as this table says "
+                         "(assets/qc_figures_rules.tsv): <sample>.depth_counts.bed.gz, the bases of "
+                         "every region at every depth, from the same pass of mosdepth, and "
+                         "<sample>.panel_reads.tsv.gz, one line per read on the panel. The other "
+                         "outputs are the same with and without it")
     args = ap.parse_args()
+    depth_counts, read_table, reason_tag = figures_rules(args.figures_rules, args.outdir, args.sample)
 
     os.makedirs(args.outdir, exist_ok=True)
 
     # 1. coverage
     regions_gz, thresholds_gz = run_mosdepth(
-        args.bam, args.bed, args.sample, args.outdir, args.threshold, args.threads)
+        args.bam, args.bed, args.sample, args.outdir, args.threshold, args.threads,
+        depth_counts)
+    if depth_counts:
+        os.replace(thresholds_gz, os.path.join(args.outdir, "%s.depth_counts.bed.gz" % args.sample))
+        thresholds_gz = os.path.join(args.outdir, "%s.depth_counts.bed.gz" % args.sample)
     rows = parse_region_coverage(regions_gz, thresholds_gz, args.threshold)
     region_tsv = os.path.join(args.outdir, "%s.region_coverage.tsv" % args.sample)
     write_region_tsv(rows, region_tsv, args.threshold)
     eprint("[ok] wrote %s (%d regions)" % (region_tsv, len(rows)))
 
     # 2 + 3. read length & quality (on-target)
-    lengths, qmeans = ontarget_read_stats(args.bam, args.bed)
+    lengths, qmeans = ontarget_read_stats(args.bam, args.bed, read_table, reason_tag)
     summary_tsv = os.path.join(args.outdir, "%s.readlen_qscore.tsv" % args.sample)
     summary = write_summary_tsv(args.sample, lengths, qmeans, summary_tsv, args.threshold, rows)
     eprint("[ok] wrote %s" % summary_tsv)

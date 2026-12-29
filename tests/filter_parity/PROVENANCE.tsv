@@ -1,0 +1,14 @@
+key	value
+source_repository	patkarlab/nf-core-tspipe
+source_commit	1199a6001868abc6de87e9b50c62adbeae8adccd
+script	bin/variant_filter.py
+script_md5	4fa4ce9f2ee30cb9aa80266526ee5c19
+imported_script	bin/apply_blacklist.py
+imported_script_md5	c42bd38e432bcacbb3d12da791393208
+python	3.10.20
+pandas	2.3.3
+numpy	2.2.6
+made	2026-12-26
+made_by	tools/make_filter_parity_fixture.py
+rows_in	135
+rows_out	131

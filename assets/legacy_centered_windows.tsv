@@ -1,0 +1,10 @@
+# Genes covered on the legacy hg38 panels by a window centred on the gene
+# instead of the gene body, because their breakpoints lie outside the gene.
+# Read by bin/build_panel.py (--centered). panel: ANY for the shared value,
+# or a panel name for an override; half_width_bp "none" in an override means
+# "not centred on this panel".
+gene	half_width_bp	panel	note
+TP53	500000	ANY	del(17p) breakpoint resolution
+MECOM	1000000	ANY	inv(3)/t(3;3) breakpoints scatter over 1-2 Mb at 3q26
+BCL11B	500000	ANY	14q32 enhancer hijacking, about 700 kb from the gene
+MYC	1000000	ANY	8q24 enhancer hijacking; breakpoints lie outside the gene body; 1 Mb as for MECOM, pending acute leukaemia data

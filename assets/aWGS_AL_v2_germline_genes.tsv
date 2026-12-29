@@ -1,0 +1,99 @@
+# Genes of the panel with the role GERM, as the panel bundle gives them.
+# GENERATED, do not edit by hand:
+#   bin/derive_gene_roles.py --bundle <AL_aWGS_panel_rev5.3> --role GERM
+# Read from:
+#   b31b7b8499134a8427048a60d056e6bf  scripts/genes_t2t.tsv
+# 91 entries. A row is a gene of the panel design; what a pipeline step does
+# with the list is written in that step, not here.
+symbol	tier	category	roles	disease_context	purpose	hg38_chrom	hg38_gene_start	hg38_gene_end	t2t_chrom	t2t_gene_start	t2t_gene_end
+MAD2L2	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCV)	chr1	11674479	11691559	chr1	11218547	11235614
+RPL11	2	Germline predisposition	GERM	Germline	Germline predisposition: DBA	chr1	23691778	23696835	chr1	23526678	23531735
+CSF3R	1	Mutation (SNV/indel)	GERM;SNV	AML/myeloid; AML; CNL	Carried over from Leukemia_Panel_2026 DNA panel (whole gene). T618I (CNL/aCML); germline CSF3R (SCN, emerging predisposition); CSF3R T618I / truncating; germline (SCN, emerging predisposition)	chr1	36466042	36483314	chr1	36328922	36346193
+MPL	1	CN-LOH anchor + mutation	GERM;LOH;SNV	AML/myeloid; AML/MPN	Carried over from Leukemia_Panel_2026 DNA panel (whole gene). MPN driver; germline MPL (CAMT); W515 (MPN); germline MPL (CAMT/familial thrombocytosis); 1p34 CN-LOH (1 Mb)	chr1	43337817	43354466	chr1	43208364	43225013
+GFI1	2	Germline predisposition	GERM	Germline	Germline predisposition: SCN	chr1	92473042	92486925	chr1	92317931	92331836
+RPL5	2	Mutation (SNV/indel)	GERM;SNV	T-ALL	T-ALL; germline DBA	chr1	92831985	92841924	chr1	92677127	92687066
+DCLRE1B	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD (Apollo)	chr1	113904618	113914086	chr1	113916280	113925748
+NRAS	1	CN-LOH anchor + mutation	ELN;GERM;LOH;SNV	AML; B-ALL; T-ALL; JMML	ELN 2024 signalling gene (intermediate with HMA/VEN); Noonan germline; 1p13 CN-LOH (1 Mb)	chr1	114704468	114716771	chr1	114715928	114728216
+VPS45	2	Germline predisposition	GERM	Germline	Germline predisposition: SCN	chr1	150067381	150145329	chr1	149191962	149270002
+HAX1	2	Germline predisposition	GERM	Germline	Germline predisposition: SCN (Kostmann)	chr1	154272628	154275875	chr1	153409835	153413082
+UBE2T	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCT)	chr1	202331656	202341936	chr1	201593772	201604048
+SOS1	2	Mutation (SNV/indel)	GERM;SNV	JMML / Noonan	Germline RASopathy: commonest Noonan syndrome gene after PTPN11; JMML/MPD predisposition	chr2	38981548	39124868	chr2	38990065	39133839
+MSH2	2	Mutation (SNV/indel)	GERM;SNV	B-ALL	Lynch syndrome / CMMRD (biallelic) germline; relapse hypermutation	chr2	47403066	47709830	chr2	47408100	47714827
+MSH6	2	Mutation (SNV/indel)	GERM;SNV	B-ALL	Lynch syndrome / CMMRD germline; relapse hypermutation	chr2	47783144	47810101	chr2	47789082	47816050
+FANCL	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chr2	58159246	58241325	chr2	58164076	58246209
+JAGN1	2	Germline predisposition	GERM	Germline	Germline predisposition: SCN	chr3	9890609	9894349	chr3	9882614	9886362
+FANCD2	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chr3	10026436	10101932	chr3	10018434	10094151
+RAF1	2	Mutation (SNV/indel)	GERM;SNV	JMML / Noonan	Germline RASopathy: Noonan syndrome with hypertrophic cardiomyopathy; JMML-like MPD	chr3	12583600	12664117	chr3	12582404	12665632
+MLH1	2	Germline predisposition	GERM	Germline	Germline predisposition: Lynch/CMMRD	chr3	36993517	37050846	chr3	36994890	37052189
+GATA2	1	Mutation + SV anchor	ANCHOR;GERM;SNV	AML	Germline GATA2 deficiency (MonoMAC/Emberger); somatic ZF1 mutations in CEBPA-mutant AML; inv(3)/t(3;3) repositions GATA2 distal enhancer to MECOM (3q21)	chr3	128479421	128493201	chr3	131220982	131234760
+MBD4	1	Germline predisposition	GERM	Germline	Germline predisposition: Emerging (biallelic; hypermutation)	chr3	129430946	129439948	chr3	132175772	132184774
+MECOM	1	SV / fusion anchor	ANCHOR;ELN;GERM	AML	3q26 rearrangements (inv(3)/t(3;3) GATA2/RPN1 enhancer hijack; t(3;21) RUNX1; t(2;3) THADA; t(3;8) MYC; t(3;12) ETV6; t(3;7) CDK6) - ELN adverse; germline MECOM (radioulnar synostosis)	chr3	169083506	169663712	chr3	171867471	172165459
+TERC	1	Germline predisposition	GERM	Germline	Germline predisposition: Telomere biology disorder (ncRNA)	chr3	169764609	169765060	chr3	172548561	172549012
+SRP72	1	Germline predisposition	GERM	Germline	Germline predisposition: Emerging (familial aplasia/MDS)	chr4	56467616	56503681	chr4	59955622	59991687
+TET2	1	CN-LOH anchor + mutation	GERM;LOH;SNV	AML; T-ALL; BPDCN	CH/AML; BPDCN hallmark; germline TET2 (emerging); 4q24 CN-LOH	chr4	105145874	105279803	chr4	108456806	108590746
+NAF1	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr4	163126707	163166890	chr4	166474579	166514759
+TERT	1	Germline predisposition	GERM	Germline	Germline predisposition: Telomere biology disorder	chr5	1253166	1295068	chr5	1160073	1202878
+DNAJC21	2	Germline predisposition	GERM	Germline	Germline predisposition: SDS-like	chr5	34929558	34958964	chr5	35176587	35205995
+DDX41	1	Mutation (SNV/indel)	ELN;GERM;SNV	AML/MDS	Germline + somatic second hit; new AML entity; ELN 2024 favourable; near-heterozygous VAF prompts germline evaluation	chr5	177511576	177516961	chr5	178054558	178059943
+NHP2	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr5	178149462	178153885	chr5	178699721	178704144
+FANCE	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chr6	35452337	35467102	chr6	35275413	35290178
+PMS2	2	Germline predisposition	GERM	Germline	Germline predisposition: Lynch/CMMRD	chr7	5970924	6009106	chr7	6088689	6126871
+IKZF1	1	CN-LOH anchor + mutation + SV anchor	ANCHOR;GERM;LOH;SNV	B-ALL; T-ALL; MPAL	IKZF1 deletions (dominant-negative del4-7, IKZF1plus), N159Y entity, germline IKZF1 (CVID/ALL), IKZF1::NUTM1; 7p12 CN-LOH	chr7	50304063	50405101	chr7	50465274	50566317
+SBDS	1	Germline predisposition	GERM	Germline	Germline predisposition: Shwachman-Diamond (>90%)	chr7	66987679	66995586	chr7	68207352	68215259
+SAMD9	1	Mutation (SNV/indel)	GERM;SNV	AML/myeloid	Carried over from Leukemia_Panel_2026 DNA panel (whole gene). Germline (MIRAGE); -7 rescue	chr7	93099517	93117979	chr7	94341540	94360001
+SAMD9L	1	Mutation (SNV/indel)	GERM;SNV	AML/myeloid	Carried over from Leukemia_Panel_2026 DNA panel (whole gene). Germline (ataxia-pancytopenia); -7 rescue	chr7	93130055	93148385	chr7	94372088	94390420
+POT1	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD/CH	chr7	124822385	124929825	chr7	126139779	126247229
+XRCC2	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCU)	chr7	152644775	152676141	chr7	153818163	153849721
+NBN	2	Germline predisposition	GERM	Germline	Germline predisposition: Nijmegen breakage (ALL)	chr8	89933330	89984667	chr8	91056511	91107848
+RECQL4	2	Germline predisposition	GERM	Germline	Germline predisposition: Rothmund-Thomson	chr8	144511287	144517833	chr8	145681053	145688017
+JAK2	1	CN-LOH anchor + mutation + SV anchor	ANCHOR;GERM;LOH;SNV	AML; B-ALL; MLN-TK	V617F (post-MPN AML); JAK2 fusions in Ph-like B-ALL (PAX5, BCR, ATF7IP, EBF1, SSBP2, STRN3, TERF2 etc.) and MLN-TK (PCM1, ETV6, BCR); R683 mutations in DS-ALL/CRLF2-r; germline JAK2 (emerging); 9p24 CN-LOH	chr9	4984389	5129948	chr9	4989497	5135022
+FANCG	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chr9	35073838	35079942	chr9	35093017	35099121
+PAX5	1	Mutation + SV anchor	ANCHOR;GERM;SNV	B-ALL	PAX5 P80R entity; PAX5alt (fusions ETV6/JAK2/NOL4L/FOXP1/ZCCHC7/AUTS2/DACH1/CBFA2T3/ELN/ESRRB/FBRSL1/GRHPR/KIF3B/MBNL1, intragenic amplification, deletions); germline PAX5 G183S	chr9	36833268	37034268	chr9	36856834	37057984
+FANCC	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chr9	95099053	95317709	chr9	107268450	107487223
+ERCC6L2	1	Germline predisposition	GERM	Germline	Germline predisposition: Emerging (BMF/MDS)	chr9	95875690	96041092	chr9	108047060	108212474
+ANKRD26	1	Germline predisposition	GERM	Germline	Germline predisposition: 5'UTR variants (thrombocytopenia 2) - whole gene incl. 5'UTR	chr10	27004115	27100494	chr10	27034236	27130615
+SHOC2	2	Mutation (SNV/indel)	GERM;SNV	JMML / Noonan	Germline RASopathy: Noonan-like syndrome with loose anagen hair	chr10	110919369	111013665	chr10	111803148	111897478
+FANCF	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chr11	22622532	22625823	chr11	22743287	22746579
+ATM	1	Mutation (SNV/indel)	GERM;SNV	Germline; CHIP / MDS / AML	Germline predisposition: Ataxia-telangiectasia (T-ALL/T-PLL); Clonal haematopoiesis / MDS: CH driver; germline ataxia-telangiectasia (ALL/T-PLL predisposition)	chr11	108223066	108369102	chr11	108230608	108376596
+CBL	1	CN-LOH anchor + mutation	GERM;LOH;PARTNER;SNV	AML; JMML; B-ALL	RING/linker mutations; CBL syndrome germline; 11q23 CN-LOH (classic); KMT2A::CBL rare	chr11	119206338	119308149	chr11	119226711	119328785
+ETV6	1	CN-LOH anchor + mutation + SV anchor	ANCHOR;GERM;LOH;SNV	AML; B-ALL; T-ALL; MLN-TK	t(12;21) ETV6::RUNX1; ETV6::MNX1 (infant AML, cryptic); ETV6::ABL1/ABL2/JAK2/NTRK3/PDGFRB/PDGFRA/FLT3 (Ph-like, MLN-TK); ETV6::MN1; ETV6 deletions (ETV6::RUNX1-like); germline ETV6 thrombocytopenia/ALL; 12p CN-LOH; ETP-like T-ALL	chr12	11649673	11895377	chr12	11518943	11764496
+KRAS	1	Mutation (SNV/indel)	ELN;GERM;SNV	AML; B-ALL; T-ALL; JMML	ELN 2024 signalling gene (intermediate with HMA/VEN); Noonan germline; 12p12 (13 Mb from ETV6, own 500 kb flank)	chr12	25205245	25250929	chr12	25076495	25122152
+RPS26	2	Germline predisposition	GERM	Germline	Germline predisposition: DBA	chr12	56041917	56044697	chr12	56008982	56011764
+PTPN11	1	Mutation (SNV/indel)	GERM;SNV	AML; B-ALL; T-ALL; JMML	RAS-pathway; Noonan germline	chr12	112418946	112509918	chr12	112395848	112486820
+ZCCHC8	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr12	122471599	122500932	chr12	122467425	122496741
+BRCA2	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCD1) / HBOC	chr13	32315076	32400268	chr13	31532752	31617510
+TINF2	1	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr14	24239639	24242674	chr14	18438012	18441046
+SRP54	2	Germline predisposition	GERM	Germline	Germline predisposition: SDS-like/SCN	chr14	34982991	35029567	chr14	29181720	29228319
+FANCM	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chr14	45135929	45200890	chr14	39327941	39392898
+NOP10	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr15	34341718	34343136	chr15	32140023	32141441
+EFL1	2	Germline predisposition	GERM	Germline	Germline predisposition: SDS-like	chr15	82130232	82262734	chr15	79994283	80126851
+FANCI	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chr15	89243978	89317259	chr15	86998808	87072086
+BLM	1	Germline predisposition	GERM	Germline	Germline predisposition: Bloom syndrome	chr15	90717345	90816166	chr15	88475675	88575539
+SLX4	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCP)	chr16	3581180	3611606	chr16	3608448	3638875
+ERCC4	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCQ)	chr16	13920153	13952348	chr16	13957392	13989586
+PARN	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr16	14435700	14630260	chr16	14473311	14667800
+PALB2	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCN)	chr16	23603164	23641310	chr16	23878973	23917118
+RBBP6	1	Germline predisposition	GERM	Germline	Germline predisposition: Emerging	chr16	24539565	24572863	chr16	24816492	24849790
+ACD	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr16	67657511	67660260	chr16	73452279	73455028
+RFWD3	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCW)	chr16	74621398	74666877	chr16	80668128	80713619
+FANCA	1	Germline predisposition	GERM	Germline	Germline predisposition: Fanconi anemia (most common complementation group)	chr16	89737548	89816647	chr16	95822300	95901198
+RPA1	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr17	1830004	1900082	chr17	1718729	1788877
+TP53	1	CN-LOH anchor + mutation	ELN;GERM;LOH;SNV	AML; B-ALL; T-ALL	ELN 2022/2024 adverse; allelic state (biallelic vs monoallelic, CAM Table 11) requires 17p CN-LOH/deletion call - 2 Mb flank for BAF; Li-Fraumeni germline; low-hypodiploid B-ALL hallmark	chr17	7668420	7687490	chr17	7572543	7591594
+WRAP53	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr17	7686070	7703502	chr17	7590174	7607622
+CTC1	2	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr17	8224814	8248056	chr17	8131044	8154277
+NF1	1	CN-LOH anchor + mutation	GERM;LOH;SNV	AML; B-ALL; T-ALL; JMML	Biallelic loss; NF1 germline; 17q11 CN-LOH/microdeletion	chr17	31094976	31377675	chr17	32040660	32323039
+BRCA1	2	Germline predisposition	GERM	Germline	Germline predisposition: HBOC	chr17	43044294	43170327	chr17	43902856	44029084
+G6PC3	2	Germline predisposition	GERM	Germline	Germline predisposition: SCN	chr17	44070672	44076344	chr17	44923181	44928851
+RAD51C	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCO)	chr17	58692572	58735611	chr17	59560438	59603693
+BRIP1	2	Germline predisposition	GERM	Germline	Germline predisposition: FA (FANCJ)	chr17	61679138	61863528	chr17	62547943	62732469
+ELANE	1	Germline predisposition	GERM	Germline	Germline predisposition: Severe congenital neutropenia	chr19	852302	856243	chr19	808410	812352
+MAP2K2	2	Mutation (SNV/indel)	GERM;SNV	JMML / Noonan	Germline RASopathy: cardiofaciocutaneous syndrome (with MAP2K1, BRAF)	chr19	4090320	4124122	chr19	4073479	4107423
+CEBPA	1	CN-LOH anchor + mutation	ELN;GERM;LOH;SNV	AML; B-ALL	In-frame bZIP indels (mono- or biallelic) define entity, ELN 2022 favourable; germline N-terminal variants (familial AML); 19q13 CN-LOH; IGH::CEBPA in B-ALL CEBP-alt	chr19	33299933	33302534	chr19	35819705	35822306
+RPS19	2	Germline predisposition	GERM	Germline	Germline predisposition: DBA	chr19	41860254	41872925	chr19	44679737	44692405
+RTEL1	1	Germline predisposition	GERM	Germline	Germline predisposition: TBD	chr20	63657809	63696253	chr20	65471930	65516559
+RUNX1	1	CN-LOH anchor + mutation + SV anchor	ANCHOR;ELN;GERM;LOH;SNV	AML; B-ALL; T-ALL	ELN 2022 adverse mutation (CAM 2026 removes from AML-MR list but retains prognostic use); fusion anchor t(8;21) RUNX1::RUNX1T1, RUNX1::CBFA2T2/T3, t(3;21) RUNX1::MECOM, RUNX1::PRDM16, ETV6::RUNX1; iAMP21 (21q22); germline RUNX1-FPD; 21q CN-LOH	chr21	34787800	35049302	chr21	33170405	33432071
+LZTR1	2	Germline predisposition	GERM	Germline	Germline predisposition: Noonan-like/JMML	chr22	20982296	20999032	chr22	21391106	21407823
+CHEK2	1	Mutation (SNV/indel)	GERM;SNV	Germline	Germline predisposition: Multi-cancer / CH predisposition; CH driver (somatic and germline)	chr22	28687741	28741820	chr22	29149177	29203469
+FANCB	2	Germline predisposition	GERM	Germline	Germline predisposition: FA	chrX	14795627	14873069	chrX	14376142	14453587
+WAS	2	Germline predisposition	GERM	Germline	Germline predisposition: Wiskott-Aldrich / X-linked neutropenia	chrX	48676635	48691427	chrX	48094277	48101908
+DKC1	1	Germline predisposition	GERM	Germline	Germline predisposition: X-linked dyskeratosis congenita	chrX	154762863	154777689	chrX	152999273	153014101

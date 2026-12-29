@@ -1,0 +1,422 @@
+# The tables of the report of a case that are not shown as a plain open
+# grid: the tables made from another table (one row for each group of its
+# rows that belong together), the form they are shown in, and the grids
+# that start folded away.
+#
+# table   a table of assets/report_tables.tsv. Several tables that share the
+#         rule, joined by |: the row stands for each.
+# rule    what the row says; one row per rule, except flag_if:NAME,
+#         stat:NAME and detail:ORDER, of which a table may have several.
+# value   the rule.
+# about   why, for the reader of this file.
+#
+# shape       events: the form of the myeloma report's Rearrangements tab
+#             (one row per event with its ends, a row of filter controls,
+#             group headings, the records of a row under it when it is
+#             opened). grid: the plain grid, every column sortable and
+#             filterable. browser: one card per row beside a panel of
+#             filters, a menu of sorts and three states per row (its
+#             rules are listed below). A table without a row here is
+#             an open grid.
+# folded      yes: the table starts folded under one line (the text
+#             "folded" of assets/report_form_texts.tsv).
+# choice      COLUMN: the reader chooses one row of the table, named by
+#             that column, which is the key of the table. The chosen row is
+#             saved with the selection and stated in the final report.
+# choice_start
+#             KIND.COLUMN else COLUMN = VALUE: the row the page starts on.
+#             The cell of that column in the one row of the file of that
+#             kind (assets/report_inputs.tsv); where the file was not given,
+#             the one row of this table that meets the condition.
+# choice_lines
+#             columns of the table, joined by |: the lines of the chosen
+#             row that stand under the table, each with a button that
+#             copies it. They are saved with the selection.
+# choice_cards
+#             columns of the table, joined by |: cells of the chosen row
+#             shown as cards above those lines.
+# follows     TABLE by COLUMN: the table shows the rows whose COLUMN names
+#             the row chosen in TABLE, and no others. COLUMN is a key column
+#             of this table. A row included under one choice leaves the
+#             selection when another row is chosen; the page asks first.
+# pictures    KIND by COLUMN: a picture for each row, from the files of that
+#             kind; the * of its path stands for the cell of COLUMN.
+# blocks      KIND: under the columns of an opened row, what the outside
+#             services said of it, one block per service. KIND is the
+#             answers file of the case; the rows of a block are
+#             assets/report_service_blocks.tsv, the wording and the style
+#             of its values assets/report_service_values.tsv.
+# copy_state_files
+#             on the table of the hypotheses of the copy number fit, which
+#             has a choice: the kinds of the files of one hypothesis,
+#             segments KIND; karyotype KIND; bins KIND. The * of the paths
+#             of the first two stands for the row.
+# copy_state  TABLE; parts PART,PART; label COLUMN in FILE (or: position
+#             COLUMN COLUMN); measured COLUMN COLUMN; after COLUMN. The
+#             columns of the copy state (assets/copy_state_columns.tsv, the
+#             parts named) follow the row chosen in TABLE: they are worked
+#             out for every hypothesis with the pipeline's script
+#             (bin/copy_state.py) and rules, and the page shows those of
+#             the chosen one. The interval of a row is that of the label in
+#             COLUMN in the file of intervals FILE (the key of the panel
+#             block that names it), or the position in two columns.
+#             measured: the level of the row and the copies expected there,
+#             with the part mean_copies. after: where the columns stand in a
+#             table whose source does not hold them. The rule repeats the
+#             options of the step that completes the table in the pipeline
+#             (conf/modules.config); for the hypothesis the pipeline
+#             selected the builder holds its cells to those of the source.
+# entries_by  COLUMN|COLUMN or COLUMN: the table gets the column panel_entries,
+#             the entries of the panel (assets/panel_virtual_panels.tsv) its
+#             rows name in the first columns; for a name that is no entry, of
+#             the region of the panel in the last.
+# tablets     KIND: the table gets the columns service_tablets, service_sources,
+#             service_unasked and service_hotspot, what the outside services say
+#             of each row (report_tablets.tsv), from the answers file of that
+#             kind and from its own cells.
+# detail:ORDER  on a table shown as a grid: one group of the columns of an
+#             opened row, "Heading; COLUMN|COLUMN", a * in a column name
+#             for any text. An opened row lists its columns under the
+#             headings, in the order of the groups; a column that fits
+#             several stands under the first, a column that fits none
+#             under a last heading of its own. Without such a rule an
+#             opened row is one list.
+# made_from   the table of the report this one is made from. Its rows are
+#             worked out when the report is built (bin/report_builder/
+#             event_table.py, which explains every rule below and every
+#             way of assets/report_event_columns.tsv). The pipeline writes
+#             the ids; the report groups by them and by nothing else.
+# key, lead, sides, side_a, name, group, flag_stated, flag_if:NAME, nothing
+#             see bin/report_builder/event_table.py.
+# rows_drawn  how many rows the form draws before it offers more.
+# stat:NAME   a figure for the header line and the cards of the form:
+#               count CONDITION           rows of this table that meet it
+#               names COLUMN where CONDITION
+#                                         the different stated cells of the
+#                                         column among those rows; "none"
+#               groups N                  groups of at least N rows
+#               rows TABLE                rows of another table of the
+#                                         report ("not run" where it is not)
+#               distinct TABLE.COLUMN     different stated cells
+#               tokens TABLE.COLUMN       the different values of its lists
+#               source TABLE              the files that table was read from
+#               stated NAME               a statement handed to the builder
+#                                         (--state NAME=VALUE), or "not
+#                                         stated"
+#             CONDITION is written as in default_filter of
+#             assets/report_tables.tsv.
+#
+# A table shown as a browser (shape browser), one line per row, has these rules:
+#
+# sort:N        the words for a sort, where the report states the sort in force:
+#               "Label; column:asc, column:desc", or "Label; none" for the order
+#               of the file. The starting sort of the table is one of them; a
+#               click on a heading sorts by its column.
+# card_title    the column a line shows first, in bold.
+# card_subtitle the column after the change (its words from
+#               assets/report_value_styles.tsv).
+# card_main     COLUMN|COLUMN: the change, the first of these that states
+#               something.
+# card_locus    CHROMOSOME|POSITION|REFERENCE|ALTERNATE: the place and the
+#               change, in the opened record.
+# card_line     "Label; COLUMN|COLUMN; words": a line of the opened record, the
+#               cells that state something after the label, or the words where
+#               none does.
+# card_measure:N
+#               "Heading; wording" with {COLUMN}, or {COLUMN+COLUMN} for the
+#               sum of two: one column of the line, sorted by the first it names.
+# card_page     the link column whose page the opened record links.
+# mark:NAME     a badge: "places; label; style; condition". places are line,
+#               record or the name of a cell of an excluded row, joined by |; an
+#               opened record lists every mark that applies. The label may hold
+#               {COLUMN}; the condition is "COLUMN stated" or one condition of a
+#               default_filter; the about cell of the row is what the pointer
+#               shows and what an opened record says.
+# link:N        a link out of the report: "Label; address; condition". The
+#               address is written without its scheme and may hold {COLUMN}
+#               and {SERVICE/label of a row of its block}; the condition is
+#               as for a mark, or always. The page makes a link of it when a
+#               row is opened and loads nothing from it.
+# copy:N        "Label; COLUMN": a button that copies the cell.
+# transcripts   the column that holds every transcript of the row, entries
+#               joined by ; and fields by |.
+# tier_from     "SERVICE; label of a row of its block": what the tier of a
+#               row is filled with when the row is first included.
+# rows_only     COLUMN|COLUMN: columns held by row only; they are shown
+#               under an opened row and can be neither sorted nor filtered.
+#
+# Which end of an event comes first, what is a flag and what the cards count
+# are rows of this table. Nothing in the builder or in the page names a
+# gene, a sample or a case.
+table	rule	value	about
+rearrangement_events	shape	events	One row per event, in the form of the myeloma report.
+rearrangement_events	made_from	junctions	The junction records of the callers, every type.
+rearrangement_events	key	exchange_id or junction_id	The exchange for junctions between two chromosomes (both junctions of one exchange are one row), the junction otherwise. Both ids are written by the pipeline.
+rearrangement_events	lead	support_reads:desc, support_molecules:desc	The record with the most reads leads, as in the myeloma report.
+rearrangement_events	sides	chrom_?	Where an end of a record lies.
+rearrangement_events	side_a	names:anchor_side; unlike:gene_?_source=cytoband; first:chrom_?,pos_?	The end the annotator fired the anchor on is side A. Without an anchor, the end at a gene or a panel window comes before an end known by its band only; otherwise the end that comes first in the genome.
+rearrangement_events	name	known_pair	A record is named where the dictionary gives it a name.
+rearrangement_events	group	anchor	Events that share an anchor are drawn under one heading. An event with two anchors stands under the first, which is the anchor of its side A.
+rearrangement_events	flag_stated	match_flag	The annotator's own flag beside a name: a partner matched by band and not by gene, a call whose type differs from the type of its name.
+rearrangement_events	nothing	not stated	No cell of the table is empty.
+rearrangement_events	rows_drawn	200	The view of every event holds some thousands of rows.
+rearrangement_events	stat:records	rows junctions	Structural variant records read.
+rearrangement_events	stat:junctions	distinct junctions.junction_id	Junctions: records within the junction distance are one.
+rearrangement_events	stat:events	rows rearrangement_events	Events.
+rearrangement_events	stat:callers	tokens junctions.callers	The callers that wrote the records.
+rearrangement_events	stat:source	source junctions	The file the records were read from.
+rearrangement_events	stat:reference	stated reference_t2t	The reference the callers were run on, as the step that builds the report is told.
+rearrangement_events	stat:reportable	count reportable = yes	Card.
+rearrangement_events	stat:defining	names known_pair where tier = defining | defining?; default_view = yes	Card: the events of the defining tier that are in the default view, by name.
+rearrangement_events	stat:defining_below	count tier = defining | defining?; default_view != yes	Card: the events of the defining tier that are not in the default view, counted. They are under Defining only.
+rearrangement_events	stat:confirmed	count nanomonsv_state = confirmed	Card.
+rearrangement_events	stat:groups	groups 2	Card: anchors with two partners or more.
+rearrangement_events	stat:flagged	count flag = yes	Card.
+rearrangement_events	stat:excluded	rows junctions_excluded	Card: records the exclusion list of the panel took out of the junction table.
+junctions	shape	grid	Every record, every column.
+junctions	stat:records	rows junctions	For the line the grid is folded under.
+junctions	stat:shown	count reportable != yes	For the line the grid is folded under.
+junctions_excluded	shape	grid	The records the exclusion list took out, so that none is out of reach.
+junctions_excluded	folded	yes	Below the events.
+junctions_excluded	stat:records	rows junctions_excluded	For the line the grid is folded under.
+duplication_rows	shape	events	One row per duplication, in the same form.
+duplication_rows	made_from	duplications	The rows of the two duplication callers.
+duplication_rows	key	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|acceptor_pos|donor_pos	The key of the source table: each row is its own.
+duplication_rows	nothing	not stated	No cell of the table is empty.
+duplication_rows	rows_drawn	200	A sample has some hundred rows.
+duplication_rows	stat:rows	rows duplication_rows	Rows.
+duplication_rows	stat:default	count default_view = yes	Card.
+duplication_rows	stat:high	count confidence = high	Card.
+duplication_rows	stat:inside	count inside_named_gene = yes	Card.
+duplication_rows	stat:exon	count exon_overlap = yes	Card.
+duplication_rows	stat:source	source duplications	The files the rows were read from.
+duplication_rows	stat:reference_tandem	stated reference_hg38	The reference of the tandem rows.
+duplication_rows	stat:reference_intragenic	stated reference_t2t	The reference of the intragenic rows.
+duplications	shape	grid	Every row, every column of both callers.
+duplications	folded	yes	Below the duplications.
+duplications	stat:records	rows duplications	For the line the grid is folded under.
+cn_hypotheses	shape	grid	A plain table, on which the reader chooses one row.
+cn_hypotheses	choice	hypothesis	The reader chooses one hypothesis; the column names it.
+cn_hypotheses	choice_start	cn_selected.hypothesis else default = yes	The page starts on the hypothesis the pipeline selected (the table of the selecting step); where that table was not given, on the default of the fit.
+cn_hypotheses	choice_lines	karyotype|iscn_karyotype|iscn_sequence_based	The karyotype line and both ISCN lines of the chosen hypothesis stand under the table, each with a button that copies it, and are saved with the selection.
+cn_hypotheses	choice_cards	ploidy|chromosomes|purity|purity_interval|altered_segments|dna_index_of_hypothesis	The figures of the chosen hypothesis that a reader looks for first, as cards.
+cn_hypotheses	copy_state_files	segments cn_hypothesis_segments; karyotype cn_hypothesis_karyotype; bins cn_bins	The files of one hypothesis, from which the columns of the copy state in the other tabs are worked out for the hypothesis that is chosen.
+cn_hypotheses	pictures	cn_hypothesis_picture by hypothesis	The picture the pipeline drew of each hypothesis for print. It is shown under the chosen hypothesis. The final report prints the drawing of the genome where the reader includes it.
+cn_segments	shape	grid	A plain table with a row of controls.
+cn_segments	follows	cn_hypotheses by source_label	The rows of the chosen hypothesis: the number in the name of the file a row is from.
+cn_arms	shape	grid	A plain table with a row of controls.
+cn_arms	follows	cn_hypotheses by source_label	The rows of the chosen hypothesis.
+cn_stretches	shape	grid	A plain table with a row of controls.
+cn_windows	shape	grid	A plain table.
+cn_windows	folded	yes	Folded away until the reader opens it.
+cn_windows	stat:rows	rows cn_windows	The number of windows.
+cn_windows	stat:assessed	count assessed = yes	The windows that were read.
+cn_two_read_bins	shape	grid	A plain table.
+cn_two_read_bins	folded	yes	Folded away until the reader opens it.
+cn_two_read_bins	stat:rows	rows cn_two_read_bins	The number of bins.
+cn_bins	shape	grid	A plain table.
+cn_bins	folded	yes	Folded away until the reader opens it.
+cn_bins	stat:rows	rows cn_bins	The number of bins.
+cn_calibration	shape	grid	A plain table.
+cn_calibration	folded	yes	Folded away until the reader opens it.
+cn_calibration	stat:rows	rows cn_calibration	The number of items.
+cn_crosscheck_summary	shape	grid	A plain table.
+cn_crosscheck_summary	stat:rows	rows cn_crosscheck	The regions where a method reads a change.
+cn_crosscheck	shape	grid	A plain table.
+cn_crosscheck	folded	yes	Folded away until the reader opens it.
+cn_crosscheck	stat:rows	rows cn_crosscheck	The regions where a method reads a change.
+gene_regions	shape	grid	A plain table with a row of controls.
+gene_regions	copy_state	cn_hypotheses; parts state,mean_copies; label region in hg38; measured log2_vs_panel copies_expected	The columns of the copy state follow the chosen hypothesis. The options are those of the step COPY_STATE_GENE_CNV.
+gene_regions	pictures	gene_plots by region	The depth across each region as the pipeline drew it, shown when a row is opened.
+gene_segments	shape	grid	A plain table with a row of controls.
+junction_depth_support	shape	grid	A plain table with a row of controls.
+chromosome_depth	shape	grid	A plain table.
+chromosome_depth	folded	yes	Folded away until the reader opens it.
+chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
+chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
+variants_pass|variants_all	shape	browser	One line per variant, headings that sort, the detailed filters behind a button, and three states per row: included, excluded with a reason, neither. A click on a line opens the whole record.
+variants_pass|variants_all	entries_by	Gene or panel_label	The entries of the panel of each row, read by the filters of the virtual panels.
+germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
+variants_pass	sort:1	Sources that say oncogenic or pathogenic, then gene; service_sources:desc, Gene:asc	The order the clinical tab starts in. A view, not a classification: where the services disagree all of them are shown.
+variants_pass	sort:2	Order of the table; none	The rows as the table holds them.
+variants_all	sort:1	Order of the table; none	The order the tab starts in: the rows as the table holds them, by position.
+variants_pass|variants_all	sort:3	Gene, A to Z; Gene:asc	By gene.
+variants_pass|variants_all	sort:4	Allele fraction, high to low; VAF_pct:desc	By the measured allele fraction, the highest first; a row without a number last.
+variants_pass|variants_all	sort:5	Allele fraction, low to high; VAF_pct:asc	By the measured allele fraction, the lowest first; a row without a number last.
+variants_pass|variants_all	sort:6	Alternate reads, high to low; ALT_COUNT:desc	By the number of reads with the alternate allele, the most first.
+variants_pass|variants_all	sort:7	Callers, high to low; VariantCaller_Count:desc	By the number of callers that call the allele, the most first.
+variants_pass|variants_all	card_title	Gene	The first thing a line shows, in bold.
+variants_pass|variants_all	card_subtitle	Consequence	After the change: the consequence as VEP writes it.
+variants_pass	card_main	VV_HGVSp|CAVA_HGVSp|HGVSp|CAVA_CSN|HGVSc	The change a line shows: the protein change of VariantValidator, else that of CAVA, else that of VEP; without one, the description of CAVA, else the coding change of VEP.
+variants_all	card_main	CAVA_HGVSp|HGVSp|CAVA_CSN|HGVSc	The change a line shows: the protein change of CAVA, else that of VEP; without one, the description of CAVA, else the coding change of VEP. VariantValidator is asked for the rows of the clinical table only.
+variants_pass|variants_all	card_locus	Chr|Start|Ref|Alt	In the opened record: the position and the change.
+variants_pass|variants_all	card_line	CAVA; CAVA_Transcript|CAVA_HGVSc|CAVA_HGVSp; no annotation	In the opened record: what CAVA gives on the MANE RefSeq transcript.
+variants_pass|variants_all	card_measure:1	Share; {VAF_pct}%	The measured allele fraction in per cent of reads.
+variants_pass|variants_all	card_measure:2	Reads; {ALT_COUNT} of {ALT_COUNT+REF_COUNT}	The reads with the alternate allele, of the reads with either allele.
+variants_pass|variants_all	card_measure:3	Callers; {VariantCaller_Count}	The number of callers that call the allele. A fact of the row; with the caller floor of this assay at 1 no label reads it.
+variants_pass	card_page	igv_page	The opened record links the IGV page of its row at the row's position. A row without a page says so.
+variants_pass|variants_all	mark:cava_differs	record; CAVA differs from VEP; warm; CAVA_HGVSp_Match = DIFFER	The protein change CAVA gives on the MANE RefSeq transcript is not the one VEP gives.
+variants_pass|variants_all	mark:other_alignment	record; other alignment; plain; CAVA_AltAnn stated	The change lies in a repeat and can be written at its other end; CAVA gives that second description.
+variants_pass|variants_all	mark:joined	line; MNV; cool; MNV_Note stated	A record joined from single-base neighbours that lie on the same reads, or a component of one: the note of the row (MNV_Note) says which, and on which evidence.
+variants_pass|variants_all	mark:bzip	record; bZIP, residues 278 to 358 of NM_004364; text; Gene = CEBPA	Taken over from the card of nf-core-tspipe (commit 1199a60), which shows it on every row of this gene: the favourable risk of ELN 2022 applies to in-frame changes of the bZIP region only. It says nothing of the row it stands on.
+variants_pass|variants_all	mark:filter	line; {Filter}; plain; Filter != PASS	The Filter of the row where it is not PASS: the label of the first rule that names the row, or the label of a row the pipeline added.
+variants_pass|variants_all	mark:duplicated_region	record; duplicated region; plain; in_duplicated_region = yes	The position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule and no label reads it.
+variants_pass|variants_all	mark:off_panel	line; off panel; plain; on_panel = no	The gene of the row is not a gene of the panel.
+variants_pass|variants_all	link:1	Open in GeneBe; genebe.net/variant/hg38/{Chr}-{Start}-{Ref}-{Alt}; Alt != <ITD>	A link out of the report, as in nf-core-tspipe. The address is written without its scheme; the page makes a link of it when a row is opened and loads nothing from it. Only chromosome, position and alleles are in it.
+variants_pass|variants_all	link:2	Open in Franklin; franklin.genoox.com/clinical-db/variant/snp/{Chr}-{Start}-{Ref}-{Alt}-hg38; Alt != <ITD>	A link out of the report, as in nf-core-tspipe; only chromosome, position and alleles are in it.
+variants_pass	link:3	Open in MobiDetails; mobidetails.chu-montpellier.fr/api/variant/{MobiDetails/Number of the variant in MobiDetails}/browser/; always	A link to the record MobiDetails holds of the variant, by the number it answered with; drawn where it gave one.
+variants_pass	copy:1	Copy coding change (VariantValidator); VV_HGVSc	A button that copies the cell.
+variants_pass	copy:2	Copy protein change (VariantValidator); VV_HGVSp	A button that copies the cell.
+variants_pass	copy:3	Copy genomic change (VariantValidator); VV_HGVSg	A button that copies the cell.
+variants_pass	copy:4	Copy exon; VV_Exon	A button that copies the cell.
+variants_all	copy:1	Copy coding change (VEP); HGVSc	A button that copies the cell. VariantValidator is asked for the rows of the clinical table only.
+variants_all	copy:2	Copy protein change (VEP); HGVSp	A button that copies the cell.
+variants_all	copy:3	Copy genomic change; HGVSg	A button that copies the cell.
+variants_pass|variants_all	transcripts	VEP_Transcripts	Under an opened row: every transcript VEP reports for the variant, as a table.
+variants_pass|variants_all	rows_only	VEP_Transcripts	Held by row only: the column is read under an opened row and is neither sorted nor filtered. In the table of every row it is larger than all other columns together.
+variants_pass	tier_from	CancerVar; AMP/ASCO/CAP tier	The tier of a row is free text. When a row is first included it is filled with the tier CancerVar answered, where it gave one; the reader can change it.
+variants_pass	left_out	on_panel; {n} rows are off panel and not shown; {n} rows are off panel and shown; Show them; Leave them out	The tab starts on the genes of the panel. The line of the counter says how many rows the starting state leaves out, and one click shows them.
+variants_pass|variants_all	copy_state	cn_hypotheses; parts state,allele_fractions,leukaemia_fractions; position Chr Start; after VAF_pct	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant of the normal cells and for a variant present in every leukaemia cell, for the hypothesis chosen in the copy number tab; the source table holds neither, the builder adds them after the measured allele fraction.
+variants_pass	blocks	variant_services	What GeneBe, CancerVar, OncoKB and MobiDetails said of each row of the clinical table. They are asked when the report is built, each behind its own switch; a service that gave no answer says so in its block, with the reason.
+variant_filter_counts	shape	grid	A plain table.
+variant_filter_counts	folded	yes	Kept folded below the table of the variants.
+variant_filter_counts	stat:values	rows variant_filter_counts	The number of Filter values.
+variants_pass|variants_all|germline_candidates	detail:1	Variant; Gene|Consequence|IMPACT|Variant_Class|Chr|Start|End|Ref|Alt|Filter|Sample	An opened row lists these first: what the variant is and where.
+variants_pass|variants_all|germline_candidates	detail:2	Measured, and the chosen hypothesis of the copy number tab; VAF_pct|ALT_COUNT|REF_COUNT|VariantCaller_Count|Counts_From|Alt_Reads_Spread|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
+variants_pass|variants_all|germline_candidates	detail:3	Consequence (VEP); Feature|BIOTYPE|EXON|INTRON|HGVSc|HGVSp|HGVSg|Protein_position|Amino_acids|MANE_*|Canonical|Existing_variation|rsID|COSMIC_ID|SIFT|PolyPhen|VEP_Transcripts	What VEP gives for the consequence shown, and every transcript it reports.
+variants_pass|variants_all|germline_candidates	detail:4	CAVA; CAVA_*	The description of CAVA on the MANE RefSeq transcript.
+variants_pass|germline_candidates	detail:5	VariantValidator; VV_*|VVTA_Version	What VariantValidator answered. It is asked for the rows of the clinical table.
+variants_pass|variants_all|germline_candidates	detail:6	Callers; Callers|Callers_With_Record|Caller_Verdicts|clair3_*|clairs_to_*|deepsomatic_*	What each caller wrote.
+variants_pass|germline_candidates	detail:7	Classification by others; ClinVar|ClinVar_ANNOVAR|COSMIC_ANNOVAR|clinvar_*|OncoVI_*	ClinVar and OncoVI.
+variants_all	detail:7	Classification by others; ClinVar|ClinVar_ANNOVAR|COSMIC_ANNOVAR|clinvar_*	ClinVar. OncoVI scores the rows of the clinical table.
+variants_pass|variants_all|germline_candidates	detail:8	Population frequency; Max_AF|Max_AF_Populations|exact_allele_not_common|gnomAD_*|AF_1KG|max_population_frequency|population_status|gnomad*	The frequencies VEP gives, then gnomAD genomes and exomes joined by exact allele.
+variants_pass|variants_all|germline_candidates	tablets	variant_services	What the outside services say of each row, as small coloured words in its line; the number of sources that say oncogenic or pathogenic sorts the lines.
+variants_pass|germline_candidates	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*|Rescue_Note|HGVS_ITD|Confirmed_by_duplication_caller	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
+variants_all	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
+germline_candidates	copy_state	cn_hypotheses; parts state,allele_fractions,leukaemia_fractions; position Chr Start	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant of the normal cells and for a variant present in every leukaemia cell, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_GERMLINE_CANDIDATES, whose columns the source table holds for the hypothesis the pipeline selected.
+germline_candidates	detail:0	Germline; gene_tier|gene_roles|gene_disease_context|gene_purpose|zygosity|phase_set|haplotype|origin_note	An opened row lists these before all others: what the panel says of the gene, the zygosity and the phase, and what can be said of the origin.
+germline_candidate_counts	shape	grid	A plain table.
+germline_candidate_counts	folded	yes	Kept folded below the table of the candidates.
+germline_candidate_counts	stat:lines	rows germline_candidate_counts	The number of lines of the count.
+germline_gene_sv	shape	grid	A plain table with a row of filters; one row per record.
+germline_gene_sv	detail:1	Record; genes_touched|sv_type|sv_len|chrom_a|pos_a|gene_a|band_a|chrom_b|pos_b|gene_b|band_b|sv_id|sample	An opened row lists these first: what the record is and where its ends lie.
+germline_gene_sv	detail:2	Support; callers|n_callers|junction_callers|support_*|filter_*|nanomonsv_*|evidence	The callers of the record and the reads each gives it.
+germline_gene_sv	detail:3	Orientation; strands|orientation|orientation_*|caller_orientations_agree	The orientation of the record as each caller states it.
+germline_gene_sv	detail:4	Name and lesion; known_pair|entity|tier|lesion|match_*|anchor*|reportable|default_view*|dict_notes|named_near_*	What the annotation of the junction table says of the record.
+germline_gene_sv	detail:5	Origin; origin_note	What can be said of the origin of the row.
+pgx_entries	shape	grid	A plain table with a row of filters; one row per entry. The panel of the first part shows the same rows with their meaning.
+pgx_entries	detail:1	Entry; entry|drug_class|drug_groups|reporting_class*|class_reason|key_variants|evidence|status|origin_note|sample	An opened row lists these first: what the entry is, its class and its status.
+pgx_entries	detail:2	Result; state|result|detail|reason|read_by|positions_read|gene_mean_depth|gene_min_depth	What was read, by what, and at which depth.
+pgx_entries	detail:3	Meaning; meaning*	What the result means and on what basis.
+pgx_named_positions	shape	grid	A plain table with a row of filters; one row per position.
+pgx_named_positions	detail:1	Position; entry|rsid|name|chrom|pos|ref|alts|reading|note|sample	An opened row lists these first: where the position is.
+pgx_named_positions	detail:2	What was read; state|read_from|reason|genotype|depth|min_depth|counted_reads|another_base_*|copies|genotype_quality|allele_fraction|phase_set	The genotype and the values it was read from.
+pgx_named_positions	detail:3	The allele with the effect; effect_*|copies_of_effect_allele|common|frequency_*|stated_for|genotype_stated|effect|drug|population|source|annotation|level	What the source reports of the allele.
+pharmacogenomics	shape	grid	A plain table with a row of filters; one row per entry and per allele class pending.
+pharmacogenomics	copy_state	cn_hypotheses; parts note,state; label entry in pgx_genes_hg38	The copy state at the interval of each entry, with the sentence on it, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_PHARMACOGENOMICS, whose columns the source table holds for the hypothesis the pipeline selected.
+pharmacogenomics	detail:1	Entry; entry|row_type|allele_class|drug_class|reporting_class*|class_*|status|origin_note|sample	An opened row lists these first: what the row is, its class and its status.
+pharmacogenomics	detail:2	Result; diplotype|phenotype|activity_score|allele_function|not_assessed_reason|phase_statement|engine_phased|engine_effectively_phased|pending_allele_*	What the engine gives for the entry, or why there is no result, and the allele classes pending.
+pharmacogenomics	detail:3	Depth and positions; gene_*|subpanel_*|copies|sex|sex_source|positions_*|no_call_positions	The depth the gates read and the positions of the entry.
+pharmacogenomics	detail:4	The chosen hypothesis of the copy number tab; copy_number_*	What the chosen hypothesis holds at the interval of the entry.
+pharmacogenomics	detail:5	Engine and panel; engine*|allele_definition_date|key_variants|evidence	The engine, its data, and what the panel's table gives for the entry.
+pgx_positions	shape	grid	A plain table with a row of filters; one row per position.
+pgx_positions	copy_state	cn_hypotheses; parts state,allele_fractions; position chrom pos; after allele_fraction	The copy state at each position and the allele fractions predicted for a heterozygous variant, for the hypothesis chosen in the copy number tab, beside the measured fraction. The source table holds none of these columns; the report works them out with the pipeline's own script and rules.
+pgx_positions	detail:1	Position; entry|chrom|pos|id|ref|alt|role|sample	An opened row lists these first: where the position is.
+pgx_positions	detail:2	Call; state|reason|depth|min_depth|copies|genotype_quality|genotype|allele_fraction|phase_set	What the caller gives at the position and what the pipeline reads it as.
+pgx_positions	detail:3	The chosen hypothesis of the copy number tab; predicted_*|copy_number_*	The copies at the position and the predicted fractions under the chosen hypothesis.
+pgx_depth_facts	shape	grid	A plain table with a row of filters; one row per fact.
+pgx_phase_pairs	shape	grid	A plain table.
+pipeline_checks|enrichment_intervals|software_versions|panel_consistency|code_symbols|igv_index|published_files	shape	grid	A plain table with a row of controls or a line it is folded under.
+pipeline_checks	stat:passed	count status = passed	The checks that passed.
+pipeline_checks	stat:failed	count status = failed	The checks that failed.
+pipeline_checks	stat:other	count status = nothing written | not expected | written later	The rows that are neither passed nor failed nor noted.
+enrichment_intervals|software_versions|panel_consistency|code_symbols	folded	yes	A working table: it is folded under one line.
+enrichment_intervals	stat:rows	rows enrichment_intervals	The rows.
+software_versions	stat:rows	rows software_versions	The rows.
+panel_consistency	stat:rows	rows panel_consistency	The rows.
+code_symbols	stat:rows	rows code_symbols	The rows.
+igv_index	index_of	junctions as Rearrangements label known_pair|gene_a|gene_b; duplications as Duplications label gene|dup_length_bp; variants_pass as Variants (PASS) label Gene|VV_HGVSp	The pages of these tables, one row per page; a row is named by these cells.
+published_files	file_links	path	Each path is a link to the file, by the way from the report to the output folder.
+methylation_classifiers|sparsh_class|methylation_signatures|methylation_expression	shape	grid	A plain table.
+junctions	report_columns	known_pair|gene_a|gene_b|sv_type|chrom_a|start_a|chrom_b|start_b|sv_len|support_reads|support_molecules|junction_callers	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+duplications	report_columns	gene|label|chrom|ref_pos|acceptor_pos|donor_pos|dup_length_bp|duplication_span_bp|support_reads|split_read_support|allelic_ratio|in_frame	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+cn_segments	report_columns	chrom|start|end|total_copies|major_to_minor|state_against_expected|log2_median|cell_fraction_from_depth|on_target_minor_share|on_target_interval|allelic_reading	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+cn_arms	report_columns	chrom|start|end|total_copies|major_to_minor|state_against_expected|log2_median|cell_fraction_from_depth|on_target_minor_share|on_target_interval|allelic_reading	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+cn_stretches	report_columns	chrom|arm|start|end|part|on_target_minor_share|on_target_interval|minor_share_of_rest_of_arm|log2_median|statement	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+gene_regions	report_columns	region|copies_here|copies_here_said|copies_measured_here|against_own_chromosome|copy_number_change|chrom|start|end|log2_vs_panel	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+gene_segments	report_columns	region|chrom|start|end|call|copy_number|own_depth_reading|exons|junction_match|junction_reads|note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+germline_candidates	report_columns	Gene|VV_HGVSc|VV_HGVSp|Chr|Start|VAF_pct|zygosity|copy_number_change|ClinVar|max_population_frequency|origin_note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+germline_gene_sv	report_columns	genes_touched|sv_type|chrom_a|start_a|chrom_b|start_b|sv_len|support_reads|support_molecules|junction_callers|origin_note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+pgx_entries	report_columns	entry|drug_class|reporting_class|result|detail|reason|meaning	What the final report prints of an included row.
+pgx_named_positions	report_columns	entry|rsid|genotype|state|read_from|reason|effect_allele|common|effect|drug|source|level	What the final report prints of an included row.
+pharmacogenomics	report_columns	entry|drug_class|diplotype|phenotype|activity_score|status|not_assessed_reason|copy_number_note|origin_note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+pgx_positions	report_columns	entry|chrom|pos|id|ref|alt|depth|genotype|allele_fraction|predicted_under_selected_hypothesis_het_allele_fraction_lower|predicted_under_selected_hypothesis_het_allele_fraction_higher	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+methylation_classifiers	report_columns	addon|status|class_call|call_level|call_score|tool_quality_check|tool_message|tool_options|use_note|tool_version	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+sparsh_class	report_columns	reported_call|reported_level|prediction|confidence|top2_class|family|lineage|note	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+methylation_signatures	report_columns	label|status|value|reference_used|percentile|category_word|level|diluted_status|diluted_category_word	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+methylation_expression	report_columns	gene_id|predicted_log2_tpm1|predicted_tpm|rnaseq_class|ref_mean_log2_tpm1|log2fc_vs_ref|zscore_vs_ref	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+junction_depth_support	report_columns	sv_type|region|chrom|start|end|span_bp|support_reads|callers|depth_inside_over_beside|run_mate_depth_inside_over_beside	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+junctions	findings	yes	A row is included, excluded with a reason, or left.
+junctions	excluded_columns	known_pair|gene_a|gene_b|sv_type|chrom_a|start_a|chrom_b|start_b|support_reads	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+junctions_excluded	findings	yes	A row is included, excluded with a reason, or left.
+junctions_excluded	excluded_columns	sv_type|chrom_a|pos_a|gene_a|chrom_b|pos_b|gene_b	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+duplications	findings	yes	A row is included, excluded with a reason, or left.
+duplications	excluded_columns	gene|label|chrom|ref_pos|acceptor_pos|donor_pos|dup_length_bp|duplication_span_bp|support_reads	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+cn_segments	findings	yes	A row is included, excluded with a reason, or left.
+cn_segments	excluded_columns	chrom|start|end|total_copies|major_to_minor|state_against_expected	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+cn_arms	findings	yes	A row is included, excluded with a reason, or left.
+cn_arms	excluded_columns	chrom|start|end|total_copies|major_to_minor|state_against_expected	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+cn_stretches	findings	yes	A row is included, excluded with a reason, or left.
+cn_stretches	excluded_columns	chrom|arm|start|end|part|on_target_minor_share	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+gene_regions	findings	yes	A row is included, excluded with a reason, or left.
+gene_regions	excluded_columns	region|copies_here_said|against_own_chromosome|chrom|start|end	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+gene_regions	copies_here	call ratio	The copies of each region under every hypothesis, with the reason; the call and the level against the own chromosome are read for them (bin/report_builder/region_copies.py).
+gene_segments	findings	yes	A row is included, excluded with a reason, or left.
+gene_segments	excluded_columns	region|chrom|start|end|copy_number|call	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+junction_depth_support	findings	yes	A row is included, excluded with a reason, or left.
+junction_depth_support	excluded_columns	sv_type|region|chrom|start|end|support_reads	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+chromosome_depth	findings	yes	A row is included, excluded with a reason, or left.
+chromosome_depth	excluded_columns	chrom|median_log2|copy_number|call|copies_expected	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+germline_candidates	findings	yes	A row is included, excluded with a reason, or left.
+germline_candidates	excluded_columns	Gene|VV_HGVSc|VV_HGVSp|Chr|Start|VAF_pct	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+germline_gene_sv	findings	yes	A row is included, excluded with a reason, or left.
+germline_gene_sv	excluded_columns	genes_touched|sv_type|chrom_a|start_a|chrom_b|start_b|support_reads	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+pgx_entries	findings	yes	A row is included, excluded with a reason, or left.
+pgx_entries	excluded_columns	entry|drug_class|result	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+pharmacogenomics	findings	yes	A row is included, excluded with a reason, or left.
+pharmacogenomics	excluded_columns	entry|drug_class|diplotype|phenotype|status	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+methylation_classifiers	findings	yes	A row is included, excluded with a reason, or left.
+methylation_classifiers	excluded_columns	addon|status|class_call|call_level|call_score	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+sparsh_class	findings	yes	A row is included, excluded with a reason, or left.
+sparsh_class	excluded_columns	reported_call|reported_level|prediction|confidence	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+methylation_class	shape	grid	A plain table.
+methylation_class	findings	yes	A row is included, excluded with a reason, or left.
+methylation_class	excluded_columns	class|family|lineage|probability|reporting_tier|sub_predictions|cpg_coverage_fraction	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+rearrangement_events	findings	yes	A row is included, excluded with a reason, or left.
+duplication_rows	findings	yes	A row is included, excluded with a reason, or left.
+outside_classifiers	shape	grid	A plain table.
+outside_classifiers	findings	yes	A row is included, excluded with a reason, or left.
+outside_classifiers	excluded_columns	tool|result|status|call|score	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+pipeline_checks	stat:noted	count status = noted	The rows that note something.
+pipeline_checks	folded	yes	One line of counts at the end of the tab; what failed or is noted stands open at its head (report_tab_blocks.tsv).
+qc_region_depth|qc_figures|qc_depth_curve|qc_length_histogram|qc_quality_histogram	shape	grid	A plain table.
+qc_depth_curve|qc_length_histogram|qc_quality_histogram	folded	yes	Folded under one line.
+qc_figures	stat:rows	rows qc_figures	The rows.
+qc_depth_curve	stat:rows	rows qc_depth_curve	The rows.
+qc_length_histogram	stat:rows	rows qc_length_histogram	The rows.
+qc_quality_histogram	stat:rows	rows qc_quality_histogram	The rows.
+cn_changes	shape	grid	A plain table with a row of controls.
+cn_changes	changes_of	cn_hypothesis_karyotype|gene_segments	The changes in the genome by the karyotype record of each hypothesis; the segments inside genes from the table of segments.
+cn_changes	follows	cn_hypotheses by hypothesis or every hypothesis	The changes of the chosen hypothesis; a segment inside a gene belongs to every hypothesis.
+cn_changes	findings	yes	A row is included, excluded with a reason, or left.
+cn_changes	excluded_columns	change|size|copies|state|chrom|start|end	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+cn_changes	report_columns	change|size|copies|major_minor|state|cells|allele_share|junction|chrom|start|end	What the final report prints of an included row: a printed A4 page has room for about twelve columns.
+cn_changes	copies_of	gene_regions	The copies of a segment inside a gene are those of its region under the chosen hypothesis, times its level against the rest of the gene.
+cn_drivers	shape	grid	A plain table with a row of controls.
+cn_drivers	drivers_of	cn_segments|cn_changes	The segments of every hypothesis; the names of the changes from the table of the changes.
+cn_drivers	follows	cn_hypotheses by hypothesis	The drivers of the chosen hypothesis.
+cn_drivers	findings	yes	A row is included, excluded with a reason, or left.
+cn_drivers	excluded_columns	gene|reading|copies|copies_expected|change|band	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+cn_drivers	report_columns	gene|reading|copies|copies_expected|change|band|chrom|start|end	What the final report prints of an included row.
+methylation_marrow_panel	panel_of	methylation_figures	The lines of the marrow panel, from the tool's file of figures.
+methylation_marrow_panel	shape	grid	A plain table.

@@ -34,3 +34,13 @@ PAX5	ALL	t2t	deletion	0.15	10000	2	risk	PAX5-del	43% in adult Ph+. PAX5alt group
 ETV6	ALL	t2t	deletion	0.15	10000	2	risk	ETV6-del	5% in adult Ph+, commoner in paediatric disease. Distinct from ETV6::RUNX1. min_frac is set by this gene: the observed call is 48.6 kb over a 245 kb body, three callers, 13 reads
 EBF1	ALL	t2t	deletion	0.15	10000	2	risk	EBF1-del	13% in adult Ph+. Distinct from EBF1::PDGFRB, which the fusion dictionary handles
 TP53	BOTH	t2t	deletion	0.15	5000	2	actionable	TP53-del	Uncommon in B-ALL outside hypodiploidy and relapse, where it is a marker rather than a target. On-panel for ELN risk in AML
+#
+# RECORDED TARGET, NOT YET ACTIVE (review table A23, laboratory, 21 Dec 2026)
+#
+#   LMO2  ALL (T-ALL)  deletion upstream of LMO2 on 11p, del(11)(p12p13)
+#
+# The deletion removes sequence upstream of LMO2 and leaves the gene
+# intact. A row of this table is tested against the gene body (min_frac
+# of its length), so the table cannot express this target as it stands:
+# it needs a region outside the gene. No row is added until the table has
+# one; the region and its source are to be set with the LMO2 window.

@@ -13,6 +13,7 @@ samples_*.csv
 run_*.log
 sequences/
 report_*/
+!/bin/report_builder/
 report_*.zip
 *_bundle/
 *.bak

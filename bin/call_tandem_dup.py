@@ -45,6 +45,20 @@ METHOD
    fragment-analysis PCR is a different measurement, and the two are not
    interchangeable without local validation.
 
+WHAT A PANEL MAY ASK TO BE ADDED
+--------------------------------
+--gene-model adds the column inside_named_gene: whether the call lies inside
+the gene itself. The interval searched is the panel interval that carries the
+gene, which on a panel of enrichment windows is far wider than the gene, and
+every call found in it takes the gene's label. --no-empty-cells writes the
+reason in words into a cell that has nothing to say. --read-lengths adds
+what the reads of a row carry beside the length the caller states.
+--site-facts adds where a row lies and how its reads agree: whether it
+overlaps coding exon sequence of the reference transcript of the gene
+(--coding-exons), whether its site lies in a simple repeat of the reference
+(--simple-repeats), and the spread of the lengths its reads carry. Without
+these options the table is what it always was (bin/duplication_facts.py).
+
 Dependencies: pysam (present in the awgs_sv conda env).
 """
 
@@ -57,13 +71,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+# Shared reading of panel labels; lives beside this script in bin/.
+import panel_labels
+# What a panel may ask to be added to the table; lives beside this script.
+import duplication_facts
+
 try:
     import pysam
 except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.1.0"
+__version__ = "0.4.0"
 
 # CIGAR operation codes as used by pysam.
 BAM_CMATCH, BAM_CINS, BAM_CDEL, BAM_CREF_SKIP = 0, 1, 2, 3
@@ -88,6 +107,10 @@ class ItdCluster:
     length: int
     reads: List[str] = field(default_factory=list)
     seqs: List[str] = field(default_factory=list)
+    # The length each read of the cluster carries, in the order of `reads`.
+    # `length` above is what the caller states: a running mean, cut to a
+    # whole number at each read.
+    lengths: List[int] = field(default_factory=list)
 
     @property
     def n_support(self) -> int:
@@ -100,23 +123,24 @@ _SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 def gene_region_from_bed(bed: Path, gene: str) -> Optional[str]:
     """Resolve a gene symbol to chrom:start-end using the panel BED col-4 label.
 
-    Labels may be compound where regions merged during panel construction
-    ('TAL1/STIL'), so the label is tokenised rather than compared as a string.
-    Keeping the lookup here means no genomic coordinate is written into code.
+    Supports compound labels separated by '/', '+', '_' or ','.
     """
     want = gene.strip().upper()
+
     for line in bed.read_text().splitlines():
         if not line.strip() or line.startswith(("#", "track")):
             continue
+
         f = line.split("\t")
         if len(f) < 4:
             continue
-        toks = {x for x in f[3].upper().replace("+", "/").replace("_", "/").split("/")
-                if x and x not in _SUFFIX}
+
+        toks = panel_labels.norm_tokens(f[3])
+
         if want in toks:
             return f"{f[0]}:{int(f[1]) + 1}-{f[2]}"
-    return None
 
+    return None
 
 def load_hotspots(bed: Optional[Path]) -> List[Tuple[str, int, int, str]]:
     """Named annotation windows: (chrom, start, end, label). Optional."""
@@ -204,6 +228,7 @@ def cluster_insertions(raws: List[RawInsertion], pos_tol: int,
                 c.ref_pos = int((c.ref_pos * n + r.ref_pos) / (n + 1))
                 c.length = int((c.length * n + r.length) / (n + 1))
                 c.reads.append(r.read_name)
+                c.lengths.append(r.length)
                 if r.seq:
                     c.seqs.append(r.seq)
                 placed = True
@@ -211,7 +236,8 @@ def cluster_insertions(raws: List[RawInsertion], pos_tol: int,
         if not placed:
             clusters.append(ItdCluster(ref_pos=r.ref_pos, length=r.length,
                                        reads=[r.read_name],
-                                       seqs=[r.seq] if r.seq else []))
+                                       seqs=[r.seq] if r.seq else [],
+                                       lengths=[r.length]))
     return clusters
 
 
@@ -389,7 +415,7 @@ def main() -> int:
                          "Annotation only; never filters, so a missing or "
                          "stale hotspot BED cannot cause a false negative.")
     ap.add_argument("--label", default="",
-                    help="Reporting label for this target, e.g. FLT3-ITD.")
+                    help="Reporting label for this target, from the targets table.")
     ap.add_argument("--sample", required=True)
     ap.add_argument("--output", required=True, type=Path)
     ap.add_argument("--min-len", type=int, default=15,
@@ -406,6 +432,44 @@ def main() -> int:
                     help="Emit only calls inside an annotated hotspot. Off by "
                          "default so the full evidence stays visible; the "
                          "confidence column carries the same judgement.")
+    ap.add_argument("--gene-model", type=Path, default=None,
+                    help="The panel's gene model (BED: chromosome, start, "
+                         "end, gene). Adds the column inside_named_gene: "
+                         "whether the call lies inside --gene itself and "
+                         "not only inside the panel interval searched. "
+                         "Without it the table has no such column.")
+    ap.add_argument("--read-lengths", action="store_true",
+                    help="Adds three columns, last: the length most reads "
+                         "of the cluster carry (commonest_length_bp), how "
+                         "many reads carry it (reads_at_commonest_length) "
+                         "and whether that length is a multiple of three "
+                         "(in_frame_commonest_length). dup_length_bp and "
+                         "in_frame stay what they are. Without it the "
+                         "table has no such columns.")
+    ap.add_argument("--site-facts", action="store_true",
+                    help="Adds three columns: whether the row overlaps "
+                         "coding exon sequence of the reference transcript "
+                         "of the gene (exon_overlap), whether its site lies "
+                         "in a simple repeat of the reference "
+                         "(in_simple_repeat) and the longest length among "
+                         "its reads less the shortest "
+                         "(read_length_spread_bp) "
+                         "(bin/duplication_facts.py). Without it the table "
+                         "has no such columns.")
+    ap.add_argument("--coding-exons", type=Path, default=None,
+                    help="Table of the coding exons of the panel on this "
+                         "reference (bin/derive_coding_exons.py), read for "
+                         "exon_overlap. Without it the column reads "
+                         "'not assessed'.")
+    ap.add_argument("--simple-repeats", type=Path, default=None,
+                    help="BED of the simple repeats of this reference "
+                         "(chromosome, start, end), plain or gzip, read "
+                         "for in_simple_repeat. Without it the column "
+                         "reads 'not assessed'.")
+    ap.add_argument("--no-empty-cells", action="store_true",
+                    help="A cell with nothing to say holds the reason in "
+                         "words. Without it such a cell is empty, as it "
+                         "always was.")
     ap.add_argument("--min-mapq", type=int, default=20)
     ap.add_argument("--pos-tolerance", type=int, default=20,
                     help="Clustering tolerance on insertion position [20 bp].")
@@ -486,9 +550,49 @@ def main() -> int:
             "callers": "call_tandem_dup",
             "note": why if verified else "failed tandem check; not a called duplication",
         })
+        if args.read_lengths:
+            rows[-1].update(duplication_facts.read_length_cells(c.lengths, c.length))
+        if args.site_facts:
+            rows[-1][duplication_facts.SPREAD_COLUMN] = duplication_facts.length_spread(c.lengths)
+
+    columns = list(COLUMNS)
+    if args.gene_model:
+        # Whether each call lies inside the gene itself (the panel interval
+        # searched can be far wider). A fact; it feeds no grade.
+        gene = duplication_facts.gene_interval(args.gene_model, args.gene)
+        columns.append(duplication_facts.INSIDE_COLUMN)
+        for r in rows:
+            r[duplication_facts.INSIDE_COLUMN] = duplication_facts.inside(
+                gene, r["chrom"], [r["ref_pos"]])
+    if args.read_lengths:
+        # What the reads of each cluster carry, beside the length the
+        # caller states. Facts; they feed no grade.
+        columns.extend(duplication_facts.READ_LENGTH_COLUMNS)
+    if args.site_facts:
+        # Where each row lies: what it covers is the bases the insertion
+        # repeats, on the side of the point the check against the reference
+        # found them. Facts; they feed no grade.
+        exons = duplication_facts.coding_exons(args.coding_exons, args.gene)
+        repeats = duplication_facts.simple_repeats(args.simple_repeats, chrom)
+        columns.extend(duplication_facts.SITE_COLUMNS)
+        for r in rows:
+            covered = duplication_facts.tandem_stretch(
+                r["ref_pos"], r["dup_length_bp"], r["duplicated_side"])
+            r[duplication_facts.EXON_COLUMN] = duplication_facts.exon_overlap(
+                exons, r["chrom"], covered)
+            r[duplication_facts.REPEAT_COLUMN] = duplication_facts.in_simple_repeat(
+                repeats, [covered])
+    if args.no_empty_cells:
+        # A call outside every hotspot window lands in none; without a BED
+        # of windows the position was not assessed. A call with no remark
+        # has none.
+        words = {"hotspot": (duplication_facts.NONE if hotspots
+                             else duplication_facts.NOT_ASSESSED),
+                 "note": duplication_facts.NONE}
+        rows = [duplication_facts.fill(r, words) for r in rows]
 
     with open(args.output, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS, delimiter="\t",
+        w = csv.DictWriter(fh, fieldnames=columns, delimiter="\t",
                            lineterminator="\n")
         w.writeheader()
         w.writerows(rows)

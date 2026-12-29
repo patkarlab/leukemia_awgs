@@ -1,0 +1,28 @@
+# What the tab Genes lists as a finding of a gene: rows of the other tabs, each with
+# the tick and the exclusion it has there. bin/report_builder/gene_findings.py reads
+# this table; nothing in the code names a table, a column or a word of it.
+#
+# order      the order of the kinds, and of the sources within one kind.
+# kind       the kind of variation, as its button and the rows of the tab say it.
+#            Sources that share the kind share the button.
+# table      a table of assets/report_tables.tsv. Its rows are those of its starting
+#            view (default_filter), so that both tabs count the same.
+# condition  which of those rows are findings of a gene, written as in default_filter
+#            of assets/report_tables.tsv; none: every one.
+# left_out   the words for the rows the condition leaves out, with {n}; none where
+#            nothing is left out. The tab says them, so that no finding is lost.
+# genes      the columns that name genes, joined by |. A cell may hold several names.
+# region     the column that names a region of the panel, for a name that is no entry
+#            of the panel (an alias); none.
+# change, detail, value, support, callers, reading
+#            the cells of the row, as words with {COLUMN} in them. {A|B}: the first
+#            of the columns that states something. {A+B}: the sum of two numbers.
+#            Parts are joined by " ; ", and a part none of whose columns states
+#            anything is left out. none: the cell stays empty.
+order	kind	table	condition	left_out	genes	region	change	detail	value	support	callers	reading
+1	Rearrangements	rearrangement_events	none	none	side_a_name|side_b_name	none	{event_name}	{side_a_band} ; {side_b_band} ; {lesion}	none	{support_molecules} molecules ; {support_reads} reads	callers: {callers_n}	{tier}
+2	Rearrangements	duplication_rows	none	none	gene|gene_set	none	{label}	{length} bases ; in frame: {in_frame}	none	{reads} reads	none	{confidence} confidence
+3	Small variants	variants_pass	none	none	Gene	panel_label	{VV_HGVSp|HGVSp|HGVS_ITD|VV_HGVSc|HGVSc|Consequence}	{VV_HGVSc|HGVSc} ; {Consequence}	{VAF_pct}%	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	callers: {VariantCaller_Count}	{OncoVI_Classification}
+4	Copy number	cn_drivers	none	none	gene	region	{change}	{band}	{copies} of {copies_expected}	none	none	{reading}
+5	Copy number	cn_changes	region != not applicable	changes of whole chromosomes or parts of them: {n}	gene	region	{change}	{size}	{copies} of {copies_expected}	{junction_molecules} molecules ; {junction_reads} reads ; junction {junction}	none	{reading}
+6	Germline	germline_candidates	none	none	Gene	panel_label	{VV_HGVSp|HGVSp|HGVS_ITD|VV_HGVSc|HGVSc|Consequence}	{VV_HGVSc|HGVSc} ; {zygosity}	{VAF_pct}%	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	callers: {VariantCaller_Count}	{ClinVar|OncoVI_Classification}

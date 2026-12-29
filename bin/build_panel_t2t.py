@@ -80,6 +80,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import panel_labels
+
 __version__ = "0.1.0"
 
 # NCBI RefSeq accessions for T2T-CHM13v2.0, autosomes and sex chromosomes.
@@ -98,7 +100,6 @@ CHR_TO_NC = {v: k for k, v in NC_TO_CHR.items()}
 
 # Label components that are not gene symbols. Compound labels arise where
 # regions merged during a previous build ("TAL1/STIL").
-SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
 
 @dataclass
@@ -111,8 +112,7 @@ class Region:
 
 
 def tokens(label: str) -> set:
-    up = label.upper().replace("+", "/").replace("_", "/")
-    return {t for t in up.split("/") if t and t not in SUFFIX}
+    return set(panel_labels.norm_tokens(label))
 
 
 def open_text(path: Path):
@@ -377,8 +377,7 @@ def main() -> int:
             # merely shares tokens.
             want = name.upper()
             component = [r for r in cands
-                         if want in [c.strip().upper()
-                                     for c in r.name.split("/")]]
+                         if want in panel_labels.components(r.name)]
             if len(component) == 1:
                 return component[0]
             # Otherwise prefer the candidate whose full token set is the

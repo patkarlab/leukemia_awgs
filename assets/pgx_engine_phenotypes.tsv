@@ -1,0 +1,33 @@
+# Every phenotype the star-allele engine can give for an entry whose class is prescriptive,
+# read from the phenotype tables inside its image by tools/list_engine_phenotypes.py. The
+# step itself does not read this table: it is what tests/test_pgx_entries.py holds against
+# the sentences of assets/pgx_implications.tsv, so that a phenotype without a sentence is
+# known before a patient has it.
+#
+# sentence   row: the table of the sentences has a row for the phenotype, or for the same
+#            phenotype without "possible". no dosing sentence: the words of the step for an
+#            indeterminate phenotype. none held: the report says that no sentence is held.
+entry	phenotype	sentence	engine_version
+TPMT	Indeterminate	no dosing sentence	3.4.0
+TPMT	Intermediate Metabolizer	row	3.4.0
+TPMT	Normal Metabolizer	row	3.4.0
+TPMT	Poor Metabolizer	row	3.4.0
+TPMT	Possible Intermediate Metabolizer	row	3.4.0
+NUDT15	Indeterminate	no dosing sentence	3.4.0
+NUDT15	Intermediate Metabolizer	row	3.4.0
+NUDT15	Normal Metabolizer	row	3.4.0
+NUDT15	Poor Metabolizer	row	3.4.0
+NUDT15	Possible Intermediate Metabolizer	row	3.4.0
+G6PD	Deficient	row	3.4.0
+G6PD	Deficient with CNSHA	none held	3.4.0
+G6PD	Indeterminate	no dosing sentence	3.4.0
+G6PD	Normal	row	3.4.0
+G6PD	Variable	none held	3.4.0
+CYP2C19	Indeterminate	no dosing sentence	3.4.0
+CYP2C19	Intermediate Metabolizer	row	3.4.0
+CYP2C19	Likely Intermediate Metabolizer	none held	3.4.0
+CYP2C19	Likely Poor Metabolizer	none held	3.4.0
+CYP2C19	Normal Metabolizer	row	3.4.0
+CYP2C19	Poor Metabolizer	row	3.4.0
+CYP2C19	Rapid Metabolizer	row	3.4.0
+CYP2C19	Ultrarapid Metabolizer	row	3.4.0

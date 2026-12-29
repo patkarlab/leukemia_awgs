@@ -9,19 +9,81 @@ needed one.
 One row per recurrent gene pair. Columns:
 
   partner_a, partner_b   Gene symbols. Order is irrelevant.
-  name                   Cytogenetic notation, e.g. t(8;21)(q22;q22.1)
-  disease                AML, ALL, or BOTH. Rows are filtered to the panel in
-                         use, so an ALL run does not report AML entities.
+  name                   Cytogenetic notation, e.g. t(8;21)(q22;q22.1).
+                         The laboratory's rules for a name (21 Dec 2026):
+                         1. Where a publication gives a karyotype, the
+                            row carries the published form, even where
+                            its bands differ from the T2T cytoband file.
+                            Otherwise the bands are those of the two
+                            genes on T2T.
+                         2. A locus keeps the band the dictionary already
+                            uses for it. An older band assignment from
+                            the original paper goes in the notes. So
+                            TRB_locus, TAL1 is t(1;7)(p33;q34), and the
+                            1991 karyotype, t(1;7)(p32;q35), is in its
+                            notes.
+                         3. A chimeric transcript of two genes on one
+                            chromosome, with no published form, is named
+                            from gene order and strand: opposite strands,
+                            inv; same strand with the 5' partner
+                            upstream, del; same strand with the 5'
+                            partner downstream, dup (a duplication-type
+                            junction). Its bands are the T2T ones. Say
+                            in the notes that the name is inferred from
+                            gene orientation.
+                         4. Rule 3 applies only to chimeric transcripts.
+                            An enhancer juxtaposition or a truncation
+                            (IGH with CEBPE, EPOR) takes the published
+                            form.
+                         5. Where the laboratory decides against a
+                            cytogenetic name, the name is in words and
+                            the expected junction type goes in the notes
+                            (SSBP2 with PDGFRB or with CSF1R:
+                            intrachromosomal 5q rearrangement).
+                         The panel-consistency gate compares the
+                         chromosomes and arms of every name with where
+                         the two partners lie (finding
+                         dictionary_name_position). It does not compare
+                         bands, and it cannot check a name in words.
+                         It also refuses a name whose chromosomes are
+                         not in ISCN order, a sex chromosome first and
+                         then the autosomes by number (finding
+                         dictionary_name_order): t(3;5), not t(5;3).
+  disease                AML, ALL, or BOTH. Rows are filtered by the disease
+                         scope of the sample's panel. On AL_v2 the scope is
+                         ANY and every row applies; on the legacy ALL panel
+                         an AML row is not reported, and the reverse.
   tier                   defining   WHO-5 / ICC disease-defining
                          risk       ELN 2022 risk-assigning
                          actionable drives a specific drug
                          emerging   described but not classification-defining
+                         review     name not settled: a row the laboratory
+                                    holds, or a call whose type contradicts
+                                    the name (set by the annotator)
   frequency              Approximate, for context in the report
   entity                 WHO-5 / ICC entity name
   partner_b_band         Expected cytoband of partner_b. Only needed when
                          partner_b is off-panel. See "partial matching" below.
   references             WHO-5, ICC 2022, ELN 2022, or a PMID
   notes                  Free text
+  min_span_bp            Smallest span of a same-chromosome call that takes
+                         the name (see the span guard below). Optional.
+  with_row               The name of another row. When that row is called
+  tier_with              in the same sample (named in full and reportable),
+  entity_with            this row prints tier_with and entity_with in place
+                         of its own tier and entity; otherwise it keeps its
+                         own, and the notes column says which applied.
+                         Optional; all three or none. The annotator stops
+                         when with_row names no row of this file.
+  expected_junction      The type of junction the row expects, for a name
+                         that states none (a name in words, der(...)): DEL,
+                         DUP, INV or INTER, several joined by a comma. Read
+                         by the type check below, and only where the name
+                         states no type. Optional. The annotator stops on
+                         any other value, and on a value beside a name that
+                         states its type. No row holds one until the
+                         laboratory has accepted the proposals of group M of
+                         the review table.
 
 MATCHING. Partner names are not compared to BED labels as strings. Each name
 is reduced to a set of gene tokens (split on / and _, uppercased, with
@@ -40,6 +102,38 @@ major band, then arm - because T2T-CHM13 band boundaries differ from GRCh38's
 and exact-string matching would lose a defining entity to a one-band shift.
 An arm-level agreement is recorded as partial_arm and should be read as a
 lead, not a call.
+  Every name given through a band is flagged where it is printed: the column
+  match_flag, beside known_pair, reads "partner matched by band, not by gene"
+  (with "(chromosome arm only)" for partial_arm), and the tier carries a
+  question mark. Such a name rests on one gene and a stretch of chromosome,
+  not on two genes.
+
+CALL TYPE AGAINST THE NAME. A row is matched on its two genes. Where the name
+states a type of rearrangement and the type of the call contradicts it, the
+junction may not be the named rearrangement: the name is kept, the tier
+becomes "review", match_quality is type_mismatch, and match_flag and the note
+read "call type differs from the named rearrangement". The junction stays in
+the table as reportable, so that it is seen, and stays protected from the
+exclusion list.
+  What a name states: t(a;b) and dic(a;b), a junction between two
+  chromosomes; inv, del, dup, that call type; t(N;N), a deletion or a
+  duplication call (a translocation between homologues keeps the orientation
+  of both sides). Every alternative of a name written with '/' counts.
+  der(...) states nothing, and neither does a name in words (PAR1 deletion,
+  episomal amplification, intrachromosomal 5q rearrangement): by naming rule
+  5 the expected junction type of such a row is in its notes, not in its
+  name. For such a row the type check reads the column expected_junction;
+  where that is empty no call contradicts the row (laboratory, 24 Dec 2026).
+  What a call states. Within one chromosome the type is read from the
+  orientation of the two breakends (STRANDS in the merged call file, column
+  strands of the table), not from the type a caller wrote: +- a deletion-type
+  junction, -+ a duplication-type junction, ++ or -- an inversion. A caller's
+  label can disagree with its own breakends. An insertion is read from its
+  label and fits no name. Where the input holds no orientation (a table of a
+  run before annotator 0.6.0) the caller's DEL, DUP or INV is used and the
+  note says so; a breakend pair without orientation contradicts nothing.
+Implemented in bin/annotate_al_fusions.py (name_call_kinds, expected_kinds,
+call_kind, type_contradiction).
 
 2. al_fusion_anchors.tsv - PROMISCUOUS ANCHORS
 ----------------------------------------------
@@ -61,6 +155,21 @@ only to a cytoband. Columns:
   partner_policy  "any" for partner-agnostic reporting; "self" for
                   intragenic events (UBTF-TD, MYB duplication)
   notes           Free text
+
+NAMES AND SUPPORT (aWGS_AL_v2)
+------------------------------
+A name makes a junction reportable whatever its support. Support is
+described, not gated: the columns support_molecules, junction_callers,
+evidence and default_view carry it, and the reader filters in the
+dashboard (assets/al_evidence_rules.tsv; see assets/PANEL_README.md). A
+named junction of two molecules is reportable, is not shown at the default
+view, and has its IGV pages.
+The tier 'review' is printed in two cases: the laboratory holds a row, or
+the orientation of the call contradicts the type the name states (a
+deletion-type junction between two genes whose row is an inversion). The
+name is kept so that the reader sees which pair the junction joins.
+A row with with_row, tier_with and entity_with changes its tier and entity
+when the other row is called in the same sample; see the columns above.
 
 EDITING
 -------

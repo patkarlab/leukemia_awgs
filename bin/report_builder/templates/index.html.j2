@@ -1,0 +1,345 @@
+{# index.html.j2: the page of a case report.
+
+   The page holds no data. The tab bar and the frame of each table are
+   written here; the rows come from the script files under data/, which
+   report_page.js loads as they are needed. Nothing is loaded from the
+   internet: every address in this page is a file beside it.
+
+   The tabs stand in one row under the head; a tab has parts
+   (assets/report_tab_parts.tsv), one in view at a time, with a switch where
+   there are several. A part holds tables, charts, views of pages, blocks of
+   figures and panels. A panel is a place report_panels.js draws into: the
+   genome, a chromosome, a gene, the circle, an event, the cards of the case.
+
+   A table is one line of controls and its rows. What it is, how it is read,
+   where it is from and the values in force stand behind one link, "How to read
+   this", which report_page.js puts on that line. Every word comes from the asset
+   tables.
+
+   A view of pages (assets/report_page_views.tsv) shows the pages another tool
+   wrote for the sample, copied into the report as they were written, whole in a
+   frame, one at a time. The frame is given its page when it is first seen.
+
+   A block of figures (assets/report_tab_blocks.tsv) states cells of tables, each
+   a link to the tab that holds it. What follows the reader (the row chosen in a
+   table, the rows included) carries the name of that table, and report_page.js
+   writes it anew when it changes. #}
+{#- A value of a block: a link to the tab that holds it; on that tab itself: no link. -#}
+{%- macro stated(item, value, part, marked=false, linked=true) -%}
+{%- set text = value.text | marked if marked else value.text %}
+{%- if linked -%}
+<a class="ov-value {{ styles[item.style] if part == "value" else "" }}" href="#tab={{ item.tab }}" data-goto="{{ item.tab }}" title="{{ item.about }}"
+{%- if value.table is defined %} data-chosen-of="{{ value.table }}" data-chosen-column="{{ value.column }}"{% endif %}>{{ text }}</a>
+{%- else -%}
+<span class="ov-value {{ styles[item.style] if part == "value" else "" }}" title="{{ item.about }}"
+{%- if value.table is defined %} data-chosen-of="{{ value.table }}" data-chosen-column="{{ value.column }}"{% endif %}>{{ text }}</span>
+{%- endif -%}
+{%- endmacro %}
+{#- One block of figures. `at` is the tab it stands on. -#}
+{%- macro block_of(block, at) %}
+        <section class="ov-block" data-block="{{ block.id }}" style="grid-column: span {{ block.width }}">
+{%- if block.shape != "line" %}
+          <h3>{{ block.title }}</h3>
+{%- endif %}
+{%- if block.shape == "line" %}
+          <div class="ov-line">
+{%- for item in block["items"] %}
+            <span data-item="{{ item.id }}" title="{{ item.about }}"><span class="ov-label">{{ item.label }}</span> {{ stated(item, item.value, "value", true, item.tab != at) }}</span>
+{%- endfor %}
+          </div>
+{%- elif block.shape == "cards" %}
+          <div class="ov-cards">
+{%- for item in block["items"] %}
+            <div class="ov-card" data-item="{{ item.id }}">
+              <div class="ov-label" title="{{ item.about }}">{{ item.label }}</div>
+              {{ stated(item, item.value, "value", true, item.tab != at) }}
+{%- if item.under %}
+              <div class="ov-under">{{ stated(item, item.under, "under", true, item.tab != at) }}</div>
+{%- endif %}
+            </div>
+{%- endfor %}
+          </div>
+{%- elif block.shape == "lines" %}
+          <dl class="ov-lines">
+{%- for item in block["items"] %}
+            <dt title="{{ item.about }}">{{ item.label }}</dt>
+            <dd data-item="{{ item.id }}">{{ stated(item, item.value, "value", false, item.tab != at) }}{% if item.under %} <span class="ov-under">{{ stated(item, item.under, "under", false, item.tab != at) }}</span>{% endif %}</dd>
+{%- endfor %}
+          </dl>
+{%- elif block.shape == "rows" %}
+{%- set item = block["items"][0] %}
+{%- if item.status != "built" %}
+          <p class="ov-none">{{ item.status }}</p>
+{%- elif not item.rows %}
+          <p class="ov-none"><a href="#tab={{ item.tab }}" data-goto="{{ item.tab }}" title="{{ item.about }}">none</a></p>
+{%- else %}
+          <table class="ov-table" data-item="{{ item.id }}">
+            <thead><tr>{% for heading in item.headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+            <tbody>
+{%- for row in item.rows %}
+              <tr>{% for cell in row %}<td>{% if loop.first and item.tab != at %}<a href="#tab={{ item.tab }}" data-goto="{{ item.tab }}" title="{{ item.about }}">{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
+{%- endfor %}
+            </tbody>
+          </table>
+{%- endif %}
+{%- else %}
+{%- set item = block["items"][0] %}
+          <table class="ov-table ov-tabs" data-item="{{ item.id }}" title="{{ item.about }}">
+            <thead><tr><th scope="col">Tab</th><th scope="col">Starting view</th><th scope="col">All rows</th><th scope="col">Included</th></tr></thead>
+            <tbody>
+{%- for line in item.tabs %}
+              <tr data-tab-row="{{ line.tab }}"><td><a href="#tab={{ line.tab }}" data-goto="{{ line.tab }}">{{ line.label }}</a></td>
+{%- if line.status == "built" %}
+                <td class="ov-n">{{ line.tables[0].start }}</td><td class="ov-n" title="{% for t in line.tables %}{{ t.title }}: {{ t.rows }}{{ "" if loop.last else "; " }}{% endfor %}">{{ line.tables[0].rows }}</td><td class="ov-n" data-included-tab="{{ line.tab }}">0</td></tr>
+{%- else %}
+                <td colspan="3">{{ line.status }}</td></tr>
+{%- endif %}
+{%- endfor %}
+            </tbody>
+          </table>
+{%- endif %}
+        </section>
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case report: {{ case }}</title>
+<link rel="stylesheet" href="assets/css/bootstrap.min.css">
+<link rel="stylesheet" href="assets/css/report.css">
+<link rel="stylesheet" href="assets/css/final_report.css">
+</head>
+<body>
+{%- macro how(table) %}
+        <div class="cr-how" id="how-{{ table.id }}" hidden>
+          <p class="cr-about">{{ table.about }}</p>
+{%- if table.how_to_read %}
+          <p class="cr-about">{{ table.how_to_read }}</p>
+{%- endif %}
+{%- set form = table.get("form") %}
+{%- if form and form.shape == "events" %}
+          <p class="cr-formline">{{ form.header }}</p>
+{%- endif %}
+{%- if form and form.cards %}
+          <div class="cr-cards">
+{%- for card in form.cards %}
+            <div class="cr-card"><div class="cr-card-label">{{ card.label }}</div><div class="cr-card-value">{{ card.value }}</div></div>
+{%- endfor %}
+          </div>
+{%- endif %}
+{%- if form and form.shape == "events" %}
+          <details class="cr-key" data-key="read">
+            <summary>{{ form.titles.read }}</summary>
+            <div class="cr-key-body">
+{%- for head, text in form.read %}
+              <p><strong>{{ head }}.</strong> {{ text }}</p>
+{%- endfor %}
+            </div>
+          </details>
+          <details class="cr-key" data-key="columns">
+            <summary>{{ form.titles.columns }}</summary>
+            <table class="table table-sm table-borderless cr-key-body">
+              <tbody>
+{%- for head, text in form.column_key %}
+                <tr><td class="text-nowrap"><code>{{ head }}</code></td><td>{{ text }}</td></tr>
+{%- endfor %}
+              </tbody>
+            </table>
+          </details>
+          <details class="cr-key" data-key="detail">
+            <summary>{{ form.titles.detail }}</summary>
+            <table class="table table-sm table-borderless cr-key-body">
+              <tbody>
+{%- for label, column, meaning in form.detail_key %}
+                <tr><td class="text-nowrap">{{ label }}</td><td class="text-nowrap"><code>{{ column }}</code></td><td>{{ meaning }}</td></tr>
+{%- endfor %}
+              </tbody>
+            </table>
+          </details>
+{%- endif %}
+{%- if table.status == "built" %}
+          <div class="cr-inforce" data-inforce="{{ table.id }}"></div>
+          <div class="cr-source">
+{%- if table.get("made_from") %}
+            <p>Made from the table &ldquo;{{ titles[table.made_from] }}&rdquo;: {{ table.rows }} rows, {{ table.columns | length }} columns, from {{ table.sources | sum(attribute="rows") }} rows of {{ table.sources | length }} file{{ "" if table.sources | length == 1 else "s" }}</p>
+{%- elif table.get("changes_of") %}
+            <p>Made from the karyotype record of every hypothesis and the table &ldquo;{{ titles[table.changes_of] }}&rdquo;: {{ table.rows }} rows, {{ table.columns | length }} columns</p>
+{%- elif table.get("index_of") %}
+            <p>Made from the pages of {{ table.index_of | length }} table{{ "" if table.index_of | length == 1 else "s" }} of this report: {{ table.rows }} pages</p>
+{%- else %}
+            <p>Source: {{ table.sources | length }} file{{ "" if table.sources | length == 1 else "s" }}, {{ table.rows }} rows, {{ table.columns | length }} columns</p>
+{%- endif %}
+            <ul>
+{%- for source in table.sources %}
+              <li><code>{{ source.file }}</code> ({{ source.kind }}){% if source.rows %}: {{ source.rows }} rows{% endif %}</li>
+{%- endfor %}
+            </ul>
+{%- if table.notes %}
+            <p>Notes of the source:</p>
+            <ul class="cr-notes">
+{%- for note in table.notes %}
+              <li>{{ note }}</li>
+{%- endfor %}
+            </ul>
+{%- endif %}
+          </div>
+{%- endif %}
+        </div>
+{%- endmacro %}
+<header class="cr-header">
+  <div class="cr-top">
+    <span class="cr-case">{{ case }}</span>
+    <span class="cr-meta">panel {{ panel }}{% for block in facts %}{% for item in block["items"] %}, {{ item.value.text }}{% endfor %}{% endfor %}<span class="cr-build">, report build {{ build }}</span></span>
+    <div class="cr-actions">
+      <label class="cr-button cr-file" title="Reads the ticks, the drawings and the texts from a file saved earlier">Load
+        <input type="file" id="selection-load" accept=".json,application/json">
+      </label>
+      <button type="button" class="cr-button" id="selection-save" title="Writes the ticks, the drawings and the texts to a file">Save</button>
+      <button type="button" class="cr-button cr-primary" id="final-open">Final report: 0 findings, 0 drawings</button>
+    </div>
+  </div>
+  <nav class="cr-tabs" aria-label="Tabs of the report">
+{%- for tab in tabs %}
+    <a class="cr-tablink" href="#tab={{ tab.id }}" data-tab="{{ tab.id }}">{{ tab.label }}{% if tab.count %} <span class="cr-n" data-count-of="{{ tab.count }}"></span>{% endif %}</a>
+{%- endfor %}
+  </nav>
+</header>
+<div class="cr-problem" id="report-problem" role="alert" hidden>
+  The data of this report could not be loaded. The page needs the folders that were built beside it
+  (assets, data, igv). If the report was moved, move the whole folder.
+</div>
+<main class="cr-main">
+{%- for tab in tabs %}
+  <section class="cr-tab" data-tab="{{ tab.id }}" hidden>
+    <h2 class="cr-hidden">{{ tab.label }}</h2>
+{%- if tab.parts | length > 1 %}
+    <div class="cr-parts" role="group" aria-label="Parts of this tab">
+{%- for part in tab.parts %}
+      <button type="button" data-part="{{ part.id }}" aria-pressed="{{ "true" if loop.first else "false" }}">{{ part.title }}</button>
+{%- endfor %}
+    </div>
+{%- endif %}
+{%- if tab.absent %}
+    <p class="cr-empty cr-tab-absent">{{ nothing_of_tab }}: {{ tab.absent }}</p>
+{%- elif not tab.parts or not tab.parts | map(attribute="items") | map("length") | sum %}
+    <p class="cr-empty">{{ tab.empty }}</p>
+{%- endif %}
+{%- for part in tab.parts %}
+    <div class="cr-part" data-part="{{ part.id }}"{% if not loop.first %} hidden{% endif %}>
+{%- for item in part["items"] %}
+{%- if item.what == "panel" %}
+      <section class="cr-panel" data-panel="{{ item.id }}"></section>
+{%- elif item.what == "block" %}
+{%- if item.shape != "rows" or item["items"][0].rows %}
+      <div class="ov cr-tabblock{{ " cr-raised" if item.shape == "rows" else "" }}{{ " cr-oneline" if item.shape == "line" else "" }}" id="block-{{ item.id }}">{{ block_of(item, tab.id) }}
+      </div>
+{%- endif %}
+{%- elif item.what == "chart" %}
+      <section class="cr-card-box cr-chart" id="chart-{{ item.id }}">
+        <div class="cr-line"><h3>{{ item.title }}</h3><span class="cr-switch" data-drawing="chart:{{ item.id }}"></span></div>
+        <p class="cr-about">{{ item.about }}</p>
+{%- if item.status == "built" %}
+        <div class="ch" data-chart="{{ item.id }}"><p class="cr-empty">Loading the chart.</p></div>
+{%- else %}
+        <p class="cr-empty" data-status="{{ item.status }}">{{ item.status }}: the table {{ titles[item.data] }} is not in this report</p>
+{%- endif %}
+      </section>
+{%- elif item.what == "view" %}
+      <section class="cr-table cr-pageview" id="view-{{ item.id }}">
+{%- if item.status == "built" %}
+{%- set shown = item.pages | selectattr("status", "equalto", "built") | list %}
+{%- for page in item.pages %}
+{%- if page.status != "built" %}
+        <p class="cr-empty cr-absent" data-kind="{{ page.kind }}">{{ page.label }}: {{ page.status }}: {{ page.reason }}. {{ page.about }}</p>
+{%- endif %}
+{%- endfor %}
+        <div class="pv" data-view="{{ item.id }}">
+          <div class="cr-line pv-bar">
+{%- for page in shown %}
+            <button type="button" class="cr-button pv-pick" data-page="{{ page.file }}" title="{{ page.about }}">{{ page.label }}</button>
+{%- endfor %}
+            <span class="cr-right"><a class="pv-open" target="_blank" rel="noopener" href="{{ shown[0].file }}">Open this page in a window of its own</a>
+            <button type="button" class="cr-link" data-how="{{ item.id }}">How to read this</button></span>
+          </div>
+{%- for page in shown %}
+{%- for said in page.get("input_notes") or [] %}
+          <p class="cr-small" data-input-note="{{ page.id }}">{{ page.label }}: {{ said }}</p>
+{%- endfor %}
+{%- endfor %}
+          <div class="cr-how" id="how-{{ item.id }}" hidden>
+            <p class="cr-about">{{ item.title }}. {{ item.about }}</p>
+            <p>Source: {{ shown | length }} of {{ item.pages | length }} page{{ "" if item.pages | length == 1 else "s" }}, each as its tool wrote it</p>
+            <ul>
+{%- for page in item.pages %}
+{%- if page.status == "built" %}
+              <li>{{ page.label }}: <code>{{ page.source.file }}</code> ({{ page.kind }}), {{ page.source.bytes }} bytes, sha256 <code>{{ page.source.sha256 }}</code>. {{ page.about }}</li>
+{%- else %}
+              <li>{{ page.label }}: {{ page.status }}: {{ page.reason }}. {{ page.about }}</li>
+{%- endif %}
+{%- endfor %}
+            </ul>
+          </div>
+          <iframe class="pv-frame" title="{{ item.title }}" data-src="{{ shown[0].file }}"></iframe>
+        </div>
+{%- else %}
+        <h3>{{ item.title }}</h3>
+        <p class="cr-empty" data-status="{{ item.status }}">{{ item.status }}: {{ item.reason }}</p>
+{%- endif %}
+      </section>
+{%- else %}
+{%- set form = item.get("form") %}
+      <section class="cr-table{{ " cr-events" if form and form.shape == "events" else "" }}" id="table-{{ item.id }}">
+{%- if form and form.folded %}
+        <details class="cr-folded" data-folded="{{ item.id }}">
+          <summary>{{ form.line }}{% if form.button %} <span class="btn btn-sm btn-outline-secondary cr-unfold"><span class="cr-when-shut">{{ form.button[0] }}</span><span class="cr-when-open">{{ form.button[1] }}</span></span>{% endif %}</summary>
+{%- endif %}
+        <h3{% if loop.first or (part["items"][0].what in ("panel", "block") and loop.index == 2) %} class="cr-hidden"{% endif %}>{{ item.title }}</h3>
+{%- for absent in item.get("absent") or [] %}
+        <p class="cr-empty cr-absent" data-kind="{{ absent.kind }}">{{ not_in_table }}: {{ absent.reason }}</p>
+{%- endfor %}
+{%- if uses.get(item.id) %}
+        <p class="cr-research" data-use-of="{{ item.id }}">{{ uses[item.id] | join(" ") }}</p>
+{%- endif %}
+{%- for said in item.get("input_notes") or [] %}
+        <p class="cr-small" data-input-note="{{ item.id }}">{{ said }}</p>
+{%- endfor %}
+{%- if item.status == "built" %}
+        <div class="rt" data-table="{{ item.id }}"><p class="cr-empty">Loading the table.</p></div>
+{%- else %}
+        <p class="cr-empty" data-status="{{ item.status }}">{{ item.status }}: {{ item.reason }}</p>
+{%- endif %}
+{{ how(item) }}
+{%- if form and form.folded %}
+        </details>
+{%- endif %}
+      </section>
+{%- endif %}
+{%- endfor %}
+    </div>
+{%- endfor %}
+  </section>
+{%- endfor %}
+  <p class="cr-proposes">{{ final_statement }}</p>
+</main>
+<section class="final" id="final-report" hidden>
+  <div class="final-bar">
+    <h2>Final report</h2>
+    <button type="button" class="cr-button cr-primary" id="final-print">Print</button>
+    <button type="button" class="cr-button" id="final-close">Back to the report</button>
+    <span id="final-tools"></span>
+  </div>
+  <span id="final-moved" class="visually-hidden" aria-live="polite"></span>
+  <div id="final-body"></div>
+  <div id="final-write" class="fr-write-tools" role="toolbar" hidden></div>
+</section>
+<script src="assets/js/report_engine.js"></script>
+<script src="assets/js/report_sheet.js"></script>
+<script src="assets/js/report_drawings.js"></script>
+<script src="assets/js/report_tool_pictures.js"></script>
+<script src="assets/js/report_bar.js"></script>
+<script src="assets/js/report_panels.js"></script>
+<script src="assets/js/report_page.js"></script>
+<script src="data/manifest.js"></script>
+</body>
+</html>

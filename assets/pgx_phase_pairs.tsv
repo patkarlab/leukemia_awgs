@@ -1,0 +1,10 @@
+# Pairs of allele-defining variants whose phase decides the diplotype and
+# which lie further apart than the accepted read length (section 9.2, point 4
+# of the sequencing procedure). The phase is stated per sample, never
+# assumed: where both are heterozygous and the caller put them in one phase
+# set, the row says so and on which chromosomes they lie; where not, the text
+# of if_unphased is written word for word.
+# variant_a, variant_b: identifiers as the engine's positions file gives them.
+entry	variant_a	variant_b	name_a	name_b	distance	if_unphased
+TPMT	rs1800460	rs1142345	rs1800460	rs1142345	8.3 kb	Both heterozygous and not phased together: *3A/*1 (intermediate metaboliser) versus *3B/*3C (poor metaboliser). *3B alone is vanishingly rare, so *3A is the near-certain assignment; seek parental or familial data. The common haplotype is not assumed.
+NUDT15	rs116855232	rs746071566	rs116855232	exon 1 GAGTCG repeat (rs746071566)	7.9 kb	Both heterozygous and not phased together: intermediate versus poor metaboliser. Seek parental or familial data. The common haplotype is not assumed.

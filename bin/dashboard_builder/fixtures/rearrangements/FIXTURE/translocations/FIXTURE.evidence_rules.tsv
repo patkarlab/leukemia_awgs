@@ -1,0 +1,8 @@
+# Rules of the fixture. Made up for bin/check_report_interactive.py; not a panel's.
+rule	value	unit	meaning
+min_molecules	3	molecules	default view of the fixture
+min_callers	2	callers	default view of the fixture
+callers_counted	Sniffles,CuteSV,Severus	names	callers the fixture's default view counts
+molecule_window_bp	500	bp	not used by the tab
+molecule_min_mapq	1	MAPQ	not used by the tab
+junction_tolerance_bp	200	bp	rows this close on both breakends are one junction

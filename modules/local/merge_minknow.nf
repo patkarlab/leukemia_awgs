@@ -7,7 +7,7 @@ process MERGE_MINKNOW {
 
     output:
     tuple val(meta), path("${meta.id}.minknow.merged.bam"), emit: merged_bam
-    path "versions.yml",                                    emit: versions
+    path "versions.yml",                                    emit: versions, topic: versions
 
     script:
     // The P2i / MinKNOW writes one BAM per ~1.5 h of sequencing, so a sample's
@@ -22,7 +22,7 @@ process MERGE_MINKNOW {
     //     regardless of order, so a globally-sorted merge would be wasted work.
     //
     // The input path may be either a DIRECTORY (real P2i output) or a SINGLE
-    // BAM file (the validation sample sheets point at one realigned BAM). Both
+    // BAM file (a sample sheet may point at one realigned BAM). Both
     // are handled so existing sheets keep working.
     """
     set -euo pipefail

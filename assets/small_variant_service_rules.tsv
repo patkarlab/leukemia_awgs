@@ -1,0 +1,52 @@
+# Words and numbers of the step that asks the outside services about the
+# rows of the clinical small-variant table when a report is built
+# (bin/report_variant_services.py). The services themselves, with their
+# addresses, time limits and pauses, are the rows of
+# assets/small_variant_services.tsv.
+#
+# Kept apart from assets/small_variant_rules.tsv, which every step of the
+# small-variant path reads: a change of a word here runs this step again
+# and no other.
+#
+# rule, key: what the value is for. A key that stands on several rows is a
+#   list; the order of the rows is kept.
+# value: the value this pipeline uses.
+# tspipe_value: the value in the code of the targeted pipeline
+#   (patkarlab/nf-core-tspipe at commit 1199a60, bin/dashboard_builder);
+#   "." when that pipeline has no such value.
+# note: what the value means, or why it differs.
+#
+# A text in braces is filled in by the step: {service} the name of the
+# service, {parameter} the run parameter that switches it, {names} the
+# environment variables of its credentials, {column} the column it is asked
+# by, {status} an HTTP status, {error} the kind of failure of a connection,
+# {failures} a count, {id} the number a service gave a variant, {why} one
+# of the other reasons. No text names an address, a sample or a file.
+rule	key	value	tspipe_value	note
+services	key_column	Chr	Chr	The four columns of the clinical table whose cells, joined by a colon, are the key of a row in the cache and in the answers file: chromosome, position, reference, alternate, as the table writes them.
+services	key_column	Start	Start	.
+services	key_column	Ref	Ref	.
+services	key_column	Alt	Alt	.
+services	refused_status	401	401	HTTP statuses by which a service that was sent a credential says it refuses it. The service is then asked nothing more in the run; the rows it was not asked about read not assessed. The targeted pipeline ends the pass on 401 for OncoKB only.
+services	refused_status	403	.	.
+services	failures_in_a_row_max	5	.	After this many requests in a row without a usable answer the service is taken as down and asked nothing more in the run. The targeted pipeline goes on through every row, each to its time limit.
+services	state_answer	answer	.	The state of a row for a service that answered about it.
+services	state_no_record	no record	.	The state of a row the service says it holds no record of. It is kept in the cache like an answer.
+services	note_no_record	{service} holds no record of this variant	.	What the report says under that state.
+services	switch_on	on	.	The words of the column switch of the status table.
+services	switch_off	off	.	.
+services	service_off	switched off	.	The state of a service in the status table: switched off for the run.
+services	service_complete	complete	.	Every row has an answer or the state no record.
+services	service_incomplete	incomplete	.	At least one row is not assessed; the note of the status table counts the rows under each reason.
+services_reason	off	the service {service} is switched off for this run (parameter {parameter})	.	The reasons that follow the words for not assessed. Here: the switch of the service is off. The targeted pipeline shows nothing for a service that was not asked.
+services_reason	offline	the run asks no outside service (parameter variant_services_offline) and the cache of the case holds no answer of {service} for this row	.	The run was told to send nothing.
+services_reason	no_credential	the environment of the run does not hold {names}, without which {service} is not asked	.	A service that needs a credential, and none was given.
+services_reason	refused	{service} refused the credential (HTTP {status}) and was asked nothing more in this run	.	See refused_status.
+services_reason	unreachable	{service} could not be reached ({error})	.	No connection, or the time limit of the service ran out.
+services_reason	http	{service} answered HTTP {status}	.	An answer that is not the one a request expects.
+services_reason	not_read	the answer of {service} could not be read	.	An answer that is not of the form the service gives.
+services_reason	no_entry	the answer of {service} holds no entry with the coordinates of this row	.	A service that takes a list answered without this row. The targeted pipeline pairs answers and rows by their place in the list and so cannot tell.
+services_reason	record_not_read	{service} holds the variant under the number {id}; its record could not be had: {why}	.	The second of the two requests failed. The row is asked again by the next build; the targeted pipeline keeps it as no record for ever.
+services_reason	down	{service} gave no usable answer {failures} times in a row and was asked nothing more in this run	.	See failures_in_a_row_max.
+services_reason	no_alleles	the row has no reference and alternate of A, C, G and T by which {service} is asked	.	A row that is not a change of bases at a position, such as a row made from a call of a duplication caller.
+services_reason	no_description	the row has no genomic description of VariantValidator ({column}), by which {service} is asked	.	A service asked by a description, and the row has none.

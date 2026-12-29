@@ -1,0 +1,204 @@
+# Rules of the small-variant path: every threshold, word and term list that
+# the joining of neighbours, the annotation, the filter, the rescue, the
+# questions to VariantValidator, the duplication rows and the step that
+# writes the published tables read.
+# No such value is a constant in code.
+#
+# The rules follow the filter of the targeted pipeline (patkarlab/nf-core-tspipe,
+# bin/variant_filter.py at commit 1199a60 of 27 Nov 2026). Where that pipeline's
+# documents and its code disagree, the code is followed.
+#
+# rule, key: what the value is for. A key that stands on several rows is a
+#   list; the order of the rows is kept.
+# value: the value this pipeline uses.
+# tspipe_value: the value in the targeted pipeline's code; "." when that
+#   pipeline has no such value.
+# note: why a value differs from the targeted pipeline's, or what it means.
+#
+# The Filter label of a row is that of the first rule that applies, in the
+# order of the "label" rows below:
+#   BLACKLIST                   the allele, or an insertion or deletion inside a
+#                               listed region, is in the blacklist
+#   MNV_COMPONENT               the row is a component of a joined record
+#   (a joined record takes BLACKLIST from any component that has it, and
+#    COMMON_POLYMORPHISM when every component is common)
+#   COMMON_POLYMORPHISM         Max_AF above the value
+#   LOW_IMPACT                  the impact is the word and no consequence term
+#                               contains the splice word
+#   CLINVAR_BENIGN              ClinVar reads benign and none of the other
+#                               words; not at a hotspot residue
+#   NON_REPORTABLE_CONSEQUENCE  no reportable consequence term; not when
+#                               ClinVar reads pathogenic; not at a hotspot
+#                               residue
+#   LOW_CALLERS                 fewer calling callers than the value
+#   LOW_DEPTH                   fewer alternate reads than the value
+#   NO_CALLER_INFO              the row has no caller count
+#   PASS                        none of the above
+# A caller counts when its record is a call, whatever its own germline or
+# somatic verdict; no rule reads a caller's own verdict (laboratory, 26 Dec
+# 2026). LOW_CALLERS and LOW_DEPTH do not apply at a hotspot residue unless
+# the consequence contains the word of the row hotspot_exempt, and never at a
+# residue whose row of the hotspot table reads Always_Exempt yes.
+#
+# No row is removed by any rule: the all-rows table holds every row with its
+# label and the clinical table holds the PASS rows.
+rule	key	value	tspipe_value	note
+label	blacklist	BLACKLIST	BLACKLIST	.
+label	mnv_component	MNV_COMPONENT	MNV_COMPONENT	.
+label	common_polymorphism	COMMON_POLYMORPHISM	COMMON_POLYMORPHISM	.
+label	low_impact	LOW_IMPACT	LOW_IMPACT	.
+label	clinvar_benign	CLINVAR_BENIGN	CLINVAR_BENIGN	.
+label	non_reportable_consequence	NON_REPORTABLE_CONSEQUENCE	NON_REPORTABLE_CONSEQUENCE	.
+label	low_callers	LOW_CALLERS	LOW_CALLERS	.
+label	low_depth	LOW_DEPTH	LOW_DEPTH	.
+label	no_caller_info	NO_CALLER_INFO	NO_CALLER_INFO	.
+label	pass	PASS	PASS	.
+missing	value	.	-1	This pipeline writes "." where there is no value; the targeted pipeline writes "-1", which reads as a number, and also takes an empty cell, ".", "nan" and "NA" as no value.
+missing	prefix	not assessed	.	A cell that begins with these words says a tool could not answer, with the reason; the rules read it as no value.
+annotation	clinvar_column	clinvar_CLNSIG	CLNSIG	The column ClinVar is the classification of the ClinVar file that is joined by exact allele (a column of the sources table). The targeted pipeline reads the classification of ANNOVAR's ClinVar table, which is of March 2022; that value stands beside it in the column ClinVar_ANNOVAR (laboratory, decision D2 of 26 Dec 2026).
+annotation	annovar_clinvar_column	CLNSIG	CLNSIG	Column of ANNOVAR's answer with the classification of its ClinVar table.
+annotation	annovar_cosmic_column	cosmic103	cosmic103	Column of ANNOVAR's answer for its COSMIC table. Its cell is taken as the COSMIC identifier only when it begins with one of the prefixes below; otherwise the identifiers are those of VEP's existing variation.
+annotation	annovar_rsid_column	avsnp150	avsnp150	Column of ANNOVAR's answer with the dbSNP identifier.
+annotation	annovar_gene_column	Gene.refGene	Gene.refGene	Read for Gene only when VEP gave the record no consequence at all.
+annotation	annovar_consequence_column	ExonicFunc.refGene	ExonicFunc.refGene	Read for Consequence only when VEP gave the record no consequence at all.
+annotation	cosmic_prefix	COSV	COSV	.
+annotation	cosmic_prefix	COSM	COSM	.
+annotation	cosmic_prefix	COSN	COSN	.
+annotation	hgvsp_match	MATCH	MATCH	CAVA_HGVSp_Match: the protein change of VEP and that of CAVA are the same once the accession, "p." and brackets are taken off.
+annotation	hgvsp_differ	DIFFER	DIFFER	They are not the same.
+annotation	hgvsp_not_compared	NA	NA	One of the two is missing.
+common_polymorphism	max_af_above	0.01	0.01	Read from the column Max_AF, VEP's highest population frequency, as in the targeted pipeline. A row without a frequency is never common.
+low_impact	impact	MODIFIER	MODIFIER	.
+low_impact	unless_consequence_contains	splice	splice	.
+clinvar_benign	contains	benign	benign	Compared in lower case with the column ClinVar.
+clinvar_benign	not_contains	conflicting	conflicting	.
+clinvar_benign	not_contains	pathogenic	pathogenic	.
+clinvar_benign	not_contains	uncertain	uncertain	.
+clinvar_pathogenic	contains	pathogenic	pathogenic	Compared in lower case with the column ClinVar.
+clinvar_pathogenic	not_contains	conflicting	conflicting	.
+reportable_consequence	term	missense_variant	missense_variant	.
+reportable_consequence	term	stop_gained	stop_gained	.
+reportable_consequence	term	stop_lost	stop_lost	.
+reportable_consequence	term	start_lost	start_lost	.
+reportable_consequence	term	frameshift_variant	frameshift_variant	.
+reportable_consequence	term	inframe_insertion	inframe_insertion	.
+reportable_consequence	term	inframe_deletion	inframe_deletion	.
+reportable_consequence	term	protein_altering_variant	protein_altering_variant	.
+reportable_consequence	term	coding_sequence_variant	coding_sequence_variant	.
+reportable_consequence	term	incomplete_terminal_codon_variant	incomplete_terminal_codon_variant	.
+reportable_consequence	term	transcript_ablation	transcript_ablation	.
+reportable_consequence	term	splice_acceptor_variant	splice_acceptor_variant	.
+reportable_consequence	term	splice_donor_variant	splice_donor_variant	.
+reportable_consequence	term	synonymous_variant	synonymous_variant	.
+low_callers	callers_below	1	2	The targeted pipeline has eight short-read callers at about 1,000 times coverage; this one has three long-read callers, two of which rarely call insertions and deletions. The rule keeps the logic of the targeted pipeline; only the value differs (laboratory, 26 Dec 2026).
+low_depth	alt_reads_below	2	10	The targeted pipeline has eight short-read callers at about 1,000 times coverage; this one has three long-read callers, two of which rarely call insertions and deletions. The rule keeps the logic of the targeted pipeline; only the value differs (laboratory, 26 Dec 2026).
+hotspot_exempt	unless_consequence_contains	synonymous	synonymous	.
+variant_class	nonsynonymous	missense_variant	missense_variant	The class of a row is that of the first key, in the order of these rows, of which the row has a consequence term.
+variant_class	nonsynonymous	stop_gained	stop_gained	.
+variant_class	nonsynonymous	stop_lost	stop_lost	.
+variant_class	nonsynonymous	start_lost	start_lost	.
+variant_class	nonsynonymous	frameshift_variant	frameshift_variant	.
+variant_class	nonsynonymous	inframe_insertion	inframe_insertion	.
+variant_class	nonsynonymous	inframe_deletion	inframe_deletion	.
+variant_class	nonsynonymous	protein_altering_variant	protein_altering_variant	.
+variant_class	nonsynonymous	incomplete_terminal_codon_variant	incomplete_terminal_codon_variant	.
+variant_class	nonsynonymous	transcript_ablation	transcript_ablation	.
+variant_class	splice	splice_acceptor_variant	splice_acceptor_variant	.
+variant_class	splice	splice_donor_variant	splice_donor_variant	.
+variant_class	synonymous	synonymous_variant	synonymous_variant	.
+variant_class_otherwise	class	other	other	.
+duplicates	weight_consequence	1000	1000	Of several rows of one position, allele and gene the best-annotated is kept: this weight for a row with a consequence, the next for a row with callers, and one for every filled cell.
+duplicates	weight_callers	100	100	.
+blacklist	insertion_pad_bases	1	1	An insertion is taken one base wider on either side, so that the same event written from the left or from the right still meets a listed region.
+blacklist	evidence_characters	80	80	The reason written to the row is gene, reason and the first characters of the evidence.
+blacklist	inherited_reason_prefix	MNV|INHERITED_FROM_COMPONENT|	MNV|INHERITED_FROM_COMPONENT|	The reason a joined record carries when a component is in the blacklist, followed by the component's reason.
+blacklist_from_list	reason	ARTIFACT	ARTIFACT	The reason written on a row made from a hand list of alleles (bin/blacklist_gen.py of the targeted pipeline).
+blacklist_from_list	evidence	Imported from artefact list	Imported from artefact list	.
+blacklist_from_normals	share_of_normals_min	0.10	0.10	An allele is looked at when at least this share of the normal samples carry it, and never fewer than two. Value of the targeted pipeline (tools/build_variant_pon_blacklist.py), kept until the laboratory sets this assay's own. The builder of blacklist rows from normal samples is ported and tested, and is not run until the laboratory says this assay has enough normal samples (26 Dec 2026).
+blacklist_from_normals	low_fraction_below_pct	25.0	25.0	Median allele fraction, in per cent, below which a recurrent allele is read as an artefact.
+blacklist_from_normals	germline_fraction_from_pct	35.0	35.0	Median allele fraction, in per cent, from which a recurrent allele is read as a polymorphism of the local population. Between the two values no row is written.
+blacklist_from_normals	callers_min	2	2	A call of a normal sample supports the low-fraction reason when at least this many callers made it.
+blacklist_from_normals	ubiquitous_share	0.50	0.50	An allele in at least this share of the normal samples is blacklisted at any allele fraction.
+blacklist_from_normals	ubiquitous_single_caller_share	0.75	0.75	An allele at low fraction in at least this share of the normal samples is blacklisted also when single callers made the calls.
+blacklist_from_normals	reason_ubiquitous	UBIQUITOUS_IN_NORMALS	UBIQUITOUS_IN_NORMALS	.
+blacklist_from_normals	reason_ubiquitous_single_caller	UBIQUITOUS_SINGLE_CALLER	UBIQUITOUS_SINGLE_CALLER	.
+blacklist_from_normals	reason_low_fraction	RECURRENT_IN_NORMALS_LOWVAF	RECURRENT_IN_NORMALS_LOWVAF	.
+blacklist_from_normals	reason_polymorphism	POPULATION_POLYMORPHISM_LOCAL	POPULATION_POLYMORPHISM_LOCAL	.
+overlap	start_distance_max	10	10	Two rows of one gene are noted as probably one event when their starts lie this near, at least one is an insertion or deletion, their callers are the same, and the two values below hold.
+overlap	allele_fraction_points_max	2.0	2.0	Difference of the two allele fractions, in per cent of reads.
+overlap	alt_reads_relative_max	0.20	0.20	Difference of the two alternate-read counts, as a share of their mean.
+overlap	note	MANUAL_REVIEW: overlapping {consequence}s in {gene}, same VAF/callers, likely single event - verify exact breakpoints in IGV	MANUAL_REVIEW: overlapping {consequence}s in {gene}, same VAF/callers, likely single event - verify exact breakpoints in IGV	The text of the targeted pipeline, written to both rows; {consequence} is the first term of the first row, with spaces.
+mnv	position_difference_max	2	2	Single-base neighbours are candidates for joining when their positions differ by at most this: next to each other, or with one base between them.
+mnv	reads_with_all_min	2	.	Neighbours are joined on the reads: at least this many reads carry every alternate base. The targeted pipeline joins on a caller's own multi-base record or a shared phase tag; with long reads the molecules themselves are read, and those two are written as added evidence when present (laboratory, 26 Dec 2026).
+mnv	share_of_rarer_min	0.9	.	Of the reads that carry the rarer alternate base, at least this share carries the others too.
+mnv	joined_note_prefix	MNV of	MNV of	The note of a joined record: these words, the positions, and the evidence in brackets.
+mnv	component_note_prefix	component of	component of	The note of a component: these words and the joined record.
+paralogue_rescue	depth_min	20	20	A row is written for a listed position, one that has a copy elsewhere in the reference, when the reads counted for it reach these three values.
+paralogue_rescue	allele_fraction_min	0.01	0.01	.
+paralogue_rescue	alt_reads_min	3	3	.
+paralogue_rescue	thresholds_apply_to	together	locus	Which reads the three values above are applied to: those of the position and of its copy together, or those of the position alone (locus). The targeted pipeline applies them to the position alone: there the reads have mapping quality 0 and are counted where the aligner happens to put them. With long reads part of the reads of the gene are placed on the copy, and the variant with them, so both places are counted (decision D11 of 26 Dec 2026).
+paralogue_rescue	base_quality_min	20	20	A read is counted when its base at the position has at least this quality.
+paralogue_rescue	mapping_quality_min	0	0	Reads of every mapping quality are counted, as in the targeted pipeline; the reads of mapping quality 0 are counted beside the depth.
+paralogue_rescue	flank_bases	200	.	Before anything is counted the reference is read around each position and around its copy, this many bases to each side.
+paralogue_rescue	flank_identity_min	0.95	.	The two stretches must agree in at least this share of their bases, and the base of the positions table must stand at both places; otherwise the step stops: the positions table does not fit the reference.
+paralogue_rescue	caller_count	0	PILEUP_RESCUE	The cells of a row the rescue writes: VariantCaller_Count. No caller calls the allele, so the count is 0. The targeted pipeline writes a word into this column of numbers (docs/TSPIPE_DEFECTS_FOUND.md, 1.13); that the row comes from the rescue is said in Callers and in Rescue_Note.
+paralogue_rescue	callers_template	{gene}_PileupRescue	{gene}_PileupRescue	Callers; {gene} is the gene of the positions table. The targeted pipeline writes the word with its one gene.
+paralogue_rescue	verdict_word	RESCUED	RESCUED	Caller_Verdicts.
+paralogue_rescue	filter_word	PASS	PASS	Filter.
+paralogue_rescue	note_rescued	{gene}_GRCh38_rescue: {alt_locus} of {depth_locus} reads at the position, {alt_copy} of {depth_copy} at its copy {copy_chrom}:{copy_pos}, together {alt} of {depth}	{gene}_GRCh38_rescue: pileup-based detection bypassing MQ0 artifact	Rescue_Note of a row the rescue writes. The targeted pipeline's sentence names the cause in its short reads; here the note gives the reads counted at both places.
+paralogue_rescue	note_called	listed allele with a copy in the reference, called by the callers: {alt_locus} of {depth_locus} reads at the position, {alt_copy} of {depth_copy} at its copy {copy_chrom}:{copy_pos}, together {alt} of {depth}	.	Rescue_Note of a row of the callers that is a listed allele: the same counts. The row is not replaced.
+paralogue_rescue	not_annotated	the row was written by the rescue, after the annotation, and no tool was asked about it	.	The reason in the annotation columns of a row the rescue writes, after the words for not assessed.
+duplication_rows	ref_word	.	.	The cells of a row written for a call of the tandem-duplication caller: Ref.
+duplication_rows	alt_word	<ITD>	<ITD>	Alt.
+duplication_rows	consequence_in_frame	inframe_duplication	inframe_duplication	Consequence when the length most reads carry is a multiple of three.
+duplication_rows	consequence_not_in_frame	frameshift_variant	inframe_insertion	Consequence when it is not. The targeted pipeline writes inframe_insertion for such a length (docs/TSPIPE_DEFECTS_FOUND.md).
+duplication_rows	impact	HIGH	HIGH	IMPACT.
+duplication_rows	filter_template	PASS_{label}	PASS_{label}	Filter; {label} is the label of the duplication targets table with every run of other characters than letters and digits written as one underscore. For the targeted pipeline's one target this gives its word.
+duplication_rows	match_position_within_bp	5	5	A row of the general callers is marked as the same duplication when it is an insertion of the same length in the same gene and chromosome and starts within this many bases of the call, or when its protein description names the same duplicated residues.
+duplication_rows	mark_template	{callers}: {label} at {chrom}:{pos}, {length} bp	{callers}	Confirmed_by_duplication_caller of a row of the general callers that is marked: the callers of the duplications table, then the label, place and commonest length of the duplication row it is the same event as. The targeted pipeline writes the callers alone, so that the row does not say which duplication row it belongs to (docs/TSPIPE_DEFECTS_FOUND.md, 1.4). The duplication row itself reads the callers, as there.
+duplication_rows	read_position_within_bp	20	.	HGVS_ITD: the reads of a call are looked for again within this many bases of its position. The value is the tandem-duplication caller's own tolerance for the reads of one call.
+duplication_rows	window_margin_bp	50	.	The stretch of the reference that is read reaches that tolerance, three times the length and this many bases to each side of the call.
+duplication_rows	sequence_reads_min	2	.	HGVS_ITD is written when one sequence is carried by at least this many of the reads at the commonest length
+duplication_rows	sequence_share_above	0.5	.	and by more than this share of them. Otherwise the cell reads not assessed, with the numbers.
+duplication_rows	not_annotated	the row was written from the table of the tandem-duplication caller, after the steps that fill this column	.	The reason in the columns of the steps before, on a row written for a call, after the words for not assessed.
+caller_read_counts	differ_by_more_than_reads	5	.	Every run reports the rows whose calling callers' alternate-read counts differ by more than this. A fact for the reader; it feeds no rule and no label (laboratory, 26 Dec 2026).
+variantvalidator	endpoint	https://rest.variantvalidator.org	https://rest.variantvalidator.org	Address of VariantValidator: the public service. The run parameter variant_service_endpoints replaces it without a code change, so that a local service can take its place.
+variantvalidator	genome	GRCh38	GRCh38	The assembly named in every question.
+variantvalidator	select	mane_select	mane_select	The transcript set asked for first.
+variantvalidator	select_when_no_entry	refseq_select	all	The question is put once more for this set when the answer for the first set names no transcript: it holds no entry, or it carries the flag of the next row. The targeted pipeline asks the set all, and not after that flag. The public service refuses the set all for a question by chromosome, position and alleles (HTTP 404, seen 26 Dec 2026), and it gives that flag whenever no transcript of the set asked lies at the position, so a coding change in a gene without a MANE Select transcript there would read as lying between genes. This value is one of the sets the service documents.
+variantvalidator	flag_intergenic	intergenic	intergenic	The flag of an answer that names no transcript of the set asked.
+variantvalidator	timeout_s	120	120	Seconds a request may take.
+variantvalidator	pause_s	1.0	1.0	Pause after every request, answered or not.
+variantvalidator	wait_too_many_requests_s	5	5	Seconds waited before a question is put again after the service says there were too many requests (HTTP 429); a longer wait the service states is kept. After the last wait the question is given up.
+variantvalidator	wait_too_many_requests_s	10	10	.
+variantvalidator	wait_too_many_requests_s	20	20	.
+variantvalidator	wait_too_many_requests_s	40	40	.
+variantvalidator	wait_too_many_requests_s	60	60	.
+variantvalidator	wait_server_error_s	10	10	Seconds waited before a question is put again after a server error (HTTP 5xx).
+variantvalidator	wait_server_error_s	20	20	.
+variantvalidator	wait_unreachable_s	5	5	Seconds waited before a question is put again after no answer at all (no connection, or the time of the row timeout_s ran out).
+variantvalidator	wait_unreachable_s	10	10	.
+variantvalidator	wait_unreachable_s	20	20	.
+variantvalidator	failures_in_a_row_max	5	.	After this many questions in a row that the service did not answer, it is taken as down and the remaining rows read "not assessed" without being asked. The targeted pipeline goes on asking.
+variantvalidator	yes	True	True	The words of VV_Valid and VV_Cached.
+variantvalidator	no	False	False	.
+variantvalidator_warning	corrected	CORRECTED: {query} -> {answer}	CORRECTED: {query} -> {answer}	Words of VV_Warnings, put before the service's own warnings or in their place. Here: the service describes the change otherwise than it was asked.
+variantvalidator_warning	transcript_version	TRANSCRIPT_VERSION: {query} -> {answer}	TRANSCRIPT_VERSION: {query} -> {answer}	The service answers on another version of the transcript.
+variantvalidator_warning	second_set	SECOND_SET: no transcript of the set {first} here; described for the set {second}	.	The description comes from the second transcript set (row variantvalidator select_when_no_entry). The targeted pipeline has no such word.
+variantvalidator_warning	not_queried	NOT_QUERIED: {reason}	NOT_QUERIED: {reason}	The row was not asked; the reason is one of the rows variantvalidator_reason.
+variantvalidator_warning	api_error	API_ERROR: {reason}	API_ERROR: {reason}	The service gave no usable answer.
+variantvalidator_warning	from_cache	{text} (cached)	{text} (cached)	An answer of that kind read from the cache.
+variantvalidator_warning	no_result	NO_RESULT: flag={flag}	NO_RESULT: flag={flag}	The answer holds no entry.
+variantvalidator_warning	intergenic	INTERGENIC: variant maps to intergenic region	INTERGENIC: variant maps to intergenic region	No transcript of the service lies at the position, in the first set or in the second. The words are the targeted pipeline's.
+variantvalidator_warning	no_match	NO_MATCH: flag={flag}	NO_MATCH: flag={flag}	No entry of the answer describes the change on a transcript.
+variantvalidator_reason	no_hgvsc	no_hgvsc	no_hgvsc	Why a row is not asked: it has no coding description.
+variantvalidator_reason	noncoding_transcript	noncoding_transcript	noncoding_transcript	Its description is on a non-coding transcript.
+variantvalidator_reason	no_query_form	no_query_form	no_query_form	None of the three forms of a question can be built from the row.
+facts	yes_word	yes	.	The cells of the facts this pipeline adds to the published tables (panel, excluded locus, gene lists, duplicated region): the word for yes.
+facts	no_word	no	.	The word for no.
+facts	exact_no_record_word	no record	.	exact_allele_not_common of a row labelled common by VEP's highest frequency whose allele no source joined by exact allele lists.
+facts	duplicated_copy_template	rows of the table: {copies}; copy most alike: {chrom}:{start}-{end}, identity {identity}	.	duplicated_region_copy of a row that overlaps a region of the table of duplicated regions: how many rows of that table it overlaps, and of these the copy that agrees with the place of the row in the largest share of bases, with its place in bases.
+facts	no_regions_table	no table of duplicated regions was given to the run	.	The reason in the two columns of the duplicated regions when the run names no such table, after the words for not assessed.
+facts	step_did_not_run	the step {step} did not run	.	The reason in a column of a step that was switched off for the run, after the words for not assessed: the published tables have the same columns in every run.
+facts	all_rows_word	all rows	.	The name of the last line of the table of counts: the number of rows of the table of every row.
+igv_pages	open_flank_bp	50	.	The IGV pages of the rows of the clinical table: a page opens with this many bases on each side of its window, and a link from a row opens it with as many on each side of the position of the row. A base change is read at a closer view than a breakend, whose row is igv_open_flank_bp of assets/al_evidence_rules.tsv. A page holds half of params.igv_variant_flanking on each side.

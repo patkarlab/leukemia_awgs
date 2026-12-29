@@ -1,0 +1,63 @@
+# The words of the table of pharmacogenomic entries (bin/pgx_entries.py). {…} are filled in.
+# short_… and alleles_read are those of the final report; plain_words: words of the engine and of the
+# sources with the words the final report writes for them, joined by |.
+key	value
+normal_phenotype	normal
+possible_phenotype	possible
+no_dosing_phenotype	indeterminate
+finding	finding
+common	common allele
+no_variant	no variant
+not_assessed	not assessed
+indeterminate_meaning	Indeterminate phenotype: no dosing sentence is given.
+withheld_meaning	No sentence is printed: the table of meanings holds this one back.
+no_meaning	The table of meanings has no sentence for this entry.
+one_of_several	If {phenotype}: {meaning}
+several_open	The phenotype is open between these; they are not ranked.
+allele_pending	{allele}: no caller yet. Not a negative result.
+no_position	No result of its own: no position of this entry is read.
+no_caller_position	{name}: {reason}. Not a negative result.
+not_read_position	{name}: {reason}.
+no_effect_allele	{name}: effect allele not stated ({reason}), no finding is counted
+carries	{name} {genotype}: {zygosity} for {allele}{common}. {source}: {effect}, {drug} ({population}){stated}{annotation}
+carries_not	{name} {genotype}: without {allele}, the allele {source} gives the effect{annotation}
+common_allele	the common allele
+common_detail	, the common allele (frequency {frequency}, {population}): no finding is counted
+stated_genotypes	, stated for {genotypes}
+annotation_text	; annotation {annotation}, level {level}
+no_call	{name}: not assessed ({reason})
+no_phenotype	the engine gives no phenotype for this diplotype
+low_subpanel	mean depth over the sub-panel {depth} below {gate}
+low_gene	mean depth over the gene interval {depth} below {gate}
+no_gene_depth	depth over the gene interval was not measured
+heterozygous	heterozygous
+homozygous	homozygous
+one_copy	one copy
+strand	bases on the forward strand of GRCh38
+from_call_file	main call file
+from_counted_bases	counted bases
+too_few_reads	{reads} reads counted, below {least}{beside}
+reads_disagree	reads disagree: {other} of {reads} counted reads ({share}) have another base, and the call file has no call{beside}
+counted_reference	{other} of {reads} counted reads have another base ({share}){beside}
+other_verdict	; a record of the call file has the verdict {verdict}
+said_from_counts	 (counted bases: {reason})
+read_single	main call file, else counted bases
+read_by_none	no caller
+other	other genotype
+not_assessed_meaning	Not assessed: no statement is possible from this test.
+established_test	Use an established test before the drug is given.
+no_phenotype_row	No sentence is held for this phenotype.
+other_genotypes	, stated for {genotypes}: this genotype is another one, no finding is counted
+plain_words	metabolizer=metaboliser|leukopenia=leucopenia|increased response=a better response|increased risk=a higher risk|increased likelihood=a higher likelihood|decreased likelihood=a lower likelihood
+short_or	or
+short_drug	on {drug}
+short_population	({population})
+short_finding	Reported with {effects}.
+short_no_variant	No allele with a reported effect was found.
+short_common	Only an allele most people carry: no finding.
+short_other	An effect is reported for other genotypes, not for this one.
+short_normal	No allele with a changed function was found.
+short_no_effect_stated	Read, but no source states which allele has an effect.
+short_partly_read	Not everything was read: no statement is possible from this test.
+short_not_assessed	No statement is possible from this test.
+alleles_read	{meaning} for the alleles read. Not read: {alleles}.

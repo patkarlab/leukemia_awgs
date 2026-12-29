@@ -7,7 +7,7 @@ process SNIFFLES {
 
     output:
     tuple val(meta), path("${meta.id}.sniffles.t2t.vcf.gz"), path("${meta.id}.sniffles.t2t.vcf.gz.tbi"), emit: vcf
-    path "versions.yml",                                                                                  emit: versions
+    path "versions.yml",                                                                                  emit: versions, topic: versions
 
     script:
     """

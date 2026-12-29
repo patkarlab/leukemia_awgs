@@ -1,0 +1,112 @@
+# The cells of the tables of the report that are shown as events (shape
+# events of assets/report_forms.tsv): what stands in each column of the
+# form, read from which columns of the table.
+#
+# table    the table. Several tables that share the row, joined by |: the
+#          row stands for each.
+# part     row: a cell of the row of an event. excluded: a cell of a row that
+#          was reviewed and is not reported, in the list of the tab Files (the
+#          part record). record: a cell of
+#          one record, in the list a row shows when it is opened; its columns
+#          are columns of the table the event table is made from. What the final
+#          report says of a row stands in report_final_cells.tsv.
+# cell     a short name of its own.
+# order    its place, from the left.
+# heading  the words above it.
+# kind     how the cell is drawn:
+#            open      the control that opens the row; with a column, the
+#                      number of records where there are several
+#            pages     a button for each column that is a link to an IGV page
+#            side      one end: the first column in bold, the second beside
+#                      it, then chromosome, start and end on a second line
+#            breakend  one end of a record: name, band, chromosome, position,
+#                      start and end, then the link to its IGV page
+#            stack     the first column, then the others small on one line
+#            named     a name in bold, a badge for the second column, then
+#                      the others small on a second line
+#            number    a number, at the right
+#            count     a number with the names it counts beside it
+#            code      a cell as the tool wrote it
+#            badge     a badge for the first column, the others small below
+#            flag      a badge where the first column says yes; the second
+#                      column is the reason, shown when the pointer rests
+#                      on it
+#            text      a cell in words
+#            include   the Include control of the row
+#            first     the first of its columns that states something
+#            index     the place of the row in the table that is printed
+#            reason    the reason the reader gave for not reporting the row
+# columns  the columns the cell reads, joined by |; none for a cell that
+#          reads none. In a record cell, ? stands for the letter of an end:
+#          the cell is drawn for the end that is side A of the event, or
+#          side B, as the cell's name says (..._a, ..._b).
+# sort     the column the table is sorted on when the heading is clicked,
+#          with the direction of the first click (column:asc or
+#          column:desc); a second click turns the order and a third takes
+#          the sort away. none for a heading that does not sort.
+# about    what the cell says; this is the text of the column key.
+#
+# How a value is worded and coloured in a badge is its row of
+# assets/report_value_styles.tsv.
+table	part	cell	order	heading	kind	columns	sort	about
+rearrangement_events	row	include	1	Include	include	none	none	Puts the event into the final report.
+rearrangement_events	row	open	2	#	open	records	none	Click a row to open it: every junction record of the event is listed under it. The number is how many records the event holds.
+rearrangement_events	row	name	3	Event	named	event_name|tier	tier_rank:asc	The name the dictionary gives the event, with its tier; an event without one is named from its genes, or its bands, and the kind of change. A tier with a question mark was matched in part (by band, not by gene). The entity and its frequency stand among the fields of the opened event.
+rearrangement_events	row	side_a	4	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end: the gene or panel window in bold, its band, then the chromosome with the lowest start and the highest end among the records of the event (T2T-CHM13).
+rearrangement_events	row	side_b	5	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end, written the same way.
+rearrangement_events	row	type	6	Type, size	stack	sv_type|sv_len	none	The type of the lead record; the size in bases for an event on one chromosome. The orientation stands among the fields of the opened event.
+rearrangement_events	row	molecules	7	Molecules	number	support_molecules	support_molecules:desc	Molecules that carry the junction, counted once each, for the junction of the event with the most.
+rearrangement_events	row	reads	8	Reads	number	support_reads	support_reads:desc	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
+rearrangement_events	row	callers	9	Callers	number	callers_n	callers_n:desc	How many callers report the event; the opened event names them with their reads.
+rearrangement_events	row	nanomonsv	10	nanomonsv	badge	nanomonsv_state	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Its reads and its filter stand among the fields of the opened event.
+rearrangement_events	row	igv	11	IGV	pages	igv_page_a|igv_page_b	none	Opens the IGV page of side A or of side B at the breakend. Pages are built for the records of the default view and for named records; an event without a page says so, and every record of it gives its position when the row is opened.
+rearrangement_events	row	flag	12	Flag	flag	flag|flag_reason	none	Present where the annotator flags a record of the event. Rest the pointer on it for the reason.
+duplication_rows	row	include	1	Include	include	none	none	Puts the row into the final report.
+duplication_rows	row	open	2	#	open	none	none	Click a row to open it: every column of the row is listed under it.
+duplication_rows	row	igv	3	IGV	pages	igv_page	none	Opens the IGV page that shows the row, at its position. Pages are built for the rows of the starting view, for the rows inside the gene they are named for and for the rows of high confidence.
+duplication_rows	row	gene	4	Gene	side	gene|label|chrom|start|end	none	The gene the row is named for in bold, its label, then the position of the duplication. Tandem rows are on GRCh38 and intragenic rows on T2T-CHM13; each IGV page states its reference.
+duplication_rows	row	kind	5	Kind	text	kind	none	Tandem: an insertion that repeats the bases beside it. Intragenic: a duplication inside a gene, read from split reads.
+duplication_rows	row	length	6	Length	number	length	length:desc	The length of the duplication. For a tandem row it is the length the caller states: a running mean over the reads of the row, cut to a whole number.
+duplication_rows	row	in_frame	7	In frame (stated)	text	in_frame	none	Whether the stated length keeps the reading frame; stated for tandem rows.
+duplication_rows	row	commonest	8	Most reads carry	stack	commonest_length_bp|reads_at_commonest_length	commonest_length_bp:desc	The length most reads of a tandem row carry and, small beside it, how many reads carry it. The stated length need not be the length of any read.
+duplication_rows	row	in_frame_commonest	9	In frame (most reads)	text	in_frame_commonest_length	none	Whether the length most reads carry keeps the reading frame; stated for tandem rows.
+duplication_rows	row	reads	10	Reads	stack	reads|reads_of	reads:desc	The reads that support the row, and which count that is.
+duplication_rows	row	exon	11	Coding exon	text	exon_overlap	none	Whether the row overlaps coding exon sequence of the reference transcript of its gene. The starting view holds the rows that do.
+duplication_rows	row	repeat	12	Simple repeat	text	in_simple_repeat	none	Whether the site of the row lies in a simple repeat of the reference. A fact for the reader.
+duplication_rows	row	spread	13	Length spread	number	read_length_spread_bp	read_length_spread_bp:desc	The longest length among the reads of the row less the shortest: 0 where the reads agree. A fact for the reader.
+duplication_rows	row	confidence	14	Confidence	badge	confidence|note	confidence_rank:asc	The grade of the caller, with its own remark on the row.
+rearrangement_events	record	record	1	Record	text	sv_id	none	The id of the record as the callers and the merge wrote it.
+rearrangement_events	record	end_a	2	Breakend at side A	breakend	gene_?|band_?|chrom_?|pos_?|start_?|end_?|igv_page_?	none	The end of the record that lies at side A of the event.
+rearrangement_events	record	end_b	3	Breakend at side B	breakend	gene_?|band_?|chrom_?|pos_?|start_?|end_?|igv_page_?	none	The end of the record that lies at side B.
+rearrangement_events	record	type	4	Type · size · orientation	stack	sv_type|sv_len|orientation	none	Type, size and orientation of the record.
+rearrangement_events	record	reads	5	Reads	number	support_reads	none	Supporting reads of the record.
+rearrangement_events	record	molecules	6	Molecules	number	support_molecules	none	Molecules of the junction the record belongs to.
+rearrangement_events	record	callers	7	Callers	count	n_callers|callers	none	The callers of the record.
+rearrangement_events	record	filter	8	Filter	code	filter_worst	none	The worst filter on the record.
+rearrangement_events	record	nanomonsv	9	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the record, with its reads and its own filter.
+# The two variant tables are shown as a browser: their only cells are those of
+# the rows that were reviewed and are not reported. The columns follow the
+# Reporting table of nf-core-tspipe (commit 1199a60).
+variants_pass|variants_all	excluded	number	1	#	index	none	none	The place of the row among the excluded rows of the table.
+variants_pass|variants_all	excluded	gene	2	Gene	text	Gene	none	The gene of the consequence shown.
+variants_pass	excluded	genomic	3	Genomic variant	first	VV_HGVSg|HGVSg	none	The genomic description of VariantValidator, or that of VEP.
+variants_all	excluded	genomic	3	Genomic variant	first	HGVSg	none	The genomic description of VEP.
+variants_pass	excluded	protein	4	Protein variant	first	VV_HGVSp|CAVA_HGVSp|HGVSp	none	The protein change of VariantValidator, else that of CAVA, else that of VEP.
+variants_all	excluded	protein	4	Protein variant	first	CAVA_HGVSp|HGVSp	none	The protein change of CAVA, else that of VEP.
+variants_pass	excluded	transcript	5	Transcript variant	first	VV_HGVSc|CAVA_HGVSc|HGVSc	none	The coding change of VariantValidator, else that of CAVA, else that of VEP.
+variants_all	excluded	transcript	5	Transcript variant	first	CAVA_HGVSc|HGVSc	none	The coding change of CAVA, else that of VEP.
+variants_pass	excluded	exon	6	Exon	first	VV_Exon|EXON	none	The exon VariantValidator names, else the exon of VEP.
+variants_all	excluded	exon	6	Exon	text	EXON	none	The exon of VEP.
+variants_pass|variants_all	excluded	reason	7	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.
+rearrangement_events	excluded	name	1	Event	named	event_name|tier|entity|known_freq	none	The name of the event: that of the dictionary, with its tier, entity and frequency, or its genes or bands and the kind of change. A tier with a question mark was matched in part (by band, not by gene).
+rearrangement_events	excluded	side_a	2	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end.
+rearrangement_events	excluded	side_b	3	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end.
+rearrangement_events	excluded	type	4	Type · size · orientation	stack	sv_type|sv_len|orientation	none	The type of the lead record, its size and orientation.
+rearrangement_events	excluded	reads	5	Reads	number	support_reads	none	Supporting reads.
+rearrangement_events	excluded	callers	6	Callers	count	callers_n|callers	none	How many callers report the event, and which.
+rearrangement_events	excluded	reason	7	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.
+duplication_rows	excluded	gene	1	Gene	side	gene|label|chrom|start|end	none	The gene the row is named for, and the position.
+duplication_rows	excluded	kind	2	Kind	text	kind	none	Tandem or intragenic.
+duplication_rows	excluded	length	3	Length	number	length	none	The stated length.
+duplication_rows	excluded	reads	4	Reads	stack	reads|reads_of	none	The reads that support the row.
+duplication_rows	excluded	reason	5	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.

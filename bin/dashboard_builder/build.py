@@ -51,6 +51,7 @@ from parsers import oncokb as p_oncokb
 from parsers import cancervar as p_cancervar
 from parsers import baf_loh as p_baf_loh
 from parsers import translocations as p_translocations
+from parsers import rearrangements as p_rearrangements
 from parsers import ichor as p_ichor
 from parsers import qc as p_qc
 
@@ -74,7 +75,7 @@ FILE_DESCRIPTIONS = [
     (".somaticseq.clinical.final.tsv",       "Curated clinical variants"),
     ("_somaticseq_filtered.tsv",             "Full annotated variants"),
     (".somaticseq.filtered.tsv",             "Full annotated variants"),
-    ("_flt3_consensus.tsv",                  "FLT3-ITD consensus calls"),
+    ("_flt3_consensus.tsv",                  "Focal duplication consensus calls"),
     ("_exon_coverage.tsv",                   "Per-exon coverage (duplicates included)"),
     ("_igv_report.html",                     "IGV visualization (clinical variants)"),
     ("_focal_dup_igv.html",                  "IGV visualization (focal duplications)"),
@@ -363,7 +364,9 @@ def collect_sample_context(sample_dir, build_time, subdir="",
             if not path.exists():
                 return []
             with open(path, newline="") as fh:
-                return list(csv.DictReader(fh, delimiter="\t"))
+                # Lines that start with '# ' at the head of a table are notes.
+                lines = [ln for ln in fh if not ln.startswith("# ")]
+            return list(csv.DictReader(lines, delimiter="\t"))
         gene_cnv["chrom"] = _rows(gdir / f"{sample}.chrom_cnv.tsv")
         gene_cnv["genes"] = _rows(gdir / f"{sample}.gene_cnv.tsv")
         gene_cnv["segments"] = _rows(gdir / f"{sample}.gene_cnv_segments.tsv")
@@ -467,6 +470,9 @@ def collect_sample_context(sample_dir, build_time, subdir="",
     # Each parser returns None when its inputs are absent, and the
     # matching template renders an empty state rather than failing.
     ctx["translocations"] = p_translocations.parse(effective_dir, sample)
+    # Built only for a table with the pipeline's evidence columns; on a
+    # legacy panel it reports found=False and the tab is left out.
+    ctx["rearrangements"] = p_rearrangements.parse(effective_dir, sample)
     ctx["ichor"] = p_ichor.parse(effective_dir, sample)
     ctx["qc"] = p_qc.parse(effective_dir, sample)
     return ctx
@@ -649,6 +655,11 @@ def main():
              "CancerVar tier for newly-selected variants."
     )
     parser.add_argument(
+        "--cnv-priority", default=None,
+        help="Table (order, label, note) of the copy-number plots shown first "
+             "in the per-gene plot grid. Optional; without it no plot is "
+             "given priority.")
+    parser.add_argument(
         "--panel-bed", default=None,
         help="Panel BED whose column-4 labels carry exon names (e.g. "
              "GNB1_Ex_11). Used as the fallback exon source for the Reporting "
@@ -657,6 +668,8 @@ def main():
              "to VEP's EXON column."
     )
     args = parser.parse_args()
+    if args.cnv_priority:
+        p_cnv.load_priority(args.cnv_priority)
 
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,

@@ -1,0 +1,41 @@
+# Positions that have a copy elsewhere in the reference, for the rescue step
+# of the small-variant path (bin/small_variant_rescue.py).
+#
+# Why. GRCh38 holds a second copy of the stretch that carries the gene of
+# these rows, on the short arm of the same chromosome. Part of the reads of
+# the gene are placed on that copy, where no caller looks, so a variant can
+# be read at a lower fraction than it has, or missed. The step counts each
+# listed allele at the position and at its copy.
+#
+# The rows are the four alleles the targeted pipeline lists in its code
+# (list HOTSPOTS, l.71-139 of the source), taken over as they stand, but:
+#   - copy_pos of the two rows of the first position is 6496024. The source
+#     gives 6496026 (kept in tspipe_copy_pos). Around the position and
+#     around 6496024 the reference agrees in 401 of 401 bases; around
+#     6496026 in 129 of 401. The base is the same at both because the place
+#     lies in a short repeat. See docs/TSPIPE_DEFECTS_FOUND.md.
+#   - the source's fixed values for ClinVar, SIFT, PolyPhen and OncoKB are
+#     not taken over: no tool gave them for the row.
+# The step checks every row against the reference before it counts, and
+# stops when a row does not fit.
+#
+# Columns: gene, name, transcript, coding_change, protein_change,
+# consequence, impact, canonical and identifier fill the cells of a row the
+# step writes; chrom, pos, ref, alt (alleles on the forward strand) and
+# copy_chrom, copy_pos say where the reads are counted.
+#
+# Changes to rows go through tools/apply_review_rows.py, each on the
+# laboratory's mark.
+#
+# source_repository: patkarlab/nf-core-tspipe
+# source_path: bin/u2af1_rescue.py
+# source_commit: 1199a6001868abc6de87e9b50c62adbeae8adccd (2026-11-27)
+# source_last_changed: a7c640e (2026-05-12)
+# source_md5: d52b91c0740ca31551009d65dfa514e2
+# taken_over: 2026-12-26
+# own_columns: copy_pos (two rows changed), tspipe_copy_pos, note
+gene	name	transcript	coding_change	protein_change	consequence	impact	canonical	chrom	pos	ref	alt	copy_chrom	copy_pos	tspipe_copy_pos	identifier	note
+U2AF1	S34F	NM_006758.3	c.101C>T	p.Ser34Phe	missense_variant	MODERATE	YES	chr21	43104346	G	A	chr21	6496024	6496026	COSV52341059	copy_pos corrected here by two bases; the source's value is in tspipe_copy_pos
+U2AF1	S34Y	NM_006758.3	c.101C>A	p.Ser34Tyr	missense_variant	MODERATE	YES	chr21	43104346	G	T	chr21	6496024	6496026	COSV52341472	copy_pos corrected here by two bases; the source's value is in tspipe_copy_pos
+U2AF1	Q157P	NM_006758.3	c.470A>C	p.Gln157Pro	missense_variant	MODERATE	YES	chr21	43094667	T	G	chr21	6486334	6486334	COSV52341217	.
+U2AF1	Q157R	NM_006758.3	c.470A>G	p.Gln157Arg	missense_variant	MODERATE	YES	chr21	43094667	T	C	chr21	6486334	6486334	COSV52341263	.

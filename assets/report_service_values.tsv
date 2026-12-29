@@ -1,0 +1,75 @@
+# The values of the answers of the outside services that the report shows
+# in other words, in a style, or with a text beside them
+# (assets/report_service_blocks.tsv names the fields).
+#
+# After patkarlab/nf-core-tspipe at commit 1199a60 (27 Nov 2026):
+# the styles of the classifications are those of
+# bin/dashboard_builder/assets/js/variant-browser.js (514-522, 1462-1469,
+# 1480-1495, 1500-1529, 1558-1566); the names of the tiers, their
+# descriptions and the texts of the twelve criteria are those of
+# bin/dashboard_builder/parsers/cancervar.py (57-89); the values that count
+# as no value in a MobiDetails record are those of variant-browser.js
+# 1227-1232.
+#
+# service, field  the field of the block table the row is for; a name of a
+#          column of a folded table is written field.name. "*" as field:
+#          every field of the service.
+# order    the rows of one field are tried in this order; the first that
+#          fits is taken.
+# match    contains  the value holds the text; both are read in small
+#                    letters, a space or an underscore as a hyphen
+#          equals    the value is the text
+#          begins    the value begins with the text
+#          at_least  the value is a number, and not below the text
+#          any       every value
+# value    the text of the match; "." with any.
+# shown_as what the report writes in place of the value; "." for the value
+#          as it stands.
+# style    one of the styles of the report (strong, warm, plain, cool,
+#          good), or "." for none; "no value": the value counts as none.
+# text     written after the value; "." for nothing.
+# about    what the row means.
+service	field	order	match	value	shown_as	style	text	about
+GeneBe	answer.acmg_classification	1	contains	likely-pathogenic	.	warm	.	The classification as a coloured word.
+GeneBe	answer.acmg_classification	2	contains	pathogenic	.	strong	.	.
+GeneBe	answer.acmg_classification	3	contains	likely-benign	.	cool	.	.
+GeneBe	answer.acmg_classification	4	contains	benign	.	good	.	.
+GeneBe	answer.acmg_classification	5	any	.	.	plain	.	Uncertain significance, and any other word.
+CancerVar	derived.tier else derived.tier_as_received	1	equals	Tier_I	Tier I	strong	Variants of Strong Clinical Significance (FDA-approved or well-established)	The tier by the first two words of what CancerVar writes.
+CancerVar	derived.tier else derived.tier_as_received	2	equals	Tier_II	Tier II	warm	Variants of Potential Clinical Significance (investigational/preclinical evidence)	.
+CancerVar	derived.tier else derived.tier_as_received	3	equals	Tier_III	Tier III	plain	Variants of Unknown Clinical Significance	.
+CancerVar	derived.tier else derived.tier_as_received	4	equals	Tier_IV	Tier IV	good	Benign or Likely Benign Variants	.
+CancerVar	derived.tier else derived.tier_as_received	5	any	.	.	plain	.	A tier of another name is shown as CancerVar wrote it.
+CancerVar	answer.OPAI	1	at_least	0.8	.	strong	.	The score in three steps, as the targeted pipeline colours it.
+CancerVar	answer.OPAI	2	at_least	0.5	.	warm	.	.
+CancerVar	answer.OPAI	3	any	.	.	good	.	.
+CancerVar	derived.criteria.score	1	equals	2	.	warm	.	The score of a criterion.
+CancerVar	derived.criteria.score	2	equals	1	.	cool	.	.
+CancerVar	derived.criteria.score	3	any	.	.	plain	.	.
+CancerVar	derived.criteria.id	1	equals	CBP_1	.	.	FDA-approved or well-established therapeutic association (same cancer type)	What the criterion is, in the words of the targeted pipeline's parser.
+CancerVar	derived.criteria.id	2	equals	CBP_2	.	.	FDA-approved or well-established therapeutic association (different cancer type)	.
+CancerVar	derived.criteria.id	3	equals	CBP_3	.	.	Evidence from well-powered studies with consensus (investigational biomarker)	.
+CancerVar	derived.criteria.id	4	equals	CBP_4	.	.	Evidence from multiple small studies (investigational biomarker, same cancer type)	.
+CancerVar	derived.criteria.id	5	equals	CBP_5	.	.	Preclinical studies only	.
+CancerVar	derived.criteria.id	6	equals	CBP_6	.	.	No evidence for oncogenic function	.
+CancerVar	derived.criteria.id	7	equals	CBP_7	.	.	Listed in cancer mutation hotspot databases	.
+CancerVar	derived.criteria.id	8	equals	CBP_8	.	.	Observed in functional domain with established cancer mechanism	.
+CancerVar	derived.criteria.id	9	equals	CBP_9	.	.	Population allele frequency (0 = common, 1 = rare, 2 = absent/very rare)	.
+CancerVar	derived.criteria.id	10	equals	CBP_10	.	.	Predicted damaging by computational tools	.
+CancerVar	derived.criteria.id	11	equals	CBP_11	.	.	Listed as somatic mutation in cancer databases (COSMIC, cBioPortal)	.
+CancerVar	derived.criteria.id	12	equals	CBP_12	.	.	Literature-reported as somatic mutation in cancer	.
+OncoKB	answer.oncogenic	1	contains	likely oncogenic	.	warm	.	The effect as a coloured word.
+OncoKB	answer.oncogenic	2	contains	oncogenic	.	strong	.	.
+OncoKB	answer.oncogenic	3	contains	likely neutral	.	cool	.	.
+OncoKB	answer.oncogenic	4	contains	neutral	.	good	.	.
+OncoKB	answer.oncogenic	5	any	.	.	plain	.	Unknown, inconclusive, and any other word.
+OncoKB	answer.hotspot	1	equals	true	Hotspot	warm	.	OncoKB lists the position as a hotspot.
+OncoKB	answer.hotspot	2	equals	false	not a hotspot	.	.	.
+MobiDetails	answer.record.gene.isOncogene	1	equals	true	oncogene	.	.	The role of the gene, as MobiDetails holds it.
+MobiDetails	answer.record.gene.isTumorSuppressor	1	equals	true	tumor suppressor	.	.	.
+MobiDetails	*	1	equals	None	.	no value	.	Values of a MobiDetails record that say there is none.
+MobiDetails	*	2	equals	NA	.	no value	.	.
+MobiDetails	*	3	equals	nan	.	no value	.	.
+MobiDetails	*	4	equals	Not performed	.	no value	.	.
+MobiDetails	*	5	begins	No match	.	no value	.	.
+MobiDetails	*	6	equals	rsNone	.	no value	.	What MobiDetails writes where the variant has no dbSNP number. Not on the list of the targeted pipeline, which shows it as a value.

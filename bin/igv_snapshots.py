@@ -39,6 +39,14 @@ Design notes
   no clinical SNVs or no annotated translocations. In that case a small
   placeholder page is written and the exit status is 0, so the report bundle
   and dashboard still compose cleanly.
+- For the report of a case (--page-rules, the rules table of the panel) each
+  page is finished after create_report, by igv_page_parts.py: it opens with
+  the bases of the rules row igv_open_flank_bp on each side of its site, its
+  alignment track shows the soft-clipped bases, and the header of the reads
+  it packs loses its program and comment lines (the command line of a
+  program names files of the machine). --reference-label names the reference
+  in the title of each page and in a column of its table. Without
+  --page-rules the pages are what they were.
 
 Exit codes
 ----------
@@ -96,6 +104,13 @@ SOMATIC_INFO_COLUMNS = [
 TRANSLOCATION_INFO_COLUMNS = [
     "sv_id",
     "sv_type",
+    "strands",         # breakend orientation, from which the call type is read
+    "anchor_rule",     # gene body or window, per anchor of the row
+    "anchor_dist",     # distance of the breakend from the anchor gene
+    "support_molecules",  # distinct molecules at the junction, from the BAM
+    "junction_callers",   # callers of every row of this junction
+    "evidence",        # molecules and callers of the junction, described
+    "default_view",    # yes when the junction is in the default view
     "filter",
     "breakpoint",
     "partner_locus",
@@ -104,6 +119,7 @@ TRANSLOCATION_INFO_COLUMNS = [
     "gene_b",
     "known_mm_pair",
     "known_pair",      # the acute-leukaemia annotator's name for the same field
+    "match_flag",      # 'partner matched by band, not by gene', or a type mismatch
     "entity",
     "tier",
     "match_quality",
@@ -116,6 +132,12 @@ TRANSLOCATION_INFO_COLUMNS = [
     "support_cutesv",
     "support_severus",
 ]
+
+# For the report of a case: how a page is finished after create_report
+# (None: not at all), and the name of the reference it states. Set in main().
+OPEN_FLANK_RULE = "igv_open_flank_bp"
+FINISH = None
+REFERENCE_LABEL = ""
 
 PLACEHOLDER_HTML = """<!DOCTYPE html>
 <html lang="en">
@@ -145,7 +167,10 @@ def safe_name(value):
 def read_tsv(path):
     """Read a tab-delimited file with a header into (header, rows-as-dicts)."""
     with open(path, newline="") as handle:
-        reader = csv.reader(handle, delimiter="\t")
+        # Lines beginning with # at the head of a table are statements about
+        # its columns, not rows: the column names follow them.
+        reader = csv.reader((line for line in handle if not line.startswith("#")),
+                            delimiter="\t")
         try:
             header = [h.strip() for h in next(reader)]
         except StopIteration:
@@ -211,6 +236,8 @@ def run_create_report(sites_path, header, bam, fasta, out_html, flanking, title)
         "--flanking", str(flanking),
         "--output", out_html,
     ]
+    if title and REFERENCE_LABEL:
+        title = "%s  [%s]" % (title, REFERENCE_LABEL)
     if title:
         command += ["--title", title]
 
@@ -223,6 +250,16 @@ def run_create_report(sites_path, header, bam, fasta, out_html, flanking, title)
         eprint(result.stdout.decode("utf-8", "replace"))
         eprint(result.stderr.decode("utf-8", "replace"))
         return False
+    if FINISH is not None:
+        import igv_page_parts
+        try:
+            done = igv_page_parts.finish_file(out_html, **FINISH)
+        except igv_page_parts.PartsError as exc:
+            eprint("the page could not be finished: %s: %s" % (out_html, exc))
+            return False
+        eprint("finished %s: %d session(s), %d line(s) dropped from the header "
+               "of the reads" % (os.path.basename(out_html), done["sessions"],
+                                 done["lines_dropped"]))
     return True
 
 
@@ -234,13 +271,18 @@ def write_sites(rows, columns, path):
     dashboard's lookup parser reads that header by name. Renaming these is
     enough to break the cross-link between a variant card and its IGV row.
     """
+    # The reference the positions are on, where the caller names it: the last
+    # column of the table of the page.
+    reference = [REFERENCE_LABEL] if REFERENCE_LABEL else []
     with open(path, "w", newline="") as handle:
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
-        writer.writerow(["CHROM", "START", "END"] + columns)
+        writer.writerow(["CHROM", "START", "END"] + columns
+                        + (["REFERENCE"] if reference else []))
         for row in rows:
             writer.writerow(
                 [row["chrom"], row["start"], row["end"]]
                 + [row.get(column, "") for column in columns]
+                + reference
             )
 
 
@@ -363,8 +405,16 @@ def select_events(rows, sv_types, interchromosomal_only, min_callers, max_events
     this assay; they are the calls this panel exists to recover. Raising this
     is a decision to be made per run, not a default.
 
+    A table with the column default_view (a panel with evidence rules) is
+    selected differently, and only by what the pipeline wrote: a row gets
+    pages when it is in the default view, or when the dictionary names it,
+    whatever its support. Type, chromosome, caller count and the cap are
+    not applied to such a table. (Laboratory, 22 Dec 2026.)
+
     Returns (selected_rows, summary_dict).
     """
+    by_view = any("default_view" in row for row in rows)
+    by_pages = any("igv_page_a" in row for row in rows)
     wanted = {t.strip().upper() for t in sv_types.split(",") if t.strip()}
     counts = {
         "total": len(rows),
@@ -374,6 +424,9 @@ def select_events(rows, sv_types, interchromosomal_only, min_callers, max_events
         "excluded_callers": 0,
         "excluded_cap": 0,
         "kept_graded": 0,
+        "kept_default_view": 0,
+        "kept_named": 0,
+        "excluded_view": 0,
     }
 
     selected = []
@@ -383,6 +436,30 @@ def select_events(rows, sv_types, interchromosomal_only, min_callers, max_events
         counts["by_type"][sv_type or "(blank)"] = (
             counts["by_type"].get(sv_type or "(blank)", 0) + 1
         )
+
+        if by_pages:
+            # The table names its own pages: exactly those rows get them.
+            if not ((row.get("igv_page_a") or "").strip()
+                    or (row.get("igv_page_b") or "").strip()):
+                counts["excluded_view"] += 1
+            elif (row.get("default_view") or "").strip() == "yes":
+                counts["kept_default_view"] += 1
+                graded.append(row)
+            else:
+                counts["kept_named"] += 1
+                graded.append(row)
+            continue
+
+        if by_view:
+            if (row.get("default_view") or "").strip() == "yes":
+                counts["kept_default_view"] += 1
+                graded.append(row)
+            elif (row.get("known_pair") or "").strip():
+                counts["kept_named"] += 1
+                graded.append(row)
+            else:
+                counts["excluded_view"] += 1
+            continue
 
         if (row.get("tier") or "").strip():
             counts["kept_graded"] += 1
@@ -445,6 +522,12 @@ def report_selection(counts, sv_types, interchromosomal_only, min_callers):
     eprint("  dropped, below caller min: %d" % counts["excluded_callers"])
     if counts["excluded_cap"]:
         eprint("  dropped, over cap        : %d" % counts["excluded_cap"])
+    if counts.get("kept_default_view") or counts.get("kept_named") \
+            or counts.get("excluded_view"):
+        eprint("  table has default_view; the lines above do not apply")
+        eprint("  kept, default view       : %d" % counts["kept_default_view"])
+        eprint("  kept, named, any support : %d" % counts["kept_named"])
+        eprint("  not in either            : %d" % counts["excluded_view"])
     eprint(
         "  SELECTED                 : %d events -> %d pages"
         % (counts["selected"], counts["selected"] * 2)
@@ -569,7 +652,8 @@ def run_translocations(args):
                 )
                 site["partner_gene"] = row.get(other_gene_key, "")
 
-                page_name = "%s.%s.html" % (stem, side.upper())
+                page_name = ((row.get("igv_page_" + side) or "").strip()
+                             or "%s.%s.html" % (stem, side.upper()))
                 page_path = os.path.join(outdir, page_name)
                 sites_path = os.path.join(
                     workdir, "%s_%s.tsv" % (stem, side)
@@ -760,11 +844,40 @@ def build_parser():
         help="cap on events rendered, highest supporting-read count first; "
         "0 means no cap (translocations only)",
     )
+    parser.add_argument(
+        "--page-rules",
+        default=None,
+        help="the rules table of the panel (assets/al_evidence_rules.tsv), for "
+        "the report of a case: each page opens with the bases of its row "
+        "igv_open_flank_bp on each side of its site, shows soft-clipped "
+        "bases, and the header of the reads it packs loses its program and "
+        "comment lines. Without it the pages are as igv-reports writes them.",
+    )
+    parser.add_argument(
+        "--reference-label",
+        default="",
+        help="the name of the reference of --fasta, stated in the title of "
+        "each page and in the column REFERENCE of its table",
+    )
     return parser
 
 
 def main(argv=None):
+    global FINISH, REFERENCE_LABEL
     args = build_parser().parse_args(argv)
+
+    REFERENCE_LABEL = (args.reference_label or "").strip()
+    if args.page_rules:
+        import evidence_rules
+        try:
+            flank = evidence_rules.needed(evidence_rules.load(args.page_rules),
+                                          OPEN_FLANK_RULE, args.page_rules)
+        except evidence_rules.RulesError as exc:
+            fail(str(exc))
+        if 2 * flank > args.flanking:
+            fail("%s is %d bases on each side; the pages hold %d (--flanking %d)"
+                 % (OPEN_FLANK_RULE, flank, args.flanking // 2, args.flanking))
+        FINISH = {"flank": flank, "soft_clips": True, "strip": True}
 
     if not os.path.isfile(args.sites_tsv):
         fail("input table not found: %s" % args.sites_tsv)

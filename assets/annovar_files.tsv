@@ -1,0 +1,17 @@
+# Files that ANNOVAR reads in the small-variant path: its scripts (version of 2 Aug 2022) and the tables of params.annovar_protocol for hg38, as they lie in the targeted pipeline's folder on the server (params.annovar_dir).
+# The step CHECK_ANNOVAR_FILES stages exactly these files and compares them with this table before ANNOVAR runs.
+# Written by bin/check_resource_files.py --write-table on 26 Dec 2026.
+path	sha256	bytes
+annotate_variation.pl	9840d7b4451d79a04c0bd15ce364c4707ddb355b3d796f7b4b47b6e8a850580a	228730
+coding_change.pl	0de5e48695d5834ccfe344ad9188b3fcd36c3002033f5011226cab879968760c	43104
+convert2annovar.pl	a0ef4f89e60e3cbe2c4a8164b70563a382d4de2628777df00b3d89605ba9edd5	170437
+humandb/hg38_avsnp150.txt	41dc49b72d3f6c80f7c8e3107e098e4dd43724173fbc8813131fce9cc2165aac	13366583783
+humandb/hg38_avsnp150.txt.idx	98565f32055da2a1025a726766f203e5a8beb7b1f002f99f4898afc5c6dbf64c	962078271
+humandb/hg38_clinvar_20220320.txt	0445debe568cd2ad8331a6f5d94f618d780dd5ec6adf9154bd58da0890e3c495	253614817
+humandb/hg38_clinvar_20220320.txt.idx	8673e3e4fc00293f2808c23822fae6d3692925cb14807acd013ffce897680e82	2759184
+humandb/hg38_cosmic103.txt	24c77bbec44d9083cd7265ea86060c0db6bc1b840eea49d1aa6786ac66b19d1f	11782139896
+humandb/hg38_gnomad211_exome.txt	f263df0092036479f11bf273c6e6a5cf231c0ade55fa0c71e1a686f7b345275b	2220448918
+humandb/hg38_gnomad211_exome.txt.idx	ef8750c04695a172c5bc44075bbcca0fce0b641df145c3e4ae5317afed4aabf6	25212498
+humandb/hg38_refGene.txt	7a475ea2f4410a99ffd234dd3fef534306de5f78f6257692544ad83bd2529e97	25673940
+humandb/hg38_refGeneMrna.fa	75b1ff6ff376ed9408a17839369cd689d6eb5aa6ddb846a0038c4d10e6d9cec2	302975562
+table_annovar.pl	a3c67e1eb9b8c966e1224539432bab96c0b0003c854445f8dd7775156abdcf4b	42936

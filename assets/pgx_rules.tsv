@@ -1,0 +1,76 @@
+# Settings of the pharmacogenomics table (bin/pgx_prepare_calls.py and
+# bin/pgx_table.py). Source: section 8 (run acceptance) and section 9 of the
+# sequencing procedure of the panel bundle, and its pharmacogenomics module
+# review. Nothing here names a gene: which entry belongs to which class is in
+# the panel's entries table.
+#
+# engine                       the star-allele caller; its version and image
+#                              are parameters of the pipeline
+# subpanel_min_depth_any       mean depth over the pharmacogenomic sub-panel
+#                              below which no row carries a result
+# subpanel_min_depth:<class>   mean depth over the sub-panel below which no
+#                              row of that class carries a result
+# gene_min_depth:<class>       mean depth over the gene interval of an entry
+#                              below which its row carries no result;
+#                              gene_min_depth:other for a class not listed
+# position_min_depth:<class>   depth at an allele-defining position below
+#                              which the position is a no call (the gate of
+#                              the entry's class); a gene with a no call
+#                              reads "not assessed" with the positions listed
+# position_caller_verdict      a variant record at a defining position counts
+#                              only with this verdict of the caller; any
+#                              other verdict is a no call
+# single_x_min_depth           an entry on the X chromosome, outside the
+#                              regions present twice in either sex, is
+#                              present once in a sample with one X (the sex
+#                              table of bin/sample_sex.py: the sample sheet,
+#                              otherwise depth). For such an entry this value
+#                              replaces gene_min_depth and position_min_depth
+#                              of its class, and its genotype is written as
+#                              one allele (hemizygous). A sample whose sex is
+#                              not determined keeps the gates of the class.
+# class_note:<class>           written on every row of the class
+# status                       written on every row, word for word
+# origin_note                  written on every row, word for word
+#                              (section 9.3)
+# copy_number_note             written on every row by the table step. For
+#                              a panel that names copy_state_columns the
+#                              step after it (COPY_STATE) writes into this
+#                              column what the selected hypothesis of the
+#                              copy number fit holds at the gene, and the
+#                              columns of that state stand beside it. A
+#                              table which that step did not complete keeps
+#                              this text.
+# reference_window_padding     the reference-call run of the germline caller
+#                              covers each allele-defining position of the
+#                              panel's entries with this many bases on each
+#                              side (overlapping windows are merged)
+# reference_lead_in_distance   a lead-in window is placed this many bases
+# reference_lead_in_length     before the first window of every chromosome,
+#                              this many bases long: the caller's merged
+#                              gVCF drops the first reference block of a
+#                              chromosome on which it calls no variant, and
+#                              the lead-in is the block it drops
+# no_caller                    result of an entry no caller covers
+# pending                      result of a row of the pending table
+key	value
+engine	PharmCAT
+subpanel_min_depth_any	20
+subpanel_min_depth:prescriptive	30
+gene_min_depth:prescriptive	25
+gene_min_depth:other	20
+position_min_depth:prescriptive	25
+position_min_depth:other	20
+single_x_min_depth	13
+position_caller_verdict	PASS
+class_note:prescriptive	Prescriptive class: supports a dosing decision once the assay is validated for it.
+class_note:informational	Informational class: context only, never a dosing instruction (no CPIC guideline, no DPWG guideline, no FDA table entry).
+class_note:research tier	Research tier: not reported as actionable.
+status	pending validation: no sample of known genotype has been run on this assay
+origin_note	Germline result produced from a tumour sample. A skewed allele fraction at a locus inside a copy number change or a copy-neutral loss of heterozygosity must be read against the copy number call, not as a homozygous genotype. Where the result changes management, confirm on germline tissue.
+copy_number_note	not assessed: this table was not completed with the copy state of the selected hypothesis
+no_caller	not assessed: no caller for this entry in this phase
+pending	pending validation: no caller in this phase. A positive control is needed before this allele class is reported. Not a negative result.
+reference_window_padding	100
+reference_lead_in_distance	1000
+reference_lead_in_length	100

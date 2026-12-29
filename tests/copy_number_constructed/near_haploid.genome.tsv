@@ -1,0 +1,24 @@
+# A constructed genome for tools/copy_number_construct.py: what a tumour cell holds, by chromosome.
+# What is not listed stays as in a normal cell. To be laid on the tables of a real male sample whose own genome is flat.
+# Near-haploid: one copy of every autosome but three, which keep both parents; one X. 27 chromosomes in a male.
+# Purity for the run: 0.97 (minor share of a one-copy arm 0.029, below the share at which heterozygous sites form two groups).
+chrom	arm	total_copies	minor_copies
+chr1	both	1	0
+chr2	both	1	0
+chr3	both	1	0
+chr4	both	1	0
+chr5	both	1	0
+chr6	both	1	0
+chr7	both	1	0
+chr8	both	1	0
+chr9	both	1	0
+chr10	both	1	0
+chr11	both	1	0
+chr12	both	1	0
+chr13	both	1	0
+chr15	both	1	0
+chr16	both	1	0
+chr17	both	1	0
+chr19	both	1	0
+chr20	both	1	0
+chr22	both	1	0

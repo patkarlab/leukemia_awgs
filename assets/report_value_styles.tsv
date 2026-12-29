@@ -1,0 +1,197 @@
+# How a value of a column is drawn in the tables of the report, and the
+# place it takes in a sort by rank.
+#
+# table     a table of the report. For a table shown as events (shape events
+#           of assets/report_forms.tsv) also the table it is made from, whose
+#           columns the line of a record reads. Several tables that share
+#           the row, joined by |: the row stands for each.
+# column    the column.
+# value     a value of it, as the table holds it.
+# shown_as  the words the report shows for it.
+# style     the look of the badge that holds it: strong, warm, good, cool,
+#           plain, or text for words without a badge. What a drawing of
+#           the page shows of a row takes the colour of the style.
+# rank      its place where the table is sorted by a column made with
+#           "rank" (assets/report_event_columns.tsv): 1 is first. A value
+#           without a row here comes after every listed one; a cell that
+#           states nothing comes last.
+#
+# A value that has no row here is shown as the table holds it, as a plain
+# badge where the cell is a badge. No gene, sample or case is named here.
+table	column	value	shown_as	style	rank
+rearrangement_events	tier	defining	defining	strong	1
+rearrangement_events	tier	defining?	defining?	strong	2
+rearrangement_events	tier	actionable	actionable	warm	3
+rearrangement_events	tier	actionable?	actionable?	warm	4
+rearrangement_events	tier	emerging	emerging	plain	5
+rearrangement_events	tier	emerging?	emerging?	plain	6
+rearrangement_events	tier	review	review	plain	7
+rearrangement_events	nanomonsv_state	confirmed	confirmed	good	1
+rearrangement_events	nanomonsv_state	rejected	seen, rejected	warm	2
+rearrangement_events	nanomonsv_state	not reported	not reported	plain	3
+rearrangement_events	event_kind	exchange_id	exchange	text	1
+rearrangement_events	event_kind	junction_id	junction	text	2
+junctions	nanomonsv_state	confirmed	confirmed	good	1
+junctions	nanomonsv_state	rejected	seen, rejected	warm	2
+junctions	nanomonsv_state	not reported	not reported	plain	3
+duplication_rows	kind	tandem_duplications	tandem	text	1
+duplication_rows	kind	intragenic_duplications	intragenic	text	2
+duplication_rows	reads_of	support_reads	supporting reads	text	1
+duplication_rows	reads_of	split_read_support	split reads	text	2
+duplication_rows	confidence	high	high	good	1
+duplication_rows	confidence	medium	medium	warm	2
+duplication_rows	confidence	low	low	plain	3
+cn_hypotheses	default	yes	default	good	1
+cn_hypotheses	default	no	no	text	2
+cn_stretches	part	part of arm	part of arm	warm	1
+cn_stretches	part	whole arm	whole arm	text	2
+cn_segments	state_against_expected	loss	loss	cool	1
+cn_segments	state_against_expected	gain	gain	strong	2
+cn_segments	state_against_expected	one parent	one parent	good	3
+cn_segments	state_against_expected	unchanged	unchanged	text	4
+cn_segments	measured_agrees_with_predicted	differ	differ	warm	1
+cn_segments	measured_agrees_with_predicted	agree	agree	text	2
+cn_segments	allelic_reading	one parent	one parent	good	1
+cn_segments	allelic_reading	one parent (acquired or constitutional)	one parent (acquired or constitutional)	good	2
+cn_segments	allelic_reading	unequal	unequal	warm	3
+cn_segments	allelic_reading	balanced (two to one not excluded)	balanced (two to one not excluded)	text	4
+cn_segments	allelic_reading	balanced	balanced	text	5
+cn_arms	state_against_expected	loss	loss	cool	1
+cn_arms	state_against_expected	gain	gain	strong	2
+cn_arms	state_against_expected	one parent	one parent	good	3
+cn_arms	state_against_expected	unchanged	unchanged	text	4
+cn_arms	measured_agrees_with_predicted	differ	differ	warm	1
+cn_arms	measured_agrees_with_predicted	agree	agree	text	2
+cn_arms	allelic_reading	one parent	one parent	good	1
+cn_arms	allelic_reading	one parent (acquired or constitutional)	one parent (acquired or constitutional)	good	2
+cn_arms	allelic_reading	unequal	unequal	warm	3
+cn_arms	allelic_reading	balanced (two to one not excluded)	balanced (two to one not excluded)	text	4
+cn_arms	allelic_reading	balanced	balanced	text	5
+gene_regions	call	HOMOZYGOUS_LOSS	homozygous loss	cool	1
+gene_regions	call	LOSS	loss	cool	2
+gene_regions	call	GAIN	gain	strong	3
+gene_regions	call	NEUTRAL	no difference	text	4
+chromosome_depth	call	HOMOZYGOUS_LOSS	homozygous loss	cool	1
+chromosome_depth	call	LOSS	loss	cool	2
+chromosome_depth	call	GAIN	gain	strong	3
+chromosome_depth	call	NEUTRAL	no change	text	4
+gene_regions	same_reading_in_run	yes	yes	text	1
+gene_regions	same_reading_in_run	no	no	text	2
+gene_regions	run_mate_calls	HOMOZYGOUS_LOSS	nothing left	text	1
+gene_regions	run_mate_calls	LOSS	lower than its own chromosome	text	2
+gene_regions	run_mate_calls	GAIN	higher than its own chromosome	text	3
+gene_regions	run_mate_calls	NEUTRAL	no difference from its own chromosome	text	4
+gene_segments	call	LOSS	loss	cool	1
+gene_segments	call	GAIN	gain	strong	2
+gene_segments	default_view	yes	yes	good	1
+gene_segments	default_view	no	no	text	2
+gene_segments	junction_match	a junction at both edges	a junction at both edges	good	1
+gene_segments	junction_match	a junction at one edge	a junction at one edge	plain	2
+gene_segments	junction_match	none	none	text	3
+gene_segments	own_depth_reading	shown by the sample's own depth	shown by the sample's own depth	text	1
+gene_segments	own_depth_reading	not shown by the sample's own depth	not shown by the sample's own depth	plain	2
+gene_segments	own_depth_reading	mirror of a change in a run-mate	mirror of a change in a run-mate	warm	3
+junction_depth_support	segment_calls	none	none	text	3
+variants_pass|variants_all|germline_candidates	IMPACT	HIGH	HIGH	strong	1
+variants_pass|variants_all|germline_candidates	IMPACT	MODERATE	MODERATE	warm	2
+variants_pass|variants_all|germline_candidates	IMPACT	LOW	LOW	text	3
+variants_pass|variants_all|germline_candidates	IMPACT	MODIFIER	MODIFIER	text	4
+variants_pass|germline_candidates	OncoVI_Classification	Oncogenic	Oncogenic	strong	1
+variants_pass|germline_candidates	OncoVI_Classification	Likely Oncogenic	Likely Oncogenic	warm	2
+variants_pass|germline_candidates	OncoVI_Classification	VUS	VUS	text	3
+variants_pass|germline_candidates	OncoVI_Classification	Likely Benign	Likely Benign	text	4
+variants_pass|germline_candidates	OncoVI_Classification	Benign	Benign	text	5
+variants_all	Filter	PASS	PASS	good	1
+variants_all	Filter	BLACKLIST	BLACKLIST	text	2
+variants_all	Filter	MNV_COMPONENT	MNV_COMPONENT	text	3
+variants_all	Filter	COMMON_POLYMORPHISM	COMMON_POLYMORPHISM	text	4
+variants_all	Filter	LOW_IMPACT	LOW_IMPACT	text	5
+variants_all	Filter	CLINVAR_BENIGN	CLINVAR_BENIGN	text	6
+variants_all	Filter	NON_REPORTABLE_CONSEQUENCE	NON_REPORTABLE_CONSEQUENCE	text	7
+variants_all	Filter	LOW_CALLERS	LOW_CALLERS	text	8
+variants_all	Filter	LOW_DEPTH	LOW_DEPTH	text	9
+variants_all	Filter	NO_CALLER_INFO	NO_CALLER_INFO	text	10
+methylation_classifiers	addon	sparsh	SPARSH	text	1
+methylation_classifiers	addon	sparsh_multiome	SPARSH multiome	text	2
+methylation_classifiers	tool_quality_check	passed	passed	good	1
+methylation_classifiers	tool_quality_check	failed	failed	warm	2
+pgx_positions	state	variant	variant	cool	1
+pgx_positions	state	no call	no call	warm	2
+pgx_positions	state	reference	reference	text	3
+pharmacogenomics	reporting_class	prescriptive	prescriptive	cool	1
+pharmacogenomics	reporting_class	informational	informational	plain	2
+pharmacogenomics	reporting_class	research tier	research tier	text	3
+pharmacogenomics	pending_allele_depth_facts	HOMOZYGOUS_LOSS	nothing left	text	1
+pharmacogenomics	pending_allele_depth_facts	LOSS	lower than its own chromosome	text	2
+pharmacogenomics	pending_allele_depth_facts	GAIN	higher than its own chromosome	text	3
+pharmacogenomics	pending_allele_depth_facts	NEUTRAL	no difference from its own chromosome	text	4
+pharmacogenomics	entry	HLA_REGION	HLA region	text	1
+pharmacogenomics	not_assessed_reason	no_call_positions	the column The positions without a call	text	1
+pgx_entries	reporting_class	prescriptive	Prescriptive	cool	1
+pgx_entries	reporting_class	informational	Informational	plain	2
+pgx_entries	reporting_class	research tier	Research tier	text	3
+pgx_entries	state	finding	Finding	strong	1
+pgx_entries	state	no variant	No variant	good	4
+pgx_entries	state	not assessed	Not assessed	warm	5
+pgx_entries	state	common allele	Common allele	plain	3
+pgx_entries	state	other genotype	Other genotype	plain	2
+pgx_entries	entry	HLA_REGION	HLA region	text	1
+pipeline_checks	status	passed	passed	good	2
+pipeline_checks	status	failed	failed	strong	1
+pipeline_checks	status	noted	noted	warm	3
+pipeline_checks	status	nothing written	nothing written	plain	4
+pipeline_checks	status	not expected	not expected	plain	5
+pipeline_checks	status	written later	written later	plain	6
+enrichment_status	depth_check	agrees	agrees	good	2
+enrichment_depth	agreement	agrees	agrees	good	2
+sample_sex_readings	against_sex_followed	agrees	agrees	good	2
+enrichment_status	depth_check	disagrees	disagrees	strong	1
+enrichment_depth	agreement	disagrees	disagrees	strong	1
+sample_sex_readings	against_sex_followed	disagrees	disagrees	strong	1
+outside_classifiers	status	assessed	assessed	good	1
+outside_classifiers	status	not assessed	not assessed	warm	2
+outside_classifiers	status	not run	not run	plain	3
+cn_changes	state	loss	loss	cool	1
+cn_changes	state	gain	gain	strong	2
+cn_changes	state	one parent	one parent	good	3
+rearrangement_events	known_pair	not stated	no name in the dictionary	text	9
+junctions	known_pair	not stated	no name in the dictionary	text	9
+germline_gene_sv	known_pair	not stated	no name in the dictionary	text	9
+pgx_depth_facts	value	HOMOZYGOUS_LOSS	nothing left	text	1
+pgx_depth_facts	value	LOSS	lower than its own chromosome	text	2
+pgx_depth_facts	value	GAIN	higher than its own chromosome	text	3
+pgx_depth_facts	value	NEUTRAL	no difference from its own chromosome	text	4
+pgx_depth_facts	detail	HOMOZYGOUS_LOSS	nothing left	text	1
+pgx_depth_facts	detail	LOSS	lower than its own chromosome	text	2
+pgx_depth_facts	detail	GAIN	higher than its own chromosome	text	3
+pgx_depth_facts	detail	NEUTRAL	no difference from its own chromosome	text	4
+pgx_depth_facts	detail	copy_number	level	text	5
+pgx_depth_facts	detail	copies_expected	copies expected	text	6
+pgx_depth_facts	detail	median_log2	median log2 against the run-mates	text	7
+pgx_depth_facts	detail	log2_vs_panel	depth log2 (on-target)	text	8
+pgx_depth_facts	detail	depth_over_autosomal_median	depth over the autosomal median	text	9
+pgx_depth_facts	detail	run_mate_depths_over_autosomal_median	run-mates' depth over the autosomal median	text	10
+pgx_depth_facts	detail	run_mate_calls	run-mates' calls	text	11
+pgx_depth_facts	detail	run_mate_copy_numbers	run-mates' levels	text	12
+pgx_depth_facts	detail	same_reading_in_run	same call in the run	text	13
+pgx_depth_facts	detail	candidate_artefact_in_run	candidate artefact in the run	text	14
+pgx_depth_facts	detail	mean_copies_predicted_under_selected_hypothesis	mean copies predicted	text	15
+pgx_depth_facts	detail	mean_copies_measured_from_depth	mean copies measured	text	16
+pgx_depth_facts	detail	mean_copies_measured_minus_predicted	measured less predicted	text	17
+pgx_depth_facts	detail	span_bp	size (bp)	text	18
+pgx_depth_facts	detail	departure_log2	departure (log2)	text	19
+pgx_depth_facts	detail	own_departure_log2	departure in own depth (log2)	text	20
+pgx_depth_facts	detail	own_z	z in own depth	text	21
+pgx_depth_facts	detail	run_mate_departures_log2	run-mates' departures (log2)	text	22
+pgx_depth_facts	detail	own_depth_reading	the sample's own depth	text	23
+pgx_depth_facts	detail	exon_support	exon support	text	24
+pgx_depth_facts	detail	junction_match	junction at the edges	text	25
+pgx_depth_facts	detail	default_view	default view	text	26
+pgx_depth_facts	detail	outside_default_view_because	outside the default view because	text	27
+pgx_depth_facts	detail	sv_len	size (bp)	text	28
+pgx_depth_facts	detail	filter_worst	worst filter	text	29
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	DEL	deletion	text	1
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	DUP	duplication	text	2
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	INS	insertion	text	3
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	INV	inversion	text	4
+rearrangement_events|junctions|junctions_excluded|germline_gene_sv	sv_type	TRA	translocation	text	5

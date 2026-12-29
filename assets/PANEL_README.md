@@ -1,232 +1,411 @@
-# Panel design notes
+# Panel notes
 
-Two adaptive-sampling panels, selected per sample via `meta.panel`.
+Three panel blocks are declared in `conf/panels.config`. A sample takes its
+panel from the `panel` column of the sample sheet, or from `--panel` when the
+column is empty.
+
+| Block | What it is | Use |
+|---|---|---|
+| `AL_v2` | aWGS_AL_v2, the unified acute-leukaemia panel, BEDs as released at rev 5.2 | The default, and the only panel for new runs |
+| `AML` | The first AML panel | Reanalysis of runs sequenced on it |
+| `ALL` | The first ALL panel | Reanalysis of runs sequenced on it |
+
+The design of aWGS_AL_v2 (what each entry is for, the flank rule, the
+revision history) is the design summary in the panel bundle,
+`AL_aWGS_panel_T2T_design.md`. This file says only what the pipeline needs:
+which files it holds, what reads them, and what is and is not analysed yet.
+
+## aWGS_AL_v2 in figures
+
+| | T2T-CHM13v2.0 | hg38 |
+|---|---|---|
+| Entries (genes, loci, regions) | 537 | 519 |
+| Merged, flanked intervals | 472 | 455 |
+| Target size | 177,765,287 bp | 176,274,360 bp |
+| Per-entry features, unmerged and unflanked | 537, 62.23 Mb | 519, 60.16 Mb |
+
+The 18 entries present on T2T only are the DUX4L and D4Z4 arrays, which are
+defined on the T2T assembly and have no hg38 counterpart. That is by design.
+The panel-consistency gate lists them as accepted exceptions.
+
+Rev 5.2 added 22 intervals (2,857,927 bp) and 26 pharmacogenomic entries to
+rev 5.1, which had 450 intervals. Two of the 26, PRSS1 and PRSS2, lie inside
+the TRB locus interval that rev 5.1 already enriched; the other 24 lie in the
+22 added intervals.
+
+The panel is 5.7% of the genome, against 1.0% and 1.3% for the two legacy
+panels. The design summary works from about 48x on target and states that
+depth is nearly insensitive to panel size at the laboratory's read length.
+The first three samples run on the rev 5.2 BED had a mean depth over the
+panel of 45x, 66x and 80x in the MinKNOW alignments, and 4.5x to 8.9x
+outside it.
+
+## Files and checksums
+
+The BEDs are copied from the panel bundle, not built here. The pipeline
+checks every file of the block against the first eight characters of its MD5
+at launch and stops on a mismatch. The values below are those of
+`conf/panels.config`; the configuration is the authority if the two differ.
+
+| Key in `conf/panels.config` | File in `assets/` | MD5 | Intervals | What it is |
+|---|---|---|---|---|
+| `t2t_chr` | `aWGS_AL_v2_t2t_chr.bed` | `ba9a12d2` | 472 | Merged, flanked intervals, chr-named |
+| `t2t_nc` | `aWGS_AL_v2_t2t_NC_forMaskedY.bed` | `07636853` | 472 | The MinKNOW target for the PAR-masked reference |
+| `t2t_nc_mirror` | `aWGS_AL_v2_t2t_NC.bed` | `7a4b13a0` | 473 | The MinKNOW target for the unmasked reference; one more interval, the chrY PAR1 mirror |
+| `gene_model_t2t` | `aWGS_AL_v2_t2t_genes_chr.bed` | `58ef19d4` | 537 | One feature per entry, unmerged, unflanked |
+| `hg38` | `aWGS_AL_v2_hg38_chr.bed` | `27d813db` | 455 | Merged, flanked intervals on hg38 |
+| `hg38_genes` | `aWGS_AL_v2_hg38_genes_chr.bed` | `d00c3a91` | 519 | One feature per entry on hg38 |
+| `pgx_t2t` | `aWGS_AL_v2_pgx_t2t.bed` | `7926f352` | 39 | Pharmacogenomic intervals, T2T |
+| `pgx_genes_t2t` | `aWGS_AL_v2_pgx_genes_t2t.bed` | `321b12cb` | 42 | Pharmacogenomic entries, T2T |
+| `pgx_hg38` | `aWGS_AL_v2_pgx_hg38.bed` | `d86e8252` | 39 | Pharmacogenomic intervals, hg38 |
+| `pgx_genes_hg38` | `aWGS_AL_v2_pgx_genes_hg38.bed` | `e9c889ae` | 42 | Pharmacogenomic entries, hg38 |
+| `rev51_t2t_chr` | `aWGS_AL_v2_rev51_t2t_chr.bed` | `cb0e5ff6` | 450 | Rev 5.1 intervals, chr-named |
+| `rev51_t2t_nc` | `aWGS_AL_v2_rev51_t2t_NC_forMaskedY.bed` | `4297f09f` | 450 | The rev 5.1 MinKNOW target |
+| `rev52_added_chr` | `aWGS_AL_v2_rev52_added_intervals_chr.bed` | `fb49f9fa` | 22 | What rev 5.2 added; derived, see below |
+| `rev52_added_pgx` | `aWGS_AL_v2_rev52_added_pgx.tsv` | `83d8a5fd` | 26 rows | The entries added at rev 5.2; derived |
+
+The last two are not in the bundle. `bin/derive_enrichment_assets.py` writes
+them from the two releases and asserts the specification's figures (22
+intervals, 2,857,927 bp, 26 entries). Run it with `--check` to confirm the
+files in `assets/` are what it would write.
+
+## Which step reads which file
+
+| Step | Reads | For |
+|---|---|---|
+| Launch check (`verifyPanelFiles`) | every file of the block | presence and checksum |
+| `PANEL_CONSISTENCY` | `t2t_chr`, `t2t_nc`, `hg38`, `gene_model_t2t`, `hg38_genes`, the fusion dictionary, the anchors, the lesion targets | the gate described below |
+| `ENRICHMENT_CHECK` | `t2t_chr`, `rev52_added_chr` | the depth cross-check described below |
+| `QC_ONTARGET` | `t2t_chr`, or `rev51_t2t_chr` for a sample enriched with the rev 5.1 BED | on-target depth against what was enriched |
+| `GENE_CNV` | the same choice as `QC_ONTARGET` | copy number from panel depth |
+| `FOCAL_INTRAGENIC_DUP` | `t2t_chr` | the interval of each target gene |
+| Sniffles2, CuteSV, Severus | no panel file | they call over the whole genome; the panel enters at annotation |
+| `ANNOTATE_AL_FUSIONS` | `t2t_chr` and `gene_model_t2t` | panel membership from the first, the gene name of a breakend from the second |
+| ClairS-TO, Clair3, `FOCAL_TANDEM_DUP`, the variant filter | `hg38` | the regions analysed |
+| ichorCNA | `hg38` | the regions left out: it works from the reads outside the panel |
+| `REPORT_BUNDLE` | `t2t_chr` and `hg38` of each sample's own panel | slicing the alignments for the report |
+
+The pharmacogenomic steps read `pgx_t2t`, `pgx_genes_t2t`, `pgx_hg38` and
+`pgx_genes_hg38`: the depth of every entry, the regions of the reference calls
+and the copies of a gene.
+
+## Interval labels
+
+Where the panel build merged neighbouring entries, the interval's label is
+the entries joined by commas: `CRLF2,P2RY8,CSF2RA`, `TLX3,NPM1`,
+`CBL,KMT2A,USP2,ARHGEF12`. The legacy panels joined with `/` and `_`
+instead. `bin/panel_labels.py` is the one reader of labels for every script.
+
+A breakend is named from the per-entry BED when it lies inside an entry, and
+from the interval label otherwise. Two partners inside one interval
+(P2RY8 and CRLF2, STIL and TAL1, PAX5 and ZCCHC7) are therefore told apart
+by the per-entry BED, and their dictionary rows carry `min_span_bp` so that a
+small event inside the interval is not given the name of the deletion.
+
+## Flank classes
+
+From section 6 of the design summary.
+
+| Class | Flank |
+|---|---|
+| Mutation gene, fusion partner | 50 kb |
+| Fusion or SV anchor, region | 100 kb |
+| Germline only | 20 kb |
+| Pharmacogenomics only | 20 kb |
+| CN-LOH anchor | 1 Mb (HLA region and CD19: 500 kb) |
+| Enhancer hijacking, IG and TCR loci, distant-breakpoint loci | 500 kb (BCL11B 1.5 Mb; ETV6 and FLT3 2 Mb) |
+| DUX4L arrays | none: explicit coordinates |
+
+### How the annotator uses the flanks (aWGS_AL_v2 only)
+
+Three files of the `AL_v2` block work together. A legacy panel has none of
+the three keys and keeps the older behaviour: an anchor fires only inside
+the gene body, and nothing is filtered on support.
+
+| Key of the block | File | What it does |
+|---|---|---|
+| `anchor_windows` | `aWGS_AL_v2_anchor_windows.tsv` | For each anchor of class `enhancer_target` or `enhancer_hijack`, and for MECOM, the design flank of its entry. A breakend inside the window and outside the gene fires the anchor, unless the other breakend lies in the same window. Written by `bin/derive_anchor_windows.py` from the bundle and checked by the panel gate against the released BED. |
+| `excluded_junctions_derived` | `excluded_junctions.derived.tsv` | Junctions whose two breakends agree within 200 bp in two or more unrelated patients: artefacts of mapping, not somatic events. Written by `bin/derive_excluded_junctions.py`. A junction the dictionary names is listed but not excluded unless the laboratory marks it in `excluded_junctions.marks.tsv`. |
+| `evidence_rules` | `al_evidence_rules.tsv` | How support is counted, and the default view of the dashboard: 3 distinct molecules, counted from the alignments by `bin/count_junction_molecules.py`, and more than 1 of Sniffles, cuteSV and Severus. It gates nothing. |
+
+Support does not decide what is reportable (laboratory, 22 Dec 2026).
+`reportable` depends on the name, the anchor, the tier and the exclusion
+list only. Every junction stays in the table and in the file, with its
+reads, molecules, callers, nanomonsv confirmation and SAVANA class, and the
+reader filters on them in the Rearrangements tab of the dashboard. The
+values of `al_evidence_rules.tsv` are where that tab opens: a junction with
+fewer than 3 molecules, or with fewer than 2 of the three counted callers,
+is not shown at the default view and is shown when the filter is lowered.
+One exception, for the callers only: a junction the dictionary names, with
+each breakend at what the name rests on (its gene's window in the anchor
+windows table, else within `named_gene_fallback_bp` of the gene; for a
+partner given as a band, in that band), is shown at 3 molecules whatever its
+caller count. A named junction below 3 molecules is not shown, inside a
+window or outside it, and nothing is waived for a junction whose call type
+contradicts its name (`match_quality` type_mismatch). The column
+`default_view` says which rows are shown
+and `default_view_reason` why, with "caller condition waived" where the
+name let a row in. The reader's caller
+filter counts all four callers, SAVANA included. IGV pages are made for
+the rows of the default view and for every junction the dictionary names,
+whatever its support.
+
+Columns to read: `anchor_rule` (gene body or window) and `anchor_dist`;
+`support_molecules`, `junction_callers`, `evidence` and `default_view`;
+`match_flag` for a name given by band. Every row carries one position per
+breakend (`pos_a`, `pos_b`) and the interval the callers give around it
+(`start_a`, `end_a`, `start_b`, `end_b`; the position twice when they give
+none), the size `sv_len` (the distance between the breakends on one
+chromosome, the inserted length of an insertion, blank between two
+chromosomes), the orientation as a code (`strands`) and in words
+(`orientation`), and, where the row has alignment pages, their file names
+(`igv_page_a`, `igv_page_b`).
+
+**What a negative result means.** An enhancer rearrangement at TLX3, TAL1,
+TLX1, LMO2, MEF2C, MYC, BCL11B, MECOM, NKX2-1, NKX2-5 or an IG or TCR
+locus is reported when a breakend falls in the window and the junction has
+3 molecules from 2 callers. A rearrangement with fewer molecules is listed
+and not reported. The window rule is validated on one FISH-confirmed MECOM
+rearrangement; for TLX1, TLX3, LMO2, MEF2C and MYC it is tested on
+constructed junctions only, because no positive patient sample was
+available. The exclusion list rests on nine patients, and for the regions
+only this panel covers on three: a true recurrent breakpoint that repeats
+to the base (RAG-mediated ones do) is protected only when the dictionary
+or the lesion table names it.
+
+## Which rows of the tables apply
+
+`disease_scope` of the block decides. `AL_v2` has `ANY`: every row of
+`al_fusion_dictionary.tsv`, every anchor and every focal duplication target
+applies, whatever the `disease` column says, because one panel serves AML
+and ALL. The legacy blocks have `AML` and `ALL` and keep their filter.
+
+A consequence: on `AL_v2` the entity text of a row can name a lineage the
+sample does not have. The pipeline does not know the lineage.
+
+## The enrichment BED of a sample
+
+MinKNOW holds the target BED under the same file name at rev 5.1 and rev
+5.2, so the name cannot tell them apart. The sample sheet gives the first
+eight characters of the MD5 of the file that was loaded, in the column
+`enrichment_bed_md5`. It is required for every `AL_v2` sample.
+
+| `enrichment_bed_md5` | BED | What the pipeline does |
+|---|---|---|
+| `07636853` | rev 5.2, PAR-masked reference | Analyses everything |
+| `7a4b13a0` | rev 5.2 mirror BED, unmasked reference | Analyses everything and records the BED in the report |
+| `4297f09f` | rev 5.1 | Restricted: the 26 pharmacogenomic entries added at rev 5.2 are reported as not assessed, and copy number is not called over the 22 added intervals |
+| anything else, or empty | | Stops at launch, naming the sample and the accepted values |
+
+The declared value is then checked against the reads. `ENRICHMENT_CHECK`
+compares depth over the 22 intervals that only rev 5.2 enriched with depth
+over the rest of the panel, and with depth well outside the panel. A rev 5.2
+sample reads the 22 intervals at panel depth; a rev 5.1 sample reads them at
+background. If the pattern contradicts the declared checksum the run stops
+and reports both. Too little depth to tell is recorded as a warning, not a
+stop.
+
+The two thresholds are `enrichment_ratio_enriched_min` (0.5) and
+`enrichment_ratio_not_enriched_max` (0.25) in `nextflow.config`. They were
+derived from three rev 5.2 samples and confirmed by the laboratory on 21 Dec
+2026. In those samples the ratio of the added
+intervals to the rest of the panel was 0.98 to 1.02 and the ratio of
+off-panel depth to panel depth 0.10 to 0.11. No sample enriched with the rev
+5.1 BED has been measured, so the lower threshold rests on the off-panel
+figure alone.
+
+Each sample's record is published as `<sample>.enrichment_status.tsv` and
+shown on the QC tab of the report; a restricted sample also carries a
+warning on the overview.
+
+Legacy `AML` and `ALL` samples may leave the column empty; their record
+says "not recorded".
+
+## The panel-consistency gate
+
+`PANEL_CONSISTENCY` runs `bin/check_panel_consistency.py --strict` once for
+each panel in the sample sheet, before any sample is processed. No sample
+starts until every panel has passed. It checks that
+
+- the chr-named and NC-named T2T BEDs describe the same intervals;
+- what is sequenced (T2T) and what is analysed (hg38) cover the same
+  entries, and neither BED is empty;
+- every per-entry feature lies inside a merged interval, and every
+  constituent of an interval label is the name of a per-entry feature;
+- every pair in the fusion dictionary can be named on this panel: both
+  partners on it, or the absent one given a band;
+- two dictionary partners that share an interval have `min_span_bp`;
+- the chromosomes and arms in the name of each dictionary row fit where its
+  two partners lie on T2T. Bands are not compared below the arm: where a
+  publication gives a karyotype, the row carries the published bands, and
+  these can differ from the T2T cytoband file;
+- no pair and no anchor is listed twice, and every anchor and every lesion
+  target names something on the panel.
+
+A finding stops the run unless `assets/panel_consistency_exceptions.tsv`
+lists it for that panel with a reason. An exception that no longer matches
+any finding is itself a finding, so the list cannot go stale. The report is
+published under `pipeline_info/panel_consistency/`.
+
+To run it by hand for the default panel:
+
+    python3 bin/check_panel_consistency.py --panel AL_v2 --disease-scope ANY \
+        --t2t-chr assets/aWGS_AL_v2_t2t_chr.bed \
+        --t2t-nc  assets/aWGS_AL_v2_t2t_NC_forMaskedY.bed \
+        --hg38    assets/aWGS_AL_v2_hg38_chr.bed \
+        --gene-model      assets/aWGS_AL_v2_t2t_genes_chr.bed \
+        --hg38-gene-model assets/aWGS_AL_v2_hg38_genes_chr.bed \
+        --dictionary-table assets/al_fusion_dictionary.tsv \
+        --anchors          assets/al_fusion_anchors.tsv \
+        --lesion-targets   assets/al_lesion_targets.tsv \
+        --cytobands        assets/chm13v2.0_cytobands_allchrs.bed \
+        --exceptions       assets/panel_consistency_exceptions.tsv --strict
+
+## Lesions that are not a junction between two genes
+
+`FLT3` internal tandem duplication and the other tandem duplications listed
+for hg38 in `assets/focal_duplication_targets.tsv` are called by
+`bin/call_tandem_dup.py`. `KMT2A` partial tandem duplication and the other
+intragenic duplications listed for T2T are called by
+`bin/call_intragenic_dup.py`. Both report evidence, not a diagnosis.
+
+On `AL_v2` every row of the two callers says three more things about its
+site (`bin/duplication_facts.py`): whether it overlaps coding exon sequence
+of the reference transcript of its gene (`exon_overlap`), whether it lies in
+a simple repeat of the reference (`in_simple_repeat`), and how far the
+lengths its reads carry lie apart (`read_length_spread_bp`). They are facts
+for the reader. One of them takes part in where the Rearrangements tab
+opens: a duplication is in the default view when it lies inside its named
+gene, has the reads of the default view, and overlaps coding exon sequence
+(laboratory, 26 Dec 2026). Every other row stays in the table and is shown
+when the filter is changed. The simple repeat and the spread take part in
+nothing.
+
+| Key of the block | File | What it holds |
+|---|---|---|
+| `coding_exons_hg38` | `aWGS_AL_v2_coding_exons_hg38.tsv` | The stretches of GRCh38 on which the coding sequence of each reference transcript of the panel (`gene_transcripts`) lies. Read by the tandem caller. |
+| `coding_exons_t2t` | `aWGS_AL_v2_coding_exons_t2t.tsv` | The same on T2T-CHM13v2.0, where the transcripts are found by their accession. Read by the intragenic caller. |
+
+Both are written by `bin/derive_coding_exons.py`; the head of each names the
+annotation it was derived from, with its checksum, and the transcripts table.
+When the transcripts table changes, derive both again:
+`tests/test_derive_coding_exons.py` fails until the head names the table as
+it stands. A gene whose transcript the annotation does not hold reads
+"not assessed". The simple repeats are not part of the panel: they belong
+to the reference and are parameters of the run
+(`focal_dup_simple_repeat_bed_hg38`, `focal_dup_simple_repeat_bed_t2t`).
+
+Single-gene deletions that are findings in their own right (IKZF1, CDKN2A
+and the others in `assets/al_lesion_targets.tsv`) are named by the fusion
+annotator from that table.
+
+Copy number comes from two sources. `GENE_CNV` works from depth over the
+panel intervals and has no panel of normals yet. ichorCNA works from
+off-target reads in 1 Mb bins with ploidy fixed at 2, normal fraction 0.1 to
+0.5 and a maximum copy number of 4 (`ichorcna_ploidy`, `ichorcna_normal`,
+`ichorcna_max_cn` in `nextflow.config`); it is a screen for large changes,
+not a ploidy classifier. On aWGS_AL_v2 the ploidy, the purity and the allele
+state come from the fit of the whole genome (the `COPY_NUMBER_*` steps), which
+gives a set of hypotheses, each with its class of chromosome count
+(`assets/karyotype_classes.tsv`). Intrachromosomal amplification of chromosome
+21 is not named as a finding.
+
+## Not analysed yet on aWGS_AL_v2
+
+- The pharmacogenomic entries that need a caller of their own: CYP2D6, the
+  HLA types and several structural and repeat alleles. Their rows say so.
+- Focal copy number against a panel of normals.
+- The 18 DUX4L and D4Z4 arrays on hg38: they exist on T2T only, so the
+  hg38 track has nothing to analyse there.
+
+## Legacy panels (AML, ALL)
+
+Kept so that runs sequenced on them can be reanalysed with the same result.
+Their tables keep the disease filter and their labels keep the `/` and `_`
+separators.
 
 | | AML | ALL |
 |---|---|---|
-| Design targets | 120 | 136 |
-| T2T regions / bases | 117 / 29.94 Mb | 128 / 40.66 Mb |
-| hg38 regions / bases | 117 / 29.43 Mb | 128 / 38.70 Mb |
-| Fraction of T2T-CHM13v2.0 | 0.960% | 1.304% |
+| T2T intervals / bases | 117 / 31.83 Mb | 129 / 41.60 Mb |
+| hg38 intervals / bases | 117 / 31.32 Mb | 128 / 40.59 Mb |
 
-Both panels report full consistency across all four of their descriptions
-(`bin/check_panel_consistency.py --panel <PANEL> --dictionary`).
+Files, per panel: `<PANEL>_panel_t2t_chr.bed` (chr-named, read by the
+pipeline), `<PANEL>_panel_t2t_NC.bed` (NC-named, the MinKNOW target),
+`<PANEL>_panel_hg38.bed`, `<PANEL>_gene_model_t2t.bed` and
+`<PANEL>_panel_targets.tsv` (the design table, with a `GROUP` column giving
+each region's rationale). The hg38 BEDs are built by `bin/build_panel.py`
+from the design table and RefSeq, the T2T BEDs by `bin/build_panel_t2t.py`.
 
-The ALL panel was revised after its T2T BEDs were first built: sixteen
-MPN/eosinophilia partner genes were dropped, keeping the five kinases
-themselves (ABL1, BCR, FGFR1, PDGFRA, PDGFRB), and `PAR1_CRLF2_P2RY8_Y` was
-added for the chrY pseudoautosomal copy. The T2T BEDs here have been trimmed
-to match; see the known limitations in the top-level README for what still
-needs re-deriving from the current hg38 design.
+The consistency gate passes the AML panel with no exception. The ALL panel
+carries exceptions for the hg38 chrY PAR1 interval (described below) and
+for dictionary rows and anchors that name genes not on it.
 
-Files, per panel: `<PANEL>_panel_t2t_chr.bed` (chr-named, used by the
-pipeline), `<PANEL>_panel_t2t_NC.bed` (NC_-named, for the MinKNOW adaptive
-sampling configuration), `<PANEL>_panel_hg38.bed` (SNV calling, currently a
-placeholder), and `<PANEL>_panel_targets.tsv` (the design table, with a
-`GROUP` column giving each region's rationale).
+Some dictionary rows name a partner that a legacy panel does not carry
+(PBX1 in TCF3::PBX1, DUX4 in IGH::DUX4, and others). Those rows carry
+`partner_b_band`, and the annotator names the event from the on-panel side
+and the partner's band. On aWGS_AL_v2 most of those partners are on the
+panel; the bands stay in the table for the legacy panels.
 
-## Enrichment expectation differs from myeloma
+### History of the ALL panel
 
-The MM v7 PCN panel covers 0.776% of the genome. These panels cover 0.96% and
-1.31%. Adaptive sampling rejects off-target reads, so per-region depth falls
-roughly in proportion as the target fraction rises: at equal flowcell output,
-the ALL panel should yield roughly 60% of the per-region depth the MM panel
-does.
+**CDKN2A and CDKN2B added.** The two genes lie about 8 kb apart and merge at
+the default flank into one region of about 141.6 kb:
+`chr9:21,917,751-22,059,313` in hg38 and `chr9:21,932,051-22,073,690` in
+T2T. The flank supports deletion detection by depth, which is what the
+IKZF1plus call needs.
 
-Two consequences. First, `qc_depth_threshold` is inherited from MM at 15 and
-has not been re-derived for these panels; treat it as a placeholder until you
-have on-target depth from a real AL run. Second, the SV callers are configured
-at `min_support = 2` with `mapq = 0`, tuning that was validated at MM depths.
-Lower depth pushes toward false negatives at that setting rather than false
-positives, so it is the sensitivity that needs rechecking, not the specificity.
+**LYN and NTRK3 added**, reusing the AML intervals, for LYN::NCOR1 and
+ETV6::NTRK3.
 
-## Dictionary coverage
+**RANBP2 removed.** T2T RefSeq annotates RANBP2 as one 1,123,905 bp gene
+model across the 2q13 RGPD paralogue cluster, against about 66 kb in hg38.
+Keeping it spent 1.22 Mb of target on segmental duplication. RANBP2::ABL1 is
+still named: ABL1 is an anchor, and the dictionary row carries
+`partner_b_band=2q13`. Any gene in a T2T-assembled segmental duplication may
+carry a similarly inflated model; `ZNF362` at 1.91 times its hg38 span is
+the remaining candidate.
 
-Of 200 rows in `al_fusion_dictionary.tsv`, 186 have both partners present in
-the corresponding panel BED. The 14 that do not fall into two groups.
+**chrY PAR1 interval removed from the T2T design (2026-08-20).** The
+unmasked chrY PAR1 of T2T gave the aligner a second, near-identical copy of
+the region; the SV callers emitted chrX to chrY junctions between the
+paralogues, which the dictionary named as the PAR1 deletion. The chrX
+region stayed, and was later split into three abutting features (`CRLF2`,
+`PAR1_CRLF2_P2RY8`, `P2RY8`) so that the two genes are told apart;
+P2RY8::CRLF2 remains nameable. The hg38 panel
+keeps its chrY interval, where PAR1 is masked and the interval is inert.
+Before the removal, the T2T BEDs carried a 175 kb P2RY8 gene-body region on
+chrY where the design specified 500 kb, so samples sequenced on that BED
+were never enriched over the rest of chrY PAR1.
 
-**Off-panel by design.** PBX1 (TCF3::PBX1), DUX4 (IGH::DUX4), CUX1 and BRD9
-(NUTM1 partners), ARID1B (BCL11B partner), LAIR1 and SMU1 (Ph-like JAK-class
-partners), ZFAND3, STAG2. These carry a `partner_b_band` so the annotator can
-still name the event from the on-panel side plus the partner's cytoband. For
-TCF3::PBX1 and IGH::DUX4 this is the only route to a call, so the mechanism is
-load-bearing, not a convenience.
+### Known limitations of the legacy panels
 
-DUX4 additionally sits in the D4Z4 macrosatellite and is not reliably
-mappable even when targeted. The intended detection route is an IGH breakpoint
-at 4q35 together with the ERG intragenic deletion that accompanies the
-subtype; ERG is on the ALL panel.
+**`build_panel_t2t.py` matches labels by token, not exactly.** That is
+right for compound labels such as `TAL1/STIL` and wrong for a pair of X and
+Y paralogous intervals, whose labels share every token but one. No such
+pair remains in the design; the behaviour would recur if one were added.
 
-**Present on one panel but not the other.** LYN and NTRK3 were AML-only
-despite each participating in a described Ph-like ALL fusion whose partner was
-already on the ALL panel: LYN::NCOR1 is ABL-class and dasatinib-sensitive,
-ETV6::NTRK3 is other-kinase and TRK-inhibitor sensitive under a tumour-agnostic
-approval. Both have been added to the ALL panel, reusing the AML intervals
-verbatim since the build parameters and reference are identical. Together they
-add 731,461 bp, 1.80% of the ALL panel — less than the RANBP2 over-expansion
-described in the top-level README, so fixing that funds both with room over.
+**Spans larger on T2T than on hg38.** `ZNF362` on the ALL panel (1.91
+times) is unexplained and has not been checked against the T2T annotation
+the way RANBP2 was. `IGK_locus` (1.60 times) is expected: the locus is
+larger and fully assembled in T2T.
+`HOXB_cluster` on the AML panel is 310 kb on T2T against 110 kb on hg38.
 
-ABL2 and EWSR1 remain single-panel. ETV6::ABL2 is a kinase fusion of both
-lineages and ZNF384::EWSR1 is a recognised ZNF384-rearranged B-ALL, but in each
-case the on-panel side carries the subtype signal and the off-panel partner has
-a cytoband fallback in the dictionary, so the entity is still nameable. Worth
-confirming these two omissions are intentional.
+**AML 17p.** TP53 has a centred window of plus or minus 500 kb. `CENTERED`
+in `build_panel.py` is shared by both legacy panels, so changing its
+half-width changes TP53 on the ALL panel too.
 
-## Gaps worth confirming
+**Depth threshold.** `qc_depth_threshold` (15) was inherited from the
+myeloma pipeline and has not been derived again for any panel here.
 
-These are absences relative to what a comprehensive panel for each disease
-would carry. If SNVs are covered by a separate assay and these panels are
-deliberately fusion-focused, several of them are not gaps at all — but they
-are worth an explicit decision rather than an implicit one.
+### Regenerating the legacy records
 
-**AML.** DNMT3A and TET2 are the two most frequently mutated genes in adult
-AML and neither is present. NRAS, KRAS and PTPN11 cover the RAS pathway and
-are absent. WT1 is absent despite modifying risk in NPM1-mutant and
-NUP98::NSD1 disease. DDX41 is absent despite now being a recognised germline
-predisposition entity in both WHO-5 and ICC. RAD21, SMC1A, SMC3 and PHF6
-complete the cohesin and chromatin comutation set that ASXL1, BCOR, EZH2 and
-STAG2 have started.
-
-**ALL.** CDKN2A/CDKN2B are absent. The 9p21 deletion is among the commonest
-lesions in both B-ALL and T-ALL and is a standard part of the diagnostic
-workup. NOTCH1 and FBXW7 are absent, and they are the two most frequently
-mutated genes in T-ALL, with NOTCH1/FBXW7 status entering several risk
-algorithms. PTEN is absent despite marking glucocorticoid resistance in T-ALL.
-PAX5 is present, which covers PAX5 P80R, and IKZF1 is present, which covers
-both the deletion and N159Y.
-
-**Both.** Adaptive sampling captures the whole targeted interval including
-introns and regulatory sequence, so a gene on the panel is fully available for
-SNV, indel and breakpoint detection. That makes the absent genes above a real
-coverage limit rather than a resolution limit.
-
-## Detection routes that need something other than a junction call
-
-Several defining lesions produce no gene-to-gene junction and will not appear
-in the fusion table however well the panel performs.
-
-`FLT3-ITD` and `KMT2A-PTD` are handled by dedicated callers in this pipeline
-(`bin/call_flt3_itd.py`, `bin/call_kmt2a_ptd.py`). `UBTF-TD` is an exon-13
-tandem duplication and `MYB` duplication is intragenic; both are marked
-`partner_policy=self` in the anchor table but have no dedicated caller yet,
-and would need one modelled on the KMT2A-PTD approach.
-
-High hyperdiploidy, near-haploidy and low hypodiploidy in B-ALL are ploidy
-states. The ichorCNA ploidy grid has been widened from the myeloma `c(2,3)` to
-`c(1,2,3,4)` and `maxCN` from 5 to 6 to accommodate them, but ichorCNA was
-built for tumour-fraction estimation from low-pass off-target reads and is not
-a validated ploidy classifier. Treat its output as a screen.
-
-iAMP21 needs finer resolution than the 1 Mb ichorCNA bins can give. The
-amplified region is typically a few megabases of 21q22 and the diagnostic
-criterion is copy number of the RUNX1 region specifically. RUNX1 is on both
-panels, so per-region on-target depth from `QC_ONTARGET` is a better starting
-point than the genome-wide CNV track. This is not yet automated.
-
-## Change log
-
-### CDKN2A and CDKN2B added to the ALL panel
-
-9p21 deletion occurs in roughly 70% of T-ALL and 30% of B-ALL, making it one
-of the commonest lesions in the disease, and it is the fourth term of the
-IKZF1plus classifier alongside IKZF1, PAX5 and PAR1, all three of which were
-already on the panel.
-
-The two genes lie about 8 kb apart and merge at the default flank into one
-region of roughly 141.6 kb: `chr9:21,917,751-22,059,313` in hg38 and
-`chr9:21,932,051-22,073,690` in T2T. The ~14 kb offset between them is the
-genuine assembly difference at 9p21. The default flank is deliberate; it
-supports deletion detection by depth, which is what the clinical call needs,
-rather than breakpoint mapping, which would not resolve at this panel's
-on-target depth.
-
-### RANBP2 removed from the ALL panel
-
-T2T RefSeq annotates RANBP2 as a single 1,123,905 bp gene model spanning the
-2q13 RGPD paralogue cluster, against roughly 66 kb in hg38. This was verified
-as a real annotation rather than a liftover artefact: the GFF holds one gene
-entry at that span, so re-deriving returns the same result.
-
-Keeping it cost 1.22 Mb of adaptive-sampling target, 2.9% of the ALL panel,
-across segmental duplication where reads are multi-mapping and discarded by
-anything filtering on MAPQ. The capacity was spent on reads most of the
-pipeline throws away.
-
-`RANBP2::ABL1` detection is unaffected. ABL1 is on the panel and is a
-promiscuous anchor, so any ABL1 junction is reportable whatever the partner,
-and the dictionary row carries `partner_b_band=2q13` so the entity is still
-named from the ABL1 side. What is lost is breakpoint resolution on the RANBP2
-side.
-
-This is a general hazard rather than a RANBP2 one. Any gene sitting in a
-T2T-assembled segmental duplication may carry a similarly inflated model. The
-`--hg38-bed` span comparison in `build_panel_t2t.py` is what surfaces them;
-`ZNF362` at 1.91x is the remaining candidate on the ALL panel.
-
-### chrY PAR1 window corrected on the ALL T2T panel
-
-**Superseded (2026-08-20): the chrY interval was removed from the ALL T2T
-design entirely.** T2T's unmasked chrY PAR1 gave the aligner a second,
-near-identical copy of the region; SV callers emitted chrX<->chrY junctions
-between the paralogues, which the fusion dictionary named 'PAR1 deletion'
-at defining tier (five such calls across two validation samples). Removed
-from ALL_panel_targets.tsv, NAMED_REGIONS, extra_regions_ALL_t2t.bed and
-both T2T BEDs (128 -> 127 intervals). The chrX interval is unchanged and
-its label tokenises to {PAR1, CRLF2, P2RY8}, so P2RY8::CRLF2 remains fully
-nameable, with the dictionary's min_span_bp guarding interval-internal
-noise. The hg38 panel keeps its chrY interval: PAR1 is masked on chrY in
-hg38, so it is inert there.
-
-The design specifies `PAR1_CRLF2_P2RY8_Y` as a 500 kb interval and the hg38
-BED carried it, but the T2T BEDs held a 175 kb P2RY8 gene-body region instead.
-Because adaptive sampling runs against T2T, that 325 kb was never enriched:
-P2RY8::CRLF2 arises from an interstitial PAR1 deletion whose breakpoints are
-distributed across PAR1, so breakpoints outside the P2RY8 gene body were
-absent from the data rather than merely unreported. Samples sequenced against
-the previous NC_ BED cannot be recovered by reanalysis.
-
-Replaced with `chrY:1,000,430-1,451,516`, 451,086 bp, spanning CRLF2 (start
-1,050,430) to P2RY8 (end 1,401,516) in T2T coordinates plus 50 kb margin,
-supplied through `assets/extra_regions_ALL_t2t.bed`.
-
-## Known limitations
-
-**`build_panel_t2t.py` matches labels by token, not exactly.** The X-side
-`PAR1_CRLF2_P2RY8` and the Y-side `PAR1_CRLF2_P2RY8_Y` share every token but
-`Y`, so they collide and the emitted chrY label needed manual correction. A
-rebuild of the ALL panel will reproduce that and needs the same repair until
-named intervals are matched exactly. Token matching is correct for compound
-labels like `TAL1/STIL` and wrong for X/Y paralogous intervals.
-
-**Resolved by removal (2026-08-20):** with `PAR1_CRLF2_P2RY8_Y` deleted from
-the design, no Y-side paralogous label remains to collide. The token-matching
-behaviour itself is unchanged and would recur if an X/Y interval pair were
-ever reintroduced.
-
-**Two spans still exceed their hg38 counterparts.** `ZNF362` at 1.91x is
-unexplained and worth checking against the T2T annotation the way RANBP2 was.
-`IGK_locus` at 1.60x and the X-side PAR1 interval at 1.80x are expected: the
-Ig loci are genuinely larger and fully assembled in T2T, where the hg38
-`NAMED_REGIONS` entries are fixed windows that may under-cover.
-
-**AML 17p / TP53 window deferred.** TP53 currently receives a centred window
-of plus or minus 500 kb. Widening it was considered and deferred pending
-review of data from the batch currently sequencing. Note when revisiting that
-`CENTERED` in `build_panel.py` is shared across both panels and TP53 is
-`SCOPE=BOTH`, so changing its half-width widens TP53 on the ALL panel too
-unless `CENTERED` is made panel-aware first.
-
-## Regenerating the derived records
-
-`BASES` in the target tables and `panel_summary.tsv` are computed, not
-authored. After any panel change:
+`BASES` in the legacy target tables and `panel_summary.tsv` are computed,
+not written by hand. After a change to a legacy panel:
 
     python3 bin/update_panel_records.py \
         --assets  assets \
         --refgene <path>/refGene.txt.gz \
         --sizes   <path>/hg38.chrom.sizes
 
-`BASES` is the per-target span before merging, matching what `build_panel.py`
-accumulates. It is not the sum of the emitted BED regions: overlapping targets
-merge into one region whose span is smaller than the individual spans added
-together.
+`BASES` is the span of each target before merging. It is not the sum of the
+emitted BED regions, because overlapping targets merge into one region.

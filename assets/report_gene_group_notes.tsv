@@ -1,0 +1,20 @@
+# The names panel_virtual_panels.tsv may use, in the order of their buttons in the
+# report, with the words shown with the button. list: panel, a virtual panel; use, what
+# an entry is on the panel for. Read by bin/report_builder/gene_groups.py.
+list	group	order	note
+panel	Myeloid leukemia	1	acute myeloid leukaemia
+panel	Lymphoid leukemia	2	acute lymphoblastic leukaemia of either lineage
+panel	B-lymphoblastic	3	B-lymphoblastic leukaemia and lymphoma
+panel	T-lymphoblastic	4	T-lymphoblastic leukaemia and lymphoma
+panel	Lymphoma	5	mature B-cell and T-cell neoplasms
+panel	Myeloma	6	plasma cell neoplasms
+panel	MDS/MPN	7	myelodysplastic, myeloproliferative and overlap neoplasms
+panel	Germline	8	inherited predisposition
+panel	Therapy resistance	9	relapse and resistance to treatment
+panel	Other	10	drug response, and entries without a disease
+use	mutated	1	changes of its sequence are looked for
+use	lost or gained	2	changes of its copies are looked for
+use	rearranged	3	junctions in it are looked for
+use	germline	4	inherited changes are looked for
+use	drug response	5	read for the pharmacogenomic entries
+use	none	6	no use is listed

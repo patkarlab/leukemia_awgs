@@ -1,0 +1,16 @@
+# Files of CAVA taken over from the targeted pipeline: the
+# configuration template and the transcript catalogue (MANE 1.5,
+# RefSeq identifiers, GRCh38). How the catalogue was built is in
+# mane-1.5-grch38-refseq/PROVENANCE.txt, the source's own note.
+# Written and checked by tools/take_over_variant_tables.py.
+#
+# source_repository: patkarlab/nf-core-tspipe
+# source_commit: 1199a6001868abc6de87e9b50c62adbeae8adccd (2026-11-27)
+# taken_over: 2026-12-26
+file	bytes	md5	source_path	source_last_changed
+cava_config.template.txt	1209	c3c6962cd78d85aeea5f88b9b114a4cd	assets/cava/cava_config.template.txt	d9cc4b9 (2026-09-08)
+mane-1.5-grch38-refseq/CAVA_MANE_1.5_GRCh38_REFSEQ.cesis	1195	d6f3f567b59309ebee03e59485909609	assets/cava/mane-1.5-grch38-refseq/CAVA_MANE_1.5_GRCh38_REFSEQ.cesis	d9cc4b9 (2026-09-08)
+mane-1.5-grch38-refseq/CAVA_MANE_1.5_GRCh38_REFSEQ.gz	2225639	e2add049701edb7874dd422cb4627fa6	assets/cava/mane-1.5-grch38-refseq/CAVA_MANE_1.5_GRCh38_REFSEQ.gz	d9cc4b9 (2026-09-08)
+mane-1.5-grch38-refseq/CAVA_MANE_1.5_GRCh38_REFSEQ.gz.tbi	78892	afad7824232022e99b7d41fb103a3bbc	assets/cava/mane-1.5-grch38-refseq/CAVA_MANE_1.5_GRCh38_REFSEQ.gz.tbi	d9cc4b9 (2026-09-08)
+mane-1.5-grch38-refseq/CAVA_MANE_1.5_GRCh38_REFSEQ.txt	742914	8dda3bf058c9fc5caec031092a87a692	assets/cava/mane-1.5-grch38-refseq/CAVA_MANE_1.5_GRCh38_REFSEQ.txt	d9cc4b9 (2026-09-08)
+mane-1.5-grch38-refseq/PROVENANCE.txt	368	c635ce370d5cef42682278f94363ff12	assets/cava/mane-1.5-grch38-refseq/PROVENANCE.txt	d9cc4b9 (2026-09-08)

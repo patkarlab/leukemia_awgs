@@ -1,0 +1,247 @@
+# What the drawings of the report of a case look like and what they may say:
+# colours, limits, classes and words. Read by bin/report_builder/drawings.py,
+# which hands the rows to the page. Nothing here names a gene or a sample.
+#
+# rule   the name of the row. copies.N: the colour of a dot by the number of copies
+#        under the chosen hypothesis, the same on every drawing and in print;
+#        ink.N: the same for words; tint.N: the ground of a button; level.N: the
+#        line at which N copies lie. colour.NAME: any other colour. call.CALL
+#        names the state of a call of the gene-level step.
+#        label.NAME: words the page writes into a drawing. {name} stands for a
+#        value the page fills in.
+# value  the value.
+# note   why, or what it does.
+rule	value	note
+sites_columns	2600	The genome drawing shows the allele sites of the whole genome in this many columns: sites that fall on one point are drawn once. Every site is drawn on the chromosome and the gene.
+sites_levels	100	The rows of the same grid, over the share from 0 to 1.
+events_per_file	200	The models of the events are kept in files of this many, loaded when one of them is opened.
+event_spread_bp	100000	Ends of the records of one event further apart than this are two places: the event has more than two partners. The same limit as tra_event_max_spread of the run.
+genes_named	24	At most this many genes of a stretch are named in a drawing; the drawing says how many there are.
+element_classes	enhancer_hijack,enhancer_target	Classes of an anchor (al_fusion_anchors) whose partner is an element: the drawing shows the gene, the element and the distance, and no joined gene.
+orientation_columns	orientation_	The columns of the junction table that hold what each caller states begin with this.
+arc_names	12	On the screen the arcs over the genome carry their names when there are at most this many; in print always.
+changes_shown	6	So many changes inside genes have a button under the genome; the others stand behind "All".
+junction_both	at both edges	The cell of the column junction of the table of the changes that gives a change such a button, and that a change inside a gene needs for its gene to be highlighted (highlight_exon_needed says what else it needs).
+edge_near_bp	2000	A page of the alignments whose place lies this close to an exon is offered at the exon.
+copies.0	#1d4ed8	The colour of a dot by the number of copies under the chosen hypothesis, on every drawing. No copy.
+copies.1	#16a34a	One copy.
+copies.2	#334155	Two.
+copies.3	#d97706	Three.
+copies.4	#dc2626	Four.
+copies.5	#991b1b	Five.
+copies.6	#7f1d1d	Six or more.
+copies.one parent	#7c3aed	Two copies of one parent, in the allele tracks, on the ring and in names.
+copies.not settled	#94a3b8	The edge of a hollow dot: the copies are not settled there.
+ink.0	#1d4ed8	The same for words and names: darker where the dot would be too pale to read.
+ink.1	#166534	none
+ink.2	#17212B	none
+ink.3	#9a4f00	none
+ink.4	#b91c1c	none
+ink.5	#991b1b	none
+ink.6	#7f1d1d	none
+ink.one parent	#6d28d9	none
+ink.not settled	#51606E	none
+tint.0	#EAF0FE	The ground of a button.
+tint.1	#EAF8EF	none
+tint.3	#FEF4E6	none
+tint.4	#FDECEC	none
+tint.5	#FDECEC	none
+tint.6	#FBE6E6	none
+tint.one parent	#F2ECFE	none
+level.1	#6fbf8a	The line at which one copy lies under the hypothesis.
+level.2	#64748b	Two copies.
+level.3	#fbbf24	Three.
+level.4	#f87171	Four.
+colour.side_a	#1B5A9E	The first partner of a joined gene.
+colour.side_b	#C24A00	The second partner.
+colour.missing	#FFFFFF	An exon that is missing.
+colour.event	#4A5663	An arc of the circle and an arc over the genome.
+colour.band.gneg	#FFFFFF	The bands, by their stain.
+colour.band.gpos25	#D5DADF	none
+colour.band.gpos33	#C9D0D6	none
+colour.band.gpos50	#AEB7C0	none
+colour.band.gpos66	#97A2AD	none
+colour.band.gpos75	#8A96A2	none
+colour.band.gpos100	#5B6773	none
+colour.band.gvar	#E1E6EA	none
+colour.band.stalk	#E9EDF0	none
+colour.band.acen	#C98A6B	The centromere.
+depth_low	-2	The depth track shows log2 ratios from here; a lower value is drawn at the edge.
+depth_high	1.6	To here.
+label.depth	Depth, log2	none
+label.share	B-allele frequency	none
+label.two_read	Two-read rate	none
+label.arm_not_assessed	not assessed	An arm without data.
+label.measured	measured	none
+label.placed_by_share	The junction lies on T2T-CHM13; it is drawn at the same share of the arm on GRCh38.	Copy number and junctions lie on two references.
+label.placed_by_share_circle	Copy number lies on GRCh38 and the junctions on T2T-CHM13: each is placed by its share of the arm.	none
+label.exon	exon {n}	none
+label.exon_short	shorter than a bin: the bins that overlap it are shown	An exon shorter than a bin.
+label.no_bin	no bin	none
+label.no_sites	no allele site	none
+label.sites_by_number	Allele sites lie on GRCh38 and are given to the exon of the same number there.	none
+label.sites_not_given	allele sites are not shown: the transcript has {t2t} exons on T2T-CHM13 and {hg38} on GRCh38	none
+label.run_mates	run-mates	none
+label.true_scale	True scale, {reference}	none
+label.no_gene	No transcript of this region: shown by its bins at true scale.	none
+label.no_bins	No depth of the bins is published for this region.	none
+label.reading_kept	reading frame kept	Said only where it is worked out from the transcripts.
+label.reading_lost	reading frame lost	none
+label.missing	missing	none
+label.repeated	repeated	none
+label.turned	turned	none
+label.before	before	none
+label.after	after	none
+label.inserted	insertion of {n} bases; where they are from is not in the table	none
+label.reciprocal	reciprocal junction	none
+label.one_junction	one junction of the inversion was found	none
+label.derivative	der({name})	A chromosome the junctions make is named by the chromosome whose centromere it holds.
+label.two_centromeres	two centromeres	none
+label.no_centromere	no centromere	none
+label.distance	{n} from {gene}	none
+label.inside	in {gene}	none
+label.no_named_gene	no gene is named here	none
+label.lies_in	in {gene}, which the annotation does not name	none
+label.more_genes	{n} genes in this stretch, {shown} drawn	none
+label.cut	the break lies in this exon	none
+label.no_joined	No joined gene is drawn: {why}	none
+word.callers_disagree	the callers do not agree on the orientation	Why only the breaks are drawn.
+word.orientation_open	the callers state two orientations and not which of them they saw	none
+word.orientation_none	no caller states an orientation	none
+word.more_partners	the event joins more than two places	none
+word.type_unknown	the callers do not say what kind of change it is	none
+word.both_keep_start	both ends keep the start of their gene	Why there is no joined gene.
+word.both_keep_end	both ends keep the end of their gene	none
+word.break_outside	a break lies outside the exons of its gene	none
+word.partner_element	the partner is an element or a place without a gene	none
+word.no_chromosome	an end lies on a sequence that is no chromosome	none
+arm_columns	total_copies=Copies|major_to_minor=Major and minor|log2_median=Depth, log2|on_target_minor_share=Allele share measured|on_target_predicted=Predicted|cell_fraction_from_depth=Cells|on_target_sites=Allele sites	The columns of the row of an arm, of the table cn_arms: COLUMN=HEADING. The first carries the state.
+hg38_part	tandem_duplications	The part of the table of duplications whose rows lie on GRCh38; the others lie on T2T-CHM13.
+label.chromosome	chromosome {name}	none
+label.exons	exons {from} to {to}	none
+label.n_genes	{n} genes	none
+label.gene_title	{gene}, {transcript}, {n} exons, strand {strand}	none
+label.to	to {place}, {size}	none
+label.centromere	centromere	none
+label.kind_deletion	deletion	What is lost, repeated, turned or put in, named in a drawing.
+label.kind_duplication	duplication	none
+label.kind_inversion	inversion	none
+label.kind_insertion	insertion	none
+call.GAIN	gain	The state of a call of the gene-level step.
+call.LOSS	loss	none
+call.HOMOZYGOUS_LOSS	loss	none
+call.NEUTRAL	unchanged	none
+call.not assessed	not assessed	none
+copies_within	0.35	A number of copies read inside a gene that lies further than this from a whole number is not settled: its dots are hollow.
+drivers_shown	8	So many genes of each of the two kinds have a button over the genome; the others, and the changes inside genes without a junction at both edges or without an exon, stand behind "All".
+genes_of_change	3	So many drivers are named beside a change on the genome.
+label.depth_short	Depth	none
+label.log2	log2	none
+label.share_short	B-allele	none
+label.two_read_short	Two-read	none
+label.two_read_rate	rate	none
+label.genes	Genes	none
+label.copies_0	0 copies	What the colours mean.
+label.copies_1	1	none
+label.copies_2	2	none
+label.copies_3	3	none
+label.copies_4	4	none
+label.copies_5	5	none
+label.copies_6	6 or more	none
+label.copies_one_parent	2 of one parent (cnLOH)	none
+label.copies_not_settled	not settled	none
+x_chromosome	chrX	Its depth is drawn against two copies, as that of the autosomes is.
+highlight_exon_needed	yes	yes: a change inside a gene is highlighted only where it also covers an exon of that gene, whole or in part, coding or not, in the transcript the report draws. What is left out stays behind the button at the end of the line and in every table.
+axis_low	-2	The depth axis of a chromosome, of the exons of a gene and of a stretch at true scale: log2 ratios from here.
+axis_high	2	To here. A dot outside the axis is drawn at its edge as a small arrow.
+axis_lowest	-6	Where dots stand for no copy the axis goes down to them, and to this at the most.
+axis_step	0.5	A line with its number at each of these steps.
+axis_dotted	0.5	The lines at this ratio, above and below 0, are dotted and have a colour of their own.
+colour.axis_dotted	#B45309	The dotted lines.
+colour.axis_dotted_ink	#8A3F06	Their numbers.
+label.outside_axis	{n} outside the axis, drawn at its edge as arrows	none
+label.outside_mark	outside the axis	none
+label.no_sites_gene	No informative allele site in this gene.	none
+label.no_sites_exons	No informative allele site in an exon of this gene.	none
+label.no_sites_chromosome	No informative allele site on this chromosome.	none
+tool_genes	100	So many genes at each end of the predicted expression are drawn.
+tool_z_span	3	A heatmap reaches its full blue and full red at so many standard deviations from the middle of the reference cases.
+tool_colour_steps	12	Steps of colour on each side of the middle.
+colour.tool_low	#2166AC	Low, in every picture of the methylation tool.
+colour.tool_middle	#F2F2F2	Neither high nor low.
+colour.tool_high	#B2182B	High.
+colour.tool_between	#7B6D8D	Borderline.
+colour.tool_none	#D9D4C5	No value.
+colour.tool_population	#5B7C99	The share of a population.
+colour.tool_group_AML	#B45309	The lineages keep the colours of the reference map of the tool.
+colour.tool_group_BALL	#0284C7	none
+colour.tool_group_TALL	#7C3AED	none
+colour.tool_group_MPAL	#DB2777	none
+label.tool_research	Research use only: this result does not feed the classification.	none
+label.tool_up	Predicted higher than in the reference cases: {n} genes	none
+label.tool_down	Predicted lower than in the reference cases: {n} genes	none
+label.tool_gene_says	z-score {z}, log2 fold change {change}	none
+label.tool_no_gene	no gene on this side	none
+label.tool_expression_scale	Length of a bar: the z-score against the reference cases. Red higher, blue lower.	none
+label.tool_score	Score	none
+label.tool_sample_at	This sample: score {score}, above {place} of {n} reference cases	none
+label.tool_no_value	no value	none
+label.tool_share_says	share of methylated reads {value}	none
+label.tool_z_says	z-score {value}	none
+label.tool_scale_z	z-score against the reference cases	none
+label.tool_scale_share	share of methylated reads	none
+label.tool_rows_say	{n} reference cases, one column each, from the lowest score to the highest. + raises the score, − lowers it.	none
+label.tool_marker_none	not assessed	none
+label.tool_marker_says	log2(TPM+1) {value}, standard deviation {sd}	none
+label.tool_line_says	upper end of the negative reference {value}	none
+label.tool_reads_above	above	none
+label.tool_reads_below	below	none
+label.tool_reads_borderline	borderline	none
+label.tool_reads_no_line	no reference	none
+label.tool_reads_not_assessed	not assessed	none
+label.tool_key_reference	reference cases: the middle half, and 10 to 90 per cent	none
+label.tool_key_line	end of the negative reference	none
+label.tool_key_sample	this sample	none
+label.tool_log2_short	log2(TPM+1)	none
+label.tool_plot_says	{x} {vx}, {y} {vy}	none
+label.tool_group_AML	AML	none
+label.tool_group_BALL	B-ALL	none
+label.tool_group_TALL	T-ALL	none
+label.tool_group_MPAL	MPAL	none
+label.tool_star	* the tool does not read this marker in the lineage of the sample	none
+label.tool_map_outside	{n} cases lie outside the frame	none
+label.tool_population_says	{share}% (95% interval {low}% to {high}%)	none
+label.tool_population_scale	Share of the cells; the line is the 95 per cent interval	none
+label.tool_not_for_lineage	the tool does not apply it to the lineage of this sample	none
+label.tool_no_score	the tool gives no score	none
+label.tool_no_cases	the file of the tool holds no reference cases for it	none
+label.tool_no_figures	The tool wrote no file of its figures for this sample, so its pictures are left out.	none
+label.tool_quality	The tool's own quality check did not pass: its pictures are not shown.	none
+label.tool_lacks	Not drawn: this version of the tool gives no {names}.	none
+label.tool_none_applies	The tool applies none of its signatures to the lineage of this sample.	none
+label.tool_no_place	The tool places this sample on no plane of its map.	none
+label.tool_other_plane	the tool does not place this sample on it	none
+label.tool_left_out	Not drawn: {n}	none
+label.tool_choose	Show	none
+label.tool_picture	Picture	none
+colour.arc_1	#B3261E	The rearrangements in the circle around the final diagnosis, in their order; from the fifth on the same colours with a broken line, from the ninth on grey.
+colour.arc_2	#5B3FA0	none
+colour.arc_3	#0A8FB0	none
+colour.arc_4	#C98500	none
+final_sizes	33,50,75,100	The sizes a drawing of the final report has a button for, in percent of the width of the page. Any size between can be drawn with the corner.
+final_size_least	25	The smallest size of a drawing of the final report, in percent of the width of the page.
+final_size_step	5	One press of an arrow key on the corner of a drawing changes its size by so much.
+final_size.circle	50	The size a drawing starts with, by its name; every other starts at the full width.
+final_words	7	No word in a drawing of the final report is smaller than this many points on paper, at any size of the drawing.
+colour.tool_population_part	#A9BDCC	A part of a population.
+label.tool_population_range	{low} to {high}	none
+label.tool_marrow_reads	{n} informative reads	none
+label.tool_not_blast	The panel is not a blast count.	none
+label.tool_marrow_absent	The tool wrote no marrow panel for this sample.	none
+label.tool_marrow_few	Too few reads: {n} informative reads, and at least 2,000 are needed. No shares are given.	none
+label.tool_marrow_line_few	too few reads	none
+label.tool_marrow_build	Not given: the alignment the tool read is not on GRCh37.	none
+label.tool_marrow_no_map	The tool has no such map for the lineage of this sample.	none
+label.tool_marrow_by_rule	Not drawn by the rule of the tool.	none
+label.tool_marrow_no_score	Not drawn: the tool read no score for one of its axes.	none
+label.tool_open_mark	Place uncertain	none

@@ -1,0 +1,361 @@
+# Pin of the SPARSH multiome checkout used by SPARSH_MULTIOME
+# (params.sparsh_multiome_dir), checked at the start of the step by
+# bin/check_pinned_clone.py. The step fails unless the checkout is the commit
+# below with no tracked file changed and no file added.
+#
+# The commit is the one the tag v0.6.8 leads to. The pin was moved to it on
+# 28 Dec 2026 from version 0.6.5 (commit 0617b884, which had no tag), at the
+# laboratory's word: the version writes a file of its figures, with a format
+# and a version of the format, and a new view of the cell populations, from
+# which the case report draws (docs/HANDOFF_2026-12-28_report_v4.md). The
+# weights are the same files as those of 0.6.5, byte for byte. The
+# checkout is a separate clone made for this pipeline under the reference
+# folder, beside the one of the earlier pin; the maintainer's working clone
+# on the same server changes by the hour and is neither used nor touched.
+# The model weights are not part of the repository: they are checked against
+# assets/sparsh_multiome_weights.tsv.
+#
+# The outside classifiers of the tool (AMLmapR, ALLCatchR2, MD-ALL) run in an
+# R environment of their own (params.sparsh_multiome_rscript), made on 27 Dec
+# 2026 with the tool's own scripts/install_r_classifiers.R. Its R and all its
+# packages are the rows r_version and r_package below, with the version in
+# the column sha256 and the source, with its commit, in the note;
+# bin/check_r_packages.py holds the environment to them at the start of the
+# step. ClinAML's package is there because the installer brings it; it is not
+# run (assets/multiome_outside_classifiers.tsv).
+#
+# To move the pin: change the commit row through a patch script, with the
+# reason, and write the weights table again if the weights changed.
+kind	path	sha256	bytes	note
+commit	.	d7c0400e0ac95e4a64c794cdad33f6d8b9ed0e2d	.	tag v0.6.8 (annotated), VERSION 0.6.8, 28 Dec 2026
+r_version	R	4.4.3	.	.
+r_package	ALLCatchR2	1.1	.	ThomasBeder/ALLCatchR2 5362ef7f360c385c11722add8bf0bffcd052b628
+r_package	AMLmapR	0.1.0	.	jeppeseverens/AMLmapR a3e227dc2dbf77a647eb7a4d4a58c95fc617f9c4
+r_package	AnnotationDbi	1.68.0	.	Bioconductor 3.20
+r_package	BH	1.87.0-1	.	CRAN
+r_package	Biobase	2.66.0	.	Bioconductor 3.20
+r_package	BiocGenerics	0.52.0	.	Bioconductor 3.20
+r_package	BiocManager	1.30.27	.	CRAN
+r_package	BiocNeighbors	2.0.0	.	Bioconductor 3.20
+r_package	BiocParallel	1.40.0	.	Bioconductor 3.20
+r_package	BiocSingular	1.22.0	.	Bioconductor 3.20
+r_package	Biostrings	2.74.0	.	Bioconductor 3.20
+r_package	DBI	1.4.0	.	CRAN
+r_package	DESeq2	1.46.0	.	Bioconductor 3.20
+r_package	DelayedArray	0.32.0	.	Bioconductor 3.20
+r_package	DelayedMatrixStats	1.28.0	.	Bioconductor 3.20
+r_package	FNN	1.1.4.1	.	CRAN
+r_package	GSEABase	1.68.0	.	Bioconductor 3.20
+r_package	GenomeInfoDb	1.42.0	.	Bioconductor 3.20
+r_package	GenomeInfoDbData	1.2.13	.	Bioconductor
+r_package	GenomicRanges	1.58.0	.	Bioconductor 3.20
+r_package	IRanges	2.40.0	.	Bioconductor 3.20
+r_package	KEGGREST	1.46.0	.	Bioconductor 3.20
+r_package	KernSmooth	2.23-27	.	CRAN
+r_package	LiblineaR	2.10-25	.	CRAN
+r_package	MASS	7.3-66	.	CRAN
+r_package	MDALL	2.0	.	gu-lab20/MD-ALL 3047c050f9945acad2c6b413f46f378369c47460
+r_package	Matrix	1.7-6	.	CRAN
+r_package	MatrixGenerics	1.18.0	.	Bioconductor 3.20
+r_package	ModelMetrics	1.2.2.2	.	CRAN
+r_package	R.methodsS3	1.8.2	.	CRAN
+r_package	R.oo	1.27.1	.	CRAN
+r_package	R.utils	2.13.0	.	CRAN
+r_package	R6	2.6.1	.	CRAN
+r_package	RANN	2.6.2	.	CRAN
+r_package	RColorBrewer	1.1-3	.	CRAN
+r_package	ROCR	1.0-12	.	CRAN
+r_package	RSQLite	3.54.1	.	CRAN
+r_package	RSpectra	0.16-2	.	CRAN
+r_package	Rcpp	1.1.2	.	CRAN
+r_package	RcppAnnoy	0.0.23	.	CRAN
+r_package	RcppArmadillo	15.6.2-1	.	CRAN
+r_package	RcppEigen	0.5.0.1-1	.	CRAN
+r_package	RcppHNSW	0.7.0	.	CRAN
+r_package	RcppProgress	0.4.2	.	CRAN
+r_package	RcppTOML	0.2.3	.	CRAN
+r_package	RcppThread	2.4.0	.	CRAN
+r_package	Rdpack	2.6.6	.	CRAN
+r_package	Rphenograph	0.99.1	.	JinmiaoChenLab/Rphenograph 0298487f0ee13aac55eb77d19992f6bd878ba2fc
+r_package	Rtsne	0.17	.	CRAN
+r_package	S4Arrays	1.6.0	.	Bioconductor 3.20
+r_package	S4Vectors	0.44.0	.	Bioconductor 3.20
+r_package	S7	1.0.1	.	CRAN
+r_package	SQUAREM	2026.1	.	CRAN
+r_package	ScaledMatrix	1.14.0	.	Bioconductor 3.20
+r_package	Seurat	5.5.1	.	CRAN
+r_package	SeuratObject	5.4.0	.	CRAN
+r_package	SingleR	2.8.0	.	Bioconductor 3.20
+r_package	SparseArray	1.6.0	.	Bioconductor 3.20
+r_package	SummarizedExperiment	1.36.0	.	Bioconductor 3.20
+r_package	UCSC.utils	1.2.0	.	Bioconductor 3.20
+r_package	XML	3.99-0.25	.	CRAN
+r_package	XVector	0.46.0	.	Bioconductor 3.20
+r_package	abind	1.4-8	.	CRAN
+r_package	annotate	1.84.0	.	Bioconductor 3.20
+r_package	askpass	1.2.1	.	CRAN
+r_package	assertthat	0.2.1	.	CRAN
+r_package	assorthead	1.0.0	.	Bioconductor 3.20
+r_package	base	4.4.3	.	R
+r_package	base64enc	0.1-6	.	CRAN
+r_package	beachmat	2.22.0	.	Bioconductor 3.20
+r_package	bit	4.6.0	.	CRAN
+r_package	bit64	4.8.6	.	CRAN
+r_package	bitops	1.1-0	.	CRAN
+r_package	blob	1.3.0	.	CRAN
+r_package	brew	1.0-10	.	CRAN
+r_package	brio	1.1.5	.	CRAN
+r_package	bslib	0.12.0	.	CRAN
+r_package	caTools	1.18.5	.	CRAN
+r_package	cachem	1.1.0	.	CRAN
+r_package	callr	3.7.6	.	CRAN
+r_package	caret	7.0-1	.	CRAN
+r_package	carrier	0.4.0	.	CRAN
+r_package	class	7.3-24	.	CRAN
+r_package	cli	3.6.6	.	CRAN
+r_package	cliapp	0.1.2	.	CRAN
+r_package	clinaml	1.0.1	.	clindet/clinaml 0a5a45cf17fd54cea005c5c9d53de3843e93a3c9
+r_package	clipr	0.8.1	.	CRAN
+r_package	clock	0.7.4	.	CRAN
+r_package	cluster	2.1.8.3	.	CRAN
+r_package	codetools	0.2-20	.	CRAN
+r_package	colorspace	2.1-3	.	CRAN
+r_package	commonmark	2.0.0	.	CRAN
+r_package	compiler	4.4.3	.	R
+r_package	cowplot	1.2.0	.	CRAN
+r_package	cpp11	0.5.5	.	CRAN
+r_package	crayon	1.5.3	.	CRAN
+r_package	credentials	2.0.3	.	CRAN
+r_package	crosstalk	1.2.2	.	CRAN
+r_package	curl	8.3.0	.	CRAN
+r_package	data.table	1.18.6.1	.	CRAN
+r_package	datasets	4.4.3	.	R
+r_package	deldir	2.0-4	.	CRAN
+r_package	desc	1.4.3	.	CRAN
+r_package	devtools	2.5.2	.	CRAN
+r_package	diagram	1.6.5	.	CRAN
+r_package	diffobj	0.3.10	.	CRAN
+r_package	digest	0.6.39	.	CRAN
+r_package	doRNG	1.8.6.3	.	CRAN
+r_package	dotCall64	1.2	.	CRAN
+r_package	downlit	0.4.5	.	CRAN
+r_package	dplyr	1.2.1	.	CRAN
+r_package	dqrng	0.3.2	.	CRAN
+r_package	e1071	1.7-17	.	CRAN
+r_package	edgeR	4.4.0	.	Bioconductor 3.20
+r_package	elasticnet	1.3	.	CRAN
+r_package	ellipsis	0.3.3	.	CRAN
+r_package	evaluate	1.0.5	.	CRAN
+r_package	fansi	1.0.7	.	CRAN
+r_package	farver	2.1.2	.	CRAN
+r_package	fastDummies	1.7.6	.	CRAN
+r_package	fastmap	1.2.0	.	CRAN
+r_package	filelock	1.0.3	.	CRAN
+r_package	fitdistrplus	1.2-6	.	CRAN
+r_package	fontawesome	0.5.3	.	CRAN
+r_package	foreach	1.5.2	.	CRAN
+r_package	formatR	1.14	.	CRAN
+r_package	fs	2.1.0	.	CRAN
+r_package	futile.logger	1.4.9	.	CRAN
+r_package	futile.options	1.0.1	.	CRAN
+r_package	future	1.83.0	.	CRAN
+r_package	future.apply	1.21.0	.	CRAN
+r_package	genefilter	1.88.0	.	Bioconductor 3.20
+r_package	generics	0.1.4	.	CRAN
+r_package	gert	2.5.0	.	CRAN
+r_package	ggplot2	4.0.5	.	CRAN
+r_package	ggrepel	0.9.8	.	CRAN
+r_package	ggridges	0.5.7	.	CRAN
+r_package	gh	1.6.1	.	CRAN
+r_package	gitcreds	0.1.2	.	CRAN
+r_package	glmnet	5.0	.	CRAN
+r_package	globals	0.20.0	.	CRAN
+r_package	glue	1.8.1	.	CRAN
+r_package	goftest	1.2-3	.	CRAN
+r_package	gower	1.0.2	.	CRAN
+r_package	gplots	3.3.0	.	CRAN
+r_package	grDevices	4.4.3	.	R
+r_package	graph	1.84.0	.	Bioconductor 3.20
+r_package	graphics	4.4.3	.	R
+r_package	grid	4.4.3	.	R
+r_package	gridExtra	2.3.1	.	CRAN
+r_package	gtable	0.3.6	.	CRAN
+r_package	gtools	3.9.5	.	CRAN
+r_package	hardhat	1.4.4	.	CRAN
+r_package	here	1.0.2	.	CRAN
+r_package	hexbin	1.28.6	.	CRAN
+r_package	highr	0.12	.	CRAN
+r_package	hms	1.1.4	.	CRAN
+r_package	htmltools	0.5.9	.	CRAN
+r_package	htmlwidgets	1.6.4	.	CRAN
+r_package	httpuv	1.6.17	.	CRAN
+r_package	httr	1.4.9	.	CRAN
+r_package	httr2	1.3.0	.	CRAN
+r_package	ica	1.0-3	.	CRAN
+r_package	igraph	2.3.4	.	CRAN
+r_package	ini	0.3.1	.	CRAN
+r_package	ipred	0.9-15	.	CRAN
+r_package	irlba	2.4.1	.	CRAN
+r_package	isoband	0.3.0	.	CRAN
+r_package	iterators	1.0.14	.	CRAN
+r_package	itertools	0.1-3	.	CRAN
+r_package	jquerylib	0.1.4	.	CRAN
+r_package	jsonlite	2.0.0	.	CRAN
+r_package	kernlab	0.9-33	.	CRAN
+r_package	kknn	1.4.1	.	CRAN
+r_package	knitr	1.52	.	CRAN
+r_package	labeling	0.4.3	.	CRAN
+r_package	lambda.r	1.2.4	.	CRAN
+r_package	lars	1.3	.	CRAN
+r_package	later	1.4.8	.	CRAN
+r_package	lattice	0.23-1	.	CRAN
+r_package	lava	1.9.3	.	CRAN
+r_package	lazyeval	0.2.3	.	CRAN
+r_package	leidenbase	0.1.36	.	CRAN
+r_package	lifecycle	1.0.5	.	CRAN
+r_package	limma	3.62.1	.	Bioconductor 3.20
+r_package	listenv	1.1.0	.	CRAN
+r_package	lmtest	0.9-40	.	CRAN
+r_package	lobstr	1.2.2	.	CRAN
+r_package	locfit	1.5-9.12	.	CRAN
+r_package	lpSolve	5.6.23	.	CRAN
+r_package	lubridate	1.9.5	.	CRAN
+r_package	magrittr	2.0.5	.	CRAN
+r_package	matrixStats	1.5.0	.	CRAN
+r_package	memoise	2.0.1	.	CRAN
+r_package	methods	4.4.3	.	R
+r_package	mgcv	1.9-4	.	CRAN
+r_package	mime	0.13	.	CRAN
+r_package	miniUI	0.1.2	.	CRAN
+r_package	mirai	2.7.4	.	CRAN
+r_package	missForest	1.6.1	.	CRAN
+r_package	munsell	0.5.1	.	CRAN
+r_package	nanonext	1.10.4	.	CRAN
+r_package	nlme	3.1-170	.	CRAN
+r_package	nnet	7.3-21	.	CRAN
+r_package	numDeriv	2016.8-1.1	.	CRAN
+r_package	openssl	2.6.0	.	CRAN
+r_package	otel	0.2.0	.	CRAN
+r_package	pROC	1.19.1	.	CRAN
+r_package	pak	0.11.2	.	CRAN
+r_package	parallel	4.4.3	.	R
+r_package	parallelly	1.50.0	.	CRAN
+r_package	patchwork	1.3.2	.	CRAN
+r_package	pbapply	1.7-4	.	CRAN
+r_package	pheatmap	1.0.13	.	CRAN
+r_package	pillar	1.11.1	.	CRAN
+r_package	pkgbuild	1.4.8	.	CRAN
+r_package	pkgcache	2.2.4	.	CRAN
+r_package	pkgconfig	2.0.3	.	CRAN
+r_package	pkgdown	2.2.1	.	CRAN
+r_package	pkgload	1.5.3	.	CRAN
+r_package	plotly	4.12.1	.	CRAN
+r_package	pls	2.9-0	.	CRAN
+r_package	plyr	1.8.9	.	CRAN
+r_package	png	0.1-9	.	CRAN
+r_package	polyclip	1.10-7	.	CRAN
+r_package	praise	1.0.0	.	CRAN
+r_package	prettycode	1.1.0	.	CRAN
+r_package	prettyunits	1.2.0	.	CRAN
+r_package	processx	3.10.0	.	CRAN
+r_package	prodlim	2026.03.11	.	CRAN
+r_package	profvis	0.4.0	.	CRAN
+r_package	progress	1.2.3	.	CRAN
+r_package	progressr	1.1.0	.	CRAN
+r_package	promises	1.5.0	.	CRAN
+r_package	proxy	0.4-29	.	CRAN
+r_package	ps	1.9.3	.	CRAN
+r_package	purrr	1.2.2	.	CRAN
+r_package	ragg	1.5.2	.	CRAN
+r_package	randomForest	4.7-1.2	.	CRAN
+r_package	ranger	0.18.0	.	CRAN
+r_package	rappdirs	0.3.4	.	CRAN
+r_package	rbibutils	2.4.1	.	CRAN
+r_package	rcmdcheck	1.4.0	.	CRAN
+r_package	rdtools	0.1.0	.	CRAN
+r_package	recipes	1.4.0	.	CRAN
+r_package	rematch2	2.1.2	.	CRAN
+r_package	remotes	2.5.0	.	CRAN
+r_package	reshape	0.8.10	.	CRAN
+r_package	reshape2	1.4.5	.	CRAN
+r_package	reticulate	1.47.0	.	CRAN
+r_package	rlang	1.3.0	.	CRAN
+r_package	rmarkdown	2.32	.	CRAN
+r_package	rngtools	1.5.2	.	CRAN
+r_package	roxygen2	8.1.0	.	CRAN
+r_package	rpart	4.1.27	.	CRAN
+r_package	rprojroot	2.1.1	.	CRAN
+r_package	rstudioapi	0.19.0	.	CRAN
+r_package	rsvd	1.0.5	.	CRAN
+r_package	rversions	3.0.0	.	CRAN
+r_package	sass	0.5.0	.	CRAN
+r_package	scales	1.4.0	.	CRAN
+r_package	scattermore	1.2	.	CRAN
+r_package	sctransform	0.4.3	.	CRAN
+r_package	selectr	0.6-0	.	CRAN
+r_package	sessioninfo	1.2.4	.	CRAN
+r_package	shape	1.4.6.1	.	CRAN
+r_package	shiny	1.14.0	.	CRAN
+r_package	shinyFeedback	0.4.0	.	CRAN
+r_package	shinydashboard	0.7.3	.	CRAN
+r_package	shinyjs	2.1.1	.	CRAN
+r_package	singscore	1.26.0	.	Bioconductor 3.20
+r_package	sitmo	2.0.2	.	CRAN
+r_package	snow	0.4-4	.	CRAN
+r_package	sourcetools	0.1.7-2	.	CRAN
+r_package	sp	2.2-3	.	CRAN
+r_package	spam	2.11-4	.	CRAN
+r_package	sparseMatrixStats	1.18.0	.	Bioconductor 3.20
+r_package	sparsevctrs	0.3.5	.	CRAN
+r_package	spatstat.data	3.1-9	.	CRAN
+r_package	spatstat.explore	3.8-2	.	CRAN
+r_package	spatstat.geom	3.8-2	.	CRAN
+r_package	spatstat.random	3.5-1	.	CRAN
+r_package	spatstat.sparse	3.2-0	.	CRAN
+r_package	spatstat.univar	3.2-0	.	CRAN
+r_package	spatstat.utils	3.2-5	.	CRAN
+r_package	splines	4.4.3	.	R
+r_package	statmod	1.5.3	.	CRAN
+r_package	stats	4.4.3	.	R
+r_package	stats4	4.4.3	.	R
+r_package	stringi	1.8.9	.	CRAN
+r_package	stringr	1.6.0	.	CRAN
+r_package	survival	3.8-12	.	CRAN
+r_package	sva	3.54.0	.	Bioconductor 3.20
+r_package	sys	3.4.3	.	CRAN
+r_package	systemfonts	1.3.6	.	CRAN
+r_package	tcltk	4.4.3	.	R
+r_package	tensor	1.5.1	.	CRAN
+r_package	testthat	3.3.2	.	CRAN
+r_package	textshaping	1.1.0	.	CRAN
+r_package	tibble	3.3.1	.	CRAN
+r_package	tidyr	1.3.2	.	CRAN
+r_package	tidyselect	1.2.1	.	CRAN
+r_package	timeDate	4052.112	.	CRAN
+r_package	timechange	0.4.0	.	CRAN
+r_package	tinytex	0.60	.	CRAN
+r_package	tools	4.4.3	.	R
+r_package	tximport	1.34.0	.	Bioconductor 3.20
+r_package	tzdb	0.5.0	.	CRAN
+r_package	umap	0.2.10.0	.	CRAN
+r_package	urlchecker	2.0.0	.	CRAN
+r_package	usethis	3.2.1	.	CRAN
+r_package	utf8	1.2.6	.	CRAN
+r_package	utils	4.4.3	.	R
+r_package	uwot	0.2.5	.	CRAN
+r_package	vctrs	0.7.3	.	CRAN
+r_package	viridisLite	0.4.3	.	CRAN
+r_package	waldo	0.6.2	.	CRAN
+r_package	watcher	0.2.3	.	CRAN
+r_package	whisker	0.4.1	.	CRAN
+r_package	withr	3.0.3	.	CRAN
+r_package	xfun	0.61	.	CRAN
+r_package	xgboost	3.4.2.1	.	R
+r_package	xml2	1.6.0	.	CRAN
+r_package	xopen	1.0.1	.	CRAN
+r_package	xtable	1.8-8	.	CRAN
+r_package	yaml	2.3.12	.	CRAN
+r_package	yardstick	1.5.0	.	CRAN
+r_package	zip	3.0.2	.	CRAN
+r_package	zlibbioc	1.52.0	.	Bioconductor 3.20
+r_package	zoo	1.9-0	.	CRAN

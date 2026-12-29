@@ -1,0 +1,47 @@
+# The sheet OncoVI reads (its own column names, in its order) and the column
+# of the clinical small-variant table each cell is filled from
+# (bin/small_variant_oncovi.py). Beside it, what the targeted pipeline
+# (patkarlab/nf-core-tspipe, bin/oncovi.py at commit 1199a60 of 27 Nov 2026)
+# fills the cell from, so that every difference between the two stands on
+# its row.
+#
+# oncovi_column: OncoVI's name of the cell.
+# table_column: the column of the clinical table; "." leaves the cell empty
+#   (the pipeline does not compute that value). A cell of the table without
+#   a value is empty in the sheet.
+# transform: strip_chr takes a leading "chr" off; "." changes nothing.
+# tspipe_column: the column the targeted pipeline fills the cell from; "."
+#   when it leaves the cell empty.
+# note: what differs between the two; "." when nothing does.
+#
+# The cells read from this pipeline's own columns (the frequencies of gnomAD
+# v4.1 joined by exact allele, and the review status of the ClinVar file) are
+# what this pipeline gave OncoVI before the small-variant path followed the
+# targeted pipeline. They are kept until the laboratory decides otherwise.
+oncovi_column	table_column	transform	tspipe_column	note
+CHROM	Chr	strip_chr	Chr	.
+POS	Start	.	Start	.
+REF	Ref	.	Ref	.
+ALT	Alt	.	Alt	.
+SYMBOL	Gene	.	Gene	The targeted pipeline passes its missing word "-1" on as a gene name; here a missing gene is an empty cell.
+Consequence	Consequence	.	Consequence	As for SYMBOL.
+HGVSc	HGVSc	.	HGVSc	.
+HGVSp	HGVSp	.	HGVSp	.
+gnomADe_AF	gnomade_AF	.	gnomAD_exome_AF	Here the exome frequency of gnomAD v4.1 for exactly this allele; there the exome frequency VEP reports.
+gnomADe_AFR_AF	gnomade_AF_afr	.	.	The targeted pipeline leaves the frequency of every single population empty.
+gnomADe_EAS_AF	gnomade_AF_eas	.	.	As above.
+gnomADe_NFE_AF	gnomade_AF_nfe	.	.	As above.
+gnomADe_AMR_AF	gnomade_AF_amr	.	.	As above.
+gnomADe_SAS_AF	gnomade_AF_sas	.	.	As above.
+gnomADg_AF	gnomadg_AF	.	gnomAD_genome_AF	Here the genome frequency of gnomAD v4.1 for exactly this allele; there the genome frequency VEP reports.
+gnomADg_AFR_AF	gnomadg_AF_afr	.	.	As for the exome frequencies of single populations.
+gnomADg_EAS_AF	gnomadg_AF_eas	.	.	As above.
+gnomADg_NFE_AF	gnomadg_AF_nfe	.	.	As above.
+gnomADg_AMR_AF	gnomadg_AF_amr	.	.	As above.
+gnomADg_SAS_AF	gnomadg_AF_sas	.	.	As above.
+ClinVar_germline	ClinVar	.	ClinVar	The same column. Its content differs: here the classification of the ClinVar file joined by exact allele, there that of ANNOVAR's ClinVar table (rules table, rule annotation, key clinvar_column).
+ClinVar_germline_ReviewStatus	clinvar_CLNREVSTAT	.	.	The targeted pipeline leaves the review status empty.
+phyloP100way_vertebrate_rankscore	.	.	.	.
+phastCons100way_vertebrate_rankscore	.	.	.	.
+SpliceAI_cutoff	.	.	.	.
+HGVSg	HGVSg	strip_chr	HGVSg	The targeted pipeline takes every "chr" out of the description, not only a leading one.

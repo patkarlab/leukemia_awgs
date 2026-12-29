@@ -23,6 +23,9 @@
       <li class="nav-item"><button class="nav-link"        data-bs-toggle="pill" data-bs-target="#tab-clinical"  type="button" role="tab">Variants &mdash; Clinical</button></li>
       <li class="nav-item"><button class="nav-link"        data-bs-toggle="pill" data-bs-target="#tab-filtered"  type="button" role="tab">Variants &mdash; All Filtered</button></li>
       <li class="nav-item"><button class="nav-link"        data-bs-toggle="pill" data-bs-target="#tab-translocations" type="button" role="tab">Translocations</button></li>
+      {% if ctx.rearrangements and ctx.rearrangements.found %}
+      <li class="nav-item"><button class="nav-link"        data-bs-toggle="pill" data-bs-target="#tab-rearrangements" type="button" role="tab">Rearrangements</button></li>
+      {% endif %}
       <li class="nav-item"><button class="nav-link"        data-bs-toggle="pill" data-bs-target="#tab-flt3"      type="button" role="tab">Focal duplications</button></li>
       <li class="nav-item"><button class="nav-link"        data-bs-toggle="pill" data-bs-target="#tab-cnv"       type="button" role="tab">Chromosome level</button></li>
       <li class="nav-item"><button class="nav-link"        data-bs-toggle="pill" data-bs-target="#tab-genecnv"   type="button" role="tab">Gene CNV</button></li>
@@ -267,6 +270,9 @@
       {% include 'baf_loh_tab.html.j2' %}
 
       {% include 'translocations_tab.html.j2' %}
+      {% if ctx.rearrangements and ctx.rearrangements.found %}
+      {% include 'rearrangements_tab.html.j2' %}
+      {% endif %}
       {% include 'ichor_tab.html.j2' %}
 
       {# ===== IGV tab ===== #}

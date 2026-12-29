@@ -1,0 +1,44 @@
+# The parts of the tabs of the report of a case: what stands on a tab, one part
+# in view at a time, with a switch where a tab has several.
+#
+# tab    the tab (report_tabs.tsv).
+# part   a short name of its own within the tab.
+# order  its place in the switch; the first part is the one a tab opens on.
+# title  the words on the switch.
+# holds  what the part shows, from the top, joined by |: a table, a chart, a
+#        view of pages or a block of figures by its name, or panel:NAME, a panel
+#        of the page (report_panels.js, report_page.js): genome, chromosome,
+#        gene, circle, event, cards, genes, drugs, gaps, record. Every table, chart, view and block of a tab stands in one
+#        part and in no other; the builder stops where one does not.
+#
+# A part is added, moved or renamed here and nowhere else.
+tab	part	order	title	holds
+case	case	1	Case	raised|quality_line|panel:genome|panel:cards
+genes	genes	1	Genes	panel:filters|panel:genes
+rearrangements	events	1	Rearrangements	panel:circle|rearrangement_events|panel:event
+rearrangements	duplications	2	Duplications	duplication_rows|panel:event|duplications
+rearrangements	junctions	3	Other junctions	junctions|junctions_excluded
+copy_number	genome	1	Genome, chromosome, gene	panel:genome|cn_changes|panel:chromosome|panel:gene
+copy_number	genes	2	Regions and segments of the panel	cn_drivers|gene_regions|gene_segments|junction_depth_support|chromosome_depth
+copy_number	hypotheses	3	Hypotheses and their tables	cn_hypotheses|cn_segments|cn_arms|cn_stretches
+copy_number	measured	4	Measurements and second method	cn_crosscheck_summary|cn_crosscheck|cn_calibration|cn_windows|cn_two_read_bins|cn_bins
+variants	pass	1	PASS	panel:filters|variants_pass|variant_filter_counts
+variants	all	2	All rows	panel:filters|variants_all
+germline	candidates	1	Candidates	germline_candidates|germline_candidate_counts
+germline	structural	2	Structural records	germline_gene_sv
+pharmacogenomics	entries	1	Entries	panel:drugs
+pharmacogenomics	positions	2	Positions and phase	pgx_named_positions|pgx_positions|pgx_phase_pairs
+pharmacogenomics	depth	3	Depth facts	pgx_depth_facts
+pharmacogenomics	tables	4	Tables of the entries	pgx_entries|pharmacogenomics
+methylation	classifiers	1	Classifiers	methylation_classifiers|panel:gaps|outside_classifiers
+methylation	pages	3	Pages of the two tools	methylation_pages
+methylation	tables	4	Tables of the two tools	sparsh_class|methylation_class|methylation_markers|methylation_signatures|methylation_expression|methylation_marrow_panel
+methylation	pictures	2	Pictures	panel:tool_pictures
+quality	figures	1	Depth and fragments	qc_raised|qc_cards|qc_regions|qc_depth|qc_lengths|qc_quality|qc_way|qc_region_depth
+quality	enrichment	2	Enrichment and sex	enrichment_status|enrichment_depth|enrichment_file_record|not_assessed|enrichment_intervals|sample_sex|sample_sex_readings|xy_window
+quality	run	3	Sample sheet, run and versions	qc_sample|qc_run|sample_sheet|software_versions|panel_consistency|code_symbols|pipeline_checks
+quality	values	4	Values of the figures	qc_figures|qc_depth_curve|qc_length_histogram|qc_quality_histogram
+files	files	1	Files of the run	published_files
+files	igv	2	IGV pages	igv_index
+files	rows	3	Rows of each tab	rows_of_tabs
+files	record	4	Filters, versions, excluded rows	panel:record

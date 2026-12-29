@@ -1,0 +1,555 @@
+# Which change of the copy number of an entry of the panel aWGS_AL_v2 the report
+# highlights. Approved by the laboratory with the second drawing of the report (27 Dec
+# 2026). The virtual panels of an entry, and what it is on the panel for, stand in
+# panel_virtual_panels.tsv.
+#
+# gene             the entry as the interval files of the panel name it: a gene, a
+#                  locus or a cluster. A region of several entries (A,B) has a row
+#                  for each.
+# highlight        loss: a tumour suppressor, highlighted where fewer copies are
+#                  read than the chosen hypothesis expects there. gain: an
+#                  oncogene, highlighted where more are. loss|gain: both. none.
+#                  The mark describes; it hides nothing and changes no call.
+# highlight_basis  where the mark is from.
+#
+# A report is not built when an entry of the panel has no row here or a row has no
+# entry. A panel with more genes needs more rows and no code. Read by
+# bin/report_builder/gene_groups.py.
+gene	highlight	highlight_basis
+GNB1	none	none
+PRDM16	none	none
+MAD2L2	none	none
+MTHFR	none	none
+RPL11	none	none
+STMN1	none	none
+ARID1A	loss	laboratory draft; agrees with public cancer gene lists
+ZNF362	none	none
+SFPQ	none	none
+CSF3R	none	none
+MPL	none	none
+TAL1	gain	laboratory draft; agrees with public cancer gene lists
+STIL	none	none
+EPS15	none	none
+NFIA	none	none
+JAK1	gain	laboratory draft; agrees with public cancer gene lists
+GFI1	none	none
+RPL5	loss	laboratory draft; agrees with public cancer gene lists
+RBM15	none	none
+DCLRE1B	none	none
+NRAS	gain	SPARSH multiome list; agrees with public cancer gene lists
+CD58	loss	laboratory draft; agrees with public cancer gene lists
+BCL9	gain	laboratory draft; agrees with public cancer gene lists
+VPS45	none	none
+ARNT	none	none
+MLLT11	none	none
+HAX1	none	none
+RIT1	none	none
+MEF2D	none	none
+PBX1	none	none
+RCSD1	none	none
+PRRX1	none	none
+ABL2	gain	laboratory draft; agrees with public cancer gene lists
+TPR	none	none
+BRINP3	none	none
+UBE2T	none	none
+EGLN1	none	none
+IRF2BP2	none	none
+MTR	none	none
+SH3YL1	none	none
+ACP1	none	none
+MYCN	gain	laboratory draft; agrees with public cancer gene lists
+DNMT3A	loss	laboratory draft; agrees with public cancer gene lists
+ASXL2	none	none
+ALK	gain	laboratory draft; agrees with public cancer gene lists
+STRN	none	none
+SOS1	none	none
+ZFP36L2	loss	laboratory draft; agrees with public cancer gene lists
+THADA	none	none
+EPAS1	none	none
+MSH2	loss	laboratory draft; agrees with public cancer gene lists
+MSH6	loss	laboratory draft; agrees with public cancer gene lists
+FANCL	none	none
+BCL11A	gain	laboratory draft; agrees with public cancer gene lists
+XPO1	gain	laboratory draft; agrees with public cancer gene lists
+PLEK	none	none
+IGK_LOCUS	none	none
+AFF3	none	none
+RANBP2	none	none
+BCL2L11	loss	laboratory draft; agrees with public cancer gene lists
+ZEB2	none	none
+HOXD13	none	none
+NABP1	none	none
+SF3B1	none	none
+IDH1	none	none
+IKZF2	loss	laboratory draft; not in public cancer gene lists
+ATIC	none	none
+FEV	none	none
+UGT1A6	none	none
+JAGN1	none	none
+FANCD2	none	none
+RAF1	none	none
+ANKRD28	none	none
+RARB	none	none
+TOP2B	none	none
+MLH1	loss	laboratory draft; agrees with public cancer gene lists
+CTNNB1	none	none
+SETD2	loss	laboratory draft; agrees with public cancer gene lists
+FOXP1	none	none
+DUX4L_3q12	none	none
+LNP1	none	none
+CBLB	none	none
+GOLGB1	none	none
+RUVBL1	none	none
+GATA2	none	none
+RPN1	none	none
+MBD4	none	none
+PPP2R3A	none	none
+MBNL1	none	none
+MLF1	none	none
+MECOM	gain	laboratory draft; agrees with public cancer gene lists
+TERC	none	none
+FNDC3B	none	none
+TBL1XR1	loss	laboratory draft; agrees with public cancer gene lists
+PIK3CA	gain	laboratory draft; agrees with public cancer gene lists
+IQCG	none	none
+NSD2	gain	laboratory draft; agrees with public cancer gene lists
+DHX15	none	none
+NWD2	none	none
+FIP1L1	none	none
+PDGFRA	gain	laboratory draft; agrees with public cancer gene lists
+KIT	gain	laboratory draft; agrees with public cancer gene lists
+SRP72	none	none
+CENPC	none	none
+BMP2K	none	none
+AFF1	none	none
+ABCG2	none	none
+RAP1GDS1	none	none
+TET2	loss	SPARSH multiome list; agrees with public cancer gene lists
+LEF1	loss	laboratory draft; agrees with public cancer gene lists
+FBXW7	loss	laboratory draft; agrees with public cancer gene lists
+NAF1	none	none
+DUX4_D4Z4_4q35_array	none	none
+DUX4	none	none
+CEP72	none	none
+BRD9	none	none
+TERT	none	none
+MTRR	none	none
+DUX4L_5p	none	none
+DNAJC21	none	none
+IL7R	gain	laboratory draft; agrees with public cancer gene lists
+NIPBL	none	none
+PIK3R1	none	none
+IQGAP2	none	none
+AGGF1	none	none
+DHFR	none	none
+SSBP2	none	none
+MEF2C	none	none
+TSLP	none	none
+SNX2	none	none
+IL3	none	none
+IRF1	loss	laboratory draft; agrees with public cancer gene lists
+AFF4	none	none
+TCF7	none	none
+EGR1	loss	SPARSH multiome list; agrees with public cancer gene lists
+NR3C1	loss	laboratory draft; not in public cancer gene lists
+CSNK1A1	loss	laboratory draft; not in public cancer gene lists
+CSF1R	gain	laboratory draft; agrees with public cancer gene lists
+PDGFRB	gain	laboratory draft; agrees with public cancer gene lists
+RPS14	loss	laboratory draft; not in public cancer gene lists
+TNIP1	none	none
+GRIA1	none	none
+EBF1	loss	SPARSH multiome list; agrees with public cancer gene lists
+TLX3	gain	laboratory draft; agrees with public cancer gene lists
+NPM1	none	none
+NKX2-5	none	none
+NSD1	none	none
+DDX41	loss	laboratory draft; agrees with public cancer gene lists
+NHP2	none	none
+HNRNPH1	none	none
+TPMT	none	none
+DEK	none	none
+HFE	none	none
+HLA_REGION	none	none
+FANCE	none	none
+CCND3	gain	laboratory draft; agrees with public cancer gene lists
+ZNF318	none	none
+PHIP	none	none
+MANEA	none	none
+CCNC	none	none
+FOXO3	none	none
+CD164	none	none
+LAMA2	none	none
+ARHGAP18	none	none
+MYB	gain	SPARSH multiome list; agrees with public cancer gene lists
+CCDC28A	none	none
+ARID1B	none	none
+CEP43	none	none
+AFDN	none	none
+PMS2	loss	laboratory draft; agrees with public cancer gene lists
+USP42	none	none
+HOXA_CLUSTER	none	none
+ELMO1	none	none
+TRG_LOCUS	none	none
+IKZF1	loss	SPARSH multiome list; agrees with public cancer gene lists
+SBDS	none	none
+AUTS2	none	none
+ELN	none	none
+GTF2I	none	none
+ABCB1	none	none
+CDK6	gain	laboratory draft; agrees with public cancer gene lists
+SAMD9	none	none
+SAMD9L	none	none
+CYP3A5	none	none
+CUX1	loss	SPARSH multiome list; agrees with public cancer gene lists
+POT1	loss	laboratory draft; agrees with public cancer gene lists
+BPGM	none	none
+TRIM24	none	none
+ZC3HAV1	none	none
+LUC7L2	loss	laboratory draft; not in public cancer gene lists
+BRAF	gain	laboratory draft; agrees with public cancer gene lists
+TRB_LOCUS	none	none
+PRSS1	none	none
+PRSS2	none	none
+EZH2	loss	SPARSH multiome list; agrees with public cancer gene lists
+KMT2C	loss	laboratory draft; agrees with public cancer gene lists
+XRCC2	none	none
+MNX1	none	none
+CSMD1	none	none
+PCM1	none	none
+PTK2B	none	none
+NSD3	none	none
+FGFR1	gain	laboratory draft; agrees with public cancer gene lists
+KAT6A	none	none
+CEBPD	none	none
+LYN	gain	laboratory draft; agrees with public cancer gene lists
+GGH	none	none
+MYBL1	gain	laboratory draft; agrees with public cancer gene lists
+NCOA2	none	none
+ZFHX4	none	none
+PAG1	none	none
+NBN	loss	laboratory draft; agrees with public cancer gene lists
+RUNX1T1	none	none
+ANGPT1	none	none
+RAD21	none	none
+MYC	gain	SPARSH multiome list; agrees with public cancer gene lists
+CCDC26	none	none
+RECQL4	none	none
+SMARCA2	none	none
+RFX3	none	none
+GLIS3	none	none
+JAK2	gain	SPARSH multiome list; agrees with public cancer gene lists
+PSIP1	none	none
+MLLT3	none	none
+CDKN2A	loss	SPARSH multiome list; agrees with public cancer gene lists
+CDKN2B	loss	SPARSH multiome list; agrees with public cancer gene lists
+SMU1	none	none
+FANCG	none	none
+PAX5	loss	SPARSH multiome list; agrees with public cancer gene lists
+ZCCHC7	none	none
+GRHPR	none	none
+DUX4L_9p	none	none
+CEMIP2	none	none
+HNRNPK	loss	laboratory draft; not in public cancer gene lists
+SLC28A3	none	none
+SYK	gain	laboratory draft; agrees with public cancer gene lists
+FANCC	none	none
+ERCC6L2	none	none
+TAL2	none	none
+ZNF618	none	none
+CDK5RAP2	none	none
+CNTRL	none	none
+FPGS	none	none
+SET	none	none
+ABL1	gain	SPARSH multiome list; agrees with public cancer gene lists
+NUP214	none	none
+ABO	none	none
+SEC16A	none	none
+NOTCH1	gain	SPARSH multiome list; agrees with public cancer gene lists
+GATA3	loss	laboratory draft; agrees with public cancer gene lists
+MLLT10	none	none
+ABI1	none	none
+ANKRD26	none	none
+KIF5B	none	none
+RET	gain	laboratory draft; agrees with public cancer gene lists
+TET1	none	none
+ZMIZ1	none	none
+PTEN	loss	SPARSH multiome list; agrees with public cancer gene lists
+RPP30	none	none
+HHEX	none	none
+CYP2C19	none	none
+TLX1	gain	laboratory draft; agrees with public cancer gene lists
+NT5C2	none	none
+ADD3	none	none
+SMC3	none	none
+SHOC2	none	none
+FGFR2	none	none
+DUX4L_10q26_array_A	none	none
+DUX4L_10q26_array_B	none	none
+HRAS	gain	laboratory draft; agrees with public cancer gene lists
+CD81	none	none
+NUP98	none	none
+LMO1	gain	laboratory draft; agrees with public cancer gene lists
+RRAS2	none	none
+FANCF	none	none
+WT1	loss	SPARSH multiome list; agrees with public cancer gene lists
+LMO2	gain	laboratory draft; agrees with public cancer gene lists
+ELF5	none	none
+SPI1	none	none
+MTA2	none	none
+SF1	none	none
+NUMA1	none	none
+PICALM	none	none
+EED	loss	laboratory draft; agrees with public cancer gene lists
+ATM	loss	SPARSH multiome list; agrees with public cancer gene lists
+DDX10	none	none
+ZBTB16	none	none
+KMT2A	gain	SPARSH multiome list; agrees with public cancer gene lists
+CBL	none	none
+USP2	none	none
+ARHGEF12	none	none
+FLI1	gain	laboratory draft; agrees with public cancer gene lists
+KDM5A	none	none
+CCND2	gain	laboratory draft; agrees with public cancer gene lists
+CHD4	none	none
+ZNF384	none	none
+FOXJ2	none	none
+ETV6	loss	SPARSH multiome list; agrees with public cancer gene lists
+CDKN1B	loss	laboratory draft; agrees with public cancer gene lists
+ATF7IP	none	none
+SLCO1B1	none	none
+ETNK1	none	none
+KRAS	gain	SPARSH multiome list; agrees with public cancer gene lists
+PPFIBP1	none	none
+DUX4L_12p	none	none
+KMT2D	loss	laboratory draft; agrees with public cancer gene lists
+PRPF40B	none	none
+RARG	none	none
+HOXC13	none	none
+NFE2	none	none
+RPS26	none	none
+DUX4L_12q	none	none
+CPSF6	none	none
+NAP1L1	none	none
+BTG1	loss	SPARSH multiome list; agrees with public cancer gene lists
+SH2B3	loss	laboratory draft; agrees with public cancer gene lists
+PTPN11	none	none
+SETD1B	none	none
+ZCCHC8	none	none
+FBRSL1	none	none
+ZMYM2	none	none
+CDX2	none	none
+FLT3	gain	SPARSH multiome list; agrees with public cancer gene lists
+PAN3	none	none
+BRCA2	loss	laboratory draft; agrees with public cancer gene lists
+NUDT15	none	none
+RB1	loss	SPARSH multiome list; agrees with public cancer gene lists
+DACH1	none	none
+ABCC4	none	none
+LIG4	none	none
+DUX4L_14q	none	none
+HNRNPC	none	none
+TRA_TRD_LOCUS	none	none
+ACIN1	none	none
+CEBPE	none	none
+TINF2	none	none
+STRN3	none	none
+SRP54	none	none
+NKX2-1	gain	laboratory draft; agrees with public cancer gene lists
+FANCM	none	none
+RAD51B	none	none
+YLPM1	none	none
+ESRRB	none	none
+CCDC88C	none	none
+TRIP11	none	none
+GOLGA5	none	none
+BCL11B	loss	SPARSH multiome list; agrees with public cancer gene lists
+EML1	none	none
+AKT1	gain	laboratory draft; agrees with public cancer gene lists
+IGH_LOCUS	none	none
+SLC12A6	none	none
+NOP10	none	none
+NUTM1	none	none
+KNL1	none	none
+RAD51	none	none
+MGA	loss	laboratory draft; agrees with public cancer gene lists
+MAP2K1	none	none
+PML	none	none
+EFL1	none	none
+NTRK3	none	none
+FANCI	none	none
+IDH2	none	none
+BLM	none	none
+SLX4	none	none
+CREBBP	loss	laboratory draft; agrees with public cancer gene lists
+GLIS2	none	none
+USP7	none	none
+DEXI	none	none
+SNX29	none	none
+ERCC4	none	none
+PARN	none	none
+MYH11	none	none
+PALB2	loss	laboratory draft; agrees with public cancer gene lists
+RBBP6	none	none
+CD19	none	none
+CORO1A	none	none
+SRCAP	none	none
+FUS	none	none
+DUX4L_16p	none	none
+CBFB	none	none
+CTCF	loss	laboratory draft; agrees with public cancer gene lists
+ACD	none	none
+TERF2	none	none
+RFWD3	none	none
+FENDRR	none	none
+FOXF1	none	none
+SLC7A5	none	none
+CBFA2T3	none	none
+FANCA	loss	laboratory draft; agrees with public cancer gene lists
+YWHAE	none	none
+PRPF8	none	none
+RPA1	none	none
+PHF23	none	none
+TP53	loss	SPARSH multiome list; agrees with public cancer gene lists
+WRAP53	none	none
+KDM6B	none	none
+CTC1	none	none
+GAS7	none	none
+NCOR1	none	none
+SHMT1	none	none
+NF1	loss	SPARSH multiome list; agrees with public cancer gene lists
+SUZ12	loss	laboratory draft; agrees with public cancer gene lists
+TAF15	none	none
+SYNRG	none	none
+MLLT6	none	none
+IKZF3	loss	laboratory draft; agrees with public cancer gene lists
+RARA	none	none
+STAT5B	gain	laboratory draft; agrees with public cancer gene lists
+STAT3	gain	laboratory draft; agrees with public cancer gene lists
+BRCA1	loss	laboratory draft; agrees with public cancer gene lists
+G6PC3	none	none
+ATXN7L3	none	none
+UBTF	none	none
+HOXB_CLUSTER	none	none
+IGF2BP1	gain	laboratory draft; not in public cancer gene lists
+HLF	none	none
+RAD51C	none	none
+CLTC	none	none
+PPM1D	none	none
+BRIP1	none	none
+PRKAR1A	none	none
+SRSF2	none	none
+SEPTIN9	none	none
+TYMS	none	none
+PTPN2	loss	laboratory draft; agrees with public cancer gene lists
+ZNF521	none	none
+SS18	none	none
+SETBP1	gain	laboratory draft; agrees with public cancer gene lists
+HAUS1	none	none
+TCF4	none	none
+PMAIP1	loss	laboratory draft; agrees with public cancer gene lists
+BCL2	gain	laboratory draft; agrees with public cancer gene lists
+ELANE	none	none
+DAZAP1	none	none
+TCF3	none	none
+ZBTB7A	none	none
+MAP2K2	none	none
+MLLT1	none	none
+MYO1F	none	none
+DNMT1	none	none
+TYK2	gain	laboratory draft; agrees with public cancer gene lists
+DNM2	none	none
+SMARCA4	none	none
+EPOR	gain	laboratory draft; agrees with public cancer gene lists
+CALR	none	none
+LYL1	none	none
+NOTCH3	none	none
+JAK3	gain	laboratory draft; agrees with public cancer gene lists
+ELL	none	none
+GATAD2A	none	none
+ZNF91	none	none
+CEBPA	none	none
+LSM14A	none	none
+CD22	none	none
+ACTN4	none	none
+HNRNPUL1	none	none
+RPS19	none	none
+BAX	loss	laboratory draft; agrees with public cancer gene lists
+RRAS	none	none
+CD33	none	none
+CNOT3	loss	laboratory draft; agrees with public cancer gene lists
+LAIR1	none	none
+U2AF2	none	none
+ITPA	none	none
+TASP1	none	none
+NKX2-4	none	none
+NKX2-2	none	none
+DUX4L_20p_A	none	none
+DUX4L_20p_B	none	none
+DUX4L_20p_C	none	none
+DUX4L_20p_D	none	none
+DUX4L_20p_E	none	none
+KIF3B	none	none
+ASXL1	loss	laboratory draft; agrees with public cancer gene lists
+NOL4L	none	none
+CBFA2T2	none	none
+TOP1	none	none
+NCOA5	none	none
+ZMYND8	none	none
+NCOA3	none	none
+CEBPB	none	none
+NFATC2	none	none
+GNAS	none	none
+RTEL1	none	none
+RUNX1	loss|gain	SPARSH multiome list; agrees with public cancer gene lists
+CBR3	none	none
+ERG	gain	laboratory draft; agrees with public cancer gene lists
+U2AF1	none	none
+SLC19A1	none	none
+DUX4L_22q	none	none
+SEPTIN5	none	none
+LZTR1	loss	laboratory draft; agrees with public cancer gene lists
+IGL_LOCUS	none	none
+BCR	none	none
+MN1	none	none
+CHEK2	loss	laboratory draft; agrees with public cancer gene lists
+EWSR1	none	none
+SF3A1	none	none
+MYH9	none	none
+IL2RB	none	none
+MRTFA	none	none
+EP300	loss	laboratory draft; agrees with public cancer gene lists
+CYP2D6	none	none
+CYP2D7	none	none
+PACSIN2	none	none
+CRLF2	gain	SPARSH multiome list; agrees with public cancer gene lists
+CSF2RA	none	none
+P2RY8	none	none
+OFD1	none	none
+FANCB	none	none
+PIGA	none	none
+ZRSR2	loss	laboratory draft; agrees with public cancer gene lists
+BCOR	loss	laboratory draft; agrees with public cancer gene lists
+USP9X	loss	laboratory draft; not in public cancer gene lists
+DDX3X	none	none
+KDM6A	loss	laboratory draft; agrees with public cancer gene lists
+UBA1	none	none
+WAS	none	none
+GATA1	none	none
+SMC1A	none	none
+ALAS2	none	none
+MED12	none	none
+BRWD3	none	none
+BTK	none	none
+PRPS1	none	none
+SEPTIN6	none	none
+ZBTB33	none	none
+STAG2	loss	laboratory draft; agrees with public cancer gene lists
+BCORL1	loss	laboratory draft; agrees with public cancer gene lists
+PHF6	loss	SPARSH multiome list; agrees with public cancer gene lists
+HMGB3	none	none
+RPL10	none	none
+G6PD	none	none
+DKC1	none	none
+BRCC3	none	none
+DUX4L_Yq_A	none	none
+DUX4L_Yq_B	none	none

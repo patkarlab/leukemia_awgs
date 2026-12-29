@@ -1,0 +1,11 @@
+chrom	start	end	match_mode	pos_exact	ref_exact	alt_exact	gene	reason	evidence	date_added	derived_from_assay
+chr1	.	.	exact	1100	C	T	GENE002	ARTIFACT	exact row of the fixture	2026-01-01	constructed
+chr1	1199	1205	region_indel	.	.	.	.	ARTIFACT	region of the fixture, with an evidence text that is longer than the eighty characters the reason keeps of it	2026-01-01	constructed
+chr1	1229	1235	region_indel	.	.	.	GENE009	REGION_FIRST	region row that stands before the exact row	2026-01-01	constructed
+chr1	.	.	exact	1232	TCA	T	GENE009	EXACT_SECOND	exact row that stands after the region row	2026-01-01	constructed
+chr1	.	.	exact	1262	TCA	T	GENE010	EXACT_FIRST	exact row that stands before the region row	2026-01-01	constructed
+chr1	1259	1265	region_indel	.	.	.	GENE010	REGION_SECOND	region row that stands after the exact row	2026-01-01	constructed
+chr1	.	.	exact	1300	A	T	GENE011	ARTIFACT	exact row at the position of the row in ANNOVAR's form	2026-01-01	constructed
+chr1	.	.	exact	1400	C	T	GENE012	POLYMORPHISM	exact row of the common row	2026-01-01	constructed
+chr2	.	.	exact	2100	A	G	GENEJ2100	ARTIFACT	component|with a bar in its evidence	2026-01-01	constructed
+chr2	.	.	exact	2500	AC	GT	GENEJ2500	ARTIFACT	the joined record itself	2026-01-01	constructed

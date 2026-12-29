@@ -10,7 +10,7 @@ process ICHORCNA {
     tuple val(meta), path("ichorcna_out/${meta.id}.params.txt"), optional: true, emit: params_file
     tuple val(meta), path("ichorcna_out/${meta.id}.seg.txt"),    optional: true, emit: seg
     tuple val(meta), path("ichorcna_out/${meta.id}.cna.seg"),    optional: true, emit: cna_seg
-    path "versions.yml",                                                              emit: versions
+    path "versions.yml",                                                              emit: versions, topic: versions
 
     script:
     // Native conda env at params.ichorcna_env_prefix — DO NOT activate.
@@ -63,6 +63,8 @@ process ICHORCNA {
         --normalPanel ${params.ichorcna_pon_rds} \\
         --centromere exclude.txt \\
         --includeHOMD False \\
+        --genomeBuild hg38 \\
+        --genomeStyle UCSC \\
         --chrs "c(1:22)" \\
         --chrTrain "${params.ichorcna_chrtrain}" \\
         --estimateNormal TRUE \\

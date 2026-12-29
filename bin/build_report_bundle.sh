@@ -71,6 +71,14 @@ if [[ ${#SAMPLES[@]} -eq 0 ]]; then
       | sed -E 's/(\.somatic_candidates)?(\.withAD)?\.v6_clinical\.tsv$//' | sort -u
   )
 fi
+# Only the samples of PANEL_TABLE, when the pipeline asks for that: a results
+# folder may hold samples of a panel that has the report of a case, which are
+# not part of this bundle. By hand, without the variable, every sample.
+if [[ -n "${BUNDLE_ONLY_PANEL_TABLE:-}" && -f "${PANEL_TABLE:-}" && ${#SAMPLES[@]} -gt 0 ]]; then
+  mapfile -t SAMPLES < <(
+    printf '%s\n' "${SAMPLES[@]}" | grep -Fx -f <(awk -F'\t' 'NR > 1 { print $1 }' "$PANEL_TABLE") || true
+  )
+fi
 if [[ ${#SAMPLES[@]} -eq 0 ]]; then
   echo "ERROR: no samples found under $RESULTS" >&2
   exit 1
@@ -260,6 +268,11 @@ if rows and "known_pair" in rows[0] and "known_mm_pair" not in rows[0]:
 PYALIAS
   fi
   copy_first "$d/translocations" "${s}.translocations.tsv" "$s" -name '*.translocations.tsv'
+  # For the Rearrangements tab, where the pipeline wrote them (a panel with
+  # evidence rules): the rules the table was described with, and the
+  # junctions the exclusion list dropped. Their absence is not an error.
+  copy_first "$d/translocations" "${s}.evidence_rules.tsv" "$s" -name '*.evidence_rules.tsv' 2>/dev/null
+  copy_first "$d/translocations" "${s}.excluded_junctions.tsv" "$s" -name '*.excluded_junctions.tsv' 2>/dev/null
 
   # CNV: the all-solutions figure and the fit parameters only.
   copy_first "$d/cnv" "${s}.ichor_all_sols.pdf" "$s" -path '*ichor*' -name '*all_sols*.pdf'
@@ -289,6 +302,15 @@ PYALIAS
   copy_first "$d/qc" "${s}.readlen_hist.png"    "$s" -name '*.readlen_hist.png'
   copy_first "$d/qc" "${s}.qscore_hist.png"     "$s" -name '*.qscore_hist.png'
   copy_first "$d/qc" "${s}.readlen_qscore.tsv"  "$s" -name '*.readlen_qscore.tsv'
+
+  # Enrichment: which MinKNOW target BED the sample was enriched with, what
+  # must be reported as not assessed because of it, and the checks behind
+  # that. Matched on the exact file name, so that a sample whose name begins
+  # with another's cannot be given the other's record.
+  copy_first "$d/qc" "${s}.enrichment_status.tsv" "$s" -name "${s}.enrichment_status.tsv"
+  copy_first "$d/qc" "${s}.not_assessed.tsv"      "$s" -name "${s}.not_assessed.tsv"
+  copy_all   "$d/qc" "$s" -name "${s}.enrichment_depth*.tsv"
+  copy_all   "$d/qc" "$s" -name "${s}.minknow_report_bed.tsv"
 
   # BAF / LOH: per-sample figures. The cohort tables are copied once below.
   copy_all "$d/baf_loh" "$s" -path '*baf_loh*' -name '*.png'
@@ -402,6 +424,28 @@ fi
 #
 # BUNDLE_NO_BAMS=1 to skip. BUNDLE_BAM_REGIONS to narrow further, e.g.
 #   BUNDLE_BAM_REGIONS="chr13:28030000-28040000 chr17:44200000-44220000"
+#
+# Each sample is sliced to its own panel. The pipeline hands over
+# PANEL_TABLE, a tab-separated table with a header line and the columns
+#   sample  panel  t2t_bed  hg38_bed
+# where a BED is an absolute path or a name inside PANEL_BED_DIR. For a run
+# by hand on a result set of one panel, PANEL_BED_T2T and PANEL_BED_HG38 name
+# the two BEDs for every sample and take precedence over the table. There is
+# no default panel: a sample with an alignment and no BED stops the script.
+
+# panel_bed_for <sample> <t2t|hg38>
+# Prints the BED for this sample and reference, or nothing when none is known.
+panel_bed_for() {
+  local sample="$1" which="$2" col=3 name=""
+  if [[ "$which" == t2t  && -n "${PANEL_BED_T2T:-}"  ]]; then echo "$PANEL_BED_T2T";  return 0; fi
+  if [[ "$which" == hg38 && -n "${PANEL_BED_HG38:-}" ]]; then echo "$PANEL_BED_HG38"; return 0; fi
+  if [[ -z "${PANEL_TABLE:-}" || ! -f "${PANEL_TABLE:-}" ]]; then return 0; fi
+  if [[ "$which" == hg38 ]]; then col=4; fi
+  name=$(awk -F'\t' -v s="$sample" -v c="$col" 'NR > 1 && $1 == s { print $c; exit }' "$PANEL_TABLE")
+  if [[ -z "$name" ]]; then return 0; fi
+  if [[ "$name" == /* ]]; then echo "$name"; else echo "${PANEL_BED_DIR:-.}/$name"; fi
+}
+
 if [[ -z "${BUNDLE_NO_BAMS:-}" ]]; then
   if ! command -v samtools > /dev/null 2>&1; then
     echo "WARNING: samtools not on PATH; alignments omitted from the bundle." >&2
@@ -410,8 +454,8 @@ if [[ -z "${BUNDLE_NO_BAMS:-}" ]]; then
       for bam in $(find "$RESULTS" -type f -name "${s}.t2t.bam" -o -type f -name "${s}.hg38.bam" 2>/dev/null); do
         base="$(basename "$bam")"
         case "$base" in
-          *.t2t.bam)  ref_bed="${PANEL_BED_T2T:-${SCRIPT_DIR}/../assets/AML_panel_t2t_chr.bed}" ;;
-          *.hg38.bam) ref_bed="${PANEL_BED_HG38:-${SCRIPT_DIR}/../assets/AML_panel_hg38.bed}" ;;
+          *.t2t.bam)  ref_bed="$(panel_bed_for "$s" t2t)" ;;
+          *.hg38.bam) ref_bed="$(panel_bed_for "$s" hg38)" ;;
           *) continue ;;
         esac
         mkdir -p "$BUNDLE/$s/bam"
@@ -422,11 +466,15 @@ if [[ -z "${BUNDLE_NO_BAMS:-}" ]]; then
           # sliced at hg38 coordinates.
           # shellcheck disable=SC2086
           samtools view -b -o "$dest" "$bam" ${BUNDLE_BAM_REGIONS}
-        elif [[ -f "$ref_bed" ]]; then
+        elif [[ -n "$ref_bed" && -f "$ref_bed" ]]; then
           samtools view -b -L "$ref_bed" -o "$dest" "$bam"
         else
-          echo "  - (missing) panel BED for $base: $ref_bed" >&2
-          continue
+          # Going on would ship a bundle without the reads its calls were
+          # made from, or with reads cut to another panel's intervals.
+          echo "ERROR: no panel BED for $base (sample $s): '${ref_bed:-none found}'." >&2
+          echo "  The pipeline passes PANEL_TABLE and PANEL_BED_DIR. By hand, set PANEL_BED_T2T and" >&2
+          echo "  PANEL_BED_HG38 to the sample's panel BEDs, or BUNDLE_NO_BAMS=1 to leave alignments out." >&2
+          exit 1
         fi
         samtools index "$dest"
         echo "  + $s/bam/$base ($(du -h "$dest" | cut -f1), sliced)"
@@ -441,4 +489,6 @@ du -sh "$BUNDLE"
 echo "Archive it with: bin/make_report_zip.sh $BUNDLE"
 echo ""
 echo "Per-sample contents:"
-find "$BUNDLE" -mindepth 2 -maxdepth 2 -type d | sed "s|^$BUNDLE/||" | sort | uniq -c | sort -rn | head -20
+# awk reads all its input; head would exit early and, under pipefail, could
+# kill sort with SIGPIPE (see make_report_zip.sh).
+find "$BUNDLE" -mindepth 2 -maxdepth 2 -type d | sed "s|^$BUNDLE/||" | sort | uniq -c | sort -rn | awk 'NR <= 20'

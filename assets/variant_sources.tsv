@@ -1,0 +1,18 @@
+# Reference files joined to every small-variant row by exact allele
+# (bin/join_variant_sources.py). The file of each source is a parameter; a
+# VERSION.tsv beside the file gives the version and download date that are
+# written into every table.
+# prefix: start of the columns this source adds.
+# site_columns: columns of the source record itself to carry (ID, FILTER).
+# fields: INFO tags to carry, comma-separated.
+# present_by: the carried column whose presence says "this allele is in the
+#   source" (used for the wording of absent rows and by the self-test).
+# population_fields: the fields that are frequencies of single populations;
+#   the highest of them is the row's highest population frequency. Empty for
+#   a source that gives no frequencies.
+# group, member: how the source is named in the population status of a row,
+#   for example "absent from <group> <member> and <member>".
+source	prefix	site_columns	fields	present_by	population_fields	group	member
+gnomAD_genomes	gnomadg	FILTER	AC,AN,AF,grpmax,AF_grpmax,AC_sas,AN_sas,AF_sas,AF_afr,AF_amr,AF_asj,AF_eas,AF_fin,AF_mid,AF_nfe,AF_ami,AF_remaining	FILTER	AF_sas,AF_afr,AF_amr,AF_asj,AF_eas,AF_fin,AF_mid,AF_nfe,AF_ami,AF_remaining	gnomAD v4.1	genomes
+gnomAD_exomes	gnomade	FILTER	AC,AN,AF,grpmax,AF_grpmax,AC_sas,AN_sas,AF_sas,AF_afr,AF_amr,AF_asj,AF_eas,AF_fin,AF_mid,AF_nfe,AF_remaining	FILTER	AF_sas,AF_afr,AF_amr,AF_asj,AF_eas,AF_fin,AF_mid,AF_nfe,AF_remaining	gnomAD v4.1	exomes
+ClinVar	clinvar	ID	ALLELEID,CLNSIG,CLNREVSTAT,CLNDN,ONC,ONCREVSTAT,ONCDN,SCI,SCIREVSTAT,SCIDN	ID			

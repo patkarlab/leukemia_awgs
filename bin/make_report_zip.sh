@@ -122,7 +122,10 @@ zip -r -q "$ZIP" "$NAME" "${EXCLUDES[@]}"
 # Windows Explorer still refuses paths beyond 260 characters when extracting,
 # and these bundles nest sample/igv/translocations/<event>.A.html. Warn before
 # the archive reaches a machine that cannot unpack it.
-LONGEST=$(unzip -l "$ZIP" | awk '{print $4}' | awk '{ print length }' | sort -rn | head -1)
+# One awk pass, not 'sort -rn | head -1': under pipefail a reader that exits
+# early can kill its writer with SIGPIPE, and the script then fails (exit
+# 141) after the archive is complete. It did, on a 2,789-entry bundle.
+LONGEST=$(unzip -l "$ZIP" | awk '{ n = length($4); if (n > m) m = n } END { print m + 0 }')
 BUDGET=$((260 - 40))
 if [[ -n "$LONGEST" && "$LONGEST" -gt "$BUDGET" ]]; then
   echo "WARNING: longest internal path is ${LONGEST} characters." >&2
@@ -137,7 +140,7 @@ echo ""
 echo "Entries: $(unzip -l "$ZIP" | tail -1 | awk '{print $2}')"
 echo ""
 echo "Top level:"
-unzip -l "$ZIP" | awk '{print $4}' | grep -E "^${NAME}/[^/]+/?$" | sort -u | head -20
+unzip -l "$ZIP" | awk '{print $4}' | grep -E "^${NAME}/[^/]+/?$" | sort -u | awk 'NR <= 20'
 
 if [[ "$LIGHT" -eq 1 ]]; then
   echo ""

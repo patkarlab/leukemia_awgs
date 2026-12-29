@@ -37,6 +37,50 @@ chrX bins are scaled by the observed X:autosome ratio rather than assumed
 diploid, so hemizygous regions in a male sample are not reported as losses.
 The ratio is measured, not declared.
 
+With a rules table and the table of SAMPLE_SEX (--sex-table) the copies a
+sample is expected to hold on X and Y are those of that table, the sex every
+step of the pipeline follows: bins on a sex chromosome are read against the
+depth those copies give, every row says how many copies were expected and
+why, and its copies are counted from them. A region of X present twice in
+either sex holds two copies and is read against the share of its reads that
+were kept during sequencing. That share is the sample's own: with the table
+of the quality step QC_XY_WINDOW (--xy-window-table) it is the depth ratio
+that step measured where it reads the window as rejected, and 1 where it
+reads the reads as kept. Where that step reads neither, no share is taken:
+the row of the region holds what was measured and reads not assessed in its
+level, ratio, copies and call, with the reason, and the region has no part
+in the baseline of its chromosome. Without that table the share is the
+fallback of the rules table. The row
+of the region records the share and where it is from. A region where no copy is
+expected is listed with the regions that cannot be read. Where the sex is
+not determined, or no table is given, the sex chromosomes are read as
+before and no copies are stated there.
+
+With a rules table every row of the table of regions also holds what was
+measured over its bins: the median depth, that depth over the autosomal
+median and the share of bins with cover, in the sample and in every run-mate.
+A region that is empty here and has cover in the reference is then written
+with the level, ratio and copies that were measured, not with a fixed value.
+
+RULES TABLE
+-----------
+With --rules-table (assets/gene_cnv_rules.tsv; a panel block names it with the
+key gene_cnv_rules) the step also does what bin/gene_cnv_describe.py
+describes: every table says what the reference was, in note lines at its head
+and in two columns, and the per-bin table <prefix>.gene_cnv_bins.tsv.gz is
+written. No segment is dropped for where its edges fall: the table of
+segments says what the exons say of each and has a default view, and the
+reader filters. A segment is called a loss or a gain, and given its copies,
+from its departure from the level of its own region, and its edges are
+fitted: the scan below only finds windows of fixed sizes. Every segment also
+says what the sample's own depth and each run-mate's own depth read over its
+bins, so that the mirror of a change in a run-mate is named. Exons are
+numbered on the transcript that --reference-transcripts names for the gene
+(a panel block names that table with the key gene_transcripts), and every
+segment says which transcript that was; a gene the table does not name is
+numbered on the longest transcript of the annotation, as before, and says so.
+Without --rules-table the tables are byte for byte what they were.
+
 Dependencies: pysam, numpy, matplotlib (all in the awgs_sv env).
 """
 
@@ -52,13 +96,31 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+# Shared reading of panel labels; lives beside this script in bin/.
+import panel_labels
+# What the step does with a rules table; beside this script in bin/.
+import gene_cnv_describe
+# Reader of the table of SAMPLE_SEX; beside this script in bin/.
+import sex_table
+
+
+def exon_tokens(name: str) -> List[str]:
+    """Gene tokens under which a region's exons are looked up.
+
+    Read with the shared reader. A comma-joined label, a merged interval,
+    gives its tokens sorted, as it always has; any other label gives them
+    in the order it names them."""
+    if panel_labels.is_compound(name):
+        return sorted(panel_labels.norm_tokens(name))
+    return panel_labels.token_list(name)
+
 try:
     import pysam
 except ImportError:
     sys.stderr.write("ERROR: pysam is required. Activate the awgs_sv env.\n")
     sys.exit(1)
 
-__version__ = "0.1.0"
+__version__ = "0.11.0"
 
 SUFFIX = {"LOCUS", "CLUSTER", "ENHANCER", "REGION", "INTERVAL"}
 
@@ -417,10 +479,10 @@ def main() -> int:
                          "median is used as the baseline for its genes [3]. "
                          "Below this the panel baseline is used.")
     ap.add_argument("--min-bins", type=int, default=4,
-                    help="Shortest reportable segment, in bins [4]. A KMT2A "
-                         "partial tandem duplication spans about 5 kb, so a "
-                         "longer floor makes the commonest intragenic event in "
-                         "AML structurally undetectable.")
+                    help="Shortest reportable segment, in bins [4]. A "
+                         "partial tandem duplication can span about 5 kb, so a "
+                         "longer floor makes short intragenic events "
+                         "structurally undetectable.")
     ap.add_argument("--seg-z", type=float, default=5.0,
                     help="Standard errors a window mean must depart from the "
                          "gene baseline [5.0]. Scored against the gene's own "
@@ -452,8 +514,55 @@ def main() -> int:
                          "default: a flat plot is the evidence that a locus "
                          "was examined and found normal, which a report needs "
                          "as much as it needs the abnormal ones.")
+    ap.add_argument("--rules-table", type=Path, default=None,
+                    help="Rules and wording of the step (assets/gene_cnv_rules.tsv). "
+                         "With it every table states the reference and the "
+                         "per-bin table is written; without it the step writes "
+                         "what it always has.")
+    ap.add_argument("--reference-transcripts", type=Path, default=None,
+                    help="Table of the transcript on which the exons of each "
+                         "gene are numbered (bin/derive_reference_transcripts.py). "
+                         "Read only with --rules-table. Without it, and for a "
+                         "gene it does not name, the longest transcript of the "
+                         "annotation is taken and every row says so.")
+    ap.add_argument("--reference-kind", default="run-mates",
+                    help="What the reference is built from [run-mates]. Read "
+                         "only with --rules-table, whose rows name the kinds "
+                         "the pipeline builds; today that is run-mates alone.")
+    ap.add_argument("--sex-table", type=Path, default=None,
+                    help="Table of SAMPLE_SEX (bin/sample_sex.py): the copies "
+                         "expected on X and Y. Read only with --rules-table.")
+    ap.add_argument("--sex-reference", default=None,
+                    help="Label, in the sex table, of the reference of this "
+                         "alignment. Needed with --sex-table.")
+    ap.add_argument("--xy-window-table", type=Path, default=None,
+                    help="Table of the quality step QC_XY_WINDOW of this sample "
+                         "(bin/qc_xy_window.py): the share of the reads of a "
+                         "region of X present twice in either sex that were kept "
+                         "during sequencing. Read only with --rules-table. "
+                         "Where the table reads the window neither as rejected "
+                         "nor as kept the region reads not assessed. "
+                         "Without it the fallback of the rules table is used and "
+                         "every row says so.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args()
+
+    rules = gene_cnv_describe.read_rules(args.rules_table) if args.rules_table else None
+    expected = None
+    if rules:
+        sex = None
+        if args.sex_table:
+            if not args.sex_reference:
+                sys.stderr.write("ERROR: --sex-table needs --sex-reference\n")
+                return 1
+            try:
+                sex = sex_table.read(args.sex_table)
+            except (sex_table.SexTableError, OSError) as exc:
+                sys.stderr.write(f"ERROR: {exc}\n")
+                return 1
+        kept = (gene_cnv_describe.KeptShare.from_quality_table(rules, args.xy_window_table, args.sample)
+                if args.xy_window_table else gene_cnv_describe.KeptShare.fallback(rules))
+        expected = gene_cnv_describe.Expected(rules, sex, args.sex_reference, "chrX", "chrY", kept)
 
     panel = load_panel(args.panel_bed)
     if not panel:
@@ -467,10 +576,13 @@ def main() -> int:
         sys.stderr.write("ERROR: zero autosomal on-target depth.\n")
         return 1
     xr = x_ratio(smp["bins"], auto_med)
-    sys.stderr.write(f"autosomal median {auto_med:.1f}x, X:A {xr:.2f} "
-                     f"({'one X' if xr < 0.75 else 'two X'})\n")
+    if expected:
+        sys.stderr.write(f"autosomal median {auto_med:.1f}x, X:A {xr:.2f}; {expected.statement()}\n")
+    else:
+        sys.stderr.write(f"autosomal median {auto_med:.1f}x, X:A {xr:.2f} "
+                         f"({'one X' if xr < 0.75 else 'two X'})\n")
 
-    ref, ref_xr = {}, 1.0
+    ref, ref_xr, refs = {}, 1.0, []
     if args.reference_bam:
         refs = []
         for rp in args.reference_bam:
@@ -497,6 +609,28 @@ def main() -> int:
             "Gene-level calls stand; intragenic calls are weaker, because a "
             "poorly enriched bin and a deleted bin look alike.\n")
 
+    # With a rules table: what the sample is expected to hold at each region.
+    places = {}
+    if expected:
+        spans = {}
+        for (chrom, pos), name in smp["region"].items():
+            lo, hi = spans.get(name, (chrom, pos, pos))[1:]
+            spans[name] = (chrom, min(lo, pos), max(hi, pos))
+        places = {name: expected.at(chrom, lo, hi + args.binsize)
+                  for name, (chrom, lo, hi) in spans.items()}
+
+    # A region whose depth has nothing to be read against (the copies are
+    # known, the share of their reads that reached the alignment is not):
+    # its bins are set against the median depth of the region itself, so
+    # that they can be told from each other and no share is assumed.
+    own_median = {}
+    if expected:
+        of_region = defaultdict(list)
+        for key, depth in smp["bins"].items():
+            if places[smp["region"][key]].unread:
+                of_region[smp["region"][key]].append(depth)
+        own_median = {name: (float(np.median(v)) or auto_med) for name, v in of_region.items()}
+
     # Per-bin log2, grouped by region.
     by_region: Dict[str, List[Tuple[str, int, float]]] = defaultdict(list)
     for key, depth in smp["bins"].items():
@@ -518,6 +652,11 @@ def main() -> int:
         # that bias is the limiting factor and the gene's own baseline absorbs
         # any offset the reference introduces.
         exp_self = auto_med * (xr if chrom == "chrX" else 1.0)
+        if expected and places[smp["region"][key]].unread:
+            exp_self = own_median[smp["region"][key]]
+        elif expected and places[smp["region"][key]].share is not None:
+            # The depth that the copies expected here give on target.
+            exp_self = auto_med * places[smp["region"][key]].share
         if exp_self <= 0:
             continue
         l2_self = np.log2(max(depth, 0.01) / exp_self)
@@ -546,6 +685,10 @@ def main() -> int:
         d = np.array([smp["bins"][(c, int(v[1]))] for v in vals])
         if float(np.mean(d >= auto_med * args.min_covered_fraction)) < args.min_covered_bins:
             continue
+        if expected and not places[name].read:
+            continue            # no copy expected here: no part of a baseline
+        if expected and places[name].unread:
+            continue            # nothing to read its depth against: no part of a baseline
         per_chrom[c].append(float(np.median([v[2] for v in vals])))
     chrom_base = {c: float(np.median(v)) for c, v in per_chrom.items()
                   if len(v) >= args.min_chrom_regions}
@@ -561,8 +704,38 @@ def main() -> int:
                      "GAIN" if med >= args.threshold else "NEUTRAL"),
             "used_as_baseline": "yes" if c in chrom_base else "no",
         })
+        if expected:
+            whole = expected.chromosome(c)
+            chrom_rows[-1].update(whole.cells(rules))
+            chrom_rows[-1]["copy_number"] = whole.copy_number(rules, cn_from_log2(med, args.purity))
 
-    plot_exons = load_exons(args.gff, {n.upper() for n in by_region})
+    # Whole labels, as before, plus the genes inside each comma-joined
+    # label. A legacy slash-joined label is still looked up whole and so
+    # still finds no exons.
+    exon_genes = {n.upper() for n in by_region}
+    for n in by_region:
+        if panel_labels.is_compound(n):
+            exon_genes.update(panel_labels.norm_tokens(n))
+    # With a rules table the exons are those of the transcript that the
+    # table of reference transcripts names; the annotation is read once.
+    plot_exons = {} if rules else load_exons(args.gff, exon_genes)
+    transcripts = {}
+    if rules:
+        if args.reference_transcripts and not args.reference_transcripts.exists():
+            sys.stderr.write(f"ERROR: {args.reference_transcripts} not found\n")
+            return 1
+        transcripts = gene_cnv_describe.load_transcripts(
+            rules, args.gff, exon_genes,
+            gene_cnv_describe.read_reference_transcripts(args.reference_transcripts)
+            if args.reference_transcripts else None)
+
+    # Run-mates in the order of their file names, so that nothing written
+    # depends on the order of the command line; no name is written.
+    mates, mate_medians = [], []
+    if rules:
+        order = sorted(range(len(refs)), key=lambda i: args.reference_bam[i].name)
+        mates = [refs[i]["bins"] for i in order]
+        mate_medians = [autosomal_median(m) for m in mates]
 
     gene_rows, seg_rows = [], []
     uninformative = []
@@ -581,6 +754,28 @@ def main() -> int:
         # dropped, so the gap is visible instead of absent.
         depths = np.array([smp["bins"][(chrom, int(pp))] for pp in pos])
         frac_cov = float(np.mean(depths >= auto_med * args.min_covered_fraction))
+        place = places.get(name)
+        # With a rules table: what was measured over the bins of the region,
+        # in the sample and in every run-mate. Written on every row.
+        measured = (gene_cnv_describe.measured_cells(
+            rules, depths, auto_med, args.min_covered_fraction, mates, mate_medians, chrom, pos)
+            if rules else {})
+        mate_measured = {c: measured[c] for c in gene_cnv_describe.RUN_MATE_MEASURED_COLUMNS
+                         if c in measured}
+        if place is not None and not place.read:
+            # No copy is expected here: the region is not read. It is listed
+            # with what its depth is, so that depth where none is expected
+            # can be seen.
+            uninformative.append({
+                "sample": args.sample, "region": name, "chrom": chrom,
+                "n_bins": len(l2),
+                "frac_bins_covered": f"{frac_cov:.3f}",
+                "median_depth": f"{float(np.median(depths)):.1f}",
+                "autosomal_median_depth": f"{auto_med:.1f}",
+                "reason": rules.s("uninformative_none_expected").format(basis=place.basis),
+            })
+            uninformative[-1].update(mate_measured)
+            continue
         if frac_cov < args.min_covered_bins:
             # A homozygous deletion is also empty, and CDKN2A/B is the case
             # that matters most. The two are separable only against a
@@ -610,6 +805,24 @@ def main() -> int:
                     "call": "HOMOZYGOUS_LOSS",
                     "n_reference_samples": str(len(args.reference_bam)),
                 })
+                if place is not None:
+                    gene_rows[-1].update(place.cells(rules))
+                if rules:
+                    # With a rules table the row holds what was measured, as
+                    # every other row does: the level of the region's bins
+                    # (a bin without reads is taken at the floor of the
+                    # logarithm), not a value fixed beforehand.
+                    raw = float(np.median(l2))
+                    level = raw - chrom_base.get(chrom, 0.0)
+                    # The call is that of cover, which needs no share; the
+                    # level is given only where the depth can be read.
+                    gene_rows[-1].update(place.level_cells({
+                        "median_log2": f"{level:.3f}",
+                        "log2_vs_panel": f"{raw:.3f}",
+                        "ratio": f"{2 ** level:.3f}",
+                        "copy_number": place.copy_number(rules, cn_from_log2(level, args.purity)),
+                    }))
+                    gene_rows[-1].update(measured)
                 continue
             uninformative.append({
                 "sample": args.sample, "region": name, "chrom": chrom,
@@ -623,6 +836,7 @@ def main() -> int:
                            "Without a reference an unenriched region and a "
                            "homozygous deletion are indistinguishable"),
             })
+            uninformative[-1].update(mate_measured)
             continue
 
         raw_med = float(np.median(l2))
@@ -641,13 +855,43 @@ def main() -> int:
                      "GAIN" if med >= args.threshold else "NEUTRAL"),
             "n_reference_samples": str(len(args.reference_bam)),
         })
+        if place is not None:
+            gene_rows[-1].update(place.cells(rules))
+            gene_rows[-1]["copy_number"] = place.copy_number(rules, cn_from_log2(med, args.purity))
+            gene_rows[-1].update(measured)
+            if place.unread:
+                # The copies are known and the share of their reads that
+                # reached the alignment is not: the row holds what was
+                # measured, and no level, ratio, copies or call.
+                gene_rows[-1].update(place.level_cells(
+                    {k: "" for k in ("median_log2", "log2_vs_panel", "ratio", "copy_number", "call")}))
         # Segment threshold is the larger of the global floor and this
         # gene's own scatter, so a noisy region has to clear a higher bar.
         seg_exons = []
-        for tok in name.upper().replace("_", "/").split("/"):
+        for tok in exon_tokens(name):
             seg_exons.extend(plot_exons.get(tok, []))
-        for s, e, sl2, nb in segment(l2r, pos, args.seg_z, args.threshold,
-                                     args.min_bins, args.binsize):
+        if rules:
+            # With a rules table the segments are described, not filtered:
+            # none is dropped for where its edges fall.
+            mate_values, mate_covered = gene_cnv_describe.run_mate_values(
+                mates, mate_medians, chrom, pos, args.min_covered_fraction)
+            seg_rows.extend(gene_cnv_describe.region_segments(
+                rules,
+                gene_cnv_describe.Region(args.sample, name, chrom, pos, l2, l2r,
+                                         gene_cnv_describe.region_transcripts(
+                                             transcripts, exon_tokens(name), int(pos.min()),
+                                             int(pos.max()) + args.binsize),
+                                         depths >= auto_med * args.min_covered_fraction,
+                                         mate_values, mate_covered, place.copies),
+                gene_cnv_describe.Scan(args.seg_z, args.threshold, args.min_bins,
+                                       args.binsize, args.purity, args.exon_edge_tol),
+                # the copies of a segment, counted from those expected at its region
+                lambda log2, purity, place=place: (
+                    cn_from_log2(log2, purity) * place.number / 2.0 if place.number
+                    else rules.s("copies_not_stated"))))
+        for s, e, sl2, nb in ([] if rules else
+                              segment(l2r, pos, args.seg_z, args.threshold,
+                                      args.min_bins, args.binsize)):
             ok, why = exon_supported(seg_exons, s, e + args.binsize,
                                      args.exon_edge_tol)
             if not ok and not args.keep_unsupported_segments:
@@ -680,8 +924,10 @@ def main() -> int:
                            "exons", "exon_support", "note"]),
     ):
         with open(path, "w", newline="") as fh:
+            # With a rules table the rows of the segments hold more than
+            # these columns; the table is then written once more, in full.
             w = csv.DictWriter(fh, fieldnames=cols, delimiter="\t",
-                               lineterminator="\n")
+                               lineterminator="\n", extrasaction="ignore")
             w.writeheader(); w.writerows(rows)
 
     if uninformative:
@@ -702,8 +948,41 @@ def main() -> int:
         w = csv.DictWriter(fh, fieldnames=["sample", "chrom", "n_regions",
                                            "median_log2", "copy_number", "call",
                                            "used_as_baseline"],
-                           delimiter="\t", lineterminator="\n")
+                           # With a rules table the rows hold more than these
+                           # columns; the table is then written once more, in full.
+                           delimiter="\t", lineterminator="\n", extrasaction="ignore")
         w.writeheader(); w.writerows(chrom_rows)
+
+    if rules:
+        # The same rows once more, with the statement of the reference at the
+        # head of every table and in two columns, and the per-bin table.
+        reference = gene_cnv_describe.Reference(rules, args.reference_kind,
+                                                len(args.reference_bam), bool(ref))
+        facts = [
+            f"autosomal on-target median depth {auto_med:.1f}; depth of chrX against the "
+            f"autosomes {xr:.2f}, in the reference {ref_xr:.2f}",
+            f"bins of {args.binsize} bp; reads of mapping quality {args.min_mapq} or more; "
+            f"a bin counts as covered at {args.min_covered_fraction} of the autosomal median; "
+            f"a region is read where at least {args.min_covered_bins} of its bins are covered; "
+            f"a bin without reads is taken at {gene_cnv_describe.DEPTH_FLOOR}x before the logarithm",
+            f"call_gene_cnv.py {__version__}; rules table "
+            f"{gene_cnv_describe.rules_identity(args.rules_table)}",
+            expected.statement(),
+            ("exons numbered on the transcripts of "
+             f"{gene_cnv_describe.rules_identity(args.reference_transcripts)}"
+             if args.reference_transcripts else
+             "no table of reference transcripts: exons numbered on the longest "
+             "transcript of the annotation"),
+        ]
+        gene_cnv_describe.write_tables(args.out_prefix, rules, reference, facts,
+                                       chrom_rows, gene_rows, seg_rows, uninformative)
+        bpath = Path(f"{args.out_prefix}.gene_cnv_bins.tsv.gz")
+        n_bins = gene_cnv_describe.write_bins(
+            bpath, rules, reference, facts, by_region, smp["bins"], auto_med,
+            args.min_covered_fraction, args.binsize, ref, mates, mate_medians,
+            {name: p.unread for name, p in places.items() if p.unread})
+        sys.stderr.write(f"  {reference.statement}\n  {n_bins:,} bins -> {bpath}\n"
+                         f"  {gene_cnv_describe.segment_counts(rules, seg_rows)}\n")
     for r in chrom_rows:
         if r["call"] != "NEUTRAL":
             sys.stderr.write(f"    {r['chrom']:<22} {r['call']:<8} "
@@ -765,8 +1044,15 @@ def main() -> int:
             # on a whole-gene axis, so horizontal text would overlap and be
             # dropped exactly where the exons are densest.
             ex = []
-            for tok in name.upper().replace("_", "/").split("/"):
+            for tok in exon_tokens(name):
                 ex.extend(exons.get(tok, []))
+            drawn = []
+            if rules:
+                # The exons that the table of segments numbers, and their transcripts.
+                drawn = [t for t in gene_cnv_describe.region_transcripts(
+                    transcripts, exon_tokens(name), int(vals[0][1]),
+                    int(vals[-1][1]) + args.binsize) if t.exons]
+                ex = [x for t in drawn for x in t.exons]
             if ex:
                 for s_, e_, num in ex:
                     plt.gca().add_patch(plt.Rectangle(
@@ -777,8 +1063,11 @@ def main() -> int:
                              color="#556677", clip_on=False)
             plt.ylim(-3.55, 2.2)
             plt.ylabel("log2 ratio")
-            plt.xlabel(f"{chrom} (Mb)")
+            plt.xlabel(f"{chrom} (Mb)" + ("; exons of " + ", ".join(t.accession for t in drawn)
+                                          if drawn else ""))
             sub = "  [uninformative]" if u in uninf else ""
+            if not sub and name in places and places[name].unread:
+                sub = f"  [{rules.s('plot_not_assessed')}]"
             plt.title(f"{args.sample}  {name}{sub}", fontsize=10)
             plt.tight_layout()
             plt.savefig(pdir / f"{args.sample}.{name.replace('/', '_')}.png")

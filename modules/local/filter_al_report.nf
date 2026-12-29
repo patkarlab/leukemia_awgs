@@ -9,11 +9,15 @@ process FILTER_AL_REPORT {
     tuple val(meta), path("al_filtered/*.al_clinical.tsv"),      optional: true, emit: clinical
     tuple val(meta), path("al_filtered/*.al_filtered.tsv"),      optional: true, emit: filtered
     tuple val(meta), path("al_filtered/al_filter_summary.tsv"),  optional: true, emit: summary
-    path "versions.yml", emit: versions
+    path "versions.yml", emit: versions, topic: versions
 
     script:
     def include_ig = params.al_include_ig ? '--include-ig' : ''
     """
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   panel_labels.py
     filter_al_somatic_candidates.py \\
         --panel-bed  ${panel_bed} \\
         --input      ${candidates_tsv} \\

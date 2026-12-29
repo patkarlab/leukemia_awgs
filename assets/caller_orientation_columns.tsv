@@ -1,0 +1,62 @@
+# Each caller's own orientation for a row of the annotated table of
+# structural variants, and every wording that goes with it
+# (bin/augment_sv_support.py --orientation-columns; the panel block's key
+# caller_orientation_columns). The merge is not changed.
+#
+# Why: the columns strands and orientation of the table come from the merged
+# record, which the merge tool (SURVIVOR) writes. For a junction between two
+# chromosomes that value is the tool's own: its default, or its reading of
+# one of the records, and it is often not what the callers state. The
+# callers' records are in the row (FORMAT/CO of the merged file, the same
+# records the reads are taken from), and each states an orientation in its
+# own file. These columns show it, caller by caller, and say whether the
+# callers agree. They describe; nothing is gated and no rule reads them.
+#
+# An orientation is two signs, end a of the row first, then end b: + where
+# the piece left of the position is kept, - where the piece right of it is
+# (VCF 4.2, section 5.4, as bin/type_breakends_by_orientation.py reads it).
+#
+# kind     column    a column the step adds, in this order; key is the caller
+#                    (as the merge names it) or "agree", value the name of
+#                    the column
+#          reading   how the breakend records of the caller named in key are
+#                    read; value is one of
+#                      breakend_alt       the two signs from the form of ALT
+#                      bracket_direction  only whether the two pieces lie on
+#                                         one strand or on opposite strands,
+#                                         from the direction of the bracket
+#                                         in ALT ( [ one strand, ] opposite )
+#                    A record with a type is read from its type whatever the
+#                    caller: a deletion + -, a duplication - +, an inversion
+#                    one of + + and - -, an insertion none.
+#          word      a wording of a cell
+#          note      a line written at the head of the table (and carried
+#                    into the tables made from it), in the order of the keys
+# status   definition, or provisional (a reading that rests on a measurement
+#          and not on the caller's documentation)
+# basis    where the row comes from
+kind	key	value	status	basis
+column	sniffles	orientation_sniffles	definition	Laboratory decision of 24 Dec 2026: a column giving each caller's own orientation for the row, read from the merged records
+column	cutesv	orientation_cutesv	definition	as above
+column	severus	orientation_severus	definition	as above
+column	savana	orientation_savana	definition	as above
+column	agree	caller_orientations_agree	definition	Laboratory decision of 24 Dec 2026: a column saying whether the callers agree
+reading	sniffles	bracket_direction	provisional	Measured on the three runs of the copy number phase (docs/HANDOFF_2026-12-23_copy_number.md, section 20): of 264 breakends of this caller between two chromosomes with a record of another caller within 100 bp at both ends, the bracket [ went with + - or - + in 135 of 135 and the bracket ] with - - in 129 of 129, while the place of the base in ALT followed section 5.4 in 22 of 264. Its INFO field STRAND reads +- on every breakend. So only the strand relation is read
+reading	cutesv	breakend_alt	definition	VCF 4.2, section 5.4. Measured on the same runs: where two or three of cuteSV, Severus and SAVANA have a breakend in one merged row, they state one orientation in 1,408 of 1,446 rows
+reading	severus	breakend_alt	definition	VCF 4.2, section 5.4. Its own INFO field STRANDS equals this reading in every record of the same runs
+reading	savana	breakend_alt	definition	VCF 4.2, section 5.4. Its own INFO field BP_NOTATION equals this reading in every record of the same runs
+word	not_in_row	caller not in the row	definition	The caller is not among the callers of the row (column callers)
+word	not_found	record not found	definition	The caller is in the row and none of its records that the merge names is in the caller's file
+word	same_strand	one strand (+- or -+)	definition	bracket_direction, bracket [
+word	strand_flip	opposite strands (++ or --)	definition	bracket_direction, bracket ]
+word	inversion	inversion (++ or --)	definition	A record typed as an inversion states no signs
+word	insertion	no orientation (insertion)	definition	An insertion has one position
+word	unread	not stated in the record	definition	A breakend whose ALT is none of the four forms, or a record of another type
+word	agree_yes	yes	definition	Two or more callers state an orientation and one orientation is stated or allowed by each of them
+word	agree_no	no	definition	Two or more callers state an orientation and no orientation is allowed by all of them
+word	agree_one	one caller states an orientation	definition	Nothing to compare
+word	agree_none	no caller states an orientation	definition	Nothing to compare
+note	1	strands and orientation: written by the merge tool (SURVIVOR) for the merged record. For a row between two chromosomes the value is the tool's default or its own reading of one record; it is not the orientation the callers state, and no rule of the pipeline reads it there	definition	Laboratory decision of 24 Dec 2026. Within one chromosome see note 2
+note	2	Within one chromosome the type of a row is read from strands (deletion + -, duplication - +, inversion + + or - -); a breakend within one chromosome is typed by its own orientation before the merge	definition	bin/annotate_al_fusions.py (call_kind), bin/type_breakends_by_orientation.py
+note	3	{columns}: each caller's own orientation for the row, read from its records that the merge put into the row; two signs, end a first, + where the piece left of the position is kept and - where the piece right of it is. {agree}: whether the callers that state an orientation state or allow the same one. These columns describe; no rule reads them	definition	This table
+note	4	Sniffles writes its breakends in another notation than the other callers; only the strand relation is read from them (provisional)	provisional	Row reading sniffles

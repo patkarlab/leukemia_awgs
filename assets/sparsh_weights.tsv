@@ -1,0 +1,28 @@
+# Checksums of the SPARSH resources folder (params.sparsh_resources), checked at the start of SPARSH_PILEUP and of SPARSH
+# by bin/check_resource_files.py: the folder must hold exactly these files. Written by --write-table on 25 Dec 2026.
+# sparsh_model_0.4.0/  the model the tool was published with (version 0.4.0: five networks, 354,551 CpGs, 32 classes),
+#                      a copy of the folder on the laboratory's server; every file agrees with the folder's own SHA256SUMS.
+# reference/           GRCh37 as the tool's README describes it (hg19_main.fa: the 24 main chromosomes of UCSC hg19,
+#                      md5 1831aa6238818b0686686125b51b91e5, the checksum the README gives), its samtools index, and the
+#                      minimap2 index made from it with the tool's own command (minimap2 2.31, -x map-ont).
+# manifest/            Illumina's manifest of the MethylationEPIC v2.0 array (EPIC-8v2-0_A2.csv, 937,055 loci), from which
+#                      the tool takes the GRCh37 position of each probe.
+# The folder is read, never written.
+path	sha256	bytes
+manifest/EPIC-8v2-0_A2.csv	b1c37ab9503128ea5abd6fac72ea51eb445fccffe0b092ce9cea32b662040552	976102099
+reference/hg19_main.fa	ecfa54a494fd070d7675db07ba15bdbdde4145045c2982b958d3e3553bd5bb55	3157591129
+reference/hg19_main.fa.fai	c8a0501c18bb7b244ef6f5cbab4a4937b0bf5ed0bab5c9bfb4c62544a714742a	760
+reference/hg19_main.fa.map-ont.mmi	85be0453c013e194eb56a1f3926c1ce956fdd0060f503826a83a802db7628499	7150417881
+sparsh_model_0.4.0/SHA256SUMS	0ca6ca047f13bf122bb722369b27e8d74edb1460ff640f1316111d7d271bb10b	1030
+sparsh_model_0.4.0/class_mapping.json	e3137c32c4ea154b794f6c4eed4aa7c12ac956ad2178aef5ea273cb6f35a3ec3	831
+sparsh_model_0.4.0/config.json	c6681ba2ced3c36e74f3fab7d805a5cc7bd9bc4a69c6faf0961b7515144b66a8	4976
+sparsh_model_0.4.0/cv_metrics_by_condition.csv	18bf559c70019622a36dc33a67b282786ddacdcde833cb42b13be7626f4f6200	2655
+sparsh_model_0.4.0/cv_recall_by_class.csv	1967eb5cf4438bbde92ce13c1200c5243b342fdfdaecc9055a5a538c8df7857e	5201
+sparsh_model_0.4.0/environment.json	8deac1e32bcfccca65a27c61851500305bdacc3515f1fd058c6633f3a1c83e57	363
+sparsh_model_0.4.0/fold_models/fold1.pt	d5a39ff6383b14483304bb657761dbcb41bdbdcdd5e53d8e83208e5af6f8b851	1454937435
+sparsh_model_0.4.0/fold_models/fold2.pt	23e2a3fd737358373fc21cb70106a595d93077299c2d762d327c1915f2474b59	1454937435
+sparsh_model_0.4.0/fold_models/fold3.pt	cba14ac9039a432617da890f2dae2eb458815e58870b6c4d7c526fc1c75b4b3b	1454937435
+sparsh_model_0.4.0/fold_models/fold4.pt	a186a8ddabdd42d36e5453d4b817108d046af72f87fec4329e968ebb56450937	1454937435
+sparsh_model_0.4.0/fold_models/fold5.pt	de159d99809ce5f86eb5bb0b80191dcaba6cff0fdd89eae815a21fccd3926a8c	1454937435
+sparsh_model_0.4.0/label_map.json	e24d68331590937bf6b9f1398f67ef9e6b56cf87453afeefaae195a81651ddd7	420
+sparsh_model_0.4.0/selected_cpgs.json	c2ba3a59314e09c1ed6db6586541207e7f4d3a587ad76dd7f282758ffd311eaf	4963714

@@ -1,0 +1,136 @@
+row	Chr	Start	Ref	Alt	Gene	case
+1	chr10	1000	A	G	GENE077	nine alternate reads
+2	chr10	1100	A	G	GENE078	ten alternate reads
+3	chr10	1200	A	G	GENE079	one alternate read
+4	chr10	1300	A	G	GENE080	two alternate reads
+5	chr10	1400	A	G	GENE081	no alternate read
+6	chr10	1500	A	G	GENE082	no count of alternate reads
+7	chr10	1600	A	G	GENEA	three alternate reads at a hotspot residue: exempt
+8	chr10	1700	A	G	GENEA	one alternate read, synonymous change at a hotspot residue: not exempt
+9	chr11	1000	A	G	GENE085	no caller count
+10	chr11	1100	A	G	GENEA	no caller count at a hotspot residue: not exempt
+11	chr11	1200	A	G	GENEX	no caller count on an always-exempt row: exempt
+12	chr11	1300	A	G	GENEX	one caller and two reads on an always-exempt row: exempt
+13	chr11	1400	A	G	GENEX	one caller, synonymous change on an always-exempt row: exempt
+14	chr11	1500	A	G	GENEX	one caller at another residue of the always-exempt gene: not exempt
+15	chr11	1600	A	G	GENEX	ClinVar Benign on an always-exempt row: a hotspot residue, not CLINVAR_BENIGN
+16	chr1	1000	A	G	GENE001	plain row: PASS
+17	chr1	1100	C	A	GENE003	another allele at the position of an exact row: not hit
+18	chr1	1100	C	T	GENE002	blacklist, exact row
+19	chr1	1198	A	AT	GENE007	insertion two bases before a region: not hit
+20	chr1	1199	A	AT	GENE006	blacklist, insertion one base before a region (padding)
+21	chr1	1202	ACG	A	GENE004	blacklist, deletion that overlaps a region
+22	chr1	1203	G	T	GENE005	single-base change inside a region: not hit
+23	chr1	1204	AC	GT	GENE008	blacklist, change of two bases inside a region
+24	chr1	1232	TCA	T	GENE009	a region row before an exact row of the same record: the region row's reason
+25	chr1	1262	TCA	T	GENE010	an exact row before a region row: the exact row's reason
+26	chr1	1300	-	T	GENE011	ANNOVAR's form of an allele at a blacklisted position: no row matches
+27	chr1	1400	C	T	GENE012	common and blacklisted: BLACKLIST comes first
+28	chr2	2000	A	G	GENEJ2000	first component of the joined record: by its own rules, PASS
+29	chr2	2000	AC	GT	GENEJ2000	joined record: by its own rules, PASS
+30	chr2	2001	C	T	GENEJ2000	second component of the joined record: by its own rules, PASS
+31	chr2	2100	A	G	GENEJ2100	first component of the joined record: one component blacklisted, the record takes its reason
+32	chr2	2100	AC	GT	GENEJ2100	joined record: one component blacklisted, the record takes its reason
+33	chr2	2101	C	T	GENEJ2100	second component of the joined record: one component blacklisted, the record takes its reason
+34	chr2	2200	A	G	GENEJ2200	first component of the joined record: every component common, the record is common
+35	chr2	2200	AC	GT	GENEJ2200	joined record: every component common, the record is common
+36	chr2	2201	C	T	GENEJ2200	second component of the joined record: every component common, the record is common
+37	chr2	2300	A	G	GENEJ2300	first component of the joined record: one component common, one not: by its own rules
+38	chr2	2300	AC	GT	GENEJ2300	joined record: one component common, one not: by its own rules
+39	chr2	2301	C	T	GENEJ2300	second component of the joined record: one component common, one not: by its own rules
+40	chr2	2400	A	G	GENEJ2400	first component of the joined record: one component common, one without a frequency: by its own rules
+41	chr2	2400	AC	GT	GENEJ2400	joined record: one component common, one without a frequency: by its own rules
+42	chr2	2401	C	T	GENEJ2400	second component of the joined record: one component common, one without a frequency: by its own rules
+43	chr2	2500	A	G	GENEJ2500	first component of the joined record: the record itself blacklisted
+44	chr2	2500	AC	GT	GENEJ2500	joined record: the record itself blacklisted
+45	chr2	2501	C	T	GENEJ2500	second component of the joined record: the record itself blacklisted
+46	chr2	2600	A	G	GENE031	component whose joined record is not in the table
+47	chr3	3000	A	G	GENED1	two rows of one allele and gene: the one with a coding change is kept
+48	chr3	3000	A	G	GENED1	two rows of one allele and gene: the one without a coding change goes
+49	chr3	3100	A	G	GENED2	two rows of one allele and gene: the one without a caller count goes
+50	chr3	3100	A	G	GENED2	two rows of one allele and gene: the one with a caller count is kept
+51	chr3	3200	A	G	GENED3	two rows of one allele and gene: the one with more filled cells is kept
+52	chr3	3200	A	G	GENED3	two rows of one allele and gene: the one with fewer filled cells goes
+53	chr3	3300	-	T	GENED4	row in ANNOVAR's form without a coding change, beside an annotated row: goes
+54	chr3	3300	A	AT	GENED4	the annotated row of the same position and gene: kept
+55	chr3	3400	AT	-	GENED5	row in ANNOVAR's form without a coding change and without a partner: kept
+56	chr3	3500	A	G	GENED6	one allele in two genes: both kept (first)
+57	chr3	3500	A	G	GENED7	one allele in two genes: both kept (second)
+58	chr3	3600	-	T	GENED8	row in ANNOVAR's form with a coding change, beside an annotated row: kept
+59	chr3	3600	A	AT	GENED8	the annotated row beside it: kept
+60	chr4	-1	C	T	GENEO15	overlap, a row without a position: no note
+61	chr4	4000	ACT	A	GENEO1	overlap, deletion: same callers, fractions and reads close: note
+62	chr4	4005	C	T	GENEO1	overlap, single-base change: same callers, fractions and reads close: note
+63	chr4	4100	A	G	GENEO2	overlap, two single-base changes: no note (first)
+64	chr4	4103	C	T	GENEO2	overlap, two single-base changes: no note (second)
+65	chr4	4200	ACT	A	GENEO3	overlap, deletion: eleven bases apart: no note
+66	chr4	4211	C	T	GENEO3	overlap, single-base change: eleven bases apart: no note
+67	chr4	4300	ACT	A	GENEO4	overlap, deletion: ten bases apart: note
+68	chr4	4310	C	T	GENEO4	overlap, single-base change: ten bases apart: note
+69	chr4	4400	ACT	A	GENEO5	overlap, deletion: different callers: no note
+70	chr4	4405	C	T	GENEO5	overlap, single-base change: different callers: no note
+71	chr4	4500	ACT	A	GENEO6	overlap, deletion: the same callers in another order: note
+72	chr4	4505	C	T	GENEO6	overlap, single-base change: the same callers in another order: note
+73	chr4	4600	ACT	A	GENEO7	overlap, deletion: fractions 2.5 points apart: no note
+74	chr4	4605	C	T	GENEO7	overlap, single-base change: fractions 2.5 points apart: no note
+75	chr4	4700	ACT	A	GENEO8	overlap, deletion: fractions 2.0 points apart: note
+76	chr4	4705	C	T	GENEO8	overlap, single-base change: fractions 2.0 points apart: note
+77	chr4	4800	ACT	A	GENEO9	overlap, deletion: alternate reads more than a fifth apart: no note
+78	chr4	4805	C	T	GENEO9	overlap, single-base change: alternate reads more than a fifth apart: no note
+79	chr4	4900	ACT	A	GENEO10	overlap, deletion: one row without alternate reads: the reads are not compared, note
+80	chr4	4905	C	T	GENEO10	overlap, single-base change: one row without alternate reads: the reads are not compared, note
+81	chr4	5000	ACT	A	GENEO11	overlap, deletion: one row without an allele fraction: no note
+82	chr4	5005	C	T	GENEO11	overlap, single-base change: one row without an allele fraction: no note
+83	chr4	5100	ACT	A	GENEO12	overlap, deletion: one row without callers: no note
+84	chr4	5105	C	T	GENEO12	overlap, single-base change: one row without callers: no note
+85	chr4	5200	ACT	A	GENEO13	overlap, three rows: the note of the last pair stays (first, deletion)
+86	chr4	5203	C	T	GENEO13	overlap, three rows: the note of the last pair stays (second, single base)
+87	chr4	5206	G	GTTT	GENEO13	overlap, three rows: the note of the last pair stays (third, insertion)
+88	chr4	5300	ACT	A	GENEO14	overlap, deletion: several terms: the note names the first
+89	chr4	5305	C	T	GENEO14	overlap, single-base change: several terms: the note names the first
+90	chr4	5400	ACT	A	GENEO15	overlap, a row without a position beside a deletion: no note (deletion)
+91	chr5	1000	A	G	GENE032	frequency above the limit
+92	chr5	1100	A	G	GENE033	frequency at the limit: not common
+93	chr5	1200	A	G	GENE034	frequency just above the limit
+94	chr5	1300	A	G	GENE035	frequency in exponent form, below
+95	chr5	1400	A	G	GENE036	frequency that is no number: not common
+96	chr5	1500	A	G	GENE037	frequency 'nan': not common
+97	chr6	1000	A	G	GENE038	impact MODIFIER, intron
+98	chr6	1100	A	G	GENE039	impact MODIFIER with a splice term: not LOW_IMPACT, then not reportable
+99	chr6	1200	A	G	GENE040	impact MODIFIER, the splice word in capitals
+100	chr6	1300	A	G	GENE041	impact MODIFIER, ClinVar pathogenic: still LOW_IMPACT
+101	chr6	1400	A	G	GENEA	impact MODIFIER at a hotspot residue: still LOW_IMPACT
+102	chr7	1000	A	G	GENE043	ClinVar Benign
+103	chr7	1100	A	G	GENE044	ClinVar Likely_benign
+104	chr7	1200	A	G	GENE045	ClinVar Benign/Likely_benign
+105	chr7	1300	A	G	GENE046	ClinVar benign in small letters
+106	chr7	1400	A	G	GENE047	ClinVar conflicting: not benign
+107	chr7	1500	A	G	GENE048	ClinVar uncertain: not benign
+108	chr7	1600	A	G	GENE049	ClinVar benign and pathogenic in one cell: not benign
+109	chr7	1700	A	G	GENE050	ClinVar not_provided
+110	chr7	1800	A	G	GENEA	ClinVar Benign at a hotspot residue: not CLINVAR_BENIGN
+111	chr7	1900	A	G	GENEA	ClinVar Likely_benign, synonymous change at a hotspot residue: not CLINVAR_BENIGN
+112	chr8	1000	A	G	GENE053	no reportable term
+113	chr8	1100	A	G	GENE054	no reportable term, ClinVar Pathogenic: exempt
+114	chr8	1200	A	G	GENE055	no reportable term, ClinVar Likely_pathogenic: exempt
+115	chr8	1300	A	G	GENE056	no reportable term, ClinVar conflicting: not exempt
+116	chr8	1400	A	G	GENEA	no reportable term at a hotspot residue: exempt
+117	chr8	1500	A	G	GENE058	synonymous: reportable
+118	chr8	1600	A	G	GENE059	splice donor with intron: reportable
+119	chr8	1700	A	G	GENE060	no consequence
+120	chr8	1800	A	G	GENE061	coding_sequence_variant: reportable, class other
+121	chr8	1900	A	G	GENE062	splice region with synonymous: reportable, class synonymous
+122	chr9	1000	A	G	GENE063	one caller
+123	chr9	1100	A	G	GENEA	one caller at a hotspot residue: exempt
+124	chr9	1200	A	G	GENEA	one caller, synonymous change at a hotspot residue: not exempt
+125	chr9	1300	A	G	GENE066	no caller (count 0)
+126	chr9	1400	A	G	GENE067	one caller and one alternate read
+127	chr9	1500	A	G	GENE068	two callers
+128	chr9	1600	A	G	GENEB	one caller inside a range of hotspot residues: exempt
+129	chr9	1700	A	G	GENEB	one caller just outside the range
+130	chr9	1800	A	G	GENEA	one caller at a residue named with its change in the hotspot table: exempt
+131	chr9	1900	A	G	GENE072	caller count written 2.0
+132	chr9	2000	A	G	GENE073	caller count written 1.9
+133	chr9	2100	A	G	GENEA	one caller, protein change in one-letter form at a hotspot residue: exempt
+134	chr9	2200	A	G	GENEA	one caller, protein change in brackets at a hotspot residue: exempt
+135	chr9	2300	A	G	GENEC	one caller, a row of the hotspot table that is not read: not exempt

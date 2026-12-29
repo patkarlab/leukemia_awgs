@@ -1,0 +1,32 @@
+# The pages another tool wrote for the sample that a tab of the report shows
+# whole: copied into the report as the tool wrote them and shown in a frame,
+# one at a time, from the report's own folder. Nothing of such a page is
+# rebuilt, reworded or redrawn by the report.
+#
+# view         a short name of its own; no table and no figure has it.
+# tab          the tab it is on (assets/report_tabs.tsv).
+# order        its place on the tab, among the tables and the figures.
+# title        the heading above the frame.
+# about        one or two sentences under the heading.
+# page         a short name of the page within the view.
+# page_order   its place in the row of buttons; the first page that is in the
+#              report is the one the frame opens on.
+# kind         the kind of file the page is (assets/report_inputs.tsv). The
+#              kind may also hold an index of pages (*.pages.tsv), which is
+#              no page. One page of a kind is shown.
+# folder       where the report keeps the page, below the report folder;
+#              {case} is the case. Pages that link each other are given the
+#              folders their tool laid them in, so that the links hold.
+# label        the words on the button of the page.
+# page_about   what the page is; shown when the pointer rests on the button,
+#              and in the list of sources.
+#
+# The rows of one view say the same tab, order, title and about. A page
+# whose kind has no file reads "not run" with the reason. The check of the
+# report holds each page to the file it was handed, byte for byte, and
+# fails a page that holds a path of the machine or links a file that is not
+# in the report.
+view	tab	order	title	about	page	page_order	kind	folder	label	page_about
+methylation_pages	methylation	2	The pages of the two tools, whole and as they wrote them	The page each tool wrote for the sample, shown from the report's own folder with nothing added, taken away or redrawn. Copy number, rearrangements and variants are read from this pipeline's own tabs, not from these pages: where a page of a tool shows any of them, it is that tool's reading and feeds nothing here. Research use only: these results do not feed the classification.	multiome_sample	1	methylation_page	addons/sparsh_multiome/{case}	SPARSH multiome: the page of the sample	The report page the add-on SPARSH multiome wrote for the sample: its final report page and its detailed data.
+methylation_pages	methylation	2	The pages of the two tools, whole and as they wrote them	The page each tool wrote for the sample, shown from the report's own folder with nothing added, taken away or redrawn. Copy number, rearrangements and variants are read from this pipeline's own tabs, not from these pages: where a page of a tool shows any of them, it is that tool's reading and feeds nothing here. Research use only: these results do not feed the classification.	multiome_batch	2	methylation_batch_page	addons/sparsh_multiome	SPARSH multiome: the page of the batch	The page the add-on SPARSH multiome writes for the samples of one sheet. The pipeline gives the tool a sheet of one sample, so the batch is this sample. Paths of the server were struck from its data before it was published; its wording is the tool's. Where a path could not be struck without changing the tool's own wording or figures, the page is left out of what is published and so of this report, and the status line of the tool in the table above names it.
+methylation_pages	methylation	2	The pages of the two tools, whole and as they wrote them	The page each tool wrote for the sample, shown from the report's own folder with nothing added, taken away or redrawn. Copy number, rearrangements and variants are read from this pipeline's own tabs, not from these pages: where a page of a tool shows any of them, it is that tool's reading and feeds nothing here. Research use only: these results do not feed the classification.	classifier_sample	3	sparsh_page	addons/sparsh	SPARSH: the page of the sample	The page the classifier SPARSH wrote for the sample, without its one link to the list of the samples of a run.

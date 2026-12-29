@@ -1,0 +1,111 @@
+# Hotspot table of the small-variant filter.
+# The rows are those of the targeted pipeline, taken over as they stand.
+#
+# How the filter reads it, as the targeted pipeline's filter does:
+#   - a row whose Match_Type is "residue" or "specific_aa" is used when its
+#     Hotspot begins with at most one capital letter and then a number; that
+#     number is the residue. The amino acid change is not compared, also for
+#     "specific_aa" rows.
+#   - a row whose Match_Type is "residue_<first>_<last>" gives a range of
+#     residues.
+#   - every other row is not read by the filter. The rows that are not read
+#     are listed, with what would make each of them work, in
+#     docs/SMALL_VARIANT_PROPOSED_HOTSPOT_ROWS.tsv. None of those proposals
+#     is applied until the laboratory marks it.
+#   A variant lies at a hotspot residue when its gene is in the table and the
+#   residue number of its protein change lies at one of the gene's residues
+#   or in one of its ranges. Such a variant is not labelled CLINVAR_BENIGN or
+#   NON_REPORTABLE_CONSEQUENCE, and, unless its consequence is synonymous,
+#   not LOW_CALLERS or LOW_DEPTH.
+#
+# Always_Exempt (this repository's own column): "yes" on a row whose residue
+#   is exempt from LOW_CALLERS, LOW_DEPTH and NO_CALLER_INFO whatever the
+#   consequence. The targeted pipeline has this as a test for one gene and
+#   two residues in its code (bin/variant_filter.py, lines 626 to 631, 643);
+#   here it is a value of the table, and no gene is named in code.
+#
+# Changed_Here (this repository's own column): "no" on a row that stands as
+#   it was taken over; "added" on a row that is not in the source; "was
+#   <column>=<value>" on a row of which a cell was changed here, with the
+#   value it had.
+#
+# Changes to rows go through tools/apply_review_rows.py, each on the
+# laboratory's mark. The table is written and checked by
+# tools/take_over_variant_tables.py: its check takes the changes made here
+# back and compares the rest with the source.
+#
+# source_repository: patkarlab/nf-core-tspipe
+# source_path: assets/myeloid_hotspots.tsv
+# source_commit: 1199a6001868abc6de87e9b50c62adbeae8adccd (2026-11-27)
+# source_last_changed: 438d308 (2026-11-18)
+# source_md5: e8b4dfc4a0e3570c7ea1fd6ba740315a
+# taken_over: 2026-12-26
+# own_columns: Always_Exempt, Changed_Here
+Gene	Hotspot	Match_Type	Disease_Context	Tier	Therapy_Level	Reference	Notes	Always_Exempt	Changed_Here
+IDH1	R132	residue	AML	IA	Level_1: ivosidenib (R/R; newly dx with aza); olutasidenib (R/R)	OncoKB Level 1; FDA 2018/2022; NCCN AML	Any AA at R132	no	no
+IDH1	R132	residue	CCUS_MDS_CMML	IIC	Level_3B: ivosidenib in MDS trials	OncoKB / NCCN	IDH1 inhibitors in MDS trial setting	no	no
+IDH2	R140	residue	AML	IA	Level_1: enasidenib (R/R)	OncoKB Level 1; FDA 2017	R140Q most common	no	no
+IDH2	R172	residue	AML	IA	Level_1: enasidenib (R/R)	OncoKB Level 1; FDA 2017	R172K most common	no	no
+IDH2	R140	residue	MDS_CMML	IIC	Level_3B: enasidenib in MDS trials	OncoKB		no	no
+FLT3	ITD	exon_indel_14_15	AML	IA	Level_1: midostaurin (newly dx); gilteritinib (R/R); quizartinib (newly dx)	OncoKB Level 1; FDA 2017/2018/2023	Detected by FLT3_ITD_EXT/filt3r/getITD ensemble	no	no
+FLT3	D835	residue	AML	IA	Level_1: midostaurin; gilteritinib (R/R)	OncoKB Level 1	TKD; quizartinib NOT approved for TKD	no	no
+FLT3	I836	residue	AML	IA	Level_1: midostaurin; gilteritinib	OncoKB Level 1	TKD	no	no
+NPM1	W288fs	residue_285_292	AML	IA	Level_1: revumenib (R/R FDA Oct 2025); favorable when no FLT3-ITD	FDA 2025; NCCN Cat 2A; ELN 2022	Defines AML-NPM1	no	no
+KMT2A	rearrangement	fusion	AML_ALL	IA	Level_1: revumenib (R/R KMT2A-rearr leuk FDA Nov 2024)	FDA 2024	NOT SNV; detected by SV pipeline or karyotype	no	no
+JAK2	V617F	specific_aa	MPN	IA	Level_1: ruxolitinib (MF, PV); ropeginterferon (PV)	OncoKB Level 1	MPN-defining	no	no
+JAK2	V617F	specific_aa	AML_MDS	IIC	Level_4 (no targeted Rx in AML/MDS context)	OncoKB	Same residue, different disease, different tier	no	no
+JAK2	exon12	exon_indel_exon12	MPN	IA	Level_1: ruxolitinib (PV)	OncoKB Level 1	JAK2-V617F-negative PV	no	no
+JAK2	exon16_R683	residue	B_ALL	IB	Level_4 (ruxolitinib in Ph-like ALL trials)	OncoKB Level 3B	Ph-like B-ALL	no	no
+KIT	D816	residue	SM	IA	Level_1: avapritinib (advanced SM); midostaurin (SM)	OncoKB Level 1; FDA	Systemic mastocytosis	no	no
+KIT	D816	residue	CBF_AML	IIC	Level_4 (adverse modifier; midostaurin off-label)	NCCN AML	t(8;21) and inv(16) AML adverse modifier	no	no
+KIT	N822	residue	CBF_AML	IIC	Level_4	OncoKB	CBF-AML co-mutation	no	no
+MPL	W515	residue	MPN	IA	Level_1: ruxolitinib (MF)	OncoKB Level 1	W515L/K	no	no
+CALR	exon9_indel	exon_indel_exon9	MPN	IA	Level_1: ruxolitinib (MF); ropeginterferon	OncoKB Level 1	Type 1 (52bp del) / Type 2 (5bp ins)	no	no
+BRAF	V600E	specific_aa	HCL	IA	Level_1: dabrafenib + trametinib; vemurafenib	OncoKB Level 1 (HCL)	Hairy cell leukemia	no	no
+BRAF	V600E	specific_aa	AML	IID	Level_3B	OncoKB	Rare in AML	no	no
+NRAS	G12	residue	any_myeloid	IIC	Level_4	ELN ven/aza signature; CPSS-Mol adverse		no	no
+NRAS	G13	residue	any_myeloid	IIC	Level_4	ELN ven/aza signature; CPSS-Mol adverse		no	no
+NRAS	Q61	residue	any_myeloid	IIC	Level_4	ELN ven/aza signature; CPSS-Mol adverse		no	no
+NRAS	G12	residue	JMML	IB	Level_4	JMML defining (RAS pathway)		no	no
+NRAS	G13	residue	JMML	IB	Level_4	JMML defining		no	no
+KRAS	G12	residue	any_myeloid	IIC	Level_4 (no AML KRAS inhibitor)	ELN ven/aza signature	G12C inhibitors not approved in heme	no	no
+KRAS	G13	residue	any_myeloid	IIC	Level_4	ELN ven/aza signature		no	no
+KRAS	Q61	residue	any_myeloid	IIC	Level_4	ELN ven/aza signature		no	no
+KRAS	G12	residue	JMML	IB	Level_4	JMML defining (RAS pathway)		no	no
+DNMT3A	R882	residue	any_myeloid	IIC	Level_4	Well-characterized AML hotspot; CHIP	R882H most common (dominant-negative)	no	no
+U2AF1	S34	residue	any_myeloid	IB	Level_4	IPSS-M residual; ELN MR	S34F most common	yes	no
+U2AF1	Q157	residue	any_myeloid	IB	Level_4	IPSS-M residual; MIPSS70+ HMR	Q157P/R	yes	no
+SRSF2	P95	residue	any_myeloid	IB	Level_4	IPSS-M residual; MIPSS70 HMR; CMML-defining	P95H/L/R	no	no
+SF3B1	K666	residue	MDS	IB	Level_4 (luspatercept for MDS-RS)	MDS-SF3B1 entity		no	no
+SF3B1	K700	residue	MDS	IB	Level_4 (luspatercept for MDS-RS)	MDS-SF3B1; K700E most common	IPSS-M favorable alpha-class	no	no
+SF3B1	K666	residue	AML	IB	Level_4	ELN MR		no	no
+SF3B1	K700	residue	AML	IB	Level_4	ELN MR		no	no
+TP53	R175	residue	any_myeloid	IB	Level_4 (eprenetapopt investigational)	Classic TP53 hotspot		no	no
+TP53	R248	residue	any_myeloid	IB	Level_4	Classic TP53 hotspot	R248Q/W	no	no
+TP53	R273	residue	any_myeloid	IB	Level_4	Classic TP53 hotspot	R273H/C	no	no
+TP53	R282	residue	any_myeloid	IB	Level_4	Classic TP53 hotspot		no	no
+TP53	G245	residue	any_myeloid	IB	Level_4	Classic TP53 hotspot		no	no
+TP53	Y220	residue	any_myeloid	IB	Level_4 (PC14586 in trial)	Classic TP53 hotspot	Y220C (rescue compound)	no	no
+TP53	multihit	gene_multihit	any_myeloid	IA	Level_4 (avoid intensive chemo; alloHCT outcomes poor)	IPSS-M main; MDS-biTP53	Two TP53 events OR single + del(17p)	no	no
+CEBPA	bZIP_inframe	exon_indel_bZIP	AML	IA	Level_4 (favorable risk; full-dose chemo OK)	ELN 2022 favorable; WHO/ICC AML-CEBPA	In-frame indels in bZIP domain	no	no
+CSF3R	T618I	specific_aa	CNL_aCML	IB	Level_3B: ruxolitinib (off-label CNL)	WHO 2022 CNL-defining		no	no
+UBA1	M41	residue	VEXAS	IB	Level_4 (JAK inhibitors and HMAs in trials; alloHCT)	VEXAS syndrome	Somatic UBA1 in myeloid lineage; X-linked	no	no
+PTPN11	exon3	residue_60_76	JMML	IIC	Level_4	JMML; Noonan germline	D61/A72 region	no	no
+PTPN11	exon13	residue_500_510	JMML	IIC	Level_4	JMML		no	no
+PIGA	any_LoF	gene_lof	PNH	IB	Level_4 (eculizumab/ravulizumab for PNH)	WHO PNH-defining	Flow cytometry primary dx; NGS confirmatory	no	no
+DDX41	R525H	specific_aa	AML_MDS	IB	Level_4	Somatic on germline DDX41 carrier		no	no
+DDX41	M1	specific_aa	AML_MDS	IB	Level_4	Germline start-loss; AML/MDS predisposition		no	no
+SETBP1	D868	residue	aCML_JMML	IIC	Level_4	IPSS-M residual; CPSS-Mol adverse; aCML	D868N	no	no
+RUNX1	R201	residue	any_myeloid	IB	Level_4	ELN MR; RUNT domain hotspot		no	no
+GATA2	any_LoF	gene_lof	GATA2_deficiency	IIC	Level_4 (alloHCT for marrow failure)	GATA2 deficiency syndrome	Both germline and somatic relevant	no	no
+ASXL1	G646fs	specific_aa	any_myeloid	IB	Level_4	IPSS-M residual; MIPSS70 HMR; ELN MR	Most common ASXL1 frameshift	no	no
+NOTCH1	HD_PEST	gene_GoF	T_ALL	IB	Level_4 (gamma-secretase inhibitors in trials)	T-ALL >50%	HD domain + PEST domain mutations	no	no
+NOTCH1	HD_PEST	gene_GoF	CMML	IID	Level_4	CMML occasional		no	no
+PHF6	any_LoF	gene_lof	T_ALL	IB	Level_4	T-ALL high frequency; X-linked		no	no
+PHF6	any_LoF	gene_lof	any_myeloid	IIC	Level_4	IPSS-M residual		no	no
+WT1	any	gene_any	T_ALL	IIC	Level_4	T-ALL		no	no
+WT1	any	gene_any	any_myeloid	IIC	Level_4	IPSS-M residual		no	no
+IKZF1	any_LoF	gene_lof	B_ALL	IB	Level_4 (high-risk B-ALL)	B-ALL adverse	Deletions also adverse	no	no
+ETV6	any_LoF	gene_lof	B_ALL	IIC	Level_4	B-ALL; germline AML predisposition		no	no
+ETV6	any_LoF	gene_lof	any_myeloid	IIC	Level_4	IPSS-M residual		no	no
+PTEN	any_LoF	gene_lof	T_ALL	IIC	Level_4	T-ALL		no	no

@@ -1,0 +1,44 @@
+# The sex chromosomes of a cell at each ploidy level: how many copies of X and
+# of Y a hypothesis of the copy number fit is expected to hold where most of
+# the genome holds ploidy_level copies. bin/copy_number_karyotype.py reads the
+# table; the karyotype record carries the two numbers, and the two ISCN lines
+# and every step that reads a state of the X chromosome take them from there.
+# A gain or a loss of a sex chromosome is written against these copies.
+#
+# ploidy_level       copies that most of the genome holds under the hypothesis
+# sex                male, female or not determined (bin/sample_sex.py; a sample
+#                    whose sex is not determined is read as a female cell, and
+#                    the lines say so)
+# x_copies, y_copies copies expected. Y is not fitted: the copies of this
+#                    table are counted for it.
+# conventional_form  chromosome count and sex chromosomes of a cell with no
+#                    other change, for the reader. It must follow from the two
+#                    numbers (22 x ploidy_level + x_copies + y_copies; X then
+#                    Y); the reader of the table checks that.
+# status             definition    the normal complement of a cell with two
+#                                  copies
+#                    laboratory    given by the laboratory on 23 Dec 2026
+#                    provisional   chosen for this port, or a conventional form
+#                                  that was not checked against the text of the
+#                                  current edition of ISCN
+# basis              what the row rests on
+# source             "this port" for every row
+ploidy_level	sex	x_copies	y_copies	conventional_form	status	basis	source
+1	male	1	1	24,XY	provisional	Rule of the karyotype step kept: one X and one Y for every two copies, at least one of each. The conventional haploid complement holds one sex chromosome (23,X or 23,Y); this row is the cell to change for that	this port
+2	male	1	1	46,XY	definition	Normal complement of a male cell	this port
+3	male	2	1	69,XXY	laboratory	Conventional form of a triploid male complement, as the laboratory gave it on 23 Dec 2026 (69,XXY); before that date the karyotype step counted one X and wrote the second as gained	this port
+4	male	2	2	92,XXYY	laboratory	Conventional form of a tetraploid male complement, as the laboratory gave it on 23 Dec 2026 (92,XXYY)	this port
+5	male	2	2	114,XXYY	provisional	No basis recorded: no conventional form known for this level; rule of the karyotype step kept (one X and one Y for every two copies)	this port
+6	male	3	3	138,XXXYYY	provisional	No basis recorded: no conventional form known for this level; rule of the karyotype step kept (one X and one Y for every two copies)	this port
+1	female	1	0	23,X	provisional	One X for every copy of the genome; haploid complement of a female cell; not checked against the text of the current edition	this port
+2	female	2	0	46,XX	definition	Normal complement of a female cell	this port
+3	female	3	0	69,XXX	provisional	Conventional form of a triploid female complement; one X for every copy of the genome; not checked against the text of the current edition	this port
+4	female	4	0	92,XXXX	provisional	Conventional form of a tetraploid female complement; one X for every copy of the genome; not checked against the text of the current edition	this port
+5	female	5	0	115,XXXXX	provisional	No basis recorded: no conventional form known for this level; one X for every copy of the genome	this port
+6	female	6	0	138,XXXXXX	provisional	No basis recorded: no conventional form known for this level; one X for every copy of the genome	this port
+1	not determined	1	0	23,X	provisional	Read as a female cell: the rule of the karyotype step for a sample whose sex is not determined	this port
+2	not determined	2	0	46,XX	provisional	Read as a female cell: the rule of the karyotype step for a sample whose sex is not determined	this port
+3	not determined	3	0	69,XXX	provisional	Read as a female cell: the rule of the karyotype step for a sample whose sex is not determined	this port
+4	not determined	4	0	92,XXXX	provisional	Read as a female cell: the rule of the karyotype step for a sample whose sex is not determined	this port
+5	not determined	5	0	115,XXXXX	provisional	Read as a female cell: the rule of the karyotype step for a sample whose sex is not determined	this port
+6	not determined	6	0	138,XXXXXX	provisional	Read as a female cell: the rule of the karyotype step for a sample whose sex is not determined	this port

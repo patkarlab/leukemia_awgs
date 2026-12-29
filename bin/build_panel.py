@@ -24,6 +24,7 @@ NAMED_REGIONS  : fixed intervals that are not a single RefSeq gene.
 
 import argparse
 import gzip
+import os
 import sys
 from collections import defaultdict
 
@@ -31,19 +32,10 @@ PRIMARY = {f"chr{i}" for i in range(1, 23)} | {"chrX", "chrY"}
 
 FLANK = 50000
 
-# Gene-body centre plus half-width. Breakpoints for these sit outside the gene.
-CENTERED = {
-    "TP53":   500000,   # del(17p) breakpoint resolution
-    "MECOM": 1000000,   # inv(3)/t(3;3) breakpoints scatter over 1-2 Mb at 3q26
-    "BCL11B": 500000,   # 14q32 enhancer hijacking, ~700 kb from the gene
-    "MYC":   1000000,   # 8q24 enhancer hijacking; IGH::MYC in B-ALL and
-                        # MYC x TR loci in T-ALL both break outside the gene.
-                        # A gene-body window misses them: on an MM sample with
-                        # 61 chr8 breakpoints between 126.1 and 131.9 Mb, none
-                        # fell inside the 107 kb gene-body interval. The MM v7
-                        # panel uses plus or minus 2.5 Mb; 1 Mb is the AL
-                        # compromise, matching MECOM, pending AL data.
-}
+# Gene-body centre plus half-width, for genes whose breakpoints sit outside
+# the gene. The genes and their half-widths are read from a table
+# (assets/legacy_centered_windows.tsv, --centered); none is written here.
+CENTERED = {}
 
 # Per-panel overrides. A gene present here uses the panel's value instead of
 # the shared one. A value of None means "not centred": fall back to the normal
@@ -52,10 +44,53 @@ CENTERED = {
 # This exists because several genes are SCOPE=BOTH, so a change to CENTERED
 # hits both panels at once. When one panel is mid-sequencing, its BED must not
 # move even though the other panel's should.
-CENTERED_BY_PANEL = {
-    # "AML": {"MYC": None},   # hold AML at the default flank while the
-    #                         # current batch is still on the instrument
-}
+CENTERED_BY_PANEL = {}
+
+
+def load_centered(path):
+    """Read the centred-window table: gene, half_width_bp, panel, note.
+
+    panel is ANY for the shared value or a panel name for an override; a
+    half-width of 'none' in an override means "not centred on this panel".
+    Fails loudly on a malformed row.
+    """
+    shared, per_panel = {}, {}
+    with open(path) as fh:
+        header = None
+        for n, line in enumerate(fh, 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            f = [x.strip() for x in line.rstrip("\n").split("\t")]
+            if header is None:
+                header = f
+                for col in ("gene", "half_width_bp", "panel"):
+                    if col not in header:
+                        sys.exit(f"ERROR: {path}: column '{col}' missing")
+                continue
+            row = dict(zip(header, f))
+            gene, hw, panel = row["gene"], row["half_width_bp"], row["panel"].upper()
+            if not gene or not panel:
+                sys.exit(f"ERROR: {path}:{n}: empty gene or panel")
+            if hw.lower() == "none":
+                value = None
+            else:
+                try:
+                    value = int(hw)
+                except ValueError:
+                    sys.exit(f"ERROR: {path}:{n}: half_width_bp '{hw}' is not a number")
+                if value <= 0:
+                    sys.exit(f"ERROR: {path}:{n}: half_width_bp must be positive")
+            if panel == "ANY":
+                if value is None:
+                    sys.exit(f"ERROR: {path}:{n}: 'none' is only meaningful for one panel")
+                if gene in shared:
+                    sys.exit(f"ERROR: {path}:{n}: {gene} listed twice")
+                shared[gene] = value
+            else:
+                if gene in per_panel.setdefault(panel, {}):
+                    sys.exit(f"ERROR: {path}:{n}: {gene} listed twice for {panel}")
+                per_panel[panel][gene] = value
+    return shared, per_panel
 
 
 def centered_halfwidth(name, panel):
@@ -143,8 +178,18 @@ def main():
     ap.add_argument("--refgene", default="refGene.txt.gz")
     ap.add_argument("--sizes", default="hg38.chrom.sizes")
     ap.add_argument("--out", default="AL_unified_hg38.bed")
+    ap.add_argument("--centered",
+                    default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                         "..", "assets", "legacy_centered_windows.tsv"),
+                    help="Table of genes covered by a window centred on the gene "
+                         "instead of the gene body: gene, half_width_bp, panel, note "
+                         "[assets/legacy_centered_windows.tsv].")
 
     args = ap.parse_args()
+
+    shared, per_panel = load_centered(args.centered)
+    CENTERED.update(shared)
+    CENTERED_BY_PANEL.update(per_panel)
 
     rg = load_refgene(args.refgene)
     sizes = load_sizes(args.sizes)

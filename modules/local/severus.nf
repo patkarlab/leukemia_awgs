@@ -8,7 +8,7 @@ process SEVERUS {
     output:
     tuple val(meta), path("${meta.id}.severus.vcf"),              emit: vcf
     tuple val(meta), path("severus_out"),                         emit: outdir
-    path "versions.yml",                                            emit: versions
+    path "versions.yml",                                            emit: versions, topic: versions
 
     script:
     // Severus writes its output VCF under one of several possible subpaths

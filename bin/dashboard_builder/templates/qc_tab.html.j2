@@ -42,6 +42,61 @@
     </div>
   {% else %}
 
+    {#
+      Enrichment target. Which MinKNOW target BED the sample was enriched
+      with decides what it has reads for, so it comes before every other
+      figure on this tab. The table is the status row as written; the
+      categories and reasons are those of the not-assessed table. This
+      builder does not autoescape .j2 templates, hence the explicit |e.
+    #}
+    {% if qc.enrichment %}
+      <h5 class="mt-3 mb-2">Enrichment target</h5>
+
+      {% if qc.enrichment.n_not_assessed %}
+        <div class="alert alert-warning py-2 small" id="enrichment-not-assessed">
+          <strong>Not assessed in this sample</strong> &mdash;
+          {% for group in qc.enrichment.not_assessed %}
+            {{ group.category | e }}: {{ group.n }}{{ ";" if not loop.last else "." }}
+          {% endfor %}
+          No finding there is not a negative result.
+        </div>
+      {% elif not qc.enrichment.not_assessed_table_found %}
+        <div class="alert alert-danger py-2 small">
+          <code>{{ qc.enrichment.not_assessed_filename | e }}</code> is missing
+          from the bundle, so this report cannot say whether every target was
+          assessed.
+        </div>
+      {% endif %}
+
+      <div class="table-responsive mb-2" style="max-width: 780px;">
+        <table class="table table-sm table-bordered mb-0" id="enrichment-status-table">
+          <tbody>
+            {% for pair in qc.enrichment.pairs %}
+              {% if pair.value %}
+                <tr>
+                  <th class="table-light w-50 fw-normal small">{{ pair.label | e }}</th>
+                  <td class="small">{{ pair.value | e }}</td>
+                </tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="text-muted small mb-3">
+        From <code>{{ qc.enrichment.filename | e }}</code>.
+      </div>
+
+      {% for group in qc.enrichment.not_assessed %}
+        <details class="small mb-2">
+          <summary>{{ group.category | e }}: {{ group.n }} not assessed</summary>
+          {% for reason in group.reasons %}
+            <div class="text-muted mt-1">{{ reason | e }}</div>
+          {% endfor %}
+          <div class="mt-1">{{ group.names | join(', ') | e }}</div>
+        </details>
+      {% endfor %}
+    {% endif %}
+
     <h5 class="mt-3 mb-2">Run QC</h5>
 
     {% if qc.reads and qc.reads.mode == 'summary' %}

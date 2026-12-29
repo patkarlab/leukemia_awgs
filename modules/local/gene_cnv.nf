@@ -3,7 +3,7 @@ process GENE_CNV {
     label 'process_medium'
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais)
+    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais), path(rules, stageAs: 'rules/*'), path(transcripts, stageAs: 'transcripts/*'), path(sex_table, stageAs: 'sex/*'), path(xy_window, stageAs: 'xy_window/*')
     path gff
 
     output:
@@ -11,7 +11,11 @@ process GENE_CNV {
     tuple val(meta), path("${meta.id}.gene_cnv.tsv"),           emit: genes
     tuple val(meta), path("${meta.id}.gene_cnv_segments.tsv"),  emit: segments
     tuple val(meta), path("${meta.id}.gene_cnv_plots"),         emit: plots, optional: true
-    path "versions.yml",                                        emit: versions
+    tuple val(meta), path("${meta.id}.gene_cnv_bins.tsv.gz"),   emit: bins,  optional: true
+    // The regions that could not be read, or are not read because no copy
+    // is expected there. Written only when there is such a region.
+    tuple val(meta), path("${meta.id}.gene_cnv_uninformative.tsv"), emit: uninformative, optional: true
+    path "versions.yml",                                        emit: versions, topic: versions
 
     script:
     // Run on T2T: adaptive sampling enriched against that panel BED, so
@@ -25,13 +29,45 @@ process GENE_CNV {
     def refs = ref_bams.findAll { it.name != 'NO_FILE' }
                        .collect { "--reference-bam ${it}" }.join(' ')
     def gff_arg = gff.name != 'NO_FILE' ? "--gff ${gff}" : ''
+    // The rules table of the sample's panel (key gene_cnv_rules). With it
+    // every table states the reference and the per-bin table is written; a
+    // panel without the key runs the step as it was.
+    //
+    // An input that is staged into a folder carries the folder in its name
+    // (rules/NO_FILE), so the placeholder is read by the last part of the
+    // path, as the other modules do (tests/test_placeholder_inputs.py).
+    def with_rules = rules.toString().tokenize('/').last() != 'NO_FILE'
+    def rules_arg = with_rules
+        ? "--rules-table ${rules} --reference-kind ${params.gene_cnv_reference}" : ''
+    // The reference transcripts of the sample's panel (key gene_transcripts):
+    // the transcript on which the exons of each gene are numbered. Read only
+    // with a rules table.
+    def transcripts_arg = (with_rules && transcripts.toString().tokenize('/').last() != 'NO_FILE')
+        ? "--reference-transcripts ${transcripts}" : ''
+    // The table of SAMPLE_SEX: the copies expected on X and Y. Its regions
+    // are asked for by the label of this alignment's reference. Read only
+    // with a rules table; a panel without one is handed the placeholder.
+    def sex_arg = (with_rules && sex_table.toString().tokenize('/').last() != 'NO_FILE')
+        ? "--sex-table ${sex_table} --sex-reference t2t" : ''
+    // The table of the quality step on the window of X that Y also carries
+    // (QC_XY_WINDOW), of this sample: the share of the reads of such a
+    // region that were kept during sequencing. Read only with a rules
+    // table. Where the sample has none (the quality control was skipped, or
+    // its panel has no such step) the placeholder is handed over, the step
+    // uses the fallback of the rules table and every row says so.
+    def xy_arg = (with_rules && xy_window.toString().tokenize('/').last() != 'NO_FILE')
+        ? "--xy-window-table ${xy_window}" : ''
     """
+    # Scripts that the command below imports. Named here so that a change in
+    # one of them runs this step again on resume (a task is run again only
+    # for the scripts of bin/ that its text names):
+    #   panel_labels.py gene_cnv_describe.py copy_number_tables.py sex_table.py
     call_gene_cnv.py \\
         --bam        ${bam} \\
         --panel-bed  ${panel_bed} \\
         --sample     ${meta.id} \\
         --out-prefix ${meta.id} \\
-        ${gff_arg} ${refs} \\
+        ${gff_arg} ${refs} ${rules_arg} ${transcripts_arg} ${sex_arg} ${xy_arg} \\
         --binsize                ${params.gene_cnv_binsize} \\
         --min-mapq               ${params.gene_cnv_min_mapq} \\
         --threshold              ${params.gene_cnv_threshold} \\
@@ -48,8 +84,10 @@ process GENE_CNV {
     """
 
     stub:
+    def with_rules = rules.toString().tokenize('/').last() != 'NO_FILE'
     """
     touch ${meta.id}.chrom_cnv.tsv ${meta.id}.gene_cnv.tsv ${meta.id}.gene_cnv_segments.tsv
+    ${with_rules ? "touch ${meta.id}.gene_cnv_bins.tsv.gz" : ''}
     mkdir -p ${meta.id}.gene_cnv_plots
     echo '"${task.process}": stub' > versions.yml
     """

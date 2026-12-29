@@ -1,0 +1,9 @@
+# Copy number phase: rows of asset tables that are set through tools/apply_review_rows.py.
+# A row is acted on when its mark is "accept" and is then marked "applied".
+#
+#   python3 tools/apply_review_rows.py --review docs/COPY_NUMBER_REVIEW_ROWS.tsv \
+#       --table pgx_pending=assets/pgx_pending_alleles.tsv
+#
+# Testing is regression only: these rows change which facts are written; what they mean is the laboratory's to judge.
+row	what	basis	apply_table	apply_action	apply_key	apply_set	mark
+E1-01	The copy number class of the pending table gets the depth facts; its depth is set against the entry beside it on the chromosome.	Plan for the rest of the copy number phase, part E1, approved 23 Dec 2026. Facts only: no allele and no phenotype is read from them.	pgx_pending	change	entry=CYP2D6	depth_facts=yes | compare_with=CYP2D7	applied
