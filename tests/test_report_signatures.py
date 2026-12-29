@@ -11,7 +11,8 @@ tables of the tool itself.
                             reference cases; neither word nor cutoff; a word of the tool's own
   2. not assessed first     although the file holds a word, a tag and cutoffs; also at the level used
   3. two ages               both stand, each with its cutoffs; it is said when they differ
-  4. what was not read      by our own design, or simply not read; names and numbers
+  4. what was not read      by our own design, or simply not read; names and numbers; a signature read
+                            from all reads says so; the words the tool names itself are ours
   5. words                  from the two tables; without a row the tool's text stands and the log names it
   6. the tables             refuse what they cannot hold; no advice on treatment
   7. the reader's changes   a cutoff works the word out again, a word by hand stands, no number is no
@@ -208,6 +209,26 @@ def not_read(words):
     genes = [{"gene": "MADEUP_GENE_1", "sample_log2tpm1": 1.0}, {"gene": "MADEUP_GENE_2", "sample_log2tpm1": None}]
     got = entry_of([row("G", 0.0, read())], {"G": {"genes": genes, "cut_minus1_sd": -1.0, "cut_plus1_sd": 1.0}})[0]["rows"][0]
     check("4 a gene without a value is named", got["unread"] == {"what": "genes", "read": 1, "total": 2, "names": [["MADEUP_GENE_2", False]]}, got["unread"])
+
+
+def all_reads(words):
+    """A signature read from the second alignment, and the words the tool names itself."""
+    regions = [{"region_id": f"R{i}", "label": f"region {i}", "has_read": i > 1} for i in range(1, 9)]
+    how = dict(table=dict(TABLE, M={"words": {}, "limits": "A limit.", "source": "A source", "unread": "A region without a read counts with the mean."}),
+               places={"M": {"R1": ("chr1", 1000, 1100)}}, targets={"chr1": [(1200, 1300)]}, reach=500)
+    data = row("M", 0.5, read("high", 0.2, 0.4), n_regions_with_read=7, n_regions_total=8, alignment_source="second_alignment")
+    entry, wrong = entry_of([data], {"M": {"regions": regions}}, **how)
+    got, count = entry["rows"][0], S.filled(words["sig_read_regions"], read=7, total=8)
+    check("4 read from all reads: it is said beside the word, once, with the count", got["says"] == [words["sig_all_reads"] + " " + count] and got["count"] == "" and not wrong, (got["says"], got["count"], wrong))
+    check("4 read from all reads: nothing is missing by our design, and the region that is missing is named", got["unread"]["names"] == [["region 1", False]] and S.filled(words["sig_by_design"], n=1, reach=500) not in got["note"], got["note"])
+    main = entry_of([dict(data, alignment_source=None)], {"M": {"regions": regions}}, **how)[0]["rows"][0]
+    check("4 the same signature of the main input is not said to rest on all reads", words["sig_all_reads"] not in " ".join(main["says"]) and main["unread"]["names"] == [["region 1", True]] and main["count"] == count)
+
+    two = [read("low", 0.35, 0.5, "adult"), read("high", 0.1, 0.2, "pediatric")]
+    check("4 two words of the tool are the words of the two ages", not entry_of([row("AGES", 0.3, *two, category_word="low | high")])[1])
+    for said, readings in (("low | low", two), ("high", [read("low", 0.35, 0.5)]), ("high | low", two), ("low", two)):
+        refused(f"4 the tool says {said!r} and the readings another word: the builder stops", lambda s=said, r=readings: entry_of([row("X", 0.3, *r, category_word=s)]), "the tool gives the word")
+    check("4 a row without a word of the tool is held to none", not entry_of([row("X", 0.3, read("low", 0.35, 0.5), category_word="")])[1])
 
 
 def wording(words):
@@ -454,6 +475,7 @@ def main():
     words = labels()
     entry = kinds(words)
     not_read(words)
+    all_reads(words)
     wording(words)
     changes(entry, words)
     twins([entry, *of_the_tool(words)])

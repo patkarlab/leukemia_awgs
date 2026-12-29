@@ -231,7 +231,8 @@ label.sig_no_place	not given	none
 label.sig_group_adult	adult	none
 label.sig_group_pediatric	paediatric	none
 label.sig_basis_place	mean of the {n} reference cases of the lineage, one standard deviation either side	none
-label.sig_place_only	The word describes the place among the reference cases of the lineage; it is not a tested cutoff.	none
+label.sig_place_only	The word is this report's and not the tool's: it describes the place among the reference cases of the lineage and is not a tested cutoff.	none
+label.sig_all_reads	Read from all reads, those on the targets too.	none
 label.sig_caution	The tool reports this signature with a caution.	none
 label.sig_read_genes	{read} of {total} genes are in the score.	none
 label.sig_read_regions	{read} of {total} regions were read.	none

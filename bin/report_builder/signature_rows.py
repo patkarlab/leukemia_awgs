@@ -24,6 +24,11 @@ Which reading a signature has, in this order:
   none           the tool gives neither a word nor a cutoff, or the table of words has a row for the
                  signature without a reading: then its place gives it no word either
 
+A signature the tool read from its second alignment (`alignment_source` of the row) was read from
+all reads: that stands beside its word with the count of what was read, and no region of it is missing
+by our design. Where the tool names the word of a row (`category_word`; two, for two age groups),
+the readings here must be the same words, else the builder stops.
+
 `resolved` is what stands on the tab and in the final report, with what the reader wrote
 over it; report_signatures.js does the same in the browser (tests/test_report_signatures.py
 holds the two to each other). A reader's cutoff works the word out again. The names of the
@@ -50,9 +55,10 @@ TABLE = "tool_signatures"                # the name of these rows in the final r
 PREFIX = "sig:"
 UNDILUTED, DILUTED, STATES = "100", "diluted sample", ("not set", "low blasts of the leukemia itself")
 OF_ROW = ("key", "label", "value", "text", "second_line", "note", "reference_line", "score_note", "coverage_flag_line", "exception_line", "unscored_genes",
-          "etp_lower_end", "etp_reading_short", "etp_reading_line", "etp_ref_n", "n_regions_with_read", "n_regions_total", "n_sites_with_read", "n_sites_total")
+          "alignment_source", "category_word", "etp_lower_end", "etp_reading_short", "etp_reading_line", "etp_ref_n", "n_regions_with_read", "n_regions_total", "n_sites_with_read", "n_sites_total")
 OF_READING = ("age_group", "reference", "n_reference", "percentile", "word", "cut_low", "cut_high", "cut_words")
 CAUTION = "caution"
+ALL_READS, BOTH = "second_alignment", " | "       # `alignment_source` of a row read from all reads; between two words of the tool
 NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)")
 
 
@@ -121,7 +127,8 @@ def kept(section) -> dict:
     at, out["rows"], out["left"] = level_of(section), [], [{"key": str(r["key"]), "label": str(r["label"]), "reading": str(r["reading"])} for r in section["not_assessed"]]
     for row in section["rows"]:
         read = row["levels"][at]
-        out["rows"].append(dict({k: row.get(k) for k in OF_ROW}, assessed=bool(read["assessed"]), band=read["band"],
+        # the tool makes its word at the undiluted level, so at another one there is none to hold ours to
+        out["rows"].append(dict({k: row.get(k) for k in OF_ROW}, category_word=row.get("category_word") if at == UNDILUTED else None, assessed=bool(read["assessed"]), band=read["band"],
                                 readings=[{k: r.get(k) for k in OF_READING} for r in read["readings"]]))
     out["line"] = str(section.get("input_line") or "")
     return out
@@ -196,6 +203,14 @@ def readings_of(row, detail, state) -> list:
     return [{"group": "", "word": None, "low": None, "high": None, "basis": "", "n": None}]
 
 
+def same_words(row, readings):
+    """The word the tool names for a row is the word of its readings here, one for each; a
+    difference stops the builder. A word of a single limit stands in the tool's line behind its score."""
+    said = str(row.get("category_word") or "")
+    if said and said.split(BOTH) != [str(r["word"]) for r in readings] and [said.split("; ")[-1]] != [str(r["word"]) for r in readings]:
+        raise SignatureError(f"{row['key']}: the tool gives the word {said!r}, and the report reads {BOTH.join(str(r['word']) for r in readings)!r}")
+
+
 def unread_of(row, detail, places, targets, reach) -> dict | None:
     """What of a signature was not read: {what, read, total, names: [[name, by design]]}; None
     where the file does not say what it is made of. By design: no read was given to the tool there."""
@@ -245,7 +260,8 @@ def one(row, detail, drawn, table, places, targets, reach, words, log) -> dict:
     """A signature that is assessed, as the report holds it."""
     own, score = table.get(row["key"]), float(row["value"])
     state = state_of(row, detail, (own or {"words": ()})["words"])
-    readings = readings_of(row, detail, state)
+    readings, beside = readings_of(row, detail, state), row.get("alignment_source") == ALL_READS
+    same_words(row, readings)
     general, own = table.get(ANY, {"words": {}}), own or {"words": {}, "limits": None, "source": None, "unread": None}
     digits = digits_of(score, [(r["low"], r["high"]) for r in readings])
     tools = [str(t) for t in (row["text"], row["second_line"], row["note"], row["coverage_flag_line"], row["exception_line"], (detail or {}).get("definition"), (detail or {}).get("reading_line")) if t]
@@ -275,9 +291,12 @@ def one(row, detail, drawn, table, places, targets, reach, words, log) -> dict:
     out["source"] = own["source"] or str(row["reference_line"] or (detail or {}).get("source") or "")
     out["cautions"] = [t for t in (words["sig_caution"] if row["band"] == CAUTION else "", row["exception_line"], row["coverage_flag_line"]) if t]
     out["says"] = [words["sig_place_only"]] if state == PLACE else []
-    gone = unread_of(row, detail, places.get(row["key"]) or {}, targets, reach)
+    gone = unread_of(row, detail, places.get(row["key"]) or {}, None if beside else targets, reach)
     out["unread"] = gone
     out["count"] = filled(words[f"sig_read_{gone['what']}"], read=thousands(gone["read"]), total=thousands(gone["total"])) if gone else ""
+    if beside:                                   # the count stands beside the word, and nowhere a second time
+        out["says"].append(" ".join(t for t in (words["sig_all_reads"], out["count"]) if t))
+        out["count"] = ""
     ours = sum(1 for _name, design in gone["names"] if design) if gone else 0
     out["note"] = " ".join(t for t in (out["count"], own["unread"], filled(words["sig_by_design"], n=ours, reach=thousands(reach)) if ours else "") if t) if gone and gone["total"] > gone["read"] else ""
     # the curve and the cutoffs: two sets of reference cases

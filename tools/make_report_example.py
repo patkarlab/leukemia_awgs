@@ -2473,7 +2473,7 @@ def marrow_panel(lineage="T lineage", state="ok", wave=math.sin):
 def signature_readings():
     """The rows the tool reads its signatures in, one of every kind: a place among the reference
     cases only, two cutoffs for each of two age groups that disagree, two cutoffs of a signature
-    of regions, one limit, neither word nor cutoff, and one not assessed at the level of the case."""
+    of regions that was read from the second alignment, one limit, neither word nor cutoff, and one not assessed at the level of the case."""
     def row(key, label, value, *readings, assessed=True, band="report", **more):
         return dict({"key": key, "label": label, "value": value, "text": "", "second_line": None, "note": None, "reference_line": None, "score_note": None, "coverage_flag_line": None,
                      "exception_line": None, "unscored_genes": [], "etp_lower_end": None, "etp_reading_short": None, "etp_reading_line": None, "etp_ref_n": None},
@@ -2484,10 +2484,10 @@ def signature_readings():
                 "cut_words": "made-up middle and one made-up half either side"}
     return [
         row("MADEUP_SCORE_1", "Made-up signature 1", 0.9, read(None, None, None, None, 81.1, 90), text="Made-up signature 1: a made-up text of the tool."),
-        row("MADEUP_SCORE_2", "Made-up signature 2", -2.5, read("adult", "low", -2.0, -1.2, 8.0, 300), read("pediatric", "indeterminate", -2.8, -1.6, 21.0, 120), band="caution",
+        row("MADEUP_SCORE_2", "Made-up signature 2", -2.5, read("adult", "low", -2.0, -1.2, 8.0, 300), read("pediatric", "indeterminate", -2.8, -1.6, 21.0, 120), band="caution", category_word="low | indeterminate",
             text="Made-up signature 2: low in one made-up age group.", note="A made-up limit of this signature.", reference_line="A made-up source"),
         row("MADEUP_REGIONS", "Made-up signature of regions", 0.52, read("adult", "high", 0.35, 0.5, 71.0, 300), text="Made-up signature of regions: high.", reference_line="Another made-up source",
-            n_regions_with_read=7, n_regions_total=8),
+            n_regions_with_read=7, n_regions_total=8, alignment_source="second_alignment", category_word="high"),
         row("MADEUP_LIMIT", "Made-up signature with one limit", 0.61, text="Made-up signature with one limit: at or above it.", etp_lower_end=0.4, etp_reading_short="0.61; resembles the made-up group",
             etp_reading_line="made-up lower end of the made-up group", etp_ref_n=40),
         row("MADEUP_OPEN", "Made-up signature without a cutoff", 1.25, read(None, None, None, None, 55.0, 90), text="Made-up signature without a cutoff: the tool gives no word."),

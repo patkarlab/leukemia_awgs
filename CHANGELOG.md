@@ -61,14 +61,16 @@ chromosome, a gene and the large circle where the report holds no copy numbers f
 left out and why; `render_final_report.py` 0.12.0 does the same and writes it to its log.
 
 **The word of a signature read from its place.** High, average or low is worked out by the report from the two ends of the
-middle of the reference cases and rests on no word of the tool. "The word describes the place among the reference cases
-of the lineage; it is not a tested cutoff." stands beside each such word, on the tab and in the final report.
+middle of the reference cases and rests on no word of the tool. "The word is this report's and not the tool's: it describes
+the place among the reference cases of the lineage and is not a tested cutoff." stands beside each such word, on the tab and
+in the final report. Where the tool names a word itself, it has to be the word the report reads, else the builder stops.
 
 **SPARSH multiome 0.7.0.** The pin moves from 0.6.8 at the laboratory's word. Up to 0.6.8 the tool compared the predicted
 expression with a wrong reference file, so the z values, the fold changes and the marks of genes in earlier reports do not
 hold, and the outside classifiers read uncorrected values. The main input stays the reads outside the targets. For the
 methylation signatures the block of the panel names (`multiome_second_alignment_signatures`) the tool also gets
-the alignment of all reads, as a second alignment, so that regions near a target are read again.
+the alignment of all reads, as a second alignment, so that regions near a target are read again. The report says beside such
+a signature that it was read from all reads, with the count of its regions, and no longer calls a region missing by design.
 
 **Workflows on GitHub.** The stub run and the tests run on GitHub's machines without the laboratory's server.
 
