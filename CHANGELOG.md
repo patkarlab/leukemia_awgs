@@ -2,6 +2,12 @@
 
 ## After 0.2.0
 
+**Depth of a sample counted once.** The gene-level copy number sets each sample against the others of the run, and counted
+the depth of all of them again in every task: over 21 samples each alignment was read 21 times. PANEL_BINS now writes the
+bins of a panel once and PANEL_DEPTH counts each sample once; GENE_CNV reads the counts, and stops where a count was made
+for another panel file, bin size or mapping quality. The bins, the counting rule and every table and drawing are the same,
+byte for byte, on the three samples it was tried on.
+
 **Report page, repaired.** Where the table of the copy number hypotheses arrived after the drawings, the page kept
 an empty list of its rows until it was loaded again: another hypothesis chosen by the reader fell back to the
 pipeline's, and the final report said of its row that it is no longer in the table and stood without the karyotype.

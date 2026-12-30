@@ -81,6 +81,15 @@ segment says which transcript that was; a gene the table does not name is
 numbered on the longest transcript of the annotation, as before, and says so.
 Without --rules-table the tables are byte for byte what they were.
 
+DEPTH FROM A FILE
+-----------------
+With --depth and --reference-depth the depth is not counted here: the step
+PANEL_DEPTH (bin/panel_depth.py) counted each alignment once, over the same
+bins, and every sample of a run reads the same files. Each file names in its
+head the panel file by checksum, the bin size and the mapping quality; where
+one of them is not this step's own the step stops. --bam counts the alignment
+in this script, with the same result.
+
 Dependencies: pysam, numpy, matplotlib (all in the awgs_sv env).
 """
 
@@ -100,6 +109,8 @@ import numpy as np
 import panel_labels
 # What the step does with a rules table; beside this script in bin/.
 import gene_cnv_describe
+# Reader of the depth counted once for each alignment; beside this script in bin/.
+import panel_depth
 # Reader of the table of SAMPLE_SEX; beside this script in bin/.
 import sex_table
 
@@ -441,10 +452,17 @@ def cn_from_log2(l2: float, purity: float) -> float:
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bam", required=True, type=Path)
+    own = ap.add_mutually_exclusive_group(required=True)
+    own.add_argument("--bam", type=Path)
+    own.add_argument("--depth", type=Path,
+                     help="Depth of the sample over the bins of the panel, "
+                          "counted by bin/panel_depth.py, in place of --bam.")
     ap.add_argument("--panel-bed", required=True, type=Path)
     ap.add_argument("--sample", required=True)
     ap.add_argument("--out-prefix", required=True, type=Path)
+    ap.add_argument("--reference-depth", action="append", default=[], type=Path,
+                    help="As --reference-bam, from the depth counted by "
+                         "bin/panel_depth.py. Repeatable.")
     ap.add_argument("--reference-bam", action="append", default=[], type=Path,
                     help="BAM of another sample on the same panel, used to "
                          "build a per-bin reference. Repeatable. Two or more "
@@ -546,6 +564,9 @@ def main() -> int:
                          "every row says so.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args()
+    if args.depth and args.reference_bam or args.bam and args.reference_depth:
+        ap.error("the depth of the sample and of its references comes from files for all of them, or for none")
+    references = args.reference_depth if args.depth else args.reference_bam
 
     rules = gene_cnv_describe.read_rules(args.rules_table) if args.rules_table else None
     expected = None
@@ -570,7 +591,20 @@ def main() -> int:
         return 1
 
     sys.stderr.write(f"binning {len(panel)} regions at {args.binsize} bp\n")
-    smp = sample_bins(args.bam, panel, args.binsize, args.min_mapq)
+    if args.depth:
+        rests_on = {"panel_sha256": panel_depth.sha256_of(args.panel_bed),
+                    "binsize": args.binsize, "min_mapq": args.min_mapq}
+
+        def bins_from(path):
+            return panel_depth.read_depth(path, rests_on)
+    else:
+        def bins_from(path):
+            return sample_bins(path, panel, args.binsize, args.min_mapq)
+    try:
+        smp = bins_from(args.depth or args.bam)
+    except panel_depth.DepthError as exc:
+        sys.stderr.write(f"ERROR: {exc}\n")
+        return 1
     auto_med = autosomal_median(smp["bins"])
     if auto_med <= 0:
         sys.stderr.write("ERROR: zero autosomal on-target depth.\n")
@@ -583,11 +617,15 @@ def main() -> int:
                          f"({'one X' if xr < 0.75 else 'two X'})\n")
 
     ref, ref_xr, refs = {}, 1.0, []
-    if args.reference_bam:
+    if references:
         refs = []
-        for rp in args.reference_bam:
+        for rp in references:
             sys.stderr.write(f"  reference: {rp.name}\n")
-            refs.append(sample_bins(rp, panel, args.binsize, args.min_mapq))
+            try:
+                refs.append(bins_from(rp))
+            except panel_depth.DepthError as exc:
+                sys.stderr.write(f"ERROR: {exc}\n")
+                return 1
         ref, rstats = build_reference(refs, args.max_reference_disagreement)
         ref_xr = float(np.median([x_ratio(r["bins"], autosomal_median(r["bins"]))
                                   for r in refs])) or 1.0
@@ -733,7 +771,7 @@ def main() -> int:
     # depends on the order of the command line; no name is written.
     mates, mate_medians = [], []
     if rules:
-        order = sorted(range(len(refs)), key=lambda i: args.reference_bam[i].name)
+        order = sorted(range(len(refs)), key=lambda i: references[i].name)
         mates = [refs[i]["bins"] for i in order]
         mate_medians = [autosomal_median(m) for m in mates]
 
@@ -803,7 +841,7 @@ def main() -> int:
                     "chrom_baseline": f"{chrom_base.get(chrom, 0.0):.3f}",
                     "ratio": "0.000", "copy_number": "0.00",
                     "call": "HOMOZYGOUS_LOSS",
-                    "n_reference_samples": str(len(args.reference_bam)),
+                    "n_reference_samples": str(len(references)),
                 })
                 if place is not None:
                     gene_rows[-1].update(place.cells(rules))
@@ -853,7 +891,7 @@ def main() -> int:
             "copy_number": f"{cn_from_log2(med, args.purity):.2f}",
             "call": ("LOSS" if med <= -args.threshold else
                      "GAIN" if med >= args.threshold else "NEUTRAL"),
-            "n_reference_samples": str(len(args.reference_bam)),
+            "n_reference_samples": str(len(references)),
         })
         if place is not None:
             gene_rows[-1].update(place.cells(rules))
@@ -957,7 +995,7 @@ def main() -> int:
         # The same rows once more, with the statement of the reference at the
         # head of every table and in two columns, and the per-bin table.
         reference = gene_cnv_describe.Reference(rules, args.reference_kind,
-                                                len(args.reference_bam), bool(ref))
+                                                len(references), bool(ref))
         facts = [
             f"autosomal on-target median depth {auto_med:.1f}; depth of chrX against the "
             f"autosomes {xr:.2f}, in the reference {ref_xr:.2f}",

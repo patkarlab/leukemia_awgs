@@ -3,7 +3,7 @@ process GENE_CNV {
     label 'process_medium'
 
     input:
-    tuple val(meta), path(bam), path(bai), path(panel_bed), path(ref_bams), path(ref_bais), path(rules, stageAs: 'rules/*'), path(transcripts, stageAs: 'transcripts/*'), path(sex_table, stageAs: 'sex/*'), path(xy_window, stageAs: 'xy_window/*')
+    tuple val(meta), path(depth), path(panel_bed), path(ref_depths), path(rules, stageAs: 'rules/*'), path(transcripts, stageAs: 'transcripts/*'), path(sex_table, stageAs: 'sex/*'), path(xy_window, stageAs: 'xy_window/*')
     path gff
 
     output:
@@ -21,13 +21,16 @@ process GENE_CNV {
     // Run on T2T: adaptive sampling enriched against that panel BED, so
     // on-target depth is defined in those coordinates.
     //
+    // The depth is not counted here: PANEL_DEPTH counted each alignment once
+    // (modules/local/panel_depth.nf), and the step stops where a file rests on
+    // another interval file, bin size or mapping quality.
+    //
     // Other samples in the run are passed as references. They are used only
     // for intragenic segments and to tell a homozygous deletion from an
     // unenriched region, both of which need a cohort; chromosome and gene
     // calls are normalised within the sample so a copy-number change in a
     // reference member cannot propagate into them.
-    def refs = ref_bams.findAll { it.name != 'NO_FILE' }
-                       .collect { "--reference-bam ${it}" }.join(' ')
+    def refs = ref_depths.collect { "--reference-depth ${it}" }.join(' ')
     def gff_arg = gff.name != 'NO_FILE' ? "--gff ${gff}" : ''
     // The rules table of the sample's panel (key gene_cnv_rules). With it
     // every table states the reference and the per-bin table is written; a
@@ -61,9 +64,9 @@ process GENE_CNV {
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   panel_labels.py gene_cnv_describe.py copy_number_tables.py sex_table.py
+    #   panel_labels.py gene_cnv_describe.py copy_number_tables.py sex_table.py panel_depth.py
     call_gene_cnv.py \\
-        --bam        ${bam} \\
+        --depth      ${depth} \\
         --panel-bed  ${panel_bed} \\
         --sample     ${meta.id} \\
         --out-prefix ${meta.id} \\

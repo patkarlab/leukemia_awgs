@@ -26,6 +26,7 @@ include { QC_ONTARGET          } from '../../modules/local/qc_ontarget.nf'
 include { QC_XY_WINDOW         } from '../../modules/local/qc_xy_window.nf'
 include { FOCAL_INTRAGENIC_DUP } from '../../modules/local/focal_intragenic_dup.nf'
 include { DUPLICATION_EVIDENCE as INTRAGENIC_DUP_EVIDENCE } from '../../modules/local/duplication_evidence.nf'
+include { PANEL_BINS; PANEL_DEPTH } from '../../modules/local/panel_depth.nf'
 include { GENE_CNV             } from '../../modules/local/gene_cnv.nf'
 include { SAMPLE_SEX           } from '../../modules/local/sample_sex.nf'
 include { GENE_CNV_JUNCTIONS   } from '../../modules/local/gene_cnv_junctions.nf'
@@ -191,8 +192,22 @@ workflow T2T_TRACK {
     if (!params.skip_gene_cnv) {
         if (params.gene_cnv_reference != 'run-mates')
             error "gene_cnv_reference = '${params.gene_cnv_reference}': the only reference the pipeline builds today is 'run-mates'"
-        ch_pool = t2t_bam_bai.map { meta, bam, bai ->
-            tuple("${meta.panel}|${meta.enrichment.targets}".toString(), meta.id, bam, bai)
+        // The depth of each alignment over the bins of its intervals, counted
+        // once; every sample of the group reads the same files. A bins file
+        // is made once for each panel and set of intervals.
+        PANEL_BINS(
+            with_targets
+                .map { meta, _bam, _bai, bed -> tuple("${meta.panel}|${meta.enrichment.targets}".toString(), bed) }
+                .unique()
+        )
+        PANEL_DEPTH(
+            t2t_bam_bai
+                .map { meta, bam, bai -> tuple("${meta.panel}|${meta.enrichment.targets}".toString(), meta, bam, bai) }
+                .combine(PANEL_BINS.out.bins, by: 0)
+                .map { _key, meta, bam, bai, bins -> tuple(meta, bam, bai, bins) }
+        )
+        ch_pool = PANEL_DEPTH.out.depth.map { meta, depth ->
+            tuple("${meta.panel}|${meta.enrichment.targets}".toString(), meta.id, depth)
         }
         // Every sample with the table of QC_XY_WINDOW where that step ran
         // for it, and the placeholder where it did not.
@@ -201,24 +216,27 @@ workflow T2T_TRACK {
             .join(params.skip_qc ? Channel.empty() : QC_XY_WINDOW.out.table, by: 0, remainder: true)
             .map { meta, placeholder, table -> tuple(meta, table ?: placeholder) }
         ch_gene_cnv = with_targets
-            .map { meta, bam, bai, bed ->
-                tuple("${meta.panel}|${meta.enrichment.targets}".toString(), [meta, bam, bai, bed])
+            .map { meta, _bam, _bai, bed -> tuple(meta, bed) }
+            .join(PANEL_DEPTH.out.depth, by: 0)
+            .map { meta, bed, depth ->
+                tuple("${meta.panel}|${meta.enrichment.targets}".toString(), [meta, depth, bed])
             }
-            .combine(ch_pool.map { p, id, b, i -> tuple(p, [id, b, i]) }, by: 0)
-            .map { _p, self, other -> tuple(self[0], self[1], self[2], self[3],
-                                            other[0], other[1], other[2]) }
-            .filter { meta, _b, _i, _bed, oid, _ob, _oi -> oid != meta.id }
-            .groupTuple(by: [0, 1, 2, 3])
-            .map { meta, bam, bai, bed, _oids, obams, obais ->
-                tuple(meta, bam, bai, bed, obams, obais,
+            .combine(ch_pool.map { p, id, d -> tuple(p, [id, d]) }, by: 0)
+            .map { _p, self, other -> tuple(self[0], self[1], self[2], other[0], other[1]) }
+            .filter { meta, _depth, _bed, oid, _od -> oid != meta.id }
+            .groupTuple(by: [0, 1, 2])
+            .map { meta, depth, bed, oids, odepths ->
+                // sorted by sample, so that the same run gives the same input
+                // whatever order the counts arrived in
+                tuple(meta, depth, bed, [oids, odepths].transpose().sort { pair -> pair[0] }.collect { pair -> pair[1] },
                       file(params.panels[meta.panel].gene_cnv_rules
                                ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                       file(params.panels[meta.panel].gene_transcripts
                                ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
             }
             .join(SAMPLE_SEX.out.sex, by: 0)
-            .map { meta, bam, bai, bed, obams, obais, rules, transcripts, sex ->
-                tuple(meta, bam, bai, bed, obams, obais, rules, transcripts,
+            .map { meta, depth, bed, odepths, rules, transcripts, sex ->
+                tuple(meta, depth, bed, odepths, rules, transcripts,
                       params.panels[meta.panel].gene_cnv_rules
                           ? sex : file("${projectDir}/assets/NO_FILE", checkIfExists: true))
             }
@@ -229,8 +247,8 @@ workflow T2T_TRACK {
             // is handed the placeholder; the gene-level step then uses the
             // fallback of its rules table and says so on the row.
             .join(ch_xy_window_or_none, by: 0)
-            .map { meta, bam, bai, bed, obams, obais, rules, transcripts, sex, xy_window ->
-                tuple(meta, bam, bai, bed, obams, obais, rules, transcripts, sex,
+            .map { meta, depth, bed, odepths, rules, transcripts, sex, xy_window ->
+                tuple(meta, depth, bed, odepths, rules, transcripts, sex,
                       params.panels[meta.panel].gene_cnv_rules
                           ? xy_window : file("${projectDir}/assets/NO_FILE", checkIfExists: true))
             }

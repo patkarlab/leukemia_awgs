@@ -457,7 +457,7 @@ check("the subworkflow runs the step for the panels with a rules table",
       "include { GENE_CNV_RUN         } from '../../modules/local/gene_cnv_run.nf'" in flow and
       ".filter { meta, _regions -> params.panels[meta.panel]?.gene_cnv_rules }" in flow and "GENE_CNV_RUN(" in flow)
 check("it pools the tables as the reference is pooled, and orders them by name",
-      flow.count('"${meta.panel}|${meta.enrichment.targets}".toString()') == 2 and
+      flow.count('"${meta.panel}|${meta.enrichment.targets}".toString()') == 4 and
       '"${row[0].panel}|${row[0].enrichment.targets}".toString()' in flow and
       flow.count(".toSorted { a, b -> a.name <=> b.name }") == 2)
 check("the table of regions it gives out is the completed one for those panels and the step's own for the others",

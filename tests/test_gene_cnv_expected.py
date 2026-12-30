@@ -449,7 +449,7 @@ for name in ("gene_cnv.nf", "gene_cnv_junctions.nf"):
 flow = (REPO / "subworkflows" / "local" / "t2t_track.nf").read_text()
 check("the T2T subworkflow joins the table of SAMPLE_SEX to every sample of the gene-level step",
       ".join(SAMPLE_SEX.out.sex, by: 0)" in flow and
-      "tuple(meta, bam, bai, bed, obams, obais, rules, transcripts," in flow)
+      "tuple(meta, depth, bed, odepths, rules, transcripts," in flow)
 check("a panel without a rules table is handed the placeholder",
       re.search(r"params\.panels\[meta\.panel\]\.gene_cnv_rules\s+\? sex : file\(\"\$\{projectDir\}/assets/NO_FILE\"", flow))
 check("the step hands the rule the names by which it knows the sex chromosomes; the rule holds none",
