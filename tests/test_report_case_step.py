@@ -521,7 +521,7 @@ def main():
     drawn = {file for files in drawings.REFERENCES.values() for file in files.values()}
     named.update(re.findall(r"'([a-z0-9_]+)'", from_panel.group(1)) if from_panel else [])
     check("17 it hands over the rules files every table with such columns and the drawings need",
-          named == set(follow_columns.RULE_FILES) | {build_report.GENE_MODEL} | drawn - set(interval_keys), str(sorted(named)))
+          named == set(follow_columns.RULE_FILES) | {build_report.GENE_MODEL, build_report.partly_covered.KEY} | drawn - set(interval_keys), str(sorted(named)))
     check("17 and the table of the single-gene lesions, where the run has one",
           re.search(r"if \(params\.al_lesion_targets\) \{\s+named\['" + build_report.LESIONS + r"'\] = params\.al_lesion_targets", function) is not None)
     wanted = {form["copy_state"]["label"]["intervals"] for form in cfg.forms.values()

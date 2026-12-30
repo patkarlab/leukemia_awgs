@@ -1380,6 +1380,7 @@ def make_references(work):
                 "\t".join(str(c) for c in (*placed.get(gene, (chrom, start, end)), gene)) + "\n"
                 for chrom, start, end, gene in panel_intervals("t2t")))
     (rules / LESION_FILES["lesion_targets"]).write_text("# made up for the constructed example\n" + "".join("\t".join(row) + "\n" for row in MADE_LESIONS))
+    (rules / PARTLY_FILES["partly_covered_genes"]).write_text("# made up for the constructed example\n" + "".join("\t".join(row) + "\n" for row in MADE_PARTLY))
 
 
 # The small variants. The rows are made up in the columns the steps of the
@@ -3006,6 +3007,11 @@ RULE_FILES = {"copy_number_cytobands": "hg38_cytobands_ucsc.bed",
 # The tiers of the single-gene lesions: the genes are the example's own (MADE_LESIONS).
 LESION_FILES = {"lesion_targets": f"{PANEL}_lesion_targets.tsv"}
 MADE_LESIONS = [("gene", "label", "tier"), ("GENE3", "GENE3-del", "risk"), ("GENE13", "GENE13-del", "actionable")]
+# A gene the made-up run cannot read as a whole, with made-up words.
+PARTLY_FILES = {"partly_covered_genes": f"{PANEL}_partly_covered_genes.tsv"}
+MADE_PARTLY = [("gene", "words", "basis"),
+               ("GENE4", "Made up: the reference lacks a piece of GENE4 with its last two exons, so no read of them is selected. No finding here "
+                         "does not mean no change.", "made up for this example")]
 INTERVAL_FILES = {"cytoband_bed_t2t": f"{PANEL}_t2t_cytobands.bed",
                   "hg38": f"{PANEL}_copy_number_intervals.bed",
                   "t2t_chr": f"{PANEL}_t2t_intervals.bed",
@@ -3017,7 +3023,7 @@ INTERVAL_FILES = {"cytoband_bed_t2t": f"{PANEL}_t2t_cytobands.bed",
 
 def rule_file_arguments():
     out = []
-    for name, file in list(RULE_FILES.items()) + list(LESION_FILES.items()) + list(INTERVAL_FILES.items()):
+    for name, file in list(RULE_FILES.items()) + list(LESION_FILES.items()) + list(PARTLY_FILES.items()) + list(INTERVAL_FILES.items()):
         out += ["--rule-file", f"{name}=rules/{file}"]
     return out
 
@@ -3260,6 +3266,7 @@ repository at REPO:
       --rule-file copy_number_rules=rules/copy_number_rules.tsv \\
       --rule-file karyotype_sex_complement=rules/karyotype_sex_complement.tsv \\
       --rule-file lesion_targets=rules/constructed_panel_lesion_targets.tsv \\
+      --rule-file partly_covered_genes=rules/constructed_panel_partly_covered_genes.tsv \\
       --rule-file gene_model_t2t=rules/constructed_panel_gene_model_t2t.bed \\
       --rule-file hg38=rules/constructed_panel_copy_number_intervals.bed \\
       --rule-file pgx_genes_hg38=rules/constructed_panel_pgx_genes_hg38.bed

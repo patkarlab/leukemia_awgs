@@ -95,7 +95,9 @@ def filesBelow(folder) {
 // the report read the bands of both references, the regions of the panel on
 // both and the exons of the genes on both (bin/report_builder/drawings.py);
 // the place of every gene of the panel on T2T says which genes a segment of
-// the gene-level step meets (bin/report_builder/change_table.py).
+// the gene-level step meets (bin/report_builder/change_table.py); the genes
+// of the panel that cannot be read as a whole, where it has a table of them
+// (bin/report_builder/partly_covered.py).
 def reportRuleFiles(meta) {
     def report_interval_keys = ['hg38', 'pgx_genes_hg38']
     def panel = params.panels[meta.panel] ?: [:]
@@ -111,7 +113,7 @@ def reportRuleFiles(meta) {
     if (params.al_lesion_targets) {
         named['lesion_targets'] = params.al_lesion_targets
     }
-    (['copy_state_columns', 't2t_chr', 'gene_model_t2t'] + report_interval_keys).each { key ->
+    (['copy_state_columns', 't2t_chr', 'gene_model_t2t', 'partly_covered_genes'] + report_interval_keys).each { key ->
         if (panel[key]) {
             named[key] = panel[key]
         }

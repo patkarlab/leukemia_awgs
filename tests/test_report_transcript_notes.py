@@ -57,7 +57,7 @@ for table in ("variants_pass", "variants_all", "germline_candidates"):
     form = cfg.form_of(table)
     made = [n for n, _c in form["other_transcript"]["columns"]]
     listed = {c["column"] for c in cfg.columns[table]}
-    said = {n for of in form["remarks"].values() for n in of}
+    said = {n for of in form["remarks"].values() for n in of} - {"partly_covered"}  # the words of the gene: test_partly_covered.py
     check(f"{table}: every column of the rule stands beside a cell and is described", set(made) == said <= listed, (made, said))
     check(f"{table}: the consequence has its own", form["remarks"]["Consequence"] == [made[0]])
 check("the words name the transcript", wording["other_transcript"].format(transcript="X") == "on X, other transcript")

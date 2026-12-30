@@ -83,6 +83,11 @@
 #             transcript than the consequence, each says of which one it is; with
 #             the rule remarks that stands beside both. Nothing is said where
 #             the change reads as that of the column CHANGE.
+# partly_covered  COLUMN|only COLUMN: the table gets the column partly_covered, the
+#             words of the panel (partly_covered_genes of its block) for a gene the row
+#             names that the run cannot read as a whole. A cell may hold several names;
+#             with "only" it counts where it is one name, since a longer cell there is the
+#             label of a region. Without such a table every row reads none.
 # detail:ORDER  on a table shown as a grid: one group of the columns of an
 #             opened row, "Heading; COLUMN|COLUMN", a * in a column name
 #             for any text. An opened row lists its columns under the
@@ -170,7 +175,8 @@ rearrangement_events	name	known_pair	A record is named where the dictionary give
 rearrangement_events	group	anchor	Events that share an anchor are drawn under one heading. An event with two anchors stands under the first, which is the anchor of its side A.
 rearrangement_events	flag_stated	match_flag	The annotator's own flag beside a name: a partner matched by band and not by gene, a call whose type differs from the type of its name.
 rearrangement_events	nothing	not stated	No cell of the table is empty.
-rearrangement_events	remarks	event_name = known_place	The name and the tier of an event are not shown without what is known of its place.
+rearrangement_events	remarks	event_name = known_place|partly_covered	The name and the tier of an event are not shown without what is known of its place and of its genes.
+rearrangement_events	partly_covered	only side_a_name|only side_b_name|known_pair	The words of the panel for a gene it cannot read as a whole.
 rearrangement_events	rows_drawn	200	The view of every event holds some thousands of rows.
 rearrangement_events	stat:records	rows junctions	Structural variant records read.
 rearrangement_events	stat:junctions	distinct junctions.junction_id	Junctions: records within the junction distance are one.
@@ -188,11 +194,13 @@ rearrangement_events	stat:excluded	rows junctions_excluded	Card: records the exc
 junctions	shape	grid	Every record, every column.
 junctions	stat:records	rows junctions	For the line the grid is folded under.
 junctions	stat:shown	count reportable != yes	For the line the grid is folded under.
-junctions	remarks	known_pair = known_place	The name is not shown without what is known of the place.
+junctions	remarks	known_pair = known_place; gene_a = partly_covered	The name is not shown without what is known of the place and of the genes.
+junctions	partly_covered	only gene_a|only gene_b|known_pair	The words of the panel for a gene it cannot read as a whole.
 junctions_excluded	shape	grid	The records the exclusion list took out, so that none is out of reach.
 junctions_excluded	folded	yes	Below the events.
 junctions_excluded	stat:records	rows junctions_excluded	For the line the grid is folded under.
-junctions_excluded	remarks	excluded_reason = known_place	What is known of its place is read with it.
+junctions_excluded	partly_covered	only gene_a|only gene_b	The words of the panel for a gene it cannot read as a whole.
+junctions_excluded	remarks	excluded_reason = known_place|partly_covered	What is known of its place is read with it.
 duplication_rows	shape	events	One row per duplication, in the same form.
 duplication_rows	made_from	duplications	The rows of the two duplication callers.
 duplication_rows	key	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|acceptor_pos|donor_pos	The key of the source table: each row is its own.
@@ -240,10 +248,13 @@ cn_crosscheck	shape	grid	A plain table.
 cn_crosscheck	folded	yes	Folded away until the reader opens it.
 cn_crosscheck	stat:rows	rows cn_crosscheck	The regions where a method reads a change.
 gene_regions	shape	grid	A plain table with a row of controls.
+gene_regions	partly_covered	region	The words of the panel for a gene it cannot read as a whole.
+gene_regions	remarks	region = partly_covered	What is known of the gene is read with it.
 gene_regions	copy_state	cn_hypotheses; parts state,mean_copies; label region in hg38; measured log2_vs_panel copies_expected	The columns of the copy state follow the chosen hypothesis. The options are those of the step COPY_STATE_GENE_CNV.
 gene_regions	pictures	gene_plots by region	The depth across each region as the pipeline drew it, shown when a row is opened.
 gene_segments	shape	grid	A plain table with a row of controls.
-gene_segments	remarks	region = known_place	What is known of its place is read with it.
+gene_segments	partly_covered	region	The words of the panel for a gene it cannot read as a whole.
+gene_segments	remarks	region = known_place|partly_covered	What is known of its place is read with it.
 junction_depth_support	shape	grid	A plain table with a row of controls.
 chromosome_depth	shape	grid	A plain table.
 chromosome_depth	folded	yes	Folded away until the reader opens it.
@@ -252,8 +263,9 @@ chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level 
 variants_pass|variants_all	shape	browser	One line per variant, headings that sort, the detailed filters behind a button, and three states per row: included, excluded with a reason, neither. A click on a line opens the whole record.
 variants_pass|germline_candidates	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; VV_other_transcript = VV_HGVSc; CAVA_other_transcript = CAVA_HGVSc against HGVSc	Consequence and description can be of two transcripts: VEP chooses the one of the consequence, VariantValidator and CAVA describe on the one they hold. Both are named then, for every gene.
 variants_all	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; CAVA_other_transcript = CAVA_HGVSc against HGVSc	The same for the table of every row, which VariantValidator does not describe.
-variants_pass|germline_candidates	remarks	Consequence = consequence_transcript; VV_HGVSc = VV_other_transcript; VV_HGVSp = VV_other_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
-variants_all	remarks	Consequence = consequence_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
+variants_pass|variants_all|germline_candidates	partly_covered	Gene	The words of the panel for a gene it cannot read as a whole.
+variants_pass|germline_candidates	remarks	Gene = partly_covered; Consequence = consequence_transcript; VV_HGVSc = VV_other_transcript; VV_HGVSp = VV_other_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
+variants_all	remarks	Gene = partly_covered; Consequence = consequence_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
 variants_pass|variants_all	entries_by	Gene or panel_label	The entries of the panel of each row, read by the filters of the virtual panels.
 germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
 variants_pass	sort:1	Sources that say oncogenic or pathogenic, then gene; service_sources:desc, Gene:asc	The order the clinical tab starts in. A view, not a classification: where the services disagree all of them are shown.
@@ -318,7 +330,8 @@ germline_candidate_counts	shape	grid	A plain table.
 germline_candidate_counts	folded	yes	Kept folded below the table of the candidates.
 germline_candidate_counts	stat:lines	rows germline_candidate_counts	The number of lines of the count.
 germline_gene_sv	shape	grid	A plain table with a row of filters; one row per record.
-germline_gene_sv	remarks	genes_touched = known_place	What is known of its place is read with it.
+germline_gene_sv	partly_covered	only gene_a|only gene_b|genes_touched	The words of the panel for a gene it cannot read as a whole.
+germline_gene_sv	remarks	genes_touched = known_place|partly_covered	What is known of its place is read with it.
 germline_gene_sv	detail:1	Record; genes_touched|sv_type|sv_len|chrom_a|pos_a|gene_a|band_a|chrom_b|pos_b|gene_b|band_b|sv_id|sample	An opened row lists these first: what the record is and where its ends lie.
 germline_gene_sv	detail:2	Support; callers|n_callers|junction_callers|support_*|filter_*|nanomonsv_*|evidence	The callers of the record and the reads each gives it.
 germline_gene_sv	detail:3	Orientation; strands|orientation|orientation_*|caller_orientations_agree	The orientation of the record as each caller states it.
@@ -426,7 +439,8 @@ qc_depth_curve	stat:rows	rows qc_depth_curve	The rows.
 qc_length_histogram	stat:rows	rows qc_length_histogram	The rows.
 qc_quality_histogram	stat:rows	rows qc_quality_histogram	The rows.
 cn_changes	shape	grid	A plain table with a row of controls.
-cn_changes	remarks	change = known_place	What is known of its place is read with it.
+cn_changes	partly_covered	genes|gene	The words of the panel for a gene it cannot read as a whole.
+cn_changes	remarks	change = known_place|partly_covered	What is known of its place is read with it.
 cn_changes	changes_of	cn_hypothesis_karyotype|gene_segments	The changes in the genome by the karyotype record of each hypothesis; the segments inside genes from the table of segments.
 cn_changes	follows	cn_hypotheses by hypothesis or every hypothesis	The changes of the chosen hypothesis; a segment inside a gene belongs to every hypothesis.
 cn_changes	findings	yes	A row is included, excluded with a reason, or left.
@@ -434,6 +448,8 @@ cn_changes	excluded_columns	change|size|copies|state|chrom|start|end	What the li
 cn_changes	report_columns	change|size|copies|major_minor|state|cells|allele_share|junction|chrom|start|end	What the final report prints of an included row: a printed A4 page has room for about twelve columns.
 cn_changes	copies_of	gene_regions	The copies of a segment inside a gene are those of its region under the chosen hypothesis, times its level against the rest of the gene.
 cn_drivers	shape	grid	A plain table with a row of controls.
+cn_drivers|duplication_rows	partly_covered	gene	The words of the panel for a gene it cannot read as a whole.
+cn_drivers|duplication_rows	remarks	gene = partly_covered	What is known of the gene is read with it.
 cn_drivers	drivers_of	cn_segments|cn_changes	The segments of every hypothesis; the names of the changes from the table of the changes.
 cn_drivers	follows	cn_hypotheses by hypothesis	The drivers of the chosen hypothesis.
 cn_drivers	findings	yes	A row is included, excluded with a reason, or left.

@@ -1246,6 +1246,25 @@
 
     function countOf(n, one, many) { return P.thousands(n) + " " + (n === 1 ? one : many); }
 
+    /* What the panel says of a gene that cannot be read as a whole, or null. */
+    function partlyNote(gene) {
+      var row = (manifest.partly_covered || []).filter(function (x) { return x.gene === gene; })[0];
+      return row ? el("div", { class: "rt-remark", "data-partly": gene, title: row.basis, text: row.words }) : null;
+    }
+    /* The same once on the tab of the quality, so that it is read without a finding. */
+    function drawPartly() {
+      var listed = manifest.partly_covered || [];
+      panel("partly_covered").forEach(function (node) {
+        clear(node);
+        node.classList.toggle("cr-shut", !listed.length);
+        if (!listed.length) { return; }
+        node.appendChild(el("h3", { text: words.partly_covered_heading }));
+        listed.forEach(function (x) {
+          node.appendChild(el("div", { class: "cr-partly", "data-partly-gene": x.gene }, [el("em", { text: x.gene.replace(/_/g, " ") }), partlyNote(x.gene), el("div", { class: "cr-small", text: fill(words.basis_of, { basis: x.basis }) })]));
+        });
+      });
+    }
+
     function drawGenes() {
       panel("genes").forEach(function (node) {
         if (!visible(node)) { return; }
@@ -1301,6 +1320,10 @@
                   : el("span", { class: "cr-small", text: numberOf(c) }), parts.length ? el("div", { class: "cr-small", text: fill(words.part_copies, { copies: parts.join(", ") }) }) : null].filter(Boolean)),
                 el("td", {}, whyNotRead(g) !== null && !small ? [el("span", { class: "cr-small", text: words.not_assessed })] : small ? [el("b", { text: String(small) })] : [])]));
           });
+          Array.prototype.slice.call(body.children).forEach(function (tr) {
+            var note = partlyNote(tr.getAttribute("data-entry"));
+            if (note) { body.insertBefore(el("tr", { class: "cr-genenote", "data-partly-of": tr.getAttribute("data-entry") }, [el("td", { colspan: "4" }, [note])]), tr.nextSibling); }
+          });
           if (!body.children.length) { body.appendChild(el("tr", {}, [el("td", { colspan: "4", text: words.no_gene_found })])); }
           var left = el("section", { class: "cr-card-box" }, [el("div", { class: "cr-line" }, [el("h3", { text: words.genes_heading }),
               el("span", { class: "cr-segment cr-right" }, [choice("genes-found", v.only && !typed, words.with_finding + " " + with_.length, { only: true }), choice("genes-all", !v.only || typed, fill(words.all_n, { n: genes.length }), { only: false })])]),
@@ -1314,6 +1337,7 @@
               v.pick && ready && entry[v.pick].regions.length ? el("button", { type: "button", class: "cr-link", "data-act": "open-gene", text: words.open_gene, onclick: function () { openGene(entry[v.pick].regions[0], v.pick, true); } }) : null,
               el("span", { class: "cr-segment cr-right cr-kinds" }, [choice("kind", v.kind < 0, words.all_kinds + " " + there.length, { kind: -1 })].concat(found.kinds.map(function (k, i) {
                 return choice("kind", v.kind === i, k + " " + there.filter(function (f) { return f.kind === i; }).length, { kind: i }); })))].filter(Boolean))]);
+          if (v.pick && partlyNote(v.pick)) { right.appendChild(partlyNote(v.pick)); }
           function names(f) { return f.genes.join(", ").replace(/_/g, " "); }
           var VALUES = { order: function (f) { return f.order; }, include: function (f) { return P.selection().has(f.table, f.key) ? 1 : 0; }, gene: function (f) { return names(f) || null; }, kind: function (f) { return found.kinds[f.kind]; },
             change: function (f) { return f.change; }, value: function (f) { return firstNumber(f.value); }, support: function (f) { return firstNumber(f.support); }, callers: function (f) { return firstNumber(f.callers); },
@@ -1322,7 +1346,9 @@
             var ink = null, d = f.table === DRIVERS || f.table === CHANGES ? drivers().filter(function (x) { return x.table === f.table && x.row === f.row; })[0] : null;
             if (d) { ink = "color:" + D.copyColour(rules, d.copies, "ink"); }
             var who = el(small ? "th" : "td", { scope: small ? "row" : null, class: "cr-who" }, [f.genes.length ? el("em", { text: names(f) }) : el("span", { class: "cr-small", text: f.named.join(", ") || words.no_entry })]);
-            var what = el(small ? "td" : "th", { scope: small ? null : "row", class: "cr-change" }, [el("strong", { style: ink, text: f.change }), el("div", { class: "cr-small", text: (small && found.kinds[f.kind] !== found.kinds[firstSmall] ? found.kinds[f.kind] + ". " : "") + f.detail })]);
+            var detail = f.detail.split("\n");     /* what must be read with the row stands on lines of its own */
+            var what = el(small ? "td" : "th", { scope: small ? null : "row", class: "cr-change" }, [el("strong", { style: ink, text: f.change }), el("div", { class: "cr-small", text: (small && found.kinds[f.kind] !== found.kinds[firstSmall] ? found.kinds[f.kind] + ". " : "") + detail[0] })]
+              .concat(detail.slice(1).map(function (said) { return el("div", { class: "rt-remark", text: said }); })));
             var tr = el("tr", { "data-finding-of": f.table, "data-finding-key": f.key, tabindex: "0" }, [el("td", { class: "cr-in" }, [stateOfRow(f.table, f.row)])].concat(
               small ? [who, what] : [el("td", { class: "cr-kindcol" }, [el("span", { class: "cr-kind", text: found.kinds[f.kind] })]), what, who],
               [el("td", { style: ink, text: f.value }), el("td", { class: "cr-evidence", text: f.support }), el("td", { text: f.callers.replace(/^[^:]*: /, "") }),
@@ -1689,6 +1715,7 @@
       if (node.querySelector('[data-panel="genome"]')) { drawGenome(); }
       if (node.querySelector('[data-panel="cards"]')) { drawCards(); }
       if (node.querySelector('[data-panel="gaps"]')) { drawGaps(); }
+      if (node.querySelector('[data-panel="partly_covered"]')) { drawPartly(); }
       if (node.querySelector('[data-panel="tool_pictures"]')) { drawTools(); }
       if (node.querySelector('[data-panel="genes"]')) { drawGenes(); }
       if (node.querySelector('[data-panel="drugs"]')) { drawDrugs(); }

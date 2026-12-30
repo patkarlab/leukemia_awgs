@@ -38,17 +38,17 @@ rearrangement_events	row	1	Event	*{event_name}	The name of the event: that of th
 rearrangement_events	row	2	Kind	{sv_type}|, {sv_len:length}	The type of the change and its size.
 rearrangement_events	row	3	Junction	{side_a_name} {side_a_chrom}:{side_a_start}| – {side_b_name} {side_b_chrom}:{side_b_start}	Where the two ends lie, by gene or band.
 rearrangement_events	row	4	Support	{support_molecules:molecule:molecules}|~ from {molecules_from}|, {support_reads:read:reads}| counted by the callers|, {callers_n:caller:callers}	Molecules and reads that carry it, and the callers that report it.
-rearrangement_events	row	5	Reading	{tier}|-{known_place}|-{entity}|-{flag_reason}	What the tables of the laboratory say of it.
+rearrangement_events	row	5	Reading	{tier}|-{known_place}|-{partly_covered}|-{entity}|-{flag_reason}	What the tables of the laboratory say of it.
 duplication_rows	row	1	Event	*{gene}|~ {label}	The name of the event: that of the dictionary, or its genes or bands.
 duplication_rows	row	2	Kind	{kind} duplication|, {length:length}	The type of the change and its size.
 duplication_rows	row	3	Junction	{chrom}:{start}	Where the two ends lie, by gene or band.
 duplication_rows	row	4	Support	{reads:read:reads}	Molecules and reads that carry it, and the callers that report it.
-duplication_rows	row	5	Reading	{confidence} confidence|-in frame (most reads): {in_frame_commonest_length}	What the tables of the laboratory say of it.
+duplication_rows	row	5	Reading	{confidence} confidence|-in frame (most reads): {in_frame_commonest_length}|-{partly_covered}	What the tables of the laboratory say of it.
 junctions	row	1	Event	*{gene_a}|* / {gene_b}	The name of the event: that of the dictionary, or its genes or bands.
 junctions	row	2	Kind	{sv_type}|, {sv_len:length}	The type of the change and its size.
 junctions	row	3	Junction	{chrom_a}:{start_a}| – {chrom_b}:{start_b}	Where the two ends lie, by gene or band.
 junctions	row	4	Support	{support_molecules:molecule:molecules}|~ from {molecules_from}|, {support_reads:read:reads}| counted by the callers|-{junction_callers}	Molecules and reads that carry it, and the callers that report it.
-junctions	row	5	Reading	{known_pair}|-{known_place}|-{entity}	What the tables of the laboratory say of it.
+junctions	row	5	Reading	{known_pair}|-{known_place}|-{partly_covered}|-{entity}	What the tables of the laboratory say of it.
 duplications	row	1	Event	*{gene}|~ {label}	The name of the event: that of the dictionary, or its genes or bands.
 duplications	row	2	Kind	duplication|, {dup_length_bp:length}|, {duplication_span_bp:length}	The type of the change and its size.
 duplications	row	3	Junction	{chrom}:{ref_pos}|{chrom}:{acceptor_pos}| – {donor_pos}	Where the two ends lie, by gene or band.
@@ -61,14 +61,14 @@ junctions_excluded	row	1	Event	*{gene_a}|* / {gene_b}	The genes at the two ends.
 junctions_excluded	row	2	Kind	{sv_type}	The type of the change.
 junctions_excluded	row	3	Junction	{chrom_a}:{pos_a}| – {chrom_b}:{pos_b}	Where the two ends lie.
 junctions_excluded	row	4	Support	{callers}	The callers that report it.
-junctions_excluded	row	5	Reading	{excluded_reason}|-seen in {excluded_patients:other patient:other patients}|-{known_place}	Why the list of recurrent junctions took it out.
+junctions_excluded	row	5	Reading	{excluded_reason}|-seen in {excluded_patients:other patient:other patients}|-{known_place}|-{partly_covered}	Why the list of recurrent junctions took it out.
 junctions_excluded	summary	1	none	*{gene_a}|* / {gene_b}| {sv_type}|-{known_place}	The junction the reader included although the list took it out.
 duplications	summary	1	none	*{gene}| duplication|, {dup_length_bp:length}|, {duplication_span_bp:length}	The duplication and its length.
 cn_changes	row	1	Change	*{change}	The name of the change, segment or gene.
 cn_changes	row	2	Size	{size}	Its size.
 cn_changes	row	3	Copies	{copies:copy:copies}|~ {major_minor}	The copies read there, and those of the two parents.
 cn_changes	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
-cn_changes	row	5	Reading	{state}|-{known_place}|-share of the cells {cells}	What was read of it.
+cn_changes	row	5	Reading	{state}|-{known_place}|-{partly_covered}|-share of the cells {cells}	What was read of it.
 cn_segments|cn_arms	row	1	Change	*{state_against_expected}	The name of the change, segment or gene.
 cn_segments|cn_arms	row	2	Size	{bins:Mb:Mb}	Its size.
 cn_segments|cn_arms	row	3	Copies	{total_copies:copy:copies}|~ {major_to_minor}	The copies read there, and those of the two parents.
@@ -83,27 +83,27 @@ gene_regions	row	1	Change	*{region}	The name of the change, segment or gene.
 gene_regions	row	2	Size	{covered_share} of its bases covered	Its size.
 gene_regions	row	3	Copies	{copies_here_said}|-measured {copies_measured_here} in the whole sample	The copies read there, and those of the two parents.
 gene_regions	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
-gene_regions	row	5	Reading	{against_own_chromosome}	What was read of it.
+gene_regions	row	5	Reading	{against_own_chromosome}|-{partly_covered}	What was read of it.
 gene_regions	summary	1	none	*{region}|: {copies_here_said}	The region and its copies.
 gene_segments	row	1	Change	*{region}	The name of the change, segment or gene.
 gene_segments	row	2	Size	{span_bp:length}|-exons {exons}	Its size.
 gene_segments	row	3	Copies	level {copy_number}|, where the rest of the gene reads {copies_expected}	The copies read there, and those of the two parents.
 gene_segments	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
-gene_segments	row	5	Reading	{call}|-{known_place}|-{own_depth_reading}|-{junction_match}	What was read of it.
+gene_segments	row	5	Reading	{call}|-{known_place}|-{partly_covered}|-{own_depth_reading}|-{junction_match}	What was read of it.
 gene_segments	summary	1	none	*{region}| {call}|, exons {exons}|-{known_place}	The region, the call of the segment and its exons.
 cn_changes	summary	1	none	*{change}|~ {copies:copy:copies}|-{known_place}	The change and its copies.
 cn_segments|cn_arms	summary	1	none	*{state_against_expected}| {chrom}:{start}| – {end}|~ {total_copies:copy:copies}	The segment and its copies.
 cn_stretches	summary	1	none	*{chrom}{arm}|~ {statement}	The stretch and what was read of it.
 cn_hypotheses	row	1	none	*{iscn_karyotype}|-{iscn_sequence_based}	Both lines of the karyotype of the hypothesis.
-cn_drivers	row	1	none	_{gene}| ({band})	The gene and its band.
+cn_drivers	row	1	none	_{gene}| ({band})|-{partly_covered}	The gene and its band.
 variants_pass	row	1	Gene	_{Gene}	The gene of the consequence shown.
-variants_pass	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|-{VV_HGVSc/HGVSc/HGVSg/HGVS_ITD}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
+variants_pass	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|-{VV_HGVSc/HGVSc/HGVSg/HGVS_ITD}|-{partly_covered}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
 variants_pass	row	3	Share	{VAF_pct}%	The measured share of the reads with the change.
 variants_pass	row	4	Reads	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	Reads with the change, of those with either allele.
 variants_pass	row	5	Callers	{VariantCaller_Count}	How many callers report it.
 variants_pass	row	6	Tier	*{reader_tier}	The tier the reader gave it.
 variants_all	row	1	Gene	_{Gene}	The gene of the consequence shown.
-variants_all	row	2	Change	{CAVA_HGVSp#/HGVSp#/CAVA_HGVSc#/HGVSc#/HGVSg}|-{CAVA_HGVSc/HGVSc/HGVSg}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
+variants_all	row	2	Change	{CAVA_HGVSp#/HGVSp#/CAVA_HGVSc#/HGVSc#/HGVSg}|-{CAVA_HGVSc/HGVSc/HGVSg}|-{partly_covered}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
 variants_all	row	3	Share	{VAF_pct}%	The measured share of the reads with the change.
 variants_all	row	4	Reads	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	Reads with the change, of those with either allele.
 variants_all	row	5	Callers	{VariantCaller_Count}	How many callers report it.
@@ -113,7 +113,7 @@ variants_pass	under	1	none	%{service_tablets}	What the outside services, the dat
 variants_all	summary	1	none	_{Gene}| {CAVA_HGVSp#/HGVSp#/CAVA_HGVSc#/HGVSc#/HGVSg}|~ {VAF_pct}%	The gene, the change and the share of the reads.
 variants_all	under	1	none	%{service_tablets}	What the outside services, the databases and the scores say of the variant: the sources that are switched on for the final report. One without a record is not printed.
 germline_candidates	row	1	Gene	_{Gene}	The gene of the consequence shown.
-germline_candidates	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|-{VV_HGVSc/HGVSc/HGVSg/HGVS_ITD}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
+germline_candidates	row	2	Change	{VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|-{VV_HGVSc/HGVSc/HGVSg/HGVS_ITD}|-{partly_covered}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
 germline_candidates	row	3	Share	{VAF_pct}%	The measured share of the reads with the change.
 germline_candidates	row	4	Reads	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	Reads with the change, of those with either allele.
 germline_candidates	row	5	Note	Found in a tumour sample; confirm on a sample free of tumour.	What the origin of the sample means for the finding.
@@ -121,7 +121,7 @@ germline_gene_sv	row	1	Gene	_{genes_touched}	The gene of the consequence shown.
 germline_gene_sv	row	2	Change	{sv_type}|, {sv_len:length}|-{chrom_a}:{start_a} – {chrom_b}:{start_b}	The change of the protein, or of the coding sequence where none is given, and the full coding change below.
 germline_gene_sv	row	3	Share	not measured	The measured share of the reads with the change.
 germline_gene_sv	row	4	Reads	{support_molecules:molecule:molecules}|~ from {molecules_from}|, {support_reads:read:reads}| counted by the callers	Reads with the change, of those with either allele.
-germline_gene_sv	row	5	Note	Found in a tumour sample; confirm on a sample free of tumour.|-{known_place}	What the origin of the sample means for the finding.
+germline_gene_sv	row	5	Note	Found in a tumour sample; confirm on a sample free of tumour.|-{known_place}|-{partly_covered}	What the origin of the sample means for the finding.
 germline_candidates	summary	1	none	_{Gene}| {VV_HGVSp#/HGVSp#/VV_HGVSc#/HGVSc#/HGVSg/HGVS_ITD}|~ {VAF_pct}%	The gene, the change and the share of the reads.
 germline_candidates	under	1	none	%{service_tablets}	What the outside services, the databases and the scores say of the variant: the sources that are switched on for the final report. One without a record is not printed.
 germline_gene_sv	summary	1	none	_{genes_touched}| {sv_type}|~ {sv_len:length}|-{known_place}	The gene and the type of the record.

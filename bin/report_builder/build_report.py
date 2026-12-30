@@ -110,6 +110,7 @@ import table_view  # noqa: E402
 import tool_pictures  # noqa: E402
 import tool_tables  # noqa: E402
 import transcript_notes  # noqa: E402
+import partly_covered  # noqa: E402
 
 __version__ = "0.10.0"
 
@@ -606,6 +607,14 @@ def panel_regions(rule_files):
     """The names of the regions of the panel, by the file of them; none without."""
     files = drawings.REFERENCES["t2t"]["regions"]
     return drawings.read_regions(rule_files[files]) if files in rule_files else {}
+
+
+def partly_of(rule_files, groups):
+    """The genes of the panel that cannot be read as a whole (partly_covered.read)."""
+    try:
+        return partly_covered.read(rule_files, groups)
+    except partly_covered.PartlyCoveredError as exc:
+        raise BuildError(str(exc)) from exc
 
 
 def findings_of(cfg, groups, rule_files, held, entries):
@@ -1286,7 +1295,7 @@ def check_form_columns(tid, cfg, table_names, source_names, final, key=(),
 
 
 def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
-                rule_files=None, run_state=None, groups=None, tablets=None):
+                rule_files=None, run_state=None, groups=None, tablets=None, partly=()):
     """Writes one table and returns its entry of the manifest. `made` holds
     the tables written so far, {id: (entry, held table)}; a table that is
     made from another reads that table there, and so does a table whose
@@ -1410,6 +1419,12 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         for name, cells in transcript_cells(tid, form["other_transcript"], table, wording).items():
             table.add_column(name, cells)
             added.append(name)
+    if form["partly_covered"]:
+        try:
+            table.add_column(partly_covered.COLUMN, partly_covered.cells(tid, form["partly_covered"], table, partly, words))
+        except partly_covered.PartlyCoveredError as exc:
+            raise BuildError(str(exc)) from exc
+        added.append(partly_covered.COLUMN)
     following = follow_table(spec, cfg, table, made, inputs, case, rule_files or {},
                              wording, added, groups) if form["copy_state"] or form["copies_of"] and form["copies_of"] in made else None
     whole = dict(following) if following and (form["copies_here"] or form["copies_of"]) else None
@@ -1621,6 +1636,7 @@ def build(args) -> int:
     # count the rows of any table.
     made, entries = {}, {}
     groups = panel_groups(cfg, rule_files)
+    partly = partly_of(rule_files, groups)
     tablets = tablets_of(cfg)
     for turn in (0, 1, 2, 3):
         for spec in cfg.tables:
@@ -1629,7 +1645,7 @@ def build(args) -> int:
                     else 0 if form["choice"] else 1) == turn:
                 entries[spec["id"]] = build_table(
                     spec, cfg, inputs, args.case, out, viewer, words, wording, made,
-                    rule_files, run_state, groups, tablets)
+                    rule_files, run_state, groups, tablets, partly)
     tables = [entries[spec["id"]] for spec in cfg.tables]
     if any(table.get("absent") for table in tables) and "not_in_table" not in wording:
         raise BuildError("report_texts.tsv: no text not_in_table")
@@ -1762,6 +1778,7 @@ def build(args) -> int:
         "drawings": drawn, "tool_pictures": pictured, "case_cards": cards, "classifier_gaps": gaps,
         "gene_groups": None if groups is None else gene_groups.manifest_entry(groups, panel_regions(rule_files)),
         "filter_bar": bar, "tablets": None if tablets is None else service_tablets.manifest_entry(tablets),
+        "partly_covered": partly,
         "gene_findings": gene_finds, "drug_groups": drug_groups_of(cfg, held),
         "published": published}
     try:

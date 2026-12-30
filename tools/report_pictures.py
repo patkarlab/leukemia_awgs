@@ -89,7 +89,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 REPO = Path(__file__).resolve().parent.parent
 ZIP = REPO / "tests" / "constructed_case" / "constructed_case.zip"
 PICTURES = REPO / "tests" / "constructed_case" / "pictures"
@@ -106,6 +106,10 @@ LEVELS = (("copy_number_chromosome.png", "one chromosome: its arms, both tracks,
           ("copy_number_gene.png", "one gene exon by exon and at true scale, with an exon opened"),
           ("copy_number_region.png", "a region without a gene, at true scale by its bins"))
 TOOL = ("methylation_pictures.png", "the pictures of the methylation tool, drawn by the report from its values (all made up)")
+PARTLY = (("read_in_part_genes.png", "a gene that is read in part, in the tab of the genes: the words of the panel (made up) in the list, "
+                                     "above its findings and in their rows"),
+          ("read_in_part_copy_number.png", "the same words in the table of the changes of copy number"),
+          ("read_in_part_final.png", "the same words in the printed report, where findings in the gene are included"))
 EVENTS = "rearrangement_events"
 REASON = "a reason the reader wrote (made up for this picture)"
 WRITTEN = (("diagnosis", "A made-up final diagnosis"), ("reviewer", "a made-up reader"),
@@ -199,6 +203,8 @@ def expected(manifest, models):
     if manifest.get("tool_pictures"):
         out.append(TOOL)
     out += [(name, shows) for name, _key, shows in events_of(models)]
+    if manifest.get("partly_covered"):
+        out += PARTLY
     out.append((FINAL, "the printed final report, page by page: findings of every tab, one row excluded with a "
                        "made-up reason, and included drawings with captions"))
     out.append((SCREEN, "the upper part of the final report on the screen: the handle and the arrows that move its parts, "
@@ -229,7 +235,9 @@ def plan_of(report, manifest, models):
     exons = [int(n) for n in cells["exons"][row].split("-")]
     fused = next(k for n, k, _s in events if n.startswith("event_between") and "element" not in n and "settled" not in n)
     tool = next(([t["id"], p["id"]] for t in manifest["tabs"] for p in t["parts"] if ["panel", "tool_pictures"] in p["items"]), None)
-    return {"tool": tool if manifest.get("tool_pictures") else None, "gene": gene, "exon": sum(exons) // len(exons), "region": next(n for n in placed if n not in genes),
+    partly = [x["gene"] for x in manifest.get("partly_covered") or []][:1]
+    return {"partly": partly,
+            "tool": tool if manifest.get("tool_pictures") else None, "gene": gene, "exon": sum(exons) // len(exons), "region": next(n for n in placed if n not in genes),
             "events": [[n, k] for n, k, _s in events], "change": "|".join(cells[k][row] for k in spec["key"]),
             "drawings": [["genome", "A caption the reader wrote (made up for this picture)"], ["circle", ""], [f"event:{EVENTS}|{fused}", ""],
                          [f"gene:{gene}|{gene}", "The exons that are missing"]]
@@ -343,6 +351,36 @@ def drive(report, out_dir, scale, width):
             page.evaluate("() => { document.querySelector('.cr-header').style.position = 'static'; }")
             panel("tool_pictures", plan["tool"][0]).screenshot(path=str(out_dir / TOOL[0]))
             page.evaluate("() => { document.querySelector('.cr-header').style.position = ''; }")
+
+        # ---- a gene that is read in part, in a page of its own ------------------
+        for gene in plan["partly"]:
+            own = browser.new_context(viewport={"width": width, "height": 1000}, device_scale_factor=scale).new_page()
+            own.on("pageerror", lambda e: errors.append("read in part: " + str(e)[:200]))
+            own.goto(base + "/index.html")
+            own.click('.cr-tablink[data-tab="genes"]')
+            own.wait_for_selector('.cr-tab[data-tab="genes"] tr[data-entry]')
+            own.click('[data-act="genes-all"]')
+            own.click(f'tr[data-entry="{gene}"]')
+            own.wait_for_timeout(600)
+            own.evaluate("""(g) => { const box = document.querySelector('tr[data-entry="' + g + '"]').closest('.cr-box');
+              box.scrollTop = document.querySelector('tr[data-entry="' + g + '"]').offsetTop - 120; window.scrollTo(0, 0); }""", gene)
+            own.screenshot(path=str(out_dir / PARTLY[0][0]), full_page=True)
+            for box in own.locator(".cr-variations .cr-states input[type=checkbox]").all():
+                box.check()
+            own.evaluate("(id) => { window.REPORT_PAGE.showTable(id); }", "cn_changes")
+            own.wait_for_timeout(900)
+            line = own.locator(f'.rt[data-table="cn_changes"] tr[data-key^="{gene}:"]').first
+            line.scroll_into_view_if_needed()
+            line.locator("input.rt-box").check()
+            own.wait_for_timeout(600)
+            line.evaluate("(tr) => tr.scrollIntoView({ block: 'center' })")
+            own.wait_for_timeout(300)
+            own.locator('.rt[data-table="cn_changes"]').first.screenshot(path=str(out_dir / PARTLY[1][0]))
+            own.click("#final-open")
+            own.wait_for_selector("#final-body .fr-part", state="attached")
+            own.wait_for_timeout(900)
+            own.locator("#final-body").screenshot(path=str(out_dir / PARTLY[2][0]))
+            own.context.close()
 
         # ---- one event of every kind ------------------------------------------
         open_tab("rearrangements")

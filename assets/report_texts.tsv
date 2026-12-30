@@ -207,6 +207,7 @@ label_positions_and_evidence	Positions read and evidence
 label_only_prescriptive	Only the prescriptive class supports a dosing decision.
 label_no_entry_of_state	No entry of this kind in the group.
 label_basis_of	Basis: {basis}
+label_partly_covered_heading	Genes that are read in part
 label_read_by_line	Read by {by}
 label_depth_line	mean depth {depth}x
 label_why_not_assessed	Not assessed: {reason}

@@ -2908,7 +2908,8 @@
     var said = [el("strong", { class: "vb-change", title: (main ? main + " " : "") + locus, text: main.replace(SEQUENCE, "") || locus })].concat(this.besideNode(this.mainColumn(get), get));
     if (card.subtitle && stated(get(card.subtitle))) { said.push(" ", el("span", { class: "vb-subtitle", text: shownAs(styles, card.subtitle, get(card.subtitle)) })); said = said.concat(this.besideNode(card.subtitle, get)); }
     browser.marks.forEach(function (mark) { if (mark.places.indexOf("line") >= 0 && meets(mark.test, get)) { said.push(" ", markNode(mark, get)); } });
-    return [el("td", { class: "vb-what" }, said.concat(under ? [under] : []))].concat(card.measures.map(function (m) { return el("td", { class: "vb-measure", text: measureText(m, get) }); }),
+    var ofTitle = remarkNode(this.form, card.title, get);
+    return [el("td", { class: "vb-what" }, said.concat(ofTitle ? [ofTitle] : [], under ? [under] : []))].concat(card.measures.map(function (m) { return el("td", { class: "vb-measure", text: measureText(m, get) }); }),
       browser.tablets ? [el("td", { class: "vb-tablets" }, [tabletsNode(get(browser.tablets.column))])] : []);
   };
 
@@ -3021,6 +3022,8 @@
       el("span", { class: "vb-detail-title", "data-key": this.table.key(row) }, title),
       el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "detail-close", text: "Close",
         onclick: function () { self.hideDetail(); self.draw(); } })]));
+    var ofTitle = remarkNode(this.form, browser.card.title, get);
+    if (ofTitle) { this.detailBox.appendChild(ofTitle); }
     var tools = el("div", { class: "vb-tools", "aria-label": this.labels.links });
     this.detailBox.appendChild(tools);
     this.drawTools(tools, row, get);

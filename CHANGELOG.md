@@ -14,6 +14,11 @@ the name and the tier of such an event wherever the report shows them, and besid
 that has the junction at both edges. They filter nothing and change no tier and no view.
 `bin/derive_known_place_normals.py` counts the normals that carry each place.
 
+**Genes that are read in part.** A panel can name a table of genes that the run cannot read as a whole, with the words of the
+laboratory for each (`partly_covered_genes`, `partly_covered_genes_AL_v2.tsv`). They stand beside the gene in the tab
+Genes, in every row that names it, in the final report where such a row is included, and once on the tab Quality. They
+filter nothing; a panel without the table prints nothing. (`bin/report_builder/partly_covered.py`)
+
 **Two transcripts, one source, one position.** The consequence of a small variant (VEP) and its description
 (VariantValidator, CAVA) can be of two transcripts: each names its own then, in the line, in the opened record and in the
 tab Genes. The tablet of the population says which source its frequency is from, VEP or the gnomAD files, and says so where

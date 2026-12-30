@@ -1,0 +1,12 @@
+# partly_covered_genes_AL_v2.tsv
+#
+# Genes of the panel that the run cannot read as a whole, with the words the report prints beside them: in the list of the
+# genes, in every row that names the gene, in the final report where such a row is included, and once on the tab of the
+# quality. They filter nothing. Read by bin/report_builder/partly_covered.py for a panel whose block names this table
+# (partly_covered_genes in conf/panels.config).
+#
+# gene   an entry of the panel, each once.
+# words  what the reader is told.
+# basis  where that is taken from.
+gene	words	basis
+P2RY8	Mutations of P2RY8 are not read reliably: the T2T reference lacks 41.6 kilobases of this gene, with its whole coding sequence, so the sequencer cannot select reads from there. No finding here does not mean no change. P2RY8::CRLF2 is read where the break lies in exon 1 or the 31 kilobases after it.	NC_060947.1, NC_060948.1, NM_178129.5; laboratory, 30 December 2026

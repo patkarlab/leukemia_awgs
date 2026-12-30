@@ -343,7 +343,8 @@ def main():
         source = form["made_from"]
         source_names = [c["column"] for c in cfg.columns[source]] if source else []
         if source:
-            made = [column for column, _how in form["specs"]]
+            # the words of a gene that is read in part come after the columns made here
+            made = [column for column, _how in form["specs"]] + (["partly_covered"] if form["partly_covered"] else [])
             check(f"18 {tid}: every column that is made is listed, and no other",
                   sorted(made) == sorted(names) and len(set(made)) == len(made),
                   str(sorted(set(made) ^ set(names))))

@@ -96,7 +96,7 @@ def main():
 
     # ---- 1
     of = {t["id"]: t for t in held["manifest"]["tables"]}
-    check("1 the rule is in the report", of[EVENTS]["form"]["remarks"] == {"event_name": ["known_place"]} and of[CHANGES]["form"]["remarks"] == {"change": ["known_place"]}, of[EVENTS]["form"].get("remarks"))
+    check("1 the rule is in the report", of[EVENTS]["form"]["remarks"] == {"event_name": ["known_place", "partly_covered"]} and of[CHANGES]["form"]["remarks"] == {"change": ["known_place", "partly_covered"]}, of[EVENTS]["form"].get("remarks"))
     card = next(c["value"] for c in of[EVENTS]["form"]["cards"] if c["label"] == "Defining")
     check("1 the card names the deletion with its words", f"{NAMED} ({PLACE}" in card, card)
 
@@ -112,7 +112,8 @@ def main():
     for at in ("case", "genes", "rearrangements", "opened"):
         bare = [r for r in seen[at]["defining"] if PLACE not in r]
         check(f"3 {at}: \"defining\" is not met without the words", not bare, bare)
-    others = [r for at in ("case", "genes", "rearrangements", "copy_number") for said, r in seen[at]["remarks"] if PLACE not in said and INHERITED not in said]
+    in_part = [x["words"] for x in held["manifest"]["partly_covered"]]         # tests/test_partly_covered.py
+    others = [r for at in ("case", "genes", "rearrangements", "copy_number") for said, r in seen[at]["remarks"] if PLACE not in said and INHERITED not in said and said not in in_part]
     check("5 nothing is drawn where nothing is known", not others, others)
 
     # ---- 6 and 7

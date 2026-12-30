@@ -136,12 +136,12 @@ def drive(report, out_json):
             page.click(f"{chips}[data-value={json.dumps(group)}]")
             before = group
             opened("panels", "([q, g]) => { const b = Array.from(document.querySelectorAll(q)).filter(n => n.getAttribute('aria-pressed') === 'true'); return b.length === 1 && b[0].dataset.value === g; }", [chips, group])
-            rows = page.locator(genes + " .cr-genetable tbody tr")
+            rows = page.locator(genes + " .cr-genetable tbody tr[data-entry]")
             seen["genes"][group] = rows.count()
             seen["hidden"] += int(page.get_attribute('.cr-tab[data-tab="genes"] [data-count="hidden"]', "data-n") or 0)
             for i in range(rows.count()):
-                page.evaluate("([q, i]) => document.querySelectorAll(q + ' .cr-genetable tbody tr')[i].click()", [genes, i])
-                opened("genes", "([q, i]) => { const r = document.querySelectorAll(q + ' .cr-genetable tbody tr')[i]; return r && r.getAttribute('aria-selected') === 'true' && document.querySelector(q + ' [data-variations]'); }", [genes, i])
+                page.evaluate("([q, i]) => document.querySelectorAll(q + ' .cr-genetable tbody tr[data-entry]')[i].click()", [genes, i])
+                opened("genes", "([q, i]) => { const r = document.querySelectorAll(q + ' .cr-genetable tbody tr[data-entry]')[i]; return r && r.getAttribute('aria-selected') === 'true' && document.querySelector(q + ' [data-variations]'); }", [genes, i])
                 seen["known"] += page.locator(genes + " [data-known]").count()
         drugs = '.cr-tab[data-tab="pharmacogenomics"]'
         first("pharmacogenomics")

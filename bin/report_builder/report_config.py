@@ -131,6 +131,12 @@ report_forms.tsv):
                 each other one the transcript of a description, both only where
                 the two differ. Nothing is written where the change of the
                 description reads as that of the column CHANGE
+  partly_covered  COLUMN|only COLUMN: the table gets the column
+                partly_covered, the words of the panel for a gene the row names
+                that the run cannot read as a whole (partly_covered.py). A cell
+                of COLUMN may hold several names; with "only" it counts where it
+                is one name, since a longer cell there is the label of a region.
+                Every row reads none on a panel without such a table
   file_links    COLUMN: the cell is a path under the output folder of the
                 run; the page draws it as a link where the builder was told
                 the way there (--published)
@@ -234,7 +240,7 @@ BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "panel_of", "drivers_of",
-              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript")
+              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -1035,7 +1041,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None,
+                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [],
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1099,7 +1105,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None,
+            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [],
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1216,6 +1222,12 @@ class ReportConfig:
                 raise ConfigError(f"{where}: other_transcript stands on a table read from files, and names one column for the consequence and "
                                   f"one for each description")
             form["other_transcript"] = {"columns": listed, "change": column_name(change.strip(), f"{where}, other_transcript")}
+        for item in of["partly_covered"].split("|") if "partly_covered" in of else ():
+            words = item.split()
+            alone = len(words) == 2 and words[0] == "only"
+            if len(words) != 1 + alone:
+                raise ConfigError(f"{where}: partly_covered is COLUMN or only COLUMN, joined by |")
+            form["partly_covered"].append((column_name(words[-1], f"{where}, partly_covered"), alone))
         if "index_of" in of:
             listed = []
             for item in of["index_of"].split(";"):

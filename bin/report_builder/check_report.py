@@ -95,6 +95,7 @@ sys.path.insert(0, str(HERE))
 import build_report  # noqa: E402
 import column_store  # noqa: E402
 import event_table  # noqa: E402
+import partly_covered  # noqa: E402
 import final_report  # noqa: E402
 import gene_findings  # noqa: E402
 import igv_pages  # noqa: E402
@@ -148,6 +149,37 @@ def own_files(report):
         yield rel, path
 
 
+def columns_made(entry):
+    """The columns of a table that was made, without the one that is added to a table
+    after it is there (partly_covered.py), which check_partly holds."""
+    return [n for n in entry["columns"] if n != partly_covered.COLUMN]
+
+
+def check_partly(manifest, cfg, held, rule_files, problems):
+    """The genes that cannot be read as a whole are those of the table of the panel, and
+    every row that names one, and no other row, carries its words."""
+    try:
+        listed = build_report.partly_of(rule_files, build_report.panel_groups(cfg, rule_files))
+    except build_report.BuildError as exc:
+        problems.add("partly covered genes", str(exc))
+        return
+    if manifest.get("partly_covered") != listed:
+        problems.add("partly covered genes", "they are not those of the table of the panel")
+    for tid, table in held.items():
+        rule = cfg.form_of(tid)["partly_covered"]
+        if (partly_covered.COLUMN in table["names"]) != bool(rule):
+            problems.add(tid, f"the column {partly_covered.COLUMN} stands where report_forms.tsv has the rule, and nowhere else")
+        elif rule:
+            names = [c for c, _alone in rule]
+            try:
+                want = partly_covered.cells(tid, rule, column_store.table_of(names, {n: table["column"](n) for n in names}, table["rows"]), listed, cfg.words)
+            except (partly_covered.PartlyCoveredError, KeyError) as exc:
+                problems.add(tid, f"column {partly_covered.COLUMN}: {exc}")
+                continue
+            if table["column"](partly_covered.COLUMN) != want:
+                problems.add(tid, f"column {partly_covered.COLUMN}: the words are not those the table of the panel gives for its rows")
+
+
 def check_made(tid, cfg, entry, store, held, words, wording, problems, rule_files=None):
     """A table made from another: worked out again from the cells of that
     table as the page holds them, it is the same cell for cell, and every
@@ -166,7 +198,7 @@ def check_made(tid, cfg, entry, store, held, words, wording, problems, rule_file
     except build_report.BuildError as exc:
         problems.add(tid, f"it cannot be worked out again from table {source}: {exc}")
         return
-    if names != entry["columns"]:
+    if names != columns_made(entry):
         problems.add(tid, "its columns are not the columns the asset tables make")
     for name in names:
         if name in store and store[name] != cells[name]:
@@ -192,7 +224,7 @@ def check_index(report, tid, cfg, entry, store, entries, held, wording, problems
     except (build_report.BuildError, KeyError) as exc:
         problems.add(tid, f"it cannot be worked out again: {exc}")
         return
-    if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
+    if names != columns_made(entry) or any(store.get(n) != cells[n] for n in names):
         problems.add(tid, "its rows are not the pages the tables of the report open")
     for page in store.get("page", []):
         if not (Path(report) / build_report.INDEX_FOLDER / page).is_file():
@@ -207,7 +239,7 @@ def check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, 
     except build_report.BuildError as exc:
         problems.add(tid, f"it cannot be worked out again: {exc}")
         return
-    if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
+    if names != columns_made(entry) or any(store.get(n) != cells[n] for n in names):
         problems.add(tid, "its rows are not the changes the records of the hypotheses and the "
                           "table of segments give")
 
@@ -220,7 +252,7 @@ def check_panel(tid, cfg, entry, store, inputs, problems):
     except build_report.BuildError as exc:
         problems.add(tid, f"it cannot be worked out again: {exc}")
         return
-    if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
+    if names != columns_made(entry) or any(store.get(n) != cells[n] for n in names):
         problems.add(tid, "its rows are not the lines the file of figures of the tool gives")
     panel = (json.loads(inputs[entry["panel_of"]][0].read_text()).get("marrowPanel") or {})
     parts = list((panel.get("lines") or {}).values()) + [v for v in panel.values() if isinstance(v, dict) and "share" in v]
@@ -247,7 +279,7 @@ def check_drivers(tid, cfg, form, entry, store, held, problems, groups, rule_fil
     except (build_report.BuildError, KeyError, ValueError) as exc:
         problems.add(tid, f"it cannot be worked out again: {exc}")
         return
-    if names != entry["columns"] or any(store.get(n) != cells[n] for n in names):
+    if names != columns_made(entry) or any(store.get(n) != cells[n] for n in names):
         problems.add(tid, "its rows are not the genes the segments and report_gene_groups.tsv give")
 
 
@@ -1131,6 +1163,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
     manifest["columns_followed"], held = check_tables(
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
     check_overview(manifest, cfg, assets, held, cfg.words, problems, inputs, rule_files)
+    check_partly(manifest, cfg, held, rule_files or {}, problems)
     check_findings(manifest, cfg, held, rule_files or {}, problems, wording)
     check_bar(manifest, cfg, held, problems, inputs, rule_files or {}, wording)
     check_drugs(manifest, cfg, held, problems)
