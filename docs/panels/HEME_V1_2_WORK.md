@@ -1,0 +1,73 @@
+# The panel aWGS_HEME v1.2 in the pipeline (written 30 December 2026)
+
+Base: `develop/v0.3` after the speed work is accepted. Do not start before.
+
+The aim: a sample whose sheet says panel `HEME_v1_2` runs through every step that a sample of `AL_v2` runs through, with the tables of
+its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
+
+## Rules
+
+- The panel is locked. No interval, gene or name is changed.
+- No file of this panel, and no list of its genes, goes into the repository. The repository holds the path and the checksums.
+- No gene, sample or case stands in code.
+- Nothing is hard filtered. The tables name, mark and describe.
+- At most 48 processors; 300 GB stay free. The alignments of the normals are kept.
+
+## A. The files
+
+1. Take `aWGS_HEME_v1_2_pipeline_tables.zip` from From_Gandalf (MD5 6ef7ae924e66b5d7bbd5a7be18d96ab0). Unpack it to
+   `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/pipeline/`, check `MD5SUMS.txt`, make the files read-only. Read `README.txt` there.
+   The three files of the locked panel in it have to equal those already in `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/`.
+2. Make three more tables there with the scripts of the pipeline and the annotations named in the heads of the `AL_v2` tables:
+   `gene_transcripts` (`bin/derive_reference_transcripts.py`, tag MANE Select) and `coding_exons` for both references
+   (`bin/derive_coding_exons.py`). Two genes carry a newer symbol in the annotation than in the panel files: `gene_aliases` of the package
+   gives both. Say which entries have no transcript. Loci, clusters, repeat entries and genes without a protein are expected there.
+
+## B. The block
+
+3. `params.heme_panel_dir` with the path above, and a block `HEME_v1_2` in `conf/panels.config` with the keys of `AL_v2`.
+   `disease_scope = 'ANY'`. The switches are those of `AL_v2`. Tables that hold rules and wording and no gene of a panel stay the shared
+   ones (`evidence_rules`, `gene_cnv_rules`, `copy_state_columns`, `pgx_depth_facts_columns`, `caller_orientation_columns`, `qc_*`).
+   No revision 5.1 keys, no mirror file: there is one interval file for the sequencer. `enrichment_beds` holds that one file (first
+   eight characters 16491b70, PAR-masked, mode full).
+   `excluded_junctions_derived` is that of `AL_v2` until this panel has its own cohort.
+   The MD5 of every file stands in the block as for `AL_v2`.
+4. If the folder is absent (another machine, the tests), the other panels have to run as before. Only a sample of this panel stops, with
+   one line that names the folder.
+
+## C. Tables that are shared today and become tables of a panel
+
+5. These are read from `params` or from `assets/` for every panel. Let a block name its own; without the key the shared one is used:
+   fusion dictionary, fusion anchors, lesion targets, gene aliases, karyotype lesions, small variant hotspots, exceptions of the panel
+   check, and the four tables of the report: virtual panels, gene groups, their notes, therapy markers.
+   The table is chosen by the panel of the sample, not of the run: a run may hold samples of two panels.
+   The panel gate and the check for names in code read the tables of every panel in use.
+6. The code check, run here with the names of this panel, finds one leftover: `bin/dashboard_builder/parsers/qc.py` line 69 and
+   `templates/overview_tab.html.j2` line 182 name two genes in a help text. Word it without genes. No other code names a gene of the panel.
+7. `sparsh_multiome_off_target_panels` lists the panels whose reads outside the targets feed the multiome tool: add `HEME_v1_2`.
+8. Search for every other place that compares a panel name or counts on 541 entries, and list what you find before you change it.
+
+## D. The report
+
+9. `partly_covered_genes` is a new table of a block: a gene and the words to print. The words stand beside the gene in the gene list, in
+   the row of a finding in that gene and in the copy number table. A panel without the table prints nothing.
+10. The report draws its buttons from the tables. One is new, Histiocytic. Check that eleven buttons fit the bar on a laptop and on
+    a phone.
+11. The names of the panel and of its version stand where the report names `aWGS_AL_v2` today.
+12. Left from the move to SPARSH multiome 0.7.0: where the Jung 2015 call is shown, say that its cutoffs are still chosen by the depth of the
+    main alignment. This one line is the only wanted change in reports of `AL_v2`.
+
+## E. Proof
+
+13. The panel gate with `--strict` for all four panels: no open finding. Here, with the files of the package, it gave none.
+14. Synthetic junctions as a test, with positions read from the panel files and none typed: for each named pair whose genes are both on the
+    panel, a break in each gene takes the name of the row. Skip the test when the folder is absent.
+15. The three samples of the timed run on `AL_v2`, resumed: every table identical to before, save for the line of point 12. Give the
+    number of files compared.
+16. One normal, N1, as panel `HEME_v1_2`, from its stored alignment on T2T. This also makes its GRCh38 alignment, which later
+    copy number work needs; keep it. Before the run say what it will take in hours and in disk.
+17. Look at the report of N1 as a reader does. A normal should name no defining rearrangement. List every reportable junction, every deletion
+    target and every hotspot that N1 shows: these are the noise of the new windows, and the laboratory reads them first.
+
+**Stop after 17.** Report in plain words: what works, what differs, what the noise of N1 is, and which decisions are open. N2 and N3 run
+after the laboratory has read N1.
