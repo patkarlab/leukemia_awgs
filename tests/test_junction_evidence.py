@@ -243,7 +243,8 @@ def write_table(path, rows):
 
 def read_table(path):
     with open(path) as fh:
-        return list(csv.DictReader(fh, delimiter="\t"))
+        return list(csv.DictReader((ln for ln in fh if not ln.startswith("#")),
+                                   delimiter="\t"))
 
 
 def main() -> int:
@@ -413,7 +414,7 @@ def main() -> int:
         ok = True
     check("a reportable row, not counted, no stand-in: error", ok)
     ev, dv = floor.decide(row(junction_callers="Sniffles,Severus",
-                              support_molecules="", junction_reads=4),
+                              support_molecules="", reads_standing_in=4),
                           RULES, reads_as_molecules=True)
     check("reads standing in for molecules: the text says so",
           (ev, dv) == (text(4, "Sniffles,Severus", 2, "read",

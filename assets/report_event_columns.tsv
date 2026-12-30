@@ -48,6 +48,7 @@ rearrangement_events	anchor	stated anchor	The anchors of the first record that h
 rearrangement_events	anchor_class	stated anchor_class	Their classes.
 rearrangement_events	support_reads	max support_reads	The reads of the record with the most: the callers count the same reads, so they are not added up.
 rearrangement_events	support_molecules	max support_molecules	The molecules of the junction with the most.
+rearrangement_events	molecules_from	at_max molecules_from support_molecules	The reads that junction's molecules were counted from.
 rearrangement_events	callers_n	union_count junction_callers	The callers of every junction of the event, counted once each.
 rearrangement_events	callers	union junction_callers	Their names.
 rearrangement_events	filter_worst	lead filter_worst	The worst filter of the lead record.

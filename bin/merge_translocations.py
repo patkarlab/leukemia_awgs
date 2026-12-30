@@ -350,7 +350,8 @@ NAME_COLUMNS = ("known_pair", "match_flag", "entity", "tier", "known_freq",
                 "match_quality", "dict_notes")
 ANCHOR_COLUMNS = ("anchor", "anchor_class", "anchor_rule", "anchor_dist")
 EVIDENCE_COLUMNS = ("default_view", "default_view_reason", "evidence",
-                    "support_molecules", "junction_callers")
+                    "support_molecules", "junction_reads", "molecules_from",
+                    "junction_callers")
 # named_near_v1: whether a named junction lies at its genes, and what was
 # measured (bin/annotate_al_fusions.py, a panel with evidence rules).
 NEAR_COLUMNS = ("named_near_gene", "named_near_basis")

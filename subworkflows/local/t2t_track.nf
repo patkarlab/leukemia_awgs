@@ -39,6 +39,8 @@ workflow T2T_TRACK {
     take:
     minknow_bams
     sheet_sex       // meta, sex as the sample sheet gives it: male, female or ''
+    sequencer_files // meta, the folder of the sequencer's files (or one file), before the
+                    // merge: the pore and the time of the reads that support a junction
 
     main:
     REALIGN_T2T(minknow_bams)
@@ -387,8 +389,9 @@ workflow T2T_TRACK {
             JUNCTION_EVIDENCE(
                 AUGMENT_SV_SUPPORT.out.annotated
                     .join(t2t_bam_bai, by: 0)
-                    .map { meta, table, bam, bai ->
-                        tuple(meta, table, bam, bai,
+                    .join(sequencer_files, by: 0)
+                    .map { meta, table, bam, bai, reads ->
+                        tuple(meta, table, bam, bai, reads,
                               file(params.panels[meta.panel].evidence_rules
                                        ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                               params.panels[meta.panel]?.junctions_by_orientation ? true : false)

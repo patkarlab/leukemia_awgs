@@ -30,7 +30,7 @@ for path in sorted((REPO / "modules/local").glob("*.nf")):
     for part in re.split(r"^process ", path.read_text(encoding="utf-8"), flags=re.M)[1:]:
         process[part.split()[0]] = part
 
-COUNTS_ONLY = {"MERGE_MINKNOW"}          # its number goes to the counting of records and to nothing else
+COUNTS_ONLY = {"MERGE_MINKNOW", "JUNCTION_EVIDENCE"}   # the number goes to the reading of files and to nothing else
 seen = []
 for names, body in blocks:
     for name in names.strip("'").split("|"):
@@ -45,6 +45,9 @@ check("5 no step is named twice", len(seen) == len(set(seen)), seen)
 merge = process["MERGE_MINKNOW"]
 uses = [ln for ln in merge.splitlines() if "task.cpus" in ln]
 check("6 the number of the merge goes to the count", uses and all("side_by_side" in ln for ln in uses), uses)
+evidence = process["JUNCTION_EVIDENCE"]
+uses = [ln for ln in evidence.splitlines() if "task.cpus" in ln]
+check("6 the number of the junction step goes to the reading", uses and all("--reads-from" in ln for ln in uses), uses)
 config = (REPO / "nextflow.config").read_text(encoding="utf-8")
 check("7 read after the labels and the modules",
       config.index("conf/base.config") < config.index("conf/modules.config") < config.index("conf/resources.config"))

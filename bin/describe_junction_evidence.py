@@ -72,7 +72,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 # What default_view_reason says, and the annotator's column it reads.
 NAMED_COLUMN = "named_near_gene"
@@ -88,6 +88,9 @@ NOT_WAIVED = ("named near its gene, call type differs from the name: "
 QUALITY_COLUMN = "match_quality"
 TYPE_MISMATCH = "type_mismatch"
 NOT_APPLICABLE = "not applicable"
+# Holds, inside this script, the reads that stand in for molecules where
+# there is no alignment to count from. Not a column of the table.
+STAND_IN = "reads_standing_in"
 
 
 class FloorError(Exception):
@@ -96,6 +99,19 @@ class FloorError(Exception):
 
 def plural(n, word):
     return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def both_strands(molecules, reads):
+    """What the text adds where molecules were read on both strands: the
+    reads they were counted from. '' where every read is a molecule."""
+    try:
+        twice = int(reads or "") - molecules
+    except ValueError:
+        return ""
+    if twice <= 0:
+        return ""
+    return (f" ({plural(int(reads), 'read')}; {plural(twice, 'molecule')} "
+            f"read on both strands)")
 
 
 def page_stem(value):
@@ -147,13 +163,15 @@ def decide_with_reason(row, rules, reads_as_molecules=False):
                 f"reportable row {row.get('sv_id', '?')} has no molecule "
                 f"count; give a BAM to count_junction_molecules.py or use "
                 f"--reads-as-molecules")
-        counted = (row.get("junction_reads") or row.get("support_reads")
+        counted = (row.get(STAND_IN) or row.get("support_reads")
                    or "0").strip() or "0"
         unit, tail = "read", " (no alignments)"
     try:
         n = int(counted)
     except ValueError:
         n = 0
+    if unit == "molecule":
+        tail = both_strands(n, row.get("junction_reads"))
     names = f" ({', '.join(seen)})" if seen else ""
     evidence = (f"{plural(n, unit)}{tail}; {plural(len(seen), 'caller')}"
                 f"{names}; {len(counted_callers)} counted for the default "
@@ -242,7 +260,7 @@ def main(argv=None) -> int:
         if args.reads_as_molecules:
             for row, n in zip(rows, junction_reads(
                     rows, rules["junction_tolerance_bp"])):
-                row["junction_reads"] = str(n)
+                row[STAND_IN] = str(n)
         n_described = n_default = n_waived = 0
         for row in rows:
             (row["evidence"], row["default_view"],

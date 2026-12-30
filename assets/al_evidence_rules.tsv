@@ -17,11 +17,35 @@
 # or more and min_callers or more of the callers named in callers_counted.
 # The reader's own caller filter counts every caller, SAVANA included.
 #
-# A molecule is one read name with an alignment ending within
+# A read supports a junction with an alignment ending within
 # molecule_window_bp of each breakend (two alignments of the read, or one
 # alignment with a gap between the two), mapping quality molecule_min_mapq
 # or more at the first breakend. The callers of a junction are those of all
 # rows of the sample within junction_tolerance_bp on both breakends.
+#
+# The two strands of a molecule count once (laboratory, 30 Dec 2026). A pore
+# can read one strand of a molecule and at once the other, as two reads. Two
+# reads are one molecule when they come from the same run and the same pore,
+# the second starts within strand_pair_max_gap_s of the end of the first, and
+# they are aligned in opposite directions and cover each other for
+# strand_pair_min_cover_pct or more of the shorter one (bin/strand_pairs.py).
+# The table shows both numbers: support_molecules, the molecules, which every
+# rule reads, and junction_reads, the reads they were counted from. A read
+# without the tags for pore and time is a molecule of its own.
+# The basis of the 5 seconds, measured in three leukaemia samples:
+#   - over all counted junctions, 103 times two reads of one pore stood at one
+#     junction, each time in opposite directions. The gap was below 3.0
+#     seconds in 102 and 10.0 seconds in one;
+#   - over all 16.8 million reads of chromosome 1 and the first part of
+#     chromosome 2: how often the next read of a pore covers the one before
+#     it by half or more. In the same direction, which two strands of a
+#     molecule cannot have, 26 to 39 times in a million at every gap: chance.
+#     In opposite directions 20,339 times in a million up to 5 seconds, 296
+#     from 5 to 10, 135 from 10 to 30, 68 from 30 to 60, 44 from 60 to 120 and
+#     31, which is chance, above that. Up to 5 seconds hold 44,234 pairs, of
+#     which chance explains about 85.
+# The basis of the 50 per cent: "for the most part". Of the pairs in opposite
+# directions up to 5 seconds, 1 in 70 covers less.
 #
 # Two distances group rows, and each is one row of this table. No script
 # holds a value of its own for either (laboratory, 24 Dec 2026).
@@ -97,6 +121,8 @@ rule	value	unit	meaning
 min_molecules	3	molecules	default view only: distinct molecules a junction needs to be shown before the reader changes the filter; a named junction at its genes needs them too; a duplication inside its named gene needs as many reads
 min_callers	2	callers	default view only: callers, of those named in callers_counted, a junction needs to be shown (more than 1); waived for a named junction at its genes
 callers_counted	Sniffles,CuteSV,Severus	names	the callers the default view counts; SAVANA is counted by the reader's caller filter, and nanomonsv is a confirmation, not a caller
+strand_pair_max_gap_s	5	s	two reads of one run and one pore are the two strands of one molecule only when the second starts within this time of the end of the first
+strand_pair_min_cover_pct	50	per cent	... and only when, aligned in opposite directions, they cover each other for this share or more of the aligned bases of the shorter one
 molecule_window_bp	500	bp	an alignment end this close to a breakend supports it
 molecule_min_mapq	1	MAPQ	alignments below this are not counted
 junction_tolerance_bp	200	bp	rows this close on both breakends are one junction

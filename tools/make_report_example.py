@@ -103,6 +103,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin"))
 import report_inputs  # noqa: E402
+import strand_pairs  # noqa: E402
 
 SEED = 20261224
 CASE = "CONSTRUCTED_CASE"
@@ -125,8 +126,8 @@ support_cutesv support_severus filter_sniffles filter_cutesv filter_severus
 filter_worst support_savana filter_savana support_nanomonsv filter_nanomonsv
 nanomonsv_confirmed nanomonsv_state orientation_sniffles orientation_cutesv
 orientation_severus orientation_savana caller_orientations_agree
-junction_callers support_molecules evidence default_view default_view_reason
-igv_page_a igv_page_b junction_id junction_rows nearest_junction_bp
+junction_callers support_molecules junction_reads molecules_from evidence
+default_view default_view_reason igv_page_a igv_page_b junction_id junction_rows nearest_junction_bp
 nearest_junction_id exchange_id run_mates_compared run_mates_with_junction
 run_mates_max_molecules run_mates_max_reads stored_patients_compared
 stored_patients_with_junction""".split()
@@ -441,12 +442,17 @@ def junction_row(number, kind, strands, a, b, callers, reads, **more):
 def story_rows():
     """The rows a reader is meant to find: named and unnamed junctions with
     much, little and one-sided support."""
-    def view(row, molecules, shown, reason, page=True):
+    def view(row, molecules, shown, reason, page=True, twice=0):
+        # twice: so many of the molecules were read on both strands
+        reads = molecules + twice
+        more = (f" ({reads} reads; {twice} molecule{'' if twice == 1 else 's'} read on both strands)"
+                if twice else "")
         callers = row["junction_callers"].split(",")
         counted = [c for c in callers if c != "SAVANA"]
         row.update(reportable="yes", support_molecules=str(molecules),
+                   junction_reads=str(reads), molecules_from=strand_pairs.counted_from(reads, twice),
                    default_view=shown, default_view_reason=reason,
-                   evidence=f"{molecules} molecule{'' if molecules == 1 else 's'}; "
+                   evidence=f"{molecules} molecule{'' if molecules == 1 else 's'}{more}; "
                             f"{len(callers)} caller{'' if len(callers) == 1 else 's'} "
                             f"({', '.join(callers)}); {len(counted)} counted "
                             f"for the default view")
@@ -480,7 +486,7 @@ def story_rows():
         rows.append(view(anchored(named(row, "t(A;B)(p4;p3), constructed",
                                         "Constructed entity with a GENE1::GENE2 fusion",
                                         "defining", "in GENE1; in GENE2"), "GENE1", "a"),
-                         24, "yes", "support; named near its gene"))
+                         24, "yes", "support; named near its gene", twice=2))
     # 2. Its reciprocal junction: the other half of the exchange. The
     #    record states its ends the other way round: the anchor is its end b.
     row = junction_row(103, "TRA", "+-", ("ctgB", 20300), ("ctgA", 30250),
@@ -530,7 +536,7 @@ def story_rows():
     # 7. A reportable translocation with little support: no page.
     row = junction_row(108, "TRA", "++", ("ctgA", 12000), ("ctgC", 5000),
                        ("CuteSV",), 2, junction_id="J0007")
-    rows.append(view(row, 2, "no", "support below the default view", page=False))
+    rows.append(view(row, 1, "no", "support below the default view", page=False, twice=1))
     row = junction_row(109, "TRA", "+-", ("ctgB", 52000), ("ctgC", 18000),
                        ("Sniffles", "CuteSV", "SAVANA"), 2, junction_id="J0008",
                        run_mates_with_junction=2, run_mates_max_molecules=5,

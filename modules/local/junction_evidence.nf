@@ -15,8 +15,15 @@
  * panel; AUGMENT_SV_SUPPORT's output is an intermediate.
  *
  *   <id>.leukemia_annotated.tsv   the table, with junction_callers,
- *                                 support_molecules, evidence and
- *                                 default_view where the panel has rules
+ *                                 support_molecules, junction_reads,
+ *                                 evidence and default_view where the
+ *                                 panel has rules
+ *
+ * The two strands of a molecule can be two reads. They are told from two
+ * molecules by the pore and the time of each read, which the alignment to
+ * T2T does not carry: the step looks the supporting reads up by name in the
+ * files of the sequencer, which are handed in for that alone. They are read
+ * side by side; the merged file of the same reads takes four times as long.
  *
  * junction_ids_v1: where the panel has rules the table also says which
  * rows are one junction (junction_id, junction_rows) and how far the
@@ -41,7 +48,7 @@ process JUNCTION_EVIDENCE {
     // input was published under before this process existed.
     // The last value: whether a junction is counted for the row's own
     // type; handed in by the workflow from the panel block, as the merge is.
-    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(rules, stageAs: 'evidence_rules/*'), val(by_orientation)
+    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(reads, stageAs: 'sequencer/*'), path(rules, stageAs: 'evidence_rules/*'), val(by_orientation)
     // The anchor table: its column dispersed_breakpoints, for the exchange
     // ids, as MERGE_TRANSLOCATIONS reads it.
     path anchors
@@ -73,10 +80,12 @@ process JUNCTION_EVIDENCE {
         """
         set -euo pipefail
 
-        # reads a row with type_breakends_by_orientation.py
+        # reads a row with type_breakends_by_orientation.py, and the reads
+        # with strand_pairs.py
         count_junction_molecules.py \\
             --table  evidence_in.tsv \\
             --bam    ${bam} \\
+            --reads-from ${reads} --threads ${task.cpus} \\
             --rules  ${rules} \\
             --output counted.tsv ${type_arg}
 

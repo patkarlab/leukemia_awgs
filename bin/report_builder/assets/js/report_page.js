@@ -1642,7 +1642,10 @@
     }
     if (cell.kind === "number") {
       text = get(c[0]);
-      return el("td", { class: "text-end" + (isWord(text) ? " small text-muted" : ""), text: withUnit(form, c[0], text) });
+      td = el("td", { class: "text-end" + (isWord(text) ? " small text-muted" : ""), text: withUnit(form, c[0], text) });
+      line = isWord(text) ? null : smallLine(form, styles, c.slice(1), get);
+      if (line) { td.appendChild(line); }
+      return td;
     }
     if (cell.kind === "count") {
       return el("td", { class: "ev-names" }, [thousands(get(c[0])) + " ",

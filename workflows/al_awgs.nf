@@ -218,7 +218,7 @@ workflow AL_AWGS {
     // The T2T track reads the sex of each sample once, on its alignment
     // (SAMPLE_SEX), for every step whose reading depends on it: its own
     // gene-level step and the steps below.
-    if (!params.skip_t2t_track)  { T2T_TRACK(minknow_bams, PREPARE_INPUT.out.sample_sex) }
+    if (!params.skip_t2t_track)  { T2T_TRACK(minknow_bams, PREPARE_INPUT.out.sample_sex, ENRICHMENT_GATE.out.minknow_bams) }
     if (!params.skip_hg38_track) { HG38_TRACK(minknow_bams.join(MERGE_MINKNOW.out.primary_reads)) }
 
     // Pharmacogenomics table, for the samples of a panel that names

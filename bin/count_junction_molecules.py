@@ -4,15 +4,21 @@ count_junction_molecules.py
 
 Counts, from the alignments, the distinct molecules behind each reportable
 junction of an annotated fusion table, and unites the callers of the rows
-that describe one junction. Adds two columns:
+that describe one junction. Adds four columns:
 
   junction_callers    the callers of every row of this sample within
                       junction_tolerance_bp on both breakends, either
                       orientation. One junction is often written as several
                       rows, one per caller, a few bases apart.
-  support_molecules   distinct read names with an alignment ending at each
-                      breakend. Empty for a row that is not reportable (it
-                      is not counted) and when no BAM is given.
+  support_molecules   distinct molecules with an alignment ending at each
+                      breakend: the reads of junction_reads, the two strands
+                      of one molecule counted once (bin/strand_pairs.py).
+                      Empty for a row that is not reportable (it is not
+                      counted) and when no BAM is given.
+  junction_reads      distinct read names with an alignment ending at each
+                      breakend. Empty where support_molecules is.
+  molecules_from      the same in words: "3 reads, 1 molecule read on both
+                      strands". Empty where support_molecules is.
 
 Why count again, when each caller reports a read count
 ------------------------------------------------------
@@ -20,8 +26,16 @@ cuteSV and Severus give a number and no read names, so their counts cannot
 be united across callers: two callers that each saw the same two reads look
 like stronger evidence than one caller that saw them, and are not. The
 count here is made once per junction, from the alignments, independent of
-any caller. A two-read junction usually has exactly two molecules,
-however many callers report it.
+any caller.
+
+The two strands of a molecule
+-----------------------------
+A pore can read one strand of a molecule and at once the other, as two reads.
+They are one molecule and count once. The tags of the sequencer that tell it
+(run, channel, start, duration) are looked up by read name in the files of
+--reads-from, because an alignment made through a FASTQ file does not carry
+them. A read without them is a molecule of its own; a line at the head of the
+table says how many there were.
 
 What supports a junction
 ------------------------
@@ -62,6 +76,7 @@ chromosomes are counted as without the option.
 Usage
 -----
   count_junction_molecules.py --table S.tsv --bam S.t2t.bam \\
+      --reads-from bam_pass/ \\
       --rules assets/al_evidence_rules.tsv --output S.counted.tsv
   count_junction_molecules.py --table S.tsv --rules ... --output ...
       (no BAM: junction_callers only; support_molecules stays empty)
@@ -77,11 +92,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_rules  # noqa: E402
+import strand_pairs  # noqa: E402
 import type_breakends_by_orientation as breakends  # noqa: E402
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
-NEW_COLUMNS = ["junction_callers", "support_molecules"]
+NEW_COLUMNS = ["junction_callers", "support_molecules", "junction_reads",
+               "molecules_from"]
 _CIGAR = re.compile(r"(\d+)([MIDNSHP=X])")
 CALLER_ORDER = ["Sniffles", "CuteSV", "Severus"]
 
@@ -99,6 +116,25 @@ def sa_alignments(read):
             start = int(f[1]) - 1
             out.append((f[0], start, start + length))
     return out
+
+
+def head_note(rules, n_without, n_reads):
+    """The lines at the head of the table that say how the two counts were
+    made, and how many reads gave no pore and time."""
+    text = ("# support_molecules, junction_reads, molecules_from: junction_reads is the number of reads of the alignment that "
+            "carry the junction, support_molecules the number of molecules they are. ")
+    if "strand_pair_max_gap_s" in rules:
+        text += (f"Two reads of one run and one pore, the second starting within {rules['strand_pair_max_gap_s']} s "
+                 f"of the end of the first, aligned in opposite directions and covering each other for "
+                 f"{rules['strand_pair_min_cover_pct']} per cent or more of the shorter one, are the two strands of "
+                 f"one molecule and count once (strand_pair_max_gap_s and strand_pair_min_cover_pct of the evidence "
+                 f"rules). ")
+    text += "A caller counts reads (support_reads)."
+    if n_without:
+        text += (f" {n_without} of the {n_reads} reads that carry a counted junction have no tags for the pore and "
+                 f"the time, so each of them is counted as a molecule of its own; a molecule read on both strands "
+                 f"may be counted twice there.")
+    return text + "\n"
 
 
 def gap_supports(read, pa, pb, window):
@@ -133,12 +169,19 @@ def oriented(want):
     return want in ("DEL", "DUP", "INV")
 
 
-def molecules(bam, ca, pa, cb, pb, window, min_mapq, want=None):
+def molecules(bam, ca, pa, cb, pb, window, min_mapq, want=None, aligned=None):
     """The read names that support the junction ca:pa - cb:pb. With
     `want` (DEL, DUP or INV) and both ends on one chromosome, pa the lower:
-    only in that orientation."""
+    only in that orientation. `aligned`, a dictionary, is given the aligned
+    pieces of each of them (strand_pairs.pieces)."""
     check = oriented(want) and ca == cb and pa <= pb
     names = set()
+
+    def found(read):
+        names.add(read.query_name)
+        if aligned is not None:
+            aligned[read.query_name] = strand_pairs.pieces(read)
+
     for read in bam.fetch(ca, max(0, pa - window), pa + window):
         if read.is_unmapped or read.is_secondary \
                 or read.mapping_quality < min_mapq:
@@ -147,7 +190,7 @@ def molecules(bam, ca, pa, cb, pb, window, min_mapq, want=None):
             continue
         if ca == cb and gap_supports(read, pa, pb, window):
             if not check or want == "DEL":
-                names.add(read.query_name)
+                found(read)
                 continue
         hits = sa_alignments(read)
         if check:
@@ -155,14 +198,14 @@ def molecules(bam, ca, pa, cb, pb, window, min_mapq, want=None):
             at_b = [(j, end_signs(s, e, pb, window)) for j, (c, s, e) in enumerate(hits) if c == cb]
             if any(i != j and breakends.ORIENTATION_TYPE[x + y] == want
                    for i, sa in at_a for x in sa for j, sb in at_b for y in sb):
-                names.add(read.query_name)
+                found(read)
             continue
         at_a = [i for i, (c, s, e) in enumerate(hits) if c == ca
                 and (abs(s - pa) <= window or abs(e - pa) <= window)]
         at_b = [i for i, (c, s, e) in enumerate(hits) if c == cb
                 and (abs(s - pb) <= window or abs(e - pb) <= window)]
         if any(i != j for i in at_a for j in at_b):
-            names.add(read.query_name)
+            found(read)
     return names
 
 
@@ -231,6 +274,15 @@ def main(argv=None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--table", required=True, type=Path)
     ap.add_argument("--bam", type=Path, default=None)
+    ap.add_argument("--reads-from", type=Path, nargs="*", default=[],
+                    help="Files, or folders of *.bam, that hold the same "
+                         "reads with the tags of the sequencer for pore and time, to tell the two "
+                         "strands of a molecule from two molecules. Without "
+                         "them every read is a molecule, and the head of the "
+                         "table says so.")
+    ap.add_argument("--threads", type=int, default=1,
+                    help="So many files of --reads-from are read side by "
+                         "side.")
     ap.add_argument("--rules", required=True, type=Path)
     ap.add_argument("--output", required=True, type=Path)
     ap.add_argument("--by-type", action="store_true",
@@ -244,6 +296,9 @@ def main(argv=None) -> int:
 
     try:
         rules = evidence_rules.load(args.rules)
+        if args.reads_from:
+            max_gap = evidence_rules.needed(rules, "strand_pair_max_gap_s", args.rules)
+            min_cover = evidence_rules.needed(rules, "strand_pair_min_cover_pct", args.rules)
     except evidence_rules.RulesError as exc:
         sys.stderr.write(f"count_junction_molecules: {exc}\n")
         return 1
@@ -268,11 +323,11 @@ def main(argv=None) -> int:
             sys.stderr.write(f"count_junction_molecules: {args.bam} has no "
                              f"index\n")
             return 1
-    cache = {}
-    n_counted = 0
+    cache, counted = {}, []
     for row, callers in zip(rows, united):
         row["junction_callers"] = callers
-        row["support_molecules"] = ""
+        for c in NEW_COLUMNS[1:]:
+            row[c] = ""
         e = ends(row)
         if bam is None or e is None or row.get("reportable") != "yes":
             continue
@@ -288,12 +343,21 @@ def main(argv=None) -> int:
                    None)
         if key is None:
             key = (e[0], e[1], want)
-            cache[key] = len(molecules(
-                bam, e[0][0], e[0][1], e[1][0], e[1][1],
-                rules["molecule_window_bp"], rules["molecule_min_mapq"],
-                want or None))
-        row["support_molecules"] = str(cache[key])
-        n_counted += 1
+            cache[key] = {}
+            molecules(bam, e[0][0], e[0][1], e[1][0], e[1][1],
+                      rules["molecule_window_bp"], rules["molecule_min_mapq"],
+                      want or None, cache[key])
+        counted.append((row, key))
+    names = set().union(*cache.values())
+    pores = strand_pairs.read_pores(args.reads_from, names, args.threads)
+    pairs = {key: strand_pairs.strand_pairs(aligned, pores, max_gap, min_cover) if pores else []
+             for key, aligned in cache.items()}
+    for row, key in counted:
+        row["junction_reads"] = str(len(cache[key]))
+        row["support_molecules"] = str(len(cache[key]) - len(pairs[key]))
+        row["molecules_from"] = strand_pairs.counted_from(len(cache[key]), len(pairs[key]))
+    if bam is not None:
+        notes.append(head_note(rules, len(names) - len(pores), len(names)))
 
     out_cols = columns + [c for c in NEW_COLUMNS if c not in columns]
     with open(args.output, "w", newline="") as fh:
@@ -303,8 +367,10 @@ def main(argv=None) -> int:
         w.writeheader()
         w.writerows(rows)
     sys.stderr.write(
-        f"count_junction_molecules: {len(rows)} rows, {n_counted} reportable "
-        f"rows counted in {len(cache)} junctions"
+        f"count_junction_molecules: {len(rows)} rows, {len(counted)} reportable "
+        f"rows counted in {len(cache)} junctions, {sum(1 for p in pairs.values() if p)} of them "
+        f"with a molecule read on both strands; {len(names)} reads, {len(names) - len(pores)} without "
+        f"pore and time"
         + ("" if bam is not None else " (no BAM: nothing counted)")
         + f" -> {args.output}\n")
     return 0

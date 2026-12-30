@@ -20,7 +20,7 @@
 #            Parts are joined by " ; ", and a part none of whose columns states
 #            anything is left out. none: the cell stays empty.
 order	kind	table	condition	left_out	genes	region	change	detail	value	support	callers	reading
-1	Rearrangements	rearrangement_events	none	none	side_a_name|side_b_name	none	{event_name}	{side_a_band} ; {side_b_band} ; {lesion}	none	{support_molecules} molecules ; {support_reads} reads counted by the callers	callers: {callers_n}	{tier}
+1	Rearrangements	rearrangement_events	none	none	side_a_name|side_b_name	none	{event_name}	{side_a_band} ; {side_b_band} ; {lesion}	none	{support_molecules} molecules ; from {molecules_from} ; {support_reads} reads counted by the callers	callers: {callers_n}	{tier}
 2	Rearrangements	duplication_rows	none	none	gene|gene_set	none	{label}	{length} bases ; in frame: {in_frame}	none	{reads} reads	none	{confidence} confidence
 3	Small variants	variants_pass	none	none	Gene	panel_label	{VV_HGVSp|HGVSp|HGVS_ITD|VV_HGVSc|HGVSc|Consequence}	{VV_HGVSc|HGVSc} ; {Consequence}	{VAF_pct}%	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	callers: {VariantCaller_Count}	{OncoVI_Classification}
 4	Copy number	cn_drivers	none	none	gene	region	{change}	{band}	{copies} of {copies_expected}	none	none	{reading}

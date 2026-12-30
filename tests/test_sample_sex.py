@@ -296,7 +296,7 @@ check("the step runs on every T2T alignment: the sheet's sex is looked up by sam
 check("the subworkflow is handed the sex of the sheet and hands the table out",
       re.search(r"take:\s+minknow_bams\s+sheet_sex ", t2t) and
       "sex_of_sheet = sheet_sex" in t2t and "sample_sex    = SAMPLE_SEX.out.sex" in t2t and
-      "T2T_TRACK(minknow_bams, PREPARE_INPUT.out.sample_sex)" in top)
+      "T2T_TRACK(minknow_bams, PREPARE_INPUT.out.sample_sex, " in top)
 check("the pharmacogenomic subworkflow is given the table of the step",
       re.search(r"PGX\(.*?T2T_TRACK\.out\.sample_sex\)", top, re.S) and
       not re.search(r"PGX\([^)]*PREPARE_INPUT\.out\.sample_sex", top, re.S))

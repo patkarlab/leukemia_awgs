@@ -283,7 +283,7 @@ def main() -> int:
                 reads = describe_junction_evidence.junction_reads(rows, tol)
                 for r, callers, n in zip(rows, united, reads):
                     r["junction_callers"] = callers
-                    r["junction_reads"] = str(n)
+                    r[describe_junction_evidence.STAND_IN] = str(n)
                     r["support_molecules"] = ""
                     r["evidence"], r["default_view"] = describe_junction_evidence.decide(
                         r, floor_rules, reads_as_molecules=True)

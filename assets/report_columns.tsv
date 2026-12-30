@@ -50,32 +50,36 @@ germline_gene_sv	orientation_severus	211	Orient. Severus	no	no	result	none	The o
 junctions	orientation_savana	212	Orient. SAVANA	no	no	result	none	The orientation SAVANA states for the row.
 germline_gene_sv	orientation_savana	212	Orient. SAVANA	no	no	result	none	The orientation SAVANA states for the row.
 junctions	caller_orientations_agree	213	Orientations agree	no	yes	result	none	Whether the callers that state an orientation state the same one.
-germline_gene_sv	caller_orientations_agree	13	Orientations agree	no	yes	result	none	Whether the callers that state an orientation state the same one.
+germline_gene_sv	caller_orientations_agree	15	Orientations agree	no	yes	result	none	Whether the callers that state an orientation state the same one.
 junctions	known_pair	1	Name in the dictionary	yes	yes	result	none	The name of the junction in the dictionary of known rearrangements, where it has one.
 germline_gene_sv	known_pair	3	Name in the dictionary	yes	yes	result	none	The name of the junction in the dictionary of known rearrangements, where it has one.
-junctions	entity	15	Lesion	no	yes	result	none	The disease entity the dictionary gives for the name.
-germline_gene_sv	entity	15	Lesion	no	yes	result	none	The disease entity the dictionary gives for the name.
-junctions	tier	16	Tier	no	yes	result	none	The tier the dictionary gives for the name.
-germline_gene_sv	tier	16	Tier	no	yes	result	none	The tier the dictionary gives for the name.
-junctions	callers	17	Callers of the record	no	no	result	none	The callers whose records were merged into this row.
-germline_gene_sv	callers	17	Callers of the record	no	no	result	none	The callers whose records were merged into this row.
-junctions	junction_callers	12	Callers of the junction	yes	yes	result	none	The callers of every row of the junction (column junction_id).
-germline_gene_sv	junction_callers	11	Callers of the junction	yes	yes	result	none	The callers of every row of the junction (column junction_id).
+junctions	entity	17	Lesion	no	yes	result	none	The disease entity the dictionary gives for the name.
+germline_gene_sv	entity	17	Lesion	no	yes	result	none	The disease entity the dictionary gives for the name.
+junctions	tier	18	Tier	no	yes	result	none	The tier the dictionary gives for the name.
+germline_gene_sv	tier	18	Tier	no	yes	result	none	The tier the dictionary gives for the name.
+junctions	callers	19	Callers of the record	no	no	result	none	The callers whose records were merged into this row.
+germline_gene_sv	callers	19	Callers of the record	no	no	result	none	The callers whose records were merged into this row.
+junctions	junction_callers	14	Callers of the junction	yes	yes	result	none	The callers of every row of the junction (column junction_id).
+germline_gene_sv	junction_callers	13	Callers of the junction	yes	yes	result	none	The callers of every row of the junction (column junction_id).
 junctions	support_reads	10	Reads	yes	yes	result	none	Supporting reads as the callers report them for the row.
 germline_gene_sv	support_reads	9	Reads	yes	yes	result	none	Supporting reads as the callers report them for the row.
-junctions	support_molecules	11	Molecules	yes	yes	result	none	Distinct molecules at the junction, counted from the alignments; counted for reportable rows.
-germline_gene_sv	support_molecules	10	Molecules	yes	yes	result	none	Distinct molecules at the junction, counted from the alignments; counted for reportable rows.
-junctions	support_nanomonsv	21	nanomonsv reads	no	yes	result	none	Supporting reads of the nanomonsv record matched to the row.
-germline_gene_sv	support_nanomonsv	21	nanomonsv reads	no	yes	result	none	Supporting reads of the nanomonsv record matched to the row.
-junctions	filter_nanomonsv	22	nanomonsv filter	no	no	result	none	The filter nanomonsv wrote for its record.
-germline_gene_sv	filter_nanomonsv	22	nanomonsv filter	no	no	result	none	The filter nanomonsv wrote for its record.
-junctions	igv_page_a	13	IGV A	yes	no	wording	pages:igv/junctions; locus:chrom_a,pos_a; text:open	The IGV page of breakend A. Pages are built for rows of the default view and for named rows. The link opens the page at the breakend, with the bases of the rules row igv_open_flank_bp on each side.
-junctions	igv_page_b	14	IGV B	yes	no	wording	pages:igv/junctions; locus:chrom_b,pos_b; text:open	The IGV page of breakend B, opened the same way.
-junctions|germline_gene_sv	default_view	25	Default view	no	no	result	none	yes on the rows the pipeline marks for the starting view; empty on rows that are not reportable.
-junctions|germline_gene_sv	default_view_reason	26	Default view: reason	no	yes	wording	none	Why the row is, or is not, in the default view.
-junctions|germline_gene_sv	evidence	27	Evidence	no	yes	wording	none	The evidence of the junction in words: molecules and callers.
-junctions|germline_gene_sv	junction_id	28	Junction	no	no	result	none	The rows of one junction carry one id.
-junctions|germline_gene_sv	exchange_id	29	Exchange	no	no	result	none	The junctions of one exchange between two chromosomes carry one id.
+junctions	support_molecules	11	Molecules	yes	yes	result	none	Molecules at the junction, counted from the alignments: the two strands of a molecule, read as two reads by one pore, count once. Counted for reportable rows.
+junctions	junction_reads	12	Reads of the alignment	no	no	result	none	Reads of the alignment that carry the junction. A molecule read on both strands gives two.
+junctions	molecules_from	13	Counted from	yes	yes	result	none	The reads the molecules were counted from, and how many molecules were read on both strands.
+germline_gene_sv	support_molecules	10	Molecules	yes	yes	result	none	Molecules at the junction, counted from the alignments: the two strands of a molecule, read as two reads by one pore, count once. Counted for reportable rows.
+germline_gene_sv	junction_reads	11	Reads of the alignment	no	no	result	none	Reads of the alignment that carry the junction. A molecule read on both strands gives two.
+germline_gene_sv	molecules_from	12	Counted from	yes	yes	result	none	The reads the molecules were counted from, and how many molecules were read on both strands.
+junctions	support_nanomonsv	23	nanomonsv reads	no	yes	result	none	Supporting reads of the nanomonsv record matched to the row.
+germline_gene_sv	support_nanomonsv	23	nanomonsv reads	no	yes	result	none	Supporting reads of the nanomonsv record matched to the row.
+junctions	filter_nanomonsv	24	nanomonsv filter	no	no	result	none	The filter nanomonsv wrote for its record.
+germline_gene_sv	filter_nanomonsv	24	nanomonsv filter	no	no	result	none	The filter nanomonsv wrote for its record.
+junctions	igv_page_a	15	IGV A	yes	no	wording	pages:igv/junctions; locus:chrom_a,pos_a; text:open	The IGV page of breakend A. Pages are built for rows of the default view and for named rows. The link opens the page at the breakend, with the bases of the rules row igv_open_flank_bp on each side.
+junctions	igv_page_b	16	IGV B	yes	no	wording	pages:igv/junctions; locus:chrom_b,pos_b; text:open	The IGV page of breakend B, opened the same way.
+junctions|germline_gene_sv	default_view	27	Default view	no	no	result	none	yes on the rows the pipeline marks for the starting view; empty on rows that are not reportable.
+junctions|germline_gene_sv	default_view_reason	28	Default view: reason	no	yes	wording	none	Why the row is, or is not, in the default view.
+junctions|germline_gene_sv	evidence	29	Evidence	no	yes	wording	none	The evidence of the junction in words: molecules and callers.
+junctions|germline_gene_sv	junction_id	30	Junction	no	no	result	none	The rows of one junction carry one id.
+junctions|germline_gene_sv	exchange_id	31	Exchange	no	no	result	none	The junctions of one exchange between two chromosomes carry one id.
 duplications	table_part	1	Kind	yes	yes	result	none	Which caller's table the row is from.
 duplications	source_label	2	Gene set	yes	no	wording	none	The gene the caller was run for, from the name of its file.
 duplications	gene	3	Gene	yes	yes	result	none	The gene the duplication lies in.
@@ -141,79 +145,80 @@ rearrangement_events	lesion	28	Lesion	yes	yes	result	none	The single-gene lesion
 rearrangement_events	anchor	29	Anchor	no	no	result	none	The anchors the annotator fired on a record of the event.
 rearrangement_events	anchor_class	30	Anchor class	no	no	result	none	The class of each anchor, from the anchor table of the panel.
 rearrangement_events	support_reads	31	Caller reads	yes	yes	result	none	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
-rearrangement_events	support_molecules	32	Molecules	yes	yes	result	none	Molecules that carry the junction, counted once each from the alignments, for the junction of the event with the most. A caller counts fewer where it leaves reads out by its own rules, so this number can be the higher one. Counted for reportable records; not stated otherwise.
-rearrangement_events	callers_n	33	Callers (number)	yes	yes	result	none	How many callers report a record of the event.
-rearrangement_events	callers	34	Callers	yes	yes	result	none	The callers that report a record of the event.
-rearrangement_events	filter_worst	35	Worst filter	yes	yes	result	none	The worst filter any caller put on the record with the most reads; not stated where no caller's own record was matched.
-rearrangement_events	nanomonsv_state	36	nanomonsv	yes	yes	result	none	What nanomonsv did with the event: confirmed where it reports a record of it; rejected where it has a record of a junction of the event and filtered it itself; not reported where it has no record of it.
-rearrangement_events	nanomonsv_confirmed	37	nanomonsv confirmed	no	no	result	none	yes where nanomonsv reports a record of the event.
-rearrangement_events	support_nanomonsv	38	nanomonsv reads	yes	yes	result	none	The most supporting reads nanomonsv gives a record of the event.
-rearrangement_events	filter_nanomonsv	39	nanomonsv filter	yes	yes	result	none	The filters nanomonsv wrote for the records of the event it saw.
-rearrangement_events	flag	40	Flag	yes	yes	result	none	yes where the annotator flags a record of the event.
-rearrangement_events	flag_reason	41	Flag: reason	yes	yes	wording	none	The annotator's remark, and on how many of the records of the event it stands.
-rearrangement_events	reportable	42	Reportable	no	no	result	none	yes where a record of the event touches an anchor, carries a name of the dictionary or is a single-gene lesion.
-rearrangement_events	default_view	43	Default view	no	no	result	none	yes where the pipeline marks a record of the event for the default view.
-rearrangement_events	default_view_reason	44	Default view: reason	no	yes	wording	none	Why the records of the event are, or are not, in the default view, by the rules of the evidence.
-rearrangement_events	evidence	45	Evidence	no	yes	wording	none	The evidence of the junction in words: molecules and callers.
-rearrangement_events	igv_page_a	46	IGV A	yes	yes	wording	pages:igv/junctions; locus:side_a_chrom,igv_at_a; text:IGV A	The IGV page of side A: the page of the first record of the event that has one. The link opens it at the breakend.
-rearrangement_events	igv_at_a	47	IGV A: position	no	yes	wording	none	The breakend at side A of the record whose page is linked.
-rearrangement_events	igv_page_b	48	IGV B	yes	yes	wording	pages:igv/junctions; locus:side_b_chrom,igv_at_b; text:IGV B	The IGV page of side B, opened the same way.
-rearrangement_events	igv_at_b	49	IGV B: position	no	yes	wording	none	The breakend at side B of the record whose page is linked.
-rearrangement_events	record_rows	50	Records: rows	no	no	result	none	The rows of the junction table that are the records of the event, counted from 0, the record with the most reads first.
-rearrangement_events	record_sides	51	Records: ends	no	no	result	none	For each of those records, which of its ends (a or b) lies at side A of the event.
-junctions|germline_gene_sv	sample	30	Sample	no	no	result	none	The sample the table is of.
-junctions|germline_gene_sv	panel	31	Panel	no	no	result	none	The panel the sample was run with.
-junctions|germline_gene_sv	sv_id	32	Record	no	no	result	none	The id of the record as the callers and the merge wrote it.
-junctions|germline_gene_sv	strands	33	Strands	no	no	result	none	The strands the merge states for the record: two signs, end A then end B.
-junctions|germline_gene_sv	orientation	34	Orientation	no	no	result	none	The orientation read from the strands of the merged record. Between two chromosomes it is the merge tool's own reading; the callers' orientations are their own columns.
-junctions|germline_gene_sv	filter	35	Filter of the merge	no	no	result	none	The filter the merge wrote for the record.
-junctions|germline_gene_sv	pos_a	36	Position A	no	no	result	none	The position of breakend A in the merged record.
+rearrangement_events	support_molecules	32	Molecules	yes	yes	result	none	Molecules that carry the junction, counted from the alignments, for the junction of the event with the most: the two strands of a molecule, read as two reads by one pore, count once. A caller counts fewer where it leaves reads out by its own rules, so this number can be the higher one. Counted for reportable records; not stated otherwise.
+rearrangement_events	molecules_from	33	Counted from	yes	yes	result	none	The reads the molecules were counted from, and how many molecules were read on both strands.
+rearrangement_events	callers_n	34	Callers (number)	yes	yes	result	none	How many callers report a record of the event.
+rearrangement_events	callers	35	Callers	yes	yes	result	none	The callers that report a record of the event.
+rearrangement_events	filter_worst	36	Worst filter	yes	yes	result	none	The worst filter any caller put on the record with the most reads; not stated where no caller's own record was matched.
+rearrangement_events	nanomonsv_state	37	nanomonsv	yes	yes	result	none	What nanomonsv did with the event: confirmed where it reports a record of it; rejected where it has a record of a junction of the event and filtered it itself; not reported where it has no record of it.
+rearrangement_events	nanomonsv_confirmed	38	nanomonsv confirmed	no	no	result	none	yes where nanomonsv reports a record of the event.
+rearrangement_events	support_nanomonsv	39	nanomonsv reads	yes	yes	result	none	The most supporting reads nanomonsv gives a record of the event.
+rearrangement_events	filter_nanomonsv	40	nanomonsv filter	yes	yes	result	none	The filters nanomonsv wrote for the records of the event it saw.
+rearrangement_events	flag	41	Flag	yes	yes	result	none	yes where the annotator flags a record of the event.
+rearrangement_events	flag_reason	42	Flag: reason	yes	yes	wording	none	The annotator's remark, and on how many of the records of the event it stands.
+rearrangement_events	reportable	43	Reportable	no	no	result	none	yes where a record of the event touches an anchor, carries a name of the dictionary or is a single-gene lesion.
+rearrangement_events	default_view	44	Default view	no	no	result	none	yes where the pipeline marks a record of the event for the default view.
+rearrangement_events	default_view_reason	45	Default view: reason	no	yes	wording	none	Why the records of the event are, or are not, in the default view, by the rules of the evidence.
+rearrangement_events	evidence	46	Evidence	no	yes	wording	none	The evidence of the junction in words: molecules and callers.
+rearrangement_events	igv_page_a	47	IGV A	yes	yes	wording	pages:igv/junctions; locus:side_a_chrom,igv_at_a; text:IGV A	The IGV page of side A: the page of the first record of the event that has one. The link opens it at the breakend.
+rearrangement_events	igv_at_a	48	IGV A: position	no	yes	wording	none	The breakend at side A of the record whose page is linked.
+rearrangement_events	igv_page_b	49	IGV B	yes	yes	wording	pages:igv/junctions; locus:side_b_chrom,igv_at_b; text:IGV B	The IGV page of side B, opened the same way.
+rearrangement_events	igv_at_b	50	IGV B: position	no	yes	wording	none	The breakend at side B of the record whose page is linked.
+rearrangement_events	record_rows	51	Records: rows	no	no	result	none	The rows of the junction table that are the records of the event, counted from 0, the record with the most reads first.
+rearrangement_events	record_sides	52	Records: ends	no	no	result	none	For each of those records, which of its ends (a or b) lies at side A of the event.
+junctions|germline_gene_sv	sample	32	Sample	no	no	result	none	The sample the table is of.
+junctions|germline_gene_sv	panel	33	Panel	no	no	result	none	The panel the sample was run with.
+junctions|germline_gene_sv	sv_id	34	Record	no	no	result	none	The id of the record as the callers and the merge wrote it.
+junctions|germline_gene_sv	strands	35	Strands	no	no	result	none	The strands the merge states for the record: two signs, end A then end B.
+junctions|germline_gene_sv	orientation	36	Orientation	no	no	result	none	The orientation read from the strands of the merged record. Between two chromosomes it is the merge tool's own reading; the callers' orientations are their own columns.
+junctions|germline_gene_sv	filter	37	Filter of the merge	no	no	result	none	The filter the merge wrote for the record.
+junctions|germline_gene_sv	pos_a	38	Position A	no	no	result	none	The position of breakend A in the merged record.
 junctions	gene_a	3	Gene A	yes	no	result	none	The gene or panel window at breakend A; a band where there is none.
-germline_gene_sv	gene_a	37	Gene A	no	no	result	none	The gene or panel window at breakend A; a band where there is none.
-junctions|germline_gene_sv	pos_b	38	Position B	no	no	result	none	The position of breakend B in the merged record.
+germline_gene_sv	gene_a	39	Gene A	no	no	result	none	The gene or panel window at breakend A; a band where there is none.
+junctions|germline_gene_sv	pos_b	40	Position B	no	no	result	none	The position of breakend B in the merged record.
 junctions	gene_b	4	Gene B	yes	no	result	none	The gene or panel window at breakend B; a band where there is none.
-germline_gene_sv	gene_b	39	Gene B	no	no	result	none	The gene or panel window at breakend B; a band where there is none.
-junctions|germline_gene_sv	lesion	40	Lesion	no	no	result	none	The single-gene lesion the record is, where the panel lists one for the gene.
-junctions|germline_gene_sv	gene_a_source	41	Gene A: source	no	no	result	none	Where the name at breakend A comes from: panel, gene_model or cytoband.
-junctions|germline_gene_sv	gene_b_source	42	Gene B: source	no	no	result	none	Where the name at breakend B comes from: panel, gene_model or cytoband.
-junctions|germline_gene_sv	gene_a_dist	43	Gene A: distance	no	no	result	none	Distance in bases from breakend A to the gene or window that names it; 0 inside it.
-junctions|germline_gene_sv	gene_b_dist	44	Gene B: distance	no	no	result	none	Distance in bases from breakend B to the gene or window that names it; 0 inside it.
-junctions|germline_gene_sv	band_a	45	Band A	no	no	result	none	The cytoband of breakend A (T2T-CHM13).
-junctions|germline_gene_sv	band_b	46	Band B	no	no	result	none	The cytoband of breakend B (T2T-CHM13).
-junctions|germline_gene_sv	match_flag	47	Flag	no	no	result	none	The annotator's remark on the name: a partner matched by band and not by gene, or a call whose type differs from the type of the name.
-junctions|germline_gene_sv	known_freq	48	Frequency	no	no	wording	none	The published frequency the dictionary gives for the name.
-junctions|germline_gene_sv	match_quality	49	Match	no	no	result	none	How the record was matched to its name: full, partial_band, type_mismatch or below_span.
-junctions|germline_gene_sv	anchor	50	Anchor	no	no	result	none	The anchors the annotator fired on the record: a gene or locus of the anchor table that a breakend lies in, or in whose window it lies.
-junctions|germline_gene_sv	anchor_class	51	Anchor class	no	no	result	none	The class of each anchor, from the anchor table.
-junctions|germline_gene_sv	anchor_rule	52	Anchor rule	no	no	result	none	How each anchor fired: the breakend lies in the gene body, or in the window the panel draws around the gene.
-junctions|germline_gene_sv	anchor_dist	53	Anchor distance	no	no	result	none	Distance in bases from the breakend to each anchor; 0 in the gene body.
-junctions|germline_gene_sv	reportable	54	Reportable	no	no	result	none	yes where the record touches an anchor, carries a name of the dictionary or is a single-gene lesion.
-junctions|germline_gene_sv	dict_notes	55	Dictionary note	no	no	result	none	The note of the dictionary on the name, or why a name was not given.
-junctions|germline_gene_sv	n_callers	56	Callers of the record (number)	no	no	result	none	How many callers were merged into the record.
-junctions|germline_gene_sv	supp_vec	57	Support vector	no	no	result	none	The merge tool's own record of which callers were merged into the row: one digit per caller, in the order they were given to the merge.
-junctions|germline_gene_sv	named_near_gene	58	Named near its gene	no	no	result	none	yes where each breakend of a named record lies in the window of its name or within the distance of the rules of the evidence; no, not assessed or not applicable otherwise.
-junctions|germline_gene_sv	named_near_basis	59	Named near its gene: basis	no	no	result	none	What was measured at each breakend for that, end A first.
-junctions|germline_gene_sv	anchor_side	60	Anchor: end	no	no	result	none	For each anchor of the record, the end (a or b) the annotator fired it on.
-junctions|germline_gene_sv	support_sniffles	61	Reads: Sniffles	no	no	result	none	Supporting reads in Sniffles's own record.
-junctions|germline_gene_sv	support_cutesv	62	Reads: cuteSV	no	no	result	none	Supporting reads in cuteSV's own record.
-junctions|germline_gene_sv	support_severus	63	Reads: Severus	no	no	result	none	Supporting reads in Severus's own record.
-junctions|germline_gene_sv	filter_sniffles	64	Filter: Sniffles	no	no	result	none	The filter of Sniffles's own record.
-junctions|germline_gene_sv	filter_cutesv	65	Filter: cuteSV	no	no	result	none	The filter of cuteSV's own record.
-junctions|germline_gene_sv	filter_severus	66	Filter: Severus	no	no	result	none	The filter of Severus's own record.
-junctions|germline_gene_sv	filter_worst	67	Worst filter	no	no	result	none	The filters other than PASS among the callers' own records; PASS where all pass; empty where no caller's own record was matched.
-junctions|germline_gene_sv	support_savana	68	Reads: SAVANA	no	no	result	none	Supporting reads in SAVANA's own record.
-junctions|germline_gene_sv	filter_savana	69	Filter: SAVANA	no	no	result	none	The filter of SAVANA's own record.
-junctions|germline_gene_sv	nanomonsv_confirmed	70	nanomonsv	no	no	result	none	yes where nanomonsv reports the record.
-junctions|germline_gene_sv	nanomonsv_state	71	nanomonsv: state	no	no	result	none	What nanomonsv did with the record: confirmed (it reports it), rejected (it has a record of the junction and filtered it itself; its filter is the column nanomonsv filter) or not reported (it has no record of it).
-junctions|germline_gene_sv	junction_rows	72	Rows of the junction	no	no	result	none	How many rows of the table are the same junction.
-junctions|germline_gene_sv	nearest_junction_bp	73	Nearest junction (bp)	no	no	result	none	Distance to the nearest other junction between the same two chromosomes.
-junctions|germline_gene_sv	nearest_junction_id	74	Nearest junction	no	no	result	none	The id of that junction.
-junctions	run_mates_compared	75	Run-mates compared	no	no	result	none	How many samples of the same run and panel the junction was looked for in. A fact; it feeds no rule and no view.
-junctions	run_mates_with_junction	76	Run-mates with the junction	no	no	result	none	How many of them carry the junction.
-junctions	run_mates_max_molecules	77	Run-mates: most molecules	no	no	result	none	The highest molecule count of the junction among them.
-junctions	run_mates_max_reads	78	Run-mates: most reads	no	no	result	none	The highest read count of the junction among them.
-junctions	stored_patients_compared	79	Stored patients compared	no	no	result	none	How many patients of the stored set the junction was looked for in. A fact; it feeds no rule and no view.
-junctions	stored_patients_with_junction	80	Stored patients with the junction	no	no	result	none	How many of them carry the junction.
+germline_gene_sv	gene_b	41	Gene B	no	no	result	none	The gene or panel window at breakend B; a band where there is none.
+junctions|germline_gene_sv	lesion	42	Lesion	no	no	result	none	The single-gene lesion the record is, where the panel lists one for the gene.
+junctions|germline_gene_sv	gene_a_source	43	Gene A: source	no	no	result	none	Where the name at breakend A comes from: panel, gene_model or cytoband.
+junctions|germline_gene_sv	gene_b_source	44	Gene B: source	no	no	result	none	Where the name at breakend B comes from: panel, gene_model or cytoband.
+junctions|germline_gene_sv	gene_a_dist	45	Gene A: distance	no	no	result	none	Distance in bases from breakend A to the gene or window that names it; 0 inside it.
+junctions|germline_gene_sv	gene_b_dist	46	Gene B: distance	no	no	result	none	Distance in bases from breakend B to the gene or window that names it; 0 inside it.
+junctions|germline_gene_sv	band_a	47	Band A	no	no	result	none	The cytoband of breakend A (T2T-CHM13).
+junctions|germline_gene_sv	band_b	48	Band B	no	no	result	none	The cytoband of breakend B (T2T-CHM13).
+junctions|germline_gene_sv	match_flag	49	Flag	no	no	result	none	The annotator's remark on the name: a partner matched by band and not by gene, or a call whose type differs from the type of the name.
+junctions|germline_gene_sv	known_freq	50	Frequency	no	no	wording	none	The published frequency the dictionary gives for the name.
+junctions|germline_gene_sv	match_quality	51	Match	no	no	result	none	How the record was matched to its name: full, partial_band, type_mismatch or below_span.
+junctions|germline_gene_sv	anchor	52	Anchor	no	no	result	none	The anchors the annotator fired on the record: a gene or locus of the anchor table that a breakend lies in, or in whose window it lies.
+junctions|germline_gene_sv	anchor_class	53	Anchor class	no	no	result	none	The class of each anchor, from the anchor table.
+junctions|germline_gene_sv	anchor_rule	54	Anchor rule	no	no	result	none	How each anchor fired: the breakend lies in the gene body, or in the window the panel draws around the gene.
+junctions|germline_gene_sv	anchor_dist	55	Anchor distance	no	no	result	none	Distance in bases from the breakend to each anchor; 0 in the gene body.
+junctions|germline_gene_sv	reportable	56	Reportable	no	no	result	none	yes where the record touches an anchor, carries a name of the dictionary or is a single-gene lesion.
+junctions|germline_gene_sv	dict_notes	57	Dictionary note	no	no	result	none	The note of the dictionary on the name, or why a name was not given.
+junctions|germline_gene_sv	n_callers	58	Callers of the record (number)	no	no	result	none	How many callers were merged into the record.
+junctions|germline_gene_sv	supp_vec	59	Support vector	no	no	result	none	The merge tool's own record of which callers were merged into the row: one digit per caller, in the order they were given to the merge.
+junctions|germline_gene_sv	named_near_gene	60	Named near its gene	no	no	result	none	yes where each breakend of a named record lies in the window of its name or within the distance of the rules of the evidence; no, not assessed or not applicable otherwise.
+junctions|germline_gene_sv	named_near_basis	61	Named near its gene: basis	no	no	result	none	What was measured at each breakend for that, end A first.
+junctions|germline_gene_sv	anchor_side	62	Anchor: end	no	no	result	none	For each anchor of the record, the end (a or b) the annotator fired it on.
+junctions|germline_gene_sv	support_sniffles	63	Reads: Sniffles	no	no	result	none	Supporting reads in Sniffles's own record.
+junctions|germline_gene_sv	support_cutesv	64	Reads: cuteSV	no	no	result	none	Supporting reads in cuteSV's own record.
+junctions|germline_gene_sv	support_severus	65	Reads: Severus	no	no	result	none	Supporting reads in Severus's own record.
+junctions|germline_gene_sv	filter_sniffles	66	Filter: Sniffles	no	no	result	none	The filter of Sniffles's own record.
+junctions|germline_gene_sv	filter_cutesv	67	Filter: cuteSV	no	no	result	none	The filter of cuteSV's own record.
+junctions|germline_gene_sv	filter_severus	68	Filter: Severus	no	no	result	none	The filter of Severus's own record.
+junctions|germline_gene_sv	filter_worst	69	Worst filter	no	no	result	none	The filters other than PASS among the callers' own records; PASS where all pass; empty where no caller's own record was matched.
+junctions|germline_gene_sv	support_savana	70	Reads: SAVANA	no	no	result	none	Supporting reads in SAVANA's own record.
+junctions|germline_gene_sv	filter_savana	71	Filter: SAVANA	no	no	result	none	The filter of SAVANA's own record.
+junctions|germline_gene_sv	nanomonsv_confirmed	72	nanomonsv	no	no	result	none	yes where nanomonsv reports the record.
+junctions|germline_gene_sv	nanomonsv_state	73	nanomonsv: state	no	no	result	none	What nanomonsv did with the record: confirmed (it reports it), rejected (it has a record of the junction and filtered it itself; its filter is the column nanomonsv filter) or not reported (it has no record of it).
+junctions|germline_gene_sv	junction_rows	74	Rows of the junction	no	no	result	none	How many rows of the table are the same junction.
+junctions|germline_gene_sv	nearest_junction_bp	75	Nearest junction (bp)	no	no	result	none	Distance to the nearest other junction between the same two chromosomes.
+junctions|germline_gene_sv	nearest_junction_id	76	Nearest junction	no	no	result	none	The id of that junction.
+junctions	run_mates_compared	77	Run-mates compared	no	no	result	none	How many samples of the same run and panel the junction was looked for in. A fact; it feeds no rule and no view.
+junctions	run_mates_with_junction	78	Run-mates with the junction	no	no	result	none	How many of them carry the junction.
+junctions	run_mates_max_molecules	79	Run-mates: most molecules	no	no	result	none	The highest molecule count of the junction among them.
+junctions	run_mates_max_reads	80	Run-mates: most reads	no	no	result	none	The highest read count of the junction among them.
+junctions	stored_patients_compared	81	Stored patients compared	no	no	result	none	How many patients of the stored set the junction was looked for in. A fact; it feeds no rule and no view.
+junctions	stored_patients_with_junction	82	Stored patients with the junction	no	no	result	none	How many of them carry the junction.
 junctions_excluded	sv_type	1	Type	yes	yes	result	none	The type of the record.
 junctions_excluded	chrom_a	2	Chr A	yes	yes	result	none	Chromosome of breakend A (T2T-CHM13).
 junctions_excluded	pos_a	3	Position A	yes	yes	result	none	The position of breakend A.
@@ -889,9 +894,9 @@ germline_candidates	service_hotspot	904	Hotspot	no	no	result	none	Whether OncoKB
 germline_candidate_counts	what	1	What was counted	yes	yes	wording	none	The line of the count: the rows kept, or one of their zygosities, or phased and not phased.
 germline_candidate_counts	rows	2	Rows	yes	yes	result	none	The number of rows.
 germline_gene_sv	genes_touched	1	Germline genes touched	yes	yes	result	none	The genes with a role in germline predisposition that the record has a breakend in, or that a deletion or duplication spans, joined by ;.
-germline_gene_sv	origin_note	12	Origin	yes	yes	wording	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
-germline_gene_sv	igv_page_a	81	IGV page, end A (name)	no	no	wording	none	The name of the page of end A where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
-germline_gene_sv	igv_page_b	82	IGV page, end B (name)	no	no	wording	none	The name of the page of end B where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
+germline_gene_sv	origin_note	14	Origin	yes	yes	wording	none	What can be said of the origin of the row: found in a sample of the leukaemia with no matched normal sample, germline origin is not proven; the tissue to confirm it on.
+germline_gene_sv	igv_page_a	83	IGV page, end A (name)	no	no	wording	none	The name of the page of end A where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
+germline_gene_sv	igv_page_b	84	IGV page, end B (name)	no	no	wording	none	The name of the page of end B where the pipeline built one; the page is reached from the junction table of the Rearrangements tab, by the id of the record.
 pgx_entries	entry	1	Entry	yes	yes	result	none	The entry of the panel, by its name there.
 pgx_entries	result	2	Result	yes	yes	result	none	The diplotype of the engine, or the genotype at each named position; not assessed where nothing was read.
 pgx_entries	state	3	State	yes	yes	result	none	finding, other genotype, common allele, no variant, or not assessed. Other genotype: the effect allele is there, in a genotype the source does not make its statement for. Common allele: only an effect allele most people carry. Neither is a finding.

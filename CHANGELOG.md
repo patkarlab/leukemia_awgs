@@ -2,6 +2,9 @@
 
 ## After 0.2.0
 
+- The two strands of a molecule count once behind a junction. `support_molecules` holds molecules, the new columns `junction_reads`
+  and `molecules_from` the reads they were counted from. The limits are rows of `assets/al_evidence_rules.tsv`; the new script is
+  `bin/strand_pairs.py`.
 **Merge and hg38 alignment, faster.** MERGE_MINKNOW counts the primary records on the sequencer's own files, several side by
 side, while it copies them, and hands the number on; REALIGN_HG38 no longer reads the merged file once more to count it.
 The aligner waited for the program that writes its reads as text: that one has threads now, and a buffer in memory

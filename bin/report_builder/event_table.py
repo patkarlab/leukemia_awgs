@@ -85,6 +85,7 @@ How a column is worked out (report_event_columns.tsv, column `how`)
                            these columns
   first_of_name A|B        the name of that column
   max COLUMN, min COLUMN   the largest, smallest number among the records
+  at_max COLUMN OF         the cell of COLUMN of the record max OF reads
   any COLUMN = VALUE       yes where a record has the value, else no
   distinct COLUMN          how many different stated cells
   union COLUMN             the different values of the lists (joined by ,)
@@ -473,6 +474,13 @@ class Deriver:
                 return None
             pick = max if how == "max" else min
             return pick(found, key=lambda pair: pair[0])[1]
+        if how == "at_max":
+            column, _space, of = arg.partition(" ")
+            if not of.strip():
+                raise EventError(f"{self.where}: at_max is COLUMN OF: {arg!r}")
+            held = [(self.number(self.cell(of.strip(), r)), r) for r in rows]
+            held = [(value, r) for value, r in held if value is not None]
+            return self.cell(column, max(held, key=lambda pair: pair[0])[1]) if held else None
         if how == "any":
             column, equals, value = arg.partition("=")
             if not equals:
