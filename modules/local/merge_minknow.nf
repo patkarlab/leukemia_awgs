@@ -7,6 +7,7 @@ process MERGE_MINKNOW {
 
     output:
     tuple val(meta), path("${meta.id}.minknow.merged.bam"), emit: merged_bam
+    tuple val(meta), path("${meta.id}.primary_reads.txt"),  emit: primary_reads
     path "versions.yml",                                    emit: versions, topic: versions
 
     script:
@@ -24,6 +25,12 @@ process MERGE_MINKNOW {
     // The input path may be either a DIRECTORY (real P2i output) or a SINGLE
     // BAM file (a sample sheet may point at one realigned BAM). Both
     // are handled so existing sheets keep working.
+    //
+    // The primary records are counted here, once, for the steps that compare
+    // their own output with the input. The count is made on the input files,
+    // several files side by side, while the copy is written: it needs no
+    // second pass over the merged file, and a read lost anywhere between the
+    // sequencer's files and an alignment shows in the comparison.
     """
     set -euo pipefail
 
@@ -45,19 +52,34 @@ process MERGE_MINKNOW {
     fi
     echo "Merging \$n_bam BAM chunk(s) for sample ${meta.id}"
 
+    # Count the primary records of the input files, one line for a file: as
+    # many files at a time as the step has processors, and where there are
+    # fewer files than processors the rest goes to the reading of each.
+    side_by_side=\$(( n_bam < ${task.cpus} ? n_bam : ${task.cpus} ))
+    tr '\\n' '\\0' < "\$bam_list" \\
+        | xargs -0 -n 1 -P "\$side_by_side" samtools view -@ \$(( ${task.cpus} / side_by_side - 1 )) -c -F 0x900 > counts.txt &
+    counting=\$!
+
     # Concatenate. -b takes a file-of-filenames. No sort, no index needed.
     samtools cat -b "\$bam_list" -o ${meta.id}.minknow.merged.bam
 
     # Sanity: confirm the merged BAM is structurally valid and non-empty.
     samtools quickcheck ${meta.id}.minknow.merged.bam
-    n_reads=\$(samtools view -c ${meta.id}.minknow.merged.bam)
-    echo "Merged read count for ${meta.id}: \$n_reads"
-    if [ "\$n_reads" -eq 0 ]; then
-        echo "ERROR: merged BAM for ${meta.id} contains zero reads" >&2
+    wait "\$counting"                # a file that could not be read stops the step here
+    n_counted=\$(wc -l < counts.txt)
+    if [ "\$n_counted" -ne "\$n_bam" ]; then
+        echo "ERROR: \$n_counted of \$n_bam input files were counted for ${meta.id}" >&2
         exit 1
     fi
+    n_reads=\$(awk '{ n += \$1 } END { printf "%d", n }' counts.txt)
+    echo "Primary records of the input of ${meta.id}: \$n_reads"
+    if [ "\$n_reads" -eq 0 ]; then
+        echo "ERROR: the input of ${meta.id} contains zero reads" >&2
+        exit 1
+    fi
+    echo "\$n_reads" > ${meta.id}.primary_reads.txt
 
-    rm -f "\$bam_list"
+    rm -f "\$bam_list" counts.txt
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -68,6 +90,7 @@ process MERGE_MINKNOW {
     stub:
     """
     touch ${meta.id}.minknow.merged.bam
+    echo 0 > ${meta.id}.primary_reads.txt
     echo '"${task.process}": stub' > versions.yml
     """
 }

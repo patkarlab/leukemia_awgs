@@ -9,7 +9,7 @@
  *   DeepSomatic and the small-variant union, on panels that ask for them,
  *   and on the union the small-variant path of the targeted pipeline
  *
- * Input:  [meta, minknow_bam]
+ * Input:  [meta, minknow_bam, the count of its primary records]
  */
 
 include { REALIGN_HG38        } from '../../modules/local/realign_hg38.nf'
