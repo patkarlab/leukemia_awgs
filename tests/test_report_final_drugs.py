@@ -49,10 +49,14 @@ def check(name, ok, detail=""):
 
 
 def entries() -> list:
-    """The rows of the table of the entries, as the pipeline's step wrote them."""
+    """The rows of the table of the entries, as the pipeline's step wrote them, each with the deletion of the
+    whole entry that another step found."""
     with zipfile.ZipFile(final_driver.REPO / "tests" / "constructed_case" / "constructed_case.zip") as held:
-        name = next(n for n in held.namelist() if n.endswith(".pgx_entries.tsv"))
-        return list(csv.DictReader((line for line in io.StringIO(held.read(name).decode()) if not line.startswith("#")), delimiter="\t"))
+        def table(ending):
+            name = next(n for n in held.namelist() if n.endswith(ending))
+            return list(csv.DictReader((line for line in io.StringIO(held.read(name).decode()) if not line.startswith("#")), delimiter="\t"))
+        deleted = {r["entry"]: r["whole_entry_deletion"] for r in table(".pgx_entry_deletions.tsv")}
+        return [dict(r, whole_entry_deletion=deleted[r["entry"]]) for r in table(".pgx_entries.tsv")]
 
 
 def main():
@@ -102,7 +106,7 @@ def main():
 
     # ---- 3
     rows = {cells[0]: cells for table, cells in start["rows"] if table == "pgx_entries"}
-    check("3 the cells are the short columns", len(rows) == len(made) and all([c[2], c[3]] == [made[e]["result_short"], made[e]["meaning_short"]] for e, c in rows.items()),
+    check("3 the cells are the short columns", len(rows) == len(made) and all([c[2], c[3]] == [made[e]["result_short"] + ("" if made[e]["whole_entry_deletion"] == "none" else made[e]["whole_entry_deletion"]), made[e]["meaning_short"]] for e, c in rows.items()),
           [(c, made[e]["result_short"]) for e, c in rows.items() if c[2] != made[e]["result_short"]][:3])
     check("3 no source, count or note of the common allele", not any(w in " ".join(c) for c in rows.values() for w in ("counted", "a made-up source", "(the common allele)", "Not a negative result")), rows)
     unread = [e for e in made if "Not read:" in made[e]["meaning_short"]]

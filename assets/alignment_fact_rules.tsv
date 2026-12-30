@@ -1,0 +1,19 @@
+# alignment_fact_rules.tsv
+#
+# The limits of two facts that are read from the alignments and shown beside a finding. Neither changes a call, a
+# tier, a filter or a view. Read by bin/alignment_facts.py for bin/junctions_on_hg38.py and bin/allele_molecules.py.
+#
+# 1. On how many of the reads of a junction one alignment to GRCh38 runs through the break in one piece. The reads are
+#    those that carry the junction on T2T-CHM13 (junction_reads). Where T2T lacks a piece that GRCh38 has, or people
+#    differ from T2T, such a read is split on T2T and whole on GRCh38. The basis of the two limits, measured in
+#    three leukaemia samples, 30 December 2026: of 158 junctions with reads, 125 had none in one piece, 30 all, 3 some.
+# 2. How many molecules the reads with the alternate allele of a small variant are. The strands of one molecule count
+#    once, by the limits of al_evidence_rules.tsv for junctions. The basis of the mapping quality: over the 415 rows with
+#    a base change of three clinical tables the reads found are those the caller counts in 373 at 5, in 310 at 0,
+#    in 303 at 10 and in 272 at 20.
+rule	value	unit	meaning
+one_piece_flank_bp	200	bp	one alignment has to hold this many bases of the read on each side of the break, or half of what the read has there where that is less
+one_piece_gap_bp	50	bp	a deletion or an insertion this long or longer within that stretch breaks the piece
+allele_min_mapq	5	MAPQ	reads aligned below this are not looked at for the alternate allele
+allele_shift_bp	12	bp	an inserted or deleted length is looked for this far to each side of its position, since an aligner may place it elsewhere in a repeat
+allele_length_pct	20	per cent	it is taken for the allele when its length differs by no more than this share of the length called, rounded down

@@ -1071,10 +1071,11 @@ def main(argv=None):
                 return f"{get(card['locus'][0])}:{get(card['locus'][1])} {get(card['locus'][2])}>{get(card['locus'][3])}"
 
             def said_of(measure, get):
-                """A measure in words: a cell, or the sum of two."""
+                """A measure in words: a cell, or the sum of two; a part in brackets where its cells state something."""
                 if not any(stated(get(n)) for n in measure["columns"]):
                     return get(measure["columns"][0])
-                return re.sub(r"\{([^{}]+)\}", lambda m: get(m[1]) if "+" not in m[1] else table_view._plain(sum(table_view.to_number(get(n)) for n in m[1].split("+"))), measure["wording"])
+                wording = re.sub(r"\[([^\[\]]*)\]", lambda m: m[1] if all(stated(get(n)) for n in re.findall(r"\{([^{}]+)\}", m[1])) else "", measure["wording"])
+                return re.sub(r"\{([^{}]+)\}", lambda m: get(m[1]) if "+" not in m[1] else table_view._plain(sum(table_view.to_number(get(n)) for n in m[1].split("+"))), wording)
             wrong = []
             for drawn in got["cards"]:
                 get = get_of(row_of[drawn["key"]])

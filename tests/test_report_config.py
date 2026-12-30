@@ -547,7 +547,9 @@ def main():
         start_cell = next(l.split("\t")[2] for l in (REPO / "assets" / "report_forms.tsv").read_text().split("\n")
                           if l.startswith(start))
         picture = next(tid for tid, form in cfg.forms.items() if form["pictures"])
-        grouped = next(tid for tid, form in cfg.forms.items() if form["detail"])
+        # a table whose groups stand in rows that name other tables too
+        shared = {t for l in (REPO / "assets" / "report_forms.tsv").read_text().split("\n") if "\tdetail:" in l and "|" in l.split("\t")[0] for t in l.split("\t")[0].split("|")}
+        grouped = next(tid for tid, form in cfg.forms.items() if form["detail"] and tid in shared)
         events_table = next(tid for tid, form in cfg.forms.items() if form["shape"] == "events")
         # The rows of its groups, as the file holds them: the table cell may
         # name other tables too.

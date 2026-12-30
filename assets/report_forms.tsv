@@ -88,6 +88,9 @@
 #             names that the run cannot read as a whole. A cell may hold several names;
 #             with "only" it counts where it is one name, since a longer cell there is the
 #             label of a region. Without such a table every row reads none.
+# facts_from  KIND; KEY|KEY; COLUMN|COLUMN: the table gets these columns from the files
+#             of that kind of report_inputs.tsv, the columns KEY naming the row in both.
+#             A row those files do not name reads "not counted".
 # detail:ORDER  on a table shown as a grid: one group of the columns of an
 #             opened row, "Heading; COLUMN|COLUMN", a * in a column name
 #             for any text. An opened row lists its columns under the
@@ -144,6 +147,8 @@
 # card_measure:N
 #               "Heading; wording" with {COLUMN}, or {COLUMN+COLUMN} for the
 #               sum of two: one column of the line, sorted by the first it names.
+#               A part in square brackets is left out where its column states
+#               nothing.
 # card_page     the link column whose page the opened record links.
 # mark:NAME     a badge: "places; label; style; condition". places are line,
 #               record or the name of a cell of an excluded row, joined by |; an
@@ -199,6 +204,7 @@ junctions	stat:records	rows junctions	For the line the grid is folded under.
 junctions	stat:shown	count reportable != yes	For the line the grid is folded under.
 junctions	remarks	known_pair = known_place; gene_a = partly_covered	The name is not shown without what is known of the place and of the genes.
 junctions	partly_covered	only gene_a|only gene_b|known_pair	The words of the panel for a gene it cannot read as a whole.
+junctions|germline_gene_sv	facts_from	junctions_on_hg38; junction_id; hg38_one_piece	Whether the reads of the junction are split on GRCh38 as well.
 junctions_excluded	shape	grid	The records the exclusion list took out, so that none is out of reach.
 junctions_excluded	folded	yes	Below the events.
 junctions_excluded	stat:records	rows junctions_excluded	For the line the grid is folded under.
@@ -267,6 +273,8 @@ variants_pass|variants_all	shape	browser	One line per variant, headings that sor
 variants_pass|germline_candidates	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; VV_other_transcript = VV_HGVSc; CAVA_other_transcript = CAVA_HGVSc against HGVSc	Consequence and description can be of two transcripts: VEP chooses the one of the consequence, VariantValidator and CAVA describe on the one they hold. Both are named then, for every gene.
 variants_all	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; CAVA_other_transcript = CAVA_HGVSc against HGVSc	The same for the table of every row, which VariantValidator does not describe.
 variants_pass|variants_all|germline_candidates	partly_covered	Gene	The words of the panel for a gene it cannot read as a whole.
+variants_pass|variants_all	facts_from	allele_molecules; Chr|Start|End|Ref|Alt; alt_molecules	The molecules behind the reads with the alternate allele.
+germline_candidates	facts_from	allele_molecules; Chr|Start|End|Ref|Alt; alt_molecules_found|alt_molecules	The molecules behind the reads with the alternate allele, as a number and in words.
 variants_pass|germline_candidates	remarks	Gene = partly_covered; Consequence = consequence_transcript; VV_HGVSc = VV_other_transcript; VV_HGVSp = VV_other_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
 variants_all	remarks	Gene = partly_covered; Consequence = consequence_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
 variants_all	stat:called	cell variant_exon_counts.rows where Filter = all rows	The rows the callers wrote.
@@ -291,7 +299,7 @@ variants_all	card_main	CAVA_HGVSp|HGVSp|CAVA_CSN|HGVSc	The change a line shows: 
 variants_pass|variants_all	card_locus	Chr|Start|Ref|Alt	In the opened record: the position and the change.
 variants_pass|variants_all	card_line	CAVA; CAVA_Transcript|CAVA_HGVSc|CAVA_HGVSp; no annotation	In the opened record: what CAVA gives on the MANE RefSeq transcript.
 variants_pass|variants_all	card_measure:1	Share; {VAF_pct}%	The measured allele fraction in per cent of reads.
-variants_pass|variants_all	card_measure:2	Reads; {ALT_COUNT} of {ALT_COUNT+REF_COUNT}	The reads with the alternate allele, of the reads with either allele.
+variants_pass|variants_all	card_measure:2	Reads; {ALT_COUNT} of {ALT_COUNT+REF_COUNT} reads[, {alt_molecules}]	The reads with the alternate allele, of the reads with either allele, and the molecules they are.
 variants_pass|variants_all	card_measure:3	Callers; {VariantCaller_Count}	The number of callers that call the allele. A fact of the row; with the caller floor of this assay at 1 no label reads it.
 variants_pass	card_page	igv_page	The opened record links the IGV page of its row at the row's position. A row without a page says so.
 variants_pass|variants_all	mark:cava_differs	record; CAVA differs from VEP; warm; CAVA_HGVSp_Match = DIFFER	The protein change CAVA gives on the MANE RefSeq transcript is not the one VEP gives.
@@ -324,7 +332,7 @@ variant_exon_counts	shape	grid	A plain table.
 variant_exon_counts	folded	yes	Kept folded below the table of those rows.
 variant_exon_counts	stat:values	rows variant_exon_counts	The number of Filter values.
 variants_pass|variants_all|germline_candidates	detail:1	Variant; Gene|Consequence|consequence_transcript|IMPACT|Variant_Class|Chr|Start|End|Ref|Alt|Filter|Sample	An opened row lists these first: what the variant is and where.
-variants_pass|variants_all|germline_candidates	detail:2	Measured, and the chosen hypothesis of the copy number tab; VAF_pct|ALT_COUNT|REF_COUNT|VariantCaller_Count|Counts_From|Alt_Reads_Spread|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
+variants_pass|variants_all|germline_candidates	detail:2	Measured, and the chosen hypothesis of the copy number tab; VAF_pct|ALT_COUNT|REF_COUNT|alt_molecules|VariantCaller_Count|Counts_From|Alt_Reads_Spread|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
 variants_pass|variants_all|germline_candidates	detail:3	Consequence (VEP); Feature|BIOTYPE|EXON|INTRON|HGVSc|HGVSp|HGVSg|Protein_position|Amino_acids|MANE_*|Canonical|Existing_variation|rsID|COSMIC_ID|SIFT|PolyPhen|VEP_Transcripts	What VEP gives for the consequence shown, and every transcript it reports.
 variants_pass|variants_all|germline_candidates	detail:4	CAVA; CAVA_*	The description of CAVA on the MANE RefSeq transcript.
 variants_pass|germline_candidates	detail:5	VariantValidator; VV_*|VVTA_Version	What VariantValidator answered. It is asked for the rows of the clinical table.
@@ -350,8 +358,9 @@ germline_gene_sv	detail:4	Name and lesion; known_pair|entity|tier|lesion|match_*
 germline_gene_sv	detail:5	Origin; origin_note	What can be said of the origin of the row.
 pgx_entries	shape	grid	A plain table with a row of filters; one row per entry. The panel of the first part shows the same rows with their meaning.
 pgx_entries	detail:1	Entry; entry|drug_class|drug_groups|reporting_class*|class_reason|key_variants|evidence|status|origin_note|sample	An opened row lists these first: what the entry is, its class and its status.
-pgx_entries	detail:2	Result; state|result|detail|reason|read_by|positions_read|gene_mean_depth|gene_min_depth	What was read, by what, and at which depth.
+pgx_entries	detail:2	Result; state|result|whole_entry_deletion|detail|reason|read_by|positions_read|gene_mean_depth|gene_min_depth	What was read, by what, and at which depth.
 pgx_entries	detail:3	Meaning; meaning*	What the result means and on what basis.
+pgx_entries	facts_from	pgx_entry_deletions; entry; whole_entry_deletion	Where junctions show a deletion of the whole entry, the entry says so itself.
 pgx_named_positions	shape	grid	A plain table with a row of filters; one row per position.
 pgx_named_positions	detail:1	Position; entry|rsid|name|chrom|pos|ref|alts|reading|note|sample	An opened row lists these first: where the position is.
 pgx_named_positions	detail:2	What was read; state|read_from|reason|genotype|depth|min_depth|counted_reads|another_base_*|copies|genotype_quality|allele_fraction|phase_set	The genotype and the values it was read from.

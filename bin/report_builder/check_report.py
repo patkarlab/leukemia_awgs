@@ -95,6 +95,7 @@ sys.path.insert(0, str(HERE))
 import build_report  # noqa: E402
 import column_store  # noqa: E402
 import event_table  # noqa: E402
+import facts_beside  # noqa: E402
 import partly_covered  # noqa: E402
 import final_report  # noqa: E402
 import gene_findings  # noqa: E402
@@ -178,6 +179,22 @@ def check_partly(manifest, cfg, held, rule_files, problems):
                 continue
             if table["column"](partly_covered.COLUMN) != want:
                 problems.add(tid, f"column {partly_covered.COLUMN}: the words are not those the table of the panel gives for its rows")
+
+
+def check_facts(cfg, held, inputs, problems):
+    """The columns of facts_from, read again from the files of their kind, are the same."""
+    for tid, table in held.items():
+        rule = cfg.form_of(tid)["facts_from"]
+        if not rule:
+            continue
+        try:
+            want = facts_beside.cells(tid, rule, column_store.table_of(rule["key"], {n: table["column"](n) for n in rule["key"]}, table["rows"]), inputs)
+        except (facts_beside.FactsError, KeyError) as exc:
+            problems.add(tid, f"the facts beside its rows: {exc}")
+            continue
+        for name, cells in want.items():
+            if name not in table["names"] or table["column"](name) != cells:
+                problems.add(tid, f"column {name}: the cells are not those of the files of {rule['kind']}")
 
 
 def check_made(tid, cfg, entry, store, held, words, wording, problems, rule_files=None):
@@ -1165,6 +1182,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
     check_overview(manifest, cfg, assets, held, cfg.words, problems, inputs, rule_files)
     check_partly(manifest, cfg, held, rule_files or {}, problems)
+    check_facts(cfg, held, inputs, problems)
     check_findings(manifest, cfg, held, rule_files or {}, problems, wording)
     check_bar(manifest, cfg, held, problems, inputs, rule_files or {}, wording)
     check_drugs(manifest, cfg, held, problems)

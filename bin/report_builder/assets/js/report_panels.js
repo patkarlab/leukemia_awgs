@@ -1458,12 +1458,12 @@
 
           function button(i, name) {
             var here = rows.filter(function (e) { return inGroup(e, i); }), n = ofState(here, FINDING).length;
-            return el("button", { type: "button", "data-drug-group": name, "aria-pressed": v.group === i ? "true" : "false", onclick: function () { again({ group: i, pick: null }); } },
-              [el("strong", { text: name }), el("span", { text: countOf(here.length, words.gene_one, words.gene_many) + ", " + n + " " + words.with_finding.toLowerCase() })]);
+            return el("button", { type: "button", class: "cr-chip", "data-drug-group": name, "aria-pressed": v.group === i ? "true" : "false", onclick: function () { again({ group: i, pick: null }); } },
+              [el("strong", { text: name }), " ", el("span", { class: "cr-chip-n", text: countOf(here.length, words.gene_one, words.gene_many) + ", " + n + " " + words.with_finding.toLowerCase() })]);
           }
           function each(name) { return rows.map(function (e) { return e[name]; }).filter(function (t, i, l) { return stated(t) && l.indexOf(t) === i; }); }
           node.appendChild(el("div", { class: "cr-card-box" }, [
-            el("div", { class: "cr-purposes", role: "group", "aria-label": words.drug_groups }, [button(-1, words.all_drugs)].concat(groups.map(function (g, i) { return button(i, g); }))),
+            el("div", { class: "cr-chips cr-purposes", role: "group", "aria-label": words.drug_groups }, [button(-1, words.all_drugs)].concat(groups.map(function (g, i) { return button(i, g); }))),
             el("p", { class: "cr-small cr-origin", text: each("status").map(function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }).concat(each("origin_note"), [words.only_prescriptive]).map(function (t) { return /[.!?]$/.test(t) ? t : t + "."; }).join(" ") })]));
 
           var name = v.group < 0 ? words.all_drugs_name : groups[v.group], here = rows.filter(function (e) { return inGroup(e, v.group); });
@@ -1490,6 +1490,7 @@
           function result(e) {
             var read = e.result !== e.state, out = [broken(el("strong", { class: "cr-pgx-result", text: read ? e.result : shownState(e.state) }))];
             if (read && e.state !== FINDING) { out.push(el("div", { class: "cr-small cr-pgx-state", text: shownState(e.state) })); }
+            if (stated(e.whole_entry_deletion)) { out.push(el("div", { class: "cr-pgx-deletion", text: e.whole_entry_deletion })); }
             if (stated(e.reason)) { out.push(folded(e.reason)); }
             if (stated(e.detail)) { out.push(folded(e.detail)); }
             return out;

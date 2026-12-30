@@ -7,7 +7,9 @@ constructed example (tests/constructed_case/constructed_case.zip), which no pati
 ever was. What is expected is read here from the table of the entries.
 
   1. the groups       a button each, in the order of the asset table, with its entries
-                      and its findings; every entry stands under All
+                      and its findings; every entry stands under All; the buttons look as
+                      those of the genes do, with a space between the name and the count
+  2. no class word    is broken in the small table
   2. the small table  the entries of the group with class and result: prescriptive
                       first, then those with a finding
   3. the large table  result, reason, detail and meaning of every entry, in the words of
@@ -51,7 +53,8 @@ def check(name, ok, detail=""):
 
 VIEW = """() => {
   const t = document.querySelector('.cr-panel[data-panel="drugs"]'), text = e => e ? e.innerText.replace(/\\s+/g, ' ').trim() : null;
-  return { groups: Array.from(t.querySelectorAll('[data-drug-group]')).map(b => [b.dataset.drugGroup, b.querySelector('span').textContent, b.getAttribute('aria-pressed')]),
+  return { groups: Array.from(t.querySelectorAll('[data-drug-group]')).map(b => [b.dataset.drugGroup, b.querySelector('span').textContent, b.getAttribute('aria-pressed'), b.textContent, b.className]),
+    classes: Array.from(t.querySelectorAll('[data-pgx-entry]')).map(r => { const c = document.createRange(); c.selectNodeContents(r.children[1]); return [r.children[1].textContent, c.getClientRects().length, r.children[1].scrollWidth - r.children[1].clientWidth]; }),
     entries: Array.from(t.querySelectorAll('[data-pgx-entry]')).map(r => [r.dataset.pgxEntry, r.dataset.pgxState, r.children[1].textContent, r.children[2].textContent]),
     rows: Array.from(t.querySelectorAll('[data-pgx-row]')).map(r => [r.dataset.pgxRow, r.dataset.pgxState].concat(Array.from(r.children).slice(2).map(c => c.textContent.replace(/\\s+/g, ' ').trim()))),
     shows: Array.from(t.querySelectorAll('[data-pgx-show]')).map(b => [b.dataset.pgxShow, b.textContent]), title: text(t.querySelector('[data-results] h3')), origin: text(t.querySelector('.cr-origin')),
@@ -88,7 +91,9 @@ def drive(report, out_json):
             for width in WIDTHS:
                 page.set_viewport_size({"width": width, "height": 900})
                 page.wait_for_timeout(50)
-                seen["over"][f"{name} {width}"] = page.evaluate(VIEW)["over"]
+                view = page.evaluate(VIEW)
+                seen["over"][f"{name} {width}"] = view["over"]
+                seen["classes"] = seen.get("classes", []) + [[width] + c for c in view["classes"]]
             page.set_viewport_size({"width": 1440, "height": 900})
         click(here + '[data-drug-group="All"]')
         for state in plan["states"]:
@@ -172,6 +177,10 @@ def main():
             # 1
             check("1 a button for each group, in order", [g[0] for g in seen["groups"]["All"]["groups"]] == ["All"] + groups)
             check("1 with its entries and its findings", all(g[1] == said(g[0]) for g in seen["groups"]["All"]["groups"]), seen["groups"]["All"]["groups"])
+            check("1 with a space between the name and the count, in the style of the other buttons",
+                  all(g[3] == f"{g[0]} {said(g[0])}" and g[4] == "cr-chip" for g in seen["groups"]["All"]["groups"]), seen["groups"]["All"]["groups"][:2])
+            check("2 no word of a class is broken or cut", all(c[2] <= len(c[1].split()) and c[3] <= 1 for c in seen["classes"]) and any(c[1] == "Informational" for c in seen["classes"]),
+                  [c for c in seen["classes"] if c[2] > len(c[1].split()) or c[3] > 1][:4])
             check("1 every entry stands under All", {e[0] for e in seen["groups"]["All"]["entries"]} == set(rows) == {r[0] for r in seen["groups"]["All"]["rows"]})
             check("1 the chosen button is marked", all([g[0] for g in v["groups"] if g[2] == "true"] == [n] for n, v in seen["groups"].items()))
             # 2

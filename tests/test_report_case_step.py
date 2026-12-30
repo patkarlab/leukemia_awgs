@@ -426,7 +426,7 @@ def main():
     workflow = (REPO / "workflows" / "al_awgs.nf").read_text()
     found = re.search(r"def report_kinds = \[\n(.*?)\n        \]", workflow, re.S)
     check("11 the workflow has one map of kinds", found is not None)
-    handed = re.findall(r"^\s+([a-z_]+)\s*:", found.group(1), re.M) if found else []
+    handed = re.findall(r"^\s+([a-z][a-z0-9_]*)\s*:", found.group(1), re.M) if found else []
     cfg = report_config.ReportConfig(REPO / "assets")
     check("11 every kind handed to the step is a kind of assets/report_inputs.tsv",
           handed and all(kind in cfg.inputs for kind in handed) and len(set(handed)) == len(handed),
@@ -443,6 +443,7 @@ def main():
         # the files the copy state under each row of a choice is worked out from
         read.update((form["copy_state_files"] or {}).values())
         read.update([form["changes_of"]["kind"]] if form["changes_of"] else [])
+        read.update([form["facts_from"]["kind"]] if form["facts_from"] else [])
     # the pages of tools a tab shows whole
     for view in cfg.page_views:
         read.update(page["kind"] for page in view["pages"])

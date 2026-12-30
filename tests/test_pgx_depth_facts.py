@@ -30,6 +30,11 @@ the table of depth facts
      deletion whatever the number of rows that describe it, with molecules
      and callers; the two strands of a molecule count once; none, no
      structural table, no alignment
+  7c. the table of every entry: one sentence for all deletions of the whole
+     interval together, a molecule that shows two of them counted once, the
+     number of callers; its end for an entry with a marked class and for any
+     other; none, no interval, no structural table; the two other tables are
+     the same with it and without it
 a class that cannot be read
   8. no entry to compare with, no depth of the entry, no interval: each fact
      says so
@@ -442,6 +447,51 @@ _n, _h, none_whole = facts_of(tmp / "none_whole")
 check("no such deletion: none, and what was looked for",
       of_fact(none_whole, "whole_deletion") ==
       [(ME, WORD["none"], WORD["none_whole_deletion"].format(entry="GENEA", chrom="chrQ", start=10000, end=14000))])
+# 7c. every entry of the pharmacogenomic table, with the deletions that take it in
+ENTRY = HELD["entry_column"]
+
+
+def entries_of(folder, *more, **named):
+    path = tmp / folder / "S1.entries.tsv"
+    result = run(tmp / folder, more=[*more, "--out-entries", str(path)], **named)
+    if result.returncode:
+        return result, [], [], {}
+    notes, header, rows = read(path)
+    return result, notes, header, {r[ENTRY["entry"]]: (r[ENTRY["whole_deletion"]], r[ENTRY["deletions"]]) for r in rows}
+
+
+OPEN, OTHER = WORD["entry_deletion_marked"], WORD["entry_deletion_other"]
+r, e_notes, e_header, of_entry = entries_of("entries", "--bam", str(BAM), "--rules", str(RULES), "--reads-from", str(RAW.parent),
+                                            junctions=twice_called)
+check("7c one row per entry, in the order of the table, with the columns of the wording table",
+      list(of_entry) == ["GENEA", "GENEC", "GENED"] and e_header == [ENTRY[h] for h in ("entry", "whole_deletion", "deletions")] and
+      e_notes[1] == "# " + NOTE["head_entries"].format(bed="genes.bed"), r.stderr[-300:] + str(of_entry))
+check("7c one sentence for both deletions: their molecules together, each caller once, and why no genotype is given",
+      of_entry["GENEA"] == (WORD["entry_deletion"].format(molecules="2 molecules", callers="3 callers", what=OPEN),
+                            WORD["list_separator"].join(["chrQ:2000-40000", "chrQ:9500-15500"])), str(of_entry))
+check("7c no deletion: none; no interval of the entry: not assessed",
+      of_entry["GENEC"] == (WORD["none"],) * 2 and of_entry["GENED"] == (WORD["entry_not_assessed"],) * 2, str(of_entry))
+check("7c the two other tables are the same with it and without it",
+      all((tmp / "entries" / n).read_bytes() == (tmp / "counted" / n).read_bytes()
+          for n in ("S1.pgx_depth_facts.tsv", "S1.pharmacogenomics.tsv")))
+two_events = tsv(tmp / "S1.two_events.tsv", JUNCTION_HEAD, [
+    ("D1", "DEL", "chrQ", 9500, "chrQ", 15500, "Sniffles", "", 6, "", "", 6000, "no"),
+    ("D9", "DEL", "chrQ", 9600, "chrQ", 16100, "Sniffles", "", 6, "", "", 6500, "no")])
+r, _n, _h, both = entries_of("two_events", "--bam", str(BAM), "--rules", str(RULES), "--reads-from", str(RAW.parent), junctions=two_events)
+_n, _h, apart = facts_of(tmp / "two_events")
+check("7c a molecule that shows two deletions of one entry counts once; one caller is said in the singular",
+      len(of_fact(apart, "whole_deletion")) == 2 and
+      both["GENEA"][0] == WORD["entry_deletion"].format(molecules="2 molecules", callers="1 caller", what=OPEN),
+      r.stderr[-300:] + str(both) + str(of_fact(apart, "whole_deletion")))
+r, _n, _h, wider = entries_of("other_entry", junctions=tsv(tmp / "S1.other_entry.tsv", JUNCTION_HEAD, [
+    ("D7", "DEL", "chrQ", 49000, "chrQ", 52000, "one,two", "", 6, "", "", 3000, "no")]))
+check("7c an entry without a marked class: the sentence ends with what its result is; without an alignment the "
+      "molecules are not counted",
+      wider["GENEC"][0] == WORD["entry_deletion"].format(molecules=WORD["molecules_not_counted"], callers="2 callers", what=OTHER)
+      and wider["GENEA"][0] == WORD["none"], r.stderr[-300:] + str(wider))
+r, _n, _h, no_table = entries_of("no_junctions", junctions=None)
+check("7c no structural table: not assessed, never none",
+      set(no_table.values()) == {(WORD["entry_not_assessed"],) * 2} and len(no_table) == 3, str(no_table))
 check("an alignment without the rules is refused",
       refused(run(tmp / "no_rules", more=["--bam", str(BAM)]), "given together"))
 
@@ -724,6 +774,12 @@ def block(name):
 check("the module runs the script and tests the cells of both tables",
       "pgx_depth_facts.py \\\\" in module and "check_table_cells.py --table ${out}" in module and
       "check_table_cells.py --table ${meta.id}.pgx_depth_facts.tsv" in module)
+check("the table of the entries is written, tested, handed on and read by the report",
+      "--out-entries         ${meta.id}.pgx_entry_deletions.tsv" in module and
+      "check_table_cells.py --table ${meta.id}.pgx_entry_deletions.tsv" in module and
+      'path("${meta.id}.pgx_entry_deletions.tsv"),          emit: entries' in module and
+      "entries = PGX_DEPTH_FACTS.out.entries" in sub and
+      "pgx_entry_deletions     : pgx_ran ? PGX_DEPTH.out.entries : Channel.empty()," in top)
 check("the completed table is a new file under the name of the table, without the folder it was staged into",
       "path(table, stageAs: 'table/*')" in module and
       "path(\"${table.toString().tokenize('/').last()}\"), emit: table" in module and
@@ -744,7 +800,7 @@ check("a table that the sample does not have is not handed",
 check("the module names the script it imports and has a stub that writes new files",
       "#   copy_number_tables.py" in module and
       re.search(r"stub:\s+\"\"\"\s+touch \$\{table\.toString\(\)\.tokenize\('/'\)\.last\(\)\} "
-                r"\$\{meta\.id\}\.pgx_depth_facts\.tsv", module) is not None)
+                r"\$\{meta\.id\}\.pgx_depth_facts\.tsv \$\{meta\.id\}\.pgx_entry_deletions\.tsv", module) is not None)
 check("the subworkflow runs the step only for a panel that names the wording table",
       "params.panels[meta.panel]?.pgx_depth_facts_columns" in sub and
       "file(params.panels[meta.panel].pgx_depth_facts_columns, checkIfExists: true)" in sub)
@@ -777,7 +833,7 @@ check("the top workflow hands the tables as they stand after the copy state step
 facts_block = block("PGX_DEPTH_FACTS")
 check("the step publishes the completed table where it always was, and the table of depth facts beside it",
       'path: { "${params.outdir}/hg38/calls/pharmacogenomics/${meta.id}" }' in facts_block and
-      "pattern: '*.{pharmacogenomics.tsv,pgx_depth_facts.tsv}'" in facts_block and "saveAs" not in facts_block)
+      "pattern: '*.{pharmacogenomics.tsv,pgx_depth_facts.tsv,pgx_entry_deletions.tsv}'" in facts_block and "saveAs" not in facts_block)
 check("the two steps before it no longer publish the table for such a panel",
       "saveAs: { fn -> params.panels[meta.panel]?.pgx_depth_facts_columns ? null : fn }"
       in block("COPY_STATE_PHARMACOGENOMICS") and

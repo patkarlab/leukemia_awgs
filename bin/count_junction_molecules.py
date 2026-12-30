@@ -254,6 +254,32 @@ def unite_callers(rows, tolerance, by_type=False):
             for s in out]
 
 
+def reads_by_junction(rows, bam, rules, by_type=False):
+    """({junction: {read: its aligned pieces}}, [(row, junction)]): the reads that carry each
+    junction of the reportable rows, and the junction each of these rows is.
+
+    Rows of one junction share one count: the union of the molecules found at each row's
+    own coordinates would differ by a base or two between callers, so the first row of a
+    junction decides."""
+    cache, counted = {}, []
+    tolerance = rules["junction_tolerance_bp"]
+    for row in rows:
+        e = ends(row)
+        if e is None or row.get("reportable") != "yes":
+            continue
+        want = row_class(row) if by_type else ""
+        key = next((k for k in cache
+                    if k[0][0] == e[0][0] and k[1][0] == e[1][0] and k[2] == want
+                    and abs(k[0][1] - e[0][1]) <= tolerance and abs(k[1][1] - e[1][1]) <= tolerance), None)
+        if key is None:
+            key = (e[0], e[1], want)
+            cache[key] = {}
+            molecules(bam, e[0][0], e[0][1], e[1][0], e[1][1], rules["molecule_window_bp"],
+                      rules["molecule_min_mapq"], want or None, cache[key])
+        counted.append((row, key))
+    return cache, counted
+
+
 def leading_notes(fh):
     """The lines beginning with # at the head of a table; the handle is left
     at the line with the column names. A table without such lines is read
@@ -323,31 +349,11 @@ def main(argv=None) -> int:
             sys.stderr.write(f"count_junction_molecules: {args.bam} has no "
                              f"index\n")
             return 1
-    cache, counted = {}, []
     for row, callers in zip(rows, united):
         row["junction_callers"] = callers
         for c in NEW_COLUMNS[1:]:
             row[c] = ""
-        e = ends(row)
-        if bam is None or e is None or row.get("reportable") != "yes":
-            continue
-        # rows of one junction share one count: the union of the molecules
-        # found at each row's own coordinates would differ by a base or two
-        # between callers, so the first row of a junction decides
-        want = row_class(row) if args.by_type else ""
-        key = next((k for k in cache
-                    if k[0][0] == e[0][0] and k[1][0] == e[1][0]
-                    and k[2] == want
-                    and abs(k[0][1] - e[0][1]) <= rules["junction_tolerance_bp"]
-                    and abs(k[1][1] - e[1][1]) <= rules["junction_tolerance_bp"]),
-                   None)
-        if key is None:
-            key = (e[0], e[1], want)
-            cache[key] = {}
-            molecules(bam, e[0][0], e[0][1], e[1][0], e[1][1],
-                      rules["molecule_window_bp"], rules["molecule_min_mapq"],
-                      want or None, cache[key])
-        counted.append((row, key))
+    cache, counted = ({}, []) if bam is None else reads_by_junction(rows, bam, rules, args.by_type)
     names = set().union(*cache.values())
     pores = strand_pairs.read_pores(args.reads_from, names, args.threads)
     pairs = {key: strand_pairs.strand_pairs(aligned, pores, max_gap, min_cover) if pores else []

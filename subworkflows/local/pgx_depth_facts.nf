@@ -83,4 +83,5 @@ workflow PGX_DEPTH {
     emit:
     table = PGX_DEPTH_FACTS.out.table   // meta, the completed pharmacogenomic table
     facts = PGX_DEPTH_FACTS.out.facts   // meta, the table of depth facts
+    entries = PGX_DEPTH_FACTS.out.entries   // meta, the deletions of whole entries
 }

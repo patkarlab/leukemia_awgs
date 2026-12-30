@@ -85,6 +85,7 @@ from __future__ import annotations
 import argparse
 import base64
 import collections
+import csv
 import gzip
 import json
 import math
@@ -102,6 +103,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin"))
+import allele_molecules  # noqa: E402
+import junctions_on_hg38  # noqa: E402
 import report_inputs  # noqa: E402
 import strand_pairs  # noqa: E402
 
@@ -2117,6 +2120,48 @@ def make_germline(work, python):
     return rows_of(table), rows_of(records)
 
 
+def make_facts(work):
+    """The two tables of facts read from the alignments, made up here from the tables of
+    the case with the words of the scripts that write them in a run
+    (bin/junctions_on_hg38.py, bin/allele_molecules.py). The junction the reference makes
+    is whole on GRCh38 in every read; of the first other junction one read is, and the
+    break has no place in two reads of the next. Returns the rows of each."""
+    def read(path):
+        with (gzip.open if path.suffix == ".gz" else open)(path, "rt") as fh:
+            return list(csv.DictReader((line for line in fh if not line.startswith("#")), delimiter="\t"))
+
+    note = "constructed example: every row of this table is made up"
+    fusions, junctions = work / "published" / "t2t" / "fusions", {}
+    for row in sorted(read(fusions / f"{CASE}.leukemia_annotated.tsv"), key=lambda r: r["junction_id"]):
+        if row["reportable"] == "yes" and row["junction_id"] not in junctions:
+            reads, others = int(row["junction_reads"]), sum(1 for r in junctions.values() if r["reads_in_one_piece"] != r["reads"])
+            whole = reads if row["known_place_event"] == "no" else int(others == 0)
+            compared = reads - 2 if others == 1 and whole == 0 else reads
+            junctions[row["junction_id"]] = dict(junction_id=row["junction_id"], reads=reads, reads_compared=compared, reads_in_one_piece=whole,
+                                                 hg38_one_piece=junctions_on_hg38.in_words(whole, compared, reads))
+    write_table(fusions / f"{CASE}.junctions_on_hg38.tsv", junctions_on_hg38.COLUMNS, list(junctions.values()), notes=[note])
+
+    calls, variants = work / "published" / "hg38" / "calls", {}
+    for path in (calls / "small_variants" / CASE / f"{CASE}.small_variants.pass.tsv", calls / "small_variants" / CASE / f"{CASE}.small_variants.exons.tsv.gz",
+                 calls / "germline" / CASE / f"{CASE}.germline_candidates.tsv"):
+        for row in read(path):
+            key = tuple(row[c] for c in allele_molecules.KEY)
+            if key in variants:
+                continue
+            of = dict(zip(allele_molecules.KEY, key))
+            if allele_molecules.BASES.match(row["Ref"]) and allele_molecules.BASES.match(row["Alt"]):
+                # one molecule in nine read on both strands, and one read more than the caller counts in every seventh row
+                reads = int(row["ALT_COUNT"]) + (len(variants) % 7 == 6)
+                molecules = reads - reads // 9
+                of.update(alt_reads_found=reads, alt_molecules_found=molecules, reads_without_pore=0,
+                          alt_molecules=allele_molecules.in_words(row["ALT_COUNT"], reads, molecules))
+            else:
+                of.update({c: allele_molecules.NOT_COUNTED for c in allele_molecules.COLUMNS[5:]})
+            variants[key] = of
+    write_table(calls / "small_variants" / CASE / f"{CASE}.allele_molecules.tsv", allele_molecules.COLUMNS, list(variants.values()), notes=[note])
+    return len(junctions), len(variants)
+
+
 # The pharmacogenomic tables of the case. Entries, allele classes, drugs,
 # alleles and phenotypes are made up; the status, the notes of the classes
 # and the statement on origin are the words of the repository's rules table.
@@ -2433,7 +2478,8 @@ def make_pharmacogenomics(work, python):
          "--depth-source", "made-up alignment over the made-up contigs",
          "--call-depth-source", "made-up alignment on the reference of the calls",
          "--out-table", str((out / f"{CASE}.pharmacogenomics.tsv").relative_to(work)),
-         "--out-facts", str((out / f"{CASE}.pgx_depth_facts.tsv").relative_to(work))], cwd=work, env=env)
+         "--out-facts", str((out / f"{CASE}.pgx_depth_facts.tsv").relative_to(work)),
+         "--out-entries", str((out / f"{CASE}.pgx_entry_deletions.tsv").relative_to(work))], cwd=work, env=env)
     make_pgx_entries(work, python, scratch, out, env)
     shutil.rmtree(scratch)
 
@@ -3384,6 +3430,7 @@ def main(argv=None) -> int:
     service_rows, service_answers, service_none, service_not = make_services(work, python)
     classifiers = make_methylation(work, python)
     candidates, germline_records = make_germline(work, python)
+    junction_facts, allele_facts = make_facts(work)
     pgx_rows, pgx_positions, pgx_facts = make_pharmacogenomics(work, python)
     panel_regions = make_quality(work, python)
     checks, listed_files = make_checks(work)
@@ -3397,6 +3444,7 @@ def main(argv=None) -> int:
           f"outside services over {service_rows} rows: {service_answers} answers, {service_none} with no record, "
           f"{service_not} not assessed; methylation classifiers {classifiers}; "
           f"germline candidates {candidates}, junction records in those genes {germline_records}; "
+          f"facts beside {junction_facts} junctions and {allele_facts} variants; "
           f"pharmacogenomic rows {pgx_rows}, positions {pgx_positions}, depth facts {pgx_facts}; "
           f"panel regions {panel_regions}, checks {checks}, files listed {listed_files}; "
           f"input files {kinds}")

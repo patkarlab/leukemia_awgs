@@ -29,6 +29,8 @@ include { QC_FIGURES           } from '../modules/local/qc_figures.nf'
 include { QC_RUN_READS         } from '../modules/local/qc_run_reads.nf'
 include { REPORT_CASE   } from '../modules/local/report_case.nf'
 include { REPORT_VARIANT_SERVICES } from '../modules/local/report_variant_services.nf'
+include { JUNCTIONS_ON_HG38 } from '../modules/local/junctions_on_hg38.nf'
+include { ALLELE_MOLECULES  } from '../modules/local/allele_molecules.nf'
 include { IGV_DUPLICATION_PAGES } from '../modules/local/igv_duplication_pages.nf'
 include { IGV_VARIANT_PAGES     } from '../modules/local/igv_variant_pages.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
@@ -44,6 +46,12 @@ include { RUN_INDEX            } from '../modules/local/run_index.nf'
 // case_report, and the report is not switched off for the run.
 def hasCaseReport(meta) {
     return !params.skip_case_report && params.panels[meta.panel]?.case_report
+}
+
+// Whether two facts are read from the alignments of a sample, for its report:
+// the evidence rules of its panel say how reads are counted.
+def readsAlignmentFacts(meta) {
+    return hasCaseReport(meta) && params.panels[meta.panel]?.evidence_rules
 }
 
 // Whether the multiome add-on is given only the reads outside the targets
@@ -753,6 +761,33 @@ workflow AL_AWGS {
             serviceSwitches(params.small_variant_services),
             file("${params.outdir}/annotation_cache").toAbsolutePath().toString()
         )
+        // Two facts read from the alignments for the report, shown beside the
+        // support of a junction and beside the reads of a variant. No step
+        // reads either, and no table of findings is changed.
+        JUNCTIONS_ON_HG38(
+            T2T_TRACK.out.published_junctions
+                .filter { meta, _table -> readsAlignmentFacts(meta) }
+                .join(T2T_TRACK.out.t2t_bam_bai, by: 0)
+                .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
+                .map { meta, table, tbam, tbai, hbam, hbai ->
+                    tuple(meta, table, tbam, tbai, hbam, hbai,
+                          file(params.panels[meta.panel].evidence_rules, checkIfExists: true),
+                          params.panels[meta.panel]?.junctions_by_orientation ? true : false)
+                },
+            file(params.alignment_fact_rules, checkIfExists: true)
+        )
+        ALLELE_MOLECULES(
+            HG38_TRACK.out.small_variants_pass
+                .mix(HG38_TRACK.out.germline_candidates, HG38_TRACK.out.small_variants_exons)
+                .filter { meta, _table -> readsAlignmentFacts(meta) }
+                .groupTuple(by: 0)
+                .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
+                .map { meta, tables, bam, bai ->
+                    tuple(meta, tables.toList().sort { one -> one.name }, bam, bai,
+                          file(params.panels[meta.panel].evidence_rules, checkIfExists: true))
+                },
+            file(params.alignment_fact_rules, checkIfExists: true)
+        )
         def report_kinds = [
             sample_sheet            : SAMPLE_SHEET_ROW.out.table,
             enrichment_status       : ENRICHMENT_RECORD.out.status,
@@ -770,6 +805,7 @@ workflow AL_AWGS {
             qc_quality_histogram    : ch_qc_figures.qc_quality_histogram ?: Channel.empty(),
             xy_window               : T2T_TRACK.out.qc_xy_window,
             junctions               : T2T_TRACK.out.published_junctions,
+            junctions_on_hg38       : JUNCTIONS_ON_HG38.out.table,
             junctions_excluded      : T2T_TRACK.out.excluded_junctions,
             tandem_duplications     : HG38_TRACK.out.focal_dup,
             intragenic_duplications : T2T_TRACK.out.focal_dup,
@@ -804,6 +840,7 @@ workflow AL_AWGS {
             gene_plots              : T2T_TRACK.out.gene_cnv_plots.map { meta, folder -> tuple(meta, filesInside(folder)) },
             variants_pass           : HG38_TRACK.out.small_variants_pass,
             variant_services        : REPORT_VARIANT_SERVICES.out.answers,
+            allele_molecules        : ALLELE_MOLECULES.out.table,
             variants_all            : HG38_TRACK.out.small_variants_exons,
             variant_filter_counts   : HG38_TRACK.out.small_variant_counts,
             variant_exon_counts     : HG38_TRACK.out.small_variant_exon_counts,
@@ -818,6 +855,7 @@ workflow AL_AWGS {
             pgx_positions           : pgx_ran ? PGX.out.positions   : Channel.empty(),
             pgx_phase_pairs         : pgx_ran ? PGX.out.pairs       : Channel.empty(),
             pgx_depth_facts         : pgx_ran ? PGX_DEPTH.out.facts : Channel.empty(),
+            pgx_entry_deletions     : pgx_ran ? PGX_DEPTH.out.entries : Channel.empty(),
             methylation_status      : params.sparsh_multiome ? ch_multiome_status : Channel.empty(),
             methylation_class       : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.class_call.tsv')) },
             methylation_markers     : multiome_files.map { meta, files -> tuple(meta, filesEnding(files, '.markers.tsv')) },

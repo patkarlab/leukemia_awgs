@@ -297,6 +297,7 @@ p.cr-sig-soft { margin: 4px 0; max-width: 78rem; }
 .ev-table tbody tr.ev-open > td { box-shadow: inset 0 2px 0 #0d6efd; }
 .ev-table td.ev-side { min-width: 8.6rem; }
 .ev-table td.ev-named { min-width: 8.4rem; }
+.ev-table td:has(> .ev-lines) { min-width: 6.2rem; }
 .ev-table tbody strong { overflow-wrap: anywhere; }   /* a long name of an event or a gene wraps, so every column stays in view */
 .ev-table .ev-igv { margin-top: 0.15rem; }
 /* on a narrower window the events and their circle still stand side by side */
@@ -491,6 +492,7 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .vb-col-gene { width: 7rem; }
 .vb-col-change { width: 21%; }
 .vb-col-measure { width: 5.4rem; }
+.vb-col-measures { width: 8.6rem; }
 .vb-cards td, .vb-cards tbody th { padding: 6px 10px; vertical-align: top; border-bottom: 1px solid #e6eaee; background: #fff; text-align: left; }
 /* The height of a line of a long table; report_page.js uses the same number (LINE). */
 .vb-fixed td, .vb-fixed tbody th { height: 54px; box-sizing: border-box; padding-top: 5px; padding-bottom: 0; }
@@ -629,11 +631,13 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .cr-origin { margin: 10px 0 0; }
 .cr-drugs-two { grid-template-columns: minmax(330px, 25%) minmax(0, 1fr); }
 .cr-pgx-small { table-layout: fixed; }
-.cr-pgx-small th:nth-child(2) { width: 30%; }
+.cr-pgx-small th:nth-child(2) { width: 6.4rem; }
 .cr-pgx-small td, .cr-pgx-small th { overflow-wrap: break-word; }
+.cr-pgx-small td:nth-child(2) { overflow-wrap: normal; }
 .cr-drugs-two h3 { margin-bottom: 8px; }
 .cr-pgx-result { color: var(--cr-soft); font-weight: 400; }
 strong.cr-pgx-result { font-weight: 700; }
+.cr-pgx-deletion { font-weight: 600; font-size: 13px; margin: 2px 0; }
 [data-pgx-state="finding"] .cr-pgx-result { color: #b42318; font-weight: 700; }
 [data-pgx-state="not assessed"] .cr-pgx-result, [data-pgx-state="not assessed"] .cr-pgx-state { color: #8a5a00; }
 .cr-class { display: inline-block; padding: 1px 7px; border-radius: 4px; background: #e9edf0; color: #4a5560; font-size: 12px; font-weight: 600; }

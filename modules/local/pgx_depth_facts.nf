@@ -30,6 +30,11 @@
  *                              the name it has always had; the copy of the
  *                              step before is then an intermediate.
  *
+ *   <id>.pgx_entry_deletions.tsv  one row per entry: a sentence where
+ *                              junctions show a deletion of the whole
+ *                              entry, else "none". The report shows it with
+ *                              the entry.
+ *
  * The step is handed the depth tables of every sample of the run, the
  * sample's own among them, and finds its own by name. A sample without a
  * gene-level table, a table of segments or a structural table hands none,
@@ -66,6 +71,7 @@ process PGX_DEPTH_FACTS {
     // file of this task, never the staged link.
     tuple val(meta), path("${table.toString().tokenize('/').last()}"), emit: table
     tuple val(meta), path("${meta.id}.pgx_depth_facts.tsv"),              emit: facts
+    tuple val(meta), path("${meta.id}.pgx_entry_deletions.tsv"),          emit: entries
     path "versions.yml",                                                    emit: versions, topic: versions
 
     script:
@@ -110,11 +116,13 @@ process PGX_DEPTH_FACTS {
         --depth-source        "T2T alignment over the panel's T2T intervals (run acceptance)" \\
         --call-depth-source   "hg38 alignment, on which the calls are made" \\
         --out-table           ${out} \\
-        --out-facts           ${meta.id}.pgx_depth_facts.tsv
+        --out-facts           ${meta.id}.pgx_depth_facts.tsv \\
+        --out-entries         ${meta.id}.pgx_entry_deletions.tsv
 
     # Tests on the output
     check_table_cells.py --table ${out}
     check_table_cells.py --table ${meta.id}.pgx_depth_facts.tsv
+    check_table_cells.py --table ${meta.id}.pgx_entry_deletions.tsv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -124,7 +132,7 @@ process PGX_DEPTH_FACTS {
 
     stub:
     """
-    touch ${table.toString().tokenize('/').last()} ${meta.id}.pgx_depth_facts.tsv
+    touch ${table.toString().tokenize('/').last()} ${meta.id}.pgx_depth_facts.tsv ${meta.id}.pgx_entry_deletions.tsv
     echo '"${task.process}": stub' > versions.yml
     """
 }

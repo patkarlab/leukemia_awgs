@@ -14,6 +14,7 @@
 #          title   the words of a part of the form (name says which)
 #          label   the words of a control or a message (name says which)
 #          unit    the word after the number of a column (name is the column)
+#          before  the words before the cell of a column on a small line (name is the column)
 #          folded  the line a folded grid stands under
 # order    the place among the rows of one part.
 # name     see part.
@@ -67,6 +68,7 @@ rearrangement_events	label	16	whole_number	a whole number, or empty for any
 rearrangement_events	label	17	custom	a view of its own (no button)
 rearrangement_events	unit	1	support_nanomonsv	reads
 rearrangement_events	unit	2	sv_len	bp
+rearrangement_events	before	1	hg38_one_piece	in one piece on GRCh38:
 junctions_excluded	folded	1	line	Excluded junctions: {records} records that the exclusion list of the panel took out of the junction table, each with the reason.
 duplication_rows	header	1	line	{rows} rows of the two duplication callers · tandem rows on {reference_tandem}, intragenic rows on {reference_intragenic} · source {source}
 duplication_rows	card	1	Default view	{default}

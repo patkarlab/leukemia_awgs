@@ -1532,18 +1532,20 @@
   }
 
   function withUnit(form, column, text) {
-    return thousands(text) + ((form.units || {})[column] ? " " + form.units[column] : "");
+    return ((form.before || {})[column] ? form.before[column] + " " : "") + thousands(text) + ((form.units || {})[column] ? " " + form.units[column] : "");
   }
 
   /* The cells among `columns` that state something, each with its unit
    * and in the words of the report, on one small line. */
   function smallLine(form, styles, columns, get) {
-    var parts = [];
+    var parts = [], own = [];
     columns.forEach(function (c) {
       var text = get(c);
-      if (!isWord(text)) { parts.push(withUnit(form, c, shownAs(styles, c, text))); }
+      if (!isWord(text)) { ((form.before || {})[c] ? own : parts).push(withUnit(form, c, shownAs(styles, c, text))); }
     });
-    return parts.length ? el("div", { class: "small text-muted", text: parts.join(" · ") }) : null;
+    /* A cell with words before it stands on a line of its own. */
+    return parts.length + own.length ? el("div", { class: "small text-muted" + (own.length ? " ev-lines" : "") },
+      (parts.length ? [el("div", { text: parts.join(" · ") })] : []).concat(own.map(function (t) { return el("div", { text: t }); }))) : null;
   }
 
   function locusText(chromosome, start, end) {
@@ -2521,7 +2523,11 @@
    * cells states anything reads as its first cell stands. */
   function measureText(m, get) {
     if (!m.columns.some(function (n) { return stated(get(n)); })) { return get(m.columns[0]); }
-    return m.wording.replace(/\{([^{}]+)\}/g, function (_all, name) {
+    /* A part in square brackets is left out where a column of it states nothing. */
+    var wording = m.wording.replace(/\[([^\[\]]*)\]/g, function (_all, part) {
+      return (part.match(/\{[^{}]+\}/g) || []).every(function (n) { return stated(get(n.slice(1, -1))); }) ? part : "";
+    });
+    return wording.replace(/\{([^{}]+)\}/g, function (_all, name) {
       var numbers = name.split("+").map(function (n) { return E.toNumber(get(n)); });
       return name.indexOf("+") < 0 ? get(name) : numbers.some(isNaN) ? get(name.split("+")[0]) : String(numbers.reduce(function (a, b) { return a + b; }, 0));
     });
@@ -2654,7 +2660,7 @@
 
   /* The widths of the columns of a line, the same above and in the list. */
   BrowserFrame.prototype.widths = function () {
-    return el("colgroup", {}, ["state", "gene", "change"].concat(this.browser.card.measures.map(function () { return "measure"; }), this.browser.tablets ? ["tablets"] : [])
+    return el("colgroup", {}, ["state", "gene", "change"].concat(this.browser.card.measures.map(function (m) { return m.columns.length > 2 ? "measures" : "measure"; }), this.browser.tablets ? ["tablets"] : [])
       .map(function (name) { return el("col", { class: "vb-col-" + name }); }));
   };
 

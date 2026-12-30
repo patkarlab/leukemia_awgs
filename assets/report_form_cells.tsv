@@ -55,7 +55,7 @@ rearrangement_events	row	name	3	Event	named	event_name|tier	tier_rank:asc	The na
 rearrangement_events	row	side_a	4	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end: the gene or panel window in bold, its band, then the chromosome with the lowest start and the highest end among the records of the event (T2T-CHM13).
 rearrangement_events	row	side_b	5	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end, written the same way.
 rearrangement_events	row	type	6	Type, size	stack	sv_type|sv_len	none	The type of the lead record; the size in bases for an event on one chromosome. The orientation stands among the fields of the opened event.
-rearrangement_events	row	molecules	7	Molecules	number	support_molecules|molecules_from	support_molecules:desc	Molecules that carry the junction, for the junction of the event with the most, and the reads they were counted from. A pore can read both strands of a molecule, as two reads: they count once.
+rearrangement_events	row	molecules	7	Molecules	number	support_molecules|molecules_from|hg38_one_piece	support_molecules:desc	Molecules that carry the junction, for the junction of the event with the most, and the reads they were counted from. A pore can read both strands of a molecule, as two reads: they count once. Below, on how many of these reads one alignment to GRCh38 runs through the break in one piece: such a read is split because of T2T-CHM13.
 rearrangement_events	row	reads	8	Caller reads	number	support_reads	support_reads:desc	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
 rearrangement_events	row	callers	9	Callers	number	callers_n	callers_n:desc	How many callers report the event; the opened event names them with their reads.
 rearrangement_events	row	nanomonsv	10	nanomonsv	badge	nanomonsv_state	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Its reads and its filter stand among the fields of the opened event.
@@ -80,7 +80,7 @@ rearrangement_events	record	end_a	2	Breakend at side A	breakend	gene_?|band_?|ch
 rearrangement_events	record	end_b	3	Breakend at side B	breakend	gene_?|band_?|chrom_?|pos_?|start_?|end_?|igv_page_?	none	The end of the record that lies at side B.
 rearrangement_events	record	type	4	Type · size · orientation	stack	sv_type|sv_len|orientation	none	Type, size and orientation of the record.
 rearrangement_events	record	reads	5	Reads	number	support_reads	none	Supporting reads of the record.
-rearrangement_events	record	molecules	6	Molecules	number	support_molecules|molecules_from	none	Molecules of the junction the record belongs to, and the reads they were counted from.
+rearrangement_events	record	molecules	6	Molecules	number	support_molecules|molecules_from|hg38_one_piece	none	Molecules of the junction the record belongs to, and the reads they were counted from; then on how many of these reads GRCh38 is read through in one piece.
 rearrangement_events	record	callers	7	Callers	count	n_callers|callers	none	The callers of the record.
 rearrangement_events	record	filter	8	Filter	code	filter_worst	none	The worst filter on the record.
 rearrangement_events	record	nanomonsv	9	nanomonsv	badge	nanomonsv_state|support_nanomonsv|filter_nanomonsv	none	What nanomonsv did with the record, with its reads and its own filter.

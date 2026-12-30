@@ -42,6 +42,13 @@ and calls nothing.
       other row, and two note lines. No other cell is changed; diplotype and
       phenotype of the class stay as they were.
 
+  <id>.pgx_entry_deletions.tsv   (--out-entries)
+      One row per entry of the pharmacogenomic table, marked or not: a
+      sentence where junctions show a deletion of its whole interval, with
+      the molecules of all such deletions, counted once each, and the number
+      of their callers; else "none". The report shows the sentence with the
+      entry. Its state, its class and its result stay as they are.
+
 Run-mates are the other samples of the run on the same panel. They appear as
 values only, numbered in the order of their file names, which is the order of
 the sample ids.
@@ -60,7 +67,8 @@ and every column name and wording from the wording table
       [--junctions ID.annotated.tsv] [--junction-depth ID.sv_depth_support.tsv] \\
       [--bam ID.bam --rules RULES.tsv [--reads-from FOLDER ...] [--threads N]] \\
       --depth-source TEXT --call-depth-source TEXT \\
-      --out-table OUT/ID.pharmacogenomics.tsv --out-facts ID.pgx_depth_facts.tsv
+      --out-table OUT/ID.pharmacogenomics.tsv --out-facts ID.pgx_depth_facts.tsv \\
+      [--out-entries ID.pgx_entry_deletions.tsv]
 """
 from __future__ import annotations
 
@@ -74,11 +82,12 @@ import count_junction_molecules as counting
 import evidence_rules
 import strand_pairs
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 WORDING_TABLE = ["kind", "key", "value", "description"]
-KINDS = ("column", "cell", "fact", "wording", "quote", "note")
+KINDS = ("column", "entry_column", "cell", "fact", "wording", "quote", "note")
 COLUMN_HANDLES = ["sample", "entry", "allele_class", "fact", "of", "value", "detail", "status"]
+ENTRY_HANDLES = ["entry", "whole_deletion", "deletions"]
 FACT_HANDLES = ["whole_deletion", "depth_over_subpanel", "depth_over_compared", "depth_on_call_alignment", "gene_level_region",
                 "gene_level_segment", "junction", "copy_state"]
 DELETION = "DEL"        # the class of a row of the structural table, as counting.row_class names it
@@ -123,7 +132,7 @@ class Words:
             if key in self.held[kind]:
                 die(f"{path}: {kind} '{key}' is listed twice")
             self.held[kind][key] = value
-        for kind, handles in (("column", COLUMN_HANDLES), ("fact", FACT_HANDLES), ("quote", QUOTE_HANDLES),
+        for kind, handles in (("column", COLUMN_HANDLES), ("entry_column", ENTRY_HANDLES), ("fact", FACT_HANDLES), ("quote", QUOTE_HANDLES),
                               ("cell", [CELL_HANDLE])):
             if sorted(self.held[kind]) != sorted(handles):
                 die(f"{path}: the rows of kind {kind} must be those this script fills ({', '.join(handles)}); "
@@ -139,6 +148,9 @@ class Words:
 
     def column(self, handle) -> str:
         return self.held["column"][handle]
+
+    def entry_columns(self) -> list:
+        return [self.held["entry_column"][h] for h in ENTRY_HANDLES]
 
     def cell_column(self) -> str:
         return self.held["cell"][CELL_HANDLE]
@@ -319,13 +331,30 @@ class Molecules:
         if not self.bam.has_index():
             die(f"{bam}: no index")
         self.reads_from, self.threads = reads_from, threads
+        self.pores, self.asked = {}, set()
 
-    def count(self, chrom, low, high):
-        """(molecules, how they were counted)"""
-        aligned = {}
-        counting.molecules(self.bam, chrom, low, chrom, high, self.rules["molecule_window_bp"],
-                           self.rules["molecule_min_mapq"], DELETION, aligned)
-        pores = strand_pairs.read_pores(self.reads_from, set(aligned), self.threads)
+    def aligned(self, chrom, deletions) -> dict:
+        """The reads that show one of the deletions. deletions: [(low, high)]"""
+        out = {}
+        for low, high in deletions:
+            counting.molecules(self.bam, chrom, low, chrom, high, self.rules["molecule_window_bp"],
+                               self.rules["molecule_min_mapq"], DELETION, out)
+        return out
+
+    def look_up(self, names):
+        """Reads the pores of the reads not asked for before. The sequencer's files are read whole each
+        time, so the reads of every deletion are asked for together first."""
+        new = set(names) - self.asked
+        if new:
+            self.pores.update(strand_pairs.read_pores(self.reads_from, new, self.threads))
+            self.asked |= new
+
+    def count(self, chrom, deletions):
+        """(molecules, how they were counted) of one deletion or of several together: a molecule
+        that shows two of them counts once."""
+        aligned = self.aligned(chrom, deletions)
+        self.look_up(aligned)
+        pores = {name: self.pores[name] for name in aligned if name in self.pores}
         pairs = strand_pairs.strand_pairs(aligned, pores, self.max_gap, self.min_cover) if pores else []
         return len(aligned) - len(pairs), strand_pairs.counted_from(len(aligned), len(pairs))
 
@@ -345,6 +374,24 @@ def whole_deletions(words, facts, interval, bed_name, junctions, molecules, tole
     if junctions is None:
         return one(w.w("not_assessed_no_junctions"))
     chrom, start, end = interval
+    deletions = deletions_of(interval, junctions, tolerance)
+    if not deletions:
+        return one(w.w("none"), w.w("none_whole_deletion", entry=entry, chrom=chrom, start=start, end=end))
+    said = []
+    for low, high, rows in deletions:
+        callers = ", ".join(callers_of(rows)) or w.w("no_value")
+        number, how = number_of(w, molecules, chrom, [(low, high)])
+        text = w.w("value_whole_deletion", chrom=chrom, start=low, end=high, molecules=number, callers=callers)
+        facts.add("whole_deletion", own, text,
+                  w.w("detail_whole_deletion", span=high - low, entry=entry, chrom=chrom, start=start, end=end,
+                      counted=how, ids=", ".join(j["sv_id"] for j in rows)))
+        said.append(text)
+    return {"whole_deletion": w.w("list_separator").join(said)}
+
+
+def deletions_of(interval, junctions, tolerance) -> list:
+    """[(low, high, its rows)]: the deletions of the structural table that take in a whole interval."""
+    chrom, start, end = interval
     held = []
     for j in junctions:
         if j["chrom_a"] != chrom or j["chrom_b"] != chrom or counting.row_class(j) != DELETION:
@@ -361,25 +408,41 @@ def whole_deletions(words, facts, interval, bed_name, junctions, molecules, tole
             deletions.append((low, high, [j]))
         else:
             same[2].append(j)
+    return deletions
+
+
+def callers_of(rows) -> list:
+    """The callers of the rows of one deletion or of several, in the order of the pipeline."""
+    named = {c.strip() for j in rows for c in ((j.get("junction_callers") or "").strip() or
+                                               (j.get("callers") or "")).split(",") if c.strip()}
+    order = {c: n for n, c in enumerate(counting.CALLER_ORDER)}
+    return sorted(named, key=lambda c: (order.get(c, len(order)), c))
+
+
+def number_of(w, molecules, chrom, deletions):
+    """(the number of molecules in words, how they were counted)"""
+    if molecules is None:
+        return w.w("molecules_not_counted"), w.w("molecules_no_alignment")
+    n, how = molecules.count(chrom, deletions)
+    return (w.w("molecules_one", n=n) if n == 1 else w.w("molecules_many", n=n)), how
+
+
+def entry_deletion(w, entry, interval, junctions, molecules, tolerance, marked) -> dict:
+    """The row of one entry in the table of --out-entries. marked: the entry has a class that depth
+    decides, so that no genotype of it is given."""
+    names = w.entry_columns()
+    if interval is None or junctions is None:
+        return dict(zip(names, (entry, w.w("entry_not_assessed"), w.w("entry_not_assessed"))))
+    deletions = deletions_of(interval, junctions, tolerance)
     if not deletions:
-        return one(w.w("none"), w.w("none_whole_deletion", entry=entry, chrom=chrom, start=start, end=end))
-    said = []
-    for low, high, rows in deletions:
-        named = {c.strip() for j in rows for c in ((j.get("junction_callers") or "").strip() or
-                                                   (j.get("callers") or "")).split(",") if c.strip()}
-        order = {c: n for n, c in enumerate(counting.CALLER_ORDER)}
-        callers = ", ".join(sorted(named, key=lambda c: (order.get(c, len(order)), c))) or w.w("no_value")
-        if molecules is None:
-            number, how = w.w("molecules_not_counted"), w.w("molecules_no_alignment")
-        else:
-            n, how = molecules.count(chrom, low, high)
-            number = w.w("molecules_one", n=n) if n == 1 else w.w("molecules_many", n=n)
-        text = w.w("value_whole_deletion", chrom=chrom, start=low, end=high, molecules=number, callers=callers)
-        facts.add("whole_deletion", own, text,
-                  w.w("detail_whole_deletion", span=high - low, entry=entry, chrom=chrom, start=start, end=end,
-                      counted=how, ids=", ".join(j["sv_id"] for j in rows)))
-        said.append(text)
-    return {"whole_deletion": w.w("list_separator").join(said)}
+        return dict(zip(names, (entry, w.w("none"), w.w("none"))))
+    chrom = interval[0]
+    number, _how = number_of(w, molecules, chrom, [(low, high) for low, high, _rows in deletions])
+    n = len(callers_of([j for _low, _high, rows in deletions for j in rows]))
+    text = w.w("entry_deletion", molecules=number,
+               callers=w.w("callers_one", n=n) if n == 1 else w.w("callers_many", n=n),
+               what=w.w("entry_deletion_marked") if marked else w.w("entry_deletion_other"))
+    return dict(zip(names, (entry, text, w.w("list_separator").join(f"{chrom}:{low}-{high}" for low, high, _rows in deletions))))
 
 
 def depth_facts(words, facts, own: Depths, mates: list, compared, sources) -> dict:
@@ -604,6 +667,7 @@ def main() -> int:
     ap.add_argument("--call-depth-source", required=True)
     ap.add_argument("--out-table", required=True, type=Path)
     ap.add_argument("--out-facts", required=True, type=Path)
+    ap.add_argument("--out-entries", type=Path, help="The table of the deletions of whole entries.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args()
 
@@ -660,6 +724,11 @@ def main() -> int:
         die("--bam and --rules are given together")
     molecules = Molecules(args.bam, args.rules, args.reads_from, args.threads) if args.bam else None
     tolerance = molecules.rules["junction_tolerance_bp"] if molecules else 0
+    if molecules and tables["junctions"] is not None:
+        asked = {cells[at["entry"]] for cells in rows} if args.out_entries else {entry for entry, _class in marked}
+        molecules.look_up({name for entry in asked for of in intervals.get(entry, [])
+                           for low, high, _rows in deletions_of(of, tables["junctions"], tolerance)
+                           for name in molecules.aligned(of[0], [(low, high)])})
 
     fact_rows, new_cells, classes = [], [], 0
     for cells in rows:
@@ -692,6 +761,16 @@ def main() -> int:
     if not classes:
         fact_notes.append(words.note("head_no_class"))
     cnt.write_table(args.out_facts, words.columns(), fact_rows, fact_notes)
+
+    # every entry, with the deletions that take it in
+    if args.out_entries:
+        pending_entries = {entry for entry, _class in marked}
+        entry_rows = []
+        for entry in dict.fromkeys(cells[at["entry"]] for cells in rows):
+            of = intervals.get(entry, [])
+            entry_rows.append(entry_deletion(words, entry, of[0] if len(of) == 1 else None, tables["junctions"],
+                                             molecules, tolerance, entry in pending_entries))
+        cnt.write_table(args.out_entries, words.entry_columns(), entry_rows, [step, words.note("head_entries", bed=args.genes_bed.name)])
 
     # the pharmacogenomic table, completed
     place = at[words.w("cell_after")] + 1

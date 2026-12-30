@@ -24,6 +24,18 @@ never says so. The event stays in the table, its call, name and view unchanged, 
 those at a known inherited place are one count each, which opens the table of the changes with just these rows
 (`changes_apart` of `report_drawing_rules.tsv`, two more buttons of the table). The table keeps every row.
 
+**Facts beside a finding.** Two new steps read a fact each from the alignments, for the report of a case. They change no call,
+tier, filter or view, and no table of findings. JUNCTIONS_ON_HG38 (`bin/junctions_on_hg38.py`): on how many of the reads that
+carry a junction one alignment to GRCh38 runs through the break in one piece ("0 of 40 reads"); such a read is split on T2T
+because of the reference. ALLELE_MOLECULES (`bin/allele_molecules.py`): how many molecules the reads with the alternate allele
+of a small variant are ("12 of 87 reads, 11 molecules"), the two strands of a molecule counted once. Their limits are the rows
+of `alignment_fact_rules.tsv`. A table of the report takes such columns from a file by the rule `facts_from`.
+
+**A deletion of a whole pharmacogenomic entry.** Where junctions take in the whole interval of an entry, its result on the tab
+says so: the molecules of these deletions together, the number of callers, and for an allele class that depth decides that the
+genotype is not given until the copy number is validated (`<id>.pgx_entry_deletions.tsv`, PGX_DEPTH_FACTS). State, class and
+result stay. The buttons of the drugs look as the other buttons do.
+
 **The variants the report carries.** The table of every small-variant row made most of a report's size, and nearly all of it is
 intronic and intergenic. A new step, EXONS_SMALL_VARIANTS (`bin/small_variant_exons.py`), writes the rows that lie in an exon
 of any transcript or within 10 bases of one, and those another rule keeps: a consequence of VEP on any transcript, ClinVar,

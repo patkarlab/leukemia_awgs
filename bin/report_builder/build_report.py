@@ -110,6 +110,7 @@ import table_view  # noqa: E402
 import tool_pictures  # noqa: E402
 import tool_tables  # noqa: E402
 import transcript_notes  # noqa: E402
+import facts_beside  # noqa: E402
 import partly_covered  # noqa: E402
 
 __version__ = "0.10.0"
@@ -932,7 +933,7 @@ def form_entry(tid, cfg, held, stated, words, general):
         header=fill(part("header")[0][1], figures, f"{where}, header"),
         read=[[name, w] for name, w in part("read")],
         titles=dict(part("title")), labels=dict(part("label")),
-        units=dict(part("unit")),
+        units=dict(part("unit")), before=dict(part("before")),
         cells=form["cells"], controls=form["controls"],
         column_key=[[c["heading"], c["about"]] for c in form["cells"]["row"]],
         detail_key=[[c["label"], c["column"], c["meaning"]]
@@ -1434,6 +1435,13 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         for name, cells in transcript_cells(tid, form["other_transcript"], table, wording).items():
             table.add_column(name, cells)
             added.append(name)
+    if form["facts_from"]:
+        try:
+            for name, cells in facts_beside.cells(tid, form["facts_from"], table, inputs).items():
+                table.add_column(name, cells)
+                added.append(name)
+        except facts_beside.FactsError as exc:
+            raise BuildError(str(exc)) from exc
     if form["partly_covered"]:
         try:
             table.add_column(partly_covered.COLUMN, partly_covered.cells(tid, form["partly_covered"], table, partly, words))

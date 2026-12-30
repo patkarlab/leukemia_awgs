@@ -10,6 +10,7 @@
 #
 # kind   column   a column of the table of depth facts, in the order of the
 #                 rows; key is the handle the script fills, value the name
+#        entry_column  a column of the table of the deletions of whole entries
 #        cell     the column that the pharmacogenomic table gains
 #        fact     a value of the column fact; key is the handle, value the
 #                 text written
@@ -27,6 +28,9 @@ column	of	of	Whose value it is: the sample or one of its run-mates
 column	value	value	The value
 column	detail	detail	What the value was formed from
 column	status	status	The same on every row
+entry_column	entry	entry	The entry of the pharmacogenomic table
+entry_column	whole_deletion	whole_entry_deletion	A sentence where junctions show a deletion of the whole interval of the entry, else none
+entry_column	deletions	whole_entry_deletion_positions	The deletions the sentence counts together
 cell	table_cell	pending_allele_depth_facts	The depth facts of a marked allele class in one line, on its row of the pharmacogenomic table
 fact	whole_deletion	deletion of the whole gene	A deletion of the structural table that takes in the whole interval of the entry
 fact	depth_over_subpanel	depth over the sub-panel	Mean depth of the interval of the entry over the mean depth of the pharmacogenomic sub-panel of the same sample
@@ -58,6 +62,12 @@ wording	junction_depth_no_table	no table of depth beside junctions of the sample
 wording	value_whole_deletion	{molecules}, callers {callers}: {chrom}:{start}-{end}	Value of a deletion of the whole gene
 wording	detail_whole_deletion	span {span} bp; takes in the whole interval of {entry} {chrom}:{start}-{end}; counted from {counted}; rows of the structural table: {ids}. The copy number of this entry is not validated: the genotype is not changed by this row	Detail of a deletion of the whole gene
 wording	none_whole_deletion	no deletion of the structural table takes in the whole interval of {entry} {chrom}:{start}-{end}	Detail where there is none
+wording	entry_deletion	Deletion of the whole gene on {molecules}, by {callers}; {what}.	The sentence of an entry
+wording	entry_deletion_marked	the genotype is not given until the copy number is validated	Its end for an entry with an allele class marked for depth facts
+wording	entry_deletion_other	the result does not take it into account	Its end for any other entry
+wording	entry_not_assessed	not assessed	An entry without an interval, or a sample without a structural table
+wording	callers_one	{n} caller	One caller
+wording	callers_many	{n} callers	Any other number of callers
 wording	molecules_one	{n} molecule	One molecule
 wording	molecules_many	{n} molecules	Any other number of molecules
 wording	molecules_not_counted	molecules not counted	No alignment was handed to the step
@@ -96,4 +106,5 @@ note	head_what	depth facts of the allele classes that {pending} marks (depth_fac
 note	head_reference	no panel of normals exists: a depth ratio has nothing to be read against but the sub-panel of the same sample and the run-mates. Run-mates are the other samples of the run on the same panel, numbered in the order of the sample ids; they appear as values only. A change in one sample of a run can appear inverted in the gene-level rows of the others	The reference of the depth rows
 note	head_sources	intervals of the entries: {bed}; depth: {source}; depth on the alignment of the calls: {call_source}; window of the segments and junctions: the gene-level region that reaches the interval of the entry	Where the values come from
 note	head_no_class	no allele class of this table is marked for depth facts: the table of depth facts has no row	A panel without a marked class
+note	head_entries	the entries of the pharmacogenomic table whose whole interval ({bed}) lies in a deletion of the structural table; the molecules of all such deletions are counted together, each once. No state, class or result is changed by it	Note line of the table of --out-entries
 note	head_cell	{column}: on the row of an allele class that {pending} marks (depth_facts), the depth facts of {file} in one line; "." on every other row. Facts only, "{status}": no allele and no phenotype is read from them, and they are not a negative result. No other cell of the table is changed	The note line that the pharmacogenomic table gains

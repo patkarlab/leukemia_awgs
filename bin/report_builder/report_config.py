@@ -137,6 +137,10 @@ report_forms.tsv):
                 of COLUMN may hold several names; with "only" it counts where it
                 is one name, since a longer cell there is the label of a region.
                 Every row reads none on a panel without such a table
+  facts_from    KIND; KEY|KEY; COLUMN|COLUMN: the table gets these columns from
+                the files of that kind, the columns KEY naming the row in both
+                (facts_beside.py). A row the files do not name reads "not
+                counted"
   file_links    COLUMN: the cell is a path under the output folder of the
                 run; the page draws it as a link where the builder was told
                 the way there (--published)
@@ -161,7 +165,8 @@ opens the whole record. Its rules:
                 where none does
   card_measure:N  `Heading; wording` with {COLUMN}, or {COLUMN+COLUMN} for
                 the sum of two: one column of the line, sorted by the first
-                column it names
+                column it names. [words {COLUMN}] is left out where the
+                column states nothing
   card_page     the link column whose page the opened record links
   mark:NAME     a badge: `places; label; style; condition`. places are line,
                 record (each stands there with what it means whatever its
@@ -240,7 +245,7 @@ BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "panel_of", "drivers_of",
-              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered")
+              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered", "facts_from")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -289,7 +294,7 @@ BROWSER_LABELS = ("without", "filters", "ticks_all", "ticks_none",
 TYPED_KINDS = ("box", "lowest", "highest")
 ANY_NUMBER_KINDS = ("lowest", "highest")
 STYLES = ("strong", "warm", "good", "cool", "plain", "text")
-TEXT_PARTS = ("header", "card", "read", "title", "label", "unit", "folded")
+TEXT_PARTS = ("header", "card", "read", "title", "label", "unit", "before", "folded")
 # A rule of a table shown as a grid that names one group of the columns of
 # an opened row: detail:ORDER, with the value "Heading; COLUMN|COLUMN", where
 # a * in a column name stands for any text.
@@ -1041,7 +1046,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [],
+                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "facts_from": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1105,7 +1110,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [],
+            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "facts_from": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1228,6 +1233,13 @@ class ReportConfig:
             if len(words) != 1 + alone:
                 raise ConfigError(f"{where}: partly_covered is COLUMN or only COLUMN, joined by |")
             form["partly_covered"].append((column_name(words[-1], f"{where}, partly_covered"), alone))
+        if "facts_from" in of:
+            said = [p.strip() for p in of["facts_from"].split(";")]
+            if made or len(said) != 3 or said[0] not in self.inputs:
+                raise ConfigError(f"{where}: facts_from is KIND; KEY|KEY; COLUMN|COLUMN, with a kind of report_inputs.tsv, and a rule of "
+                                  f"a table read from files")
+            form["facts_from"] = {"kind": said[0], "key": column_names(said[1], f"{where}, facts_from"),
+                                  "columns": column_names(said[2], f"{where}, facts_from")}
         if "index_of" in of:
             listed = []
             for item in of["index_of"].split(";"):
