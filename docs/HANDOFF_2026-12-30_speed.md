@@ -1,11 +1,11 @@
 # Handoff: less time with the same results, 30 Dec 2026
 
-It closes points 1 to 18 of `docs/speed/WORK.md` (branch `design/report-layout`, 3fbdcdf). `docs/HANDOFF_2026-12-29_multiome_070.md`
+It closes points 1 to 20 of `docs/speed/WORK.md` (branch `design/report-layout`, 3fbdcdf). `docs/HANDOFF_2026-12-29_multiome_070.md`
 holds the state before it. The rules, the user's decisions, the working procedure and the paths are in
 `docs/HANDOFF_2026-12-27_report_phase.md`, sections 2 to 5, and stay in force; the known results that must hold are in
 `docs/HANDOFF_2026-12-27_report_phase_end.md`, section 2.
 
-**The final timed run (points 19 and 20) is not started. It waits for the user's word.** So does the second trial of Wakhan.
+**The final timed run (points 19 and 20) is done: 1 h 57 min 48 s, section 12.** The second trial of Wakhan waits for the user's word.
 
 Limit of everything reported here: **regression only**. Which calls are true is for the user to judge. No validation sample sheet was
 asked for.
@@ -174,6 +174,84 @@ What decides now: the largest sample still waits about half an hour in all for r
 
 ## 11. Open
 
-1. **The final timed run**, on the user's word. It needs about 584 GB beside the 300 GB that stay free. The work folder of the baseline is removed only when the user says so.
+1. The final timed run is done: section 12. The speed work is accepted and finished. The work folders of the baseline and of the final run stay until the laboratory says otherwise.
 2. The proposals of section 9.
 3. The second trial of Wakhan (`docs/copy_number_trials/WAKHAN_TRIAL_2.md`), after this work, on the user's word.
+
+## 12. The final timed run (points 19 and 20)
+
+30 December 2026, commit f8a6676, the three samples from the sequencer's files, without resume, both classifiers on, 160 reserved processors.
+250 steps, all finished, none failed, none repeated.
+
+**1 h 57 min 48 s, against 2 h 42 min 33 s: about 45 minutes less.** The reckoning of section 8 had said 2:09, between 2:03 and 2:19. The lowest free space was 438 GB.
+
+### The critical path
+
+| Step | sample | ran | waited before it |
+|---|---|---|---|
+| MERGE_MINKNOW | acute myeloid | 0:02 | 0:02 |
+| REALIGN_HG38 | acute myeloid | 0:11 | |
+| REALIGN_T2T | mixed phenotype | 0:19 | 0:08, for processors |
+| DEEPSOMATIC | acute myeloid | 0:09 | 0:19, for processors |
+| SPARSH_PILEUP | acute myeloid | 0:16 | 0:28, for processors |
+| SPARSH_PILEUP | B-lymphoblastic, the largest | 0:29 | 0:21, for processors |
+| OFF_TARGET_READS | the same | 0:06 | |
+| SPARSH_MULTIOME | the same | 0:22 | |
+| checks, versions, REPORT_CASE, index | the same | 0:02 | |
+
+A wait is the time from the last input of the step to its start; the steps above it in the table fill that time. The largest sample alone, without any waiting, would need 1:26.
+From 0:25 to 1:00 all 160 processors were reserved; after 1:30 fewer than 60.
+
+| Step, largest sample | baseline | final run |
+|---|---|---|
+| MERGE_MINKNOW | 0:13 | 0:05 |
+| REALIGN_HG38 | 0:49 | 0:22 |
+| SPARSH_PILEUP | 0:30 | 0:29 |
+| OFF_TARGET_READS | in the tool's own step | 0:06 |
+| SPARSH_MULTIOME | 0:20, an older version | 0:22, 0.7.0 |
+
+### What the steps used
+
+| Step | reserved | used, mean | most memory |
+|---|---|---|---|
+| REALIGN_T2T | 48 | 28 to 29 | 23 GB |
+| REALIGN_HG38 | 48 | 34 to 35 | 82 GB |
+| SPARSH_PILEUP | 32 | 22 | 31 GB |
+| SPARSH_MULTIOME | 16 | 24 to 31 | 13 GB |
+| NANOMONSV | 16 | 5 | 10 GB |
+| SAVANA | 32 | 10 to 11 | 21 GB |
+| COPY_NUMBER_ALLELES | 16 | 9 | 2 GB |
+
+The steps in containers, which the trace of Nextflow cannot see, read once a second from the machine:
+
+| Step | reserved | used, mean | the busiest 10 seconds | most memory, without the file cache |
+|---|---|---|---|---|
+| DEEPSOMATIC | 32 | 49 to 56 | 117 | 29 GB |
+| CLAIR3_PHASED | 48 | 21 to 22 | 35 | 55 GB |
+| CLAIRS_TO | 16 | 14 to 15 | 56 | 9 GB |
+| VEP_SMALL_VARIANTS | 16 | 9 to 10 | 15 | 2 GB |
+| CLAIR3_REFERENCE_CALLS | 16 | 7 | 11 | 7 GB |
+| CAVA_SMALL_VARIANTS | 2 | 1 | 1 | 1 GB |
+
+DeepSomatic uses more than it reserves, CLAIR3_PHASED less than half. No reservation was changed for it.
+
+### The comparison with the reports in use
+
+Every published file of the three samples was compared by value, 10,896 in each run, and the six alignments record for record.
+
+- The six alignments are identical, every record with all its tags in the same order.
+- No result differs in any table of the pipeline. The 16 known results hold.
+- Different and accepted, because they are no results: the running numbers of SAVANA's records and the cells that quote them (each record has its twin, and one list of old and new
+  numbers explains every change); the order of words in nanomonsv's filter column and of read names in Sniffles; values of ichorCNA's tables by at most 6e-10; run times, dates, versions,
+  command lines, log lines and counts of questions asked outside. The file list of a report has two rows fewer (the run's own report and time line, not yet written then), the table of versions three more (programs of this work).
+
+**Three differences went beyond that. The laboratory accepted them on 30 December 2026:**
+
+1. **The line `spliceai2Summary` of MobiDetails.** The service no longer gives this field. The answers of the baseline are of 26 December, those of this run of 30 December. All 58 records with
+   that field lack it now (18 B-lymphoblastic, 16 acute myeloid, 24 mixed phenotype). In the report the folded list "Every field of the record" is one line shorter in 55 of them; the other three held
+   "None", which was never drawn. No other field of any answer differs. Asked again for two of the variants, the service does not give the line. The column SpliceAI of the report comes from GeneBe, whose answers are
+   the same in both runs.
+2. **Fitting values in ichorCNA's working file** (`.RData`): up to 0.098 in a parameter of the fit (lambda). The fit ends where rounding lets it; its tables are equal to 6e-10 and its parameter files are the same byte for byte. The report does not read the file.
+3. **The drawing of the T-ALL map of SPARSH multiome** (ALLCatchR2): a small area of the picture differs in each sample, most likely where the label of the sample is put. The table of the coordinates is identical.
+
+This is a regression test only: that two runs agree does not say which calls are true. That is the laboratory's to judge.
