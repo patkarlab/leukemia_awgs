@@ -55,7 +55,7 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
 
 ## D. The report
 
-9. `partly_covered_genes` is a new table of a block: a gene and the words to print. The words stand beside the gene in the gene list, in
+9. `partly_covered_genes` is a table of a block, built with the leukaemia corrections: a gene and the words to print. The words stand beside the gene in the gene list, in
    the row of a finding in that gene and in the copy number table. A panel without the table prints nothing.
 10. The report draws its buttons from the tables. One is new, Histiocytic. Check that eleven buttons fit the bar on a laptop and on
     a phone.

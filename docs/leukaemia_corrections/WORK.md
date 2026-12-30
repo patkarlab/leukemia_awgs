@@ -1,4 +1,4 @@
-# Two corrections of the leukaemia tables (written 30 December 2026)
+# Corrections of the leukaemia tables (written 30 December 2026)
 
 Base: `develop/v0.3` after the speed work and the report fixes of `docs/audit_of_report/WORK.md` are accepted, and before the work of `docs/panels/HEME_V1_2_WORK.md`. Approved by the
 laboratory on 30 December 2026, 10:16.
@@ -49,4 +49,22 @@ to it. GRCh38 has all of it. This was read from the sequences NC_060947.1 and NC
 7. In the same samples: every record of a structural variant caller on T2T within 1 kb of chrX:1307344. A person with the full gene has
    41.6 kilobases more than the reference there, which is no finding. Say whether such a record reaches the report. Do not filter it.
 
-**Stop after 7** and report in plain words.
+## D. The report says it beside P2RY8
+
+Approved by the laboratory on 30 December 2026, 12:34.
+
+8. A panel block may name a table `partly_covered_genes`: a gene and the words to print. The words stand beside the gene in the gene
+   list, in the row of a finding in that gene, in the copy number table, and in the final report where a finding in the gene is included. A
+   panel without the table prints nothing. `docs/panels/HEME_V1_2_WORK.md`, point 9, uses the same table later: build it once.
+9. The table of `AL_v2` has one row. It stands in `assets/`, with the columns `gene`, `words`, `basis`:
+
+   | column | value |
+   |---|---|
+   | gene | P2RY8 |
+   | words | Mutations of P2RY8 are not read reliably: the T2T reference lacks 41.6 kilobases of this gene, with its whole coding sequence, so the sequencer cannot select reads from there. No finding here does not mean no change. P2RY8::CRLF2 is read where the break lies in exon 1 or the 31 kilobases after it. |
+   | basis | NC_060947.1, NC_060948.1, NM_178129.5; laboratory, 30 December 2026 |
+
+   The same words also stand once on the tab Quality, so that they are seen in a report without a finding in P2RY8.
+10. A picture of the three places, from the constructed example with a made-up gene.
+
+**Stop after 10** and report in plain words.
