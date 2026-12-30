@@ -3,7 +3,7 @@ process ANNOTATE_AL_FUSIONS {
     label 'process_low'
 
     input:
-    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*'), path(evidence_rules, stageAs: 'evidence_rules/*')
+    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*'), path(evidence_rules, stageAs: 'evidence_rules/*'), path(known_places, stageAs: 'known_places/*')
     path cytoband_bed
     path dictionary
     path anchors
@@ -36,11 +36,16 @@ process ANNOTATE_AL_FUSIONS {
     // rests on. A panel without rules sends the placeholder, and its
     // table has neither column.
     def rules_arg = evidence_rules.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--evidence-rules ${evidence_rules}"
+    // The panel's places where a junction is known not to be what it seems:
+    // the words of one stand in the column known_place, and nothing else
+    // changes. A panel without the table sends the placeholder.
+    def places_arg = known_places.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--known-places ${known_places}"
     """
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   panel_labels.py evidence_rules.py
+    #   panel_labels.py evidence_rules.py known_places.py
+    #   type_breakends_by_orientation.py
     annotate_al_fusions.py \\
         --vcf          ${merged_vcf} \\
         --panel-bed    ${panel_bed} \\
@@ -52,7 +57,7 @@ process ANNOTATE_AL_FUSIONS {
         --disease-scope ${meta.disease_scope} \\
         --sample       ${meta.id} \\
         --excluded-junctions ${excluded_junctions} ${derived_arg} \\
-        ${lesion_arg} ${windows_arg} ${rules_arg} ${excluded_out} \\
+        ${lesion_arg} ${windows_arg} ${rules_arg} ${places_arg} ${excluded_out} \\
         --output       ${meta.id}.al_fusions.tsv
 
     cat <<-END_VERSIONS > versions.yml

@@ -95,8 +95,9 @@ from typing import Dict, List, Optional, Tuple
 import panel_labels
 # The panel's evidence rules, read in one place for every script.
 import evidence_rules
+import known_places
 
-__version__ = "0.18.0"
+__version__ = "0.19.0"
 
 
 # -----------------------------------------------------------------------------
@@ -1556,6 +1557,12 @@ def main() -> int:
                          "named_gene_fallback_bp, a partner given as a band "
                          "in that band. Without it the table has neither "
                          "column.")
+    ap.add_argument("--known-places", type=Path, default=None,
+                    help="The panel's table of places where a junction is "
+                         "known not to be what it seems (known_places.py). "
+                         "With it, and with --evidence-rules, the table "
+                         "carries the column known_place: the words of the "
+                         "place a junction lies at. Nothing is filtered.")
     ap.add_argument("--excluded-output", type=Path, default=None,
                     help="Write the junctions the exclusion list drops to "
                          "this TSV: the columns of the table, then "
@@ -1628,9 +1635,28 @@ def main() -> int:
             f"named junctions: at their genes inside the gene's own window, "
             f"or within {named_fallback_bp} bp of a gene without one\n")
 
+    places = None
+    if args.known_places is not None:
+        if args.evidence_rules is None:
+            ap.error("--known-places needs --evidence-rules: the ranges are "
+                     "held to its junction_tolerance_bp")
+        try:
+            places = known_places.load(args.known_places, evidence_rules.load(
+                args.evidence_rules)["junction_tolerance_bp"])
+        except known_places.PlaceError as exc:
+            sys.stderr.write(f"ERROR: {exc}\n")
+            return 1
+        columns.append(known_places.COLUMN)
+
     rows = annotate(records, panel, dictionary, anchors, args.sample,
                     cytobands, args.panel, gene_model, lesion_targets,
                     windows=windows, named_fallback_bp=named_fallback_bp)
+    if places is not None:
+        for r in rows:
+            r[known_places.COLUMN] = known_places.words(places, r)
+        sys.stderr.write(
+            f"known places: {len(places)}; "
+            f"{sum(1 for r in rows if r[known_places.COLUMN])} row(s) lie at one\n")
 
     with open(args.output, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=columns, delimiter="\t",

@@ -94,7 +94,7 @@ def states(cell, words):
 
 def fill(template, cell, words):
     """The words of one cell of a row; empty where nothing is stated. Parts that read
-    the same stand once."""
+    the same stand once. A part that starts with - stands on a line of its own."""
     if template == NONE:
         return ""
     out = []
@@ -110,10 +110,11 @@ def fill(template, cell, words):
                 value = next((v for v in (parts_said(cell(n.strip()), words) for n in text.split("|")) if v), "")
             found.append(bool(value))
             return SEQUENCE.sub("", value)
-        text = PIECE.sub(one, part)
-        if (not found or all(found)) and text.strip() not in out:
-            out.append(text.strip())
-    return ", ".join(out)
+        below = part.startswith("-")
+        text = PIECE.sub(one, part[1:] if below else part).strip()
+        if (not found or all(found)) and text not in [o[0] for o in out]:
+            out.append((text, below))
+    return "".join(("" if not n else "\n" if below else ", ") + text for n, (text, below) in enumerate(out))
 
 
 def entries_for(groups, regions, names, region):

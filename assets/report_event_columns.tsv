@@ -40,6 +40,7 @@ rearrangement_events	event_name	called known_pair; gene_?; band_?; sv_type; DEL=
 rearrangement_events	known_pair	named known_pair	The name of the first record that carries one.
 rearrangement_events	tier	named_or_lesion tier | lesion	Its tier; of an event without a name, that of the single-gene lesion it is.
 rearrangement_events	tier_rank	rank tier	The tier as a number, so that the table sorts on it (assets/report_value_styles.tsv).
+rearrangement_events	known_place	stated_if_there known_place	What is known of the place a record of the event lies at (assets/known_places_t2t.tsv of the panel), in the words of that table.
 rearrangement_events	entity	named entity	Its entity.
 rearrangement_events	known_freq	named known_freq	Its frequency.
 rearrangement_events	match_quality	named match_quality	How the name was matched.

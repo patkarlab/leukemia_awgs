@@ -327,6 +327,8 @@ workflow T2T_TRACK {
                           // named_near_v1: the evidence rules, for the
                           // distance of a named junction to its genes
                           file(params.panels[meta.panel].evidence_rules
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                          file(params.panels[meta.panel].known_places
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
                 },
                 file(params.cytoband_bed_t2t,   checkIfExists: true),

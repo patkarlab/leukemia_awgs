@@ -50,6 +50,8 @@ germline_gene_sv	orientation_severus	211	Orient. Severus	no	no	result	none	The o
 junctions	orientation_savana	212	Orient. SAVANA	no	no	result	none	The orientation SAVANA states for the row.
 germline_gene_sv	orientation_savana	212	Orient. SAVANA	no	no	result	none	The orientation SAVANA states for the row.
 junctions	caller_orientations_agree	213	Orientations agree	no	yes	result	none	Whether the callers that state an orientation state the same one.
+junctions	known_place	214	Known place	no	yes	wording	none	What is known of the place the junction lies at: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
+germline_gene_sv	known_place	214	Known place	no	yes	wording	none	What is known of the place the junction lies at: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
 germline_gene_sv	caller_orientations_agree	15	Orientations agree	no	yes	result	none	Whether the callers that state an orientation state the same one.
 junctions	known_pair	1	Name in the dictionary	yes	yes	result	none	The name of the junction in the dictionary of known rearrangements, where it has one.
 germline_gene_sv	known_pair	3	Name in the dictionary	yes	yes	result	none	The name of the junction in the dictionary of known rearrangements, where it has one.
@@ -166,6 +168,7 @@ rearrangement_events	igv_page_b	49	IGV B	yes	yes	wording	pages:igv/junctions; lo
 rearrangement_events	igv_at_b	50	IGV B: position	no	yes	wording	none	The breakend at side B of the record whose page is linked.
 rearrangement_events	record_rows	51	Records: rows	no	no	result	none	The rows of the junction table that are the records of the event, counted from 0, the record with the most reads first.
 rearrangement_events	record_sides	52	Records: ends	no	no	result	none	For each of those records, which of its ends (a or b) lies at side A of the event.
+rearrangement_events	known_place	53	Known place	no	yes	wording	none	What is known of the place the junction lies at: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
 junctions|germline_gene_sv	sample	32	Sample	no	no	result	none	The sample the table is of.
 junctions|germline_gene_sv	panel	33	Panel	no	no	result	none	The panel the sample was run with.
 junctions|germline_gene_sv	sv_id	34	Record	no	no	result	none	The id of the record as the callers and the merge wrote it.
@@ -229,6 +232,7 @@ junctions_excluded	gene_b	7	Gene B	yes	yes	result	none	The gene or panel window 
 junctions_excluded	callers	8	Callers	yes	yes	result	none	The callers whose records were merged into the row.
 junctions_excluded	excluded_reason	9	Excluded: reason	yes	yes	wording	none	Why the exclusion list of the panel takes the record out.
 junctions_excluded	excluded_patients	10	Excluded: patients	yes	yes	result	none	In how many patients of the set the list was made from the same coordinates were seen.
+junctions_excluded	known_place	11	Known place	no	yes	wording	none	What is known of the place the junction lies at: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
 duplication_rows	row_id	1	Row	no	no	result	none	The key of the row in the table of the callers.
 duplication_rows	kind	2	Kind	yes	yes	result	none	Which caller's table the row is from: tandem or intragenic duplications.
 duplication_rows	gene_set	3	Gene set	no	no	result	none	The gene the caller was run for, from the name of its file.
@@ -485,6 +489,7 @@ gene_segments	copy_number	4	Level against the rest of the gene	yes	yes	result	no
 gene_segments	copies_expected	209	Copies expected	no	no	result	none	The copies the sample is expected to hold at the region.
 gene_segments	departure_log2	6	Departure (log2)	yes	yes	result	none	The level of the segment against the level of its own region, read on depth divided by the reference.
 gene_segments	z	211	z	no	no	result	none	The departure times the root of the number of bins, over the spread of the bins of the region. Neighbouring bins share reads, so it is larger than a z of independent values.
+gene_segments	known_place	212	Known place	no	yes	wording	none	What is known of the place, where a junction there stands at both edges of the segment: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
 gene_segments	own_depth_reading	7	The sample's own depth	yes	yes	result	none	Whether the sample's own depth shows the change, or the change is the mirror of a change in a run-mate.
 gene_segments	exons	5	Exons	yes	yes	result	none	The exons the segment covers, numbered on the transcript named in the column transcript.
 gene_segments	exon_support	14	Exon support	no	no	result	none	Whether the segment covers an exon and whether an edge lies near an exon boundary.
@@ -1216,6 +1221,7 @@ cn_changes	found_in	15	Found in	no	yes	result	none	The bins that show it, and th
 cn_changes	region	16	Region	no	no	result	none	The region of the panel a segment lies in. It holds the bases around its genes too; the column Genes says which of them the segment meets.
 cn_changes	gene	26	Gene	no	yes	result	none	The gene a segment is read for, one of those it meets: a gene that is marked for the change before one that is not. none where the segment meets no gene.
 cn_changes	genes	29	Genes	no	yes	result	none	Every gene of the region whose place shares a base with the segment; none where it meets none.
+cn_changes	known_place	30	Known place	no	yes	wording	none	What is known of the place, where a junction there stands at both edges of the segment: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
 cn_changes	reading	27	Reading	no	yes	result	none	Tumour suppressor gene loss or oncogene gain, where the gene is marked for the change (report_gene_groups.tsv); none otherwise.
 cn_changes	exons	17	Exons	no	no	result	none	The exons a segment covers, with the gene of each where the region holds more genes than one.
 cn_changes	cells_interval	18	Cells, interval	no	no	result	none	The interval of the share of cells.

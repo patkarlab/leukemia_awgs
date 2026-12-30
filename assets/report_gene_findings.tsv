@@ -18,11 +18,12 @@
 #            the cells of the row, as words with {COLUMN} in them. {A|B}: the first
 #            of the columns that states something. {A+B}: the sum of two numbers.
 #            Parts are joined by " ; ", and a part none of whose columns states
-#            anything is left out. none: the cell stays empty.
+#            anything is left out; a part that starts with - stands on a line of
+#            its own. none: the cell stays empty.
 order	kind	table	condition	left_out	genes	region	change	detail	value	support	callers	reading
-1	Rearrangements	rearrangement_events	none	none	side_a_name|side_b_name	none	{event_name}	{side_a_band} ; {side_b_band} ; {lesion}	none	{support_molecules} molecules ; from {molecules_from} ; {support_reads} reads counted by the callers	callers: {callers_n}	{tier}
+1	Rearrangements	rearrangement_events	none	none	side_a_name|side_b_name	none	{event_name}	{side_a_band} ; {side_b_band} ; {lesion}	none	{support_molecules} molecules ; from {molecules_from} ; {support_reads} reads counted by the callers	callers: {callers_n}	{tier} ; -{known_place}
 2	Rearrangements	duplication_rows	none	none	gene|gene_set	none	{label}	{length} bases ; in frame: {in_frame}	none	{reads} reads	none	{confidence} confidence
 3	Small variants	variants_pass	none	none	Gene	panel_label	{VV_HGVSp|HGVSp|HGVS_ITD|VV_HGVSc|HGVSc|Consequence}	{VV_HGVSc|HGVSc} ; {Consequence}	{VAF_pct}%	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	callers: {VariantCaller_Count}	{OncoVI_Classification}
 4	Copy number	cn_drivers	none	none	gene	region	{change}	{band}	{copies} of {copies_expected}	none	none	{reading}
-5	Copy number	cn_changes	genes != not applicable | none	changes of whole chromosomes or parts of them and changes beside a gene: {n}	genes|gene	region	{change}	{size}	{copies} of {copies_expected}	{junction_molecules} molecules ; {junction_reads} reads ; junction {junction}	none	{reading}
+5	Copy number	cn_changes	genes != not applicable | none	changes of whole chromosomes or parts of them and changes beside a gene: {n}	genes|gene	region	{change}	{size}	{copies} of {copies_expected}	{junction_molecules} molecules ; {junction_reads} reads ; junction {junction}	none	{reading} ; -{known_place}
 6	Germline	germline_candidates	none	none	Gene	panel_label	{VV_HGVSp|HGVSp|HGVS_ITD|VV_HGVSc|HGVSc|Consequence}	{VV_HGVSc|HGVSc} ; {zygosity}	{VAF_pct}%	{ALT_COUNT} of {ALT_COUNT+REF_COUNT}	callers: {VariantCaller_Count}	{ClinVar|OncoVI_Classification}

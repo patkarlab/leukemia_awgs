@@ -118,6 +118,13 @@ report_forms.tsv):
                 plain table of findings, before the reason;
                 a table shown as events has cells of the part excluded
                 (report_form_cells.tsv)
+  remarks       COLUMN = REMARK|REMARK; COLUMN = REMARK: wherever the page
+                draws a cell of COLUMN in a list (a plain table, a card of the
+                front page, the heading of an opened row), what the columns
+                REMARK state stands small beneath it, so that the cell is not
+                read without it. A cell that states nothing draws nothing, and
+                a REMARK the table does not have (a panel without the table it
+                comes from) is left out
   file_links    COLUMN: the cell is a path under the output folder of the
                 run; the page draws it as a link where the builder was told
                 the way there (--published)
@@ -221,7 +228,7 @@ BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "panel_of", "drivers_of",
-              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets")
+              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -1022,7 +1029,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None,
+                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {},
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1086,7 +1093,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None,
+            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {},
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1229,6 +1236,11 @@ class ReportConfig:
             raise ConfigError(f"{where}: findings, and no excluded_columns")
         elif form["shape"] == "events" and form["findings"] and not form["cells"]["excluded"]:
             raise ConfigError(f"{where}: findings, and no cells of the part excluded in report_form_cells.tsv")
+        for item in of["remarks"].split(";") if "remarks" in of else ():
+            name, equals, listed = (p.strip() for p in item.partition("="))
+            if not equals or name in form["remarks"]:
+                raise ConfigError(f"{where}: remarks is COLUMN = COLUMN|COLUMN; ..., each first column once")
+            form["remarks"][column_name(name, f"{where}, remarks")] = column_names(listed, f"{where}, remarks")
         if "file_links" in of:
             if made or form["shape"] != "grid":
                 raise ConfigError(f"{where}: file_links stands on a grid read from files")

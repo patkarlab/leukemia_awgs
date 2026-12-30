@@ -24,7 +24,9 @@ of each other.
       is in the default view by its junction and that call and copies are
       read against the run-mates. Both labels are shown. The limits are
       rows of the rules table. Nothing is dropped and no other cell is
-      changed.
+      changed. Where the structural table says that a junction lies at a
+      known place (column known_place), a segment with that junction at both
+      edges carries the same words in a column of the same name.
 
   <prefix>.sv_depth_support.tsv
       One row for every junction of the types named in the rules table
@@ -59,10 +61,12 @@ import numpy as np
 import copy_number_tables as cnt
 import gene_cnv_describe as describe
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 JUNCTION_COLUMNS = ["junction_match", "junctions", "junction_types", "junction_edges",
                     "junction_distances_bp", "junction_reads", "junction_molecules", "junction_callers"]
+# The words of a known place (bin/known_places.py): there where the structural table has the column.
+PLACE_COLUMN = "known_place"
 # The completed columns stand before these, so that the default view stays at the end of a row.
 BEFORE = "default_view"
 DEPTH_COLUMNS = ["sample", "sv_id", "sv_type", "strands", "chrom", "start", "end", "span_bp", "region",
@@ -118,6 +122,7 @@ class Junction:
         self.molecules = said("support_molecules")
         self.callers = (row.get("junction_callers") or "").strip() or said("callers")
         self.default_view = said("default_view")
+        self.known_place = (row.get(PLACE_COLUMN) or "").strip()
 
     def same_chrom(self) -> bool:
         return self.chrom_a == self.chrom_b
@@ -264,6 +269,8 @@ def complete_segments(rules: cnt.Rules, rows: list, ends: Ends) -> dict:
         }
         for column, values in cells.items():
             row[column] = ";".join(values) if values else NONE
+        # A segment is at a known place when a junction at both its edges is.
+        row[PLACE_COLUMN] = next((f[2].known_place for f in both if f[2].known_place), NONE)
         for f in both:
             matches.setdefault(f[2].index, []).append(row)
         if enters and any(number(f[2].reads) >= min_reads for f in both):
@@ -364,7 +371,8 @@ def main() -> int:
 
     before = sum(1 for r in rows if r["default_view"] == "yes")
     matches = complete_segments(rules, rows, ends)
-    columns = header[:header.index(BEFORE)] + JUNCTION_COLUMNS + header[header.index(BEFORE):]
+    placed = [PLACE_COLUMN] if any(PLACE_COLUMN in row for row in cnt.read_table(args.junctions)[:1]) else []
+    columns = header[:header.index(BEFORE)] + JUNCTION_COLUMNS + placed + header[header.index(BEFORE):]
     facts = [
         f"gene_cnv_junctions.py {__version__}; rules table {describe.rules_identity(args.rules_table)}",
         f"structural table: {len(junctions):,} row(s), {ends.looked_at:,} with ends at least "

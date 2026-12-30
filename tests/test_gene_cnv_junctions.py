@@ -31,6 +31,9 @@ of tests/gene_cnv_sim.py and a structural table written here.
      across two regions, of another type, or over too few whole bins has no
      row and the last is counted
   6. every limit is a row of the rules table
+  6b. the words of a known place (bin/known_places.py): a segment with such a junction at
+     both edges carries them before the default view, any other row reads "none"; a junction
+     there at one edge brings none, and nothing else of the table changes
   7. the same bytes on a second run; the step stops on a table that is not
      the step's, on a table that is already complete, and before it would
      write over its input
@@ -122,14 +125,15 @@ def structural_rows(seg):
     ]
 
 
-def write_structural(path, rows, columns=COLUMNS):
+def write_structural(path, rows, columns=COLUMNS, known=None):
     with open(path, "w") as fh:
         fh.write("\t".join(columns) + "\n")
         for sv_id, sv_type, strands, ca, pa, cb, pb, reads, molecules in rows:
             row = {"sample": "S", "sv_id": sv_id, "sv_type": sv_type, "strands": strands, "chrom_a": ca,
                    "pos_a": pa, "chrom_b": cb, "pos_b": pb, "callers": "Sniffles,CuteSV",
                    "support_reads": reads, "junction_callers": "Sniffles,CuteSV,Severus" if molecules else "",
-                   "support_molecules": molecules, "default_view": "yes" if molecules else "no"}
+                   "support_molecules": molecules, "default_view": "yes" if molecules else "no",
+                   "known_place": (known or {}).get(sv_id, "")}
             fh.write("\t".join(str(row[c]) for c in columns) + "\n")
 
 
@@ -206,6 +210,17 @@ with tempfile.TemporaryDirectory() as tmp_name:
         q = subprocess.run([PYTHON, str(CELLS), "--table", str(out / f"S.{name}.tsv")],
                            capture_output=True, text=True)
         check(f"no empty cell in {name}", q.returncode == 0, q.stderr[-200:])
+
+    # ---- 6b. the words of a known place
+    placed, out_b = tmp / "S.placed.tsv", tmp / "placed"
+    write_structural(placed, made, COLUMNS + ["known_place"], {"del_loss": "Made up.", "tra_one": "One edge."})
+    q = complete(step_out, placed, out_b)
+    _notes, header_b, rows_b = table(out_b / "S.gene_cnv_segments.tsv") if q.returncode == 0 else ([], [], [])
+    check("the words stand before the default view, and nothing else changes", header_b == header_0[:at] + junctions.JUNCTION_COLUMNS + ["known_place"] + header_0[at:]
+          and [{k: v for k, v in r.items() if k != "known_place"} for r in rows_b] == rows, q.stderr[-300:])
+    check("a segment with that junction at both edges has them, one with a junction at one edge has none",
+          {(r["region"], r["start"]): r["known_place"] for r in rows_b if r["known_place"] != "none"} == {(s_loss["region"], s_loss["start"]): "Made up."},
+          str([(r["region"], r["known_place"]) for r in rows_b if r["known_place"] != "none"]))
 
     # ---- 2. matches
     f = segment(rows, s_loss["region"], seg["loss"][0])

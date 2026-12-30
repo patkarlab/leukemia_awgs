@@ -1,0 +1,23 @@
+# known_places_t2t.tsv
+#
+# Places on T2T-CHM13v2.0 where a junction is known not to be what it seems. The words stand beside every junction there,
+# and beside the segment of the gene-level copy number table that has such a junction at both edges. They filter nothing
+# and change no tier and no view. (Laboratory, 30 December 2026.)
+#
+# Read by bin/known_places.py, which explains the columns, for a panel whose block names this table (known_places).
+# The middle of a range is the end as measured; the ranges reach 200 bp to each side (junction_tolerance_bp of
+# al_evidence_rules.tsv, and no range may reach further).
+# The column normals is written by bin/derive_known_place_normals.py from the alignments of normals: run it again when there
+# are more of them. No normal is named here.
+#
+# The row one_end never says that there is no deletion: a true deletion whose break lies in the piece T2T lacks shows the
+# same end.
+kind	chrom_a	start_a	end_a	chrom_b	start_b	end_b	sv_type	normals	words	basis
+junction	chrX	956539	956939	chrX	1307141	1307541	DEL	1 of 3	No deletion: on GRCh38 the reads run through P2RY8 in one piece. T2T lacks 41.6 kb of the gene here. Also in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
+one_end	chrX	1307141	1307541				any	not counted	One end lies where T2T lacks 41.6 kb of P2RY8. Reads of a complete gene break here, and a true PAR1 deletion can end here too. Look at the reads on GRCh38.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
+junction	chr9	3559993	3560393	chr9	4381089	4381489	INV	3 of 3	Inherited insertion of 1.2 kb against T2T, in {normals} normals. No inversion; JAK2 is not touched.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
+junction	chr7	49841076	49841476	chr7	49847134	49847534	DEL	3 of 3	Inherited loss against T2T, in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
+junction	chr11	7912885	7913285	chr11	7923541	7923941	DEL	3 of 3	Inherited loss against T2T, in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
+junction	chr13	28864090	28864490	chr13	28870109	28870509	DEL	3 of 3	Inherited loss against T2T, in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
+junction	chr3	130874662	130875062	chr3	130881705	130882105	DEL	3 of 3	Inherited loss against T2T, in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
+junction	chr11	7872209	7872609	chr11	7882335	7882735	DEL	1 of 3	Also in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)

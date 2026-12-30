@@ -82,7 +82,7 @@ def words(script: str) -> set:
 
 
 def processes(text: str):
-    """(name, task script) of every process of a module file that has a script block."""
+    """(name, task script) for every task script of every process of a module file."""
     for m in re.finditer(r"^process\s+(\w+)\s*\{", text, re.M):
         body = text[m.end():]
         nxt = re.search(r"^process\s+\w+\s*\{", body, re.M)
@@ -93,8 +93,8 @@ def processes(text: str):
         rest = body[s.end():]
         stub = re.search(r"^\s*stub:\s*$", rest, re.M)
         rest = rest[:stub.start()] if stub else rest
-        q = re.search(r'"""(.*?)"""', rest, re.S)
-        if q:
+        # a process can have more than one task script (one for each side of an if)
+        for q in re.finditer(r'"""(.*?)"""', rest, re.S):
             yield m.group(1), q.group(1)
 
 
@@ -115,9 +115,10 @@ check("a word in a comment is a word", "helper.py" in words("# reads: helper.py\
 check("a word inside $( ) is a word", "main.py" in words('v=$(main.py --version | cut -c1)'))
 check("a name with a colon behind it is not that word", "main.py" not in words("main.py: 1"))
 made = list(processes('process A {\n    script:\n    """\n    one.py\n    """\n\n    stub:\n    """\n    two.py\n    """\n}\n'
-                      'process B {\n    script:\n    def x = 1\n    """\n    three.py\n    """\n}\n'))
-check("the task script of each process is read, without its stub",
-      [(n, s.strip()) for n, s in made] == [("A", "one.py"), ("B", "three.py")], str(made))
+                      'process B {\n    script:\n    def x = 1\n    """\n    three.py\n    """\n}\n'
+                      'process C {\n    script:\n    if (x)\n    """\n    four.py\n    """\n    else\n    """\n    five.py\n    """\n}\n'))
+check("every task script of each process is read, without its stub",
+      [(n, s.strip()) for n, s in made] == [("A", "one.py"), ("B", "three.py"), ("C", "four.py"), ("C", "five.py")], str(made))
 some = next((n for n in entries if n.endswith(".py") and imported(entries[n], entries)), None)
 check("an import of another script of bin/ is followed", some is not None)
 

@@ -157,7 +157,7 @@ def changes(folder):
     held = {"region": ["R1", "R1", "R2"], "chrom": ["ctgB"] * 3, "start": ["1000", "5000", "100"], "end": ["2500", "6000", "900"], "call": ["GAIN", "LOSS", "LOSS"],
             "copy_number": ["3.0", "1.1", "1.0"], "copies_expected": ["2"] * 3, "exons": ["2-4", "7", "none"], "transcript_gene": ["R1", "R1", "R2"], "junction_match": ["none", "a junction at both edges", "none"],
             "junctions": ["none", "J1", "none"], "junction_reads": ["none", "9", "none"], "junction_molecules": ["none", "8", "none"], "default_view": ["yes", "yes", "no"]}
-    segments = {"rows": 3, "column": lambda n: held[n]}
+    segments = {"rows": 3, "names": list(held), "column": lambda n: held[n]}
     names, cells = change_table.make(files, segments)
     rows = [dict(zip(names, r)) for r in zip(*(cells[n] for n in names))]
     check("3 a row for every change of every hypothesis, then the segments of the default view, a junction at both edges first",
@@ -178,7 +178,7 @@ def changes(folder):
 
 
 def table(**columns):
-    return {"rows": len(next(iter(columns.values()))), "column": lambda n: columns[n]}
+    return {"rows": len(next(iter(columns.values()))), "names": list(columns), "column": lambda n: columns[n]}
 
 
 def drivers(folder):

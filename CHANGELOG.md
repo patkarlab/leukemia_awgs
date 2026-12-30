@@ -2,9 +2,18 @@
 
 ## After 0.2.0
 
-- The two strands of a molecule count once behind a junction. `support_molecules` holds molecules, the new columns `junction_reads`
-  and `molecules_from` the reads they were counted from. The limits are rows of `assets/al_evidence_rules.tsv`; the new script is
-  `bin/strand_pairs.py`.
+**The strands of a molecule.** A duplex pore reads the two strands of a molecule one after the other, as two reads. Behind a
+junction they count once now: `support_molecules` holds molecules, the new columns `junction_reads` and `molecules_from`
+the reads they were counted from. Two reads are the strands of one molecule when the same pore read them within 5 seconds,
+in opposite directions, and each covers half of the other (rows of `al_evidence_rules.tsv`; `bin/strand_pairs.py`). A read
+whose pore and time are not known stands for a molecule of its own, and the row says so.
+
+**Known places.** A panel can name a table of places where a junction is known not to be what it seems, because the
+reference lacks a piece or people inherit a difference (`known_places`, `known_places_t2t.tsv`). Its words stand beside
+the name and the tier of such an event wherever the report shows them, and beside the segment of the copy number table
+that has the junction at both edges. They filter nothing and change no tier and no view.
+`bin/derive_known_place_normals.py` counts the normals that carry each place.
+
 **Merge and hg38 alignment, faster.** MERGE_MINKNOW counts the primary records on the sequencer's own files, several side by
 side, while it copies them, and hands the number on; REALIGN_HG38 no longer reads the merged file once more to count it.
 The aligner waited for the program that writes its reads as text: that one has threads now, and a buffer in memory

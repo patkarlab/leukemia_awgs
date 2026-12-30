@@ -130,12 +130,16 @@ junction_callers support_molecules junction_reads molecules_from evidence
 default_view default_view_reason igv_page_a igv_page_b junction_id junction_rows nearest_junction_bp
 nearest_junction_id exchange_id run_mates_compared run_mates_with_junction
 run_mates_max_molecules run_mates_max_reads stored_patients_compared
-stored_patients_with_junction""".split()
+stored_patients_with_junction known_place""".split()
+# What the table of known places of the made-up panel says: of a junction the reference
+# makes, and of one people inherit.
+MADE_PLACE = "No deletion: made up. The reads run through GENE17 in one piece. Also in 1 of 3 normals."
+MADE_INHERITED = "Made-up inherited loss against the reference, in 3 of 3 normals."
 
 # The table of the records the exclusion list took out: the columns of the
 # annotation, then the reason.
 EXCLUDED_COLUMNS = (JUNCTION_COLUMNS[:JUNCTION_COLUMNS.index("anchor_side") + 1]
-                    + ["excluded_reason", "excluded_patients"])
+                    + ["known_place", "excluded_reason", "excluded_patients"])
 
 TANDEM_COLUMNS = """sample gene label chrom ref_pos dup_length_bp in_frame
 support_reads spanning_reads allelic_ratio tandem_verified tandem_identity
@@ -597,7 +601,7 @@ def chromosome_rows(view, named, anchored):
                                     "recurrent", "in GENE11; in GENE12"), "GENE11", "a"), 11))
     # exons missing inside a gene
     rows.append(kept(event("DEL", "+-", intron("GENE13", 14), intron("GENE13", 28), CALLERS, 15,
-                           lesion="GENE13-del (fraction of gene deleted 47%)"), 14))
+                           lesion="GENE13-del (fraction of gene deleted 47%)", known_place=MADE_INHERITED), 14))
     # exons repeated inside a gene
     rows.append(kept(event("DUP", "-+", intron("GENE14", 1), intron("GENE14", 8), ("Sniffles", "CuteSV", "SAVANA"), 12), 12))
     # a stretch turned round, both junctions seen
@@ -605,7 +609,9 @@ def chromosome_rows(view, named, anchored):
     row.update(orientation_severus="++; --", orientation_sniffles="inversion (++ or --)")
     rows.append(kept(row, 8))
     # two genes joined by the loss of what lies between them
-    rows.append(kept(event("DEL", "+-", intron("GENE17", 9), intron("GENE18", 6), CALLERS, 13), 13))
+    rows.append(kept(named(event("DEL", "+-", intron("GENE17", 9), intron("GENE18", 6), CALLERS, 13, known_place=MADE_PLACE),
+                           "del(4)(q12q12), constructed", "Constructed entity with a GENE17::GENE18 fusion",
+                           "defining", "in GENE17; in GENE18"), 13))
     # a partner that is an element: a gene at a distance and a place without a gene
     row = event("TRA", "+-", ("chrX", 48_060_000), ("chr14", 95_000_000), ("Sniffles", "CuteSV", "Severus"), 9)
     row.update(orientation_sniffles="one strand (+- or -+)")
@@ -1056,7 +1062,7 @@ own_depth_reading covered_share covered_share_lowest_run_mate scan_start
 scan_end fitted_start fitted_end levels_in_fitted_interval transcript_gene
 transcript transcript_basis exons exon_support edge_start_to_exon_bp
 edge_end_to_exon_bp junction_match junctions junction_types junction_edges
-junction_distances_bp junction_reads junction_molecules junction_callers
+junction_distances_bp junction_reads junction_molecules junction_callers known_place
 default_view outside_default_view_because note reference_kind
 reference_n""".split()
 DEPTH_SUPPORT_COLUMNS = """sample sv_id sv_type strands chrom start end
@@ -1217,7 +1223,7 @@ def make_gene_level(work, python, rng):
                            junction_match="none", junctions="none", junction_types="none",
                            junction_edges="none", junction_distances_bp="none",
                            junction_reads="none", junction_molecules="none",
-                           junction_callers="none", default_view="yes" if default else "no",
+                           junction_callers="none", known_place="none", default_view="yes" if default else "no",
                            outside_default_view_because="; ".join(reasons) or "none",
                            note="intragenic; confirm against the alignment")
                 if junction:
@@ -1225,7 +1231,8 @@ def make_gene_level(work, python, rng):
                     row.update(junction_match="a junction at both edges" if edge.startswith("both") else "a junction at one edge", junctions=sv,
                                junction_types=kind, junction_edges=edge,
                                junction_distances_bp=distance, junction_reads=reads,
-                               junction_molecules=molecules, junction_callers=callers)
+                               junction_molecules=molecules, junction_callers=callers,
+                               known_place=MADE_INHERITED if gene == "GENE13" else "none")
                 segments.append(row)
             bins = [value + base for value in bins]
             for i, value in enumerate(bins):

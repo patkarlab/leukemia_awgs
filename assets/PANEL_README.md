@@ -126,6 +126,7 @@ the gene body, and nothing is filtered on support.
 |---|---|---|
 | `anchor_windows` | `aWGS_AL_v2_anchor_windows.tsv` | For each anchor of class `enhancer_target` or `enhancer_hijack`, and for MECOM, the design flank of its entry. A breakend inside the window and outside the gene fires the anchor, unless the other breakend lies in the same window. Written by `bin/derive_anchor_windows.py` from the bundle and checked by the panel gate against the released BED. |
 | `excluded_junctions_derived` | `excluded_junctions.derived.tsv` | Junctions whose two breakends agree within 200 bp in two or more unrelated patients: artefacts of mapping, not somatic events. Written by `bin/derive_excluded_junctions.py`. A junction the dictionary names is listed but not excluded unless the laboratory marks it in `excluded_junctions.marks.tsv`. |
+| `known_places` | `known_places_t2t.tsv` | Optional. Places where a junction is known not to be what it seems: the reference lacks a piece, or people inherit a difference. The words stand beside every junction there (column `known_place`). They filter nothing. |
 | `evidence_rules` | `al_evidence_rules.tsv` | How support is counted, and the default view of the dashboard: 3 distinct molecules, counted from the alignments by `bin/count_junction_molecules.py`, and more than 1 of Sniffles, cuteSV and Severus. It gates nothing. |
 
 Support does not decide what is reportable (laboratory, 22 Dec 2026).

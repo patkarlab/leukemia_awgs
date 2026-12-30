@@ -80,8 +80,12 @@ process JUNCTION_EVIDENCE {
         """
         set -euo pipefail
 
-        # reads a row with type_breakends_by_orientation.py, and the reads
-        # with strand_pairs.py
+        # Scripts that the commands below import. Named here, without a mark
+        # behind the name, so that a change in one of them runs this step
+        # again on resume:
+        #   type_breakends_by_orientation.py strand_pairs.py evidence_rules.py
+        #   merge_translocations.py annotate_al_fusions.py panel_labels.py
+        #   known_places.py
         count_junction_molecules.py \\
             --table  evidence_in.tsv \\
             --bam    ${bam} \\
@@ -95,8 +99,7 @@ process JUNCTION_EVIDENCE {
             --output described.tsv
 
         # which rows are one junction, the nearest other junction, and which
-        # junctions are one exchange; imports merge_translocations.py
-        # annotate_al_fusions.py panel_labels.py
+        # junctions are one exchange
         junction_ids.py \\
             --table  described.tsv \\
             --rules  ${rules} \\

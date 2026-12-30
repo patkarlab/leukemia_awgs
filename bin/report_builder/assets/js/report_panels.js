@@ -197,7 +197,8 @@
           var loud = both && (rules.highlight_exon_needed !== "yes" || !(P.isWord(exons) || exons === "none"));
           (loud ? out : late).push({ table: CHANGES, row: r, place: num(column(CHANGES, "place").cell(r)), gene: column(CHANGES, "gene").cell(r), region: region, state: column(CHANGES, "state").cell(r), reading: reading,
             chrom: regionChrom(region), copies: copiesInside(copies, num(column(CHANGES, "copies_expected").cell(r))), 
-            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + (num(copies) === null ? words.copies_not_settled : copies + " " + words.copies), more: both ? words.with_junction : "", quiet: !loud });
+            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + (num(copies) === null ? words.copies_not_settled : copies + " " + words.copies), more: both ? words.with_junction : "", quiet: !loud,
+            remark: P.remarkNode(P.specs[CHANGES].form, "change", function (n) { return column(CHANGES, n).cell(r); }) });
         }
         [out, late].forEach(function (list) { list.sort(function (a, b) { return a.place - b.place; }); });
       }
@@ -237,13 +238,14 @@
               style: "border-color:" + D.copyColour(rules, d.copies) + ";color:" + D.copyColour(rules, d.copies, "ink") + ";background:" + D.copyColour(rules, d.copies, "tint"), onclick: function () { openGene(d.region, d.gene, true); } },
               [el("em", { text: d.gene }), " " + d.said]);
           }), mine.length > first.length ? [el("button", { type: "button", class: "cr-link", "data-act": "all-drivers", "aria-expanded": open_ ? "true" : "false", text: open_ ? words.show_fewer : fill(quiet ? words.all_n_quiet : words.all_n, { n: mine.length, m: quiet }),
-            onclick: function () { allDrivers[name] = !open_; again(); } })] : []));
+            onclick: function () { allDrivers[name] = !open_; again(); } })] : []).concat((open_ ? mine : first).filter(function (d) { return d.remark; }).map(function (d) {
+              return el("div", { class: "cr-remarks" }, [el("div", { class: "rt-remark", text: d.gene + ": " + d.remark.textContent })]); })));
       });
     }
 
     function genomeData(done) {
       all([function (d) { load([fileOf("base")], d); }, function (d) { columnsOf(ARMS, ARM_COLUMNS, d); }, function (d) { columnsOf(SEGMENTS, SEGMENT_COLUMNS, d); }, function (d) { columnsOf(DRIVERS, DRIVER_COLUMNS, d); },
-           function (d) { columnsOf(BINS, ["chrom", "start", "end", "log2_ratio", "used", "x_normal_copies"], d); }, function (d) { columnsOf(CHANGES, CHANGE_COLUMNS, d); },
+           function (d) { columnsOf(BINS, ["chrom", "start", "end", "log2_ratio", "used", "x_normal_copies"], d); }, function (d) { columnsOf(CHANGES, CHANGE_COLUMNS.concat(built(CHANGES) ? P.remarksOf(P.specs[CHANGES].form, "change") : []), d); },
            function (d) { columnsOf(HYP, ["chromosomes", "iscn_karyotype", "purity", "ploidy"], d); }, viewData], done);
     }
 
@@ -531,7 +533,7 @@
 
     function chromosomeData(name, done) {
       all([genomeData, function (d) { load([fileOf("chrom", name)], d); }, function (d) { columnsOf(REGIONS, REGION_COLUMNS, d); },
-           function (d) { columnsOf(CHANGES, CHANGE_COLUMNS, d); }, function (d) { columnsOf(ARMS, armCells().map(function (c) { return c.column; }).concat(P.specs[ARMS] && built(ARMS) ? P.specs[ARMS].final_columns : []), d); }], done);
+           function (d) { columnsOf(CHANGES, CHANGE_COLUMNS.concat(built(CHANGES) ? P.remarksOf(P.specs[CHANGES].form, "change") : []), d); }, function (d) { columnsOf(ARMS, armCells().map(function (c) { return c.column; }).concat(P.specs[ARMS] && built(ARMS) ? P.specs[ARMS].final_columns : []), d); }], done);
     }
     function armCells() {
       return (rules.arm_columns || []);
@@ -713,7 +715,7 @@
         if (!g) { done(problem || region); return; }
         all([genomeData, function (d) { load([fileOf("chrom", t || h), fileOf("genes", t || h), fileOf("chrom", h), fileOf("genes", h)], d); },
              function (d) { columnsOf(REGIONS, REGION_COLUMNS.concat(["chrom", "start", "end", "median_log2"], built(REGIONS) ? P.specs[REGIONS].final_columns : []), d); },
-             function (d) { columnsOf(CHANGES, CHANGE_COLUMNS, d); },
+             function (d) { columnsOf(CHANGES, CHANGE_COLUMNS.concat(built(CHANGES) ? P.remarksOf(P.specs[CHANGES].form, "change") : []), d); },
              function (d) { columnsOf(INNER, INNER_COLUMNS, d); }, function (d) { columnsOf(REPEATS, REPEAT_COLUMNS, d); }, pageData], done);
       });
     }
@@ -1036,6 +1038,7 @@
         function get(n) { return column(id, n).cell(row); }
         var model = !problem && ready ? modelOf(id, k) : null, drawn = model && model.kind !== "not drawn";
         node.appendChild(el("div", { class: "cr-line" }, [el("h3", {}, [el("em", { text: eventName(id, row) })]),
+          remarkOfRow(id, get),
           el("span", { class: "text-muted", text: lineOf(id, get) }),
           el("span", { class: "cr-right" }, [drawn ? drawingSwitch("event:" + id + "|" + k) : null,
             el("span", { class: "cr-field" }, [words.finding + " ", stateOfRow(id, row)])])]));
@@ -1048,6 +1051,11 @@
         node.appendChild(fold);
         node.appendChild(P.noteField(words.interpretation, P.selection().interpretation(id, k), { "data-interpretation-of": id, "data-row": k }, function (text) { P.selection().setInterpretation(id, k, text); }));
       });
+    }
+    /* What must be read with the name of an opened row, beside its tier. */
+    function remarkOfRow(id, get) {
+      var form = P.specs[id].form, nodes = Object.keys(form.remarks || {}).map(function (n) { return P.remarkNode(form, n, get); }).filter(Boolean);
+      return nodes.length ? el("div", { class: "cr-remarks" }, nodes) : null;
     }
     function lineOf(id, get) {
       if (id !== EVENTS) { return get("chrom") + ":" + P.thousands(get("start")) + ", " + P.thousands(get("length")) + " bases"; }
@@ -1318,7 +1326,7 @@
             var tr = el("tr", { "data-finding-of": f.table, "data-finding-key": f.key, tabindex: "0" }, [el("td", { class: "cr-in" }, [stateOfRow(f.table, f.row)])].concat(
               small ? [who, what] : [el("td", { class: "cr-kindcol" }, [el("span", { class: "cr-kind", text: found.kinds[f.kind] })]), what, who],
               [el("td", { style: ink, text: f.value }), el("td", { class: "cr-evidence", text: f.support }), el("td", { text: f.callers.replace(/^[^:]*: /, "") }),
-                small ? el("td", { class: "vb-tablets" }, [P.tabletsNode(column(f.table, TABLETS).cell(f.row))]) : el("td", { class: "cr-reading", style: ink, text: f.reading })]));
+                small ? el("td", { class: "vb-tablets" }, [P.tabletsNode(column(f.table, TABLETS).cell(f.row))]) : el("td", { class: "cr-reading" }, f.reading.split("\n").map(function (said, i) { return el("div", i ? { class: "rt-remark", text: said } : { style: ink, text: said }); }))]));
             tr.addEventListener("click", function (ev) { if (!ev.target.closest("input, a, button, label, .cr-states")) { openFinding(f); } });
             tr.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && ev.target === tr) { openFinding(f); } });
             return tr;
@@ -1477,7 +1485,7 @@
     }
     function fillCard(box, card) {
       var spec = P.specs[card.table], names = [];
-      card.columns.forEach(function (c) { names = names.concat([c.column], c["else"]); });
+      card.columns.forEach(function (c) { names = names.concat([c.column], c["else"], P.remarksOf((spec || {}).form, c.column)); });
       function head(extra) { return el("div", { class: "cr-line" }, [el("h3", { text: card.title }), extra || null]); }
       function goTab() { P.showTab(card.tab, P.partWith(card.tab, card.table)); window.scrollTo(0, 0); }
       if (!spec || spec.status !== "built") { box.appendChild(head()); box.appendChild(el("p", { class: "cr-empty", text: whyNot(card.table) })); return; }
@@ -1503,6 +1511,8 @@
                 var text = cellText(c, row), said = P.shownAs((spec.form || {}).styles, c.column, text).replace(/^[^:\s]+:(?=[cgp]\.)/, "");   /* the change, without its sequence; the pointer shows both */
                 var node = el(i ? "td" : "th", { scope: i ? null : "row", title: text, class: P.isWord(text) ? "text-muted" : null }, [i ? el("div", { class: "cr-clamp", text: said }) : said]);
                 P.breakLong(i ? node.firstChild : node);
+                var remark = P.remarkNode(spec.form, c.column, function (n) { return table.column(n).cell(row); });
+                if (remark) { node.appendChild(remark); }
                 return node;
               })));
               tr.addEventListener("click", function (ev) { if (ev.target.tagName !== "INPUT") { goTab(); if (P.frameOf(card.table).isEvents) { openEvent(card.table, table.key(row)); } } });

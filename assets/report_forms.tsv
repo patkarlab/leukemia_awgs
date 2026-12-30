@@ -74,6 +74,10 @@
 #             service_unasked and service_hotspot, what the outside services say
 #             of each row (report_tablets.tsv), from the answers file of that
 #             kind and from its own cells.
+# remarks     COLUMN = REMARK|REMARK; ...: wherever the page draws a cell of COLUMN
+#             in a list, a card or the heading of an opened row, what the columns
+#             REMARK state stands small beneath it. Nothing is drawn where they
+#             state nothing, or where the table has no such column.
 # detail:ORDER  on a table shown as a grid: one group of the columns of an
 #             opened row, "Heading; COLUMN|COLUMN", a * in a column name
 #             for any text. An opened row lists its columns under the
@@ -91,9 +95,11 @@
 # rows_drawn  how many rows the form draws before it offers more.
 # stat:NAME   a figure for the header line and the cards of the form:
 #               count CONDITION           rows of this table that meet it
-#               names COLUMN where CONDITION
+#               names COLUMN [with COLUMN] where CONDITION
 #                                         the different stated cells of the
-#                                         column among those rows; "none"
+#                                         column among those rows, each with
+#                                         the stated cell of the second column
+#                                         in brackets; "none"
 #               groups N                  groups of at least N rows
 #               rows TABLE                rows of another table of the
 #                                         report ("not run" where it is not)
@@ -159,6 +165,7 @@ rearrangement_events	name	known_pair	A record is named where the dictionary give
 rearrangement_events	group	anchor	Events that share an anchor are drawn under one heading. An event with two anchors stands under the first, which is the anchor of its side A.
 rearrangement_events	flag_stated	match_flag	The annotator's own flag beside a name: a partner matched by band and not by gene, a call whose type differs from the type of its name.
 rearrangement_events	nothing	not stated	No cell of the table is empty.
+rearrangement_events	remarks	event_name = known_place	The name and the tier of an event are not shown without what is known of its place.
 rearrangement_events	rows_drawn	200	The view of every event holds some thousands of rows.
 rearrangement_events	stat:records	rows junctions	Structural variant records read.
 rearrangement_events	stat:junctions	distinct junctions.junction_id	Junctions: records within the junction distance are one.
@@ -167,7 +174,7 @@ rearrangement_events	stat:callers	tokens junctions.callers	The callers that wrot
 rearrangement_events	stat:source	source junctions	The file the records were read from.
 rearrangement_events	stat:reference	stated reference_t2t	The reference the callers were run on, as the step that builds the report is told.
 rearrangement_events	stat:reportable	count reportable = yes	Card.
-rearrangement_events	stat:defining	names known_pair where tier = defining | defining?; default_view = yes	Card: the events of the defining tier that are in the default view, by name.
+rearrangement_events	stat:defining	names known_pair with known_place where tier = defining | defining?; default_view = yes	Card: the events of the defining tier that are in the default view, by name.
 rearrangement_events	stat:defining_below	count tier = defining | defining?; default_view != yes	Card: the events of the defining tier that are not in the default view, counted. They are under Defining only.
 rearrangement_events	stat:confirmed	count nanomonsv_state = confirmed	Card.
 rearrangement_events	stat:groups	groups 2	Card: anchors with two partners or more.
@@ -176,9 +183,11 @@ rearrangement_events	stat:excluded	rows junctions_excluded	Card: records the exc
 junctions	shape	grid	Every record, every column.
 junctions	stat:records	rows junctions	For the line the grid is folded under.
 junctions	stat:shown	count reportable != yes	For the line the grid is folded under.
+junctions	remarks	known_pair = known_place	The name is not shown without what is known of the place.
 junctions_excluded	shape	grid	The records the exclusion list took out, so that none is out of reach.
 junctions_excluded	folded	yes	Below the events.
 junctions_excluded	stat:records	rows junctions_excluded	For the line the grid is folded under.
+junctions_excluded	remarks	excluded_reason = known_place	What is known of its place is read with it.
 duplication_rows	shape	events	One row per duplication, in the same form.
 duplication_rows	made_from	duplications	The rows of the two duplication callers.
 duplication_rows	key	table_part|source_label|gene|chrom|ref_pos|dup_length_bp|acceptor_pos|donor_pos	The key of the source table: each row is its own.
@@ -229,6 +238,7 @@ gene_regions	shape	grid	A plain table with a row of controls.
 gene_regions	copy_state	cn_hypotheses; parts state,mean_copies; label region in hg38; measured log2_vs_panel copies_expected	The columns of the copy state follow the chosen hypothesis. The options are those of the step COPY_STATE_GENE_CNV.
 gene_regions	pictures	gene_plots by region	The depth across each region as the pipeline drew it, shown when a row is opened.
 gene_segments	shape	grid	A plain table with a row of controls.
+gene_segments	remarks	region = known_place	What is known of its place is read with it.
 junction_depth_support	shape	grid	A plain table with a row of controls.
 chromosome_depth	shape	grid	A plain table.
 chromosome_depth	folded	yes	Folded away until the reader opens it.
@@ -299,6 +309,7 @@ germline_candidate_counts	shape	grid	A plain table.
 germline_candidate_counts	folded	yes	Kept folded below the table of the candidates.
 germline_candidate_counts	stat:lines	rows germline_candidate_counts	The number of lines of the count.
 germline_gene_sv	shape	grid	A plain table with a row of filters; one row per record.
+germline_gene_sv	remarks	genes_touched = known_place	What is known of its place is read with it.
 germline_gene_sv	detail:1	Record; genes_touched|sv_type|sv_len|chrom_a|pos_a|gene_a|band_a|chrom_b|pos_b|gene_b|band_b|sv_id|sample	An opened row lists these first: what the record is and where its ends lie.
 germline_gene_sv	detail:2	Support; callers|n_callers|junction_callers|support_*|filter_*|nanomonsv_*|evidence	The callers of the record and the reads each gives it.
 germline_gene_sv	detail:3	Orientation; strands|orientation|orientation_*|caller_orientations_agree	The orientation of the record as each caller states it.
@@ -406,6 +417,7 @@ qc_depth_curve	stat:rows	rows qc_depth_curve	The rows.
 qc_length_histogram	stat:rows	rows qc_length_histogram	The rows.
 qc_quality_histogram	stat:rows	rows qc_quality_histogram	The rows.
 cn_changes	shape	grid	A plain table with a row of controls.
+cn_changes	remarks	change = known_place	What is known of its place is read with it.
 cn_changes	changes_of	cn_hypothesis_karyotype|gene_segments	The changes in the genome by the karyotype record of each hypothesis; the segments inside genes from the table of segments.
 cn_changes	follows	cn_hypotheses by hypothesis or every hypothesis	The changes of the chosen hypothesis; a segment inside a gene belongs to every hypothesis.
 cn_changes	findings	yes	A row is included, excluded with a reason, or left.

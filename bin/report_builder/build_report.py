@@ -771,13 +771,14 @@ def figure(expression, tid, cfg, held, stated, words, where):
         return str(len(meeting(rest)))
     if kind == "names":
         column, word, condition = rest.partition(" where ")
-        column = column.strip()
-        if not word or column not in held[tid]["names"]:
-            raise BuildError(f"{where}: names COLUMN where CONDITION, with a "
-                             f"column of the table: {rest!r}")
+        column, _with, beside = (p.strip() for p in column.partition(" with "))
+        if not word or any(c not in held[tid]["names"] for c in [column] + ([beside] if beside else [])):
+            raise BuildError(f"{where}: names COLUMN [with COLUMN] where CONDITION, with "
+                             f"columns of the table: {rest!r}")
         cells = held[tid]["column"](column)
-        seen = list(dict.fromkeys(cells[r] for r in meeting(condition)
-                                  if cells[r] not in not_a_value))
+        said = held[tid]["column"](beside) if beside else [NONE] * len(cells)
+        seen = list(dict.fromkeys(cells[r] + ("" if said[r] in not_a_value else f" ({said[r]})")
+                                  for r in meeting(condition) if cells[r] not in not_a_value))
         return ", ".join(seen) or NONE
     if kind == "groups":
         made = [name for name, how in cfg.forms[tid]["specs"]
@@ -819,6 +820,16 @@ def fill(wording, figures, where):
     return "".join(out)
 
 
+def remarks_of(tid, form, names):
+    """{column: [the columns whose words stand beneath its cells]}: the rule remarks of a
+    table, without the columns the table does not have."""
+    absent = [column for column in form["remarks"] if column not in names]
+    if absent:
+        raise BuildError(f"table {tid}: no column {', '.join(absent)} (remarks of report_forms.tsv)")
+    kept = {column: [n for n in listed if n in names] for column, listed in form["remarks"].items()}
+    return {column: listed for column, listed in kept.items() if listed}
+
+
 def form_entry(tid, cfg, held, stated, words, general):
     """What the page needs to show a table: its figures, its wording with
     the figures filled in, its controls, its words and how its values are
@@ -845,7 +856,8 @@ def form_entry(tid, cfg, held, stated, words, general):
         # the words of a button that unfolds it, and of the same button when
         # it is open; a table without them has the line alone
         entry["button"] = [folded["show"], folded["hide"]] if "show" in folded and "hide" in folded else None
-    entry.update(findings=form["findings"], excluded_columns=form["excluded_columns"])
+    entry.update(findings=form["findings"], excluded_columns=form["excluded_columns"],
+                 remarks=remarks_of(tid, form, held[tid]["names"]))
     if form["shape"] != "events":
         labels = dict(general)
         labels.update(dict(part("label")))

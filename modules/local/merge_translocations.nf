@@ -47,6 +47,7 @@ process MERGE_TRANSLOCATIONS {
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
     #   annotate_al_fusions.py panel_labels.py evidence_rules.py
+    #   known_places.py type_breakends_by_orientation.py
     merge_translocations.py \\
         --input    ${annotated} \\
         --outdir   . \\

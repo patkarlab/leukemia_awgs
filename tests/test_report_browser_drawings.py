@@ -436,7 +436,8 @@ def drive(report, out_json):
         c["gaps"] = page.eval_on_selector_all('.cr-tab[data-tab="methylation"] .cr-gap', "els => els.map(e => [e.dataset.gapOf, e.textContent])")
         tab("case")
         c["gaps_case"] = page.eval_on_selector_all('.cr-tab[data-tab="case"] .cr-gap', "els => els.map(e => [e.dataset.gapOf, e.textContent])")
-        c["card_names"] = page.eval_on_selector_all(f'[data-card-of="{EVENTS}"] tbody th', "els => els.map(e => e.textContent)")
+        c["card_names"] = page.eval_on_selector_all(f'[data-card-of="{EVENTS}"] tbody th', "els => els.map(e => { const own = e.cloneNode(true); own.querySelectorAll('.rt-remark').forEach(x => x.remove()); return own.textContent; })")
+        c["card_remarks"] = page.eval_on_selector_all(f'[data-card-of="{EVENTS}"] tbody th', "els => els.map(e => [...e.querySelectorAll('.rt-remark')].map(x => x.textContent))")
         # ---- 29 --------------------------------------------------------------------
         c["widths"] = {}
         for wide in (1280, 1440):
@@ -967,6 +968,8 @@ def main(argv=None):
               and any(k in manifest["words"] for k in ev["known_pair"]), named[:5])
         check("26 the card and the arcs over the genome carry it", c["card_names"] == [named[event_keys.index(k)] for k in in_view[:len(c["card_names"])]]
               and sorted(c["arc_names"]) == sorted(named[event_keys.index(k)] for k in between), (c["card_names"], c["arc_names"]))
+        check("26 what is known of the place of an event stands under its name in the card", [bool(r) for r in c["card_remarks"]] ==
+              [ev["known_place"][event_keys.index(k)] not in manifest["words"] for k in in_view[:len(c["card_names"])]], c["card_remarks"])
         check("26 in print the arcs carry their names", sorted(seen["final_on"]["arcs"]) == sorted(named[event_keys.index(k)] for k in between), seen["final_on"]["arcs"])
         check("27 the printed event is the one the reader included", seen["final_on"]["events"] == [end_key], seen["final_on"]["events"])
         check("28 the chromosome without data opens on a click and says why", c["empty_hit"] and c["empty"] == [plan["no_data"], words["chromosome_no_data"]], c["empty"])

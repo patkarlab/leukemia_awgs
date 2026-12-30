@@ -67,6 +67,9 @@ How a column is worked out (report_event_columns.tsv, column `how`)
                            the first end of the row (a or b), joined by ,
   lead COLUMN              the cell of the lead record
   stated COLUMN            the first stated cell, in lead order
+  stated_if_there COLUMN   the same; nothing is stated where the source has no
+                           such column (a table of the panel that not every
+                           panel has writes it)
   named COLUMN             the cell of the first record that states `name`
   named_or_lesion COLUMN | LESION
                            the same; where no record carries a name, the tier
@@ -443,6 +446,8 @@ class Deriver:
             return ",".join(ends[r] for r in rows)
         if how == "lead":
             return self.cell(arg, lead)
+        if how == "stated_if_there":
+            return self.make("stated", arg, key, by, rows, ends, one_chromosome, group, flagged, made) if arg in self.columns else None
         if how == "stated":
             return next((c for c in (self.cell(arg, r) for r in rows)
                          if self.stated(c)), None)

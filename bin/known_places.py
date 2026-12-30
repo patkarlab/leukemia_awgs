@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""
+known_places.py
+
+Places of the genome where a junction is known not to be what it seems: an
+inherited difference between the reference and most people, or a piece that
+the reference lacks. A panel block may name a table of them (key
+known_places); the words of the table then stand beside every junction that
+lies at such a place, in the column known_place.
+
+Nothing is filtered: the words change no tier, no view and no order.
+
+The table (tab-separated; lines beginning with # are notes)
+-----------------------------------------------------------
+  kind      junction   both ends of the junction lie in the two ranges, in
+                       either order
+            one_end    one end, whichever, lies in the first range, and no row
+                       of kind junction holds for the junction. The second
+                       range is empty
+  chrom_a, start_a, end_a, chrom_b, start_b, end_b
+            the ranges. The middle of a range is the end as measured; a range
+            reaches to each side of it by junction_tolerance_bp of the
+            panel's evidence rules at most
+  sv_type   what the junction describes (DEL, DUP, INV, INS, TRA), read as
+            bin/type_breakends_by_orientation.py reads a row; any for all
+  normals   in how many of how many normals the place was found ("3 of 3"),
+            written by bin/derive_known_place_normals.py; not counted where
+            the words do not need it
+  words     what is printed; {normals} stands for the cell normals
+  basis     where the words come from. Not printed
+
+The first row that holds gives the words.
+"""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import type_breakends_by_orientation as breakends
+
+__version__ = "0.1.0"
+
+COLUMN = "known_place"
+COLUMNS = ["kind", "chrom_a", "start_a", "end_a", "chrom_b", "start_b", "end_b", "sv_type", "normals", "words", "basis"]
+KINDS = ("junction", "one_end")
+TYPES = ("DEL", "DUP", "INV", "INS", "TRA", "any")
+NOT_COUNTED = "not counted"
+
+
+class PlaceError(Exception):
+    pass
+
+
+def _range(row, end, tolerance, where):
+    chrom, start, stop = (row[f"{part}_{end}"].strip() for part in ("chrom", "start", "end"))
+    if not (chrom or start or stop):
+        return None
+    try:
+        start, stop = int(start), int(stop)
+    except ValueError:
+        raise PlaceError(f"{where}: end {end}: start and end are whole numbers") from None
+    if not chrom or start < 1 or stop < start:
+        raise PlaceError(f"{where}: end {end} is no range")
+    if stop - start > 2 * tolerance:
+        raise PlaceError(f"{where}: end {end} reaches more than {tolerance} bp to a side (junction_tolerance_bp)")
+    return chrom, start, stop
+
+
+def read_rows(path):
+    """(the lines before the header, the rows as they stand)."""
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    notes = [ln for ln in lines if ln.startswith("#")]
+    rows = csv.DictReader([ln for ln in lines if ln.strip() and not ln.startswith("#")], delimiter="\t")
+    if rows.fieldnames != COLUMNS:
+        raise PlaceError(f"{path}: the columns are {', '.join(COLUMNS)}")
+    return notes, list(rows)
+
+
+def load(path, tolerance):
+    """[place]: the rows of the table, checked, each with its ranges `a` and
+    `b` (None for a row of one end) and its words as they are printed."""
+    out = []
+    for number, row in enumerate(read_rows(path)[1], start=1):
+        where = f"{path}, row {number}"
+        if None in row or None in row.values():
+            raise PlaceError(f"{where}: not {len(COLUMNS)} cells")
+        if row["kind"] not in KINDS:
+            raise PlaceError(f"{where}: kind is {' or '.join(KINDS)}")
+        if row["sv_type"] not in TYPES:
+            raise PlaceError(f"{where}: sv_type is one of {', '.join(TYPES)}")
+        a, b = (_range(row, end, tolerance, where) for end in "ab")
+        if a is None or (b is None) != (row["kind"] == "one_end"):
+            raise PlaceError(f"{where}: a junction has two ends in this table, one_end has the first alone")
+        if not row["words"].strip() or not row["basis"].strip():
+            raise PlaceError(f"{where}: words and basis are stated")
+        if "{normals}" in row["words"] and " of " not in row["normals"]:
+            raise PlaceError(f"{where}: the words name the normals and none were counted (bin/derive_known_place_normals.py)")
+        out.append(dict(row, a=a, b=b, printed=row["words"].replace("{normals}", row["normals"])))
+    return out
+
+
+def _lies(end, place):
+    return place is not None and end[0] == place[0] and place[1] <= end[1] <= place[2]
+
+
+def words(places, row):
+    """The words for a row of the annotated junction table, or ''."""
+    try:
+        ends = [(row[f"chrom_{e}"], int(row[f"pos_{e}"])) for e in "ab"]
+    except (KeyError, TypeError, ValueError):
+        return ""
+    what = breakends.row_class(row.get("sv_type"), row.get("chrom_a"), row.get("chrom_b"), row.get("strands"))
+    fits = [p for p in places if p["sv_type"] in ("any", what)]
+    for p in fits:
+        if p["b"] and any(_lies(x, p["a"]) and _lies(y, p["b"]) for x, y in (ends, ends[::-1])):
+            return p["printed"]
+    for p in fits:
+        if not p["b"] and any(_lies(x, p["a"]) for x in ends):
+            return p["printed"]
+    return ""

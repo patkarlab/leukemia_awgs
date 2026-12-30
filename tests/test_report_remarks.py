@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""
+test_report_remarks.py
+
+What must be read with a cell (rule remarks of assets/report_forms.tsv) stands beneath it
+wherever the page draws the cell. The report is the constructed example
+(tests/constructed_case/constructed_case.zip), whose made-up table of known places says of a
+named deletion of the defining tier that it is no deletion, and of a loss that it is inherited.
+
+  1. the tables             the column of the rule stands in the report; the words of the event
+                            are those of its records, and the card of the defining events names
+                            the deletion with its words
+  2. where the name stands  the front page, the tab Genes, the row of the tab Rearrangements and
+                            the opened row, the changes of copy number, the lines of the genes a
+                            loss or a gain is highlighted for: the words stand there
+  3. "defining"             no row of the page says it of that event without the words
+  4. the final report       the row and the line of the summary have the words, in the browser
+                            and in the page of the command line
+  5. where nothing is known nothing is drawn
+
+Usage
+-----
+  python3 tests/test_report_remarks.py
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import final_driver  # noqa: E402
+
+PASSES, FAILURES = 0, []
+EVENTS, CHANGES = "rearrangement_events", "cn_changes"
+PLACE, INHERITED = "No deletion: made up.", "Made-up inherited loss"
+NAMED = "del(4)(q12q12), constructed"
+ROWS = {"cn_hypotheses": 1}
+# The words of every remark that is seen, with the row, card line or heading it stands in; and
+# every row in view that says "defining" of the deletion, with all its words.
+SEEN = r"""() => { const shown = n => n.getClientRects().length > 0, words = n => n.innerText.replace(/\s+/g, ' ');
+  const row = n => n.closest('tr') || n.closest('.cr-line') || n.closest('.cr-remarks') || n.parentElement;
+  return { remarks: Array.from(document.querySelectorAll('.rt-remark')).filter(shown).map(n => [n.textContent, words(row(n))]),
+           defining: Array.from(document.querySelectorAll('tr')).filter(n => shown(n) && /defining/.test(n.innerText) && n.innerText.includes('NAME')).map(words) }; }"""
+
+
+def check(name, ok, detail=""):
+    global PASSES
+    if ok:
+        PASSES += 1
+    else:
+        FAILURES.append(name)
+        print(f"  FAILED: {name}  {str(detail)[:700]}")
+
+
+def main():
+    look = SEEN.replace("NAME", NAMED)
+    held = {}
+
+    def tasks(tmp, manifest, given, report):
+        import test_report_sheet as sheet_test
+        held["manifest"] = manifest
+        of = {t["id"]: t for t in manifest["tables"]}
+        for t in (EVENTS, CHANGES):                                  # the rows with words, and one without
+            every = sheet_test.entries(report, of[t], range(of[t]["rows"]))
+            told = [e for e in every if PLACE in str(e) or INHERITED in str(e)]
+            given["tables"][t] = told + [e for e in every if e not in told][:1]
+            held[t] = len(told)
+        file = str(tmp / "given.selection.json")
+        out = []
+        for tab in ("case", "genes", "rearrangements", "copy_number"):
+            out += [["_", "ask", f"async () => {{ document.querySelector('a[data-tab=\"{tab}\"], button[data-tab=\"{tab}\"]').click(); await new Promise(r => setTimeout(r, 2500)); }}"], [tab, "ask", look]]
+            if tab == "rearrangements":
+                out += [["_", "ask", "async () => { Array.from(document.querySelectorAll('.ev-table tbody tr')).find(n => n.innerText.includes('" + NAMED + "')).querySelector('button, td').click(); await new Promise(r => setTimeout(r, 1500)); }"], ["opened", "ask", look]]
+        return out + [["_", "load", file], ["final", "paper"], ["line", "command", file, str(tmp / "line.html")]]
+    seen = final_driver.run(__file__, tasks, ROWS)
+    check("the test environment is there (REPORT_TEST_ENV)", seen is not None)
+    if seen is None or "failed" in seen:
+        check("the browser went through the tasks", False, (seen or {}).get("failed"))
+        print(f"{PASSES} passed, {len(FAILURES)} failed")
+        return 1
+    check("no error of the page", not seen["errors"], seen["errors"][:3])
+
+    # ---- 1
+    of = {t["id"]: t for t in held["manifest"]["tables"]}
+    check("1 the rule is in the report", of[EVENTS]["form"]["remarks"] == {"event_name": ["known_place"]} and of[CHANGES]["form"]["remarks"] == {"change": ["known_place"]}, of[EVENTS]["form"].get("remarks"))
+    card = next(c["value"] for c in of[EVENTS]["form"]["cards"] if c["label"] == "Defining")
+    check("1 the card names the deletion with its words", f"{NAMED} ({PLACE}" in card, card)
+
+    # ---- 2, 3 and 5
+    def lines(at, text):
+        return [row for said, row in seen[at]["remarks"] if text in said]
+    check("2 the front page", any(NAMED in r for r in lines("case", PLACE)) and any("GENE13" in r for r in lines("case", INHERITED)), seen["case"])
+    check("2 the tab Genes", any(NAMED in r and "defining" in r for r in lines("genes", PLACE)) and len(lines("genes", INHERITED)) >= 2, seen["genes"])
+    check("2 the row", any(NAMED in r and "defining" in r for r in lines("rearrangements", PLACE)), seen["rearrangements"])
+    check("2 the opened row", len(lines("opened", PLACE)) == len([r for r in lines("rearrangements", PLACE)]) + 1, seen["opened"]["remarks"])
+    check("2 the changes of copy number", any("exons 15-28" in r for r in lines("copy_number", INHERITED)), seen["copy_number"]["remarks"])
+    check("2 the lines of the genes that are highlighted", any("GENE13: " + INHERITED in r for r in lines("case", INHERITED)), lines("case", INHERITED))
+    for at in ("case", "genes", "rearrangements", "opened"):
+        bare = [r for r in seen[at]["defining"] if PLACE not in r]
+        check(f"3 {at}: \"defining\" is not met without the words", not bare, bare)
+    others = [r for at in ("case", "genes", "rearrangements", "copy_number") for said, r in seen[at]["remarks"] if PLACE not in said and INHERITED not in said]
+    check("5 nothing is drawn where nothing is known", not others, others)
+
+    # ---- 4
+    check("4 two events and one change have words", (held[EVENTS], held[CHANGES]) == (2, 1), (held[EVENTS], held[CHANGES]))
+    check("4 the command line writes the page", seen["line"][0] == 0, seen["line"])
+    for name, page in (("the browser", seen["final"]), ("the command line", seen["files"].get("line.html", ""))):
+        said = final_driver.words(page)
+        check(f"4 {name}: the event has the words in its row and in the summary", said.count(PLACE) == 2, said.count(PLACE))
+        check(f"4 {name}: and so has the loss, as an event and as a change", said.count(INHERITED) == 4, said.count(INHERITED))
+    print(f"{PASSES} passed, {len(FAILURES)} failed")
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--drive"]:
+        sys.exit(final_driver.drive(*sys.argv[2:5]))
+    sys.exit(main())

@@ -504,6 +504,7 @@
     state.shown.forEach(function (name) {
       var link = (self.spec.links || {})[name];
       if (link) { names = names.concat(link.chromosome ? [link.chromosome] : [], link.positions); }
+      names = names.concat(remarksOf(self.form, name));
     });
     ensureColumns(this.spec.id, names, function (problem) {
       if (problem) { self.fail(problem); return; }
@@ -676,7 +677,21 @@
   /* A path of pages or files, each name of it written for an address. */
   function pathOf(text) { return String(text).split("/").map(encodeURIComponent).join("/"); }
 
+  /* What must be read with a cell (rule remarks of report_forms.tsv): the cells of other
+   * columns of its row that state something, small beneath it. */
+  function remarkNode(form, name, get) {
+    var said = remarksOf(form, name).map(get).filter(function (text) { return text !== undefined && text !== null && !isWord(text); });
+    return said.length ? el("div", { class: "small rt-remark", "data-remark-of": name, text: said.join(" ") }) : null;
+  }
+  function remarksOf(form, name) { return ((form || {}).remarks || {})[name] || []; }
+
   Frame.prototype.cellNode = function (name, row) {
+    var table = this.table, td = this.plainCell(name, row), remark = remarkNode(this.form, name, function (c) { return table.column(c).cell(row); });
+    if (remark) { td.appendChild(remark); }
+    return td;
+  };
+
+  Frame.prototype.plainCell = function (name, row) {
     var text = this.table.column(name).cell(row), link = (this.spec.links || {})[name];
     if (this.form.file_links === name && manifest.published && !isWord(text) && !/\/$/.test(text)) {
       /* A file of the run, by the way from this report to the output folder. */
@@ -1580,8 +1595,15 @@
    *   links    {column: link}: the links of the table the columns are of
    *   title    what the cell is about, for a pair of pages
    *   print    true in the list of excluded rows: the reason of a flag in
-   *            words, not under the pointer */
+   *            words, not under the pointer
+   * What must be read with the first column (rule remarks) stands beneath. */
   function formCell(cell, get, ctx) {
+    var td = drawnCell(cell, get, ctx), remark = cell.columns.length ? remarkNode(ctx.form, cell.columns[0], get) : null;
+    if (remark) { td.appendChild(remark); }
+    return td;
+  }
+
+  function drawnCell(cell, get, ctx) {
     var c = cell.columns, form = ctx.form, styles = ctx.styles, td, text, line;
     if (cell.kind === "side") {
       td = el("td", { class: "ev-side" }, [el("strong", { text: get(c[0]) }), " ",
@@ -3104,7 +3126,7 @@
       el("tbody", {}, section.excluded.map(function (r, n) {
         function get(name) { return r.cells[at[name]]; }
         if (!printed) {
-          return el("tr", { "data-key": r.key }, names.map(function (name) { return el("td", { text: get(name) }); })
+          return el("tr", { "data-key": r.key }, names.map(function (name) { return el("td", { text: get(name) }, [remarkNode(form, name, get)]); })
             .concat([el("td", { "data-cell": "reason", text: r.reason || words.not_given })]));
         }
         var ctx = { form: form, styles: form.styles, links: spec.links || {}, print: true, index: n + 1, reason: r.reason, nothing: words.not_given };
@@ -4176,7 +4198,7 @@
     /* What the panels ask of the page (report_panels.js). */
     var page = {
       manifest: manifest, E: E, el: el, clear: clear, filled: filled, thousands: thousands, tables: tables, specs: specs, frames: frames, charts: drawnCharts,
-      selection: function () { return selection; }, remember: remember, finalCells: finalCells, ensureColumns: ensureColumns, loadFile: loadFile, drawn: drawn,
+      selection: function () { return selection; }, remember: remember, finalCells: finalCells, remarkNode: remarkNode, remarksOf: remarksOf, ensureColumns: ensureColumns, loadFile: loadFile, drawn: drawn,
       chosenKey: chosenKey, choose: setChoice, breakLong: breakLong, gaps: gaps, gapsName: GAPS_NAME, gapsOf: GAPS_OF, showTab: showTab, showPart: showPart, partWith: partWith, startingRows: startingRows, stateNodes: stateNodes,
       bar: function () { return bar; }, barState: function () { return barState; }, barCounts: barCounts, tabletsNode: tabletsNode,
       noteField: noteField, field: field, fill: fill, settled: settled, shownAs: shownAs, styleOf: styleOf, isWord: isWord, unsaid: unsaid, pageAddress: pageAddress, hasPage: hasPage, labelsOf: labelsOf, frameOf: frameOf,
