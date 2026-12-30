@@ -15,13 +15,16 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
 
 ## A. The files
 
-1. Take `aWGS_HEME_v1_2_pipeline_tables_v2.zip` from From_Gandalf (MD5 bde835fd2829b05585f250f7c5ff9b16). Unpack it to
+1. Take `aWGS_HEME_v1_2_pipeline_tables_v3.zip` from From_Gandalf (MD5 832bc7f5a403c2fc02686db8d3ef91b7). Versions 1 and 2 are
+   not used. Unpack it to
    `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/pipeline/`, check `MD5SUMS.txt`, make the files read-only. Read `README.txt` there.
    The three files of the locked panel in it have to equal those already in `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/`.
 2. Make three more tables there with the scripts of the pipeline and the annotations named in the heads of the `AL_v2` tables:
    `gene_transcripts` (`bin/derive_reference_transcripts.py`, tag MANE Select) and `coding_exons` for both references
    (`bin/derive_coding_exons.py`). Two genes carry a newer symbol in the annotation than in the panel files: `gene_aliases` of the package
    gives both. Say which entries have no transcript. Loci, clusters, repeat entries and genes without a protein are expected there.
+   One gene of the pseudoautosomal region, P2RY8, stands only on chrY in the T2T annotation, while the panel reads it on chrX. Say in the
+   report of this step which entries of the made tables lie on another chromosome than the entry of the panel, and change nothing.
 
 ## B. The block
 
@@ -76,6 +79,11 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
     - A sorted sample holds few normal cells. In the table of germline candidates of such a sample a line says that inherited and acquired
       variants cannot be told apart by the allele fraction there.
     - `risk_group` of the dictionary stands beside the tier of a named pair, for the disease group Myeloma only.
+    - Gain and loss are read against the ploidy of the selected hypothesis, as the head of `risk_lesions` says, not against two copies.
+    - Names in `target` are compared as the annotation of the junctions compares them: case is not read, and IGH, IGH_locus and
+      IGH_LOCUS are one name. A test holds a junction under each spelling.
+    - Double-hit is counted from the letters in the column `criterion`; the sentences of the head on TP53 are printed when both of its
+      lesions are found.
     - The rule engine knows no disease and no lesion: both come from the tables. Test all combinations of the lesions.
 
 ## E. Proof
