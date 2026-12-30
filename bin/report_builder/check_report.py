@@ -148,7 +148,7 @@ def own_files(report):
         yield rel, path
 
 
-def check_made(tid, cfg, entry, store, held, words, wording, problems):
+def check_made(tid, cfg, entry, store, held, words, wording, problems, rule_files=None):
     """A table made from another: worked out again from the cells of that
     table as the page holds them, it is the same cell for cell, and every
     row of that table is in exactly one of its rows."""
@@ -162,7 +162,7 @@ def check_made(tid, cfg, entry, store, held, words, wording, problems):
                           f"does not hold")
         return
     try:
-        names, cells = build_report.derive_table(tid, cfg, held[source], words, wording)
+        names, cells = build_report.derive_table(tid, cfg, held[source], words, wording, rule_files)
     except build_report.BuildError as exc:
         problems.add(tid, f"it cannot be worked out again from table {source}: {exc}")
         return
@@ -199,11 +199,11 @@ def check_index(report, tid, cfg, entry, store, entries, held, wording, problems
             problems.add(tid, f"the page {page} is not in the report")
 
 
-def check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, wording):
+def check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, wording, rule_files):
     """The table of the changes of copy number: made again from the records of
     the hypotheses and the table of segments of the page it is the same."""
     try:
-        names, cells = build_report.changes_table(cfg, form, inputs, held, groups, wording)
+        names, cells = build_report.changes_table(cfg, form, inputs, held, groups, wording, None, rule_files)
     except build_report.BuildError as exc:
         problems.add(tid, f"it cannot be worked out again: {exc}")
         return
@@ -712,10 +712,10 @@ def check_tables(report, manifest, cfg, inputs, words, wording, problems,
         # table made from another are worked out again from that table.
         offset, origin = 0, []
         if made_from:
-            check_made(tid, cfg, entry, store, held, words, wording, problems)
+            check_made(tid, cfg, entry, store, held, words, wording, problems, rule_files)
             files, offset = [], rows
         if form["changes_of"]:
-            check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, wording)
+            check_changes(tid, cfg, form, entry, store, inputs, held, problems, groups, wording, rule_files)
             files, offset = [], rows
         if form["panel_of"]:
             check_panel(tid, cfg, entry, store, inputs, problems)

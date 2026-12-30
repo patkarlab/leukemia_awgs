@@ -155,7 +155,7 @@ def changes(folder):
         files[-1].write_text(json.dumps({"hypothesis": h, "abnormalities": listed, "iscn_terms_of_changes": [
             {"label": "del(A)", "karyotype_style": "del(A)(p1)", "sequence_based": "Ap1x1"}]}))
     held = {"region": ["R1", "R1", "R2"], "chrom": ["ctgB"] * 3, "start": ["1000", "5000", "100"], "end": ["2500", "6000", "900"], "call": ["GAIN", "LOSS", "LOSS"],
-            "copy_number": ["3.0", "1.1", "1.0"], "copies_expected": ["2"] * 3, "exons": ["2-4", "7", "none"], "transcript_gene": ["none"] * 3, "junction_match": ["none", "a junction at both edges", "none"],
+            "copy_number": ["3.0", "1.1", "1.0"], "copies_expected": ["2"] * 3, "exons": ["2-4", "7", "none"], "transcript_gene": ["R1", "R1", "R2"], "junction_match": ["none", "a junction at both edges", "none"],
             "junctions": ["none", "J1", "none"], "junction_reads": ["none", "9", "none"], "junction_molecules": ["none", "8", "none"], "default_view": ["yes", "yes", "no"]}
     segments = {"rows": 3, "column": lambda n: held[n]}
     names, cells = change_table.make(files, segments)
@@ -233,10 +233,46 @@ def drivers(folder):
     check("9 no copy of the one X of a man is a loss, and stands first", rows[0]["gene"] == "TSX" and rows[0]["copies"] == "0", str(rows[0]))
     rows = made([(a, b, c, d, "2" if b == "chrX" else e, f, g, "gain" if b == "chrX" else h) for a, b, c, d, e, f, g, h in seg])
     check("9 two copies of X in a man are a gain", ("1", "ONX", "2", "1") in {(r["hypothesis"], r["gene"], r["copies"], r["copies_expected"]) for r in rows})
-    check("9 a loss inside a gene is read for the gene the step names, else for the marked entry of the region",
-          gene_groups.reading_of(held, "ON1,BOTH", "none", "loss") == ("BOTH", "Tumour suppressor gene loss")
-          and gene_groups.reading_of(held, "ON1,BOTH", "ON1", "loss") == ("ON1", "none") and gene_groups.reading_of(held, "ON1,BOTH", "ON1", "gain") == ("ON1", "Oncogene gain")
-          and gene_groups.reading_of(None, "ON1,BOTH", "ON1", "gain") == ("ON1", "none"))
+    check("9 a change is read for the first of its genes that is marked for it, else for the first of them; without a gene it has no reading",
+          gene_groups.reading_of(held, ["ON1", "BOTH"], "loss") == ("BOTH", "Tumour suppressor gene loss")
+          and gene_groups.reading_of(held, ["ON1"], "loss") == ("ON1", "none") and gene_groups.reading_of(held, ["ON1", "BOTH"], "gain") == ("ON1", "Oncogene gain")
+          and gene_groups.reading_of(None, ["ON1"], "gain") == ("ON1", "none") and gene_groups.reading_of(held, [], "loss") == ("none", "none"))
+    wide = gene_groups.COLUMNS + [gene_groups.LOSS_WORDS]
+    tsv(cfg.assets / gene_groups.FILES["groups"], wide, [r + ["Loss of a made-up target" if r[0] == "BOTH" else "none"] for r in groups])
+    own = gene_groups.read(cfg)
+    check("9 a loss that is not that of a tumour suppressor has the words its row gives, and its gain the usual ones",
+          gene_groups.reading_of(own, ["BOTH"], "loss")[1] == "Loss of a made-up target" and gene_groups.reading_of(own, ["BOTH"], "gain")[1] == "Oncogene gain"
+          and gene_groups.reading_of(own, ["TS1"], "loss")[1] == "Tumour suppressor gene loss")
+    tsv(cfg.assets / gene_groups.FILES["groups"], wide, [r + ["Loss of a made-up target" if r[0] == "ON1" else "none"] for r in groups])
+    said = refused(lambda: gene_groups.read(cfg), gene_groups.GroupError)
+    check("9 words for a loss that is not highlighted are refused", said is True, str(said))
+    segments_by_place(held)
+
+
+def segments_by_place(held):
+    """A region holds two genes and the bases around them: a segment has the gene it
+    meets, and never the name of a gene it does not reach. Every name is made up."""
+    region, places = "TS1,ON1,BOTH", {"TS1": [("c", 1000, 2000)], "ON1": [("c", 500000, 501000)], "BOTH": [("c", 900000, 950000)]}
+    #         start    end      call    exons               the name                                      gene    genes       reading                        exons     its own
+    wanted = [(1500, 1800, "LOSS", "none;none;2-3", "TS1 loss, exons 2-3", "TS1", "TS1", "Tumour suppressor gene loss", "TS1: 2-3", "2-3"),
+              (500100, 500900, "LOSS", "none;5;none", "ON1 loss, exon 5", "ON1", "ON1", "none", "ON1: 5", "5"),
+              (300000, 305000, "LOSS", "none;none;none", "loss beside ON1, 195 kb away", "none", "none", "none", "none", "none"),
+              (2100, 2600, "HOMOZYGOUS_LOSS", "none;none;none", "loss beside TS1, 100 bp away", "none", "none", "none", "none", "none"),
+              (910000, 911000, "GAIN", "none;none;none", "BOTH gain, no exon", "BOTH", "BOTH", "Oncogene gain", "none", "none"),
+              (1900, 910000, "LOSS", "4;1-6;9", "TS1,ON1,BOTH loss", "TS1", "TS1,ON1,BOTH", "Tumour suppressor gene loss", "BOTH: 4; ON1: 1-6; TS1: 9", "9"),
+              (500500, 910000, "LOSS", "none;6;none", "ON1,BOTH loss, ON1 exon 6", "BOTH", "ON1,BOTH", "Tumour suppressor gene loss", "ON1: 6", "none")]
+    n = len(wanted)
+    cells = dict(region=[region] * n, chrom=["c"] * n, start=[str(w[0]) for w in wanted], end=[str(w[1]) for w in wanted], call=[w[2] for w in wanted], copy_number=["1"] * n,
+                 copies_expected=["2"] * n, exons=[w[3] for w in wanted], transcript_gene=["BOTH;ON1;TS1"] * n, junction_match=["none"] * n, junctions=["none"] * n,
+                 junction_reads=["none"] * n, junction_molecules=["none"] * n, default_view=["yes"] * n)
+    names, made = change_table.make([], table(**cells), held, places=places)
+    rows = sorted((dict(zip(names, r)) for r in zip(*(made[c] for c in names))), key=lambda r: cells["start"].index(r["start"]))
+    for w, r in zip(wanted, rows):
+        got = tuple(r[c] for c in ("change", "gene", "genes", "reading", "exons", "gene_exons"))
+        check(f"9 {w[4]}", got == w[4:], str(got))
+    names, made = change_table.make([], table(**cells), held, places={"TS1": places["TS1"]})
+    check("9 where a gene of the region has no place, a segment that meets none is named by the region and has no reading",
+          (made["change"][2], made["genes"][2], made["reading"][2]) == (f"{region} loss", "not assessed", "none"), str([made[c][2] for c in ("change", "genes", "reading")]))
 
 
 def findings(folder):

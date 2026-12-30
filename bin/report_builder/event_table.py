@@ -68,6 +68,10 @@ How a column is worked out (report_event_columns.tsv, column `how`)
   lead COLUMN              the cell of the lead record
   stated COLUMN            the first stated cell, in lead order
   named COLUMN             the cell of the first record that states `name`
+  named_or_lesion COLUMN | LESION
+                           the same; where no record carries a name, the tier
+                           the table of the single-gene lesions gives the lesion
+                           in column LESION
   called COLUMN; P; B; T; KIND=WORD, ...
                            the name of the row in words, never empty: the cell
                            of the first record that states COLUMN (`name`);
@@ -193,10 +197,12 @@ class Deriver:
     """One table made from another. `columns` is {name: [cells]} of the
     source, `rows` its number of rows, `rules` the rules of the new table
     {rule: value}, `specs` its columns [(name, how)], `styles` {column:
-    {value: {"rank": n}}} and `words` the cells that are not a value."""
+    {value: {"rank": n}}}, `words` the cells that are not a value, and
+    `lesions` the tier of each single-gene lesion, by its label."""
 
     def __init__(self, columns, rows, rules, specs, styles=None, words=(),
-                 no_page="no page built", where="the table"):
+                 no_page="no page built", where="the table", lesions=None):
+        self.lesions = lesions or {}
         self.columns, self.n, self.rules = columns, rows, rules
         self.specs = [(name, parse_how(how)) for name, how in specs]
         self.styles = styles or {}
@@ -447,6 +453,13 @@ class Deriver:
                 if self.stated(self.cell(self.name, r)):
                     return self.cell(arg, r)
             return None
+        if how == "named_or_lesion":
+            column, _bar, lesion = (p.strip() for p in arg.partition("|"))
+            said = self.make("named", column, key, by, rows, ends, one_chromosome, group, flagged, made)
+            if said is not None and self.stated(said):
+                return said
+            labels = (self.cell(lesion, r).partition(" (")[0].strip() for r in rows)
+            return next((self.lesions[label] for label in labels if label in self.lesions), None)
         if how == "called":
             return self.called(arg, rows, ends, one_chromosome)
         if how in ("first_of", "first_of_name"):
@@ -554,10 +567,10 @@ class Deriver:
 
 
 def derive(columns, rows, rules, specs, styles=None, words=(),
-           no_page="no page built", where="the table"):
+           no_page="no page built", where="the table", lesions=None):
     """(names, {name: [cells]}): the table made from `columns` by the rules."""
     return Deriver(columns, rows, rules, specs, styles, words, no_page,
-                   where).derive()
+                   where, lesions).derive()
 
 
 def group_order(rows, groups):

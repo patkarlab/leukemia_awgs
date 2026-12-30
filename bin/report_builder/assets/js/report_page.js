@@ -1699,6 +1699,7 @@
     this.picked = null;        // the key of the row that is opened under the table
     this.cells = this.form.cells.row;
     this.ready = false;        // true once the columns are loaded and the rows worked out
+    frames[spec.id] = this;    // where the columns are held already, the first drawing asks for the frame of its table
     this.build();
     this.refresh();
   }

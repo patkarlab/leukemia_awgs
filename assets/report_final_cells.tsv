@@ -37,7 +37,7 @@ table	part	order	heading	said	about
 rearrangement_events	row	1	Event	*{event_name}	The name of the event: that of the dictionary, or its genes or bands.
 rearrangement_events	row	2	Kind	{sv_type}|, {sv_len:length}	The type of the change and its size.
 rearrangement_events	row	3	Junction	{side_a_name} {side_a_chrom}:{side_a_start}| – {side_b_name} {side_b_chrom}:{side_b_start}	Where the two ends lie, by gene or band.
-rearrangement_events	row	4	Support	{support_molecules:molecule:molecules}|, {support_reads:read:reads}|, {callers_n:caller:callers}	Molecules and reads that carry it, and the callers that report it.
+rearrangement_events	row	4	Support	{support_molecules:molecule:molecules}|, {support_reads:read:reads}| counted by the callers|, {callers_n:caller:callers}	Molecules and reads that carry it, and the callers that report it.
 rearrangement_events	row	5	Reading	{tier}|-{entity}|-{flag_reason}	What the tables of the laboratory say of it.
 duplication_rows	row	1	Event	*{gene}|~ {label}	The name of the event: that of the dictionary, or its genes or bands.
 duplication_rows	row	2	Kind	{kind} duplication|, {length:length}	The type of the change and its size.

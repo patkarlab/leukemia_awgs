@@ -223,9 +223,12 @@
     /* The buttons of the drivers: one row for each kind, the most telling first.
      * What is left out, by their number or as quiet, is counted on the last button. */
     function driverRows(only, again) {
-      var list = drivers(only);
-      return ["loss", "gain"].map(function (state) {
-        var mine = list.filter(function (d) { return d.state === state; }), name = state + (only || ""), open_ = allDrivers[name];
+      var list = drivers(only), kinds = [];
+      ["loss", "gain"].forEach(function (state) {
+        list.forEach(function (d) { if (d.state === state && !kinds.some(function (k) { return k[0] === state && k[1] === d.reading; })) { kinds.push([state, d.reading]); } });
+      });
+      return kinds.map(function (kind) {
+        var state = kind[0], mine = list.filter(function (d) { return d.state === state && d.reading === kind[1]; }), name = kind.join("|") + (only || ""), open_ = allDrivers[name];
         var quiet = mine.filter(function (d) { return d.quiet; }).length, first = mine.filter(function (d) { return !d.quiet; }).slice(0, rules.drivers_shown);
         if (!mine.length) { return null; }
         return el("div", { class: "cr-line cr-drivers", "data-drivers": state }, [el("strong", { class: "cr-driver-kind", text: ARROW[state] + " " + mine[0].reading })].concat(

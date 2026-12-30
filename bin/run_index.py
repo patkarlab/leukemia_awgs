@@ -28,7 +28,7 @@ from pathlib import Path
 __version__ = "0.1.0"
 
 REPORT_CHECK, PIPELINE_CHECKS = ".report_check.txt", ".pipeline_checks.tsv"
-PASSED, FAILED = "passed", "failed"
+PASSED, FAILED, NOTED = "passed", "failed", "noted"
 STYLE = """
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #212529; margin: 2rem; font-size: 15px; }
   h1 { font-size: 1.4rem; margin: 0 0 0.3rem; }
@@ -65,6 +65,9 @@ def checks_said(path) -> tuple:
     failed = [r for r in rows if r["status"] == FAILED]
     looked = [r for r in rows if r["status"] in (PASSED, FAILED)]
     words = f"{len(looked) - len(failed)} of {len(looked)} passed"
+    noted = [r for r in rows if r["status"] == NOTED]
+    if noted:
+        words += "; noted: " + ", ".join(r["check"] for r in noted)
     if failed:
         words += "; failed: " + ", ".join(r["check"] for r in failed[:5]) \
                  + (f" and {len(failed) - 5} more" if len(failed) > 5 else "")

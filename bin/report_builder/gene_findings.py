@@ -78,11 +78,18 @@ def columns_of(row):
     return list(dict.fromkeys(n.strip() for n in named))
 
 
+def parts_said(cell, words):
+    """A cell without the parts that state nothing. A cell can hold one part for each
+    junction, joined by a semicolon; of a cell without one, the cell is the part."""
+    parts = [p.strip() for p in cell.split(";")]
+    kept = [p for p in parts if p and p not in words and p.split(":", 1)[0].strip() not in words]
+    return cell.strip() if len(kept) == len(parts) else "; ".join(kept)
+
+
 def states(cell, words):
-    """Whether a cell states something: it is no word for a missing value, and does not
-    start with one ("not assessed: why")."""
-    cell = cell.strip()
-    return bool(cell) and cell not in words and cell.split(":", 1)[0].strip() not in words
+    """Whether a cell states something: it is no word for a missing value, does not
+    start with one ("not assessed: why"), and is not made of such parts alone."""
+    return bool(parts_said(cell, words))
 
 
 def fill(template, cell, words):
@@ -100,7 +107,7 @@ def fill(template, cell, words):
                 numbers = [table_view.to_number(cell(n.strip())) for n in text.split("+")]
                 value = "" if None in numbers else f"{sum(numbers):g}"
             else:
-                value = next((v for v in (cell(n.strip()) for n in text.split("|")) if states(v, words)), "")
+                value = next((v for v in (parts_said(cell(n.strip()), words) for n in text.split("|")) if v), "")
             found.append(bool(value))
             return SEQUENCE.sub("", value)
         text = PIECE.sub(one, part)

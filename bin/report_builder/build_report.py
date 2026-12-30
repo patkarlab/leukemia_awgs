@@ -75,6 +75,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import hashlib
 import json
 import re
@@ -85,6 +86,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import column_store  # noqa: E402
+import event_drawings  # noqa: E402
 import event_table  # noqa: E402
 import filter_bar  # noqa: E402
 import follow_columns  # noqa: E402
@@ -114,6 +116,10 @@ MANIFEST_CALL = "REPORT_DATA.manifest("
 PART_COLUMN = "table_part"
 LABEL_COLUMN = "source_label"
 PAGE_INDEX_SUFFIX = ".pages.tsv"
+# The places of the genes of the panel on T2T-CHM13, by the key of the panel block.
+GENE_MODEL = "gene_model_t2t"
+# The table of the single-gene lesions, which gives a lesion its tier.
+LESIONS = "lesion_targets"
 # The columns of the changes of copy number that follow the chosen hypothesis.
 MOVING = ("copies", "copies_expected")
 INDEX_COLUMNS = ("file", "row", "page")
@@ -392,7 +398,19 @@ def held_table(rows, names, column, sources, following=None):
             "sources": list(sources), "following": following}
 
 
-def derive_table(tid, cfg, source, words, wording):
+def lesion_tiers(rule_files):
+    """{label: tier} of the table of the single-gene lesions, where it was handed over."""
+    path = (rule_files or {}).get(LESIONS)
+    if path is None:
+        return {}
+    lines = [ln.split("\t") for ln in Path(path).read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    at = {name: n for n, name in enumerate(lines[0])}
+    if not {"label", "tier"} <= set(at):
+        raise BuildError(f"{Path(path).name}: no column label or tier")
+    return {cells[at["label"]]: cells[at["tier"]] for cells in lines[1:]}
+
+
+def derive_table(tid, cfg, source, words, wording, rule_files=None):
     """(names, {name: [cells]}) of a table made from another: `source` is
     the held table it is made from."""
     form = cfg.forms[tid]
@@ -402,7 +420,7 @@ def derive_table(tid, cfg, source, words, wording):
         return event_table.derive(
             {name: source["column"](name) for name in source["names"]},
             source["rows"], form["rules"], form["specs"], ranks, words,
-            wording["no_page"], f"table {tid}")
+            wording["no_page"], f"table {tid}", lesion_tiers(rule_files))
     except event_table.EventError as exc:
         raise BuildError(str(exc)) from exc
 
@@ -469,14 +487,33 @@ def region_words(wording):
         raise BuildError(str(exc)) from exc
 
 
-def changes_table(cfg, form, inputs, held, groups, wording, key=None):
+@functools.lru_cache(maxsize=2)
+def gene_places(model, exons):
+    """{gene: [(chrom, start, end), ...]} on the reference of the segments: from the gene
+    model of the panel, and, for a gene it does not hold, from its transcript."""
+    held = {}
+    if exons:
+        for listed in event_drawings.Exons(exons).by_gene.values():
+            for one in listed:
+                held.setdefault(one.gene, []).append((one.chrom, one.start, one.end))
+    if model:
+        held.update({gene: [tuple(p) for p in listed] for gene, listed in drawings.read_regions(model).items()})
+    return held
+
+
+def places_of(rule_files):
+    files = rule_files or {}
+    return gene_places(files.get(GENE_MODEL), files.get(drawings.REFERENCES["t2t"]["exons"]))
+
+
+def changes_table(cfg, form, inputs, held, groups, wording, key=None, rule_files=None):
     """(names, {name: [cells]}) of the table of the changes of copy number, as they
     read for the row the pipeline selected, or for `key`."""
     rule, name = form["changes_of"], form["copies_of"]
     here = copies_here_of(cfg, held[name], name, key) if name and name in held else None
     try:
         return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]), groups, here,
-                                 region_words(wording) if here is not None else None)
+                                 region_words(wording) if here is not None else None, places_of(rule_files))
     except change_table.ChangeError as exc:
         raise BuildError(str(exc)) from exc
 
@@ -1074,7 +1111,7 @@ def followed_columns(spec, cfg, table, keys, inputs, case, rule_files, wording, 
     if form["copies_of"]:
         regions = (held or {}).get(form["copies_of"]) or {}
         keys = list((regions.get("following") or {}).get("cells") or [None])
-        cells = {key: changes_table(cfg, form, inputs, held, groups, wording, key)[1] for key in keys}
+        cells = {key: changes_table(cfg, form, inputs, held, groups, wording, key, rule_files)[1] for key in keys}
         return {"columns": list(MOVING), "start": (regions.get("following") or {}).get("start"),
                 "cells": {key: {n: of[n] for n in MOVING} for key, of in cells.items()}}
     rule, reading = form["copy_state"], None
@@ -1255,7 +1292,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         # A table made from another: its rows are worked out from the cells
         # of that table; its links lead to that table's pages.
         source_entry, source = made[form["made_from"]]
-        names, cells = derive_table(tid, cfg, source, words, wording)
+        names, cells = derive_table(tid, cfg, source, words, wording, rule_files)
         table = column_store.ColumnTable(names)
         for r in range(len(cells[names[0]]) if names else 0):
             table.add_row([cells[name][r] for name in names])
@@ -1268,7 +1305,7 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
     elif form["changes_of"]:
         # The changes of copy number, from the records of the hypotheses and
         # the table of segments of the report.
-        names, cells = changes_table(cfg, form, inputs, {t: h for t, (_e, h) in made.items()}, groups, wording)
+        names, cells = changes_table(cfg, form, inputs, {t: h for t, (_e, h) in made.items()}, groups, wording, None, rule_files)
         table = column_store.table_of(names, cells, len(cells[names[0]]))
         sources = [{"kind": kind, "file": path.name, "rows": 0, "columns": [],
                     "sha256": column_store.sha256_file(path)} for kind, path in files]

@@ -249,10 +249,12 @@ def main(argv=None):
 
         # ---- 2, 3 ------------------------------------------------------------------
         block = next(b for b in manifest["tab_blocks"] if b["id"] == "qc_cards")
-        want = dict(median_depth="median_depth_per_base", share_at_15="share_at_15", below="regions_below_threshold",
+        # the regions that are not read deep enough over nine tenths of their bases are counted from their table
+        figures["thin"] = str(sum(float(r["pct_at_15"]) < 90 for r in regions))
+        want = dict(median_depth="median_depth_per_base", share_at_15="share_at_15", below="regions_below_threshold", thin="thin",
                     fragment_median="fragment_median", fragment_n50="fragment_n50", bases="fragment_bases",
                     share_bases="run_share_bases_on_panel", quality="median_read_quality")
-        check("2 the eight cards, in their order, are the published figures",
+        check("2 the nine cards, in their order, are the published figures",
               [(i["id"], i["value"]["text"]) for i in block["items"]] == [(k, figures[v]) for k, v in want.items()], block["items"][:2])
         quality_line = {i["id"]: i["value"]["text"] for b in manifest["tab_blocks"] if b["id"] == "quality_line" for i in b["items"]}
         check("2 the tab of the case carries the figures on one line, the final report its own of the same figures",

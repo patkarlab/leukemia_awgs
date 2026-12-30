@@ -101,7 +101,7 @@ def main():
             return {t[0]: t for t in json.loads(got[0])}, got[1:]
         said, facts = row(answers(OncoKB={"oncogenic": "Likely Oncogenic", "hotspot": True, "mutationEffect": {"knownEffect": "Made-up effect"}},
                                   GeneBe={"acmg_classification": "Pathogenic", "acmg_criteria": "PVS1,PM2", "revel_score": 0.9, "alphamissense_score": 0.1, "spliceai_max_score": 0.3}),
-                          ClinVar="Uncertain_significance", OncoVI_Classification="Benign", Max_AF="0.00001")
+                          ClinVar="Uncertain_significance", OncoVI_Classification="Benign", Max_AF="0.00001", Consequence="missense_variant&splice_region_variant")
         levels = {k: v[2] for k, v in said.items()}
         check("3 the levels of a row", levels == {"hotspot": "strong", "oncokb": "warm", "clinvar": "uncertain", "acmg": "strong", "cancervar": "not asked", "oncovi": "benign",
                                                   "alphamissense": "benign", "revel": "warm", "spliceai": "uncertain", "population": "neutral"}, levels)
@@ -120,6 +120,13 @@ def main():
 
         said, facts = row(answers(OncoKB=None), ClinVar="Benign", clinvar_ONC="Oncogenic")
         check("4 the strongest is shown and the other said", said["clinvar"][2] == "strong" and "Benign" in said["clinvar"][3] and facts[0] == "1", said["clinvar"])
+
+        said, facts = row(answers(OncoKB=None), ClinVar="Uncertain_significance", clinvar_SCI="Tier_I_-_Strong")
+        check("4 the clinical impact of ClinVar is shown where it says more than the germline classification", said["clinvar"][2] == "strong" and "Tier I" in said["clinvar"][1] and facts[0] == "1", said["clinvar"])
+        said, _facts = row(answers(GeneBe={"revel_score": 0.9, "alphamissense_score": 0.9}), Consequence="frameshift_variant")
+        check("4 a score made for missense variants is not shown for another one", all(said[k][1:4] == ["", "none", made.not_made_for] for k in ("revel", "alphamissense")), said)
+        said, _facts = row(answers(), max_population_frequency="0.02")
+        check("4 the gnomAD files answer where VEP gives no frequency", said["population"][1] != "absent", said["population"])
 
         said, facts = row(answers(OncoKB=None, GeneBe=reasons["unreachable"].format(service="GeneBe", error="made up")))
         check("5 no record, not asked and failed are three states", (said["oncokb"][2], said["cancervar"][2], said["acmg"][2]) == ("none", "not asked", "failed"), said)

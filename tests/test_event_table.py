@@ -302,6 +302,19 @@ def main():
     got = refused(rules={"nothing": "not stated"})
     check("15 rules without a key are refused", got is not None and "key" in got, str(got))
 
+    # ---- the tier of a single-gene lesion: "why" stands here for the column of the lesion ----
+    held = source()
+    held["why"] = ["none", "LOST-del (fraction of gene deleted 78%)", "LOST-del", "none", "OTHER-del", "none"]
+    specs = [("id", "key"), ("tier", "named_or_lesion tier | why")]
+    _names, cells = et.derive(held, len(ROWS), RULES, specs, {}, WORDS, NO_PAGE, "the test table", {"LOST-del": "risk"})
+    _names, bare = et.derive(source(), len(ROWS), RULES, [("id", "key"), ("tier", "named tier")], {}, WORDS, NO_PAGE)
+    named = bare["tier"]
+    check("17 a name keeps its tier, an event without one takes that of its lesion, one the table of the lesions does not hold takes none",
+          cells["tier"] == [t if t != "not stated" else "risk" if i in ("X1", "J3") else "not stated" for i, t in zip(bare["id"], named)]
+          and cells["tier"][2] == "not stated", str((cells["tier"], named)))
+    _names, cells = et.derive(held, len(ROWS), RULES, specs, {}, WORDS, NO_PAGE)
+    check("17 without the table of the lesions the tiers are those of the names", cells["tier"] == named, str(cells["tier"]))
+
     # ---- 16 -----------------------------------------------------------------
     order = et.group_order([3, 0, 2, 1, 4], {0: "g", 1: None, 2: "g", 3: None, 4: "h"})
     check("16 the rows of a group are drawn together at the place of the first of them",

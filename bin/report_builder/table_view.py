@@ -29,6 +29,7 @@ import re
 from decimal import Decimal
 
 NUMBER = re.compile(r"^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$", re.I)
+BESIDE = " | "
 DIGITS = re.compile(r"(\d+)")
 
 
@@ -37,8 +38,12 @@ class ViewError(Exception):
 
 
 def to_number(text):
-    """The number a cell holds, or None."""
+    """The number a cell holds, or None. A cell with one number for each of two
+    references, "99.1 | 99.5", is read by the first."""
     t = str(text).strip()
+    if BESIDE in t:
+        both = [p.strip() for p in t.split(BESIDE)]
+        t = both[0] if all(NUMBER.match(p) for p in both) else t
     return float(t) if NUMBER.match(t) else None
 
 
