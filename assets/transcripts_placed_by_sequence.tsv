@@ -1,0 +1,5 @@
+# Transcripts that the annotation of a reference leaves out on a chromosome, because the reference holds a part of them only,
+# placed by their sequence. bin/derive_transcript_exons.py (--placed) adds them to the table of exons the report draws from.
+# Positions as a BED gives them, the exons in the order of the transcript. The basis is printed; the source says what was read.
+reference	chrom	strand	gene	transcript	basis	exon_starts	exon_ends	coding_start	coding_end	source
+t2t	chrX	-	P2RY8	NM_178129.5	placed by sequence; this reference lacks the coding sequence on chrX	1338244,1304498	1338509,1307344	none	none	NC_060947.1 (chrX) lacks 41,628 bases of the gene after 1307344, which NC_060948.1 (chrY) holds at 1328796-1370424, with the coding sequence of NM_178129.5; laboratory, 30 December 2026. Exon 2 is a stump of its last 2,846 bases

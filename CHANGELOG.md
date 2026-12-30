@@ -26,6 +26,12 @@ them carried the PubMed number of another paper; where no publication was found 
 and three names with their bands in the order of the nomenclature. No tier, scope, match or order changes, and no call.
 `tools/apply_cell_changes.py` writes such a table of changes and stops when a pair or a text before is not found once.
 
+**A gene the reference holds in part.** An annotation leaves out a transcript of which its reference holds a piece only, and
+the report drew no exons there. `bin/derive_transcript_exons.py` takes a small table of transcripts placed by their sequence
+now (`--placed`, `transcripts_placed_by_sequence.tsv`, with the source of each). Where such a transcript has an exon that is
+shorter than on another copy, the drawing says so where it names the exon. One transcript of T2T is placed; every other row
+of the two tables of exons is as it was.
+
 **Merge and hg38 alignment, faster.** MERGE_MINKNOW counts the primary records on the sequencer's own files, several side by
 side, while it copies them, and hands the number on; REALIGN_HG38 no longer reads the merged file once more to count it.
 The aligner waited for the program that writes its reads as text: that one has threads now, and a buffer in memory

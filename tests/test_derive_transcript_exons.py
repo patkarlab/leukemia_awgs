@@ -22,6 +22,9 @@ annotations is made up. No patient data.
      the repository  exons, each exon with a base, in the order of the
                      transcript; the head names the panel's table as it
                      stands; every transcript of the panel's table is there
+  9. placed by       one row more, every other as it was; what does not fit
+     sequence        the annotation or the layout stops it; the rows of the
+                     repository's table stand in the exons it went into
 """
 
 import gzip
@@ -105,13 +108,13 @@ def main():
         (tmp / "panel.tsv").write_text("# made up\ngene\ttranscript\ttag\tnote\nGENEA\tNM_1.2\tTHE Tag\tmade up\n"
                                        "GENEZ\tnone\tnone\tmade up\n")
 
-        def run(suffix="", **over):
+        def run(suffix="", more=(), **over):
             args = {"tag_from": "two", "longest_from": "one", **over}
             return subprocess.run([sys.executable, "-B", str(SCRIPT), "--gff", f"one={tmp / 'one.gff'}",
                                    "--gff", f"two={tmp / 'two.gff.gz'}", "--out", f"one={tmp}/one{suffix}.tsv.gz",
                                    "--out", f"two={tmp}/two{suffix}.tsv.gz", "--transcripts", str(tmp / "panel.tsv"),
                                    "--tag", "THE Tag", "--tag-from", args["tag_from"],
-                                   "--longest-from", args["longest_from"]], capture_output=True, text=True)
+                                   "--longest-from", args["longest_from"], *more], capture_output=True, text=True)
         done = run()
         check("the script runs", done.returncode == 0, done.stderr)
         if done.returncode:
@@ -152,6 +155,36 @@ def main():
         done = run("_bad", tag_from="three")
         check("7 a reference that is not given stops it", done.returncode == 1 and "three" in done.stderr, done.stderr)
 
+        # ---- 9
+        columns = "reference chrom strand gene transcript basis exon_starts exon_ends coding_start coding_end source".split()
+        good = dict(zip(columns, ["two", "chrX", "-", "GENED", "NM_7.1", "placed by sequence; made up", "250,100", "280,190", "none", "none", "made up"]))
+
+        def placed(suffix, *rows, names=columns):
+            table = tmp / f"placed{suffix}.tsv"
+            table.write_text("# made up\n" + "\t".join(names) + "\n" + "".join("\t".join(r[c] for c in columns) + "\n" for r in rows))
+            return run(suffix, more=["--placed", str(table)])
+        done = placed("_p", good)
+        lines = {n: gzip.decompress((tmp / f"{n}_p.tsv.gz").read_bytes()).decode().splitlines() for n in ("one", "two")}
+        before = {n: gzip.decompress((tmp / f"{n}.tsv.gz").read_bytes()).decode().splitlines() for n in ("one", "two")}
+        fresh = [ln for ln in lines["two"] if ln not in before["two"] and not ln.startswith("#")]
+        check("9 one row more, with its places", done.returncode == 0 and fresh == ["\t".join(
+            ["chrX", "100", "280", "-", "GENED", "NM_7.1", "placed by sequence; made up", "2", "250,100", "280,190", "none", "none"])], (done.stderr, fresh))
+        check("9 every other row as it was", [ln for ln in lines["two"] if ln not in fresh and not ln.startswith("#")]
+              == [ln for ln in before["two"] if not ln.startswith("#")] and lines["one"] == before["one"])
+        check("9 the head names the table", sum("placed_p.tsv" in ln for ln in lines["two"]) == 1 and not any("placed" in ln for ln in lines["one"]))
+        for name, over, said in (("a transcript that is not the chosen one", {"transcript": "NM_9.1"}, "is the one chosen"),
+                                 ("a chromosome where the annotation holds it", {"reference": "one"}, "nothing is to be placed there"),
+                                 ("a reference without an annotation", {"reference": "three"}, "no annotation is given"),
+                                 ("another basis", {"basis": "made up"}, "does not begin with"),
+                                 ("exons out of order", {"exon_starts": "100,250", "exon_ends": "190,280"}, "order of the transcript"),
+                                 ("exons that are no numbers", {"exon_starts": "100"}, "whole numbers"),
+                                 ("a coding sequence outside", {"coding_start": "10", "coding_end": "150"}, "outside the exons"),
+                                 ("an empty cell", {"source": ""}, "an empty or a missing cell")):
+            done = placed("_n", dict(good, **over))
+            check(f"9 {name} stops it", done.returncode == 1 and said in done.stderr, done.stderr)
+        done = placed("_n", good, names=columns[:-1] + ["from"])
+        check("9 other columns stop it", done.returncode == 1 and "columns are not" in done.stderr, done.stderr)
+
     panel = REPO / "assets" / "aWGS_AL_v2_gene_transcripts.tsv"
     wanted = {ln.split("\t")[0].upper(): ln.split("\t")[1] for ln in panel.read_text().splitlines()
               if ln and not ln.startswith("#") and not ln.startswith("gene\t") and ln.split("\t")[1] != "none"}
@@ -173,6 +206,14 @@ def main():
         lost = [g for g, t in wanted.items() if held.get(g, "").split(".")[0] != t.split(".")[0]]
         check(f"8 {name}: every transcript of the panel's table is there", not lost, lost[:8])
         chosen[name] = {g: t.split(".")[0] for g, t in held.items()}
+    table = REPO / "assets" / "transcripts_placed_by_sequence.tsv"
+    placed_rows = read(table)[2]
+    for r in placed_rows:
+        head, _names, rows = read(REPO / "assets" / f"transcript_exons_{r['reference']}.tsv.gz")
+        held = [x for x in rows if x["gene"] == r["gene"] and x["chrom"] == r["chrom"]]
+        check("9 the repository's table stands in the exons it was derived into",
+              len(held) == 1 and all(held[0][c] == r[c] for c in ("strand", "transcript", "basis", "exon_starts", "exon_ends", "coding_start", "coding_end"))
+              and any(hashlib.md5(table.read_bytes()).hexdigest() in ln for ln in head), held)
     both = set(chosen["t2t"]) & set(chosen["hg38"])
     check("8 one transcript per gene, the same on both references",
           all(chosen["t2t"][g] == chosen["hg38"][g] for g in both))

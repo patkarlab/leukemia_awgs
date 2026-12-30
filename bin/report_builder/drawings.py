@@ -434,6 +434,7 @@ def make(cfg, inputs, held, rule_files, case):
         exons[name] = event_drawings.Exons(rule_files[files["exons"]])
     if len(bands) != len(REFERENCES):
         return dict(entry, status="not run", rules=rules), {}
+    event_drawings.mark_stumps(exons.values())
     sites, bins, two_read = sites_of(inputs), bins_of(inputs), two_read_of(inputs)
     fine, of_fine = fine_of(inputs)
     models, at = events_of(held, exons, rules, rules["word"],

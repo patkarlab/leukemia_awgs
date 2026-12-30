@@ -27,11 +27,17 @@ What the drawings of the report are drawn from: the models of the events
   7. the rules     a colour, a rule or a state that is not known stops it
   8. the assets    the repository's rules are read; every word the page asks
                    for is there
+  9. stumps        a transcript placed by its sequence: the exon of which the
+                   reference holds a part only, which end that is where the
+                   coding sequence settles it, and the words of the drawing
 """
 
 import gzip
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -222,6 +228,50 @@ def main():
             except drawings.DrawingError:
                 check(f"7 {name} stops it", True)
         check("7 a folder without the table has no drawings", drawings.read_rules(tmp) is None)
+
+        # ---- 9
+        def told(strand, coding, stump, placed="placed by sequence; made up", stump_coding=("none", "none")):
+            """The stumps of a transcript of two exons, the second of 1,000 bases on the other reference."""
+            whole = [(5000, 5100), (1000, 2000)] if strand == "-" else [(1000, 1100), (3000, 4000)]
+            rows = [(whole, "made up", coding), ([whole[0], stump], placed, stump_coding)]
+            tables = []
+            for n, (held, basis, ends) in enumerate(rows):
+                low, high = min(a for a, _ in held), max(b for _, b in held)
+                (tmp / f"stump{n}.tsv").write_text(HEAD + "\n" + "\t".join(map(str, (
+                    "chrX", low, high, strand, "STUMP", "TX_S.1", basis, 2, ",".join(str(a) for a, _ in held),
+                    ",".join(str(b) for _, b in held), *ends))) + "\n")
+                tables.append(ed.Exons(tmp / f"stump{n}.tsv"))
+            ed.mark_stumps(tables)
+            return tables[1].of("STUMP", "chrX").record().get("stumps"), tables[0].of("STUMP", "chrX").record().get("stumps")
+        check("9 the last bases, reverse strand", told("-", (1700, 1900), (1000, 1600)) == ({2: {"held": 600, "part": "last"}}, None), told("-", (1700, 1900), (1000, 1600)))
+        check("9 the last bases, forward strand", told("+", (3100, 3300), (3400, 4000))[0] == {2: {"held": 600, "part": "last"}})
+        check("9 the first bases", told("+", (3700, 3900), (3000, 3600))[0] == {2: {"held": 600, "part": "first"}})
+        check("9 the coding sequence settles nothing", told("+", (3100, 3900), (3000, 3600))[0] == {2: {"held": 600, "part": "some"}})
+        check("9 a stump with coding bases", told("+", (3100, 3300), (3000, 3600), stump_coding=(3100, 3300))[0] == {2: {"held": 600, "part": "some"}})
+        check("9 a transcript the annotation places has none", told("+", (3100, 3300), (3400, 4000), placed="made up")[0] is None)
+        check("9 a whole transcript has none", told("+", (3100, 3300), (3000, 4000))[0] is None)
+        node = shutil.which("node", path=os.pathsep.join([os.path.join(os.environ.get("REPORT_TEST_ENV", "/goast/leukemia_awgs_refs/envs/report_test"), "bin"), os.environ.get("PATH", "")]))
+        if node:
+            held = {"chrom": "chrX", "strand": "-", "transcript": "TX_S.1", "starts": [5000, 1000], "ends": [5100, 1600], "coding": None}
+            jobs = []
+            for stumps in ({"2": {"held": 600, "part": "last"}}, None):
+                g = dict(held, **({"stumps": stumps} if stumps else {}))
+                loss = {"key": "K", "name": "made up", "kind": "deletion", "settled": True, "why": "", "element": True, "junctions": [],
+                        "ends": [{"chrom": "chrX", "pos": p, "band": "p", "label": "STUMP", "gene": "STUMP", "inside": True, "distance": 0, "element": False} for p in (4000, 5500)],
+                        "stretch": {"start": 4000, "end": 5400, "genes": 1, "touched": [{"gene": "STUMP", "exons": [1, 1], "of": 2, "whole": False}],
+                                    "inside": {"gene": "STUMP", "exons": [1, 1], "of": 2}}}
+                chroms = {"chrX": {"name": "chrX", "length": 10000, "centromere": [6000, 7000], "bands": [[0, 6000, "p", "gneg"], [6000, 7000, "c", "acen"], [7000, 10000, "q", "gneg"]]}}
+                exons = [{"n": n, "bins": [], "sites": [], "title": "t"} for n in (1, 2)]
+                jobs += [["event", {"model": loss, "chroms": chroms, "genes": {"chrX": {"STUMP": g}}, "rules": RULES}],
+                         ["geneExons", {"name": "STUMP", "gene": g, "rules": RULES, "exons": exons}],
+                         ["stretch", {"start": 0, "end": 9000, "genes": [dict(g, name="STUMP")], "rules": RULES, "reference": "made up"}]]
+            done = subprocess.run([node, "-e", "const D = require(process.argv[1]); console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0, 'utf8')).map(j => D[j[0]](j[1]).svg)));",
+                                   str(REPO / "bin/report_builder/assets/js/report_drawings.js")], input=json.dumps(jobs), capture_output=True, text=True)
+            svgs = json.loads(done.stdout) if done.returncode == 0 else [""] * 6
+            said = RULES["label"]["stump_last"].replace("{bases}", "600")
+            check("9 the drawing says it under its exons, once", all(s.count(f">STUMP, exon 2, {said}</text>") == 1 for s in svgs[:2]), done.stderr or [s.count(said) for s in svgs])
+            check("9 the title of the exon says it", f"<title>exon 2, {said}</title>" in svgs[0] and f"<title>exon 2, {said}</title>" in svgs[2])
+            check("9 a gene without a stump says nothing of it", all(s and "stump" not in s for s in svgs[3:]))
 
     # ---- 8
     script = (REPO / "bin" / "report_builder" / "assets" / "js" / "report_drawings.js").read_text()

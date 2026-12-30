@@ -57,7 +57,7 @@ class Transcript:
     """One transcript at one place of one reference: its exons in the order of
     the transcript, exon 1 first."""
 
-    __slots__ = ("chrom", "start", "end", "strand", "gene", "name", "basis", "exons", "coding")
+    __slots__ = ("chrom", "start", "end", "strand", "gene", "name", "basis", "exons", "coding", "stumps")
 
     def __init__(self, cells: dict):
         self.chrom, self.strand, self.gene = cells["chrom"], cells["strand"], cells["gene"]
@@ -65,11 +65,32 @@ class Transcript:
         self.start, self.end = int(cells["start"]), int(cells["end"])
         self.exons = list(zip(map(int, cells["exon_starts"].split(",")), map(int, cells["exon_ends"].split(","))))
         self.coding = None if cells["coding_start"] == "none" else (int(cells["coding_start"]), int(cells["coding_end"]))
+        self.stumps = {}
 
     def record(self) -> dict:
-        return {"chrom": self.chrom, "strand": self.strand, "transcript": self.name, "basis": self.basis,
-                "starts": [s for s, _ in self.exons], "ends": [e for _, e in self.exons],
-                "coding": list(self.coding) if self.coding else None}
+        out = {"chrom": self.chrom, "strand": self.strand, "transcript": self.name, "basis": self.basis,
+               "starts": [s for s, _ in self.exons], "ends": [e for _, e in self.exons],
+               "coding": list(self.coding) if self.coding else None}
+        return dict(out, stumps=self.stumps) if self.stumps else out
+
+    def stump_of(self, whole) -> dict:
+        """{exon: {held, part}}: the exons this place holds a part of only,
+        against a whole copy of the transcript. The part is "last" or "first"
+        where the coding sequence settles which end is there: the stump holds
+        none of it, and the other end of the whole exon does. Else "some"."""
+        out = {}
+        for n, ((s, e), (ws, we)) in enumerate(zip(self.exons, whole.exons), 1):
+            held = e - s
+            if held >= we - ws:
+                continue
+            part, coded = "some", whole.coding if not self.coding else None
+            if coded:
+                ends = [(ws, ws + held), (we - held, we)]
+                first, last = ends if whole.strand == "+" else reversed(ends)
+                reads = [min(b, coded[1]) > max(a, coded[0]) for a, b in (first, last)]
+                part = {(True, False): "last", (False, True): "first"}.get(tuple(reads), "some")
+            out[n] = {"held": held, "part": part}
+        return out
 
     def coding_bases(self) -> list:
         """The coding bases of each exon."""
@@ -87,6 +108,24 @@ class Transcript:
                 return {"exon": n}
         before = [n for n, (s, e) in enumerate(self.exons, 1) if (e <= at if self.strand == "+" else s > at)]
         return {"after": max(before) if before else 0}
+
+
+# How the basis of a transcript begins that no annotation places, but its
+# sequence (bin/derive_transcript_exons.py, --placed).
+BASIS_PLACED = "placed by sequence"
+
+
+def mark_stumps(tables) -> None:
+    """A transcript that was placed by its sequence, because its reference
+    holds a part of it only: which of its exons are stumps, against the copy
+    of the same transcript with the most bases on any reference."""
+    every = [t for table in tables for held in table.by_gene.values() for t in held]
+    placed = [t for t in every if t.basis.startswith(BASIS_PLACED)]
+    for t in placed:
+        copies = [c for c in every if c not in placed and c.name.split(".")[0] == t.name.split(".")[0]
+                  and c.gene.upper() == t.gene.upper() and len(c.exons) == len(t.exons)]
+        if copies:
+            t.stumps = t.stump_of(max(copies, key=lambda c: sum(e - s for s, e in c.exons)))
 
 
 class Exons:

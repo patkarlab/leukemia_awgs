@@ -489,8 +489,26 @@
     var inset = coding ? 0 : h * 0.22;
     return rect(x, y + inset, w, h - 2 * inset, colour, o);
   }
+  /* The title of an exon that is drawn without its number, where it is a stump. */
+  function stumped(rules, gene, n) { return stumpOf(rules, gene, n) ? { title: exonName(rules, gene, n) } : {}; }
   function codes(gene, i) {
     return !!gene.coding && gene.starts[i] < gene.coding[1] && gene.ends[i] > gene.coding[0];
+  }
+
+  /* An exon of a transcript by its number, and what is to be said beside it
+   * where the reference holds a part of it only (gene.stumps). */
+  function stumpOf(rules, gene, n) {
+    var s = gene && gene.stumps && gene.stumps[n];
+    return s ? filled(rules.label["stump_" + s.part], { bases: thousands(s.held) }) : "";
+  }
+  function exonName(rules, gene, n) {
+    var said = stumpOf(rules, gene, n);
+    return filled(rules.label.exon, { n: n }) + (said ? ", " + said : "");
+  }
+  /* The lines of a gene of which exons are stumps: one for each of them that is drawn. */
+  function stumpLines(rules, name, gene, from, to) {
+    return Object.keys((gene && gene.stumps) || {}).map(Number).filter(function (n) { return n >= from && n <= to; })
+      .map(function (n) { return name + ", " + exonName(rules, gene, n); });
   }
 
   /* v: {name, gene (exons on T2T-CHM13), rules, width, title, exons: [{n, bins:
@@ -545,7 +563,9 @@
       if (i % every === 0 || i === n - 1 && n % every > every / 2) { out += text(x0 + w / 2, box + 29, String(e.n), { size: 11, anchor: "middle", fill: v.chosen === e.n ? INK : SOFT, weight: v.chosen === e.n ? 700 : null, part: "exon" }); }
       out += tag("rect", { x: n1(x0), y: n1(d[0]), width: n1(w), height: n1(box + 32 - d[0]), fill: "transparent", "data-go": "exon:" + e.n, "class": "dr-go" }, title(e.title));
     });
-    return { svg: whole(W, box + 38, v.title || "", out, noCopies(v, { "data-drawing": "gene", "data-gene": v.name })), left: left, right: right, width: w };
+    var more = stumpLines(rules, v.name, v.gene, 1, n);
+    more.forEach(function (said, i) { out += text(left, box + 48 + i * 16, said, { size: 12, fill: SOFT, part: "stump" }); });
+    return { svg: whole(W, box + 38 + more.length * 16, v.title || "", out, noCopies(v, { "data-drawing": "gene", "data-gene": v.name })), left: left, right: right, width: w };
   }
 
   /* A stretch at true scale: the bins of the sample, the genes with exons and
@@ -579,7 +599,7 @@
       var gy = y + row * 24;
       out += tag("g", { "data-gene": g.name }, title(filled(rules.label.gene_title, { gene: g.name, transcript: g.transcript || "", n: g.starts.length, strand: g.strand })) +
         line(a, gy + 8, b, gy + 8, LINE, 1) + arrows(a, b, gy + 8, g.strand) +
-        g.starts.map(function (s, i) { return exonBox(X(s), gy, Math.max(1.4, X(g.ends[i]) - X(s)), 16, codes(g, i), INK); }).join("") +
+        g.starts.map(function (s, i) { return exonBox(X(s), gy, Math.max(1.4, X(g.ends[i]) - X(s)), 16, codes(g, i), INK, stumped(rules, g, i + 1)); }).join("") +
         (a - w + 8 >= left ? text(a - 6, gy + 12, g.name, { size: 11.5, italic: true, anchor: "end" })
           : b + w <= right ? text(b + 6, gy + 12, g.name, { size: 11.5, italic: true })
           : text(left + 4, gy - 3, g.name, { size: 11.5, italic: true })));
@@ -652,7 +672,7 @@
 
   /* The exons of a joined gene at equal width, with the numbers they have on
    * their own transcripts. */
-  function joined(j, rules, x, y, width, label) {
+  function joined(j, rules, x, y, width, label, genes) {
     var five = j.five, three = j.three, count = five.exon + (three.exons - three.exon + 1);
     var w = Math.min(46, (width - 70) / count), out = "", every = Math.max(1, Math.ceil(20 / w)), at = x;
     var head = five.gene + "::" + three.gene;
@@ -660,21 +680,21 @@
       tag("tspan", { "font-style": "italic" }, esc(head)) + (label ? tag("tspan", { "font-weight": 400, fill: SOFT, "font-size": 12 }, esc(", " + label)) : "") +
       (j.frame ? tag("tspan", { "font-weight": 400, fill: SOFT, "font-size": 12, "data-frame": j.frame }, esc(", " + rules.label["reading_" + j.frame])) : ""));
     out += line(x, y + 11, x + w * count + 26, y + 11, LINE, 1);
-    function draw(from, to, colour, cutAt) {
+    function draw(from, to, colour, cutAt, gene) {
       for (var n = from; n <= to; n++) {
         var pad = Math.min(3, w * 0.14), cut = n === cutAt;
         out += rect(at + pad, y, w - 2 * pad, 22, cut ? "#FFFFFF" : colour, { stroke: colour, "stroke-width": cut ? 1.6 : 0, "stroke-dasharray": cut ? "3 2" : null, "data-exon": n,
-          title: filled(rules.label.exon, { n: n }) + (cut ? ", " + rules.label.cut : "") });
+          title: exonName(rules, gene, n) + (cut ? ", " + rules.label.cut : "") });
         if ((n - from) % every === 0 || n === to || n === cutAt) { out += text(at + w / 2, y + 36, String(n), { size: 11, anchor: "middle", fill: SOFT }); }
         at += w;
       }
     }
     out += text(x, y + 52, five.gene, { size: 12, italic: true, fill: rules.colour.side_a, weight: 600 });
-    draw(1, five.exon, rules.colour.side_a, five.cut ? five.exon : null);
+    draw(1, five.exon, rules.colour.side_a, five.cut ? five.exon : null, genes[0]);
     out += line(at + 13, y - 6, at + 13, y + 40, INK, 1.8, { "data-junction": "1" });
     at += 26;
     out += text(at, y + 52, three.gene, { size: 12, italic: true, fill: rules.colour.side_b, weight: 600 });
-    draw(three.exon, three.exons, rules.colour.side_b, three.cut ? three.exon : null);
+    draw(three.exon, three.exons, rules.colour.side_b, three.cut ? three.exon : null, genes[1]);
     return out;
   }
 
@@ -721,7 +741,7 @@
       var pad = Math.min(3, w * 0.14), hollow = look === "missing";
       out += rect(at + pad, y, w - 2 * pad, 22, hollow ? rules.colour.missing : look === "repeated" ? colour : INK,
         { stroke: hollow ? colour : null, "stroke-width": hollow ? 1.6 : null, "stroke-dasharray": hollow ? "3 2" : null, "data-exon": i, "data-look": look,
-          title: filled(rules.label.exon, { n: i }) + (note ? ", " + note : "") });
+          title: exonName(rules, gene, i) + (note ? ", " + note : "") });
       if ((i - 1) % every === 0 || i === n || (hit.length && (i === hit[0] || i === hit[1]))) { out += text(at + w / 2, y + 36, String(i), { size: 11, anchor: "middle", fill: look === "kept" ? SOFT : colour, weight: look === "kept" ? null : 600 }); }
       at += w;
     }
@@ -746,8 +766,17 @@
   /* v: {model, chroms ({name: chromosome of the reference the junction lies
    * on}), genes ({chrom: {gene: exons}}), rules, width, title} */
   function event(v) {
-    var m = v.model, rules = v.rules, W = v.width || 1340, out = "", x = 24, room = W - 48, y = 34;
+    var m = v.model, rules = v.rules, W = v.width || 1340, out = "", x = 24, room = W - 48, y = 34, stumps = [];
     function gene(name, chrom) { return ((v.genes[chrom] || {})[name] || null); }
+    function endOf(e, x, y, w, colour) {
+      var held = e.gene && gene(e.gene, e.chrom);
+      if (held) { shown(e.gene, held, 1, held.starts.length); }
+      return elementEnd(e, held, rules, x, y, w, colour);
+    }
+    /* what is said once under the drawing, of the exons it shows */
+    function shown(name, held, from, to) {
+      stumpLines(rules, name, held, from, to).forEach(function (said) { if (stumps.indexOf(said) < 0) { stumps.push(said); } });
+    }
     var a = m.ends[0], b = m.ends[1] || a;
     if (m.kind === "between" || m.ends.length > 2) {
       var longest = m.ends.reduce(function (s, e) { return Math.max(s, v.chroms[e.chrom].length); }, 0), each = (room - 40 * (m.ends.length - 1)) / Math.min(m.ends.length, 4);
@@ -766,7 +795,7 @@
       y += 78;
       if (m.element) {
         var w = (room - 60) / 2;
-        out += elementEnd(a, a.gene && gene(a.gene, a.chrom), rules, x, y + 12, w, rules.colour.side_a) + elementEnd(b, b.gene && gene(b.gene, b.chrom), rules, x + w + 60, y + 12, w, rules.colour.side_b);
+        out += endOf(a, x, y + 12, w, rules.colour.side_a) + endOf(b, x + w + 60, y + 12, w, rules.colour.side_b);
         y += 66;
         return done(note(filled(rules.label.no_joined, { why: rules.word.partner_element })));
       }
@@ -798,6 +827,7 @@
       out += text(x, y, inside.gene, { size: 14, italic: true, weight: 600 }) + text(x + wide(inside.gene, 14) * 1.2 + 12, y, held.transcript, { size: 12, fill: SOFT });
       y += 36;
       out += oneGene(inside, held, m.kind, rules, x, y, room);
+      shown(inside.gene, held, 1, held.starts.length);
       y += 50;
     } else {
       out += stretchAround(s.start, s.end, s.touched.map(function (t) { return Object.assign({ name: t.gene }, gene(t.gene, a.chrom)); }).filter(function (g) { return g.starts; }));
@@ -806,13 +836,13 @@
     if (m.element && (!inside || !inside.exons.length) && m.junctions.length) {
       var ew = (room - 60) / 2;
       y += 22;
-      out += elementEnd(a, a.gene && gene(a.gene, a.chrom), rules, x, y, ew, rules.colour.side_a) + elementEnd(b, b.gene && gene(b.gene, b.chrom), rules, x + ew + 60, y, ew, rules.colour.side_b);
+      out += endOf(a, x, y, ew, rules.colour.side_a) + endOf(b, x + ew + 60, y, ew, rules.colour.side_b);
       y += 52;
     }
     return genesOf(true);
 
     function note(words) { var t = text(x, y + 6, words, { fill: SOFT, part: "note" }); y += 20; return t; }
-    function done(more) { return { svg: whole(W, y + 14, v.title || m.name, out + more, { "data-drawing": "event", "data-event": m.key, "data-kind": m.kind, "data-settled": m.settled ? "yes" : "no" }) }; }
+    function done(more) { stumps.forEach(function (said) { more += note(said); }); return { svg: whole(W, y + 14, v.title || m.name, out + more, { "data-drawing": "event", "data-event": m.key, "data-kind": m.kind, "data-settled": m.settled ? "yes" : "no" }) }; }
     function genesOf(quiet) {
       m.junctions.forEach(function (j, i) {
         if (!j.joined) { return; }
@@ -821,7 +851,10 @@
           return;
         }
         y += 24;
-        out += joined(j.joined, rules, x, y, room, i ? rules.label.reciprocal : "");
+        var five = j.joined.five, three = j.joined.three, pair = [gene(five.gene, five.chrom), gene(three.gene, three.chrom)];
+        out += joined(j.joined, rules, x, y, room, i ? rules.label.reciprocal : "", pair);
+        shown(five.gene, pair[0], 1, five.exon);
+        shown(three.gene, pair[1], three.exon, three.exons);
         y += 64;
       });
       return done("");
@@ -840,9 +873,10 @@
         var s0 = X(Math.min.apply(null, g.starts)), e0 = X(Math.max.apply(null, g.ends)), row = 0, w = Math.max(e0 - s0, wide(g.name, 11));
         while (rows[row] !== undefined && rows[row] > s0 - 8) { row++; }
         rows[row] = s0 + w;
+        shown(g.name, g, 1, g.starts.length);
         var gy = y + 26 + row * 34;
         t += tag("g", { "data-gene": g.name }, line(s0, gy + 6, e0, gy + 6, LINE, 1) + arrows(s0, e0, gy + 6, g.strand) +
-          g.starts.map(function (st, i) { var gone = m.kind === "deletion" && st < end && g.ends[i] > start; return exonBox(X(st), gy, Math.max(1.4, X(g.ends[i]) - X(st)), 12, codes(g, i), gone ? "#FFFFFF" : INK, gone ? { stroke: look, "stroke-width": 1 } : {}); }).join("") +
+          g.starts.map(function (st, i) { var gone = m.kind === "deletion" && st < end && g.ends[i] > start; return exonBox(X(st), gy, Math.max(1.4, X(g.ends[i]) - X(st)), 12, codes(g, i), gone ? "#FFFFFF" : INK, Object.assign(gone ? { stroke: look, "stroke-width": 1 } : {}, stumped(rules, g, i + 1))); }).join("") +
           text(Math.min(s0, x + room - wide(g.name, 11)), gy + 24, g.name, { size: 11, italic: true }));
       });
       y += 34 + rows.length * 34;
@@ -868,7 +902,7 @@
       y += 122;
       if (m.element) {
         var ew = (room - 60) / 2, low = a.pos <= b.pos ? a : b, high = a.pos <= b.pos ? b : a;
-        t += elementEnd(low, low.gene && gene(low.gene, low.chrom), rules, x, y, ew, rules.colour.side_a) + elementEnd(high, high.gene && gene(high.gene, high.chrom), rules, x + ew + 60, y, ew, rules.colour.side_b);
+        t += endOf(low, x, y, ew, rules.colour.side_a) + endOf(high, x + ew + 60, y, ew, rules.colour.side_b);
         y += 56;
       }
       return t;
@@ -914,7 +948,7 @@
     return { svg: whole(W, W, v.title || "", title(rules.label.placed_by_share_circle) + out + body + last, noCopies(v, { "data-drawing": "circle", "data-events": v.events.length })) };
   }
 
-  var api = { copyKey: copyKey, copyColour: copyColour, genome: genome, chromosome: chromosome, geneExons: geneExons, stretch: stretch, event: event, circle: circle, shareOf: shareOf, atShare: atShare,
+  var api = { copyKey: copyKey, copyColour: copyColour, genome: genome, chromosome: chromosome, geneExons: geneExons, stretch: stretch, event: event, circle: circle, exonName: exonName, shareOf: shareOf, atShare: atShare,
               median: median, bases: bases, thousands: thousands, escape: esc, filled: filled, endText: endText, placeText: placeText,
               tools: { tag: tag, title: title, text: text, rect: rect, line: line, path: path, whole: whole, n1: n1, n2: n2 } };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }

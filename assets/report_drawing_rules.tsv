@@ -76,6 +76,9 @@ label.measured	measured	none
 label.placed_by_share	The junction lies on T2T-CHM13; it is drawn at the same share of the arm on GRCh38.	Copy number and junctions lie on two references.
 label.placed_by_share_circle	Copy number lies on GRCh38 and the junctions on T2T-CHM13: each is placed by its share of the arm.	none
 label.exon	exon {n}	none
+label.stump_last	a stump: this reference holds its last {bases} bases only, none of them coding	An exon of a transcript that was placed by its sequence, because the reference holds a part of it only.
+label.stump_first	a stump: this reference holds its first {bases} bases only, none of them coding	none
+label.stump_some	a stump: this reference holds {bases} of its bases only	Where the coding sequence does not settle which end is held.
 label.exon_short	shorter than a bin: the bins that overlap it are shown	An exon shorter than a bin.
 label.no_bin	no bin	none
 label.no_sites	no allele site	none

@@ -28,6 +28,19 @@ Only sequences that the annotation calls a chromosome are read, under the
 name the alignments use (--prefix). A transcript placed at more than one
 place has a row for each.
 
+An annotation can leave out a transcript of which its reference holds a part
+only. Such a transcript is placed by its sequence, by hand and once, in a
+small table (--placed) with the columns
+
+  reference  chrom  strand  gene  transcript  basis  exon_starts  exon_ends
+  coding_start  coding_end  source
+
+The basis begins with "placed by sequence" and says what the reference
+lacks; the source says from which sequences the places were read. A row adds
+a place to the transcript that is chosen, and never replaces one: a row for
+another transcript, or for a chromosome where the annotation holds the
+transcript, stops the script.
+
   chrom  start  end  strand  gene  transcript  basis  exons  exon_starts
   exon_ends  coding_start  coding_end
 
@@ -43,7 +56,8 @@ pipeline does not run this script. Nothing here names a gene.
   derive_transcript_exons.py \\
       --gff NAME=ANNOTATION.gff[.gz] --out NAME=TABLE.tsv.gz [more pairs] \\
       --transcripts assets/PANEL_gene_transcripts.tsv \\
-      --tag "MANE Select" --tag-from NAME --longest-from NAME
+      --tag "MANE Select" --tag-from NAME --longest-from NAME \\
+      --placed assets/transcripts_placed_by_sequence.tsv
 """
 from __future__ import annotations
 
@@ -57,7 +71,7 @@ from pathlib import Path
 from derive_coding_exons import (CHROMOSOME_KINDS, HEAD_KEYS, attributes, md5_of, reference_transcripts,
                                  split_version)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMNS = ["chrom", "start", "end", "strand", "gene", "transcript", "basis", "exons",
            "exon_starts", "exon_ends", "coding_start", "coding_end"]
@@ -68,6 +82,11 @@ BASIS_PANEL = "reference transcript of the panel"
 BASIS_TAG = "tagged {tag}"
 BASIS_LONGEST = "longest transcript of the annotation {name}"
 OTHER_VERSION = "; the annotation holds this version, {named} is the one chosen"
+# How the basis of a transcript begins that no annotation places. The report
+# reads it (bin/report_builder/event_drawings.py).
+BASIS_PLACED = "placed by sequence"
+PLACED_COLUMNS = ["reference", "chrom", "strand", "gene", "transcript", "basis", "exon_starts", "exon_ends",
+                  "coding_start", "coding_end", "source"]
 
 
 def die(msg: str) -> None:
@@ -172,11 +191,60 @@ def table_rows(records: list, chosen: dict) -> list:
                          min(s for s, _ in r.coding) if r.coding else NONE,
                          max(e for _, e in r.coding) if r.coding else NONE])
 
-    def order(row):
-        number = re.search(r"(\d+)$", row[0])
-        return ((0, int(number.group(1)), "") if number else (1, 0, row[0])), row[1], row[2], row[4]
+    return sorted(rows, key=row_order)
 
-    return sorted(rows, key=order)
+
+def row_order(row):
+    number = re.search(r"(\d+)$", row[0])
+    return ((0, int(number.group(1)), "") if number else (1, 0, row[0])), row[1], row[2], row[4]
+
+
+def read_placed(path: Path, references) -> dict:
+    """reference -> rows of the output, from the table of the transcripts that
+    were placed by their sequence."""
+    lines = [line.rstrip("\n").split("\t") for line in path.read_text().splitlines()
+             if line.strip() and not line.startswith("#")]
+    if not lines or lines[0] != PLACED_COLUMNS:
+        die(f"{path.name}: the columns are not {', '.join(PLACED_COLUMNS)}")
+    out = {}
+    for cells in lines[1:]:
+        if len(cells) != len(PLACED_COLUMNS) or not all(c.strip() for c in cells):
+            die(f"{path.name}: a row with an empty or a missing cell: {' '.join(cells[:5])}")
+        row = dict(zip(PLACED_COLUMNS, cells))
+        what = f"{path.name}: {row['gene']} on {row['chrom']}"
+        if row["reference"] not in references:
+            die(f"{what}: no annotation is given under the name {row['reference']}")
+        if not row["basis"].startswith(BASIS_PLACED):
+            die(f"{what}: the basis does not begin with \"{BASIS_PLACED}\"")
+        try:
+            exons = list(zip(map(int, row["exon_starts"].split(",")), map(int, row["exon_ends"].split(",")), strict=True))
+            coding = None if row["coding_start"] == row["coding_end"] == NONE else (int(row["coding_start"]), int(row["coding_end"]))
+        except ValueError:
+            die(f"{what}: the exons or the coding sequence are no pairs of whole numbers")
+        low, high = min(s for s, _ in exons), max(e for _, e in exons)
+        if row["strand"] not in ("+", "-") or any(s >= e for s, e in exons) \
+                or exons != sorted(exons, reverse=(row["strand"] == "-")) \
+                or any(a[1] > b[0] for a, b in zip(sorted(exons), sorted(exons)[1:])):
+            die(f"{what}: the exons are not in the order of the transcript, each apart from the next")
+        if coding and not low <= coding[0] < coding[1] <= high:
+            die(f"{what}: the coding sequence lies outside the exons")
+        out.setdefault(row["reference"], []).append(
+            [row["chrom"], low, high, row["strand"], row["gene"], row["transcript"], row["basis"], len(exons),
+             row["exon_starts"], row["exon_ends"], row["coding_start"], row["coding_end"]])
+    return out
+
+
+def add_placed(rows: list, placed: list, chosen: dict) -> list:
+    """The rows of the annotation with those placed by sequence."""
+    held = {(r[4].upper(), r[0]) for r in rows}
+    for row in placed:
+        gene, accession = row[4].upper(), row[5]
+        if gene not in chosen or chosen[gene][1] != accession:
+            die(f"{row[4]}: {accession} is placed by sequence, {chosen[gene][1] if gene in chosen else 'none'} is the one chosen")
+        if (gene, row[0]) in held:
+            die(f"{row[4]}: the rows hold a transcript on {row[0]}, nothing is to be placed there")
+        held.add((gene, row[0]))
+    return sorted(rows + placed, key=row_order)
 
 
 def pairs(values: list, what: str) -> dict:
@@ -197,6 +265,7 @@ def main() -> int:
     ap.add_argument("--tag", required=True)
     ap.add_argument("--tag-from", required=True, metavar="NAME")
     ap.add_argument("--longest-from", required=True, metavar="NAME")
+    ap.add_argument("--placed", type=Path, help="the table of the transcripts that were placed by their sequence")
     ap.add_argument("--prefix", default="chr")
     ap.add_argument("--version", action="version", version=__version__)
     args = ap.parse_args()
@@ -207,10 +276,11 @@ def main() -> int:
     for name in (args.tag_from, args.longest_from):
         if name not in gffs:
             die(f"no annotation is given under the name {name}")
-    for path in [*gffs.values(), args.transcripts]:
+    for path in [*gffs.values(), args.transcripts, *([args.placed] if args.placed else [])]:
         if not path.exists():
             die(f"{path} not found")
     panel = reference_transcripts(args.transcripts)
+    placed = read_placed(args.placed, gffs) if args.placed else {}
     read = {name: read_annotation(path, args.prefix) for name, path in gffs.items()}
     chosen = choose(panel, read[args.tag_from][0], read[args.longest_from][0], args.tag, args.longest_from)
 
@@ -219,6 +289,7 @@ def main() -> int:
         rows = table_rows(records, chosen)
         if not rows:
             die(f"{gffs[name].name} holds none of the transcripts chosen")
+        rows = add_placed(rows, placed.get(name, []), chosen)
         held = {r[4].upper() for r in rows}
         without = sorted(g for g in panel if g not in held)
         notes = [
@@ -231,6 +302,8 @@ def main() -> int:
             f"reference transcripts of the panel: {args.transcripts.name}, md5 {md5_of(args.transcripts)}",
             f"else the transcript tagged {args.tag} in {gffs[args.tag_from].name}",
             f"else the longest transcript of {gffs[args.longest_from].name}",
+        ] + ([f"placed by sequence where the annotation holds no place: {len(placed[name])} row(s) of {args.placed.name}, "
+              f"md5 {md5_of(args.placed)}"] if placed.get(name) else []) + [
             f"genes: {len(held)}; rows: {len(rows)}",
             "genes of the panel with a transcript that this annotation does not hold on a chromosome: "
             + (", ".join(without) or NONE),

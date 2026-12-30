@@ -808,7 +808,7 @@
         e.copies = over && over.label.indexOf(words.duplication) !== 0 ? over.copies : whole;
         e.own = D.median(e.bins.map(function (b) { return b.own; }));
         var mates = e.bins.length ? e.bins[0].mates.map(function (_m, k) { return D.median(e.bins.map(function (b) { return b.mates[k]; })); }) : [];
-        e.title = fill(rules.label.exon, { n: e.n }) + ", " + D.bases(e.size) + "; " + rules.label.depth + " " + (e.own === null ? rules.label.no_bin : Math.round(e.own * 1000) / 1000) +
+        e.title = D.exonName(rules, on, e.n) + ", " + D.bases(e.size) + "; " + rules.label.depth + " " + (e.own === null ? rules.label.no_bin : Math.round(e.own * 1000) / 1000) +
           (e.short ? " (" + rules.label.exon_short + ")" : "") + "; " + rules.label.run_mates + " " + (mates.map(function (m) { return m === null ? "none" : Math.round(m * 100) / 100; }).join(", ") || "none") +
           "; " + (e.sites.length ? e.sites.length + " " + words.allele_sites : rules.label.no_sites);
         return e;
@@ -927,7 +927,7 @@
       var over = m.brackets.filter(function (b) { return overlap(b, e); }).map(function (b) { return b.label; });
       var depth = D.median(e.bins.map(function (b) { return b.depth; })), pages = pagesNear(name, e);
       var row = P.tables[REGIONS] && built(REGIONS) ? P.tables[REGIONS].rowOf(region) : -1;
-      return el("div", { class: "cr-exon", "data-exon": e.n }, [el("strong", { text: fill(rules.label.exon, { n: e.n }) }), el("span", { text: name + ":" + D.thousands(e.start + 1) + "-" + D.thousands(e.end) + " (T2T-CHM13)" }),
+      return el("div", { class: "cr-exon", "data-exon": e.n }, [el("strong", { text: D.exonName(rules, m.on, e.n) }), el("span", { text: name + ":" + D.thousands(e.start + 1) + "-" + D.thousands(e.end) + " (T2T-CHM13)" }),
         el("span", { text: D.bases(e.size) }), el("span", {}, [words.depth + " ", el("strong", { text: depth === null ? rules.label.no_bin : String(depth) })]),
         el("span", {}, ["log2 ", el("strong", { text: e.own === null ? rules.label.no_bin : String(Math.round(e.own * 1000) / 1000) })]),
         el("span", { text: over.length ? over.join("; ") : fill(words.gene_has, { copies: row < 0 ? words.not_read : regionSays(region, "copies_here_said") }) }),
