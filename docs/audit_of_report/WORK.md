@@ -12,7 +12,8 @@ table equal. Before `docs/leukaemia_corrections/WORK.md`.
    `workflows/al_awgs.nf`), keep both.
 2. Make the constructed example and its pictures again on the machine, and run all tests. Every test has to pass.
 3. Resume the final timed run with the merged code, in its own work folder. Only the table of the engine of the drug response, the steps
-   that read it, the report and the page of the run may run again. Stop if any other step would. Time and trace of the timed run are
+   that read it (`COLLECT_VERSIONS` and `PIPELINE_CHECKS` among them), the search of the code for gene names (`CODE_SYMBOLS`), the report and
+   the page of the run may run again. Stop if any other step would. Time and trace of the timed run are
    saved under another name first.
 
 ## B. Prove
