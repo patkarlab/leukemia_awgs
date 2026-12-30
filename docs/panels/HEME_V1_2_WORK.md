@@ -53,6 +53,9 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
    the row of a finding in that gene and in the copy number table. A panel without the table prints nothing.
 10. The report draws its buttons from the tables. One is new, Histiocytic. Check that eleven buttons fit the bar on a laptop and on
     a phone.
+    The sample sheet gets an optional column `disease_group`. Its value is one of these virtual panels. The report of such a sample opens
+    with that button chosen, and says so. Everything else stays one click away, and a finding outside the group is counted beside the
+    button, so that nothing is hidden. Without a value the report opens on all genes, as today.
 11. The names of the panel and of its version stand where the report names `aWGS_AL_v2` today.
 12. Left from the move to SPARSH multiome 0.7.0: where the Jung 2015 call is shown, say that its cutoffs are still chosen by the depth of the
     main alignment. This one line is the only wanted change in reports of `AL_v2`.
