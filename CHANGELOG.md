@@ -17,6 +17,10 @@ takes its threshold from a sample of the reads that depends on the order.
 of the alignment are untouched; one leukaemia sample and one normal of the pan-heme panel, aligned again, are the same
 as before, record for record.
 
+**What a step reserves.** `conf/resources.config` gives single steps the processors and the memory they were measured to need.
+GENE_CNV, ICHORCNA, ANNOVAR and the IGV steps reserved 16 processors and worked on one; they reserve 2. MERGE_MINKNOW reserves 8,
+SPARSH 4, SEVERUS 8. cuteSV has 64 GB, above its peak of 39. No tool is told another number than before.
+
 **Depth of a sample counted once.** The gene-level copy number sets each sample against the others of the run, and counted
 the depth of all of them again in every task: over 21 samples each alignment was read 21 times. PANEL_BINS now writes the
 bins of a panel once and PANEL_DEPTH counts each sample once; GENE_CNV reads the counts, and stops where a count was made
