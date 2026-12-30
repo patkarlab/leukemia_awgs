@@ -935,8 +935,9 @@ def check_page(report, manifest, cfg, problems):
                     f'<div class="cr-card-label">{escape(card["label"])}</div>'
                     f'<div class="cr-card-value">{escape(card["value"])}</div>')
                    for card in form.get("cards") or []]
+        if form.get("header"):
+            wanted.append(("its header line", str(escape(form["header"]))))
         if form.get("shape") == "events":
-            wanted.append(("its header line", str(escape(form.get("header", "")))))
             wanted += [(f"the key {name}", f"<summary>{escape(form['titles'][name])}</summary>")
                        for name in ("read", "columns", "detail")]
         for what, piece in wanted:

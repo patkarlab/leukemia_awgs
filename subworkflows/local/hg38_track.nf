@@ -34,6 +34,7 @@ include { VARIANTVALIDATOR_SMALL_VARIANTS } from '../../modules/local/variantval
 include { ONCOVI_SMALL_VARIANTS } from '../../modules/local/oncovi_small_variants.nf'
 include { DUPLICATION_ROWS_SMALL_VARIANTS } from '../../modules/local/duplication_rows_small_variants.nf'
 include { FACTS_SMALL_VARIANTS } from '../../modules/local/facts_small_variants.nf'
+include { EXONS_SMALL_VARIANTS } from '../../modules/local/exons_small_variants.nf'
 include { CHECK_EXPECTED_VARIANTS } from '../../modules/local/check_expected_variants.nf'
 include { GERMLINE_CANDIDATES } from '../../modules/local/germline_candidates.nf'
 include { panelPath           } from './utils.nf'
@@ -152,6 +153,8 @@ workflow HG38_TRACK {
     // union. The caller names are rows of params.small_variant_callers.
     ch_union = Channel.empty()
     ch_small_variants = Channel.empty()
+    ch_small_variants_exons = Channel.empty()
+    ch_small_variant_exon_counts = Channel.empty()
     ch_small_variants_pass = Channel.empty()
     // How many rows of the table of every variant carry each Filter value.
     ch_small_variant_counts = Channel.empty()
@@ -320,6 +323,19 @@ workflow HG38_TRACK {
             ch_small_variants_pass = FACTS_SMALL_VARIANTS.out.pass
             ch_small_variant_counts = FACTS_SMALL_VARIANTS.out.counts
 
+            // The rows of the table of every row that the report carries:
+            // in an exon, close to one, or kept by another rule. The table
+            // of every row is published whole by the step before.
+            EXONS_SMALL_VARIANTS(
+                FACTS_SMALL_VARIANTS.out.all,
+                file(params.small_variant_exons,              checkIfExists: true),
+                file(params.small_variant_consequence_impacts, checkIfExists: true),
+                file(params.small_variant_hotspots,           checkIfExists: true),
+                rules
+            )
+            ch_small_variants_exons = EXONS_SMALL_VARIANTS.out.exons
+            ch_small_variant_exon_counts = EXONS_SMALL_VARIANTS.out.counts
+
             // Optional, for any sample: variants the laboratory expects must
             // each be a row of the all-rows table; their labels are reported.
             if (params.expected_variants) {
@@ -364,6 +380,8 @@ workflow HG38_TRACK {
     small_variants       = ch_small_variants
     small_variants_pass  = ch_small_variants_pass
     small_variant_counts = ch_small_variant_counts
+    small_variants_exons = ch_small_variants_exons
+    small_variant_exon_counts = ch_small_variant_exon_counts
     germline_candidates  = ch_germline_candidates
     germline_candidate_counts = ch_germline_candidate_counts
     ichorcna_outdir      = params.skip_ichorcna      ? Channel.empty() : ICHORCNA.out.outdir

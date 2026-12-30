@@ -87,12 +87,14 @@ def check(name, ok, detail=""):
 # The made-up clinical table. The starting view of the report's table puts
 # the rows on the panel first, then by gene: V3, V5, V1, V4, then V2.
 # V3 and V5 lie 500 bases apart and share a page; V1 lies 8,000 bases on.
-COLUMNS = ["Sample", "Chr", "Start", "End", "Ref", "Alt", "Gene", "on_panel"]
-ROWS = [["V1", "ctgA", "9000", "9000", "A", "C", "GENEB", "yes"],
-        ["V2", "ctgA", "30000", "30000", "A", "C", "GENEA", "no"],
-        ["V3", "ctgA", "1000", "1000", "A", "C", "GENEA", "yes"],
-        ["V4", "ctgB", "100", "100", "AT", "A", "GENEC", "yes"],
-        ["V5", "ctgA", "1500", "1500", "G", "T", "GENEA", "yes"]]
+COLUMNS = ["Sample", "Chr", "Start", "End", "Ref", "Alt", "Gene", "on_panel", "ClinVar"]
+ROWS = [["V1", "ctgA", "9000", "9000", "A", "C", "GENEB", "yes", "."],
+        ["V2", "ctgA", "30000", "30000", "A", "C", "GENEA", "no", "Likely_pathogenic"],
+        ["V3", "ctgA", "1000", "1000", "A", "C", "GENEA", "yes", "."],
+        ["V4", "ctgB", "100", "100", "AT", "A", "GENEC", "yes", "."],
+        ["V5", "ctgA", "1500", "1500", "G", "T", "GENEA", "yes", "."],
+        # off the panel, and nothing ClinVar calls pathogenic: no page
+        ["V6", "ctgB", "2600", "2600", "G", "T", "GENEQ", "no", "Benign"]]
 NAME = f"{CASE}.small_variants.pass.tsv"
 PAGE = f"{CASE}.{TABLE}.{TABLE}.w{{:02d}}.html"
 
@@ -199,12 +201,12 @@ def main():
                                       [NAME, "1", PAGE.format(2)], [NAME, "3", PAGE.format(1)],
                                       [NAME, "5", PAGE.format(1)]], str(index))
         check("2 the starting view of the repository's table is the rows on the panel, by what the "
-              "services say and by gene (the pages leave the first out: the report adds it); the rows off it are named by a row of the page rules, so that each of them gets "
-              "a page as well, after those",
+              "services say and by gene (the pages leave the first out: the report adds it); of the rows off it those that ClinVar calls pathogenic, likely pathogenic or conflicting "
+              "get a page as well, by a row of the page rules, after those",
               spec["default_filters"] == {"on_panel": {"kind": "not_in", "values": ["no"]}}
               and [report_config.parse_filter(r["rows"]) for r in report_config.read_asset(
                   REPO / "assets" / "report_page_rules.tsv", ["table", "rows", "about"])
-                  if r["table"] == TABLE] == [{"on_panel": {"kind": "in", "values": ["no"]}}]
+                  if r["table"] == TABLE] == [{"on_panel": {"kind": "in", "values": ["no"]}, "ClinVar": {"kind": "contains", "text": "athogenic"}}]
               and [(s["column"], s["dir"]) for s in spec["default_sort"]]
               == [("service_sources", "desc"), ("Gene", "asc")], str(spec["default_sort"]))
 

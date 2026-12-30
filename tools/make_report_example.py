@@ -1490,6 +1490,10 @@ VARIANT_CLASSES = {"missense_variant": "nonsynonymous", "stop_gained": "nonsynon
 # region of the made-up genome that has a copy elsewhere in it.
 VARIANT_PANEL_GENES = ("GENE1", "GENE2", "GENE3", "GENE4", "GENE5", "GENE6", "GENE7")
 VARIANT_EXCLUDED_PREFIX = "GENE10"
+# The made-up exons: the consequences that get none, and how many bases one
+# has on each side of its variant.
+VARIANT_NO_EXON = ("intron_variant", "intergenic_variant")
+VARIANT_EXON_HALF = 30
 VARIANT_DUPLICATED_REGION = ("chr7", 4_990_000, 5_020_000, "chr7", 9_000_000, 9_030_000, "0.981")
 
 
@@ -1576,7 +1580,8 @@ def make_variants(work, python):
     row for a call of the tandem-duplication caller). The last step of the
     path (small_variant_facts.py) then writes the tables a run publishes:
     the clinical table, every row with its Filter (compressed, as the
-    pipeline writes it), and the count of rows under each Filter value. A
+    pipeline writes it), and the count of rows under each Filter value; and
+    small_variant_exons.py the rows of them that the report carries. A
     cell without a value is '.', as the pipeline writes it. Returns the
     number of rows of the clinical table and the number of all rows."""
     from small_variant_assets import Columns, Rules
@@ -1741,9 +1746,37 @@ def make_variants(work, python):
          "--out-counts", str(Path(f"{name}.small_variants.filter_counts.tsv").relative_to(work))],
         cwd=work, env=env)
     # Every row, compressed; the same bytes whenever it is made.
-    with open(f"{name}.small_variants.all.tsv.gz", "wb") as raw:
-        with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as fh:
-            fh.write(plain.read_bytes())
+    def packed(source, target):
+        with open(target, "wb") as raw:
+            with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as fh:
+                fh.write(source.read_bytes())
+
+    packed(plain, f"{name}.small_variants.all.tsv.gz")
+    # The rows of them the report carries, by made-up exons: one of a few
+    # bases around every variant that VEP does not place outside of one.
+    places = sorted({(number_of(r["Chr"]), r["Chr"], r["Start"]) for r in rows
+                     if r["Consequence"] not in VARIANT_NO_EXON})
+    ends, stretches = {}, []
+    for _number, chrom, start in places:
+        if start - VARIANT_EXON_HALF > ends.get(chrom, 0):
+            stretches.append([chrom, start - VARIANT_EXON_HALF - 1, start + VARIANT_EXON_HALF])
+        else:
+            stretches[-1][2] = start + VARIANT_EXON_HALF
+        ends[chrom] = start + VARIANT_EXON_HALF
+    write_table(scratch / "exons.tsv", ["chrom", "start", "end"],
+                [dict(zip(("chrom", "start", "end"), s)) for s in stretches],
+                notes=["annotation: exons made up for this example"])
+    chosen = scratch / "chosen_rows.tsv"
+    run([python, str(REPO / "bin" / "small_variant_exons.py"),
+         "--all-rows", str(Path(f"{name}.small_variants.all.tsv.gz").relative_to(work)),
+         "--exons", str((scratch / "exons.tsv").relative_to(work)),
+         "--impacts", str(assets / "vep_consequence_impacts.tsv"),
+         "--hotspots", str(assets / "small_variant_hotspots.tsv"),
+         "--rules", str(assets / "small_variant_rules.tsv"),
+         "--out", str(chosen.relative_to(work)),
+         "--out-counts", str(Path(f"{name}.small_variants.exon_counts.tsv").relative_to(work))],
+        cwd=work, env=env)
+    packed(chosen, f"{name}.small_variants.exons.tsv.gz")
     shutil.rmtree(scratch)
     return len(clinical), len(ordered)
 

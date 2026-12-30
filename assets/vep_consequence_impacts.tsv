@@ -1,0 +1,54 @@
+# The impact VEP gives each of its consequence terms: HIGH, MODERATE, LOW or
+# MODIFIER. The column VEP_Transcripts of the small-variant tables holds the
+# terms of every transcript and no impact; the step that chooses the rows the
+# report carries (bin/small_variant_exons.py) reads it here. A term that is
+# not in this table keeps its row.
+#
+# source: Ensembl VEP 113.0, Bio/EnsEMBL/Variation/Utils/Constants.pm, the
+#   keys SO_term, impact and rank of every overlap consequence and of the
+#   default one, taken over as they stand
+# source_md5: 03d775881d5737acbbe6c104fced2260
+# source_image: ensemblorg/ensembl-vep:release_113.0
+# taken_over: 2026-12-30
+vep_rank	term	impact
+1	transcript_ablation	HIGH
+2	splice_acceptor_variant	HIGH
+3	splice_donor_variant	HIGH
+4	stop_gained	HIGH
+5	frameshift_variant	HIGH
+6	stop_lost	HIGH
+7	start_lost	HIGH
+8	transcript_amplification	HIGH
+9	feature_elongation	HIGH
+10	feature_truncation	HIGH
+11	inframe_insertion	MODERATE
+12	inframe_deletion	MODERATE
+13	missense_variant	MODERATE
+14	protein_altering_variant	MODERATE
+15	splice_donor_5th_base_variant	LOW
+16	splice_region_variant	LOW
+17	splice_donor_region_variant	LOW
+18	splice_polypyrimidine_tract_variant	LOW
+19	incomplete_terminal_codon_variant	LOW
+20	start_retained_variant	LOW
+21	stop_retained_variant	LOW
+22	synonymous_variant	LOW
+23	coding_sequence_variant	MODIFIER
+24	mature_miRNA_variant	MODIFIER
+25	5_prime_UTR_variant	MODIFIER
+26	3_prime_UTR_variant	MODIFIER
+27	non_coding_transcript_exon_variant	MODIFIER
+28	intron_variant	MODIFIER
+29	NMD_transcript_variant	MODIFIER
+30	non_coding_transcript_variant	MODIFIER
+31	coding_transcript_variant	MODIFIER
+32	upstream_gene_variant	MODIFIER
+33	downstream_gene_variant	MODIFIER
+34	TFBS_ablation	MODERATE
+35	TFBS_amplification	MODIFIER
+36	TF_binding_site_variant	MODIFIER
+37	regulatory_region_ablation	MODIFIER
+38	regulatory_region_amplification	MODIFIER
+39	regulatory_region_variant	MODIFIER
+40	intergenic_variant	MODIFIER
+41	sequence_variant	MODIFIER

@@ -789,6 +789,19 @@ def figure(expression, tid, cfg, held, stated, words, where):
         return stated.get(rest, NOT_STATED)
     if kind == "count":
         return str(len(meeting(rest)))
+    if kind == "cell":
+        place, word, condition = (p.strip() for p in rest.partition(" where "))
+        filters = report_config.parse_filter(condition, where) if word else {}
+        cells = cells_of(place)
+        if not filters:
+            raise BuildError(f"{where}: cell TABLE.COLUMN where CONDITION, not {rest!r}")
+        if cells is None:
+            return NOT_RUN
+        tests = [(cells_of(f"{place.partition('.')[0]}.{column}"), filt) for column, filt in filters.items()]
+        met = [cell for r, cell in enumerate(cells) if all(table_view.passes(filt, of[r]) for of, filt in tests)]
+        if len(met) != 1:
+            raise BuildError(f"{where}: {len(met)} rows meet {condition!r}, one is needed")
+        return met[0]
     if kind == "names":
         column, word, condition = rest.partition(" where ")
         column, _with, beside = (p.strip() for p in column.partition(" with "))
@@ -907,6 +920,8 @@ def form_entry(tid, cfg, held, stated, words, general):
                      if form["choice"] else None,
                      follows=form["follows"], nothing=labels["no_filter"],
                      file_links=form["file_links"])
+        if part("header"):
+            entry["header"] = marked_thousands(fill(part("header")[0][1], figures, f"{where}, header"))
         return entry
     source = form["made_from"] or tid
     made = {}

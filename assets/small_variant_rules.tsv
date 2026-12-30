@@ -202,3 +202,26 @@ facts	no_regions_table	no table of duplicated regions was given to the run	.	The
 facts	step_did_not_run	the step {step} did not run	.	The reason in a column of a step that was switched off for the run, after the words for not assessed: the published tables have the same columns in every run.
 facts	all_rows_word	all rows	.	The name of the last line of the table of counts: the number of rows of the table of every row.
 igv_pages	open_flank_bp	50	.	The IGV pages of the rows of the clinical table: a page opens with this many bases on each side of its window, and a link from a row opens it with as many on each side of the position of the row. A base change is read at a closer view than a breakend, whose row is igv_open_flank_bp of assets/al_evidence_rules.tsv. A page holds half of params.igv_variant_flanking on each side.
+report_rows	margin_bp	10	.	Which rows of the table of every row the report carries (bin/small_variant_exons.py): a row with a base in an exon stays, or within this many bases of the edge of one, this many included. Basis: laboratory, 30 December 2026.
+report_rows	exon_term	non_coding_transcript_exon_variant	.	A term by which VEP says that a row lies in an exon of a transcript, coding or not. VEP reads transcripts that the table of exons does not hold.
+report_rows	exon_term	5_prime_UTR_variant	.	.
+report_rows	exon_term	3_prime_UTR_variant	.	.
+report_rows	exon_term	mature_miRNA_variant	.	.
+report_rows	exon_term	coding_sequence_variant	.	.
+report_rows	clinvar_column	clinvar_CLNSIG	.	A column with a classification of ClinVar that keeps a row, by the words below.
+report_rows	clinvar_column	clinvar_ONC	.	.
+report_rows	clinvar_column	ClinVar_ANNOVAR	.	.
+report_rows	clinvar_contains	pathogenic	.	A word of a classification that keeps a row, in capital or small letters: pathogenic, likely pathogenic.
+report_rows	clinvar_contains	conflicting	.	.
+report_rows	clinvar_contains	oncogenic	.	Oncogenic, likely oncogenic.
+report_rows	clinvar_tier_column	clinvar_SCI	.	The column with the clinical impact ClinVar gives.
+report_rows	clinvar_tier_begins	Tier_I_	.	A clinical impact that keeps a row: tier I.
+report_rows	clinvar_tier_begins	Tier_II_	.	Tier II.
+report_rows	because_exon	in an exon or within {margin} bases of one	.	The words of kept_because, one row for each rule that keeps a row.
+report_rows	because_exon_vep	in an exon by VEP or within {margin} bases of one	.	.
+report_rows	because_consequence	consequence by VEP	.	.
+report_rows	because_clinvar	ClinVar	.	.
+report_rows	because_hotspot	hotspot	.	.
+report_rows	because_pass	passes the filter	.	.
+report_rows	because_not_judged	cannot be judged	.	.
+report_rows	because_joiner	;	.	Between two of them; a space follows.

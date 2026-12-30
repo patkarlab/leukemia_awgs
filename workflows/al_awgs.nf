@@ -804,8 +804,9 @@ workflow AL_AWGS {
             gene_plots              : T2T_TRACK.out.gene_cnv_plots.map { meta, folder -> tuple(meta, filesInside(folder)) },
             variants_pass           : HG38_TRACK.out.small_variants_pass,
             variant_services        : REPORT_VARIANT_SERVICES.out.answers,
-            variants_all            : HG38_TRACK.out.small_variants,
+            variants_all            : HG38_TRACK.out.small_variants_exons,
             variant_filter_counts   : HG38_TRACK.out.small_variant_counts,
+            variant_exon_counts     : HG38_TRACK.out.small_variant_exon_counts,
             germline_candidates     : HG38_TRACK.out.germline_candidates
                                           .filter { meta, _table -> !params.panels[meta.panel]?.copy_state_columns }
                                           .mix(COPY_STATE_TABLES.out.germline_candidates),

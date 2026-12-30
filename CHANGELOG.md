@@ -14,6 +14,17 @@ the name and the tier of such an event wherever the report shows them, and besid
 that has the junction at both edges. They filter nothing and change no tier and no view.
 `bin/derive_known_place_normals.py` counts the normals that carry each place.
 
+**The variants the report carries.** The table of every small-variant row made most of a report's size, and nearly all of it is
+intronic and intergenic. A new step, EXONS_SMALL_VARIANTS (`bin/small_variant_exons.py`), writes the rows that lie in an exon
+of any transcript or within 10 bases of one, and those another rule keeps: a consequence of VEP on any transcript, ClinVar,
+a hotspot, a Filter that passes, a row that cannot be judged. The column `kept_because` names the rules. The report reads
+that table; the table of every row is published as before, and the page names its file and counts what is left out. The
+exons are `assets/exon_intervals_hg38.tsv.gz` (every transcript of the RefSeq annotation, made by
+`bin/derive_exon_intervals.py`) and, for transcripts it does not hold, what VEP says; the impact of each term is
+`assets/vep_consequence_impacts.tsv`; the margin is a row of the rules table. `tools/check_exon_rows.py` finds the rows that
+must be there a second way. Read pages of rows outside the panel genes are drawn only where ClinVar calls the variant
+pathogenic, likely pathogenic or conflicting; the other rows stay in the clinical table with their position as text.
+
 **Genes that are read in part.** A panel can name a table of genes that the run cannot read as a whole, with the words of the
 laboratory for each (`partly_covered_genes`, `partly_covered_genes_AL_v2.tsv`). They stand beside the gene in the tab
 Genes, in every row that names it, in the final report where such a row is included, and once on the tab Quality. They

@@ -16,4 +16,4 @@
 table	rows	about
 duplications	inside_named_gene = yes	A duplication that lies inside the gene its row is named for gets a page whatever its grade; the interval of the gene is its row of the panel's gene model.
 duplications	confidence = high	A duplication the caller grades as high confidence gets a page wherever it lies, so that the rows of the button of that name can be opened.
-variants_pass	on_panel = no	The clinical tab starts on the genes of the panel; the other rows are one click away and have pages too.
+variants_pass	on_panel = no ; ClinVar ~ athogenic	The clinical tab starts on the genes of the panel. Of the other rows, one click away, those ClinVar calls pathogenic, likely pathogenic or conflicting have pages too; the rest give their position as text.

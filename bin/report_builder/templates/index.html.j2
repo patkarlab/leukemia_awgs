@@ -305,6 +305,9 @@
 {%- for said in item.get("input_notes") or [] %}
         <p class="cr-small" data-input-note="{{ item.id }}">{{ said }}</p>
 {%- endfor %}
+{%- if form and form.get("header") and form.shape != "events" %}
+        <p class="cr-over" data-over="{{ item.id }}">{{ form.header }}</p>
+{%- endif %}
 {%- if item.status == "built" %}
         <div class="rt" data-table="{{ item.id }}"><p class="cr-empty">Loading the table.</p></div>
 {%- else %}

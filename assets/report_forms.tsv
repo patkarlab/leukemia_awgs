@@ -105,6 +105,9 @@
 # rows_drawn  how many rows the form draws before it offers more.
 # stat:NAME   a figure for the header line and the cards of the form:
 #               count CONDITION           rows of this table that meet it
+#               cell TABLE.COLUMN where CONDITION
+#                                         the cell of the one row of that
+#                                         table that meets it
 #               names COLUMN [with COLUMN] where CONDITION
 #                                         the different stated cells of the
 #                                         column among those rows, each with
@@ -266,6 +269,11 @@ variants_all	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLI
 variants_pass|variants_all|germline_candidates	partly_covered	Gene	The words of the panel for a gene it cannot read as a whole.
 variants_pass|germline_candidates	remarks	Gene = partly_covered; Consequence = consequence_transcript; VV_HGVSc = VV_other_transcript; VV_HGVSp = VV_other_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
 variants_all	remarks	Gene = partly_covered; Consequence = consequence_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
+variants_all	stat:called	cell variant_exon_counts.rows where Filter = all rows	The rows the callers wrote.
+variants_all	stat:shown	cell variant_exon_counts.kept where Filter = all rows	The rows the report holds.
+variants_all	stat:left_out	cell variant_exon_counts.left_out where Filter = all rows	The rows that are only in the file on the server.
+variants_all	stat:margin	cell variant_exon_counts.margin_bp where Filter = all rows	The number of bases beside an exon.
+variants_all	stat:file	cell published_files.path where kind = variants_every_row	The file with every row.
 variants_pass|variants_all	entries_by	Gene or panel_label	The entries of the panel of each row, read by the filters of the virtual panels.
 germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
 variants_pass	sort:1	Sources that say oncogenic or pathogenic, then gene; service_sources:desc, Gene:asc	The order the clinical tab starts in. A view, not a classification: where the services disagree all of them are shown.
@@ -312,6 +320,9 @@ variants_pass	blocks	variant_services	What GeneBe, CancerVar, OncoKB and MobiDet
 variant_filter_counts	shape	grid	A plain table.
 variant_filter_counts	folded	yes	Kept folded below the table of the variants.
 variant_filter_counts	stat:values	rows variant_filter_counts	The number of Filter values.
+variant_exon_counts	shape	grid	A plain table.
+variant_exon_counts	folded	yes	Kept folded below the table of those rows.
+variant_exon_counts	stat:values	rows variant_exon_counts	The number of Filter values.
 variants_pass|variants_all|germline_candidates	detail:1	Variant; Gene|Consequence|consequence_transcript|IMPACT|Variant_Class|Chr|Start|End|Ref|Alt|Filter|Sample	An opened row lists these first: what the variant is and where.
 variants_pass|variants_all|germline_candidates	detail:2	Measured, and the chosen hypothesis of the copy number tab; VAF_pct|ALT_COUNT|REF_COUNT|VariantCaller_Count|Counts_From|Alt_Reads_Spread|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
 variants_pass|variants_all|germline_candidates	detail:3	Consequence (VEP); Feature|BIOTYPE|EXON|INTRON|HGVSc|HGVSp|HGVSg|Protein_position|Amino_acids|MANE_*|Canonical|Existing_variation|rsID|COSMIC_ID|SIFT|PolyPhen|VEP_Transcripts	What VEP gives for the consequence shown, and every transcript it reports.
@@ -323,7 +334,7 @@ variants_all	detail:7	Classification by others; ClinVar|ClinVar_ANNOVAR|COSMIC_A
 variants_pass|variants_all|germline_candidates	detail:8	Population frequency; Max_AF|Max_AF_Populations|exact_allele_not_common|gnomAD_*|AF_1KG|max_population_frequency|population_status|gnomad*	The frequencies VEP gives, then gnomAD genomes and exomes joined by exact allele.
 variants_pass|variants_all|germline_candidates	tablets	variant_services	What the outside services say of each row, as small coloured words in its line; the number of sources that say oncogenic or pathogenic sorts the lines.
 variants_pass|germline_candidates	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*|Rescue_Note|HGVS_ITD|Confirmed_by_duplication_caller	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
-variants_all	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
+variants_all	detail:9	Panel and pipeline; kept_because|on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
 germline_candidates	copy_state	cn_hypotheses; parts state,allele_fractions,leukaemia_fractions; position Chr Start	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant of the normal cells and for a variant present in every leukaemia cell, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_GERMLINE_CANDIDATES, whose columns the source table holds for the hypothesis the pipeline selected.
 germline_candidates	detail:0	Germline; gene_tier|gene_roles|gene_disease_context|gene_purpose|zygosity|phase_set|haplotype|origin_note	An opened row lists these before all others: what the panel says of the gene, the zygosity and the phase, and what can be said of the origin.
 germline_candidate_counts	shape	grid	A plain table.

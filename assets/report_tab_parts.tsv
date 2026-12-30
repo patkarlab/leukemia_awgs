@@ -23,7 +23,7 @@ copy_number	genes	2	Regions and segments of the panel	cn_drivers|gene_regions|ge
 copy_number	hypotheses	3	Hypotheses and their tables	cn_hypotheses|cn_segments|cn_arms|cn_stretches
 copy_number	measured	4	Measurements and second method	cn_crosscheck_summary|cn_crosscheck|cn_calibration|cn_windows|cn_two_read_bins|cn_bins
 variants	pass	1	PASS	panel:filters|variants_pass|variant_filter_counts
-variants	all	2	All rows	panel:filters|variants_all
+variants	all	2	Set aside by the filter: exons and splice sites	panel:filters|variants_all|variant_exon_counts
 germline	candidates	1	Candidates	germline_candidates|germline_candidate_counts
 germline	structural	2	Structural records	germline_gene_sv
 pharmacogenomics	entries	1	Entries	panel:drugs

@@ -627,6 +627,7 @@ variants_pass|variants_all|germline_candidates	Max_AF_Populations	226	Population
 germline_candidates	max_population_frequency	230	Max frequency (gnomAD, exact allele)	no	yes	result	none	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
 variants_pass|variants_all	max_population_frequency	230	Max frequency (gnomAD, exact allele)	yes	yes	result	none	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
 variants_pass|variants_all|germline_candidates	exact_allele_not_common	232	Labelled common, exact allele not common	no	no	result	none	On a row whose Filter is COMMON_POLYMORPHISM by its own Max_AF: whether the exact allele is common in the sources joined by exact allele (max_population_frequency), at the same value of the rules table. yes: listed there at or below the value; no: above it; no record: those sources do not list the allele. The missing word on every other row. A fact for the reader; the label stays as the rule gives it.
+variants_all	kept_because	234	Kept because	no	no	wording	none	Which rules keep the row in the report: it lies in an exon or close to one, by the table of exons or by VEP; its consequence by VEP; ClinVar; a hotspot; it passes the filter; or it cannot be judged. Several are joined by a semicolon. It changes no filter and no label.
 germline_candidates	ClinVar	7	ClinVar	no	yes	result	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
 variants_pass|variants_all	ClinVar	240	ClinVar	yes	yes	result	none	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
 variants_pass|variants_all|germline_candidates	clinvar_CLNSIG	245	ClinVar classification (source file)	no	no	result	none	The germline classification of ClinVar for the variant.
@@ -786,6 +787,11 @@ variants_pass|germline_candidates	VVTA_Version	1350	VariantValidator transcript 
 variants_pass|germline_candidates	VV_Cached	1360	VariantValidator answer from the cache	no	no	result	none	Whether the answer came from the cache.
 variant_filter_counts	Filter	1	Filter	yes	yes	result	none	The Filter value: PASS, common (highest population frequency above the limit) or non-exonic.
 variant_filter_counts	rows	2	Rows	yes	yes	result	none	The rows of the table of every variant with that value.
+variant_exon_counts	Filter	1	Filter	yes	yes	result	none	The Filter value; the last line is all rows.
+variant_exon_counts	rows	2	Called	yes	yes	result	none	The rows of the table of every variant with that value.
+variant_exon_counts	kept	3	Shown	yes	yes	result	none	The rows of them that the report holds.
+variant_exon_counts	left_out	4	Left out	yes	yes	result	none	The rows of them that are only in the file on the server.
+variant_exon_counts	margin_bp	5	Bases beside an exon	no	no	result	none	How many bases beside an exon count as close to it.
 methylation_classifiers	addon	1	Classifier	yes	yes	result	none	The classifier: sparsh (the repository patkarlab/sparsh) or sparsh_multiome (patkarlab/sparsh_multiome_dev). Both are pinned and run unedited.
 methylation_classifiers	status	102	Status	no	yes	result	none	assessed: the tool ran and wrote a result. Any other word says why there is none (the alignment has no methylation calls, the tool wrote no result).
 methylation_classifiers	class_call	2	Class call	yes	yes	result	none	The class the tool calls, in the tool's own name, at the finest level it states. The two tools name their classes differently; the report does not translate one into the other.
