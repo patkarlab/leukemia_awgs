@@ -75,6 +75,10 @@ How a column is worked out (report_event_columns.tsv, column `how`)
                            the same; where no record carries a name, the tier
                            the table of the single-gene lesions gives the lesion
                            in column LESION
+  all_are COLUMN = VALUE => WORD ; HOW
+                           WORD where every record of the row has the value in
+                           COLUMN; else, and where the source has no such column,
+                           the cell HOW makes (any other way of this list)
   called COLUMN; P; B; T; KIND=WORD, ...
                            the name of the row in words, never empty: the cell
                            of the first record that states COLUMN (`name`);
@@ -130,7 +134,7 @@ import functools
 import report_config
 import table_view
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 NOT_APPLICABLE = "not applicable"
 NONE = "none"
@@ -459,6 +463,15 @@ class Deriver:
                 if self.stated(self.cell(self.name, r)):
                     return self.cell(arg, r)
             return None
+        if how == "all_are":
+            said, semicolon, other = (p.strip() for p in arg.partition(";"))
+            condition, arrow, word = (p.strip() for p in said.partition("=>"))
+            column, equals, value = (p.strip() for p in condition.partition("="))
+            if not all((semicolon, other, arrow, word, equals, column, value)):
+                raise EventError(f"{self.where}: all_are is COLUMN = VALUE => WORD ; HOW: {arg!r}")
+            if column in self.columns and all(self.cell(column, r) == value for r in rows):
+                return word
+            return self.make(*parse_how(other), key, by, rows, ends, one_chromosome, group, flagged, made)
         if how == "named_or_lesion":
             column, _bar, lesion = (p.strip() for p in arg.partition("|"))
             said = self.make("named", column, key, by, rows, ends, one_chromosome, group, flagged, made)

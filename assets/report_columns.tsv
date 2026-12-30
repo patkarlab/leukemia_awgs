@@ -52,13 +52,15 @@ germline_gene_sv	orientation_savana	212	Orient. SAVANA	no	no	result	none	The ori
 junctions	caller_orientations_agree	213	Orientations agree	no	yes	result	none	Whether the callers that state an orientation state the same one.
 junctions	known_place	214	Known place	no	yes	wording	none	What is known of the place the junction lies at: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
 germline_gene_sv	known_place	214	Known place	no	yes	wording	none	What is known of the place the junction lies at: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
+junctions	known_place_event	215	An event, by its place	no	no	result	none	Whether the panel's table of known places takes a junction at this place for an event. no: the reads run through in one piece on GRCh38, or the difference is of another kind. not said: only one end lies there. Not stated where the place is not a known one.
+germline_gene_sv	known_place_event	215	An event, by its place	no	no	result	none	Whether the panel's table of known places takes a junction at this place for an event. no: the reads run through in one piece on GRCh38, or the difference is of another kind. not said: only one end lies there. Not stated where the place is not a known one.
 germline_gene_sv	caller_orientations_agree	15	Orientations agree	no	yes	result	none	Whether the callers that state an orientation state the same one.
 junctions	known_pair	1	Name in the dictionary	yes	yes	result	none	The name of the junction in the dictionary of known rearrangements, where it has one.
 germline_gene_sv	known_pair	3	Name in the dictionary	yes	yes	result	none	The name of the junction in the dictionary of known rearrangements, where it has one.
 junctions	entity	17	Lesion	no	yes	result	none	The disease entity the dictionary gives for the name.
 germline_gene_sv	entity	17	Lesion	no	yes	result	none	The disease entity the dictionary gives for the name.
-junctions	tier	18	Tier	no	yes	result	none	The tier the dictionary gives for the name.
-germline_gene_sv	tier	18	Tier	no	yes	result	none	The tier the dictionary gives for the name.
+junctions	tier	18	Tier in the dictionary	no	yes	result	none	The tier the dictionary gives for the name. What is known of the place does not change it.
+germline_gene_sv	tier	18	Tier in the dictionary	no	yes	result	none	The tier the dictionary gives for the name. What is known of the place does not change it.
 junctions	callers	19	Callers of the record	no	no	result	none	The callers whose records were merged into this row.
 germline_gene_sv	callers	19	Callers of the record	no	no	result	none	The callers whose records were merged into this row.
 junctions	junction_callers	14	Callers of the junction	yes	yes	result	none	The callers of every row of the junction (column junction_id).
@@ -138,7 +140,8 @@ rearrangement_events	sv_type	19	Type	yes	yes	result	none	The type of the record 
 rearrangement_events	sv_len	20	Size (bp)	yes	yes	result	none	Size of the event within one chromosome, from the record with the most reads; not applicable between two chromosomes.
 rearrangement_events	orientation	21	Orientation	yes	yes	result	none	The orientation the merge states for the record with the most reads, for an event within one chromosome; not applicable between two chromosomes, where the callers' own orientations are columns of each record.
 rearrangement_events	known_pair	22	Name in the dictionary	yes	yes	result	none	The name of the event in the dictionary of known rearrangements, from the first record of the event that carries one.
-rearrangement_events	tier	23	Tier	yes	yes	result	none	The tier the dictionary gives for the name, or, for an event without a name, the tier the panel gives the single-gene lesion. A question mark: matched in part, by band and not by gene. review: the type of the call differs from the type of the name.
+rearrangement_events	tier	23	Tier	yes	yes	result	none	The tier the dictionary gives for the name, or, for an event without a name, the tier the panel gives the single-gene lesion. A question mark: matched in part, by band and not by gene. review: the type of the call differs from the type of the name. not an event: the table of known places says there is none at this place; the tier of the dictionary is then in the column Tier in the dictionary.
+rearrangement_events	dictionary_tier	55	Tier in the dictionary	no	yes	result	none	The tier the dictionary gives for the name, or the panel for the single-gene lesion, whatever is known of the place.
 rearrangement_events	tier_rank	24	Tier, as a rank	no	no	result	none	The place of the tier in a sort: 1 is defining. An event without a name comes last.
 rearrangement_events	entity	25	Entity	yes	yes	result	none	The disease entity the dictionary gives for the name.
 rearrangement_events	known_freq	26	Frequency	yes	yes	wording	none	The published frequency the dictionary gives for the name.
@@ -169,6 +172,7 @@ rearrangement_events	igv_at_b	50	IGV B: position	no	yes	wording	none	The breaken
 rearrangement_events	record_rows	51	Records: rows	no	no	result	none	The rows of the junction table that are the records of the event, counted from 0, the record with the most reads first.
 rearrangement_events	record_sides	52	Records: ends	no	no	result	none	For each of those records, which of its ends (a or b) lies at side A of the event.
 rearrangement_events	known_place	53	Known place	no	yes	wording	none	What is known of the place the junction lies at: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
+rearrangement_events	known_place_event	54	An event, by its place	no	no	result	none	Whether the panel's table of known places takes a junction at this place for an event. no: the reads run through in one piece on GRCh38, or the difference is of another kind. not said: only one end lies there. Not stated where the place is not a known one.
 junctions|germline_gene_sv	sample	32	Sample	no	no	result	none	The sample the table is of.
 junctions|germline_gene_sv	panel	33	Panel	no	no	result	none	The panel the sample was run with.
 junctions|germline_gene_sv	sv_id	34	Record	no	no	result	none	The id of the record as the callers and the merge wrote it.

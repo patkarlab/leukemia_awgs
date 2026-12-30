@@ -28,6 +28,7 @@ rearrangement_events	tier	risk?	risk?	warm	6
 rearrangement_events	tier	emerging	emerging	plain	7
 rearrangement_events	tier	emerging?	emerging?	plain	8
 rearrangement_events	tier	review	review	plain	9
+rearrangement_events	tier	not an event	not an event	plain	10
 rearrangement_events	nanomonsv_state	confirmed	confirmed	good	1
 rearrangement_events	nanomonsv_state	rejected	seen, rejected	warm	2
 rearrangement_events	nanomonsv_state	not reported	not reported	plain	3

@@ -8,7 +8,8 @@ the reference lacks. A panel block may name a table of them (key
 known_places); the words of the table then stand beside every junction that
 lies at such a place, in the column known_place.
 
-Nothing is filtered: the words change no tier, no view and no order.
+Nothing is filtered: neither the words nor what the table says of the event
+change a call, a name, the dictionary's tier or a view.
 
 The table (tab-separated; lines beginning with # are notes)
 -----------------------------------------------------------
@@ -26,10 +27,20 @@ The table (tab-separated; lines beginning with # are notes)
   normals   in how many of how many normals the place was found ("3 of 3"),
             written by bin/derive_known_place_normals.py; not counted where
             the words do not need it
+  event     whether a junction there is an event at all
+            yes        it is one: an inherited difference is a deletion too
+            no         it is none: the reads run through in one piece on another
+                       reference, or the difference is of another kind. For a
+                       row of kind junction only. The report then says so in
+                       the place of the tier and keeps the dictionary's tier
+                       beside it (assets/report_event_columns.tsv)
+            not said   the row cannot tell. A row of kind one_end always says
+                       this, since a true event can end at the same place
   words     what is printed; {normals} stands for the cell normals
   basis     where the words come from. Not printed
 
-The first row that holds gives the words.
+The first row that holds gives the words (column known_place) and what is said
+of the event (column known_place_event).
 """
 
 from __future__ import annotations
@@ -39,10 +50,13 @@ from pathlib import Path
 
 import type_breakends_by_orientation as breakends
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMN = "known_place"
-COLUMNS = ["kind", "chrom_a", "start_a", "end_a", "chrom_b", "start_b", "end_b", "sv_type", "normals", "words", "basis"]
+EVENT_COLUMN = "known_place_event"
+ADDED = (COLUMN, EVENT_COLUMN)
+COLUMNS = ["kind", "chrom_a", "start_a", "end_a", "chrom_b", "start_b", "end_b", "sv_type", "normals", "event", "words", "basis"]
+EVENTS = ("yes", "no", "not said")
 KINDS = ("junction", "one_end")
 TYPES = ("DEL", "DUP", "INV", "INS", "TRA", "any")
 NOT_COUNTED = "not counted"
@@ -92,6 +106,10 @@ def load(path, tolerance):
         a, b = (_range(row, end, tolerance, where) for end in "ab")
         if a is None or (b is None) != (row["kind"] == "one_end"):
             raise PlaceError(f"{where}: a junction has two ends in this table, one_end has the first alone")
+        if row["event"] not in EVENTS:
+            raise PlaceError(f"{where}: event is one of {', '.join(EVENTS)}")
+        if row["kind"] == "one_end" and row["event"] != "not said":
+            raise PlaceError(f"{where}: one end alone never says whether there is an event (event: not said)")
         if not row["words"].strip() or not row["basis"].strip():
             raise PlaceError(f"{where}: words and basis are stated")
         if "{normals}" in row["words"] and " of " not in row["normals"]:
@@ -104,18 +122,26 @@ def _lies(end, place):
     return place is not None and end[0] == place[0] and place[1] <= end[1] <= place[2]
 
 
-def words(places, row):
-    """The words for a row of the annotated junction table, or ''."""
+def place_of(places, row):
+    """The place a row of the annotated junction table lies at, or None."""
     try:
         ends = [(row[f"chrom_{e}"], int(row[f"pos_{e}"])) for e in "ab"]
     except (KeyError, TypeError, ValueError):
-        return ""
+        return None
     what = breakends.row_class(row.get("sv_type"), row.get("chrom_a"), row.get("chrom_b"), row.get("strands"))
     fits = [p for p in places if p["sv_type"] in ("any", what)]
     for p in fits:
         if p["b"] and any(_lies(x, p["a"]) and _lies(y, p["b"]) for x, y in (ends, ends[::-1])):
-            return p["printed"]
-    for p in fits:
-        if not p["b"] and any(_lies(x, p["a"]) for x in ends):
-            return p["printed"]
-    return ""
+            return p
+    return next((p for p in fits if not p["b"] and any(_lies(x, p["a"]) for x in ends)), None)
+
+
+def cells(places, row):
+    """{column: cell} of the two columns a row gains; both empty at no known place."""
+    place = place_of(places, row)
+    return {COLUMN: place["printed"], EVENT_COLUMN: place["event"]} if place else dict.fromkeys(ADDED, "")
+
+
+def words(places, row):
+    """The words for a row of the annotated junction table, or ''."""
+    return cells(places, row)[COLUMN]

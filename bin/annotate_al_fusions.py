@@ -1561,8 +1561,10 @@ def main() -> int:
                     help="The panel's table of places where a junction is "
                          "known not to be what it seems (known_places.py). "
                          "With it, and with --evidence-rules, the table "
-                         "carries the column known_place: the words of the "
-                         "place a junction lies at. Nothing is filtered.")
+                         "carries the columns known_place, the words of the "
+                         "place a junction lies at, and known_place_event, "
+                         "whether the table takes a junction there for an "
+                         "event. Nothing is filtered.")
     ap.add_argument("--excluded-output", type=Path, default=None,
                     help="Write the junctions the exclusion list drops to "
                          "this TSV: the columns of the table, then "
@@ -1646,14 +1648,14 @@ def main() -> int:
         except known_places.PlaceError as exc:
             sys.stderr.write(f"ERROR: {exc}\n")
             return 1
-        columns.append(known_places.COLUMN)
+        columns += known_places.ADDED
 
     rows = annotate(records, panel, dictionary, anchors, args.sample,
                     cytobands, args.panel, gene_model, lesion_targets,
                     windows=windows, named_fallback_bp=named_fallback_bp)
     if places is not None:
         for r in rows:
-            r[known_places.COLUMN] = known_places.words(places, r)
+            r.update(known_places.cells(places, r))
         sys.stderr.write(
             f"known places: {len(places)}; "
             f"{sum(1 for r in rows if r[known_places.COLUMN])} row(s) lie at one\n")

@@ -122,6 +122,8 @@ TRANSLOCATION_INFO_COLUMNS = [
     "match_flag",      # 'partner matched by band, not by gene', or a type mismatch
     "entity",
     "tier",
+    "known_place",     # what is known of the place, and whether it is an event at all
+    "known_place_event",
     "match_quality",
     "anchor",
     "known_freq",

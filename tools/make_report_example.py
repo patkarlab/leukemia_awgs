@@ -130,16 +130,16 @@ junction_callers support_molecules junction_reads molecules_from evidence
 default_view default_view_reason igv_page_a igv_page_b junction_id junction_rows nearest_junction_bp
 nearest_junction_id exchange_id run_mates_compared run_mates_with_junction
 run_mates_max_molecules run_mates_max_reads stored_patients_compared
-stored_patients_with_junction known_place""".split()
+stored_patients_with_junction known_place known_place_event""".split()
 # What the table of known places of the made-up panel says: of a junction the reference
-# makes, and of one people inherit.
+# makes, which is no event, and of one people inherit, which is one.
 MADE_PLACE = "No deletion: made up. The reads run through GENE17 in one piece. Also in 1 of 3 normals."
 MADE_INHERITED = "Made-up inherited loss against the reference, in 3 of 3 normals."
 
 # The table of the records the exclusion list took out: the columns of the
 # annotation, then the reason.
 EXCLUDED_COLUMNS = (JUNCTION_COLUMNS[:JUNCTION_COLUMNS.index("anchor_side") + 1]
-                    + ["known_place", "excluded_reason", "excluded_patients"])
+                    + ["known_place", "known_place_event", "excluded_reason", "excluded_patients"])
 
 TANDEM_COLUMNS = """sample gene label chrom ref_pos dup_length_bp in_frame
 support_reads spanning_reads allelic_ratio tandem_verified tandem_identity
@@ -601,7 +601,7 @@ def chromosome_rows(view, named, anchored):
                                     "recurrent", "in GENE11; in GENE12"), "GENE11", "a"), 11))
     # exons missing inside a gene
     rows.append(kept(event("DEL", "+-", intron("GENE13", 14), intron("GENE13", 28), CALLERS, 15,
-                           lesion="GENE13-del (fraction of gene deleted 47%)", known_place=MADE_INHERITED), 14))
+                           lesion="GENE13-del (fraction of gene deleted 47%)", known_place=MADE_INHERITED, known_place_event="yes"), 14))
     # exons repeated inside a gene
     rows.append(kept(event("DUP", "-+", intron("GENE14", 1), intron("GENE14", 8), ("Sniffles", "CuteSV", "SAVANA"), 12), 12))
     # a stretch turned round, both junctions seen
@@ -609,7 +609,7 @@ def chromosome_rows(view, named, anchored):
     row.update(orientation_severus="++; --", orientation_sniffles="inversion (++ or --)")
     rows.append(kept(row, 8))
     # two genes joined by the loss of what lies between them
-    rows.append(kept(named(event("DEL", "+-", intron("GENE17", 9), intron("GENE18", 6), CALLERS, 13, known_place=MADE_PLACE),
+    rows.append(kept(named(event("DEL", "+-", intron("GENE17", 9), intron("GENE18", 6), CALLERS, 13, known_place=MADE_PLACE, known_place_event="no"),
                            "del(4)(q12q12), constructed", "Constructed entity with a GENE17::GENE18 fusion",
                            "defining", "in GENE17; in GENE18"), 13))
     # a partner that is an element: a gene at a distance and a place without a gene

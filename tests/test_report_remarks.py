@@ -8,8 +8,9 @@ wherever the page draws the cell. The report is the constructed example
 named deletion of the defining tier that it is no deletion, and of a loss that it is inherited.
 
   1. the tables             the column of the rule stands in the report; the words of the event
-                            are those of its records, and the card of the defining events names
-                            the deletion with its words
+                            are those of its records. There is no event at its place: it says so in
+                            place of the tier, the dictionary's tier stands in a column of its own,
+                            and the card of the defining events does not name it
   2. where the name stands  the front page, the tab Genes, the row of the tab Rearrangements and
                             the opened row, the changes of copy number, the lines of the genes a
                             loss or a gain is highlighted for: the words stand there
@@ -37,6 +38,7 @@ PASSES, FAILURES = 0, []
 EVENTS, CHANGES = "rearrangement_events", "cn_changes"
 PLACE, INHERITED = "No deletion: made up.", "Made-up inherited loss"
 NAMED = "del(4)(q12q12), constructed"
+TIERS = ("event_name", "tier", "dictionary_tier")
 ROWS = {"cn_hypotheses": 1}
 # The words of every remark that is seen, with the row, card line or heading it stands in; and
 # every row in view that says "defining" of the deletion, with all its words.
@@ -73,6 +75,7 @@ def main():
         import test_report_sheet as sheet_test
         held["manifest"], held["findings"] = manifest, manifest["gene_findings"]["rows"]
         of = {t["id"]: t for t in manifest["tables"]}
+        held["tiers"] = sheet_test.column_store.read_columns(report / "data", EVENTS, of[EVENTS]["files"], of[EVENTS]["rows"], list(TIERS))
         for t in (EVENTS, CHANGES):                                  # the rows with words, and one without
             every = sheet_test.entries(report, of[t], range(of[t]["rows"]))
             told = [e for e in every if PLACE in str(e) or INHERITED in str(e)]
@@ -98,14 +101,18 @@ def main():
     of = {t["id"]: t for t in held["manifest"]["tables"]}
     check("1 the rule is in the report", of[EVENTS]["form"]["remarks"] == {"event_name": ["known_place", "partly_covered"]} and of[CHANGES]["form"]["remarks"] == {"change": ["known_place", "partly_covered"]}, of[EVENTS]["form"].get("remarks"))
     card = next(c["value"] for c in of[EVENTS]["form"]["cards"] if c["label"] == "Defining")
-    check("1 the card names the deletion with its words", f"{NAMED} ({PLACE}" in card, card)
+    names, tiers, own = (held["tiers"][c] for c in TIERS)
+    at = names.index(NAMED)
+    check("1 the card of the defining events names none at a place where there is no event", NAMED not in card and own[at] == "defining", (card, own[at]))
+    check("1 the event says so in place of the tier, and the dictionary's tier stands in a column of its own", tiers[at] == "not an event"
+          and [n for n, a, b in zip(names, tiers, own) if a != b] == [NAMED], [(n, a, b) for n, a, b in zip(names, tiers, own) if a != b])
 
     # ---- 2, 3 and 5
     def lines(at, text):
         return [row for said, row in seen[at]["remarks"] if text in said]
     check("2 the front page", any(NAMED in r for r in lines("case", PLACE)) and any("GENE13" in r for r in lines("case", INHERITED)), seen["case"])
-    check("2 the tab Genes", any(NAMED in r and "defining" in r for r in lines("genes", PLACE)) and len(lines("genes", INHERITED)) >= 2, seen["genes"])
-    check("2 the row", any(NAMED in r and "defining" in r for r in lines("rearrangements", PLACE)), seen["rearrangements"])
+    check("2 the tab Genes", any(NAMED in r and "not an event" in r for r in lines("genes", PLACE)) and len(lines("genes", INHERITED)) >= 2, seen["genes"])
+    check("2 the row", any(NAMED in r and "not an event" in r and "defining" not in r for r in lines("rearrangements", PLACE)), seen["rearrangements"])
     check("2 the opened row", len(lines("opened", PLACE)) == len([r for r in lines("rearrangements", PLACE)]) + 1, seen["opened"]["remarks"])
     check("2 the changes of copy number", any("exons 15-28" in r for r in lines("copy_number", INHERITED)), seen["copy_number"]["remarks"])
     check("2 the lines of the genes that are highlighted", any("GENE13: " + INHERITED in r for r in lines("case", INHERITED)), lines("case", INHERITED))

@@ -12,7 +12,13 @@ whose pore and time are not known stands for a molecule of its own, and the row 
 reference lacks a piece or people inherit a difference (`known_places`, `known_places_t2t.tsv`). Its words stand beside
 the name and the tier of such an event wherever the report shows them, and beside the segment of the copy number table
 that has the junction at both edges. They filter nothing and change no tier and no view.
-`bin/derive_known_place_normals.py` counts the normals that carry each place.
+`bin/derive_known_place_normals.py` counts the normals that carry each place, and finds further ones: a junction at both
+edges of a copy number segment that two samples have and a normal carries gets a row.
+
+**Not an event.** The table of known places also says whether a junction at the place is an event at all (column `event`: yes,
+no, not said). Where it says no of both ends, as at the inversions that end where T2T lacks a piece of PAR1, the report
+shows "not an event" in place of the tier and keeps the dictionary's tier in a column of its own. A row for one end alone
+never says so. The event stays in the table, its call, name and view unchanged, and it can be included.
 
 **The variants the report carries.** The table of every small-variant row made most of a report's size, and nearly all of it is
 intronic and intergenic. A new step, EXONS_SMALL_VARIANTS (`bin/small_variant_exons.py`), writes the rows that lie in an exon
