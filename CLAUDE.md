@@ -1,7 +1,7 @@
 # leukemia_awgs: notes for an assistant working in this repository
 
 **Read `docs/HANDOFF_2026-12-30_after_audit.md` first, whole:** the state, the results and the open
-points; then `docs/HANDOFF_2026-12-30_report_audit.md`, `docs/HANDOFF_2026-12-30_speed.md`, `docs/HANDOFF_2026-12-29_multiome_070.md`, `docs/HANDOFF_2026-12-29_round5.md`, `docs/HANDOFF_2026-12-29_v0.2.0.md`, `docs/HANDOFF_2026-12-28_report_v4.md`, `docs/HANDOFF_2026-12-28_report_v3.md` and `docs/HANDOFF_2026-12-28_report_v2.md`. Then section 2 of `docs/HANDOFF_2026-12-27_report_phase_end.md`, the known results that must
+points; then `docs/HANDOFF_2026-12-31_multiome_071.md`, `docs/HANDOFF_2026-12-30_report_audit.md`, `docs/HANDOFF_2026-12-30_speed.md`, `docs/HANDOFF_2026-12-29_multiome_070.md`, `docs/HANDOFF_2026-12-29_round5.md`, `docs/HANDOFF_2026-12-29_v0.2.0.md`, `docs/HANDOFF_2026-12-28_report_v4.md`, `docs/HANDOFF_2026-12-28_report_v3.md` and `docs/HANDOFF_2026-12-28_report_v2.md`. Then section 2 of `docs/HANDOFF_2026-12-27_report_phase_end.md`, the known results that must
 hold, and `docs/HANDOFF_2026-12-27_report_phase.md`, sections 2 to 5: every standing rule in full, the
 user's decisions, the working procedure and the paths. Then read
 `docs/OVERHAUL_BRIEF.md` (on the server, untracked) and the earlier `docs/HANDOFF_*.md` notes.
