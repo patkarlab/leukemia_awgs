@@ -1,6 +1,6 @@
 # The panel aWGS_HEME v1.2 in the pipeline (written 30 December 2026)
 
-Base: `develop/v0.3` after the speed work is accepted. Do not start before.
+Base: `develop/v0.3` after the speed work and the two corrections of `docs/leukaemia_corrections/WORK.md` are accepted. Do not start before.
 
 The aim: a sample whose sheet says panel `HEME_v1_2` runs through every step that a sample of `AL_v2` runs through, with the tables of
 its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
@@ -15,7 +15,7 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
 
 ## A. The files
 
-1. Take `aWGS_HEME_v1_2_pipeline_tables_v3.zip` from From_Gandalf (MD5 832bc7f5a403c2fc02686db8d3ef91b7). Versions 1 and 2 are
+1. Take `aWGS_HEME_v1_2_pipeline_tables_v4.zip` from From_Gandalf (MD5 1317f1f9e5ae4a6718d68cfd121cbb36). Versions 1 to 3 are
    not used. Unpack it to
    `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/pipeline/`, check `MD5SUMS.txt`, make the files read-only. Read `README.txt` there.
    The three files of the locked panel in it have to equal those already in `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/`.
@@ -23,7 +23,7 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
    `gene_transcripts` (`bin/derive_reference_transcripts.py`, tag MANE Select) and `coding_exons` for both references
    (`bin/derive_coding_exons.py`). Two genes carry a newer symbol in the annotation than in the panel files: `gene_aliases` of the package
    gives both. Say which entries have no transcript. Loci, clusters, repeat entries and genes without a protein are expected there.
-   One gene of the pseudoautosomal region, P2RY8, stands only on chrY in the T2T annotation, while the panel reads it on chrX. Say in the
+   P2RY8 has no coding sequence on chrX of T2T (`docs/leukaemia_corrections/WORK.md`, B); the annotation holds it on chrY only. Say in the
    report of this step which entries of the made tables lie on another chromosome than the entry of the panel, and change nothing.
 
 ## B. The block

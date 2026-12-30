@@ -1,0 +1,40 @@
+partner_a	partner_b	column	before	after
+RARG	NUP98	references	PMID:31501154	PMID:20935257 (Such 2011); PMID:36799929 (Zhu 2023)
+PRDM16	RPN1	references	PMID:11090076	PMID:11050005 (Mochizuki 2000)
+NPM1	MLF1	references	PMID:8630977	PMID:8570204 (Yoneda-Kato 1996)
+KAT6A	EP300	references	PMID:11986954	PMID:10824998 (Chaffanet 2000); PMID:11243405 (Kitabayashi 2001)
+RUNX1	CBFA2T3	references	PMID:8043835	PMID:9596646 (Gamou 1998)
+RUNX1	CBFA2T2	references	PMID:9858551	PMID:20520637 (Guastadisegni 2010)
+NUP98	JADE2	references	PMID:26492932	PMID:34673934 (Cheng 2022); PMID:32766874 (Michmerhuizen 2020)
+NUP98	BPTF	references	PMID:26492932	PMID:29427526 (Roussy 2018); PMID:32766874 (Michmerhuizen 2020)
+NUP98	LNP1	references	PMID:26492932	PMID:18603550 (Gorello 2008); PMID:32766874 (Michmerhuizen 2020)
+KMT2A	AFF3	references	PMID:9788390	PMID:12203795 (von Bergh 2002)
+ETV6	SYK	references	PMID:16769584	PMID:11159536 (Kuno 2001)
+ETV6	NTRK3	references	PMID:9736674; WHO-5	WHO-5; PMID:9949179 (Eguchi 1999)
+ETV6	ABL2	references	PMID:22323482	PMID:10590083 (Cazzaniga 1999); PMID:10706884 (Iijima 2000)
+ETV6	LYN	references	PMID:22323482	PMID:21492125 (Takeda 2011); PMID:29153093 (Ma 2017); PMID:39704842 (Hosoba 2025)
+ETV6	NTRK2	references	PMID:22323482	PMID:29920189 (Taylor 2018); PMID:36880203 (Aldoss 2023)
+IGH	ID4	references	PMID:22160010	PMID:17940204 (Russell 2008)
+ZNF362	TAF15	references	PMID:33450002	PMID:30487223 (Li 2018)
+TRB_locus	LMO3	references	PMID:28671688	PMID:19820713 (Simonis 2009)
+TCF7	SPI1	references	WHO-5; PMID:28671688	WHO-5; PMID:28671687 (Seki 2017)
+ETV6	RET	references	PMID:22323482	PMID:37070739 (Baněčková 2023)
+ETV6	RET	entity	kinase-fusion myeloid neoplasm	Kinase fusion, no report in a blood cancer found; described in secretory carcinoma of the salivary gland
+ETV6	ALK	references	PMID:22323482	PMID:29327718 (Dickson 2018)
+ETV6	ALK	entity	kinase-fusion myeloid neoplasm	Kinase fusion, no report in a blood cancer found; described in epithelioid fibrous histiocytoma of the skin
+ETV6	ROS1	references	PMID:22323482	PMID:30050303 (Liu 2018)
+ETV6	ROS1	entity	kinase-fusion myeloid neoplasm	Kinase fusion, no report in a blood cancer found; described in a lung cancer model
+ETV6	NTRK1	references	PMID:22323482	PMID:26884591 (Drilon 2016)
+ETV6	NTRK1	entity	kinase-fusion myeloid neoplasm	Kinase fusion, no report in a blood cancer found; described in cell lines made in the laboratory
+ETV6	RAF1	references	PMID:22323482	none found (search of PubMed and of the free full texts, 30 Dec 2026)
+ETV6	RAF1	entity	kinase-fusion myeloid neoplasm	Kinase fusion, no report in a blood cancer found
+PDGFRB	KANK1	references	PMID:25207766	PMID:20164854 (Medves 2010); PMID:21685469 (Medves 2011)
+PDGFRB	KANK1	entity	Ph-like B-ALL, ABL-class	MLN with PDGFRB rearrangement
+IGH	ZNF521	references	PMID:11719377	none found (search of PubMed and of the free full texts, 30 Dec 2026); published partner of ZNF521 is PAX5
+MEF2D	FOXP1	references	PMID:27824051	none found (search of PubMed and of the free full texts, 30 Dec 2026); the paper reports MEF2D::FOXJ2
+FLT3	OFD1	references	PMID:25207766	none found (search of PubMed and of the free full texts, 30 Dec 2026); OFD1 is published with JAK2
+GATAD2A	HDAC9	references	PMID:25207766	none found (search of PubMed and of the free full texts, 30 Dec 2026); GATAD2A is published with LYN
+ELMO1	STRN	references	PMID:25207766	none found (search of PubMed and of the free full texts, 30 Dec 2026); STRN is published with PDGFRA
+PAX5	JAK2	name	inv(9)(p13.2p24.1)	inv(9)(p24.1p13.2)
+MEF2D	BCL9	name	del(1)(q22)	del(1)(q21.2q22)
+JAK2	RFX3	name	inv(9)(p24.1p24.2)	inv(9)(p24.2p24.1)
