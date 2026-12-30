@@ -1,6 +1,6 @@
 # After the reports of version 8 (written 30 December 2026)
 
-Base: `develop/v0.3` at 57c7f41 or later. It answers the seven questions of `docs/HANDOFF_2026-12-30_after_audit.md` and adds what a second look
+Nikhil agreed to these points on 30 December 2026, 22:13. Base: `develop/v0.3` at 57c7f41 or later. It answers the seven questions of `docs/HANDOFF_2026-12-30_after_audit.md` and adds what a second look
 at the pages and tables of version 8 found. No caller, filter, limit or starting view changes.
 
 ## A. Places and tiers
