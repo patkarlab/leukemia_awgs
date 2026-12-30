@@ -1,7 +1,7 @@
 # The panel aWGS_HEME v1.2 in the pipeline (written 30 December 2026)
 
-Base: `develop/v0.3` after the speed work, the report fixes of `docs/audit_of_report/WORK.md` and the two corrections of
-`docs/leukaemia_corrections/WORK.md` are accepted. Do not start before.
+Base: `develop/v0.3` after the speed work, the report fixes of `docs/audit_of_report/WORK.md`, the smaller report of
+`docs/smaller_report/WORK.md` and the corrections of `docs/leukaemia_corrections/WORK.md` are accepted. Do not start before.
 
 The aim: a sample whose sheet says panel `HEME_v1_2` runs through every step that a sample of `AL_v2` runs through, with the tables of
 its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
