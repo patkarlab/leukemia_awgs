@@ -1,6 +1,6 @@
 # Two corrections of the leukaemia tables (written 30 December 2026)
 
-Base: `develop/v0.3` after the speed work is accepted, and before the work of `docs/panels/HEME_V1_2_WORK.md`. Approved by the
+Base: `develop/v0.3` after the speed work and the report fixes of `docs/report_audit/WORK.md` are accepted, and before the work of `docs/panels/HEME_V1_2_WORK.md`. Approved by the
 laboratory on 30 December 2026, 10:16.
 
 No call, tier, disease scope, match or order changes. What changes is words, and one drawing.

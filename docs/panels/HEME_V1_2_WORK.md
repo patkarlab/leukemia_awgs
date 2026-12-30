@@ -1,6 +1,7 @@
 # The panel aWGS_HEME v1.2 in the pipeline (written 30 December 2026)
 
-Base: `develop/v0.3` after the speed work and the two corrections of `docs/leukaemia_corrections/WORK.md` are accepted. Do not start before.
+Base: `develop/v0.3` after the speed work, the report fixes of `docs/report_audit/WORK.md` and the two corrections of
+`docs/leukaemia_corrections/WORK.md` are accepted. Do not start before.
 
 The aim: a sample whose sheet says panel `HEME_v1_2` runs through every step that a sample of `AL_v2` runs through, with the tables of
 its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
@@ -15,9 +16,11 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
 
 ## A. The files
 
-1. Take `aWGS_HEME_v1_2_pipeline_tables_v4.zip` from From_Gandalf (MD5 1317f1f9e5ae4a6718d68cfd121cbb36). Versions 1 to 3 are
+1. Take `aWGS_HEME_v1_2_pipeline_tables_v5.zip` from From_Gandalf (MD5 7679c2dbcc16060b4380e87d80525e0a). Versions 1 to 4 are
    not used. Unpack it to
    `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/pipeline/`, check `MD5SUMS.txt`, make the files read-only. Read `README.txt` there.
+   The report takes the gene model on T2T and the table of the single-gene lesions among its rule files (`reportRuleFiles` in
+   `workflows/al_awgs.nf`). For this panel both have to be its own.
    The three files of the locked panel in it have to equal those already in `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/`.
 2. Make three more tables there with the scripts of the pipeline and the annotations named in the heads of the `AL_v2` tables:
    `gene_transcripts` (`bin/derive_reference_transcripts.py`, tag MANE Select) and `coding_exons` for both references
