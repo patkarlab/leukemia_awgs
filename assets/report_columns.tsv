@@ -132,16 +132,16 @@ rearrangement_events	sv_type	19	Type	yes	yes	result	none	The type of the record 
 rearrangement_events	sv_len	20	Size (bp)	yes	yes	result	none	Size of the event within one chromosome, from the record with the most reads; not applicable between two chromosomes.
 rearrangement_events	orientation	21	Orientation	yes	yes	result	none	The orientation the merge states for the record with the most reads, for an event within one chromosome; not applicable between two chromosomes, where the callers' own orientations are columns of each record.
 rearrangement_events	known_pair	22	Name in the dictionary	yes	yes	result	none	The name of the event in the dictionary of known rearrangements, from the first record of the event that carries one.
-rearrangement_events	tier	23	Tier	yes	yes	result	none	The tier the dictionary gives for the name. A question mark: matched in part, by band and not by gene. review: the type of the call differs from the type of the name.
+rearrangement_events	tier	23	Tier	yes	yes	result	none	The tier the dictionary gives for the name, or, for an event without a name, the tier the panel gives the single-gene lesion. A question mark: matched in part, by band and not by gene. review: the type of the call differs from the type of the name.
 rearrangement_events	tier_rank	24	Tier, as a rank	no	no	result	none	The place of the tier in a sort: 1 is defining. An event without a name comes last.
 rearrangement_events	entity	25	Entity	yes	yes	result	none	The disease entity the dictionary gives for the name.
 rearrangement_events	known_freq	26	Frequency	yes	yes	wording	none	The published frequency the dictionary gives for the name.
 rearrangement_events	match_quality	27	Match	no	no	result	none	How the record was matched to its name: full, partial_band (one partner by band), type_mismatch (the call is of another type than the name), below_span (too short for the name).
-rearrangement_events	lesion	28	Lesion	no	yes	result	none	The single-gene lesion a record of the event is, where the panel lists one for the gene.
+rearrangement_events	lesion	28	Lesion	yes	yes	result	none	The single-gene lesion a record of the event is, where the panel lists one for the gene.
 rearrangement_events	anchor	29	Anchor	no	no	result	none	The anchors the annotator fired on a record of the event.
 rearrangement_events	anchor_class	30	Anchor class	no	no	result	none	The class of each anchor, from the anchor table of the panel.
-rearrangement_events	support_reads	31	Reads	yes	yes	result	none	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
-rearrangement_events	support_molecules	32	Molecules	yes	yes	result	none	Molecules that carry the junction, counted once each from the alignments, for the junction of the event with the most. Counted for reportable records; not stated otherwise.
+rearrangement_events	support_reads	31	Caller reads	yes	yes	result	none	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
+rearrangement_events	support_molecules	32	Molecules	yes	yes	result	none	Molecules that carry the junction, counted once each from the alignments, for the junction of the event with the most. A caller counts fewer where it leaves reads out by its own rules, so this number can be the higher one. Counted for reportable records; not stated otherwise.
 rearrangement_events	callers_n	33	Callers (number)	yes	yes	result	none	How many callers report a record of the event.
 rearrangement_events	callers	34	Callers	yes	yes	result	none	The callers that report a record of the event.
 rearrangement_events	filter_worst	35	Worst filter	yes	yes	result	none	The worst filter any caller put on the record with the most reads; not stated where no caller's own record was matched.
@@ -1193,7 +1193,7 @@ qc_length_histogram	on_axis	7	Drawn	yes	no	result	none	Whether the picture draws
 qc_quality_histogram	quality_from	1	From (Q)	yes	yes	result	none	The lowest quality of the class.
 qc_quality_histogram	quality_below	2	Below (Q)	yes	yes	result	none	The class ends below this quality.
 qc_quality_histogram	reads	3	Reads	yes	yes	result	none	Reads of the class.
-cn_changes	change	1	Change	yes	yes	result	none	The name of the change: the short notation of the pipeline, or the gene with the exons the segment covers.
+cn_changes	change	1	Change	yes	yes	result	none	The name of the change: the short notation of the pipeline, or the genes the segment meets with the exons it covers. A segment that meets no gene says so, with the nearest gene of its region and how far away it is.
 cn_changes	size	2	Size	yes	yes	result	none	The length of the change.
 cn_changes	copies	3	Copies	yes	yes	result	none	The total number of copies under the chosen hypothesis; for a segment inside a gene, those of the gene times the level of the segment against the rest of the gene.
 cn_changes	major_minor	4	Major : minor	yes	yes	result	none	The copies of the one parent and of the other.
@@ -1208,10 +1208,11 @@ cn_changes	chrom	12	Chromosome	no	yes	result	none	The chromosome.
 cn_changes	start	13	Start	no	yes	result	none	Where it starts, on the reference that found_in names.
 cn_changes	end	14	End	no	yes	result	none	Where it ends.
 cn_changes	found_in	15	Found in	no	yes	result	none	The bins that show it, and their reference.
-cn_changes	region	16	Region	no	no	result	none	The region of the panel a segment lies in.
-cn_changes	gene	26	Gene	no	yes	result	none	The gene a segment is read for: the one the pipeline names its exons by.
+cn_changes	region	16	Region	no	no	result	none	The region of the panel a segment lies in. It holds the bases around its genes too; the column Genes says which of them the segment meets.
+cn_changes	gene	26	Gene	no	yes	result	none	The gene a segment is read for, one of those it meets: a gene that is marked for the change before one that is not. none where the segment meets no gene.
+cn_changes	genes	29	Genes	no	yes	result	none	Every gene of the region whose place shares a base with the segment; none where it meets none.
 cn_changes	reading	27	Reading	no	yes	result	none	Tumour suppressor gene loss or oncogene gain, where the gene is marked for the change (report_gene_groups.tsv); none otherwise.
-cn_changes	exons	17	Exons	no	no	result	none	The exons a segment covers.
+cn_changes	exons	17	Exons	no	no	result	none	The exons a segment covers, with the gene of each where the region holds more genes than one.
 cn_changes	cells_interval	18	Cells, interval	no	no	result	none	The interval of the share of cells.
 cn_changes	allele_sites	19	Allele sites	no	no	result	none	How many sites the allele share was read at.
 cn_changes	iscn_karyotype	20	ISCN, karyotype style	no	no	result	none	The term of the change in the ISCN line in karyotype style.

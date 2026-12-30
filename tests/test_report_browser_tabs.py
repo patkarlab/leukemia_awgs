@@ -1215,11 +1215,15 @@ def main(argv=None):
             boxes = [c for c in form["controls"] if c["kind"] in rc.TYPED_KINDS]
             stepped = [c for c in form["controls"] if c["kind"] == "steps"]
 
+            def starts(control):
+                """The value a box starts on, as text; empty for a box that starts open."""
+                return "" if str(control.get("start", "any")) == "any" else str(control["start"])
+
             def wanted(index, name=None, value=None):
                 """What the table shows with the Show button `index` and the
                 control `name` holding `value` (for a box a text, as typed;
-                for a row of steps one of its values); every other box
-                empty, every other row of steps on the value it starts on."""
+                for a row of steps one of its values); every other
+                box and every other row of steps on the value it starts on."""
                 filters = dict(table["default_filters"])
                 for column in table_view.show_columns(show):
                     filters.pop(column, None)
@@ -1245,7 +1249,7 @@ def main(argv=None):
                                         f"{value if c['name'] == name else c['start']}"])
                     else:
                         inforce.append([c["name"], f"{c['label']} "
-                                        + (value if c["name"] == name else labels["any"])])
+                                        + (value if c["name"] == name else starts(c) or labels["any"])])
                 # the sort the table starts on is a value in force as well
                 for s in table["default_sort"]:
                     inforce.append(["sort", f"{labels['sorted']} "
@@ -1255,7 +1259,7 @@ def main(argv=None):
                         "keys": [key_of(table, r) for r in shown], "inforce": inforce, "show": index,
                         "steps": {c["name"]: str(value if c["name"] == name else c["start"])
                                   for c in stepped},
-                        "typed": {box["name"]: value if box["name"] == name else "" for box in boxes}}
+                        "typed": {box["name"]: value if box["name"] == name else starts(box) for box in boxes}}
 
             def same(one, want):
                 return (one["counter"] == want["counter"] and one["keys"] == want["keys"][:len(one["keys"])]

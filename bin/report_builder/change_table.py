@@ -10,11 +10,16 @@ makes the table from those two files and works nothing out but the size.
 
 The rows of the genome belong to their hypothesis and are shown for the one
 that is chosen; the segments inside a gene are read from depth in bins of
-1,000 bases, whatever the hypothesis, and stand under EVERY. Each names the gene it
-is read for and, where that gene is marked for such a change
-(report_gene_groups.tsv), the reading: a tumour suppressor that is lost or an
-oncogene that is gained. gene_exons are the exons of that gene alone, in the
-transcript the report draws; a region can hold more genes than one.
+1,000 bases, whatever the hypothesis, and stand under EVERY. A region of the panel
+holds the bases around a gene too, and can hold more genes than one, so its name does
+not say where a segment lies. The genes of a segment are those whose place shares a
+base with it (genes); gene is the one of them the row is read for: one that is marked
+for such a change (report_gene_groups.tsv) before one that is not, and one with an exon
+in the segment before one without. A marked gene gives the reading: a tumour suppressor
+that is lost or an oncogene that is gained. gene_exons are the exons of that gene alone,
+in the transcript the report draws, and exons names the gene of each where the region
+holds more than one. A segment that meets no gene says so in its name, with the nearest
+gene of its region and how far away it is, and carries no reading.
 
   rule of report_forms.tsv
   changes_of  KARYOTYPES|SEGMENTS: the kind of the karyotype records and the
@@ -32,7 +37,7 @@ EVERY = "every hypothesis"
 NOT_ASSESSED, NONE = "not assessed", "none"
 COLUMNS = ["change_id", "hypothesis", "change", "state", "size", "size_bp", "copies", "copies_expected", "major_minor",
            "cells", "cells_interval", "allele_share", "allele_sites", "junction", "junction_reads", "junction_molecules",
-           "chrom", "start", "end", "found_in", "region", "gene", "reading", "exons", "gene_exons", "iscn_karyotype", "iscn_sequence_based", "place"]
+           "chrom", "start", "end", "found_in", "region", "gene", "genes", "reading", "exons", "gene_exons", "iscn_karyotype", "iscn_sequence_based", "place"]
 IN_GENOME, IN_GENE = "bins of 1 Mb, GRCh38", "bins of 1 kb, T2T-CHM13"
 # How the junctions at the edges of a segment rank in the order of the rows.
 JUNCTIONS = {"a junction at both edges": 1, "a junction at one edge": 2}
@@ -71,7 +76,7 @@ def genome_rows(paths) -> list:
                 allele_share=said(evidence.get("on_target_minor_share")), allele_sites=said(evidence.get("on_target_sites")),
                 junction="not looked for", junction_reads="not applicable", junction_molecules="not applicable",
                 chrom=a["chrom"], start=a["start"], end=a["end"], found_in=IN_GENOME, region="not applicable",
-                gene="not applicable", reading="not applicable",
+                gene="not applicable", genes="not applicable", reading="not applicable",
                 exons="not applicable", gene_exons="not applicable", iscn_karyotype=said(term.get("karyotype_style"), "not stated"),
                 iscn_sequence_based=said(term.get("sequence_based"), "not stated"), place=n))
     return rows
@@ -84,7 +89,53 @@ def exons_of(gene, genes, exons) -> str:
     return held.get(gene, NONE)
 
 
-def gene_rows(held, groups=None, here=None, words=None) -> list:
+def exons_said(genes, exons) -> str:
+    """The exons a segment covers, each part with its gene where the region holds the
+    transcripts of more genes than one."""
+    named = [(g, x) for g, x in zip(genes.split(";"), exons.split(";")) if x != NONE]
+    if ";" not in genes:
+        return exons
+    return "; ".join(f"{g}: {x}" for g, x in named) or NONE
+
+
+def genes_at(region, chrom, start, end, transcripts, exons, places):
+    """(the genes of the region a segment meets; the nearest of them and its distance in
+    bases where it meets none). `places` is {gene: [(chrom, start, end), ...]}. None in
+    place of the genes where that is not known: a gene of the region has no place."""
+    entries, near, unknown = gene_groups.entries_of([region]), [], False
+    met = [g for g, x in zip(transcripts.split(";"), exons.split(";")) if x != NONE and g in entries]
+    for gene in entries:
+        held = [p for p in (places or {}).get(gene, []) if p[0] == chrom]
+        unknown |= not held
+        for _chrom, a, b in held:
+            if a < end and start < b:
+                met.append(gene)
+            else:
+                near.append((a - end if a >= end else start - b, gene))
+    if met:
+        return [g for g in entries if g in met], None
+    return (None, None) if unknown or not near else ([], min(near)[::-1])
+
+
+def named_by_place(region, state, genes, beside, transcripts, exons) -> str:
+    """The name of a segment: the genes it meets with their exons, or the gene it lies
+    beside."""
+    if genes is None:
+        return f"{region} {state}"
+    if not genes:
+        return f"{state} beside {beside[0]}, {size_text(beside[1])} away"
+    held = {g: exons_of(g, transcripts, exons) for g in genes}
+    covered = [(g, x) for g, x in held.items() if x != NONE]
+    said = ""
+    if len(covered) == 1:
+        gene, numbers = covered[0]
+        said = f", {'' if len(genes) == 1 else gene + ' '}exon{'s' if '-' in numbers or ',' in numbers else ''} {numbers}"
+    elif not covered and all(g in transcripts.split(";") for g in genes):
+        said = ", no exon"
+    return f"{','.join(genes)} {state}{said}"
+
+
+def gene_rows(held, groups=None, here=None, words=None, places=None) -> list:
     if held is None:
         return []
     cells = {n: held["column"](n) for n in (
@@ -102,31 +153,34 @@ def gene_rows(held, groups=None, here=None, words=None) -> list:
         if here is not None:    # the copies of the region under the hypothesis, times the level of the stretch
             whole, normal = here.get(cells["region"][r], (words["here_not_settled"], against))
             copies, against = region_copies.part_of(whole, copies, against, words), normal
-        gene, reading = gene_groups.reading_of(groups, cells["region"][r], cells["transcript_gene"][r], state)
+        region, transcripts = cells["region"][r], cells["transcript_gene"][r]
+        genes, beside = genes_at(region, cells["chrom"][r], int(cells["start"][r]), int(cells["end"][r]), transcripts, exons, places)
+        gene, reading = gene_groups.reading_of(groups, sorted(genes or [], key=lambda g: exons_of(g, transcripts, exons) == NONE), state)
         rows.append((JUNCTIONS.get(junction, 3), r, dict(
             change_id=f"{cells['region'][r]}:{cells['start'][r]}-{cells['end'][r]}", hypothesis=EVERY,
-            change=f"{cells['region'][r]} {state}" + ("" if ";" in exons or exons == NONE else f", exon{'s' if '-' in exons else ''} {exons}"),
+            change=named_by_place(region, state, genes, beside, transcripts, exons),
             state=state, size=size_text(size), size_bp=size, copies=copies,
             copies_expected=against, major_minor=NOT_ASSESSED, cells=NOT_ASSESSED,
             cells_interval=NOT_ASSESSED, allele_share=NOT_ASSESSED, allele_sites=NOT_ASSESSED,
             junction={"a junction at both edges": "at both edges", "a junction at one edge": "at one edge"}.get(junction, junction),
             junction_reads=cells["junction_reads"][r], junction_molecules=cells["junction_molecules"][r],
             chrom=cells["chrom"][r], start=cells["start"][r], end=cells["end"][r], found_in=IN_GENE,
-            region=cells["region"][r], gene=gene, reading=reading, exons=exons,
-            gene_exons=exons_of(gene, cells["transcript_gene"][r], exons), iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0)))
+            region=region, gene=NOT_ASSESSED if genes is None else gene, genes=NOT_ASSESSED if genes is None else ",".join(genes) or NONE,
+            reading=reading, exons=exons_said(transcripts, exons), gene_exons=exons_of(gene, transcripts, exons), iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0)))
     rows.sort(key=lambda x: x[:2])
     for n, (_rank, _row, row) in enumerate(rows, 1):
         row["place"] = 1000 + n
     return [row for _rank, _row, row in rows]
 
 
-def make(karyotypes, segments, groups=None, here=None, words=None):
+def make(karyotypes, segments, groups=None, here=None, words=None, places=None):
     """(names, {name: [cells]}): the changes in the genome by hypothesis, then the
     segments inside genes, those with a junction at their edges first. `here` gives
     {region: (copies, copies expected)} under one hypothesis (region_copies.py); the
-    copies of a segment are then those of its region times its level."""
+    copies of a segment are then those of its region times its level. `places` gives the
+    place of each gene on the reference of the segments."""
     try:
-        rows = genome_rows(karyotypes) + gene_rows(segments, groups, here, words)
+        rows = genome_rows(karyotypes) + gene_rows(segments, groups, here, words, places)
     except (KeyError, TypeError, ValueError) as exc:
         raise ChangeError(f"a change cannot be read: {exc!r}") from exc
     twice = [r["change_id"] for r in rows if sum(1 for o in rows if o["change_id"] == r["change_id"]) > 1]

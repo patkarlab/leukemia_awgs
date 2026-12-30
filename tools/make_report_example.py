@@ -1361,6 +1361,12 @@ def make_references(work):
                              exon_ends=",".join(str(b) for _, b in ordered), coding_start=low, coding_end=high))
         write_table(rules / f"{PANEL}_transcript_exons_{reference}.tsv", columns, rows,
                     notes=("constructed example: every exon of this table is made up",))
+        if reference == "t2t":    # the place of every gene of the panel, one without a transcript by its interval
+            placed = {r["gene"]: (r["chrom"], r["start"], r["end"]) for r in rows}
+            (rules / INTERVAL_FILES["gene_model_t2t"]).write_text("".join(
+                "\t".join(str(c) for c in (*placed.get(gene, (chrom, start, end)), gene)) + "\n"
+                for chrom, start, end, gene in panel_intervals("t2t")))
+    (rules / LESION_FILES["lesion_targets"]).write_text("# made up for the constructed example\n" + "".join("\t".join(row) + "\n" for row in MADE_LESIONS))
 
 
 # The small variants. The rows are made up in the columns the steps of the
@@ -2951,9 +2957,13 @@ RULE_FILES = {"copy_number_cytobands": "hg38_cytobands_ucsc.bed",
               "copy_state_columns": "copy_state_columns.tsv",
               "copy_number_rules": "copy_number_rules.tsv",
               "karyotype_sex_complement": "karyotype_sex_complement.tsv"}
+# The tiers of the single-gene lesions: the genes are the example's own (MADE_LESIONS).
+LESION_FILES = {"lesion_targets": f"{PANEL}_lesion_targets.tsv"}
+MADE_LESIONS = [("gene", "label", "tier"), ("GENE3", "GENE3-del", "risk"), ("GENE13", "GENE13-del", "actionable")]
 INTERVAL_FILES = {"cytoband_bed_t2t": f"{PANEL}_t2t_cytobands.bed",
                   "hg38": f"{PANEL}_copy_number_intervals.bed",
                   "t2t_chr": f"{PANEL}_t2t_intervals.bed",
+                  "gene_model_t2t": f"{PANEL}_gene_model_t2t.bed",
                   "transcript_exons_hg38": f"{PANEL}_transcript_exons_hg38.tsv",
                   "transcript_exons_t2t": f"{PANEL}_transcript_exons_t2t.tsv",
                   PGX_INTERVALS_KEY: f"{PANEL}_pgx_genes_hg38.bed"}
@@ -2961,7 +2971,7 @@ INTERVAL_FILES = {"cytoband_bed_t2t": f"{PANEL}_t2t_cytobands.bed",
 
 def rule_file_arguments():
     out = []
-    for name, file in list(RULE_FILES.items()) + list(INTERVAL_FILES.items()):
+    for name, file in list(RULE_FILES.items()) + list(LESION_FILES.items()) + list(INTERVAL_FILES.items()):
         out += ["--rule-file", f"{name}=rules/{file}"]
     return out
 
@@ -3028,8 +3038,8 @@ MADE_ASSETS = {
     # A gene marked for a loss lies on the one X of a man, one where both copies are of one
     # parent: neither is a driver.
     "panel_virtual_panels.tsv": [("gene", "virtual_panels", "used_for")] + [row[:3] for row in MADE_GENES],
-    "report_gene_groups.tsv": [("gene", "highlight", "highlight_basis")] + [
-        (row[0], row[3], "none" if row[3] == "none" else "made up") for row in MADE_GENES],
+    "report_gene_groups.tsv": [("gene", "highlight", "highlight_basis", "loss_words")] + [
+        (row[0], row[3], "none" if row[3] == "none" else "made up", "Loss of a made-up treatment target" if row[0] == "GENE24" else "none") for row in MADE_GENES],
     "report_therapy_markers.tsv": [
         ("group", "gene", "therapy", "direction", "lesion"),
         ("Therapy resistance", "GENE13", "a made-up drug", "resistance", "a made-up mutation or deletion"),
@@ -3097,16 +3107,22 @@ def unpacked(blob):
 def unpacked_parts(data, depth=4):
     """The bytes of a file and of every part packed in it. A page packs its
     session, and the session packs the reads and the reference again, so
-    the parts are opened as deep as they go (four levels at most)."""
-    yield data
-    if depth:
-        for packed in PACKED.findall(data):
-            try:
-                inner = unpacked(base64.b64decode(packed))
-            except ValueError:
-                continue
-            if inner:
-                yield from unpacked_parts(inner, depth - 1)
+    the parts are opened as deep as they go (four levels at most). A part
+    that was opened is left out of the bytes it stood in: its letters are
+    packed data, and by chance they can spell what looks like a path."""
+    opened = []
+
+    def left_out(found):
+        try:
+            inner = unpacked(base64.b64decode(found.group(1)))
+        except ValueError:
+            inner = b""
+        opened.append(inner)
+        return b"data:opened" if inner else found.group(0)
+    yield PACKED.sub(left_out, data) if depth else data
+    for inner in opened:
+        if inner:
+            yield from unpacked_parts(inner, depth - 1)
 
 
 def local_paths(data):
@@ -3197,6 +3213,8 @@ repository at REPO:
       --rule-file copy_state_columns=rules/copy_state_columns.tsv \\
       --rule-file copy_number_rules=rules/copy_number_rules.tsv \\
       --rule-file karyotype_sex_complement=rules/karyotype_sex_complement.tsv \\
+      --rule-file lesion_targets=rules/constructed_panel_lesion_targets.tsv \\
+      --rule-file gene_model_t2t=rules/constructed_panel_gene_model_t2t.bed \\
       --rule-file hg38=rules/constructed_panel_copy_number_intervals.bed \\
       --rule-file pgx_genes_hg38=rules/constructed_panel_pgx_genes_hg38.bed
 """

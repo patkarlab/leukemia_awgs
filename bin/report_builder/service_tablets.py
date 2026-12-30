@@ -15,6 +15,10 @@ the first source is: without a record (a dash), not asked, or failed. The last t
 states of their own, so that a service that was down never reads like one that knows
 nothing of the variant.
 
+A prediction can be made for one kind of variant only (column only_where: a condition on
+the cells of the row, written as in default_filter of report_tables.tsv). For any other
+variant the tablet says so and shows no value, because a service can hand one on.
+
 A table with the rule `tablets` of report_forms.tsv gets four columns:
 
   service_tablets   the tablets as JSON: [[tablet, words, level, text, says], ...]; says is
@@ -38,9 +42,10 @@ import json
 
 import report_config
 import service_blocks
+import table_view
 
 FILE, RULE_FILE = "report_tablets.tsv", "report_tablet_rules.tsv"
-COLUMNS = ["tablet", "order", "label", "reads", "kind", "shows", "text", "tables", "final", "about"]
+COLUMNS = ["tablet", "order", "label", "reads", "only_where", "kind", "shows", "text", "tables", "final", "about"]
 RULE_COLUMNS = ["tablet", "order", "match", "value", "shown_as", "level", "says", "basis"]
 KINDS = ("counts", "flag", "shown")
 STATED = ("strong", "warm", "uncertain", "benign", "neutral")       # from the strongest
@@ -80,6 +85,7 @@ def read(cfg):
         tablets.append({"id": row["tablet"], "order": report_config.whole(row["order"], where), "label": row["label"], "kind": row["kind"],
                         "shows": shows[0], "decimals": int(shows[1]) if len(shows) > 1 else None,
                         "reads": [source(r, where) for r in row["reads"].split("|")],
+                        "only": {} if row["only_where"].strip() == NONE else report_config.parse_filter(row["only_where"], where),
                         "text": [(label.strip(), source(path, where)) for label, _sign, path in text],
                         "tables": [t.strip() for t in row["tables"].split("|")], "about": row["about"],
                         "final": [] if row["final"].strip() == NONE else [t.strip() for t in row["final"].split("|")]})
@@ -118,7 +124,8 @@ def source(text, where):
 
 def columns_of(held, table):
     """The columns of a table its tablets read."""
-    return sorted({p for t in held["tablets"] if table in t["tables"] for s, p in t["reads"] + [x for _l, x in t["text"]] if s == CELL})
+    return sorted({p for t in held["tablets"] if table in t["tables"]
+                   for s, p in t["reads"] + [x for _l, x in t["text"]] + [(CELL, c) for c in t["only"]] if s == CELL})
 
 
 def fits(rule, text):
@@ -133,6 +140,7 @@ class Tablets:
     def __init__(self, held, table, blocks, words, no_record, reason=""):
         self.tablets = [t for t in held["tablets"] if table in t["tables"]]
         self.rules, self.blocks, self.words, self.no_record, self.reason = held["rules"], blocks, set(words), no_record, reason
+        self.not_made_for = "Not made for this kind of variant"
 
     def value(self, at, cell, entries):
         """(what a source states, "" for nothing; the state of a source that states nothing;
@@ -165,7 +173,10 @@ class Tablets:
         return f"<{least:g}%" if 0 < number * 100 < least else f"{number * 100:.{tablet['decimals']}f}%"
 
     def one(self, tablet, cell, entries):
-        """[id, words, level, text, says] of one tablet."""
+        """[id, words, level, text, says] of one tablet. A tablet that is not made for the
+        variant (only_where) has no record, whatever a source hands on; where the cell states nothing, it has."""
+        if not all(cell(column) in self.words or table_view.passes(filt, cell(column)) for column, filt in tablet["only"].items()):
+            return [tablet["id"], "", "none", self.not_made_for, ""]
         rules, found, states, said, sides = self.rules[tablet["id"]], [], [], [], set()
         for at in tablet["reads"]:
             text, state, reason = self.value(at, cell, entries)

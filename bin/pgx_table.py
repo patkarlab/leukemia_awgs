@@ -55,6 +55,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -62,6 +63,8 @@ import sex_table
 
 __version__ = "0.3.0"
 EMPTY = "."
+# The marks of a web page that the engine writes into its messages.
+MARKUP = re.compile(r"</?[a-zA-Z][^<>]*>")
 COLUMNS = ["sample", "entry", "row_type", "allele_class", "drug_class", "reporting_class", "reporting_class_design",
            "class_note", "class_reason", "diplotype", "phenotype", "activity_score", "allele_function",
            "not_assessed_reason", "engine_phased", "engine_effectively_phased", "phase_statement",
@@ -232,7 +235,7 @@ def main(argv=None) -> int:
                            engine_phased="yes" if g.get("phased") else "no",
                            engine_effectively_phased="yes" if g.get("effectivelyPhased") else "no",
                            allele_definition_date=dates.get(name, ""),
-                           engine_notes=" | ".join(" ".join(str(m.get("message", "")).split())
+                           engine_notes=" | ".join(" ".join(MARKUP.sub(" ", str(m.get("message", ""))).split())
                                                    for m in g.get("messages", [])))
                 dips = g.get("sourceDiplotypes", [])
                 labels = [d.get("label", "") for d in dips]

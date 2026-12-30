@@ -224,7 +224,8 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix="report_engine_"))
     try:
         numbers = ["3", " 3 ", "3.5", "1e3", "-2", "+4", ".5", "5.", "", "not assessed",
-                   "3 reads", "0x10", "NaN", "Infinity", "1,000", "007", "1e", "--1"]
+                   "3 reads", "0x10", "NaN", "Infinity", "1,000", "007", "1e", "--1",
+                   "99.1 | 99.5", "3 | none", "none | 3", "1|2", "4 | 5 | 6"]
         natural = ["chr10", "chr2", "chr1", "chrX", "Chr3", "a10b", "a9b", "a09b", "a9", "", "B", "b"]
         numeric = [["1", "2", "not assessed", ""], ["1", "x"], ["not assessed", ""],
                    ["1.5", "2e3"], []]
@@ -329,7 +330,7 @@ def main():
 
         # ---- 1-3 ------------------------------------------------------------
         want = [3, 3, 3.5, 1000, -2, 4, 0.5, 5, None, None, None, None, None, None, None, 7,
-                None, None]
+                None, None, 99.1, None, None, None, 4]
         check("1 what the engine reads as a number", out["numbers"] == want, str(out["numbers"]))
         check("1 the twin reads the same", [table_view.to_number(s) for s in numbers] == want,
               str([table_view.to_number(s) for s in numbers]))

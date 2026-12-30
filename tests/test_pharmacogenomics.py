@@ -468,7 +468,7 @@ with tempfile.TemporaryDirectory() as d:
     report = {"dataVersion": "data-9", "genes": {
         "GENEA": {"callSource": "MATCHER", "phased": True, "effectivelyPhased": True,
                   "sourceDiplotypes": [dip("*1/*3", ["Intermediate"], score="1.0")],
-                  "messages": [{"message": "first\nnote"}, {"message": "second note"}]},
+                  "messages": [{"message": "first\nnote<br><br>of <a href=\"made-up\">two</a> lines, 3 < 4"}, {"message": "second note"}]},
         "GENEB": {"callSource": "MATCHER", "phased": True, "effectivelyPhased": True,
                   "sourceDiplotypes": [dip("*1/*1", ["Normal"])], "messages": []},
         "GENEC": {"callSource": "MATCHER", "phased": False, "effectivelyPhased": False,
@@ -501,7 +501,7 @@ with tempfile.TemporaryDirectory() as d:
     check("a no call at a position of interest does not gate", a["positions_defining"] == "2" and a["positions_no_call"] == "0")
     check("engine, versions and notes", a["engine"] == "EngineX" and a["engine_version"] == "EngineX 9.9" and
           a["engine_data_version"] == "data-9" and a["allele_definition_date"] == "2026-01-02" and
-          a["engine_notes"] == "first note | second note", a["engine_notes"])
+          a["engine_notes"] == "first note of two lines, 3 < 4 | second note", a["engine_notes"])
     check("phase statements of the entry's pairs", a["phase_statement"] ==
           "rsA1 with rsA2: STATEMENT ONE | rsA1 with rsA8: STATEMENT TWO", a["phase_statement"])
     b = t[("GENEB", ".")]

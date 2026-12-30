@@ -93,7 +93,9 @@ def filesBelow(folder) {
 // panel, and the files of intervals in which a table of the report looks
 // its rows up (rule copy_state of assets/report_forms.tsv). The drawings of
 // the report read the bands of both references, the regions of the panel on
-// both and the exons of the genes on both (bin/report_builder/drawings.py).
+// both and the exons of the genes on both (bin/report_builder/drawings.py);
+// the place of every gene of the panel on T2T says which genes a segment of
+// the gene-level step meets (bin/report_builder/change_table.py).
 def reportRuleFiles(meta) {
     def report_interval_keys = ['hg38', 'pgx_genes_hg38']
     def panel = params.panels[meta.panel] ?: [:]
@@ -105,7 +107,11 @@ def reportRuleFiles(meta) {
         transcript_exons_t2t     : params.transcript_exons_t2t,
         transcript_exons_hg38    : params.transcript_exons_hg38,
     ]
-    (['copy_state_columns', 't2t_chr'] + report_interval_keys).each { key ->
+    // The tier of a single-gene lesion stands in the table of the lesions.
+    if (params.al_lesion_targets) {
+        named['lesion_targets'] = params.al_lesion_targets
+    }
+    (['copy_state_columns', 't2t_chr', 'gene_model_t2t'] + report_interval_keys).each { key ->
         if (panel[key]) {
             named[key] = panel[key]
         }

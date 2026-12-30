@@ -286,7 +286,7 @@ p.cr-sig-soft { margin: 4px 0; max-width: 78rem; }
 .ev-inforce { font-size: 0.85rem; color: #495057; margin-bottom: 0.4rem; }
 .ev-table { font-size: 13px; margin: 0; }
 .ev-table thead th { background: #eef1f4; vertical-align: bottom; position: sticky; top: 0; z-index: 2; }
-.ev-table thead th .rt-sort { white-space: nowrap; text-align: inherit; }
+.ev-table thead th .rt-sort { white-space: normal; text-align: inherit; }   /* a heading of two words wraps, so every column stays in view */
 .ev-table th .rt-sort { border: 0; background: transparent; font-weight: 600; padding: 0; cursor: pointer; }
 .ev-table tbody tr.ev-row { cursor: pointer; }
 .ev-table tbody tr.rt-in > td { background: #d1e7dd; }
@@ -299,7 +299,6 @@ p.cr-sig-soft { margin: 4px 0; max-width: 78rem; }
 @media (max-width: 1399px) {
   .ev-body > .cr-panel { flex-basis: 200px; }
   .ev-table { font-size: 12px; }
-  .ev-table thead th .rt-sort { white-space: normal; }
   .ev-table td.ev-side { min-width: 6.2rem; }
   .ev-table td.ev-named { min-width: 7rem; }
   .ev-table .btn-sm, .ev-table .badge { padding-left: 0.3rem; padding-right: 0.3rem; }

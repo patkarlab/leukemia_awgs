@@ -103,8 +103,8 @@ germline_gene_sv	show	1	line	show	All	not applicable	none	yes	Every record with 
 germline_gene_sv	show	2	line	show	DEL and DUP	not applicable	sv_type = DEL | DUP	no	The records the callers type as a deletion or a duplication.
 germline_gene_sv	show	3	line	show	Other types	not applicable	sv_type = INS | INV | TRA	no	The insertions, the inversions and the records between two chromosomes.
 germline_gene_sv	show	4	line	show	Reportable	not applicable	reportable = yes	no	The records the junction table of the Rearrangements tab holds as reportable: with an anchor, a name or a single-gene lesion.
-germline_gene_sv	min_callers	2	line	steps	Min callers	n_callers	1|2|3|4	1	The lowest number of callers merged into the record.
-germline_gene_sv	min_reads	3	line	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+germline_gene_sv	min_callers	2	line	steps	Min callers	n_callers	1|2|3|4	2	The lowest number of callers merged into the record.
+germline_gene_sv	min_reads	3	line	box	Min reads	support_reads	any|3|5|10	5	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
 pgx_entries	show	1	line	show	All	not applicable	none	no	Every entry of the panel.
 pgx_entries	show	2	line	show	With a finding	not applicable	state = finding	yes	The entries with a finding.
 pgx_entries	show	4	line	show	No variant	not applicable	state = no variant	no	The entries read without a finding.
@@ -163,6 +163,7 @@ igv_index	show	2	line	show	Rearrangements	not applicable	page_of = Rearrangement
 igv_index	show	3	line	show	Duplications	not applicable	page_of = Duplications	no	The pages of the duplications.
 igv_index	show	4	line	show	Variants	not applicable	page_of = Variants (PASS)	no	The pages of the variants.
 qc_region_depth	max_depth	1	line	highest	Max mean depth	mean_depth	any|15|30	any	The regions with at most this mean depth.
+qc_region_depth	max_share	2	line	highest	Max share of bases at 15x, per cent	pct_at_15	any|90|50	any	The regions with at most this share of their bases covered 15 times.
 cn_changes	show	1	line	show	All	not applicable	none	yes	The changes of the chosen hypothesis and the segments inside genes.
 cn_changes	show	2	line	show	Genome	not applicable	region = not applicable	no	The changes of the chosen hypothesis.
 cn_changes	show	3	line	show	Inside genes	not applicable	region != not applicable	no	The segments inside genes.

@@ -212,6 +212,8 @@ def main():
         check("the browser ran through every step", done.returncode == 0 and out.is_file(), (done.stdout + done.stderr)[-900:])
         if out.is_file():
             seen = json.loads(out.read_text())
+            lines = [ln.split("\t") for ln in (report.parent / "assets" / "report_gene_groups.tsv").read_text().splitlines() if not ln.startswith("#")]
+            made_genes = [dict(zip(lines[0], ln)) for ln in lines[1:]]
             check("1 the colours of the table are those the laboratory gave", {k: v.lower() for k, v in rules["copies"].items()} == HEX, rules["copies"])
             for key in plan["hypotheses"]:
                 inside, quiet = held_in[key]
@@ -221,10 +223,14 @@ def main():
                 check(f"{n} hypothesis {key}: one dot for each used bin of 1 Mb, by the copies of its place", g["chosen"] == key and got == counted(key, large), (got, counted(key, large)))
                 check(f"{n} hypothesis {key}: in the colour of the copies, depth and allele share alike",
                       all(v[1].lower() == HEX[k] for m in g["marks"].values() for k, v in m.items()), g["marks"])
-                for state, words in (("loss", "▼ Tumour suppressor gene loss"), ("gain", "▲ Oncogene gain")):
-                    want = [[name, v[1]] for name, v in expected[key].items() if v[0] == state] + [[name, v[1]] for name, held in inside.items() for v in held if v[0] == state]
-                    more = [[name, v[1]] for name, held in quiet.items() for v in held if v[0] == state]
-                    row, shut = (next((c for c in seen_ if c[0] == state), [state, words, [], None]) for seen_ in (g["chips"], seen["of"][key]["closed"]))
+                # a gene whose loss has words of its own (loss_words) stands on a line of its own
+                own = {r["gene"]: r["loss_words"] for r in made_genes if r["loss_words"] != "none"}
+                for state, words in [("loss", "▼ Tumour suppressor gene loss"), ("gain", "▲ Oncogene gain")] + [("loss", f"▼ {w}") for w in sorted(set(own.values()))]:
+                    def here(name):
+                        return state == "gain" or f"▼ {own.get(name, 'Tumour suppressor gene loss')}" == words
+                    want = [[name, v[1]] for name, v in expected[key].items() if v[0] == state and here(name)] + [[name, v[1]] for name, held in inside.items() for v in held if v[0] == state and here(name)]
+                    more = [[name, v[1]] for name, held in quiet.items() for v in held if v[0] == state and here(name)]
+                    row, shut = (next((c for c in seen_ if c[0] == state and c[1] == words), [state, words, [], None]) for seen_ in (g["chips"], seen["of"][key]["closed"]))
                     n = "4" if key == start else "5"
                     check(f"{n} hypothesis {key}: {words[2:]}, a button for each gene with its copies", row[1] == words and sorted(c[:2] for c in row[2]) == sorted(want + more), (row, want, more))
                     check(f"{n} hypothesis {key}: {words[2:]}, those without a junction at both edges or without an exon stand last and only in the opened line",

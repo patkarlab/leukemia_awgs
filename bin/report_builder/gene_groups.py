@@ -8,7 +8,9 @@ genes whose change of copy number the report highlights.
   panel_virtual_panels.tsv      one row for each entry of the panel: its virtual
                                 panels and its uses
   report_gene_groups.tsv        one row for each entry of the panel: which change of
-                                its copies is highlighted
+                                its copies is highlighted; a further column
+                                loss_words, where the table has it, gives the heading
+                                of a loss that is not that of a tumour suppressor
   report_gene_group_notes.tsv   the virtual panels and the uses: their order and words
   report_therapy_markers.tsv    what is known of the genes of a virtual panel
 
@@ -35,6 +37,7 @@ import table_view
 
 FILES = {"groups": "report_gene_groups.tsv", "panels": "panel_virtual_panels.tsv", "notes": "report_gene_group_notes.tsv", "markers": "report_therapy_markers.tsv"}
 COLUMNS = ["gene", "highlight", "highlight_basis"]
+LOSS_WORDS = "loss_words"    # an optional column; none: the usual words
 PANEL_COLUMNS = ["gene", "virtual_panels", "used_for"]
 NOTE_COLUMNS = ["list", "group", "order", "note"]
 LISTS = ("panel", "use")
@@ -87,7 +90,10 @@ def read(cfg):
             raise GroupError(f"{where}: highlight is loss, gain, loss|gain or none")
         if row["gene"] not in belongs:
             raise GroupError(f"{where}: no row of {FILES['panels']}")
-        genes[row["gene"]] = dict(belongs.pop(row["gene"]), highlight=marks, basis=row["highlight_basis"])
+        said = (row.get(LOSS_WORDS) or NONE).strip()
+        if said != NONE and "loss" not in marks:
+            raise GroupError(f"{where}: {LOSS_WORDS} and no loss that is highlighted")
+        genes[row["gene"]] = dict(belongs.pop(row["gene"]), highlight=marks, basis=row["highlight_basis"], loss_words=said)
     if belongs:
         raise GroupError(f"{FILES['panels']}, {sorted(belongs)[0]}: no row of {FILES['groups']}")
     markers = []
@@ -113,16 +119,19 @@ def check_panel(held, names):
             for listed, words in ((without_row, "entries of the panel without a row"), (without_entry, "rows without an entry of the panel")) if listed))
 
 
-def reading_of(held, region, gene, state):
-    """The gene a change of a region is read for, and its reading ("none" where the
-    gene is not marked for it). The gene the step names counts; where it names none,
-    the first entry of the region that is marked."""
-    entries = entries_of([region])
-    listed = [gene] if held and gene in held["genes"] else entries
-    for name in listed:
+def words_of(row, state):
+    """The heading a highlighted change of a gene stands under."""
+    said = row.get(LOSS_WORDS, NONE)
+    return said if state == "loss" and said != NONE else READING[state]
+
+
+def reading_of(held, genes, state):
+    """The one of `genes` a change is read for, and its reading ("none" where none of
+    them is marked for it): the first that is marked for the change, else the first."""
+    for name in genes:
         if held and state in (held["genes"].get(name) or {}).get("highlight", []):
-            return name, READING[state]
-    return (listed or [region])[0], NONE
+            return name, words_of(held["genes"][name], state)
+    return (genes[0] if genes else NONE), NONE
 
 
 def drivers(held, regions, bands, segments, changes, here=None):
@@ -161,7 +170,7 @@ def drivers(held, regions, bands, segments, changes, here=None):
                 apart = abs((table_view.to_number(column["total_copies"][r]) if copies is None else copies or 0) - (against or 0))
                 size = change[1] - change[0] if change else b - a
                 rows.append(((table_view.to_number(hypothesis) or 0, hypothesis), 0 if copies == 0 else 1, -apart, size, len(rows), dict(
-                    driver_id=f"{hypothesis}:{gene}", hypothesis=hypothesis, gene=gene, reading=READING[state], state=state,
+                    driver_id=f"{hypothesis}:{gene}", hypothesis=hypothesis, gene=gene, reading=words_of(held["genes"][gene], state), state=state,
                     copies=said, copies_expected=column["copies_expected"][r], minor_copies=column["minor_copies"][r],
                     change=change[2] if change else "not named", band=(chrom[3:] if chrom.startswith("chr") else chrom) + band, chrom=chrom, start=start,
                     end=end, region=region, highlight_basis=held["genes"][gene]["basis"])))

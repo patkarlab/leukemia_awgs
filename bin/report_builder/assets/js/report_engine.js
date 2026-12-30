@@ -33,8 +33,14 @@
 
   var NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
 
+  /* The number a cell holds, or NaN. A cell with one number for each of two
+   * references, "99.1 | 99.5", is read by the first. */
   function toNumber(text) {
     var t = String(text).trim();
+    if (t.indexOf(" | ") >= 0) {
+      var both = t.split(" | ").map(function (p) { return p.trim(); });
+      if (both.every(function (p) { return NUMBER.test(p); })) { t = both[0]; }
+    }
     return NUMBER.test(t) ? Number(t) : NaN;
   }
 

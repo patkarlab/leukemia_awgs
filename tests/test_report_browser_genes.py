@@ -290,7 +290,7 @@ def main():
                 n = number(row[columns[table]]) if table in columns else None
                 if n is not None and n < least:
                     return False
-            if table == "cn_changes" and f["inner"] == "both" and not (row["junction"] == "at both edges" and row["exons"] != "none"):
+            if table == "cn_changes" and f["inner"] == "both" and not (row["junction"] == "at both edges" and row["gene_exons"] != "none"):
                 return False
             if table in small:
                 share, often = number(row["VAF_pct"]), number(row["Max_AF"])
@@ -395,7 +395,7 @@ def main():
                 numbers = [number(rows_of[k]["ALT_COUNT"]) for k in listed if k in rows_of]
                 check(f"3 sorted by the reads, {says}", numbers == sorted(numbers, reverse=says == "descending"), numbers)
             check("3 (a finding that belongs to no entry of the panel is there too)", any(not v for v in want.values()))
-            whole = sum(r["region"] == "not applicable" for r in view("cn_changes", start))
+            whole = sum(r["genes"] in ("not applicable", "none") for r in view("cn_changes", start))
             check("3 what no gene can carry is counted in words", first["left"][0][0] == "cn_changes" and first["left"][0][1].split(",")[0].endswith(f": {whole}"), first["left"])
             check("3 every kind has its button, and together they are all", len(seen["kinds"]) == len(plan["kinds"]) and sum(len(k) for k in seen["kinds"]) == len(want) and all(seen["kinds"]), [len(k) for k in seen["kinds"]])
             depth = cells("qc_region_depth")

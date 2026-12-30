@@ -56,7 +56,7 @@ rearrangement_events	row	side_a	4	Side A	side	side_a_name|side_a_band|side_a_chr
 rearrangement_events	row	side_b	5	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end, written the same way.
 rearrangement_events	row	type	6	Type, size	stack	sv_type|sv_len	none	The type of the lead record; the size in bases for an event on one chromosome. The orientation stands among the fields of the opened event.
 rearrangement_events	row	molecules	7	Molecules	number	support_molecules	support_molecules:desc	Molecules that carry the junction, counted once each, for the junction of the event with the most.
-rearrangement_events	row	reads	8	Reads	number	support_reads	support_reads:desc	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
+rearrangement_events	row	reads	8	Caller reads	number	support_reads	support_reads:desc	Supporting reads of the record with the most. The callers count the same reads, so the records are not added up.
 rearrangement_events	row	callers	9	Callers	number	callers_n	callers_n:desc	How many callers report the event; the opened event names them with their reads.
 rearrangement_events	row	nanomonsv	10	nanomonsv	badge	nanomonsv_state	none	What nanomonsv did with the event: confirmed, seen and rejected, or not reported. Its reads and its filter stand among the fields of the opened event.
 rearrangement_events	row	igv	11	IGV	pages	igv_page_a|igv_page_b	none	Opens the IGV page of side A or of side B at the breakend. Pages are built for the records of the default view and for named records; an event without a page says so, and every record of it gives its position when the row is opened.
