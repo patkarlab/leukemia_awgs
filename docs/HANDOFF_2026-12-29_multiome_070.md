@@ -114,7 +114,7 @@ the comparison run, taken from the same work folder, and equal it file for file.
 
 ## 6. Open
 
-1. **Acceptance of 0.7.0.** Until then the clone of 0.6.8, the add-on folder before the move and the reports before it stay.
+1. **Accepted on 30 Dec 2026.** The clone of 0.6.8 with its weights, the add-on folder before the move and the reports before it were then deleted, as asked.
 2. **The mixed phenotype and the CEBPA call of AMLmapR.** Its margin lies near zero in both versions; the call is not a reading of this report.
 3. **Age.** With an age in the sample sheet one reading of each signature would stand instead of two.
 4. Two new plans stand on `design/report-layout` (3fbdcdf): the speed work (`docs/speed/WORK.md`) and a second trial of Wakhan

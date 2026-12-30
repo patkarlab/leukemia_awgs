@@ -239,6 +239,14 @@ Of the two together (25 Dec 2026):
    `<sample>.structural_sv.json` that matches is read again. The pipeline has
    its own junction callers, so the screen is work done twice: 6 to 13
    minutes per sample of the December run.
+   30 Dec 2026, read and measured at v0.7.0: still no option. The screen took
+   332, 166 and 273 s of 1,390, 939 and 1,226 s for the three samples of the
+   timed run, so between a sixth and a quarter of the tool's time, and nothing of
+   it is used: the pipeline tells the reader that what the tool says of
+   rearrangements means nothing on the reads it is given. The step is the last
+   of the longest chain of a run, so every second of it is a second of the
+   run. Asked for: `--no_sv_screen`, with the summary saying "not run" where it
+   now says what the screen found.
 10. **An option of the classifier's sample runner that leaves out its copy
    number step** (25 Dec 2026). `scripts/run_sample.py` at v1.1.0 demands
    one of `--panel` and `--no_panel` and always runs `scripts/karyotype.py`.
@@ -360,6 +368,16 @@ Of the two together (25 Dec 2026):
    (`record_sample_sheet_header_fields` in `run_bam.py`), and its page shows it
    as the date received. An empty field would be right: the day of the run is
    not the day the sample came.
+
+23. **The readings of the marrow population view and of the marrow panel one
+   after the other** (30 Dec 2026, measured at v0.7.0). After the extraction and
+   the expression the tool reads the same alignment three more times, one
+   reading after another: for the rearrangement screen (request 9), for the
+   population view (253, 197 and 221 s with its fit) and for the marrow panel
+   (345, 173 and 284 s). None waits for a result of another. Side by side, with
+   the same results, they would take the time of the longest, and together with
+   request 9 the tool would need about 13 minutes instead of 23 for the
+   largest sample.
 
 ## Findings on the ploidy and allele engine (23 Dec 2026)
 
