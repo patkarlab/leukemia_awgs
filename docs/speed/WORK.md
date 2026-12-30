@@ -86,6 +86,9 @@ records at one position differs, that is not identical: stop and show it.
 
 ## H. The final run, only after the word of the laboratory
 
+Decided on 30 December 2026 on the questions of `docs/HANDOFF_2026-12-30_speed.md`: the pileup keeps its present input, because another one
+changes every sample a little. REALIGN_T2T stays as it is, because the normals were aligned with it.
+
 19. One timed run on the three samples from the sequencer files, without resume, both classifiers on, with the same limit of 160 reserved processors
     as the baseline, so that the two can be compared. It needs about 584 GB on top of the 300 GB that stay free. The work folder of the baseline (554 GB) is
     removed only when the laboratory says so.

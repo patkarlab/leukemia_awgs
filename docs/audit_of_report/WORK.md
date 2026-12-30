@@ -3,15 +3,17 @@
 A second reader audited the three generated reports. Every finding was checked against the code. The fixes stand on the branch
 `fix/report-audit-v7`, which starts from `develop/v0.3` at 21103c2. They change the report and two published files. No call changes.
 
-Base: after the speed work is accepted, and before `docs/leukaemia_corrections/WORK.md`.
+Base: `develop/v0.3` at f8a6676 or later, after the final timed run (`docs/speed/WORK.md`, points 19 and 20) has ended with every published
+table equal. Before `docs/leukaemia_corrections/WORK.md`.
 
 ## A. Merge
 
 1. Merge `fix/report-audit-v7` into `develop/v0.3`. Where the speed work touched the same lines (`conf/modules.config`,
    `workflows/al_awgs.nf`), keep both.
 2. Make the constructed example and its pictures again on the machine, and run all tests. Every test has to pass.
-3. Build the three reports again from the published files. Stop if a step other than the report, the page of the run, the table of
-   the engine of the drug response or the folder of the on-target counts would run.
+3. Resume the final timed run with the merged code, in its own work folder. Only the table of the engine of the drug response, the steps
+   that read it, the report and the page of the run may run again. Stop if any other step would. Time and trace of the timed run are
+   saved under another name first.
 
 ## B. Prove
 
