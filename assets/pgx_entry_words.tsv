@@ -15,6 +15,8 @@ no_meaning	The table of meanings has no sentence for this entry.
 one_of_several	If {phenotype}: {meaning}
 several_open	The phenotype is open between these; they are not ranked.
 allele_pending	{allele}: no caller yet. Not a negative result.
+no_star_allele	no star allele assigned, because the combination on one copy is in no table
+position_answer	The engine's own answer for one position, {answer}.
 no_position	No result of its own: no position of this entry is read.
 no_caller_position	{name}: {reason}. Not a negative result.
 not_read_position	{name}: {reason}.

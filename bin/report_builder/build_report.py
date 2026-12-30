@@ -109,6 +109,7 @@ import tab_parts  # noqa: E402
 import table_view  # noqa: E402
 import tool_pictures  # noqa: E402
 import tool_tables  # noqa: E402
+import transcript_notes  # noqa: E402
 
 __version__ = "0.10.0"
 
@@ -640,6 +641,16 @@ def tablet_cells(tid, cfg, table, inputs, tablets, wording, run_state):
     return {name: [column_store.SCHEME.sub("", c) for c in cells] for name, cells in made.items()}
 
 
+def transcript_cells(tid, rule, table, wording):
+    """{column: [cells]}: the transcripts of consequence and description where they differ."""
+    lacking = [c for c in [rule["change"]] + [c for _n, listed in rule["columns"] for c in listed] if c not in table.names]
+    if lacking:
+        raise BuildError(f"table {tid}: no column {', '.join(lacking)} (other_transcript of report_forms.tsv)")
+    if "other_transcript" not in wording:
+        raise BuildError("report_texts.tsv: no text other_transcript")
+    return transcript_notes.make(rule, table, wording["other_transcript"])
+
+
 def bar_of(cfg, groups, entries):
     """The filters above the tables of two tabs (filter_bar.read), or None."""
     try:
@@ -830,6 +841,11 @@ def remarks_of(tid, form, names):
     return {column: listed for column, listed in kept.items() if listed}
 
 
+def remarked(columns, remarks):
+    """The columns with those that have to be read with them."""
+    return list(dict.fromkeys(columns + [n for column in columns for n in remarks.get(column, [])]))
+
+
 def form_entry(tid, cfg, held, stated, words, general):
     """What the page needs to show a table: its figures, its wording with
     the figures filled in, its controls, its words and how its values are
@@ -867,7 +883,7 @@ def form_entry(tid, cfg, held, stated, words, general):
         if browser:
             of_table = held[tid]["names"]
             told = service_tablets.ADDED[0] in of_table
-            entry["browser"] = dict(form["browser"], columns=report_config.browser_columns(form["browser"])
+            entry["browser"] = dict(form["browser"], columns=remarked(report_config.browser_columns(form["browser"]), entry["remarks"])
                                     + (list(service_tablets.ADDED[:2]) if told else []),
                                     entries=gene_findings.ENTRIES_COLUMN if gene_findings.ENTRIES_COLUMN in of_table else None,
                                     tablets={"column": service_tablets.ADDED[0], "sort": service_tablets.ADDED[1]} if told else None)
@@ -1388,6 +1404,10 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         added.append(gene_findings.ENTRIES_COLUMN)
     if form["tablets"] and tablets and service_tablets.ADDED[0] not in table.names:
         for name, cells in tablet_cells(tid, cfg, table, inputs, tablets, wording, run_state).items():
+            table.add_column(name, cells)
+            added.append(name)
+    if form["other_transcript"]:
+        for name, cells in transcript_cells(tid, form["other_transcript"], table, wording).items():
             table.add_column(name, cells)
             added.append(name)
     following = follow_table(spec, cfg, table, made, inputs, case, rule_files or {},

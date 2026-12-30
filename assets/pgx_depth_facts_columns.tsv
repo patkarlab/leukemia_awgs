@@ -28,6 +28,7 @@ column	value	value	The value
 column	detail	detail	What the value was formed from
 column	status	status	The same on every row
 cell	table_cell	pending_allele_depth_facts	The depth facts of a marked allele class in one line, on its row of the pharmacogenomic table
+fact	whole_deletion	deletion of the whole gene	A deletion of the structural table that takes in the whole interval of the entry
 fact	depth_over_subpanel	depth over the sub-panel	Mean depth of the interval of the entry over the mean depth of the pharmacogenomic sub-panel of the same sample
 fact	depth_over_compared	depth over the compared entry	Mean depth of the interval of the entry over that of the entry named in compare_with
 fact	depth_on_call_alignment	depth on the alignment of the calls	Mean depth of the interval of the entry on the alignment the calls are made on
@@ -54,6 +55,13 @@ wording	junction_covers_not_applicable	cover of the interval of {entry} not appl
 wording	junction_depth	depth between its ends over the depth beside {own} (run-mates {mates}; segments at both edges: {segments})	The row of the table of depth beside junctions for this junction
 wording	junction_no_depth	no row in the table of depth beside junctions	A junction that table holds no row for
 wording	junction_depth_no_table	no table of depth beside junctions of the sample	The sample has no such table
+wording	value_whole_deletion	{molecules}, callers {callers}: {chrom}:{start}-{end}	Value of a deletion of the whole gene
+wording	detail_whole_deletion	span {span} bp; takes in the whole interval of {entry} {chrom}:{start}-{end}; counted from {counted}; rows of the structural table: {ids}. The copy number of this entry is not validated: the genotype is not changed by this row	Detail of a deletion of the whole gene
+wording	none_whole_deletion	no deletion of the structural table takes in the whole interval of {entry} {chrom}:{start}-{end}	Detail where there is none
+wording	molecules_one	{n} molecule	One molecule
+wording	molecules_many	{n} molecules	Any other number of molecules
+wording	molecules_not_counted	molecules not counted	No alignment was handed to the step
+wording	molecules_no_alignment	no read: the step was given no alignment	How they were counted, where they were not
 wording	value_region	{call}	Value of the gene-level region: its call
 wording	value_segment	{call} {chrom}:{start}-{end}	Value of a segment: its call and interval
 wording	value_junction_one	{sv_id} {sv_type} {chrom}:{start}-{end}	Value of a junction with both ends on one chromosome
@@ -76,7 +84,7 @@ wording	not_assessed_no_copy_state	not assessed: the pharmacogenomic table holds
 wording	sub_panel	the sub-panel	Name of the denominator in a zero-depth text
 wording	no_compared_entry	an entry to compare with (none named)	The one-line form where compare_with names no entry
 wording	cell_other	.	The new cell of the pharmacogenomic table on a row that is not a marked allele class
-wording	cell	depth over the sub-panel {subpanel} (run-mates {mates_subpanel}); over {compared} {over_compared} (run-mates {mates_compared}); on the alignment of the calls {call_depth} (run-mates {mates_call}); gene-level region: {region}; segments in the window: {segments}; junctions in the window: {junctions}; copy state: {copy_state}. Facts only, row by row in {file}; pending validation: informational; no allele and no phenotype is read from them; not a negative result	The new cell on the row of a marked allele class
+wording	cell	deletion of the whole gene: {whole_deletion}; depth over the sub-panel {subpanel} (run-mates {mates_subpanel}); over {compared} {over_compared} (run-mates {mates_compared}); on the alignment of the calls {call_depth} (run-mates {mates_call}); gene-level region: {region}; segments in the window: {segments}; junctions in the window: {junctions}; copy state: {copy_state}. Facts only, row by row in {file}; pending validation: informational; no allele and no phenotype is read from them; not a negative result	The new cell on the row of a marked allele class
 wording	cell_after	pending_allele_classes	The column of the pharmacogenomic table after which the new column stands
 quote	region	copy_number,copies_expected,median_log2,log2_vs_panel,depth_over_autosomal_median,run_mate_depths_over_autosomal_median,run_mate_calls,run_mate_copy_numbers,same_reading_in_run,candidate_artefact_in_run,mean_copies_predicted_under_selected_hypothesis,mean_copies_measured_from_depth,mean_copies_measured_minus_predicted	Columns of the gene-level table of regions quoted on the row of the region
 quote	segment	span_bp,copy_number,copies_expected,departure_log2,z,own_departure_log2,own_z,run_mate_departures_log2,own_depth_reading,exons,exon_support,junction_match,junctions,default_view,outside_default_view_because	Columns of the table of segments quoted on the row of a segment

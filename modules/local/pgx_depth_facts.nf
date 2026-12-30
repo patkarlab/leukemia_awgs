@@ -9,7 +9,10 @@
  * normals exists. The step puts side by side what the pipeline already
  * measured at the interval of the entry and calls nothing.
  *
- *   <id>.pgx_depth_facts.tsv   one row per fact: the depth of the entry
+ *   <id>.pgx_depth_facts.tsv   one row per fact: first the deletions of
+ *                              the structural table that take in the whole
+ *                              interval, with molecules and callers; the
+ *                              depth of the entry
  *                              over the sub-panel and over the entry it is
  *                              compared with, in the sample and in each
  *                              run-mate; its depth on the alignment of the
@@ -30,7 +33,10 @@
  * The step is handed the depth tables of every sample of the run, the
  * sample's own among them, and finds its own by name. A sample without a
  * gene-level table, a table of segments or a structural table hands none,
- * and the facts of that table read "not assessed". It reads no alignment.
+ * and the facts of that table read "not assessed". The alignment is read for
+ * one thing: the molecules behind a deletion of the whole interval, which
+ * the structural table counts only for the junctions the report names. The
+ * sequencer's files tell the two strands of a molecule from two molecules.
  * No allele and no phenotype is read from the facts, and nothing is gated.
  * Classes come from the pending table, intervals from the panel's file of
  * gene intervals, column names and every wording from the wording table.
@@ -51,6 +57,7 @@ process PGX_DEPTH_FACTS {
           path(run_gene, stageAs: 'run_gene/*'), path(run_subpanel, stageAs: 'run_subpanel/*'), path(run_calls, stageAs: 'run_calls/*'),
           path(gene_table, stageAs: 'gene/*'), path(segments, stageAs: 'segments/*'),
           path(junctions, stageAs: 'junctions/*'), path(junction_depth, stageAs: 'junction_depth/*'),
+          path(bam), path(bai), path(reads, stageAs: 'sequencer/*'), path(rules, stageAs: 'evidence_rules/*'),
           path(genes_bed, stageAs: 'intervals/*'), path(wording, stageAs: 'wording/*')
     path pending_table
 
@@ -67,6 +74,10 @@ process PGX_DEPTH_FACTS {
     def gene_arg       = gene_table     ? "--gene-table ${gene_table}"         : ''
     def segments_arg   = segments       ? "--segments ${segments}"             : ''
     def junctions_arg  = junctions      ? "--junctions ${junctions}"           : ''
+    // Molecules are counted where the sample has a structural table and the
+    // panel names evidence rules.
+    def counted        = junctions && bam && rules.toString().tokenize('/').last() != 'NO_FILE'
+    def molecules_arg  = counted        ? "--bam ${bam} --rules ${rules} --reads-from ${reads} --threads ${task.cpus}" : ''
     def depth_arg      = junction_depth ? "--junction-depth ${junction_depth}" : ''
     """
     set -euo pipefail
@@ -74,7 +85,8 @@ process PGX_DEPTH_FACTS {
     # Scripts that the command below imports. Named here so that a change in
     # one of them runs this step again on resume (a task is run again only
     # for the scripts of bin/ that its text names):
-    #   copy_number_tables.py
+    #   copy_number_tables.py count_junction_molecules.py evidence_rules.py
+    #   strand_pairs.py type_breakends_by_orientation.py
     # The sample's own depth tables are those of the run that carry its name,
     # as PHARMACOGENOMICS writes them; the sources are named as that step
     # names them.
@@ -94,6 +106,7 @@ process PGX_DEPTH_FACTS {
         ${segments_arg} \\
         ${junctions_arg} \\
         ${depth_arg} \\
+        ${molecules_arg} \\
         --depth-source        "T2T alignment over the panel's T2T intervals (run acceptance)" \\
         --call-depth-source   "hg38 alignment, on which the calls are made" \\
         --out-table           ${out} \\

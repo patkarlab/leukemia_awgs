@@ -107,7 +107,7 @@ def main():
                                                   "alphamissense": "benign", "revel": "warm", "spliceai": "uncertain", "population": "neutral"}, levels)
         check("3 two sources say it, one was not asked, and it is a hotspot", facts == ("2", "1", "yes"), facts)
         check("3 the words", [said[k][1] for k in ("hotspot", "oncokb", "clinvar", "acmg", "oncovi", "revel", "population")] ==
-              ["yes", "Likely oncogenic", "Uncertain", "Pathogenic", "Benign", "0.90", "<0.01%"], said)
+              ["yes", "Likely oncogenic", "Uncertain", "Pathogenic", "Benign", "0.90", "<0.01% (VEP)"], said)
         check("3 the criteria stand in the text", "PVS1,PM2" in said["acmg"][3] and "Made-up effect" in said["oncokb"][3], said["acmg"])
         said, facts = row(answers(GeneBe={"acmg_classification": "Likely_benign", "revel_score": 0.99, "alphamissense_score": 0.99, "spliceai_max_score": 0.99}, OncoKB=None, CancerVar=None))
         check("3 scores never count as a source", facts == ("0", "0", "no"), facts)
@@ -126,7 +126,31 @@ def main():
         said, _facts = row(answers(GeneBe={"revel_score": 0.9, "alphamissense_score": 0.9}), Consequence="frameshift_variant")
         check("4 a score made for missense variants is not shown for another one", all(said[k][1:4] == ["", "none", made.not_made_for] for k in ("revel", "alphamissense")), said)
         said, _facts = row(answers(), max_population_frequency="0.02")
-        check("4 the gnomAD files answer where VEP gives no frequency", said["population"][1] != "absent", said["population"])
+        check("4 the gnomAD files answer where VEP gives no frequency, and are named", said["population"][1] == "2.00% (gnomAD files)", said["population"])
+        said, _facts = row(answers(), Max_AF="0.02", max_population_frequency="0.01")
+        check("4 two sources that differ: the first is shown with its name, both are said, none is called this report",
+              said["population"][1] == "2.00% (VEP)" and "VEP: 2.00%. gnomAD files: 1.00%" in said["population"][3] and "this report" not in said["population"][3], said["population"])
+        said, _facts = row(answers(), Max_AF="0.02", max_population_frequency="0.0200001")
+        check("4 two sources that agree are both named", said["population"][1] == "2.00% (VEP, gnomAD files)", said["population"])
+
+        # the filter of the record the frequency is from
+        def record(**cells):
+            return row(answers(), **cells)[0]["population"][1]
+        files = dict(max_population_frequency="0.02", gnomade_highest_population_AF="0.02", gnomadg_highest_population_AF="0.01")
+        check("6 the record of the frequency fails its own filter", record(**files, gnomade_FILTER="AS_VQSR", gnomadg_FILTER="PASS") == "2.00% (gnomAD files, gnomAD filter not passed)")
+        check("6 the other record failing is nothing", record(**files, gnomade_FILTER="PASS", gnomadg_FILTER="AC0") == "2.00% (gnomAD files)")
+        files["gnomadg_highest_population_AF"] = "0.02"
+        check("6 two records carry it and one passes: nothing is said", record(**files, gnomade_FILTER="AS_VQSR", gnomadg_FILTER="PASS") == "2.00% (gnomAD files)")
+        check("6 two records carry it and both fail", record(**files, gnomade_FILTER="AS_VQSR", gnomadg_FILTER="AC0") == "2.00% (gnomAD files, gnomAD filter not passed)")
+        check("6 the frequency of VEP takes the record of the population it names", (record(Max_AF="0.02", Max_AF_Populations="gnomADg_SAS", gnomadg_FILTER="AC0", gnomade_FILTER="PASS"),
+              record(Max_AF="0.02", Max_AF_Populations="gnomADe_SAS", gnomadg_FILTER="AC0", gnomade_FILTER="PASS"), record(Max_AF="0.02", Max_AF_Populations="SAS", gnomadg_FILTER="AC0")) ==
+              ("2.00% (VEP, gnomAD filter not passed)", "2.00% (VEP)", "2.00% (VEP)"))
+        for text in ("words alone", "words ; Nobody: A ~ b => C = PASS", "words ; VEP: A > b => C = PASS"):
+            try:
+                service_tablets.cautions(text, ["VEP"], "here")
+                check(f"6 {text!r} is refused", False)
+            except service_tablets.TabletError:
+                check(f"6 {text!r} is refused", True)
 
         said, facts = row(answers(OncoKB=None, GeneBe=reasons["unreachable"].format(service="GeneBe", error="made up")))
         check("5 no record, not asked and failed are three states", (said["oncokb"][2], said["cancervar"][2], said["acmg"][2]) == ("none", "not asked", "failed"), said)

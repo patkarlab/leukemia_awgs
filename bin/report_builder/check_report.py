@@ -251,7 +251,7 @@ def check_drivers(tid, cfg, form, entry, store, held, problems, groups, rule_fil
         problems.add(tid, "its rows are not the genes the segments and report_gene_groups.tsv give")
 
 
-def check_findings(manifest, cfg, held, rule_files, problems):
+def check_findings(manifest, cfg, held, rule_files, problems, wording):
     """What the tab of the genes sorts: made again from the tables of the page it is
     the same, no row of a starting view is missing or stands twice, and the column of
     the groups is that of the rows."""
@@ -284,6 +284,12 @@ def check_findings(manifest, cfg, held, rule_files, problems):
                     groups, build_report.panel_regions(rule_files), rule,
                     column_store.table_of(table["names"], {n: table["column"](n) for n in table["names"]}, table["rows"]), cfg.words):
             problems.add(tid, "the entries of its rows are not those of panel_virtual_panels.tsv")
+        rule = form["other_transcript"]
+        if rule:
+            made = build_report.transcript_cells(tid, rule, column_store.table_of(
+                table["names"], {n: table["column"](n) for n in table["names"]}, table["rows"]), wording)
+            if any(table["column"](n) != cells for n, cells in made.items()):
+                problems.add(tid, "the transcripts named beside consequence and description are not those of its cells")
 
 
 def check_bar(manifest, cfg, held, problems, inputs, rule_files, wording):
@@ -1125,7 +1131,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
     manifest["columns_followed"], held = check_tables(
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
     check_overview(manifest, cfg, assets, held, cfg.words, problems, inputs, rule_files)
-    check_findings(manifest, cfg, held, rule_files or {}, problems)
+    check_findings(manifest, cfg, held, rule_files or {}, problems, wording)
     check_bar(manifest, cfg, held, problems, inputs, rule_files or {}, wording)
     check_drugs(manifest, cfg, held, problems)
     check_charts(manifest, cfg, held, problems)

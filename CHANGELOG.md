@@ -14,6 +14,13 @@ the name and the tier of such an event wherever the report shows them, and besid
 that has the junction at both edges. They filter nothing and change no tier and no view.
 `bin/derive_known_place_normals.py` counts the normals that carry each place.
 
+**Two transcripts, one source, one position.** The consequence of a small variant (VEP) and its description
+(VariantValidator, CAVA) can be of two transcripts: each names its own then, in the line, in the opened record and in the
+tab Genes. The tablet of the population says which source its frequency is from, VEP or the gnomAD files, and says so where
+the record in gnomAD fails gnomAD's own filter. Where the star-allele engine names no allele but answers one position,
+the entry shows that answer as a fact; its state stays "not assessed". The depth facts of a pending allele class begin
+with every deletion that takes in the whole entry, with molecules and callers; no genotype is read from them.
+
 **Merge and hg38 alignment, faster.** MERGE_MINKNOW counts the primary records on the sequencer's own files, several side by
 side, while it copies them, and hands the number on; REALIGN_HG38 no longer reads the merged file once more to count it.
 The aligner waited for the program that writes its reads as text: that one has threads now, and a buffer in memory

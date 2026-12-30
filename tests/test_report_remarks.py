@@ -17,6 +17,10 @@ named deletion of the defining tier that it is no deletion, and of a loss that i
   4. the final report       the row and the line of the summary have the words, in the browser
                             and in the page of the command line
   5. where nothing is known nothing is drawn
+  6. two transcripts        the consequence of one made-up variant is of another transcript than its
+                            descriptions: the line, the opened record and the tab Genes name the
+                            transcript beside each; no other line does
+  7. the population         the tablet names its source, and a gnomAD filter that is not passed
 
 Usage
 -----
@@ -41,6 +45,16 @@ SEEN = r"""() => { const shown = n => n.getClientRects().length > 0, words = n =
   return { remarks: Array.from(document.querySelectorAll('.rt-remark')).filter(shown).map(n => [n.textContent, words(row(n))]),
            defining: Array.from(document.querySelectorAll('tr')).filter(n => shown(n) && /defining/.test(n.innerText) && n.innerText.includes('NAME')).map(words) }; }"""
 
+VARIANTS, TWO, OWN, OTHER = "variants_pass", "GENE5", "on NM_000000001.1, other transcript", "on NM_000000002.1, other transcript"
+# The lines of the variants with their tablet of the population, then the cells of the opened record of one.
+LINES = r"""async () => { window.REPORT_PAGE.showTable('variants_pass'); await new Promise(r => setTimeout(r, 1200));
+  const words = n => n.innerText.replace(/\s+/g, ' '), lines = Array.from(document.querySelectorAll('.rt[data-table="variants_pass"] tr.vb-card'));
+  const out = { lines: lines.map(n => [words(n.querySelector('.vb-title')), Array.from(n.querySelectorAll('.vb-remark')).map(words), words(n.querySelector('[data-tablet="population"]'))]) };
+  lines.find(n => words(n.querySelector('.vb-title')) === 'GENE5').querySelector('.vb-title').click(); await new Promise(r => setTimeout(r, 1000));
+  out.cells = Array.from(document.querySelectorAll('.rt[data-table="variants_pass"] .vb-detail-cells dt')).map(n => { const beneath = n.nextElementSibling.nextElementSibling;
+    return [n.getAttribute('title'), words(n.nextElementSibling), beneath && beneath.matches('dd.rt-remark') ? words(beneath) : '']; });
+  return out; }"""
+
 
 def check(name, ok, detail=""):
     global PASSES
@@ -57,7 +71,7 @@ def main():
 
     def tasks(tmp, manifest, given, report):
         import test_report_sheet as sheet_test
-        held["manifest"] = manifest
+        held["manifest"], held["findings"] = manifest, manifest["gene_findings"]["rows"]
         of = {t["id"]: t for t in manifest["tables"]}
         for t in (EVENTS, CHANGES):                                  # the rows with words, and one without
             every = sheet_test.entries(report, of[t], range(of[t]["rows"]))
@@ -70,6 +84,7 @@ def main():
             out += [["_", "ask", f"async () => {{ document.querySelector('a[data-tab=\"{tab}\"], button[data-tab=\"{tab}\"]').click(); await new Promise(r => setTimeout(r, 2500)); }}"], [tab, "ask", look]]
             if tab == "rearrangements":
                 out += [["_", "ask", "async () => { Array.from(document.querySelectorAll('.ev-table tbody tr')).find(n => n.innerText.includes('" + NAMED + "')).querySelector('button, td').click(); await new Promise(r => setTimeout(r, 1500)); }"], ["opened", "ask", look]]
+        out += [["variants", "ask", LINES]]
         return out + [["_", "load", file], ["final", "paper"], ["line", "command", file, str(tmp / "line.html")]]
     seen = final_driver.run(__file__, tasks, ROWS)
     check("the test environment is there (REPORT_TEST_ENV)", seen is not None)
@@ -99,6 +114,20 @@ def main():
         check(f"3 {at}: \"defining\" is not met without the words", not bare, bare)
     others = [r for at in ("case", "genes", "rearrangements", "copy_number") for said, r in seen[at]["remarks"] if PLACE not in said and INHERITED not in said]
     check("5 nothing is drawn where nothing is known", not others, others)
+
+    # ---- 6 and 7
+    lines_seen, cells = seen["variants"]["lines"], {name: said for name, _cell, said in seen["variants"]["cells"]}
+    check("6 one line names the transcript of its consequence, and no other does",
+          [(gene, said) for gene, said, _p in lines_seen if said] == [(TWO, [f"({OWN})"])], lines_seen)
+    check("6 the opened record names a transcript beside the consequence and beside each description",
+          {name: said for name, said in cells.items() if said} ==
+          {"Consequence": OWN, "VV_HGVSc": OTHER, "CAVA_HGVSc": OTHER, "CAVA_CSN": OTHER}, cells)
+    told = [r for r in held["findings"] if r["table"] == VARIANTS and OWN in str(r)]
+    check("6 the tab Genes names it", len(told) == 1 and "missense_variant" in str(told[0]), told)
+    check("7 a frequency has its source, and the filter it does not pass",
+          "Population 0.02% (VEP, gnomAD files, gnomAD filter not passed)" in [p for _g, _r, p in lines_seen] and
+          "Population 0.40% (VEP, gnomAD files)" in [p for _g, _r, p in lines_seen] and
+          sum("not passed" in p for _g, _r, p in lines_seen) == 1, lines_seen)
 
     # ---- 4
     check("4 two events and one change have words", (held[EVENTS], held[CHANGES]) == (2, 1), (held[EVENTS], held[CHANGES]))

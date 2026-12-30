@@ -2,7 +2,8 @@
 // finding: its state, its result and what it means (bin/pgx_entries.py).
 //
 // Entries of the star-allele engine keep the words of the table of
-// PHARMACOGENOMICS; nothing is called again for them. The entries whose variants
+// PHARMACOGENOMICS; nothing is called again for them. The report of the engine is
+// read for its own answer at one position, where it names no star allele. The entries whose variants
 // are single bases are read at their named positions (params.pgx_named_positions)
 // from the main call file, with the depth gates, the caller verdict and the copies
 // of that step, and where that has no call from the counted bases of the alignment
@@ -15,7 +16,7 @@ process PGX_ENTRIES {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(table), path(sex_table), path(calls), path(bam), path(bai), path(entries_table)
+    tuple val(meta), path(table), path(engine), path(sex_table), path(calls), path(bam), path(bai), path(entries_table)
     path  rules_table
     path  entry_rules
     path  pending_table
@@ -41,6 +42,7 @@ process PGX_ENTRIES {
     pgx_entries.py \\
         --sample          ${meta.id} \\
         --table           ${table} \\
+        --engine-report   ${engine}/*.report.json \\
         --entries-table   ${entries_table} \\
         --corrections     ${corrections} \\
         --named-positions ${named_positions} \\

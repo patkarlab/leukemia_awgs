@@ -1478,6 +1478,9 @@ VARIANTS_NOT_PASS = (
 # The frequency of the exact allele where it is not the one VEP gives, by
 # chromosome and position; None: no record of the exact allele.
 VARIANT_EXACT_ALLELE = {("chr3", 30_330_000): 0.0004, ("chr4", 40_010_000): None}
+# Gene, place and reference base of the row with two transcripts, the one of
+# its consequence and the one of its descriptions: numbers no transcript has.
+VARIANT_TWO_TRANSCRIPTS = (("GENE5", 20_310_000, "C"), "NM_000000001.1", "NM_000000002.1")
 VARIANT_CLASSES = {"missense_variant": "nonsynonymous", "stop_gained": "nonsynonymous",
                    "frameshift_variant": "nonsynonymous", "inframe_deletion": "nonsynonymous",
                    "splice_donor_variant": "splice", "synonymous_variant": "synonymous"}
@@ -1620,6 +1623,22 @@ def make_variants(work, python):
     differs.update(CAVA_HGVSp="p.(Gly12Cys)", CAVA_CSN="c.35G>T_p.(Gly12Cys)", CAVA_HGVSp_Match="DIFFER")
     repeat = of("GENE3", 90_380_000, "TG")
     repeat.update(CAVA_AltAnn="c.263del_p.(Gly88AlafsTer4)")
+    # A row whose consequence is of one transcript and whose descriptions
+    # are of another, where the change lies in an intron.
+    two = of(*VARIANT_TWO_TRANSCRIPTS[0])
+    own, other = VARIANT_TWO_TRANSCRIPTS[1:]
+    two.update(MANE_SELECT=own, Feature=own, HGVSc=f"{own}:{two['CAVA_HGVSc']}",
+               VEP_Transcripts=two["VEP_Transcripts"].replace(two["MANE_SELECT"], own),
+               VV_HGVSc=f"{other}:c.98-410C>G", VV_HGVSp=".", VV_Transcript=other,
+               CAVA_HGVSc=f"{other}:c.98-410C>G", CAVA_HGVSp=".", CAVA_CSN=f"{other}:c.98-410C>G",
+               CAVA_Transcript=other, CAVA_SO="intron_variant", CAVA_HGVSp_Match="NA")
+    # A frequency whose record in the population files fails their own
+    # filter, and one of those files that VEP does not hold.
+    failed = of("GENE1", 20_310_000, "C")
+    failed.update(Max_AF_Populations="gnomADg_SAS", gnomadg_FILTER="AC0",
+                  gnomadg_highest_population_AF=failed["max_population_frequency"])
+    alone = of("GENE9", 10_000_000, "C")
+    alone.update(Max_AF=".", Max_AF_Populations=".")
 
     # The two kinds of row the path adds to the clinical table. Each says
     # in the columns of the annotation why they hold nothing.
@@ -2086,17 +2105,22 @@ PGX_ENTRIES = (
      "1 of 2 allele-defining positions without a call (listed in no_call_positions)", (0, 1, 1)),
     ("MADEUP_PGX_16", "prescriptive", "made-up drug M", "GENE3", 40.8, "MADEUP*1/MADEUP*8",
      "made-up rapid function", "MADEUP*8: made-up high function", ".", (1, 0, 0)),
+    # one the engine names no star allele for, with an answer of its own for one position (PGX_ANSWERS)
+    ("MADEUP_PGX_18", "informational", "made-up drug N", "GENE6", 52.4, "not assessed", "not assessed", ".",
+     "the engine returned no diplotype", (1, 1, 0)),
 ) + tuple((f"MADEUP_PGX_{n}", cls, drugs, gene, 55.0, None, None, ".", ".", (0, 0, 0)) for n, cls, drugs, gene in (
     # read at named positions, or by nothing: no word of the engine
     (8, "informational", "made-up drug G", "GENE1"), (9, "informational", "made-up drug G", "GENE2"),
     (10, "informational", "made-up drug H", "GENE3"), (11, "informational", "made-up drug H", "GENE4"),
     (12, "informational", "made-up drug I", "GENE5"), (13, "informational", "made-up drug J", "GENE6"),
     (14, "research tier", "made-up drug K", "GENE7"), (17, "informational", "made-up drug G", "GENE5")))
+# entry: the position, its genotype and the phenotype the engine gives for that position alone
+PGX_ANSWERS = {"MADEUP_PGX_18": ("madeup_rs31", "A/A", "made-up normal function")}
 # what the engine's row of an entry says beside the columns above
 PGX_BESIDE = {"MADEUP_PGX_4": {"reporting_class_design": "prescriptive", "class_reason": "informational until its copy number is validated (made-up entry)"},
               "MADEUP_PGX_5": {"phase_statement": "the two positions are not in one phase set: the diplotype stays open (made-up statement)"}}
 # entry, groups of drugs (of assets/report_drug_groups.tsv, by their order)
-PGX_GROUPS = {1: (0,), 2: (1, 4), 3: (2,), 4: (6,), 5: (0,), 6: (0,), 7: (6,), 8: (1,), 9: (3,), 10: (4,), 11: (2, 3), 12: (5,), 13: (2,), 14: (5,), 15: (0,), 16: (3,), 17: (1,)}
+PGX_GROUPS = {1: (0,), 2: (1, 4), 3: (2,), 4: (6,), 5: (0,), 6: (0,), 7: (6,), 8: (1,), 9: (3,), 10: (4,), 11: (2, 3), 12: (5,), 13: (2,), 14: (5,), 15: (0,), 16: (3,), 17: (1,), 18: (6,)}
 # entry, variant, bases, how it is read, effect allele, its frequency; what the file holds there: a record (genotype,
 # depth, verdict) or the counted reads (of the reference, of the other base)
 PGX_NAMED = (
@@ -2130,6 +2154,9 @@ PGX_PENDING = (
     ("MADEUP_PGX_2", "made-up class: deletion of the whole entry", "yes", "MADEUP_PGX_1"),
     ("MADEUP_PGX_4", "made-up class: repeat in the first exon", "no", "not applicable"),
 )
+# The interval of an entry where it is not that of its gene: this one lies
+# between the ends of a deletion of the made-up case.
+PGX_INTERVALS = {"MADEUP_PGX_2": ("ctgA", 45_500, 51_500)}
 # entry, id, alleles, state, reason, depth, genotype quality, genotype, allele fraction, phase set; the place
 # is the interval of the entry, one position every 1,000 bases
 PGX_POSITIONS = (
@@ -2223,7 +2250,12 @@ def make_pgx_entries(work, python, scratch, out, env):
             bam.write(read)
     pysam.index(str(scratch / "reads.bam"))
     here = scratch.relative_to(work)
+    (scratch / "engine.report.json").write_text(json.dumps({"genes": {entry: {
+        "sourceDiplotypes": [{"label": "Unknown/Unknown"}],
+        "recommendationDiplotypes": [{"label": "MADEUP*1/MADEUP*1", "inferred": True, "phenotypes": [phenotype], "variant": {"dbSnpId": position, "call": call}}]}
+        for entry, (position, call, phenotype) in PGX_ANSWERS.items()}}))
     run([python, str(REPO / "bin" / "pgx_entries.py"), "--sample", CASE, "--table", str((out / f"{CASE}.pharmacogenomics.tsv").relative_to(work)),
+         "--engine-report", str(here / "engine.report.json"),
          "--entries-table", str(here / "entries.tsv"), "--named-positions", str(here / "named.tsv"), "--drug-groups", str(here / "groups.tsv"), "--implications", str(here / "meaning.tsv"),
          "--pending-table", str(here / "pgx_pending.tsv"), "--rules-table", str(assets / "pgx_rules.tsv"), "--entry-rules", str(here / "entry_rules.tsv"),
          "--words", str(assets / "pgx_entry_words.tsv"), "--sex-table", str(here / "sex.tsv"), "--phased-vcf", str(here / "calls.vcf.gz"), "--bam", str(here / "reads.bam"),
@@ -2331,7 +2363,7 @@ def make_pharmacogenomics(work, python):
     # contigs for the gates and on the reference of the calls beside them.
     bed, gene_depth, call_depth = [], [], []
     for entry, _cls, _drugs, gene, depth, *_rest in PGX_ENTRIES:
-        contig, start, end = contig_of[gene]
+        contig, start, end = PGX_INTERVALS.get(entry, contig_of[gene])
         bed.append(f"{contig}\t{start}\t{end}\t{entry}\n")
         low = 0.52 if entry == PGX_PENDING[0][0] else 1.0
         gene_depth.append(f"{contig}\t{start}\t{end}\t{entry}\t{round(depth * low * (end - start))}\n")
@@ -2356,6 +2388,7 @@ def make_pharmacogenomics(work, python):
          "--gene-table", f"{gene_level}.gene_cnv.tsv", "--segments", f"{gene_level}.gene_cnv_segments.tsv",
          "--junctions", str(Path("published") / "t2t" / "fusions" / f"{CASE}.leukemia_annotated.tsv"),
          "--junction-depth", f"{gene_level}.sv_depth_support.tsv",
+         "--bam", str(Path("reads") / "constructed_reads.bam"), "--rules", str(RULES),
          "--depth-source", "made-up alignment over the made-up contigs",
          "--call-depth-source", "made-up alignment on the reference of the calls",
          "--out-table", str((out / f"{CASE}.pharmacogenomics.tsv").relative_to(work)),

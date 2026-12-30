@@ -261,6 +261,7 @@ p.cr-sig-soft { margin: 4px 0; max-width: 78rem; }
 .rt-cells { display: grid; grid-template-columns: minmax(10rem, 18rem) 1fr; gap: 0.1rem 1rem; max-height: 22rem; overflow: auto; font-size: 0.85rem; margin: 0; }
 .rt-cells dt { font-weight: 600; color: #495057; }
 .rt-cells dd { margin: 0; word-break: break-word; }
+.rt-cells dd.rt-remark { grid-column: 2; }
 .rt-cells-group { grid-column: 1 / -1; margin-top: 0.5rem; padding-bottom: 0.1rem; border-bottom: 1px solid #dee2e6; font-weight: 700; color: #212529; }
 .rt-cells-group:first-child { margin-top: 0; }
 
@@ -511,6 +512,7 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .vb-title { font-weight: 700; overflow-wrap: anywhere; }
 .vb-what { overflow-wrap: anywhere; }
 .vb-subtitle { color: #495057; font-size: 12.5px; }
+.vb-remark { color: #7a4b00; font-size: 12.5px; font-weight: 400; }
 .vb-detail-lines { font-size: 0.85rem; margin: 0.5rem 0; }
 .vb-detail-tablets { margin: 0 0 0.6rem; }
 .vb-own { margin-top: 4px; }
@@ -610,6 +612,7 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
 .cr-variations tbody tr { cursor: pointer; }
 .cr-variations tbody tr:hover > * { background: #f3f5f7; }
 .cr-variations .vb-tablets { min-width: 260px; }
+.cr-variations .tb { white-space: normal; }
 .cr-known { border-left: 3px solid var(--cr-line); padding-left: 10px; margin: 8px 0; }
 .cr-known h4 { font-size: 13px; margin: 0 0 4px; }
 .cr-variations td.cr-change { min-width: 128px; }

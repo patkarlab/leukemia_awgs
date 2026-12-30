@@ -49,6 +49,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "bin"), str(REPO / "tools")]
 import pysam  # noqa: E402
+from pgx_entries import NO_DIPLOTYPE  # noqa: E402
 import check_pgx_named_positions as held  # noqa: E402
 
 ENV_BIN = Path(os.environ.get("PYTHON", sys.executable)).parent
@@ -110,7 +111,7 @@ with tempfile.TemporaryDirectory() as d:
         for n, c, _h in ENTRIES:
             dip, phen = calls.get(n, ("no caller text", "no caller text"))
             star = n in calls
-            rows.append([n, "entry", dip, phen, "." if dip != "not assessed" else "1 of 7 positions without a call (listed in no_call_positions) (at one end)" if n == "STAR7" else "WHY NOT", c, c, ".", "5" if n == "SHALLOW" else "40", "20", sub, "30" if c == "prescriptive" else "20", "chrT:7", "7" if star else ".", "PHASE STATEMENT" if n == "STAR5" else ".", "EngineX" if star else ".", "9.9" if star else ".", "STATUS TEXT", "ORIGIN TEXT"])
+            rows.append([n, "entry", dip, phen, "." if dip != "not assessed" else "1 of 7 positions without a call (listed in no_call_positions) (at one end)" if n == "STAR7" else "the engine returned no diplotype", c, c, ".", "5" if n == "SHALLOW" else "40", "20", sub, "30" if c == "prescriptive" else "20", "chrT:7", "7" if star else ".", "PHASE STATEMENT" if n == "STAR5" else ".", "EngineX" if star else ".", "9.9" if star else ".", "STATUS TEXT", "ORIGIN TEXT"])
         rows = [r for r in rows if r[0] not in without]
         path.write_text("\n".join("\t".join(r) for r in [head.split()] + rows) + "\n")
         return path
@@ -175,9 +176,14 @@ with tempfile.TemporaryDirectory() as d:
     (tmp / "sex.tsv").write_text("sample\tsex\tsex_source\tx_copies\ty_copies\tx_chromosome\ty_chromosome\tx_two_copy_regions_hg38\ty_masked_regions_hg38\tsex_from_depth\tx_to_autosome\ty_to_autosome\t"
                                  "autosomal_reads\tmeasured_on\tstatement\nS\tmale\tdepth\t1\t1\tchrU\tchrV\tchrU:1-150\tchrV:1-100\tmale\t0.5\t0.4\t5000000\ttest\tSTATEMENT\n")
 
+    def answer(position, call):
+        return {"sourceDiplotypes": [{"label": "Unknown/Unknown"}], "recommendationDiplotypes": [{"label": "*1/*1", "inferred": True, "phenotypes": ["Normal Function"], "variant": {"dbSnpId": position, "call": call}}]}
+    (tmp / "report.json").write_text(json.dumps({"genes": {"STAR7": answer("rs97", "C/C"), "STAR8": answer("rs98", "T/T"), "STAR3": answer("rs96", "G/G"), "ELSEWHERE": answer("rs95", "G/G"),
+                                                           "STAR4": {"recommendationDiplotypes": [{"label": "*1/*9", "inferred": False, "phenotypes": ["Indeterminate"]}]}}}))
+
     def run(tag, extra=(), **other):
         files = dict(table=tmp / "table.tsv", groups=tmp / "groups.tsv", imp=tmp / "imp.tsv", **other) if "table" not in other else dict(groups=tmp / "groups.tsv", imp=tmp / "imp.tsv", **other)
-        done = subprocess.run([sys.executable, str(REPO / "bin" / "pgx_entries.py"), "--sample", "S", "--table", str(files["table"]), "--entries-table", str(tmp / "entries.tsv"), "--named-positions", str(tmp / "named.tsv"),
+        done = subprocess.run([sys.executable, str(REPO / "bin" / "pgx_entries.py"), "--sample", "S", "--table", str(files["table"]), "--engine-report", str(tmp / "report.json"), "--entries-table", str(tmp / "entries.tsv"), "--named-positions", str(tmp / "named.tsv"),
                                "--drug-groups", str(files["groups"]), "--implications", str(files["imp"]), "--pending-table", str(tmp / "pending.tsv"), "--rules-table", str(tmp / "rules.tsv"),
                                "--entry-rules", str(tmp / "own.tsv"), "--words", str(REPO / "assets" / "pgx_entry_words.tsv"), "--sex-table", str(tmp / "sex.tsv"), "--phased-vcf", str(tmp / "calls.vcf.gz"), "--bam", str(tmp / "s.bam"),
                                "--bcftools", BCFTOOLS, "--out", str(tmp / f"{tag}.tsv"), "--out-positions", str(tmp / f"{tag}.pos.tsv"), *extra], capture_output=True, text=True)
@@ -225,6 +231,12 @@ with tempfile.TemporaryDirectory() as d:
               and r["meaning_general"] == "." for r in got.values() if r["state"] == "not assessed") and {"STAR7", "STAR8", "LOW1", "GAP1"} <= {n for n, r in got.items() if r["state"] == "not assessed"},
               [(r["entry"], r["meaning"]) for r in got.values() if r["state"] == "not assessed"])
         check("5 a reason names no column of the table it comes from; another bracket stays", got["STAR7"]["reason"] == "1 of 7 positions without a call (at one end)", got["STAR7"]["reason"])
+        check("5 the engine's own answer for one position stands in the detail as a fact; the entry stays not assessed",
+              [got["STAR8"][c] for c in ("state", "result", "result_short", "result_finding", "reason", "detail", "meaning")] ==
+              ["not assessed", "not assessed", "not assessed", ".", "no star allele assigned, because the combination on one copy is in no table",
+               "The engine's own answer for one position, rs98 T/T: Normal Function.", "Not assessed: no statement is possible from this test."], got["STAR8"])
+        check("5 it is not said where a position lacks a call, nor of an entry with a diplotype", not any("own answer" in got[n]["detail"] or "no star allele" in got[n]["reason"] for n in got if n != "STAR8"))
+        check("5 the reason is the one the table of the engine writes", f'"{NO_DIPLOTYPE}"' in (REPO / "bin" / "pgx_table.py").read_text())
         check("4 an indeterminate phenotype gets no dosing sentence", "no dosing sentence" in got["STAR4"]["meaning"] and got["STAR4"]["meaning_general"] == ".", got["STAR4"])
         check("4 several open phenotypes are written out with the phase, unranked", got["STAR5"]["meaning"].startswith("If intermediate metabolizer: HALF If poor metabolizer: TENTH") and "PHASE STATEMENT" in got["STAR5"]["detail"], got["STAR5"])
         check("4 the row any for an entry without a phenotype", got["ALT1"]["meaning"] == "GENERAL ALT1" and got["ALT1"]["meaning_general"] == ".")
@@ -254,7 +266,7 @@ with tempfile.TemporaryDirectory() as d:
     _d, (one, _p) = run("alone", table=engine_table(tmp / "t2.tsv", dict(calls, PAIR2=("*1/*1", "Normal Metabolizer"))))
     check("4 the row of both needs both", one and one["PAIR1"]["meaning"].startswith("LESS for") and one["PAIR2"]["state"] == "no variant", one.get("PAIR1"))
     _d, (low, _p) = run("low", table=engine_table(tmp / "t3.tsv", dict(calls, PAIR1=("not assessed", "not assessed")), sub="15"))
-    check("5 a sub-panel below its gate: no position is counted; the engine's own reason stands", low and low["ALT1"]["state"] == "not assessed" and "sub-panel 15 below 20" in low["ALT1"]["reason"] and low["PAIR1"]["reason"] == "WHY NOT", low.get("ALT1"))
+    check("5 a sub-panel below its gate: no position is counted; the engine's own reason stands", low and low["ALT1"]["state"] == "not assessed" and "sub-panel 15 below 20" in low["ALT1"]["reason"] and low["PAIR1"]["reason"] == NO_DIPLOTYPE, low.get("ALT1"))
     # 10
     if got:
         short = {n: (r["result_short"], r["result_finding"], r["meaning_short"]) for n, r in got.items()}
@@ -284,7 +296,7 @@ with tempfile.TemporaryDirectory() as d:
     done, _g = run("miss", table=engine_table(tmp / "t4.tsv", without=("ALT1",)))
     check("7 an entry without a row stops the step, by name", done.returncode == 1 and "ALT1" in done.stderr, done.stderr)
     tsv(tmp / "g2.tsv", "entry drug_groups", [[n, "One"] for n, _c, _h in ENTRIES if n != "REF1"])
-    done, _g = run("miss2", table=tmp / "table.tsv") if False else (subprocess.run([sys.executable, str(REPO / "bin" / "pgx_entries.py"), "--sample", "S", "--table", str(tmp / "table.tsv"), "--entries-table", str(tmp / "entries.tsv"),
+    done, _g = run("miss2", table=tmp / "table.tsv") if False else (subprocess.run([sys.executable, str(REPO / "bin" / "pgx_entries.py"), "--sample", "S", "--table", str(tmp / "table.tsv"), "--engine-report", str(tmp / "report.json"), "--entries-table", str(tmp / "entries.tsv"),
         "--named-positions", str(tmp / "named.tsv"), "--drug-groups", str(tmp / "g2.tsv"), "--implications", str(tmp / "imp.tsv"), "--pending-table", str(tmp / "pending.tsv"), "--rules-table", str(tmp / "rules.tsv"),
         "--entry-rules", str(tmp / "own.tsv"), "--words", str(REPO / "assets" / "pgx_entry_words.tsv"), "--sex-table", str(tmp / "sex.tsv"), "--phased-vcf", str(tmp / "calls.vcf.gz"), "--bam", str(tmp / "s.bam"), "--out", str(tmp / "x"), "--out-positions", str(tmp / "y")],
         capture_output=True, text=True), None)

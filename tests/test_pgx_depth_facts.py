@@ -26,6 +26,10 @@ the table of depth facts
      junction outside the window is not listed
   7. the copy state, as the row of the class in the pharmacogenomic table
      states it
+  7b. the first row: the deletions that take in the whole interval, one per
+     deletion whatever the number of rows that describe it, with molecules
+     and callers; the two strands of a molecule count once; none, no
+     structural table, no alignment
 a class that cannot be read
   8. no entry to compare with, no depth of the entry, no interval: each fact
      says so
@@ -249,7 +253,7 @@ for name in ("S1.pgx_depth_facts.tsv", "S1.pharmacogenomics.tsv"):
     check(f"no empty cell in {name}", q.returncode == 0, q.stderr[-200:])
 check("the facts stand in the order of the wording table",
       [x[COLUMN["fact"]] for x in rows] ==
-      [FACT[f] for f in ["depth_over_subpanel"] * 3 + ["depth_over_compared"] * 3 + ["depth_on_call_alignment"] * 3
+      [FACT[f] for f in ["whole_deletion"] + ["depth_over_subpanel"] * 3 + ["depth_over_compared"] * 3 + ["depth_on_call_alignment"] * 3
        + ["gene_level_region"] + ["gene_level_segment"] * 2 + ["junction"] * 4 + ["copy_state"]],
       str([x[COLUMN["fact"]] for x in rows]))
 
@@ -362,6 +366,86 @@ check("the copy state: the change and the sentence of the row of the class in th
       of_fact(rows, "copy_state") == [(ME, "no change", NOTE_TEXT)], str(of_fact(rows, "copy_state")))
 
 # ---------------------------------------------------------------------------
+# 7b. the deletions of the whole interval
+# ---------------------------------------------------------------------------
+import pysam  # noqa: E402
+
+DELETED = "molecules not counted, callers one, three, two: chrQ:9500-15500"
+whole = of_fact(rows, "whole_deletion")
+check("the first row is the deletion that takes in the whole interval, with its callers; a smaller one, an "
+      "insertion and a junction of two chromosomes are not named",
+      rows[0][COLUMN["fact"]] == FACT["whole_deletion"] and [v for _o, v, _d in whole] == [DELETED], str(whole))
+check("its detail says that no alignment was given, which row it is, and that no genotype is changed",
+      WORD["molecules_no_alignment"] in whole[0][2] and "D1" in whole[0][2] and "span 6000 bp" in whole[0][2] and
+      "the genotype is not changed" in whole[0][2], whole[0][2])
+
+RULES = REPO / "assets" / "al_evidence_rules.tsv"
+HEADER = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrQ", "LN": 100000}],
+          "RG": [{"ID": "RUN", "SM": "S1"}]}
+
+
+def reads_file(path, reads, tags):
+    """reads: (name, start, [(op, length)], reverse, channel, start time, seconds)"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with pysam.AlignmentFile(str(path), "wb", header=HEADER) as fh:
+        for name, at, cigar, reverse, channel, clock, seconds in sorted(reads, key=lambda r: r[1]):
+            a = pysam.AlignedSegment(fh.header)
+            a.query_name, a.reference_id, a.reference_start, a.mapping_quality = name, 0, at, 60
+            a.flag = 16 if reverse else 0
+            a.cigartuples = cigar
+            a.query_sequence = "A" * sum(n for op, n in cigar if op in (0, 1, 4))
+            if tags:
+                a.set_tag("RG", "RUN")
+                a.set_tag("ch", channel)
+                a.set_tag("st", clock)
+                a.set_tag("du", seconds)
+            fh.write(a)
+    pysam.index(str(path))
+    return path
+
+
+SPLIT = [(0, 2000), (2, 6000), (0, 2000)]                    # 7500-9500, the gap 9500-15500
+READS = [("m1", 7500, SPLIT, False, 1, "2026-01-01T00:00:00+00:00", 10.0),
+         ("m1b", 7500, SPLIT, True, 1, "2026-01-01T00:00:11+00:00", 10.0),     # its other strand
+         ("m2", 7510, [(0, 1990), (2, 6000), (0, 2000)], False, 2, "2026-01-01T00:00:00+00:00", 10.0),
+         ("m3", 7500, [(0, 2000), (2, 3000), (0, 2000)], False, 3, "2026-01-01T00:00:00+00:00", 10.0),
+         ("m4", 9000, [(0, 5000)], False, 4, "2026-01-01T00:00:00+00:00", 10.0)]
+BAM = reads_file(tmp / "aligned" / "S1.bam", READS, tags=False)
+RAW = reads_file(tmp / "raw" / "S1.bam", READS, tags=True)
+twice_called = tsv(tmp / "S1.two_rows.tsv", JUNCTION_HEAD, [
+    ("D1", "DEL", "chrQ", 9500, "chrQ", 15500, "one,CuteSV", "", 6, "", "", 6000, "no"),
+    ("D1b", "DEL", "chrQ", 9520, "chrQ", 15480, "Sniffles", "", 6, "", "", 5960, "no"),
+    ("WIDE", "DEL", "chrQ", 2000, "chrQ", 40000, "one", "one", 2, "", "", 38000, "no"),
+    ("UP", "DUP", "chrQ", 9500, "chrQ", 15500, "one", "one", 2, "", "", 6000, "no"),
+    ("PART", "DEL", "chrQ", 10001, "chrQ", 15500, "one", "one", 2, "", "", 5499, "no")])
+r = run(tmp / "counted", junctions=twice_called,
+        more=["--bam", str(BAM), "--rules", str(RULES), "--reads-from", str(RAW.parent)])
+_n, _h, counted_rows = facts_of(tmp / "counted")
+counted = of_fact(counted_rows, "whole_deletion")
+check("two rows of one deletion are one, with the callers of both in the order of the pipeline; another deletion "
+      "of the whole interval has a row of its own; a duplication and a deletion of a part are not named",
+      r.returncode == 0 and [v for _o, v, _d in counted] ==
+      ["0 molecules, callers one: chrQ:2000-40000",
+       "2 molecules, callers Sniffles, CuteSV, one: chrQ:9500-15500"], r.stderr[-300:] + str(counted))
+check("three reads, two of them the strands of one molecule: said in the detail, with both rows",
+      "3 reads, 1 molecule read on both strands" in counted[1][2] and "D1, D1b" in counted[1][2], str(counted))
+_n, _h, t_counted = read(tmp / "counted" / "S1.pharmacogenomics.tsv")
+check("the one-line form begins with them", t_counted[1][CELL].startswith(
+    f"{FACT['whole_deletion']}: {counted[0][1]}{WORD['list_separator']}{counted[1][1]}; depth over"), t_counted[1][CELL])
+r = run(tmp / "no_pores", junctions=twice_called, more=["--bam", str(BAM), "--rules", str(RULES)])
+_n, _h, no_pores = facts_of(tmp / "no_pores")
+check("without the sequencer's files every read is a molecule",
+      "3 molecules" in of_fact(no_pores, "whole_deletion")[1][1], r.stderr[-300:])
+r = run(tmp / "none_whole", junctions=tsv(tmp / "S1.small.tsv", JUNCTION_HEAD, [
+    ("D2", "DEL", "chrQ", 11000, "chrQ", 12000, "one", "", 2, "", "", 1000, "no")]))
+_n, _h, none_whole = facts_of(tmp / "none_whole")
+check("no such deletion: none, and what was looked for",
+      of_fact(none_whole, "whole_deletion") ==
+      [(ME, WORD["none"], WORD["none_whole_deletion"].format(entry="GENEA", chrom="chrQ", start=10000, end=14000))])
+check("an alignment without the rules is refused",
+      refused(run(tmp / "no_rules", more=["--bam", str(BAM)]), "given together"))
+
+# ---------------------------------------------------------------------------
 # 8. a class that cannot be read
 # ---------------------------------------------------------------------------
 _n, _h, bare = facts_of(out, entry="GENED")
@@ -374,7 +458,7 @@ check("no entry to compare with: not assessed",
 NO_INTERVAL = WORD["not_assessed_no_interval"].format(entry="GENED", bed="genes.bed")
 check("no interval of the entry: region, segments and junctions are not assessed",
       all(of_fact(bare, f) == [(ME, NO_INTERVAL, NO_INTERVAL)]
-          for f in ("gene_level_region", "gene_level_segment", "junction")))
+          for f in ("whole_deletion", "gene_level_region", "gene_level_segment", "junction")))
 check("its copy state is that of its own row", of_fact(bare, "copy_state") == [(ME, "+Q", "another sentence")])
 check("a cell without a detail of its own repeats the value, so that none is empty",
       all(d == v for _o, v, d in of_fact(bare, "depth_over_compared")))
@@ -394,7 +478,7 @@ check('the rows of a marked class hold the facts; every other row holds "."',
       WORD["cell_other"] == ".", str(cells))
 check("the facts in one line: the ratios with the run-mates, the depth on the alignment of the calls, the region, "
       "the counts, the copy state, and where the rows are",
-      cells[1] == WORD["cell"].format(subpanel="0.50", mates_subpanel="1.00; 1.10", compared="GENEB",
+      cells[1] == WORD["cell"].format(whole_deletion=DELETED, subpanel="0.50", mates_subpanel="1.00; 1.10", compared="GENEB",
                                       over_compared="0.50", mates_compared="1.00; 1.10", call_depth="18.0",
                                       mates_call="0.0; 0.5", region="LOSS", segments="2", junctions="4",
                                       copy_state="no change", file="S1.pgx_depth_facts.tsv"), cells[1])
@@ -426,7 +510,8 @@ check("no gene-level table, no table of segments, no structural table: each fact
       of_fact(lone, "gene_level_region")[0][1] == WORD["not_assessed_no_gene_table"] and
       of_fact(lone, "gene_level_segment")[0][1] == WORD["not_assessed_no_segments"] and
       of_fact(lone, "junction")[0][1] == WORD["not_assessed_no_junctions"] and
-      len(lone) == 9 + 3 + 1, r.stderr[-300:])
+      of_fact(lone, "whole_deletion")[0][1] == WORD["not_assessed_no_junctions"] and
+      len(lone) == 1 + 9 + 3 + 1, r.stderr[-300:])
 check("the depth rows and the copy state are written all the same",
       of_fact(lone, "depth_over_subpanel") == sub_rows and of_fact(lone, "copy_state") == of_fact(rows, "copy_state"))
 _n, _h, t_bare = read(bare_out / "S1.pharmacogenomics.tsv")
@@ -668,8 +753,8 @@ check("a sample is read beside the samples of the pool of the gene-level step, i
       t2t.count('"${meta.panel}|${meta.enrichment.targets}".toString()') >= 2 and
       sub.count(".toSorted(by_name)") == 3 and ".combine(pool, by: 0)" in sub)
 check("the optional tables are joined so that a sample without one is still read",
-      sub.count("by: 0, remainder: true)") == 4 and ".filter { row -> row[1] != null }" in sub and
-      sub.count("?: no_file") == 4)
+      sub.count("by: 0, remainder: true)") == 6 and ".filter { row -> row[1] != null }" in sub and
+      sub.count("?: no_file") == 5)
 check("classes come from the pending table of the pipeline, intervals from the panel's file on the reference of "
       "the depth",
       "file(params.pgx_pending_alleles, checkIfExists: true)" in sub and
@@ -703,7 +788,17 @@ check("the panel of new runs names the wording table, with its checksum",
       re.search(r"pgx_depth_facts_columns : '([0-9a-f]{8})'", panels).group(1) ==
       hashlib.md5(WORDING.read_bytes()).hexdigest()[:8])
 check("no legacy panel names it", panels.count("pgx_depth_facts_columns =") == 1)
-check("the step reads no alignment", not re.search(r"\.bam|\.bai|samtools", module + sub + code))
+check("the alignment is read for one thing, the molecules behind a deletion of the whole interval",
+      code.count("AlignmentFile") == 1 and code.count("counting.molecules(") == 1 and
+      code.count("molecules.count(") == 1 and "samtools" not in module + sub + code)
+check("the step is handed the alignment, the sequencer's files and the evidence rules, and counts only with all "
+      "three",
+      "--bam ${bam} --rules ${rules} --reads-from ${reads} --threads ${task.cpus}" in module and
+      "tokenize('/').last() != 'NO_FILE'" in module and "T2T_TRACK.out.t2t_bam_bai,\n" in top and
+      "params.panels[meta.panel].evidence_rules ?:" in sub)
+check("the module names the scripts the count rests on",
+      all(f"{n}.py" in module for n in ("count_junction_molecules", "evidence_rules", "strand_pairs",
+                                        "type_breakends_by_orientation")))
 
 # ---------------------------------------------------------------------------
 # 17. the pending table of the pipeline

@@ -78,6 +78,11 @@
 #             in a list, a card or the heading of an opened row, what the columns
 #             REMARK state stands small beneath it. Nothing is drawn where they
 #             state nothing, or where the table has no such column.
+# other_transcript  COLUMN = NAME|NAME; COLUMN = DESCRIPTION; ... against CHANGE: the
+#             table gets these columns. Where a description is of another
+#             transcript than the consequence, each says of which one it is; with
+#             the rule remarks that stands beside both. Nothing is said where
+#             the change reads as that of the column CHANGE.
 # detail:ORDER  on a table shown as a grid: one group of the columns of an
 #             opened row, "Heading; COLUMN|COLUMN", a * in a column name
 #             for any text. An opened row lists its columns under the
@@ -245,6 +250,10 @@ chromosome_depth	folded	yes	Folded away until the reader opens it.
 chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
 chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
 variants_pass|variants_all	shape	browser	One line per variant, headings that sort, the detailed filters behind a button, and three states per row: included, excluded with a reason, neither. A click on a line opens the whole record.
+variants_pass|germline_candidates	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; VV_other_transcript = VV_HGVSc; CAVA_other_transcript = CAVA_HGVSc against HGVSc	Consequence and description can be of two transcripts: VEP chooses the one of the consequence, VariantValidator and CAVA describe on the one they hold. Both are named then, for every gene.
+variants_all	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; CAVA_other_transcript = CAVA_HGVSc against HGVSc	The same for the table of every row, which VariantValidator does not describe.
+variants_pass|germline_candidates	remarks	Consequence = consequence_transcript; VV_HGVSc = VV_other_transcript; VV_HGVSp = VV_other_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
+variants_all	remarks	Consequence = consequence_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
 variants_pass|variants_all	entries_by	Gene or panel_label	The entries of the panel of each row, read by the filters of the virtual panels.
 germline_candidates	shape	grid	A plain table with a row of filters; one row per variant.
 variants_pass	sort:1	Sources that say oncogenic or pathogenic, then gene; service_sources:desc, Gene:asc	The order the clinical tab starts in. A view, not a classification: where the services disagree all of them are shown.
@@ -291,7 +300,7 @@ variants_pass	blocks	variant_services	What GeneBe, CancerVar, OncoKB and MobiDet
 variant_filter_counts	shape	grid	A plain table.
 variant_filter_counts	folded	yes	Kept folded below the table of the variants.
 variant_filter_counts	stat:values	rows variant_filter_counts	The number of Filter values.
-variants_pass|variants_all|germline_candidates	detail:1	Variant; Gene|Consequence|IMPACT|Variant_Class|Chr|Start|End|Ref|Alt|Filter|Sample	An opened row lists these first: what the variant is and where.
+variants_pass|variants_all|germline_candidates	detail:1	Variant; Gene|Consequence|consequence_transcript|IMPACT|Variant_Class|Chr|Start|End|Ref|Alt|Filter|Sample	An opened row lists these first: what the variant is and where.
 variants_pass|variants_all|germline_candidates	detail:2	Measured, and the chosen hypothesis of the copy number tab; VAF_pct|ALT_COUNT|REF_COUNT|VariantCaller_Count|Counts_From|Alt_Reads_Spread|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
 variants_pass|variants_all|germline_candidates	detail:3	Consequence (VEP); Feature|BIOTYPE|EXON|INTRON|HGVSc|HGVSp|HGVSg|Protein_position|Amino_acids|MANE_*|Canonical|Existing_variation|rsID|COSMIC_ID|SIFT|PolyPhen|VEP_Transcripts	What VEP gives for the consequence shown, and every transcript it reports.
 variants_pass|variants_all|germline_candidates	detail:4	CAVA; CAVA_*	The description of CAVA on the MANE RefSeq transcript.

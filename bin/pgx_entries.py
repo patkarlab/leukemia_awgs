@@ -30,6 +30,11 @@ The states
 An entry of the engine
   The row of the table of pgx_table.py is taken as it stands: diplotypes, phenotypes and
   the reason why an entry is not assessed are its words. Nothing is called again.
+  Where the engine returned no diplotype although no defining position lacks a call, its
+  report (--engine-report) can hold an answer of its own for one position of the entry. That
+  answer stands in the detail as a fact, with the position, the genotype and the phenotype
+  as the engine gives them, and the reason says that no star allele was assigned. The state
+  stays: the entry is not assessed.
 
 An entry read at its named positions
   Every position of assets/pgx_named_positions.tsv marked "single base" is read from two
@@ -84,6 +89,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import re
 import sys
 from pathlib import Path
@@ -93,10 +99,11 @@ import pgx_prepare_calls as calls  # noqa: E402
 import pysam  # noqa: E402
 import sex_table  # noqa: E402
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 SINGLE, NO_CALLER, NOT_READ, ENGINE = "single base", "no caller", "not read", "engine"
 ANY, EMPTY, NOT_STATED, NONE = "any", ".", "not stated", "none"
 READ_AT = "class_read_at "     # before the name of an allele class, in the rules
+NO_DIPLOTYPE = "the engine returned no diplotype"     # the reason pgx_table.py writes
 ONE_BASE = re.compile(r"(\S+) (?:reference|variant) \((\w+)\)")
 PRESCRIPTIVE = "prescriptive"
 IN_BRACKETS = re.compile(r"\s*\(([^()]*)\)")
@@ -317,11 +324,29 @@ def meaning_of(row, phenotypes, table, held, both, words):
     return " ".join(said) or words["no_phenotype_row" if prescriptive else "no_meaning"], text, "; ".join(dict.fromkeys(basis)) or EMPTY
 
 
-def engine_row(row, table_row, pending, words):
+def position_answers(report):
+    """{entry: [position, genotype and phenotype]}: the answers of the engine for one position of an
+    entry it names no star allele for."""
+    said = {}
+    for name, entry in report.get("genes", {}).items():
+        for d in entry.get("recommendationDiplotypes") or []:
+            at = d.get("variant") or {}
+            if d.get("inferred") and at.get("dbSnpId") and at.get("call") and d.get("phenotypes"):
+                answer = f"{at['dbSnpId']} {at['call']}: {'/'.join(d['phenotypes'])}"
+                if answer not in said.setdefault(name, []):
+                    said[name].append(answer)
+    return said
+
+
+def engine_row(row, table_row, pending, words, answers=()):
     """State, result and detail of an entry the engine reads."""
     notes = [words["allele_pending"].format(allele=c) for c in pending]
     if table_row["not_assessed_reason"] != EMPTY:
-        row.update(state=words["not_assessed"], result=words["not_assessed"], reason=without_columns(table_row["not_assessed_reason"], table_row), detail=" ".join(notes),
+        reason = without_columns(table_row["not_assessed_reason"], table_row)
+        if answers and reason == NO_DIPLOTYPE:
+            reason = words["no_star_allele"]
+            notes.insert(0, words["position_answer"].format(answer="; ".join(answers)))
+        row.update(state=words["not_assessed"], result=words["not_assessed"], reason=reason, detail=" ".join(notes),
                    result_short=words["not_assessed"])
         return []
     phenotypes = list(dict.fromkeys(p.strip() for p in table_row["phenotype"].split(" OR ")))
@@ -421,7 +446,7 @@ def unread_classes(entry, table_row, pending, positions, rules):
     return out
 
 
-def make(sample, entries, groups, table_rows, positions, implications, pending, rules, words):
+def make(sample, entries, groups, table_rows, positions, implications, pending, rules, words, answers):
     """The rows of the table, in the order of the entries of the panel."""
     known = {c for classes in pending.values() for c in classes}
     wrong = [key for key in rules if key.startswith(READ_AT) and key.removeprefix(READ_AT) not in known]
@@ -444,7 +469,7 @@ def make(sample, entries, groups, table_rows, positions, implications, pending, 
             row["read_by"] = f"{t['engine']} {t['engine_version']}"
             row["positions_read"] = t["positions_defining"]
             unread[name] = unread_classes(name, t, pending, positions, rules)
-            phenotypes = engine_row(row, t, unread[name], words)
+            phenotypes = engine_row(row, t, unread[name], words, answers.get(name, ()))
         elif mine:
             row["read_by"] = words["read_single"] if any(p["reading"] == SINGLE for p in mine) else words["read_by_none"]
             positions_row(row, mine, t, words)
@@ -497,6 +522,7 @@ def main(argv=None) -> int:
     ap.add_argument("--entry-rules", required=True, type=Path)
     ap.add_argument("--words", required=True, type=Path)
     ap.add_argument("--sex-table", required=True, type=Path)
+    ap.add_argument("--engine-report", required=True, type=Path, help="the report of the engine as JSON")
     ap.add_argument("--phased-vcf", required=True, type=Path, help="the caller's phased call file (indexed)")
     ap.add_argument("--bam", required=True, type=Path, help="the alignment on hg38 (indexed)")
     ap.add_argument("--bcftools", default="bcftools")
@@ -535,7 +561,7 @@ def main(argv=None) -> int:
         regions.unlink()
         with pysam.AlignmentFile(args.bam) as bam:
             positions = read_positions(named, known, rules, sex, variants, bam, words)
-        rows = make(args.sample, entries, groups, table_rows, positions, implications, pending, rules, words)
+        rows = make(args.sample, entries, groups, table_rows, positions, implications, pending, rules, words, position_answers(json.loads(args.engine_report.read_text())))
     except calls.PrepError as exc:
         sys.stderr.write(f"pgx_entries: {exc}\n")
         return 1

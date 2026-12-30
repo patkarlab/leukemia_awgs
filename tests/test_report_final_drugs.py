@@ -76,7 +76,7 @@ def main():
                 ["command", "command", saved, str(tmp / "final.html")], ["few", "load", str(tmp / "few.selection.json")], ["one group", "ask", LOOK],
                 ["", "load", str(tmp / "old.selection.json")], ["old", "ask", LOOK],
                 ["", "show", str(tmp / "final.html")], ["command page", "paper"]]
-    seen = final_driver.run(__file__, tasks, {"cn_hypotheses": 1, "cn_changes": 3, "variants_pass": 2, "pgx_entries": 17, "pharmacogenomics": 11})
+    seen = final_driver.run(__file__, tasks, {"cn_hypotheses": 1, "cn_changes": 3, "variants_pass": 2, "pgx_entries": 18, "pharmacogenomics": 11})
     check("the browser is there and did what was asked", seen and "failed" not in seen, seen and seen.get("failed"))
     if not seen or "failed" in seen:
         return finish()

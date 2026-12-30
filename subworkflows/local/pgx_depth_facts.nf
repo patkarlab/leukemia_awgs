@@ -27,6 +27,8 @@ workflow PGX_DEPTH {
     segments         // meta, the table of segments of the gene-level step
     junctions        // meta, the structural table
     junction_depth   // meta, the table of depth beside junctions
+    alignment        // meta, the alignment of the structural table, its index
+    sequencer_files  // meta, the folder of the sequencer's files (or one file)
 
     main:
     no_file = []
@@ -57,15 +59,21 @@ workflow PGX_DEPTH {
             .join(by_id.call(segments),       by: 0, remainder: true)
             .join(by_id.call(junctions),      by: 0, remainder: true)
             .join(by_id.call(junction_depth), by: 0, remainder: true)
+            .join(alignment.map { meta, bam, bai -> tuple(meta.id, [bam, bai]) }, by: 0, remainder: true)
+            .join(by_id.call(sequencer_files), by: 0, remainder: true)
             .filter { row -> row[1] != null }
             .map { row ->
                 def meta = row[1]
                 tuple("${meta.panel}|${meta.enrichment.targets}".toString(), meta, row[2],
-                      row[3] ?: no_file, row[4] ?: no_file, row[5] ?: no_file, row[6] ?: no_file)
+                      row[3] ?: no_file, row[4] ?: no_file, row[5] ?: no_file, row[6] ?: no_file,
+                      row[7] ? row[7][0] : no_file, row[7] ? row[7][1] : no_file, row[8] ?: no_file)
             }
             .combine(pool, by: 0)
-            .map { _key, meta, table, gene, segs, juncs, junc_depth, run_gene, run_subpanel, run_calls ->
+            .map { _key, meta, table, gene, segs, juncs, junc_depth, bam, bai, reads, run_gene, run_subpanel, run_calls ->
                 tuple(meta, table, run_gene, run_subpanel, run_calls, gene, segs, juncs, junc_depth,
+                      bam, bai, reads,
+                      // without rules nothing is counted
+                      file(params.panels[meta.panel].evidence_rules ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                       file(panelPath(meta, 'pgx_genes_t2t'), checkIfExists: true),
                       file(params.panels[meta.panel].pgx_depth_facts_columns, checkIfExists: true))
             },

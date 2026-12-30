@@ -13,6 +13,12 @@ and calls nothing.
   <id>.pgx_depth_facts.tsv
       One row per fact, for every marked class that the pharmacogenomic table
       of the sample holds:
+        - first, every deletion of the structural table that takes in the
+          whole interval of the entry, with its molecules and its callers.
+          The structural table counts molecules only behind the junctions
+          that the report names, so they are counted here, by the same
+          functions and with the same rules, the two strands of a molecule
+          once
         - mean depth of the interval of the entry over the mean depth of the
           pharmacogenomic sub-panel of the sample, and over that of the
           entry named in compare_with; the same two ratios in each run-mate
@@ -52,6 +58,7 @@ and every column name and wording from the wording table
       --run-gene-depth ... --run-subpanel-depth ... --run-call-gene-depth ... \\
       [--gene-table ID.gene_cnv.tsv] [--segments ID.gene_cnv_segments.tsv] \\
       [--junctions ID.annotated.tsv] [--junction-depth ID.sv_depth_support.tsv] \\
+      [--bam ID.bam --rules RULES.tsv [--reads-from FOLDER ...] [--threads N]] \\
       --depth-source TEXT --call-depth-source TEXT \\
       --out-table OUT/ID.pharmacogenomics.tsv --out-facts ID.pgx_depth_facts.tsv
 """
@@ -63,14 +70,18 @@ import sys
 from pathlib import Path
 
 import copy_number_tables as cnt
+import count_junction_molecules as counting
+import evidence_rules
+import strand_pairs
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 WORDING_TABLE = ["kind", "key", "value", "description"]
 KINDS = ("column", "cell", "fact", "wording", "quote", "note")
 COLUMN_HANDLES = ["sample", "entry", "allele_class", "fact", "of", "value", "detail", "status"]
-FACT_HANDLES = ["depth_over_subpanel", "depth_over_compared", "depth_on_call_alignment", "gene_level_region",
+FACT_HANDLES = ["whole_deletion", "depth_over_subpanel", "depth_over_compared", "depth_on_call_alignment", "gene_level_region",
                 "gene_level_segment", "junction", "copy_state"]
+DELETION = "DEL"        # the class of a row of the structural table, as counting.row_class names it
 QUOTE_HANDLES = ["region", "segment", "junction", "copy_state_value", "copy_state_detail"]
 CELL_HANDLE = "table_cell"
 # The pending table: its columns, and the values that the two driving columns take.
@@ -292,6 +303,85 @@ def ratio(words, numerator, denominator, what):
     return f"{numerator / denominator:.2f}"
 
 
+class Molecules:
+    """The molecules behind a deletion, from the alignment of the structural table."""
+
+    def __init__(self, bam, rules_path, reads_from, threads):
+        import pysam
+        try:
+            self.rules = evidence_rules.load(rules_path)
+            if reads_from:
+                self.max_gap = evidence_rules.needed(self.rules, "strand_pair_max_gap_s", rules_path)
+                self.min_cover = evidence_rules.needed(self.rules, "strand_pair_min_cover_pct", rules_path)
+        except evidence_rules.RulesError as exc:
+            die(str(exc))
+        self.bam = pysam.AlignmentFile(str(bam))
+        if not self.bam.has_index():
+            die(f"{bam}: no index")
+        self.reads_from, self.threads = reads_from, threads
+
+    def count(self, chrom, low, high):
+        """(molecules, how they were counted)"""
+        aligned = {}
+        counting.molecules(self.bam, chrom, low, chrom, high, self.rules["molecule_window_bp"],
+                           self.rules["molecule_min_mapq"], DELETION, aligned)
+        pores = strand_pairs.read_pores(self.reads_from, set(aligned), self.threads)
+        pairs = strand_pairs.strand_pairs(aligned, pores, self.max_gap, self.min_cover) if pores else []
+        return len(aligned) - len(pairs), strand_pairs.counted_from(len(aligned), len(pairs))
+
+
+def whole_deletions(words, facts, interval, bed_name, junctions, molecules, tolerance) -> dict:
+    """The rows of the deletions that take in the whole interval of the entry: one per deletion, however many
+    rows of the structural table describe it. Returns a part of the one-line form."""
+    w, entry = words, facts.entry
+    own = w.w("of_sample")
+
+    def one(text, detail=None):
+        facts.add("whole_deletion", own, text, detail)
+        return {"whole_deletion": text}
+
+    if interval is None:
+        return one(w.w("not_assessed_no_interval", entry=entry, bed=bed_name))
+    if junctions is None:
+        return one(w.w("not_assessed_no_junctions"))
+    chrom, start, end = interval
+    held = []
+    for j in junctions:
+        if j["chrom_a"] != chrom or j["chrom_b"] != chrom or counting.row_class(j) != DELETION:
+            continue
+        low, high = sorted((whole(j["pos_a"], "structural table", "pos_a"),
+                            whole(j["pos_b"], "structural table", "pos_b")))
+        if low <= start and high >= end:
+            held.append((low, high, j))
+    held.sort(key=lambda h: (h[0], h[1], h[2]["sv_id"]))
+    deletions = []
+    for low, high, j in held:
+        same = next((d for d in deletions if abs(d[0] - low) <= tolerance and abs(d[1] - high) <= tolerance), None)
+        if same is None:
+            deletions.append((low, high, [j]))
+        else:
+            same[2].append(j)
+    if not deletions:
+        return one(w.w("none"), w.w("none_whole_deletion", entry=entry, chrom=chrom, start=start, end=end))
+    said = []
+    for low, high, rows in deletions:
+        named = {c.strip() for j in rows for c in ((j.get("junction_callers") or "").strip() or
+                                                   (j.get("callers") or "")).split(",") if c.strip()}
+        order = {c: n for n, c in enumerate(counting.CALLER_ORDER)}
+        callers = ", ".join(sorted(named, key=lambda c: (order.get(c, len(order)), c))) or w.w("no_value")
+        if molecules is None:
+            number, how = w.w("molecules_not_counted"), w.w("molecules_no_alignment")
+        else:
+            n, how = molecules.count(chrom, low, high)
+            number = w.w("molecules_one", n=n) if n == 1 else w.w("molecules_many", n=n)
+        text = w.w("value_whole_deletion", chrom=chrom, start=low, end=high, molecules=number, callers=callers)
+        facts.add("whole_deletion", own, text,
+                  w.w("detail_whole_deletion", span=high - low, entry=entry, chrom=chrom, start=start, end=end,
+                      counted=how, ids=", ".join(j["sv_id"] for j in rows)))
+        said.append(text)
+    return {"whole_deletion": w.w("list_separator").join(said)}
+
+
 def depth_facts(words, facts, own: Depths, mates: list, compared, sources) -> dict:
     """The depth rows. Returns the parts of the one-line form."""
     w, entry = words, facts.entry
@@ -503,6 +593,13 @@ def main() -> int:
     ap.add_argument("--segments", type=Path, help="Table of segments of the gene-level step.")
     ap.add_argument("--junctions", type=Path, help="Structural table of the sample.")
     ap.add_argument("--junction-depth", type=Path, help="Table of depth beside junctions.")
+    ap.add_argument("--bam", type=Path, help="Alignment of the structural table: the molecules behind a deletion "
+                                             "of the whole interval are counted in it.")
+    ap.add_argument("--rules", type=Path, help="The evidence rules of the panel; needed with --bam.")
+    ap.add_argument("--reads-from", nargs="*", default=[], type=Path,
+                    help="Files, or folders of *.bam, that hold the same reads with the tags of the sequencer, to "
+                         "tell the two strands of a molecule from two molecules.")
+    ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--depth-source", required=True, help="What the depth tables were measured on.")
     ap.add_argument("--call-depth-source", required=True)
     ap.add_argument("--out-table", required=True, type=Path)
@@ -559,6 +656,11 @@ def main() -> int:
                                     "a table of depth beside junctions") if args.junction_depth else None,
     }
 
+    if (args.bam is None) != (args.rules is None):
+        die("--bam and --rules are given together")
+    molecules = Molecules(args.bam, args.rules, args.reads_from, args.threads) if args.bam else None
+    tolerance = molecules.rules["junction_tolerance_bp"] if molecules else 0
+
     fact_rows, new_cells, classes = [], [], 0
     for cells in rows:
         key = (cells[at["entry"]], cells[at["allele_class"]])
@@ -571,7 +673,9 @@ def main() -> int:
         found = intervals.get(entry, [])
         if len(found) > 1:
             die(f"{args.genes_bed}: {entry} has {len(found)} intervals; the depth facts read one")
-        line = depth_facts(words, facts, own, mates, compared, (args.depth_source, args.call_depth_source))
+        line = whole_deletions(words, facts, found[0] if found else None, args.genes_bed.name,
+                               tables["junctions"], molecules, tolerance)
+        line.update(depth_facts(words, facts, own, mates, compared, (args.depth_source, args.call_depth_source)))
         line.update(window_facts(words, facts, found[0] if found else None, args.genes_bed.name, tables))
         line.update(copy_state_fact(words, facts, dict(zip(header, cells))))
         fact_rows.extend(facts.rows)

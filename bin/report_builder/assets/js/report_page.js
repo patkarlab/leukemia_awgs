@@ -678,10 +678,11 @@
   function pathOf(text) { return String(text).split("/").map(encodeURIComponent).join("/"); }
 
   /* What must be read with a cell (rule remarks of report_forms.tsv): the cells of other
-   * columns of its row that state something, small beneath it. */
-  function remarkNode(form, name, get) {
-    var said = remarksOf(form, name).map(get).filter(function (text) { return text !== undefined && text !== null && !isWord(text); });
-    return said.length ? el("div", { class: "small rt-remark", "data-remark-of": name, text: said.join(" ") }) : null;
+   * columns of its row that state something, small beneath it. Beneath a cell that
+   * states nothing nothing stands. */
+  function remarkNode(form, name, get, as) {
+    var said = isWord(get(name)) ? [] : remarksOf(form, name).map(get).filter(function (text) { return text !== undefined && text !== null && !isWord(text); });
+    return said.length ? el(as || "div", { class: "small rt-remark", "data-remark-of": name, text: said.join(" ") }) : null;
   }
   function remarksOf(form, name) { return ((form || {}).remarks || {})[name] || []; }
 
@@ -1123,7 +1124,8 @@
 
   /* The cells of one row as a list under the headings the form gives (a
    * column under the first group one of whose names it fits, a * for any
-   * text), the rest under a last heading; without groups, one list. */
+   * text), the rest under a last heading; without groups, one list. What must be read
+   * with a cell (rule remarks) stands beneath it. */
   function groupedCells(form, labels, names, labelOf, valueOf) {
     var groups = (form.detail || []).map(function (g) {
       return { heading: g.heading, names: [], tests: g.patterns.map(function (p) {
@@ -1142,6 +1144,8 @@
       g.names.forEach(function (name) {
         list.appendChild(el("dt", { title: name, text: labelOf(name) }));
         list.appendChild(el("dd", { text: valueOf(name) }));
+        var remark = remarkNode(form, name, valueOf, "dd");
+        if (remark) { list.appendChild(remark); }
       });
     });
     return list;
@@ -2868,9 +2872,18 @@
   /* The change a line and an opened row are headed by: the first of the
    * columns the form names that states something. */
   BrowserFrame.prototype.mainText = function (get) {
-    var main = "";
-    this.browser.card.main.forEach(function (name) { if (main === "" && stated(get(name))) { main = get(name); } });
-    return main;
+    var column = this.mainColumn(get);
+    return column === null ? "" : get(column);
+  };
+  BrowserFrame.prototype.mainColumn = function (get) {
+    var named = this.browser.card.main.filter(function (name) { return stated(get(name)); });
+    return named.length ? named[0] : null;
+  };
+
+  /* What must be read with a column (rule remarks of report_forms.tsv), on the same line. */
+  BrowserFrame.prototype.besideNode = function (column, get) {
+    var said = column === null ? [] : remarksOf(this.form, column).map(get).filter(function (text) { return text && !isWord(text); });
+    return said.length ? [" ", el("span", { class: "vb-remark", "data-remark-of": column, text: "(" + said.join("; ") + ")" })] : [];
   };
 
   /* The page of a row, opened at its place; a row without a page says so,
@@ -2892,8 +2905,8 @@
   BrowserFrame.prototype.lineCells = function (row, under) {
     var get = this.get(row), browser = this.browser, card = browser.card, styles = this.form.styles, main = this.mainText(get), l = card.locus;
     var locus = l.length ? get(l[0]) + ":" + get(l[1]) + " " + get(l[2]) + ">" + get(l[3]) : "";
-    var said = [el("strong", { class: "vb-change", title: (main ? main + " " : "") + locus, text: main.replace(SEQUENCE, "") || locus })];
-    if (card.subtitle && stated(get(card.subtitle))) { said.push(" ", el("span", { class: "vb-subtitle", text: shownAs(styles, card.subtitle, get(card.subtitle)) })); }
+    var said = [el("strong", { class: "vb-change", title: (main ? main + " " : "") + locus, text: main.replace(SEQUENCE, "") || locus })].concat(this.besideNode(this.mainColumn(get), get));
+    if (card.subtitle && stated(get(card.subtitle))) { said.push(" ", el("span", { class: "vb-subtitle", text: shownAs(styles, card.subtitle, get(card.subtitle)) })); said = said.concat(this.besideNode(card.subtitle, get)); }
     browser.marks.forEach(function (mark) { if (mark.places.indexOf("line") >= 0 && meets(mark.test, get)) { said.push(" ", markNode(mark, get)); } });
     return [el("td", { class: "vb-what" }, said.concat(under ? [under] : []))].concat(card.measures.map(function (m) { return el("td", { class: "vb-measure", text: measureText(m, get) }); }),
       browser.tablets ? [el("td", { class: "vb-tablets" }, [tabletsNode(get(browser.tablets.column))])] : []);
@@ -3003,7 +3016,7 @@
     this.detailBox.hidden = false;
     this.split.classList.add("vb-opened");
     var title = [el("strong", { text: get(browser.card.title) })], main = this.mainText(get);
-    if (main) { title.push(" ", el("span", { class: "vb-change", text: main })); }
+    if (main) { title = title.concat([" ", el("span", { class: "vb-change", text: main })], this.besideNode(this.mainColumn(get), get)); }
     this.detailBox.appendChild(el("div", { class: "rt-panel-head" }, [
       el("span", { class: "vb-detail-title", "data-key": this.table.key(row) }, title),
       el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", "data-act": "detail-close", text: "Close",

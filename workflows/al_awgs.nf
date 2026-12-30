@@ -275,9 +275,11 @@ workflow AL_AWGS {
     // classes marks, for the samples of a panel that names
     // pgx_depth_facts_columns. The step reads the tables as they stand after
     // the copy state step: the completed ones for a panel that names
-    // copy_state_columns, those of the steps before for any other. It reads
-    // no alignment, completes the pharmacogenomic table by one column and
-    // publishes it, once. No allele and no phenotype is read from the facts.
+    // copy_state_columns, those of the steps before for any other. The
+    // alignment is read for the molecules behind a deletion of a whole entry
+    // and for nothing else. The step completes the pharmacogenomic table by
+    // one column and publishes it, once. No allele and no phenotype is read
+    // from the facts.
     if (pgx_ran) {
         PGX_DEPTH(
             PGX.out.table
@@ -290,7 +292,9 @@ workflow AL_AWGS {
                 .mix(COPY_STATE_TABLES.out.gene_cnv),
             T2T_TRACK.out.gene_cnv_segments,
             T2T_TRACK.out.fusions,
-            T2T_TRACK.out.sv_depth_support
+            T2T_TRACK.out.sv_depth_support,
+            T2T_TRACK.out.t2t_bam_bai,
+            ENRICHMENT_GATE.out.minknow_bams
         )
     }
 

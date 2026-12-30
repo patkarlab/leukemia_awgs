@@ -567,6 +567,12 @@ germline_candidates	Consequence	20	Consequence	no	yes	result	none	Consequence te
 variants_pass|variants_all	Consequence	20	Consequence	yes	yes	result	none	Consequence terms of the chosen transcript (VEP), joined by &.
 germline_candidates	IMPACT	30	Impact	no	no	result	none	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
 variants_pass|variants_all	IMPACT	30	Impact	yes	no	result	none	Impact of the consequence (VEP): HIGH, MODERATE, LOW or MODIFIER.
+variants_pass|variants_all	consequence_transcript	21	Transcript of the consequence	no	no	result	none	The transcript the consequence is of, where the description beside it is of another one; none where both are of one transcript.
+variants_pass|variants_all	CAVA_other_transcript	1361	Transcript of the description (CAVA)	no	no	result	none	The transcript CAVA describes the variant on, where it is another one than that of the consequence.
+variants_pass	VV_other_transcript	51	Transcript of the description	no	no	result	none	The transcript VariantValidator describes the variant on, where it is another one than that of the consequence.
+germline_candidates	consequence_transcript	21	Transcript of the consequence	no	no	result	none	The transcript the consequence is of, where the description beside it is of another one; none where both are of one transcript.
+germline_candidates	CAVA_other_transcript	1361	Transcript of the description (CAVA)	no	no	result	none	The transcript CAVA describes the variant on, where it is another one than that of the consequence.
+germline_candidates	VV_other_transcript	51	Transcript of the description	no	no	result	none	The transcript VariantValidator describes the variant on, where it is another one than that of the consequence.
 germline_candidates	VV_HGVSp	2	Protein change	yes	yes	result	none	Protein change, as VariantValidator writes it.
 variants_pass	VV_HGVSp	40	Protein change	yes	yes	result	none	Protein change, as VariantValidator writes it.
 variants_pass	panel_entries	45	Entry of the panel	no	no	result	none	The entries of the panel the row belongs to, by its gene or the region it lies in; the filters of the virtual panels read them.

@@ -13,6 +13,7 @@
 text	wording
 final_statement	This report proposes. It signs off nothing: the rows in the final report are the ones the reader included, and the diagnosis is made by the laboratory.
 no_page	no page built
+other_transcript	on {transcript}, other transcript
 not_run	no file of this kind was given to the report: the step that writes it did not run, or had nothing to write
 not_run_because	its step did not run in this run ({step}): {conditions}
 condition_off	the parameter {name} is off

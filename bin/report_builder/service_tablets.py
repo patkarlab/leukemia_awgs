@@ -19,6 +19,11 @@ A prediction can be made for one kind of variant only (column only_where: a cond
 the cells of the row, written as in default_filter of report_tables.tsv). For any other
 variant the tablet says so and shows no value, because a service can hand one on.
 
+A source can have a name (NAME=SOURCE in the column reads): the tablet then says beside
+its value which source it is from. The column caution names the filter of the record a
+value is from: where every record that carries the value fails its own filter, the tablet
+says so beside the value.
+
 A table with the rule `tablets` of report_forms.tsv gets four columns:
 
   service_tablets   the tablets as JSON: [[tablet, words, level, text, says], ...]; says is
@@ -39,13 +44,14 @@ of report_tablets.tsv, until the reader chooses otherwise (keeps, final_sheet.py
 from __future__ import annotations
 
 import json
+import re
 
 import report_config
 import service_blocks
 import table_view
 
 FILE, RULE_FILE = "report_tablets.tsv", "report_tablet_rules.tsv"
-COLUMNS = ["tablet", "order", "label", "reads", "only_where", "kind", "shows", "text", "tables", "final", "about"]
+COLUMNS = ["tablet", "order", "label", "reads", "only_where", "kind", "shows", "text", "caution", "tables", "final", "about"]
 RULE_COLUMNS = ["tablet", "order", "match", "value", "shown_as", "level", "says", "basis"]
 KINDS = ("counts", "flag", "shown")
 STATED = ("strong", "warm", "uncertain", "benign", "neutral")       # from the strongest
@@ -57,6 +63,7 @@ NONE, ALL = "none", "*"
 CELL = "column"
 ADDED = ("service_tablets", "service_sources", "service_unasked", "service_hotspot")
 NOT_ASSESSED = "not assessed"
+CAUTION = re.compile(r"^(.+?): (\w+) (~|==) (\w+) => (\w+) = (\S+)$")
 
 
 class TabletError(Exception):
@@ -81,10 +88,12 @@ def read(cfg):
             raise TabletError(f"{where}: the kind is {', '.join(KINDS)}; shows is text, number N or percent N")
         if any(t["id"] == row["tablet"] for t in tablets):
             raise TabletError(f"{where}: listed twice")
+        reads = [name_of(r) for r in row["reads"].split("|")]
+        caution = cautions(row["caution"], [n for n, _p in reads], where)
         text = [] if row["text"].strip() == NONE else [p.partition("=") for p in row["text"].split("|")]
         tablets.append({"id": row["tablet"], "order": report_config.whole(row["order"], where), "label": row["label"], "kind": row["kind"],
                         "shows": shows[0], "decimals": int(shows[1]) if len(shows) > 1 else None,
-                        "reads": [source(r, where) for r in row["reads"].split("|")],
+                        "reads": [source(r, where) for _n, r in reads], "names": [n for n, _r in reads], "caution": caution,
                         "only": {} if row["only_where"].strip() == NONE else report_config.parse_filter(row["only_where"], where),
                         "text": [(label.strip(), source(path, where)) for label, _sign, path in text],
                         "tables": [t.strip() for t in row["tables"].split("|")], "about": row["about"],
@@ -114,6 +123,25 @@ def read(cfg):
     return {"tablets": tablets, "rules": rules}
 
 
+def name_of(text):
+    """(its name or "", the source) of an item of the column reads."""
+    name, equals, path = text.strip().partition("=")
+    return (name.strip(), path.strip()) if equals else ("", text)
+
+
+def cautions(text, names, where):
+    """{words, of: [(name of the source, column, how, what, column of the filter, its value for a record that passes)]}
+    of the column caution, or None."""
+    if text.strip() == NONE:
+        return None
+    words, _sign, listed = text.partition(" ; ")
+    found = [CAUTION.match(item.strip()) for item in listed.split("|")]
+    if not words.strip() or not all(found) or not {m.group(1) for m in found} <= set(names):
+        raise TabletError(f"{where}: caution is WORDS ; NAME: COLUMN ~ TEXT => FILTER = PASSED | NAME: COLUMN == COLUMN => FILTER = PASSED, "
+                          f"each NAME one of the column reads")
+    return {"words": words.strip(), "of": [m.groups() for m in found]}
+
+
 def source(text, where):
     """(service, path) of `SERVICE:answer.path`, or ("column", name)."""
     service, sign, path = text.strip().partition(":")
@@ -125,7 +153,9 @@ def source(text, where):
 def columns_of(held, table):
     """The columns of a table its tablets read."""
     return sorted({p for t in held["tablets"] if table in t["tables"]
-                   for s, p in t["reads"] + [x for _l, x in t["text"]] + [(CELL, c) for c in t["only"]] if s == CELL})
+                   for s, p in t["reads"] + [x for _l, x in t["text"]] + [(CELL, c) for c in t["only"]]
+                   + [(CELL, c) for _n, column, how, what, state, _p in (t["caution"] or {"of": ()})["of"]
+                      for c in ([column, state] + ([what] if how == "==" else []))] if s == CELL})
 
 
 def fits(rule, text):
@@ -172,24 +202,37 @@ class Tablets:
         least = 10 ** -tablet["decimals"]
         return f"<{least:g}%" if 0 < number * 100 < least else f"{number * 100:.{tablet['decimals']}f}%"
 
+    def fails(self, tablet, name, cell):
+        """Whether every record that carries the value of the source fails its own filter."""
+        records = []
+        for of, column, how, what, state, passed in (tablet["caution"] or {"of": ()})["of"]:
+            value, filtered = cell(column), cell(state)
+            if of == name and value not in self.words and filtered not in self.words and (what in value if how == "~" else value == cell(what)):
+                records.append(filtered == passed)
+        return bool(records) and not any(records)
+
     def one(self, tablet, cell, entries):
         """[id, words, level, text, says] of one tablet. A tablet that is not made for the
         variant (only_where) has no record, whatever a source hands on; where the cell states nothing, it has."""
         if not all(cell(column) in self.words or table_view.passes(filt, cell(column)) for column, filt in tablet["only"].items()):
             return [tablet["id"], "", "none", self.not_made_for, ""]
         rules, found, states, said, sides = self.rules[tablet["id"]], [], [], [], set()
-        for at in tablet["reads"]:
+        for at, name in zip(tablet["reads"], tablet["names"]):
             text, state, reason = self.value(at, cell, entries)
             if text:
                 rule = next(r for r in rules if r["match"] != "none" and fits(r, text))
                 sides |= {rule["says"]} - {NONE}
-                found.append((STATED.index(rule["level"]), len(found), self.shown(tablet, rule, text), rule["level"], at[0]))
+                found.append((STATED.index(rule["level"]), len(found), self.shown(tablet, rule, text), rule["level"], name or ("this report" if at[0] == CELL else at[0]), name))
             else:
                 states.append((state, reason))
         if found:
-            _rank, _n, words, level, _of = min(found)
-            if len({shown for _r, _i, shown, _l, _of in found}) > 1:
-                said += [f"{'this report' if of == CELL else of}: {shown}" for _r, _i, shown, _l, of in found]
+            _rank, _n, words, level, _of, named = min(found)
+            if len({f[2] for f in found}) > 1:
+                said += [f"{of}: {shown}" for _r, _i, shown, _l, of, _name in found]
+            if named:
+                same = [f[5] for f in found if f[2] == words and f[5]]
+                beside = same + ([tablet["caution"]["words"]] if any(self.fails(tablet, n, cell) for n in same) else [])
+                words += f" ({', '.join(beside)})"
         else:
             state, reason = states[0]
             absent = next((r for r in rules if r["match"] == "none"), None) if state == "none" else None

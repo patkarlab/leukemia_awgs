@@ -93,18 +93,19 @@ workflow PGX {
         file(params.pgx_retired_nomenclature, checkIfExists: true)
     )
 
-    // meta, table, sex table, call files with their index, hg38 bam, bai
+    // meta, table, folder of the engine, sex table, call files with their index, hg38 bam, bai
     PGX_ENTRIES(
         PHARMACOGENOMICS.out.table
+            .join(PHARMACOGENOMICS.out.engine, by: 0)
             .join(sample_sex, by: 0)
             .join(samples, by: 0)
             .join(calls, by: 0)
             .join(phased, by: 0, remainder: true)
-            .filter { row -> row[1] != null && row.size() > 6 && row[5] != null }
+            .filter { row -> row[1] != null && row.size() > 7 && row[6] != null }
             .map { row ->
                 def meta = row[0]
-                def call_files = row.size() > 8 && row[7] ? [row[7], row[8]] : [row[5], row[6]]
-                tuple(meta, row[1], row[2], call_files, row[3], row[4],
+                def call_files = row.size() > 9 && row[8] ? [row[8], row[9]] : [row[6], row[7]]
+                tuple(meta, row[1], row[2], row[3], call_files, row[4], row[5],
                       file(params.panels[meta.panel].pgx_entries, checkIfExists: true))
             },
         rules, file(params.pgx_entry_rules, checkIfExists: true), pending,
