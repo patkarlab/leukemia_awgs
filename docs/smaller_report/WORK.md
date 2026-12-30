@@ -15,8 +15,9 @@ A row stays when one of these holds. The gene need not be a gene of the panel.
 
 1. One of its bases lies in an exon of any transcript, coding or not, or within 10 bases of the edge of such an exon, 10 included. The rule is
    wider than the condition of the laboratory: it takes the untranslated exons too.
-2. VEP gives it, on any transcript it reports (`VEP_Transcripts`, not only the one shown), an impact other than MODIFIER or a term with
-   "splice".
+2. VEP gives it, on any transcript it reports (`VEP_Transcripts`, not only the one shown), a consequence whose impact is not MODIFIER, or a
+   term with "splice". The column holds the terms and no impact, so the impact of each term is taken from VEP's own list, kept as a small
+   asset with the version of VEP. A term that is not in the list keeps the row.
 3. ClinVar calls it pathogenic, likely pathogenic, conflicting, oncogenic or likely oncogenic, or gives it a clinical impact of tier I or
    II, wherever it lies.
 4. It meets a row of the hotspot table of its panel.
