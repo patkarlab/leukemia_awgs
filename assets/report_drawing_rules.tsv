@@ -21,6 +21,7 @@ element_classes	enhancer_hijack,enhancer_target	Classes of an anchor (al_fusion_
 orientation_columns	orientation_	The columns of the junction table that hold what each caller states begin with this.
 arc_names	12	On the screen the arcs over the genome carry their names when there are at most this many; in print always.
 changes_shown	6	So many changes inside genes have a button under the genome; the others stand behind "All".
+changes_apart	Beside a gene=beside a gene: {n} | At a known place=at known inherited places: {n}	Changes that have no button there: each kind is one count, a link to the table of the changes. Before the = the words on a button of that table (report_form_controls.tsv, cn_changes, show); the rows are the ones the button shows, so the count and the table agree.
 junction_both	at both edges	The cell of the column junction of the table of the changes that gives a change such a button, and that a change inside a gene needs for its gene to be highlighted (highlight_exon_needed says what else it needs).
 edge_near_bp	2000	A page of the alignments whose place lies this close to an exon is offered at the exon.
 copies.0	#1d4ed8	The colour of a dot by the number of copies under the chosen hypothesis, on every drawing. No copy.

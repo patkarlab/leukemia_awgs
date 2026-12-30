@@ -20,6 +20,10 @@ no, not said). Where it says no of both ends, as at the inversions that end wher
 shows "not an event" in place of the tier and keeps the dictionary's tier in a column of its own. A row for one end alone
 never says so. The event stays in the table, its call, name and view unchanged, and it can be included.
 
+**The line of the changes inside genes.** The line under the genome lists the segments that meet a gene. Those beside a gene and
+those at a known inherited place are one count each, which opens the table of the changes with just these rows
+(`changes_apart` of `report_drawing_rules.tsv`, two more buttons of the table). The table keeps every row.
+
 **The variants the report carries.** The table of every small-variant row made most of a report's size, and nearly all of it is
 intronic and intergenic. A new step, EXONS_SMALL_VARIANTS (`bin/small_variant_exons.py`), writes the rows that lie in an exon
 of any transcript or within 10 bases of one, and those another rule keeps: a consequence of VEP on any transcript, ClinVar,

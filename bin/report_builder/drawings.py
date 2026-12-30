@@ -103,6 +103,11 @@ def read_rules(assets):
                          for c in value.split("|")]
                 if any(not c["column"] or not c["heading"] for c in value):
                     raise DrawingError(f"{RULES_FILE}, {name}: COLUMN=HEADING joined by |")
+            elif name == "changes_apart":
+                value = [dict(zip(("show", "words"), (c.partition("=")[0].strip(), c.partition("=")[2].strip())))
+                         for c in value.split("|")]
+                if any(not c["show"] or "{n}" not in c["words"] for c in value):
+                    raise DrawingError(f"{RULES_FILE}, {name}: BUTTON=WORDS with {{n}}, joined by |")
             elif name == "highlight_exon_needed":
                 if value not in ("yes", "no"):
                     raise DrawingError(f"{RULES_FILE}, {name}: yes or no, not {value!r}")
@@ -111,7 +116,7 @@ def read_rules(assets):
         if name in held:
             raise DrawingError(f"{RULES_FILE}, {row['rule']}: listed twice")
         held[name] = value
-    absent = [n for n in WHOLE_RULES + NUMBER_RULES + ("element_classes", "orientation_columns", "arm_columns", "hg38_part",
+    absent = [n for n in WHOLE_RULES + NUMBER_RULES + ("element_classes", "orientation_columns", "arm_columns", "changes_apart", "hg38_part",
                                                       "junction_both", "highlight_exon_needed", "x_chromosome", "final_sizes") if n not in out]
     unknown = sorted(set(out["call"].values()) - set(STATES))
     absent += [f"{kind}.{n}" for kind in ("copies", "ink") for n in COPIES if n not in out[kind]]

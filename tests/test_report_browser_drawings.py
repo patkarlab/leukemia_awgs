@@ -95,7 +95,10 @@ The corrections
                                             region; the change is marked on
                                             the chromosome
  24. changes with a junction at both edges  a button each under the genome, six
-                                            at the most, then "All N"
+                                            at the most, then "All N"; those beside
+                                            a gene and those at a known place are a
+                                            count each, which opens the table with
+                                            just these rows
  25. a tick, an exclusion in a table        shows at once in the panel below,
                                             and the other way round
  26. an event without a dictionary name     is named from itself, in the table,
@@ -426,6 +429,19 @@ def drive(report, out_json):
             more_inside.click()
             page.wait_for_timeout(500)
             c["buttons"].append(page.eval_on_selector_all(buttons, "els => els.map(e => e.textContent)"))
+        c["apart"] = {}
+        for tid, where in (("copy_number", "genome"), ("case", "genome")):
+            tab(tid)
+            c["apart"][tid] = page.eval_on_selector_all(panel(where, tid, "[data-changes-apart]"), "els => els.map(e => [e.getAttribute('data-changes-apart'), e.textContent])")
+        c["apart_shows"] = {}
+        for show, _words in c["apart"]["copy_number"]:
+            tab("copy_number")
+            page.click(panel("genome", "copy_number", f'[data-changes-apart="{show}"]'))
+            page.wait_for_timeout(600)
+            c["apart_shows"][show] = page.evaluate("""() => { const f = window.REPORT_PAGE.frameOf('cn_changes');
+              return { keys: Array.from(f.rows).map(r => window.REPORT_PAGE.tables['cn_changes'].key(r)), pressed: Array.from(f.root.querySelectorAll('[data-control="show"] .active')).map(n => n.textContent.trim()), seen: f.root.getClientRects().length > 0 }; }""")
+        page.evaluate("() => window.REPORT_PAGE.frameOf('cn_changes').setControl('show', 0)")
+        tab("copy_number")
         page.click(buttons + " >> nth=0")
         page.wait_for_timeout(600)
         c["button_opens"] = page.get_attribute(panel("gene", "copy_number", "h3"), "data-gene")
@@ -956,8 +972,17 @@ def main(argv=None):
               and change_cells["change"][change_keys.index(plan["inner_key"])] in c["finding_text"], (c["finding"], c["finding_text"]))
         check("23 the change is marked on its chromosome", region in c["inner"][1], c["inner"])
         both = [change_cells["change"][r] for r in sorted(range(len(change_keys)), key=lambda r: int(change_cells["place"][r])) if change_cells["junction"][r] == rules["junction_both"]]
+        apart = {k: [r for r in range(len(change_keys)) if change_cells["junction"][r] == rules["junction_both"] and test(r)] for k, test in (
+            ("Beside a gene", lambda r: change_cells["genes"][r] == "none" and change_cells["known_place"][r] == "none"), ("At a known place", lambda r: change_cells["known_place"][r] != "none"))}
+        gone = {change_cells["change"][r] for held in apart.values() for r in held}
+        both, whole = [x for x in both if x not in gone], both
+        check("24 (the example has a change beside a gene and one at a known place)", all(apart.values()) and len(both) + sum(map(len, apart.values())) == len(whole), apart)
+        want = [["Beside a gene", f"beside a gene: {len(apart['Beside a gene'])}"], ["At a known place", f"at known inherited places: {len(apart['At a known place'])}"]]
+        check("24 those beside a gene and those at a known place are a count each, on both tabs", c["apart"] == {"copy_number": want, "case": want}, c["apart"])
+        check("24 a count opens the table with its rows, every one still there", {k: sorted(v["keys"]) for k, v in c["apart_shows"].items()} == {k: sorted(change_keys[r] for r in held) for k, held in apart.items()}
+              and all(k in v["pressed"] and v["seen"] for k, v in c["apart_shows"].items()), c["apart_shows"])
         most = rules["changes_shown"]
-        check("24 a button for each change with a junction at both edges, six at the most, then all of them", len(both) > most and c["buttons"] == [both[:most], both]
+        check("24 a button for each other change with a junction at both edges, six at the most, then all of them", len(both) > most and c["buttons"] == [both[:most], both]
               and c["all_words"] == words["all_n"].replace("{n}", str(len(both))), (c["buttons"], c["all_words"], both))
         check("24 a click opens its gene", bool(c["button_opens"]), c["button_opens"])
         for table, got in c["states"]:

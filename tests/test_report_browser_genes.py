@@ -309,7 +309,7 @@ def main():
             out = {}
             for table, columns in named.items():
                 for row in view(table, hypothesis):
-                    if row.get("region") == "not applicable" or shown and not passes(table, row, **more):
+                    if row.get("region") == "not applicable" or table == "cn_changes" and row["genes"] == "none" or shown and not passes(table, row, **more):
                         continue
                     out[(table, row["_key"])] = {n for c in columns for n in re.split(r"[,;/|]\s*|::", row[c]) if n in entries}
             return out
@@ -395,7 +395,7 @@ def main():
                 numbers = [number(rows_of[k]["ALT_COUNT"]) for k in listed if k in rows_of]
                 check(f"3 sorted by the reads, {says}", numbers == sorted(numbers, reverse=says == "descending"), numbers)
             check("3 (a finding that belongs to no entry of the panel is there too)", any(not v for v in want.values()))
-            whole = sum(r["genes"] in ("not applicable", "none") for r in view("cn_changes", start))
+            whole = sum(r["genes"] in ("not applicable", "none") and (r["region"] == "not applicable" or passes("cn_changes", r)) for r in view("cn_changes", start))
             check("3 what no gene can carry is counted in words", first["left"][0][0] == "cn_changes" and first["left"][0][1].split(",")[0].endswith(f": {whole}"), first["left"])
             check("3 every kind has its button, and together they are all", len(seen["kinds"]) == len(plan["kinds"]) and sum(len(k) for k in seen["kinds"]) == len(want) and all(seen["kinds"]), [len(k) for k in seen["kinds"]])
             depth = cells("qc_region_depth")

@@ -4214,7 +4214,7 @@
     /* What the panels ask of the page (report_panels.js). */
     var page = {
       manifest: manifest, E: E, el: el, clear: clear, filled: filled, thousands: thousands, tables: tables, specs: specs, frames: frames, charts: drawnCharts,
-      selection: function () { return selection; }, remember: remember, finalCells: finalCells, remarkNode: remarkNode, remarksOf: remarksOf, ensureColumns: ensureColumns, loadFile: loadFile, drawn: drawn,
+      selection: function () { return selection; }, remember: remember, finalCells: finalCells, remarkNode: remarkNode, remarksOf: remarksOf, ensureColumns: ensureColumns, loadFile: loadFile, drawn: drawn, showTable: showTable,
       chosenKey: chosenKey, choose: setChoice, breakLong: breakLong, gaps: gaps, gapsName: GAPS_NAME, gapsOf: GAPS_OF, showTab: showTab, showPart: showPart, partWith: partWith, startingRows: startingRows, stateNodes: stateNodes,
       bar: function () { return bar; }, barState: function () { return barState; }, barCounts: barCounts, tabletsNode: tabletsNode,
       noteField: noteField, field: field, fill: fill, settled: settled, shownAs: shownAs, styleOf: styleOf, isWord: isWord, unsaid: unsaid, pageAddress: pageAddress, hasPage: hasPage, labelsOf: labelsOf, frameOf: frameOf,

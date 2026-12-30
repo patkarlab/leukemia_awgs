@@ -168,6 +168,8 @@ cn_changes	show	1	line	show	All	not applicable	none	yes	The changes of the chose
 cn_changes	show	2	line	show	Genome	not applicable	region = not applicable	no	The changes of the chosen hypothesis.
 cn_changes	show	3	line	show	Inside genes	not applicable	region != not applicable	no	The segments inside genes.
 cn_changes	show	4	line	show	With a junction	not applicable	junction ~ edge	no	The segments with a junction of the structural callers at an edge.
+cn_changes	show	5	line	show	Beside a gene	not applicable	junction = at both edges ; genes = none ; known_place = none	no	The segments with a junction at both edges that meet no gene and lie at no known place.
+cn_changes	show	6	line	show	At a known place	not applicable	junction = at both edges ; known_place != none | not applicable	no	The segments with a junction at both edges at a place the panel's table of known places names, inside a gene or beside one.
 cn_drivers	show	1	line	show	All	not applicable	none	yes	Every marked gene.
 cn_drivers	show	2	line	show	Tumour suppressor gene loss	not applicable	state = loss	no	The tumour suppressors with fewer copies than expected.
 cn_drivers	show	3	line	show	Oncogene gain	not applicable	state = gain	no	The oncogenes with more copies than expected.

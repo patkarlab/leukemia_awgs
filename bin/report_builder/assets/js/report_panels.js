@@ -72,6 +72,10 @@
 
     function key() { return built(HYP) ? P.chosenKey(HYP) : null; }
     var CHANGE_COLUMNS = ["region", "chrom", "change", "state", "copies", "copies_expected", "junction", "hypothesis", "place", "gene", "reading", "gene_exons", "start", "end"];
+    function changeColumns() {
+      if (!built(CHANGES)) { return CHANGE_COLUMNS; }
+      return apartViews().reduce(function (names, a) { return names.concat(P.E.columnsNeeded({ filters: a.filters, sort: [], shown: [] })); }, CHANGE_COLUMNS.concat(P.remarksOf(P.specs[CHANGES].form, "change")));
+    }
     var DRIVER_COLUMNS = ["hypothesis", "gene", "reading", "state", "copies", "copies_expected", "minor_copies", "change", "band", "chrom", "region", "place"];
     var SEGMENT_COLUMNS = ["source_label", "chrom", "start", "end", "arms", "log2_predicted", "on_target_predicted", "state_against_expected", "total_copies", "minor_copies", "copies_expected"];
     var ARM_COLUMNS = ["source_label", "chrom", "start", "end", "arms", "log2_median", "log2_predicted", "on_target_minor_share", "on_target_predicted", "state_against_expected", "total_copies", "minor_copies", "copies_expected"];
@@ -245,7 +249,7 @@
 
     function genomeData(done) {
       all([function (d) { load([fileOf("base")], d); }, function (d) { columnsOf(ARMS, ARM_COLUMNS, d); }, function (d) { columnsOf(SEGMENTS, SEGMENT_COLUMNS, d); }, function (d) { columnsOf(DRIVERS, DRIVER_COLUMNS, d); },
-           function (d) { columnsOf(BINS, ["chrom", "start", "end", "log2_ratio", "used", "x_normal_copies"], d); }, function (d) { columnsOf(CHANGES, CHANGE_COLUMNS.concat(built(CHANGES) ? P.remarksOf(P.specs[CHANGES].form, "change") : []), d); },
+           function (d) { columnsOf(BINS, ["chrom", "start", "end", "log2_ratio", "used", "x_normal_copies"], d); }, function (d) { columnsOf(CHANGES, changeColumns(), d); },
            function (d) { columnsOf(HYP, ["chromosomes", "iscn_karyotype", "purity", "ploidy"], d); }, viewData], done);
     }
 
@@ -493,9 +497,12 @@
           node.appendChild(box);
           /* the names on the drawing open their chromosome; a change inside a gene has
            * no name there and stands here */
-          var inside = junctionChanges(), last = [el("span", { class: "text-muted cr-right", text: words.genome_hint })];
+          var inside = junctionChanges(), apart = changesApart().filter(function (a) { return a.rows.length; }), last = [el("span", { class: "text-muted cr-right", text: words.genome_hint })];
           if (!changesNow().length) { last.unshift(el("span", { "data-none": "changes", text: words.no_changes })); }
-          if (!inside.length) { node.appendChild(el("div", { class: "cr-line cr-changes" }, last)); }
+          last = apart.map(function (a) {
+            return el("button", { type: "button", class: "cr-link", "data-changes-apart": a.show, text: fill(a.words, { n: a.rows.length }), onclick: function () { P.showTable(CHANGES).setControl(a.control, a.at); } });
+          }).concat(last);
+          if (!inside.length && !apart.length) { node.appendChild(el("div", { class: "cr-line cr-changes" }, last)); }
           else {
             node.appendChild(el("div", { class: "cr-line cr-changes", "data-changes": "genes" }, [el("span", { class: "text-muted", text: words.changes_in_genes })].concat(
               inside.slice(0, allInside ? inside.length : rules.changes_shown).map(function (c) {
@@ -506,14 +513,33 @@
         });
       });
     }
+    /* The changes that leave that line for a count (rule changes_apart): each count is
+     * a button of the table of the changes, and stands for the rows that button shows. */
+    function apartViews() {
+      var out = [];
+      (P.specs[CHANGES].form.controls || []).forEach(function (c) {
+        if (c.kind !== "show") { return; }
+        rules.changes_apart.forEach(function (a) {
+          c.buttons.forEach(function (b, i) { if (b.label === a.show) { out.push({ show: a.show, words: a.words, control: c.name, at: i, filters: b.filters }); } });
+        });
+      });
+      return out;
+    }
+    function changesApart() {
+      return !built(CHANGES) ? [] : apartViews().map(function (a) {
+        a.rows = P.E.evaluate(P.tables[CHANGES], { filters: a.filters, sort: [] });
+        return a;
+      });
+    }
     /* The changes inside genes with a junction at both edges, in the order of the
-     * table of the changes. */
+     * table of the changes, without those that are counted apart. */
     var allInside = false;
     function junctionChanges() {
-      var out = [], r;
+      var out = [], r, apart = {};
       if (!built(CHANGES)) { return out; }
+      changesApart().forEach(function (a) { a.rows.forEach(function (n) { apart[n] = true; }); });
       for (r = 0; r < P.tables[CHANGES].rows; r++) {
-        if (P.isWord(column(CHANGES, "region").cell(r)) || column(CHANGES, "junction").cell(r) !== rules.junction_both) { continue; }
+        if (P.isWord(column(CHANGES, "region").cell(r)) || column(CHANGES, "junction").cell(r) !== rules.junction_both || apart[r]) { continue; }
         out.push({ place: num(column(CHANGES, "place").cell(r)), region: column(CHANGES, "region").cell(r), state: column(CHANGES, "state").cell(r), text: column(CHANGES, "change").cell(r), copies: copiesInside(column(CHANGES, "copies").cell(r)) });
       }
       return out.sort(function (a, b) { return a.place - b.place; });
@@ -533,7 +559,7 @@
 
     function chromosomeData(name, done) {
       all([genomeData, function (d) { load([fileOf("chrom", name)], d); }, function (d) { columnsOf(REGIONS, REGION_COLUMNS, d); },
-           function (d) { columnsOf(CHANGES, CHANGE_COLUMNS.concat(built(CHANGES) ? P.remarksOf(P.specs[CHANGES].form, "change") : []), d); }, function (d) { columnsOf(ARMS, armCells().map(function (c) { return c.column; }).concat(P.specs[ARMS] && built(ARMS) ? P.specs[ARMS].final_columns : []), d); }], done);
+           function (d) { columnsOf(CHANGES, changeColumns(), d); }, function (d) { columnsOf(ARMS, armCells().map(function (c) { return c.column; }).concat(P.specs[ARMS] && built(ARMS) ? P.specs[ARMS].final_columns : []), d); }], done);
     }
     function armCells() {
       return (rules.arm_columns || []);
@@ -715,7 +741,7 @@
         if (!g) { done(problem || region); return; }
         all([genomeData, function (d) { load([fileOf("chrom", t || h), fileOf("genes", t || h), fileOf("chrom", h), fileOf("genes", h)], d); },
              function (d) { columnsOf(REGIONS, REGION_COLUMNS.concat(["chrom", "start", "end", "median_log2"], built(REGIONS) ? P.specs[REGIONS].final_columns : []), d); },
-             function (d) { columnsOf(CHANGES, CHANGE_COLUMNS.concat(built(CHANGES) ? P.remarksOf(P.specs[CHANGES].form, "change") : []), d); },
+             function (d) { columnsOf(CHANGES, changeColumns(), d); },
              function (d) { columnsOf(INNER, INNER_COLUMNS, d); }, function (d) { columnsOf(REPEATS, REPEAT_COLUMNS, d); }, pageData], done);
       });
     }

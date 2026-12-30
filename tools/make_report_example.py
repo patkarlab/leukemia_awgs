@@ -1119,6 +1119,11 @@ CHROMOSOME_SEGMENTS = {
     "GENE15": [(2, 4, 0.47, "shown by the sample's own depth",
                 ("ID_145_1", "DUP", "both edges", "160;140", 7, 7, "Sniffles,CuteSV"))],
 }
+# A segment between the edge of a region and its gene, with a junction at both
+# edges: it meets no gene. By the first bin of the region and the bins it takes.
+BESIDE_SEGMENTS = {
+    "GENE22": [(1, 3, -0.57, "shown by the sample's own depth", "none", ("ID_147_1", "DEL", "both edges", "120;130", 9, 8, "Sniffles,CuteSV"))],
+}
 BIN_COLUMNS = """region chrom start end depth covered depth_over_autosomal_median log2_own reference_value
 reference_used log2_reference_adjusted run_mate_1 run_mate_2 reference_kind reference_n""".split()
 
@@ -1173,6 +1178,8 @@ def make_gene_level(work, python, rng):
         def bin_of(base):
             return (base - first_base) // REGION_BIN
         inside_of[gene] = [(bin_of(exons[a - 1][0]), bin_of(exons[b - 1][1] - 1) - bin_of(exons[a - 1][0]) + 1, departure, own, numbered(gene, a, b), junction) for a, b, departure, own, junction in held]
+    for gene, held in BESIDE_SEGMENTS.items():
+        inside_of[gene] = inside_of.get(gene, []) + held
     for contig, genes in places.items():
         levels, base = [], CHROMOSOME_LEVELS.get(contig, 0.0)
         expected = 1 if contig in ONE_COPY else 2
