@@ -21,6 +21,11 @@ the record in gnomAD fails gnomAD's own filter. Where the star-allele engine nam
 the entry shows that answer as a fact; its state stays "not assessed". The depth facts of a pending allele class begin
 with every deletion that takes in the whole entry, with molecules and callers; no genotype is read from them.
 
+**The fusion dictionary, corrected.** 39 cells of 33 rows of `al_fusion_dictionary.tsv` have other words: 30 references (23 of
+them carried the PubMed number of another paper; where no publication was found the row says so and stays), six entities,
+and three names with their bands in the order of the nomenclature. No tier, scope, match or order changes, and no call.
+`tools/apply_cell_changes.py` writes such a table of changes and stops when a pair or a text before is not found once.
+
 **Merge and hg38 alignment, faster.** MERGE_MINKNOW counts the primary records on the sequencer's own files, several side by
 side, while it copies them, and hands the number on; REALIGN_HG38 no longer reads the merged file once more to count it.
 The aligner waited for the program that writes its reads as text: that one has threads now, and a buffer in memory
