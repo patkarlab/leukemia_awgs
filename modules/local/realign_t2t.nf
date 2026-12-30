@@ -32,7 +32,7 @@ process REALIGN_T2T {
     samtools index -@ 8 ${meta.id}.t2t.bam
 
     # Post-realign QC: SA tags should not reference NC_ contigs.
-    n_nc=\$(samtools view ${meta.id}.t2t.bam 2>/dev/null | grep -c "SA:Z:.*NC_" || true)
+    n_nc=\$(samtools view -@ ${Math.max(1, Math.min(16, task.cpus as int) - 1)} ${meta.id}.t2t.bam 2>/dev/null | grep -c "SA:Z:.*NC_" || true)
     echo "Reads with NC_-referencing SA tags: \$n_nc (must be 0)"
     if [ "\$n_nc" -gt 0 ]; then
         echo "WARNING: stale NC_ contig refs in SA tags; downstream callers may fail." >&2

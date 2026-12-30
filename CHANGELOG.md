@@ -13,6 +13,10 @@ beside other steps, they took 13 and 49. The alignment is the same, record for r
 alignment: read from the sequencer's file the records on GRCh37 are the same as a set, but not in their order, and modkit
 takes its threshold from a sample of the reads that depends on the order.
 
+**T2T alignment, the check at the end.** The check for old contig names in the SA tags reads the alignment with threads. The commands
+of the alignment are untouched; one leukaemia sample and one normal of the pan-heme panel, aligned again, are the same
+as before, record for record.
+
 **Depth of a sample counted once.** The gene-level copy number sets each sample against the others of the run, and counted
 the depth of all of them again in every task: over 21 samples each alignment was read 21 times. PANEL_BINS now writes the
 bins of a panel once and PANEL_DEPTH counts each sample once; GENE_CNV reads the counts, and stops where a count was made
