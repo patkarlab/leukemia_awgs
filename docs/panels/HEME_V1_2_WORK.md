@@ -15,7 +15,7 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
 
 ## A. The files
 
-1. Take `aWGS_HEME_v1_2_pipeline_tables.zip` from From_Gandalf (MD5 6ef7ae924e66b5d7bbd5a7be18d96ab0). Unpack it to
+1. Take `aWGS_HEME_v1_2_pipeline_tables_v2.zip` from From_Gandalf (MD5 bde835fd2829b05585f250f7c5ff9b16). Unpack it to
    `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/pipeline/`, check `MD5SUMS.txt`, make the files read-only. Read `README.txt` there.
    The three files of the locked panel in it have to equal those already in `/goast/leukemia_awgs_panel/aWGS_HEME_v1_2/`.
 2. Make three more tables there with the scripts of the pipeline and the annotations named in the heads of the `AL_v2` tables:
@@ -59,6 +59,19 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
 11. The names of the panel and of its version stand where the report names `aWGS_AL_v2` today.
 12. Left from the move to SPARSH multiome 0.7.0: where the Jung 2015 call is shown, say that its cutoffs are still chosen by the depth of the
     main alignment. This one line is the only wanted change in reports of `AL_v2`.
+12a. Risk group of myeloma. Two new tables of a block, `risk_lesions` and `risk_rules`, and one new column of the fusion dictionary,
+    `risk_group`. A panel without them prints nothing.
+    For a sample with the disease group Myeloma one card says HR, IR or SR, the rule that gave it, the lesions behind it with their
+    evidence, and the reference. The first rule that is met gives the group.
+    - Copies are read from the selected hypothesis of the copy number fit and from the gene-level table. Where the two disagree, or the
+      share of tumour cells cannot be stated, the lesion counts as not read and the card says so.
+    - SR is given only when every lesion could be read. IR is given only when the lesions that would make it HR could be read.
+      Otherwise the card says "not assessed", gives what was found and names what is missing. An HR lesion that was found stands,
+      whatever else is missing.
+    - The card always carries the sentences of the head of `risk_rules`: the serum criterion that DNA cannot give, the shares that hold
+      for sorted plasma cells, and, with IR, that the consensus has no intermediate group.
+    - `risk_group` of the dictionary stands beside the tier of a named pair, for the disease group Myeloma only.
+    - The rule engine knows no disease and no lesion: both come from the tables. Test all combinations of the lesions.
 
 ## E. Proof
 
