@@ -9,6 +9,10 @@ The aligner waited for the program that writes its reads as text: that one has t
 end run side by side. For the largest sample of the timed run, alone on the machine, the merge took 2 to 3 minutes and the alignment 27; in the timed run,
 beside other steps, they took 13 and 49. The alignment is the same, record for record with all tags and in the same order.
 
+**Pileup of the classifier.** The programs that turn the hg38 alignment back into reads have threads. The input stays the hg38
+alignment: read from the sequencer's file the records on GRCh37 are the same as a set, but not in their order, and modkit
+takes its threshold from a sample of the reads that depends on the order.
+
 **Depth of a sample counted once.** The gene-level copy number sets each sample against the others of the run, and counted
 the depth of all of them again in every task: over 21 samples each alignment was read 21 times. PANEL_BINS now writes the
 bins of a panel once and PANEL_DEPTH counts each sample once; GENE_CNV reads the counts, and stops where a count was made

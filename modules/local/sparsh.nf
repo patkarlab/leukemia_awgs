@@ -90,14 +90,14 @@ process SPARSH_PILEUP {
     if ! grep -q "not assessed" ${meta.id}.methylation_gate.tsv; then
         index=${reference}.map-ont.mmi
         [ -e "\$index" ] || index=${reference}
-        reads=\$(samtools view -c -@ 4 -F 0x900 ${bam})
-        samtools view -u -F 0x900 ${bam} \\
-            | samtools reset -o - - \\
+        reads=\$(samtools view -c -@ 15 -F 0x900 ${bam})
+        samtools view -@ 4 -u -F 0x900 ${bam} \\
+            | samtools reset -@ 2 -o - - \\
             | samtools fastq -@ 4 -T MM,ML,MN - \\
             | minimap2 -t ${task.cpus} -ax map-ont -y "\$index" - \\
             | samtools sort -@ 8 -m 1G -T sort_tmp/sort -o ${meta.id}.grch37.bam -
         samtools index -@ 8 ${meta.id}.grch37.bam
-        aligned=\$(samtools view -c -@ 4 -F 0x900 ${meta.id}.grch37.bam)
+        aligned=\$(samtools view -c -@ 15 -F 0x900 ${meta.id}.grch37.bam)
         if [ "\$aligned" != "\$reads" ]; then
             echo "ERROR: ${meta.id}: \$aligned primary records after the alignment to the tool's reference, \$reads reads before" >&2
             exit 1

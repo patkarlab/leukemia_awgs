@@ -366,9 +366,9 @@ for step in steps:
 pileup, classify = steps
 check("16 the input gate comes first", pileup.index("modified_base_gate.py") < pileup.index("samtools reset"))
 check("16 the reads are returned to unaligned reads and aligned with their tags",
-      all(part in pileup for part in ("samtools view -u -F 0x900", "samtools reset", "samtools fastq -@ 4 -T MM,ML,MN",
+      all(part in pileup for part in ("samtools view -@ 4 -u -F 0x900 ${bam}", "samtools reset -@ 2", "samtools fastq -@ 4 -T MM,ML,MN",
                                       "-ax map-ont -y", "samtools sort")))
-check("16 the records are counted before and after", pileup.count("samtools view -c -@ 4 -F 0x900") == 2
+check("16 the records are counted before and after", pileup.count("samtools view -c -@ 15 -F 0x900") == 2
       and 'if [ "\\$aligned" != "\\$reads" ]' in pileup, "")
 check("16 the pileup has the arguments of the tool's runner",
       "--modified-bases 5mC 5hmC --combine-mods --cpg --suppress-progress" in pileup and "--ref ${reference}" in pileup)
