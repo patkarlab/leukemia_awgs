@@ -70,6 +70,11 @@ its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
       whatever else is missing.
     - The card always carries the sentences of the head of `risk_rules`: the serum criterion that DNA cannot give, the shares that hold
       for sorted plasma cells, and, with IR, that the consensus has no intermediate group.
+    - Myeloma samples are sorted CD138-positive plasma cells (laboratory, 30 December 2026). The card says so, and still prints the share
+      of tumour cells that the copy number fit found. A low share in a sorted sample is stated beside the group, because the sorting may
+      have failed.
+    - A sorted sample holds few normal cells. In the table of germline candidates of such a sample a line says that inherited and acquired
+      variants cannot be told apart by the allele fraction there.
     - `risk_group` of the dictionary stands beside the tier of a named pair, for the disease group Myeloma only.
     - The rule engine knows no disease and no lesion: both come from the tables. Test all combinations of the lesions.
 
