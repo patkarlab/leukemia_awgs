@@ -103,6 +103,7 @@ import input_notes  # noqa: E402
 import drawings  # noqa: E402
 import overview  # noqa: E402
 import region_copies  # noqa: E402
+import risk_group  # noqa: E402
 import report_config  # noqa: E402
 import service_blocks  # noqa: E402
 import service_tablets  # noqa: E402
@@ -581,10 +582,51 @@ def fit_columns(cfg, inputs):
             cfg.leave_out(tid, tool_tables.columns_left(tables, tid, figures))
 
 
-def notes_of(cfg, inputs):
-    """What stands beside the results: what a tool was given, and what the methylation tool
-    compared its values with."""
+def risk_of(cfg, inputs, rule_files, groups):
+    """(the disease group of the sheet, the row of its words, the tables of the risk group)
+    of a case, each None where there is none. Where the tables are not those of the sample's
+    disease group, the column of their words is taken out of the tables of `cfg`."""
+    try:
+        group = disease_group.read(inputs, groups, None, general_labels(texts(cfg)))
+        notes = None if group is None else disease_group.notes(cfg, group["name"])
+        tables = risk_group.read(rule_files)
+    except (disease_group.DiseaseGroupError, risk_group.RiskError, report_config.ConfigError) as exc:
+        raise BuildError(str(exc)) from exc
+    if not risk_group.applies(tables, group):
+        tables = None
+        for tid in cfg.columns:
+            if any(c["column"] == risk_group.COLUMN for c in cfg.columns[tid]):
+                cfg.leave_out(tid, [risk_group.COLUMN])
+    elif notes is None:
+        raise BuildError(f"{disease_group.FILE}: no row {group['name']}, for which the panel has rules of a risk group")
+    return group, notes, tables
+
+
+def risk_card(cfg, risk, held, entries, inputs, finds, wording):
+    """The card of the risk group (risk_group.make), or None."""
+    _group, notes, tables = risk
+    if tables is None:
+        return None
+    labels = general_labels(wording)
+    lacking = [n for n in risk_group.TEXTS if "risk_" + n not in labels]
+    if lacking:
+        raise BuildError("report_texts.tsv: no text label_risk_" + ", label_risk_".join(lacking))
+    sheet = report_config.read_asset(inputs[disease_group.KIND][0], disease_group.COLUMNS)
+    when = next((r["value"] for r in sheet if r["column"] == "timepoint" and r["value"] != disease_group.NOT_STATED), "")
+    try:
+        found = risk_group.Findings(tables, held, entries, {n: labels["risk_" + n] for n in risk_group.TEXTS}, cfg.words,
+                                    (drawings.read_rules(cfg.assets) or {}).get("copies_within"), finds)
+        return risk_group.make(tables, risk[0], notes, found, when)
+    except (risk_group.RiskError, KeyError) as exc:
+        raise BuildError(f"risk group: {exc}") from exc
+
+
+def notes_of(cfg, inputs, of_group=None):
+    """What stands beside the results: what a tool was given, what the methylation tool
+    compared its values with, and what holds for the samples of a disease group."""
     notes = input_notes.given(cfg, inputs)
+    if of_group is not None:
+        notes["table"].setdefault(of_group["table"], []).append(of_group["table_words"])
     tables, figures = tool_figures(cfg, inputs)
     if figures:
         for tid, said in tool_tables.notes(tables, figures, drawings.read_rules(cfg.assets)["label"]).items():
@@ -1321,7 +1363,7 @@ def check_form_columns(tid, cfg, table_names, source_names, final, key=(),
 
 
 def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
-                rule_files=None, run_state=None, groups=None, tablets=None, partly=()):
+                rule_files=None, run_state=None, groups=None, tablets=None, partly=(), risk=None):
     """Writes one table and returns its entry of the manifest. `made` holds
     the tables written so far, {id: (entry, held table)}; a table that is
     made from another reads that table there, and so does a table whose
@@ -1461,6 +1503,12 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         except partly_covered.PartlyCoveredError as exc:
             raise BuildError(str(exc)) from exc
         added.append(partly_covered.COLUMN)
+    if form["risk_words"] and risk:
+        try:
+            table.add_column(risk_group.COLUMN, risk_group.cells(risk, form["risk_words"], table))
+        except risk_group.RiskError as exc:
+            raise BuildError(f"table {tid}: {exc}") from exc
+        added.append(risk_group.COLUMN)
     following = follow_table(spec, cfg, table, made, inputs, case, rule_files or {},
                              wording, added, groups) if form["copy_state"] or form["copies_of"] and form["copies_of"] in made else None
     whole = dict(following) if following and (form["copies_here"] or form["copies_of"]) else None
@@ -1673,6 +1721,7 @@ def build(args) -> int:
     made, entries = {}, {}
     groups = panel_groups(cfg, rule_files)
     partly = partly_of(rule_files, groups)
+    risk = risk_of(cfg, inputs, rule_files, groups)
     tablets = tablets_of(cfg)
     for turn in (0, 1, 2, 3):
         for spec in cfg.tables:
@@ -1681,7 +1730,7 @@ def build(args) -> int:
                     else 0 if form["choice"] else 1) == turn:
                 entries[spec["id"]] = build_table(
                     spec, cfg, inputs, args.case, out, viewer, words, wording, made,
-                    rule_files, run_state, groups, tablets, partly)
+                    rule_files, run_state, groups, tablets, partly, risk[2])
     tables = [entries[spec["id"]] for spec in cfg.tables]
     if any(table.get("absent") for table in tables) and "not_in_table" not in wording:
         raise BuildError("report_texts.tsv: no text not_in_table")
@@ -1713,12 +1762,13 @@ def build(args) -> int:
         tab_parts.check_cards(cards, entries)
         gaps = classifier_gaps.read(cfg)
         classifier_gaps.check(gaps, entries)
-        notes = notes_of(cfg, inputs)
+        notes = notes_of(cfg, inputs, risk[1])
         input_notes.beside(notes, tables, views)
     except (overview.OverviewError, tab_parts.PartError, classifier_gaps.GapError,
             report_config.ConfigError) as exc:
         raise BuildError(str(exc)) from exc
     gene_finds = findings_of(cfg, groups, rule_files, held, entries)
+    card = risk_card(cfg, risk, held, entries, inputs, gene_finds, wording)
     bar = bar_of(cfg, groups, entries)
     opened = group_of(inputs, groups, bar, general)
     if tab_blocks is not None:
@@ -1815,7 +1865,7 @@ def build(args) -> int:
         "drawings": drawn, "tool_pictures": pictured, "case_cards": cards, "classifier_gaps": gaps,
         "gene_groups": None if groups is None else gene_groups.manifest_entry(groups, panel_regions(rule_files)),
         "filter_bar": bar, "tablets": None if tablets is None else service_tablets.manifest_entry(tablets),
-        "disease_group": opened, "partly_covered": partly,
+        "disease_group": opened, "risk": card, "partly_covered": partly,
         "gene_findings": gene_finds, "drug_groups": drug_groups_of(cfg, held),
         "published": published}
     try:

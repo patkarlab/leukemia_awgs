@@ -131,6 +131,11 @@ report_forms.tsv):
                 each other one the transcript of a description, both only where
                 the two differ. Nothing is written where the change of the
                 description reads as that of the column CHANGE
+  risk_words    NAME: SIDE + SIDE: the table gets the column risk_words,
+                what the dictionary of the panel says of a named pair for the
+                risk group of the disease the sample sheet names
+                (risk_group.py). A report of another sample has no such
+                column, here, in report_columns.tsv and in remarks.
   partly_covered  COLUMN|only COLUMN: the table gets the column
                 partly_covered, the words of the panel for a gene the row names
                 that the run cannot read as a whole (partly_covered.py). A cell
@@ -251,7 +256,7 @@ BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "panel_of", "drivers_of",
-              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered", "facts_from", "added_line")
+              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered", "risk_words", "facts_from", "added_line")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -1052,7 +1057,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "facts_from": None, "added_line": None,
+                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": None, "added_line": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1102,6 +1107,9 @@ class ReportConfig:
         form = self.forms.get(table)
         if form and form["report_columns"]:
             form["report_columns"] = [n for n in form["report_columns"] if n not in away]
+        if self.sheet:
+            import final_sheet
+            final_sheet.leave_out(self.sheet, table, away)
 
     def results(self, table):
         """The columns of the final report that hold a result. Only these are compared with
@@ -1116,7 +1124,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "facts_from": None, "added_line": None,
+            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": None, "added_line": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1239,6 +1247,12 @@ class ReportConfig:
             if len(words) != 1 + alone:
                 raise ConfigError(f"{where}: partly_covered is COLUMN or only COLUMN, joined by |")
             form["partly_covered"].append((column_name(words[-1], f"{where}, partly_covered"), alone))
+        if "risk_words" in of:
+            name, colon, sides = of["risk_words"].partition(":")
+            sides = [s.strip() for s in sides.split("+")]
+            if not colon or len(sides) != 2:
+                raise ConfigError(f"{where}: risk_words is NAME: SIDE + SIDE, the columns of the name of a pair and of its two sides")
+            form["risk_words"] = tuple(column_name(c.strip(), f"{where}, risk_words") for c in [name, *sides])
         if "facts_from" in of:
             said = [p.strip() for p in of["facts_from"].split(";")]
             if made or len(said) != 3 or said[0] not in self.inputs:

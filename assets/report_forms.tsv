@@ -83,6 +83,10 @@
 #             transcript than the consequence, each says of which one it is; with
 #             the rule remarks that stands beside both. Nothing is said where
 #             the change reads as that of the column CHANGE.
+# risk_words  NAME: SIDE + SIDE: the table gets the column risk_words, what the dictionary
+#             of the panel says of a named pair for the risk group of the disease the sample
+#             sheet names (column risk_group of the fusion dictionary); only in a report of
+#             such a sample (risk_group.py)
 # partly_covered  COLUMN|only COLUMN: the table gets the column partly_covered, the
 #             words of the panel (partly_covered_genes of its block) for a gene the row
 #             names that the run cannot read as a whole. A cell may hold several names;
@@ -186,7 +190,8 @@ rearrangement_events	name	known_pair	A record is named where the dictionary give
 rearrangement_events	group	anchor	Events that share an anchor are drawn under one heading. An event with two anchors stands under the first, which is the anchor of its side A.
 rearrangement_events	flag_stated	match_flag	The annotator's own flag beside a name: a partner matched by band and not by gene, a call whose type differs from the type of its name.
 rearrangement_events	nothing	not stated	No cell of the table is empty.
-rearrangement_events	remarks	event_name = known_place|known_place_doubt|partly_covered	The name and the tier of an event are not shown without what is known of its place and of its genes.
+rearrangement_events	remarks	event_name = known_place|known_place_doubt|partly_covered; tier = risk_words	The name and the tier of an event are not shown without what is known of its place and of its genes.
+rearrangement_events	risk_words	known_pair: side_a_name + side_b_name	What the pair means for the risk group stands beside its tier.
 rearrangement_events	partly_covered	only side_a_name|only side_b_name|known_pair	The words of the panel for a gene it cannot read as a whole.
 rearrangement_events	rows_drawn	200	The view of every event holds some thousands of rows.
 rearrangement_events	stat:records	rows junctions	Structural variant records read.
@@ -205,7 +210,8 @@ rearrangement_events	stat:excluded	rows junctions_excluded	Card: records the exc
 junctions	shape	grid	Every record, every column.
 junctions	stat:records	rows junctions	For the line the grid is folded under.
 junctions	stat:shown	count reportable != yes	For the line the grid is folded under.
-junctions	remarks	known_pair = known_place|known_place_doubt; gene_a = partly_covered	The name is not shown without what is known of the place and of the genes.
+junctions	risk_words	known_pair: gene_a + gene_b	What the pair means for the risk group stands beside its tier.
+junctions	remarks	known_pair = known_place|known_place_doubt; gene_a = partly_covered; tier = risk_words	The name is not shown without what is known of the place and of the genes.
 junctions	partly_covered	only gene_a|only gene_b|known_pair	The words of the panel for a gene it cannot read as a whole.
 junctions|germline_gene_sv	added_line	known_place_doubt: known_place_event = no unless hg38_all_in_one_piece = yes => The reads do not confirm this: look at them on GRCh38.	A true change can end where a known place lies. The place alone does not take its tier: every read has to run through in one piece on GRCh38 as well.
 junctions|germline_gene_sv	facts_from	junctions_on_hg38; junction_id; hg38_one_piece|hg38_all_in_one_piece	Whether the reads of the junction are split on GRCh38 as well.

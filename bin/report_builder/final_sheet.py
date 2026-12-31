@@ -189,6 +189,16 @@ def read(assets, tables, columns) -> dict | None:
 
 # ------------------------------------------- the hypotheses, in words and drawn
 
+def leave_out(sheet, table, away):
+    """Takes columns out of the page for one case: what a cell says of them is not said."""
+    if table in sheet["columns"]:
+        sheet["columns"][table] = [n for n in sheet["columns"][table] if n not in away]
+    for cells in (sheet["cells"].get(table) or {}).values():
+        for cell in cells:
+            if "pieces" in cell:
+                cell["pieces"] = [p for p in cell["pieces"] if not away & set(names_in(p["text"]))]
+
+
 def filled(wording, **values) -> str:
     for name, value in values.items():
         wording = wording.replace("{" + name + "}", str(value))

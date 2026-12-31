@@ -8,12 +8,12 @@
 # holds  what the part shows, from the top, joined by |: a table, a chart, a
 #        view of pages or a block of figures by its name, or panel:NAME, a panel
 #        of the page (report_panels.js, report_page.js): genome, chromosome,
-#        gene, circle, event, cards, genes, drugs, gaps, record, partly_covered. Every table, chart, view and block of a tab stands in one
+#        gene, circle, event, cards, genes, drugs, gaps, record, partly_covered, risk. Every table, chart, view and block of a tab stands in one
 #        part and in no other; the builder stops where one does not.
 #
 # A part is added, moved or renamed here and nowhere else.
 tab	part	order	title	holds
-case	case	1	Case	raised|quality_line|panel:genome|panel:cards
+case	case	1	Case	raised|quality_line|panel:risk|panel:genome|panel:cards
 genes	genes	1	Genes	panel:filters|panel:genes
 rearrangements	events	1	Rearrangements	panel:circle|rearrangement_events|panel:event
 rearrangements	duplications	2	Duplications	duplication_rows|panel:event|duplications

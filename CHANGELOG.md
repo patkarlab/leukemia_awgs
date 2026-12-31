@@ -2,6 +2,16 @@
 
 ## After 0.2.0
 
+**The risk group of a disease.** A panel can name two tables, `risk_lesions` and `risk_rules`. The report of a sample whose sheet names
+the disease group of these tables shows one card on its first tab: the group, the rule that gave it, every lesion with its
+evidence, and the reference (`bin/report_builder/risk_group.py`). The first rule that is met gives the group. Copies are read
+from the selected hypothesis and from the gene-level table, against the copies the hypothesis expects there; where the two do not
+agree, or the share of tumour cells cannot be stated, the lesion was not read. A lesion that was not read is never taken as
+absent: the group is given only where every way it could turn out leads to the same one, and otherwise the card says "not
+assessed" and names what is missing. The card follows the hypothesis chosen. The column `risk_group` of the dictionary stands
+beside the tier of a named pair, on the tab, in the tab of the genes and in the final report. `assets/report_disease_groups.tsv`
+holds what a report says of the material of a disease group. Every other report is as before.
+
 **The disease group of a sample.** The sample sheet has an optional column `disease_group`, one of the virtual panels of the
 panel. The report of such a sample opens with that button chosen, says so in its header and beside the buttons, and
 counts what lies outside, with a button that shows all genes. No table, call or other step changes, and without a value

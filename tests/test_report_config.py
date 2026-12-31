@@ -315,6 +315,8 @@ def main():
                  ("report_charts.tsv", "\tdata\tqc_region_depth\t", "\tdata\tno_such_table\t"), "a table of the same tab"),
                 ("findings without columns for an excluded row",
                  ("report_forms.tsv", "gene_regions\texcluded_columns\t", "gene_regions\tstat:nothing\t"), "no excluded_columns"),
+                ("the words of a risk group without the two sides of a pair",
+                 ("report_forms.tsv", "\trisk_words\tknown_pair: gene_a + gene_b", "\trisk_words\tknown_pair: gene_a"), "NAME: SIDE + SIDE"),
                 ("an empty cell",
                  ("report_words.tsv", "not counted\tnothing was counted for the row", "not counted\t"), "empty")):
             got = broken(name.replace(" ", "_"), change)
@@ -343,8 +345,8 @@ def main():
         source = form["made_from"]
         source_names = [c["column"] for c in cfg.columns[source]] if source else []
         if source:
-            # the words of a gene that is read in part come after the columns made here
-            made = [column for column, _how in form["specs"]] + (["partly_covered"] if form["partly_covered"] else [])
+            # the words of a gene that is read in part, and those of a risk group, come after the columns made here
+            made = [column for column, _how in form["specs"]] + (["partly_covered"] if form["partly_covered"] else []) + (["risk_words"] if form["risk_words"] else [])
             check(f"18 {tid}: every column that is made is listed, and no other",
                   sorted(made) == sorted(names) and len(set(made)) == len(made),
                   str(sorted(set(made) ^ set(names))))

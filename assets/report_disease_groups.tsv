@@ -1,0 +1,17 @@
+# What a disease group brings to the report of a sample whose sheet names it, beside the
+# virtual panel the report opens on. One row for each group; a group without a row has nothing more.
+#
+# group        a virtual panel (report_gene_group_notes.tsv, or the panel's own table)
+# material     what the samples of this group are made of; it stands on the card of the risk group
+# low_share    percent. Under this share of tumour cells low_words stand beside the risk group.
+#              A starting value of this table: the laboratory sets it.
+# low_words    what a low share can mean for such a sample
+# always       how the sentences of the head of risk_rules begin that always stand on the card,
+#              joined by |; each has to begin one line of that head
+# table        a table of the report, and
+# table_words  the line that stands over it, on the page and in the final report
+# basis        where the row is taken from
+#
+# Read by bin/report_builder/disease_group.py.
+group	material	low_share	low_words	always	table	table_words	basis
+Myeloma	The sample is sorted CD138-positive plasma cells.	50	That is low for sorted plasma cells: the sorting may have failed.	Set at diagnosis|Serum beta-2 microglobulin|The shares of the consensus	germline_candidates	This sample is sorted plasma cells and holds few normal cells. An inherited and an acquired variant cannot be told apart here by the share of the reads that carry it.	laboratory, 30 December 2026: myeloma samples are sorted CD138-positive plasma cells; low_share is not from the laboratory

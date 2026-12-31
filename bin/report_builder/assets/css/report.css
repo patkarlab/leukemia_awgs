@@ -583,6 +583,12 @@ body.final-open .cr-main, body.final-open .cr-header { display: none; }
   .cr-bar .cr-chip { white-space: normal; text-align: left; }
   .cr-actions { flex-wrap: wrap; }
 }
+.cr-risk { padding: 1px 9px; border-radius: 4px; background: #e9edf0; font-size: 15px; }
+.cr-panel[data-panel="risk"] .cr-line { flex-wrap: wrap; }
+.cr-panel[data-panel="risk"] .cr-bar-warn { color: #7a4b00; font-weight: 600; }
+.cr-panel[data-panel="risk"] p { margin: 4px 0; }
+.cr-risk-lesions { margin: 6px 0; }
+@media (min-width: 601px) { .cr-risk-lesions th, .cr-risk-lesions td:nth-child(2) { white-space: nowrap; } }
 .cr-bar-group { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .cr-bar-count { display: flex; flex-wrap: wrap; gap: 3px 18px; font-size: 13px; }
 .cr-bar-count .cr-bar-warn { color: #7a4b00; font-weight: 600; }

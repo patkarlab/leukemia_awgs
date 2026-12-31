@@ -26,6 +26,7 @@ import re
 
 import gene_groups
 import report_config
+import risk_group
 import table_view
 
 FILE = "report_gene_findings.tsv"
@@ -180,7 +181,10 @@ def make(rows, groups, regions, held, entries, forms, words):
                 named = names_in([cell(c) for c in row["genes"]], words)
                 region = cell(row["region"]) if row["region"] else ""
                 here = entries_for(groups, regions, named, region)
-                out.append(dict({c: fill(t, cell, words) for c, t in row["cells"].items()},
+                filled = {c: fill(t, cell, words) for c, t in row["cells"].items()}
+                if risk_group.COLUMN in table["names"] and cell(risk_group.COLUMN) != NONE:      # beside the tier
+                    filled["reading"] = "\n".join(x for x in (filled["reading"], cell(risk_group.COLUMN)) if x)
+                out.append(dict(filled,
                                 kind=kinds.index(row["kind"]), table=row["table"], key="|".join(cell(k) for k in entry["key"]),
                                 of=of if chosen is None else chosen, genes=here,
                                 named=[n for n in dict.fromkeys(named) if n not in here] if not here else []))

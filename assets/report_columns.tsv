@@ -1275,3 +1275,4 @@ cn_drivers	hypothesis	14	Hypothesis	no	no	result	none	The hypothesis the row bel
 cn_drivers	driver_id	15	Key	no	no	result	none	The hypothesis and the gene.
 cn_drivers	place	16	Order	no	no	result	none	The place in the starting order: the genes furthest from the copies expected first, then those in the smallest change.
 rearrangement_events|junctions|junctions_excluded|gene_regions|gene_segments|cn_changes|cn_drivers|duplication_rows|variants_pass|variants_all|germline_candidates|germline_gene_sv	partly_covered	216	Gene read in part	no	yes	wording	none	The words of the panel for a gene it cannot read as a whole (the panel's table partly_covered_genes). none: the row names no such gene. It filters nothing.
+rearrangement_events|junctions	risk_words	220	Risk group	no	yes	wording	none	What the dictionary of the panel says of the pair for the risk group of the disease the sample sheet names. Only a report of such a sample has it.

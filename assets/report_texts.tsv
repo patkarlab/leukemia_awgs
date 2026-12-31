@@ -243,6 +243,37 @@ label_gene_has	gene: {copies}
 label_part_copies	part {copies}
 label_exons_have	{exons}: {copies}
 label_clear_all_filters	Clear all filters
+label_risk_title	Risk group of {disease}
+label_risk_hypothesis	Read under the chosen hypothesis of the copy number fit; it is read again when another is chosen.
+label_risk_not_assessed	not assessed
+label_risk_double_hit	double-hit: {n} criteria are met
+label_risk_share	The copy number fit finds {share} percent of tumour cells.
+label_risk_no_share	The share of tumour cells cannot be stated from the copy number.
+label_risk_time_point	Time point (sample sheet): {when}.
+label_risk_no_time_point	The sample sheet names no time point.
+label_risk_found	found
+label_risk_absent	not found
+label_risk_unread	not read
+label_risk_in_cells	, in {share} percent of the tumour cells
+label_risk_below	{said}: below the {least} percent the lesion asks for
+label_risk_no_gene	{gene} is no region of the gene-level table.
+label_risk_no_bin	{gene}: the copy number fit gives no copies here ({said}).
+label_risk_disagree	{gene}: the hypothesis and the gene-level table do not agree ({said}; the hypothesis gives {copies}, {measured} are measured over all cells).
+label_risk_no_cell_share	{said}; the share of the tumour cells that carry it is not stated, and the lesion asks for {least} percent.
+label_risk_left_out	{gene} was not read: {reason}
+label_risk_no_depth	{gene} was not read: no base of it has the depth asked for.
+label_risk_unasked	{gene}: {n} variant(s) that no source calls so, and not every source was asked.
+label_risk_germline	{gene}: {change} stands among the germline candidates. An inherited and an acquired variant cannot be told apart here.
+label_risk_no_variant	{gene}: none of its {n} variant(s) is read so by a source.
+label_risk_outside_view	{name}: outside the starting view of the rearrangements ({molecules} molecules, {reads} reads).
+label_risk_by_band	{name}: matched in part, by band and not by gene.
+label_risk_no_junction	no junction with this name
+label_risk_not_built	The table "{table}" is not there: {reason}
+label_risk_reference	Reference
+label_risk_rule	Rule
+label_risk_lesion	Lesion
+label_risk_read_as	Read as
+label_risk_evidence	Evidence, or why it was not read
 label_group_header	opens on {group}, the disease group of the sample sheet
 label_group_opened	The report opens on {group}, the disease group of the sample sheet.
 label_group_named	The disease group of the sample sheet is {group}.

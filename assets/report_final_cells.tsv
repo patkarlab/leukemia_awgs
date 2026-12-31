@@ -38,7 +38,7 @@ rearrangement_events	row	1	Event	*{event_name}	The name of the event: that of th
 rearrangement_events	row	2	Kind	{sv_type}|, {sv_len:length}	The type of the change and its size.
 rearrangement_events	row	3	Junction	{side_a_name} {side_a_chrom}:{side_a_start}| – {side_b_name} {side_b_chrom}:{side_b_start}	Where the two ends lie, by gene or band.
 rearrangement_events	row	4	Support	{support_molecules:molecule:molecules}|~ from {molecules_from}|, {support_reads:read:reads}| counted by the callers|, {callers_n:caller:callers}|-in one piece on GRCh38: {hg38_one_piece}	Molecules and reads that carry it, and the callers that report it.
-rearrangement_events	row	5	Reading	{tier}|-{known_place}|-{known_place_doubt}|-{partly_covered}|-{entity}|-{flag_reason}	What the tables of the laboratory say of it.
+rearrangement_events	row	5	Reading	{tier}|-{risk_words}|-{known_place}|-{known_place_doubt}|-{partly_covered}|-{entity}|-{flag_reason}	What the tables of the laboratory say of it.
 duplication_rows	row	1	Event	*{gene}|~ {label}	The name of the event: that of the dictionary, or its genes or bands.
 duplication_rows	row	2	Kind	{kind} duplication|, {length:length}	The type of the change and its size.
 duplication_rows	row	3	Junction	{chrom}:{start}	Where the two ends lie, by gene or band.

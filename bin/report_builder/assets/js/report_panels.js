@@ -1531,6 +1531,30 @@
 
     /* ------------------------------------------------------ the cards of the case */
 
+    /* The risk group of the disease the sample sheet names (risk_group.py), under the
+     * chosen hypothesis. Every word was worked out by the builder; nothing is decided here. */
+    function drawRisk() {
+      var risk = manifest.risk;
+      panel("risk").forEach(function (node) {
+        clear(node);
+        if (!risk) { return; }
+        var t = risk.texts, now = risk.by[risk.follows ? P.chosenKey(risk.follows) : ""], state = now.group === null ? t.not_assessed : now.group;
+        function line(text, cls, extra) { return el("p", Object.assign({ class: cls || "cr-small", text: text }, extra || {})); }
+        node.appendChild(el("div", { class: "cr-line" }, [el("h3", { text: fill(t.title, { disease: risk.disease }) }),
+          el("strong", { class: "cr-risk", "data-risk": now.group || "", text: state + (now.name ? ", " + now.name : "") }),
+          now.double_hit ? el("strong", { "data-double-hit": now.criteria.join(""), text: fill(t.double_hit, { n: now.criteria.length }) }) : null,
+          el("span", { "data-share": now.low ? "low" : "", class: now.low ? "cr-bar-warn" : "", text: now.share + (now.low ? " " + now.low : "") })].filter(Boolean)));
+        if (now.rule) { node.appendChild(line(t.rule + ": " + now.rule + ". " + t.reference + ": " + now.reference, "cr-risk-rule", { "data-rule": "" })); }
+        now.added.forEach(function (text) { node.appendChild(line(text, "", { "data-added": "" })); });
+        var order = [["found", t.found], ["not read", t.unread], ["absent", t.absent]];
+        node.appendChild(el("table", { class: "cr-rows cr-risk-lesions" }, [el("thead", {}, [el("tr", {}, [t.lesion, t.read_as, t.evidence].map(function (h) { return el("th", { scope: "col", text: h }); }))]),
+          el("tbody", {}, order.reduce(function (rows, o) {
+            return rows.concat(now.lesions.filter(function (x) { return x.state === o[0]; }).map(function (x) {
+              return el("tr", { "data-lesion": x.lesion, "data-lesion-state": x.state }, [el("th", { scope: "row", text: x.words }), el("td", {}, [x.state === "absent" ? o[1] : el("strong", { text: o[1] })]), el("td", { text: x.said })]); }));
+          }, []))]));
+        [risk.legend, risk.material + " " + risk.time_point].concat(risk.always, risk.follows ? [t.hypothesis] : []).forEach(function (text) { node.appendChild(line(text)); });
+      });
+    }
     function drawCards() {
       panel("cards").forEach(function (node) {
         if (!visible(node)) { return; }
@@ -1749,6 +1773,7 @@
     function shown(node) {
       if (node.querySelector('[data-panel="genome"]')) { drawGenome(); }
       if (node.querySelector('[data-panel="cards"]')) { drawCards(); }
+      if (node.querySelector('[data-panel="risk"]')) { drawRisk(); }
       if (node.querySelector('[data-panel="gaps"]')) { drawGaps(); }
       if (node.querySelector('[data-panel="partly_covered"]')) { drawPartly(); }
       if (node.querySelector('[data-panel="tool_pictures"]')) { drawTools(); }
@@ -1766,7 +1791,7 @@
       statesAgain();
       Array.prototype.forEach.call(document.querySelectorAll("input[data-tick-of]"), function (box) { box.checked = P.selection().has(box.getAttribute("data-tick-of"), box.getAttribute("data-tick-key")); });
     }
-    function chosen(id) { if (id === HYP) { drawGenome(); drawChromosome(); drawGene(); drawCircle(); drawGaps(); drawCards(); drawGenes(); } }
+    function chosen(id) { if (id === HYP) { drawGenome(); drawChromosome(); drawGene(); drawCircle(); drawGaps(); drawCards(); drawRisk(); drawGenes(); } }
     var timer = null;
     window.addEventListener("resize", function () {
       window.clearTimeout(timer);

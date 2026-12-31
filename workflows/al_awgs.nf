@@ -122,6 +122,13 @@ def reportRuleFiles(meta) {
     if (lesions) {
         named['lesion_targets'] = lesions
     }
+    // The risk group of a disease, and the dictionary, whose column risk_group says
+    // what a named pair means for it (bin/report_builder/risk_group.py).
+    if (panel.risk_rules) {
+        named['risk_rules'] = panel.risk_rules
+        named['risk_lesions'] = panel.risk_lesions
+        named['fusion_dictionary'] = panelTable(meta.panel, 'fusion_dictionary', params.al_fusion_dict)
+    }
     (['copy_state_columns', 't2t_chr', 'gene_model_t2t', 'partly_covered_genes'] + report_interval_keys).each { key ->
         if (panel[key]) {
             named[key] = panel[key]
@@ -474,7 +481,7 @@ workflow AL_AWGS {
                                'final_sections', 'final_cells', 'karyotype_words', 'abbreviations', 'final_arcs',
                                'tool_pictures', 'tool_rows', 'tool_marrow', 'tool_lineages',
                                'tool_maps',
-                               'signature_words', 'signature_regions'].collect { name ->
+                               'signature_words', 'signature_regions', 'disease_groups'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) } +
         [file("${projectDir}/assets/panel_virtual_panels.tsv", checkIfExists: true)]
 

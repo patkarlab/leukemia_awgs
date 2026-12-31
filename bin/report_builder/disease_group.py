@@ -7,6 +7,10 @@ of the panel. The report opens with the button of that panel chosen and says so.
 starting view and no more: no table is made smaller, the findings outside the group are
 counted beside the buttons, and "Clear all filters" shows every gene.
 
+What else a disease group brings is a row of report_disease_groups.tsv: what its samples
+are made of, the share of tumour cells that is low for them, the sentences of the risk rules
+that always stand on the card (risk_group.py), and words over one table.
+
 It is read from the row of the sample sheet that the report has for its tab of the case.
 Without a value there is no entry in the manifest and the report opens on all genes.
 """
@@ -20,11 +24,35 @@ COLUMN = "disease_group"
 COLUMNS = ["item", "column", "value", "about"]
 # What the sheet's table writes for a cell that states nothing (bin/sample_sheet_row.py).
 NOT_STATED = "not stated"
+FILE = "report_disease_groups.tsv"
+NOTE_COLUMNS = ["group", "material", "low_share", "low_words", "always", "table", "table_words", "basis"]
 TEXTS = ("group_opened", "group_named", "group_outside", "group_none_outside", "group_show_all", "group_show_it", "group_header")
 
 
 class DiseaseGroupError(Exception):
     pass
+
+
+def notes(cfg, name):
+    """The row of the asset table for a disease group: {material, low_share, low_words, always,
+    table, table_words}; None without one."""
+    path = cfg.assets / FILE
+    if not path.is_file():
+        return None
+    cfg.files["disease_groups"] = path
+    rows = report_config.read_asset(path, NOTE_COLUMNS)
+    if len({r["group"] for r in rows}) != len(rows):
+        raise DiseaseGroupError(f"{FILE}: a group is listed twice")
+    for row in rows:
+        where = f"{FILE}, {row['group']}"
+        try:
+            row["low_share"] = float(row["low_share"])
+        except ValueError:
+            raise DiseaseGroupError(f"{where}: low_share is a number of percent") from None
+        if row["table"] not in cfg.columns:
+            raise DiseaseGroupError(f"{where}: no table {row['table']}")
+        row["always"] = [s.strip() for s in row["always"].split("|")]
+    return next((r for r in rows if r["group"].casefold() == name.casefold()), None)
 
 
 def read(inputs, groups, bar, labels):

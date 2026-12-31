@@ -105,6 +105,7 @@ import charts  # noqa: E402
 import drawings  # noqa: E402
 import overview  # noqa: E402
 import report_config  # noqa: E402
+import risk_group  # noqa: E402
 import service_blocks  # noqa: E402
 import service_tablets  # noqa: E402
 import tab_parts  # noqa: E402
@@ -151,9 +152,10 @@ def own_files(report):
 
 
 def columns_made(entry):
-    """The columns of a table that was made, without the one that is added to a table
-    after it is there (partly_covered.py), which check_partly holds."""
-    return [n for n in entry["columns"] if n != partly_covered.COLUMN]
+    """The columns of a table that was made, without those that are added to a table
+    after it is there: that of partly_covered.py, which check_partly holds, and that of
+    risk_group.py, which check_risk holds."""
+    return [n for n in entry["columns"] if n not in (partly_covered.COLUMN, risk_group.COLUMN)]
 
 
 def check_partly(manifest, cfg, held, rule_files, problems):
@@ -179,6 +181,26 @@ def check_partly(manifest, cfg, held, rule_files, problems):
                 continue
             if table["column"](partly_covered.COLUMN) != want:
                 problems.add(tid, f"column {partly_covered.COLUMN}: the words are not those the table of the panel gives for its rows")
+
+
+def check_risk(manifest, cfg, held, risk, inputs, wording, problems):
+    """The card of the risk group, made again from the tables of the page, is the same, and
+    the words beside the tier of a pair are those of the dictionary."""
+    entries, tables = {t["id"]: t for t in manifest.get("tables", [])}, risk[2]
+    try:
+        want = build_report.risk_card(cfg, risk, held, entries, inputs, manifest.get("gene_findings"), wording)
+    except (build_report.BuildError, KeyError, ValueError) as exc:
+        problems.add("risk group", f"cannot be worked out again: {exc}")
+        return
+    if manifest.get("risk") != json.loads(json.dumps(want)):
+        problems.add("risk group", "the card is not what the tables of the page and of the panel give")
+    for tid, table in held.items():
+        rule = cfg.form_of(tid)["risk_words"]
+        if (risk_group.COLUMN in table["names"]) != bool(rule and tables):
+            problems.add(tid, f"the column {risk_group.COLUMN} stands where the panel has rules for the disease group of the sample, and nowhere else")
+        elif rule and tables and table["column"](risk_group.COLUMN) != risk_group.cells(
+                tables, rule, column_store.table_of(list(rule), {n: table["column"](n) for n in rule}, table["rows"])):
+            problems.add(tid, f"column {risk_group.COLUMN}: the words are not those of the dictionary")
 
 
 def check_facts(cfg, held, inputs, problems):
@@ -395,7 +417,7 @@ def check_drugs(manifest, cfg, held, problems):
         problems.add("groups of drugs", "they are not those of report_drug_groups.tsv")
 
 
-def check_overview(manifest, cfg, assets, held, words, problems, inputs, rule_files):
+def check_overview(manifest, cfg, assets, held, words, problems, inputs, rule_files, of_group=None):
     """The blocks of figures, worked out again from the tables as the page holds
     them, are the same; so are the parts of the tabs and the cards of the case."""
     try:
@@ -407,7 +429,7 @@ def check_overview(manifest, cfg, assets, held, words, problems, inputs, rule_fi
         cards = tab_parts.read_cards(cfg)
         tab_parts.check_cards(cards, {t["id"]: t for t in manifest.get("tables", [])})
         final = overview.read_final(Path(assets), cfg)
-        notes = build_report.notes_of(cfg, inputs)
+        notes = build_report.notes_of(cfg, inputs, of_group)
         want_final = None if final is None else json.loads(json.dumps(overview.build_final(
             final, held, {t["id"]: t for t in manifest.get("tables", [])}, manifest.get("stated") or {},
             build_report.report_values(manifest), input_notes.on_sheet(cfg.sheet, notes), build_report.final_copies(cfg, inputs, rule_files),
@@ -1192,14 +1214,20 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
     wording = build_report.texts(cfg)
     inputs = build_report.read_inputs(inputs_file, cfg)
     build_report.fit_columns(cfg, inputs)
+    try:
+        risk = build_report.risk_of(cfg, inputs, rule_files or {}, build_report.panel_groups(cfg, rule_files or {}))
+    except build_report.BuildError as exc:
+        problems.add("risk group", str(exc))
+        risk = (None, None, None)
     if case is not None and manifest.get("case") != case:
         problems.add("manifest", f"the report is of case {manifest.get('case')}, not {case}")
     if set(manifest.get("words") or {}) != set(cfg.words) | {""}:
         problems.add("manifest", "the words that are not a value are not the asset table's")
     manifest["columns_followed"], held = check_tables(
         report, manifest, cfg, inputs, cfg.words, wording, problems, rule_files)
-    check_overview(manifest, cfg, assets, held, cfg.words, problems, inputs, rule_files)
+    check_overview(manifest, cfg, assets, held, cfg.words, problems, inputs, rule_files, risk[1])
     check_partly(manifest, cfg, held, rule_files or {}, problems)
+    check_risk(manifest, cfg, held, risk, inputs, wording, problems)
     check_facts(cfg, held, inputs, problems)
     check_findings(manifest, cfg, held, rule_files or {}, problems, wording)
     check_bar(manifest, cfg, held, problems, inputs, rule_files or {}, wording)
