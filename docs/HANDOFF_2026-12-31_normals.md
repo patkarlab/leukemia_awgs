@@ -3,7 +3,7 @@
 State of 31 December 2026. The order is `docs/normals/WORK_1.md` with part B2 on `design/report-layout`; the plan of the lists is `docs/normals/LIST_FROM_NORMALS.md`. Points 1 to 18
 are done; the work stops here. **This is regression and measurement only; which calls are true is the laboratory's to judge.** Samples are named by their lesion, normals as N1 to N3.
 
-**Fixed rule of the laboratory: the sequencer's BAM files in `/goast/leukemia_awgs/sequences` are never deleted, moved or changed.** It stands in `CLAUDE.md` as rule 15.
+**Fixed rule of the laboratory: the sequencer's BAM files in `/goast/leukemia_awgs/sequences` are never changed, and none is deleted without a proven backup.** This is the wording of 17:44; it replaces "never deleted, moved or changed". It stands in `CLAUDE.md` as rule 15.
 
 ## 1. What changed
 

@@ -42,6 +42,9 @@ the handoff wins.
     leaves the default view or leaves PASS is a stop.
 14. On the server: work directories under `/goast`; stop only programs you started, by id; ask
     before any step that needs more than 300 GB of new disk.
-15. **Fixed rule of the laboratory, 31 December 2026: the sequencer's BAM files in
-    `/goast/leukemia_awgs/sequences`, of patients and of normals, are NEVER deleted, moved or
-    changed. They are only read. No permission to make space covers them, now or later.**
+15. **Fixed rule of the laboratory, 31 December 2026 (17:44, in place of the wording of 13:09): do
+    not delete without a backup. The sequencer's BAM files in `/goast/leukemia_awgs/sequences`, of
+    patients and of normals, are never changed, and none is deleted before its copy on Google Drive
+    has been proven by the steps in `docs/archive_of_reads/WORK.md` (branch `design/report-layout`).
+    A permission to make space does not cover them. No password, token or key of the archive goes
+    into a chat, a log, the repository or a memory file.**
