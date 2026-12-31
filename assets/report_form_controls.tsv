@@ -93,7 +93,7 @@ normals_cnv	show	2	line	show	Any vote	not applicable	tier = 1 | 2 | 3 | review	n
 normals_cnv	show	3	line	show	Not assessed	not applicable	tier = not assessed	no	The genes the method could not read.
 normals_cnv	show	4	line	show	All	not applicable	none	no	Every gene of the panel, and every piece with a vote.
 normals_arms	show	1	line	show	All	not applicable	none	yes	Every arm.
-normals_arms	show	2	line	show	Changed	not applicable	reading != the copies alike | not read	no	The arms whose copies differ or whose depth departs from the normals, and those whose depth was not assessed.
+normals_arms	show	2	line	show	Changed	not applicable	reading != the copies alike | the copies alike, depth not assessed | not read	no	The arms whose copies differ or whose depth departs from the normals.
 germline_candidates	show	21	line	show	High or moderate	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
 germline_candidates	show	22	line	show	Scored oncogenic	not applicable	OncoVI_Classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
 germline_candidates	show	24	line	show	Not in a duplicated region	not applicable	in_duplicated_region = no	no	The rows that do not lie in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.

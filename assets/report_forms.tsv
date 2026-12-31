@@ -299,7 +299,7 @@ normals_cnv	detail:5	Junction; junction_*	What the long reads give besides.
 normals_arms	shape	grid	A plain table with a row of controls.
 normals_arms	folded	yes	Folded away until the reader opens it.
 normals_arms	stat:rows	count reading != not read	The arms that were read.
-normals_arms	stat:changed	count reading != the copies alike | not read	The arms with a difference.
+normals_arms	stat:changed	count reading != the copies alike | the copies alike, depth not assessed | not read	The arms whose copies differ or whose depth departs from the normals.
 variants_pass|variants_all	shape	browser	One line per variant, headings that sort, the detailed filters behind a button, and three states per row: included, excluded with a reason, neither. A click on a line opens the whole record.
 variants_pass|germline_candidates	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; VV_other_transcript = VV_HGVSc; CAVA_other_transcript = CAVA_HGVSc against HGVSc	Consequence and description can be of two transcripts: VEP chooses the one of the consequence, VariantValidator and CAVA describe on the one they hold. Both are named then, for every gene.
 variants_all	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; CAVA_other_transcript = CAVA_HGVSc against HGVSc	The same for the table of every row, which VariantValidator does not describe.

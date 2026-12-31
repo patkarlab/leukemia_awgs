@@ -109,7 +109,8 @@ normals_arms	reading	loss of one copy	loss of one copy	cool	1
 normals_arms	reading	gain of one copy	gain of one copy	strong	2
 normals_arms	reading	two of one copy, none of the other	two of one copy, none of the other	good	3
 normals_arms	reading	the copies alike	the copies alike	text	4
-normals_arms	reading	not read	not read	text	5
+normals_arms	reading	the copies alike, depth not assessed	the copies alike, depth not assessed	text	5
+normals_arms	reading	not read	not read	text	6
 variants_pass|variants_all|germline_candidates	IMPACT	HIGH	HIGH	strong	1
 variants_pass|variants_all|germline_candidates	IMPACT	MODERATE	MODERATE	warm	2
 variants_pass|variants_all|germline_candidates	IMPACT	LOW	LOW	text	3

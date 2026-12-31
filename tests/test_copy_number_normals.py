@@ -25,6 +25,7 @@ Copy number read against the normals of a panel, on made-up regions, reads and c
 import math
 import os
 import random
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -340,6 +341,10 @@ def arms(rules):
     check("9 the copies are read where the depth is not", x["Qp"]["reading"] == "the copies alike, depth not assessed" and x["Qp"]["log2"] == ".", x["Qp"])
     x = {r["arm"]: r for r in cnv_arms.rows_of(bands, regions, [], pieces(), rules, ("chrQ",))}
     check("9 a chromosome the sample has one copy of is not read", x["Qp"]["reading"] == "not read" and x["Qp"]["z"] == ".", x["Qp"])
+    text = (REPO / "assets" / "report_forms.tsv").read_text() + (REPO / "assets" / "report_form_controls.tsv").read_text()
+    quiet = [set(c.split(" | ")) for c in re.findall(r"^normals_arms\t.*reading != ([^\t]*)\t", text, re.M) if "alike" in c]
+    check("9 the report counts no arm as changed whose copies are alike and whose depth was not assessed",
+          len(quiet) == 2 and all(q == {"the copies alike", "the copies alike, depth not assessed", "not read"} for q in quiet), quiet)
     own = cnv_arms.read_arms(REPO / "assets" / "chm13v2.0_cytobands_allchrs.bed")
     check("9 every chromosome of the table of bands has two arms", len(own) >= 24 and all(len(v) == 2 for v in own.values()), {k: len(v) for k, v in own.items()})
 
