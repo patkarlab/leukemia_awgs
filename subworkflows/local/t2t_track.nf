@@ -31,7 +31,7 @@ include { GENE_CNV             } from '../../modules/local/gene_cnv.nf'
 include { SAMPLE_SEX           } from '../../modules/local/sample_sex.nf'
 include { GENE_CNV_JUNCTIONS   } from '../../modules/local/gene_cnv_junctions.nf'
 include { GENE_CNV_RUN         } from '../../modules/local/gene_cnv_run.nf'
-include { panelPath            } from './utils.nf'
+include { panelPath; panelTable } from './utils.nf'
 include { focalTargets         } from './utils.nf'
 
 workflow T2T_TRACK {
@@ -329,15 +329,15 @@ workflow T2T_TRACK {
                           file(params.panels[meta.panel].evidence_rules
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                           file(params.panels[meta.panel].known_places
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                          file(params.cytoband_bed_t2t, checkIfExists: true),
+                          // the fusion tables of the panel, or the shared ones
+                          file(panelTable(meta.panel, 'fusion_dictionary', params.al_fusion_dict), checkIfExists: true),
+                          file(panelTable(meta.panel, 'fusion_anchors', params.al_fusion_anchors), checkIfExists: true),
+                          file(params.al_excluded_junctions ?: "${projectDir}/assets/NO_FILE"),
+                          file(panelTable(meta.panel, 'lesion_targets', params.al_lesion_targets)
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
-                },
-                file(params.cytoband_bed_t2t,   checkIfExists: true),
-                file(params.al_fusion_dict,     checkIfExists: true),
-                file(params.al_fusion_anchors,  checkIfExists: true),
-                file(params.al_excluded_junctions ?: "${projectDir}/assets/NO_FILE"),
-                params.al_lesion_targets
-                    ? file(params.al_lesion_targets, checkIfExists: true)
-                    : file("${projectDir}/assets/NO_FILE")
+                }
             )
 
             // The records the exclusion list of the panel took out, for the
@@ -396,10 +396,10 @@ workflow T2T_TRACK {
                         tuple(meta, table, bam, bai, reads,
                               file(params.panels[meta.panel].evidence_rules
                                        ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
-                              params.panels[meta.panel]?.junctions_by_orientation ? true : false)
-                    },
-                // the anchor table, for the exchange ids, as the merge reads it
-                file(params.al_fusion_anchors, checkIfExists: true)
+                              params.panels[meta.panel]?.junctions_by_orientation ? true : false,
+                              // the anchor table, for the exchange ids, as the merge reads it
+                              file(panelTable(meta.panel, 'fusion_anchors', params.al_fusion_anchors), checkIfExists: true))
+                    }
             )
             MERGE_TRANSLOCATIONS(
                 JUNCTION_EVIDENCE.out.annotated.map { meta, annotated ->
@@ -408,9 +408,9 @@ workflow T2T_TRACK {
                           file(params.panels[meta.panel]?.caller_orientation_columns
                                    ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                           file(params.panels[meta.panel]?.evidence_rules
-                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true))
-                },
-                file(params.al_fusion_anchors, checkIfExists: true))
+                                   ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                          file(panelTable(meta.panel, 'fusion_anchors', params.al_fusion_anchors), checkIfExists: true))
+                })
 
             // Run-mates and the stored set (junction_carriers_v1). For a
             // panel with evidence rules the table of each sample gains how

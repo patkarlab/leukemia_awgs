@@ -62,7 +62,7 @@ include { COPY_NUMBER_PLOT             } from '../../modules/local/copy_number_p
 include { COPY_NUMBER_SELECT           } from '../../modules/local/copy_number_select.nf'
 include { COPY_NUMBER_RUN_MATES        } from '../../modules/local/copy_number_run_mates.nf'
 include { COPY_NUMBER_CROSSCHECK       } from '../../modules/local/copy_number_crosscheck.nf'
-include { panelPath                    } from './utils.nf'
+include { panelPath; panelTable        } from './utils.nf'
 
 workflow COPY_NUMBER {
 
@@ -81,7 +81,6 @@ workflow COPY_NUMBER {
     refs_table  = file(params.copy_number_reference_files, checkIfExists: true)
     level_files = file(params.copy_number_two_read_level_files, checkIfExists: true)
     classes     = file(params.karyotype_classes,           checkIfExists: true)
-    lesions     = file(params.karyotype_lesions,           checkIfExists: true)
     port_source = file(params.copy_number_port_source,     checkIfExists: true)
     cytobands   = file(params.copy_number_cytobands,       checkIfExists: true)
     iscn_terms  = file(params.karyotype_iscn_terms,        checkIfExists: true)
@@ -150,9 +149,10 @@ workflow COPY_NUMBER {
                 def stated = values[meta.id] ?: [:]
                 // the blast percentage goes to the step's environment; '.' stands for no value
                 tuple(meta, bins, two_read, sites, candidates, windows,
-                      stated.blast_percent ?: '.', stated.dna_index ?: '')
+                      stated.blast_percent ?: '.', stated.dna_index ?: '', rules, classes,
+                      file(panelTable(meta.panel, 'karyotype_lesions', params.karyotype_lesions), checkIfExists: true))
             },
-        rules, classes, lesions, port_source, refs_table, level_files, cytobands, iscn_terms, sex_complement
+        port_source, refs_table, level_files, cytobands, iscn_terms, sex_complement
     )
 
     // One picture per hypothesis: the measured values with what the

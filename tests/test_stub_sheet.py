@@ -14,8 +14,10 @@ run never reached those steps, and a fault in the module of one of them went
 unseen through six commits.
 
 This test holds the sheet to it: every panel of the sheet has two samples
-with the same enrichment, and every panel of conf/panels.config is in the
-sheet.
+with the same enrichment, and every panel of conf/panels.config whose files
+are in the repository is in the sheet. A panel whose files lie in a folder of
+the server cannot be: the stub run needs nothing outside the repository
+(tests/test_panel_folder.py runs one where the folder is there).
 """
 
 import csv
@@ -23,6 +25,8 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+
+import panel_blocks
 
 REPO = Path(__file__).resolve().parents[1]
 SHEET = REPO / "tests" / "sample_sheet_stub.csv"
@@ -75,8 +79,9 @@ text = PANELS.read_text()
 block = re.search(r"panels\s*\{(.*)\}\s*\}\s*$", text, re.S)
 names = set(re.findall(r"^        (\w+)\s*\{", text, re.M))
 check("the panels of conf/panels.config are read", len(names) >= 3 and block is not None, str(sorted(names)))
-check("every panel of conf/panels.config has samples in the stub sheet", names <= in_sheet,
-      str(sorted(names - in_sheet)))
+elsewhere = set(panel_blocks.having("folder"))
+check("every panel of conf/panels.config whose files are in the repository has samples in the stub sheet",
+      names - elsewhere == in_sheet, str(sorted(names ^ in_sheet)))
 
 print(f"{len(rows)} samples; panels with two samples of one enrichment: {', '.join(sorted(paired))}")
 print(f"{passed} passed, {failed} failed")

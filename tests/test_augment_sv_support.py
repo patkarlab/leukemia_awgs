@@ -108,6 +108,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin"))
 import augment_sv_support as aug  # noqa: E402
@@ -430,9 +432,9 @@ check("the workflow joins the merged calls and hands both switches on from the p
       and "params.panels[meta.panel]?.junctions_by_orientation ? true : false" in block
       and "params.panels[meta.panel]?.support_from_merged_records ? true : false" in block)
 panels = (REPO / "conf" / "panels.config").read_text()
-check("one panel block sets the key, the one that sets junctions_by_orientation",
-      panels.count("support_from_merged_records = true") == 1
-      and "junctions_by_orientation = true" in panels.split("support_from_merged_records = true")[0][-900:])
+check("the panels of the present set the key, each with junctions_by_orientation, and no legacy panel",
+      panel_blocks.named_by_present("support_from_merged_records")
+      and panel_blocks.having("support_from_merged_records") == panel_blocks.having("junctions_by_orientation"))
 utils = (REPO / "subworkflows" / "local" / "utils.nf").read_text()
 check("launch check: the key is not read as a file",
       "'support_from_merged_records'" in utils.split("def notFiles", 1)[1].split("]", 1)[0])
@@ -646,11 +648,13 @@ check("the module takes the table as a file of its input, staged in a folder of 
 check("the workflow hands the table of the panel block on, or the placeholder",
       "file(params.panels[meta.panel]?.caller_orientation_columns" in block
       and '?: "${projectDir}/assets/NO_FILE", checkIfExists: true))' in block)
-import hashlib  # noqa: E402
-check("one panel block names the table, the one that reads the merged records, with its checksum",
-      panels.count("caller_orientation_columns = ") == 1
-      and "support_from_merged_records = true" in panels.split("caller_orientation_columns = ")[0][-900:]
-      and f"caller_orientation_columns : '{hashlib.md5(WORDING.read_bytes()).hexdigest()[:8]}'" in panels)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import panel_blocks  # noqa: E402
+naming = panel_blocks.having("caller_orientation_columns")
+check("the panel blocks that name the table are those that read the merged records, with its checksum",
+      bool(naming) and naming == panel_blocks.having("support_from_merged_records")
+      and all(panel_blocks.path(name, "caller_orientation_columns") == WORDING
+              and panel_blocks.checksum_holds(name, "caller_orientation_columns") for name in naming))
 check("the merge step is not changed by the option: its module names neither the key nor the table",
       "caller_orientation" not in merge_module and "orientation_columns" not in merge_module)
 

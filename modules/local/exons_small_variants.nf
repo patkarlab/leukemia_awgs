@@ -24,10 +24,8 @@ process EXONS_SMALL_VARIANTS {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(all_rows)
-    path  exons
-    path  impacts
-    path  hotspots
+    // The hotspots come with the sample: a panel may have its own.
+    tuple val(meta), path(all_rows), path(exons), path(impacts), path(hotspots)
     path  rules
 
     output:

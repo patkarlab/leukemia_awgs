@@ -32,6 +32,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO / "tests"), str(REPO / "bin" / "report_builder"), str(REPO / "bin")]
 import column_store  # noqa: E402
@@ -64,7 +66,7 @@ def check(name, ok, detail=""):
         print(f"  FAILED: {name}  {str(detail)[:700]}")
 
 
-def written(path, rows, header=partly_covered.COLUMNS):
+def written(path, rows, header=partly_covered.COLUMNS + [partly_covered.BASIS]):
     path.write_text("# made up\n" + "".join("\t".join(r) + "\n" for r in [header] + rows))
     return {partly_covered.KEY: path}
 
@@ -82,9 +84,11 @@ def units(tmp):
     listed = partly_covered.read(written(tmp / "good.tsv", good), groups)
     check("1 the rows as they stand", [list(r.values()) for r in listed] == good, listed)
     check("1 no table, no gene", partly_covered.read({}, groups) == [] and partly_covered.read(None) == [])
+    own = partly_covered.read(written(tmp / "own.tsv", [["G1", "7", "5", "first."]], ["gene", "exons", "exons_read", "words"]), groups)
+    check("1 a table with columns of its own and no basis", own == [{"gene": "G1", "words": "first.", "basis": ""}], own)
     check("1 a gene listed twice", "listed twice: G1" in refused(written(tmp / "a.tsv", good + good[:1]), groups))
     check("1 a name that is no entry of the panel", "no entry of the panel: G9" in refused(written(tmp / "b.tsv", [["G9", "w", "b"]]), groups))
-    check("1 an empty cell", "empty cell in column basis" in refused(written(tmp / "c.tsv", [["G1", "w", ""]]), groups))
+    check("1 an empty cell", "empty cell in column words" in refused(written(tmp / "c.tsv", [["G1", "", "b"]]), groups))
     check("1 another header", "no column words" in refused(written(tmp / "d.tsv", good, ["gene", "text", "basis"]), groups))
 
     names = ["a", "pair"]
@@ -160,15 +164,14 @@ def without(tmp):
 
 
 def panels():
-    config = (REPO / "conf" / "panels.config").read_text()
-    named = re.findall(r'partly_covered_genes\s*=\s*"\$\{projectDir\}/(\S+)"', config)
-    stated = re.findall(r"partly_covered_genes\s*:\s*'([0-9a-f]{8})'", config)
-    check("5 a panel names one", len(named) >= 1 and len(stated) == len(named), (named, stated))
-    entries = {line.split("\t")[0] for line in (REPO / "assets" / "panel_virtual_panels.tsv").read_text().splitlines() if not line.startswith("#")}
-    for path, md5 in zip(named, stated):
-        rows = partly_covered.read({partly_covered.KEY: REPO / path}, {"genes": entries})
-        check(f"5 {path}: valid, with rows", len(rows) >= 1 and all(r["words"][-1] == "." for r in rows), rows)
-        check(f"5 {path}: its MD5", hashlib.md5((REPO / path).read_bytes()).hexdigest()[:8] == md5, md5)
+    named = panel_blocks.having(partly_covered.KEY)
+    check("5 a panel names one", len(named) >= 1 and all(panel_blocks.stated(p, partly_covered.KEY) for p in named), named)
+    for panel in [p for p in named if panel_blocks.here(p)]:
+        table = panel_blocks.path(panel, "report_virtual_panels") or REPO / "assets" / "panel_virtual_panels.tsv"
+        entries = {line.split("\t")[0] for line in table.read_text().splitlines() if not line.startswith("#")}
+        rows = partly_covered.read({partly_covered.KEY: panel_blocks.path(panel, partly_covered.KEY)}, {"genes": entries})
+        check(f"5 {panel}: valid, with rows", len(rows) >= 1 and all(r["words"][-1] == "." for r in rows), len(rows))
+        check(f"5 {panel}: its MD5", panel_blocks.checksum_holds(panel, partly_covered.KEY))
     flow = (REPO / "workflows" / "al_awgs.nf").read_text()
     check("5 the workflow hands it to the report", re.search(r"\(\[[^\]]*'partly_covered_genes'[^\]]*\] \+ report_interval_keys\)", flow) is not None)
 

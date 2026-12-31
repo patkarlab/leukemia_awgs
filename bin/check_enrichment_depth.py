@@ -32,6 +32,19 @@ Mean depth is measured, with samtools bedcov, over three sets of intervals:
              centromeric satellite (--censat-bed): the depth rejected reads
              leave behind.
 
+A panel whose target BED has had one release has no such intervals. With
+--no-added-intervals the whole panel stands in the place of the comparison:
+
+  ratio_off <= --not-enriched-max      the panel was enriched
+  ratio_off >= --enriched-min          it was not: the panel is read no
+                                       deeper than the genome outside it
+  indeterminate in between
+
+ratio_added and its depth read "not applicable" then, and n_added is 0. This tells a
+sample that was enriched for the panel from one that was not. It does not
+tell two panels that share most of their intervals apart: that rests on the
+declared checksum and on the run report.
+
 Contigs named in --exclude-contigs (the sex chromosomes by default, whose
 depth depends on the patient's sex) are left out of all three. Each set is
 summarised by the median of its intervals' mean depths, which one amplified
@@ -87,9 +100,10 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 EXIT_CONTRADICTION = 3
+NOT_APPLICABLE = "not applicable"
 
 SUMMARY_COLUMNS = [
     "sample", "declared_md5", "expected", "measured", "agreement",
@@ -236,8 +250,12 @@ def main(argv=None) -> int:
                     help="Aligned, indexed BAM file(s) and/or folder(s) of them.")
     ap.add_argument("--panel-bed", required=True, type=Path,
                     help="Current release of the panel, merged intervals, chr-named.")
-    ap.add_argument("--added-bed", required=True, type=Path,
-                    help="The intervals the current release added, chr-named.")
+    group = ap.add_mutually_exclusive_group(required=True)
+    group.add_argument("--added-bed", type=Path,
+                       help="The intervals the current release added, chr-named.")
+    group.add_argument("--no-added-intervals", action="store_true",
+                       help="The panel has one release: compare the panel with "
+                            "the genome outside it.")
     ap.add_argument("--censat-bed", type=Path,
                     help="Centromeric satellite annotation, chr-named. "
                          "Off-panel windows avoid it.")
@@ -290,7 +308,7 @@ def main(argv=None) -> int:
 
     excluded = {c for c in args.exclude_contigs.split(",") if c}
     panel = read_bed(args.panel_bed)
-    added = read_bed(args.added_bed)
+    added = read_bed(args.added_bed) if args.added_bed else []
     censat = read_bed(args.censat_bed) if args.censat_bed else []
     contig_map = {}
     if args.contig_map:
@@ -307,10 +325,16 @@ def main(argv=None) -> int:
             f"--panel-bed (first: {stray[0][3]}); the two files are not of "
             f"the same release")
     lengths_added = [e - s for c, s, e, _ in added if c not in excluded]
-    if not lengths_added:
+    if added and not lengths_added:
         die("every added interval is on an excluded contig")
-    lo = int(min(lengths_added) / args.size_tolerance)
-    hi = int(max(lengths_added) * args.size_tolerance)
+    if added:
+        lo = int(min(lengths_added) / args.size_tolerance)
+        hi = int(max(lengths_added) * args.size_tolerance)
+    else:                                   # every interval of the panel
+        lengths_panel = [e - s for c, s, e, _ in panel if c not in excluded]
+        if not lengths_panel:
+            die("every panel interval is on an excluded contig")
+        lo, hi = min(lengths_panel), max(lengths_panel)
 
     try:
         bams = list_bams(args.bam)
@@ -383,10 +407,18 @@ def main(argv=None) -> int:
     ratio_added = m_added / m_panel if m_panel > 0 else float("nan")
     ratio_off = m_off / m_panel if m_panel > 0 else float("nan")
 
-    if m_panel < args.min_panel_depth or ratio_added != ratio_added:
+    if m_panel < args.min_panel_depth or (added and ratio_added != ratio_added):
         verdict = "indeterminate"
         why = (f"median panel depth {m_panel:.2f} is below "
                f"{args.min_panel_depth:g}")
+    elif not added and ratio_off >= args.enriched_min:
+        verdict, why = "not_enriched", ""
+    elif ratio_off > args.not_enriched_max and not added:
+        verdict = "indeterminate"
+        why = (f"off-panel depth is {ratio_off:.3f} of panel depth, between "
+               f"{args.not_enriched_max:g} and {args.enriched_min:g}")
+    elif not added:
+        verdict, why = "enriched", ""
     elif ratio_off > args.not_enriched_max:
         verdict = "indeterminate"
         why = (f"off-panel depth is {ratio_off:.3f} of panel depth, above "
@@ -416,11 +448,11 @@ def main(argv=None) -> int:
         ("expected", args.expect or ""),
         ("measured", verdict),
         ("agreement", agreement),
-        ("ratio_added", f"{ratio_added:.4f}"),
+        ("ratio_added", f"{ratio_added:.4f}" if added else NOT_APPLICABLE),
         ("ratio_off_panel", f"{ratio_off:.4f}"),
-        ("median_depth_added", f"{m_added:.2f}"),
+        ("median_depth_added", f"{m_added:.2f}" if added else NOT_APPLICABLE),
         ("median_depth_panel", f"{m_panel:.2f}"),
-        ("median_depth_panel_other_size", f"{m_other:.2f}"),
+        ("median_depth_panel_other_size", f"{m_other:.2f}" if added else NOT_APPLICABLE),
         ("median_depth_off_panel", f"{m_off:.3f}"),
         ("n_added", len(by_class.get("added", []))),
         ("n_panel", len(by_class.get("panel", []))),
@@ -442,11 +474,22 @@ def main(argv=None) -> int:
                 fh.write(f"{cls}\t{c}\t{s}\t{e}\t{n}\t{e - s}\t{d:.3f}\n")
 
     sys.stderr.write(
-        f"{args.sample}: added intervals {m_added:.2f}x, size-matched panel "
-        f"{m_panel:.2f}x, off-panel {m_off:.3f}x; ratio_added "
-        f"{ratio_added:.3f}, ratio_off_panel {ratio_off:.3f}; measured "
+        f"{args.sample}: " + (f"added intervals {m_added:.2f}x, size-matched "
+                              if added else "") +
+        f"panel {m_panel:.2f}x, off-panel {m_off:.3f}x; " +
+        (f"ratio_added {ratio_added:.3f}, " if added else "") +
+        f"ratio_off_panel {ratio_off:.3f}; measured "
         f"{verdict}" + (f" ({why})" if why else "") + "\n")
 
+    if agreement == "CONTRADICTS" and not added:
+        sys.stderr.write(
+            f"check_enrichment_depth: ERROR: {args.sample}: the sample sheet "
+            f"declares enrichment BED {args.declared_md5 or '(none)'}. The "
+            f"reads say the panel was not enriched: the genome outside it is "
+            f"read at {ratio_off:.3f} of the depth of the panel. Check the "
+            f"BED that was loaded in MinKNOW against the run worksheet and "
+            f"correct the sample sheet.\n")
+        return EXIT_CONTRADICTION
     if agreement == "CONTRADICTS":
         sys.stderr.write(
             f"check_enrichment_depth: ERROR: {args.sample}: the sample sheet "

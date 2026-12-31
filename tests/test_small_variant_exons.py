@@ -291,7 +291,7 @@ def main():
     published = (REPO / "conf" / "modules.config").read_text()
     flow = (REPO / "workflows" / "al_awgs.nf").read_text()
     call = track[track.index("EXONS_SMALL_VARIANTS("):]
-    check("9 the step reads the table that the last step of the path wrote", "FACTS_SMALL_VARIANTS.out.all," in call[:120], call[:120])
+    check("9 the step reads the table that the last step of the path wrote", "FACTS_SMALL_VARIANTS.out.all.map {" in call[:120], call[:120])
     check("9 the module names the script it imports", "#   small_variant_assets.py" in module and "stub:" in module)
     check("9 the report is handed the rows the step kept", re.search(r"variants_all\s+: HG38_TRACK\.out\.small_variants_exons,", flow) is not None)
     check("9 a run that expects variants looks for them in the table of every row", "CHECK_EXPECTED_VARIANTS(ch_small_variants," in track

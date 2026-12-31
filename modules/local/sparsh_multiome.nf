@@ -59,9 +59,10 @@
 // Without it the input is the placeholder. Which was done is on the status
 // row and in the versions file.
 //
-// A resumed run repeats this step when a word between its script marks,
-// a parameter it names or anything in params.panels changes, for it
-// reads the whole map of the panels.
+// A resumed run repeats this step when a word between its script marks or a
+// parameter it names changes. The two values of the panel block it needs are
+// read through panelValue: a script that names the map of the blocks itself
+// is repeated for every sample whenever any panel changes.
 //
 // The stated values of the sample: the tool takes the blast percentage and
 // the age in years, where the pipeline's sample sheet states them, and only
@@ -109,6 +110,8 @@
 // Research use: the result is published beside the other results and feeds
 // no classification.
 
+include { panelValue } from '../../subworkflows/local/utils.nf'
+
 process SPARSH_MULTIOME {
     tag      "${meta.id}"
     label    'process_medium'
@@ -141,13 +144,13 @@ process SPARSH_MULTIOME {
     def predictions      = classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${classifier}/prediction"
     def shared_folder    = shared.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${shared}"
     def all_folder       = all_reads.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${all_reads}"
-    def second_list      = all_folder ? params.panels[meta.panel]?.multiome_second_alignment_signatures ?: '' : ''
+    def second_list      = all_folder ? panelValue(meta, 'multiome_second_alignment_signatures') ?: '' : ''
     def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"
     // The outside classifiers: the tool's own option, for a panel that asks
     // for them. ClinAML is told of a model folder that does not exist, so
     // that it is not run whatever a user of the server has installed; BALL6
     // needs an option of its own, which is not given.
-    def outside      = params.sparsh_multiome_outside && params.panels[meta.panel]?.multiome_outside_classifiers
+    def outside      = params.sparsh_multiome_outside && panelValue(meta, 'multiome_outside_classifiers')
     def outside_arg  = outside ? '--run_r_classifiers --clinaml_model_dir clinaml_is_left_out' : ''
     def outside_word = outside ? 'run by --run_r_classifiers' : 'not run'
     def places           = [params.sparsh_multiome_dir, params.sparsh_multiome_weights, params.sparsh_multiome_modkit,

@@ -10,7 +10,7 @@
  */
 
 include { PREPARE_INPUT } from '../subworkflows/local/prepare_input.nf'
-include { panelPath     } from '../subworkflows/local/utils.nf'
+include { panelPath; panelTable; reportTablesOfPanel } from '../subworkflows/local/utils.nf'
 include { PANEL_GATE } from '../subworkflows/local/panel_gate.nf'
 include { ENRICHMENT_GATE; ENRICHMENT_RECORD } from '../subworkflows/local/enrichment.nf'
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
@@ -118,8 +118,9 @@ def reportRuleFiles(meta) {
         transcript_exons_hg38    : params.transcript_exons_hg38,
     ]
     // The tier of a single-gene lesion stands in the table of the lesions.
-    if (params.al_lesion_targets) {
-        named['lesion_targets'] = params.al_lesion_targets
+    def lesions = panelTable(meta.panel, 'lesion_targets', params.al_lesion_targets)
+    if (lesions) {
+        named['lesion_targets'] = lesions
     }
     (['copy_state_columns', 't2t_chr', 'gene_model_t2t', 'partly_covered_genes'] + report_interval_keys).each { key ->
         if (panel[key]) {
@@ -458,7 +459,8 @@ workflow AL_AWGS {
     }
 
     // The asset tables of the report of a case, for the steps that read
-    // them.
+    // them. Where the panel of a sample has its own (reportTablesOfPanel),
+    // the step lays it in the place of the shared one.
     def report_asset_tables = ['tabs', 'tables', 'columns', 'words', 'inputs', 'texts', 'page_rules',
                                'forms', 'event_columns', 'form_cells', 'form_controls', 'form_texts',
                                'value_styles', 'page_views',
@@ -559,8 +561,10 @@ workflow AL_AWGS {
                 // the table of a sample that does not get the report
                 .filter { row -> row[1] != null }
                 .map { meta, hbam, hbai, clinical ->
+                    def own = reportTablesOfPanel(meta)
                     tuple(meta, clinical ?: [], hbam, hbai,
-                          file(params.small_variant_rules, checkIfExists: true))
+                          file(params.small_variant_rules, checkIfExists: true),
+                          own.collect { pair -> pair[0] }, own.collect { pair -> pair[1] })
                 }
             IGV_VARIANT_PAGES(
                 ch_variant_pages,
@@ -589,13 +593,15 @@ workflow AL_AWGS {
                 // tables of a sample that does not get the report
                 .filter { row -> row[1] != null }
                 .map { meta, tbam, tbai, hbam, hbai, tandem, intragenic ->
+                    def own = reportTablesOfPanel(meta)
                     tuple(meta,
                           (tandem     ?: []).sort { one -> one.name },
                           (intragenic ?: []).sort { one -> one.name },
                           tbam, tbai, hbam, hbai,
                           params.panels[meta.panel]?.evidence_rules
                               ? file(params.panels[meta.panel].evidence_rules, checkIfExists: true)
-                              : file("${projectDir}/assets/NO_FILE"))
+                              : file("${projectDir}/assets/NO_FILE"),
+                          own.collect { pair -> pair[0] }, own.collect { pair -> pair[1] })
                 }
             IGV_DUPLICATION_PAGES(
                 ch_dup_pages,
@@ -904,9 +910,11 @@ workflow AL_AWGS {
                 def pairs = (row.size() > 3 && row[2] != null) ? [row[2], row[3]].transpose() : []
                 pairs = pairs.sort { a, b -> a[0] <=> b[0] ?: a[1].name <=> b[1].name }
                 def rules = reportRuleFiles(row[1])
+                def own = reportTablesOfPanel(row[1])
                 tuple(row[1], pairs.collect { pair -> pair[0] }, pairs.collect { pair -> pair[1] },
                       rules.collect { rule -> rule[0] }, rules.collect { rule -> rule[1] },
-                      reportRunState(row[1], report_condition_names))
+                      reportRunState(row[1], report_condition_names),
+                      own.collect { pair -> pair[0] }, own.collect { pair -> pair[1] })
             }
         REPORT_CASE(
             ch_report_cases,

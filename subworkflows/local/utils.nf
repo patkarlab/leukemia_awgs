@@ -26,7 +26,79 @@ def panelName(name, sampleId) {
         error "${who} '${wanted}', which is not defined in conf/panels.config. " +
               "Known panels: ${params.panels.keySet().join(', ')}"
     }
+    if( !panelIsHere(hit) ) {
+        def who = sampleId ? "Sample '${sampleId}': " : ''
+        error "${who}the files of panel ${hit} are not on this machine: folder " +
+              "${params.panels[hit].folder ?: '(none named)'} not found (key folder of its block in conf/panels.config)."
+    }
     return hit.toString()
+}
+
+/*
+ * Whether the files of a panel are on this machine. A block may name the
+ * folder its files lie in (key folder), for a panel whose files are not part
+ * of the repository. Where that folder is absent every other panel runs as
+ * before; only a sample of that panel stops the run (panelName).
+ */
+def panelIsHere(name) {
+    def block = params.panels[name]
+    return !block.containsKey('folder') || (block.folder && file(block.folder.toString()).isDirectory())
+}
+
+/*
+ * A table that every panel shares unless its block names one of its own.
+ * `key` is the key of the block, `shared` what a panel without it uses (a
+ * parameter of the run, or a file of assets/). The choice is that of the
+ * panel of the sample: a run may hold samples of two panels.
+ */
+def panelTable(name, String key, shared) {
+    return params.panels[name.toString()]?.get(key) ?: shared
+}
+
+/*
+ * A value of the block of a panel, or null. For a step that needs one in its
+ * script: a script that reads the map of the blocks itself has the whole map
+ * in the cache key of its tasks, and a new panel would repeat it for every
+ * sample of every other one.
+ */
+def panelValue(meta, String key) {
+    return params.panels[meta.panel]?.get(key)
+}
+
+/*
+ * The panels whose tables the check of the names in code reads: those of the
+ * repository, and those of the run whose files lie in a folder of their own.
+ */
+def panelsForCodeCheck(inUse) {
+    return params.panels.keySet().collect { name -> name.toString() }
+        .findAll { name -> !params.panels[name].containsKey('folder') || name in inUse }
+}
+
+/*
+ * The tables of the report of a case that a panel has as its own, by the
+ * name of the shared table each stands in for: pairs of name and file. The
+ * key report_texts names a table of a few rows of report_texts.tsv only,
+ * which are put in the place of the rows of the same name.
+ */
+def reportTablesOfPanel(meta) {
+    def shared_of = [report_virtual_panels : 'panel_virtual_panels.tsv',
+                     report_gene_groups    : 'report_gene_groups.tsv',
+                     report_gene_group_notes : 'report_gene_group_notes.tsv',
+                     report_therapy_markers : 'report_therapy_markers.tsv',
+                     report_texts          : 'report_texts.tsv:rows']
+    return shared_of.findAll { key, _name -> panelValue(meta, key) }
+        .collect { key, name -> [name, file(panelValue(meta, key), checkIfExists: true)] }
+}
+
+/*
+ * The command of a step that lays those tables in the place of the shared
+ * ones: `names` as above, each file staged in a folder of its own,
+ * panel_tables/<n>/. Nothing for a panel without own tables.
+ */
+def panelTablesCommand(names) {
+    if( !names ) return '# every table of the report is the shared one'
+    def given = names.withIndex().collect { name, n -> "--own ${name}=\$(ls panel_tables/${n + 1}/*)" }
+    return "panel_report_tables.py --folder report_assets ${given.join(' ')}"
 }
 
 /*
@@ -44,7 +116,7 @@ def md5Prefix(path) {
 }
 
 /*
- * Launch-time check of every panel block.
+ * Launch-time check of every panel block whose files are on this machine.
  *
  *   - Each file a block lists must exist.
  *   - Where a block declares checksums (md5), every file it lists must have
@@ -57,7 +129,7 @@ def md5Prefix(path) {
  * All failures are collected and reported together.
  */
 def verifyPanelFiles() {
-    def notFiles = ['disease_scope', 'md5', 'enrichment_beds', 'enrichment_check',
+    def notFiles = ['folder', 'variant_source_files', 'disease_scope', 'md5', 'enrichment_beds', 'enrichment_check',
                     'collapse_bnd_mates', 'nanomonsv', 'savana',
                     'small_variant_union', 'copy_number_fit',
                     'event_merge_complete_rows', 'junctions_by_orientation',
@@ -67,7 +139,15 @@ def verifyPanelFiles() {
     def problems = []
     def nFiles = 0
     def nSums = 0
-    params.panels.each { name, entry ->
+    def absent = params.panels.keySet().findAll { name -> !panelIsHere(name) }
+    absent.each { name ->
+        log.info "Panel ${name}: its folder is not on this machine (${params.panels[name].folder}); a sample of it would stop the run."
+    }
+    params.panels.findAll { name, _entry -> !(name in absent) }.each { name, entry ->
+        (entry.variant_source_files ?: [:]).each { source, path ->
+            if( !file(path.toString()).exists() )
+                problems << "panel ${name}, variant_source_files, ${source}: file not found: ${path}"
+        }
         def declared = entry.md5 ?: [:]
         def fileKeys = entry.keySet().findAll { k -> !(k in notFiles) }
         fileKeys.each { key ->
@@ -103,7 +183,10 @@ def verifyPanelFiles() {
             if( !bed.file_name )
                 problems << "panel ${name}, enrichment BED ${prefix}: no file_name (the name of the file as MinKNOW holds it)"
         }
-        if( entry.enrichment_beds ) {
+        // A panel with one release of its target BED has nothing to tell
+        // apart, and names no enrichment_check.
+        def restricted = (entry.enrichment_beds ?: [:]).values().any { bed -> bed.mode == 'restricted' }
+        if( entry.enrichment_check || restricted ) {
             def check = entry.enrichment_check ?: [:]
             ['probe_intervals', 'added_targets'].each { field ->
                 if( !(check[field] in fileKeys) )

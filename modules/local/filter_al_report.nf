@@ -1,3 +1,5 @@
+include { panelTable } from '../../subworkflows/local/utils.nf'
+
 process FILTER_AL_REPORT {
     tag   "${meta.id} [${meta.panel}]"
     label 'process_low'
@@ -12,6 +14,7 @@ process FILTER_AL_REPORT {
     path "versions.yml", emit: versions, topic: versions
 
     script:
+    def gene_aliases = panelTable(meta.panel, 'gene_aliases', params.gene_aliases)
     def include_ig = params.al_include_ig ? '--include-ig' : ''
     """
     # Scripts that the command below imports. Named here so that a change in
@@ -23,7 +26,7 @@ process FILTER_AL_REPORT {
         --input      ${candidates_tsv} \\
         --outdir     al_filtered \\
         --max-pop-af ${params.al_max_pop_af} \\
-        --aliases       ${params.gene_aliases} \\
+        --aliases       ${gene_aliases} \\
         --excluded-loci ${params.excluded_loci} \\
         ${include_ig}
 

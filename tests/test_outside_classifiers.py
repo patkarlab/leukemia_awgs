@@ -40,6 +40,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parent.parent
 TABLE = REPO / "assets" / "multiome_outside_classifiers.tsv"
 PIN = REPO / "assets" / "sparsh_multiome_pin.tsv"
@@ -183,7 +185,7 @@ def main():
     module = (REPO / "modules" / "local" / "sparsh_multiome.nf").read_text()
     script = module.split("    script:\n", 1)[1].split("    stub:\n", 1)[0]
     check("8 the condition: the parameter and the key of the panel",
-          "def outside      = params.sparsh_multiome_outside && params.panels[meta.panel]?.multiome_outside_classifiers" in script)
+          "def outside      = params.sparsh_multiome_outside && panelValue(meta, 'multiome_outside_classifiers')" in script)
     check("8 the tool's own option, ClinAML told of a folder that is not there, BALL6 not asked for",
           "outside ? '--run_r_classifiers --clinaml_model_dir clinaml_is_left_out' : ''" in script
           and "ball6" not in script.split('"""', 1)[1].lower())
@@ -193,11 +195,8 @@ def main():
           script.index("run_bam.py") < script.index("outside_classifiers.py --case") < script.index("addon_status.py \\")
           and "\\$stated_note\\$outside_note;" in script)
     config = (REPO / "nextflow.config").read_text()
-    panels = (REPO / "conf" / "panels.config").read_text()
     check("8 the parameter is on by default", re.search(r"^\s*sparsh_multiome_outside\s*=\s*true$", config, re.M) is not None)
-    check("8 one panel block has the key, the one with the report of a case",
-          len(re.findall(r"^\s*multiome_outside_classifiers = true$", panels, re.M)) == 1
-          and panels.index("case_report = true") < panels.index("multiome_outside_classifiers = true"))
+    check("8 the panels with the report of a case have the key, and no other", panel_blocks.named_by_present("multiome_outside_classifiers"))
     check("9 without the key nothing is added to the command, to the status row or to the output",
           "outside ? '--run_r" in script and 'outside_note=""' in script
           and re.search(r'outside_classifiers\.tsv"\),\s*emit: outside, optional: true', module) is not None)

@@ -17,9 +17,8 @@ process FILTER_SMALL_VARIANTS {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(annotated)
-    path  rules
-    path  hotspots
+    // The hotspots come with the sample: a panel may have its own.
+    tuple val(meta), path(annotated), path(rules), path(hotspots)
     path  blacklist
     path  columns
 

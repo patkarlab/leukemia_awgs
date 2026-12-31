@@ -625,7 +625,7 @@ process {
                 check(f"19 panel key {name} is in a panel block",
                       re.search(rf"^\s*{name}\s*[:=]", panels, re.M) is not None)
                 check(f"19 panel key {name} is read by the workflow or a step",
-                      re.search(rf"\]\??\.{name}\b", readers) is not None)
+                      re.search(rf"\]\??\.{name}\b|panelValue\(meta, '{name}'\)", readers) is not None)
     check("19 conditions name parameters and panel keys",
           {what for what, _name in seen} == {"parameter", "panel"}, str(sorted(seen)))
 

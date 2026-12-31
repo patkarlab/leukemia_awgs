@@ -27,6 +27,9 @@ Cases
      'input_not_usable' with --allow-unusable-input
  11. --added-bed that is not part of --panel-bed              error
  12. the sex contig is left out of every set
+ 13. no added intervals (a panel with one release of its target BED): the
+     panel against the genome outside it: enriched, not enriched (exit 3),
+     too little depth, in between
 
 Needs samtools: --samtools, or $SAMTOOLS, or samtools on PATH.
 
@@ -149,7 +152,8 @@ def run(samtools, bam, beds, tmp, expect=None, md5="", extra=(), tag="x"):
     out = tmp / f"{tag}.summary.tsv"
     per = tmp / f"{tag}.per_interval.tsv"
     cmd = [sys.executable, str(SCRIPT), "--bam", str(bam),
-           "--panel-bed", str(beds["panel"]), "--added-bed", str(beds["added"]),
+           "--panel-bed", str(beds["panel"]),
+           *(["--added-bed", str(beds["added"])] if beds["added"] else ["--no-added-intervals"]),
            "--off-window", "50000", "--off-clearance", "300000",
            "--off-windows", "30", "--samtools", samtools, "--threads", "2",
            "--sample", tag, "--out", str(out), "--per-interval", str(per),
@@ -255,6 +259,43 @@ def main() -> int:
         check("7. weak enrichment: indeterminate, not a false 'enriched'",
               r.returncode == 0 and row.get("measured") == "indeterminate"
               and "too weak" in row.get("note", ""), f"exit {r.returncode} {row}")
+
+        print("a panel whose target BED has one release")
+        one = {"panel": beds["panel"], "added": None}
+        r, row, per = run(st, enriched, one, tmp, "enriched", "0a1b2c3d", tag="c13a")
+        check("13. the panel is read deeper than the genome outside it: enriched, agrees",
+              r.returncode == 0 and row.get("measured") == "enriched"
+              and row.get("agreement") == "agrees"
+              and 0.07 < float(row.get("ratio_off_panel", 0)) < 0.13, str(row) + r.stderr[-300:])
+        check("13. the cells on added intervals say that they do not apply",
+              all(row.get(c) == "not applicable" for c in
+                  ("ratio_added", "median_depth_added", "median_depth_panel_other_size"))
+              and row.get("n_added") == "0", str(row))
+        with open(per) as fh:
+            kinds = [x["class"] for x in csv.DictReader(fh, delimiter="\t")]
+        check("13. every interval of the panel off the sex contig is measured, each once",
+              kinds.count("panel") == 24 and set(kinds) == {"panel", "off_panel"}, str(set(kinds)))
+        flat = make_bams(st, tmp / "flat", 10, 10, 10)
+        r, row, _ = run(st, flat, one, tmp, "enriched", "0a1b2c3d", tag="c13b")
+        check("13. as deep outside the panel as on it: not enriched, exit 3, table kept",
+              r.returncode == 3 and row.get("measured") == "not_enriched"
+              and row.get("agreement") == "CONTRADICTS", f"exit {r.returncode} {row}")
+        check("13. the message states the declared checksum and the ratio",
+              "0a1b2c3d" in r.stderr and row.get("ratio_off_panel", "?")[:4] in r.stderr,
+              r.stderr[-400:])
+        r, row, _ = run(st, shallow, one, tmp, "enriched", "0a1b2c3d", tag="c13c")
+        check("13. median panel depth below the floor: indeterminate",
+              r.returncode == 0 and row.get("measured") == "indeterminate"
+              and "below" in row.get("note", ""), f"exit {r.returncode} {row}")
+        faint = make_bams(st, tmp / "faint", 30, 30, 11)
+        r, row, _ = run(st, faint, one, tmp, "enriched", "0a1b2c3d", tag="c13d")
+        check("13. in between: indeterminate, exit 0, warning",
+              r.returncode == 0 and row.get("measured") == "indeterminate"
+              and "WARNING" in r.stderr, f"exit {r.returncode} {row}")
+        r, row, _ = run(st, enriched, one, tmp, "enriched", "0a1b2c3d",
+                        extra=["--added-bed", str(beds["added"])], tag="c13e")
+        check("13. added intervals and none at once: refused", r.returncode == 2 and not row,
+              f"exit {r.returncode}")
 
         print("contig names and split input")
         r, row, _ = run(st, nc_named, beds, tmp, "enriched", "07636853",

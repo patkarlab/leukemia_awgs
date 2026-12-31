@@ -229,6 +229,7 @@ def main():
                               "flanking": str(FLANKING), "max_rows": "4",
                               "rules": "page_rules/rules.tsv",
                               "hg38_label": "made-up reference H",
+                              "own_tables": "# every table of the report is the shared one",
                               "task.process": "IGV_VARIANT_PAGES"})
         (task / ".command.sh").write_text("#!/bin/bash\n" + script)
         log = tmp / "asked_step.jsonl"

@@ -6,21 +6,20 @@ process MERGE_TRANSLOCATIONS {
     publishDir "${params.outdir}/t2t/calls/leukemia_annotated", mode: 'copy', overwrite: true, pattern: "*.translocations.tsv"
 
     input:
-    // The last value says whether the merged rows keep every column of the
+    // The value says whether the merged rows keep every column of the
     // annotated table. The workflow hands it in from the panel block: a
     // script that reads the panel block itself makes the whole block part
     // of the cache key of the task.
-    // The last file: the table of the columns for each caller's own
+    // After it: the table of the columns for each caller's own
     // orientation, whose cells are turned with a row (the placeholder for
     // a panel that names none).
     // After it: the evidence rules of the panel, whose row
     // exchange_pairing_bp is the distance within which two junctions are
     // paired (the placeholder for a panel without rules, which keeps the
     // parameter tra_max_dist).
-    tuple val(meta), path(annotated), val(complete_rows), path(orientation_columns, stageAs: 'orientation_columns/*'), path(rules, stageAs: 'evidence_rules/*')
-    // The anchor table: its column dispersed_breakpoints says which anchors
-    // are collapsed on the partner side.
-    path anchors
+    // The anchor table of the panel: its column dispersed_breakpoints says
+    // which anchors are collapsed on the partner side.
+    tuple val(meta), path(annotated), val(complete_rows), path(orientation_columns, stageAs: 'orientation_columns/*'), path(rules, stageAs: 'evidence_rules/*'), path(anchors)
 
     output:
     tuple val(meta), path("*.translocations.tsv"), emit: translocations

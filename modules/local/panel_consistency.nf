@@ -33,11 +33,7 @@ process PANEL_CONSISTENCY {
     label 'process_low'
 
     input:
-    tuple val(panel), val(scope), path(t2t_chr), path(t2t_nc), path(hg38), path(gene_model, stageAs: 'gene_model/*'), path(hg38_gene_model, stageAs: 'hg38_gene_model/*'), path(targets, stageAs: 'targets/*'), path(windows, stageAs: 'anchor_windows/*')
-    path dictionary
-    path anchors
-    path lesion_targets, stageAs: 'lesion_targets/*'
-    path exceptions,     stageAs: 'exceptions/*'
+    tuple val(panel), val(scope), path(t2t_chr), path(t2t_nc), path(hg38), path(gene_model, stageAs: 'gene_model/*'), path(hg38_gene_model, stageAs: 'hg38_gene_model/*'), path(targets, stageAs: 'targets/*'), path(windows, stageAs: 'anchor_windows/*'), path(dictionary), path(anchors), path(lesion_targets, stageAs: 'lesion_targets/*'), path(exceptions, stageAs: 'exceptions/*')
     path cytobands
 
     output:

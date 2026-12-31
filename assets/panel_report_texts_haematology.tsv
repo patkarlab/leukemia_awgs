@@ -1,0 +1,8 @@
+# panel_report_texts_haematology.tsv
+#
+# Rows of report_texts.tsv in other words, for a panel that serves every blood cancer and not the acute
+# leukaemias alone (key report_texts of its block in conf/panels.config). Only the rows that differ stand
+# here; bin/panel_report_tables.py puts each in the place of the row of the same name.
+text	wording
+label_final_brand	aWGS HAEMATOLOGY · MOLECULAR HAEMATOPATHOLOGY
+label_final_title	Integrated Haematology Report

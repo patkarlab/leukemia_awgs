@@ -45,14 +45,15 @@ def printHelp() {
                          sex is optional (male or female); where it is
                          empty, sex is read from depth and the tables say so.
                          enrichment_bed_md5 is required for every AL_v2
-                         sample: the first eight characters of the MD5 of
+                         and HEME_v1_2 sample: the first eight characters of the MD5 of
                          the target BED loaded in MinKNOW.
 
     PANEL
-        --panel          AL_v2 | AML | ALL. Default panel for sample-sheet
+        --panel          AL_v2 | HEME_v1_2 | AML | ALL. Default panel for sample-sheet
                          rows with no `panel` column [${params.panel}].
                          AML and ALL are the legacy panels, kept for
-                         reanalysis. A sheet may mix panels; each sample
+                         reanalysis. The files of HEME_v1_2 lie in
+                         the folder --heme_panel_dir. A sheet may mix panels; each sample
                          resolves its own BEDs.
 
     REFERENCES (defaults point at gandalf paths; override elsewhere)

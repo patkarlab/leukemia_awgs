@@ -2,6 +2,15 @@
 
 ## After 0.2.0
 
+**A panel outside the repository, with tables of its own.** The block `HEME_v1_2` of `conf/panels.config` names aWGS_HEME v1.2, the
+panel for every blood cancer. Its files lie in the folder `params.heme_panel_dir`, not here; the block holds their names and
+checksums. Without the folder every other panel runs as before, and a sample of this one stops the run with one line that
+names it. A block can name its own table in the place of a shared one: the fusion dictionary, the anchors, the lesion targets, the
+gene aliases, the karyotype lesions, the hotspots, the exceptions of the panel check, the extracts of gnomAD, and four tables and
+single texts of the report (`bin/panel_report_tables.py`). The table is chosen by the panel of the sample, so a run may hold
+samples of two panels. A panel whose target file has had one release is checked against the genome outside it
+(`check_enrichment_depth.py --no-added-intervals`). `assets/PANEL_README.md` says for each key whether it is shared.
+
 **The strands of a molecule.** A duplex pore reads the two strands of a molecule one after the other, as two reads. Behind a
 junction they count once now: `support_molecules` holds molecules, the new columns `junction_reads` and `molecules_from`
 the reads they were counted from. Two reads are the strands of one molecule when the same pore read them within 5 seconds,

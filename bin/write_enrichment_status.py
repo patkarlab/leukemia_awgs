@@ -48,7 +48,7 @@ import csv
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 STATUS_COLUMNS = [
     "sample", "panel", "enrichment_bed_md5", "enrichment_bed_file",
@@ -160,11 +160,14 @@ def main(argv=None) -> int:
         "enrichment_revision": args.revision if recorded else "not recorded",
         "enrichment_reference": args.reference,
         "analysis_mode": args.mode,
+        # A panel whose target BED has one release added no targets to it.
         "added_targets": (f"not assessed ({n_targets})" if restricted
-                          else "assessed" if recorded else "not recorded"),
+                          else "not recorded" if not recorded
+                          else "assessed" if args.added_targets else "not applicable"),
         "focal_copy_number_added_intervals": (
             f"not called ({n_intervals} intervals)" if restricted
-            else "called" if recorded else "not recorded"),
+            else "not recorded" if not recorded
+            else "called" if args.added_intervals else "not applicable"),
         "depth_check": depth.get("agreement") or "not_run",
         "depth_ratio_added": depth.get("ratio_added", ""),
         "depth_ratio_off_panel": depth.get("ratio_off_panel", ""),

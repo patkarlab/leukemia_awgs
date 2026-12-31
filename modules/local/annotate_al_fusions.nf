@@ -3,15 +3,12 @@ process ANNOTATE_AL_FUSIONS {
     label 'process_low'
 
     input:
-    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*'), path(evidence_rules, stageAs: 'evidence_rules/*'), path(known_places, stageAs: 'known_places/*')
-    path cytoband_bed
-    path dictionary
-    path anchors
-    path excluded_junctions
-    // Staged in its own folder: when both this table and the excluded
-    // junctions are switched off, both inputs are the NO_FILE placeholder,
-    // and two inputs may not share a name in one task directory.
-    path lesion_targets, stageAs: 'lesion_targets/*'
+    // The dictionary, the anchors and the lesions come with the sample: a
+    // panel may have its own.
+    // The lesion table is staged in its own folder: when both this table and
+    // the excluded junctions are switched off, both inputs are the NO_FILE
+    // placeholder, and two inputs may not share a name in one task directory.
+    tuple val(meta), path(merged_vcf), path(merged_tbi), path(panel_bed), path(gene_model), path(excluded_derived, stageAs: 'excluded_derived/*'), path(anchor_windows, stageAs: 'anchor_windows/*'), path(evidence_rules, stageAs: 'evidence_rules/*'), path(known_places, stageAs: 'known_places/*'), path(cytoband_bed), path(dictionary), path(anchors), path(excluded_junctions), path(lesion_targets, stageAs: 'lesion_targets/*')
 
     output:
     tuple val(meta), path("${meta.id}.al_fusions.tsv"), emit: tsv

@@ -13,13 +13,40 @@
  * finished without an open finding. No sample of any panel is processed
  * before that: the checks take seconds, and a run that is going to stop
  * should stop before it has started a merge. A finding is open unless it
- * is listed, with a reason, in params.panel_consistency_exceptions.
+ * is listed, with a reason, in params.panel_consistency_exceptions, or in
+ * the panel's own table of exceptions. The fusion tables too are those of
+ * the panel where its block names them.
  *
  * --skip_panel_consistency passes every sample straight through.
  */
 
 include { PANEL_CONSISTENCY } from '../../modules/local/panel_consistency.nf'
 include { CODE_SYMBOLS      } from '../../modules/local/code_symbols.nf'
+include { panelTable; panelsForCodeCheck } from './utils.nf'
+
+// A table of a panel, or the shared one, as a file; the placeholder where
+// neither is named.
+def tableFile(panel, key, shared) {
+    return file(panelTable(panel, key, shared) ?: "${projectDir}/assets/NO_FILE", checkIfExists: true)
+}
+
+// The tables the check of the names in code reads the symbols from, for the
+// panels in use: gene models, dictionaries, anchor tables, lesion tables,
+// each file once.
+def codeCheckTables(in_use) {
+    def names = panelsForCodeCheck(in_use)
+    return tuple(tableFiles(names, 'gene_model_t2t', null),
+                 tableFiles(names, 'fusion_dictionary', params.al_fusion_dict),
+                 tableFiles(names, 'fusion_anchors',    params.al_fusion_anchors),
+                 tableFiles(names, 'lesion_targets',    params.al_lesion_targets)
+                     ?: [file("${projectDir}/assets/NO_FILE", checkIfExists: true)])
+}
+
+// One table of several panels, each file once.
+def tableFiles(names, key, shared) {
+    return names.collect { name -> panelTable(name, key, shared) }.findAll()
+        .collect { path -> file(path, checkIfExists: true) }.unique()
+}
 
 workflow PANEL_GATE {
 
@@ -48,19 +75,15 @@ workflow PANEL_GATE {
                       block.gene_model_t2t ? file(block.gene_model_t2t, checkIfExists: true) : no_file,
                       block.hg38_genes     ? file(block.hg38_genes,     checkIfExists: true) : no_file,
                       block.targets        ? file(block.targets,        checkIfExists: true) : no_file,
-                      block.anchor_windows ? file(block.anchor_windows, checkIfExists: true) : no_file)
+                      block.anchor_windows ? file(block.anchor_windows, checkIfExists: true) : no_file,
+                      tableFile(panel, 'fusion_dictionary', params.al_fusion_dict),
+                      tableFile(panel, 'fusion_anchors',    params.al_fusion_anchors),
+                      tableFile(panel, 'lesion_targets',    params.al_lesion_targets),
+                      tableFile(panel, 'panel_consistency_exceptions', params.panel_consistency_exceptions))
             }
 
         PANEL_CONSISTENCY(
             panels,
-            file(params.al_fusion_dict,    checkIfExists: true),
-            file(params.al_fusion_anchors, checkIfExists: true),
-            params.al_lesion_targets
-                ? file(params.al_lesion_targets, checkIfExists: true)
-                : no_file,
-            params.panel_consistency_exceptions
-                ? file(params.panel_consistency_exceptions, checkIfExists: true)
-                : no_file,
             file(params.cytoband_bed_t2t, checkIfExists: true)
         )
 
@@ -78,15 +101,8 @@ workflow PANEL_GATE {
             ['bin', 'modules', 'subworkflows', 'workflows'].collect { dir ->
                 file("${projectDir}/${dir}", type: 'dir', checkIfExists: true) },
             [file("${projectDir}/tests", type: 'dir', checkIfExists: true)],
-            params.panels.values()
-                .findAll { block -> block.gene_model_t2t }
-                .collect { block -> file(block.gene_model_t2t, checkIfExists: true) }
-                .unique(),
-            file(params.al_fusion_dict,    checkIfExists: true),
-            file(params.al_fusion_anchors, checkIfExists: true),
-            params.al_lesion_targets
-                ? file(params.al_lesion_targets, checkIfExists: true)
-                : no_file,
+            samples.map { meta, _inp -> meta.panel }.unique().toSortedList()
+                .map { in_use -> codeCheckTables(in_use) },
             file(params.code_scan_patterns,     checkIfExists: true),
             file(params.code_symbol_exceptions, checkIfExists: true)
         )

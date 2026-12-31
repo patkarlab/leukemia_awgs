@@ -19,6 +19,11 @@
 // staged in a folder of its own (given/<n>/), so two files of one name do
 // not collide.
 //
+// A panel may have tables of its own for some of the asset tables (its
+// virtual panels, the groups of its genes): they come with the sample, each
+// with the name of the shared table it stands for, and are laid in its place
+// before the report is built (bin/panel_report_tables.py).
+//
 // The builder's folder and the folder of the files of other projects
 // (assets/vendor: the IGV viewer and the stylesheet, with VENDORED.tsv) are
 // inputs too.
@@ -59,6 +64,8 @@
 // folder to the output folder (--published): a report that is moved away
 // from the output folder keeps the list and loses those links.
 
+include { panelTablesCommand } from '../../subworkflows/local/utils.nf'
+
 process REPORT_CASE {
     tag      "${meta.id}"
     label    'process_low'
@@ -71,7 +78,8 @@ process REPORT_CASE {
     input:
     tuple val(meta), val(kinds), path(files, stageAs: 'given/?/*'),
           val(rule_names), path(rules, stageAs: 'rule_files/?/*'),
-          val(run_state)
+          val(run_state),
+          val(own_names), path(own, stageAs: 'panel_tables/?/*')
     path  builder
     path  asset_tables, stageAs: 'report_assets/*'
     path  vendor
@@ -82,6 +90,7 @@ process REPORT_CASE {
     path "versions.yml",                                  emit: versions
 
     script:
+    def own_tables = panelTablesCommand(own_names)
     // The references the tables of the case are on, as the run states them:
     // the report prints them in the header line of a table and has no other
     // way to know them.
@@ -96,6 +105,10 @@ process REPORT_CASE {
     # The builder's folder is an input of the step: nothing may be written
     # into it, or the next resumed run would find it changed.
     export PYTHONDONTWRITEBYTECODE=1
+
+    # The tables of the report that the panel of the sample has as its own,
+    # laid in the place of the shared ones.
+    ${own_tables}
 
     # The files of the case, each with its kind.
     printf 'kind\\tpath\\n' > inputs.tsv

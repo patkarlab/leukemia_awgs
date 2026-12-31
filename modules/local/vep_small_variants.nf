@@ -31,6 +31,8 @@
 //
 // The reference files are reached through the /goast bind, not staged.
 
+include { panelValue } from '../../subworkflows/local/utils.nf'
+
 process VEP_SMALL_VARIANTS {
     tag      "${meta.id}"
     label    'process_medium'
@@ -47,7 +49,10 @@ process VEP_SMALL_VARIANTS {
     path "versions.yml",                                               emit: versions, topic: versions
 
     script:
-    def sources = params.variant_source_files.collect { name, f -> "--source '${name}=${f}'" }.join(' ')
+    // A source whose file is an extract over the regions of a panel has a
+    // file of its own for another panel: a variant outside the extract would
+    // read as absent from the source.
+    def sources = (params.variant_source_files + (panelValue(meta, 'variant_source_files') ?: [:])).collect { name, f -> "--source '${name}=${f}'" }.join(' ')
     """
     set -euo pipefail
 

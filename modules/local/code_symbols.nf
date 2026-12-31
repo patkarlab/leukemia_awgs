@@ -8,9 +8,10 @@
  * accepted-exceptions table fails the task, and with it the run.
  * PANEL_GATE holds every sample back until it has passed.
  *
- * The gene symbols are read from the gene models of every panel in
- * conf/panels.config and from the fusion dictionary, the anchor table and
- * the lesion targets.
+ * The gene symbols are read from the gene models of the panels in
+ * conf/panels.config and from their fusion dictionaries, anchor tables and
+ * lesion targets. A panel whose files lie in a folder of its own is read
+ * when a sample of the run is on it.
  *
  *   code_symbols.tsv   every hit, open or accepted
  *   code_symbols.txt   the report as printed, with the number of open
@@ -23,6 +24,18 @@
  * The code directories are staged under repo/ so that the paths the check
  * reports are the paths of the repository.
  */
+// The tables that name genes, each with the column that does, for every
+// panel in use; the placeholder of a table that is not used is left out.
+def geneTables(dictionaries, anchors, lesion_targets) {
+    return (inUse(dictionaries).collectMany { one -> ["${one}:partner_a", "${one}:partner_b"] } +
+            inUse(anchors).collect { one -> "${one}:anchor" } +
+            inUse(lesion_targets).collect { one -> "${one}:gene" }).join(' ')
+}
+
+def inUse(files) {
+    return (files instanceof List ? files : [files]).findAll { one -> one.name != 'NO_FILE' }
+}
+
 process CODE_SYMBOLS {
     tag   "code"
     label 'process_low'
@@ -30,10 +43,7 @@ process CODE_SYMBOLS {
     input:
     path code_dirs,      stageAs: 'repo/*'
     path label_dirs,     stageAs: 'repo/*'
-    path gene_beds,      stageAs: 'gene_beds/*'
-    path dictionary
-    path anchors
-    path lesion_targets, stageAs: 'lesion_targets/*'
+    tuple path(gene_beds, stageAs: 'gene_beds/*'), path(dictionaries), path(anchors), path(lesion_targets, stageAs: 'lesion_targets/*')
     path patterns
     path exceptions
 
@@ -43,7 +53,7 @@ process CODE_SYMBOLS {
     path "versions.yml",     emit: versions, topic: versions
 
     script:
-    def lesion_arg = lesion_targets.toString().tokenize('/').last() != 'NO_FILE' ? "${lesion_targets}:gene" : ''
+    def gene_tables = geneTables(dictionaries, anchors, lesion_targets)
     """
     set -euo pipefail
 
@@ -52,7 +62,7 @@ process CODE_SYMBOLS {
         --code ${code_dirs} \\
         --labels-only ${label_dirs} \\
         --gene-bed ${gene_beds} \\
-        --gene-table ${dictionary}:partner_a ${dictionary}:partner_b ${anchors}:anchor ${lesion_arg} \\
+        --gene-table ${gene_tables} \\
         --patterns ${patterns} \\
         --exceptions ${exceptions} \\
         --out code_symbols.tsv \\
@@ -65,7 +75,7 @@ process CODE_SYMBOLS {
     """
 
     stub:
-    def lesion_arg = lesion_targets.toString().tokenize('/').last() != 'NO_FILE' ? "${lesion_targets}:gene" : ''
+    def gene_tables = geneTables(dictionaries, anchors, lesion_targets)
     """
     set -euo pipefail
 
@@ -74,7 +84,7 @@ process CODE_SYMBOLS {
         --code ${code_dirs} \\
         --labels-only ${label_dirs} \\
         --gene-bed ${gene_beds} \\
-        --gene-table ${dictionary}:partner_a ${dictionary}:partner_b ${anchors}:anchor ${lesion_arg} \\
+        --gene-table ${gene_tables} \\
         --patterns ${patterns} \\
         --exceptions ${exceptions} \\
         --out code_symbols.tsv \\

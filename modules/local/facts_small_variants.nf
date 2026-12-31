@@ -31,8 +31,7 @@ process FACTS_SMALL_VARIANTS {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(all_rows), path(clinical), path(panel_bed), path(gene_list)
-    path  aliases
+    tuple val(meta), path(all_rows), path(clinical), path(panel_bed), path(gene_list), path(aliases)
     path  excluded_loci
     // Each in a folder of its own: a run without the table hands the same
     // placeholder three times.

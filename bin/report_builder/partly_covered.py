@@ -8,7 +8,8 @@ of its block (conf/panels.config) names it, with the columns
 
   gene    an entry of the panel, each once
   words   what the reader is told
-  basis   where that is taken from
+  basis   where that is taken from; a table without this column says nothing of it.
+          Any further column of the table is the panel's and is not read
 
 The words stand beside the gene in the list of the genes, in every row that
 names it (the column partly_covered, by the rule of that name in
@@ -23,7 +24,8 @@ import gene_findings
 import report_config
 
 KEY = "partly_covered_genes"
-COLUMNS = ["gene", "words", "basis"]
+COLUMNS = ["gene", "words"]
+BASIS = "basis"
 COLUMN = "partly_covered"
 # A cell of the column in a row that names no such gene: a word of report_words.tsv.
 NOT_LISTED = "none"
@@ -40,7 +42,8 @@ def read(rule_files, groups=None):
     if path is None:
         return []
     try:
-        rows = [{c: row[c].strip() for c in COLUMNS} for row in report_config.read_asset(path, COLUMNS)]
+        rows = [dict({c: row[c].strip() for c in COLUMNS}, basis=(row.get(BASIS) or "").strip())
+                for row in report_config.read_asset(path, COLUMNS)]
     except report_config.ConfigError as exc:
         raise PartlyCoveredError(str(exc)) from exc
     genes = [row["gene"] for row in rows]

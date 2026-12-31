@@ -21,6 +21,8 @@ import re
 import sys
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "bin"))
 import type_breakends_by_orientation as tb  # noqa: E402
@@ -192,7 +194,7 @@ panels = (REPO / "conf" / "panels.config").read_text()
 blocks = re.findall(r"\n        (\w+) \{\n(.*?)\n        \}", panels, re.S)
 with_key = [name for name, text in blocks if re.search(r"^\s*junctions_by_orientation\s*=\s*true", text, re.M)]
 check("panels: blocks read", len(blocks) >= 2, str([b[0] for b in blocks]))
-check("panels: only aWGS_AL_v2 sets the key", with_key == ["AL_v2"], str(with_key))
+check("panels: those of the present set the key, no legacy panel does", with_key == panel_blocks.present(), str(with_key))
 utils = (REPO / "subworkflows" / "local" / "utils.nf").read_text()
 check("launch check: the key is not read as a file",
       "'junctions_by_orientation'" in utils.split("def notFiles", 1)[1].split("]", 1)[0])

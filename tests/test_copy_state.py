@@ -68,6 +68,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parents[1]
 PYTHON = os.environ.get("PYTHON", sys.executable)
 SCRIPT = REPO / "bin" / "copy_state.py"
@@ -710,7 +712,7 @@ check("the panel of new runs names the table of columns, with its checksum",
       re.search(r"copy_state_columns : '([0-9a-f]{8})'", panels) is not None and
       re.search(r"copy_state_columns : '([0-9a-f]{8})'", panels).group(1) ==
       __import__("hashlib").md5(COLUMNS.read_bytes()).hexdigest()[:8])
-check("no legacy panel names it", panels.count("copy_state_columns =") == 1)
+check("no legacy panel names it", panel_blocks.named_by_present("copy_state_columns"))
 
 # the pharmacogenomic table
 check("the pharmacogenomic table: one process of its own name",

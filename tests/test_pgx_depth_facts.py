@@ -74,6 +74,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parents[1]
 PYTHON = os.environ.get("PYTHON", sys.executable)
 SCRIPT = REPO / "bin" / "pgx_depth_facts.py"
@@ -864,7 +866,7 @@ check("the panel of new runs names the wording table, with its checksum",
       re.search(r"pgx_depth_facts_columns : '([0-9a-f]{8})'", panels) is not None and
       re.search(r"pgx_depth_facts_columns : '([0-9a-f]{8})'", panels).group(1) ==
       hashlib.md5(WORDING.read_bytes()).hexdigest()[:8])
-check("no legacy panel names it", panels.count("pgx_depth_facts_columns =") == 1)
+check("no legacy panel names it", panel_blocks.named_by_present("pgx_depth_facts_columns"))
 named_loci = re.search(r'receptor_loci\s*=\s*"\$\{projectDir\}/(\S+)"', panels)
 check("the panel names its receptor loci, each with one interval in its gene model, and the step is handed both",
       named_loci is not None and

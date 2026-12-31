@@ -37,9 +37,14 @@ include { FACTS_SMALL_VARIANTS } from '../../modules/local/facts_small_variants.
 include { EXONS_SMALL_VARIANTS } from '../../modules/local/exons_small_variants.nf'
 include { CHECK_EXPECTED_VARIANTS } from '../../modules/local/check_expected_variants.nf'
 include { GERMLINE_CANDIDATES } from '../../modules/local/germline_candidates.nf'
-include { panelPath           } from './utils.nf'
+include { panelPath; panelTable } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 include { annovarFiles        } from './utils.nf'
+
+// The hotspot residues for a sample: those of its panel, or the shared ones.
+def hotspotsOf(meta) {
+    return file(panelTable(meta.panel, 'small_variant_hotspots', params.small_variant_hotspots), checkIfExists: true)
+}
 
 workflow HG38_TRACK {
 
@@ -258,8 +263,7 @@ workflow HG38_TRACK {
             // class, and the Filter label of every row. The clinical table
             // is the rows whose label begins with PASS.
             FILTER_SMALL_VARIANTS(
-                MERGE_VARIANT_ANNOTATIONS.out.table, rules,
-                file(params.small_variant_hotspots,  checkIfExists: true),
+                MERGE_VARIANT_ANNOTATIONS.out.table.map { meta, table -> tuple(meta, table, rules, hotspotsOf(meta)) },
                 file(params.small_variant_blacklist, checkIfExists: true),
                 columns
             )
@@ -311,8 +315,8 @@ workflow HG38_TRACK {
                         tuple(meta, all_rows, clinical,
                               file(panelPath(meta, 'hg38'), checkIfExists: true),
                               file(params.panels[meta.panel]?.germline_genes ?: "${projectDir}/assets/NO_FILE",
-                                   checkIfExists: true)) },
-                file(params.gene_aliases,  checkIfExists: true),
+                                   checkIfExists: true),
+                              file(panelTable(meta.panel, 'gene_aliases', params.gene_aliases), checkIfExists: true)) },
                 file(params.excluded_loci, checkIfExists: true),
                 file(params.small_variant_duplicated_regions         ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                 file(params.small_variant_duplicated_regions_schema  ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
@@ -327,10 +331,11 @@ workflow HG38_TRACK {
             // in an exon, close to one, or kept by another rule. The table
             // of every row is published whole by the step before.
             EXONS_SMALL_VARIANTS(
-                FACTS_SMALL_VARIANTS.out.all,
-                file(params.small_variant_exons,              checkIfExists: true),
-                file(params.small_variant_consequence_impacts, checkIfExists: true),
-                file(params.small_variant_hotspots,           checkIfExists: true),
+                FACTS_SMALL_VARIANTS.out.all.map { meta, table ->
+                    tuple(meta, table,
+                          file(params.small_variant_exons,               checkIfExists: true),
+                          file(params.small_variant_consequence_impacts, checkIfExists: true),
+                          hotspotsOf(meta)) },
                 rules
             )
             ch_small_variants_exons = EXONS_SMALL_VARIANTS.out.exons

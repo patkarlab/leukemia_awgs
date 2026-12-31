@@ -11,6 +11,10 @@
  *      The MinKNOW target file has the same name at rev 5.1 and rev 5.2, so
  *      the reads are the only evidence of which was loaded.
  *
+ * A panel whose target BED has one release only names no such intervals. The
+ * depth over the panel is then compared with that of the genome outside it:
+ * reads that were not enriched for the panel stop the run.
+ *
  * A contradiction in either makes the script exit 3, which stops the run
  * and reports the declared checksum beside what was found. An inconclusive
  * measurement is recorded and the run continues.
@@ -40,6 +44,9 @@ process ENRICHMENT_CHECK {
     // The declared checksum's mode says what the reads should show: a BED of
     // the current release enriched the added intervals, an older one did not.
     def expect     = meta.enrichment.mode == 'restricted' ? 'not_enriched' : 'enriched'
+    // A panel with one release of its target BED has no such intervals: the
+    // placeholder comes, and the panel is compared with what lies outside it.
+    def added_arg  = added_bed.name != 'NO_FILE' ? "--added-bed ${added_bed}" : '--no-added-intervals'
     def report_arg = minknow_report.toString().tokenize('/').last() != 'NO_FILE' ? "--report ${minknow_report}" : ''
     """
     set -euo pipefail
@@ -53,7 +60,7 @@ process ENRICHMENT_CHECK {
     check_enrichment_depth.py \\
         --bam input \\
         --panel-bed ${panel_bed} \\
-        --added-bed ${added_bed} \\
+        ${added_arg} \\
         --censat-bed ${censat_bed} \\
         --contig-map ${contig_map} \\
         --enriched-min ${params.enrichment_ratio_enriched_min} \\

@@ -23,7 +23,9 @@ Record
                                     the tables, 26 and 22 for aWGS_AL_v2
   3. restricted mode without the two tables is refused: a sample must not be
      recorded as fully assessed for want of an argument
-  4. legacy panel, nothing declared reads "not recorded" throughout
+  4. legacy panel, nothing declared reads "not recorded" throughout; a panel
+     whose target BED has one release reads "not applicable" for what a newer
+     release would have added
   5. a depth table saying the input could not be measured is recorded as
      "not_run", not as an agreement
   6. the figures of the depth check and of the report check are carried over
@@ -185,6 +187,18 @@ def main() -> int:
         "--revision", "rev 5.1", "--mode", "restricted")
     check("refused with a non-zero exit", p.returncode != 0)
     check("no record is written", not status.exists() and not listed.exists())
+
+    print("Record: full mode, a panel whose target BED has one release")
+    p, status, listed = write_status(
+        tmp, "one_release", "--panel", "MADE_UP", "--declared-md5", "0a1b2c3d",
+        "--revision", "v1", "--mode", "full")
+    s = rows(status)[0] if status.exists() else {}
+    check("one release exits 0", p.returncode == 0, p.stderr)
+    check("one release: added targets and intervals do not apply, and are not said to be assessed",
+          (s.get("added_targets"), s.get("focal_copy_number_added_intervals"))
+          == ("not applicable",) * 2, str(s))
+    check("one release: the release is recorded, nothing is listed as not assessed",
+          s.get("enrichment_revision") == "v1" and rows(listed) == [], str(s))
 
     print("Record: legacy panel, nothing declared")
     p, status, listed = write_status(tmp, "legacy", "--panel", "AML")

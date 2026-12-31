@@ -434,7 +434,7 @@ def main() -> int:
           "spread that the merge is given",
           "--anchors ${anchors}" in module
           and "--event-max-spread ${params.tra_event_max_spread}" in module
-          and "path anchors" in module, "")
+          and "path(anchors)" in module, "")
     check("JUNCTION_EVIDENCE runs the script on the described table and "
           "writes its version",
           re.search(r"junction_ids\.py \\\\\n\s+--table\s+described\.tsv", module) is not None

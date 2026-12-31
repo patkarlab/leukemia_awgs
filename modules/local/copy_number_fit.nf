@@ -46,10 +46,9 @@ process COPY_NUMBER_FIT {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(bins), path(two_read), path(sites), path(candidate_bins), path(excluded_windows), env('STATED_BLAST_PERCENT'), val(dna_index)
-    path  rules
-    path  classes
-    path  lesions
+    // The named changes of a karyotype come with the sample: a panel may have
+    // its own.
+    tuple val(meta), path(bins), path(two_read), path(sites), path(candidate_bins), path(excluded_windows), env('STATED_BLAST_PERCENT'), val(dna_index), path(rules), path(classes), path(lesions)
     path  port_source
     path  refs_table
     path  level_files

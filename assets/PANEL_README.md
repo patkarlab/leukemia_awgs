@@ -1,12 +1,13 @@
 # Panel notes
 
-Three panel blocks are declared in `conf/panels.config`. A sample takes its
+Four panel blocks are declared in `conf/panels.config`. A sample takes its
 panel from the `panel` column of the sample sheet, or from `--panel` when the
 column is empty.
 
 | Block | What it is | Use |
 |---|---|---|
-| `AL_v2` | aWGS_AL_v2, the unified acute-leukaemia panel, BEDs as released at rev 5.2 | The default, and the only panel for new runs |
+| `AL_v2` | aWGS_AL_v2, the unified acute-leukaemia panel, BEDs as released at rev 5.2 | The default for a new run of an acute leukaemia |
+| `HEME_v1_2` | aWGS_HEME v1.2, every blood cancer; its files lie in a folder of the server, not here (below) | New runs of any blood cancer |
 | `AML` | The first AML panel | Reanalysis of runs sequenced on it |
 | `ALL` | The first ALL panel | Reanalysis of runs sequenced on it |
 
@@ -68,6 +69,38 @@ The last two are not in the bundle. `bin/derive_enrichment_assets.py` writes
 them from the two releases and asserts the specification's figures (22
 intervals, 2,857,927 bp, 26 entries). Run it with `--check` to confirm the
 files in `assets/` are what it would write.
+
+## aWGS_HEME v1.2: a panel outside the repository
+
+The files of this panel are not part of the repository. They lie in the folder
+`params.heme_panel_dir`, and the block `HEME_v1_2` holds their names and the
+first eight characters of the checksum of each. The panel is locked: a new
+release is a new block. Where the folder is absent every other panel runs as
+before; a sample of this one stops the run with one line that names the folder.
+
+A run may hold samples of both panels. Every table is chosen by the panel of
+the sample (`panelTable`, `panelPath` and `reportTablesOfPanel` in
+`subworkflows/local/utils.nf`), and a panel without a key of its own uses the
+shared table. For each key of `AL_v2`:
+
+| Keys | `HEME_v1_2` |
+|---|---|
+| `t2t_chr`, `t2t_nc`, `gene_model_t2t`, `anchor_windows`, `hg38`, `hg38_genes`, `germline_genes`, `partly_covered_genes`, `pgx_t2t`, `pgx_genes_t2t`, `pgx_hg38`, `pgx_genes_hg38`, `pgx_entries` | its own, from the package |
+| `gene_transcripts`, `coding_exons_hg38`, `coding_exons_t2t` | its own, made in its folder with the scripts named under "Coding exons" and `bin/derive_reference_transcripts.py --aliases` |
+| `enrichment_beds` | its own: one target BED, for the PAR-masked reference |
+| `evidence_rules`, `known_places`, `gene_cnv_rules`, `copy_state_columns`, `pgx_depth_facts_columns`, `receptor_loci`, `caller_orientation_columns`, `qc_xy_window_rules`, `qc_figures_rules`, the switches | shared |
+| `excluded_junctions_derived` | shared: derived from samples of `AL_v2`, until this panel has a cohort |
+| `t2t_nc_mirror` | none: there is no BED for the unmasked reference |
+| `rev51_t2t_chr`, `rev51_t2t_nc`, `rev52_added_chr`, `rev52_added_pgx`, `enrichment_check` | none: the panel has had one release |
+
+and the keys only this block has:
+
+| Key | Stands in the place of |
+|---|---|
+| `fusion_dictionary`, `fusion_anchors`, `lesion_targets`, `gene_aliases`, `karyotype_lesions`, `small_variant_hotspots`, `panel_consistency_exceptions` | the table of the same purpose in `assets/`, named by a parameter of the run |
+| `report_virtual_panels`, `report_gene_groups`, `report_gene_group_notes`, `report_therapy_markers` | the table of the report of that name |
+| `report_texts` | single rows of `assets/report_texts.tsv`: the title of the final report |
+| `variant_source_files` | the extracts of gnomAD: those of the run hold the regions of `AL_v2`, and a variant outside an extract would read as absent from gnomAD |
 
 ## Which step reads which file
 
@@ -191,7 +224,8 @@ sample does not have. The pipeline does not know the lineage.
 MinKNOW holds the target BED under the same file name at rev 5.1 and rev
 5.2, so the name cannot tell them apart. The sample sheet gives the first
 eight characters of the MD5 of the file that was loaded, in the column
-`enrichment_bed_md5`. It is required for every `AL_v2` sample.
+`enrichment_bed_md5`. It is required for every sample of a panel whose block
+lists `enrichment_beds` (`AL_v2`, `HEME_v1_2`).
 
 | `enrichment_bed_md5` | BED | What the pipeline does |
 |---|---|---|
@@ -207,6 +241,12 @@ sample reads the 22 intervals at panel depth; a rev 5.1 sample reads them at
 background. If the pattern contradicts the declared checksum the run stops
 and reports both. Too little depth to tell is recorded as a warning, not a
 stop.
+
+A panel that has had one release names no such intervals (no key
+`enrichment_check`). Its depth is compared with that of the genome outside it:
+reads that were not enriched for the panel stop the run. That does not tell two
+panels that share most of their intervals apart; the declared checksum and
+MinKNOW's own report do.
 
 The two thresholds are `enrichment_ratio_enriched_min` (0.5) and
 `enrichment_ratio_not_enriched_max` (0.25) in `nextflow.config`. They were

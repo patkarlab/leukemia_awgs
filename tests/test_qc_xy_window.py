@@ -47,6 +47,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 import pysam
 
 REPO = Path(__file__).resolve().parents[1]
@@ -393,11 +395,11 @@ publish = (REPO / "conf" / "modules.config").read_text()
 check("the table is published with the quality control of the sample",
       re.search(r"withName: QC_XY_WINDOW \{\s+publishDir = \[ path: \{ \"\$\{params\.outdir\}/t2t/qc/\$\{meta\.id\}\" \}, "
                 r"mode: 'copy', overwrite: true,\s+pattern: '\*\.xy_window_qc\.tsv' \]", publish))
-panels = (REPO / "conf" / "panels.config").read_text()
 digest = hashlib.md5(RULES.read_bytes()).hexdigest()[:8]
-check("one panel block names the rules table, with its checksum",
-      panels.count('qc_xy_window_rules = "${projectDir}/assets/qc_xy_window_rules.tsv"') == 1 and
-      f"qc_xy_window_rules : '{digest}'" in panels)
+check("the panels of the present name the rules table, with its checksum",
+      panel_blocks.named_by_present("qc_xy_window_rules") and
+      all(panel_blocks.path(p, "qc_xy_window_rules") == RULES and panel_blocks.stated(p, "qc_xy_window_rules") == digest
+          for p in panel_blocks.present()))
 with open(RULES) as fh:
     table_rows = {ln.split("\t")[0]: ln.rstrip("\n").split("\t") for ln in fh if not ln.startswith("#") and "\t" in ln}
 check("the sentence is a row of the rules table, a definition, and stands nowhere in the script",

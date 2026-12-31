@@ -60,7 +60,11 @@ region on GRCh38 but not on T2T was never enriched. `bin/check_panel_consistency
 New runs use `AL_v2` (aWGS_AL_v2, target files as released at rev 5.2): one panel for AML and ALL. The first
 two panels stay as `AML` and `ALL`, so that runs sequenced on them can be analysed again with the same result.
 They are not for new runs, and the newer parts (the case report, the small-variant rules, ploidy,
-pharmacogenomics) run on `AL_v2` only.
+pharmacogenomics) do not run on them.
+
+`HEME_v1_2` (aWGS_HEME v1.2) is the panel for every blood cancer. Its files are not in this repository: they lie
+in a folder of the server (`params.heme_panel_dir`), and the block holds their names and checksums. Without the
+folder all other panels run as before.
 
 | | AL_v2 | AML (legacy) | ALL (legacy) |
 |---|---|---|---|
@@ -70,7 +74,7 @@ pharmacogenomics) run on `AL_v2` only.
 
 The panel is chosen per sample in the sample sheet; one run can hold samples of several panels. The files, the
 checksums and the gates are described in [`assets/PANEL_README.md`](assets/PANEL_README.md). A new panel is a
-new block in `conf/panels.config` and its files in `assets/`.
+new block in `conf/panels.config` and its files in `assets/`, or in a folder the block names.
 
 ## How to run it
 
@@ -92,7 +96,7 @@ nextflow run main.nf -profile conda,docker,gandalf \
 ```
 
 - **The sample sheet** needs `sample_id`, `minknow_bam` (the folder of the sequencer's BAM files) and, for
-  `AL_v2`, `enrichment_bed_md5`: the first eight characters of the MD5 of the target file that was loaded in
+  `AL_v2` and `HEME_v1_2`, `enrichment_bed_md5`: the first eight characters of the MD5 of the target file that was loaded in
   the sequencer. The run stops where that value is not one of the panel, or where the depth contradicts it.
   The other columns are optional and described in `subworkflows/local/prepare_input.nf`. Use a sequencing
   identifier, never a patient's.

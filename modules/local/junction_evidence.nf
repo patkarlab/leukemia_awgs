@@ -46,12 +46,12 @@ process JUNCTION_EVIDENCE {
     input:
     // The table is staged under another name: the output has the name the
     // input was published under before this process existed.
-    // The last value: whether a junction is counted for the row's own
+    // The value: whether a junction is counted for the row's own
     // type; handed in by the workflow from the panel block, as the merge is.
-    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(reads, stageAs: 'sequencer/*'), path(rules, stageAs: 'evidence_rules/*'), val(by_orientation)
-    // The anchor table: its column dispersed_breakpoints, for the exchange
-    // ids, as MERGE_TRANSLOCATIONS reads it.
-    path anchors
+    // After it the anchor table of the panel: its column
+    // dispersed_breakpoints, for the exchange ids, as MERGE_TRANSLOCATIONS
+    // reads it.
+    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(reads, stageAs: 'sequencer/*'), path(rules, stageAs: 'evidence_rules/*'), val(by_orientation), path(anchors)
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated

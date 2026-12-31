@@ -44,6 +44,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parent.parent
 BIN = REPO / "bin"
 RULES = REPO / "assets" / "qc_figures_rules.tsv"
@@ -331,9 +333,7 @@ def wiring():
         r'panel_reads\.tsv\.gz"\), emit: counts, optional: true', module) is not None
         and "fn.endsWith('.depth_counts.bed.gz') || fn.endsWith('.panel_reads.tsv.gz') ? null : fn"
         in (REPO / "conf" / "modules.config").read_text())
-    panels = (REPO / "conf" / "panels.config").read_text()
-    check("11 one panel names the rules table, the one with the report of a case",
-          len(re.findall(r"^\s*qc_figures_rules\s+=", panels, re.M)) == 1)
+    check("11 the panels with the report of a case name the rules table, and no other", panel_blocks.named_by_present("qc_figures_rules"))
     flow = (REPO / "workflows" / "al_awgs.nf").read_text()
     check("11 the two new steps run for a panel that names it only",
           flow.count("params.panels[meta.panel]?.qc_figures_rules") == 1 and "T2T_TRACK.out.qc_counts" in flow)

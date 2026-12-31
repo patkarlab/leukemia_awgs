@@ -39,13 +39,15 @@
 // The builder's folder and the asset tables of the report are inputs: the
 // step reads the table's kinds, starting view and link column from them.
 
+include { panelTablesCommand } from '../../subworkflows/local/utils.nf'
+
 process IGV_DUPLICATION_PAGES {
     tag      "${meta.id}"
     label    'process_medium'
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(tandem, stageAs: 'tandem/*'), path(intragenic, stageAs: 'intragenic/*'), path(t2t_bam), path(t2t_bai), path(hg38_bam), path(hg38_bai), path(rules, stageAs: 'page_rules/*')
+    tuple val(meta), path(tandem, stageAs: 'tandem/*'), path(intragenic, stageAs: 'intragenic/*'), path(t2t_bam), path(t2t_bai), path(hg38_bam), path(hg38_bai), path(rules, stageAs: 'page_rules/*'), val(own_names), path(own, stageAs: 'panel_tables/?/*')
     path(t2t_fasta,  stageAs: 't2t_ref/*')
     path(t2t_fai,    stageAs: 't2t_ref/*')
     path(hg38_fasta, stageAs: 'hg38_ref/*')
@@ -58,6 +60,7 @@ process IGV_DUPLICATION_PAGES {
     path "versions.yml",                                emit: versions, topic: versions
 
     script:
+    def own_tables = panelTablesCommand(own_names)
     def flanking = params.igv_flanking   ?: 5000
     def max_rows = params.igv_max_events ?: 200
     def t2t_label  = params.reference_label_t2t  ?: 'reference not stated'
@@ -67,6 +70,10 @@ process IGV_DUPLICATION_PAGES {
     # The builder's folder is an input of the step: nothing may be written
     # into it.
     export PYTHONDONTWRITEBYTECODE=1
+
+    # The tables of the report that the panel of the sample has as its own,
+    # laid in the place of the shared ones.
+    ${own_tables}
 
     sources=""
     for one in tandem/*.tsv; do

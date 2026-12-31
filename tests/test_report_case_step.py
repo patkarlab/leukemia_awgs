@@ -75,6 +75,7 @@ sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(BUILDER))
 sys.path.insert(0, str(REPO / "bin"))
 import test_report_builder as made  # noqa: E402
+import panel_blocks  # noqa: E402
 import column_store  # noqa: E402
 import final_report  # noqa: E402
 import drawings  # noqa: E402
@@ -158,7 +159,8 @@ def run_step(task, kinds, case=made.CASE, rule_names=(), run_state=()):
                           "run_state_args": " ".join(f"--run-state {state}" for state in run_state),
                           "meta.panel": "made_up_panel", "builder": "report_builder",
                           "vendor": "vendor", "task.process": "REPORT_CASE",
-                          "t2t_label": REFERENCES[0], "hg38_label": REFERENCES[1]})
+                          "t2t_label": REFERENCES[0], "hg38_label": REFERENCES[1],
+                          "own_tables": "# every table of the report is the shared one"})
     (task / ".command.sh").write_text("#!/bin/bash\n" + script)
     env = dict(os.environ)
     env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), str(REPO / "bin"),
@@ -524,7 +526,8 @@ def main():
     check("17 it hands over the rules files every table with such columns and the drawings need",
           named == set(follow_columns.RULE_FILES) | {build_report.GENE_MODEL, build_report.partly_covered.KEY} | drawn - set(interval_keys), str(sorted(named)))
     check("17 and the table of the single-gene lesions, where the run has one",
-          re.search(r"if \(params\.al_lesion_targets\) \{\s+named\['" + build_report.LESIONS + r"'\] = params\.al_lesion_targets", function) is not None)
+          re.search(r"def lesions = panelTable\(meta\.panel, 'lesion_targets', params\.al_lesion_targets\)\s+"
+                    r"if \(lesions\) \{\s+named\['" + build_report.LESIONS + r"'\] = lesions", function) is not None)
     wanted = {form["copy_state"]["label"]["intervals"] for form in cfg.forms.values()
               if form["copy_state"] and form["copy_state"]["label"]}
     check("17 and the files of intervals the forms of the report name, no other",
@@ -541,7 +544,12 @@ def main():
           "def reportConditionNames() {\n" in workflow and "assets/report_inputs.tsv" in workflow
           and ".indexOf('expected')" in workflow and "def reportRunState(meta, names) {\n" in workflow
           and "def report_condition_names = reportConditionNames()" in workflow
-          and "reportRunState(row[1], report_condition_names))" in block)
+          and "reportRunState(row[1], report_condition_names)," in block)
+    check("18 and the tables the panel of the sample has as its own, with the shared table each stands for",
+          "def own = reportTablesOfPanel(row[1])" in block
+          and "own.collect { pair -> pair[0] }, own.collect { pair -> pair[1] })" in block
+          and "val(own_names), path(own, stageAs: 'panel_tables/?/*')" in module
+          and "panelTablesCommand(own_names)" in module)
     config = (REPO / "nextflow.config").read_text() + (REPO / "conf" / "panels.config").read_text()
     check("17 each name is a parameter of the run or a key of a panel block",
           all(re.search(rf"^\s+{re.escape(name)}\s*=", config, re.M)
@@ -549,8 +557,9 @@ def main():
 
     # ---- 14, 15 ---------------------------------------------------------------
     panels = (REPO / "conf" / "panels.config").read_text()
-    check("14 one panel block says case_report",
-          len(re.findall(r"^\s*case_report\s*=\s*true\s*$", panels, re.M)) == 1)
+    check("14 the panels of the present say case_report, the legacy panels do not",
+          len(re.findall(r"^\s*case_report\s*=\s*true\s*$", panels, re.M)) == len(panel_blocks.present()) >= 1
+          and panel_blocks.legacy())
     utils = (REPO / "subworkflows" / "local" / "utils.nf").read_text()
     check("14 the key is read as a switch, not as a file",
           "'case_report'" in utils.split("def notFiles", 1)[1].split("]", 1)[0])

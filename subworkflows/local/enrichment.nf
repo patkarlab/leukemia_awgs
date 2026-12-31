@@ -26,6 +26,13 @@ include { ENRICHMENT_CHECK as ENRICHMENT_RECHECK } from '../../modules/local/enr
 include { ENRICHMENT_STATUS                      } from '../../modules/local/enrichment_status.nf'
 include { panelPath                              } from './utils.nf'
 
+// The intervals that tell two releases of a target BED apart, or the
+// placeholder for a panel that has one release only: the check then compares
+// the panel with the genome outside it.
+def probeIntervals(meta) {
+    return file(meta.enrichment.probe ? panelPath(meta, meta.enrichment.probe) : "${projectDir}/assets/NO_FILE", checkIfExists: true)
+}
+
 workflow ENRICHMENT_GATE {
 
     take:
@@ -43,7 +50,7 @@ workflow ENRICHMENT_GATE {
         branched.check.join(minknow_reports, by: 0).map { meta, inp, rep ->
             tuple(meta, inp, rep,
                   file(panelPath(meta, 't2t_chr'), checkIfExists: true),
-                  file(panelPath(meta, meta.enrichment.probe), checkIfExists: true))
+                  probeIntervals(meta))
         },
         file(params.t2t_censat_bed, checkIfExists: true),
         file(params.t2t_contig_map, checkIfExists: true)
@@ -79,7 +86,7 @@ workflow ENRICHMENT_RECORD {
         unmeasured.join(t2t_bam_bai, by: 0).map { meta, _tsv, bam, bai ->
             tuple(meta, [bam, bai], no_file,
                   file(panelPath(meta, 't2t_chr'), checkIfExists: true),
-                  file(panelPath(meta, meta.enrichment.probe), checkIfExists: true))
+                  probeIntervals(meta))
         },
         file(params.t2t_censat_bed, checkIfExists: true),
         file(params.t2t_contig_map, checkIfExists: true)
@@ -97,12 +104,11 @@ workflow ENRICHMENT_RECORD {
         .join(depth_final, by: 0, remainder: true)
         .join(report, by: 0, remainder: true)
         .map { meta, _id, d, rep ->
-            def declared = meta.enrichment.declared
             tuple(meta,
                   d ? d[0] : no_file,
                   rep ?: no_file,
-                  declared ? file(panelPath(meta, meta.enrichment.added_targets), checkIfExists: true) : no_file,
-                  declared ? file(panelPath(meta, meta.enrichment.probe), checkIfExists: true) : no_file,
+                  meta.enrichment.added_targets ? file(panelPath(meta, meta.enrichment.added_targets), checkIfExists: true) : no_file,
+                  probeIntervals(meta),
                   d ? d[1] : '')
         }
 

@@ -76,6 +76,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parents[1]
 GATE = REPO / "bin" / "modified_base_gate.py"
 FILES = REPO / "bin" / "check_resource_files.py"
@@ -460,9 +462,10 @@ check("20 the parameter is on unless a run turns it off, and the old name is gon
 # 21. only the reads outside the targets, for the panels that are named, while the switch is on
 choice = (REPO / "modules" / "local" / "off_target_reads.nf").read_text()
 publish = (REPO / "conf" / "modules.config").read_text()
-check("21 the switch is on, and one panel is named",
+check("21 the switch is on, and the panels of the present are named",
       [ln.split("=")[1].strip() for ln in config.splitlines() if ln.strip().startswith("sparsh_multiome_off_target =")] == ["true"]
-      and [ln.split("=")[1].strip() for ln in config.splitlines() if ln.strip().startswith("sparsh_multiome_off_target_panels")] == ["'AL_v2'"])
+      and [ln.split("=")[1].strip() for ln in config.splitlines() if ln.strip().startswith("sparsh_multiome_off_target_panels")]
+      == ["'" + ",".join(panel_blocks.present()) + "'"])
 check("21 the step of the add-on knows nothing of it: neither its script nor a panel block names it",
       "off_target" not in commands_of_module and "off_target" not in (REPO / "conf" / "panels.config").read_text())
 check("21 the step reads the hg38 alignment, the kept alignment, the target file of the panel and the rules table",
@@ -485,7 +488,7 @@ check("21 all reads go to the tool as a second alignment, for the signatures of 
       and '--column "second_bam=${all_folder}/${meta.id}.grch37.bam" --column "second_bam_signatures=${second_list}"' in module
       and '"\\${second_args[@]}"' in module and "path(all_reads, stageAs: 'all_reads/*')" in module)
 check("21 which signatures is a key of the block, and the step names none",
-      panels_text.count("            multiome_second_alignment_signatures = '") == 1
+      panel_blocks.named_by_present("multiome_second_alignment_signatures")
       and not any(name in module for name in re.search(r"multiome_second_alignment_signatures = '([^']+)'", panels_text).group(1).split(",")))
 check("21 a panel without the key gets no second alignment, and the note of the step then says nothing of one",
       'second_args=()\n    second_note=""\n    second_word="none"\n    if [ -n "${second_list}" ]' in module and "$reads_note\\$second_note;" in module)

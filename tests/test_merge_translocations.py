@@ -39,6 +39,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "bin" / "merge_translocations.py"
 sys.path.insert(0, str(REPO / "bin"))
@@ -327,8 +329,8 @@ check("the configured spread is the bound the script had built in",
       bool(built_in and configured) and built_in.group(1) == configured.group(1) == "100000",
       f"{built_in and built_in.group(1)} {configured and configured.group(1)}")
 panels = (REPO / "conf" / "panels.config").read_text()
-check("one panel block asks for complete rows",
-      len(re.findall(r"^\s*event_merge_complete_rows\s*=\s*true", panels, re.M)) == 1)
+check("the panels of the present ask for complete rows, and no legacy panel",
+      panel_blocks.named_by_present("event_merge_complete_rows"))
 workflow = (REPO / "subworkflows" / "local" / "t2t_track.nf").read_text()
 check("the workflow reads the switch from the panel block of the sample",
       "params.panels[meta.panel]?.event_merge_complete_rows" in workflow)

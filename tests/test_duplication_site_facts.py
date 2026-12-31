@@ -95,6 +95,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parent.parent
 BIN = REPO / "bin"
 sys.path.insert(0, str(BIN))
@@ -417,17 +419,13 @@ def main() -> int:
               f'file(params.{param} ?: "${{projectDir}}/assets/NO_FILE", checkIfExists: true)' in text)
     panels = (REPO / "conf" / "panels.config").read_text()
     config = (REPO / "nextflow.config").read_text()
-    blocks = [b for b in re.split(r"\n        \}\n", panels) if re.search(r"\bduplication_facts\s*=\s*true", b)]
-    files = {}
-    for key in ("coding_exons_hg38", "coding_exons_t2t"):
-        named = re.search(key + r'\s*=\s*"\$\{projectDir\}/(assets/[^"]+)"', blocks[0]) if len(blocks) == 1 else None
-        files[key] = REPO / named.group(1) if named else None
-    check("16 the one block that asks for the facts names a table of coding exons for each reference",
-          len(blocks) == 1 and all(f is not None and f.is_file() for f in files.values()), str(files))
+    keys = ("coding_exons_hg38", "coding_exons_t2t")
+    asking = panel_blocks.having("duplication_facts")
+    files = {key: panel_blocks.path(asking[0], key) for key in keys} if asking else {}
+    check("16 each block that asks for the facts names a table of coding exons for each reference",
+          len(asking) >= 1 and all(panel_blocks.path(p, key) is not None for p in asking for key in keys), str(asking))
     check("16 the block records the first eight characters of the checksum of each table",
-          all(f is not None and f.is_file()
-              and re.search(key + r"\s*:\s*'" + hashlib.md5(f.read_bytes()).hexdigest()[:8] + "'", panels)
-              for key, f in files.items()))
+          all(panel_blocks.checksum_holds(p, key) for p in asking for key in keys))
     rules = REPO / "assets" / "al_evidence_rules.tsv"
     check("16 the block records the checksum of the evidence rules as they stand",
           re.search(r"evidence_rules\s*:\s*'" + hashlib.md5(rules.read_bytes()).hexdigest()[:8] + "'",

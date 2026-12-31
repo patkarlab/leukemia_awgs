@@ -65,8 +65,8 @@ PLOTS = [
         "region_coverage",
         ".region_coverage.png",
         "Per-region on-target coverage",
-        "Mean depth per panel region. Wide breakpoint windows at the "
-        "immunoglobulin and WWOX/MAF loci read lower than focal gene-body "
+        "Mean depth per panel region. Wide breakpoint windows, such as those at "
+        "the immunoglobulin loci, read lower than focal gene-body "
         "windows because depth is averaged over a much larger interval; "
         "interpret each region against its own window size, not against the "
         "panel-wide median.",

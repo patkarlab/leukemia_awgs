@@ -23,7 +23,7 @@
  *                First eight characters of the MD5 of the target BED that
  *                was loaded in MinKNOW for this sample, from the run
  *                worksheet. REQUIRED for a panel whose block declares
- *                enrichment_beds (AL_v2): the file has the same name at
+ *                enrichment_beds: the file of AL_v2 has the same name at
  *                rev 5.1 and rev 5.2, so only the checksum says which
  *                targets were enriched. A value the block does not list
  *                stops the run. Optional, and only recorded, for the

@@ -80,6 +80,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import panel_blocks
+
 REPO = Path(__file__).resolve().parent.parent
 BIN = REPO / "bin"
 sys.path.insert(0, str(BIN))
@@ -474,13 +476,11 @@ def main() -> int:
                             r":\s*\"\$\{projectDir\}/assets/NO_FILE\"", text)
               is not None)
     names, having = panel_blocks_with("duplication_facts")
-    check("conf/panels.config: at least two panel blocks are found, one says "
-          "duplication_facts, and it is a block that has a gene model on "
+    check("conf/panels.config: at least two panel blocks are found, those of "
+          "the present say duplication_facts, and each has a gene model on "
           "both references",
-          len(names) >= 2 and len(having) == 1
-          and all(re.search(rf"{k}\s*=", (REPO / "conf" / "panels.config")
-                            .read_text().split(having[0] + " {", 1)[1]
-                            .split("\n        }", 1)[0])
+          len(names) >= 2 and having == panel_blocks.present()
+          and all(panel_blocks.value(p, k) for p in having
                   for k in ("hg38_genes", "gene_model_t2t")),
           f"blocks {names}; with the key {having}")
 
