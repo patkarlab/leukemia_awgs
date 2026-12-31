@@ -44,3 +44,16 @@ again with all normals. It joins what exists: `known_places_t2t.tsv`, `excluded_
 14. Each normal is read against a list made without it: how many junctions, variants and segments are left in its starting view, before and after.
 15. The three leukaemia samples: all 16 known results stay in the starting view. They were sequenced on another panel, so this is a check that nothing true is lost and no more.
 16. Constructed cases: a named rearrangement, a hotspot and a pathogenic germline variant at a listed place stay in view.
+
+## First finding: a t(14;16) in the normals (31 December 2026)
+
+17. The annotation names a t(14;16), tier "risk", in N1 with 6 molecules. All 6 reads run through in one piece on GRCh38, and reads with the same break are in N2 (2) and N3 (7). It is an
+    inherited difference from T2T and no rearrangement. It gets a row in the table of known places, both ends given and `event` = no, with the count of normals. The tier then reads "not an
+    event" where every read is whole on GRCh38. A true t(14;16), at the same place or at another, is split there and keeps its tier.
+18. The risk group of myeloma leaves out an event marked "not an event", but at f556550 it would count this one, because the place has no row. The same can happen at a place no
+    normal has shown yet. So `risk_group.py` also looks at the reads: a named junction of which every read is whole on GRCh38 is "not read", with these words, and never "found". A lesion
+    that is not read keeps the card from saying SR, and it cannot make HR or IR.
+19. The same check is made for every named pair of the dictionary in N1 to N3, and not for this pair alone. List each named event of a normal with its reads on GRCh38.
+20. Tests: the risk card with this junction whole on GRCh38, with one read split, and without the fact.
+
+Points 17 to 20 come first, before the lists. No myeloma sample is reported before they are done.
