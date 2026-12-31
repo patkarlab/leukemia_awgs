@@ -38,11 +38,12 @@ rearrangement_events	sv_len	within sv_len	A size is stated for an event on one c
 rearrangement_events	orientation	within orientation	Between two chromosomes the cell of the records is the merge tool's default, not what the callers state, so it is not shown for such an event.
 rearrangement_events	event_name	called known_pair; gene_?; band_?; sv_type; DEL=deletion, DUP=duplication, INV=inversion, INS=insertion, TRA=translocation, BND=junction	The name in the dictionary; an event without one is named from its genes, or its bands, and the kind of change.
 rearrangement_events	known_pair	named known_pair	The name of the first record that carries one.
-rearrangement_events	tier	all_are known_place_event = no => not an event ; named_or_lesion tier | lesion	Where the table of known places says of every record that there is no event at its place, these words. Else the tier of the dictionary; of an event without a name, that of the single-gene lesion it is.
+rearrangement_events	tier	all_are known_place_event = no and hg38_all_in_one_piece = yes => not an event ; named_or_lesion tier | lesion	Where the table of known places says of every record that there is no event at its place, and every read of every record runs through in one piece on GRCh38, these words. Else the tier of the dictionary; of an event without a name, that of the single-gene lesion it is.
 rearrangement_events	dictionary_tier	named_or_lesion tier | lesion	The tier of the dictionary, whatever is known of the place.
 rearrangement_events	tier_rank	rank tier	The tier as a number, so that the table sorts on it (assets/report_value_styles.tsv).
 rearrangement_events	known_place	stated_if_there known_place	What is known of the place a record of the event lies at (assets/known_places_t2t.tsv of the panel), in the words of that table.
 rearrangement_events	known_place_event	stated_if_there known_place_event	Whether that table takes a junction there for an event: yes, no or not said.
+rearrangement_events	known_place_doubt	stated_if_there known_place_doubt	Where the place says no event and the reads do not bear it out: that they do not.
 rearrangement_events	entity	named entity	Its entity.
 rearrangement_events	known_freq	named known_freq	Its frequency.
 rearrangement_events	match_quality	named match_quality	How the name was matched.

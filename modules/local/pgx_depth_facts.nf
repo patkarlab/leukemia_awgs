@@ -33,7 +33,9 @@
  *   <id>.pgx_entry_deletions.tsv  one row per entry: a sentence where
  *                              junctions show a deletion of the whole
  *                              entry, else "none". The report shows it with
- *                              the entry.
+ *                              the entry. An entry inside a receptor locus of
+ *                              the panel (key receptor_loci of its block) has
+ *                              a sentence of its own.
  *
  * The step is handed the depth tables of every sample of the run, the
  * sample's own among them, and finds its own by name. A sample without a
@@ -63,7 +65,8 @@ process PGX_DEPTH_FACTS {
           path(gene_table, stageAs: 'gene/*'), path(segments, stageAs: 'segments/*'),
           path(junctions, stageAs: 'junctions/*'), path(junction_depth, stageAs: 'junction_depth/*'),
           path(bam), path(bai), path(reads, stageAs: 'sequencer/*'), path(rules, stageAs: 'evidence_rules/*'),
-          path(genes_bed, stageAs: 'intervals/*'), path(wording, stageAs: 'wording/*')
+          path(genes_bed, stageAs: 'intervals/*'), path(wording, stageAs: 'wording/*'),
+          path(loci, stageAs: 'loci/*'), path(panel_genes_bed, stageAs: 'panel_genes/*')
     path pending_table
 
     output:
@@ -84,6 +87,8 @@ process PGX_DEPTH_FACTS {
     // panel names evidence rules.
     def counted        = junctions && bam && rules.toString().tokenize('/').last() != 'NO_FILE'
     def molecules_arg  = counted        ? "--bam ${bam} --rules ${rules} --reads-from ${reads} --threads ${task.cpus}" : ''
+    // A panel without a table of receptor loci hands none.
+    def loci_arg       = loci           ? "--receptor-loci ${loci} --panel-genes-bed ${panel_genes_bed}" : ''
     def depth_arg      = junction_depth ? "--junction-depth ${junction_depth}" : ''
     """
     set -euo pipefail
@@ -117,7 +122,8 @@ process PGX_DEPTH_FACTS {
         --call-depth-source   "hg38 alignment, on which the calls are made" \\
         --out-table           ${out} \\
         --out-facts           ${meta.id}.pgx_depth_facts.tsv \\
-        --out-entries         ${meta.id}.pgx_entry_deletions.tsv
+        --out-entries         ${meta.id}.pgx_entry_deletions.tsv \\
+        ${loci_arg}
 
     # Tests on the output
     check_table_cells.py --table ${out}

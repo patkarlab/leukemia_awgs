@@ -146,9 +146,9 @@ def junctions(tmp):
         check(f"3 one row for each junction of the reportable rows {more}", list(said) == ["J1", "J2", "J4"], done.stderr + str(said))
         if len(said) != 3:
             return
-        check(f"3 whole, split, with a gap, too short, not there {more}", (said["J1"]["reads"], said["J1"]["reads_compared"], said["J1"]["hg38_one_piece"]) == ("6", "6", "2 of 6 reads"), said["J1"])
+        check(f"3 whole, split, with a gap, too short, not there {more}", (said["J1"]["reads"], said["J1"]["reads_compared"], said["J1"]["hg38_one_piece"]) == ("6", "6", "2 of 6 reads") and said["J1"]["hg38_all_in_one_piece"] == "no", said["J1"])
         check(f"3 a deletion inside one alignment {more}", said["J2"]["hg38_one_piece"] == "1 of 2 reads", said["J2"])
-        check(f"3 a junction without a read {more}", said["J4"]["hg38_one_piece"] == "not counted", said["J4"])
+        check(f"3 a junction without a read {more}", said["J4"]["hg38_one_piece"] == said["J4"]["hg38_all_in_one_piece"] == "not counted", said["J4"])
     check("6 the table of the junctions is not changed", listed.read_bytes() == before)
     rows[0][-1] = rows[1][-1] = 5
     done, _none = run(table(tmp / "other.tsv", head, rows))

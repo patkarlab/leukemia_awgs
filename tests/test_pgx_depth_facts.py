@@ -492,6 +492,27 @@ check("7c an entry without a marked class: the sentence ends with what its resul
 r, _n, _h, no_table = entries_of("no_junctions", junctions=None)
 check("7c no structural table: not assessed, never none",
       set(no_table.values()) == {(WORD["entry_not_assessed"],) * 2} and len(no_table) == 3, str(no_table))
+# an entry inside a receptor locus of the panel: a sentence of its own, by the whole interval
+MODEL = write(tmp / "panel_genes.bed", "chrQ\t45000\t60000\tLOCUSX\nchrQ\t10500\t30000\tLOCUSY\n")
+LOCI = tsv(tmp / "loci.tsv", ["entry", "locus"], [("LOCUSX", "made-up receptor"), ("LOCUSY", "other receptor")], notes=["made up"])
+both_there = tsv(tmp / "S1.in_locus.tsv", JUNCTION_HEAD, [
+    ("D7", "DEL", "chrQ", 49000, "chrQ", 52000, "one,two", "", 6, "", "", 3000, "no"),
+    ("D1", "DEL", "chrQ", 9500, "chrQ", 15500, "one", "", 6, "", "", 6000, "no")])
+r, _n, _h, plain = entries_of("no_loci", junctions=both_there)
+r, _n, _h, inside = entries_of("in_locus", "--receptor-loci", str(LOCI), "--panel-genes-bed", str(MODEL), junctions=both_there)
+check("7c an entry inside a receptor locus: probably a rearrangement of the leukaemic cells",
+      inside["GENEC"] == (WORD["entry_deletion_in_locus"].format(molecules=WORD["molecules_not_counted"], callers="2 callers",
+                                                                 locus="made-up receptor"), plain["GENEC"][1]) and
+      "not an inherited loss" in inside["GENEC"][0], r.stderr[-300:] + str(inside))
+check("7c an entry that lies only in part inside one keeps its sentence", inside["GENEA"] == plain["GENEA"] and
+      plain["GENEA"][0] != WORD["none"], str(inside))
+check("7c and nothing else changes", all((tmp / "in_locus" / n).read_bytes() == (tmp / "no_loci" / n).read_bytes()
+                                         for n in ("S1.pgx_depth_facts.tsv", "S1.pharmacogenomics.tsv")))
+check("a locus the panel does not have is refused",
+      refused(run(tmp / "strange_locus", more=["--receptor-loci", str(tsv(tmp / "strange.tsv", ["entry", "locus"], [("NONE", "x")])),
+                                               "--panel-genes-bed", str(MODEL)]), "an interval"))
+check("the loci without the gene model are refused",
+      refused(run(tmp / "loci_alone", more=["--receptor-loci", str(LOCI)]), "given together"))
 check("an alignment without the rules is refused",
       refused(run(tmp / "no_rules", more=["--bam", str(BAM)]), "given together"))
 
@@ -844,6 +865,12 @@ check("the panel of new runs names the wording table, with its checksum",
       re.search(r"pgx_depth_facts_columns : '([0-9a-f]{8})'", panels).group(1) ==
       hashlib.md5(WORDING.read_bytes()).hexdigest()[:8])
 check("no legacy panel names it", panels.count("pgx_depth_facts_columns =") == 1)
+named_loci = re.search(r'receptor_loci\s*=\s*"\$\{projectDir\}/(\S+)"', panels)
+check("the panel names its receptor loci, each with one interval in its gene model, and the step is handed both",
+      named_loci is not None and
+      [len(load("pgx_depth_facts").receptor_loci(REPO / named_loci.group(1), REPO / "assets" / "aWGS_AL_v2_t2t_genes_chr.bed"))] ==
+      [sum(1 for ln in open(REPO / named_loci.group(1)) if ln.strip() and not ln.startswith("#")) - 1] and
+      "--receptor-loci ${loci} --panel-genes-bed ${panel_genes_bed}" in module and "[meta.panel].receptor_loci ?" in sub)
 check("the alignment is read for one thing, the molecules behind a deletion of the whole interval",
       code.count("AlignmentFile") == 1 and code.count("counting.molecules(") == 1 and
       code.count("molecules.count(") == 1 and "samtools" not in module + sub + code)

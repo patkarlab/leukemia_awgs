@@ -13,8 +13,11 @@ Facts that a step of their own reads from the alignments, beside the findings th
      its result, with state and class as they were; the final report prints each of them, on
      the page and from the command line; no error of the page
   4  a report built without the three files: the columns read "not counted", every other cell
-     is the same, so no fact moves a row, a tier or a view; the check of a report finds a
-     fact that is not that of the file
+     is the same but at a place where the table of known places says there is no event, so no
+     fact moves a row or a view; the check of a report finds a fact that is not that of the file
+  5  the event at such a place: "not an event" where every read runs through in one piece on
+     GRCh38; where none does, some do or the fact was not made, the tier of the dictionary stays
+     and a line says that the reads do not confirm it, on the card as well
 
   python3 tests/test_facts_beside.py        3 needs REPORT_TEST_ENV (docs/REPORT_TESTS.md)
 """
@@ -142,6 +145,45 @@ def page():
               [w for w in whole + wanted + [w for of in said.values() for w in of] if w not in text])
 
 
+def events_at_the_place(case, manifest, run):
+    """The event at a place where the table says there is none: its tier with every read whole on GRCh38, with none
+    (a true change that ends there), with some, and without the fact."""
+    def at_place(report, held):
+        cells, rows = cells_of(report, held, EVENTS)
+        card = next(c["value"] for t in held["tables"] if t["id"] == EVENTS for c in t["form"]["cards"] if c["label"] == "Defining")
+        return [{n: cells[n][r] for n in cells} for r in range(rows) if cells["known_place_event"][r] == "no"], card
+    words = report_config.ReportConfig(REPO / "assets").form_of(JUNCTIONS)["added_line"]["words"]
+    (event,), card = at_place(case / "report", manifest)
+    check("5 every read in one piece: not an event, and the card does not name it", (event["tier"], event["dictionary_tier"], event["known_place_doubt"]) ==
+          ("not an event", "defining", "not stated") and event["event_name"] not in card, (event["tier"], event["known_place_doubt"], card))
+    (event,), card = at_place(case / "built", final_report.read_manifest(case / "built"))
+    said = (event["tier"], event["dictionary_tier"], event["known_place_doubt"]) == ("defining", "defining", words) and words in card and event["event_name"] in card
+    check("5 without the fact: the tier stays, and the line stands beside it and on the card", said, (event["tier"], event["known_place_doubt"], card))
+    path = next(case.glob("**/*.junctions_on_hg38.tsv"))
+    text = path.read_text()
+    head = next(ln for ln in text.splitlines() if not ln.startswith("#")).split("\t")
+    ids = {r["junction_id"] for r in [dict(zip(head, ln.split("\t"))) for ln in text.splitlines()] if r.get("hg38_all_in_one_piece") == "yes"}
+    for n, name in ((0, "a true change at the same place"), (2, "some reads whole and some not")):
+        lines = []
+        for ln in text.splitlines():
+            row = dict(zip(head, ln.split("\t")))
+            if row["junction_id"] in ids:
+                row.update(reads_in_one_piece=str(n), hg38_one_piece=f"{n} of {row['reads']} reads", hg38_all_in_one_piece="no")
+                ln = "\t".join(row[c] for c in head)
+            lines.append(ln)
+        path.write_text("\n".join(lines) + "\n")
+        out = f"built_{n}"
+        done = run("build_report.py", "--case", manifest["case"], "--panel", manifest["panel"], "--inputs", "inputs.tsv", "--outdir", out)
+        checked = run("check_report.py", "--report", out, "--inputs", "inputs.tsv")
+        if done.returncode or checked.returncode:
+            check(f"5 {name}: the report is built and checked", False, (done.stderr + checked.stdout + checked.stderr)[-500:])
+            continue
+        (event,), card = at_place(case / out, final_report.read_manifest(case / out))
+        check(f"5 {name}: the tier stays, and the line stands beside it and on the card", (event["tier"], event["known_place_doubt"]) == ("defining", words)
+              and words in card, (event["tier"], event["known_place_doubt"], card))
+    path.write_text(text)
+
+
 def without(tmp):
     with zipfile.ZipFile(final_driver.ZIP) as zf:
         zf.extractall(tmp)
@@ -160,17 +202,20 @@ def without(tmp):
     if done.returncode:
         check("4 the report is built", False, done.stderr[-500:])
         return
-    built, facts = final_report.read_manifest(case / "built"), {"hg38_one_piece", "alt_molecules", "alt_molecules_found", "whole_entry_deletion"}
+    built, facts = final_report.read_manifest(case / "built"), {"hg38_one_piece", "hg38_all_in_one_piece", "alt_molecules", "alt_molecules_found", "whole_entry_deletion"}
+    # the tier rests on one of the facts (events_at_the_place): these columns differ in the one event that lies at such a place
+    rests = {"tier", "tier_rank", "known_place_doubt"}
     other = {t["id"]: t for t in built["tables"]}
     for t in manifest["tables"]:
         if t["status"] != "built":
             continue
         full, _n = cells_of(case / "report", manifest, t["id"])
         bare, _n = cells_of(case / "built", built, t["id"])
-        check(f"4 {t['id']}: every other cell is the same", {n: c for n, c in full.items() if n not in facts} == {n: c for n, c in bare.items() if n not in facts} and other[t["id"]]["rows"] == t["rows"],
-              [n for n in full if n not in facts and full[n] != bare.get(n)])
+        check(f"4 {t['id']}: every other cell is the same", {n: c for n, c in full.items() if n not in facts | rests} == {n: c for n, c in bare.items() if n not in facts | rests} and other[t["id"]]["rows"] == t["rows"],
+              [n for n in full if n not in facts | rests and full[n] != bare.get(n)])
         for name in facts & set(bare):
             check(f"4 {t['id']}: {name} reads not counted", set(bare[name]) <= {NOT_COUNTED, "none", "not stated"} and NOT_COUNTED in bare[name], set(bare[name]))
+    events_at_the_place(case, manifest, run)
     path = next(case.glob("**/*.allele_molecules.tsv"))
     check("4 the check of the report as it was built", run("check_report.py", "--report", "report", "--inputs", "inputs.tsv").returncode == 0)
     path.write_text(re.sub(r"\b(\d+) molecules", r"9\1 molecules", path.read_text()))

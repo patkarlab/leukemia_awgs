@@ -16,8 +16,10 @@ that has the junction at both edges. They filter nothing and change no tier and 
 edges of a copy number segment that two samples have and a normal carries gets a row.
 
 **Not an event.** The table of known places also says whether a junction at the place is an event at all (column `event`: yes,
-no, not said). Where it says no of both ends, as at the inversions that end where T2T lacks a piece of PAR1, the report
-shows "not an event" in place of the tier and keeps the dictionary's tier in a column of its own. A row for one end alone
+no, not said). Where it says no of both ends, as at the inversions that end where T2T lacks a piece of PAR1, and every read
+that carries the junction runs through in one piece on GRCh38, the report shows "not an event" in place of the tier and
+keeps the dictionary's tier in a column of its own. Where one read or more does not, or none was counted, the tier stays and
+a line says that the reads do not confirm the words of the place (rule `added_line` of `report_forms.tsv`). A row for one end alone
 never says so. The event stays in the table, its call, name and view unchanged, and it can be included.
 
 **The line of the changes inside genes.** The line under the genome lists the segments that meet a gene. Those beside a gene and
@@ -33,8 +35,9 @@ of `alignment_fact_rules.tsv`. A table of the report takes such columns from a f
 
 **A deletion of a whole pharmacogenomic entry.** Where junctions take in the whole interval of an entry, its result on the tab
 says so: the molecules of these deletions together, the number of callers, and for an allele class that depth decides that the
-genotype is not given until the copy number is validated (`<id>.pgx_entry_deletions.tsv`, PGX_DEPTH_FACTS). State, class and
-result stay. The buttons of the drugs look as the other buttons do.
+genotype is not given until the copy number is validated (`<id>.pgx_entry_deletions.tsv`, PGX_DEPTH_FACTS). An entry that lies
+inside a receptor locus of the panel (key `receptor_loci` of its block) is said to be probably rearranged by the leukaemic
+cells and not lost by inheritance. State, class and result stay. The buttons of the drugs look as the other buttons do.
 
 **The variants the report carries.** The table of every small-variant row made most of a report's size, and nearly all of it is
 intronic and intergenic. A new step, EXONS_SMALL_VARIANTS (`bin/small_variant_exons.py`), writes the rows that lie in an exon

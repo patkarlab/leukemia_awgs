@@ -75,7 +75,10 @@ workflow PGX_DEPTH {
                       // without rules nothing is counted
                       file(params.panels[meta.panel].evidence_rules ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                       file(panelPath(meta, 'pgx_genes_t2t'), checkIfExists: true),
-                      file(params.panels[meta.panel].pgx_depth_facts_columns, checkIfExists: true))
+                      file(params.panels[meta.panel].pgx_depth_facts_columns, checkIfExists: true),
+                      // a panel without a table of receptor loci hands none
+                      params.panels[meta.panel].receptor_loci ? file(params.panels[meta.panel].receptor_loci, checkIfExists: true) : no_file,
+                      params.panels[meta.panel].receptor_loci ? file(panelPath(meta, 'gene_model_t2t'), checkIfExists: true) : no_file)
             },
         file(params.pgx_pending_alleles, checkIfExists: true)
     )

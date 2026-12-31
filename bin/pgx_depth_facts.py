@@ -46,8 +46,11 @@ and calls nothing.
       One row per entry of the pharmacogenomic table, marked or not: a
       sentence where junctions show a deletion of its whole interval, with
       the molecules of all such deletions, counted once each, and the number
-      of their callers; else "none". The report shows the sentence with the
-      entry. Its state, its class and its result stay as they are.
+      of their callers; else "none". An entry that lies as a whole inside a
+      receptor locus of the panel (--receptor-loci) has a sentence of its
+      own, since leukaemic cells rearrange these loci. The report shows the
+      sentence with the entry. Its state, its class and its result stay as
+      they are.
 
 Run-mates are the other samples of the run on the same panel. They appear as
 values only, numbered in the order of their file names, which is the order of
@@ -68,7 +71,8 @@ and every column name and wording from the wording table
       [--bam ID.bam --rules RULES.tsv [--reads-from FOLDER ...] [--threads N]] \\
       --depth-source TEXT --call-depth-source TEXT \\
       --out-table OUT/ID.pharmacogenomics.tsv --out-facts ID.pgx_depth_facts.tsv \\
-      [--out-entries ID.pgx_entry_deletions.tsv]
+      [--out-entries ID.pgx_entry_deletions.tsv \\
+       --receptor-loci LOCI.tsv --panel-genes-bed PANEL_GENES.bed]
 """
 from __future__ import annotations
 
@@ -82,7 +86,7 @@ import count_junction_molecules as counting
 import evidence_rules
 import strand_pairs
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 WORDING_TABLE = ["kind", "key", "value", "description"]
 KINDS = ("column", "entry_column", "cell", "fact", "wording", "quote", "note")
@@ -95,6 +99,7 @@ QUOTE_HANDLES = ["region", "segment", "junction", "copy_state_value", "copy_stat
 CELL_HANDLE = "table_cell"
 # The pending table: its columns, and the values that the two driving columns take.
 PENDING_COLUMNS = ["entry", "allele_class", "depth_facts", "compare_with"]
+LOCUS_COLUMNS = ["entry", "locus"]     # the table of the receptor loci
 MARKED, NOT_MARKED = "yes", "no"
 NO_ENTRY = ("not applicable", ".", "")
 TABLE_COLUMNS = ["sample", "entry", "allele_class"]
@@ -278,6 +283,17 @@ def read_intervals(path) -> dict:
     return found
 
 
+def receptor_loci(table, genes_bed) -> list:
+    """[(chromosome, start, end, its name in a sentence)]: the receptor loci of the panel, each with
+    its interval in the gene model of the panel."""
+    intervals, out = read_intervals(genes_bed), []
+    for row in read_rows(table, LOCUS_COLUMNS, "a table of receptor loci"):
+        if not intervals.get(row["entry"]) or not row["locus"].strip():
+            die(f"{table}: '{row['entry']}' needs a name for the sentence and an interval in {genes_bed}")
+        out += [(chrom, start, end, row["locus"]) for chrom, start, end in intervals[row["entry"]]]
+    return out
+
+
 def overlap(a_start, a_end, b_start, b_end) -> int:
     return max(0, min(a_end, b_end) - max(a_start, b_start))
 
@@ -427,9 +443,9 @@ def number_of(w, molecules, chrom, deletions):
     return (w.w("molecules_one", n=n) if n == 1 else w.w("molecules_many", n=n)), how
 
 
-def entry_deletion(w, entry, interval, junctions, molecules, tolerance, marked) -> dict:
+def entry_deletion(w, entry, interval, junctions, molecules, tolerance, marked, loci=()) -> dict:
     """The row of one entry in the table of --out-entries. marked: the entry has a class that depth
-    decides, so that no genotype of it is given."""
+    decides, so that no genotype of it is given. loci: the receptor loci of the panel."""
     names = w.entry_columns()
     if interval is None or junctions is None:
         return dict(zip(names, (entry, w.w("entry_not_assessed"), w.w("entry_not_assessed"))))
@@ -439,9 +455,13 @@ def entry_deletion(w, entry, interval, junctions, molecules, tolerance, marked) 
     chrom = interval[0]
     number, _how = number_of(w, molecules, chrom, [(low, high) for low, high, _rows in deletions])
     n = len(callers_of([j for _low, _high, rows in deletions for j in rows]))
-    text = w.w("entry_deletion", molecules=number,
-               callers=w.w("callers_one", n=n) if n == 1 else w.w("callers_many", n=n),
-               what=w.w("entry_deletion_marked") if marked else w.w("entry_deletion_other"))
+    callers = w.w("callers_one", n=n) if n == 1 else w.w("callers_many", n=n)
+    inside = next((name for of, start, end, name in loci if of == chrom and start <= interval[1] and interval[2] <= end), None)
+    if inside:
+        text = w.w("entry_deletion_in_locus", molecules=number, callers=callers, locus=inside)
+    else:
+        text = w.w("entry_deletion", molecules=number, callers=callers,
+                   what=w.w("entry_deletion_marked") if marked else w.w("entry_deletion_other"))
     return dict(zip(names, (entry, text, w.w("list_separator").join(f"{chrom}:{low}-{high}" for low, high, _rows in deletions))))
 
 
@@ -668,6 +688,9 @@ def main() -> int:
     ap.add_argument("--out-table", required=True, type=Path)
     ap.add_argument("--out-facts", required=True, type=Path)
     ap.add_argument("--out-entries", type=Path, help="The table of the deletions of whole entries.")
+    ap.add_argument("--receptor-loci", type=Path, help="The receptor loci of the panel: their entries and their names in a sentence.")
+    ap.add_argument("--panel-genes-bed", type=Path, help="The gene model of the panel, which holds the intervals of these entries; needed with "
+                                                         "--receptor-loci.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args()
 
@@ -722,6 +745,9 @@ def main() -> int:
 
     if (args.bam is None) != (args.rules is None):
         die("--bam and --rules are given together")
+    if (args.receptor_loci is None) != (args.panel_genes_bed is None):
+        die("--receptor-loci and --panel-genes-bed are given together")
+    loci = receptor_loci(args.receptor_loci, args.panel_genes_bed) if args.receptor_loci else []
     molecules = Molecules(args.bam, args.rules, args.reads_from, args.threads) if args.bam else None
     tolerance = molecules.rules["junction_tolerance_bp"] if molecules else 0
     if molecules and tables["junctions"] is not None:
@@ -769,7 +795,7 @@ def main() -> int:
         for entry in dict.fromkeys(cells[at["entry"]] for cells in rows):
             of = intervals.get(entry, [])
             entry_rows.append(entry_deletion(words, entry, of[0] if len(of) == 1 else None, tables["junctions"],
-                                             molecules, tolerance, entry in pending_entries))
+                                             molecules, tolerance, entry in pending_entries, loci))
         cnt.write_table(args.out_entries, words.entry_columns(), entry_rows, [step, words.note("head_entries", bed=args.genes_bed.name)])
 
     # the pharmacogenomic table, completed

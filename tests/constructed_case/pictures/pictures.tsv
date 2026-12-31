@@ -1,35 +1,35 @@
-# report_pictures.py 0.4.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 32ae43b2c5881362edf1906e60de4a79e2fbcf82651144a1765413e41603c75f, build 9eeb3774e960; page 1440 pixels wide, 2 device pixels per page pixel
+# report_pictures.py 0.4.0; pictures of the constructed example only: tests/constructed_case/constructed_case.zip, sha256 7f190f6f6756f921e61146d655901fc071c7b6398519bb0052448f2bc6b863e4, build 733b7241200a; page 1440 pixels wide, 2 device pixels per page pixel
 picture	shows	width	height	bytes
-tab_01_case.png	the tab "Case" as it opens	2880	4882	1459050
-tab_02_genes.png	the tab "Genes" as it opens	2880	3072	925058
-tab_03_rearrangements.png	the tab "Rearrangements" as it opens	2880	3268	595002
-tab_04_copy_number.png	the tab "Copy number" as it opens	2880	4148	1247870
-tab_05_variants.png	the tab "Variants" as it opens	2880	2512	638643
-tab_05_variants_opened.png	the tab "Variants" with the first line of its table opened	2880	2230	565275
-tab_06_germline.png	the tab "Germline" as it opens	2880	1728	390716
-tab_07_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	2880	2106	662981
-tab_08_methylation.png	the tab "Methylation" as it opens	2880	1640	380538
-tab_09_quality.png	the tab "Quality" as it opens	2880	5554	854295
-tab_10_files.png	the tab "Files" as it opens	2880	1640	601250
-copy_number_chromosome.png	one chromosome: its arms, both tracks, the bands and the regions of the panel	2768	1622	330309
+tab_01_case.png	the tab "Case" as it opens	2880	4882	1458815
+tab_02_genes.png	the tab "Genes" as it opens	2880	3072	924785
+tab_03_rearrangements.png	the tab "Rearrangements" as it opens	2880	3268	594693
+tab_04_copy_number.png	the tab "Copy number" as it opens	2880	4148	1247498
+tab_05_variants.png	the tab "Variants" as it opens	2880	2512	638398
+tab_05_variants_opened.png	the tab "Variants" with the first line of its table opened	2880	2230	565005
+tab_06_germline.png	the tab "Germline" as it opens	2880	1728	390422
+tab_07_pharmacogenomics.png	the tab "Pharmacogenomics" as it opens	2880	2106	662707
+tab_08_methylation.png	the tab "Methylation" as it opens	2880	1640	380255
+tab_09_quality.png	the tab "Quality" as it opens	2880	5554	854038
+tab_10_files.png	the tab "Files" as it opens	2880	1640	600955
+copy_number_chromosome.png	one chromosome: its arms, both tracks, the bands and the regions of the panel	2768	1622	330080
 copy_number_gene.png	one gene exon by exon and at true scale, with an exon opened	2768	1288	214439
 copy_number_region.png	a region without a gene, at true scale by its bins	2768	712	123236
 methylation_pictures.png	the pictures of the methylation tool, drawn by the report from its values (all made up)	2768	8750	1419853
-event_between.png	an event of the kind "between"	2768	944	104398
-event_between_element.png	an event of the kind "between", at an enhancer, a locus or no gene	2768	940	132517
-event_between_not_settled.png	an event of the kind "between", not settled: the callers do not agree on the orientation	2768	650	96677
-event_between_reciprocal.png	an event of the kind "between", with its reciprocal junction	2768	1120	149553
-event_deletion.png	an event of the kind "deletion"	2768	788	136571
-event_deletion_element.png	an event of the kind "deletion", at an enhancer, a locus or no gene	2768	784	110524
-event_duplication.png	an event of the kind "duplication"	2768	740	107100
-event_duplication_element.png	an event of the kind "duplication", at an enhancer, a locus or no gene	2768	784	107852
-event_insertion.png	an event of the kind "insertion"	2768	732	99136
-event_inversion.png	an event of the kind "inversion"	2768	852	118470
-event_inversion_element.png	an event of the kind "inversion", at an enhancer, a locus or no gene	2768	964	138685
-event_inversion_element_reciprocal.png	an event of the kind "inversion", at an enhancer, a locus or no gene, with its reciprocal junction	2768	924	137055
-event_more_than_two_places.png	an event of the kind "between", not settled: the event joins more than two places	2768	650	104447
-event_within_not_settled.png	an event of the kind "within", not settled: the callers do not say what kind of change it is	2768	606	93583
-read_in_part_genes.png	a gene that is read in part, in the tab of the genes: the words of the panel (made up) in the list, above its findings and in their rows	2880	2288	631327
+event_between.png	an event of the kind "between"	2768	944	104330
+event_between_element.png	an event of the kind "between", at an enhancer, a locus or no gene	2768	940	132447
+event_between_not_settled.png	an event of the kind "between", not settled: the callers do not agree on the orientation	2768	650	96607
+event_between_reciprocal.png	an event of the kind "between", with its reciprocal junction	2768	1120	149485
+event_deletion.png	an event of the kind "deletion"	2768	788	136501
+event_deletion_element.png	an event of the kind "deletion", at an enhancer, a locus or no gene	2768	784	110457
+event_duplication.png	an event of the kind "duplication"	2768	740	107030
+event_duplication_element.png	an event of the kind "duplication", at an enhancer, a locus or no gene	2768	784	107787
+event_insertion.png	an event of the kind "insertion"	2768	732	99068
+event_inversion.png	an event of the kind "inversion"	2768	852	118403
+event_inversion_element.png	an event of the kind "inversion", at an enhancer, a locus or no gene	2768	964	138615
+event_inversion_element_reciprocal.png	an event of the kind "inversion", at an enhancer, a locus or no gene, with its reciprocal junction	2768	924	136985
+event_more_than_two_places.png	an event of the kind "between", not settled: the event joins more than two places	2768	650	104377
+event_within_not_settled.png	an event of the kind "within", not settled: the callers do not say what kind of change it is	2768	606	93512
+read_in_part_genes.png	a gene that is read in part, in the tab of the genes: the words of the panel (made up) in the list, above its findings and in their rows	2880	2288	631058
 read_in_part_copy_number.png	the same words in the table of the changes of copy number	2708	540	142381
 read_in_part_final.png	the same words in the printed report, where findings in the gene are included	2784	3532	693366
 final_report.png	the printed final report, page by page: findings of every tab, one row excluded with a made-up reason, and included drawings with captions	2462	2306	684188

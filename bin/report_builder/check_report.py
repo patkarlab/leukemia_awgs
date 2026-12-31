@@ -195,6 +195,14 @@ def check_facts(cfg, held, inputs, problems):
         for name, cells in want.items():
             if name not in table["names"] or table["column"](name) != cells:
                 problems.add(tid, f"column {name}: the cells are not those of the files of {rule['kind']}")
+    for tid, table in held.items():
+        rule = cfg.form_of(tid)["added_line"]
+        if rule:
+            names = [n for n in (rule["where"], rule["unless"]) if n in table["names"]]
+            want = facts_beside.line_cells(rule, column_store.table_of(names, {n: table["column"](n) for n in names}, table["rows"])) if names \
+                else [facts_beside.NONE] * table["rows"]
+            if rule["column"] not in table["names"] or table["column"](rule["column"]) != want:
+                problems.add(tid, f"column {rule['column']}: the words do not stand in the rows the rule names")
 
 
 def check_made(tid, cfg, entry, store, held, words, wording, problems, rule_files=None):

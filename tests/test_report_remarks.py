@@ -99,7 +99,7 @@ def main():
 
     # ---- 1
     of = {t["id"]: t for t in held["manifest"]["tables"]}
-    check("1 the rule is in the report", of[EVENTS]["form"]["remarks"] == {"event_name": ["known_place", "partly_covered"]} and of[CHANGES]["form"]["remarks"] == {"change": ["known_place", "partly_covered"]}, of[EVENTS]["form"].get("remarks"))
+    check("1 the rule is in the report", of[EVENTS]["form"]["remarks"] == {"event_name": ["known_place", "known_place_doubt", "partly_covered"]} and of[CHANGES]["form"]["remarks"] == {"change": ["known_place", "partly_covered"]}, of[EVENTS]["form"].get("remarks"))
     card = next(c["value"] for c in of[EVENTS]["form"]["cards"] if c["label"] == "Defining")
     names, tiers, own = (held["tiers"][c] for c in TIERS)
     at = names.index(NAMED)

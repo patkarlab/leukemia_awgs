@@ -31,9 +31,11 @@ The table (tab-separated; lines beginning with # are notes)
             yes        it is one: an inherited difference is a deletion too
             no         it is none: the reads run through in one piece on another
                        reference, or the difference is of another kind. For a
-                       row of kind junction only. The report then says so in
-                       the place of the tier and keeps the dictionary's tier
-                       beside it (assets/report_event_columns.tsv)
+                       row of kind junction only. Where every read of the
+                       junction bears it out (bin/junctions_on_hg38.py) the
+                       report says so in the place of the tier and keeps the
+                       dictionary's tier beside it; else the tier stays
+                       (assets/report_event_columns.tsv)
             not said   the row cannot tell. A row of kind one_end always says
                        this, since a true event can end at the same place
   words     what is printed; {normals} stands for the cell normals

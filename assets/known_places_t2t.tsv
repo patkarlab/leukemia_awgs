@@ -4,8 +4,10 @@
 # and beside the segment of the gene-level copy number table that has such a junction at both edges. They filter nothing
 # and change no view. (Laboratory, 30 December 2026.)
 #
-# The column event says whether a junction there is an event at all. Where it says no, the report shows "not an event" in
-# the place of the tier and keeps the tier of the dictionary beside it; the event stays in the table and can be included.
+# The column event says whether a junction there is an event at all. Where it says no, and every read that carries the
+# junction runs through in one piece on GRCh38 (bin/junctions_on_hg38.py), the report shows "not an event" in the place of
+# the tier and keeps the tier of the dictionary beside it; the event stays in the table and can be included. Where one
+# read or more does not, or none was counted, the tier stays and the report says that the reads do not confirm the words.
 #
 # Read by bin/known_places.py, which explains the columns, for a panel whose block names this table (known_places).
 # The middle of a range is the end as measured; the ranges reach 200 bp to each side (junction_tolerance_bp of

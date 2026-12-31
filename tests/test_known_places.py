@@ -31,7 +31,8 @@ The steps
 The report
   9. the event             has the words of its records; "not stated" where the source has no
                            such column
-     and its tier          "not an event" where every record says so, the dictionary's else and
+     and its tier          "not an event" where every record says so and every read of it runs through
+                           in one piece on GRCh38, the dictionary's else and
                            where the source has no such column; the dictionary's tier beside it
  10. the figure "names A with B" gives the name with the words in brackets
  11. the changes of copy number carry the words of a segment, and none for a whole chromosome
@@ -54,9 +55,12 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(REPO / "bin"), str(REPO / "bin" / "report_builder")]
 import build_report  # noqa: E402
 import change_table  # noqa: E402
+import column_store  # noqa: E402
 import evidence_rules  # noqa: E402
 import event_table  # noqa: E402
+import facts_beside  # noqa: E402
 import known_places  # noqa: E402
+import report_config  # noqa: E402
 
 PASSES, FAILURES = 0, []
 RULES = ASSETS / "al_evidence_rules.tsv"
@@ -275,6 +279,31 @@ def main():
     except event_table.EventError:
         tiers_ = None
     check("9 a way that is not written out stops", tiers_ is None, tiers_)
+
+    # the place alone does not take a tier: every read of every record has to bear it out
+    ways = dict(tuple(r.split("\t")[1:3]) for r in (ASSETS / "report_event_columns.tsv").read_text().splitlines() if r.startswith("rearrangement_events\t"))
+    cfg = report_config.ReportConfig(ASSETS)
+    line = cfg.form_of("junctions")["added_line"]
+    # id, tier, what the place says, whether every read is whole
+    made = [("whole", "defining", "no", "yes"), ("true", "defining", "no", "no"), ("mixed", "defining", "no", "yes"), ("mixed", "defining", "no", "no"),
+            ("uncounted", "defining", "no", "not counted"), ("elsewhere", "defining", "", "yes"), ("inherited", "defining", "yes", "no")]
+    cells = dict(zip(("event_id", "tier", "known_place_event", "hg38_all_in_one_piece"), ([r[n] for r in made] for n in range(4))))
+    cells.update(known_pair=["NAMED"] * len(made), lesion=[""] * len(made), reads=["1"] * len(made))
+    cells[line["column"]] = facts_beside.line_cells(line, column_store.table_of(list(cells), cells, len(made)))
+
+    def shown(columns):
+        _names, out = event_table.derive(columns, len(made), {"key": "event_id", "lead": "reads:desc", "name": "known_pair"},
+                                         [("event", "key")] + [(c, ways[c]) for c in ("tier", "dictionary_tier", line["column"])], {}, ["", "none", "not stated"], "a test")
+        return {e: of for e, *of in zip(*(out[c] for c in ("event", "tier", "dictionary_tier", line["column"])))}
+    got, no = shown(cells), "not stated"
+    check("9 every read in one piece: not an event", got["whole"] == ["not an event", "defining", no], got)
+    check("9 a true change at the same place, mixed reads, no fact: the tier stays and the line stands there",
+          all(got[e] == ["defining", "defining", line["words"]] for e in ("true", "mixed", "uncounted")), got)
+    check("9 no line where the place says nothing of the kind", got["elsewhere"] == got["inherited"] == ["defining", "defining", no], got)
+    without = shown({k: v for k, v in cells.items() if k not in ("known_place_event", line["column"])})
+    check("9 a panel without the table of places: the tier of the dictionary", all(of == ["defining", "defining", no] for of in without.values()), without)
+    check("9 and no line", set(facts_beside.line_cells(line, column_store.table_of(["reads"], {"reads": ["1"] * 3}, 3))) == {"none"})
+    check("9 a rule that is not written out", facts_beside.parse_line("known_place_doubt: known_place_event = no => words") is None)
     said = [r.split("\t") for r in (ASSETS / "report_event_columns.tsv").read_text().splitlines() if r.startswith("rearrangement_events\ttier\t")]
     word = said[0][2].partition("=>")[2].partition(";")[0].strip()
     check("9 the report's words for it have a style", word and f"rearrangement_events\ttier\t{word}\t" in (ASSETS / "report_value_styles.tsv").read_text(), said)

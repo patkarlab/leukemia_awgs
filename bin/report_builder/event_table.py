@@ -75,9 +75,9 @@ How a column is worked out (report_event_columns.tsv, column `how`)
                            the same; where no record carries a name, the tier
                            the table of the single-gene lesions gives the lesion
                            in column LESION
-  all_are COLUMN = VALUE => WORD ; HOW
+  all_are COLUMN = VALUE [and COLUMN = VALUE ...] => WORD ; HOW
                            WORD where every record of the row has the value in
-                           COLUMN; else, and where the source has no such column,
+                           each COLUMN; else, and where the source lacks one of them,
                            the cell HOW makes (any other way of this list)
   called COLUMN; P; B; T; KIND=WORD, ...
                            the name of the row in words, never empty: the cell
@@ -466,10 +466,10 @@ class Deriver:
         if how == "all_are":
             said, semicolon, other = (p.strip() for p in arg.partition(";"))
             condition, arrow, word = (p.strip() for p in said.partition("=>"))
-            column, equals, value = (p.strip() for p in condition.partition("="))
-            if not all((semicolon, other, arrow, word, equals, column, value)):
-                raise EventError(f"{self.where}: all_are is COLUMN = VALUE => WORD ; HOW: {arg!r}")
-            if column in self.columns and all(self.cell(column, r) == value for r in rows):
+            tests = [tuple(p.strip() for p in one.partition("=")) for one in condition.split(" and ")]
+            if not all((semicolon, other, arrow, word)) or not all(all(test) for test in tests):
+                raise EventError(f"{self.where}: all_are is COLUMN = VALUE [and COLUMN = VALUE ...] => WORD ; HOW: {arg!r}")
+            if all(column in self.columns and all(self.cell(column, r) == value for r in rows) for column, _equals, value in tests):
                 return word
             return self.make(*parse_how(other), key, by, rows, ends, one_chromosome, group, flagged, made)
         if how == "named_or_lesion":

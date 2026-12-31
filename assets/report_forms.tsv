@@ -91,6 +91,9 @@
 # facts_from  KIND; KEY|KEY; COLUMN|COLUMN: the table gets these columns from the files
 #             of that kind of report_inputs.tsv, the columns KEY naming the row in both.
 #             A row those files do not name reads "not counted".
+# added_line  COLUMN: COLUMN = VALUE unless COLUMN = VALUE => WORDS: the table gets the
+#             first column. It holds the words in every row where the first condition
+#             holds and the second does not, else none.
 # detail:ORDER  on a table shown as a grid: one group of the columns of an
 #             opened row, "Heading; COLUMN|COLUMN", a * in a column name
 #             for any text. An opened row lists its columns under the
@@ -111,7 +114,7 @@
 #               cell TABLE.COLUMN where CONDITION
 #                                         the cell of the one row of that
 #                                         table that meets it
-#               names COLUMN [with COLUMN] where CONDITION
+#               names COLUMN [with COLUMN|COLUMN] where CONDITION
 #                                         the different stated cells of the
 #                                         column among those rows, each with
 #                                         the stated cell of the second column
@@ -183,7 +186,7 @@ rearrangement_events	name	known_pair	A record is named where the dictionary give
 rearrangement_events	group	anchor	Events that share an anchor are drawn under one heading. An event with two anchors stands under the first, which is the anchor of its side A.
 rearrangement_events	flag_stated	match_flag	The annotator's own flag beside a name: a partner matched by band and not by gene, a call whose type differs from the type of its name.
 rearrangement_events	nothing	not stated	No cell of the table is empty.
-rearrangement_events	remarks	event_name = known_place|partly_covered	The name and the tier of an event are not shown without what is known of its place and of its genes.
+rearrangement_events	remarks	event_name = known_place|known_place_doubt|partly_covered	The name and the tier of an event are not shown without what is known of its place and of its genes.
 rearrangement_events	partly_covered	only side_a_name|only side_b_name|known_pair	The words of the panel for a gene it cannot read as a whole.
 rearrangement_events	rows_drawn	200	The view of every event holds some thousands of rows.
 rearrangement_events	stat:records	rows junctions	Structural variant records read.
@@ -193,7 +196,7 @@ rearrangement_events	stat:callers	tokens junctions.callers	The callers that wrot
 rearrangement_events	stat:source	source junctions	The file the records were read from.
 rearrangement_events	stat:reference	stated reference_t2t	The reference the callers were run on, as the step that builds the report is told.
 rearrangement_events	stat:reportable	count reportable = yes	Card.
-rearrangement_events	stat:defining	names known_pair with known_place where tier = defining | defining?; default_view = yes	Card: the events of the defining tier that are in the default view, by name.
+rearrangement_events	stat:defining	names known_pair with known_place|known_place_doubt where tier = defining | defining?; default_view = yes	Card: the events of the defining tier that are in the default view, by name.
 rearrangement_events	stat:defining_below	count tier = defining | defining?; default_view != yes	Card: the events of the defining tier that are not in the default view, counted. They are under Defining only.
 rearrangement_events	stat:confirmed	count nanomonsv_state = confirmed	Card.
 rearrangement_events	stat:groups	groups 2	Card: anchors with two partners or more.
@@ -202,9 +205,10 @@ rearrangement_events	stat:excluded	rows junctions_excluded	Card: records the exc
 junctions	shape	grid	Every record, every column.
 junctions	stat:records	rows junctions	For the line the grid is folded under.
 junctions	stat:shown	count reportable != yes	For the line the grid is folded under.
-junctions	remarks	known_pair = known_place; gene_a = partly_covered	The name is not shown without what is known of the place and of the genes.
+junctions	remarks	known_pair = known_place|known_place_doubt; gene_a = partly_covered	The name is not shown without what is known of the place and of the genes.
 junctions	partly_covered	only gene_a|only gene_b|known_pair	The words of the panel for a gene it cannot read as a whole.
-junctions|germline_gene_sv	facts_from	junctions_on_hg38; junction_id; hg38_one_piece	Whether the reads of the junction are split on GRCh38 as well.
+junctions|germline_gene_sv	added_line	known_place_doubt: known_place_event = no unless hg38_all_in_one_piece = yes => The reads do not confirm this: look at them on GRCh38.	A true change can end where a known place lies. The place alone does not take its tier: every read has to run through in one piece on GRCh38 as well.
+junctions|germline_gene_sv	facts_from	junctions_on_hg38; junction_id; hg38_one_piece|hg38_all_in_one_piece	Whether the reads of the junction are split on GRCh38 as well.
 junctions_excluded	shape	grid	The records the exclusion list took out, so that none is out of reach.
 junctions_excluded	folded	yes	Below the events.
 junctions_excluded	stat:records	rows junctions_excluded	For the line the grid is folded under.
@@ -350,7 +354,7 @@ germline_candidate_counts	folded	yes	Kept folded below the table of the candidat
 germline_candidate_counts	stat:lines	rows germline_candidate_counts	The number of lines of the count.
 germline_gene_sv	shape	grid	A plain table with a row of filters; one row per record.
 germline_gene_sv	partly_covered	only gene_a|only gene_b|genes_touched	The words of the panel for a gene it cannot read as a whole.
-germline_gene_sv	remarks	genes_touched = known_place|partly_covered	What is known of its place is read with it.
+germline_gene_sv	remarks	genes_touched = known_place|known_place_doubt|partly_covered	What is known of its place is read with it.
 germline_gene_sv	detail:1	Record; genes_touched|sv_type|sv_len|chrom_a|pos_a|gene_a|band_a|chrom_b|pos_b|gene_b|band_b|sv_id|sample	An opened row lists these first: what the record is and where its ends lie.
 germline_gene_sv	detail:2	Support; callers|n_callers|junction_callers|support_*|filter_*|nanomonsv_*|evidence	The callers of the record and the reads each gives it.
 germline_gene_sv	detail:3	Orientation; strands|orientation|orientation_*|caller_orientations_agree	The orientation of the record as each caller states it.

@@ -14,13 +14,26 @@ a word of report_words.tsv. The file has one row for each key; the table may hav
 as the junction records of several callers are one junction.
 
 Nothing is filtered and no finding is changed by these columns.
+
+The rule `added_line` of the same table
+
+  COLUMN: COLUMN = VALUE unless COLUMN = VALUE => WORDS
+
+gives the table one column more: the words, in every row where the first condition holds and the
+second does not, else NONE. It is how a table says that what is known of a place is not
+borne out by the reads. A column the table does not have (a panel without the
+table it comes from) holds in no row.
 """
 
 from __future__ import annotations
 
+import re
+
 import column_store
 
 NOT_COUNTED = "not counted"
+NONE = "none"
+ADDED_LINE = re.compile(r"^(\w+): (\w+) = (.+?) unless (\w+) = (.+?) => (.+)$")
 
 
 class FactsError(Exception):
@@ -46,3 +59,16 @@ def cells(tid, rule, table, inputs):
     none = (NOT_COUNTED,) * len(rule["columns"])
     rows = [said.get(key, none) for key in zip(*(table.column(c) for c in rule["key"]))]
     return {name: [row[n] for row in rows] for n, name in enumerate(rule["columns"])}
+
+
+def parse_line(text):
+    """The rule added_line, or None where it is not written as above."""
+    found = ADDED_LINE.match(text.strip())
+    return dict(zip(("column", "where", "is", "unless", "reads", "words"), found.groups())) if found else None
+
+
+def line_cells(rule, table):
+    """The cells of the column that the rule added_line makes."""
+    def of(name):
+        return table.column(name) if name in table.names else [""] * table.rows
+    return [rule["words"] if one == rule["is"] and other != rule["reads"] else NONE for one, other in zip(of(rule["where"]), of(rule["unless"]))]

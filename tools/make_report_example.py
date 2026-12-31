@@ -2138,7 +2138,8 @@ def make_facts(work):
             whole = reads if row["known_place_event"] == "no" else int(others == 0)
             compared = reads - 2 if others == 1 and whole == 0 else reads
             junctions[row["junction_id"]] = dict(junction_id=row["junction_id"], reads=reads, reads_compared=compared, reads_in_one_piece=whole,
-                                                 hg38_one_piece=junctions_on_hg38.in_words(whole, compared, reads))
+                                                 hg38_one_piece=junctions_on_hg38.in_words(whole, compared, reads),
+                                                 hg38_all_in_one_piece=junctions_on_hg38.every(whole, reads))
     write_table(fusions / f"{CASE}.junctions_on_hg38.tsv", junctions_on_hg38.COLUMNS, list(junctions.values()), notes=[note])
 
     calls, variants = work / "published" / "hg38" / "calls", {}

@@ -806,12 +806,13 @@ def figure(expression, tid, cfg, held, stated, words, where):
     if kind == "names":
         column, word, condition = rest.partition(" where ")
         column, _with, beside = (p.strip() for p in column.partition(" with "))
-        if not word or any(c not in held[tid]["names"] for c in [column] + ([beside] if beside else [])):
-            raise BuildError(f"{where}: names COLUMN [with COLUMN] where CONDITION, with "
+        besides = [c.strip() for c in beside.split("|")] if beside else []
+        if not word or any(c not in held[tid]["names"] for c in [column] + besides):
+            raise BuildError(f"{where}: names COLUMN [with COLUMN|COLUMN] where CONDITION, with "
                              f"columns of the table: {rest!r}")
         cells = held[tid]["column"](column)
-        said = held[tid]["column"](beside) if beside else [NONE] * len(cells)
-        seen = list(dict.fromkeys(cells[r] + ("" if said[r] in not_a_value else f" ({said[r]})")
+        said = [" ".join(c for c in of if c not in not_a_value) for of in zip(*(held[tid]["column"](c) for c in besides))] or [""] * len(cells)
+        seen = list(dict.fromkeys(cells[r] + (f" ({said[r]})" if said[r] else "")
                                   for r in meeting(condition) if cells[r] not in not_a_value))
         return ", ".join(seen) or NONE
     if kind == "groups":
@@ -1442,6 +1443,9 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
                 added.append(name)
         except facts_beside.FactsError as exc:
             raise BuildError(str(exc)) from exc
+    if form["added_line"]:
+        table.add_column(form["added_line"]["column"], facts_beside.line_cells(form["added_line"], table))
+        added.append(form["added_line"]["column"])
     if form["partly_covered"]:
         try:
             table.add_column(partly_covered.COLUMN, partly_covered.cells(tid, form["partly_covered"], table, partly, words))

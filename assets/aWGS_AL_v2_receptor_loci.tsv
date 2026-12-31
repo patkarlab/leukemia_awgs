@@ -1,0 +1,15 @@
+# aWGS_AL_v2_receptor_loci.tsv
+#
+# The loci of the panel that a lymphoid cell rearranges as it matures, and leukaemic cells with it. A deletion there is
+# acquired and says nothing of an inherited gene that lies inside. Read by bin/pgx_depth_facts.py for a panel whose block
+# names this table (receptor_loci in conf/panels.config). (Laboratory, 31 December 2026.)
+#
+# entry   the locus as the gene model of the panel names it (gene_model_t2t), which gives its interval.
+# locus   its name in a sentence: "inside the ... region".
+entry	locus
+IGH_LOCUS	immunoglobulin heavy chain
+IGK_LOCUS	immunoglobulin kappa
+IGL_LOCUS	immunoglobulin lambda
+TRA_TRD_LOCUS	T-cell receptor alpha and delta
+TRB_LOCUS	T-cell receptor beta
+TRG_LOCUS	T-cell receptor gamma

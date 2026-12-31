@@ -23,6 +23,10 @@ own, one row for each junction_id of a reportable row:
   hg38_one_piece   the same in words: "0 of 40 reads", or "0 of 38 reads, 2 more not placed" where
                    the break has no place in some of the reads; "not counted" where no read
                    carries it
+  hg38_all_in_one_piece
+                   yes where every read that carries the junction is one of those in one piece,
+                   and there is one at least; no where one read or more is not, or its break has no place;
+                   "not counted" where no read carries it
 
 Both limits are rows of assets/alignment_fact_rules.tsv. The alignment to T2T has to be the
 one the table was counted from: another number of reads stops the step.
@@ -45,8 +49,8 @@ import alignment_facts as facts  # noqa: E402
 import count_junction_molecules as counting  # noqa: E402
 import evidence_rules  # noqa: E402
 
-__version__ = "0.1.0"
-COLUMNS = ["junction_id", "reads", "reads_compared", "reads_in_one_piece", "hg38_one_piece"]
+__version__ = "0.2.0"
+COLUMNS = ["junction_id", "reads", "reads_compared", "reads_in_one_piece", "hg38_one_piece", "hg38_all_in_one_piece"]
 
 
 def pieces_near(bam, names, ends, window, gap_bp):
@@ -109,6 +113,11 @@ def in_words(whole, compared, reads):
     return f"{whole} of {said(compared)}" + (f", {reads - compared} more not placed" if reads > compared else "")
 
 
+def every(whole, reads):
+    """Whether every read that carries a junction is in one piece on GRCh38."""
+    return "not counted" if not reads else "yes" if whole == reads else "no"
+
+
 def on_hg38(path, names, threads, gap_bp):
     """{read: [Piece]}: every alignment of the reads in the alignment to GRCh38, which is read
     once, from its first record to its last."""
@@ -168,7 +177,7 @@ def main(argv=None) -> int:
             places = {read: breaks(here.get(read, []), key[:2], window) for read in carried[key]}
             compared = [read for read in carried[key] if places[read]]
             whole = sum(all(in_one_piece(there.get(read, []), at, limits["one_piece_flank_bp"]) for at in places[read]) for read in compared)
-            out.writerow([name, len(carried[key]), len(compared), whole, in_words(whole, len(compared), len(carried[key]))])
+            out.writerow([name, len(carried[key]), len(compared), whole, in_words(whole, len(compared), len(carried[key])), every(whole, len(carried[key]))])
     sys.stderr.write(f"junctions_on_hg38: {len(held)} junctions, {len(there)} of their reads aligned to GRCh38\n")
     return 0
 

@@ -65,6 +65,7 @@ wording	none_whole_deletion	no deletion of the structural table takes in the who
 wording	entry_deletion	Deletion of the whole gene on {molecules}, by {callers}; {what}.	The sentence of an entry
 wording	entry_deletion_marked	the genotype is not given until the copy number is validated	Its end for an entry with an allele class marked for depth facts
 wording	entry_deletion_other	the result does not take it into account	Its end for any other entry
+wording	entry_deletion_in_locus	Deleted in {molecules} by {callers}, inside the {locus} region: probably a receptor rearrangement of the leukaemic cells, not an inherited loss. The genotype may rest on one copy only.	The sentence of an entry whose whole interval lies inside a receptor locus of the panel (its table of receptor loci), in place of the one before
 wording	entry_not_assessed	not assessed	An entry without an interval, or a sample without a structural table
 wording	callers_one	{n} caller	One caller
 wording	callers_many	{n} callers	Any other number of callers
