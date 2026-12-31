@@ -22,6 +22,28 @@ cent of the reads. Many true hotspots are changes of the same kind at a CpG, amo
 6. The same facts for the three leukaemia samples: list every variant of their starting views that gets the line. None of the 16 known results may get it. If one does, stop there and say so.
    The normals were read on another panel, so say which positions could not be compared.
 
+## B2. The reads at every hotspot, called or not
+
+Asked for by Nikhil on 31 December 2026, 11:35: the number of reads at a hotspot has to be seen, even if it is one read. Today a hotspot shows only where a caller reports a variant.
+
+6a. One new step counts the reads at every hotspot of the panel's table on the GRCh38 alignment, whatever the callers say. For a residue: the three bases of the codon, from the reference transcript.
+    For a row that is an insertion, a deletion or a duplication (NPM1, FLT3 internal tandem duplication, CALR and the like): the reads that carry an inserted or deleted piece in the region of the
+    row, with its length. The positions come from the tables of the panel, and no gene stands in code. A row that cannot be placed is listed as "not placed", with the reason.
+6b. For each hotspot the table holds: all reads and the reads on each strand; for each change seen the codon and the amino acid, its reads, the reads on each strand, the molecules and the fraction; whether it is
+    the change the row names or another one at the residue; whether a caller has it, and which; whether it is a C to T or G to A change at a CpG. Reads whose base lies below the
+    quality limit of the table are counted beside the others and not dropped in silence.
+6c. A hotspot without a changed read says "0 of 64 reads", and the largest fraction that so many reads can miss with 95 per cent certainty (3 divided by the reads: 5 per cent at 64). Fewer reads than
+    the limit of the table: "not read". So nobody takes a gap for a negative result.
+6d. Beside each change the same change in the normals: "normals: 3 of 176 reads, in 2 of 3". Then one word by a rule in the table: "above the normals", "as in the normals" or "too few reads to
+    say". It is the exact test of point 4. One read alone is always "too few reads to say", unless the normals have it as well.
+6e. In the report: a part "Hotspots" on the tab Variants, one line for each hotspot, sorted with the changes above the normals first, then every other change, then those without one. A
+    click opens the counts and the page of the reads. Every line can be included, and an included line that no caller has says so: "Seen in reads only, no caller reports it."
+    On the first page one line only: the hotspots with a change above the normals that no caller has, and a count with a link for the others.
+6f. No call is made from this, and no tier, filter or starting view changes. The numbers of a called variant stay those of its caller, with these beside them.
+6g. Checks: the called hotspot variants of the three leukaemia samples have the same reads here within the known difference of counting; constructed reads for one changed read, two changed reads on
+    one molecule, both strands, an insertion, no read; and the full table for N1 to N3. Say for the three leukaemia samples which hotspots have changed reads without a call, how many reads, and what
+    the normals show there.
+
 ## C. The risk card and the report
 
 7. SR is not given where no share of tumour cells can be stated. That stays. A new optional column of the sample sheet, `tumour_percent`, holds the share the laboratory measured after sorting. Where it is
