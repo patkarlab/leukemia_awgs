@@ -12,6 +12,10 @@ or a tier through them. A limit for that can be set by the laboratory from 21 no
 a rearrangement with a name, a hotspot and a pathogenic variant of a gene of the germline list would stay even then. The step
 runs only where a panel's lists are named (`params.normal_lists`, a folder outside the repository, with its checksum). All limits are provisional.
 
+**A report without the methylation tools passes its check.** A run without `--sparsh` and `--sparsh_multiome` ended at the check of the
+report: it looked for a line of its own for each page of the tools, where the report rightly says once for all of them that the
+steps did not run.
+
 **A field of the final report keeps its lines.** A text of two lines that the reader only clicked into became one line on the page
 until it was drawn again.
 

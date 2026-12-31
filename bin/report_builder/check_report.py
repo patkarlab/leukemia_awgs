@@ -965,7 +965,9 @@ def check_page(report, manifest, cfg, problems):
                 if f'data-page="{shown.get("file")}"' not in text:
                     problems.add("index.html", f"view {view['id']}: no button for the "
                                                f"page {shown.get('id')}")
-            elif (shown.get("reason") or "") not in text:
+            # A view of which no page is shown says why once, for all its kinds; each page is
+            # then named there by its kind, and has a line of its own only beside a page that is shown.
+            elif (shown.get("reason") or "") not in text if view.get("status") == "built" else (shown.get("kind") or "") not in (view.get("reason") or ""):
                 problems.add("index.html", f"view {view['id']}, page {shown.get('id')}: the "
                                            f"reason it is not shown is not on the page")
     for table in manifest.get("tables", []):
