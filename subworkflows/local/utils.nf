@@ -258,7 +258,7 @@ def normalLists() {
         error "The lists of the normals are not those of this version: MD5 ${md5Prefix(sums)}, declared ${params.normal_lists_md5}: ${params.normal_lists}"
     sums.readLines().findAll { line -> line.trim() }.each { line ->
         def (sum, name) = line.trim().split(/\s+/, 2)
-        if( !sum.startsWith(md5Prefix(file("${params.normal_lists}/${name}", checkIfExists: true))) )
+        if( !sum.startsWith(md5Prefix(file("${folder}/${name}", checkIfExists: true))) )
             error "The lists of the normals: ${name} is not the file MD5SUMS.txt was written for"
     }
     return folder

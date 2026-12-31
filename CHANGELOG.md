@@ -12,6 +12,10 @@ or a tier through them. A limit for that can be set by the laboratory from 21 no
 a rearrangement with a name, a hotspot and a pathogenic variant of a gene of the germline list would stay even then. The step
 runs only where a panel's lists are named (`params.normal_lists`, a folder outside the repository, with its checksum). All limits are provisional.
 
+**The normals and their lists are named.** `params.normals_hg38` and `params.normal_lists` point to the folder of the panel on the laboratory's
+server: three normals, lists of version 1, held by checksum. Every sample of every panel is read beside them. With three normals the lists only
+mark. The stub run has made-up stand-ins with no row, so the two steps run in it as well.
+
 **The pictures of regions that were not read.** For a sample without a Y the gene-level depth step draws the regions of chrY and writes
 them apart as not read. The report stopped at such a picture, for it belonged to no row of the table. It now leaves the picture out, as
 the row is; a picture that belongs to no row of either file still stops it. No run had met this: it needs run mates and a panel with regions on chrY.
