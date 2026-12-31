@@ -144,6 +144,19 @@ variants_pass|variants_all	label	15	transcripts	Every transcript (VEP)
 variants_pass|variants_all	label	16	transcript_fields	Transcript|Biotype|Consequence|Coding change|Protein change|Flags
 variants_pass|variants_all	label	17	none_shown	No row of this table passes the filters in force.
 variants_pass|variants_all	label	18	links	Look up and copy
+hotspot_reads	label	1	without	all but
+hotspot_reads	label	2	filters	Filters
+hotspot_reads	label	4	ticks_all	all
+hotspot_reads	label	5	ticks_none	none
+hotspot_reads	label	8	tier	Tier
+hotspot_reads	label	11	page	IGV
+hotspot_reads	label	12	no_page	no page built
+hotspot_reads	label	13	loading	Loading the columns of this row
+hotspot_reads	label	14	no_inflate	This browser cannot unpack the columns of a row. The lines, the filters and the final report work as they do; the opened row shows the columns the table holds.
+hotspot_reads	label	15	transcripts	Every change seen in the reads
+hotspot_reads	label	16	transcript_fields	Change|Codon|The change of the hotspot|Reads|Share, %|Forward|Reverse|Molecules|Reads below the quality limit|Callers|Filter of the callers|C to T or G to A at a CpG|Normals|Compared with the normals
+hotspot_reads	label	17	none_shown	No row of this table passes the filters in force.
+hotspot_reads	label	18	links	Look up and copy
 enrichment_intervals	folded	1	line	Enrichment: depth of each interval, {rows} intervals
 software_versions	folded	1	line	Versions this run was made with, {rows} rows
 panel_consistency	folded	1	line	Panel files: findings of the gate, {rows} rows

@@ -170,7 +170,8 @@
 #               row is opened and loads nothing from it.
 # copy:N        "Label; COLUMN": a button that copies the cell.
 # transcripts   the column that holds every transcript of the row, entries
-#               joined by ; and fields by |.
+#               joined by ; and fields by |. "COLUMN first": the list stands open
+#               above the other columns of the row, not folded below them.
 # tier_from     "SERVICE; label of a row of its block": what the tier of a
 #               row is filled with when the row is first included.
 # rows_only     COLUMN|COLUMN: columns held by row only; they are shown
@@ -284,8 +285,9 @@ variants_pass|germline_candidates	other_transcript	consequence_transcript = MANE
 variants_all	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLINICAL|Feature; CAVA_other_transcript = CAVA_HGVSc against HGVSc	The same for the table of every row, which VariantValidator does not describe.
 variants_pass|variants_all|germline_candidates	partly_covered	Gene	The words of the panel for a gene it cannot read as a whole.
 variants_pass|variants_all	facts_from	allele_molecules; Chr|Start|End|Ref|Alt; alt_molecules	The molecules behind the reads with the alternate allele.
+variants_pass|germline_candidates	facts_from:strands	variant_strands; Chr|Start|End|Ref|Alt; strand_reads|normals_reads|normals_word|strand_line	The reads on each strand, the same change in the normals, and the line of words where the pattern is that of an error of the assay.
 germline_candidates	facts_from	allele_molecules; Chr|Start|End|Ref|Alt; alt_molecules_found|alt_molecules	The molecules behind the reads with the alternate allele, as a number and in words.
-variants_pass|germline_candidates	remarks	Gene = partly_covered; Consequence = consequence_transcript; VV_HGVSc = VV_other_transcript; VV_HGVSp = VV_other_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
+variants_pass|germline_candidates	remarks	Gene = partly_covered; ALT_COUNT = strand_line; Consequence = consequence_transcript; VV_HGVSc = VV_other_transcript; VV_HGVSp = VV_other_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
 variants_all	remarks	Gene = partly_covered; Consequence = consequence_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
 variants_all	stat:called	cell variant_exon_counts.rows where Filter = all rows	The rows the callers wrote.
 variants_all	stat:shown	cell variant_exon_counts.kept where Filter = all rows	The rows the report holds.
@@ -341,6 +343,28 @@ variant_filter_counts	stat:values	rows variant_filter_counts	The number of Filte
 variant_exon_counts	shape	grid	A plain table.
 variant_exon_counts	folded	yes	Kept folded below the table of those rows.
 variant_exon_counts	stat:values	rows variant_exon_counts	The number of Filter values.
+hotspot_reads	shape	browser	One line per hotspot; a click opens its counts, every change and the page of the reads.
+hotspot_reads	sort:1	Changes above the normals first; none	The order of the file: a change above the normals, another change, no change, not read, not placed.
+hotspot_reads	sort:2	Changed reads, high to low; change_reads:desc	By the reads with the change that is shown.
+hotspot_reads	sort:3	Hotspot, A to Z; hotspot:asc	By name.
+hotspot_reads	card_title	hotspot	The first thing a line shows, in bold.
+hotspot_reads	card_subtitle	word	After the change: how it compares with the normals.
+hotspot_reads	card_main	change|said	The change with the most to say, or how many reads there are without one.
+hotspot_reads	card_line	Place; chrom|start|end|reason; not placed	In the opened record: where the hotspot lies, and why there is no count where there is none.
+hotspot_reads	card_measure:1	Reads; [{change_reads} of {reads} reads]	The reads with the change that is shown, of all reads there.
+hotspot_reads	card_measure:2	Strands; [{change_strands}]	The same reads by strand.
+hotspot_reads	card_measure:3	Normals; [{change_normals}]	The same change in the normals.
+hotspot_reads	card_measure:4	Callers; [{change_callers}]	The callers that report the change.
+hotspot_reads	card_page	igv_page	The opened record links the page of the reads.
+hotspot_reads	mark:above_uncalled	line; no caller; warm; above_uncalled = yes	A change of this hotspot stands above the normals and no caller reports it.
+hotspot_reads	mark:reads_only	record; {reads_only}; plain; reads_only stated	No caller reports the change that is shown.
+hotspot_reads	mark:not_read	line; not read; plain; state = not read	Fewer reads than the limit.
+hotspot_reads	mark:not_placed	line; not placed; plain; state = not placed	The row of the hotspot table names no place.
+hotspot_reads	transcripts	changes first	At the head of an opened row: every change with its counts, as a table.
+hotspot_reads	rows_only	changes	Held by row only: read under an opened row, neither sorted nor filtered.
+hotspot_reads	detail:1	Hotspot; hotspot|gene|place|looked_for|rows|diseases|transcript|chrom|start|end|strand|state|reason	What is looked for and where.
+hotspot_reads	detail:2	Reads; reads|reads_forward|reads_reverse|low_quality_reads|gap_reads|changed_reads|changes_n|said|largest_missed_pct	What was counted.
+hotspot_reads	detail:3	The change that is shown; change*|word|standing|order|above_uncalled|below_uncalled|page_position|igv_page|reads_only	The change with the most to say.
 variants_pass|variants_all|germline_candidates	detail:1	Variant; Gene|Consequence|consequence_transcript|IMPACT|Variant_Class|Chr|Start|End|Ref|Alt|Filter|Sample	An opened row lists these first: what the variant is and where.
 variants_pass|variants_all|germline_candidates	detail:2	Measured, and the chosen hypothesis of the copy number tab; VAF_pct|ALT_COUNT|REF_COUNT|alt_molecules|VariantCaller_Count|Counts_From|Alt_Reads_Spread|predicted_*|copy_number_*	The measured fraction and reads, then the copies and the predicted fractions of the chosen hypothesis.
 variants_pass|variants_all|germline_candidates	detail:3	Consequence (VEP); Feature|BIOTYPE|EXON|INTRON|HGVSc|HGVSp|HGVSg|Protein_position|Amino_acids|MANE_*|Canonical|Existing_variation|rsID|COSMIC_ID|SIFT|PolyPhen|VEP_Transcripts	What VEP gives for the consequence shown, and every transcript it reports.
@@ -352,6 +376,7 @@ variants_all	detail:7	Classification by others; ClinVar|ClinVar_ANNOVAR|COSMIC_A
 variants_pass|variants_all|germline_candidates	detail:8	Population frequency; Max_AF|Max_AF_Populations|exact_allele_not_common|gnomAD_*|AF_1KG|max_population_frequency|population_status|gnomad*	The frequencies VEP gives, then gnomAD genomes and exomes joined by exact allele.
 variants_pass|variants_all|germline_candidates	tablets	variant_services	What the outside services say of each row, as small coloured words in its line; the number of sources that say oncogenic or pathogenic sorts the lines.
 variants_pass|germline_candidates	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*|Rescue_Note|HGVS_ITD|Confirmed_by_duplication_caller	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
+variants_pass|germline_candidates	detail:10	Strands and normals; strand_*|normals_*	The reads on each strand, and the same change in the normals.
 variants_all	detail:9	Panel and pipeline; kept_because|on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
 germline_candidates	copy_state	cn_hypotheses; parts state,allele_fractions,leukaemia_fractions; position Chr Start	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant of the normal cells and for a variant present in every leukaemia cell, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_GERMLINE_CANDIDATES, whose columns the source table holds for the hypothesis the pipeline selected.
 germline_candidates	detail:0	Germline; gene_tier|gene_roles|gene_disease_context|gene_purpose|zygosity|phase_set|haplotype|origin_note	An opened row lists these before all others: what the panel says of the gene, the zygosity and the phase, and what can be said of the origin.
@@ -398,7 +423,7 @@ enrichment_intervals	stat:rows	rows enrichment_intervals	The rows.
 software_versions	stat:rows	rows software_versions	The rows.
 panel_consistency	stat:rows	rows panel_consistency	The rows.
 code_symbols	stat:rows	rows code_symbols	The rows.
-igv_index	index_of	junctions as Rearrangements label known_pair|gene_a|gene_b; duplications as Duplications label gene|dup_length_bp; variants_pass as Variants (PASS) label Gene|VV_HGVSp	The pages of these tables, one row per page; a row is named by these cells.
+igv_index	index_of	junctions as Rearrangements label known_pair|gene_a|gene_b; duplications as Duplications label gene|dup_length_bp; variants_pass as Variants (PASS) label Gene|VV_HGVSp; hotspot_reads as Hotspots label hotspot|change	The pages of these tables, one row per page; a row is named by these cells.
 published_files	file_links	path	Each path is a link to the file, by the way from the report to the output folder.
 methylation_classifiers|sparsh_class|methylation_signatures|methylation_expression	shape	grid	A plain table.
 junctions	report_columns	known_pair|gene_a|gene_b|sv_type|chrom_a|start_a|chrom_b|start_b|sv_len|support_reads|support_molecules|junction_callers	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.

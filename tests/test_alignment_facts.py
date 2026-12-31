@@ -219,7 +219,8 @@ def pipeline():
         here = {p.stem for p in (REPO / "bin").glob("*.py")}
         check(f"6 {kind}: the module names the scripts the step rests on", all(f"{name}.py" in module for name in (used & here)), used & here)
         check(f"6 {kind}: published, with a stub", f"withName: {process} {{" in settings and f"touch ${{meta.id}}.{kind}.tsv" in module)
-    check("6 both run for a sample with a report, of a panel with evidence rules", "return hasCaseReport(meta) && params.panels[meta.panel]?.evidence_rules" in flow and flow.count("{ meta, _table -> readsAlignmentFacts(meta) }") == 2)
+    # the third is the step of the reads at the hotspots and on each strand (test_normal_reads.py)
+    check("6 both run for a sample with a report, of a panel with evidence rules", "return hasCaseReport(meta) && params.panels[meta.panel]?.evidence_rules" in flow and flow.count("{ meta, _table -> readsAlignmentFacts(meta) }") == 3)
 
 
 def main():

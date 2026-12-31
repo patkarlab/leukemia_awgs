@@ -98,6 +98,12 @@ variants_all	excluded	transcript	5	Transcript variant	first	CAVA_HGVSc|HGVSc	non
 variants_pass	excluded	exon	6	Exon	first	VV_Exon|EXON	none	The exon VariantValidator names, else the exon of VEP.
 variants_all	excluded	exon	6	Exon	text	EXON	none	The exon of VEP.
 variants_pass|variants_all	excluded	reason	7	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.
+hotspot_reads	excluded	number	1	#	index	none	none	The place of the row among the excluded rows of the table.
+hotspot_reads	excluded	hotspot	2	Hotspot	text	hotspot	none	The hotspot.
+hotspot_reads	excluded	change	3	Change	first	change|said	none	The change that is shown.
+hotspot_reads	excluded	reads	4	Reads	text	said	none	The changed reads of all reads there.
+hotspot_reads	excluded	callers	5	Callers	text	change_callers	none	The callers that report the change.
+hotspot_reads	excluded	reason	6	Reason not reported	reason	none	none	What the reader wrote when the row was excluded.
 rearrangement_events	excluded	name	1	Event	named	event_name|tier|entity|known_freq	none	The name of the event: that of the dictionary, with its tier, entity and frequency, or its genes or bands and the kind of change. A tier with a question mark was matched in part (by band, not by gene).
 rearrangement_events	excluded	side_a	2	Side A	side	side_a_name|side_a_band|side_a_chrom|side_a_start|side_a_end	none	The anchored or named end.
 rearrangement_events	excluded	side_b	3	Side B	side	side_b_name|side_b_band|side_b_chrom|side_b_start|side_b_end	none	The partner end.

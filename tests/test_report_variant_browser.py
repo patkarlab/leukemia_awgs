@@ -276,12 +276,13 @@ def main():
         rules.setdefault(table, []).append((cells[0], cells[1]))
     for tid in browsers:
         form, browser = cfg.form_of(tid), cfg.form_of(tid)["browser"]
+        called = "ALT_COUNT" in {c["column"] for c in cfg.columns[tid]}         # not the hotspots, which hold no called variant
         check(f"1 {tid}: its starting sort is one of the sorts of its menu, and each has a label of its own",
               any(s["sort"] == tables[tid]["default_sort"] for s in browser["sorts"])
               and len({s["label"] for s in browser["sorts"]}) == len(browser["sorts"]) >= 2)
         check(f"1 {tid}: a card has a title, the columns of its main line and of its place, and measures",
               bool(browser["card"]["title"]) and bool(browser["card"]["main"])
-              and len(browser["card"]["locus"]) == 4 and bool(browser["card"]["measures"]), str(browser["card"]))
+              and len(browser["card"]["locus"]) == (4 if called else 0) and bool(browser["card"]["measures"]), str(browser["card"]))
         kinds = [c["kind"] for c in form["cells"]["excluded"]]
         check(f"1 {tid}: the cells of an excluded row begin with the place of the row and end on the reason, and it has "
               f"no others", kinds[:1] == ["index"] and kinds[-1:] == ["reason"]
@@ -313,7 +314,7 @@ def main():
               == [tuple(p.strip() for p in v.split(";")[:2]) for v in numbered("link:")]
               and [(c["label"], c["column"]) for c in browser["copies"]]
               == [tuple(p.strip() for p in v.split(";")) for v in numbered("copy:")]
-              and bool(browser["links"]) and bool(browser["copies"]))
+              and bool(browser["links"]) == bool(browser["copies"]) == called)
         names = {c["column"] for c in cfg.columns[tid]}
         read = set(report_config.browser_columns(browser))
         check(f"2 {tid}: every column a card, a mark, a link and a button reads is a column of the table",
@@ -345,7 +346,7 @@ def main():
               str([(c["name"], c["values"]) for c in typed]))
         quick = {c["name"]: [str(v) for v in c["values"]] for c in typed}
         check(f"3 {tid}: alternate reads any, 2, 3, 5, 10 and callers any, 2, 3, as ruled",
-              quick.get("min_alt_reads") == ["any", "2", "3", "5", "10"]
+              not called or quick.get("min_alt_reads") == ["any", "2", "3", "5", "10"]
               and quick.get("min_callers") == ["any", "2", "3"], str(quick))
 
         # ---- 4 ----------------------------------------------------------------
@@ -732,6 +733,10 @@ def main():
                   len(rows) == spec["rows"] and not differ, str(differ[:3]))
             at = pieces["columns"].index(by_row[0])
             listed = [r[at] for r in rows]
+            if "ALT_COUNT" not in spec["files"]:
+                check(f"11 {tid}: the column held by row only lists the changes at a hotspot, entries of as many fields as their table has heads",
+                      {len(e.split("|")) for cell in listed if cell not in manifest["words"] for e in cell.split(";")} == {14}, listed[0][:200])
+                continue
             check(f"11 {tid}: the column held by row only lists transcripts: entries of six fields, one of "
                   f"them the reported one",
                   any(all(len(e.split("|")) == 6 for e in cell.split(";"))

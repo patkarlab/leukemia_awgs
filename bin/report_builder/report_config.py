@@ -145,7 +145,8 @@ report_forms.tsv):
   facts_from    KIND; KEY|KEY; COLUMN|COLUMN: the table gets these columns from
                 the files of that kind, the columns KEY naming the row in both
                 (facts_beside.py). A row the files do not name reads "not
-                counted"
+                counted". A table may have more of them, each with a name after
+                a colon (facts_from:NAME)
   added_line    COLUMN: COLUMN = VALUE unless COLUMN = VALUE => WORDS: the table
                 gets the first column, which holds the words in every row where
                 the first condition holds and the second does not
@@ -190,7 +191,8 @@ opens the whole record. Its rules:
                 a row is opened and loads nothing from it
   copy:N        `Label; COLUMN`: a button that copies the cell
   transcripts   the column that holds every transcript of the row, entries
-                joined by ; and fields by |
+                joined by ; and fields by |. "COLUMN first": the list stands
+                open above the other columns of the row, not folded below
   tier_from     `SERVICE; label of a row of its block`: what the tier of a
                 row is filled with when the row is first included
   rows_only     COLUMN|COLUMN: columns that are held by row only; they are
@@ -683,8 +685,10 @@ def parse_browser(rules, where):
     rows_only = []
     if "rows_only" in rules and rules["rows_only"].strip() != NONE:
         rows_only = column_names(rules["rows_only"], f"{where}, rows_only")
+    listed = rules.get("transcripts", "")
     return {"sorts": sorts, "card": card, "marks": marks, "links": links,
-            "copies": copies, "transcripts": one("transcripts"), "tier": tier,
+            "copies": copies, "transcripts": column_name(listed.removesuffix(" first"), f"{where}, transcripts") if listed else None,
+            "transcripts_first": listed.endswith(" first"), "tier": tier,
             "rows_only": rows_only, "left_out": left_out}
 
 
@@ -1053,11 +1057,11 @@ class ReportConfig:
                 "rules": {k: v for k, v in of.items()
                           if not k.startswith("stat:") and not k.startswith(DETAIL)
                           and k not in ("shape", "folded", "made_from", "rows_drawn")
-                          and k not in LINK_RULES and not is_browser_rule(k)
+                          and k.split(":")[0] not in LINK_RULES and not is_browser_rule(k)
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": None, "added_line": None,
+                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1124,7 +1128,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": None, "added_line": None,
+            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1253,13 +1257,13 @@ class ReportConfig:
             if not colon or len(sides) != 2:
                 raise ConfigError(f"{where}: risk_words is NAME: SIDE + SIDE, the columns of the name of a pair and of its two sides")
             form["risk_words"] = tuple(column_name(c.strip(), f"{where}, risk_words") for c in [name, *sides])
-        if "facts_from" in of:
-            said = [p.strip() for p in of["facts_from"].split(";")]
+        for rule in sorted(k for k in of if k.split(":")[0] == "facts_from"):
+            said = [p.strip() for p in of[rule].split(";")]
             if made or len(said) != 3 or said[0] not in self.inputs:
                 raise ConfigError(f"{where}: facts_from is KIND; KEY|KEY; COLUMN|COLUMN, with a kind of report_inputs.tsv, and a rule of "
                                   f"a table read from files")
-            form["facts_from"] = {"kind": said[0], "key": column_names(said[1], f"{where}, facts_from"),
-                                  "columns": column_names(said[2], f"{where}, facts_from")}
+            form["facts_from"].append({"kind": said[0], "key": column_names(said[1], f"{where}, facts_from"),
+                                       "columns": column_names(said[2], f"{where}, facts_from")})
         if "added_line" in of:
             form["added_line"] = facts_beside.parse_line(of["added_line"])
             if made or not form["added_line"]:

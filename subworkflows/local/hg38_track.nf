@@ -40,11 +40,7 @@ include { GERMLINE_CANDIDATES } from '../../modules/local/germline_candidates.nf
 include { panelPath; panelTable } from './utils.nf'
 include { focalTargets        } from './utils.nf'
 include { annovarFiles        } from './utils.nf'
-
-// The hotspot residues for a sample: those of its panel, or the shared ones.
-def hotspotsOf(meta) {
-    return file(panelTable(meta.panel, 'small_variant_hotspots', params.small_variant_hotspots), checkIfExists: true)
-}
+include { hotspotsOf          } from './utils.nf'
 
 workflow HG38_TRACK {
 
@@ -158,6 +154,7 @@ workflow HG38_TRACK {
     // union. The caller names are rows of params.small_variant_callers.
     ch_union = Channel.empty()
     ch_small_variants = Channel.empty()
+    ch_small_variants_index = Channel.empty()
     ch_small_variants_exons = Channel.empty()
     ch_small_variant_exon_counts = Channel.empty()
     ch_small_variants_pass = Channel.empty()
@@ -324,6 +321,7 @@ workflow HG38_TRACK {
                 rules, columns
             )
             ch_small_variants = FACTS_SMALL_VARIANTS.out.all
+            ch_small_variants_index = FACTS_SMALL_VARIANTS.out.all_index
             ch_small_variants_pass = FACTS_SMALL_VARIANTS.out.pass
             ch_small_variant_counts = FACTS_SMALL_VARIANTS.out.counts
 
@@ -383,6 +381,7 @@ workflow HG38_TRACK {
     hg38_bam_bai         = hg38_bam_bai
     small_variant_union  = ch_union
     small_variants       = ch_small_variants
+    small_variants_index = ch_small_variants_index
     small_variants_pass  = ch_small_variants_pass
     small_variant_counts = ch_small_variant_counts
     small_variants_exons = ch_small_variants_exons

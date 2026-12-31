@@ -56,6 +56,13 @@ def panelTable(name, String key, shared) {
 }
 
 /*
+ * The hotspot residues for a sample: those of its panel, or the shared ones.
+ */
+def hotspotsOf(meta) {
+    return file(panelTable(meta.panel, 'small_variant_hotspots', params.small_variant_hotspots), checkIfExists: true)
+}
+
+/*
  * A value of the block of a panel, or null. For a step that needs one in its
  * script: a script that reads the map of the blocks itself has the whole map
  * in the cache key of its tasks, and a new panel would repeat it for every
@@ -225,6 +232,19 @@ def verifyPanelFiles() {
         error "Panel files failed verification (conf/panels.config):\n  - " + problems.join("\n  - ")
     }
     log.info "Panel files verified: ${nFiles} files present, ${nSums} checksums matched"
+}
+
+/*
+ * The table of the normals' alignments to GRCh38 (params.normals_hg38), checked
+ * against params.normals_hg38_md5, or the placeholder where the run names none:
+ * nothing is compared with normals then, and the report says so.
+ */
+def normalsTable() {
+    if( !params.normals_hg38 ) return file("${projectDir}/assets/NO_FILE", checkIfExists: true)
+    def table = file(params.normals_hg38, checkIfExists: true)
+    if( params.normals_hg38_md5 && md5Prefix(table) != params.normals_hg38_md5.toString() )
+        error "The table of the normals is not the one of this version: MD5 ${md5Prefix(table)}, declared ${params.normals_hg38_md5}: ${params.normals_hg38}"
+    return table
 }
 
 def panelPath(meta, String key) {

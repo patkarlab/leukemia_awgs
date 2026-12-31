@@ -147,6 +147,10 @@ variants_pass	on_panel	20	line	ticks	On panel	on_panel	none	without no	Whether t
 variants_all	on_panel	20	line	ticks	On panel	on_panel	none	any	Whether the gene of the row is a gene of the panel.
 variants_pass|variants_all	duplicated_region	21	more	ticks	In a duplicated region	in_duplicated_region	none	any	Whether the position lies in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.
 variants_pass|variants_all	germline_role	22	more	ticks	Germline-role gene	germline_role_gene	none	any	Whether the gene is one the panel lists with a role in germline predisposition.
+hotspot_reads	standing	1	line	ticks	What the reads show	standing	none	any	A change above the normals, another change, no change, not read, not placed. Untick one to leave its rows out.
+hotspot_reads	gene	2	line	contains	Gene contains	gene	none	any	The rows whose gene name holds the text, capital and small letters alike.
+hotspot_reads	callers	3	line	ticks	Callers	change_callers	split ,	any	The callers that report the change that is shown.
+hotspot_reads	min_reads	4	more	box	Min changed reads	change_reads	any|1|2|3|5	any	The lowest number of reads with the change that is shown. Type any whole number; the buttons only fill the box.
 pipeline_checks	show	1	line	show	All	not applicable	none	yes	Every check.
 pipeline_checks	show	2	line	show	Failed	not applicable	status = failed	no	The checks that failed.
 pipeline_checks	show	3	line	show	Passed	not applicable	status = passed	no	The checks that passed.
@@ -162,6 +166,7 @@ igv_index	show	1	line	show	All	not applicable	none	yes	Every page.
 igv_index	show	2	line	show	Rearrangements	not applicable	page_of = Rearrangements	no	The pages of the junction records.
 igv_index	show	3	line	show	Duplications	not applicable	page_of = Duplications	no	The pages of the duplications.
 igv_index	show	4	line	show	Variants	not applicable	page_of = Variants (PASS)	no	The pages of the variants.
+igv_index	show	5	line	show	Hotspots	not applicable	page_of = Hotspots	no	The pages of the reads at the hotspots.
 qc_region_depth	max_depth	1	line	highest	Max mean depth	mean_depth	any|15|30	any	The regions with at most this mean depth.
 qc_region_depth	max_share	2	line	highest	Max share of bases at 15x, per cent	pct_at_15	any|90|50	any	The regions with at most this share of their bases covered 15 times.
 cn_changes	show	1	line	show	All	not applicable	none	yes	The changes of the chosen hypothesis and the segments inside genes.

@@ -37,6 +37,7 @@ import final_driver  # noqa: E402
 PASSES, FAILURES = 0, []
 EVENTS, CHANGES = "rearrangement_events", "cn_changes"
 PLACE, INHERITED = "No deletion: made up.", "Made-up inherited loss"
+STRANDS = "error of the assay at a methylated CpG"         # the line on the strands of a variant: tests/test_normal_reads.py
 NAMED = "del(4)(q12q12), constructed"
 TIERS = ("event_name", "tier", "dictionary_tier")
 ROWS = {"cn_hypotheses": 1}
@@ -120,7 +121,7 @@ def main():
         bare = [r for r in seen[at]["defining"] if PLACE not in r]
         check(f"3 {at}: \"defining\" is not met without the words", not bare, bare)
     in_part = [x["words"] for x in held["manifest"]["partly_covered"]]         # tests/test_partly_covered.py
-    others = [r for at in ("case", "genes", "rearrangements", "copy_number") for said, r in seen[at]["remarks"] if PLACE not in said and INHERITED not in said and said not in in_part]
+    others = [r for at in ("case", "genes", "rearrangements", "copy_number") for said, r in seen[at]["remarks"] if PLACE not in said and INHERITED not in said and said not in in_part and STRANDS not in said]
     check("5 nothing is drawn where nothing is known", not others, others)
 
     # ---- 6 and 7

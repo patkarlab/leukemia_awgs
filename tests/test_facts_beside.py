@@ -40,7 +40,7 @@ import report_config  # noqa: E402
 
 PASSES, FAILURES = 0, []
 NOT_COUNTED = facts_beside.NOT_COUNTED
-KINDS = ("junctions_on_hg38", "allele_molecules", "pgx_entry_deletions")
+KINDS = ("junctions_on_hg38", "allele_molecules", "pgx_entry_deletions", "variant_strands")
 EVENTS, JUNCTIONS, VARIANTS, ENTRIES = "rearrangement_events", "junctions", "variants_pass", "pgx_entries"
 ROWS = {EVENTS: 200, VARIANTS: 200, ENTRIES: 200}
 LOOK = r"""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), words = n => n.innerText.replace(/\s+/g, ' ').trim();
@@ -88,9 +88,10 @@ def units(tmp):
 
 def assets():
     cfg = report_config.ReportConfig(REPO / "assets")
-    of = {tid: form["facts_from"] for tid, form in cfg.forms.items() if form["facts_from"]}
-    check("2 three kinds are used", {r["kind"] for r in of.values()} == set(KINDS), of)
-    for tid, rule in of.items():
+    of = [(tid, rule) for tid, form in cfg.forms.items() for rule in form["facts_from"]]
+    check("2 four kinds are used", {rule["kind"] for _tid, rule in of} == set(KINDS), of)
+    check("2 a table may have facts from two kinds of file", len([tid for tid, _rule in of]) > len({tid for tid, _rule in of}), of)
+    for tid, rule in of:
         text = (REPO / "assets" / "report_columns.tsv").read_text().splitlines()
         named = {(t, line.split("\t")[1]) for line in text if line.count("\t") > 2 and not line.startswith("#") for t in line.split("\t")[0].split("|")}
         check(f"2 {tid}: each column is described", all((tid, c) in named for c in rule["columns"]), rule)
@@ -192,7 +193,7 @@ def without(tmp):
     handed = [p for name, of in sorted(manifest["rule_files"].items()) for p in ("--rule-file", f"{name}=rules/{of['file']}")]
     listed = (case / "inputs.tsv").read_text().splitlines(keepends=True)
     lines = [ln for ln in listed if not set(ln.rstrip("\n").split("\t")) & set(KINDS)]
-    check("4 the example is handed the three files", len(listed) - len(lines) == 3, len(listed) - len(lines))
+    check("4 the example is handed the four files", len(listed) - len(lines) == 4, len(listed) - len(lines))
     (case / "less.tsv").write_text("".join(lines))
 
     def run(script, *more):
@@ -202,7 +203,8 @@ def without(tmp):
     if done.returncode:
         check("4 the report is built", False, done.stderr[-500:])
         return
-    built, facts = final_report.read_manifest(case / "built"), {"hg38_one_piece", "hg38_all_in_one_piece", "alt_molecules", "alt_molecules_found", "whole_entry_deletion"}
+    built, facts = final_report.read_manifest(case / "built"), {"hg38_one_piece", "hg38_all_in_one_piece", "alt_molecules", "alt_molecules_found", "whole_entry_deletion",
+                                                                        "strand_reads", "normals_reads", "normals_word", "strand_line"}
     # the tier rests on one of the facts (events_at_the_place): these columns differ in the one event that lies at such a place
     rests = {"tier", "tier_rank", "known_place_doubt"}
     other = {t["id"]: t for t in built["tables"]}

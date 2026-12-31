@@ -2,6 +2,24 @@
 
 ## After 0.2.0
 
+**The reads at every hotspot, whatever the callers say.** A new step counts the reads on GRCh38 at every hotspot of the panel's
+table (`bin/hotspot_reads.py`). At a residue the three bases of its codon are read together; in a region of insertions and
+deletions the inserted and deleted pieces are counted with their length. For each change the table has the reads, the strands,
+the molecules, the share, the callers that report it, and whether it is the change the row names or another one at the residue. One
+read is shown as well. A place without a change says how much could be missed ("0 of 64 reads; up to 5% could be missed"), and a
+place with fewer reads than the limit says "not read". The part "Hotspots" of the tab of the variants shows one line per
+hotspot with a page of its reads; every line can be included in the final report, and one that no caller has says "Seen in
+reads only, no caller reports it." The first tab names only a hotspot with a change above the normals that no caller has. No call
+is made from these counts, and no tier, filter or default view reads them. `assets/hotspot_regions.tsv` gives the residues
+of the regions the hotspot table names by a word.
+
+**The strands of a small variant, and the same place in the normals.** Beside every row of the clinical table stand its reads by strand
+and, where alignments of normals are named (`params.normals_hg38`, a table outside the repository with its checksum), the same
+change at the same place there (`bin/variant_strands.py`, `bin/normal_reads.py`). One line says "Probably an error of the assay at a
+methylated CpG" where three things hold: C to T or G to A at a CpG, on one strand only although the other has enough reads, and as
+often in the normals. Where the normals were not read there it says so instead. The line removes and hides nothing. Its limits and
+words are the rows of `assets/normal_read_rules.tsv`, all provisional. A normal is never compared with itself.
+
 **A junction that GRCh38 reads through in one piece makes no risk group.** Every read of a named junction may run through in one
 piece on GRCh38: then it is a difference between the references. The card of the risk group now says "not read" for it, with
 these words, whether its place is a known one or not, so it can neither make a group nor let the lowest one be given. One read

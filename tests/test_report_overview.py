@@ -268,7 +268,7 @@ def main(argv=None):
         there = sorted(p.relative_to(report / "igv").as_posix() for p in (report / "igv").rglob("*.html"))
         check("5 one row per page of the report", sorted(index["page"]) == there, len(there))
         wanted = {}
-        for name in ("junctions", "duplications", "variants_pass"):
+        for name in ("junctions", "duplications", "variants_pass", "hotspot_reads"):
             table = cells(name)
             for column in by_id[name]["links"]:
                 for n, page in enumerate(table[column]):

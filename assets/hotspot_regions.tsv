@@ -1,0 +1,8 @@
+# hotspot_regions.tsv
+#
+# Residues of a hotspot row that names a region by a word and not by its numbers. Read by bin/hotspot_reads.py, which counts
+# the reads there; the filter of the small variants does not read it. A row of a hotspot table that names a region which
+# stands neither here nor in the row itself is "not placed" in the report.
+# The numbers are those of the reference transcript of the gene (transcript_exons_hg38.tsv.gz).
+gene	hotspot	first_residue	last_residue	basis
+CEBPA	bZIP_inframe	278	358	bZIP, residues 278 to 358 of NM_004364: taken over from the card of nf-core-tspipe (commit 1199a60), as in report_forms.tsv

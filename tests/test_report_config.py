@@ -451,7 +451,7 @@ def main():
         else:
             # A rule the reader keeps as it stands, or one it has read into a
             # part of the form of its own name.
-            ok = all(cfg.forms[t]["rules"].get(cells[1]) == cells[2] or cfg.forms[t].get(cells[1])
+            ok = all(cfg.forms[t]["rules"].get(cells[1]) == cells[2] or cfg.forms[t].get(cells[1].split(":")[0])
                      for t in tables)
         check(f"21 the rule {cells[1]} of {cells[0]} is a rule of each of its tables", ok, cells[2][:80])
     for cells in shared.get("form_controls", []):

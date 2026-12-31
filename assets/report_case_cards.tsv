@@ -15,7 +15,8 @@
 #          and opens the tab.
 # none     what the card says where no row is there.
 # also     a line under the rows with a number, {n}: how many rows of the table
-#          meet also_where; left out where none does. none: no such line.
+#          meet also_where; left out where none does. A click on it opens the
+#          tab. none: no such line.
 # note     words under the title, whatever the card holds. none: no such words.
 #
 # Read by bin/report_builder/tab_parts.py. The report leaves no row out: every
@@ -23,6 +24,7 @@
 card	order	side	title	table	where	columns	most	none	also	also_where	note
 events	1	left	Rearrangements	rearrangement_events	none	event_name=Event|sv_type=Type|support_molecules=Molecules|support_reads=Caller reads|callers_n=Callers|nanomonsv_state=nanomonsv	6	No event is in the starting view.	none	none	none
 variants	3	left	Small variants	variants_pass	Consequence != synonymous_variant	Gene=Gene|VV_HGVSp=Protein change|VAF_pct=Allele fraction, %|ALT_COUNT=Reads|OncoVI_Classification=OncoVI|ClinVar=ClinVar	6	No variant is in the starting view but synonymous ones.	Synonymous, not listed here: {n}	on_panel != no ; Consequence = synonymous_variant	none
+hotspots	5	left	Hotspots, by their reads	hotspot_reads	above_uncalled = yes	hotspot=Hotspot|change=Change|change_reads=Reads|reads=Of|change_normals=Normals	6	No hotspot has a change above the normals that no caller reports.	Hotspots with a changed read that no caller reports, not above the normals: {n}	below_uncalled = yes	none
 methylation	1	right	Methylation class	methylation_classifiers	none	class_call=Class|addon=Classifier|call_score=Score|tool_quality_check=Quality gate	6	No methylation classifier ran.	none	none	Research use only: this result does not feed the classification.
 germline	2	right	Germline candidates	germline_candidates	Consequence != synonymous_variant ; zygosity != not genotyped ; service_hotspot != yes	Gene=Gene|VV_HGVSp=Protein change|zygosity=Zygosity|VAF_pct=Allele fraction, %|ClinVar=ClinVar	6	No candidate but those left out here.	All candidates on the tab, with the synonymous ones, the hotspots of cancer and those the germline caller did not genotype: {n}	none	Found in a sample of the leukaemia: germline origin is not proven.
 pharmacogenomics	3	right	Pharmacogenomics	pgx_entries	state = finding	entry=Gene|result=Result|drug_class=Drugs|reporting_class=Class	6	No entry of the panel has a finding.	Nothing read in this sample, or not enough (the tab gives the reason): {n}	state = not assessed ; result = not assessed	none

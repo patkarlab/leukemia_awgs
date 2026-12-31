@@ -1807,6 +1807,107 @@ VARIANT_PAGE_READS = 12          # made-up reads over a row
 VARIANT_PAGE_LINE = 100_000      # bases in a line of the made-up reference
 
 
+# The hotspots of the case, on made-up genes of one exon of 100 codons: the
+# row of the hotspot table, the codon of the reference and the one the changed
+# reads have, the reads that show it and all reads there. Then the same of the
+# normals. One of each standing: above the normals with a caller and without
+# one, one read alone, as in the normals, no change, an inserted piece, too
+# few reads, and a row that names no place.
+HOTSPOTS = (("GENE1", 12, "R12", "residue", "CGT", "CAT", 21, 46, 0), ("GENE2", 20, "V20F", "specific_aa", "GTT", "TTT", 6, 50, 0),
+            ("GENE3", 30, "G30", "residue", "GGT", "GAT", 1, 48, 0), ("GENE4", 40, "A40", "residue", "GCG", "GTG", 3, 44, 4),
+            ("GENE5", 50, "W50", "residue", "TGG", None, 0, 52, 0), ("GENE6", 60, "exon1_indel", "exon_indel_exon1", "CTG", "CTGTCAG", 2, 40, 0),
+            ("GENE7", 70, "K70", "residue", "AAA", None, 0, 9, 0), ("GENE9", 0, "any_truncating", "gene_lof", None, None, 0, 0, 0))
+HOTSPOT_CONTIG, HOTSPOT_FIRST, HOTSPOT_STEP, HOTSPOT_EXON = "chr1", 21_000_000, 4_000, 300
+HOTSPOT_NORMALS, HOTSPOT_NORMAL_READS = 2, 40
+
+
+def hotspot_start(n):
+    """The first base, from 0, of the exon of a made-up gene."""
+    return HOTSPOT_FIRST + n * HOTSPOT_STEP
+
+
+def low_at_cpg(rows):
+    """The row of the clinical table that is made an error of the assay: G to A, of the lowest share."""
+    of = [r for r in rows if (r["Ref"], r["Alt"]) == ("G", "A")]
+    return min(of, key=lambda r: int(r["ALT_COUNT"]) / (int(r["ALT_COUNT"]) + int(r["REF_COUNT"])))
+
+
+def make_read_facts(work, folder, fasta, texts, rows, tools, python, env):
+    """The reads on each strand and at every hotspot, by the scripts the pipeline runs for
+    them (bin/variant_strands.py, bin/hotspot_reads.py), from reads made up here for
+    the counts of the clinical table and of HOTSPOTS; and the pages of the hotspots."""
+    rng = random.Random(VARIANT_PAGE_SEED + 1)
+    error = low_at_cpg(rows)
+
+    def write(name, wanted):
+        """A sorted alignment of reads: (contig, first base from 0, bases replaced, their replacement, changed, all, strands)."""
+        sam, count = folder / f"{name}.sam", 0
+        with open(sam, "w") as out:
+            out.write("@HD\tVN:1.6\tSO:unsorted\n" + "".join(f"@SQ\tSN:{c}\tLN:{len(t)}\n" for c, t in texts.items()))
+            for contig, at, ref, alt, changed, every, one_strand in wanted:
+                for index in range(every):
+                    left, right = rng.randint(320, 480), rng.randint(320, 480)
+                    text, first = texts[contig], at - left
+                    before, after = text[first:at], text[at + len(ref):at + len(ref) + right]
+                    if index >= changed:
+                        read, cigar = before + ref + after, f"{left + len(ref) + right}M"
+                    else:
+                        shared, gone, more = min(len(ref), len(alt)), max(0, len(ref) - len(alt)), max(0, len(alt) - len(ref))
+                        read = before + alt + after
+                        cigar = f"{left + shared}M" + (f"{gone}D" if gone else "") + (f"{more}I" if more else "") + f"{right}M"
+                        cigar = f"{left + shared + right}M" if not gone and not more else cigar
+                    count += 1
+                    flag = 0 if one_strand and index < changed else 16 * (index % 2)
+                    out.write(f"{name}_{count:05d}\t{flag}\t{contig}\t{first + 1}\t60\t{cigar}\t*\t0\t0\t{read}\t{'I' * len(read)}\n")
+        bam = folder / f"{name}.bam"
+        run([str(tools / "samtools"), "sort", "--no-PG", "-o", bam.name, sam.name], cwd=folder)
+        run([str(tools / "samtools"), "index", bam.name], cwd=folder)
+        return bam
+
+    def of_rows(normal):
+        for row in rows:
+            if set(row["Ref"] + row["Alt"]) <= set("ACGT"):
+                alt, ref = int(row["ALT_COUNT"]), int(row["REF_COUNT"])
+                alt, every = (3 * (row is error), HOTSPOT_NORMAL_READS) if normal else (alt, alt + ref)
+                yield row["Chr"], int(row["Start"]) - 1, row["Ref"], row["Alt"], alt, every, row is error
+
+    def of_hotspots(normal):
+        for n, (_gene, residue, _name, _kind, own, other, changed, every, theirs) in enumerate(HOTSPOTS):
+            if own:
+                yield (HOTSPOT_CONTIG, hotspot_start(n) + 3 * residue - 3, own, other or own, (theirs + normal - 1) // HOTSPOT_NORMALS if normal else changed,
+                       HOTSPOT_NORMAL_READS if normal else every, own == "GCG")
+    bam = write("constructed_depth_reads", [*of_rows(0), *of_hotspots(0)])
+    normals = folder / "constructed_normals.tsv"
+    lines = ["normal\talignment\tbytes"]
+    for n in range(1, HOTSPOT_NORMALS + 1):
+        one = write(f"constructed_normal_{n}", [*of_rows(n), *of_hotspots(n)])
+        lines.append(f"{n}\t{one.name}\t{one.stat().st_size}")
+    normals.write_text("\n".join(lines) + "\n")
+    (folder / "hotspots.tsv").write_text("Gene\tHotspot\tMatch_Type\tDisease_Context\n" + "".join(
+        f"{gene}\t{name}\t{kind}\tMade_up_disease\n" for gene, _r, name, kind, *_more in HOTSPOTS))
+    (folder / "transcripts.tsv").write_text("gene\ttranscript\tchrom\tstrand\texon_starts\texon_ends\tcoding_start\tcoding_end\n" + "".join(
+        f"{of[0]}\tNM_CONSTRUCTED_{n + 1}\t{HOTSPOT_CONTIG}\t+\t{hotspot_start(n)}\t{hotspot_start(n) + HOTSPOT_EXON}\t{hotspot_start(n)}\t{hotspot_start(n) + HOTSPOT_EXON}\n"
+        for n, of in enumerate(HOTSPOTS)))
+    first = HOTSPOTS[0]
+    at = hotspot_start(0) + 3 * first[1] - 3 + 1
+    (folder / "every.tsv").write_text("Chr\tStart\tEnd\tRef\tAlt\tFilter\tCallers\tVariantCaller_Count\n"
+                                      f"{HOTSPOT_CONTIG}\t{at + 1}\t{at + 1}\t{first[4][1]}\t{first[5][1]}\tPASS\tClair3,ClairS-TO\t2\n")
+    run([str(tools / "bgzip"), "every.tsv"], cwd=folder)
+    run([str(tools / "tabix"), "-S", "1", "-s", "1", "-b", "2", "-e", "3", "every.tsv.gz"], cwd=folder)
+    calls, assets = work / "published" / "hg38" / "calls" / "small_variants" / CASE, REPO / "assets"
+    shared = ["--bam", str(bam), "--reference", str(fasta), "--normals", str(normals), "--read-rules", str(assets / "normal_read_rules.tsv"),
+              "--fact-rules", str(assets / "alignment_fact_rules.tsv")]
+    run([python, str(REPO / "bin" / "variant_strands.py"), "--table", str(calls / f"{CASE}.small_variants.pass.tsv"), *shared,
+         "--output", str(calls / f"{CASE}.variant_strands.tsv")])
+    run([python, str(REPO / "bin" / "hotspot_reads.py"), "--hotspots", str(folder / "hotspots.tsv"), "--regions", str(assets / "hotspot_regions.tsv"),
+         "--transcripts", str(folder / "transcripts.tsv"), "--variants", str(folder / "every.tsv.gz"), *shared, "--rules", str(assets / "al_evidence_rules.tsv"),
+         "--output", str(calls / f"{CASE}.hotspot_reads.tsv"), "--output-changes", str(calls / f"{CASE}.hotspot_changes.tsv")])
+    run([python, str(REPO / "bin" / "igv_table_pages.py"), "--sample", CASE, "--table", "hotspot_reads", "--assets", str(work / "assets"),
+         "--source", f"hotspot_reads={calls / f'{CASE}.hotspot_reads.tsv'}", "--alignment", f"hotspot_reads={bam},{fasta},{CN_BUILD}",
+         "--rules", str(VARIANT_PAGE_RULES), "--open-rule", VARIANT_PAGE_RULE, "--flanking", str(VARIANT_PAGE_FLANKING),
+         "--out-dir", str(work / "published" / "igv_pages" / CASE / "hotspots")], env=env)
+
+
 def make_variant_pages(work, tools, python):
     """The pages of the rows of the clinical table of small variants, by
     the script the pipeline runs for them. The rows lie on the made-up
@@ -1834,9 +1935,11 @@ def make_variant_pages(work, tools, python):
     contigs = sorted(by_contig, key=lambda name: (len(name), name))
     lengths = {name: max(int(r["End"]) for r in by_contig[name]) + 2 * VARIANT_PAGE_REACH
                for name in contigs}
+    lengths[HOTSPOT_CONTIG] = max(lengths[HOTSPOT_CONTIG], hotspot_start(len(HOTSPOTS)))
     fasta = folder / "constructed_variant_reference.fa"
     sam = folder / "constructed_variant_reads.sam"
-    count = 0
+    count, texts, error = 0, {}, low_at_cpg(rows)
+    more = random.Random(VARIANT_PAGE_SEED + 2)
     with open(fasta, "wb") as ref, open(sam, "w") as out:
         out.write("@HD\tVN:1.6\tSO:unsorted\n")
         for name in contigs:
@@ -1850,10 +1953,18 @@ def make_variant_pages(work, tools, python):
                         sequence[at] = rng.choice(b"ACGT")
                 if set(row["Ref"]) <= bases:
                     sequence[start - 1:start - 1 + len(row["Ref"])] = row["Ref"].encode()
+                if row is error:
+                    sequence[start - 2:start - 1] = b"C"
+            for n, (_gene, residue, _name, _kind, own, *_counts) in enumerate(HOTSPOTS if name == HOTSPOT_CONTIG else ()):
+                begin = hotspot_start(n)
+                for at in range(begin - VARIANT_PAGE_REACH, begin + HOTSPOT_EXON + VARIANT_PAGE_REACH):
+                    sequence[at] = more.choice(b"ACGT")
+                if own:
+                    sequence[begin + 3 * residue - 3:begin + 3 * residue] = own.encode()
             ref.write(f">{name}\n".encode())
             for at in range(0, len(sequence), VARIANT_PAGE_LINE):
                 ref.write(bytes(sequence[at:at + VARIANT_PAGE_LINE]) + b"\n")
-            text = sequence.decode()
+            text = texts[name] = sequence.decode()
             for row in by_contig[name]:
                 start, end = int(row["Start"]), int(row["End"])
                 stated = set(row["Ref"]) <= bases and set(row["Alt"]) <= bases
@@ -1898,6 +2009,7 @@ def make_variant_pages(work, tools, python):
          "--rules", str(VARIANT_PAGE_RULES), "--open-rule", VARIANT_PAGE_RULE,
          "--flanking", str(VARIANT_PAGE_FLANKING), "--max-rows", str(VARIANT_PAGE_ROWS),
          "--out-dir", str(out_dir)], env=env)
+    make_read_facts(work, folder, fasta, texts, rows, tools, python, env)
     shutil.rmtree(folder)
     return len(list(out_dir.glob("*.html")))
 

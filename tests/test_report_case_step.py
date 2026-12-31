@@ -445,7 +445,7 @@ def main():
         # the files the copy state under each row of a choice is worked out from
         read.update((form["copy_state_files"] or {}).values())
         read.update([form["changes_of"]["kind"]] if form["changes_of"] else [])
-        read.update([form["facts_from"]["kind"]] if form["facts_from"] else [])
+        read.update(rule["kind"] for rule in form["facts_from"])
     # the pages of tools a tab shows whole
     for view in cfg.page_views:
         read.update(page["kind"] for page in view["pages"])

@@ -2590,9 +2590,9 @@
   }
 
   /* Every transcript of a variant as a table, folded. */
-  function transcriptsNode(text, labels) {
+  function transcriptsNode(text, labels, open) {
     var entries = stated(text) ? text.split(ENTRY) : [], head = labels.transcript_fields.split("|");
-    return el("details", { class: "vb-transcripts", "data-transcripts": String(entries.length) }, [
+    return el("details", { class: "vb-transcripts", "data-transcripts": String(entries.length), open: open ? "open" : null }, [
       el("summary", { text: labels.transcripts + " (" + entries.length + ")" }),
       el("table", { class: "table table-sm rt-block-table" }, [
         el("thead", {}, [el("tr", {}, head.map(function (h) { return el("th", { scope: "col", text: h }); }))]),
@@ -2673,7 +2673,7 @@
   /* What a click on each heading sorts by. */
   BrowserFrame.prototype.headings = function () {
     var card = this.browser.card, words = manifest.labels;
-    return [{ name: "include", text: words.include }, { name: "gene", text: words.gene, columns: [card.title] }, { name: "change", text: words.change, columns: card.main }]
+    return [{ name: "include", text: words.include }, { name: "gene", text: this.label(card.title), columns: [card.title] }, { name: "change", text: words.change, columns: card.main }]
       .concat(card.measures.map(function (m, i) { return { name: "measure-" + (i + 1), text: m.heading, columns: [m.columns[0]], down: true }; }),
         this.browser.tablets ? [{ name: "tablets", text: words.services_say, columns: [this.browser.tablets.sort], down: true }] : []);
   };
@@ -3136,9 +3136,11 @@
         }
         following.forEach(function (name) { if (self.table.has(name)) { cells[name] = self.table.column(name).cell(row); } });
         var names = spec.columns.filter(function (name) { return name in cells && name !== browser.transcripts; });
+        var every = browser.transcripts && browser.transcripts in cells ? transcriptsNode(cells[browser.transcripts], labels, browser.transcripts_first) : null;
+        if (every && browser.transcripts_first) { box.appendChild(every); }
         box.appendChild(groupedCells(self.form, labels, names, function (name) { return self.label(name); },
           function (name) { return cells[name]; }));
-        if (browser.transcripts && browser.transcripts in cells) { box.appendChild(transcriptsNode(cells[browser.transcripts], labels)); }
+        if (every && !browser.transcripts_first) { box.appendChild(every); }
       });
     });
   };

@@ -24,6 +24,7 @@ copy_number	hypotheses	3	Hypotheses and their tables	cn_hypotheses|cn_segments|c
 copy_number	measured	4	Measurements and second method	cn_crosscheck_summary|cn_crosscheck|cn_calibration|cn_windows|cn_two_read_bins|cn_bins
 variants	pass	1	PASS	panel:filters|variants_pass|variant_filter_counts
 variants	all	2	Set aside by the filter: exons and splice sites	panel:filters|variants_all|variant_exon_counts
+variants	hotspots	3	Hotspots	hotspot_reads
 germline	candidates	1	Candidates	germline_candidates|germline_candidate_counts
 germline	structural	2	Structural records	germline_gene_sv
 pharmacogenomics	entries	1	Entries	panel:drugs

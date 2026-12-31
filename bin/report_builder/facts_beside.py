@@ -11,7 +11,8 @@ the kind of file the facts are in (assets/report_inputs.tsv), the columns that n
 both in the table and in that file, and the columns the table gets. A row of the table that
 the file does not name, and every row where the run wrote no such file, reads NOT_COUNTED,
 a word of report_words.tsv. The file has one row for each key; the table may have several,
-as the junction records of several callers are one junction.
+as the junction records of several callers are one junction. A table that gets facts from
+several kinds of file has a rule for each: facts_from, facts_from:NAME.
 
 Nothing is filtered and no finding is changed by these columns.
 

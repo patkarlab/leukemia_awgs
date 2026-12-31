@@ -206,17 +206,15 @@ def check_risk(manifest, cfg, held, risk, inputs, wording, problems):
 def check_facts(cfg, held, inputs, problems):
     """The columns of facts_from, read again from the files of their kind, are the same."""
     for tid, table in held.items():
-        rule = cfg.form_of(tid)["facts_from"]
-        if not rule:
-            continue
-        try:
-            want = facts_beside.cells(tid, rule, column_store.table_of(rule["key"], {n: table["column"](n) for n in rule["key"]}, table["rows"]), inputs)
-        except (facts_beside.FactsError, KeyError) as exc:
-            problems.add(tid, f"the facts beside its rows: {exc}")
-            continue
-        for name, cells in want.items():
-            if name not in table["names"] or table["column"](name) != cells:
-                problems.add(tid, f"column {name}: the cells are not those of the files of {rule['kind']}")
+        for rule in cfg.form_of(tid)["facts_from"]:
+            try:
+                want = facts_beside.cells(tid, rule, column_store.table_of(rule["key"], {n: table["column"](n) for n in rule["key"]}, table["rows"]), inputs)
+            except (facts_beside.FactsError, KeyError) as exc:
+                problems.add(tid, f"the facts beside its rows: {exc}")
+                continue
+            for name, cells in want.items():
+                if name not in table["names"] or table["column"](name) != cells:
+                    problems.add(tid, f"column {name}: the cells are not those of the files of {rule['kind']}")
     for tid, table in held.items():
         rule = cfg.form_of(tid)["added_line"]
         if rule:

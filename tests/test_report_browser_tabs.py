@@ -999,7 +999,7 @@ def main(argv=None):
                     shown = view_rows(table, start, filters)
                 else:
                     shown = view_rows(table, start, {})
-            if is_browser(table):
+            if is_browser(table) and "ALT_COUNT" in store[tid]:
                 # the filters above the tables start with two reads (test_report_browser_variants.py holds them)
                 reads = store[tid]["ALT_COUNT"]
                 shown = [r for r in shown if not (reads[r].isdigit() and int(reads[r]) < 2)]
@@ -1354,9 +1354,9 @@ def main(argv=None):
                       f"{len(every)} of {len(table['columns'])}")
                 cell = by_row(table)[listed][row]
                 want = [] if cell in words else [
-                    entry.split("|")[:5] + [", ".join(entry.split("|")[5].split("+"))]
+                    entry.split("|")[:-1] + [", ".join(entry.split("|")[-1].split("+"))]
                     for entry in cell.split(";")]
-                check(f"24 {tid}: that column is shown as a table, one line per transcript, its fields in "
+                check(f"24 {tid}: that column is shown as a table, one line per entry, its fields in "
                       f"their cells", bool(want) and got.get("transcripts") == want,
                       f"{got.get('transcripts')} for {want}")
             else:

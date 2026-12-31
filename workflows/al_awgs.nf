@@ -10,7 +10,7 @@
  */
 
 include { PREPARE_INPUT } from '../subworkflows/local/prepare_input.nf'
-include { panelPath; panelTable; reportTablesOfPanel } from '../subworkflows/local/utils.nf'
+include { panelPath; panelTable; reportTablesOfPanel; hotspotsOf; normalsTable } from '../subworkflows/local/utils.nf'
 include { PANEL_GATE } from '../subworkflows/local/panel_gate.nf'
 include { ENRICHMENT_GATE; ENRICHMENT_RECORD } from '../subworkflows/local/enrichment.nf'
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
@@ -31,8 +31,10 @@ include { REPORT_CASE   } from '../modules/local/report_case.nf'
 include { REPORT_VARIANT_SERVICES } from '../modules/local/report_variant_services.nf'
 include { JUNCTIONS_ON_HG38 } from '../modules/local/junctions_on_hg38.nf'
 include { ALLELE_MOLECULES  } from '../modules/local/allele_molecules.nf'
+include { SMALL_VARIANT_READS } from '../modules/local/small_variant_reads.nf'
 include { IGV_DUPLICATION_PAGES } from '../modules/local/igv_duplication_pages.nf'
 include { IGV_VARIANT_PAGES     } from '../modules/local/igv_variant_pages.nf'
+include { IGV_HOTSPOT_PAGES     } from '../modules/local/igv_hotspot_pages.nf'
 include { REPORT_BUNDLE        } from '../modules/local/report_bundle.nf'
 include { DASHBOARD            } from '../modules/local/dashboard.nf'
 include { EMBED_REPORT_ASSETS  } from '../modules/local/embed_report_assets.nf'
@@ -802,6 +804,44 @@ workflow AL_AWGS {
                 },
             file(params.alignment_fact_rules, checkIfExists: true)
         )
+        // The reads of each row of the clinical table on each strand, and the
+        // reads at every hotspot of the panel whatever the callers say, both
+        // with the same places of the normals. Facts beside the calls: no step
+        // reads them but the pages of the hotspots and the report.
+        SMALL_VARIANT_READS(
+            HG38_TRACK.out.small_variants_pass
+                .filter { meta, _table -> readsAlignmentFacts(meta) }
+                .join(HG38_TRACK.out.small_variants, by: 0)
+                .join(HG38_TRACK.out.small_variants_index, by: 0)
+                .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
+                .map { meta, table, every, every_index, bam, bai ->
+                    tuple(meta, table, every, every_index, bam, bai, hotspotsOf(meta),
+                          file(params.panels[meta.panel].evidence_rules, checkIfExists: true))
+                },
+            normalsTable(),
+            file(params.hg38_fasta,           checkIfExists: true),
+            file(params.hg38_fai,             checkIfExists: true),
+            file(params.transcript_exons_hg38, checkIfExists: true),
+            file(params.hotspot_regions,      checkIfExists: true),
+            file(params.normal_read_rules,    checkIfExists: true),
+            file(params.alignment_fact_rules, checkIfExists: true)
+        )
+        if (!params.skip_igv) {
+            IGV_HOTSPOT_PAGES(
+                SMALL_VARIANT_READS.out.hotspots
+                    .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
+                    .map { meta, table, bam, bai ->
+                        def own = reportTablesOfPanel(meta)
+                        tuple(meta, table, bam, bai,
+                              file(params.small_variant_rules, checkIfExists: true),
+                              own.collect { pair -> pair[0] }, own.collect { pair -> pair[1] })
+                    },
+                file(params.hg38_fasta, checkIfExists: true),
+                file(params.hg38_fai,   checkIfExists: true),
+                file("${projectDir}/bin/report_builder", checkIfExists: true),
+                report_asset_tables
+            )
+        }
         def report_kinds = [
             sample_sheet            : SAMPLE_SHEET_ROW.out.table,
             enrichment_status       : ENRICHMENT_RECORD.out.status,
@@ -827,6 +867,7 @@ workflow AL_AWGS {
             igv_duplication_pages   : (params.skip_igv || params.skip_focal_dup)
                                           ? Channel.empty() : IGV_DUPLICATION_PAGES.out.pages,
             igv_variant_table_pages : params.skip_igv ? Channel.empty() : IGV_VARIANT_PAGES.out.pages,
+            igv_hotspot_pages       : params.skip_igv ? Channel.empty() : IGV_HOTSPOT_PAGES.out.pages,
             cn_hypotheses           : cn_ran ? COPY_NUMBER.out.hypotheses         : Channel.empty(),
             cn_selected             : cn_ran ? COPY_NUMBER.out.selected           : Channel.empty(),
             cn_hypothesis_segments  : cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.segments.tsv')) },
@@ -855,6 +896,8 @@ workflow AL_AWGS {
             variants_pass           : HG38_TRACK.out.small_variants_pass,
             variant_services        : REPORT_VARIANT_SERVICES.out.answers,
             allele_molecules        : ALLELE_MOLECULES.out.table,
+            variant_strands         : SMALL_VARIANT_READS.out.strands,
+            hotspot_reads           : SMALL_VARIANT_READS.out.hotspots,
             variants_all            : HG38_TRACK.out.small_variants_exons,
             variant_filter_counts   : HG38_TRACK.out.small_variant_counts,
             variant_exon_counts     : HG38_TRACK.out.small_variant_exon_counts,

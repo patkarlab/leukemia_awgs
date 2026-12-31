@@ -727,7 +727,8 @@ def main(argv=None):
         manifest = final_report.read_manifest(report)
         words = set(manifest["words"])
         built = [t for t in manifest["tables"] if t["status"] == "built"]
-        shown = [t for t in built if (t.get("form") or {}).get("shape") == "browser"]
+        # the hotspots are lines as well and hold no called variant: test_normal_reads.py, part 9
+        shown = [t for t in built if (t.get("form") or {}).get("shape") == "browser" and "ALT_COUNT" in t["files"]]
         check("(the example has tables that are shown as a browser, one of them with the blocks of services)",
               len(shown) >= 2 and any(t.get("blocks") for t in shown), str([t["id"] for t in shown]))
         if FAILURES:

@@ -235,7 +235,7 @@ def main():
     check("11 (the zip holds IGV pages with reads, as drawn and inside the report)",
           len([n for n in pages if n.startswith(f"{TOP}/published/")]) >= 4
           and len([n for n in pages if n.startswith(f"{TOP}/report/")]) >= 4, str(len(pages)))
-    of_variants = [n for n in pages if "/variants/" in n]
+    of_variants = [n for n in pages if "/variants/" in n or "/hotspots/" in n]      # both by the row of the small variants
     check("11 (among them the pages of the rows of the clinical table of small variants, as "
           "drawn and inside the report)",
           len([n for n in of_variants if n.startswith(f"{TOP}/published/igv_pages/")]) >= 2

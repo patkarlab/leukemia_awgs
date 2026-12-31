@@ -54,6 +54,7 @@ body { background: var(--cr-page); color: var(--cr-ink); margin: 0; font-size: 1
 .cr-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; }
 .cr-right { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .cr-link { border: 0; background: transparent; padding: 0; font: inherit; color: var(--cr-link); cursor: pointer; white-space: nowrap; }
+.cr-also .cr-link { white-space: normal; text-align: left; }
 .cr-link:hover { text-decoration: underline; }
 .cr-link:disabled { color: #8a96a2; cursor: default; text-decoration: none; }
 .cr-menu { position: relative; }

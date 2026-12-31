@@ -1487,9 +1487,9 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
         for name, cells in transcript_cells(tid, form["other_transcript"], table, wording).items():
             table.add_column(name, cells)
             added.append(name)
-    if form["facts_from"]:
+    for rule in form["facts_from"]:
         try:
-            for name, cells in facts_beside.cells(tid, form["facts_from"], table, inputs).items():
+            for name, cells in facts_beside.cells(tid, rule, table, inputs).items():
                 table.add_column(name, cells)
                 added.append(name)
         except facts_beside.FactsError as exc:

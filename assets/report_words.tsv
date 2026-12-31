@@ -6,6 +6,7 @@
 word	meaning
 not assessed	the step ran and could not judge
 not applicable	the column does not apply to the row
+no caller	no caller reports the change
 not counted	nothing was counted for the row
 not stated	the source states nothing
 not run	the step did not run

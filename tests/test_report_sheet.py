@@ -137,7 +137,7 @@ def assets_tables(tmp):
           kinds.count("karyotype") == 1 and kinds.count("summary") >= 7, kinds)
     # The order of the page of the drawing: rearrangements, small variants, germline candidates, pharmacogenomics.
     tables = [s["id"] for s in sheet["sections"] if s["kind"] == "table"]
-    check("1 the parts of the findings stand in their order", tables[-4:] == ["rearrangements", "variants", "germline", "drugs"], tables)
+    check("1 the parts of the findings stand in their order", tables[-5:] == ["rearrangements", "variants", "hotspots", "germline", "drugs"], tables)
     named = {t["table"] for s in sheet["sections"] for t in s["tables"]}
     main = [t for t, form in cfg.forms.items() if form["shape"] in ("events", "browser")]
     check("1 every table of events and of variants has a place", main and set(main) <= named, set(main) - named)

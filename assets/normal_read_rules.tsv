@@ -1,0 +1,28 @@
+# normal_read_rules.tsv
+#
+# The limits and the words of the facts that stand beside a small variant and at every hotspot of the panel: the reads on
+# each strand, the same place in the normals, and one word on how the two compare. Read by bin/normal_reads.py for
+# bin/variant_strands.py and bin/hotspot_reads.py. Which reads are looked at, and how far an inserted or deleted piece
+# may lie from its place, are rows of assets/alignment_fact_rules.tsv.
+#
+# None of this makes a call or changes a tier, a filter or a view. (Laboratory, 31 December 2026: docs/normals/WORK_1.md,
+# parts B and B2.) Many true hotspots are C to T or G to A at a CpG as well: the words never say that a change is false.
+#
+# All limits are provisional: set with three normals, to be read again when there are more.
+rule	value	unit	meaning
+base_min_quality	10	quality	a base below this is counted beside the others at a hotspot, not among them
+hotspot_min_reads	15	reads	a hotspot with fewer reads is "not read"
+normal_min_reads	15	reads	a normal counts among the normals a place was read in from this many reads on
+normals_min_reads	30	reads	with fewer reads of all normals together nothing is compared
+above_normals_pct	5	per cent	the share stands above that of the normals where the chance of as many changed reads or more is below this (one-sided exact test)
+other_strand_pct	5	per cent	changed reads on one strand only: the other strand has enough reads to show the change where the chance to see none there is below this
+piece_min_bp	3	bp	an inserted or deleted piece shorter than this is not counted in the region of a hotspot, except where the row names a frameshift
+missed_certainty_pct	95	per cent	the largest share a hotspot without a changed read can hide is given with this certainty
+above	above the normals	words	see above_normals_pct
+as_in	as in the normals	words	not above, and the normals have it too
+too_few	too few reads to say	words	not above, and no normal has it; or the normals were not read there
+normals	normals: {changed} of {reads} reads, in {seen} of {of}	words	the same change at the same place in the normals
+normals_none	normals: 0 of {reads} reads, in 0 of {of}	words	the same where no normal has it
+normals_unread	normals: not read there ({reads} reads)	words	fewer reads than normals_min_reads
+strand_line	Probably an error of the assay at a methylated CpG: on one strand only, and as often in the normals.	words	C to T or G to A at a CpG, on one strand although the other has enough reads, and not above the normals, which have it too
+strand_line_unread	On one strand only at a CpG; not compared with normals.	words	the first two of the three, where the normals were not read there

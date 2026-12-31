@@ -1615,7 +1615,7 @@
         if (rows.length > shown) { box.appendChild(el("button", { type: "button", class: "cr-link", "data-act": "more-rows", text: fill(words.more_rows, { n: P.thousands(rows.length - shown) }), onclick: goTab })); }
         if (card.also) {
           var n = P.E.evaluate(table, { filters: card.also_filters, sort: [] }).length;
-          if (n) { box.appendChild(el("p", { class: "text-muted cr-also", text: fill(card.also, { n: n }) })); }
+          if (n) { box.appendChild(el("p", { class: "cr-also" }, [el("button", { type: "button", class: "cr-link", "data-act": "also-rows", text: fill(card.also, { n: P.thousands(n) }), onclick: goTab })])); }
         }
       });
     }

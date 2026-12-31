@@ -619,6 +619,48 @@ germline_candidates	alt_molecules_found	6	Molecules	yes	yes	result	none	How many
 germline_candidates	alt_molecules	11	Molecules, in words	no	yes	result	none	How many molecules the reads with the alternate allele are, counted from the alignment to GRCh38: the two strands of a molecule, read as two reads by one pore, count once, by the rule for the junctions. Where the reads found there are not as many as the caller counts, the cell gives their number. The allele fraction stays that of the reads, and nothing is filtered by this number.
 variants_pass|variants_all	ALT_COUNT	140	Alt reads	yes	yes	result	none	Alternate reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that carry the allele. On a row written for a call of the duplication caller: the reads that support the duplication.
 variants_pass|variants_all	alt_molecules	141	Molecules	yes	yes	result	none	How many molecules the reads with the alternate allele are, counted from the alignment to GRCh38: the two strands of a molecule, read as two reads by one pore, count once, by the rule for the junctions. Where the reads found there are not as many as the caller counts, the cell gives their number. The allele fraction stays that of the reads, and nothing is filtered by this number.
+variants_pass|germline_candidates	strand_reads	142	Reads by strand	no	no	result	none	The reads with the alternate allele on each strand, and all reads on each strand, counted on GRCh38.
+variants_pass|germline_candidates	normals_reads	143	Normals	no	no	result	none	The same change at the same place in the normals of the assay.
+variants_pass|germline_candidates	normals_word	144	Compared with the normals	no	no	result	none	above the normals, as in the normals, or too few reads to say (normal_read_rules.tsv holds the limits, all provisional).
+variants_pass|germline_candidates	strand_line	145	Pattern of the strands	no	yes	wording	none	A line of words where a C to T or G to A change at a CpG lies on one strand only and does not stand above the normals. It names a pattern: no filter, tier or view reads it.
+hotspot_reads	hotspot	10	Hotspot	yes	yes	result	none	The gene and the residue or region.
+hotspot_reads	change	20	Change	yes	yes	result	none	The change the line shows: of those above the normals, else of all, the one with the most reads; the change the hotspot names before others.
+hotspot_reads	said	30	Reads that show a change	yes	yes	result	none	Reads with any change that is looked for, of all reads there.
+hotspot_reads	change_reads	40	Reads with the change	yes	yes	result	none	Reads with the change that is shown.
+hotspot_reads	reads	50	All reads	yes	yes	result	none	Reads that cover the place from end to end with good bases there.
+hotspot_reads	change_share_pct	60	Share, per cent	yes	yes	result	none	Reads with the change that is shown, per cent of all reads there.
+hotspot_reads	change_strands	70	Reads by strand	yes	yes	result	none	The reads with the change that is shown, by strand.
+hotspot_reads	change_molecules	80	Molecules	yes	yes	result	none	How many molecules those reads are: the two strands of a molecule, read as two reads by one pore, count once.
+hotspot_reads	change_callers	90	Callers	yes	yes	result	none	The callers that report this change.
+hotspot_reads	change_normals	100	Normals	yes	yes	result	none	The same change in the normals.
+hotspot_reads	word	110	Compared with the normals	yes	yes	result	none	above the normals, as in the normals, or too few reads to say (normal_read_rules.tsv holds the limits, all provisional).
+hotspot_reads	reads_only	120	Seen in reads only	no	yes	wording	none	Stands where no caller reports the change that is shown.
+hotspot_reads	largest_missed_pct	130	Could be missed up to, per cent	yes	yes	result	none	Where no read is changed: the largest share a change could have and still be missed with 95 % certainty.
+hotspot_reads	standing	140	What the reads show	yes	no	result	none	A change above the normals, another change, no change, not read, not placed.
+hotspot_reads	state	150	State	no	no	result	none	read, not read (too few reads) or not placed.
+hotspot_reads	reason	160	Reason	no	yes	wording	none	Why the hotspot is not read or not placed.
+hotspot_reads	igv_page	170	IGV	yes	no	wording	pages:igv/hotspots; locus:chrom,page_position; text:IGV	The page of the reads on GRCh38. Hotspots that lie close together share one page, and the link opens it at the change that is shown.
+hotspot_reads	gene	180	Gene	no	no	result	none	The gene.
+hotspot_reads	place	190	Place	no	no	result	none	The residue or the region.
+hotspot_reads	looked_for	200	Looked for	no	no	wording	none	The codon, or inserted and deleted pieces.
+hotspot_reads	rows	210	Rows of the hotspot table	no	no	wording	none	The hotspots of the panel this row stands for.
+hotspot_reads	diseases	220	Diseases	no	no	wording	none	The diseases the panel lists the hotspot for.
+hotspot_reads	transcript	230	Transcript	no	no	result	none	The transcript the residue is counted on.
+hotspot_reads	chrom	240	Chr	no	no	result	none	Chromosome.
+hotspot_reads	start	250	Start	no	no	result	none	First base of the place.
+hotspot_reads	end	260	End	no	no	result	none	Last base of the place.
+hotspot_reads	strand	270	Strand of the gene	no	no	result	none	The strand of the transcript.
+hotspot_reads	reads_forward	280	All reads, forward	no	no	result	none	All reads there on the forward strand.
+hotspot_reads	reads_reverse	290	All reads, reverse	no	no	result	none	All reads there on the reverse strand.
+hotspot_reads	low_quality_reads	300	Reads below the quality limit	no	no	result	none	Reads with a base below the limit in the codon; they are not among the others.
+hotspot_reads	gap_reads	310	Reads with a gap	no	no	result	none	Reads with a gap in the codon; they are not among the others.
+hotspot_reads	changed_reads	320	Reads with any change	no	no	result	none	Reads with any change that is looked for.
+hotspot_reads	changes_n	330	Changes	no	no	result	none	How many different changes the reads show.
+hotspot_reads	order	340	Order	no	no	result	none	The place of what the reads show in the starting order.
+hotspot_reads	above_uncalled	350	Above the normals and no caller	no	no	result	none	Whether a change of this hotspot stands above the normals and no caller reports it.
+hotspot_reads	below_uncalled	360	Another change and no caller	no	no	result	none	Whether the reads show a change no caller reports, none of them above the normals.
+hotspot_reads	page_position	370	Position the page opens at	no	no	result	none	The first base of the change that is shown, or the middle of the place.
+hotspot_reads	changes	380	Every change	no	no	result	none	Every change seen in the reads, with its counts.
 germline_candidates	REF_COUNT	150	Ref reads	no	yes	result	none	Reference reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that do not carry the allele. On a row written for a call of the duplication caller: the reads that span the place and do not support the duplication.
 variants_pass|variants_all	REF_COUNT	150	Ref reads	yes	yes	result	none	Reference reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that do not carry the allele. On a row written for a call of the duplication caller: the reads that span the place and do not support the duplication.
 germline_candidates	VariantCaller_Count	160	Callers	no	yes	result	none	Number of callers whose record of this allele is a call, whatever the caller's own germline or somatic verdict. On a row the rescue writes: 0, since no caller calls the allele. On a duplication row: the number of duplication callers of the duplications table.
