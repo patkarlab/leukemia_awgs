@@ -1,7 +1,11 @@
 # The panel aWGS_HEME v1.2 in the pipeline (written 30 December 2026)
 
-Base: `develop/v0.3` after the speed work, the report fixes of `docs/audit_of_report/WORK.md`, the smaller report of
-`docs/smaller_report/WORK.md` and the corrections of `docs/leukaemia_corrections/WORK.md` are accepted. Do not start before.
+Base: `develop/v0.3` after `docs/after_audit/WORK_3.md`. The speed work, the report fixes, the smaller report, the leukaemia corrections and
+`docs/after_audit/WORK_2.md` are done.
+
+Since this was written the block of `AL_v2` has more keys and shared tables, among them `known_places` and `params.alignment_fact_rules`. Both hold places or limits on T2T and
+no gene of one panel, so the new panel uses the same tables. The table of the receptor loci (WORK_3, point 2) is one of the panel. Go through every key of `AL_v2` once more
+and say for each whether the new panel shares it, has its own, or has none.
 
 The aim: a sample whose sheet says panel `HEME_v1_2` runs through every step that a sample of `AL_v2` runs through, with the tables of
 its own panel. `AL_v2`, `AML` and `ALL` give the same results as before.
