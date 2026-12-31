@@ -3,8 +3,14 @@
 # bin/check_pinned_clone.py. The step fails unless the checkout is the commit
 # below with no tracked file changed and no file added.
 #
-# The commit is the one the tag v0.7.0 leads to. The pin was moved to it on
-# 29 Dec 2026 from version 0.6.8 (commit d7c0400e), at the laboratory's word:
+# The commit is the one the tag v0.7.1 leads to. The pin was moved to it on
+# 31 Dec 2026 from version 0.7.0 (commit 90ce33c7), at the laboratory's word:
+# the tool runs its two marrow steps side by side and can leave out its own
+# search for rearrangements (--no_sv_screen); no value changes
+# (docs/HANDOFF_2026-12-31_multiome_071.md). The weights are those of 0.7.0,
+# byte for byte.
+#
+# On 29 Dec 2026 it had moved from version 0.6.8 (commit d7c0400e) to 0.7.0:
 # up to 0.6.8 the predicted expression was compared with a wrong reference
 # file, and what the outside classifiers read was corrected with it; the
 # version compares a gene with cases of its own lineage and blast level, and
@@ -29,7 +35,7 @@
 # To move the pin: change the commit row through a patch script, with the
 # reason, and write the weights table again if the weights changed.
 kind	path	sha256	bytes	note
-commit	.	90ce33c7c99aa7da1802c3a0d974cf02a18d4618	.	tag v0.7.0 (annotated), VERSION 0.7.0, 29 Dec 2026
+commit	.	a34157085de3150e9fe0df444768e59c75ac53dd	.	tag v0.7.1 (annotated), VERSION 0.7.1, 31 Dec 2026
 r_version	R	4.4.3	.	.
 r_package	ALLCatchR2	1.1	.	ThomasBeder/ALLCatchR2 5362ef7f360c385c11722add8bf0bffcd052b628
 r_package	AMLmapR	0.1.0	.	jeppeseverens/AMLmapR a3e227dc2dbf77a647eb7a4d4a58c95fc617f9c4

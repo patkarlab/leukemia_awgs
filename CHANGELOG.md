@@ -161,6 +161,11 @@ middle of the reference cases and rests on no word of the tool. "The word is thi
 the place among the reference cases of the lineage and is not a tested cutoff." stands beside each such word, on the tab and
 in the final report. Where the tool names a word itself, it has to be the word the report reads, else the builder stops.
 
+**SPARSH multiome 0.7.1.** The pin moves from 0.7.0 at the laboratory's word. No value changes: the tool runs its two marrow steps
+side by side, and the add-on leaves out the tool's own search for rearrangements by its option `--no_sv_screen`, for the pipeline
+has its own callers (`sparsh_multiome_no_sv_screen`, on by default; the status row and the versions table say so). The proofs are in
+`docs/HANDOFF_2026-12-31_multiome_071.md`.
+
 **SPARSH multiome 0.7.0.** The pin moves from 0.6.8 at the laboratory's word. Up to 0.6.8 the tool compared the predicted
 expression with a wrong reference file, so the z values, the fold changes and the marks of genes in earlier reports do not
 hold, and the outside classifiers read uncorrected values. The main input stays the reads outside the targets. For the

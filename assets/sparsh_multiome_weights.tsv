@@ -1,8 +1,8 @@
 # Checksums of the SPARSH multiome weights folder (params.sparsh_multiome_weights), checked at the
 # start of SPARSH_MULTIOME by bin/check_resource_files.py: the folder must hold exactly these files.
-# The folder was made on 29 Dec 2026 for the pinned commit (tag v0.7.0) by the tool's own
+# The folder was made on 31 Dec 2026 for the pinned commit (tag v0.7.1) by the tool's own
 # scripts/setup_weights.py, model version 0.4.3, from the laboratory's archive of the weights; it is
-# read, never written. Every file of 0.6.8 is the same; new is the reference of
+# read, never written. Every file is the one of 0.7.0. New since 0.6.8 is the reference of
 # the genes by lineage, lineage_gene_reference_v043_bar060.npz, which the tool's script puts into both
 # folders. Written by --write-table.
 path	sha256	bytes

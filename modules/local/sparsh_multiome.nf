@@ -22,6 +22,13 @@
 // (params.sparsh_multiome_no_ichorcna, on by default). What was asked of the
 // tool is written on the status row (tool_options) and in the versions file.
 //
+// Rearrangements: the tool has a search of its own for rearrangements and for
+// reads at hot spots. The pipeline has its own callers, so the add-on skips
+// that search by the tool's own option --no_sv_screen
+// (params.sparsh_multiome_no_sv_screen, on by default). The tool then writes
+// "not_run" for it, and its consensus rests on methylation and expression
+// alone. The status row and the versions file say so.
+//
 // One alignment, the tool's own extraction: when the SPARSH step ran in the
 // same run and kept its alignment (params.methylation_shared_alignment), the
 // tool reads the reads aligned to the classifier's reference (--bam_build
@@ -126,6 +133,11 @@ process SPARSH_MULTIOME {
         ? "--no_ichorcna: the tool's own ploidy fit and allele scan are skipped; copy number is the pipeline's"
         : "the tool's own ploidy fit and allele scan are run (params.sparsh_multiome_no_ichorcna is off)"
     def copy_number_word = params.sparsh_multiome_no_ichorcna ? 'skipped by --no_ichorcna' : 'run'
+    def sv_screen_arg    = params.sparsh_multiome_no_sv_screen ? '--no_sv_screen' : ''
+    def sv_screen_note   = params.sparsh_multiome_no_sv_screen
+        ? "--no_sv_screen: the tool's own search for rearrangements is skipped; rearrangements are the pipeline's"
+        : "the tool's own search for rearrangements is run (params.sparsh_multiome_no_sv_screen is off)"
+    def sv_screen_word   = params.sparsh_multiome_no_sv_screen ? 'skipped by --no_sv_screen' : 'run'
     def predictions      = classifier.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${classifier}/prediction"
     def shared_folder    = shared.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${shared}"
     def all_folder       = all_reads.toString().tokenize('/').last() == 'NO_FILE' ? '' : "${all_reads}"
@@ -219,7 +231,7 @@ process SPARSH_MULTIOME {
             --samtools_bin ${params.conda_awgs_sv}/bin/samtools \\
             --threads      ${task.cpus} \\
             --device       cpu \\
-            ${copy_number_arg} ${outside_arg} \\
+            ${copy_number_arg} ${sv_screen_arg} ${outside_arg} \\
             \$predictions_arg \\
             --out_dir      ${meta.id}.sparsh_multiome \\
             2>&1 | mask_stated_values.py --rules ${log_masks} --addon sparsh_multiome \\
@@ -277,7 +289,7 @@ process SPARSH_MULTIOME {
         --tool-version    "\$tool_version" \\
         --tool-state      "\$tool_state" \\
         --resources-state "\$resources_state" \\
-        --tool-options    "${copy_number_note}; \$predictions_note; \$reads_note\$second_note; \$stated_note\$outside_note; \$paths_note" \\
+        --tool-options    "${copy_number_note}; ${sv_screen_note}; \$predictions_note; \$reads_note\$second_note; \$stated_note\$outside_note; \$paths_note" \\
         --use-note        "${params.addon_use_note}" \\
         --out             ${meta.id}.sparsh_multiome.status.tsv
     check_table_cells.py --table ${meta.id}.sparsh_multiome.status.tsv
@@ -286,6 +298,7 @@ process SPARSH_MULTIOME {
     "${task.process}":
         sparsh_multiome: \$(GIT_OPTIONAL_LOCKS=0 git -C ${params.sparsh_multiome_dir} log -1 --format='%h %cs' 2>/dev/null || echo unknown)
         sparsh_multiome own ploidy fit and allele scan: ${copy_number_word}
+        sparsh_multiome own search for rearrangements: ${sv_screen_word}
         sparsh_multiome predictions of the classifier: \$predictions_word
         sparsh_multiome methylation extraction: \$reads_word
         sparsh_multiome second alignment: \$second_word

@@ -350,6 +350,14 @@ check("15 and in the versions file",
 check("15 the parameter is on unless a run turns it off",
       [ln.split("=")[1].strip() for ln in config.splitlines()
        if ln.strip().startswith("sparsh_multiome_no_ichorcna")] == ["true"])
+check("15 the tool's own search for rearrangements: the option only when the parameter says so",
+      "params.sparsh_multiome_no_sv_screen ? '--no_sv_screen' : ''" in module and "${sv_screen_arg}" in module)
+check("15 and it is on the status row and in the versions file",
+      "${copy_number_note}; ${sv_screen_note}; " in module
+      and "sparsh_multiome own search for rearrangements: ${sv_screen_word}" in module)
+check("15 that parameter is on unless a run turns it off",
+      [ln.split("=")[1].strip() for ln in config.splitlines()
+       if ln.strip().startswith("sparsh_multiome_no_sv_screen")] == ["true"])
 
 # 16 to 18. the classifier steps
 classifier = (REPO / "modules" / "local" / "sparsh.nf").read_text()
@@ -400,7 +408,7 @@ check("19 the option is handed only when the predictions are there",
       and module.index('predictions_arg=""') < module.index("run_bam.py")
       and "\\$predictions_arg" in module.split("run_bam.py \\\\")[1].split("--out_dir")[0])
 check("19 what was done is on the status row and in the versions file",
-      '--tool-options    "${copy_number_note}; \\$predictions_note' in module
+      '--tool-options    "${copy_number_note}; ${sv_screen_note}; \\$predictions_note' in module
       and "sparsh_multiome predictions of the classifier: \\$predictions_word" in module
       and module.count("predictions_note=") == 2 and module.count("predictions_word=") == 2)
 check("19 the workflow joins the two only when both run and the parameter says so",
@@ -436,7 +444,7 @@ check("20 the tool makes its own extraction: the classifier's pileup is handed t
 check("20 the reference of the shared alignment is the classifier's",
       'def shared_reference = "${params.sparsh_resources}/${params.sparsh_reference}"' in module)
 check("20 which reads the extraction was made from is on the status row and in the versions file",
-      '--tool-options    "${copy_number_note}; \\$predictions_note; \\$reads_note\\$second_note; \\$stated_note\\$outside_note; \\$paths_note"' in module
+      '--tool-options    "${copy_number_note}; ${sv_screen_note}; \\$predictions_note; \\$reads_note\\$second_note; \\$stated_note\\$outside_note; \\$paths_note"' in module
       and "sparsh_multiome methylation extraction: \\$reads_word" in module
       and module.count("reads_note=") == 2 and module.count("reads_word=") == 2)
 check("20 the workflow hands the folder over only when both run and the parameter says so",

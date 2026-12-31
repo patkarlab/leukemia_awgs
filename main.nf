@@ -85,6 +85,9 @@ def printHelp() {
         --sparsh_multiome_no_ichorcna false  Let that add-on run its own
                                   ploidy fit and allele scan again (skipped
                                   by default: the pipeline has its own)
+        --sparsh_multiome_no_sv_screen false  Let that add-on run its own
+                                  search for rearrangements again (skipped
+                                  by default: the pipeline has its own)
         --sparsh_multiome_predictions false  With --sparsh: do not hand the
                                   classifier's predictions to that add-on
         --methylation_shared_alignment false  With --sparsh: that add-on
