@@ -57,7 +57,7 @@ def given(cfg, inputs) -> dict:
             continue
         where = f"{FILE}, {note['kind']}, {note['at']}"
         with open(files[0], newline="") as fh:
-            rows = list(csv.DictReader(fh, delimiter="\t"))
+            rows = list(csv.DictReader((line for line in fh if not line.startswith("#")), delimiter="\t"))
         if len(files) != 1 or len(rows) != 1:
             raise NoteError(f"{where}: one file of one row is read, not {len(files)} of {len(rows)}")
         absent = [n for n in IN_BRACES.findall(note["words"]) if not (rows[0].get(n) or "").strip()]

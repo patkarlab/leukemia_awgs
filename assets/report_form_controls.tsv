@@ -88,6 +88,12 @@ gene_segments	min_bins	2	line	box	Min bins	n_bins	any|3|5|10	any	The lowest numb
 junction_depth_support	show	1	line	show	All	not applicable	none	yes	Every deletion and duplication of the callers that could be read.
 junction_depth_support	show	2	line	show	Segments at both edges	not applicable	segment_calls != none	no	The junctions that have an end at each edge of a segment of the table above.
 junction_depth_support	min_reads	2	line	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
+normals_cnv	show	1	line	show	Tier 1 and 2	not applicable	view = yes	yes	The rows with two votes, or with one that is strong by itself.
+normals_cnv	show	2	line	show	Any vote	not applicable	tier = 1 | 2 | 3 | review	no	Every row that a reading votes for, the weak and the doubtful with them.
+normals_cnv	show	3	line	show	Not assessed	not applicable	tier = not assessed	no	The genes the method could not read.
+normals_cnv	show	4	line	show	All	not applicable	none	no	Every gene of the panel, and every piece with a vote.
+normals_arms	show	1	line	show	All	not applicable	none	yes	Every arm.
+normals_arms	show	2	line	show	Changed	not applicable	reading != the copies alike | not read	no	The arms whose copies differ or whose depth departs from the normals, and those whose depth was not assessed.
 germline_candidates	show	21	line	show	High or moderate	not applicable	IMPACT = HIGH | MODERATE	no	The rows whose consequence VEP classes as of high or moderate impact.
 germline_candidates	show	22	line	show	Scored oncogenic	not applicable	OncoVI_Classification = Oncogenic | Likely Oncogenic	no	The rows OncoVI scores as oncogenic or likely oncogenic.
 germline_candidates	show	24	line	show	Not in a duplicated region	not applicable	in_duplicated_region = no	no	The rows that do not lie in a region of the reference that has a copy elsewhere. A fact of the place; no rule reads it.

@@ -21,6 +21,7 @@ include { SAMPLE_SEX_READINGS } from '../modules/local/sample_sex_readings.nf'
 include { COPY_NUMBER   } from '../subworkflows/local/copy_number.nf'
 include { COPY_STATE_TABLES } from '../subworkflows/local/copy_state.nf'
 include { PGX_DEPTH     } from '../subworkflows/local/pgx_depth_facts.nf'
+include { COPY_NUMBER_NORMALS } from '../subworkflows/local/copy_number_normals.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { SPARSH_PILEUP; SPARSH } from '../modules/local/sparsh.nf'
 include { OFF_TARGET_READS; OFF_TARGET_STATUS } from '../modules/local/off_target_reads.nf'
@@ -191,16 +192,23 @@ def serviceSwitches(table) {
     }
 }
 
+// Whether the parameter NAME is on and NAME_panel names this panel.
+def madeForPanel(String name, panel) {
+    def its = "${name}_panel".toString()
+    return params.containsKey(its) && params[name] && params[its].toString() == panel.toString()
+}
+
 // What the report of a case is told of the run: for each of those names
 // whether the parameter is on, or whether the panel block of the sample
 // names the key. With it a table that has no file says which step did not
-// run and which of its conditions the run did not meet.
+// run and which of its conditions the run did not meet. panel:NAME is
+// met too for the one panel a parameter NAME was made for (madeForPanel).
 def reportRunState(meta, names) {
     def panel = params.panels[meta.panel] ?: [:]
     return names.collect { name ->
         def key = name.substring(name.indexOf(':') + 1)
         name.startsWith('panel:')
-            ? (name + '=' + (panel[key] ? 'yes' : 'no'))
+            ? (name + '=' + (panel[key] || madeForPanel(key, meta.panel) ? 'yes' : 'no'))
             : (name + '=' + ((params.containsKey(key) && params[key]) ? 'on' : 'off'))
     }
 }
@@ -317,6 +325,17 @@ workflow AL_AWGS {
             T2T_TRACK.out.t2t_bam_bai,
             ENRICHMENT_GATE.out.minknow_bams
         )
+    }
+
+    // Copy number of the genes and their exons read against the normals of the
+    // panel, and the two copies of each chromosome arm, for the samples of the one
+    // panel whose normals are counted. It stands beside the gene-level step, which
+    // reads a sample against its run-mates and stays as it is; no step reads it.
+    normals_cnv_ran = params.cnv_normals && !params.skip_t2t_track && !params.skip_hg38_track &&
+                      !params.skip_clair3_phased
+    if (normals_cnv_ran) {
+        COPY_NUMBER_NORMALS(T2T_TRACK.out.t2t_bam_bai, HG38_TRACK.out.hg38_bam_bai, HG38_TRACK.out.clair3_phased,
+                            T2T_TRACK.out.sample_sex, T2T_TRACK.out.published_junctions)
     }
 
     // The readings of a sample's sex that the steps make, side by side, for
@@ -928,6 +947,10 @@ workflow AL_AWGS {
                                                                       params.panels[meta.panel]?.gene_cnv_rules) }
                                           .mix(COPY_STATE_TABLES.out.gene_cnv),
             gene_segments           : T2T_TRACK.out.gene_cnv_segments,
+            normals_cnv             : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.verdicts : Channel.empty(),
+            normals_cnv_regions     : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.regions  : Channel.empty(),
+            normals_arms            : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.arms     : Channel.empty(),
+            normals_cnv_pool        : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.pool     : Channel.empty(),
             gene_bins               : T2T_TRACK.out.gene_cnv_bins,
             junction_depth_support  : T2T_TRACK.out.sv_depth_support,
             chromosome_depth        : T2T_TRACK.out.chrom_cnv,

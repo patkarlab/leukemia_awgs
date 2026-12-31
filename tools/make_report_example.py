@@ -104,6 +104,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin"))
 import allele_molecules  # noqa: E402
+import cnv_arms  # noqa: E402
+import cnv_normals  # noqa: E402
+import cnv_verdict  # noqa: E402
 import junctions_on_hg38  # noqa: E402
 import mark_normal_lists  # noqa: E402
 import normal_lists  # noqa: E402
@@ -2324,6 +2327,63 @@ def make_region_marks(work):
     write_table(work / "published" / "normals" / CASE / f"{CASE}.normals_regions.tsv", ["region"] + mark_normal_lists.REGION_MARKS, out, notes=["made up; no patient"])
 
 
+# region: the piece of it (first and last share of its length), exons, change, tier, votes, reading of each: z, Bayes factor, larger copy
+# and its z, molecules of the junction; what stands against it
+NORMALS_ROWS = {
+    "GENE12": ((0.4, 0.6), "3-5", "loss", "1", "depth+copies+junction", (-9.4, 41.2, 83, 5.1, 17), ""),
+    "GENE13": ((0.0, 1.0), "all", "loss", "1", "depth+copies", (-14.8, 63.0, 88, 9.7, None), ""),
+    "GENE14": ((0.05, 0.25), "2", "gain", "2", "junction", (1.9, None, 57, 1.2, 11), ""),
+    "GENE18": ((0.3, 0.5), "4-6", "loss", "2", "depth", (-7.1, 22.4, 52, 0.6, None), "both copies"),
+    "GENE19": ((0.2, 0.3), "7", "gain", "3", "depth", (3.9, None, None, None, None), ""),
+    "GENE22": ((0.0, 0.4), "1-2", "loss", "review", "depth", (-4.0, None, 51, 0.3, None), "against"),
+}
+NORMALS_UNREAD = ("GENE15", "GENE16")
+NORMALS_ARMS = {"5q": (-0.31, 41.0, 60.2, "loss of one copy", 58), "8q": (0.27, 20.1, 31.8, "gain of one copy", 50), "9p": (0.004, 36.5, 48.3, "two of one copy, none of the other", 37),
+                "2p": (0.011, 1.4, 0.9, "the copies alike", None), "7q": (-0.006, 0.0, -0.4, "the copies alike", None), "18p": (0.004, None, None, "not read", None)}
+
+
+def make_normals_copies(work):
+    """The genes of the case against made-up normals, and the arms of made-up chromosomes, in the columns of bin/cnv_verdict.py
+    and bin/cnv_arms.py."""
+    rules = cnv_normals.read_rules(REPO / "assets" / "cnv_normal_rules.tsv", cnv_verdict.RULES)
+    rows, regions = [], []
+    for r in normal_lists.table(work / "published" / "t2t" / "gene_cnv" / f"{CASE}.gene_cnv.tsv"):
+        name, start, end = r["region"], int(r["start"]), int(r["end"])
+        regions.append(name)
+        plain = dict.fromkeys(cnv_verdict.COLUMNS, ".") | dict(region=name, genes=name, exons="all", part="whole gene", chrom=r["chrom"], start=start, end=end, tier="none", view="no", votes="none", against="none",
+                                                               proposed_by="gene", depth_vote="no", exome_depth_vote="no", copies_vote="no", junction_vote="no")
+        if name in NORMALS_UNREAD:
+            rows.append(plain | dict(tier="not assessed", depth_vote="not read", exome_depth_vote="not read", copies_vote="abstains"))
+            continue
+        plain |= dict(copies_read="2.00", log2="0.01", log2_around="0.01", z="0.1", larger_copy_pct=52, copies_z=0.5, copies_share_pct=74, molecules=212)
+        if name not in NORMALS_ROWS:
+            rows.append(plain)
+            continue
+        (a, b), exons, change, tier, votes, (z, factor, larger, copies_z, molecules), beside = NORMALS_ROWS[name]
+        level = {"loss": -0.7, "gain": 0.45}[change]
+        length, said = end - start, votes.split("+")
+        row = plain | dict(exons=exons, start=start + int(a * length), end=start + int(b * length), direction=change, tier=tier, view="yes" if tier in "12" else "no", votes=votes, z=z, log2=f"{level:.2f}",
+                           copies_read=f"{2 * 2 ** level:.2f}", part="whole gene" if exons == "all" else "1 exon" if exons.isdigit() else "2 to 3 exons", proposed_by="gene" if exons == "all" else "junction" if molecules else "CNVkit",
+                           against="copies" if beside == "against" else "none", depth_vote="yes" if "depth" in said else "no")
+        if factor:
+            row |= dict(exome_depth_bf=factor, exome_depth_ratio=f"{2 ** level:.2f}", exome_depth_vote="yes")
+        row |= dict(larger_copy_pct=larger or ".", copies_z=copies_z or ".", copies_vote=beside or ("yes" if "copies" in said else "no" if larger else "abstains"))
+        if molecules:
+            row |= dict(junction_id="made_up_junction", junction_molecules=molecules, junction_vote="yes")
+        rows += [row] if exons == "all" else [row, plain]
+    out = work / "published" / "t2t" / "copy_number_normals" / CASE
+    out.mkdir(parents=True)
+    note = ["made up; no patient"]
+    write_table(out / f"{CASE}.normals_cnv.tsv", cnv_verdict.COLUMNS, rows, notes=note)
+    write_table(out / f"{CASE}.normals_cnv_regions.tsv", ["region", "normals_verdict"], [dict(region=n, normals_verdict=w) for n, w in cnv_verdict.said_of_regions(rows, regions, rules)], notes=note)
+    arms = []
+    for arm, (log2, difference, z, reading, cells) in NORMALS_ARMS.items():
+        arms.append(dict(arm=arm, background_bins=400, log2=log2, regions=2 if z is None else 14, phase_sets=5 if z is None else 48, molecules=2100 if z is None else 41000, left_out="." if z is None else "GENE11",
+                         difference_pct="." if z is None else difference, z="." if z is None else z, reading=reading, cells_pct=cells or "."))
+    write_table(out / f"{CASE}.normals_arms.tsv", cnv_arms.COLUMNS, arms, notes=note)
+    write_table(out / f"{CASE}.normals_cnv_pool.tsv", ["normals", "of_the_sex", "x_y", "sex"], [dict(normals=3, of_the_sex=1, x_y="not assessed", sex="male")], notes=note)
+
+
 # The pharmacogenomic tables of the case. Entries, allele classes, drugs,
 # alleles and phenotypes are made up; the status, the notes of the classes
 # and the statement on origin are the words of the repository's rules table.
@@ -3596,6 +3656,7 @@ def main(argv=None) -> int:
     pgx_rows, pgx_positions, pgx_facts = make_pharmacogenomics(work, python)
     panel_regions = make_quality(work, python)
     make_region_marks(work)
+    make_normals_copies(work)
     checks, listed_files = make_checks(work)
     kinds = collect_inputs(work)
     said = build_report(work, python)

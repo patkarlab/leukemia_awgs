@@ -574,8 +574,10 @@ def shown_rows(tid, cfg, table, inputs):
 
 
 def fit_columns(cfg, inputs):
-    """Takes the columns of the methylation tool that this case does not show out of the
-    tables of `cfg`: what is listed, printed and asked for is then what is there."""
+    """Takes the columns of the methylation tool that this case does not show, and those of a
+    step that does not run for its panel, out of the tables of `cfg`: what is listed, printed and
+    asked for is then what is there."""
+    facts_beside.without_file(cfg, inputs)
     tables, figures = tool_figures(cfg, inputs)
     for tid in (tables or {"columns": {}})["columns"]:
         if tid in cfg.columns:

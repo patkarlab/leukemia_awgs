@@ -37,6 +37,8 @@ def opened_by(code):
     for name, rest in re.findall(r"""file\(\s*params\.(\w+)\b()(?!\s*\)\.(?:exists|parent)\b)""", code) + \
             re.findall(r"""file\(\s*"\$\{params\.(\w+)\}([^"]*)\"""", code):
         found.setdefault(name, set()).add(rest)
+    for name in re.findall(r"""checkedFolder\(\s*params\.(\w+)\b""", code):       # a folder, read by its list of checksums
+        found.setdefault(name, set()).add("/MD5SUMS.txt")
     return found
 
 

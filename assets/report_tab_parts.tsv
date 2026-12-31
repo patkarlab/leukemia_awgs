@@ -19,7 +19,7 @@ rearrangements	events	1	Rearrangements	panel:circle|rearrangement_events|panel:e
 rearrangements	duplications	2	Duplications	duplication_rows|panel:event|duplications
 rearrangements	junctions	3	Other junctions	junctions|junctions_excluded
 copy_number	genome	1	Genome, chromosome, gene	panel:genome|cn_changes|panel:chromosome|panel:gene
-copy_number	genes	2	Regions and segments of the panel	cn_drivers|gene_regions|gene_segments|junction_depth_support|chromosome_depth
+copy_number	genes	2	Regions and segments of the panel	cn_drivers|gene_regions|gene_segments|normals_cnv|normals_arms|junction_depth_support|chromosome_depth
 copy_number	hypotheses	3	Hypotheses and their tables	cn_hypotheses|cn_segments|cn_arms|cn_stretches
 copy_number	measured	4	Measurements and second method	cn_crosscheck_summary|cn_crosscheck|cn_calibration|cn_windows|cn_two_read_bins|cn_bins
 variants	pass	1	PASS	panel:filters|variants_pass|variant_filter_counts

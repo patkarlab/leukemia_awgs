@@ -95,6 +95,21 @@ gene_segments	own_depth_reading	shown by the sample's own depth	shown by the sam
 gene_segments	own_depth_reading	not shown by the sample's own depth	not shown by the sample's own depth	plain	2
 gene_segments	own_depth_reading	mirror of a change in a run-mate	mirror of a change in a run-mate	warm	3
 junction_depth_support	segment_calls	none	none	text	3
+normals_cnv	direction	loss	loss	cool	1
+normals_cnv	direction	gain	gain	strong	2
+normals_cnv	direction	.	none	text	3
+normals_cnv	tier	1	1	good	1
+normals_cnv	tier	2	2	good	2
+normals_cnv	tier	3	3	plain	3
+normals_cnv	tier	review	for review	warm	4
+normals_cnv	tier	copies only	copies only	plain	5
+normals_cnv	tier	none	no change	text	6
+normals_cnv	tier	not assessed	not assessed	text	7
+normals_arms	reading	loss of one copy	loss of one copy	cool	1
+normals_arms	reading	gain of one copy	gain of one copy	strong	2
+normals_arms	reading	two of one copy, none of the other	two of one copy, none of the other	good	3
+normals_arms	reading	the copies alike	the copies alike	text	4
+normals_arms	reading	not read	not read	text	5
 variants_pass|variants_all|germline_candidates	IMPACT	HIGH	HIGH	strong	1
 variants_pass|variants_all|germline_candidates	IMPACT	MODERATE	MODERATE	warm	2
 variants_pass|variants_all|germline_candidates	IMPACT	LOW	LOW	text	3

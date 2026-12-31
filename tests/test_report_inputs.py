@@ -621,6 +621,10 @@ process {
                       re.search(rf"^\s*{name}\s*=", nextflow_config, re.M) is not None)
                 check(f"19 parameter {name} is read by the workflow or a step",
                       re.search(rf"\bparams\.{name}\b", readers) is not None)
+            elif re.search(rf"^\s*{name}_panel\s*=", nextflow_config, re.M):
+                # made for one panel, which the parameter NAME_panel names
+                check(f"19 parameter {name}_panel is read by the workflow or a step",
+                      re.search(rf"\bparams\.{name}_panel\b", readers) is not None)
             else:
                 check(f"19 panel key {name} is in a panel block",
                       re.search(rf"^\s*{name}\s*[:=]", panels, re.M) is not None)

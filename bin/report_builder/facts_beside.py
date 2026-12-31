@@ -12,7 +12,9 @@ both in the table and in that file, and the columns the table gets. A row of the
 the file does not name, and every row where the run wrote no such file, reads NOT_COUNTED,
 a word of report_words.tsv. The file has one row for each key; the table may have several,
 as the junction records of several callers are one junction. A table that gets facts from
-several kinds of file has a rule for each: facts_from, facts_from:NAME.
+several kinds of file has a rule for each: facts_from, facts_from:NAME. A rule that ends in
+"; only with the file" gives a case without a file of that kind no column at all: the
+step does not run for its panel, and a column of "not counted" would say nothing.
 
 Nothing is filtered and no finding is changed by these columns.
 
@@ -34,6 +36,7 @@ import column_store
 
 NOT_COUNTED = "not counted"
 NONE = "none"
+ONLY_WITH = "only with the file"
 ADDED_LINE = re.compile(r"^(\w+): (\w+) = (.+?) unless (\w+) = (.+?) => (.+)$")
 
 
@@ -60,6 +63,15 @@ def cells(tid, rule, table, inputs):
     none = (NOT_COUNTED,) * len(rule["columns"])
     rows = [said.get(key, none) for key in zip(*(table.column(c) for c in rule["key"]))]
     return {name: [row[n] for row in rows] for n, name in enumerate(rule["columns"])}
+
+
+def without_file(cfg, inputs):
+    """Takes the columns of every rule that asks for its file out of the tables of `cfg`, where the case has none."""
+    for tid, form in cfg.forms.items():
+        gone = [r for r in form["facts_from"] if r["only_with"] and not inputs.get(r["kind"])]
+        if gone:
+            cfg.leave_out(tid, [c for r in gone for c in r["columns"]])
+            form["facts_from"] = [r for r in form["facts_from"] if r not in gone]
 
 
 def parse_line(text):

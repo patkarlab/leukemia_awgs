@@ -518,8 +518,10 @@ def main():
             if "data-beside" in n[1]:
                 beside.setdefault(n[1]["data-beside"], []).append(text_of(n))
         rest = {s["table"] for s in models["one row of every table"]["sections"]} & use
-        check("14 what another tool made carries its statement of use beside its rows", rest and set(beside) == rest and all(
-            v == words[t] and v[0] == "Research use only: this result does not feed the classification." for t, v in beside.items()), (beside, use))
+        # our own reading says beside its rows against how many normals it was made, and has no statement of use
+        ours = {t for n in input_notes.read(report_config.ReportConfig(REPO / "assets")) if n["kind"] == "normals_cnv_pool" for t in n["items"]}
+        check("14 what another tool made carries its statement of use beside its rows", rest - ours and set(beside) == rest and all(
+            v == words[t] and (t in ours) != (v[0] == "Research use only: this result does not feed the classification.") for t, v in beside.items()), (beside, use))
 
         # ---- 15 ---------------------------------------------------------------------
         page = final_sheet.sheet(dict(manifest, **partly), models["one row of every table"], blank)

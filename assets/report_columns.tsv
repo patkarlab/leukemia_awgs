@@ -451,105 +451,107 @@ cn_bins	used	7	Used	yes	yes	result	none	yes where the fit used the bin, or why i
 cn_bins	log2_ratio	8	Depth log2	yes	yes	result	none	The log2 ratio of the bin after the corrections, against the median of the sample.
 cn_bins	x_normal_copies	9	Copies in a normal genome	no	no	result	none	The copies a genome without change holds here at the sex of the sample.
 gene_regions	region	1	Region	yes	yes	result	none	The region of the panel, by its label.
-gene_regions	chrom	14	Chr	yes	yes	result	none	The chromosome of the region, on the reference the depth is read on.
-gene_regions	start	15	Start	yes	yes	result	none	The first position of the region.
-gene_regions	end	18	End	yes	yes	result	none	The last position of the region.
+gene_regions	chrom	15	Chr	yes	yes	result	none	The chromosome of the region, on the reference the depth is read on.
+gene_regions	start	16	Start	yes	yes	result	none	The first position of the region.
+gene_regions	end	19	End	yes	yes	result	none	The last position of the region.
 gene_regions	n_bins	205	Bins	no	no	result	none	The number of bins of the region.
-gene_regions	log2_vs_panel	7	Depth log2 (on-target)	yes	yes	result	none	The depth of the region against the depth its expected copies give on target, as a logarithm to base 2.
-gene_regions	copy_number	16	Level against its own chromosome	no	no	result	none	The level of the region against the median level of its own chromosome, counted so that the number of copies expected reads as no difference. On a chromosome that is lost or gained this is no number of copies.
+gene_regions	log2_vs_panel	8	Depth log2 (on-target)	yes	yes	result	none	The depth of the region against the depth its expected copies give on target, as a logarithm to base 2.
+gene_regions	copy_number	17	Level against its own chromosome	no	no	result	none	The level of the region against the median level of its own chromosome, counted so that the number of copies expected reads as no difference. On a chromosome that is lost or gained this is no number of copies.
 gene_regions	call	6	Call against its own chromosome	yes	yes	result	none	Loss, gain or no difference of the whole region against the median level of its own chromosome. It is no statement on the number of copies.
-gene_regions	copies_expected	17	Copies expected	no	no	result	none	The copies the sample is expected to hold at the region: two on an autosome, on a sex chromosome what the table of the sample's sex gives.
+gene_regions	copies_expected	18	Copies expected	no	no	result	none	The copies the sample is expected to hold at the region: two on an autosome, on a sex chromosome what the table of the sample's sex gives.
 gene_regions	covered_share	210	Covered share	no	no	result	none	The share of the bins of the region that are covered.
-gene_regions	default_view_segments	8	Segments in default view	yes	yes	result	none	The number of rows of the table of segments that lie in the region and are in its default view. Nothing is decided by this column.
-gene_regions	run_mate_calls	13	Run-mates' calls against their own chromosome	yes	no	result	none	The call of each run-mate's own table at the region; the order names no sample.
+gene_regions	default_view_segments	9	Segments in default view	yes	yes	result	none	The number of rows of the table of segments that lie in the region and are in its default view. Nothing is decided by this column.
+gene_regions	run_mate_calls	14	Run-mates' calls against their own chromosome	yes	no	result	none	The call of each run-mate's own table at the region; the order names no sample.
 gene_regions	same_reading_in_run	213	Same call in the run	no	no	result	none	Whether every sample of the run has the call of the row.
 gene_regions	candidate_artefact_in_run	214	Candidate artefact in the run	no	yes	result	none	A call other than no change that is the same in every sample of the run and equally strong is a candidate artefact. Nothing is decided by this column.
-gene_regions	copy_number_total_copies	9	Total copies (hypothesis)	yes	yes	result	none	The total copies the selected hypothesis of the copy number tab holds at the region.
-gene_regions	copy_number_minor_copies	10	Minor copies (hypothesis)	yes	yes	result	none	The copies of the less frequent parental copy under the selected hypothesis: with the total copies, the allelic state.
-gene_regions	copy_number_change	11	Change (hypothesis)	yes	yes	result	none	The change of the selected hypothesis that covers the region, in the words of the karyotype line.
-gene_regions	copy_number_cell_fraction	12	Cell fraction	yes	yes	result	none	The share of the cells that carry that change.
-gene_regions	mean_copies_predicted_under_selected_hypothesis	19	Mean copies predicted	no	no	result	none	The mean copies over all cells that the hypothesis expects at its purity. Computed, not measured.
-gene_regions	mean_copies_measured_from_depth	20	Mean copies measured	no	no	result	none	The mean copies the depth of the region gives.
-gene_regions	mean_copies_measured_minus_predicted	21	Measured less predicted	no	no	result	none	The difference of the two. No verdict on the row.
-gene_regions	copy_number_reading	22	Reading under the hypothesis	no	no	result	none	How the interval of the region lies in the segments of the hypothesis.
-gene_regions	sample	23	Sample	no	no	result	none	The sample.
-gene_regions	median_log2	24	Median log2 against the run-mates	no	no	result	none	The median over the bins of the region of the depth divided by the reference, as a logarithm to base 2.
-gene_regions	chrom_baseline	25	Level of the chromosome	no	no	result	none	The level of the chromosome that the region is read against.
-gene_regions	ratio	26	Depth ratio	no	no	result	none	The depth of the region over the depth its expected copies give.
-gene_regions	n_reference_samples	27	Reference samples	no	no	result	none	The number of samples of the reference.
-gene_regions	depth_share_expected	28	Depth share expected	no	no	result	none	The depth the expected copies give on target, as a share of what two copies give on the autosomes.
-gene_regions	copies_expected_basis	29	Why those copies are expected	no	no	result	none	The basis of the copies expected.
-gene_regions	median_depth	30	Median depth	no	no	result	none	The median depth of the bins of the region.
-gene_regions	depth_over_autosomal_median	31	Depth over the autosomal median	no	no	result	none	The median depth of the region over the median depth of the autosomal regions.
-gene_regions	run_mate_depths_over_autosomal_median	32	Run-mates' depth over autosomal median	no	no	result	none	The same in each run-mate.
-gene_regions	run_mate_covered_shares	33	Run-mates' covered shares	no	no	result	none	The covered share of the region in each run-mate.
-gene_regions	run_mate_median_log2	34	Run-mates' median log2	no	no	result	none	The level each run-mate's own table reads at the region.
-gene_regions	run_mate_copy_numbers	35	Run-mates' levels	no	no	result	none	The level each run-mate's own table reads at the region against its own chromosome.
-gene_regions	run_spread_log2	36	Spread in the run (log2)	no	no	result	none	The highest less the lowest level among the samples of the run that read the region.
-gene_regions	reference_kind	37	Reference	no	no	result	none	What the depth is divided by: the run-mates, where no panel of normal samples is given.
-gene_regions	reference_n	38	Samples in the reference	no	no	result	none	The number of samples in the reference.
-gene_regions	copy_number_hypothesis	39	Hypothesis	no	no	result	none	The hypothesis of the copy number fit these columns are read from.
-gene_regions	copy_number_selected_by	40	Selected by	no	no	result	none	Who selected that hypothesis: the rule of the fit or the sample sheet.
-gene_regions	copy_number_copies_expected	41	Copies expected (copy number section)	no	no	result	none	The copies a normal cell holds at the interval, on the reference of the copy number section.
-gene_regions	copy_number_change_sequence_based	42	Change, sequence-based	no	no	result	none	The same change in the words of the sequence-based line.
-gene_regions	copy_number_cell_fraction_interval	43	Cell fraction, interval	no	no	result	none	The interval of the cell fraction.
-gene_regions	copy_number_resolution	44	Resolution	no	no	result	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
+gene_regions	copy_number_total_copies	10	Total copies (hypothesis)	yes	yes	result	none	The total copies the selected hypothesis of the copy number tab holds at the region.
+gene_regions	copy_number_minor_copies	11	Minor copies (hypothesis)	yes	yes	result	none	The copies of the less frequent parental copy under the selected hypothesis: with the total copies, the allelic state.
+gene_regions	copy_number_change	12	Change (hypothesis)	yes	yes	result	none	The change of the selected hypothesis that covers the region, in the words of the karyotype line.
+gene_regions	copy_number_cell_fraction	13	Cell fraction	yes	yes	result	none	The share of the cells that carry that change.
+gene_regions	mean_copies_predicted_under_selected_hypothesis	20	Mean copies predicted	no	no	result	none	The mean copies over all cells that the hypothesis expects at its purity. Computed, not measured.
+gene_regions	mean_copies_measured_from_depth	21	Mean copies measured	no	no	result	none	The mean copies the depth of the region gives.
+gene_regions	mean_copies_measured_minus_predicted	22	Measured less predicted	no	no	result	none	The difference of the two. No verdict on the row.
+gene_regions	copy_number_reading	23	Reading under the hypothesis	no	no	result	none	How the interval of the region lies in the segments of the hypothesis.
+gene_regions	sample	24	Sample	no	no	result	none	The sample.
+gene_regions	median_log2	25	Median log2 against the run-mates	no	no	result	none	The median over the bins of the region of the depth divided by the reference, as a logarithm to base 2.
+gene_regions	chrom_baseline	26	Level of the chromosome	no	no	result	none	The level of the chromosome that the region is read against.
+gene_regions	ratio	27	Depth ratio	no	no	result	none	The depth of the region over the depth its expected copies give.
+gene_regions	n_reference_samples	28	Reference samples	no	no	result	none	The number of samples of the reference.
+gene_regions	depth_share_expected	29	Depth share expected	no	no	result	none	The depth the expected copies give on target, as a share of what two copies give on the autosomes.
+gene_regions	copies_expected_basis	30	Why those copies are expected	no	no	result	none	The basis of the copies expected.
+gene_regions	median_depth	31	Median depth	no	no	result	none	The median depth of the bins of the region.
+gene_regions	depth_over_autosomal_median	32	Depth over the autosomal median	no	no	result	none	The median depth of the region over the median depth of the autosomal regions.
+gene_regions	run_mate_depths_over_autosomal_median	33	Run-mates' depth over autosomal median	no	no	result	none	The same in each run-mate.
+gene_regions	run_mate_covered_shares	34	Run-mates' covered shares	no	no	result	none	The covered share of the region in each run-mate.
+gene_regions	run_mate_median_log2	35	Run-mates' median log2	no	no	result	none	The level each run-mate's own table reads at the region.
+gene_regions	run_mate_copy_numbers	36	Run-mates' levels	no	no	result	none	The level each run-mate's own table reads at the region against its own chromosome.
+gene_regions	run_spread_log2	37	Spread in the run (log2)	no	no	result	none	The highest less the lowest level among the samples of the run that read the region.
+gene_regions	reference_kind	38	Reference	no	no	result	none	What the depth is divided by: the run-mates, where no panel of normal samples is given.
+gene_regions	reference_n	39	Samples in the reference	no	no	result	none	The number of samples in the reference.
+gene_regions	copy_number_hypothesis	40	Hypothesis	no	no	result	none	The hypothesis of the copy number fit these columns are read from.
+gene_regions	copy_number_selected_by	41	Selected by	no	no	result	none	Who selected that hypothesis: the rule of the fit or the sample sheet.
+gene_regions	copy_number_copies_expected	42	Copies expected (copy number section)	no	no	result	none	The copies a normal cell holds at the interval, on the reference of the copy number section.
+gene_regions	copy_number_change_sequence_based	43	Change, sequence-based	no	no	result	none	The same change in the words of the sequence-based line.
+gene_regions	copy_number_cell_fraction_interval	44	Cell fraction, interval	no	no	result	none	The interval of the cell fraction.
+gene_regions	copy_number_resolution	45	Resolution	no	no	result	none	The size of the bins of the copy number fit: a change shorter than a bin is not in the columns of the hypothesis.
 gene_regions	copies_here	2	Copies	yes	yes	result	none	The copies of the region under the chosen hypothesis: those of the segment its middle lies in. 0 where the depth of the region leaves none, and not settled where the region itself reads a change that the hypothesis does not hold. Where the fit has no bin, read from the depth of the region.
 gene_regions	copies_here_said	3	Copies, and why	yes	yes	wording	none	The same as a sentence, with the reason.
 gene_regions	copies_measured_here	4	Copies measured, whole sample	yes	yes	result	none	The mean copies over all cells of the sample that the depth of the region gives. A gene lost in part of the cells lies between the copies of the leukaemia and those of a normal cell.
 gene_regions	against_own_chromosome	5	Against its own chromosome	yes	yes	result	none	How the region reads against the median level of its own chromosome. On a chromosome lost as a whole every gene reads no difference: this is a level and no number of copies.
-gene_regions	copies_here_expected	45	Copies expected here	no	no	result	none	The copies the hypothesis expects on that chromosome where nothing is changed; where the fit has no bin, those of a normal cell.
+gene_regions	copies_here_expected	46	Copies expected here	no	no	result	none	The copies the hypothesis expects on that chromosome where nothing is changed; where the fit has no bin, those of a normal cell.
 gene_regions	normals_low	217	Low in the normals	no	yes	result	none	In how many normals of the lists the region reads low against its own chromosome, of those it was read in; none where it reads low in none.
 gene_regions	reads_low	218	Reads low in every normal	no	yes	wording	none	Whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
+gene_regions	normals_verdict	7	Against the normals	yes	yes	result	none	What the table of genes and exons against the normals says of the region, in one line. The call of this row is made against the run-mates and does not change with it.
 gene_segments	region	1	Region	yes	yes	result	none	The region of the panel the segment lies in.
 gene_segments	chrom	202	Chr	no	yes	result	none	The chromosome.
 gene_segments	start	203	Start	no	yes	result	none	The fitted first position of the segment.
 gene_segments	end	204	End	no	yes	result	none	The fitted last position of the segment.
-gene_segments	span_bp	3	Size (bp)	yes	yes	result	none	The length of the segment.
+gene_segments	span_bp	4	Size (bp)	yes	yes	result	none	The length of the segment.
 gene_segments	n_bins	206	Bins	no	no	result	none	The number of bins of the segment.
 gene_segments	call	2	Call	yes	yes	result	none	Loss or gain against the level of the region.
-gene_segments	copy_number	4	Level against the rest of the gene	yes	yes	result	none	The level of the segment against the level of its own region, counted so that the number of copies expected reads as no difference. The copies under the chosen hypothesis stand in the table of the changes.
+gene_segments	copy_number	5	Level against the rest of the gene	yes	yes	result	none	The level of the segment against the level of its own region, counted so that the number of copies expected reads as no difference. The copies under the chosen hypothesis stand in the table of the changes.
 gene_segments	copies_expected	209	Copies expected	no	no	result	none	The copies the sample is expected to hold at the region.
-gene_segments	departure_log2	6	Departure (log2)	yes	yes	result	none	The level of the segment against the level of its own region, read on depth divided by the reference.
+gene_segments	departure_log2	7	Departure (log2)	yes	yes	result	none	The level of the segment against the level of its own region, read on depth divided by the reference.
 gene_segments	z	211	z	no	no	result	none	The departure times the root of the number of bins, over the spread of the bins of the region. Neighbouring bins share reads, so it is larger than a z of independent values.
 gene_segments	known_place	212	Known place	no	yes	wording	none	What is known of the place, where a junction there stands at both edges of the segment: an inherited difference against the reference, or a piece the reference lacks (the panel's table of known places). It is read with the name and the tier; it filters nothing.
-gene_segments	own_depth_reading	7	The sample's own depth	yes	yes	result	none	Whether the sample's own depth shows the change, or the change is the mirror of a change in a run-mate.
-gene_segments	exons	5	Exons	yes	yes	result	none	The exons the segment covers, numbered on the transcript named in the column transcript.
-gene_segments	exon_support	14	Exon support	no	no	result	none	Whether the segment covers an exon and whether an edge lies near an exon boundary.
-gene_segments	junction_match	8	Junction at the edges	yes	yes	result	none	Whether a junction of the structural callers has an end at one edge or at both edges of the segment.
-gene_segments	junction_types	16	Junction types	no	no	result	none	The type of each such junction.
-gene_segments	junction_reads	9	Junction reads	yes	yes	result	none	The supporting reads of each such junction.
-gene_segments	junction_molecules	10	Junction molecules	yes	no	result	none	The molecules of each such junction.
-gene_segments	junction_callers	19	Junction callers	no	no	result	none	The callers of each such junction.
-gene_segments	default_view	11	Default view	yes	no	result	none	Whether the pipeline puts the row into the default view.
-gene_segments	outside_default_view_because	12	Outside the default view because	yes	no	result	none	Why a row is outside the default view; none for a row inside it.
-gene_segments	note	22	Note	no	yes	wording	none	What the reader should keep in mind for the row.
-gene_segments	sample	23	Sample	no	no	result	none	The sample.
-gene_segments	region_level_log2	24	Level of the region (log2)	no	no	result	none	The level of the whole region, which the departure is read against.
-gene_segments	median_log2	25	Median log2	no	no	result	none	The departure and the level of the region added: the level that still holds what the reference adds to the whole region.
-gene_segments	own_departure_log2	26	Departure in own depth (log2)	no	no	result	none	The departure read on the sample's own depth, the reference not used.
-gene_segments	own_z	27	z in own depth	no	no	result	none	The z of that departure.
-gene_segments	run_mate_departures_log2	28	Run-mates' departures (log2)	no	no	result	none	The departure of the same stretch in each run-mate's own depth.
-gene_segments	run_mate_z	29	Run-mates' z	no	no	result	none	The z of those departures.
-gene_segments	covered_share	30	Covered share	no	no	result	none	The share of the bins of the segment that are covered in the sample.
-gene_segments	covered_share_lowest_run_mate	31	Covered share, lowest run-mate	no	no	result	none	The lowest covered share of the stretch among the run-mates.
-gene_segments	scan_start	32	Scan start	no	no	result	none	The first position of the window the scan found.
-gene_segments	scan_end	33	Scan end	no	no	result	none	The last position of the window the scan found.
-gene_segments	fitted_start	34	Fitted start	no	no	result	none	The first position of the interval the fit took.
-gene_segments	fitted_end	35	Fitted end	no	no	result	none	The last position of the interval the fit took.
-gene_segments	levels_in_fitted_interval	36	Levels in the fitted interval	no	no	result	none	How many levels the fitted interval holds; each is a row.
-gene_segments	transcript_gene	37	Gene of the transcript	no	no	result	none	The gene whose transcript the exons are numbered on.
-gene_segments	transcript	38	Transcript	no	no	result	none	The transcript the exons are numbered on.
-gene_segments	transcript_basis	39	Why that transcript	no	no	result	none	The basis of the choice of the transcript.
-gene_segments	edge_start_to_exon_bp	40	Start to exon boundary (bp)	no	no	result	none	The distance from the first position to the nearest exon boundary.
-gene_segments	edge_end_to_exon_bp	41	End to exon boundary (bp)	no	no	result	none	The distance from the last position to the nearest exon boundary.
-gene_segments	junctions	42	Junctions	no	no	result	none	The junctions of the structural table with an end near an edge of the segment, by the id of their record.
-gene_segments	junction_edges	43	Junction edges	no	no	result	none	The edge or edges each junction ends at.
-gene_segments	junction_distances_bp	44	Junction distances (bp)	no	no	result	none	The distance of each junction end from the edge.
-gene_segments	reference_kind	45	Reference	no	no	result	none	What the depth is divided by.
-gene_segments	reference_n	46	Samples in the reference	no	no	result	none	The number of samples in the reference.
+gene_segments	own_depth_reading	8	The sample's own depth	yes	yes	result	none	Whether the sample's own depth shows the change, or the change is the mirror of a change in a run-mate.
+gene_segments	exons	6	Exons	yes	yes	result	none	The exons the segment covers, numbered on the transcript named in the column transcript.
+gene_segments	exon_support	15	Exon support	no	no	result	none	Whether the segment covers an exon and whether an edge lies near an exon boundary.
+gene_segments	junction_match	9	Junction at the edges	yes	yes	result	none	Whether a junction of the structural callers has an end at one edge or at both edges of the segment.
+gene_segments	junction_types	17	Junction types	no	no	result	none	The type of each such junction.
+gene_segments	junction_reads	10	Junction reads	yes	yes	result	none	The supporting reads of each such junction.
+gene_segments	junction_molecules	11	Junction molecules	yes	no	result	none	The molecules of each such junction.
+gene_segments	junction_callers	20	Junction callers	no	no	result	none	The callers of each such junction.
+gene_segments	default_view	12	Default view	yes	no	result	none	Whether the pipeline puts the row into the default view.
+gene_segments	outside_default_view_because	13	Outside the default view because	yes	no	result	none	Why a row is outside the default view; none for a row inside it.
+gene_segments	note	23	Note	no	yes	wording	none	What the reader should keep in mind for the row.
+gene_segments	sample	24	Sample	no	no	result	none	The sample.
+gene_segments	region_level_log2	25	Level of the region (log2)	no	no	result	none	The level of the whole region, which the departure is read against.
+gene_segments	median_log2	26	Median log2	no	no	result	none	The departure and the level of the region added: the level that still holds what the reference adds to the whole region.
+gene_segments	own_departure_log2	27	Departure in own depth (log2)	no	no	result	none	The departure read on the sample's own depth, the reference not used.
+gene_segments	own_z	28	z in own depth	no	no	result	none	The z of that departure.
+gene_segments	run_mate_departures_log2	29	Run-mates' departures (log2)	no	no	result	none	The departure of the same stretch in each run-mate's own depth.
+gene_segments	run_mate_z	30	Run-mates' z	no	no	result	none	The z of those departures.
+gene_segments	covered_share	31	Covered share	no	no	result	none	The share of the bins of the segment that are covered in the sample.
+gene_segments	covered_share_lowest_run_mate	32	Covered share, lowest run-mate	no	no	result	none	The lowest covered share of the stretch among the run-mates.
+gene_segments	scan_start	33	Scan start	no	no	result	none	The first position of the window the scan found.
+gene_segments	scan_end	34	Scan end	no	no	result	none	The last position of the window the scan found.
+gene_segments	fitted_start	35	Fitted start	no	no	result	none	The first position of the interval the fit took.
+gene_segments	fitted_end	36	Fitted end	no	no	result	none	The last position of the interval the fit took.
+gene_segments	levels_in_fitted_interval	37	Levels in the fitted interval	no	no	result	none	How many levels the fitted interval holds; each is a row.
+gene_segments	transcript_gene	38	Gene of the transcript	no	no	result	none	The gene whose transcript the exons are numbered on.
+gene_segments	transcript	39	Transcript	no	no	result	none	The transcript the exons are numbered on.
+gene_segments	transcript_basis	40	Why that transcript	no	no	result	none	The basis of the choice of the transcript.
+gene_segments	edge_start_to_exon_bp	41	Start to exon boundary (bp)	no	no	result	none	The distance from the first position to the nearest exon boundary.
+gene_segments	edge_end_to_exon_bp	42	End to exon boundary (bp)	no	no	result	none	The distance from the last position to the nearest exon boundary.
+gene_segments	junctions	43	Junctions	no	no	result	none	The junctions of the structural table with an end near an edge of the segment, by the id of their record.
+gene_segments	junction_edges	44	Junction edges	no	no	result	none	The edge or edges each junction ends at.
+gene_segments	junction_distances_bp	45	Junction distances (bp)	no	no	result	none	The distance of each junction end from the edge.
+gene_segments	reference_kind	46	Reference	no	no	result	none	What the depth is divided by.
+gene_segments	reference_n	47	Samples in the reference	no	no	result	none	The number of samples in the reference.
 gene_segments	normals_low	217	Low in the normals	no	yes	result	none	In how many normals of the lists the region reads low against its own chromosome, of those it was read in; none where it reads low in none.
 gene_segments	reads_low	218	Reads low in every normal	no	yes	wording	none	Whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
+gene_segments	normals_verdict	3	Against the normals	yes	yes	result	none	What the table of genes and exons against the normals says of the region, in one line. The call of this row is made against the run-mates and does not change with it.
 junction_depth_support	sv_id	201	Junction	no	yes	result	none	The junction, by the id of its record in the table of junctions.
 junction_depth_support	sv_type	2	Type	yes	yes	result	none	The type the callers give the junction.
 junction_depth_support	region	1	Region	yes	yes	result	none	The region of the panel the junction lies in.
@@ -586,6 +588,47 @@ chromosome_depth	copies_expected_basis	9	Why those copies are expected	yes	no	re
 chromosome_depth	sample	10	Sample	no	no	result	none	The sample.
 chromosome_depth	reference_kind	11	Reference	no	no	result	none	The reference of the gene-level tables; this table does not use it.
 chromosome_depth	reference_n	12	Samples in the reference	no	no	result	none	The number of samples in the reference.
+normals_cnv	region	1	Region	yes	yes	result	none	The region of the panel.
+normals_cnv	genes	2	Gene	yes	yes	result	none	The gene or genes whose exons lie in the interval by half or more.
+normals_cnv	exons	3	Exons	yes	yes	result	none	Their exons, numbered on the reference transcript; all: every exon of the gene.
+normals_cnv	part	204	Size	no	no	result	none	One exon, two or three, four or more, or the whole gene: each has limits of its own.
+normals_cnv	chrom	205	Chr	no	yes	result	none	The chromosome.
+normals_cnv	start	206	Start	no	yes	result	none	The first position of the interval.
+normals_cnv	end	207	End	no	yes	result	none	The last position of the interval.
+normals_cnv	direction	4	Change	yes	yes	result	none	Loss or gain; none where nothing votes for a change.
+normals_cnv	tier	5	Tier	yes	yes	result	none	1: two votes that do not rest on each other. 2: one that is strong by itself. 3: one that is weak. review: weak depth, and the two copies alike. copies only: the copies differ and depth does not say how. not assessed: the place was not read.
+normals_cnv	view	210	Starting view	no	no	result	none	Whether the row is in the starting view: tier 1 or 2 (a row of cnv_normal_rules.tsv).
+normals_cnv	votes	6	Votes	yes	yes	result	none	The readings that vote for the change.
+normals_cnv	against	212	Against	no	yes	result	none	The reading that speaks against it.
+normals_cnv	copies_read	7	Copies by depth	yes	yes	result	none	The mean copies over all cells that the depth against the normals gives.
+normals_cnv	proposed_by	214	Proposed by	no	no	result	none	Who proposed the interval: the gene itself, a segment of CNVkit, a call of ExomeDepth, or a junction.
+normals_cnv	log2	215	Depth (log2)	no	no	result	none	The depth of the interval against the normals.
+normals_cnv	log2_around	216	Depth around (log2)	no	no	result	none	The depth of the background 5 Mb to either side, against the normals. A change of the whole arm stands here and not in the row.
+normals_cnv	z	8	Depth (z)	yes	no	result	none	The depth against that around it, over the spread that an interval of this length has in the normals.
+normals_cnv	depth_vote	218	Vote of CNVkit	no	no	result	none	yes: beyond the limit from the normals. abstains: the bins of the sample scatter too much. not read: too little of the interval has bins, or X and Y without enough normals of the sex.
+normals_cnv	exome_depth_bf	219	Bayes factor	no	no	result	none	Of the call of ExomeDepth that covers half of the exons or more; none without a call.
+normals_cnv	exome_depth_ratio	220	Molecules over expected	no	no	result	none	The molecules at the exons over those ExomeDepth expects from the normals.
+normals_cnv	exome_depth_vote	221	Vote of ExomeDepth	no	no	result	none	yes: beyond the limit from the normals. abstains: the exons of the sample scatter more than chance.
+normals_cnv	larger_copy_pct	9	Larger copy (%)	yes	no	result	none	The share of the copy with more molecules, among the molecules given to a copy. 50: alike.
+normals_cnv	copies_z	223	Copies (z)	no	no	result	none	The difference of the two copies over the spread that chance gives.
+normals_cnv	copies_share_pct	224	Molecules given to a copy (%)	no	no	result	none	The share of the bases on molecules that a phased variant gives to one copy.
+normals_cnv	molecules	225	Molecules	no	no	result	none	The molecules in the interval.
+normals_cnv	copies_vote	226	Vote of the copies	no	no	result	none	yes: one copy has more. both copies: they are alike beside a strong change, so it is in both. against: they are alike beside a weak one. abstains: too few molecules can be told apart.
+normals_cnv	junction_id	227	Junction	no	yes	result	none	The deletion or duplication of the callers with an end at each edge, by its name in the table of junctions.
+normals_cnv	junction_molecules	10	Junction molecules	yes	yes	result	none	Its molecules.
+normals_cnv	junction_vote	229	Vote of the junction	no	no	result	none	yes: it has the molecules the rule asks for.
+normals_cnv	stands_in	230	Shown as	no	no	wording	none	For a whole gene outside the starting view: the piece that stands for it.
+normals_arms	arm	1	Arm	yes	yes	result	none	The chromosome arm.
+normals_arms	background_bins	202	Background bins	no	no	result	none	The bins outside the panel on the arm that its depth is read from.
+normals_arms	log2	3	Depth (log2)	yes	yes	result	none	The median depth of the arm against the normals.
+normals_arms	regions	204	Regions	no	no	result	none	The regions of the panel on the arm with molecules of both copies told apart.
+normals_arms	phase_sets	205	Phase sets	no	no	result	none	The stretches of phased variants in them.
+normals_arms	molecules	6	Molecules	yes	no	result	none	The molecules given to a copy.
+normals_arms	left_out	207	Region left out	no	no	result	none	The region that adds most to the difference of the copies; it is left out.
+normals_arms	difference_pct	4	Difference of the copies (%)	yes	yes	result	none	The difference of the two copies over their sum. A loss of one copy in all cells but a few gives nearly 100.
+normals_arms	z	208	z	no	no	result	none	That difference over the spread that chance gives.
+normals_arms	reading	2	Reading	yes	yes	result	none	What the copies and the depth say together.
+normals_arms	cells_pct	5	Cells (%)	yes	yes	result	none	The share of cells with the change that is named.
 germline_candidates	Gene	1	Gene	yes	yes	result	none	Gene of the chosen transcript (VEP).
 variants_pass|variants_all	Gene	10	Gene	yes	yes	result	none	Gene of the chosen transcript (VEP).
 germline_candidates	Consequence	20	Consequence	no	yes	result	none	Consequence terms of the chosen transcript (VEP), joined by &.

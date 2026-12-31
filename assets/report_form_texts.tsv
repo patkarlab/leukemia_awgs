@@ -126,6 +126,7 @@ cn_calibration	folded	1	line	Calibration: {rows} items measured in this sample
 cn_crosscheck	folded	1	line	Second method (R ichorCNA): {rows} region(s) where a method reads a change
 gene_regions	label	1	picture	The depth across this region, as the pipeline drew it
 chromosome_depth	folded	1	line	Depth of each chromosome: {rows} chromosomes[, {changed} not read as no change]
+normals_arms	folded	1	line	The two copies of each chromosome arm, against the normals: {rows} arms read[, {changed} with a difference]
 variant_filter_counts	folded	1	line	Rows under each Filter value: {values} values
 variant_exon_counts	folded	1	line	Rows called, shown and left out, by Filter value: {values} values
 germline_candidate_counts	folded	1	line	How the candidates were counted: {lines} lines

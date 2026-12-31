@@ -146,7 +146,8 @@ report_forms.tsv):
                 the files of that kind, the columns KEY naming the row in both
                 (facts_beside.py). A row the files do not name reads "not
                 counted". A table may have more of them, each with a name after
-                a colon (facts_from:NAME)
+                a colon (facts_from:NAME). With a fourth part, "; only with the
+                file", a case without such a file does not get the columns
   added_line    COLUMN: COLUMN = VALUE unless COLUMN = VALUE => WORDS: the table
                 gets the first column, which holds the words in every row where
                 the first condition holds and the second does not
@@ -1264,11 +1265,12 @@ class ReportConfig:
             form["risk_words"] = tuple(column_name(c.strip(), f"{where}, risk_words") for c in [name, *sides])
         for rule in sorted(k for k in of if k.split(":")[0] == "facts_from"):
             said = [p.strip() for p in of[rule].split(";")]
-            if made or len(said) != 3 or said[0] not in self.inputs:
+            only = said[3:] == [facts_beside.ONLY_WITH]
+            if made or len(said) != 3 + only or said[0] not in self.inputs:
                 raise ConfigError(f"{where}: facts_from is KIND; KEY|KEY; COLUMN|COLUMN, with a kind of report_inputs.tsv, and a rule of "
-                                  f"a table read from files")
+                                  f"a table read from files; a fourth part can only read \"{facts_beside.ONLY_WITH}\"")
             form["facts_from"].append({"kind": said[0], "key": column_names(said[1], f"{where}, facts_from"),
-                                       "columns": column_names(said[2], f"{where}, facts_from")})
+                                       "columns": column_names(said[2], f"{where}, facts_from"), "only_with": only})
         if "added_line" in of:
             form["added_line"] = facts_beside.parse_line(of["added_line"])
             if made or not form["added_line"]:

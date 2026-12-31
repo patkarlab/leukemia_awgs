@@ -248,20 +248,27 @@ def normalsTable() {
 }
 
 /*
- * The folder of the lists of what the normals carry (params.normal_lists), checked file by
- * file against its MD5SUMS.txt, and that against params.normal_lists_md5.
+ * A folder of files that lies outside the repository, checked file by file against its MD5SUMS.txt,
+ * and that against the first characters of its own MD5, where the parameters give them.
  */
-def normalLists() {
-    def folder = file(params.normal_lists, checkIfExists: true, type: 'dir')
-    def sums = file("${params.normal_lists}/MD5SUMS.txt", checkIfExists: true)
-    if( params.normal_lists_md5 && md5Prefix(sums) != params.normal_lists_md5.toString() )
-        error "The lists of the normals are not those of this version: MD5 ${md5Prefix(sums)}, declared ${params.normal_lists_md5}: ${params.normal_lists}"
+def checkedFolder(path, declared, String what) {
+    def folder = file(path, checkIfExists: true, type: 'dir')
+    def sums = file("${path}/MD5SUMS.txt", checkIfExists: true)
+    if( declared && md5Prefix(sums) != declared.toString() )
+        error "${what} are not those of this version: MD5 ${md5Prefix(sums)}, declared ${declared}: ${path}"
     sums.readLines().findAll { line -> line.trim() }.each { line ->
         def (sum, name) = line.trim().split(/\s+/, 2)
         if( !sum.startsWith(md5Prefix(file("${folder}/${name}", checkIfExists: true))) )
-            error "The lists of the normals: ${name} is not the file MD5SUMS.txt was written for"
+            error "${what}: ${name} is not the file MD5SUMS.txt was written for"
     }
     return folder
+}
+
+/*
+ * The folder of the lists of what the normals carry (params.normal_lists).
+ */
+def normalLists() {
+    return checkedFolder(params.normal_lists, params.normal_lists_md5, 'The lists of the normals')
 }
 
 def panelPath(meta, String key) {

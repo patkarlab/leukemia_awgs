@@ -71,7 +71,12 @@ def main():
         cfg = report_config.ReportConfig(REPO / "assets")
         rows = input_notes.read(cfg)
         kinds = {r["kind"] for r in rows}
-        check("1 the table of the repository loads", kinds == {"multiome_reads"} and {r["at"] for r in rows} == set(input_notes.PLACES), kinds)
+        check("1 the table of the repository loads", kinds == {"multiome_reads", "normals_cnv_pool"} and {r["at"] for r in rows} == set(input_notes.PLACES), kinds)
+        pool = tmp / "pool.tsv"
+        pool.write_text("#cnv_bins_sha256=0\nnormals\tof_the_sex\tx_y\tsex\n2\t1\tnot assessed\tfemale\n")
+        beside = input_notes.given(cfg, {"normals_cnv_pool": [pool]})
+        check("1 the tables read against the normals say against how many, and whether X and Y were read",
+              set(beside["table"]) == {"normals_cnv", "normals_arms"} and all("against 2 normals, 1 of them" in w[0] and "X and Y: not assessed" in w[0] for w in beside["table"].values()), beside)
         given = base.write_tsv(tmp / "given.tsv", ["sample", "depth_kept"], [["S", "12.34"]])
         told = input_notes.given(cfg, {"multiome_reads": [given]})
         check("1 both pages of the tool say that they were made without the reads on the targets, and what that means",

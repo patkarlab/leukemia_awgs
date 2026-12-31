@@ -199,9 +199,17 @@ if nextflow and present:
             staged = set(re.findall(r"ln -s (\S+) ", text))
             forbidden = elsewhere[owner[sample]] | (behind if owner[sample] == panel else set())
             wrong += [f"{title}: {Path(one).name}" for one in staged & forbidden]
+        # a workflow that reads a parameter NAME_panel holding the name of a panel is made for that one
+        named = {param for param, value in re.findall(r"^    (\w+_panel)\s*=\s*'([^']+)'", CONFIG, re.M) if value in panel_blocks.BLOCKS}
+        single = {name: param for path in (REPO / "subworkflows" / "local").glob("*.nf") for param in set(re.findall(r"params\.(\w+_panel)\b", path.read_text()))
+                  for name in re.findall(r"^workflow (\w+)", path.read_text(), re.M) if param in named}
+        of_one = {step: next(param for name, param in single.items() if f":{name}:" in step) for step in steps if any(f":{name}:" in step for name in single)}
         check("3 every step a sample of the one panel has, a sample of the other has too",
-              bool(steps) and all(len(seen) == 2 for seen in steps.values()),
-              str([step for step, seen in steps.items() if len(seen) != 2]))
+              bool(steps) and all(len(seen) == 2 for step, seen in steps.items() if step not in of_one),
+              str([step for step, seen in steps.items() if len(seen) != 2 and step not in of_one]))
+        stub = CONFIG[CONFIG.index("\n    stub {"):]
+        check("3 a step made for one panel runs for the samples of that panel alone",
+              all(steps[step] == {re.search(rf"params\.{param}\s*=\s*'(\w+)'", stub).group(1)} for step, param in of_one.items()), str({step: steps[step] for step in of_one}))
         check("3 each step got the tables of the panel of its sample", not wrong, str(sorted(wrong)[:12]))
 elif outside:
     print("note: the stub run of a panel with a folder is left out")

@@ -2,6 +2,13 @@
 
 ## After 0.2.0
 
+**Copy number against the normals, in the pipeline and in the report.** `COPY_NUMBER_NORMALS` runs the readings and the verdict for the samples of
+the one panel whose normals are counted (`cnv_normals_panel`); the bins, the counts of the normals and the limits lie in a folder beside
+the panel (`cnv_normals`, checked against `cnv_normals_md5`). A new normal needs its own count and no new alignment. In the report
+the verdict stands beside the present call of each region (column "Against the normals"), and two new tables show every gene and piece of a gene with
+all its readings, and the two copies of each chromosome arm. The gene-level step, its table and what the report shows first do not change. X and Y are "not
+assessed" until two normals of the sex are there. For samples of any other panel nothing runs and nothing is shown.
+
 **Copy number read against the normals of the panel: the readings and the verdict.** A sample was read against its run-mates, and a healthy
 sample showed 83 to 116 changes of genes. `bin/derive_cnv_bins.py` cuts fixed bins for a panel, `bin/cnv_count.py` counts a sample or a normal
 once, and four readings are made: CNVkit against the pooled normals (`bin/cnv_pool.py`), ExomeDepth on the same counts

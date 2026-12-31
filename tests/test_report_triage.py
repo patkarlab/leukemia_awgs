@@ -70,7 +70,7 @@ A4 = 190 / 25.4 * 96
 # gene-level rows, variants, germline candidates, pharmacogenomic entries,
 # classifier rows.
 FINDINGS = """rearrangement_events junctions junctions_excluded duplication_rows duplications cn_segments cn_arms
-cn_stretches gene_regions gene_segments junction_depth_support chromosome_depth variants_pass variants_all
+cn_stretches gene_regions gene_segments junction_depth_support normals_cnv normals_arms chromosome_depth variants_pass variants_all
 germline_candidates germline_gene_sv pharmacogenomics pgx_entries methylation_classifiers sparsh_class methylation_class""".split()
 SIGNED = {"diagnosis": "Made-up final diagnosis <i>", "reviewer": "A made-up reader", "date": "a made-up day"}
 PASSES, FAILURES = 0, []
