@@ -809,7 +809,7 @@ def main():
         check("15 nothing gone, nothing changed",
               models["clean"]["missing"] == [] and models["clean"]["changed"] == [])
         check("15 a selection of no rows gives a report of no rows",
-              models["empty"] == {"choices": [], "sections": [], "signatures": [], "missing": [],
+              models["empty"] == {"choices": [], "sections": [], "signatures": [], "risk": [], "missing": [],
                                   "changed": [], "not_chosen": [], "filters": [], "bar": [],
                                   "case_interpretation": "",
                                   "signed": {"diagnosis": "", "reviewer": "", "date": ""}})
