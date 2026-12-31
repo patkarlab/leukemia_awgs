@@ -274,6 +274,7 @@ label_risk_no_variant	{gene}: none of its {n} variant(s) is read so by a source.
 label_risk_outside_view	{name}: outside the starting view of the rearrangements ({molecules} molecules, {reads} reads).
 label_risk_by_band	{name}: matched in part, by band and not by gene.
 label_risk_whole	{name}: every read that carries it runs through in one piece on GRCh38. The junction is a difference between the references and is not read as this rearrangement ({molecules} molecules).
+label_risk_known_place	{name}: a known inherited difference, not {article} {pair} ({molecules} molecules).
 label_risk_no_junction	no junction with this name
 label_risk_not_built	The table "{table}" is not there: {reason}
 label_risk_reference	Reference

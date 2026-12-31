@@ -23,9 +23,13 @@ small_variant  from the table of the variants. Not read where the gene was not r
                a sample of few normal cells the two cannot be told apart by the allele fraction.
 junction       from the events that carry the name of the pair in the dictionary. Not read where
                the one there is lies outside the starting view or was matched by its band alone, and
-               where every read that carries it runs through in one piece on GRCh38, whether the place
-               is a known one or not: that is a difference between the references, and neither a finding
-               nor a proof that there is no rearrangement.
+               where every read that carries it runs through in one piece on GRCh38 at a place nobody
+               has looked at: that is neither a finding nor a proof that there is no rearrangement.
+               A junction the report shows as "not an event" (assets/report_event_columns.tsv: a place
+               of the panel's table of known places, where the reads bear the table out) is no such
+               rearrangement. It is told beside the lesion, and another junction of the same pair
+               decides; without one the lesion is absent. Else whoever inherited the difference could
+               never be given the last group.
 
 What follows from it
 --------------------
@@ -78,10 +82,11 @@ ADDS = "The report adds: "
 WITH = " with "
 TEXTS = ("title", "hypothesis", "not_assessed", "double_hit", "share", "no_share", "share_measured", "time_point", "no_time_point", "found", "absent", "unread",
          "in_cells", "below", "no_gene", "no_bin", "disagree", "no_cell_share", "left_out", "no_depth", "unasked", "germline", "no_variant",
-         "outside_view", "by_band", "whole", "no_junction", "not_built", "reference", "rule", "lesion", "read_as", "evidence",
+         "outside_view", "by_band", "whole", "known_place", "no_junction", "not_built", "reference", "rule", "lesion", "read_as", "evidence",
          "include", "group", "cells", "read_under", "none_found")
 # The card in the selection of the reader: one row of this name, its key the disease.
 TABLE = "risk_group"
+BANDS = re.compile(r"^(\w+\([^()]*\)).*$")      # the pair of a name such as t(1;2)(p3;q4), without its bands
 MEASURED = "tumour_percent"      # the column of the sample sheet with the share the laboratory measured
 
 
@@ -388,7 +393,7 @@ class Findings:
         column = {n: table["column"](n) for n in ("known_pair", "side_a_name", "side_b_name", "tier", "support_molecules", "support_reads")}
         shown = set(table_view.evaluate({n: table["column"](n) for n in entry["default_filters"]}, {"filters": entry["default_filters"], "sort": []}, self.words)) \
             if entry["default_filters"] else set(range(table["rows"]))
-        sure, open_ = [], []
+        sure, open_, known = [], [], []
         for r, name in enumerate(column["known_pair"]):
             if name in self.words:
                 continue
@@ -397,7 +402,10 @@ class Findings:
             if not any(here):
                 continue
             said = self.finding(EVENTS, r) or name
-            if column["tier"][r] == NOT_AN_EVENT or self.whole(r):
+            if column["tier"][r] == NOT_AN_EVENT:
+                known.append(self.text["known_place"].format(name=said, pair=BANDS.sub(r"\1", name), article="an" if name[0].lower() in "aeio" else "a",
+                                                             molecules=column["support_molecules"][r]))
+            elif self.whole(r):
                 open_.append(self.text["whole"].format(name=said, molecules=column["support_molecules"][r]))
             elif not all(here) or column["tier"][r].endswith("?"):
                 open_.append(self.text["by_band"].format(name=said))
@@ -405,9 +413,8 @@ class Findings:
                 open_.append(self.text["outside_view"].format(name=said, molecules=column["support_molecules"][r], reads=column["support_reads"][r]))
             else:
                 sure.append(said)
-        if sure:
-            return [True], "; ".join(sure)
-        return ([True, False], "; ".join(open_)) if open_ else ([False], self.text["no_junction"])
+        said = "; ".join(sure or open_ + known) or self.text["no_junction"]
+        return [True] if sure else [True, False] if open_ else [False], said
 
     def under(self, key):
         """(what every reading can be, {lesion: words}) under one hypothesis."""

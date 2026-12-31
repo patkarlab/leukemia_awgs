@@ -2,6 +2,11 @@
 
 ## After 0.2.0
 
+**An inherited difference at a listed place no longer blocks a risk group.** A junction the report shows as "not an event" (a place of
+the table of known places, every read whole on GRCh38) now counts as absent for the risk card, unless another junction of the same pair
+stands; the card says beside it that it is a known inherited difference and not that rearrangement, in words made from the pair. A junction
+whole on GRCh38 at a place nobody has looked at stays "not read", and one with a read that is split there is found, as before.
+
 **What the normals carry, beside every row.** `bin/derive_normal_lists.py` reads the normals of a panel once and writes lists of their
 junctions, small variants, stretches of repeated sequence, altered segments and hotspots, each with a head (panel, version,
 number of normals, date, rules) and a checksum; no normal is named in them. `bin/mark_normal_lists.py` writes beside each
