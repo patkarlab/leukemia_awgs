@@ -273,12 +273,14 @@ cn_crosscheck	folded	yes	Folded away until the reader opens it.
 cn_crosscheck	stat:rows	rows cn_crosscheck	The regions where a method reads a change.
 gene_regions	shape	grid	A plain table with a row of controls.
 gene_regions	partly_covered	region	The words of the panel for a gene it cannot read as a whole.
-gene_regions	remarks	region = partly_covered	What is known of the gene is read with it.
+gene_regions	facts_from	normals_regions; region; normals_low|reads_low	In how many normals the region reads low, and the words where it is every one.
+gene_regions	remarks	region = reads_low|partly_covered	What is known of the gene is read with it.
 gene_regions	copy_state	cn_hypotheses; parts state,mean_copies; label region in hg38; measured log2_vs_panel copies_expected	The columns of the copy state follow the chosen hypothesis. The options are those of the step COPY_STATE_GENE_CNV.
 gene_regions	pictures	gene_plots by region or gene_regions_not_read	The depth across each region as the pipeline drew it, shown when a row is opened.
 gene_segments	shape	grid	A plain table with a row of controls.
 gene_segments	partly_covered	region	The words of the panel for a gene it cannot read as a whole.
-gene_segments	remarks	region = known_place|partly_covered	What is known of its place is read with it.
+gene_segments	facts_from	normals_regions; region; normals_low|reads_low	The same for the region the segment lies in.
+gene_segments	remarks	region = reads_low|known_place|partly_covered	What is known of its place is read with it.
 junction_depth_support	shape	grid	A plain table with a row of controls.
 chromosome_depth	shape	grid	A plain table.
 chromosome_depth	folded	yes	Folded away until the reader opens it.
@@ -358,9 +360,10 @@ hotspot_reads	card_subtitle	word	After the change: how it compares with the norm
 hotspot_reads	card_main	change|said	The change with the most to say, or how many reads there are without one.
 hotspot_reads	card_line	Place; chrom|start|end|reason; not placed	In the opened record: where the hotspot lies, and why there is no count where there is none.
 hotspot_reads	card_measure:1	Reads; [{change_reads} of {reads} reads]	The reads with the change that is shown, of all reads there.
-hotspot_reads	card_measure:2	Strands; [{change_strands}]	The same reads by strand.
-hotspot_reads	card_measure:3	Normals; [{change_normals}]	The same change in the normals.
-hotspot_reads	card_measure:4	Callers; [{change_callers}]	The callers that report the change.
+hotspot_reads	card_measure:2	All changes; [{said}][, {said_normals}][, {said_word}]	All reads of the line that show a change, and the same in the normals. A region has two lines: pieces of 1 or 2 bases, and pieces of 3 bases or more.
+hotspot_reads	card_measure:3	Strands; [{change_strands}]	The same reads by strand.
+hotspot_reads	card_measure:4	Normals; [{change_normals}]	The same change in the normals.
+hotspot_reads	card_measure:5	Callers; [{change_callers}]	The callers that report the change.
 hotspot_reads	card_page	igv_page	The opened record links the page of the reads.
 hotspot_reads	mark:above_uncalled	line; no caller; warm; above_uncalled = yes	A change of this hotspot stands above the normals and no caller reports it.
 hotspot_reads	mark:reads_only	record; {reads_only}; plain; reads_only stated	No caller reports the change that is shown.
@@ -495,6 +498,8 @@ outside_classifiers	excluded_columns	tool|result|status|call|score	What the list
 pipeline_checks	stat:noted	count status = noted	The rows that note something.
 pipeline_checks	folded	yes	One line of counts at the end of the tab; what failed or is noted stands open at its head (report_tab_blocks.tsv).
 qc_region_depth|qc_figures|qc_depth_curve|qc_length_histogram|qc_quality_histogram	shape	grid	A plain table.
+qc_region_depth	facts_from	normals_regions; region; normals_low|reads_low	In how many normals the region reads low, and the words where it is every one.
+qc_region_depth	remarks	region = reads_low	What is known of the region is read with it.
 qc_depth_curve|qc_length_histogram|qc_quality_histogram	folded	yes	Folded under one line.
 qc_figures	stat:rows	rows qc_figures	The rows.
 qc_depth_curve	stat:rows	rows qc_depth_curve	The rows.
@@ -502,7 +507,7 @@ qc_length_histogram	stat:rows	rows qc_length_histogram	The rows.
 qc_quality_histogram	stat:rows	rows qc_quality_histogram	The rows.
 cn_changes	shape	grid	A plain table with a row of controls.
 cn_changes	partly_covered	genes|gene	The words of the panel for a gene it cannot read as a whole.
-cn_changes	remarks	change = known_place|partly_covered	What is known of its place is read with it.
+cn_changes	remarks	change = reads_low|known_place|partly_covered	What is known of its place is read with it.
 cn_changes	changes_of	cn_hypothesis_karyotype|gene_segments	The changes in the genome by the karyotype record of each hypothesis; the segments inside genes from the table of segments.
 cn_changes	follows	cn_hypotheses by hypothesis or every hypothesis	The changes of the chosen hypothesis; a segment inside a gene belongs to every hypothesis.
 cn_changes	findings	yes	A row is included, excluded with a reason, or left.

@@ -16,7 +16,7 @@ normal_min_reads	15	reads	a normal counts among the normals a place was read in 
 normals_min_reads	30	reads	with fewer reads of all normals together nothing is compared
 above_normals_pct	5	per cent	the share stands above that of the normals where the chance of as many changed reads or more is below this (one-sided exact test)
 other_strand_pct	5	per cent	changed reads on one strand only: the other strand has enough reads to show the change where the chance to see none there is below this
-piece_min_bp	3	bp	an inserted or deleted piece shorter than this is not counted in the region of a hotspot, except where the row names a frameshift
+piece_min_bp	3	bp	the inserted and deleted pieces in the region of a hotspot stand on two lines: those shorter than this (pieces_short) and those of this length or more (pieces_long)
 missed_certainty_pct	95	per cent	the largest share a hotspot without a changed read can hide is given with this certainty
 above	above the normals	words	see above_normals_pct
 as_in	as in the normals	words	not above, and the normals have it too
@@ -26,3 +26,5 @@ normals_none	normals: 0 of {reads} reads, in 0 of {of}	words	the same where no n
 normals_unread	normals: not read there ({reads} reads)	words	fewer reads than normals_min_reads
 strand_line	Probably an error of the assay at a methylated CpG: on one strand only, and as often in the normals.	words	C to T or G to A at a CpG, on one strand although the other has enough reads, and not above the normals, which have it too
 strand_line_unread	On one strand only at a CpG; not compared with normals.	words	the first two of the three, where the normals were not read there
+pieces_short	pieces of 1 or 2 bases	words	the first line of a region. The assay makes many of them; a true frameshift can be one base long
+pieces_long	pieces of 3 bases or more	words	the second line of a region

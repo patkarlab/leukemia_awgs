@@ -37,7 +37,7 @@ EVERY = "every hypothesis"
 NOT_ASSESSED, NONE = "not assessed", "none"
 COLUMNS = ["change_id", "hypothesis", "change", "state", "size", "size_bp", "copies", "copies_expected", "major_minor",
            "cells", "cells_interval", "allele_share", "allele_sites", "junction", "junction_reads", "junction_molecules",
-           "chrom", "start", "end", "found_in", "region", "gene", "genes", "reading", "exons", "gene_exons", "known_place", "iscn_karyotype", "iscn_sequence_based", "place"]
+           "chrom", "start", "end", "found_in", "region", "gene", "genes", "reading", "exons", "gene_exons", "known_place", "reads_low", "iscn_karyotype", "iscn_sequence_based", "place"]
 IN_GENOME, IN_GENE = "bins of 1 Mb, GRCh38", "bins of 1 kb, T2T-CHM13"
 # How the junctions at the edges of a segment rank in the order of the rows.
 JUNCTIONS = {"a junction at both edges": 1, "a junction at one edge": 2}
@@ -77,7 +77,7 @@ def genome_rows(paths) -> list:
                 junction="not looked for", junction_reads="not applicable", junction_molecules="not applicable",
                 chrom=a["chrom"], start=a["start"], end=a["end"], found_in=IN_GENOME, region="not applicable",
                 gene="not applicable", genes="not applicable", reading="not applicable",
-                exons="not applicable", gene_exons="not applicable", known_place="not applicable", iscn_karyotype=said(term.get("karyotype_style"), "not stated"),
+                exons="not applicable", gene_exons="not applicable", known_place="not applicable", reads_low="not applicable", iscn_karyotype=said(term.get("karyotype_style"), "not stated"),
                 iscn_sequence_based=said(term.get("sequence_based"), "not stated"), place=n))
     return rows
 
@@ -142,7 +142,8 @@ def gene_rows(held, groups=None, here=None, words=None, places=None) -> list:
         "region", "chrom", "start", "end", "call", "copy_number", "copies_expected", "exons", "junction_match",
         "junctions", "junction_reads", "junction_molecules", "default_view", "transcript_gene")}
     # what is known of the junction at both edges of a segment; a panel without that table has no such column
-    known = held["column"]("known_place") if "known_place" in held["names"] else [NONE] * held["rows"]
+    # and of its region in the normals
+    known, low = (held["column"](n) if n in held["names"] else [NONE] * held["rows"] for n in ("known_place", "reads_low"))
     rows = []
     for r in range(held["rows"]):
         if cells["default_view"][r] != "yes":
@@ -168,7 +169,7 @@ def gene_rows(held, groups=None, here=None, words=None, places=None) -> list:
             junction_reads=cells["junction_reads"][r], junction_molecules=cells["junction_molecules"][r],
             chrom=cells["chrom"][r], start=cells["start"][r], end=cells["end"][r], found_in=IN_GENE,
             region=region, gene=NOT_ASSESSED if genes is None else gene, genes=NOT_ASSESSED if genes is None else ",".join(genes) or NONE,
-            reading=reading, exons=exons_said(transcripts, exons), gene_exons=exons_of(gene, transcripts, exons), known_place=known[r], iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0)))
+            reading=reading, exons=exons_said(transcripts, exons), gene_exons=exons_of(gene, transcripts, exons), known_place=known[r], reads_low=low[r], iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0)))
     rows.sort(key=lambda x: x[:2])
     for n, (_rank, _row, row) in enumerate(rows, 1):
         row["place"] = 1000 + n

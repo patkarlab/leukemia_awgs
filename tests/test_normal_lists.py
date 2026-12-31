@@ -15,8 +15,8 @@ how the rows of a sample are marked (bin/mark_normal_lists.py), on made-up genes
      that always stay: a name of the dictionary, a hotspot, a pathogenic variant of a germline gene
   6  from the results of three made-up normals to the lists: a junction of two of them, one that is
      whole on GRCh38, rearrangements of a receptor locus with and without the same base, small variants, a
-     repeat, a segment, the hotspots with the depth at which a change stands out, the short read list
-  7  the marks of a sample, and of a normal that is read against the others; lists that were changed by hand or
+     repeat, a segment, the regions that read low, the hotspots with the depth at which a change stands out, the short read list
+  7  the marks of a sample, those of a region with other edges and of one that reads low in every normal, and of a normal that is read against the others; lists that were changed by hand or
      not written together stop
   8  the step: the scripts it names, its tables, who reads them, the path and the checksum
 
@@ -183,6 +183,16 @@ def write_rows(path, rows, columns):
     return path
 
 
+REGION = ["region", "chrom", "start", "end", "call"]
+
+
+def regions_of(number):
+    """The regions of a made-up normal: one low in all, one in the first two, one not read in the third, one in none."""
+    of = [("ALL_LOW", 1000, 2000, ("LOSS", "HOMOZYGOUS_LOSS", "LOSS")), ("TWO_LOW", 3000, 4000, ("LOSS", "LOSS", "NEUTRAL")), ("UNREAD", 5000, 6000, ("LOSS", "LOSS", None)),
+          ("ONE_LOW", 7000, 8000, ("GAIN", "LOSS", "GAIN")), ("NONE_LOW", 9000, 9900, ("GAIN", "NEUTRAL", "GAIN"))]
+    return [dict(region=n, chrom=Q, start=a, end=b, call=c[number - 1]) for n, a, b, c in of if c[number - 1]]
+
+
 def results(tmp, number, junctions, variants, segments):
     """The published tables of one made-up normal, under a name the lists must not hold."""
     name, out = f"{PERSON}{number}", tmp / f"run{number}"
@@ -194,6 +204,8 @@ def results(tmp, number, junctions, variants, segments):
     with gzip.open(plain.parent / f"{name}.small_variants.all.tsv.gz", "wt") as fh:
         fh.write(plain.read_text())
     write_rows(out / "hg38" / "calls" / "copy_number" / name / f"{name}.cn_selected.segments.tsv", segments, "hypothesis chrom start end total_copies minor_copies altered".split())
+    if number != 3:                # the third was read beside the others, and its table lies elsewhere
+        write_rows(out / "t2t" / "gene_cnv" / f"{name}.gene_cnv.tsv", regions_of(number), REGION)
     return [str(number), str(out), name]
 
 
@@ -255,10 +267,12 @@ def whole_way(tmp):
                                        [Q, 1036, 1037, "exact", 1037, ref, alt, "GENEP", "made up", "x", "x", "short"], [Q, 1300, 1310, "region_indel", ".", ".", ".", "GENEP", "made up", "x", "x", "short"],
                                        [Q, 3500, 3510, "region_indel", ".", ".", ".", ".", "outside", "x", "x", "short"]])
     folder = tmp / "lists"
-    shared = ["--rules", RULES, "--evidence-rules", ASSETS / "al_evidence_rules.tsv", "--regions", regions, "--transcripts", exons]
+    shared = ["--rules", RULES, "--evidence-rules", ASSETS / "al_evidence_rules.tsv", "--fact-rules", ASSETS / "alignment_fact_rules.tsv", "--regions", regions, "--transcripts", exons]
     making = ["--panel", "MADE_PANEL", *given, "--normals-t2t", listed, "--normals-hg38", listed, "--reference-hg38", fasta, "--genes-t2t", genes, "--genes-hg38", genes, "--receptor-loci", loci,
-              "--hotspots", "MADE_PANEL", hotspots, "--blacklist", old, "--read-rules", ASSETS / "normal_read_rules.tsv", "--fact-rules", ASSETS / "alignment_fact_rules.tsv",
+              "--hotspots", "MADE_PANEL", hotspots, "--blacklist", old, "--read-rules", ASSETS / "normal_read_rules.tsv",
               "--date", "2026-12-31", "--output-dir", folder, *shared]
+    check("6 a normal without a table of its regions stops", "1 of its results are not there: regions" in run("derive_normal_lists.py", *making).stderr)
+    making += ["--region-table", 3, write_rows(tmp / "third.gene_cnv.tsv", regions_of(3), REGION)]
     done = run("derive_normal_lists.py", *making)
     if not check_done("6 the lists are written", done):
         return
@@ -272,6 +286,9 @@ def whole_way(tmp):
     check("6 the repeat, called in one normal and counted in all", [(r["start"], r["end"], r["kind"], r["said"], r["class"]) for r in got["repeat_regions"]] == [("2001", "2012", "del", "in 2 of 3 normals", "technical")],
           got["repeat_regions"])
     check("6 the segment of one normal", [(r["start"], r["said"], r["class"]) for r in got["segments"]] == [("1", "in 1 of 3 normals", "not settled")], got["segments"])
+    check("6 the regions that read low in a normal, and in which", [(r["region"], r["seen_in"], r["read_in"], r["said"]) for r in got["low_regions"]] == [
+        ("ALL_LOW", "1,2,3", "1,2,3", "in 3 of 3 normals"), ("TWO_LOW", "1,2", "1,2,3", "in 2 of 3 normals"), ("UNREAD", "1,2", "1,2", "in 2 of 2 normals"), ("ONE_LOW", "2", "1,2,3", "in 1 of 3 normals")],
+          got["low_regions"])
     spots = {(r["hotspot"], r["change"].split(" ")[0]): r for r in lists.read(folder / "hotspots.tsv")[1]}
     first = spots.get(("GENEP R5", "any"), {})
     check("6 the hotspots: reads and changed reads of all normals, and what would stand above them", first.get("reads") == "60" and first.get("changed") == "0" and first["lowest_above_at_50"].isdigit(), spots)
@@ -291,12 +308,15 @@ def whole_way(tmp):
         small[0], small[1], variant_row(2005, "TTT", "T"), variant_row(1013, text[1012], "A" if text[1012] != "A" else "C"),
         variant_row(1300, "A" if text[1299] != "A" else "C", "G", clinvar="Pathogenic/Likely_pathogenic", role="yes"),
         variant_row(1301, "A", "G", clinvar="Conflicting_classifications_of_pathogenicity", role="yes"), variant_row(1302, "A", "G", clinvar="Pathogenic")], list(small[0]))
+    places = write_rows(tmp / "s.gene_cnv.tsv", [dict(region=n, chrom=Q, start=a, end=b) for n, a, b in (
+        ("SAME", 1000, 2000), ("OTHER_EDGES", 1100, 2050), ("HALF", 1000, 1500), ("SECOND", 3000, 4000), ("THIRD", 5000, 6000), ("LAST", 9000, 9900))], REGION[:4])
+    depths = write_rows(tmp / "s.qc.tsv", [dict(region="ONLY_DEPTH", chrom=Q, start=1000, end=2100), dict(region="SAME", chrom=Q, start=1, end=2)], REGION[:4])
     segments = write_rows(tmp / "s.cn_h2.segments.tsv", [segment, dict(segment, start=9_000_000), dict(segment, chrom="chrZ", altered="no")], [c for c in segment if c != "hypothesis"])
 
     def marking(prefix, bam, *more):
-        done = run("mark_normal_lists.py", "--lists", folder, "--reference", fasta, "--bam", bam, "--junctions", junctions, "--variants", variants, "--segments", segments, "--hotspots", hotspots,
+        done = run("mark_normal_lists.py", "--lists", folder, "--reference", fasta, "--bam", bam, "--junctions", junctions, "--variants", variants, "--segments", segments, "--regions-of", places, depths, "--hotspots", hotspots,
                    "--output-prefix", tmp / prefix, *shared, *more)
-        return done, {what: list(made.read(tmp / f"{prefix}.normals_{what}.tsv")) for what in ("junctions", "variants", "segments")} if done.returncode == 0 else {}
+        return done, {what: list(made.read(tmp / f"{prefix}.normals_{what}.tsv")) for what in ("junctions", "variants", "segments", "regions")} if done.returncode == 0 else {}
     done, got = marking("s", sample, "--normals", listed)
     if not check_done("7 the rows of a sample are marked", done):
         return
@@ -309,8 +329,16 @@ def whole_way(tmp):
     said = [r["normals_list"] for r in got["segments"]]
     check("7 segments: found, not found, not altered", said == ["in 1 of 3 normals (not settled)", "in no list of the normals", "none"], said)
     check("7 the hypothesis is the number in the name of the file", {r["source_label"] for r in got["segments"]} == {"2"})
-    check("7 nothing is left out", {r["normals_left_out"] for rows in got.values() for r in rows} == {"no"})
+    check("7 nothing is left out", {r["normals_left_out"] for what, rows in got.items() for r in rows if what != "regions"} == {"no"})
+    every = "Reads low in every normal: a loss cannot be told from depth here."
+    said = {r["region"]: (r["normals_low"], r["reads_low"]) for r in got["regions"]}
+    check("7 the regions: by their place, whatever the panel calls them, and the words only where every normal reads low", said == {
+        "SAME": ("low in 3 of 3 normals", every), "OTHER_EDGES": ("low in 3 of 3 normals", every), "HALF": ("none", "none"), "SECOND": ("low in 2 of 3 normals", "none"),
+        "THIRD": ("low in 2 of 2 normals", every), "LAST": ("none", "none"), "ONLY_DEPTH": ("low in 3 of 3 normals", every)}, said)
     done, got = marking("n1", normals[0], "--normals", listed)
+    said = {r["region"]: (r["normals_low"], r["reads_low"]) for r in got["regions"]}
+    check("7 a region of a normal is read against the others; one normal alone is not every normal", said["SAME"] == ("low in 2 of 2 normals", every)
+          and said["SECOND"] == ("low in 1 of 2 normals", "none") and said["THIRD"] == ("low in 1 of 1 normals", "none"), said)
     said = {r["junction_id"]: r["normals_list"] for r in got["junctions"]}
     check("7 a normal is read against the others", said["J1"].startswith("in 1 of 2 normals") and got["variants"][0]["normals_list"] == "in no list of the normals", (said, got["variants"][0]))
 
@@ -345,10 +373,10 @@ def step():
             used.add(name)
             todo.append(name)
     check("8 the module names every script the step rests on", all(f"{n}.py" in module for n in used), [n for n in used if f"{n}.py" not in module])
-    for what in ("junctions", "variants", "segments"):
+    for what in ("junctions", "variants", "segments", "regions"):
         check(f"8 {what}: made, with a stub, published and handed to the report", f"{{meta.id}}.normals_{what}.tsv" in module.split("stub:")[1] and "withName: NORMAL_LIST_MARKS {" in settings
               and re.search(rf"normals_{what}\s+: params\.normal_lists \? NORMAL_LIST_MARKS\.out\.{what}\s*: Channel\.empty\(\)", flow) is not None)
-    check("8 no other step reads the marks", len(re.findall(r"NORMAL_LIST_MARKS\.out", flow)) == 3)
+    check("8 no other step reads the marks", len(re.findall(r"NORMAL_LIST_MARKS\.out", flow)) == 4)
     found = re.search(r"normal_lists\s+= (.*)\n\s+normal_lists_md5\s+= (.*)", config)
     check("8 the lists are a path and a checksum, or null", found and (found.group(1) == "null") == (found.group(2) == "null"), found and found.groups())
     tracked = subprocess.run(["git", "-C", str(REPO), "ls-files"], capture_output=True, text=True).stdout

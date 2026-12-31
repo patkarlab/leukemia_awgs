@@ -31,11 +31,18 @@ What is counted
 ---------------
 A residue: the three bases of the codon in each read, so two changed bases on one read are one
 change. A read with a base below base_min_quality among the three is counted beside the others,
-and so is a read with a gap there. A region: the inserted or deleted pieces of piece_min_bp or
-more (of any length that is no multiple of three where the row names a frameshift); pieces of one
-kind whose places and lengths lie as near as two reads of one allele may (alignment_fact_rules.tsv)
-are one change. A long duplication that a read shows by a clipped end alone is not a piece of the
-alignment and is not counted here: the callers of duplications have a table of their own.
+and so is a read with a gap there. A region: the inserted and deleted pieces, on two lines, the
+pieces shorter than piece_min_bp and those of that length or more, each with its own count in the
+normals: the assay makes many pieces of one or two bases, and a true frameshift can be one base
+long. Pieces of one kind whose places and lengths lie as near as two reads of one allele may
+(alignment_fact_rules.tsv) are one change. A long duplication that a read shows by a clipped end
+alone is not a piece of the alignment and is not counted here: the callers of duplications have a
+table of their own.
+
+Where the row names a frameshift, a piece is counted whose length is no multiple of three and
+after which the first amino acid that differs is a residue of the hotspot. An aligner puts a piece
+in a repeat at the first base of the repeat, so such a piece can lie before the codon it is named
+by; it is looked for as far before it as allele_shift_bp.
 
 Which records of a caller are the change: every row of the table of all variants that a caller
 calls and that changes the codon in the same way, or that is such a piece.
@@ -70,11 +77,12 @@ import evidence_rules  # noqa: E402
 import normal_reads as shared  # noqa: E402
 import strand_pairs  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 RESIDUE = re.compile(r"(?:^|_)([A-Z])(\d+)([A-Z]|fs)?$")
 RANGE = re.compile(r"^residue_(\d+)_(\d+)$")
 EXONS = re.compile(r"^exon_indel_(?:exon)?(\d+)(?:_(\d+))?$")
 PIECES = "exon_indel_"
+SHORT, LONG = "pieces_short", "pieces_long"      # the two lines of a region, by their words in normal_read_rules.tsv
 NOT_PLACED, NOT_READ, READ = "not placed", "not read", "read"
 NO_CALLER = "no caller"
 WHOLE_GENE, FUSION = "the row names a whole gene and no place", "the row names a rearrangement and no place"
@@ -82,7 +90,7 @@ NONE = "none"
 CODE = dict(zip((a + b + c for a in "TCAG" for b in "TCAG" for c in "TCAG"), "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"))
 
 HOTSPOT_COLUMNS = ["hotspot", "gene", "place", "looked_for", "rows", "diseases", "transcript", "chrom", "start", "end", "strand", "state", "reason",
-                   "reads", "reads_forward", "reads_reverse", "low_quality_reads", "gap_reads", "changed_reads", "changes_n", "said", "largest_missed_pct",
+                   "reads", "reads_forward", "reads_reverse", "low_quality_reads", "gap_reads", "changed_reads", "changes_n", "said", "said_normals", "said_word", "largest_missed_pct",
                    "change", "change_reads", "change_share_pct", "change_strands", "change_molecules", "change_callers", "change_normals", "word", "standing", "order",
                    "above_uncalled", "below_uncalled", "reads_only", "page_position", "changes"]
 CHANGE_COLUMNS = ["hotspot", "change", "codon", "row_change", "reads", "forward", "reverse", "molecules", "share_pct", "low_quality_reads", "callers", "caller_filter",
@@ -94,15 +102,59 @@ READS_ONLY = "Seen in reads only, no caller reports it."
 class Spot:
     """One hotspot: where it lies and what is looked for."""
 
-    def __init__(self, gene, place, transcript, strand, chrom, places, letter, fragments, frameshift):
+    def __init__(self, gene, place, transcript, strand, chrom, places, letter, fragments, frame):
         self.gene, self.place, self.transcript, self.strand, self.chrom = gene, place, transcript, strand, chrom
         self.places = places              # codon: three places from 0, in the order of the transcript; region: (start, end)
-        self.letter, self.pieces, self.frameshift = letter, fragments, frameshift
+        self.letter, self.pieces = letter, fragments      # pieces: None, SHORT or LONG
+        self.frame = frame                # the Frame of a row that names a frameshift, else None
         self.rows, self.named, self.diseases = [], set(), []
+
+    def name(self, words):
+        return f"{self.gene} {self.place}" + (f": {words[self.pieces]}" if self.pieces else "")
 
     @property
     def span(self):
         return (self.places[0], self.places[1]) if self.pieces else (min(self.places), max(self.places) + 1)
+
+    @property
+    def read_over(self):
+        """The stretch the reads have to cover, and in which a piece can lie."""
+        return self.frame.span if self.frame else self.span
+
+
+class Frame:
+    """The reading frame around the residues of a frameshift, from which the first residue that differs is told."""
+
+    def __init__(self, of, first, last, shift, reference):
+        self.first, self.last, self.strand = first, last, of["strand"]
+        self.start = max(1, first - -(-shift // 3) - 1)                      # the codons before it that a repeat can reach
+        codons = [codon_places(of, n) for n in range(self.start, last + 2)]
+        self.places = [p for codon in codons if codon for p in codon]        # in the order of the transcript
+        self.bases = codon_at(reference, of["chrom"], self.places, of["strand"])
+        self.at = {p: n for n, p in enumerate(self.places)}
+        self.span = (min(self.places), max(self.places) + 1)
+
+    def residue_after(self, place, size, inserted):
+        """The first residue that differs once a piece is put in before `place`, or taken out from it on; None
+        where none of these codons differs or the piece lies outside the coding bases."""
+        if size < 0:
+            gone = {self.at[p] for p in range(place, place - size) if p in self.at}
+            text = "".join(b for n, b in enumerate(self.bases) if n not in gone)
+        else:
+            at = self.at.get(place) if self.strand == "+" else self.at.get(place - 1)
+            if at is None:
+                return None
+            text = self.bases[:at] + (inserted if self.strand == "+" else inserted.translate(shared.COMPLEMENT)[::-1]) + self.bases[at:]
+        if text == self.bases:
+            return None
+        for n in range(0, min(len(text), len(self.bases)) - 2, 3):
+            if CODE.get(text[n:n + 3], "?") != CODE.get(self.bases[n:n + 3], "?"):
+                return self.start + n // 3
+        return None
+
+    def holds(self, place, size, inserted):
+        found = self.residue_after(place, size, inserted)
+        return found is not None and self.first <= found <= self.last
 
 
 # ------------------------------------------------------------- where it lies
@@ -141,7 +193,7 @@ def codon_at(reference, spot_chrom, places, strand):
     return bases if strand == "+" else bases.translate(shared.COMPLEMENT)
 
 
-def place_row(row, known, regions, reference):
+def place_row(row, known, regions, reference, shift):
     """[Spot] of one row of the hotspot table, or the reason it is not placed."""
     gene, name, kind = row["Gene"].strip(), row["Hotspot"].strip(), row["Match_Type"].strip()
     if kind == "fusion":
@@ -159,7 +211,10 @@ def place_row(row, known, regions, reference):
         if None in ends:
             return f"the transcript {of['transcript']} has no residue {last}"
         places = [p for codon in ends for p in codon]
-        return [Spot(gene, place, of["transcript"], of["strand"], of["chrom"], (min(places), max(places) + 1), None, True, frameshift)]
+        return stretch((min(places), max(places) + 1), place, Frame(of, first, last, shift, reference) if frameshift else None)
+
+    def stretch(places, place, frame=None):
+        return [Spot(gene, place, of["transcript"], of["strand"], of["chrom"], places, None, pieces, frame) for pieces in (SHORT, LONG)]
     if spread and frameshift:
         return region(int(spread.group(1)), int(spread.group(2)), f"residues {spread.group(1)} to {spread.group(2)}")
     if exons:
@@ -170,7 +225,7 @@ def place_row(row, known, regions, reference):
         if len(parts) != len(numbers):
             return f"an exon of {of['transcript']} the row names has no coding base"
         place = ("exons " if len(numbers) > 1 else "exon ") + " to ".join(str(n) for n in numbers)
-        return [Spot(gene, place, of["transcript"], of["strand"], of["chrom"], (min(p[0] for p in parts), max(p[1] for p in parts)), None, True, False)]
+        return stretch((min(p[0] for p in parts), max(p[1] for p in parts)), place)
     if kind.startswith(PIECES):
         found = [r for r in regions if (r["gene"], r["hotspot"]) == (gene, name)]
         if not found:
@@ -192,7 +247,7 @@ def place_row(row, known, regions, reference):
         here = CODE.get(codon_at(reference, of["chrom"], places, of["strand"]), "?")
         if letter and here != letter:
             return f"residue {number} of {of['transcript']} is {here} and not {letter}"
-        out.append(Spot(gene, f"{here}{number}", of["transcript"], of["strand"], of["chrom"], places, here, False, False))
+        out.append(Spot(gene, f"{here}{number}", of["transcript"], of["strand"], of["chrom"], places, here, None, None))
     return out
 
 
@@ -200,12 +255,13 @@ def spaced(text):
     return text.strip().replace("_", " ")
 
 
-def spots(rows, known, regions, reference):
-    """([Spot], [(gene, name, reason, rows, diseases)]): the hotspots, each once, and the rows not placed."""
+def spots(rows, known, regions, reference, limits):
+    """([Spot], [(gene, name, reason, rows, diseases)]): the hotspots, each once (a region twice, for its two
+    lines), and the rows not placed."""
     held, left = {}, {}
     for row in rows:
         gene, name = row["Gene"].strip(), row["Hotspot"].strip()
-        found = place_row(row, known, regions, reference)
+        found = place_row(row, known, regions, reference, limits["allele_shift_bp"])
         for spot in found if isinstance(found, list) else ():
             spot = held.setdefault((gene, spot.pieces, spot.places if spot.pieces else tuple(spot.places)), spot)
             change = RESIDUE.search(name)
@@ -248,19 +304,39 @@ def query_place(walked, place):
     return walked.blocks[i][2] + place - walked.blocks[i][0]
 
 
-def wanted(spot, size, rules):
-    """Whether a piece of this length is looked for."""
-    return size % 3 != 0 if spot.frameshift else abs(size) >= rules["piece_min_bp"]
+def pieces_of(read):
+    """[(place, length, inserted bases)] of the inserted and deleted pieces of a record."""
+    place, at, out = read.reference_start, 0, []
+    for op, n in read.cigartuples:
+        if op in (0, 7, 8):
+            place, at = place + n, at + n
+        elif op in (2, 3):
+            out.append((place, -n, ""))
+            place += n
+        elif op == 1:
+            out.append((place, n, read.query_sequence[at:at + n].upper()))
+            at += n
+        elif op == 4:
+            at += n
+    return out
+
+
+def wanted(spot, piece, rules):
+    """Whether a piece is one of the line of this hotspot."""
+    place, size, inserted = piece
+    if (abs(size) < rules["piece_min_bp"]) != (spot.pieces == SHORT):
+        return False
+    return not spot.frame or size % 3 != 0 and spot.frame.holds(place, size, inserted)
 
 
 def piece_reads(bam, spot, limits, rules):
     """{name: ([(place, length)], reverse, read)}: the reads that cover the region from end to end, or
     carry a piece in it."""
-    out, (start, end) = {}, spot.span
+    out, (start, end) = {}, spot.read_over
     for read in bam.fetch(spot.chrom, start, end):
         if not shared.usable(read, limits) or read.query_name in out:
             continue
-        gaps = [(p, n) for p, n in allele_molecules.Aligned(read).gaps if p < end and p - min(n, 0) > start and wanted(spot, n, rules)]
+        gaps = [(p, n) for p, n, bases in pieces_of(read) if p < end and p - min(n, 0) > start and wanted(spot, (p, n, bases), rules)]
         if gaps or (read.reference_start <= start and read.reference_end >= end):
             out[read.query_name] = (gaps, read.is_reverse, read)
     return out
@@ -381,7 +457,7 @@ def read_codon(spot, bam, normals, table, reference, limits, rules, words, pairi
                             low_quality_reads=sum(1 for c in low.values() if c[0] == codon), called=codon_callers(rows, spot, codon, own),
                             cpg_change="yes" if cpg_kind(reference, spot, codon, own) else "no", there=there,
                             position=",".join(str(spot.places[n] + 1) for n in order), ref=",".join(turn(own[n]) for n in order), alt=",".join(turn(codon[n]) for n in order)))
-    return dict(reads=good, low=len(low), gap=len(gap)), changes
+    return dict(reads=good, low=len(low), gap=len(gap), there=[(sum(1 for c in t.values() if c[0] != own), len(t)) for t in theirs]), changes
 
 
 def read_pieces(spot, bam, normals, table, reference, limits, rules, words, pairing):
@@ -399,7 +475,7 @@ def read_pieces(spot, bam, normals, table, reference, limits, rules, words, pair
         what = f"{abs(size)} bp {'inserted' if size > 0 else 'deleted'} at {at}"
         changes.append(dict(change=what, codon=NONE, row_change="yes", names=with_it, low_quality_reads=0, called=piece_callers(rows, spot, piece, limits), cpg_change="no",
                             there=[(len(holds(t)), len(t)) for t in theirs], position=str(at), ref=NONE, alt=NONE))
-    return dict(reads=reads, low=0, gap=0), changes
+    return dict(reads=reads, low=0, gap=0, there=[(sum(1 for c in t.values() if c[0]), len(t)) for t in theirs]), changes
 
 
 def make(spot, *given):
@@ -408,7 +484,7 @@ def make(spot, *given):
     counts, changes = (read_pieces if spot.pieces else read_codon)(spot, *given)
     reads = counts["reads"]
     n, reverse = len(reads), sum(1 for r in reads.values() if r[1])
-    name, out = f"{spot.gene} {spot.place}", []
+    name, out = spot.name(words), []
     for c in changes:
         k, back = len(c["names"]), sum(1 for x in c["names"] if reads[x][1])
         in_words, others, of = shared.in_normals(c["there"], rules, words)
@@ -421,15 +497,18 @@ def make(spot, *given):
     out.sort(key=lambda r: (r["verdict"] != shared.ABOVE, r["row_change"] != "yes", -r["reads"], r["change"], r["codon"]))
     seen = [r for r in out if r["reads"]]
     changed = len({x for c in changes for x in c["names"]})
+    every_in_words, *every = shared.in_normals(counts["there"], rules, words)
     state = READ if n >= rules["hotspot_min_reads"] else NOT_READ
     missed = min(100.0, -100 * math.log(1 - rules["missed_certainty_pct"] / 100) / n) if n else 100.0
     standing = STANDINGS[0] if any(r["verdict"] == shared.ABOVE for r in seen) else STANDINGS[1] if seen else STANDINGS[2] if state == READ else NOT_READ
     lead, largest = seen[0] if seen else None, f"{missed:.0f}" if missed >= 1 else f"{missed:.1f}"
-    row = dict(hotspot=name, gene=spot.gene, place=spot.place, looked_for="inserted and deleted pieces" if spot.pieces else "the codon", rows=", ".join(dict.fromkeys(spot.rows)),
+    row = dict(hotspot=name, gene=spot.gene, place=spot.place, looked_for=words[spot.pieces] if spot.pieces else "the codon", rows=", ".join(dict.fromkeys(spot.rows)),
                diseases=", ".join(dict.fromkeys(spot.diseases)), transcript=spot.transcript, chrom=spot.chrom, start=spot.span[0] + 1, end=spot.span[1], strand=spot.strand, state=state,
                reason=NONE if state == READ else f"fewer than {rules['hotspot_min_reads']} reads", reads=n, reads_forward=n - reverse, reads_reverse=reverse,
                low_quality_reads=counts["low"], gap_reads=counts["gap"], changed_reads=changed, changes_n=len(seen),
                said=("not read: " if state != READ else "") + f"{changed} of {n} reads" + ("" if changed or state != READ else f"; up to {largest}% could be missed"), largest_missed_pct=NONE if changed else largest,
+               said_normals=every_in_words if normals is not None else NONE,
+               said_word=words[shared.word(changed, n, *every, rules) if changed else shared.TOO_FEW] if normals is not None else NONE,
                standing=standing, order=STANDINGS.index(standing) + 1,
                above_uncalled="yes" if any(r["verdict"] == shared.ABOVE and r["callers"] == NO_CALLER for r in seen) else "no",
                below_uncalled="yes" if any(r["callers"] == NO_CALLER for r in seen) and not any(r["verdict"] == shared.ABOVE and r["callers"] == NO_CALLER for r in seen) else "no",
@@ -495,7 +574,7 @@ def main(argv=None) -> int:
         normals = shared.normals_of(args.normals, args.bam, pysam.AlignmentFile)
         table = Table(args.variants) if args.variants else None
         with pysam.AlignmentFile(str(args.bam)) as bam, pysam.FastaFile(str(args.reference)) as reference:
-            placed, left = spots(rows, transcripts(args.transcripts, {r["Gene"].strip() for r in rows}), regions, reference)
+            placed, left = spots(rows, transcripts(args.transcripts, {r["Gene"].strip() for r in rows}), regions, reference, limits)
             made = [make(spot, bam, normals, table, reference, limits, rules, words, pairing) for spot in placed]
     except (alignment_facts.FactError, evidence_rules.RulesError, shared.ReadError, OSError, ValueError) as exc:
         sys.stderr.write(f"hotspot_reads: {exc}\n")

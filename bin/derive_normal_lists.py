@@ -13,11 +13,14 @@ through the same steps as a patient, with the same versions.
       --genes-hg38 PANEL_hg38_genes_chr.bed \\
       --hotspots NAME hotspots.tsv [--hotspots NAME2 hotspots2.tsv] --regions hotspot_regions.tsv \\
       --transcripts transcript_exons_hg38.tsv.gz --blacklist small_variant_blacklist.tsv \\
+      [--region-table 1 TABLE ...] \\
       --rules normal_list_rules.tsv --read-rules normal_read_rules.tsv --fact-rules alignment_fact_rules.tsv \\
       --evidence-rules al_evidence_rules.tsv --threads 32 --output-dir FOLDER
 
 --normal gives the number of a normal, the folder of its results and the name it has in them. The two
-tables of the alignments (columns normal, alignment, bytes) hold the same numbers.
+tables of the alignments (columns normal, alignment, bytes) hold the same numbers. --region-table names the table of
+the regions of a normal (its gene_cnv.tsv) where it does not lie among its results: a normal sequenced alone has none, and
+is read with the others as run-mates.
 
 A place comes from the results of the normals. How often each normal has it is counted in the
 alignments of all of them, whatever the callers say there: a caller that misses a place in one normal does not
@@ -30,9 +33,12 @@ make the place rarer. A normal with too few reads at a place is "not read" there
   repeats         of them, insertions and deletions of repeated sequence, by the stretch of the repeat
   segments        the segments of the chosen copy number hypothesis that are altered. Of a segment there are no
                   reads: a normal has it or not
+  low_regions     the regions of the panel whose call is one of low_calls in a normal, and in which normals. No reads are counted
+                  here either
   hotspots        every hotspot of the panels given: the changed reads of the normals together, on each strand, and
                   the fewest changed reads that would stand above them at a depth of 50 and of 80 reads. Where
-                  the change can be C to T or G to A at a CpG there is a row for that change as well
+                  the change can be C to T or G to A at a CpG there is a row for that change as well. A region has two
+                  rows: pieces of 1 or 2 bases, and pieces of 3 bases or more
   short_read_list the rows of the list of the short read assay that lie in a gene of the panel: how many normals show them
 
 The folder gets a MD5SUMS.txt over the lists: its checksum is what the pipeline holds (normal_lists_md5).
@@ -57,10 +63,10 @@ import hotspot_reads  # noqa: E402
 import normal_lists as lists  # noqa: E402
 import normal_reads as shared  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 RESULTS = dict(junctions="t2t/fusions/{id}.leukemia_annotated.tsv", on_hg38="t2t/fusions/{id}.junctions_on_hg38.tsv",
                variants="hg38/calls/small_variants/{id}/{id}.small_variants.all.tsv.gz",
-               segments="hg38/calls/copy_number/{id}/{id}.cn_selected.segments.tsv")
+               segments="hg38/calls/copy_number/{id}/{id}.cn_selected.segments.tsv", regions="t2t/gene_cnv/{id}.gene_cnv.tsv")
 DEPTHS = (50, 80)
 WRITTEN = (*lists.KEYS, "hotspots", "short_read_list")
 HOTSPOT_COLUMNS = ["panels", "hotspot", "chrom", "start", "end", "change", "kind", "changed", "reads", "share_pct", "changed_forward", "changed_reverse", "reads_forward",
@@ -244,7 +250,7 @@ def cpg_changes(spot, reference):
 
 def count_hotspot(job):
     """[(change, kind, [Counts])] of one hotspot: any change it is read for, and each change of the CpG kind."""
-    spot, bams, fasta, limits, rules = job
+    spot, bams, fasta, limits, rules, words = job
     if fasta not in OPEN:
         import pysam
         OPEN[fasta] = pysam.FastaFile(fasta)
@@ -258,19 +264,19 @@ def count_hotspot(job):
             c[2 + reverse] += 1
             c[reverse] += bool(what) if spot.pieces else what != own
         every.append(lists.Counts(number, *c, 0, "."))
-    out.append(("any piece" if spot.pieces else "any change", "piece" if spot.pieces else "codon", every))
+    out.append((words[spot.pieces] if spot.pieces else "any change", "piece" if spot.pieces else "codon", every))
     for name, place, ref, alt in () if spot.pieces else cpg_changes(spot, reference):
         found = count_variant(((spot.chrom, place + 1, place + 1, ref, alt), bams, limits, dict(good_min_quality=0)))
         out.append((f"{name} ({spot.chrom}:{place + 1} {ref}>{alt})", "C>T or G>A at a CpG", found))
     return out
 
 
-def hotspot_rows(named, bams, args, reference, limits, rules, threads):
+def hotspot_rows(named, bams, args, reference, limits, rules, words, threads):
     held = {}
     for panel, path in named:
         rows = shared.rows_of(path, ["Gene", "Hotspot", "Match_Type", "Disease_Context"])
         known = hotspot_reads.transcripts(args.transcripts, {r["Gene"].strip() for r in rows})
-        for spot in hotspot_reads.spots(rows, known, shared.rows_of(args.regions), reference)[0]:
+        for spot in hotspot_reads.spots(rows, known, shared.rows_of(args.regions), reference, limits)[0]:
             key = (spot.gene, spot.place, spot.pieces)
             if key in held:
                 held[key][0].append(panel)
@@ -278,7 +284,7 @@ def hotspot_rows(named, bams, args, reference, limits, rules, threads):
             else:
                 held[key] = ([panel], spot)
     out = []
-    jobs = [(spot, bams, str(args.reference_hg38), limits, rules) for _panels, spot in held.values()]
+    jobs = [(spot, bams, str(args.reference_hg38), limits, rules, words) for _panels, spot in held.values()]
     for (panels, spot), found in zip(held.values(), spread(jobs, count_hotspot, threads)):
         for change, kind, records in found:
             k, n = sum(r.reads for r in records), sum(r.of for r in records)
@@ -291,7 +297,7 @@ def hotspot_rows(named, bams, args, reference, limits, rules, threads):
                 row[f"lowest_above_pct_at_{depth}"] = f"{100 * low / depth:.0f}" if low else "none"
             row.update({f"lowest_above_pct_at_{d}": row.pop(f"lowest_above_pct_at_{d}") for d in DEPTHS})
             out.append(row)
-    return sorted(out, key=lambda r: (r["hotspot"], r["kind"] != "codon", r["change"]))
+    return sorted(out, key=lambda r: (r["hotspot"], r["kind"] == "C>T or G>A at a CpG", r["change"]))
 
 
 # ------------------------------------------------------------- the list of the short read assay
@@ -363,8 +369,23 @@ def segment_places(runs, rules, everyone):
                 same[1].add(number)
             else:
                 held.append((one, {number}))
+    return [(one, [has_it(n, n in seen, True, rules) for n in everyone]) for one, seen in held]
+
+
+def has_it(number, seen, looked, rules):
+    """The Counts of a normal where no reads are counted: it has the place, or not, or was not read there."""
     many = rules["seen_min_reads"]
-    return [(one, [lists.Counts(n, many if n in seen else 0, 0, max(many, rules["place_min_reads"]), 0, 0, ".") for n in everyone]) for one, seen in held]
+    return lists.Counts(number, many if seen else 0, 0, max(many, rules["place_min_reads"]) if looked else 0, 0, 0, ".")
+
+
+def region_places(runs, rules, words, everyone):
+    """[(region, [Counts])] of the regions of the panel that read low in one normal or more."""
+    low, held = set(words["low_calls"].split("|")), {}
+    for number, results in runs:
+        for row in lists.table(results["regions"]):
+            of = held.setdefault((row["region"], row["chrom"], int(row["start"]), int(row["end"])), {})
+            of[number] = row["call"] in low
+    return [(one, [has_it(n, of.get(n, False), n in of, rules) for n in everyone]) for one, of in held.items() if any(of.values())]
 
 
 # ------------------------------------------------------------- the lists
@@ -401,6 +422,7 @@ def main(argv=None) -> int:
     for name in ("normals-t2t", "normals-hg38", "reference-hg38", "genes-t2t", "genes-hg38", "receptor-loci", "regions", "transcripts", "blacklist", "rules", "read-rules", "fact-rules",
                  "evidence-rules", "output-dir"):
         ap.add_argument(f"--{name}", required=True, type=Path)
+    ap.add_argument("--region-table", nargs=2, action="append", default=[], metavar=("NUMBER", "TABLE"))
     ap.add_argument("--hotspots", nargs=2, action="append", required=True, metavar=("PANEL", "TABLE"))
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     ap.add_argument("--threads", type=int, default=1)
@@ -409,12 +431,16 @@ def main(argv=None) -> int:
     import pysam
     try:
         rules, words = lists.load_rules(args.rules)
-        evidence, limits, (read_rules, _read_words) = evidence_rules.load(args.evidence_rules), alignment_facts.load(args.fact_rules), shared.load_rules(args.read_rules)
+        evidence, limits, (read_rules, read_words) = evidence_rules.load(args.evidence_rules), alignment_facts.load(args.fact_rules), shared.load_rules(args.read_rules)
         numbers = [n for n, _o, _i in args.normal]
         if len(set(numbers)) != len(numbers) or not all(n.isdigit() for n in numbers):
             raise lists.ListError("a normal is a number, given once")
         runs = [(n, {what: Path(out) / path.format(id=name) for what, path in RESULTS.items()}) for n, out, name in args.normal]
+        given = dict(args.region_table)
+        if set(given) - set(numbers):
+            raise lists.ListError("--region-table names a normal that is not given")
         for n, results in runs:
+            results["regions"] = Path(given.get(n, results["regions"]))
             lacking = [p.name for p in results.values() if not p.is_file()]
             if lacking:
                 raise lists.ListError(f"normal {n}: {len(lacking)} of its results are not there: " + ", ".join(w for w, p in results.items() if not p.is_file()))
@@ -452,7 +478,9 @@ def main(argv=None) -> int:
 
     held = segment_places(runs, rules, numbers)
     put("segments", lists.KEYS["segments"] + lists.SAID, of_places([dict(zip(lists.KEYS["segments"], one)) for one, _r in held], [r for _o, r in held], rules, words, "segments"))
-    put("hotspots", HOTSPOT_COLUMNS, hotspot_rows(args.hotspots, on_hg38, args, reference, limits, read_rules, args.threads))
+    held = sorted(region_places(runs, rules, words, numbers), key=lambda r: r[0][1:])
+    put("low_regions", lists.KEYS["low_regions"] + lists.SAID, of_places([dict(zip(lists.KEYS["low_regions"], one)) for one, _r in held], [r for _o, r in held], rules, words, "low_regions"))
+    put("hotspots", HOTSPOT_COLUMNS, hotspot_rows(args.hotspots, on_hg38, args, reference, limits, read_rules, read_words, args.threads))
     rows, every = old_list_rows(args.blacklist, genes, on_hg38, limits, rules, words, args.threads)
     put("short_read_list", OLD_LIST_COLUMNS, rows)
     sys.stderr.write(f"derive_normal_lists: {len(rows)} of {every} rows of the short read list lie in a gene of the panel\n")

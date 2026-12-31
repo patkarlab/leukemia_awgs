@@ -106,6 +106,7 @@ def drive(report, out_json):
         seen["order"] = page.evaluate("""() => Array.from(document.querySelectorAll('section.cr-tab[data-tab="quality"] > .cr-part')).map(p =>
             [p.dataset.part, Array.from(p.children).filter(n => n.id).map(n => n.id)])""")
         seen["raised"] = page.inner_text("#block-qc_raised")
+        seen["low"] = page.eval_on_selector_all("#block-qc_low tbody tr", "e => e.map(r => Array.from(r.cells).map(c => c.innerText.trim()))")
         seen["cards"] = page.eval_on_selector_all("#block-qc_cards .ov-card", "e => e.map(c => [c.dataset.item, c.querySelector('.ov-value').textContent])")
         seen["folded"] = page.evaluate("() => { const d = document.querySelector('#table-pipeline_checks details.cr-folded'); return [d.open, d.querySelector('summary').innerText]; }")
         page.evaluate("() => window.REPORT_PAGE.showTab('quality', 'run')")
@@ -301,11 +302,13 @@ def main(argv=None):
         check("4 the first part of the tab: what failed, the cards, the charts, the depth of each region",
               seen["order"][0][0] == "figures" and order["figures"] == [
                   "block-qc_raised", "block-qc_cards", "chart-qc_regions", "chart-qc_depth", "chart-qc_lengths",
-                  "chart-qc_quality", "block-qc_way", "table-qc_region_depth"], order["figures"])
+                  "chart-qc_quality", "block-qc_way", "block-qc_low", "table-qc_region_depth"], order["figures"])
         check("4 the other parts: enrichment and sex, then the run with its versions, gates and checks",
               order["enrichment"][0] == "table-enrichment_status" and {"table-sample_sex", "table-xy_window"} <= set(order["enrichment"])
               and order["run"][-4:] == ["table-software_versions", "table-panel_consistency", "table-code_symbols", "table-pipeline_checks"]
               and "table-sample_sheet" in order["run"], order)
+        every = "Reads low in every normal: a loss cannot be told from depth here."
+        check("4 the regions that read low in every normal stand in a list of their own, those low in one do not", [(r[0], r[3], r[4]) for r in seen["low"]] == [("REGION25", "low in 3 of 3 normals", every)], seen["low"])
         checks = rows_of(next((top / "published" / "pipeline_info" / "checks").rglob("*.pipeline_checks.tsv")))
         failed = [r["check"] for r in checks if r["status"] in ("failed", "noted")]
         check("4 what failed or notes something stands open at the head", failed and all(c in seen["raised"] for c in failed), seen["raised"])

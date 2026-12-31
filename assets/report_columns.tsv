@@ -499,6 +499,8 @@ gene_regions	copies_here_said	3	Copies, and why	yes	yes	wording	none	The same as
 gene_regions	copies_measured_here	4	Copies measured, whole sample	yes	yes	result	none	The mean copies over all cells of the sample that the depth of the region gives. A gene lost in part of the cells lies between the copies of the leukaemia and those of a normal cell.
 gene_regions	against_own_chromosome	5	Against its own chromosome	yes	yes	result	none	How the region reads against the median level of its own chromosome. On a chromosome lost as a whole every gene reads no difference: this is a level and no number of copies.
 gene_regions	copies_here_expected	45	Copies expected here	no	no	result	none	The copies the hypothesis expects on that chromosome where nothing is changed; where the fit has no bin, those of a normal cell.
+gene_regions	normals_low	217	Low in the normals	no	yes	result	none	In how many normals of the lists the region reads low against its own chromosome, of those it was read in; none where it reads low in none.
+gene_regions	reads_low	218	Reads low in every normal	no	yes	wording	none	Whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
 gene_segments	region	1	Region	yes	yes	result	none	The region of the panel the segment lies in.
 gene_segments	chrom	202	Chr	no	yes	result	none	The chromosome.
 gene_segments	start	203	Start	no	yes	result	none	The fitted first position of the segment.
@@ -546,6 +548,8 @@ gene_segments	junction_edges	43	Junction edges	no	no	result	none	The edge or edg
 gene_segments	junction_distances_bp	44	Junction distances (bp)	no	no	result	none	The distance of each junction end from the edge.
 gene_segments	reference_kind	45	Reference	no	no	result	none	What the depth is divided by.
 gene_segments	reference_n	46	Samples in the reference	no	no	result	none	The number of samples in the reference.
+gene_segments	normals_low	217	Low in the normals	no	yes	result	none	In how many normals of the lists the region reads low against its own chromosome, of those it was read in; none where it reads low in none.
+gene_segments	reads_low	218	Reads low in every normal	no	yes	wording	none	Whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
 junction_depth_support	sv_id	201	Junction	no	yes	result	none	The junction, by the id of its record in the table of junctions.
 junction_depth_support	sv_type	2	Type	yes	yes	result	none	The type the callers give the junction.
 junction_depth_support	region	1	Region	yes	yes	result	none	The region of the panel the junction lies in.
@@ -642,6 +646,8 @@ variants_pass|variants_all|germline_candidates	normals_left_out	149	Left out by 
 hotspot_reads	hotspot	10	Hotspot	yes	yes	result	none	The gene and the residue or region.
 hotspot_reads	change	20	Change	yes	yes	result	none	The change the line shows: of those above the normals, else of all, the one with the most reads; the change the hotspot names before others.
 hotspot_reads	said	30	Reads that show a change	yes	yes	result	none	Reads with any change that is looked for, of all reads there.
+hotspot_reads	said_normals	35	The same in the normals	yes	yes	result	none	Reads with any change that is looked for in the normals: the whole line against the whole line, where the column Normals is for the one change shown.
+hotspot_reads	said_word	36	The line against the normals	no	yes	result	none	Whether all changed reads of the line together stand above those of the normals: above the normals, as in the normals, or too few reads to say. The assay makes many pieces of 1 or 2 bases.
 hotspot_reads	change_reads	40	Reads with the change	yes	yes	result	none	Reads with the change that is shown.
 hotspot_reads	reads	50	All reads	yes	yes	result	none	Reads that cover the place from end to end with good bases there.
 hotspot_reads	change_share_pct	60	Share, per cent	yes	yes	result	none	Reads with the change that is shown, per cent of all reads there.
@@ -658,7 +664,7 @@ hotspot_reads	reason	160	Reason	no	yes	wording	none	Why the hotspot is not read 
 hotspot_reads	igv_page	170	IGV	yes	no	wording	pages:igv/hotspots; locus:chrom,page_position; text:IGV	The page of the reads on GRCh38. Hotspots that lie close together share one page, and the link opens it at the change that is shown.
 hotspot_reads	gene	180	Gene	no	no	result	none	The gene.
 hotspot_reads	place	190	Place	no	no	result	none	The residue or the region.
-hotspot_reads	looked_for	200	Looked for	no	no	wording	none	The codon, or inserted and deleted pieces.
+hotspot_reads	looked_for	200	Looked for	no	no	wording	none	The codon; or, of a region, one of its two lines: inserted and deleted pieces of 1 or 2 bases, or of 3 bases or more.
 hotspot_reads	rows	210	Rows of the hotspot table	no	no	wording	none	The hotspots of the panel this row stands for.
 hotspot_reads	diseases	220	Diseases	no	no	wording	none	The diseases the panel lists the hotspot for.
 hotspot_reads	transcript	230	Transcript	no	no	result	none	The transcript the residue is counted on.
@@ -1267,6 +1273,8 @@ qc_region_depth	pct_at_15	9	At least 15x, per cent	yes	yes	result	none	The share
 qc_region_depth	pct_at_20	10	At least 20x, per cent	yes	yes	result	none	The share of its bases covered at least 20 times.
 qc_region_depth	pct_at_30	11	At least 30x, per cent	yes	yes	result	none	The share of its bases covered at least 30 times.
 qc_region_depth	order	12	Place	no	no	result	none	Its place in genome order.
+qc_region_depth	normals_low	13	Low in the normals	yes	yes	result	none	In how many normals of the lists the region reads low against its own chromosome, of those it was read in; none where it reads low in none.
+qc_region_depth	reads_low	14	Reads low in every normal	no	yes	wording	none	Whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
 qc_figures	label	1	Figure	yes	yes	result	none	The name of the figure.
 qc_figures	value	2	Value	yes	yes	result	none	Its value.
 qc_figures	unit	3	Unit	yes	yes	result	none	Its unit.
@@ -1316,6 +1324,7 @@ cn_changes	size_bp	23	Size, bases	no	no	result	none	The length in bases, for sor
 cn_changes	change_id	24	Key	no	no	result	none	The key of the row.
 cn_changes	place	25	Order	no	no	result	none	The place of the row in the starting order.
 cn_changes	gene_exons	28	Exons of the gene	no	no	result	none	The exons the segment covers of the gene in the column Gene, whole or in part, in the transcript the report draws; none where it covers no exon of it.
+cn_changes	reads_low	31	Reads low in every normal	no	yes	wording	none	Of a segment inside a gene: whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
 cn_drivers	gene	1	Gene	yes	yes	result	none	The entry of the panel.
 cn_drivers	reading	2	Reading	yes	yes	result	none	Tumour suppressor gene loss: the gene is marked as a tumour suppressor and has fewer copies than expected. Oncogene gain: it is marked as an oncogene and has more.
 cn_drivers	copies	3	Copies	yes	yes	result	none	The copies the chosen hypothesis gives the gene, as the table of the regions says them: those of the segment the gene lies in, 0 where nothing of the gene is left.

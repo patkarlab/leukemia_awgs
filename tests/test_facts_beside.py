@@ -40,7 +40,8 @@ import report_config  # noqa: E402
 
 PASSES, FAILURES = 0, []
 NOT_COUNTED = facts_beside.NOT_COUNTED
-KINDS = ("junctions_on_hg38", "allele_molecules", "pgx_entry_deletions", "variant_strands", "normals_junctions", "normals_variants", "normals_segments")
+KINDS = ("junctions_on_hg38", "allele_molecules", "pgx_entry_deletions", "variant_strands", "normals_junctions", "normals_variants", "normals_segments",
+         "normals_regions")
 EVENTS, JUNCTIONS, VARIANTS, ENTRIES = "rearrangement_events", "junctions", "variants_pass", "pgx_entries"
 ROWS = {EVENTS: 200, VARIANTS: 200, ENTRIES: 200}
 LOOK = r"""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), words = n => n.innerText.replace(/\s+/g, ' ').trim();
@@ -89,7 +90,7 @@ def units(tmp):
 def assets():
     cfg = report_config.ReportConfig(REPO / "assets")
     of = [(tid, rule) for tid, form in cfg.forms.items() for rule in form["facts_from"]]
-    check("2 seven kinds are used", {rule["kind"] for _tid, rule in of} == set(KINDS), of)
+    check("2 eight kinds are used", {rule["kind"] for _tid, rule in of} == set(KINDS), of)
     check("2 a table may have facts from two kinds of file", len([tid for tid, _rule in of]) > len({tid for tid, _rule in of}), of)
     for tid, rule in of:
         text = (REPO / "assets" / "report_columns.tsv").read_text().splitlines()
@@ -193,7 +194,7 @@ def without(tmp):
     handed = [p for name, of in sorted(manifest["rule_files"].items()) for p in ("--rule-file", f"{name}=rules/{of['file']}")]
     listed = (case / "inputs.tsv").read_text().splitlines(keepends=True)
     lines = [ln for ln in listed if not set(ln.rstrip("\n").split("\t")) & set(KINDS)]
-    check("4 the example is handed the seven files", len(listed) - len(lines) == 7, len(listed) - len(lines))
+    check("4 the example is handed the eight files", len(listed) - len(lines) == 8, len(listed) - len(lines))
     (case / "less.tsv").write_text("".join(lines))
 
     def run(script, *more):
@@ -205,7 +206,7 @@ def without(tmp):
         return
     built, facts = final_report.read_manifest(case / "built"), {"hg38_one_piece", "hg38_all_in_one_piece", "alt_molecules", "alt_molecules_found", "whole_entry_deletion",
                                                                         "strand_reads", "normals_reads", "normals_word", "strand_line",
-                                                                        "normals_list", "normals_class", "normals_keeps", "normals_left_out"}
+                                                                        "normals_list", "normals_class", "normals_keeps", "normals_left_out", "normals_low", "reads_low"}
     # the tier rests on one of the facts (events_at_the_place): these columns differ in the one event that lies at such a place
     rests = {"tier", "tier_rank", "known_place_doubt"}
     other = {t["id"]: t for t in built["tables"]}
@@ -217,7 +218,7 @@ def without(tmp):
         check(f"4 {t['id']}: every other cell is the same", {n: c for n, c in full.items() if n not in facts | rests} == {n: c for n, c in bare.items() if n not in facts | rests} and other[t["id"]]["rows"] == t["rows"],
               [n for n in full if n not in facts | rests and full[n] != bare.get(n)])
         for name in facts & set(bare):
-            check(f"4 {t['id']}: {name} reads not counted", set(bare[name]) <= {NOT_COUNTED, "none", "not stated"} and NOT_COUNTED in bare[name], set(bare[name]))
+            check(f"4 {t['id']}: {name} reads not counted", set(bare[name]) <= {NOT_COUNTED, "none", "not stated", "not applicable"} and NOT_COUNTED in bare[name], set(bare[name]))
     events_at_the_place(case, manifest, run)
     path = next(case.glob("**/*.allele_molecules.tsv"))
     check("4 the check of the report as it was built", run("check_report.py", "--report", "report", "--inputs", "inputs.tsv").returncode == 0)

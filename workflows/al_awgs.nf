@@ -856,11 +856,16 @@ workflow AL_AWGS {
                               .groupTuple(by: 0), by: 0)
                     .join(cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.segments.tsv')) }, by: 0, remainder: true)
                     .filter { row -> row[1] && row[2] }
-                    .map { meta, junctions, variants, segments -> tuple(meta, junctions, variants, segments ?: []) }
+                    .join(T2T_TRACK.out.gene_cnv
+                              .mix(ch_qc_figures.qc_region_depth ?: Channel.empty())
+                              .groupTuple(by: 0), by: 0, remainder: true)
+                    .filter { row -> row[1] && row[2] }
+                    .map { meta, junctions, variants, segments, regions -> tuple(meta, junctions, variants, segments ?: [], regions ?: []) }
                     .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
-                    .map { meta, junctions, variants, segments, bam, bai ->
+                    .map { meta, junctions, variants, segments, regions, bam, bai ->
                         tuple(meta, junctions.toList().sort { one -> one.name }, variants.toList().sort { one -> one.name }, segments, bam, bai,
-                              hotspotsOf(meta), file(params.panels[meta.panel].evidence_rules, checkIfExists: true))
+                              hotspotsOf(meta), file(params.panels[meta.panel].evidence_rules, checkIfExists: true),
+                              regions.toList().sort { one -> one.name })
                     },
                 normalLists(),
                 normalsTable(),
@@ -868,7 +873,8 @@ workflow AL_AWGS {
                 file(params.hg38_fai,              checkIfExists: true),
                 file(params.transcript_exons_hg38, checkIfExists: true),
                 file(params.hotspot_regions,       checkIfExists: true),
-                file(params.normal_list_rules,     checkIfExists: true)
+                file(params.normal_list_rules,     checkIfExists: true),
+                file(params.alignment_fact_rules,  checkIfExists: true)
             )
         }
         def report_kinds = [
@@ -892,6 +898,7 @@ workflow AL_AWGS {
             normals_junctions       : params.normal_lists ? NORMAL_LIST_MARKS.out.junctions : Channel.empty(),
             normals_variants        : params.normal_lists ? NORMAL_LIST_MARKS.out.variants  : Channel.empty(),
             normals_segments        : params.normal_lists ? NORMAL_LIST_MARKS.out.segments  : Channel.empty(),
+            normals_regions         : params.normal_lists ? NORMAL_LIST_MARKS.out.regions   : Channel.empty(),
             junctions_excluded      : T2T_TRACK.out.excluded_junctions,
             tandem_duplications     : HG38_TRACK.out.focal_dup,
             intragenic_duplications : T2T_TRACK.out.focal_dup,

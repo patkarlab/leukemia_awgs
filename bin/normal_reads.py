@@ -45,7 +45,7 @@ from pathlib import Path
 
 RULES = ("base_min_quality", "hotspot_min_reads", "normal_min_reads", "normals_min_reads", "above_normals_pct", "other_strand_pct",
          "piece_min_bp", "missed_certainty_pct")
-WORDS = ("above", "as_in", "too_few", "normals", "normals_unread", "normals_none", "strand_line", "strand_line_unread")
+WORDS = ("above", "as_in", "too_few", "normals", "normals_unread", "normals_none", "strand_line", "strand_line_unread", "pieces_short", "pieces_long")
 ABOVE, AS_IN, TOO_FEW = "above", "as_in", "too_few"
 SKIPPED = 0xF04                 # unmapped, secondary, failed, duplicate, supplementary
 NORMAL_COLUMNS = ["normal", "alignment", "bytes"]

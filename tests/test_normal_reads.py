@@ -10,6 +10,8 @@ bin/hotspot_reads.py, bin/variant_strands.py), on a made-up gene and made-up rea
      the lowest number of reads that stands above; the chance worked out by hand
   3  the place of a hotspot: a residue, a range, a residue of the other strand, a codon over two
      exons, an exon, a frameshift, a region of its own table; and each reason for "not placed"
+     a frameshift is told by the first residue that differs, on both strands: a base put in
+     anywhere in the repeat before the codon counts, one taken out there is of another residue
   4  the reads at a hotspot: no read, one changed read, two changed reads of one molecule, both
      strands, a base of low quality, a gap, an inserted piece, too few reads; another change at the
      residue, the amino acid that stays; the callers; a gene on the other strand
@@ -144,6 +146,7 @@ def word(rules, words):
           and normal_reads.in_normals([(0, 10), (0, 5)], rules, words)[0] == "normals: not read there (15 reads)")
 
 
+LINES = ("pieces of 1 or 2 bases", "pieces of 3 bases or more")
 HEAD = ["Gene", "Hotspot", "Match_Type", "Disease_Context"]
 HOTSPOTS = [("GENEP", "R5", "residue"), ("GENEP", "V10F", "specific_aa"), ("GENEP", "G12", "residue"), ("GENEP", "A20", "residue"), ("GENEP", "W34", "residue"),
             ("GENEP", "exon1_indel", "exon_indel_exon1"), ("GENEP", "K40fs", "residue_40_41"), ("GENEP", "zone", "exon_indel_zone"), ("GENEM", "R7", "residue"),
@@ -169,14 +172,15 @@ def places(tmp):
     with pysam.FastaFile(str(tmp / "ref.fa")) as reference:
         rows = read(tmp / "hotspots.tsv")
         known = hotspot_reads.transcripts(tmp / "transcripts.tsv", {r["Gene"] for r in rows})
-        placed, left = hotspot_reads.spots(rows, known, read(tmp / "regions.tsv"), reference)
-    at = {f"{s.gene} {s.place}": s for s in placed}
+        placed, left = hotspot_reads.spots(rows, known, read(tmp / "regions.tsv"), reference, dict(allele_shift_bp=12))
+    words = normal_reads.load_rules(RULES)[1]
+    at = {s.name(words): s for s in placed}
     check("3 the codons", at["GENEP R5"].places == [1012, 1013, 1014] and at["GENEP W34"].places == [1099, 1500, 1501] and at["GENEM R7"].places == [3101, 3100, 3099],
           {k: s.places for k, s in at.items()})
     check("3 a range is a hotspot for each residue", {"GENEP A50", "GENEP A51", "GENEP A52"} <= set(at), sorted(at))
     check("3 two rows of one place are one hotspot", at["GENEP R5"].rows == ["R5", "R5C"] and at["GENEP R5"].named == {None, "C"}, at["GENEP R5"].rows)
-    check("3 the regions", at["GENEP exon 1"].places == (1000, 1100) and at["GENEP residues 45 to 48"].span == (1532, 1544)
-          and at["GENEP residues 40 to 41"].frameshift and not at["GENEP exon 1"].frameshift, [at[k].places for k in at if at[k].pieces])
+    check("3 the regions", at[f"GENEP exon 1: {LINES[1]}"].places == (1000, 1100) and at[f"GENEP residues 45 to 48: {LINES[0]}"].span == (1532, 1544)
+          and at[f"GENEP residues 40 to 41: {LINES[0]}"].frame and not at[f"GENEP exon 1: {LINES[0]}"].frame, [at[k].places for k in at if at[k].pieces])
     said = {(g, n): reason for g, n, reason, _r, _d in left}
     want = {("GENEP", "any"): "whole gene", ("GENEP", "fused"): "rearrangement", ("GENEX", "R5"): "no transcript", ("GENED", "A2"): "more than one place", ("GENEP", "K5"): "is R and not K",
             ("GENEP", "A99"): "has no residue 99", ("GENEP", "exon9"): "has no exon 9"}
@@ -221,8 +225,12 @@ def hotspots(tmp, text):
           ("G12D", "1", "too few reads to say", "another change", "yes", "no"), at["GENEP G12"])
     check("4 a base of low quality is counted beside", int(at["GENEP G12"]["low_quality_reads"]) == 1 and int(at["GENEP A20"]["gap_reads"]) == 1, at["GENEP G12"])
     check("4 the amino acid stays", of("GENEP A20", "change") == ("A20=",) and next(c for c in changes if c["hotspot"] == "GENEP A20")["row_change"] == "no: the amino acid stays", at["GENEP A20"])
-    check("4 an inserted piece, a few bases apart in two reads", of("GENEP exon 1", "change", "change_reads", "looked_for")[1:] == ("2", "inserted and deleted pieces")
-          and at["GENEP exon 1"]["change"].startswith("5 bp inserted at 107"), at["GENEP exon 1"])
+    check("4 an inserted piece, a few bases apart in two reads", of(f"GENEP exon 1: {LINES[1]}", "change", "change_reads", "looked_for")[1:] == ("2", LINES[1])
+          and at[f"GENEP exon 1: {LINES[1]}"]["change"].startswith("5 bp inserted at 107"), at[f"GENEP exon 1: {LINES[1]}"])
+    check("4 pieces of 1 or 2 bases stand on a line of their own", of(f"GENEP exon 1: {LINES[0]}", "change_reads", "changed_reads", "looked_for", "standing") == ("0", "0", LINES[0], "no change"),
+          at[f"GENEP exon 1: {LINES[0]}"])
+    check("4 the whole line stands beside that of the normals", of(f"GENEP exon 1: {LINES[1]}", "said", "said_normals") == ("3 of " + at[f"GENEP exon 1: {LINES[1]}"]["reads"] + " reads", "normals: 0 of 80 reads, in 0 of 2"),
+          at[f"GENEP exon 1: {LINES[1]}"])
     check("4 the other strand", of("GENEM R7", "change", "change_reads", "standing") == ("R7H", "9", "a change above the normals")
           and next(c for c in changes if c["hotspot"] == "GENEM R7")["alt"] == "T", at["GENEM R7"])
     check("4 a codon over two exons counts the reads over both", of("GENEP W34", "reads", "changed_reads", "standing") == ("16", "0", "no change")
@@ -281,6 +289,29 @@ def strands(tmp, text):
         check(f"6 other words: {what}", row["strand_line"] == words["strand_line_unread"], row)
 
 
+def frames():
+    """A run of G before the codon a frameshift is named by, as an aligner writes a base more of it: at the
+    first base of the run on the reference, which is its last base for a gene on the other strand."""
+    coding = "ATGGCTGGAGGGGGTGGCCCGGCTGCTTAA"          # M A G G G G P A A stop: GGA GGG GGT GGC, a G more gives GGA GGG GGG TGG
+
+    class Bases:
+        def __init__(self, text):
+            self.text = text
+
+        def fetch(self, _chrom, start, end):
+            return self.text[start:end]
+    size = len(coding)
+    for strand, text, first, last in (("+", coding, 9, 14), ("-", coding.translate(TURN)[::-1], size - 14, size - 9)):
+        of = dict(exons=[(0, size)], coding=[(0, size)], strand=strand, chrom=CONTIG)
+        frame, more = hotspot_reads.Frame(of, 6, 6, 12, Bases(text)), "G" if strand == "+" else "C"
+        check(f"3 a base more anywhere in the run is of the residue that differs first ({strand})",
+              {frame.residue_after(p, 1, more) for p in range(first, last + 1)} == {6} and frame.holds(first, 1, more), [frame.residue_after(p, 1, more) for p in range(first, last + 1)])
+        check(f"3 a base less is of the residue before ({strand})", {frame.residue_after(p, -1, "") for p in range(first, last)} == {5} and not frame.holds(first, -1, ""),
+              [frame.residue_after(p, -1, "") for p in range(first, last)])
+        check(f"3 a piece outside the codons is of none ({strand})", frame.residue_after(-40, 1, "A") is None and frame.residue_after(500, -2, "") is None)
+        check(f"3 the reads cover the codons before it as well ({strand})", frame.span[1] - frame.span[0] == 3 * 7, frame.span)
+
+
 def panels():
     """The table of the repository, on the transcripts of the repository; the letters need the reference, so any will do."""
     class Any:
@@ -292,7 +323,7 @@ def panels():
     known = hotspot_reads.transcripts(ASSETS / "transcript_exons_hg38.tsv.gz", {r["Gene"].strip() for r in rows})
     regions, reasons = read(ASSETS / "hotspot_regions.tsv"), []
     for row in rows:
-        found = hotspot_reads.place_row(row, known, regions, Any)
+        found = hotspot_reads.place_row(row, known, regions, Any, 12)
         if not isinstance(found, list):
             reasons.append(found)
     real = [r for r in reasons if r not in (hotspot_reads.WHOLE_GENE, hotspot_reads.FUSION) and " is ? and not " not in r]
@@ -327,6 +358,7 @@ def main():
         places(tmp)
         hotspots(tmp, text)
         strands(tmp, text)
+    frames()
     panels()
     step()
     print(f"{PASSES} passed, {len(FAILURES)} failed")

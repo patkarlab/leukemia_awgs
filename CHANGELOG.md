@@ -2,6 +2,19 @@
 
 ## After 0.2.0
 
+**Regions that read low in every normal.** The lists of the normals have a new one, `low_regions.tsv`: the regions of the panel that the
+gene-level step calls lost in a normal, and in which normals. Beside such a region, its segments and the changes made from them, and
+in a list of the tab Quality, the report says "Reads low in every normal: a loss cannot be told from depth here." where all normals it was read in
+show it. The regions come from the tables of the normals (`--region-table` of `bin/derive_normal_lists.py` names one that does not lie among
+the results of its run) and are found by their place, so that a panel with other edges finds them too. No call, view or filter changes.
+
+**Hotspots that are stretches have two lines.** The inserted and deleted pieces in an exon or a range of residues are counted apart: those of
+1 or 2 bases, and those of 3 bases or more, each against the same line of the normals. The assay makes many of the first kind, and a true
+frameshift can be one base long, so both are shown. A new column says how all changes of the line compare with the normals, beside the one
+for the change that is shown. **Corrected with it:** at a hotspot that names a frameshift (G646fs, W288fs) a piece is now counted by the first
+residue that differs after it. An aligner writes a base more in a run of one base at the start of the run; the commonest frameshift of
+ASXL1 lies nine bases before the codon it is named by, and was not counted at its hotspot. The tables of the callers are made another way and do not change.
+
 **Known places: from how many reads a normal counts.** The table has a second number beside `normals`: `normals_any`, for which one read is
 enough. The words beside a junction give both where they differ ("Also in 2 of 3 normals (3 of 3 where one read is enough)"), and the head of
 the table says from how many reads on a normal counts. Two more places of PAR1 on chromosome X have a row: chrX:583,281-1,347,990 and

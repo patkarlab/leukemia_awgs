@@ -1809,6 +1809,9 @@ VARIANT_PAGE_READS = 12          # made-up reads over a row
 VARIANT_PAGE_LINE = 100_000      # bases in a line of the made-up reference
 
 
+# The regions of the panel that read low in the made-up normals: in how many of three.
+LOW_REGIONS = {"ARRAY_REGION": 3, "REGION25": 3, "GENE3": 1}
+
 # The hotspots of the case, on made-up genes of one exon of 100 codons: the
 # row of the hotspot table, the codon of the reference and the one the changed
 # reads have, the reads that show it and all reads there. Then the same of the
@@ -2309,6 +2312,16 @@ def make_marks(work, note, junctions, variants, read):
             said = marks(0, "", "") if row["altered"] == "yes" else dict(zip(mark_normal_lists.MARKS, ("none", "none", "none", "no")))
             out.append(dict({c: row[c] for c in mark_normal_lists.SEGMENT_KEY[1:]}, source_label=mark_normal_lists.HYPOTHESIS.search(path.name).group(1), **said))
     write_table(folder / f"{CASE}.normals_segments.tsv", mark_normal_lists.SEGMENT_KEY + mark_normal_lists.MARKS, out, notes=[note])
+
+def make_region_marks(work):
+    """In how many of three made-up normals a region of the panel reads low, by its name: the regions of
+    the table of gene-level depth and of the table of the quality tab."""
+    words, names = normal_lists.load_rules(REPO / "assets" / "normal_list_rules.tsv")[1], {}
+    for path in (work / "published" / "t2t" / "gene_cnv" / f"{CASE}.gene_cnv.tsv", work / "published" / "t2t" / "qc" / CASE / f"{CASE}.qc_region_depth.tsv"):
+        names.update((row["region"], None) for row in normal_lists.table(path))
+    out = [dict(region=name, normals_low=words["low_in"].format(seen=LOW_REGIONS[name], of=3) if name in LOW_REGIONS else mark_normal_lists.NONE,
+                reads_low=words["reads_low"] if LOW_REGIONS.get(name) == 3 else mark_normal_lists.NONE) for name in names]
+    write_table(work / "published" / "normals" / CASE / f"{CASE}.normals_regions.tsv", ["region"] + mark_normal_lists.REGION_MARKS, out, notes=["made up; no patient"])
 
 
 # The pharmacogenomic tables of the case. Entries, allele classes, drugs,
@@ -3582,6 +3595,7 @@ def main(argv=None) -> int:
     junction_facts, allele_facts = make_facts(work)
     pgx_rows, pgx_positions, pgx_facts = make_pharmacogenomics(work, python)
     panel_regions = make_quality(work, python)
+    make_region_marks(work)
     checks, listed_files = make_checks(work)
     kinds = collect_inputs(work)
     said = build_report(work, python)

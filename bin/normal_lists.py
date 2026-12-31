@@ -12,6 +12,7 @@ The lists
   small_variants.tsv   the position and both alleles
   repeat_regions.tsv   insertions and deletions of repeated sequence: the stretch of the repeat
   segments.tsv         both edges and the copies
+  low_regions.tsv      the regions of the panel that read low in a normal: chromosome, start and end
   hotspots.tsv         the changed reads of the normals at every hotspot
   short_read_list.tsv  the rows of the list that came from the short read assay
 
@@ -39,8 +40,9 @@ from statistics import median
 from typing import NamedTuple
 
 NUMBERS = ("seen_min_reads", "place_min_reads", "inherited_min_pct", "technical_max_pct", "technical_min_normals", "badly_placed_pct", "good_min_quality",
-           "other_strand_pct", "receptor_same_base_bp", "insertion_length_pct", "repeat_min_bp", "homopolymer_min_bp", "segment_edge_bp", "limit_from_normals")
-WORDS = ("common_labels", "seen", "not_listed", "common", "inherited", "technical", "not_settled")
+           "other_strand_pct", "receptor_same_base_bp", "insertion_length_pct", "repeat_min_bp", "homopolymer_min_bp", "segment_edge_bp", "limit_from_normals",
+           "low_region_min_normals", "region_overlap_pct")
+WORDS = ("common_labels", "seen", "not_listed", "common", "inherited", "technical", "not_settled", "low_calls", "low_in", "reads_low")
 LIMIT = "limit_technical"
 INHERITED, TECHNICAL, NOT_SETTLED = "inherited", "technical", "not_settled"
 KEYS = {
@@ -48,7 +50,9 @@ KEYS = {
     "small_variants": ["Chr", "Start", "End", "Ref", "Alt", "Gene", "Filter"],
     "repeat_regions": ["chrom", "start", "end", "kind", "unit", "Gene", "Filter"],
     "segments": ["chrom", "start", "end", "total_copies", "minor_copies"],
+    "low_regions": ["region", "chrom", "start", "end"],
 }
+NO_READS = ("segments", "low_regions")       # a normal has the place or not: no reads are counted
 STRANDED = ("small_variants", "repeat_regions")
 SAID = ["seen_in", "read_in", "said", "class", "counts"]
 HEAD = ("panel", "version", "normals", "date", "rules", "rows", "checksum")
@@ -138,9 +142,9 @@ def on_one_strand(r, rules):
 
 def class_of(records, rules, what, homopolymer=0):
     """inherited, technical or not_settled. `what` is the list: strands count for the two of small variants, and of a
-    segment there are no reads to say anything by. `homopolymer` is the length of a stretch of one repeated base."""
+    segment or a region there are no reads to say anything by. `homopolymer` is the length of a stretch of one repeated base."""
     have = having(records, rules)
-    if not have or what == "segments":
+    if not have or what in NO_READS:
         return NOT_SETTLED
     if homopolymer >= rules["homopolymer_min_bp"]:
         return TECHNICAL
@@ -171,6 +175,11 @@ def said_of(records, rules, words, what, homopolymer=0):
     if not seen:
         return Said(0, of, words["not_listed"], "")
     return Said(seen, of, words["seen"].format(seen=seen, of=of), class_of(records, rules, what, homopolymer))
+
+
+def low_in_every(said, rules):
+    """Whether a region reads low in every normal it was read in, and in enough of them."""
+    return said.seen == said.of and said.of >= rules["low_region_min_normals"]
 
 
 def left_out(said, kept, normals, rules):
@@ -311,6 +320,12 @@ class Regions:
     def find(self, region):
         chrom, start, end, kind, unit = region
         return next((what for a, b, what in self.held.get((chrom, kind, unit), ()) if a <= end and start <= b), None)
+
+
+def same_region(one, other, pct):
+    """Whether two stretches (chrom, start, end) are one region: each covers this share of the other."""
+    both = min(one[2], other[2]) - max(one[1], other[1])
+    return one[0] == other[0] and both > 0 and 100 * both >= pct * max(one[2] - one[1], other[2] - other[1])
 
 
 def same_segment(one, other, edge):

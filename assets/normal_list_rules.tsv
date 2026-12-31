@@ -25,6 +25,9 @@ repeat_min_bp	6	bp	an insertion or deletion of repeated sequence is matched by t
 homopolymer_min_bp	10	bp	technical: an insertion or deletion in a stretch of one repeated base this long or longer; the assay does not read its length well enough to tell an inherited one
 segment_edge_bp	2000000	bp	two segments are one where both edges lie within this and the copies are the same
 common_labels	COMMON_POLYMORPHISM|MNV_COMPONENT	labels	small variants with these labels are not listed: the population databases know the first, and the second is part of another row
+low_region_min_normals	2	normals	a region "reads low in every normal" where each normal it was read in calls it low and these are this many or more
+region_overlap_pct	80	per cent	a region of a sample is that of the list where each covers this share of the other: two panels can hold one gene with other edges
+low_calls	LOSS|HOMOZYGOUS_LOSS	calls	a normal reads low at a region with one of these calls of the gene-level step, each region against its own chromosome
 limit_from_normals	21	normals	a limit for leaving a row out of a starting view is proposed from this many normals on
 limit_technical	none	normals	a technical place that this many normals have is left out of the starting view; none: no row is left out. The laboratory sets it
 seen	in {seen} of {of} normals	words	beside every row whose place is listed
@@ -33,3 +36,5 @@ common	not listed: common in the population	words	a small variant with one of co
 inherited	inherited	words	the class
 technical	technical	words	the class
 not_settled	not settled	words	the class of all others
+low_in	low in {seen} of {of} normals	words	beside a region of the panel that reads low in a normal
+reads_low	Reads low in every normal: a loss cannot be told from depth here.	words	beside a region of the panel, see low_region_min_normals
