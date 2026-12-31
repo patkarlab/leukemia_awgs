@@ -13,16 +13,21 @@
 
 ## B. The upload
 
-6. Nikhil makes the login to Google himself. No password, token or key goes into a chat, a prompt, a log, the repository or a memory file.
-7. The folder is `Gandalf_BAM_archive`, beside From_Gandalf and private. The files are encrypted before they leave gandalf, names included, because folder and file names hold sample labels. Nikhil sets the key and keeps it in two
-   places. Without the key the archive cannot be read.
+6. **The present connection is used.** Nikhil is at home and cannot sit at gandalf (31 December 2026, 18:01). The connection that carries the files to From_Gandalf works today, so the upload starts with it. A login of
+   his own follows when he is at gandalf, because the shared access of rclone is being withdrawn. That later login has to be able to see the files uploaded now: a login that sees only files it made itself would not. Test
+   this with one file before the old connection is given up.
+7. The folder is `Gandalf_BAM_archive`, beside From_Gandalf and private. The files are encrypted before they leave gandalf, names included, because folder and file names hold sample labels.
+   The key is made on gandalf by a random generator, at least 32 characters for the password and for the salt, and stands only in the configuration of rclone and in one file that only `hemat` can read. It is never
+   printed: not in a chat, a tool output, a log, a memory file or the repository. No password, token or key goes there.
+7a. **Until Nikhil has read the key at gandalf's own screen, written it down in two safe places, and typed it once as a test, the archive is no backup.** If gandalf fell out before that, nobody could open it.
+    So until then nothing is deleted, whatever the checksums say. Prepare one command for him that shows the key on that screen and one that tests what he typed.
 8. At most 700 GB in a day. Normal priority of the disk for the pipeline: the upload gives way to a run.
 9. A table on gandalf, not in the repository: file, size, checksum before the upload, checksum of the copy, date.
 
 ## C. The proof of a copy
 
 10. For every file size and checksum of the copy are compared with the original, through the encryption (`rclone cryptcheck` or its like). Then one whole sample is brought back to a new folder and compared byte for
-    byte, and its reads are counted. Only then does a copy count as a backup.
+    byte, and its reads are counted. Only then, and after point 7a, does a copy count as a backup.
 
 ## D. What may leave gandalf
 
@@ -30,3 +35,5 @@
 12. The three leukaemia samples and N1 to N3 are uploaded first, as a backup. They stay on gandalf as well, for they are used again and again.
 13. The normals that come later: processed in twos or threes, uploaded, proven, and then moved.
 14. Alignments can be made again from these files. They are uploaded only if there is room and time.
+15. Of the alignments of a normal only the reads in the regions of the panel have to stay on gandalf for the strand line and the reads at the hotspots: 16.8 GB in place of 54.5 GB for N1, with the same results
+    (178 variants and all hotspots, 31 December 2026). The normals that come later keep this cut-out. The whole alignments of N1 to N3 stay for now.
