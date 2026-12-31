@@ -243,11 +243,17 @@ label_gene_has	gene: {copies}
 label_part_copies	part {copies}
 label_exons_have	{exons}: {copies}
 label_clear_all_filters	Clear all filters
+label_risk_include	Include in the final report
+label_risk_group	Risk group
+label_risk_cells	Share of tumour cells
+label_risk_read_under	Read under hypothesis {key} of the copy number fit.
+label_risk_none_found	No lesion was found, and none was left unread.
 label_risk_title	Risk group of {disease}
 label_risk_hypothesis	Read under the chosen hypothesis of the copy number fit; it is read again when another is chosen.
 label_risk_not_assessed	not assessed
 label_risk_double_hit	double-hit: {n} criteria are met
 label_risk_share	The copy number fit finds {share} percent of tumour cells.
+label_risk_share_measured	The laboratory measured {share} percent of tumour cells after sorting (sample sheet). The copy number fit states no share.
 label_risk_no_share	The share of tumour cells cannot be stated from the copy number.
 label_risk_time_point	Time point (sample sheet): {when}.
 label_risk_no_time_point	The sample sheet names no time point.

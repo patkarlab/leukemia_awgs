@@ -51,6 +51,12 @@
  *                100. Written beside the copy number result; passed to no
  *                rule, and it sets or rejects no fit. Handed also to the
  *                multiome add-on, which takes it.
+ *   tumour_percent
+ *                Optional. The share of tumour cells the laboratory
+ *                measured in the sample after sorting, a number above 0 up
+ *                to 100. The card of the risk group takes it where the
+ *                copy number fit states no share, and says so; no other
+ *                step reads it, and it sets no fit.
  *   dna_index    Optional. The flow DNA index (1.00 for a normal DNA
  *                content). Written beside the copy number result with the
  *                readings it is consistent with; passed to no rule.
@@ -66,15 +72,15 @@
  *                to the multiome add-on, which takes it; no step of the
  *                pipeline computes with it.
  *
- * The stated values of a sample (blast_percent, dna_index, age_years) are
- * no part of meta. blast_percent and age_years reach a step through its
- * environment, never on a command line, and no message of this file
- * repeats one.
+ * The stated values of a sample (blast_percent, tumour_percent, dna_index,
+ * age_years) are no part of meta. blast_percent, tumour_percent and
+ * age_years reach a step through its environment, never on a command line,
+ * and no message of this file repeats one.
  *
  * Emits also [meta, minknow_report], with the NO_FILE placeholder where the
  * sheet gives none, [meta, sex] with '' where the sheet gives none, and
- * [meta, [blast_percent, dna_index, age_years]] with '' for a value not
- * given, and
+ * [meta, [blast_percent, tumour_percent, dna_index, age_years]] with ''
+ * for a value not given, and
  * [meta, copy_number_hypothesis] and [meta, disease_group] with '' where
  * the sheet names none.
  */
@@ -187,9 +193,17 @@ workflow PREPARE_INPUT {
             // to no rule. A value that is not a number stops the run here.
             def stated = [blast_percent: (row.blast_percent ?: '').trim(),
                           dna_index    : (row.dna_index ?: '').trim(),
-                          age_years    : (row.age_years ?: '').trim()]
-            // The messages for blast_percent and age_years do not repeat
-            // the cell: a stated value of a sample is written to no log.
+                          age_years    : (row.age_years ?: '').trim(),
+                          tumour_percent: (row.tumour_percent ?: '').trim()]
+            // The messages for blast_percent, tumour_percent and age_years do
+            // not repeat the cell: a stated value of a sample is written to
+            // no log.
+            if (stated.tumour_percent && !(stated.tumour_percent ==~ /\d+(\.\d+)?/ &&
+                                           (stated.tumour_percent as BigDecimal) > 0 &&
+                                           (stated.tumour_percent as BigDecimal) <= 100)) {
+                error "Sample '${row.sample_id}': tumour_percent is not a number above 0 up to 100. Give one, " +
+                      "or leave the cell empty."
+            }
             if (stated.blast_percent && !(stated.blast_percent ==~ /\d+(\.\d+)?/ &&
                                           (stated.blast_percent as BigDecimal) <= 100)) {
                 error "Sample '${row.sample_id}': blast_percent is not a number from 0 to 100. Give one, " +

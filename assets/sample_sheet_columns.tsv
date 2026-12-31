@@ -17,6 +17,7 @@ enrichment_bed_md5	Target file loaded for the sequencing run, checksum	always	Th
 enrichment_bed	Target file loaded, name	always	The name of that file as the sheet gives it. Recorded, not checked.
 sex	Sex	always	Followed where the sheet gives it; otherwise the sex is read from depth.
 blast_percent	Blast percentage	always	Written beside the copy number result and handed to the multiome add-on. No rule of this pipeline reads it.
+tumour_percent	Tumour cells measured after sorting, percent	when stated	The share the laboratory measured in the sample that was sequenced. The card of the risk group takes it where the copy number fit states no share of tumour cells, and says so. No other step reads it.
 dna_index	DNA index (flow cytometry)	always	Written beside the copy number result. No rule reads it.
 age_years	Age in years	always	Handed to the multiome add-on. No step of this pipeline computes with it.
 copy_number_hypothesis	Hypothesis of the copy number fit named by the reader	always	Taken in place of the default of the rule where the sheet names one.

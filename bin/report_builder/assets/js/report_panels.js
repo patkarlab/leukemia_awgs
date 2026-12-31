@@ -1533,17 +1533,24 @@
 
     /* The risk group of the disease the sample sheet names (risk_group.py), under the
      * chosen hypothesis. Every word was worked out by the builder; nothing is decided here. */
+    function riskNow() { var risk = manifest.risk; return risk.by[risk.follows ? P.chosenKey(risk.follows) : ""]; }
+    /* The card in the selection: left out of the final report until the reader ticks it. Under another
+     * hypothesis the ticked card is that of the other one. */
+    function tickRisk(on) { P.selection().set(manifest.risk.table, manifest.risk.key, on, on ? Object.assign({}, riskNow().results) : null); }
     function drawRisk() {
       var risk = manifest.risk;
+      if (risk && P.selection().has(risk.table, risk.key)) { tickRisk(true); P.remember(); }
       panel("risk").forEach(function (node) {
         clear(node);
         if (!risk) { return; }
-        var t = risk.texts, now = risk.by[risk.follows ? P.chosenKey(risk.follows) : ""], state = now.group === null ? t.not_assessed : now.group;
+        var t = risk.texts, now = riskNow(), state = now.group === null ? t.not_assessed : now.group;
         function line(text, cls, extra) { return el("p", Object.assign({ class: cls || "cr-small", text: text }, extra || {})); }
+        var box = el("input", { type: "checkbox", class: "rt-box", "data-tick-of": risk.table, "data-tick-key": risk.key, onchange: function () { tickRisk(box.checked); P.remember(); } });
+        box.checked = P.selection().has(risk.table, risk.key);
         node.appendChild(el("div", { class: "cr-line" }, [el("h3", { text: fill(t.title, { disease: risk.disease }) }),
           el("strong", { class: "cr-risk", "data-risk": now.group || "", text: state + (now.name ? ", " + now.name : "") }),
           now.double_hit ? el("strong", { "data-double-hit": now.criteria.join(""), text: fill(t.double_hit, { n: now.criteria.length }) }) : null,
-          el("span", { "data-share": now.low ? "low" : "", class: now.low ? "cr-bar-warn" : "", text: now.share + (now.low ? " " + now.low : "") })].filter(Boolean)));
+          el("span", { "data-share": now.low ? "low" : "", class: now.low ? "cr-bar-warn" : "", text: now.share + (now.low ? " " + now.low : "") }), el("label", { class: "cr-choice-include" }, [box, " " + t.include])].filter(Boolean)));
         if (now.rule) { node.appendChild(line(t.rule + ": " + now.rule + ". " + t.reference + ": " + now.reference, "cr-risk-rule", { "data-rule": "" })); }
         now.added.forEach(function (text) { node.appendChild(line(text, "", { "data-added": "" })); });
         var order = [["found", t.found], ["not read", t.unread], ["absent", t.absent]];

@@ -612,10 +612,13 @@ def risk_card(cfg, risk, held, entries, inputs, finds, wording):
     if lacking:
         raise BuildError("report_texts.tsv: no text label_risk_" + ", label_risk_".join(lacking))
     sheet = report_config.read_asset(inputs[disease_group.KIND][0], disease_group.COLUMNS)
-    when = next((r["value"] for r in sheet if r["column"] == "timepoint" and r["value"] != disease_group.NOT_STATED), "")
+    stated = {r["column"]: r["value"] for r in sheet if r["value"] != disease_group.NOT_STATED}
+    when, measured = stated.get("timepoint", ""), stated.get(risk_group.MEASURED)
+    if measured is not None and not 0 < (table_view.to_number(measured) or 0) <= 100:
+        raise BuildError(f"the sample sheet: {risk_group.MEASURED} is a number above 0 up to 100")
     try:
         found = risk_group.Findings(tables, held, entries, {n: labels["risk_" + n] for n in risk_group.TEXTS}, cfg.words,
-                                    (drawings.read_rules(cfg.assets) or {}).get("copies_within"), finds)
+                                    (drawings.read_rules(cfg.assets) or {}).get("copies_within"), finds, table_view.to_number(measured or ""))
         return risk_group.make(tables, risk[0], notes, found, when)
     except (risk_group.RiskError, KeyError) as exc:
         raise BuildError(f"risk group: {exc}") from exc

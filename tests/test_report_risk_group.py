@@ -20,9 +20,13 @@ them where its files are on this machine.
                        "not read", at a known place and elsewhere: it makes no group, and keeps the
                        last one from being given; one read split, and it is there; without the fact it
                        is there as well
+  8. the measured share the share of tumour cells of the sample sheet stands in for one the fit does
+                       not state, and for nothing else; the card names its source; a low share
   7. in a browser      the constructed example (made up; no patient) with made-up rules: the card
                        follows the hypothesis chosen, the words beside the tier, the line over the
-                       germline candidates, in the final report too; without a group nothing
+                       germline candidates, in the final report too; without a group nothing. The card is left
+                       out of the final report until the reader includes it; then it is there as the
+                       chosen hypothesis gives it, on the page and by the command line alike
 """
 
 import itertools
@@ -36,6 +40,7 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
+import final_driver
 import panel_blocks
 
 REPO = Path(__file__).resolve().parent.parent
@@ -253,6 +258,26 @@ def copies(tables):
     check("4 a loss without a share", loss(total="1", here="1", cells="not stated")[0] == risk_group.UNREAD and loss(total="1", here="1", cells="not stated")[1].startswith("no_cell_share"))
 
 
+def measured(tables):
+    def of(fit, sheet):
+        findings = risk_group.Findings(tables, {"cn_hypotheses": held(hypothesis=["1"], purity=[fit]), "gene_regions": regions(name="GENE2,GENE3,GENE5,GENE6", total="1", here="1", cells="0.40"),
+                                                "variants_pass": variants(), "rearrangement_events": events([])},
+                                       {t: {"status": "built", "key": ["id"], "default_filters": {}, "title": t} for t in ("cn_hypotheses", "gene_regions", "variants_pass", "rearrangement_events")},
+                                       dict(TEXT, share="fit {share}", share_measured="sheet {share}", no_share="no_share", read_under="under {key}"), WORDS, 0.35, None, sheet)
+        card = risk_group.make(tables, {"name": "Lymphoma"}, {"always": [], "material": "Sorted.", "low_share": 50.0, "low_words": "below {limit}, provisional"}, findings, "")["by"]["1"]
+        return card["share"], card["low"], next(x for x in card["lesions"] if x["lesion"] == "loss_a")["state"], card["group"]
+    F, U = risk_group.FOUND, risk_group.UNREAD
+    check("8 no share anywhere: not read, and no group", of("not estimable", None)[:3] == ("no_share", None, U) and of("not estimable", None)[3] is None, of("not estimable", None))
+    check("8 the measured share stands in, and is named as such", of("not estimable", 80.0)[:3] == ("sheet 80", None, F) and of("not estimable", 80.0)[3], of("not estimable", 80.0))
+    check("8 the share of the fit stands where there is one", of("0.70", 20.0)[:3] == ("fit 70", None, F), of("0.70", 20.0))
+    check("8 a low share says the limit, from either source", of("not estimable", 40.0)[1] == of("0.40", None)[1] == "below 50, provisional", of("not estimable", 40.0))
+    sheet, prepare = (REPO / "assets" / "sample_sheet_columns.tsv").read_text(), (REPO / "subworkflows" / "local" / "prepare_input.nf").read_text()
+    flow, module = (REPO / "workflows" / "al_awgs.nf").read_text(), (REPO / "modules" / "local" / "sample_sheet_row.nf").read_text()
+    check("8 the column of the sheet reaches the card alone, through the environment, and no message repeats it",
+          f"\n{risk_group.MEASURED}\t" in sheet and flow.count(risk_group.MEASURED) == 1 and "tumour_percent=STATED_TUMOUR_PERCENT" in module and "env('STATED_TUMOUR_PERCENT')" in module
+          and "${row.tumour_percent}" not in prepare and not [f for f in (REPO / "subworkflows").rglob("*.nf") if f.name != "prepare_input.nf" and risk_group.MEASURED in f.read_text()])
+
+
 def variants(genes=(), sources=(), unasked=()):
     return held(Gene=list(genes), service_sources=list(sources), service_unasked=list(unasked), id=[str(n) for n in range(len(genes))])
 
@@ -365,6 +390,10 @@ def drive(report, out_json):
         page.wait_for_timeout(800)
         if os.environ.get("RISK_PICTURE") and page.evaluate(LOOK)["there"]:
             page.screenshot(path=os.environ["RISK_PICTURE"])
+        tick = '[data-panel="risk"] input[type=checkbox]'
+        seen_["ticked"] = page.evaluate("(s) => { const b = document.querySelector(s); return b ? b.checked : null; }", tick)
+        if seen_["ticked"] is not None:
+            page.click(tick)
         for key in json.loads(os.environ["REPORT_PLAN"]):
             page.evaluate("(k) => REPORT_PAGE.choose('cn_hypotheses', k)", key)
             page.wait_for_timeout(500)
@@ -386,6 +415,12 @@ def drive(report, out_json):
         page.click("#final-open")
         page.wait_for_timeout(1500)
         seen_["final"] = page.evaluate("() => document.querySelector('#final-body').innerText")
+        seen_["paper"] = page.evaluate(final_driver.PAPER)
+        with page.expect_download() as saved:
+            page.evaluate("() => document.getElementById('selection-save').click()")
+        saved.value.save_as(str(Path(out_json).with_suffix(".selection.json")))
+        if seen_["ticked"] is not None and os.environ.get("RISK_PICTURE"):
+            page.locator('[data-part="risk"]').screenshot(path=os.environ["RISK_PICTURE"].replace(".png", "_final.png"))
         browser.close()
     Path(out_json).write_text(json.dumps(seen_))
 
@@ -445,10 +480,27 @@ def pages(tmp):
             check("7 the card fits the page", all(x["wide"] <= 0 for x in seen_[group]["by"].values()))
             check("7 the line over the germline candidates", "not told apart" in seen_[group]["germline"])
             check("7 the words beside the tier, on their tab and in the tab of the genes", len(seen_[group]["events"]) >= 1 and len(seen_[group]["genes"]) == 1, (seen_[group]["events"], seen_[group]["genes"]))
+            check("7 the card is left out until the reader includes it", seen_[group]["ticked"] is False)
+            last = risk["by"][keys[-1]]
+            paper = final_driver.words(seen_[group]["paper"])
+            check("7 included: the card as the chosen hypothesis gives it", "Risk group of Lymphoma" in paper and last["results"]["group"] in paper and last["share"] in paper
+                  and all(x["words"] in paper for x in last["lesions"]) and f"hypothesis {keys[-1]}" in paper, paper[:1500])
+            chosen_file = out.with_suffix(".selection.json")
+            line = subprocess.run([sys.executable, str(REPO / "bin" / "render_final_report.py"), "--report", str(report), "--selection", str(chosen_file), "--out", str(tmp / "line.html")], capture_output=True, text=True)
+            page_ = (tmp / "line.html").read_text() if line.returncode == 0 else ""
+            part = re.compile(r'<section[^>]*data-block="risk".*?</section>', re.S)
+            ours, theirs = (part.findall(t) for t in (page_, seen_[group]["paper"]))
+            check("7 the command line writes the same card", len(ours) == len(theirs) == 1 and final_driver.words(ours[0]) == final_driver.words(theirs[0]) and "not accepted" not in line.stderr, (line.stderr[-300:], ours[:1], theirs[:1]))
+            stored = json.loads(chosen_file.read_text())
+            stored["tables"]["risk_group"][0]["cells"]["group"] = "ANOTHER"
+            model = final_report.final_model(manifest, report, stored)
+            check("7 a card that reads otherwise than when it was included is said", [(c["table"], c["column"], c["was"]) for c in model["changed"] if c["table"] == "risk_group"] == [("risk_group", "group", "ANOTHER")], model["changed"][:3])
+            stored["tables"]["risk_group"] = []
+            check("7 without the tick there is no card", final_report.final_model(manifest, report, stored)["risk"] == [])
             check("7 and in the final report", "MID when alone" in seen_[group]["final"], seen_[group]["final"][-300:])
         else:
             one = seen_[group]
-            check("7 without a group there is no card, no line and no word of it", manifest["risk"] is None and not one["by"]["1"]["there"] and "not told apart" not in one["germline"]
+            check("7 without a group there is no card, no line and no word of it", manifest["risk"] is None and not one["by"]["1"]["there"] and one["ticked"] is None and "Risk group of" not in one["final"] and "not told apart" not in one["germline"]
                   and not one["events"] and not one["genes"] and "MID when" not in one["final"] and all(risk_group.COLUMN not in t.get("columns", []) for t in manifest["tables"]))
 
 
@@ -458,6 +510,7 @@ def main():
         rules_(tables)
         combinations("made-up rules", tables)
         copies(tables)
+        measured(tables)
         variant(tables)
         junction(tables)
         panels()

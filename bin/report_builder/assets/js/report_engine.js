@@ -926,6 +926,7 @@
       (section.excluded || []).forEach(function (row) { self.excluded[section.table].get(row.key).cells = cellsOf(row); });
     });
     (report.signatures || []).forEach(function (row) { self.tables[SIGNATURES].set(row.key, Object.assign({}, row.cells)); });
+    (report.risk || []).forEach(function (row) { self.tables[RISK].set(row.key, Object.assign({}, row.cells)); });
     this.gone = {};
     report.missing.forEach(function (m) {
       if (self.tables[m.table]) { self.tables[m.table].delete(m.key); }
@@ -1009,8 +1010,10 @@
   /* The included signatures of the methylation tool stand in the selection as the rows of a table
    * do, under this name; their results are in the manifest (signature_rows.py). */
   var SIGNATURES = "tool_signatures";
+  /* So does the card of the risk group (risk_group.py): one row, its results those of the chosen hypothesis. */
+  var RISK = "risk_group";
 
-  function finalReport(tables, specs, selection, views, chosen, final, bar, signatures) {
+  function finalReport(tables, specs, selection, views, chosen, final, bar, signatures, risk) {
     bar = bar || (selection.choices || {}).filter_bar;
     var sections = [], missing = [], changed = [], choices = [], notChosen = [];
     views = views || (selection.choices || {}).views || {};
@@ -1122,6 +1125,19 @@
         if (!signatures.rows.some(function (row) { return row.key === key; })) { missing.push({ table: SIGNATURES, key: key }); }
       });
     }
+    var card = [];
+    if (risk) {
+      held[RISK] = true;
+      var of = risk.follows ? chosen[risk.follows] || "" : "";
+      selection.keys(RISK).forEach(function (key) {
+        if (key !== risk.key || !risk.by[of]) { missing.push({ table: RISK, key: key }); return; }
+        var now = risk.by[of].results, was = selection.tables[RISK].get(key) || {};
+        Object.keys(now).forEach(function (name) {
+          if (name in was && String(was[name]) !== now[name]) { changed.push({ table: RISK, key: key, column: name, was: String(was[name]), is: now[name] }); }
+        });
+        card.push({ key: key, of: of, cells: Object.assign({}, now) });
+      });
+    }
     Object.keys(selection.tables).sort().forEach(function (t) {
       if (held[t]) { return; }
       selection.keys(t).forEach(function (key) { missing.push({ table: t, key: key }); });
@@ -1154,7 +1170,7 @@
                      changed: describeChanged(spec.form, at, spec.default_filters || {}, spec.labels, final.filter_off || "{value}"),
                      included: selection.count(id), excluded: selection.excludedKeys(id).length });
     });
-    return { choices: choices, sections: sections, signatures: read, missing: missing, changed: changed, not_chosen: notChosen, bar: bar ? (bar.said || []).map(String) : [],
+    return { choices: choices, sections: sections, signatures: read, risk: card, missing: missing, changed: changed, not_chosen: notChosen, bar: bar ? (bar.said || []).map(String) : [],
              filters: filters, case_interpretation: selection.caseInterpretation.trim() === "" ? "" : selection.caseInterpretation, signed: selection.signedText() };
   }
 

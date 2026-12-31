@@ -7,8 +7,8 @@
  *
  *   pipeline_info/cases/<id>/<id>.sample_sheet.tsv
  *
- * The stated blast percentage and age reach the step through its
- * environment and are on no command line. The input of the sample is a path
+ * The stated blast percentage, share of tumour cells and age reach the step
+ * through its environment and are on no command line. The input of the sample is a path
  * of the server and is not handed over.
  */
 process SAMPLE_SHEET_ROW {
@@ -17,7 +17,7 @@ process SAMPLE_SHEET_ROW {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), val(values), env('STATED_BLAST_PERCENT'), env('STATED_AGE_YEARS')
+    tuple val(meta), val(values), env('STATED_BLAST_PERCENT'), env('STATED_AGE_YEARS'), env('STATED_TUMOUR_PERCENT')
     path  columns
 
     output:
@@ -36,6 +36,7 @@ process SAMPLE_SHEET_ROW {
         ${quoted} \\
         --stated-env blast_percent=STATED_BLAST_PERCENT \\
         --stated-env age_years=STATED_AGE_YEARS \\
+        --stated-env tumour_percent=STATED_TUMOUR_PERCENT \\
         --out     ${meta.id}.sample_sheet.tsv
 
     # Test on the output

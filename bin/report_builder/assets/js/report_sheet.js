@@ -558,6 +558,30 @@
       heading("summary", word("final_summary")), ["table", {}, [["tbody", { "data-rows": "summary" }, inOrder("summary", lines)]]]].concat(follows(inLines, inCells(["summary"]), "follows_in_summary"))]];
     blocks.push(["summary", ["div", { "class": ring ? "fr-two" : "fr-two fr-no-circle", "data-block": "summary" }, [left].concat(lines.length && !goes("summary:lines", word("final_summary")) ? beside_ : [])]]);
 
+    /* ---- the card of the risk group, where the reader included it */
+    parts.forEach(function (part) {
+      if (part.kind !== "risk") { return; }
+      (model.risk || []).forEach(function (one) {
+        var risk = manifest.risk, name = risk.table + "|" + one.key, t = risk.texts, now = risk.by[one.of], title = filled(t.title, { disease: risk.disease });
+        if (goes("row:" + name, title)) { return; }
+        full[part.id] = [title, true];
+        function put(of, tag, attributes, words_) { return text("cell:" + name + ":" + of, tag, attributes, [words_]); }
+        function small(of, words_) { return put(of, "p", { "class": "fr-small" }, words_); }
+        function lesions(state) { return now.lesions.filter(function (x) { return x.state === state; }); }
+        var listed = lesions("found").concat(lesions("not read")), absent = lesions("absent").map(function (x) { return x.words; }).join("; ");
+        var inside = [["p", {}, [put("group", "b", {}, now.results.group)].concat(now.double_hit ? [" ", put("double_hit", "b", {}, filled(t.double_hit, { n: String(now.criteria.length) }))] : [], [" ", put("cells", "span", {}, now.results.cells)])]];
+        if (now.rule) { inside.push(put("rule", "p", {}, t.rule + ": " + now.rule + ". " + t.reference + ": " + now.reference)); }
+        now.added.forEach(function (words_, n) { inside.push(put("added" + n, "p", {}, words_)); });
+        inside.push(listed.length ? ["table", { "class": "fr-table" }, [
+          ["thead", {}, [["tr", {}, ["lesion", "read_as", "evidence"].map(function (h) { return put("head_" + h, "th", { scope: "col" }, t[h]); })]]],
+          ["tbody", {}, listed.map(function (x) { return ["tr", { "data-lesion": x.lesion }, [put(x.lesion + ":words", "td", {}, x.words), put(x.lesion + ":state", "td", {}, t[x.state === "found" ? "found" : "unread"]), put(x.lesion + ":said", "td", {}, x.said)]]; })]]]
+          : put("none", "p", {}, t.none_found));
+        if (absent) { inside.push(small("absent", t.absent.charAt(0).toUpperCase() + t.absent.slice(1) + ": " + absent + ".")); }
+        [risk.legend, risk.material + " " + risk.time_point].concat(risk.always, now.read_under ? [now.read_under] : []).forEach(function (words_, n) { inside.push(small("note" + n, words_)); });
+        blocks.push([part.id, ["section", { "class": "fr-part", "data-part": part.id, "data-block": part.id }, [heading("block:" + part.id, title), ["div", { "class": "fr-risk", "data-cut": "row:" + name }, inside]]]]);
+      });
+    });
+
     /* ---- copy number: the strip, the karyotype, the genes */
     /* a drawing of copy number that has none is not printed, unless it shows rearrangements too */
     var drawings = (said.drawings || []).filter(function (d) { return copiesIn(d) || arcsIn(d); }), bareOnes = (said.drawings || []).filter(function (d) { return !copiesIn(d); });

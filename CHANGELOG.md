@@ -2,6 +2,13 @@
 
 ## After 0.2.0
 
+**The card of the risk group.** The sample sheet has an optional column `tumour_percent`, the share of tumour cells the laboratory
+measured after sorting. The card takes it where the copy number fit states no share, and only there, and names its source; without
+either the last group is not given, as before. The limit under which a share is called low stays at 50 percent and is marked as
+provisional, on the card as well. The card can be put into the final report: it is left out at first, a box on the card includes it, and it
+prints as the chosen hypothesis gives it (`report_final_sections.tsv`, kind `risk`). A selection that holds the card is held against a
+rebuilt report like any other row.
+
 **The reads at every hotspot, whatever the callers say.** A new step counts the reads on GRCh38 at every hotspot of the panel's
 table (`bin/hotspot_reads.py`). At a residue the three bases of its codon are read together; in a region of insertions and
 deletions the inserted and deleted pieces are counted with their length. For each change the table has the reads, the strands,

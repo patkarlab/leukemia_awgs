@@ -31,6 +31,7 @@ import re
 
 import report_config
 import service_tablets
+import risk_group
 import signature_rows
 import table_view
 
@@ -47,7 +48,8 @@ WORD_COLUMNS = ["change", "words", "about"]
 ABBREVIATION_COLUMNS = ["abbreviation", "order", "words", "meaning", "about"]
 ARC_COLUMNS = ["table", "chrom_a", "place_a", "chrom_b", "place_b", "name", "about"]
 CIRCLES = ("copies", "rearrangements", "none")      # what stands around the final diagnosis
-KINDS = ("summary", "karyotype", "drivers", "table", "signatures")
+KINDS = ("summary", "risk", "karyotype", "drivers", "table", "signatures")
+WITHOUT_TABLE = ("risk", "signatures")               # the parts whose rows are in the manifest and in no table
 PARTS = ("row", "summary", "beside", "under", "group")
 LOOKS = {"*": "strong", "_": "gene", "~": "small", "-": "line", "%": "tablets"}
 IN_BRACES = re.compile(r"\{([^{}]+)\}")
@@ -120,9 +122,9 @@ def read(assets, tables, columns) -> dict | None:
         if row["kind"] not in KINDS or row["empty"] not in ("yes", "no"):
             raise SheetError(f"{where}: kind is one of {', '.join(KINDS)}, and empty is yes or no")
         held = []
-        if (row["tables"] == report_config.NONE) != (row["kind"] == "signatures"):
-            raise SheetError(f"{where}: a part of the kind signatures holds no table, and any other holds one")
-        for one in row["tables"].split(";") if row["kind"] != "signatures" else ():
+        if (row["tables"] == report_config.NONE) != (row["kind"] in WITHOUT_TABLE):
+            raise SheetError(f"{where}: a part of the kind {' or '.join(WITHOUT_TABLE)} holds no table, and any other holds one")
+        for one in row["tables"].split(";") if row["kind"] not in WITHOUT_TABLE else ():
             table, _, condition = one.strip().partition(" where ")
             if table not in known:
                 raise SheetError(f"{where}: no table {table} in report_tables.tsv")
@@ -989,6 +991,33 @@ def whole(manifest, model, said) -> dict:
     right = [["div", {"class": "fr-summary", "data-cut": "summary:lines"}, [
         heading("summary", word("final_summary")), ["table", {}, [["tbody", {"data-rows": "summary"}, in_order("summary", lines)]]]] + follows(in_lines, in_cells("summary"), "follows_in_summary")]]
     blocks.append(("summary", ["div", {"class": "fr-two" if ring else "fr-two fr-no-circle", "data-block": "summary"}, [left] + (right if lines and not goes("summary:lines", word("final_summary")) else [])]))
+
+    # ---- the card of the risk group, where the reader included it
+    for part in [p for p in parts if p["kind"] == "risk"]:
+        for one in model.get("risk") or []:
+            risk, name = manifest["risk"], f"{risk_group.TABLE}|{one['key']}"
+            t, now = risk["texts"], risk["by"][one["of"]]
+            title = filled(t["title"], disease=risk["disease"])
+            if goes(f"row:{name}", title):
+                continue
+            full[part["id"]] = title, True
+
+            def put(of, tag, attributes, words_, name=name):
+                return text(f"cell:{name}:{of}", tag, attributes, [words_])
+            listed = [x for state in (risk_group.FOUND, risk_group.UNREAD) for x in now["lesions"] if x["state"] == state]
+            absent = "; ".join(x["words"] for x in now["lesions"] if x["state"] == risk_group.ABSENT)
+            inside = [["p", {}, [put("group", "b", {}, now["results"]["group"])] + ([" ", put("double_hit", "b", {}, filled(t["double_hit"], n=str(len(now["criteria"]))))] if now["double_hit"] else [])
+                       + [" ", put("cells", "span", {}, now["results"]["cells"])]]]
+            inside += [put("rule", "p", {}, f"{t['rule']}: {now['rule']}. {t['reference']}: {now['reference']}")] if now["rule"] else []
+            inside += [put(f"added{n}", "p", {}, words_) for n, words_ in enumerate(now["added"])]
+            inside += [["table", {"class": "fr-table"}, [
+                ["thead", {}, [["tr", {}, [put(f"head_{h}", "th", {"scope": "col"}, t[h]) for h in ("lesion", "read_as", "evidence")]]]],
+                ["tbody", {}, [["tr", {"data-lesion": x["lesion"]}, [put(f"{x['lesion']}:words", "td", {}, x["words"]), put(f"{x['lesion']}:state", "td", {}, t["found" if x["state"] == risk_group.FOUND else "unread"]),
+                                                                    put(f"{x['lesion']}:said", "td", {}, x["said"])]] for x in listed]]]]] if listed else [put("none", "p", {}, t["none_found"])]
+            inside += [put("absent", "p", {"class": "fr-small"}, f"{t['absent'][:1].upper()}{t['absent'][1:]}: {absent}.")] if absent else []
+            inside += [put(f"note{n}", "p", {"class": "fr-small"}, words_) for n, words_ in enumerate([risk["legend"], f"{risk['material']} {risk['time_point']}"] + risk["always"] + ([now["read_under"]] if now["read_under"] else []))]
+            blocks.append((part["id"], ["section", {"class": "fr-part", "data-part": part["id"], "data-block": part["id"]}, [
+                heading(f"block:{part['id']}", title), ["div", {"class": "fr-risk", "data-cut": f"row:{name}"}, inside]]]))
 
     # ---- copy number: the strip, the karyotype, the genes
     strip = next((d for d in drawings if d["id"] == "genome"), None)

@@ -43,6 +43,7 @@ from pathlib import Path
 
 import column_store
 import service_tablets
+import risk_group
 import signature_rows
 import table_view
 
@@ -274,6 +275,18 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                             for name, cell in now.items() if name in saved[key] and str(saved[key][name]) != cell]
                 read.append({"key": key, "cells": dict(now)})
         missing += [{"table": SIGNATURES, "key": entry["key"]} for entry in entries if entry["key"] not in rows]
+    risk, card = manifest.get("risk"), []
+    if risk:                            # the card of the risk group, under the chosen hypothesis (risk_group.py)
+        known.add(risk_group.TABLE)
+        of = chosen.get(risk["follows"], "") if risk["follows"] else ""
+        for entry in once(selection["tables"].get(risk_group.TABLE) or []):
+            if entry["key"] != risk["key"] or of not in risk["by"]:
+                missing.append({"table": risk_group.TABLE, "key": entry["key"]})
+                continue
+            now, was = risk["by"][of]["results"], entry.get("cells") or {}
+            changed += [{"table": risk_group.TABLE, "key": entry["key"], "column": name, "was": str(was[name]), "is": cell}
+                        for name, cell in now.items() if name in was and str(was[name]) != cell]
+            card.append({"key": entry["key"], "of": of, "cells": dict(now)})
     for table in sorted(selection["tables"]):
         if table not in known:
             for entry in once(selection["tables"][table] or []):
@@ -314,7 +327,7 @@ def final_model(manifest: dict, report: Path, selection: dict) -> dict:
                             spec["form"], at, spec.get("default_filters") or {}, spec.get("labels") or {},
                             manifest["final"].get("filter_off") or "{value}"),
                         "included": len(taken), "excluded": len(left - taken)})
-    return {"choices": choices, "sections": sections, "signatures": read, "missing": missing,
+    return {"choices": choices, "sections": sections, "signatures": read, "risk": card, "missing": missing,
             "changed": changed, "not_chosen": not_chosen, "filters": filters,
             "bar": [str(x) for x in ((selection.get("choices") or {}).get("filter_bar") or {}).get("said") or []],
             "case_interpretation": str(selection.get("case_interpretation") or "")

@@ -673,7 +673,7 @@ workflow AL_AWGS {
                            ['enrichment_bed', meta.enrichment?.sheet_bed_name ?: ''],
                            ['sex', sex], ['dna_index', stated.dna_index ?: ''],
                            ['copy_number_hypothesis', choice]] + (group ? [['disease_group', group]] : []),
-                          stated.blast_percent ?: '.', stated.age_years ?: '.')
+                          stated.blast_percent ?: '.', stated.age_years ?: '.', stated.tumour_percent ?: '.')
                 },
             file(params.sample_sheet_columns, checkIfExists: true)
         )

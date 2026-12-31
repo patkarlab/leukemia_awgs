@@ -3211,7 +3211,7 @@
       if (failed && without) { without(); return; }
       if (failed) { window.alert("The data file data/" + failed + " could not be loaded; the final report cannot be shown."); return; }
       finalSpecs().forEach(function (t) { if (t.choice) { stillThere(t.id); } });
-      done(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final, withBar({}).filter_bar, window.ReportSignatures.of(manifest)));
+      done(E.finalReport(tables, finalSpecs(), selection, views(), chosenKeys(), manifest.final, withBar({}).filter_bar, window.ReportSignatures.of(manifest), manifest.risk));
     }
     if (!left) { show(); return; }
     /* The columns the rows are printed from, and those their order is
@@ -3334,8 +3334,9 @@
     var labels = manifest.labels || {}, n = report.changed.length, gone = report.missing.length;
     function named(m) { var part = made && made.parts["row:" + m.table + "|" + m.key]; return part ? part.title : m.key.split("|").join(" "); }
     var read = window.ReportSignatures.of(manifest) || { words: {} };
-    function title(m) { return (specs[m.table] || {}).title || (m.table === window.ReportSignatures.TABLE && read.title) || m.table; }
-    function column(c) { return specs[c.table] ? (specs[c.table].labels || {})[c.column] || c.column : read.words["sig_head_" + c.column] || c.column; }
+    var risk = manifest.risk && { of: manifest.risk.table, title: filled(manifest.risk.texts.title, { disease: manifest.risk.disease }), texts: manifest.risk.texts };
+    function title(m) { return (specs[m.table] || {}).title || (risk && m.table === risk.of && risk.title) || (m.table === window.ReportSignatures.TABLE && read.title) || m.table; }
+    function column(c) { return specs[c.table] ? (specs[c.table].labels || {})[c.column] || c.column : (risk && c.table === risk.of && risk.texts[c.column]) || read.words["sig_head_" + c.column] || c.column; }
     return {
       of: JSON.stringify([report.changed, report.missing]),
       said: [n ? filled(n === 1 ? labels.final_differs_one : labels.final_differs_many, { n: thousands(n) }) : "",

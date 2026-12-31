@@ -30,13 +30,17 @@ def printHelp() {
         --sample_sheet   CSV: sample_id,minknow_bam,panel,timepoint,notes,
                          enrichment_bed_md5,enrichment_bed,minknow_report,sex
                          and, optional, blast_percent,dna_index,
-                         copy_number_hypothesis,age_years,disease_group
+                         copy_number_hypothesis,age_years,disease_group,
+                         tumour_percent
                          (see assets/sample_sheet_template.csv).
                          blast_percent and dna_index are written beside the
                          copy number result and are passed to no rule.
                          blast_percent and age_years are handed to the
                          multiome add-on (--sparsh_multiome), which takes
                          both; no step of the pipeline computes with them.
+                         tumour_percent is the share of tumour cells the
+                         laboratory measured after sorting; the card of the
+                         risk group takes it where the copy number states none.
                          copy_number_hypothesis names the hypothesis of the
                          copy number fit that later steps read (3 or h3,
                          from the sample's index); empty: the default of

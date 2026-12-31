@@ -76,9 +76,13 @@ DISEASE = re.compile(r"For disease group ([^.]+)\.")
 NAMED_GROUPS = re.compile(r"^[^:]*:\s*(.+?)\.\s")
 ADDS = "The report adds: "
 WITH = " with "
-TEXTS = ("title", "hypothesis", "not_assessed", "double_hit", "share", "no_share", "time_point", "no_time_point", "found", "absent", "unread",
+TEXTS = ("title", "hypothesis", "not_assessed", "double_hit", "share", "no_share", "share_measured", "time_point", "no_time_point", "found", "absent", "unread",
          "in_cells", "below", "no_gene", "no_bin", "disagree", "no_cell_share", "left_out", "no_depth", "unasked", "germline", "no_variant",
-         "outside_view", "by_band", "whole", "no_junction", "not_built", "reference", "rule", "lesion", "read_as", "evidence")
+         "outside_view", "by_band", "whole", "no_junction", "not_built", "reference", "rule", "lesion", "read_as", "evidence",
+         "include", "group", "cells", "read_under", "none_found")
+# The card in the selection of the reader: one row of this name, its key the disease.
+TABLE = "risk_group"
+MEASURED = "tumour_percent"      # the column of the sample sheet with the share the laboratory measured
 
 
 class RiskError(Exception):
@@ -253,7 +257,10 @@ def decide(tables, observed):
 class Findings:
     """What the tables of the report say of the lesions, for one hypothesis at a time."""
 
-    def __init__(self, tables, held, entries, wording, words, within, finds):
+    def __init__(self, tables, held, entries, wording, words, within, finds, measured=None):
+        """`measured`: the share of tumour cells the laboratory measured, in percent, or None. It
+        stands in for a share the copy number fit does not state, and for nothing else."""
+        self.measured = measured
         self.tables, self.held, self.entries = tables, held, entries
         self.text, self.words, self.within = wording, set(words), within
         self.said = {(f["table"], f["key"]): f for f in (finds or {}).get("rows", [])}
@@ -274,6 +281,11 @@ class Findings:
 
     # ---- copies
     def share(self, key):
+        """The share of tumour cells, from 0 to 1: that of the hypothesis, else the measured one, or None."""
+        fitted = self.fitted(key)
+        return fitted if fitted is not None else None if self.measured is None else self.measured / 100
+
+    def fitted(self, key):
         """The share of tumour cells of a hypothesis, from 0 to 1, or None."""
         if not self.built(HYPOTHESES) or key is None:
             return None
@@ -451,15 +463,23 @@ def make(tables, group, notes, findings, stated):
         observed, said = findings.under(key)
         made = decide(tables, observed)
         share, rule = findings.share(key), None if made["rule"] is None else tables["rules"][made["rule"]]
+        source = "share" if findings.fitted(key) is not None else "share_measured"
+        said_share = text["no_share"] if share is None else text[source].format(share=f"{100 * share:.0f}")
+        low = notes["low_words"].replace("{limit}", f"{notes['low_share']:g}") if share is not None and 100 * share < notes["low_share"] else None
+        words_of = {state: "; ".join(x["words"] for x in tables["lesions"] if made["lesions"][x["lesion"]] == state) for state in (FOUND, UNREAD)}
+        name = tables["names"].get(made["group"], "")
         by[key or ""] = {
-            "group": made["group"], "name": tables["names"].get(made["group"], ""),
+            # what a selection keeps of the card, and a rebuilt report is held against
+            "results": {"group": text["not_assessed"] if made["group"] is None else made["group"] + (f", {name}" if name else ""), "cells": said_share + (f" {low}" if low else ""),
+                        "found": words_of[FOUND], "unread": words_of[UNREAD]},
+            "read_under": None if key is None else text["read_under"].format(key=key),
+            "group": made["group"], "name": name,
             "rule": None if rule is None else rule["words"], "reference": None if rule is None else rule["reference"],
             "double_hit": len(made["criteria"]) > 1, "criteria": made["criteria"], "added": added(tables, made["lesions"]),
-            "share": text["no_share"] if share is None else text["share"].format(share=f"{100 * share:.0f}"),
-            "low": notes["low_words"] if share is not None and 100 * share < notes["low_share"] else None,
+            "share": said_share, "low": low,
             "lesions": [{"lesion": x["lesion"], "words": x["words"], "state": made["lesions"][x["lesion"]], "said": said[x["lesion"]], "reference": x["reference"]}
                         for x in tables["lesions"]]}
-    return {"disease": tables["disease"], "follows": HYPOTHESES if held else None, "material": notes["material"], "always": always,
+    return {"table": TABLE, "key": tables["disease"], "disease": tables["disease"], "follows": HYPOTHESES if held else None, "material": notes["material"], "always": always,
             "legend": tables["heads"][0], "time_point": text["time_point"].format(when=stated) if stated else text["no_time_point"],
-            "texts": {n: text[n] for n in ("title", "hypothesis", "not_assessed", "double_hit", "found", "absent", "unread", "reference", "rule", "lesion", "read_as", "evidence")},
+            "texts": {n: text[n] for n in ("title", "hypothesis", "not_assessed", "double_hit", "found", "absent", "unread", "reference", "rule", "lesion", "read_as", "evidence", "include", "group", "cells", "none_found")},
             "by": by}

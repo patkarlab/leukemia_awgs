@@ -3,7 +3,8 @@
 #
 # group        a virtual panel (report_gene_group_notes.tsv, or the panel's own table)
 # material     what the samples of this group are made of; it stands on the card of the risk group
-# low_share    percent. Under this share of tumour cells low_words stand beside the risk group.
+# low_share    percent. Under this share of tumour cells low_words stand beside the risk group; {limit} in
+#              them is this number.
 #              A starting value of this table: the laboratory sets it.
 # low_words    what a low share can mean for such a sample
 # always       how the sentences of the head of risk_rules begin that always stand on the card,
@@ -14,4 +15,4 @@
 #
 # Read by bin/report_builder/disease_group.py.
 group	material	low_share	low_words	always	table	table_words	basis
-Myeloma	The sample is sorted CD138-positive plasma cells.	50	That is low for sorted plasma cells: the sorting may have failed.	Set at diagnosis|Serum beta-2 microglobulin|The shares of the consensus	germline_candidates	This sample is sorted plasma cells and holds few normal cells. An inherited and an acquired variant cannot be told apart here by the share of the reads that carry it.	laboratory, 30 December 2026: myeloma samples are sorted CD138-positive plasma cells; low_share is not from the laboratory
+Myeloma	The sample is sorted CD138-positive plasma cells.	50	That is below {limit} percent, low for sorted plasma cells: the sorting may have failed. The limit is provisional.	Set at diagnosis|Serum beta-2 microglobulin|The shares of the consensus	germline_candidates	This sample is sorted plasma cells and holds few normal cells. An inherited and an acquired variant cannot be told apart here by the share of the reads that carry it.	laboratory, 30 December 2026: myeloma samples are sorted CD138-positive plasma cells; low_share: kept by the laboratory on 31 December 2026 as a provisional limit
