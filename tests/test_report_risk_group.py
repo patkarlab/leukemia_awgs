@@ -16,7 +16,10 @@ them where its files are on this machine.
                        agree, no share of tumour cells, no bin, a share below the one asked for
   5. the variant       a source says it; one was not asked; a germline candidate; a gene not read
   6. the junction      under each spelling of a locus and in either order; outside the starting
-                       view; matched by band; not an event; a name two pairs share
+                       view; matched by band; a name two pairs share. Every read whole on GRCh38 is
+                       "not read", at a known place and elsewhere: it makes no group, and keeps the
+                       last one from being given; one read split, and it is there; without the fact it
+                       is there as well
   7. in a browser      the constructed example (made up; no patient) with made-up rules: the card
                        follows the hypothesis chosen, the words beside the tier, the line over the
                        germline candidates, in the final report too; without a group nothing
@@ -204,7 +207,7 @@ def combinations(name, tables, wanted=None):
 
 
 TEXT = {n: n + " {said}" for n in risk_group.TEXTS}
-TEXT.update(no_share="no_share", no_junction="no_junction", in_cells=" in {share}", outside_view="outside_view {name} {molecules}", by_band="by_band {name}", unasked="unasked {n}",
+TEXT.update(no_share="no_share", no_junction="no_junction", in_cells=" in {share}", outside_view="outside_view {name} {molecules}", by_band="by_band {name}", whole="whole {name}", unasked="unasked {n}",
             germline="germline {change}", no_variant="no_variant {n}", left_out="left_out {reason}", no_depth="no_depth", not_built="not_built {reason}", no_gene="no_gene")
 
 
@@ -276,6 +279,30 @@ def events(rows):
                 support_molecules=["5"] * len(rows), support_reads=["6"] * len(rows), id=[str(n) for n in range(len(rows))])
 
 
+def whole_on_hg38(tables, lesion):
+    """One event of two records, and one of one: what each says of its reads on GRCh38."""
+    pair, other = ("t(1;9)", "LOC", "GENE9", "risk", "yes"), ("not stated", "X", "Y", "not stated", "yes")
+
+    def of(said, tier="risk", column=risk_group.WHOLE):
+        listed = events([other, (*pair[:3], tier, "yes")])
+        listed["names"].append("record_rows")
+        plain = listed["column"]
+        listed["column"] = lambda c: ["0", "2,1"] if c == "record_rows" else plain(c)
+        records = held(sv_id=["a", "b", "c"], **({column: ["no", *said]} if column else {}))
+        findings = reader(tables, rearrangement_events=listed, junctions=records, variants_pass=variants(),
+                          gene_regions=regions(name="GENE2,GENE3,GENE5,GENE6"), qc_region_depth=held(region=["GENE3"], pct_at_15=["100"]))
+        observed, words = findings.under("1")
+        made = risk_group.decide(tables, observed)
+        return findings.junction(lesion), made["lesions"][lesion["lesion"]], made["group"], words[lesion["lesion"]]
+    F, U = risk_group.FOUND, risk_group.UNREAD
+    for name, tier in (("a place no table lists", "risk"), ("a known place", risk_group.NOT_AN_EVENT)):
+        got = of(["yes", "yes"], tier)
+        check(f"6 every read whole on GRCh38, {name}: not read, and no group follows", got == (([True, False], "whole t(1;9)"), U, None, "whole t(1;9)"), got)
+    for name, got in (("one record with a read that is split", of(["yes", "no"])), ("the reads of one record not counted", of(["yes", "not counted"])),
+                      ("the reads not counted", of(["not counted", "not counted"])), ("without the fact", of(["", ""], column=None))):
+        check(f"6 {name}: it is there, and makes its group", got == (([True], "t(1;9)"), F, "MID", "t(1;9)"), got)
+
+
 def junction(tables):
     lesion = next(x for x in tables["lesions"] if x["read_from"] == "junction")
 
@@ -287,7 +314,8 @@ def junction(tables):
             check(f"6 {sides}", of(("t(1;9)", *sides, "risk", "yes"))[0] == [True], of(("t(1;9)", *sides, "risk", "yes")))
     check("6 no event", of() == ([False], "no_junction"))
     check("6 without the name", of(("not stated", "LOC", "GENE9", "not stated", "yes")) == ([False], "no_junction"))
-    check("6 not an event", of(("t(1;9)", "LOC", "GENE9", risk_group.NOT_AN_EVENT, "yes")) == ([False], "no_junction"))
+    check("6 not an event", of(("t(1;9)", "LOC", "GENE9", risk_group.NOT_AN_EVENT, "yes")) == ([True, False], "whole t(1;9)"))
+    whole_on_hg38(tables, lesion)
     check("6 outside the starting view", of(("t(1;9)", "LOC", "GENE9", "risk", "no")) == ([True, False], "outside_view t(1;9) 5"))
     check("6 by band alone", of(("t(1;9)", "LOC", "9q34", "risk?", "yes")) == ([True, False], "by_band t(1;9)"))
     check("6 another pair", of(("t(1;8)", "LOC", "GENE8", "risk", "yes")) == ([False], "no_junction"))

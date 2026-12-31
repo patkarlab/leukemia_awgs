@@ -2,6 +2,13 @@
 
 ## After 0.2.0
 
+**A junction that GRCh38 reads through in one piece makes no risk group.** Every read of a named junction may run through in one
+piece on GRCh38: then it is a difference between the references. The card of the risk group now says "not read" for it, with
+these words, whether its place is a known one or not, so it can neither make a group nor let the lowest one be given. One read
+that is split there is enough for the junction to count as before. The table of known places has a row for an inherited
+insertion of about 3 kb that T2T lacks and GRCh38 has, whose reads were named t(14;16) in a normal; the report says "not an
+event" there where every read bears it out.
+
 **The risk group of a disease.** A panel can name two tables, `risk_lesions` and `risk_rules`. The report of a sample whose sheet names
 the disease group of these tables shows one card on its first tab: the group, the rule that gave it, every lesion with its
 evidence, and the reference (`bin/report_builder/risk_group.py`). The first rule that is met gives the group. Copies are read

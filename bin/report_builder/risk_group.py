@@ -22,7 +22,10 @@ small_variant  from the table of the variants. Not read where the gene was not r
                service was not asked, or where the only such variant is a germline candidate: in
                a sample of few normal cells the two cannot be told apart by the allele fraction.
 junction       from the events that carry the name of the pair in the dictionary. Not read where
-               the one there is lies outside the starting view or was matched by its band alone.
+               the one there is lies outside the starting view or was matched by its band alone, and
+               where every read that carries it runs through in one piece on GRCh38, whether the place
+               is a known one or not: that is a difference between the references, and neither a finding
+               nor a proof that there is no rearrangement.
 
 What follows from it
 --------------------
@@ -56,6 +59,7 @@ FOUND, ABSENT, UNREAD = "found", "absent", "not read"
 HYPOTHESES, REGIONS, EVENTS = "cn_hypotheses", "gene_regions", "rearrangement_events"
 VARIANTS, GERMLINE, LEFT_OUT, DEPTHS = "variants_pass", "germline_candidates", "not_assessed", "qc_region_depth"
 NOT_AN_EVENT = "not an event"
+RECORDS, RECORDS_OF, WHOLE = "junctions", "record_rows", "hg38_all_in_one_piece"     # the records of an event, and what is said of the reads of each
 
 # The copies of a gene against those expected, and what each condition of the table asks
 # of the genes of its target. `states` are those of all genes of the target.
@@ -74,7 +78,7 @@ ADDS = "The report adds: "
 WITH = " with "
 TEXTS = ("title", "hypothesis", "not_assessed", "double_hit", "share", "no_share", "time_point", "no_time_point", "found", "absent", "unread",
          "in_cells", "below", "no_gene", "no_bin", "disagree", "no_cell_share", "left_out", "no_depth", "unasked", "germline", "no_variant",
-         "outside_view", "by_band", "no_junction", "not_built", "reference", "rule", "lesion", "read_as", "evidence")
+         "outside_view", "by_band", "whole", "no_junction", "not_built", "reference", "rule", "lesion", "read_as", "evidence")
 
 
 class RiskError(Exception):
@@ -354,6 +358,15 @@ class Findings:
         return None
 
     # ---- a junction
+    def whole(self, r):
+        """Whether every read of every record of an event runs through in one piece on GRCh38. Not
+        so where the reads of a record were not counted."""
+        records, events = self.held.get(RECORDS), self.held[EVENTS]
+        if not records or WHOLE not in records["names"] or RECORDS_OF not in events["names"]:
+            return False
+        said = records["column"](WHOLE)
+        return all(said[int(n)] == "yes" for n in events["column"](RECORDS_OF)[r].split(","))
+
     def junction(self, lesion):
         if not self.built(EVENTS):
             return [True, False], self.not_built(EVENTS)
@@ -365,14 +378,16 @@ class Findings:
             if entry["default_filters"] else set(range(table["rows"]))
         sure, open_ = [], []
         for r, name in enumerate(column["known_pair"]):
-            if name in self.words or column["tier"][r] == NOT_AN_EVENT:
+            if name in self.words:
                 continue
             of = rows_named(self.pairs, name, (column["side_a_name"][r], column["side_b_name"][r]))
             here = [any(same_pair(row[1], pair) for pair in lesion["targets"]) for row in of]
             if not any(here):
                 continue
             said = self.finding(EVENTS, r) or name
-            if not all(here) or column["tier"][r].endswith("?"):
+            if column["tier"][r] == NOT_AN_EVENT or self.whole(r):
+                open_.append(self.text["whole"].format(name=said, molecules=column["support_molecules"][r]))
+            elif not all(here) or column["tier"][r].endswith("?"):
                 open_.append(self.text["by_band"].format(name=said))
             elif r not in shown:
                 open_.append(self.text["outside_view"].format(name=said, molecules=column["support_molecules"][r], reads=column["support_reads"][r]))
