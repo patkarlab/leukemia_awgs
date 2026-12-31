@@ -98,6 +98,8 @@ nextflow run main.nf -profile conda,docker,gandalf \
 - **The sample sheet** needs `sample_id`, `minknow_bam` (the folder of the sequencer's BAM files) and, for
   `AL_v2` and `HEME_v1_2`, `enrichment_bed_md5`: the first eight characters of the MD5 of the target file that was loaded in
   the sequencer. The run stops where that value is not one of the panel, or where the depth contradicts it.
+  `disease_group` is optional: one of the virtual panels of the panel, on which the report then opens. Everything
+  else stays one click away, and what lies outside it is counted beside the buttons.
   The other columns are optional and described in `subworkflows/local/prepare_input.nf`. Use a sequencing
   identifier, never a patient's.
 - **The methylation classifiers** are the two switches at the end. SPARSH multiome is given the reads outside

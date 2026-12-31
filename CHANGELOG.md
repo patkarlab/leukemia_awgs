@@ -2,6 +2,16 @@
 
 ## After 0.2.0
 
+**The disease group of a sample.** The sample sheet has an optional column `disease_group`, one of the virtual panels of the
+panel. The report of such a sample opens with that button chosen, says so in its header and beside the buttons, and
+counts what lies outside, with a button that shows all genes. No table, call or other step changes, and without a value
+the report opens on all genes as before (`bin/report_builder/disease_group.py`). The table of the sample sheet's row has a line
+for it only where it is stated (column `shown` of `sample_sheet_columns.tsv`). On a phone the name of a line of filters stands over
+its buttons.
+
+**The Jung 2015 score.** The report says that its cutoffs are still chosen by the depth of the main alignment, also where the
+score is read from all reads.
+
 **A panel outside the repository, with tables of its own.** The block `HEME_v1_2` of `conf/panels.config` names aWGS_HEME v1.2, the
 panel for every blood cancer. Its files lie in the folder `params.heme_panel_dir`, not here; the block holds their names and
 checksums. Without the folder every other panel runs as before, and a sample of this one stops the run with one line that

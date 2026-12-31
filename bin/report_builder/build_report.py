@@ -88,6 +88,7 @@ sys.path.insert(0, str(HERE))
 import column_store  # noqa: E402
 import event_drawings  # noqa: E402
 import event_table  # noqa: E402
+import disease_group  # noqa: E402
 import filter_bar  # noqa: E402
 import follow_columns  # noqa: E402
 import drug_groups  # noqa: E402
@@ -669,6 +670,14 @@ def bar_of(cfg, groups, entries):
             filter_bar.check(bar, groups, entries)
         return bar
     except (filter_bar.BarError, report_config.ConfigError) as exc:
+        raise BuildError(str(exc)) from exc
+
+
+def group_of(inputs, groups, bar, labels):
+    """The disease group the sample sheet names (disease_group.read), or None."""
+    try:
+        return disease_group.read(inputs, groups, bar, labels)
+    except disease_group.DiseaseGroupError as exc:
         raise BuildError(str(exc)) from exc
 
 
@@ -1711,6 +1720,7 @@ def build(args) -> int:
         raise BuildError(str(exc)) from exc
     gene_finds = findings_of(cfg, groups, rule_files, held, entries)
     bar = bar_of(cfg, groups, entries)
+    opened = group_of(inputs, groups, bar, general)
     if tab_blocks is not None:
         cfg.files["tab_blocks"] = args.assets / overview.TAB_FILE
     if final is not None:
@@ -1805,7 +1815,7 @@ def build(args) -> int:
         "drawings": drawn, "tool_pictures": pictured, "case_cards": cards, "classifier_gaps": gaps,
         "gene_groups": None if groups is None else gene_groups.manifest_entry(groups, panel_regions(rule_files)),
         "filter_bar": bar, "tablets": None if tablets is None else service_tablets.manifest_entry(tablets),
-        "partly_covered": partly,
+        "disease_group": opened, "partly_covered": partly,
         "gene_findings": gene_finds, "drug_groups": drug_groups_of(cfg, held),
         "published": published}
     try:
@@ -1838,6 +1848,7 @@ def build(args) -> int:
             for part in tab["parts"]]))
     page = env.get_template("index.html.j2").render(
         case=args.case, panel=args.panel, build=build_id,
+        group_said="" if opened is None else fill(wording["label_group_header"], {"group": opened["name"]}, "the disease group"),
         final_statement=wording["final_statement"],
         not_in_table=wording.get("not_in_table", ""),
         nothing_of_tab=wording.get("nothing_of_tab", ""),

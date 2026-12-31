@@ -6,7 +6,8 @@ The row of the sample sheet of one case, as a table the report shows: one
 line per column of the sheet, with its label, what the sheet states and what
 the pipeline does with it. The columns, their labels and what is said of them
 are rows of assets/sample_sheet_columns.tsv; a column of that table that the
-step is told nothing of reads "not stated".
+step is told nothing of reads "not stated", or, where its cell `shown` is
+"when stated", is left out: a choice that most samples do not make.
 
 A stated value of the sample (its blast percentage, its age) reaches the step
 through its environment (--stated-env COLUMN=VARIABLE): it is on no command
@@ -27,9 +28,10 @@ import os
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
-COLUMNS = ("column", "label", "about")
+COLUMNS = ("column", "label", "shown", "about")
+SHOWN = ("always", "when stated")
 OUT_COLUMNS = ("item", "column", "value", "about")
 NOT_STATED = "not stated"
 
@@ -41,11 +43,13 @@ class SheetError(Exception):
 def read_columns(path) -> list:
     with open(path) as fh:
         rows = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip() and not ln.startswith("#")]
-    if not rows or tuple(rows[0]) != COLUMNS or any(len(r) != 3 or not all(c.strip() for c in r) for r in rows):
+    if not rows or tuple(rows[0]) != COLUMNS or any(len(r) != len(COLUMNS) or not all(c.strip() for c in r) for r in rows):
         raise SheetError(f"{path}: the columns are {', '.join(COLUMNS)}, and no cell is empty")
     names = [r[0] for r in rows[1:]]
     if len(set(names)) != len(names):
         raise SheetError(f"{path}: a column is there twice")
+    if [r for r in rows[1:] if r[2] not in SHOWN]:
+        raise SheetError(f"{path}: shown is {' or '.join(SHOWN)}")
     return rows[1:]
 
 
@@ -85,10 +89,12 @@ def main(argv=None) -> int:
             out.write(f"# sample_sheet_row.py {__version__}; what the sample sheet states of the case; the input of the "
                       f"sample is a path of the server and is not here\n")
             out.write("\t".join(OUT_COLUMNS) + "\n")
-            for name, label, about in columns:
+            for name, label, shown, about in columns:
                 value = " ".join(values.get(name, "").split())
                 value = NOT_STATED if value in ("", ".", "null") else value
                 stated += value != NOT_STATED
+                if value == NOT_STATED and shown != "always":
+                    continue
                 out.write("\t".join((label, name, value, about)) + "\n")
     except (SheetError, OSError) as exc:
         sys.stderr.write(f"sample_sheet_row.py: {exc}\n")

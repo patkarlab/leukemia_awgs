@@ -846,7 +846,7 @@ described = re.search(r"def meta = \[(.*?)\n            \]", prepare, re.S)
 check("the choice of the sample sheet stands beside the description of the sample and not in it, so that no step "
       "is run again for it but the one that is handed it",
       described is not None and "choice" not in described.group(1) and "hypothesis" not in described.group(1) and
-      "copy_number_choice = rows.map { meta, _input, _report, _sex, _stated, choice -> tuple(meta, choice) }"
+      "copy_number_choice = rows.map { meta, _input, _report, _sex, _stated, choice, _group -> tuple(meta, choice) }"
       in prepare and "meta.copy_number_hypothesis" not in prepare)
 # The table that shows the row of the sample sheet states the choice too; it
 # is made from the sheet and no step of the fit reads it.

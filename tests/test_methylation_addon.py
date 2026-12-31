@@ -589,7 +589,7 @@ check("23 the sample sheet has an optional age, and no message repeats a stated 
       and "blast_percent is not a number from 0 to 100" in prepare
       and "age_years is not a number from 0 to 130" in prepare
       and "${row.blast_percent}" not in prepare and "${row.age_years}" not in prepare
-      and (REPO / "assets" / "sample_sheet_template.csv").read_text().splitlines()[0].endswith(",age_years"))
+      and (REPO / "assets" / "sample_sheet_template.csv").read_text().splitlines()[0].endswith(",age_years,disease_group"))
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)

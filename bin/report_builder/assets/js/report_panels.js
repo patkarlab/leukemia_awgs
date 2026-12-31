@@ -1300,6 +1300,9 @@
           if (problem) { nothing(node, "data/" + problem); return; }
           var v = genesView, rows = findingsNow(), of = Object.create(null), entry = Object.create(null), marks = Object.create(null), tests = {};
           var bar = P.bar() || [], state = P.barState() || {}, meets = root.ReportBar.geneTest(bar, state, held), counts = { hidden: 0, unknown: 0, no_gene: 0, included: 0 };
+          /* what the virtual panels alone leave out, for a report that opened on one of them */
+          var wider = manifest.disease_group && root.ReportBar.panelsOn(bar, state) ? root.ReportBar.withoutPanels(bar, state) : null, widerTests = {};
+          if (wider) { counts.outside = 0; }
           var scrolls = Array.prototype.map.call(node.querySelectorAll(".cr-box"), function (b) { return b.scrollTop; });
           held.genes.forEach(function (g) { entry[g.gene] = g; of[g.gene] = []; });
           highlighted().forEach(function (d) { if (!marks[d.gene]) { marks[d.gene] = d; } });
@@ -1309,10 +1312,15 @@
             f.order = i;
             f.row = P.tables[f.table].rowOf(f.key);
             tests[f.table] = tests[f.table] || root.ReportBar.rowTest(bar, state, held, f.table, P.unsaid);
-            var says = tests[f.table](function (c) { return column(f.table, c).cell(f.row); }, f.genes, f.genes.length ? [] : f.named);
+            function get(c) { return column(f.table, c).cell(f.row); }
+            var says = tests[f.table](get, f.genes, f.genes.length ? [] : f.named);
             f.shown = says === "in" || says === "unknown";
             if (says === "unknown") { counts.unknown++; }
             if (says === "no gene") { counts.no_gene++; }
+            if (wider && !f.shown) {
+              widerTests[f.table] = widerTests[f.table] || root.ReportBar.rowTest(bar, wider, held, f.table, P.unsaid);
+              if (["in", "unknown"].indexOf(widerTests[f.table](get, f.genes, f.genes.length ? [] : f.named)) >= 0) { counts.outside++; }
+            }
             if (!f.shown) { counts.hidden++; if (P.selection().has(f.table, f.key)) { counts.included++; } return; }
             f.genes.forEach(function (g) { if (meets(g)) { of[g].push(f); } });
           });

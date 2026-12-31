@@ -14,7 +14,10 @@ its block in conf/panels.config). Held here:
      through, and each step gets the tables of the panel of its sample: never a file only
      another panel names, and never the shared table where the panel has its own
 
-2 and 3 need nextflow, 3 the folder as well; where one is missing the test says so and leaves
+  4. the disease group of a sample is one of the virtual panels of its own panel, in either
+     case; another name stops the run before a step starts, with those there are
+
+2 to 4 need nextflow, 3 and 4 the folder as well; where one is missing the test says so and leaves
 these checks out. The stub run is made with empty stand-ins for the extracts of gnomAD.
 """
 
@@ -107,6 +110,23 @@ def sheet(path, panels):
     return [row["sample_id"] for row in out]
 
 
+def name_group(path, sample, group):
+    """Writes a disease group into the row of one sample of a sheet, and none into the others."""
+    with open(path, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    with open(path, "w", newline="") as fh:
+        writer = csv.DictWriter(fh, [*rows[0], "disease_group"])
+        writer.writeheader()
+        writer.writerows([dict(row, disease_group=group if row["sample_id"] == sample else "") for row in rows])
+
+
+def groups_of(panel):
+    """The virtual panels of a panel, by its own table or the shared one."""
+    table = panel_blocks.path(panel, "report_gene_group_notes") or REPO / "assets" / "report_gene_group_notes.tsv"
+    cells = [line.split("\t") for line in Path(table).read_text().splitlines() if line and not line.startswith("#")]
+    return [c[cells[0].index("group")] for c in cells[1:] if c[cells[0].index("list")] == "panel"]
+
+
 def launch(tmp, *args):
     return subprocess.run([nextflow, "run", str(REPO / "main.nf"), "-profile", "stub", "-ansi-log", "false",
                            "--outdir", str(tmp / "out"), "-w", str(tmp / "work"), *args],
@@ -151,6 +171,14 @@ if nextflow and present:
             f"params.panels.{panel}.variant_source_files = ["
             + ", ".join(f"{one}: '{tmp / 'g.vcf.gz'}'" for one in sources) + "]\n" if sources else "")
         ids = sheet(tmp / "sheet.csv", [other, panel])
+        # A virtual panel that only this panel has, where there is one, and in another case than its table.
+        group = ([g for g in groups_of(panel) if g not in groups_of(other)] or groups_of(panel))[0]
+        name_group(tmp / "sheet.csv", ids[0], group)
+        if group not in groups_of(other):
+            p = launch(tmp, "-stub-run", "-c", str(tmp / "standins.config"), "--sample_sheet", str(tmp / "sheet.csv"))
+            check("4 a disease group that is no virtual panel of the sample's panel stops the run, and those there are are named",
+                  p.returncode != 0 and all(g in p.stdout + p.stderr for g in groups_of(other)) and "Submitted process" not in p.stdout, (p.stdout + p.stderr)[-600:])
+        name_group(tmp / "sheet.csv", ids[-1], group.upper())
         p = launch(tmp, "-stub-run", "-c", str(tmp / "standins.config"), "--sample_sheet", str(tmp / "sheet.csv"))
         check("3 a stub run with samples of both panels goes through",
               p.returncode == 0 and "status:   SUCCESS" in p.stdout, (p.stdout + p.stderr)[-900:])

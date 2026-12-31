@@ -190,7 +190,7 @@
 <header class="cr-header">
   <div class="cr-top">
     <span class="cr-case">{{ case }}</span>
-    <span class="cr-meta">panel {{ panel }}{% for block in facts %}{% for item in block["items"] %}, {{ item.value.text }}{% endfor %}{% endfor %}<span class="cr-build">, report build {{ build }}</span></span>
+    <span class="cr-meta">panel {{ panel }}{% for block in facts %}{% for item in block["items"] %}, {{ item.value.text }}{% endfor %}{% endfor %}{% if group_said %}<span class="cr-group">, {{ group_said }}</span>{% endif %}<span class="cr-build">, report build {{ build }}</span></span>
     <div class="cr-actions">
       <label class="cr-button cr-file" title="Reads the ticks, the drawings and the texts from a file saved earlier">Load
         <input type="file" id="selection-load" accept=".json,application/json">

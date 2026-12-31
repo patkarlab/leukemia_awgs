@@ -214,7 +214,9 @@ def sample_sheet():
                    "--value", "notes=", "--stated-env", "age_years=MADE_UP_AGE", "--stated-env",
                    "blast_percent=MADE_UP_SHARE", "--out", out, env={"MADE_UP_AGE": "987", "MADE_UP_SHARE": "."})
         rows = {r["column"]: r for r in rows_of(out)} if done.returncode == 0 else {}
-        check("8 every column is a line, in the order of the table", [*rows] == names, done.stderr)
+        always = [r["column"] for r in rows_of(table) if r["shown"] == "always"]
+        check("8 every column is a line, in the order of the table, but those shown only when stated",
+              [*rows] == always and 0 < len(always) < len(names), done.stderr)
         check("8 stated, or not stated", rows and rows["panel"]["value"] == "PANEL"
               and rows["notes"]["value"] == rows["sex"]["value"] == rows["blast_percent"]["value"] == "not stated")
         check("9 a value of the environment is in the table and in no message",

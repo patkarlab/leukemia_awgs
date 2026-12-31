@@ -31,6 +31,21 @@
     bar.forEach(function (c) { out[c.name] = startOf(c); });
     return out;
   }
+  /* The state a report opens with where the sample sheet names a disease group: the start,
+   * with the button of that virtual panel chosen. `group` is the entry of the manifest. */
+  function opening(bar, group) {
+    var out = start(bar);
+    if (group && group.control) { out[group.control] = { on: [group.name], all: false }; }
+    return out;
+  }
+  /* The same state with no virtual panel chosen: what the panels alone leave out is the
+   * difference of the two. */
+  function withoutPanels(bar, state) {
+    var out = JSON.parse(JSON.stringify(state));
+    bar.forEach(function (c) { if (c.kind === "panels") { out[c.name] = startOf(c); } });
+    return out;
+  }
+  function panelsOn(bar, state) { return bar.some(function (c) { return c.kind === "panels" && state[c.name].on.length > 0; }); }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
   /* The state of a saved selection: what the controls of this report do not know is
@@ -154,7 +169,9 @@
   /* ------------------------------------------------------------- on the page */
 
   /* The bar drawn into `node`. `ctx`: el, words, thousands, groups, state(), set(state),
-   * clear() and atStart() for all filters, those of the tables among them.
+   * clear() and atStart() for all filters, those of the tables among them; group, the
+   * disease group the report opened on, or null: its line stands beside the buttons and
+   * counts what lies outside the panels chosen.
    * Gives say(counts), which writes the line of the numbers and marks the buttons. */
   function draw(node, bar, ctx) {
     var el = ctx.el, lines = [], at = Object.create(null), marks = [];
@@ -167,6 +184,23 @@
     }
     function countOf(test) { return ctx.groups.genes.filter(test).length; }
     function several(c, nodes) { return el("span", { class: "cr-chips", role: "group", "aria-label": c.label || c.line, "data-filter": c.name, title: c.about }, nodes); }
+    /* What the disease group of the sample sheet does to the view, and the way out of it. */
+    var beside = null;
+    function groupLine(c) {
+      var line = el("span", { class: "cr-bar-group", role: "status", "data-disease-group": ctx.group.name }), w = ctx.words;
+      function link(act, text, press) { return el("button", { type: "button", class: "cr-link", "data-act": act, text: text, onclick: press }); }
+      beside = function (counts) {
+        var v = ctx.state()[c.name], here = v.on.indexOf(ctx.group.name) >= 0;
+        while (line.firstChild) { line.removeChild(line.firstChild); }
+        line.appendChild(el("span", { text: ctx.fill(here ? w.group_opened : w.group_named, { group: ctx.group.name }) }));
+        if (v.on.length && counts && counts.outside !== undefined) {
+          line.appendChild(el("strong", { "data-count": "outside", "data-n": String(counts.outside), text: counts.outside ? ctx.fill(w.group_outside, { n: ctx.thousands(counts.outside) }) : w.group_none_outside }));
+        }
+        if (v.on.length) { line.appendChild(link("group-all", w.group_show_all, function () { put(c.name, startOf(c)); })); }
+        if (!here || v.on.length > 1) { line.appendChild(link("group-only", ctx.fill(w.group_show_it, { group: ctx.group.name }), function () { put(c.name, { on: [ctx.group.name], all: false }); })); }
+      };
+      return line;
+    }
     function control(c) {
       var head = c.label ? [el("span", { class: "cr-chips-label", text: c.label })] : [];
       if (c.kind === "panels") {
@@ -177,7 +211,7 @@
           }, countOf(function (x) { return x.groups.indexOf(i) >= 0; }));
         })), el("span", { class: "cr-chips", role: "group", "aria-label": c.line, "data-filter": c.name + "-all" }, c.options.map(function (o) {
           return chip(c, o.label, null, function (v) { return v.all === o.all; }, function () { put(c.name, { on: ctx.state()[c.name].on, all: o.all }); });
-        }))];
+        }))].concat(ctx.group && ctx.group.control === c.name ? [groupLine(c)] : []);
       }
       if (c.kind === "uses") {
         var names = ctx.groups.uses.map(function (u) { return u.name; });
@@ -218,10 +252,11 @@
     node.appendChild(el("div", { class: "cr-bar" }, lines.map(function (l) {
       return el("div", { class: "cr-bar-line" }, [el("span", { class: "cr-bar-name", text: l.name }), el("div", { class: "cr-bar-set" }, l.nodes)]);
     })));
-    /* counts: {shown: [[n, of, words]], hidden, unknown, no_gene, included} */
+    /* counts: {shown: [[n, of, words]], hidden, unknown, no_gene, included, outside} */
     return function (counts) {
       var state = ctx.state(), w = ctx.words, fill = ctx.fill, n = ctx.thousands;
       marks.forEach(function (m) { m(state); });
+      if (beside) { beside(counts); }
       off.disabled = ctx.atStart();
       while (count.firstChild) { count.removeChild(count.firstChild); }
       if (!counts) { return; }
@@ -232,5 +267,5 @@
     };
   }
 
-  return { start: start, same: same, take: take, said: said, columns: columns, geneTest: geneTest, rowTest: rowTest, entriesOf: entriesOf, draw: draw };
+  return { start: start, opening: opening, withoutPanels: withoutPanels, panelsOn: panelsOn, same: same, take: take, said: said, columns: columns, geneTest: geneTest, rowTest: rowTest, entriesOf: entriesOf, draw: draw };
 });

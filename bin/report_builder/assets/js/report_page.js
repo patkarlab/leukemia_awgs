@@ -253,12 +253,18 @@
   function barAtStart() {
     return ReportBar.same(barState, ReportBar.start(bar)) && barredFrames().every(function (id) { return JSON.stringify(frames[id].state.filters || {}) === detailedStart(id); });
   }
-  function takeBar(saved) { if (bar) { barState = ReportBar.take(bar, manifest.gene_groups, (saved || {}).state); } }
+  /* The state the report opens with, and that of a saved selection. One that was saved
+   * before the sample sheet named this disease group does not take the group's place. */
+  function openBar() { return ReportBar.opening(bar, manifest.disease_group); }
+  function groupName() { return manifest.disease_group ? manifest.disease_group.name : null; }
+  function takeBar(saved) {
+    if (bar) { barState = saved && (!groupName() || saved.group === groupName()) ? ReportBar.take(bar, manifest.gene_groups, saved.state) : openBar(); }
+  }
   function drawBars(node) {
     Array.prototype.forEach.call(node.querySelectorAll('.cr-panel[data-panel="filters"]'), function (place) {
       if (!bar || place.firstChild) { return; }
       barsDrawn.push({ place: place, say: ReportBar.draw(place, bar, { el: el, words: manifest.labels, thousands: thousands, fill: filled, groups: manifest.gene_groups,
-        state: function () { return barState; }, set: setBar, clear: clearBar, atStart: barAtStart }) });
+        state: function () { return barState; }, set: setBar, clear: clearBar, atStart: barAtStart, group: manifest.disease_group || null }) });
     });
     barCounts();
   }
@@ -266,7 +272,7 @@
     barsDrawn.forEach(function (b) {
       if (!b.place.offsetParent) { return; }
       var table = b.place.closest(".cr-part").querySelector(".rt[data-table]"), frame = table ? frames[table.getAttribute("data-table")] : null, words = manifest.labels;
-      b.say(frame ? (frame.ready ? { shown: [[frame.rows.length, frame.table.rows, words.small_variants]], hidden: frame.barredN.hidden, unknown: frame.barredN.unknown, no_gene: frame.barredN.no_gene, included: frame.barredN.included } : null)
+      b.say(frame ? (frame.ready ? { shown: [[frame.rows.length, frame.table.rows, words.small_variants]], hidden: frame.barredN.hidden, unknown: frame.barredN.unknown, no_gene: frame.barredN.no_gene, included: frame.barredN.included, outside: frame.barredN.outside } : null)
         : panels ? panels.barCounts() : null);
     });
   }
@@ -340,7 +346,7 @@
   }
 
   function withBar(choices) {
-    if (bar) { choices.filter_bar = { state: barState, said: ReportBar.said(bar, barState) }; }
+    if (bar) { choices.filter_bar = { state: barState, said: ReportBar.said(bar, barState) }; if (groupName()) { choices.filter_bar.group = groupName(); } }
     return choices;
   }
 
@@ -2766,12 +2772,17 @@
    * could not judge, are counted (barred_n). */
   BrowserFrame.prototype.inView = function (rows) {
     var self = this, id = this.spec.id, table = this.table, out = [], n = this.barredN = { hidden: 0, unknown: 0, no_gene: 0, included: 0 };
+    /* What the virtual panels alone leave out, for a report that opened on one of them. */
+    var wider = manifest.disease_group && ReportBar.panelsOn(bar || [], barState || {}) ? ReportBar.rowTest(bar, ReportBar.withoutPanels(bar, barState), manifest.gene_groups, id, unsaid) : null;
+    if (wider) { n.outside = 0; }
     if (this.barred) {
       var test = ReportBar.rowTest(bar, barState, manifest.gene_groups, id, unsaid), names = ReportBar.columns(bar, id), columns = {}, held = Object.create(null);
       names.concat([this.browser.entries, this.browser.card.title]).forEach(function (c) { columns[c] = table.column(c); });
       Array.prototype.forEach.call(rows, function (row) {
         var cell = columns[self.browser.entries].cell(row), genes = held[cell] || (held[cell] = ReportBar.entriesOf(cell));
-        var says = test(function (c) { return columns[c].cell(row); }, genes, genes.length ? [] : [columns[self.browser.card.title].cell(row)]);
+        function get(c) { return columns[c].cell(row); }
+        var named = genes.length ? [] : [columns[self.browser.card.title].cell(row)], says = test(get, genes, named);
+        if (wider && says !== "in" && says !== "unknown" && ["in", "unknown"].indexOf(wider(get, genes, named)) >= 0) { n.outside++; }
         if (says === "in" || says === "unknown") { out.push(row); if (says === "unknown") { n.unknown++; } } else { n[says === "out" ? "hidden" : "no_gene"]++; }
       });
       var there = Object.create(null);
@@ -4197,7 +4208,7 @@
         }
       }
     });
-    if (manifest.filter_bar && manifest.gene_groups) { bar = manifest.filter_bar; barState = ReportBar.start(bar); }
+    if (manifest.filter_bar && manifest.gene_groups) { bar = manifest.filter_bar; barState = openBar(); }
     recall();
     Array.prototype.forEach.call(document.querySelectorAll(".cr-tablink[data-tab]"), function (link) {
       link.addEventListener("click", function (ev) { ev.preventDefault(); showTab(link.getAttribute("data-tab")); });

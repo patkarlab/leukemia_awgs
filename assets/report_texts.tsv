@@ -243,6 +243,13 @@ label_gene_has	gene: {copies}
 label_part_copies	part {copies}
 label_exons_have	{exons}: {copies}
 label_clear_all_filters	Clear all filters
+label_group_header	opens on {group}, the disease group of the sample sheet
+label_group_opened	The report opens on {group}, the disease group of the sample sheet.
+label_group_named	The disease group of the sample sheet is {group}.
+label_group_outside	{n} more outside the panels chosen.
+label_group_none_outside	Nothing lies outside the panels chosen.
+label_group_show_all	Show all genes
+label_group_show_it	Show {group} alone
 label_n_of_n	{n} of {of} {what}
 label_small_variants	small variants
 label_other_findings	other findings

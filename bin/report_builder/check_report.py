@@ -374,6 +374,16 @@ def check_bar(manifest, cfg, held, problems, inputs, rule_files, wording):
         problems.add("filters of two tabs", f"they cannot be worked out again: {exc}")
 
 
+def check_group(manifest, cfg, inputs, rule_files, problems):
+    """The virtual panel the report opens on is the one the sample sheet names, and the page says it."""
+    try:
+        groups = build_report.panel_groups(cfg, rule_files)
+        if manifest.get("disease_group") != build_report.group_of(inputs, groups, manifest.get("filter_bar"), manifest.get("labels") or {}):
+            problems.add("disease group", "it is not the one the row of the sample sheet names")
+    except build_report.BuildError as exc:
+        problems.add("disease group", f"it cannot be read again: {exc}")
+
+
 def check_drugs(manifest, cfg, held, problems):
     """The groups of drugs are those of the asset table, and every entry has one of them."""
     try:
@@ -1193,6 +1203,7 @@ def check(report, inputs_file, assets, vendor, case=None, rule_files=None):
     check_facts(cfg, held, inputs, problems)
     check_findings(manifest, cfg, held, rule_files or {}, problems, wording)
     check_bar(manifest, cfg, held, problems, inputs, rule_files or {}, wording)
+    check_group(manifest, cfg, inputs, rule_files or {}, problems)
     check_drugs(manifest, cfg, held, problems)
     check_charts(manifest, cfg, held, problems)
     recorded = {name: read.get("sha256") for name, read

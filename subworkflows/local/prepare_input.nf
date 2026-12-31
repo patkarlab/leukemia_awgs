@@ -17,6 +17,13 @@
  *                batch: adaptive sampling bakes the panel into the
  *                flowcell, so samples sequenced on different flowcells
  *                legitimately carry different panels.
+ *   disease_group
+ *                Optional. One of the virtual panels of the panel (list
+ *                panel of its table report_gene_group_notes), in either
+ *                case. The report of the case opens on it and says so;
+ *                every finding outside it is counted there and one click
+ *                away. No step reads it but the report, and it is no part
+ *                of meta. Only for a panel with a report of the case.
  *   timepoint    Optional. Free text; '18h' marks an early snapshot.
  *   notes        Optional. Free text, ignored by the pipeline.
  *   enrichment_bed_md5
@@ -68,10 +75,11 @@
  * sheet gives none, [meta, sex] with '' where the sheet gives none, and
  * [meta, [blast_percent, dna_index, age_years]] with '' for a value not
  * given, and
- * [meta, copy_number_hypothesis] with '' where the sheet names none.
+ * [meta, copy_number_hypothesis] and [meta, disease_group] with '' where
+ * the sheet names none.
  */
 
-include { panelName; verifyPanelFiles; md5Hex } from './utils.nf'
+include { panelName; verifyPanelFiles; md5Hex; diseaseGroup } from './utils.nf'
 
 workflow PREPARE_INPUT {
 
@@ -206,6 +214,7 @@ workflow PREPARE_INPUT {
                       "the number of a hypothesis of the sample's index (3 or h3), or leave the cell empty for " +
                       "the default of the rule."
             }
+            def group = diseaseGroup((row.disease_group ?: '').trim(), panel, row.sample_id)
             def report = (row.minknow_report ?: '').trim()
             // checkIfExists so a bad path fails legibly at launch rather than
             // deep inside MERGE_MINKNOW.
@@ -214,13 +223,15 @@ workflow PREPARE_INPUT {
                   report ? file(report, checkIfExists: true) : file("${projectDir}/assets/NO_FILE"),
                   sex,
                   stated,
-                  choice)
+                  choice,
+                  group)
         }
 
     emit:
-    minknow_bams    = rows.map { meta, input, _report, _sex, _stated, _choice -> tuple(meta, input) }
-    minknow_reports = rows.map { meta, _input, report, _sex, _stated, _choice -> tuple(meta, report) }
-    sample_sex      = rows.map { meta, _input, _report, sex, _stated, _choice -> tuple(meta, sex) }
-    stated_values   = rows.map { meta, _input, _report, _sex, stated, _choice -> tuple(meta, stated) }
-    copy_number_choice = rows.map { meta, _input, _report, _sex, _stated, choice -> tuple(meta, choice) }
+    minknow_bams    = rows.map { meta, input, _report, _sex, _stated, _choice, _group -> tuple(meta, input) }
+    minknow_reports = rows.map { meta, _input, report, _sex, _stated, _choice, _group -> tuple(meta, report) }
+    sample_sex      = rows.map { meta, _input, _report, sex, _stated, _choice, _group -> tuple(meta, sex) }
+    stated_values   = rows.map { meta, _input, _report, _sex, stated, _choice, _group -> tuple(meta, stated) }
+    copy_number_choice = rows.map { meta, _input, _report, _sex, _stated, choice, _group -> tuple(meta, choice) }
+    disease_group   = rows.map { meta, _input, _report, _sex, _stated, _choice, group -> tuple(meta, group) }
 }

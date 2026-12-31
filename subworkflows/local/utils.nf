@@ -91,6 +91,33 @@ def reportTablesOfPanel(meta) {
 }
 
 /*
+ * The disease group a sample sheet names, in the spelling of the table of the
+ * virtual panels (list panel of report_gene_group_notes, the panel's own or
+ * the shared one), or ''. Compared without regard to case. A name the table
+ * does not have stops the run, and so does one for a panel without a report
+ * of the case: nothing else reads it.
+ */
+def diseaseGroup(String wanted, panel, sampleId) {
+    if( !wanted ) return ''
+    if( !params.panels[panel].case_report ) {
+        error "Sample '${sampleId}': disease_group is given, and panel ${panel} has no report of the case, " +
+              "which alone reads it. Leave the cell empty."
+    }
+    def table = panelTable(panel, 'report_gene_group_notes', "${projectDir}/assets/report_gene_group_notes.tsv")
+    def lines = file(table, checkIfExists: true).readLines().findAll { line -> line && !line.startsWith('#') }
+    def names = lines.first().split('\t') as List
+    def groups = lines.drop(1).collect { line -> line.split('\t') as List }
+        .findAll { cells -> cells[names.indexOf('list')] == 'panel' }
+        .collect { cells -> cells[names.indexOf('group')].toString() }
+    def hit = groups.find { name -> name.equalsIgnoreCase(wanted) }
+    if( hit == null ) {
+        error "Sample '${sampleId}': disease_group is '${wanted}'. Panel ${panel} has: ${groups.join(', ')}. " +
+              "Give one of them, or leave the cell empty to open the report on all genes."
+    }
+    return hit
+}
+
+/*
  * The command of a step that lays those tables in the place of the shared
  * ones: `names` as above, each file staged in a folder of its own,
  * panel_tables/<n>/. Nothing for a panel without own tables.

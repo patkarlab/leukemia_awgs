@@ -655,14 +655,15 @@ workflow AL_AWGS {
                 .filter { meta, _sex -> hasCaseReport(meta) }
                 .join(PREPARE_INPUT.out.stated_values,      by: 0)
                 .join(PREPARE_INPUT.out.copy_number_choice, by: 0)
-                .map { meta, sex, stated, choice ->
+                .join(PREPARE_INPUT.out.disease_group,      by: 0)
+                .map { meta, sex, stated, choice, group ->
                     tuple(meta,
                           [['sample_id', meta.id], ['panel', meta.panel],
                            ['timepoint', meta.timepoint ?: ''], ['notes', meta.notes ?: ''],
                            ['enrichment_bed_md5', meta.enrichment?.md5 ?: ''],
                            ['enrichment_bed', meta.enrichment?.sheet_bed_name ?: ''],
                            ['sex', sex], ['dna_index', stated.dna_index ?: ''],
-                           ['copy_number_hypothesis', choice]],
+                           ['copy_number_hypothesis', choice]] + (group ? [['disease_group', group]] : []),
                           stated.blast_percent ?: '.', stated.age_years ?: '.')
                 },
             file(params.sample_sheet_columns, checkIfExists: true)
