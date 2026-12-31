@@ -18,13 +18,19 @@ give its build, source and date), which tag was asked for and which panel
 intervals gave the genes. A gene without a record carrying the tag is a row
 too, and says so; no cell is empty.
 
+An annotation may hold a gene under a newer symbol than the panel does. With
+--aliases (columns alias and symbol, as the gene alias table of a panel has
+them) a gene without a tagged record under its own name is looked up under
+the names that the table leads to it. The row keeps the name the panel uses
+and says under which name the annotation holds the gene.
+
 Nothing here names a gene or a transcript: the genes come from the labels of
 the panel intervals, read with the reader that every step shares
 (bin/panel_labels.py), the transcripts and the tag from the annotation and
 the command line.
 
   derive_reference_transcripts.py --gff ANNOTATION.gff.gz --tag "MANE Select" \\
-      --panel-bed PANEL.bed [--panel-bed MORE.bed] --out TABLE.tsv
+      --panel-bed PANEL.bed [--panel-bed MORE.bed] [--aliases ALIASES.tsv] --out TABLE.tsv
 """
 from __future__ import annotations
 
@@ -36,7 +42,7 @@ from pathlib import Path
 
 import panel_labels
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 COLUMNS = ["gene", "transcript", "tag", "note"]
 NONE = "none"
@@ -45,6 +51,7 @@ HEAD_KEYS = ("#!genome-build", "#!genome-build-accession", "#!annotation-source"
 TRANSCRIPT_FEATURES = ("mRNA", "transcript")
 NOTE_FOUND = "one record of the annotation carries the tag"
 NOTE_SEVERAL = "{n} records of the annotation carry the tag, on {sequences} sequence(s); the first by accession is given"
+NOTE_ALIAS = "the annotation holds the gene as {alias}: {note}"
 NOTE_ABSENT = "no record of the annotation carries the tag under this name"
 
 
@@ -71,6 +78,26 @@ def panel_genes(paths: list) -> list:
             if len(cells) >= 4:
                 genes.update(t.upper() for t in gene_tokens(cells[3].strip()))
     return sorted(genes)
+
+
+def aliases_of(path: Path, genes: list) -> dict:
+    """gene -> the other names that the alias table leads to it, for the genes
+    of the panel; a name that is itself a gene of the panel is not one."""
+    others, header, panel = {}, None, set(genes)
+    for line in Path(path).read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        cells = [c.strip() for c in line.split("\t")]
+        if header is None:
+            header = cells
+            if "alias" not in header or "symbol" not in header:
+                die(f"{path}: no columns alias and symbol")
+            continue
+        row = dict(zip(header, cells))
+        alias, symbol = row.get("alias", "").upper(), row.get("symbol", "").upper()
+        if alias and symbol in panel and alias not in panel:
+            others.setdefault(symbol, []).append(alias)
+    return others
 
 
 def md5_of(path) -> str:
@@ -109,16 +136,24 @@ def tagged_transcripts(gff: Path, tag: str, wanted: set):
     return found, head
 
 
-def table_rows(genes: list, found: dict, tag: str) -> list:
+def table_rows(genes: list, found: dict, tag: str, others: dict = None) -> list:
     rows = []
     for gene in genes:
-        records = sorted(set(found.get(gene, [])))
+        records, alias = sorted(set(found.get(gene, []))), None
+        if not records:
+            held = [a for a in (others or {}).get(gene, []) if found.get(a)]
+            if len(held) > 1:
+                die(f"{gene} has tagged records under more than one other name: {', '.join(held)}")
+            if held:
+                alias, records = held[0], sorted(set(found[held[0]]))
         if not records:
             rows.append([gene, NONE, NONE, NOTE_ABSENT])
             continue
         accessions = sorted({r[0] for r in records})
         note = (NOTE_FOUND if len(records) == 1 else
                 NOTE_SEVERAL.format(n=len(records), sequences=len({r[1] for r in records})))
+        if alias:
+            note = NOTE_ALIAS.format(alias=alias, note=note)
         rows.append([gene, accessions[0], tag, note])
     return rows
 
@@ -129,20 +164,24 @@ def main() -> int:
     ap.add_argument("--tag", required=True, help="Tag of the records to take, as the annotation writes it.")
     ap.add_argument("--panel-bed", required=True, type=Path, action="append",
                     help="Panel intervals with the label in the fourth column. May be given more than once.")
+    ap.add_argument("--aliases", type=Path,
+                    help="Gene alias table (columns alias and symbol): a gene without a tagged record under its own "
+                         "name is looked up under the names that lead to it.")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--version", action="version", version=__version__)
     args = ap.parse_args()
 
-    for path in [args.gff] + args.panel_bed:
+    for path in [args.gff] + args.panel_bed + ([args.aliases] if args.aliases else []):
         if not path.exists():
             die(f"{path} not found")
     genes = panel_genes(args.panel_bed)
     if not genes:
         die("no gene in the labels of the panel intervals")
-    found, head = tagged_transcripts(args.gff, args.tag, set(genes))
+    others = aliases_of(args.aliases, genes) if args.aliases else {}
+    found, head = tagged_transcripts(args.gff, args.tag, set(genes) | {a for names in others.values() for a in names})
     if not found:
         die(f"no record of {args.gff.name} carries the tag '{args.tag}' for a gene of the panel")
-    rows = table_rows(genes, found, args.tag)
+    rows = table_rows(genes, found, args.tag, others)
 
     notes = [
         "Reference transcripts of the genes of a panel: the transcript on which the gene-level copy number",
@@ -152,7 +191,8 @@ def main() -> int:
         f"annotation: {args.gff.name}, md5 {md5_of(args.gff)}",
     ] + [f"annotation, {h}" for h in head] + [
         f"tag: {args.tag}",
-    ] + [f"panel intervals: {p.name}, md5 {md5_of(p)}" for p in args.panel_bed] + [
+    ] + [f"panel intervals: {p.name}, md5 {md5_of(p)}" for p in args.panel_bed] + (
+        [f"gene aliases: {args.aliases.name}, md5 {md5_of(args.aliases)}"] if args.aliases else []) + [
         f"genes: {len(rows)}; with a transcript: {sum(1 for r in rows if r[1] != NONE)}; "
         f"without: {sum(1 for r in rows if r[1] == NONE)}",
     ]

@@ -59,10 +59,11 @@ def record(sequence, gene, accession, tag=None, kind="mRNA"):
     return "\t".join([sequence, "sim", kind, "1001", "9000", ".", "+", ".", attrs])
 
 
-def run(gff, beds, out, tag="MANE Select"):
+def run(gff, beds, out, tag="MANE Select", extra=()):
     cmd = [PYTHON, str(SCRIPT), "--gff", str(gff), "--tag", tag, "--out", str(out)]
     for bed in beds:
         cmd += ["--panel-bed", str(bed)]
+    cmd += list(extra)
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
@@ -137,6 +138,31 @@ with tempfile.TemporaryDirectory() as tmp_name:
           "# tag: MANE Select" in text and f"panel intervals: panel.bed, md5 {md5(bed)}" in text
           and f"panel intervals: more.bed, md5 {md5(more)}" in text, text[-600:])
     check("the head counts the genes", "genes: 6; with a transcript: 3; without: 3" in text, text[-200:])
+
+    # ---- 2b. a gene that the annotation holds under another name
+    names = tmp / "aliases.tsv"
+    names.write_text("# constructed\nalias\tsymbol\tnote\nSIMZ\tSIME\tnewer\nSIMOLD\tSIMB\tabsent there\n"
+                     "SIMD\tSIMB\ta gene of the panel itself\nSIMZ\tSIMA\thas a record of its own\n")
+    aliased = tmp / "aliased.tsv"
+    p = run(gff, [bed, more], aliased, extra=["--aliases", str(names)])
+    check("the script runs with an alias table", p.returncode == 0, p.stderr[-300:])
+    anotes, _, arows = read(aliased)
+    check("a gene without a record is found under its other name; the row keeps the name of the panel",
+          arows["SIME"]["transcript"] == "NM_000026.1" and "SIMZ" in arows["SIME"]["note"] and "SIMZ" not in arows,
+          str(arows["SIME"]))
+    check("another name that the annotation does not hold, or that is a gene of the panel, changes nothing",
+          arows["SIMB"] == rows["SIMB"], str(arows["SIMB"]))
+    check("a gene with a record of its own keeps it", arows["SIMA"] == rows["SIMA"], str(arows["SIMA"]))
+    check("the head names the alias table with its checksum",
+          f"gene aliases: aliases.tsv, md5 {md5(names)}" in "\n".join(anotes))
+    check("without the option the head says nothing of aliases", "aliases" not in text)
+    names.write_text("alias\tsymbol\nSIMZ\tSIMB\nSIMY\tSIMB\n")
+    two = tmp / "two.gff"
+    two.write_text(record("seq1", "SIMZ", "NM_000026.1", "MANE Select") + "\n"
+                   + record("seq1", "SIMY", "NM_000027.1", "MANE Select") + "\n")
+    p = run(two, [bed], tmp / "x.tsv", extra=["--aliases", str(names)])
+    check("two other names with records stop the script", p.returncode != 0 and "more than one" in p.stderr,
+          p.stderr[-200:])
 
     # ---- 3. cells, repeatability, stops
     q = subprocess.run([PYTHON, str(CELLS), "--table", str(table)], capture_output=True, text=True)
