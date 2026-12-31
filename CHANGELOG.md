@@ -29,7 +29,9 @@ names it. A block can name its own table in the place of a shared one: the fusio
 gene aliases, the karyotype lesions, the hotspots, the exceptions of the panel check, the extracts of gnomAD, and four tables and
 single texts of the report (`bin/panel_report_tables.py`). The table is chosen by the panel of the sample, so a run may hold
 samples of two panels. A panel whose target file has had one release is checked against the genome outside it
-(`check_enrichment_depth.py --no-added-intervals`). `assets/PANEL_README.md` says for each key whether it is shared.
+(`check_enrichment_depth.py --no-added-intervals`). `assets/PANEL_README.md` says for each key whether it is shared. For every panel of the
+present a test puts a made-up break in both genes of each named pair that lies on it, at places read from the panel files, and asks
+the annotation for the name and the tier of the pair (`tests/test_named_pairs_on_panel.py`).
 
 **The strands of a molecule.** A duplex pore reads the two strands of a molecule one after the other, as two reads. Behind a
 junction they count once now: `support_molecules` holds molecules, the new columns `junction_reads` and `molecules_from`
