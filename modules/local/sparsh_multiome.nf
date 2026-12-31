@@ -22,9 +22,9 @@
 // (params.sparsh_multiome_no_ichorcna, on by default). What was asked of the
 // tool is written on the status row (tool_options) and in the versions file.
 //
-// Rearrangements: the tool has a search of its own for rearrangements and for
-// reads at hot spots. The pipeline has its own callers, so the add-on skips
-// that search by the tool's own option --no_sv_screen
+// Rearrangements: the tool has a search of its own for rearrangements. The
+// pipeline has its own callers, so the add-on skips that search by the
+// tool's own option --no_sv_screen; the reads at hot spots stay
 // (params.sparsh_multiome_no_sv_screen, on by default). The tool then writes
 // "not_run" for it, and its consensus rests on methylation and expression
 // alone. The status row and the versions file say so.
