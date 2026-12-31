@@ -66,11 +66,24 @@ PASSES, FAILURES = 0, []
 RULES = ASSETS / "al_evidence_rules.tsv"
 TOLERANCE = evidence_rules.load(RULES)["junction_tolerance_bp"]
 ROWS = [
-    ["junction", "chr1", "1000", "1400", "chr1", "9000", "9400", "DEL", "2 of 3", "yes", "Made up, in {normals} normals.", "made up"],
-    ["one_end", "chr1", "9000", "9400", "", "", "", "any", "not counted", "not said", "One end made up.", "made up"],
-    ["junction", "chr2", "5000", "5200", "chr3", "700", "800", "any", "1 of 3", "no", "Between two.", "made up"],
-    ["junction", "chr4", "5000", "5200", "chr4", "7000", "7200", "INV", "1 of 3", "not said", "Turned.", "made up"],
+    ["junction", "chr1", "1000", "1400", "chr1", "9000", "9400", "DEL", "2 of 3", "2 of 3", "yes", "Made up, in {normals} normals.", "made up"],
+    ["one_end", "chr1", "9000", "9400", "", "", "", "any", "not counted", "not counted", "not said", "One end made up.", "made up"],
+    ["junction", "chr2", "5000", "5200", "chr3", "700", "800", "any", "1 of 3", "1 of 3", "no", "Between two.", "made up"],
+    ["junction", "chr4", "5000", "5200", "chr4", "7000", "7200", "INV", "1 of 3", "1 of 3", "not said", "Turned.", "made up"],
 ]
+
+
+def alignment_of(path, head, reads):
+    """An alignment in which this many reads span the deletion of the first row."""
+    import pysam
+    with pysam.AlignmentFile(str(path), "wb", header=head) as out:
+        for n in range(reads):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.reference_id, read.reference_start, read.mapping_quality = f"few{n}", 0, 700 + n, 60
+            read.cigarstring, read.query_sequence, read.flag = f"{500 - n}M8000D500M", "A" * (1000 - n), 0
+            out.write(read)
+    pysam.index(str(path))
+    return str(path)
 
 
 def check(name, ok, detail=""):
@@ -149,6 +162,9 @@ def main():
             return rows
         bad = tmp / "bad.tsv"
         check("4 words that name the normals need a count", "normals" in (stops(bad, changed(0, "normals", "not counted")) or ""))
+        both = known_places.load(write(tmp / "both.tsv", changed(0, "normals_any", "3 of 3")), TOLERANCE)[0]["printed"]
+        check("4 where fewer reads give another number, both stand there", both == "Made up, in 2 of 3 normals (3 of 3 where one read is enough).", both)
+        check("4 and that number is needed too", "normals" in (stops(bad, changed(0, "normals_any", "not counted")) or ""))
         for name, rows in (("a range beyond the tolerance", changed(0, "end_a", str(1000 + 2 * TOLERANCE + 1))), ("a second end of one_end", [ROWS[1][:4] + ["chr1", "1", "2"] + ROWS[1][7:]]),
                            ("a junction with one end", [ROWS[0][:4] + ["", "", ""] + ROWS[0][7:]]), ("another kind", changed(0, "kind", "place")), ("another type", changed(0, "sv_type", "BND")),
                            ("no words", changed(0, "words", " ")), ("no basis", changed(0, "basis", "")), ("no number", changed(0, "start_a", "x")), ("a range turned round", changed(0, "end_a", "999")),
@@ -192,9 +208,14 @@ def main():
         derived = write(tmp / "derived.tsv", ROWS)
         done = subprocess.run([sys.executable, str(REPO / "bin" / "derive_known_place_normals.py"), "--places", str(derived), "--rules", str(RULES), "--normals", str(bam), str(bam)], capture_output=True, text=True)
         after = known_places.read_rows(derived)
-        at = known_places.COLUMNS.index("normals")
+        at = [known_places.COLUMNS.index(c) for c in ("normals", "normals_any")]
+        few = alignment_of(tmp / "few.bam", head, 2)
+        only = write(tmp / "few.tsv", ROWS)
+        subprocess.run([sys.executable, str(REPO / "bin" / "derive_known_place_normals.py"), "--places", str(only), "--rules", str(RULES), "--normals", str(bam), few], check=True, capture_output=True)
+        first = known_places.read_rows(only)[1][0]
+        check("7 a normal with fewer reads than the rule counts for the second number alone", (first["normals"], first["normals_any"]) == ("1 of 2", "2 of 2"), first)
         check("7 the counts are written", done.returncode == 0 and [r["normals"] for r in after[1]] == ["2 of 2", "not counted", "0 of 2", "0 of 2"], (done.stderr[-300:], [r["normals"] for r in after[1]]))
-        check("7 and nothing else is changed", [[v for i, v in enumerate(r.values()) if i != at] for r in after[1]] == [[v for i, v in enumerate(r) if i != at] for r in ROWS] and after[0] == ["# made up"])
+        check("7 and nothing else is changed", [[v for i, v in enumerate(r.values()) if i not in at] for r in after[1]] == [[v for i, v in enumerate(r) if i not in at] for r in ROWS] and after[0] == ["# made up"])
         check("7 no file is named", "normal.bam" not in derived.read_text() + done.stdout + done.stderr, done.stdout + done.stderr)
 
         # deletions at one place of four chromosomes: which file holds which
@@ -223,7 +244,7 @@ def main():
         done = subprocess.run([*call, *one, *two, *more], capture_output=True, text=True)
         rows = known_places.read_rows(derived)[1]
         check("7 a junction two samples have and a normal carries gets a row, and no other", done.returncode == 0 and [list(r.values()) for r in rows[4:]] == [
-            ["junction", "chr2", str(1200 - TOLERANCE), str(1200 + TOLERANCE), "chr2", str(9200 - TOLERANCE), str(9200 + TOLERANCE), "DEL", "1 of 2", "yes", "Also in {normals} normals.", "made up"]], (done.stderr[-400:], rows[4:]))
+            ["junction", "chr2", str(1200 - TOLERANCE), str(1200 + TOLERANCE), "chr2", str(9200 - TOLERANCE), str(9200 + TOLERANCE), "DEL", "1 of 2", "1 of 2", "yes", "Also in {normals} normals.", "made up"]], (done.stderr[-400:], rows[4:]))
         again = subprocess.run([*call, *one, *two, *more], capture_output=True, text=True)
         check("7 a second time adds nothing", again.returncode == 0 and known_places.read_rows(derived)[1] == rows, again.stderr[-300:])
         write(derived, ROWS)
@@ -242,6 +263,9 @@ def main():
         held = known_places.load(REPO / path, TOLERANCE)
         text = (REPO / path).read_text()
         check(f"8 {path} loads", len(held) >= 1)
+        least = evidence_rules.load(RULES)["min_molecules"]
+        check(f"8 {path}: the head says from how many reads a normal counts", f"counts from {least} reads" in " ".join(ln.strip("# ") for ln in text.splitlines() if ln.startswith("#")))
+        check(f"8 {path}: one read is never found in fewer normals", all(p["normals_any"] >= p["normals"] for p in held if p["kind"] == "junction"))
         check(f"8 {path}: every place that was counted says so", all(re.fullmatch(r"\d+ of \d+", p["normals"]) for p in held if p["kind"] == "junction"), [p["normals"] for p in held])
         check(f"8 {path}: one end alone is never said to be no event", not any(re.match(r"no\b", p["printed"], re.I) for p in held if p["kind"] == "one_end"))
         check(f"8 {path}: the words are short enough for a row", all(len(p["printed"]) <= 260 for p in held), max(len(p["printed"]) for p in held))

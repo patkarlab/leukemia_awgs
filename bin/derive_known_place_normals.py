@@ -3,8 +3,9 @@
 derive_known_place_normals.py
 
 Writes, into the table of known places (bin/known_places.py), in how many
-normals each place was found: the column normals, "3 of 3". For the
-maintainer of the table; no step of the pipeline runs it.
+normals each place was found: the column normals, "3 of 3", and the column
+normals_any, for which one read is enough. For the maintainer of the table; no
+step of the pipeline runs it.
 
 A normal carries a place when min_molecules molecules or more of its alignment
 to T2T show the junction, counted as bin/count_junction_molecules.py counts the
@@ -13,7 +14,7 @@ own type). Min_molecules and the others are rows of the panel's evidence
 rules. The measured ends are the middles of the ranges. A row of kind one_end is left
 as it is: one end alone is no junction that could be looked for.
 
-The table names no normal: it holds two numbers. The counts per file are
+The table names no normal: it holds numbers. The counts per file are
 printed for the person who runs this, with the files as normal 1, normal 2, ...
 in the order in which they were given.
 
@@ -46,7 +47,7 @@ import count_junction_molecules as counting  # noqa: E402
 import evidence_rules  # noqa: E402
 import known_places  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 def table(path):
@@ -112,7 +113,8 @@ def carried(bams, rules, one, other, want):
 
 
 def in_words(counts, rules):
-    return f"{sum(n >= rules['min_molecules'] for n in counts)} of {len(counts)}"
+    """(how many of the normals have min_molecules reads or more, how many have one)."""
+    return tuple(f"{sum(n >= least for n in counts)} of {len(counts)}" for least in (rules["min_molecules"], 1))
 
 
 def main(argv=None) -> int:
@@ -144,18 +146,18 @@ def main(argv=None) -> int:
             continue
         one, other = sorted((row[f"chrom_{e}"], (int(row[f"start_{e}"]) + int(row[f"end_{e}"])) // 2) for e in "ab")
         held = carried(bams, rules, one, other, None if row["sv_type"] == "any" else row["sv_type"])
-        row["normals"] = in_words(held, rules)
-        print(f"row {number}: {row['normals']}; reads " + listed(held))
+        row["normals"], row["normals_any"] = in_words(held, rules)
+        print(f"row {number}: {row['normals']}, with one read {row['normals_any']}; reads " + listed(held))
     for kind, one, other in new_places(args.seen_in, known_places.load(args.places, tolerance), rules, pysam.AlignmentFile) if args.seen_in else ():
         held = carried(bams, rules, one, other, kind)
-        said = in_words(held, rules)
+        said, with_one = in_words(held, rules)
         print(f"{kind} {one[0]}:{one[1]} to {other[0]}:{other[1]}: {said}; reads {listed(held)}" + ("" if not said.startswith("0 ") else "; no row"))
         if said.startswith("0 "):
             continue
         words = every.get(kind, args.words) if said.split(" of ")[0] == said.split(" of ")[1] else args.words
         rows.append(dict(zip(known_places.COLUMNS, (
             "junction", one[0], str(one[1] - tolerance), str(one[1] + tolerance), other[0], str(other[1] - tolerance), str(other[1] + tolerance),
-            kind, said, "yes", words, args.basis))))
+            kind, said, with_one, "yes", words, args.basis))))
     text = "\n".join(notes + ["\t".join(known_places.COLUMNS)] + ["\t".join(r[c] for c in known_places.COLUMNS) for r in rows]) + "\n"
     args.places.write_text(text, encoding="utf-8")
     known_places.load(args.places, rules["junction_tolerance_bp"])

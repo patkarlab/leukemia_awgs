@@ -55,7 +55,7 @@ def places_file(path, rows):
 
 
 def element(event, words, start=FIRST, last=LAST):
-    return ["mobile_element", "E", start, last, "", "", "", "any", "not counted", event, words, "made up"]
+    return ["mobile_element", "E", start, last, "", "", "", "any", "not counted", "not counted", event, words, "made up"]
 
 
 BOTH = [element("no", WHOLE), element("not said", LOOK)]
@@ -97,7 +97,7 @@ def row(a, b, **more):
 
 
 def table(tmp):
-    held = known_places.load(places_file(tmp / "places.tsv", BOTH + [["junction", "E", 50900, 51100, "P", 900, 1100, "any", "not counted", "yes", "Another.", "made up"]]), 200, 50)
+    held = known_places.load(places_file(tmp / "places.tsv", BOTH + [["junction", "E", 50900, 51100, "P", 900, 1100, "any", "not counted", "not counted", "yes", "Another.", "made up"]]), 200, 50)
 
     def of(a, b):
         return known_places.cells(held, dict(chrom_a=a[0], pos_a=a[1], chrom_b=b[0], pos_b=b[1], sv_type="TRA", strands="++"))

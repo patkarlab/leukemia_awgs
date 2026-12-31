@@ -2,6 +2,11 @@
 
 ## After 0.2.0
 
+**Known places: from how many reads a normal counts.** The table has a second number beside `normals`: `normals_any`, for which one read is
+enough. The words beside a junction give both where they differ ("Also in 2 of 3 normals (3 of 3 where one read is enough)"), and the head of
+the table says from how many reads on a normal counts. Two more places of PAR1 on chromosome X have a row: chrX:583,281-1,347,990 and
+chrX:820,181-1,219,472, both inversions by the orientation of their reads and whole on GRCh38, so no event.
+
 **A mobile element among the known places.** The table of known places has a new kind of row, `mobile_element`: an element that copies itself
 to other places. Beside a junction with one end in it the report asks to look whether the whole piece was inserted, since a break of a true
 rearrangement can fall into the element as well. `bin/mobile_elements.py` reads the alignment at the other end: only where reads join both

@@ -34,7 +34,10 @@ The table (tab-separated; lines beginning with # are notes)
             bin/type_breakends_by_orientation.py reads a row; any for all
   normals   in how many of how many normals the place was found ("3 of 3"),
             written by bin/derive_known_place_normals.py; not counted where
-            the words do not need it
+            the words do not need it. A normal counts from min_molecules reads
+            of the panel's evidence rules on
+  normals_any  the same where one read is enough. Where it is more than normals, the
+            words give both numbers
   event     whether a junction there is an event at all
             yes        it is one: an inherited difference is a deletion too
             no         it is none: the reads run through in one piece on another
@@ -46,7 +49,8 @@ The table (tab-separated; lines beginning with # are notes)
                        (assets/report_event_columns.tsv)
             not said   the row cannot tell. A row of kind one_end always says
                        this, since a true event can end at the same place
-  words     what is printed; {normals} stands for the cell normals
+  words     what is printed; {normals} stands for the cell normals, and for
+            normals_any behind it where that is another number
   basis     where the words come from. Not printed
 
 The first row that holds gives the words (column known_place) and what is said
@@ -58,6 +62,7 @@ was inserted whole, the column says so in the words of INSERTED.
 from __future__ import annotations
 
 import csv
+import re
 from pathlib import Path
 
 import type_breakends_by_orientation as breakends
@@ -67,12 +72,13 @@ __version__ = "0.3.0"
 COLUMN = "known_place"
 EVENT_COLUMN = "known_place_event"
 ADDED = (COLUMN, EVENT_COLUMN)
-COLUMNS = ["kind", "chrom_a", "start_a", "end_a", "chrom_b", "start_b", "end_b", "sv_type", "normals", "event", "words", "basis"]
+COLUMNS = ["kind", "chrom_a", "start_a", "end_a", "chrom_b", "start_b", "end_b", "sv_type", "normals", "normals_any", "event", "words", "basis"]
 EVENTS = ("yes", "no", "not said")
 KINDS = ("junction", "one_end", "mobile_element")
 INSERTED = "no, the element was inserted"      # known_place_event of a mobile element that stands whole at the partner
 TYPES = ("DEL", "DUP", "INV", "INS", "TRA", "any")
 NOT_COUNTED = "not counted"
+COUNT = re.compile(r"\{normals\}( normals)?")
 
 
 class PlaceError(Exception):
@@ -104,6 +110,12 @@ def read_rows(path):
     return notes, list(rows)
 
 
+def _printed(row):
+    """The words of a row with the count of the normals; that with one read as well where it is another one."""
+    more = "" if row["normals_any"] == row["normals"] else f" ({row['normals_any']} where one read is enough)"
+    return COUNT.sub(lambda m: row["normals"] + (m.group(1) or "") + more, row["words"])
+
+
 def load(path, tolerance, beside=0):
     """[place]: the rows of the table, checked, each with its ranges `a` and
     `b` (None for a row of one end) and its words as they are printed. `beside`:
@@ -129,9 +141,9 @@ def load(path, tolerance, beside=0):
             raise PlaceError(f"{where}: a mobile element has one row that says no and one that says not said")
         if not row["words"].strip() or not row["basis"].strip():
             raise PlaceError(f"{where}: words and basis are stated")
-        if "{normals}" in row["words"] and " of " not in row["normals"]:
+        if "{normals}" in row["words"] and not (" of " in row["normals"] and " of " in row["normals_any"]):
             raise PlaceError(f"{where}: the words name the normals and none were counted (bin/derive_known_place_normals.py)")
-        place = dict(row, a=a, b=b, printed=row["words"].replace("{normals}", row["normals"]))
+        place = dict(row, a=a, b=b, printed=_printed(row))
         if mobile:
             place["a"] = (a[0], a[1] - beside, a[2] + beside)
             elements[a][row["event"]] = place
