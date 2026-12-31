@@ -590,7 +590,8 @@ def check_links(report, tid, cfg, entry, store, stores, inputs, case, problems):
                               f"files given state")
     if form["pictures"] and entry.get("pictures"):
         folder = Path(report) / entry["pictures"]["folder"]
-        given = {p.name: p for p in inputs.get(form["pictures"]["kind"], [])}
+        given = {p.name: p for p in inputs.get(form["pictures"]["kind"], [])
+                 if p.name in entry["pictures"]["files"].values()}
         there = sorted(p.name for p in folder.glob("*")) if folder.is_dir() else []
         if there != sorted(given):
             problems.add(tid, f"{len(given)} picture(s) were given, {len(there)} are "

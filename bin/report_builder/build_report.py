@@ -1042,17 +1042,25 @@ def row_pictures(tid, cfg, table, inputs, case):
     """{column, kind, files: {cell: file name}} of a table whose rows have
     pictures: the picture of a row is the file of the kind whose name holds
     the row's cell where the path of the kind has its *. A picture that
-    belongs to no row stops the builder; a row without one has none."""
+    belongs to no row stops the builder; a row without one has none. The
+    step can write rows apart that could not be read (the kind after `or`):
+    a picture of one of them is left out, as its row is."""
     rule = cfg.form_of(tid)["pictures"]
     if rule["column"] not in table.names:
         raise BuildError(f"table {tid}: no column {rule['column']} (pictures "
                          f"of report_forms.tsv)")
-    cells = set(table.column(rule["column"]))
+    cells, apart = set(table.column(rule["column"])), set()
+    for path in inputs.get(rule.get("apart"), []):
+        with open(path, encoding="utf-8", newline="") as lines:
+            apart |= {row.get(rule["column"]) for row in
+                      csv.DictReader((x for x in lines if not x.startswith("#")), delimiter="\t")}
     files = {}
     for path in inputs.get(rule["kind"], []):
         label = source_label(cfg, rule["kind"], case, path.name)
         if label in files:
             raise BuildError(f"table {tid}: two pictures for {label!r}")
+        if label not in cells and label in apart:
+            continue
         if label not in cells:
             raise BuildError(f"table {tid}: the picture {path.name} belongs to "
                              f"no row (no {rule['column']} {label!r})")
@@ -1562,7 +1570,8 @@ def build_table(spec, cfg, inputs, case, out, viewer, words, wording, made=None,
     if pictures:
         (out / pictures["folder"]).mkdir(parents=True, exist_ok=True)
         for path in inputs.get(pictures["kind"], []):
-            shutil.copyfile(path, out / pictures["folder"] / path.name)
+            if path.name in pictures["files"].values():
+                shutil.copyfile(path, out / pictures["folder"] / path.name)
     blocks = None
     if form["blocks"]:
         blocks = row_blocks(

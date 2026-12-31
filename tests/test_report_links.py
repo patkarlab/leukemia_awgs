@@ -107,6 +107,7 @@ def write_assets(folder, parts=None):
         ["guess_taken", "case", "made/{id}.guess_taken.tsv", "TAKE_GUESS", "yes", "facts", "states"],
         ["guess_parts", "case", "made/{id}.g*.parts.tsv", "MAKE_GUESSES", "yes", "table", "states"],
         ["guess_drawing", "case", "made/{id}.g*.drawing.png", "DRAW_GUESSES", "no", "picture", "states"],
+        ["guesses_apart", "case", "made/{id}.guesses_apart.tsv", "MAKE_GUESSES", "no", "listed", "states"],
         ["marks", "case", "made/{id}.marks.tsv", "DRAW_GUESSES", "no", "table", "states"],
         ["others", "case", "made/{id}.others.tsv", "MAKE_OTHERS", "no", "table", "states"]])
     tsv(folder / "report_words.tsv", report_config.WORD_COLUMNS, [
@@ -146,7 +147,7 @@ def write_assets(folder, parts=None):
         ["guesses", "choice_start", "guess_taken.guess else best = yes", "Where the page starts."],
         ["guesses", "choice_lines", "line_one|line_two", "The lines of the chosen guess."],
         ["guesses", "choice_cards", "weight", "One card."],
-        ["guesses", "pictures", "guess_drawing by guess", "The drawing of a guess."],
+        ["guesses", "pictures", "guess_drawing by guess or guesses_apart", "The drawing of a guess."],
         ["parts", "shape", "grid", "A plain table."],
         ["parts", "follows", "guesses by source_label or all", "The parts of the chosen guess, and those of every guess."]])
     tsv(folder / "report_event_columns.tsv", report_config.EVENT_COLUMN_COLUMNS, [])
@@ -354,6 +355,22 @@ def main():
 
         def start_changed(copy):
             base.change_manifest(copy, lambda m: base.table_of(m, "guesses")["choice"].update(start="1"))
+
+        # A guess that could not be read stands in a file apart: its picture is left out, as its row is.
+        apart = write_case(tmp / "case_apart")
+        made = tmp / "case_apart" / "made"
+        (made / f"{CASE}.g9.drawing.png").write_bytes(PNG_ONE)
+        with open(apart, "a") as fh:
+            fh.write(f"guess_drawing\t{made}/{CASE}.g9.drawing.png\n")
+        done = base.build(apart, assets, tmp / "built_f" / CASE, CASE)
+        check("5 a picture of no row stops the builder", done.returncode != 0 and "belongs to no row" in done.stderr, done.stderr)
+        base.write_tsv(made / f"{CASE}.guesses_apart.tsv", ["sample", "guess", "reason"], [[CASE, "9", "too few reads"]])
+        with open(apart, "a") as fh:
+            fh.write(f"guesses_apart\t{made}/{CASE}.guesses_apart.tsv\n")
+        done = base.build(apart, assets, tmp / "built_g" / CASE, CASE)
+        check("5 the picture of a row that could not be read is left out", done.returncode == 0
+              and not list((tmp / "built_g" / CASE / "pictures" / "guesses").glob("*g9*"))
+              and len(list((tmp / "built_g" / CASE / "pictures" / "guesses").glob("*"))) == 2, done.stderr)
 
         def picture_changed(copy):
             (copy / "pictures" / "guesses" / f"{CASE}.g1.drawing.png").write_bytes(PNG_ONE + b"x")

@@ -12,6 +12,10 @@ or a tier through them. A limit for that can be set by the laboratory from 21 no
 a rearrangement with a name, a hotspot and a pathogenic variant of a gene of the germline list would stay even then. The step
 runs only where a panel's lists are named (`params.normal_lists`, a folder outside the repository, with its checksum). All limits are provisional.
 
+**The pictures of regions that were not read.** For a sample without a Y the gene-level depth step draws the regions of chrY and writes
+them apart as not read. The report stopped at such a picture, for it belonged to no row of the table. It now leaves the picture out, as
+the row is; a picture that belongs to no row of either file still stops it. No run had met this: it needs run mates and a panel with regions on chrY.
+
 **A report without the methylation tools passes its check.** A run without `--sparsh` and `--sparsh_multiome` ended at the check of the
 report: it looked for a line of its own for each page of the tools, where the report rightly says once for all of them that the
 steps did not run.

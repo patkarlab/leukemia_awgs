@@ -1182,15 +1182,20 @@ class ReportConfig:
             if every:
                 form["follows"]["every"] = every.strip()
         if "pictures" in of:
-            found = BY.match(of["pictures"].strip())
+            found = BY_OR.match(of["pictures"].strip())
             if not found or made:
-                raise ConfigError(f"{where}: pictures is KIND by COLUMN, on a "
-                                  f"table read from files")
-            kind, column = found.groups()
+                raise ConfigError(f"{where}: pictures is KIND by COLUMN, or KIND by "
+                                  f"COLUMN or KIND, on a table read from files")
+            kind, column, apart = found.groups()
+            if apart and (apart not in self.inputs or "*" in self.inputs[apart]["path"]):
+                raise ConfigError(f"{where}: pictures ... or {apart}: a kind of "
+                                  f"report_inputs.tsv with one file for a case")
             if kind not in self.inputs or self.inputs[kind]["path"].count("*") != 1:
                 raise ConfigError(f"{where}: pictures {kind}: a kind of "
                                   f"report_inputs.tsv whose path has one *")
             form["pictures"] = {"kind": kind, "column": column}
+            if apart:
+                form["pictures"]["apart"] = apart
         if "blocks" in of:
             kind = of["blocks"].strip()
             if made or kind not in self.inputs or "*" in self.inputs[kind]["path"]:

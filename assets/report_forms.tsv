@@ -40,7 +40,9 @@
 #             of this table. A row included under one choice leaves the
 #             selection when another row is chosen; the page asks first.
 # pictures    KIND by COLUMN: a picture for each row, from the files of that
-#             kind; the * of its path stands for the cell of COLUMN.
+#             kind; the * of its path stands for the cell of COLUMN. With
+#             "or KIND" the file of that kind lists the rows the step could
+#             not read and wrote apart: a picture of one of them is left out.
 # blocks      KIND: under the columns of an opened row, what the outside
 #             services said of it, one block per service. KIND is the
 #             answers file of the case; the rows of a block are
@@ -273,7 +275,7 @@ gene_regions	shape	grid	A plain table with a row of controls.
 gene_regions	partly_covered	region	The words of the panel for a gene it cannot read as a whole.
 gene_regions	remarks	region = partly_covered	What is known of the gene is read with it.
 gene_regions	copy_state	cn_hypotheses; parts state,mean_copies; label region in hg38; measured log2_vs_panel copies_expected	The columns of the copy state follow the chosen hypothesis. The options are those of the step COPY_STATE_GENE_CNV.
-gene_regions	pictures	gene_plots by region	The depth across each region as the pipeline drew it, shown when a row is opened.
+gene_regions	pictures	gene_plots by region or gene_regions_not_read	The depth across each region as the pipeline drew it, shown when a row is opened.
 gene_segments	shape	grid	A plain table with a row of controls.
 gene_segments	partly_covered	region	The words of the panel for a gene it cannot read as a whole.
 gene_segments	remarks	region = known_place|partly_covered	What is known of its place is read with it.
