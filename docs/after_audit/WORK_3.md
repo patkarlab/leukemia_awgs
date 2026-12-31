@@ -23,7 +23,9 @@ Base: `develop/v0.3` at 278bf7e or later. Three small jobs, then the new panel. 
    differences listed in that note.
 6. The clone and the weights of 0.7.0 and the trial folder stay until the laboratory has seen the reports.
 
-## C. Tidying, allowed by Nikhil
+## C. Tidying
+
+Each of the two points is done only if the prompt says that Nikhil allows it. Otherwise leave it out and say so.
 
 7. The 223 old files listed in `/goast/tmp/claude_phase1/w2/d12.list` are deleted just before the reports are built again, so that the new list of files no longer names them. That the list of
    published files names them is no reason to keep them: it names every file. Check first that size and checksum still agree with the list.
