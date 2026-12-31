@@ -8,7 +8,7 @@ that says how the two compare.
 
 The normals
 -----------
-A panel block may name a table of normals (key normals_hg38), which lies beside
+A run may name a table of normals (params.normals_hg38), which lies beside
 the files of the panel and not in the repository:
 
   normal     a number, 1 2 3 ...; no name of a person or a sample

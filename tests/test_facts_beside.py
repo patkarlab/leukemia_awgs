@@ -12,7 +12,7 @@ Facts that a step of their own reads from the alignments, beside the findings th
      an event, the molecules after the reads of a variant, the deletion of a whole entry in
      its result, with state and class as they were; the final report prints each of them, on
      the page and from the command line; no error of the page
-  4  a report built without the three files: the columns read "not counted", every other cell
+  4  a report built without these files: the columns read "not counted", every other cell
      is the same but at a place where the table of known places says there is no event, so no
      fact moves a row or a view; the check of a report finds a fact that is not that of the file
   5  the event at such a place: "not an event" where every read runs through in one piece on
@@ -40,7 +40,7 @@ import report_config  # noqa: E402
 
 PASSES, FAILURES = 0, []
 NOT_COUNTED = facts_beside.NOT_COUNTED
-KINDS = ("junctions_on_hg38", "allele_molecules", "pgx_entry_deletions", "variant_strands")
+KINDS = ("junctions_on_hg38", "allele_molecules", "pgx_entry_deletions", "variant_strands", "normals_junctions", "normals_variants", "normals_segments")
 EVENTS, JUNCTIONS, VARIANTS, ENTRIES = "rearrangement_events", "junctions", "variants_pass", "pgx_entries"
 ROWS = {EVENTS: 200, VARIANTS: 200, ENTRIES: 200}
 LOOK = r"""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), words = n => n.innerText.replace(/\s+/g, ' ').trim();
@@ -89,7 +89,7 @@ def units(tmp):
 def assets():
     cfg = report_config.ReportConfig(REPO / "assets")
     of = [(tid, rule) for tid, form in cfg.forms.items() for rule in form["facts_from"]]
-    check("2 four kinds are used", {rule["kind"] for _tid, rule in of} == set(KINDS), of)
+    check("2 seven kinds are used", {rule["kind"] for _tid, rule in of} == set(KINDS), of)
     check("2 a table may have facts from two kinds of file", len([tid for tid, _rule in of]) > len({tid for tid, _rule in of}), of)
     for tid, rule in of:
         text = (REPO / "assets" / "report_columns.tsv").read_text().splitlines()
@@ -193,7 +193,7 @@ def without(tmp):
     handed = [p for name, of in sorted(manifest["rule_files"].items()) for p in ("--rule-file", f"{name}=rules/{of['file']}")]
     listed = (case / "inputs.tsv").read_text().splitlines(keepends=True)
     lines = [ln for ln in listed if not set(ln.rstrip("\n").split("\t")) & set(KINDS)]
-    check("4 the example is handed the four files", len(listed) - len(lines) == 4, len(listed) - len(lines))
+    check("4 the example is handed the seven files", len(listed) - len(lines) == 7, len(listed) - len(lines))
     (case / "less.tsv").write_text("".join(lines))
 
     def run(script, *more):
@@ -204,7 +204,8 @@ def without(tmp):
         check("4 the report is built", False, done.stderr[-500:])
         return
     built, facts = final_report.read_manifest(case / "built"), {"hg38_one_piece", "hg38_all_in_one_piece", "alt_molecules", "alt_molecules_found", "whole_entry_deletion",
-                                                                        "strand_reads", "normals_reads", "normals_word", "strand_line"}
+                                                                        "strand_reads", "normals_reads", "normals_word", "strand_line",
+                                                                        "normals_list", "normals_class", "normals_keeps", "normals_left_out"}
     # the tier rests on one of the facts (events_at_the_place): these columns differ in the one event that lies at such a place
     rests = {"tier", "tier_rank", "known_place_doubt"}
     other = {t["id"]: t for t in built["tables"]}

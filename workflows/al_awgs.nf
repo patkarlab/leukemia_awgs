@@ -10,7 +10,7 @@
  */
 
 include { PREPARE_INPUT } from '../subworkflows/local/prepare_input.nf'
-include { panelPath; panelTable; reportTablesOfPanel; hotspotsOf; normalsTable } from '../subworkflows/local/utils.nf'
+include { panelPath; panelTable; reportTablesOfPanel; hotspotsOf; normalsTable; normalLists } from '../subworkflows/local/utils.nf'
 include { PANEL_GATE } from '../subworkflows/local/panel_gate.nf'
 include { ENRICHMENT_GATE; ENRICHMENT_RECORD } from '../subworkflows/local/enrichment.nf'
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
@@ -32,6 +32,7 @@ include { REPORT_VARIANT_SERVICES } from '../modules/local/report_variant_servic
 include { JUNCTIONS_ON_HG38 } from '../modules/local/junctions_on_hg38.nf'
 include { ALLELE_MOLECULES  } from '../modules/local/allele_molecules.nf'
 include { SMALL_VARIANT_READS } from '../modules/local/small_variant_reads.nf'
+include { NORMAL_LIST_MARKS   } from '../modules/local/normal_list_marks.nf'
 include { IGV_DUPLICATION_PAGES } from '../modules/local/igv_duplication_pages.nf'
 include { IGV_VARIANT_PAGES     } from '../modules/local/igv_variant_pages.nf'
 include { IGV_HOTSPOT_PAGES     } from '../modules/local/igv_hotspot_pages.nf'
@@ -842,6 +843,34 @@ workflow AL_AWGS {
                 report_asset_tables
             )
         }
+        // In how many normals the place of each finding was found. Marks beside the
+        // rows, from the lists of the panel's normals; without lists no step runs.
+        if (params.normal_lists) {
+            NORMAL_LIST_MARKS(
+                T2T_TRACK.out.published_junctions
+                    .mix(T2T_TRACK.out.germline_gene_sv)
+                    .filter { meta, _table -> readsAlignmentFacts(meta) }
+                    .groupTuple(by: 0)
+                    .join(HG38_TRACK.out.small_variants_pass
+                              .mix(HG38_TRACK.out.germline_candidates, HG38_TRACK.out.small_variants_exons)
+                              .groupTuple(by: 0), by: 0)
+                    .join(cn_files.map { meta, files -> tuple(meta, filesEnding(files, '.segments.tsv')) }, by: 0, remainder: true)
+                    .filter { row -> row[1] && row[2] }
+                    .map { meta, junctions, variants, segments -> tuple(meta, junctions, variants, segments ?: []) }
+                    .join(HG38_TRACK.out.hg38_bam_bai, by: 0)
+                    .map { meta, junctions, variants, segments, bam, bai ->
+                        tuple(meta, junctions.toList().sort { one -> one.name }, variants.toList().sort { one -> one.name }, segments, bam, bai,
+                              hotspotsOf(meta), file(params.panels[meta.panel].evidence_rules, checkIfExists: true))
+                    },
+                normalLists(),
+                normalsTable(),
+                file(params.hg38_fasta,            checkIfExists: true),
+                file(params.hg38_fai,              checkIfExists: true),
+                file(params.transcript_exons_hg38, checkIfExists: true),
+                file(params.hotspot_regions,       checkIfExists: true),
+                file(params.normal_list_rules,     checkIfExists: true)
+            )
+        }
         def report_kinds = [
             sample_sheet            : SAMPLE_SHEET_ROW.out.table,
             enrichment_status       : ENRICHMENT_RECORD.out.status,
@@ -860,6 +889,9 @@ workflow AL_AWGS {
             xy_window               : T2T_TRACK.out.qc_xy_window,
             junctions               : T2T_TRACK.out.published_junctions,
             junctions_on_hg38       : JUNCTIONS_ON_HG38.out.table,
+            normals_junctions       : params.normal_lists ? NORMAL_LIST_MARKS.out.junctions : Channel.empty(),
+            normals_variants        : params.normal_lists ? NORMAL_LIST_MARKS.out.variants  : Channel.empty(),
+            normals_segments        : params.normal_lists ? NORMAL_LIST_MARKS.out.segments  : Channel.empty(),
             junctions_excluded      : T2T_TRACK.out.excluded_junctions,
             tandem_duplications     : HG38_TRACK.out.focal_dup,
             intragenic_duplications : T2T_TRACK.out.focal_dup,

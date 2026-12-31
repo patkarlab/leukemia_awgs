@@ -1,0 +1,35 @@
+# normal_list_rules.tsv
+#
+# How the lists of what the normals carry are made and read: bin/normal_lists.py for bin/derive_normal_lists.py (the lists)
+# and bin/mark_normal_lists.py (the marks beside the rows of a sample). The lists themselves lie in the folder of the
+# panel and not in this repository.
+#
+# The lists mark, and they delete nothing. (Laboratory, 31 December 2026: docs/normals/LIST_FROM_NORMALS.md.)
+# A row is left out of a starting view only when limit_technical is a number, the lists hold limit_from_normals
+# normals or more, its class is technical, and it is none of the three things that always stay: a rearrangement with a name of
+# the dictionary, a hotspot of the panel, a pathogenic or probably pathogenic variant of a gene of the germline list.
+#
+# All limits are provisional: set with three normals, to be read again when there are more.
+rule	value	unit	meaning
+seen_min_reads	2	reads	a normal has a place from this many reads on that show it
+place_min_reads	8	reads	a normal without it counts among the normals the place was read in from this many reads on; with fewer it is "not read" there
+inherited_min_pct	30	per cent	inherited: the median share of the reads in the normals that have it is this or more (near one half, or one)
+technical_max_pct	25	per cent	technical: the share is below this in every normal that has it, and technical_min_normals or more have it
+technical_min_normals	2	normals	see technical_max_pct
+badly_placed_pct	50	per cent	technical: this share or more of the reads that show it have a mapping quality below good_min_quality
+good_min_quality	20	quality	a read aligned below this is badly placed
+other_strand_pct	5	per cent	technical: all its reads are on one strand, although the other has enough reads to show it; the chance to see none there is below this
+receptor_same_base_bp	5	bp	a rearrangement with both ends in the immunoglobulin and T-cell receptor loci is listed only where two normals or more have it with both ends within this
+insertion_length_pct	50	per cent	two insertions at one place are one where their lengths differ by no more than this share of the longer
+repeat_min_bp	6	bp	an insertion or deletion of repeated sequence is matched by the stretch of the repeat, where that is this long or longer; else by position and alleles
+homopolymer_min_bp	10	bp	technical: an insertion or deletion in a stretch of one repeated base this long or longer; the assay does not read its length well enough to tell an inherited one
+segment_edge_bp	2000000	bp	two segments are one where both edges lie within this and the copies are the same
+common_labels	COMMON_POLYMORPHISM|MNV_COMPONENT	labels	small variants with these labels are not listed: the population databases know the first, and the second is part of another row
+limit_from_normals	21	normals	a limit for leaving a row out of a starting view is proposed from this many normals on
+limit_technical	none	normals	a technical place that this many normals have is left out of the starting view; none: no row is left out. The laboratory sets it
+seen	in {seen} of {of} normals	words	beside every row whose place is listed
+not_listed	in no list of the normals	words	the place is in none of the lists
+common	not listed: common in the population	words	a small variant with one of common_labels
+inherited	inherited	words	the class
+technical	technical	words	the class
+not_settled	not settled	words	the class of all others

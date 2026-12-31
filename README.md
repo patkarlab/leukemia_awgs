@@ -148,6 +148,7 @@ row of a table:
 | `al_lesion_targets.tsv`, `focal_duplication_targets.tsv` | deletions and duplications of single genes that are findings |
 | `small_variant_rules.tsv`, `small_variant_hotspots.tsv`, `small_variant_blacklist.tsv` | the rules of the small variants |
 | `normal_read_rules.tsv`, `hotspot_regions.tsv` | how the reads at a place are compared with the normals, and the residues of the regions named by a word |
+| `normal_list_rules.tsv` | how the lists of what the normals carry are made and read: when two places are one, the classes, the words beside a row. The lists lie in the folder of the panel, not here |
 | `copy_number_rules.tsv`, `gene_cnv_rules.tsv` | every number that decides a copy number result, with its basis |
 | `pgx_*.tsv` | the entries of pharmacogenomics, their sources and sentences |
 | `report_*.tsv` | the tabs, tables, columns, filters and words of the report |

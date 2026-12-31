@@ -105,6 +105,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin"))
 import allele_molecules  # noqa: E402
 import junctions_on_hg38  # noqa: E402
+import mark_normal_lists  # noqa: E402
+import normal_lists  # noqa: E402
 import report_inputs  # noqa: E402
 import strand_pairs  # noqa: E402
 
@@ -2272,7 +2274,41 @@ def make_facts(work):
                 of.update({c: allele_molecules.NOT_COUNTED for c in allele_molecules.COLUMNS[5:]})
             variants[key] = of
     write_table(calls / "small_variants" / CASE / f"{CASE}.allele_molecules.tsv", allele_molecules.COLUMNS, list(variants.values()), notes=[note])
+    make_marks(work, note, [r for r in junctions], list(variants), read)
     return len(junctions), len(variants)
+
+
+def make_marks(work, note, junctions, variants, read):
+    """In how many of three made-up normals the place of a finding was found, with the words of
+    assets/normal_list_rules.tsv (bin/mark_normal_lists.py). The junction the reference makes is
+    technical in all of them; of the others one in three is in the lists, and every fifth variant."""
+    rules, words = normal_lists.load_rules(REPO / "assets" / "normal_list_rules.tsv")
+    calls, fusions, folder = work / "published" / "hg38" / "calls", work / "published" / "t2t" / "fusions", work / "published" / "normals" / CASE
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def marks(seen, kind, keeps):
+        said = words["seen"].format(seen=seen, of=3) + f" ({words[kind]})" if kind else words["not_listed"]
+        return dict(zip(mark_normal_lists.MARKS, (said, words[kind] if kind else mark_normal_lists.NONE, keeps or mark_normal_lists.NONE, "no")))
+    rows = {}
+    for row in read(fusions / f"{CASE}.leukemia_annotated.tsv") + read(work / "published" / "t2t" / "germline" / CASE / f"{CASE}.germline_gene_sv.tsv"):
+        name = row["junction_id"]
+        if not name:
+            continue
+        keeps = mark_normal_lists.NAMED if row["known_pair"] not in ("", ".", "none") else ""
+        seen, kind = (3, normal_lists.TECHNICAL) if row["known_place_event"] == "no" else (1 + len(rows) % 2, normal_lists.INHERITED) if len(rows) % 3 == 2 and not keeps else (0, "")
+        held = rows.setdefault(name, dict(junction_id=name, **marks(seen, kind, keeps)))
+        if keeps:
+            held["normals_keeps"] = keeps
+    write_table(folder / f"{CASE}.normals_junctions.tsv", ["junction_id"] + mark_normal_lists.MARKS, list(rows.values()), notes=[note])
+    kinds = (normal_lists.INHERITED, normal_lists.TECHNICAL, normal_lists.NOT_SETTLED)
+    out = [dict(zip(allele_molecules.KEY, key), **marks(1 + n % 3 if n % 5 == 4 else 0, kinds[n // 5 % 3] if n % 5 == 4 else "", "")) for n, key in enumerate(variants)]
+    write_table(folder / f"{CASE}.normals_variants.tsv", list(allele_molecules.KEY) + mark_normal_lists.MARKS, out, notes=[note])
+    out = []
+    for path in sorted((calls / "copy_number" / CASE).glob(f"{CASE}.cn_h*.segments.tsv")):
+        for row in read(path):
+            said = marks(0, "", "") if row["altered"] == "yes" else dict(zip(mark_normal_lists.MARKS, ("none", "none", "none", "no")))
+            out.append(dict({c: row[c] for c in mark_normal_lists.SEGMENT_KEY[1:]}, source_label=mark_normal_lists.HYPOTHESIS.search(path.name).group(1), **said))
+    write_table(folder / f"{CASE}.normals_segments.tsv", mark_normal_lists.SEGMENT_KEY + mark_normal_lists.MARKS, out, notes=[note])
 
 
 # The pharmacogenomic tables of the case. Entries, allele classes, drugs,

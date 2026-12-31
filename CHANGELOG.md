@@ -2,6 +2,19 @@
 
 ## After 0.2.0
 
+**What the normals carry, beside every row.** `bin/derive_normal_lists.py` reads the normals of a panel once and writes lists of their
+junctions, small variants, stretches of repeated sequence, altered segments and hotspots, each with a head (panel, version,
+number of normals, date, rules) and a checksum; no normal is named in them. `bin/mark_normal_lists.py` writes beside each
+junction, small variant and segment of a sample in how many of the normals its place was found, among those in which it was read, and the
+class: inherited, technical or not settled. The report has the fact as a measure on the line of a variant, below the molecules of a
+rearrangement, in the table of the segments and in the final report. The lists mark and delete nothing: no row leaves a view, a filter
+or a tier through them. A limit for that can be set by the laboratory from 21 normals on (`limit_technical` of `assets/normal_list_rules.tsv`);
+a rearrangement with a name, a hotspot and a pathogenic variant of a gene of the germline list would stay even then. The step
+runs only where a panel's lists are named (`params.normal_lists`, a folder outside the repository, with its checksum). All limits are provisional.
+
+**A field of the final report keeps its lines.** A text of two lines that the reader only clicked into became one line on the page
+until it was drawn again.
+
 **The card of the risk group.** The sample sheet has an optional column `tumour_percent`, the share of tumour cells the laboratory
 measured after sorting. The card takes it where the copy number fit states no share, and only there, and names its source; without
 either the last group is not given, as before. The limit under which a share is called low stays at 50 percent and is marked as

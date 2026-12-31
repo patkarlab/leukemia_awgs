@@ -216,6 +216,7 @@ junctions	remarks	known_pair = known_place|known_place_doubt; gene_a = partly_co
 junctions	partly_covered	only gene_a|only gene_b|known_pair	The words of the panel for a gene it cannot read as a whole.
 junctions|germline_gene_sv	added_line	known_place_doubt: known_place_event = no unless hg38_all_in_one_piece = yes => The reads do not confirm this: look at them on GRCh38.	A true change can end where a known place lies. The place alone does not take its tier: every read has to run through in one piece on GRCh38 as well.
 junctions|germline_gene_sv	facts_from	junctions_on_hg38; junction_id; hg38_one_piece|hg38_all_in_one_piece	Whether the reads of the junction are split on GRCh38 as well.
+junctions|germline_gene_sv	facts_from:normals	normals_junctions; junction_id; normals_list|normals_class|normals_keeps|normals_left_out	In how many normals the place of the junction was found.
 junctions_excluded	shape	grid	The records the exclusion list took out, so that none is out of reach.
 junctions_excluded	folded	yes	Below the events.
 junctions_excluded	stat:records	rows junctions_excluded	For the line the grid is folded under.
@@ -246,6 +247,7 @@ cn_hypotheses	copy_state_files	segments cn_hypothesis_segments; karyotype cn_hyp
 cn_hypotheses	pictures	cn_hypothesis_picture by hypothesis	The picture the pipeline drew of each hypothesis for print. It is shown under the chosen hypothesis. The final report prints the drawing of the genome where the reader includes it.
 cn_segments	shape	grid	A plain table with a row of controls.
 cn_segments	follows	cn_hypotheses by source_label	The rows of the chosen hypothesis: the number in the name of the file a row is from.
+cn_segments	facts_from:normals	normals_segments; source_label|chrom|start|end; normals_list|normals_class|normals_keeps|normals_left_out	In how many normals the segment was found.
 cn_arms	shape	grid	A plain table with a row of controls.
 cn_arms	follows	cn_hypotheses by source_label	The rows of the chosen hypothesis.
 cn_stretches	shape	grid	A plain table with a row of controls.
@@ -286,6 +288,7 @@ variants_all	other_transcript	consequence_transcript = MANE_SELECT|MANE_PLUS_CLI
 variants_pass|variants_all|germline_candidates	partly_covered	Gene	The words of the panel for a gene it cannot read as a whole.
 variants_pass|variants_all	facts_from	allele_molecules; Chr|Start|End|Ref|Alt; alt_molecules	The molecules behind the reads with the alternate allele.
 variants_pass|germline_candidates	facts_from:strands	variant_strands; Chr|Start|End|Ref|Alt; strand_reads|normals_reads|normals_word|strand_line	The reads on each strand, the same change in the normals, and the line of words where the pattern is that of an error of the assay.
+variants_pass|variants_all|germline_candidates	facts_from:normals	normals_variants; Chr|Start|End|Ref|Alt; normals_list|normals_class|normals_keeps|normals_left_out	In how many normals the variant was found, or the stretch of the repeat it lies in.
 germline_candidates	facts_from	allele_molecules; Chr|Start|End|Ref|Alt; alt_molecules_found|alt_molecules	The molecules behind the reads with the alternate allele, as a number and in words.
 variants_pass|germline_candidates	remarks	Gene = partly_covered; ALT_COUNT = strand_line; Consequence = consequence_transcript; VV_HGVSc = VV_other_transcript; VV_HGVSp = VV_other_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
 variants_all	remarks	Gene = partly_covered; Consequence = consequence_transcript; CAVA_HGVSc = CAVA_other_transcript; CAVA_HGVSp = CAVA_other_transcript; CAVA_CSN = CAVA_other_transcript	Each names its own transcript where the two differ.
@@ -313,6 +316,7 @@ variants_pass|variants_all	card_line	CAVA; CAVA_Transcript|CAVA_HGVSc|CAVA_HGVSp
 variants_pass|variants_all	card_measure:1	Share; {VAF_pct}%	The measured allele fraction in per cent of reads.
 variants_pass|variants_all	card_measure:2	Reads; {ALT_COUNT} of {ALT_COUNT+REF_COUNT} reads[, {alt_molecules}]	The reads with the alternate allele, of the reads with either allele, and the molecules they are.
 variants_pass|variants_all	card_measure:3	Callers; {VariantCaller_Count}	The number of callers that call the allele. A fact of the row; with the caller floor of this assay at 1 no label reads it.
+variants_pass|variants_all	card_measure:4	Normals; [{normals_list}]	In how many normals the variant was found.
 variants_pass	card_page	igv_page	The opened record links the IGV page of its row at the row's position. A row without a page says so.
 variants_pass|variants_all	mark:cava_differs	record; CAVA differs from VEP; warm; CAVA_HGVSp_Match = DIFFER	The protein change CAVA gives on the MANE RefSeq transcript is not the one VEP gives.
 variants_pass|variants_all	mark:other_alignment	record; other alignment; plain; CAVA_AltAnn stated	The change lies in a repeat and can be written at its other end; CAVA gives that second description.
@@ -378,6 +382,7 @@ variants_pass|variants_all|germline_candidates	tablets	variant_services	What the
 variants_pass|germline_candidates	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*|Rescue_Note|HGVS_ITD|Confirmed_by_duplication_caller	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
 variants_pass|germline_candidates	detail:10	Strands and normals; strand_*|normals_*	The reads on each strand, and the same change in the normals.
 variants_all	detail:9	Panel and pipeline; kept_because|on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
+variants_all	detail:10	Normals; normals_*	In how many normals the variant was found.
 germline_candidates	copy_state	cn_hypotheses; parts state,allele_fractions,leukaemia_fractions; position Chr Start	The copy state at the position of each row and the allele fractions predicted for a heterozygous variant of the normal cells and for a variant present in every leukaemia cell, for the hypothesis chosen in the copy number tab. The options are those of the step COPY_STATE_GERMLINE_CANDIDATES, whose columns the source table holds for the hypothesis the pipeline selected.
 germline_candidates	detail:0	Germline; gene_tier|gene_roles|gene_disease_context|gene_purpose|zygosity|phase_set|haplotype|origin_note	An opened row lists these before all others: what the panel says of the gene, the zygosity and the phase, and what can be said of the origin.
 germline_candidate_counts	shape	grid	A plain table.
@@ -390,7 +395,7 @@ germline_gene_sv	detail:1	Record; genes_touched|sv_type|sv_len|chrom_a|pos_a|gen
 germline_gene_sv	detail:2	Support; callers|n_callers|junction_callers|support_*|filter_*|nanomonsv_*|evidence	The callers of the record and the reads each gives it.
 germline_gene_sv	detail:3	Orientation; strands|orientation|orientation_*|caller_orientations_agree	The orientation of the record as each caller states it.
 germline_gene_sv	detail:4	Name and lesion; known_pair|entity|tier|lesion|match_*|anchor*|reportable|default_view*|dict_notes|named_near_*	What the annotation of the junction table says of the record.
-germline_gene_sv	detail:5	Origin; origin_note	What can be said of the origin of the row.
+germline_gene_sv	detail:5	Origin; origin_note|normals_*	What can be said of the origin of the row.
 pgx_entries	shape	grid	A plain table with a row of filters; one row per entry. The panel of the first part shows the same rows with their meaning.
 pgx_entries	detail:1	Entry; entry|drug_class|drug_groups|reporting_class*|class_reason|key_variants|evidence|status|origin_note|sample	An opened row lists these first: what the entry is, its class and its status.
 pgx_entries	detail:2	Result; state|result|whole_entry_deletion|detail|reason|read_by|positions_read|gene_mean_depth|gene_min_depth	What was read, by what, and at which depth.

@@ -3513,6 +3513,7 @@
   /* Runs with each gap one space, for a comparison: how the browser holds a gap is no edit. */
   function trimmed(runs) { return runs.map(function (r) { return [r[0].replace(/[^\S\n]+/g, " "), r[1]]; }).filter(function (r) { return r[0] !== ""; }); }
   function fill(field, runs) {
+    field.style.whiteSpace = runs.some(function (r) { return r[0].indexOf("\n") >= 0; }) ? "pre-wrap" : "";      /* its lines stay lines */
     Array.prototype.slice.call(field.childNodes).forEach(function (n) { if (n.nodeType !== 1 || !n.classList.contains("fr-screen")) { field.removeChild(n); } });
     var first = field.firstChild;
     window.ReportSheet.runNodes(runs).forEach(function (node) { field.insertBefore(window.ReportSheet.build(node, document), first); });
@@ -3586,7 +3587,7 @@
         if (on) { node.title = filled(labels.final_edited, { was: window.ReportSheet.saidIn(original) }); } else { node.removeAttribute("title"); }
         countEdits(made);
       }
-      var blank = ["fr-blank", "fr-line"].filter(function (c) { return node.classList.contains(c); }), before = null;
+      var blank = ["fr-blank", "fr-line"].filter(function (c) { return node.classList.contains(c); }), before = null, wrote = false;
       /* A word or a cutoff of a signature changes its other words: the page is drawn again. */
       function steered() {
         var was = before;
@@ -3600,14 +3601,15 @@
         });
       }
       field(node, filled(labels.final_edit, { name: window.ReportSheet.saidIn(original).slice(0, 60) }), {
-        begin: function () { before = JSON.parse(JSON.stringify(selection.edits)); },
+        begin: function () { before = JSON.parse(JSON.stringify(selection.edits)); wrote = false; },
         write: function (runs) {
+          wrote = true;
           if (sameRuns(runs, original)) { selection.dropEdit(name); } else { selection.setEdit(name, original, runs); }
           blank.forEach(function (c) { node.classList.toggle(c, !runs.length); });
           mark();
           remember();
         },
-        end: function () { steered(); fill(node, name in selection.edits ? selection.edits[name].is : original); },
+        end: function () { steered(); if (wrote) { fill(node, name in selection.edits ? selection.edits[name].is : original); } },
         back: function () { selection.dropEdit(name); fill(node, original); blank.forEach(function (c) { node.classList.add(c); }); mark(); remember(); }
       });
       if (name in selection.edits) { mark(); }

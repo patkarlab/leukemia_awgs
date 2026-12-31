@@ -54,6 +54,10 @@ rearrangement_events	support_reads	max support_reads	The reads of the record wit
 rearrangement_events	support_molecules	max support_molecules	The molecules of the junction with the most.
 rearrangement_events	molecules_from	at_max molecules_from support_molecules	The reads that junction's molecules were counted from.
 rearrangement_events	hg38_one_piece	at_max hg38_one_piece support_molecules	The same junction: on how many of its reads GRCh38 is read through in one piece.
+rearrangement_events	normals_list	at_max normals_list support_molecules	The same junction: in how many normals its place was found.
+rearrangement_events	normals_class	at_max normals_class support_molecules	Its class there.
+rearrangement_events	normals_keeps	at_max normals_keeps support_molecules	Why it stays in the starting view whatever the lists say.
+rearrangement_events	normals_left_out	at_max normals_left_out support_molecules	Whether the lists leave it out of a starting view.
 rearrangement_events	callers_n	union_count junction_callers	The callers of every junction of the event, counted once each.
 rearrangement_events	callers	union junction_callers	Their names.
 rearrangement_events	filter_worst	lead filter_worst	The worst filter of the lead record.
