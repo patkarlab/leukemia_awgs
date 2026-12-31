@@ -398,7 +398,12 @@ workflow T2T_TRACK {
                                        ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
                               params.panels[meta.panel]?.junctions_by_orientation ? true : false,
                               // the anchor table, for the exchange ids, as the merge reads it
-                              file(panelTable(meta.panel, 'fusion_anchors', params.al_fusion_anchors), checkIfExists: true))
+                              file(panelTable(meta.panel, 'fusion_anchors', params.al_fusion_anchors), checkIfExists: true),
+                              // the known places, for the mobile elements among them, and the receptor
+                              // loci, where no such reading is made
+                              file(params.panels[meta.panel].known_places ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                              file(params.panels[meta.panel].receptor_loci ?: "${projectDir}/assets/NO_FILE", checkIfExists: true),
+                              file(panelPath(meta, 'gene_model_t2t'), checkIfExists: true))
                     }
             )
             MERGE_TRANSLOCATIONS(

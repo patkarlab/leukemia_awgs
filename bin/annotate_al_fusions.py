@@ -1643,8 +1643,9 @@ def main() -> int:
             ap.error("--known-places needs --evidence-rules: the ranges are "
                      "held to its junction_tolerance_bp")
         try:
-            places = known_places.load(args.known_places, evidence_rules.load(
-                args.evidence_rules)["junction_tolerance_bp"])
+            rules = evidence_rules.load(args.evidence_rules)
+            places = known_places.load(args.known_places, rules["junction_tolerance_bp"],
+                                       rules.get("mobile_element_gap_bp", 0))
         except known_places.PlaceError as exc:
             sys.stderr.write(f"ERROR: {exc}\n")
             return 1

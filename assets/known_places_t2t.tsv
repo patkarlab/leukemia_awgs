@@ -17,12 +17,18 @@
 # (--seen-in): it looked in the normals for every junction that stands at both edges of a segment of one sample and that
 # more than one sample has, and wrote a row where a normal carries it.
 #
+# A mobile element has two rows. The words of "not said" stand beside every junction with one end in it. Those of "no" take
+# their place only where reads join both edges of the element to one place (bin/mobile_elements.py), and never where
+# the partner is an immunoglobulin or T-cell receptor locus: a break of a true rearrangement can fall into the element too.
+#
 # The row one_end never says that there is no deletion: a true deletion whose break lies in the piece T2T lacks shows the
 # same end.
 kind	chrom_a	start_a	end_a	chrom_b	start_b	end_b	sv_type	normals	event	words	basis
 junction	chrX	956539	956939	chrX	1307141	1307541	DEL	1 of 3	no	No deletion: on GRCh38 the reads run through P2RY8 in one piece. T2T lacks 41.6 kb of the gene here. Also in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
 junction	chrX	600727	601127	chrX	1307141	1307541	INV	3 of 3	no	No inversion: on GRCh38 the reads run through in one piece. T2T lacks 41.6 kb of P2RY8 here. Also in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_after_audit.md, section 2)
 junction	chrX	1307141	1307541	chrX	1655070	1655470	INV	2 of 3	no	No inversion: on GRCh38 the reads run through in one piece. T2T lacks 41.6 kb of P2RY8 here. Also in {normals} normals.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_after_audit.md, section 2)
+mobile_element	chr8	129949850	129952720				any	not counted	no	No rearrangement: a mobile element of 2.9 kb that copies itself to other places was inserted here whole. Both its edges are joined to one place.	reads of three normals on T2T, 31 December 2026 (docs/normals/WORK_2.md, point 2)
+mobile_element	chr8	129949850	129952720				any	not counted	not said	One end lies in a mobile element that copies itself to other places. Look whether the whole piece was inserted.	reads of three normals on T2T, 31 December 2026 (docs/normals/WORK_2.md, point 2)
 one_end	chrX	1307141	1307541				any	not counted	not said	One end lies where T2T lacks 41.6 kb of P2RY8. Reads of a complete gene break here, and a true PAR1 deletion can end here too. Look at the reads on GRCh38.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)
 junction	chr14	99354912	99355312	chr16	85887256	85887656	TRA	2 of 3	no	No translocation: an inherited insertion of about 3 kb against T2T, which GRCh38 has. There the reads run through in one piece. Also in {normals} normals.	read alignments of three normals to T2T and of one of them to GRCh38, 31 December 2026 (docs/normals/WORK_1.md, point 1)
 junction	chr9	3559993	3560393	chr9	4381089	4381489	INV	3 of 3	no	Inherited insertion of 1.2 kb against T2T, in {normals} normals. No inversion; JAK2 is not touched.	read alignments of three leukaemia samples and three normals to T2T and to GRCh38, 30 December 2026 (docs/HANDOFF_2026-12-30_report_audit.md, points 7 to 9)

@@ -51,7 +51,7 @@ process JUNCTION_EVIDENCE {
     // After it the anchor table of the panel: its column
     // dispersed_breakpoints, for the exchange ids, as MERGE_TRANSLOCATIONS
     // reads it.
-    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(reads, stageAs: 'sequencer/*'), path(rules, stageAs: 'evidence_rules/*'), val(by_orientation), path(anchors)
+    tuple val(meta), path(table, stageAs: 'evidence_in.tsv'), path(bam), path(bai), path(reads, stageAs: 'sequencer/*'), path(rules, stageAs: 'evidence_rules/*'), val(by_orientation), path(anchors), path(known_places, stageAs: 'known_places/*'), path(receptor_loci, stageAs: 'receptor_loci/*'), path(gene_model, stageAs: 'gene_model/*')
 
     output:
     tuple val(meta), path("${meta.id}.leukemia_annotated.tsv"), emit: annotated
@@ -66,6 +66,10 @@ process JUNCTION_EVIDENCE {
     // junctions_by_orientation_v1: only for a panel whose block sets
     // junctions_by_orientation = true.
     def type_arg = by_orientation ? '--by-type' : ''
+    // Of a junction in a mobile element of the panel's known places the reads say whether
+    // the whole element was inserted; a panel without places keeps its table as it is.
+    def loci_arg = receptor_loci.toString().tokenize('/').last() == 'NO_FILE' ? '' : "--receptor-loci ${receptor_loci} --panel-genes-bed ${gene_model}"
+    def elements = known_places.toString().tokenize('/').last() == 'NO_FILE' ? 'cp evidence_in.tsv placed.tsv' : "mobile_elements.py --table evidence_in.tsv --bam ${bam} --known-places ${known_places} --rules ${rules} ${loci_arg} --output placed.tsv"
     if (no_rules)
         """
         set -euo pipefail
@@ -85,9 +89,12 @@ process JUNCTION_EVIDENCE {
         # again on resume:
         #   type_breakends_by_orientation.py strand_pairs.py evidence_rules.py
         #   merge_translocations.py annotate_al_fusions.py panel_labels.py
-        #   known_places.py
+        #   known_places.py pgx_depth_facts.py mobile_elements.py
+        #   copy_number_tables.py
+        ${elements}
+
         count_junction_molecules.py \\
-            --table  evidence_in.tsv \\
+            --table  placed.tsv \\
             --bam    ${bam} \\
             --reads-from ${reads} --threads ${task.cpus} \\
             --rules  ${rules} \\

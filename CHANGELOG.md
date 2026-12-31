@@ -2,6 +2,13 @@
 
 ## After 0.2.0
 
+**A mobile element among the known places.** The table of known places has a new kind of row, `mobile_element`: an element that copies itself
+to other places. Beside a junction with one end in it the report asks to look whether the whole piece was inserted, since a break of a true
+rearrangement can fall into the element as well. `bin/mobile_elements.py` reads the alignment at the other end: only where reads join both
+edges of the element to one place, not more than `mobile_element_gap_bp` (50) apart, with the element between them, does the report say
+"not an event". One edge alone, or a partner in an immunoglobulin or T-cell receptor locus, leaves the tier as it is. The first
+element is the one of 2.9 kb beside MYC on chromosome 8. Nothing is filtered.
+
 **An inherited difference at a listed place no longer blocks a risk group.** A junction the report shows as "not an event" (a place of
 the table of known places, every read whole on GRCh38) now counts as absent for the risk card, unless another junction of the same pair
 stands; the card says beside it that it is a known inherited difference and not that rearrangement, in words made from the pair. A junction

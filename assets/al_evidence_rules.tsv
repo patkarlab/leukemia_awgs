@@ -126,6 +126,7 @@ strand_pair_min_cover_pct	50	per cent	... and only when, aligned in opposite dir
 molecule_window_bp	500	bp	an alignment end this close to a breakend supports it
 molecule_min_mapq	1	MAPQ	alignments below this are not counted
 junction_tolerance_bp	200	bp	rows this close on both breakends are one junction
+mobile_element_gap_bp	50	bp	a mobile element of the known places counts as inserted whole where both its edges are joined to one place, with no more than this between the two ends there
 exchange_pairing_bp	5000	bp	junctions between two chromosomes this close on both breakends are paired into one exchange (the merged translocation table)
 named_gene_fallback_bp	100000	bp	default view only: a breakend of a named junction is at its gene within this distance, for a gene without a row in the anchor windows table
 igv_open_flank_bp	1000	bp	IGV pages of a case report only: a page opens with this many bases on each side of its site, and a link from a row opens it with as many on each side of the row's position

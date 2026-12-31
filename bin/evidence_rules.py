@@ -22,7 +22,8 @@ REQUIRED = ("min_molecules", "min_callers", "molecule_window_bp",
             "exchange_pairing_bp", "named_gene_fallback_bp")
 # Rules that only the steps that ask for them need.
 OPTIONAL = ("igv_open_flank_bp", "duplication_length_tolerance_pct",
-            "strand_pair_max_gap_s", "strand_pair_min_cover_pct")
+            "strand_pair_max_gap_s", "strand_pair_min_cover_pct",
+            "mobile_element_gap_bp")
 # Rules whose value is a comma-separated list of names, not a number.
 LISTS = ("callers_counted",)
 
