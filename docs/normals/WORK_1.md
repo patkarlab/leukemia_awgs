@@ -2,6 +2,9 @@
 
 Base: `develop/v0.3` at 82dfad8 or later. The plan of the lists is `docs/normals/LIST_FROM_NORMALS.md`. The rules there hold: mark, and delete nothing.
 
+**Never deleted, moved or changed:** the sequencer's BAM files in `/goast/leukemia_awgs/sequences`, of patients and of normals (Nikhil, 31 December 2026, 13:09). They are the input of the pipeline.
+No permission to make space covers them, in this work order or in a later one. They are only read.
+
 ## A. The false t(14;16)
 
 1. Points 17 to 20 of `LIST_FROM_NORMALS.md`. A junction of which every read is whole on GRCh38 is "not read" for the risk card, whether its place is listed or not.
