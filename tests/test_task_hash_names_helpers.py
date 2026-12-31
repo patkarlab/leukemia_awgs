@@ -18,6 +18,10 @@ bin/ (directly or through another), and requires each of those
   - to be named in the same task script (a comment is enough), and
   - to be executable.
 
+The scripts that the task script names have to be executable as well: a command
+of its own that is not stops the step in a real run, and a stub run does not
+show it, since its commands are not run.
+
 OPEN lists the processes that do not meet this. It is empty since the nine
 processes of earlier phases were corrected, and its ceiling is zero: every
 process must pass.
@@ -99,13 +103,13 @@ def processes(text: str):
 
 
 def findings(script: str, entries: dict):
-    """Imported scripts that the task script does not name, and imported scripts that are not executable."""
+    """Imported scripts that the task script does not name, and named or imported scripts that are not executable."""
     named = words(script) & set(entries)
     need = set()
     for n in named:
         if n.endswith(".py"):
             need |= imported(entries[n], entries)
-    return sorted(need - named), sorted(h for h in need if not os.access(entries[h], os.X_OK))
+    return sorted(need - named), sorted(h for h in need | named if not os.access(entries[h], os.X_OK))
 
 
 # ---- the reading itself, on small made-up cases
@@ -138,7 +142,7 @@ for nf in files:
             continue
         check(f"{name}: the task script names every script that its command imports", not not_named,
               f"{nf.relative_to(REPO)}: not named: {', '.join(not_named)}")
-        check(f"{name}: every script that its command imports is executable", not not_executable,
+        check(f"{name}: every script that it names or its command imports is executable", not not_executable,
               f"{nf.relative_to(REPO)}: not executable: {', '.join(not_executable)}")
 
 check("processes were read", len(seen) > 40 and with_scripts > 20, f"{len(seen)} {with_scripts}")
