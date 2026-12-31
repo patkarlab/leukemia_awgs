@@ -1,0 +1,51 @@
+# cnv_normal_rules.tsv
+#
+# Copy number read against the normals of a panel (docs/copy_number_normals/WORK_1.md on design/report-layout): how the bins are
+# cut, how each reading works, and how the votes become a verdict. Read by the scripts bin/cnv_*.py and bin/derive_cnv_*.py.
+#
+# A limit that is set from the normals is no row here: it stands in the folder of the panel's normals (cnv_limits.tsv), beside the
+# counts it was made from. Every limit is provisional: measured with three normals, and measured again when there are more.
+rule	value	unit	meaning
+trim_bp	10000	bp	the ends of each region of the panel left out of the target bins: a read of another place that only touches the region is kept or ejected by chance there. Measured: 10 kb inside the edge the depth of three normals is 98 to 99 per cent of the full depth, at 5 kb 91
+background_zone_bp	25000	bp	the background begins this far outside a region: reads that begin outside and reach the region are sequenced whole. Measured: at 10 kb the depth is a fifth above the background, at 15 kb 4 to 6 per cent, from 20 kb on none
+target_bin_bp	2000	bp	the stretches between the exons are cut into equal bins not longer than this
+exon_bin_min_bp	200	bp	a shorter exon has a bin of this length around it
+background_bin_bp	100000	bp	length of a background bin
+background_bin_min_bp	50000	bp	a free stretch shorter than this gives no background bin
+min_mapq	20	quality	the reads that are counted, as in the gene-level step of the pipeline
+exon_read_share_pct	50	per cent	a molecule counts at an exon when its aligned bases cover this share of the bin of the exon or more
+same_sex_min_normals	2	normals	X and Y are read from this many normals of the sex of the sample on; with fewer they are "not assessed"
+segment_threshold	0.0001	p-value	CNVkit: a step between two segments (circular binary segmentation)
+exome_depth_transition	0.0001	probability	ExomeDepth: the chance of a step from one exon to the next
+exon_pool_min_reads	15	reads	an exon is read when the normals have this many molecules there on average
+parent_gap_bp	50	bp	an alignment is cut at a deletion of this length or more, so that a molecule has no part in a piece it does not have
+parent_site_share_pct	80	per cent	a molecule is given to a copy when this share of its heterozygous sites agrees
+parent_base_min_quality	10	quality	a base below this does not count at a heterozygous site
+spread_max_factor	1.5	times	CNVkit abstains in a sample whose bins scatter more than this times those of the normals
+overdispersion_max	0.01	share	ExomeDepth abstains in a sample whose exons scatter more than chance by more than this (its own measure; the normals have 0.0004 to 0.0007)
+candidate_min_log2	0.15	log2	a segment of CNVkit that departs less than this proposes nothing
+depth_min_log2	0.15	log2	depth votes from this change on: about one copy in a fifth of the cells
+around_bp	5000000	bp	the level around a region: the median of the background bins this far to either side
+around_min_bins	10	bins	with fewer background bins around it a region is read against two copies
+copies_min_share_pct	50	per cent	the two copies are read where this share of the bases lies on molecules given to one
+copies_min_molecules	10	molecules	and where there are this many
+copies_z	3	z	one copy has more
+copies_against_z	2	z	the two copies are alike although depth asks for a difference this many spreads larger
+arm_set_min_molecules	10	molecules	a phase set with fewer is not used for a chromosome arm
+arm_min_regions	3	regions	an arm with fewer regions of the panel is not read; the region that adds most is left out of the reading
+arm_min_bins	10	bins	and an arm with fewer background bins
+arm_copies_z	5	z	the two copies of an arm differ. Measured: the highest of 114 arms of three normals is 4.6, the next 2.2
+arm_min_log2	0.05	log2	the depth of an arm departs from the normals. Measured: the largest departure of an arm in three normals is 0.016
+junction_edge_bp	3000	bp	an end of a junction this near to an edge lies at it
+junction_min_molecules	3	molecules	a junction votes from here on
+junction_strong_molecules	8	molecules	a junction that stands alone is strong from here on
+junction_max_regions_bp	50000000	bp	a longer deletion or duplication proposes no piece of a gene; it stands with the segments
+strong_factor	1.5	times	depth that stands alone is strong from this many times its limit on
+same_interval_pct	50	per cent	two proposed pieces with this overlap (of the shorter) are one
+said_change	{what}	words	beside a region of the panel: what of the starting view lies in it, with the votes
+said_weak	no change; weak or doubtful: {what}	words	where the region has a row outside the starting view only
+said_none	no change	words	where it has no row with a vote
+said_unread	not assessed	words	where no gene of the region could be read
+cnv_view_tiers	1|2	tiers	the rows a reader sees first
+depth_false_per_normal	1	pieces	the limits of depth are set so that this many pieces of each class of size and each direction stand beyond them in a normal by chance
+z_floor	3	z	and never lower than this

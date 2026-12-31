@@ -2,6 +2,16 @@
 
 ## After 0.2.0
 
+**Copy number read against the normals of the panel: the readings and the verdict.** A sample was read against its run-mates, and a healthy
+sample showed 83 to 116 changes of genes. `bin/derive_cnv_bins.py` cuts fixed bins for a panel, `bin/cnv_count.py` counts a sample or a normal
+once, and four readings are made: CNVkit against the pooled normals (`bin/cnv_pool.py`), ExomeDepth on the same counts
+(`bin/cnv_exome_depth.py`), the two copies of the chromosome on the phased molecules (`bin/cnv_parents.py`), and a junction at both edges.
+`bin/cnv_verdict.py` lets them vote: the two readings of depth are one vote, a reading that fails its own check abstains, and a gene that could
+not be read is "not assessed" and not unchanged. `bin/cnv_arms.py` reads the two copies of each chromosome arm. The rules stand in
+`assets/cnv_normal_rules.tsv`; the limits come from the normals (`bin/derive_cnv_limits.py`) and lie beside their counts, outside
+the repository. `tools/measure_cnv_changes.py` takes out or adds the reads of a copy over an exon, a gene or an arm and asks what is found. All limits are
+provisional: they were measured with three normals.
+
 **Regions that read low in every normal.** The lists of the normals have a new one, `low_regions.tsv`: the regions of the panel that the
 gene-level step calls lost in a normal, and in which normals. Beside such a region, its segments and the changes made from them, and
 in a list of the tab Quality, the report says "Reads low in every normal: a loss cannot be told from depth here." where all normals it was read in
