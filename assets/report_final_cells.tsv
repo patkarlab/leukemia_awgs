@@ -89,8 +89,8 @@ gene_segments	row	1	Change	*{region}	The name of the change, segment or gene.
 gene_segments	row	2	Size	{span_bp:length}|-exons {exons}	Its size.
 gene_segments	row	3	Copies	level {copy_number}|, where the rest of the gene reads {copies_expected}	The copies read there, and those of the two parents.
 gene_segments	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
-gene_segments	row	5	Reading	{call}|-{reads_low}|-{known_place}|-{partly_covered}|-{own_depth_reading}|-{junction_match}	What was read of it.
-gene_segments	summary	1	none	*{region}| {call}|, exons {exons}|-{known_place}	The region, the call of the segment and its exons.
+gene_segments	row	5	Reading	{call}|-{no_reads}|-{reads_low}|-{known_place}|-{partly_covered}|-{own_depth_reading}|-{junction_match}	What was read of it.
+gene_segments	summary	1	none	*{region}| {call}|-{no_reads}|, exons {exons}|-{known_place}	The region, the call of the segment and its exons.
 cn_changes	summary	1	none	*{change}|~ {copies:copy:copies}|-{known_place}	The change and its copies.
 cn_segments|cn_arms	summary	1	none	*{state_against_expected}| {chrom}:{start}| – {end}|~ {total_copies:copy:copies}	The segment and its copies.
 cn_stretches	summary	1	none	*{chrom}{arm}|~ {statement}	The stretch and what was read of it.

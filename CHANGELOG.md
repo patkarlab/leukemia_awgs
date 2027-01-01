@@ -2,6 +2,12 @@
 
 ## After 0.2.0
 
+**A gene lost in both copies is seen first.** A segment with a bin without cover was held back from the starting view, because nobody knew
+whether the bin can be read at all. The gene-level step asks now: where a run-mate has its usual depth at the bin and the sample has no reads, or
+almost none, it is a finding. Such a loss enters the starting view as "no reads: both copies lost?" (new column `no_reads`; where one copy is
+expected, "the only copy"). A place that no run-mate can read either holds a segment back as before, and so does a single empty bin in a longer segment. The
+limits are rows of `assets/gene_cnv_rules.tsv` and provisional. No row leaves the starting view.
+
 **Copy number against the normals, in the pipeline and in the report.** `COPY_NUMBER_NORMALS` runs the readings and the verdict for the samples of
 the one panel whose normals are counted (`cnv_normals_panel`); the bins, the counts of the normals and the limits lie in a folder beside
 the panel (`cnv_normals`, checked against `cnv_normals_md5`). A new normal needs its own count and no new alignment. In the report

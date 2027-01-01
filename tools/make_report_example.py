@@ -1066,7 +1066,7 @@ reference_kind reference_n""".split()
 REGION_SEGMENT_COLUMNS = """sample region chrom start end n_bins span_bp
 departure_log2 z region_level_log2 median_log2 copy_number copies_expected
 call own_departure_log2 own_z run_mate_departures_log2 run_mate_z
-own_depth_reading covered_share covered_share_lowest_run_mate scan_start
+own_depth_reading covered_share covered_share_lowest_run_mate no_reads scan_start
 scan_end fitted_start fitted_end levels_in_fitted_interval transcript_gene
 transcript transcript_basis exons exon_support edge_start_to_exon_bp
 edge_end_to_exon_bp junction_match junctions junction_types junction_edges
@@ -1099,12 +1099,13 @@ ONE_COPY = ("chrX",)            # expected once: the case is a man
 REGION_SEGMENTS = {
     "GENE1": [(2, 4, -0.60, "shown by the sample's own depth", "2-3", None)],
     "GENE2": [(1, 6, 0.35, "shown by the sample's own depth", "none", None)],
-    "GENE4": [(4, 2, -0.58, "shown by the sample's own depth", "4", ("ID_108_1", "TRA", "start", 0, 6, 5, "Sniffles,CuteSV"))],
+    "GENE4": [(4, 2, -4.20, "shown by the sample's own depth", "4", ("ID_108_1", "TRA", "start", 0, 6, 5, "Sniffles,CuteSV"))],
     "GENE5": [(2, 2, -0.31, "mirror of a change in a run-mate", "2", None)],
     "GENE6": [(1, 2, 0.33, "not shown by the sample's own depth", "none", None)],
     # a junction at both edges and no exon between them: in every table, and not highlighted
     "GENE7": [(3, 1, -0.95, "shown by the sample's own depth", "none", ("ID_146_1", "DEL", "both edges", "90;70", 9, 9, "Sniffles,CuteSV"))],
 }
+NO_READS = "no reads: both copies lost?"           # no_reads_said of assets/gene_cnv_rules.tsv
 REGION_STATE = {"LOSS": "#257de0", "GAIN": "#ec4647"}
 # The same for the regions at the scale of chromosomes: a segment is given by the
 # exons it covers, with the junction that ends at its edges or none.
@@ -1225,8 +1226,8 @@ def make_gene_level(work, python, rng):
                                for i in range(2)),
                            run_mate_z=";".join(f"{(-z if mirror and i == 0 else rng.uniform(-0.8, 0.8)):.1f}"
                                                for i in range(2)),
-                           own_depth_reading=own, covered_share="1.000",
-                           covered_share_lowest_run_mate="1.000", scan_start=s, scan_end=e,
+                           own_depth_reading=own, covered_share="0.000" if departure < -2 else "1.000",
+                           covered_share_lowest_run_mate="1.000", no_reads=NO_READS if departure < -2 else "none", scan_start=s, scan_end=e,
                            fitted_start=s, fitted_end=e, levels_in_fitted_interval=1,
                            transcript_gene=gene, transcript=f"TX_{gene}.1",
                            transcript_basis="longest transcript of the annotation, no reference transcript is named",
@@ -1255,7 +1256,7 @@ def make_gene_level(work, python, rng):
                 middle = sum(mate_values) / 2
                 published_bins.append(dict(
                     region=gene, chrom=contig, start=start + i * REGION_BIN, end=start + (i + 1) * REGION_BIN,
-                    depth=f"{80 * 2 ** value:.2f}", covered="yes", depth_over_autosomal_median=f"{2 ** value:.4f}",
+                    depth=f"{80 * 2 ** value:.2f}", covered="yes" if value > -2 else "no", depth_over_autosomal_median=f"{2 ** value:.4f}",
                     log2_own=f"{value:.4f}", reference_value=f"{middle:.4f}", reference_used="yes",
                     log2_reference_adjusted=f"{value - math.log2(middle):.4f}", run_mate_1=f"{mate_values[0]:.4f}",
                     run_mate_2=f"{mate_values[1]:.4f}", reference_kind="run-mates", reference_n=2))

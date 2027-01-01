@@ -492,8 +492,37 @@ r = read(rules, flat, [lost, flat], covered=holes)
 check("a row outside the default view for two reasons gives both",
       r.get("outside_default_view_because")
       == MIRROR + "; a bin without cover in the sample or in a run-mate", str(r))
+# A loss without reads over bins that a run-mate can read is a finding; one that nobody can read is held back.
+HELD, NO_READS = "a bin without cover in the sample or in a run-mate", "no reads: both copies lost?"
+gone, every = stepped(60, [(20, 39, -6.0)]), np.ones(60, dtype=bool)
+hole = every.copy()
+hole[20:40] = False
+r = read(rules, gone, [flat, flat], covered=hole, adjusted=gone)
+check("no reads here, the usual depth in the run-mates: in the default view, and the row says what it may be",
+      r.get("no_reads") == NO_READS and r["covered_share"] == "0.000" and r["default_view"] == "yes", str(r))
+r = read(rules, gone, [gone, flat], covered=hole, mates_covered=[hole, every], adjusted=gone)
+check("one run-mate that can read the place is enough", r.get("no_reads") == NO_READS and r["default_view"] == "yes", str(r))
+r = read(rules, gone, [gone, gone], covered=hole, mates_covered=[hole, hole], adjusted=gone)
+check("no reads in any run-mate either: held back as before, and not named a loss of both copies",
+      r.get("no_reads") == "none" and r["outside_default_view_because"] == HELD, str(r))
+r = read(rules, gone, [], covered=hole, adjusted=gone)
+check("without a run-mate nobody says that the place can be read: held back", r.get("no_reads") == "none" and r["default_view"] == "no", str(r))
+r = read(rules, lost, [flat, flat], covered=holes, adjusted=lost)
+check("one empty bin in a longer loss does not make it a loss of both copies, and holds it back as before",
+      r.get("no_reads") == "none" and r["outside_default_view_because"] == HELD, str(r))
+r = read(rules, lost, [flat, flat], adjusted=lost)
+check("half the reads are not no reads", r.get("no_reads") == "none" and r["default_view"] == "yes", str(r))
 with tempfile.TemporaryDirectory() as tmp_name:
     other = Path(tmp_name) / "rules.tsv"
+
+    def one_copy(level):
+        v = stepped(60, [(20, 39, level)], level=-1.0)
+        m = describe.Region("S", "SIMQ", "chrX", np.arange(60) * 1000, v, v, [], v > -2.0, [flat], [every], "1")
+        return describe.region_segments(rules, m, scan, copies)[0]
+
+    r = one_copy(-6.0)
+    check("where one copy is expected the words say so", r["no_reads"] == "no reads: the only copy lost?" and r["default_view"] == "yes", str(r))
+    check("and the limit is that share of one copy", one_copy(-2.5)["no_reads"] == "none", str(one_copy(-2.5)))
 
     def changed(key, old, value):
         text = RULES.read_text()
@@ -507,6 +536,8 @@ with tempfile.TemporaryDirectory() as tmp_name:
           r.get("own_depth_reading") == MIRROR and r["default_view"] == "yes", str(r))
     r = read(changed("default_view_min_covered_share", "1", "0.9"), gain, [flat, flat], covered=holes)
     check("the share of covered bins is a row of the rules table", r.get("default_view") == "yes", str(r))
+    r = read(changed("no_reads_min_samples", "1", "2"), gone, [gone, flat], covered=hole, mates_covered=[hole, every], adjusted=gone)
+    check("how many run-mates have to read the place is a row of the rules table", r.get("default_view") == "no", str(r))
     r = read(changed("default_view_min_z", "5", "8"), gain, [flat, flat])
     check("the smallest z of the default view is a row of the rules table, and the row says which limit it missed",
           r.get("z") == "7.4" and r["default_view"] == "no" and r["outside_default_view_because"] == "z below 8",

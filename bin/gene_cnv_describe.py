@@ -102,7 +102,7 @@ DESCRIBED_COLUMNS = ["sample", "region", "chrom", "start", "end", "n_bins", "spa
                      "copies_expected",
                      "call", "own_departure_log2", "own_z", "run_mate_departures_log2",
                      "run_mate_z", "own_depth_reading", "covered_share",
-                     "covered_share_lowest_run_mate",
+                     "covered_share_lowest_run_mate", "no_reads",
                      "scan_start", "scan_end", "fitted_start", "fitted_end",
                      "levels_in_fitted_interval", "transcript_gene", "transcript",
                      "transcript_basis", "exons", "exon_support",
@@ -815,6 +815,41 @@ def segment_counts(rules: cnt.Rules, rows: list) -> str:
     return "; ".join(text)
 
 
+class NoReads:
+    """Which bins of a region have no reads, or almost none, in the sample although a run-mate has its usual
+    depth there: no fault of the place, a finding."""
+
+    def __init__(self, rules: cnt.Rules, region: Region):
+        try:
+            expected = float(region.copies_expected)
+        except ValueError:
+            expected = 2.0          # not determined: the limit of a bin with cover
+        self.min_share = rules.f("no_reads_min_bin_share")
+        self.said = rules.s("no_reads_said_one_copy" if expected == 1 else "no_reads_said")
+        empty = np.asarray(region.own, dtype=float) < np.log2(rules.f("no_reads_max_depth_share") * (expected or 2.0) / 2.0)
+        usual = np.zeros(len(empty), dtype=int)
+        for own, covered in zip(region.mates, region.mates_covered):
+            level = np.nanmedian(own) if np.isfinite(own).any() else np.nan
+            with np.errstate(invalid="ignore"):
+                usual += covered & (own >= level + np.log2(rules.f("no_reads_usual_share")))
+        readable = usual >= rules.i("no_reads_min_samples")
+        self.found = empty & readable
+        # what still holds a segment back: a bin without cover, in the sample or in a run-mate, that no run-mate has its usual
+        # depth at. At the edge of a loss a bin has part of its reads: it is without cover and not empty, and the place can be read
+        self.holds_back = ~region.covered
+        for covered in region.mates_covered:
+            self.holds_back = self.holds_back | ~covered
+        self.holds_back = self.holds_back & ~readable
+
+    def reads(self, first: int, last: int) -> bool:
+        """Whether a loss over these bins reads as one without reads."""
+        return float(np.mean(self.found[first:last + 1])) > self.min_share
+
+    def explains(self, first: int, last: int) -> bool:
+        """Whether every bin without cover in it is explained."""
+        return self.reads(first, last) and not self.holds_back[first:last + 1].any()
+
+
 def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> list:
     """The segments of one region as rows; copies_of turns a log2 ratio into
     copies at the purity given: a number, or the words that stand for it where
@@ -842,6 +877,7 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> 
     found, region_level, _sd = fitted_segments(region.adjusted, scan, rules.i("fit_span_windows"),
                                                rules.i("levels_max_depth"))
     positions = region.positions
+    no_reads = NoReads(rules, region)
     for seg in found:
         n_bins = seg["last"] - seg["first"] + 1
         if n_bins == n_region:
@@ -865,7 +901,8 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> 
             outside.append(rules.s("outside_no_exon"))
         if own_needed and not shown:
             outside.append(rules.s("outside_mirror" if mirrored else "outside_not_own"))
-        if min(mate_shares + [share]) < min_share:
+        lost = direction < 0 and no_reads.reads(seg["first"], seg["last"])
+        if min(mate_shares + [share]) < min_share and not (lost and no_reads.explains(seg["first"], seg["last"])):
             outside.append(rules.s("outside_not_covered"))
         if seg["z"] < min_z:
             outside.append(rules.s("outside_low_z").format(z=f"{min_z:g}"))
@@ -892,6 +929,7 @@ def region_segments(rules: cnt.Rules, region: Region, scan: Scan, copies_of) -> 
                                          else "own_reading_not_shown"),
             "covered_share": f"{share:.3f}",
             "covered_share_lowest_run_mate": f"{min(mate_shares):.3f}" if mate_shares else NOT_APPLICABLE,
+            "no_reads": no_reads.said if lost else NO_VALUE,
             **transcript_cells,
             "exons": numbers, "exon_support": wording,
             "edge_start_to_exon_bp": d_start, "edge_end_to_exon_bp": d_end,

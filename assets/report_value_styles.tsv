@@ -86,6 +86,9 @@ gene_regions	run_mate_calls	GAIN	higher than its own chromosome	text	3
 gene_regions	run_mate_calls	NEUTRAL	no difference from its own chromosome	text	4
 gene_segments	call	LOSS	loss	cool	1
 gene_segments	call	GAIN	gain	strong	2
+gene_segments	no_reads	no reads: both copies lost?	no reads: both copies lost?	cool	1
+gene_segments	no_reads	no reads: the only copy lost?	no reads: the only copy lost?	cool	2
+gene_segments	no_reads	none	none	text	3
 gene_segments	default_view	yes	yes	good	1
 gene_segments	default_view	no	no	text	2
 gene_segments	junction_match	a junction at both edges	a junction at both edges	good	1

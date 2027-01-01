@@ -551,6 +551,7 @@ gene_segments	reference_kind	46	Reference	no	no	result	none	What the depth is di
 gene_segments	reference_n	47	Samples in the reference	no	no	result	none	The number of samples in the reference.
 gene_segments	normals_low	217	Low in the normals	no	yes	result	none	In how many normals of the lists the region reads low against its own chromosome, of those it was read in; none where it reads low in none.
 gene_segments	reads_low	218	Reads low in every normal	no	yes	wording	none	Whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
+gene_segments	no_reads	14	No reads	yes	yes	result	none	Whether the loss has no reads, or almost none, over bins that a run-mate can read: both copies may be lost. Such a row is in the default view; a place that no run-mate can read either is not named here.
 gene_segments	normals_verdict	3	Against the normals	yes	yes	result	none	What the table of genes and exons against the normals says of the region, in one line. The call of this row is made against the run-mates and does not change with it.
 junction_depth_support	sv_id	201	Junction	no	yes	result	none	The junction, by the id of its record in the table of junctions.
 junction_depth_support	sv_type	2	Type	yes	yes	result	none	The type the callers give the junction.
