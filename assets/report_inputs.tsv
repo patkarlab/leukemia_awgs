@@ -214,6 +214,7 @@ case_report	sample	report/{id}/	REPORT_CASE	not skip_case_report and panel case_
 case_report_check	sample	report/{id}.report_check.txt	REPORT_CASE	not skip_case_report and panel case_report	yes	listed	files	what the check of the report's folder said
 #
 # Records of the run
+basecalling	sample	t2t/qc/{id}/{id}.basecalling.tsv	BASECALLING	not skip_case_report and panel case_report	yes	table	quality	how the reads were basecalled, from the heads of the sequencer's files, beside the normals
 sample_sheet	sample	pipeline_info/cases/{id}/{id}.sample_sheet.tsv	SAMPLE_SHEET_ROW	not skip_case_report and panel case_report	yes	table	case,quality	the row of the sample sheet, as the sheet states it
 pipeline_checks	sample	pipeline_info/checks/{id}/{id}.pipeline_checks.tsv	PIPELINE_CHECKS	not skip_case_report and panel case_report	yes	table	case,quality	whether every file the run should have published is there and reads, and whether the commit of the pipeline is known
 published_files	sample	pipeline_info/checks/{id}/{id}.published_files.tsv	PIPELINE_CHECKS	not skip_case_report and panel case_report	yes	table	files	the files of the case and of the run under the output folder

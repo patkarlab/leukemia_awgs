@@ -2,6 +2,14 @@
 
 ## After 0.2.0
 
+**Basecalled as the normals were, or not.** A comparison with healthy people holds for reads of one basecalling model: another model makes other errors,
+and with them other false changes. `bin/basecalling.py` reads the model, the model for the modified bases, the software and its version, and the kit,
+the type of the flow cell, the reference and the target file where they are named, from the heads of the sequencer's files. `tools/normals.py add`
+compares them before anything is run: with another model for the bases or the modified bases the sample is not taken, with another software version alone it is
+taken and that is said. For every case with a report the step BASECALLING writes one line for the tab Quality, "basecalled as the
+normals were" or what differs. It filters nothing and calls nothing. Which differences decide are rows of `assets/normal_admission_rules.tsv`; the table of
+the normals lies beside the files of the panel (`normals_basecalling`).
+
 **A new normal with one command, the next version with another.** `tools/normals.py add` takes a healthy person's sample from the files of the
 sequencer to its place among the normals of the panel: room on the disk, the run, the checks of depth, sex and person, the counts, the alignment cut
 to the regions, and its rows. No two normals may be the same person: the genotypes at 3,000 common variants inside the regions are compared

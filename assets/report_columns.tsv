@@ -1195,6 +1195,17 @@ pipeline_checks	step	5	Step	yes	no	result	none	The step that writes the file.
 pipeline_checks	scope	6	Scope	yes	no	result	none	Whether the file is of this case or of the run.
 pipeline_checks	files	7	Files	yes	no	result	none	How many files of the kind are there.
 pipeline_checks	path	8	Path	no	no	wording	none	The path of the kind under the output folder; a * stands for any text.
+basecalling	against_normals	1	Beside the normals	yes	yes	result	none	Whether the basecalling model and the model for the modified bases are those of the normals: the same, another, or not compared.
+basecalling	statement	2	Statement	yes	yes	wording	none	What is the same, and what differs.
+basecalling	basecall_model	3	Basecalling model	yes	yes	result	none	The model with its version, as the files name it.
+basecalling	modified_model	4	Model for modified bases	yes	no	result	none	The model that read the methylation, with its version.
+basecalling	software	5	Software	yes	no	result	none	The software that basecalled, with its version.
+basecalling	kit	6	Kit	yes	no	result	none	The kit, where the files name it.
+basecalling	flow_cell_type	7	Flow cell type	yes	no	result	none	The type of the flow cell, where the files name it. Its number is not read.
+basecalling	reference	8	Reference at the sequencer	yes	no	result	none	The sequences the sequencer aligned to. The pipeline aligns the reads again.
+basecalling	target_file	9	Target file	yes	no	result	none	The target file, where the files name it.
+basecalling	files	10	Files	yes	no	result	none	The files of the sequencer whose heads were read.
+basecalling	normals	11	Normals	yes	no	result	none	The normals compared with.
 sample_sheet	item	1	Item	yes	yes	result	none	The column of the sheet, by its name in the report.
 sample_sheet	value	2	Stated	yes	yes	result	none	What the sheet states.
 sample_sheet	about	3	What the pipeline does with it	yes	no	result	none	What reads the value.

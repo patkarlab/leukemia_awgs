@@ -248,6 +248,17 @@ def normalsTable() {
 }
 
 /*
+ * How the normals were basecalled (params.normals_basecalling), checked in the same way, or the placeholder.
+ */
+def basecallingOfNormals() {
+    if( !params.normals_basecalling ) return file("${projectDir}/assets/NO_FILE", checkIfExists: true)
+    def table = file(params.normals_basecalling, checkIfExists: true)
+    if( params.normals_basecalling_md5 && md5Prefix(table) != params.normals_basecalling_md5.toString() )
+        error "The basecalling of the normals is not the table of this version: MD5 ${md5Prefix(table)}, declared ${params.normals_basecalling_md5}: ${params.normals_basecalling}"
+    return table
+}
+
+/*
  * A folder of files that lies outside the repository, checked file by file against its MD5SUMS.txt,
  * and that against the first characters of its own MD5, where the parameters give them.
  */

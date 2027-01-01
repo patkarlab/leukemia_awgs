@@ -1,7 +1,7 @@
 # normal_admission_rules.tsv
 #
 # What a healthy person's sample has to show before it is counted among the normals of a panel (tools/normals.py add). Provisional: written
-# with three normals.
+# with three normals. The rows other_* are read for every patient's sample as well (BASECALLING): there they say, and filter nothing.
 rule	value	unit	meaning
 keep_free_gb	300	GB	this much stays free on the disk; a run that would go below it does not start, and one that does is stopped
 disk_factor	2.2	times	a run needs this many times the size of the sequencer's files. Measured: 154 GB for 72 GB, without the methylation classifiers
@@ -14,3 +14,10 @@ identity_homozygous_pct	15	per cent	a share of the other base up to this, or fro
 identity_heterozygous_pct	30	per cent	a share between this and 100 less this is heterozygous; what lies between the two is not read
 same_person_pct	90	per cent	so many equal sites or more: the same person, or twins. The normal is not taken
 related_pct	50	per cent	so many or more: near relatives, by their sites. Said and taken. Two strangers have about 40
+other_basecall_model	not taken	word	another basecalling model than that of the normals. not taken: the sample is no normal, and a patient's sample is said to be basecalled otherwise (bin/basecalling.py). said: named, and nothing follows
+other_modified_model	not taken	word	another model for the modified bases
+other_software	said	word	another software, or another version of it
+other_kit	said	word	another kit, where the files name it
+other_flow_cell_type	said	word	another type of flow cell, where the files name it. Another pore needs another model, which decides
+other_reference	said	word	another reference at the sequencer. The reads are aligned again here
+other_target_file	said	word	another target file, where the files name it. The target file of a patient's sample is compared by its depth (ENRICHMENT_GATE)

@@ -11,6 +11,7 @@ The commands for the normals of a panel (tools/normals.py), on made-up data.
   4. the results    a sample that fails a check has no row, and its checks stand in a file of another name; a number there is taken
   5. the version    the newest version of a folder, and what came, went and changed in a list
   6. the settings   a setting that is missing stops
+  7. the model      reads of another basecalling model are not taken, before anything is run; another software alone is taken, and said
 
 Usage: python3 tests/test_normals.py
 """
@@ -22,6 +23,7 @@ from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO / "tools"), str(REPO / "bin")]
+import basecalling  # noqa: E402
 import cnv_normals  # noqa: E402
 import normals  # noqa: E402
 
@@ -80,15 +82,33 @@ def a_newcomer(tmp, **more):
     for name in ("normals", "new", "runs", "out/t2t/qc/S"):
         (tmp / name).mkdir(parents=True, exist_ok=True)
     (tmp / "normals" / "normals_hg38.tsv").write_text("normal\talignment\tbytes\n1\t/none/1.bam\t1\n")
+    cnv_normals.write_table(tmp / "normals" / "basecalling.tsv", {}, basecalling.NORMALS, [("1", *["x"] * len(basecalling.ITEMS), 9)])
     settings = dict.fromkeys(normals.SETTINGS, "x") | dict(normals_folder=str(tmp / "normals"), newcomers=str(tmp / "new"), runs=str(tmp / "runs"), files=str(tmp / "p"))
     a = dict(number=4, sex="male", reads=None, results=None, t2t_alignment=None, without=[], threads=2) | more
     return normals.Newcomer(SimpleNamespace(**a), settings, RULES)
+
+
+def read_as(**changed):
+    """In place of the heads of the sequencer's files: what they would name."""
+    return lambda _reads: (dict.fromkeys(basecalling.ITEMS, "x") | changed, 9)
+
+
+def model(tmp):
+    held = basecalling.read
+    for changed, taken in ((dict(basecall_model="y"), False), (dict(modified_model="y"), False), (dict(software="y"), True), (dict(basecall_model=basecalling.NOT_NAMED), False)):
+        basecalling.read, one = read_as(**changed), a_newcomer(tmp, reads=tmp, number=5)
+        one.start = one.check = one.count = one.cut = one.row = lambda: None
+        said = stopped(one.all)
+        check(f"7 {changed}", (said == "") is taken and (one.folder / "basecalling.tsv").is_file() is taken, said)
+        (one.folder / "basecalling.tsv").unlink(missing_ok=True)
+    basecalling.read = held
 
 
 def room_and_results(tmp):
     reads = tmp / "reads"
     reads.mkdir()
     check("3 a folder without reads", "holds no BAM file" in stopped(a_newcomer(tmp, reads=reads).all))
+    held_read, basecalling.read = basecalling.read, read_as()
     (reads / "a.bam").write_bytes(b"x" * 1000)
     held, normals.free_gb = normals.free_gb, lambda _p: RULES["keep_free_gb"] - 1
     said = stopped(a_newcomer(tmp, reads=reads).all)
@@ -109,7 +129,7 @@ def room_and_results(tmp):
           and not (one.folder / "checks.tsv").exists() and not (one.folder / "normals_cnv.tsv").exists(), said)
     one.a.sex = "female"
     one.check()
-    normals.ProcessPoolExecutor, normals.genotypes = held, kept
+    normals.ProcessPoolExecutor, normals.genotypes, basecalling.read = held, kept, held_read
     check("4 passed: the checks stand in their file", [r["said"] for r in normals.table(one.folder / "checks.tsv")] == ["enough", "enough", "as given", "another person"])
 
 
@@ -144,7 +164,7 @@ def settings(tmp):
 
 
 def main():
-    for part in (persons, room_and_results, versions, settings):
+    for part in (persons, model, room_and_results, versions, settings):
         with tempfile.TemporaryDirectory(prefix="normals_") as folder:
             part(Path(folder))
     depth_and_sex()

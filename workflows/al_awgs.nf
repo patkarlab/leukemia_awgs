@@ -10,10 +10,11 @@
  */
 
 include { PREPARE_INPUT } from '../subworkflows/local/prepare_input.nf'
-include { panelPath; panelTable; reportTablesOfPanel; hotspotsOf; normalsTable; normalLists } from '../subworkflows/local/utils.nf'
+include { panelPath; panelTable; reportTablesOfPanel; hotspotsOf; normalsTable; normalLists; basecallingOfNormals } from '../subworkflows/local/utils.nf'
 include { PANEL_GATE } from '../subworkflows/local/panel_gate.nf'
 include { ENRICHMENT_GATE; ENRICHMENT_RECORD } from '../subworkflows/local/enrichment.nf'
 include { MERGE_MINKNOW } from '../modules/local/merge_minknow.nf'
+include { BASECALLING } from '../modules/local/basecalling.nf'
 include { T2T_TRACK     } from '../subworkflows/local/t2t_track.nf'
 include { HG38_TRACK    } from '../subworkflows/local/hg38_track.nf'
 include { PGX           } from '../subworkflows/local/pharmacogenomics.nf'
@@ -243,6 +244,14 @@ workflow AL_AWGS {
     // 3. Concatenate each sample's chunk BAMs once, so both tracks share it.
     MERGE_MINKNOW(ENRICHMENT_GATE.out.minknow_bams)
     minknow_bams = MERGE_MINKNOW.out.merged_bam
+
+    // How the reads were basecalled, beside the normals they are read with, for
+    // the report: read from the heads of the sequencer's files. No step reads it.
+    BASECALLING(
+        ENRICHMENT_GATE.out.minknow_bams.filter { meta, _reads -> hasCaseReport(meta) },
+        basecallingOfNormals(),
+        file(params.normal_admission_rules, checkIfExists: true)
+    )
 
     // The T2T track reads the sex of each sample once, on its alignment
     // (SAMPLE_SEX), for every step whose reading depends on it: its own
@@ -900,6 +909,7 @@ workflow AL_AWGS {
         }
         def report_kinds = [
             sample_sheet            : SAMPLE_SHEET_ROW.out.table,
+            basecalling             : BASECALLING.out.table,
             enrichment_status       : ENRICHMENT_RECORD.out.status,
             not_assessed            : ENRICHMENT_RECORD.out.not_assessed,
             enrichment_depth        : ENRICHMENT_GATE.out.depth,

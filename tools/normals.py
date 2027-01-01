@@ -6,6 +6,8 @@ The normals of a panel, for the maintainer of the panel. No step of the pipeline
 
   normals.py add --settings settings.tsv --number 4 --sex male --reads FOLDER
       takes a healthy person's sample from the files of the sequencer to its place among the normals:
+        basecalled the model, the software, the kit and the flow cell in the heads of the files, against the normals there are:
+                   with another model the sample is not taken, and nothing else is done
         room       the disk has to hold the run and keep keep_free_gb free
         run        the pipeline runs on the sample, with the number for its name; the run is stopped where the disk gets too full
         check      the depth, the sex against the one given, and the person against every normal there is: no two may be the same
@@ -13,7 +15,8 @@ The normals of a panel, for the maintainer of the panel. No step of the pipeline
         cut        its alignment to GRCh38, cut to the regions of the panel: the strands and the hotspots are read from it
         row        its rows for the tables of the normals
       Everything is written into normal_<number> in the folder of the newcomers. What is there is not made again, so the
-      command can be given once more after a stop. --results FOLDER NAME takes the results of a run that is there.
+      command can be given once more after a stop. --results FOLDER NAME takes the results of a run that is there;
+      --reads is needed then as well, for the heads of the files.
 
   normals.py version --settings settings.tsv --add 4 --add 5
       makes the next version of the counts, the limits and the lists from the normals there are and the newcomers, beside the
@@ -22,7 +25,7 @@ The normals of a panel, for the maintainer of the panel. No step of the pipeline
 Nothing is deleted. add says at its end which large files no later step reads.
 
 settings.tsv (columns key and value) lies with the normals, outside the repository, for it names the panel and its files:
-  normals_folder  the folder that holds copy_number_v<n>, lists_v<n>, normals_hg38.tsv and normals_t2t.tsv
+  normals_folder  the folder that holds copy_number_v<n>, lists_v<n>, normals_hg38.tsv, normals_t2t.tsv and basecalling.tsv
   newcomers, runs the folder of the newcomers, and that of the runs
   panel           the name of the panel in conf/panels.config
   enrichment_md5  the target file loaded at the sequencer, as in the sample sheet
@@ -55,15 +58,18 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "bin"))
 
+import basecalling        # noqa: E402
 import cnv_normals        # noqa: E402
 import panel_depth        # noqa: E402
 
 RULES = ("keep_free_gb", "disk_factor", "min_depth", "min_regions_read_pct", "identity_sites", "identity_min_reads", "identity_min_sites",
-         "identity_homozygous_pct", "identity_heterozygous_pct", "same_person_pct", "related_pct")
+         "identity_homozygous_pct", "identity_heterozygous_pct", "same_person_pct", "related_pct", *basecalling.RULES)
 SETTINGS = ("normals_folder", "newcomers", "runs", "panel", "enrichment_md5", "files", "run_arguments", "reference_t2t", "reference_hg38", "gff_t2t", "sites_hg38", "receptor_loci",
             "tools", "hotspots")
 SHEET = ("sample_id", "minknow_bam", "panel", "timepoint", "notes", "enrichment_bed_md5", "enrichment_bed", "sex")
-ROWS = {"normals_hg38.tsv": ("normal", "alignment", "bytes"), "normals_t2t.tsv": ("normal", "alignment", "bytes"), "normals_cnv.tsv": ("number", "sex", "counts", "sha256")}
+ROWS = {"normals_hg38.tsv": ("normal", "alignment", "bytes"), "normals_t2t.tsv": ("normal", "alignment", "bytes"), "normals_cnv.tsv": ("number", "sex", "counts", "sha256"),
+        "basecalling.tsv": basecalling.NORMALS}
+VERSIONED = ("normals_hg38.tsv", "normals_t2t.tsv", "basecalling.tsv")          # of each version one table: <name>_v<n>.tsv
 CHECKS = ("check", "value", "limit", "said")
 GB = 1e9
 # the alignments are published as hard links: the work folder and the results lie on one file system
@@ -194,6 +200,16 @@ class Newcomer:
     def done(self, name):
         return (self.folder / name).is_file()
 
+    def basecalled(self):
+        """Before the run: reads of another model carry other errors, and would put them into the limits and the lists."""
+        own, files = basecalling.read(self.a.reads)
+        normals = [r for r in basecalling.read_normals(self.normals / "basecalling.tsv") if r["normal"] not in self.a.without]
+        verdict, decide, said = basecalling.compare(own, normals, self.rules)
+        self.say("basecalled: " + basecalling.sentence(verdict, decide, said, normals))
+        if verdict != basecalling.SAME:
+            raise NormalError("this sample is not taken: " + ("; ".join(decide) or "its basecalling cannot be compared with that of the normals"))
+        cnv_normals.write_table(self.folder / "basecalling.tsv", {}, basecalling.NORMALS, [(self.number, *(own[i] for i in basecalling.ITEMS), files)])
+
     def room(self):
         size = sum(f.stat().st_size for f in Path(self.a.reads).glob("*.bam")) / GB
         if not size:
@@ -293,6 +309,7 @@ class Newcomer:
         if any(r["normal"] == self.number and self.number not in self.a.without for r in table(self.normals / "normals_hg38.tsv")):
             raise NormalError(f"there is a normal {self.number} already")
         self.folder.mkdir(parents=True, exist_ok=True)
+        self.basecalled()
         if not self.a.results:
             self.start()
         for step in (self.check, self.count, self.cut, self.row):
@@ -341,7 +358,7 @@ def next_version(a, s):
     for f in (new, new_lists):
         if f.exists():
             raise NormalError(f"{f.name} is there already")
-    tables = {name: normals / (name if was == 1 else f"{Path(name).stem}_v{was}.tsv") for name in ("normals_hg38.tsv", "normals_t2t.tsv")}
+    tables = {name: normals / (name if was == 1 else f"{Path(name).stem}_v{was}.tsv") for name in VERSIONED}
     held = {name: table(p) for name, p in tables.items()}
     held["normals_cnv.tsv"] = table(old / "normals_cnv.tsv")
     results = {r["normal"]: (r["results"], r["name"]) for r in table(normals / "results.tsv")}
@@ -370,7 +387,7 @@ def next_version(a, s):
     key = cnv_normals.content_sha256(part / "cnv_bins.tsv.gz")
     cnv_normals.write_table(part / "normals_cnv.tsv", {cnv_normals.KEY: key}, ROWS["normals_cnv.tsv"], [[r[c] for c in ROWS["normals_cnv.tsv"]] for r in held["normals_cnv.tsv"]])
     paths = {}
-    for name in ("normals_hg38.tsv", "normals_t2t.tsv"):
+    for name in VERSIONED:
         paths[name] = normals / f"{Path(name).stem}_v{was + 1}.tsv"
         cnv_normals.write_table(paths[name], {}, ROWS[name], [[r[c] for c in ROWS[name]] for r in held[name]])
     # ---- each normal against the others, and the limits
@@ -414,7 +431,8 @@ def next_version(a, s):
     os.replace(part, new)
     print("\n".join(said))
     print(f"\nfor nextflow.config, after the laboratory has read this:\n    normals_hg38     = '{paths['normals_hg38.tsv']}'\n    normals_hg38_md5 = '{md5_of(paths['normals_hg38.tsv'])[:8]}'\n"
-          f"    normal_lists     = '{new_lists}'\n    normal_lists_md5 = '{md5_of(new_lists / 'MD5SUMS.txt')[:8]}'\n    cnv_normals      = '{new}'\n    cnv_normals_md5  = '{key_cnv}'")
+          f"    normal_lists     = '{new_lists}'\n    normal_lists_md5 = '{md5_of(new_lists / 'MD5SUMS.txt')[:8]}'\n    cnv_normals      = '{new}'\n    cnv_normals_md5  = '{key_cnv}'\n"
+          f"    normals_basecalling     = '{paths['basecalling.tsv']}'\n    normals_basecalling_md5 = '{md5_of(paths['basecalling.tsv'])[:8]}'")
 
 
 def main(argv=None) -> int:
@@ -423,7 +441,7 @@ def main(argv=None) -> int:
     n = sub.add_parser("add")
     n.add_argument("--number", required=True, type=int)
     n.add_argument("--sex", required=True, choices=("female", "male"), help="as the laboratory knows it")
-    n.add_argument("--reads", type=Path, help="the folder with the sequencer's BAM files; it is only read")
+    n.add_argument("--reads", type=Path, required=True, help="the folder with the sequencer's BAM files; it is only read")
     n.add_argument("--results", nargs=2, metavar=("FOLDER", "NAME"), help="the results of a run that is there, and the name of the sample in them")
     n.add_argument("--t2t-alignment", type=Path, help="with --results: the alignment to T2T, where it lies elsewhere")
     n.add_argument("--without", action="append", default=[], metavar="NUMBER", help="for a trial: as if this normal were not there")
@@ -438,8 +456,6 @@ def main(argv=None) -> int:
     if a.what == "version":
         next_version(a, settings)
         return 0
-    if bool(a.reads) == bool(a.results):
-        raise NormalError("one of --reads and --results is needed")
     Newcomer(a, settings, cnv_normals.read_rules(REPO / "assets/normal_admission_rules.tsv", RULES)).all()
     return 0
 

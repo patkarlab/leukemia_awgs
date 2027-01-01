@@ -3171,6 +3171,13 @@ def make_quality(work, python):
                autosomal_reads=48211, measured_on="made-up alignment",
                statement="male from the sample sheet; depth reads male (made-up figures)")
     write_table(qc / f"{CASE}.sample_sex.tsv", list(sex), [sex], notes=("made up",))
+    read = dict(sample=CASE, against_normals="the same",
+                statement="basecalled as the normals were; software: minknow 0.0.2 here, minknow 0.0.1 in the normals",
+                basecall_model="made_up_model@v0.0.0", modified_model="made_up_model@v0.0.0_5mCG_5hmCG@v0", software="minknow 0.0.2",
+                kit="not named in the files", flow_cell_type="not named in the files",
+                reference="24 sequences from chr1, 3,100,000,000 bases", target_file="not named in the files", files=24, normals=3)
+    write_table(qc / f"{CASE}.basecalling.tsv", list(read), [read])
+
     common = dict(sample=CASE, sex_followed="male", sex_followed_source="sheet")
     readings = [dict(common, reading=reading, measured_on=on, value=value, limit=limit, shows=shows, fits_sex=fits,
                      against_sex_followed=against, reading_followed="no", value_from="made up", limit_from="made up")
