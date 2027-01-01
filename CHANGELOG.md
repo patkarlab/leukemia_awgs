@@ -2,6 +2,13 @@
 
 ## After 0.2.0
 
+**A new normal with one command, the next version with another.** `tools/normals.py add` takes a healthy person's sample from the files of the
+sequencer to its place among the normals of the panel: room on the disk, the run, the checks of depth, sex and person, the counts, the alignment cut
+to the regions, and its rows. No two normals may be the same person: the genotypes at 3,000 common variants inside the regions are compared
+with every normal there is. `tools/normals.py version` makes the next version of the counts, the limits and the lists beside the versions there are,
+says what changed and prints the lines `nextflow.config` needs. Nothing is deleted, and no file of the panel lies in the repository. The limits are
+rows of `assets/normal_admission_rules.tsv`, provisional.
+
 **Small losses made in the reads.** The measurement of the copy number took for granted that a junction is found where molecules cross it.
 `tools/measure_cnv_junctions.py` cuts a piece out of the reads of one copy of a chromosome, as the sequencer would have given them; they
 are aligned again and called by the callers of the pipeline. With three normals, ten genes, and one or three exons in 100, 50 or 30 % of the

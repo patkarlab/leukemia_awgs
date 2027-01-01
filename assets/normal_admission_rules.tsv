@@ -1,0 +1,16 @@
+# normal_admission_rules.tsv
+#
+# What a healthy person's sample has to show before it is counted among the normals of a panel (tools/normals.py add). Provisional: written
+# with three normals.
+rule	value	unit	meaning
+keep_free_gb	300	GB	this much stays free on the disk; a run that would go below it does not start, and one that does is stopped
+disk_factor	2.2	times	a run needs this many times the size of the sequencer's files. Measured: 154 GB for 72 GB, without the methylation classifiers
+min_depth	30	reads	the mean depth over the regions of the panel. The first three normals have 48 to 51
+min_regions_read_pct	95	per cent	so many of the regions have a mean depth of half of min_depth or more
+identity_sites	3000	sites	common variants inside the regions of the panel at which two normals are compared, spread evenly over them
+identity_min_reads	10	reads	a site is read in a normal from here on
+identity_min_sites	500	sites	with fewer sites read in both, two normals cannot be told apart, and the normal is not taken
+identity_homozygous_pct	15	per cent	a share of the other base up to this, or from 100 less this, is homozygous
+identity_heterozygous_pct	30	per cent	a share between this and 100 less this is heterozygous; what lies between the two is not read
+same_person_pct	90	per cent	so many equal sites or more: the same person, or twins. The normal is not taken
+related_pct	50	per cent	so many or more: near relatives, by their sites. Said and taken. Two strangers have about 40
