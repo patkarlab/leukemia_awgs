@@ -12,6 +12,7 @@ The commands for the normals of a panel (tools/normals.py), on made-up data.
   5. the version    the newest version of a folder, and what came, went and changed in a list
   6. the settings   a setting that is missing stops
   7. the model      reads of another basecalling model are not taken, before anything is run; another software alone is taken, and said
+  8. one allele     the stretches with one allele of every normal; a normal is counted once
 
 Usage: python3 tests/test_normals.py
 """
@@ -163,8 +164,33 @@ def settings(tmp):
     check("6 a setting is missing", "no normals_folder" in stopped(normals.read_settings, tmp / "s.tsv"))
 
 
+def one_allele(tmp):
+    """The table of the stretches is made with every version, and a normal is counted once."""
+    asked, kept = [], normals.run
+
+    def told(command, log=None, **more):
+        asked.append([str(c) for c in command])
+        Path(asked[-1][asked[-1].index("--out") + 1]).write_text("made up " + asked[-1][2])
+        return ""
+    old, rows = tmp / "one_allele_v1", [dict(number=n, sex=x) for n, x in (("1", "female"), ("2", "male"), ("3", "female"))]
+    old.mkdir()
+    (old / "normal_1.site_counts.npz").write_text("counted before")
+    normals.run = told
+    try:
+        key = normals.one_allele_version(old, tmp / "one_allele_v2", rows, {n: tmp / n for n in "123"}, dict(one_allele_sites="sites", reference_hg38="ref"), 4)
+    finally:
+        normals.run = kept
+    new = tmp / "one_allele_v2"
+    check("8 only the normals that were not counted are counted", [c[c.index("--bam") + 1] for c in asked if c[2] == "count"] == [str(tmp / n / "hg38.cram") for n in "23"], asked)
+    check("8 the counts that are there are copied", (new / "normal_1.site_counts.npz").read_text() == "counted before")
+    last = asked[-1]
+    check("8 the table is made of all of them, in their order, and knows the women", last[2] == "normals" and last[last.index("--women") + 1:last.index("--sites")] == ["1", "3"]
+          and [Path(x).name for x in last[last.index("--counts") + 1:last.index("--women")]] == normals.count_names("123"), last)
+    check("8 the key is that of the table, and the sums are written", key == normals.md5_of(new / "normals_one_allele.tsv")[:8] and len((new / "MD5SUMS.txt").read_text().splitlines()) == 4)
+
+
 def main():
-    for part in (persons, model, room_and_results, versions, settings):
+    for part in (persons, model, room_and_results, versions, settings, one_allele):
         with tempfile.TemporaryDirectory(prefix="normals_") as folder:
             part(Path(folder))
     depth_and_sex()

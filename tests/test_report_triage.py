@@ -231,7 +231,7 @@ def main(argv=None):
         by_id = {t["id"]: t for t in built}
         found = [t["id"] for t in built if (t.get("form") or {}).get("findings")]
         check("1 the tables of findings are those the laboratory named",
-              sorted(set(found) - {"outside_classifiers", "cn_changes", "cn_drivers", "hotspot_reads"}) == sorted(FINDINGS), set(found) ^ set(FINDINGS))
+              sorted(set(found) - {"outside_classifiers", "cn_changes", "cn_drivers", "hotspot_reads", "one_allele"}) == sorted(FINDINGS), set(found) ^ set(FINDINGS))
 
         def widest(t):
             """The buttons that bring the most rows into view."""

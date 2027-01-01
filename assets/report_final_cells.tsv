@@ -79,6 +79,11 @@ cn_stretches	row	2	Size	{part}	Its size.
 cn_stretches	row	3	Copies	not read here	The copies read there, and those of the two parents.
 cn_stretches	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
 cn_stretches	row	5	Reading	{statement}	What was read of it.
+one_allele	row	1	Change	*{kind}	The name of the change, segment or gene.
+one_allele	row	2	Size	{length_mb} Mb	Its size.
+one_allele	row	3	Copies	{copies:copy:copies}	The copies read there, and those of the two parents.
+one_allele	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
+one_allele	row	5	Reading	share of the cells {cells}|-{marked_genes}|-{variants}|-{second_allele}|-{statement}	What was read of it.
 gene_regions	row	1	Change	*{region}	The name of the change, segment or gene.
 gene_regions	row	2	Size	{covered_share} of its bases covered	Its size.
 gene_regions	row	3	Copies	{copies_here_said}|-measured {copies_measured_here} in the whole sample	The copies read there, and those of the two parents.
@@ -100,6 +105,7 @@ normals_cnv	summary	1	none	*{genes} {direction}|, exons {exons}|, tier {tier}|-{
 cn_changes	summary	1	none	*{change}|~ {copies:copy:copies}|-{known_place}	The change and its copies.
 cn_segments|cn_arms	summary	1	none	*{state_against_expected}| {chrom}:{start}| – {end}|~ {total_copies:copy:copies}	The segment and its copies.
 cn_stretches	summary	1	none	*{chrom}{arm}|~ {statement}	The stretch and what was read of it.
+one_allele	summary	1	none	*{kind}| {stretch}|-{marked_genes}|-{variants}	The stretch, its marked genes and their variants.
 cn_hypotheses	row	1	none	*{iscn_karyotype}|-{iscn_sequence_based}	Both lines of the karyotype of the hypothesis.
 cn_drivers	row	1	none	_{gene}| ({band})|-{partly_covered}	The gene and its band.
 variants_pass	row	1	Gene	_{Gene}	The gene of the consequence shown.

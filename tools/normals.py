@@ -39,6 +39,8 @@ settings.tsv (columns key and value) lies with the normals, outside the reposito
   reference_t2t, reference_hg38, gff_t2t, receptor_loci, sites_hg38: the references, and the table of common variants
   tools           folders for the search path, with ':' between them (CNVkit, samtools, nextflow)
   hotspots        NAME=TABLE of each list of hotspots, with '|' between them
+  one_allele_sites (may be missing) the common single-base sites of bin/one_allele.py; with it the version makes one_allele_v<n> too,
+                  the stretches with one allele of every normal
 
 The limits are rows of assets/normal_admission_rules.tsv. The sample sheet holds the path of the sequencer's files: only the user
 can read it, and no path and no name of a sample is printed.
@@ -464,12 +466,35 @@ def same_records(folders, now):
             raise NormalError(f"the record of normal {head.get('normal')} cannot be used beside the others: {'; '.join(against)}. It has to be made again")
 
 
+def count_names(numbers):
+    return [f"normal_{n}.site_counts.npz" for n in numbers]
+
+
+def one_allele_version(old, new, rows, records, s, threads):
+    """The stretches with one allele of every normal (bin/one_allele.py). A normal is counted once; the next version copies its counts."""
+    part, tool, rules = Path(f"{new}.part"), REPO / "bin/one_allele.py", REPO / "assets/one_allele_rules.tsv"
+    numbers, same = [r["number"] for r in rows], ("--sites", s["one_allele_sites"], "--rules", rules)
+    part.mkdir(parents=True)
+    for n, name in zip(numbers, count_names(numbers)):
+        if old and (old / name).is_file():
+            shutil.copyfile(old / name, part / name)
+        else:
+            run([sys.executable, tool, "count", "--bam", records[n] / normal_record.HG38, "--reference", s["reference_hg38"], "--threads", threads, *same, "--out", part / name])
+    women = [str(at) for at, r in enumerate(rows, 1) if r["sex"] == "female"]
+    run([sys.executable, tool, "normals", "--counts", *[part / name for name in count_names(numbers)], "--women", *women, *same, "--out", part / "normals_one_allele.tsv"])
+    sums(part, sorted(p.name for p in part.iterdir() if p.is_file()))
+    os.replace(part, new)
+    return md5_of(new / "normals_one_allele.tsv")[:8]
+
+
 def next_version(a, s):
     normals, rules = Path(s["normals_folder"]), REPO / "assets"
     (was, old), (lists_was, old_lists) = newest(normals, "copy_number"), newest(normals, "lists")
     beside = a.beside or normals
     new, new_lists = beside / f"copy_number_v{was + 1}", beside / f"lists_v{lists_was + 1}"
-    for f in (new, new_lists):
+    alone_was, old_alone = newest(normals, "one_allele")
+    new_alone = beside / f"one_allele_v{alone_was + 1}"
+    for f in (new, new_lists, new_alone):
         if f.exists():
             raise NormalError(f"{f.name} is there already")
     tables = {name: normals / (name if was == 1 else f"{Path(name).stem}_v{was}.tsv") for name in VERSIONED}
@@ -546,6 +571,11 @@ def next_version(a, s):
          "--genes-hg38", f"{s['files']}_hg38_genes_chr.bed", "--receptor-loci", s["receptor_loci"], "--regions", rules / "hotspot_regions.tsv", "--transcripts", rules / "transcript_exons_hg38.tsv.gz",
          "--blacklist", rules / "small_variant_blacklist.tsv", "--rules", rules / "normal_list_rules.tsv", "--read-rules", rules / "normal_read_rules.tsv", "--fact-rules", rules / "alignment_fact_rules.tsv",
          "--evidence-rules", rules / "al_evidence_rules.tsv", "--threads", threads, "--output-dir", new_lists])
+    # ---- the stretches with one allele
+    alone = None
+    if s.get("one_allele_sites") and not a.from_alignments:
+        records = {r["normal"]: Path(r["alignment"]).parent for r in held["normals_hg38.tsv"]}
+        alone = one_allele_version(old_alone, new_alone, held["normals_cnv.tsv"], records, s, threads)
     # ---- what changed
     before, now = ({r["limit"]: r["value"] for r in table(f / "cnv_limits.tsv")} for f in (old, part))
     said = [f"Version {was + 1} of the normals, {datetime.date.today().isoformat()}: {len(numbers)} normals, {sum(r['sex'] == 'male' for r in held['normals_cnv.tsv'])} of them men.",
@@ -560,7 +590,8 @@ def next_version(a, s):
     print("\n".join(said))
     print(f"\nfor nextflow.config, after the laboratory has read this:\n    normals_hg38     = '{paths['normals_hg38.tsv']}'\n    normals_hg38_md5 = '{md5_of(paths['normals_hg38.tsv'])[:8]}'\n"
           f"    normal_lists     = '{new_lists}'\n    normal_lists_md5 = '{md5_of(new_lists / 'MD5SUMS.txt')[:8]}'\n    cnv_normals      = '{new}'\n    cnv_normals_md5  = '{key_cnv}'\n"
-          f"    normals_basecalling     = '{paths['basecalling.tsv']}'\n    normals_basecalling_md5 = '{md5_of(paths['basecalling.tsv'])[:8]}'")
+          f"    normals_basecalling     = '{paths['basecalling.tsv']}'\n    normals_basecalling_md5 = '{md5_of(paths['basecalling.tsv'])[:8]}'"
+          + (f"\n    one_allele_normals      = '{new_alone / 'normals_one_allele.tsv'}'\n    one_allele_normals_md5  = '{alone}'" if alone else ""))
 
 
 def main(argv=None) -> int:

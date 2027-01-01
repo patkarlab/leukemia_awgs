@@ -1390,6 +1390,32 @@ cn_changes	named_by	34	Named on the front page	no	no	result	none	Why the front p
 cn_changes	named_genes	35	Genes named	no	no	result	none	The genes of the change that rule is met for.
 cn_changes	normals_tier	32	Normals	yes	yes	result	none	Of a change inside a gene that the normals of the panel show: the tier of the verdict and the readings that vote for it. none: only the run-mates show it.
 cn_changes	read_against	33	Read against	no	yes	result	none	What a change inside a gene is read against: the normals of the panel, or the other samples of the run alone.
+one_allele	stretch	1	Stretch	yes	yes	result	none	The chromosome and the place on GRCh38.
+one_allele	kind	2	Kind	yes	yes	result	none	loss of one copy: the depth is lower too. one allele, copies not lost: two copies or more, all of one parent.
+one_allele	named_as	3	Named as	yes	yes	result	none	The name the chosen hypothesis has for the change that covers the stretch; none: it names none there.
+one_allele	copies	4	Copies	yes	yes	result	none	The copies in the cells with the stretch, from its depth.
+one_allele	cells	5	Share of cells	yes	yes	result	none	The share of all cells with the stretch, from the reads of the second allele that are left.
+one_allele	marked_genes	6	Marked genes	yes	yes	result	none	The genes of the stretch that the panel marks: the loss of one parent's copy has a meaning there.
+one_allele	variants	7	Small variants in it	yes	yes	result	none	The variants of the clinical table that lie in the stretch, with their allele fraction; synonymous ones are left out.
+one_allele	second_allele	8	The second allele	yes	yes	wording	none	How many of 100 reads at a heterozygous site are from the second allele, beside what the normal cells of the sample would leave were the stretch acquired by all tumour cells.
+one_allele	statement	9	Acquired or inherited	yes	yes	wording	none	Not decided by the pipeline. Where the second allele does not settle it, this says so.
+one_allele	normals_with_stretch	10	Normals with it	yes	yes	result	none	How many of the healthy people read in the same way have a stretch over half of this one or more.
+one_allele	genes_n	11	Genes	yes	no	result	none	How many genes of the panel lie in the stretch.
+one_allele	genes	12	Names of the genes	no	no	result	none	The genes of the panel in the stretch.
+one_allele	length_mb	13	Length (Mb)	yes	yes	result	none	From the first bin to the last.
+one_allele	length_read_mb	14	Length read (Mb)	no	no	result	none	The whole bins of it with enough sites. A stretch of 5 Mb reads as 4.5 at the least, one of 3 Mb as 2.7; the limits are for this length.
+one_allele	depth_log2	15	Depth (log2)	no	no	result	none	The median depth of its bins of 100 kb.
+one_allele	minor_share	16	Minor share	no	no	result	none	The share of the reads from the allele of which there is less, at heterozygous sites.
+one_allele	minor_share_interval	17	Interval of the minor share	no	no	result	none	95 per cent, from its bins drawn again.
+one_allele	cells_interval	18	Interval of the cells	no	no	result	none	The share of cells at both ends of that interval.
+one_allele	tumour_cells_of_sample	19	Tumour cells of the sample	no	no	result	none	The share the chosen hypothesis reads for the whole sample.
+one_allele	sites	20	Sites	no	no	result	none	The sites read in the stretch.
+one_allele	both_seen_pct	21	Both alleles seen (%)	no	no	result	none	Of the sites with four reads or more, those at which each base has two.
+one_allele	both_usual_pct	22	Both alleles seen, usual (%)	no	no	result	none	The same over all autosomes of the sample.
+one_allele	marked_with_variant	23	Marked gene with a variant	no	no	result	none	yes: a marked gene of the stretch has one of its variants. Such a stretch stands on the first page.
+one_allele	chrom	24	Chr	no	no	result	none	Chromosome (GRCh38).
+one_allele	start	25	Start	no	no	result	none	First base.
+one_allele	end	26	End	no	no	result	none	Last base.
 cn_drivers	gene	1	Gene	yes	yes	result	none	The entry of the panel.
 cn_drivers	reading	2	Reading	yes	yes	result	none	Tumour suppressor gene loss: the gene is marked as a tumour suppressor and has fewer copies than expected. Oncogene gain: it is marked as an oncogene and has more.
 cn_drivers	copies	3	Copies	yes	yes	result	none	The copies the chosen hypothesis gives the gene, as the table of the regions says them: those of the segment the gene lies in, 0 where nothing of the gene is left.

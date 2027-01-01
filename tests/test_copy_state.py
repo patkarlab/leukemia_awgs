@@ -868,9 +868,11 @@ check("in the copy number section the selection is read by the comparison beside
 # The report of a sample reads the record of the selection too: it opens on
 # the selected hypothesis. A changed choice builds the report again, which is
 # wanted, and still runs no step of the fit and no step that wrote a table.
-check("outside it the selection is handed to the step of the three tables and to the report of a sample, "
-      "and to nothing else",
-      top.count("COPY_NUMBER.out.selected") == 4 and
+check("outside it the selection is handed to the step of the three tables, to the stretches with one allele, which only the report "
+      "reads, and to the report of a sample, and to nothing else",
+      top.count("COPY_NUMBER.out.selected") == 6 and
+      re.search(r"ONE_ALLELE\([^)]*COPY_NUMBER\.out\.selected, COPY_NUMBER\.out\.selected_karyotype,", top) is not None and
+      len(re.findall(r"ONE_ALLELE\.out\.", top)) == 1 and
       all(f"copy_state_ran ? COPY_NUMBER.out.{name} " in top
           for name in ("selected", "selected_tables", "selected_karyotype")) and
       re.search(r"cn_selected\s*: cn_ran \? COPY_NUMBER\.out\.selected\s", top) is not None)

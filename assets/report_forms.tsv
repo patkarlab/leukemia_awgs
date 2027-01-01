@@ -542,6 +542,12 @@ cn_changes	findings	yes	A row is included, excluded with a reason, or left.
 cn_changes	excluded_columns	change|size|copies|state|chrom|start|end	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
 cn_changes	report_columns	change|size|copies|major_minor|state|cells|allele_share|junction|chrom|start|end	What the final report prints of an included row: a printed A4 page has room for about twelve columns.
 cn_changes	copies_of	gene_regions	The copies of a segment inside a gene are those of its region under the chosen hypothesis, times its level against the rest of the gene.
+one_allele	shape	grid	A plain table with a row of controls.
+one_allele	stat:rows	rows one_allele	The stretches found.
+one_allele	stat:kept	count kind = one allele, copies not lost	Those that no depth shows.
+one_allele	findings	yes	A row is included, excluded with a reason, or left.
+one_allele	excluded_columns	stretch|kind|copies|cells	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
+one_allele	report_columns	stretch|kind|named_as|copies|cells|marked_genes|variants|second_allele|statement|normals_with_stretch	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 cn_drivers	shape	grid	A plain table with a row of controls.
 cn_drivers|duplication_rows	partly_covered	gene	The words of the panel for a gene it cannot read as a whole.
 cn_drivers|duplication_rows	remarks	gene = partly_covered	What is known of the gene is read with it.

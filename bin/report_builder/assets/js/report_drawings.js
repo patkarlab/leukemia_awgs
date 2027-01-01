@@ -436,9 +436,15 @@
     if (shared) { [0, 0.5, 1].forEach(function (m) { out += text(left - 6, shareY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); }); }
     [0, top].forEach(function (m) { out += text(left - 6, twoY(m) + 4, String(m), { size: 11, anchor: "end", fill: SOFT }); });
     [[rules.label.depth_short, d0 + 14], [rules.label.log2, d0 + 27]].concat(shared ? [[rules.label.share_short, shareY(0.75) + 4]] : [], [[rules.label.two_read_short, t0 + 28], [rules.label.two_read_rate, t0 + 41]]).forEach(function (w) { out += text(2, w[1], w[0], { size: 11, fill: SOFT, part: "track" }); });
+    /* the stretches with one allele: a bar under the tracks, in the colour of their copies */
+    var alone = v.oneAllele || [], under = alone.length ? 14 : 0;
+    if (under) { out += text(2, t1 + 13, rules.label.one_allele, { size: 11, fill: SOFT, part: "track" }); }
+    alone.forEach(function (s) {
+      out += tag("g", { "data-one-allele": copyKey(s.copies, true) }, title(s.says) + rect(X(0, s.start), t1 + 5, Math.max(2.4, (s.end - s.start) * per), 9, copyColour(rules, s.copies, "copies", true)));
+    });
     /* the ends of rearrangements in view: marked on the axis; the junction lies
      * on the other reference, so each stands at its share of the arm */
-    var y = t1 + 20, bar = 20;
+    var y = t1 + 20 + under, bar = 20;
     (v.ends || []).forEach(function (e) {
       var x = left + atShare(c, e.place) * per;
       out += tag("g", { "data-go": "event:" + e.key, "class": "dr-go", "data-end": e.key }, title(e.name + ". " + rules.label.placed_by_share) +

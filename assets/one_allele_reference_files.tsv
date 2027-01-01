@@ -1,0 +1,6 @@
+# Reference files of the stretches with one allele (params.one_allele_refs), made on 1 January 2027 by tools/make_common_sites.py: the
+# common single-base sites of the 1000 Genomes Project (3,202 people, the rarer allele at 5 per cent or more) on GRCh38, outside
+# duplicated regions and the regions the copy number leaves out. The record says what was left out at every step.
+path	sha256	bytes
+common_sites.GRCh38.npz	495aa167f0f91f99930e75dda1d78c924ee4a1369ac19c257b1185fb2616dc3e	24982603
+common_sites.GRCh38.record.json	09bb6d3f4a35e1faf141e65a16adc8adbfb3309c63a338593f2b57224353c136	470

@@ -2,6 +2,16 @@
 
 ## After 0.2.0
 
+**Stretches with one allele only.** A cell can lose the copy of one parent and keep two of the other: the depth does not change, and no junction shows it.
+`bin/one_allele.py` asks the reads of the sample at 5,978,131 common single-base sites whether both bases are there; nothing is filled in from other
+people. A stretch is written from 5 Mb on, from 3 Mb on where it holds or touches a gene the panel marks; depth and alleles together say whether
+one copy is lost, which is named as before, or both copies come from one parent. Beside it stand the share of the cells, whether the normal cells' rest of the second allele is
+seen, how many normals have a stretch there, the genes of the panel and their clinical variants. Whether it was acquired or inherited is not decided.
+In the report: a table on the tab Copy number, a bar on the drawing of the chromosome, and on the first page only a stretch with a marked gene that carries
+a clinical variant; the others are a count. New steps ONE_ALLELE_SITES and ONE_ALLELE_STRETCHES (`one_allele`), for both panels; the numbers and
+words are rows of `assets/one_allele_rules.tsv`. Measured with three normals and with stretches made in their reads: `docs/ONE_ALLELE.md`. No tier,
+call or starting view changes. `tools/normals.py version` makes the table of the normals too.
+
 **A small record stands for a normal.** The lists of what the normals carry, the strand line and the reads at the hotspots read the alignments of
 every normal, some 90 GB for each. `bin/normal_record.py` makes one small folder of them once: every read on GRCh38 with its bases and, of their
 quality, whether it is below the limit of the rules; every alignment to T2T-CHM13 with its parts, without bases; the alignments to GRCh38 of the reads that

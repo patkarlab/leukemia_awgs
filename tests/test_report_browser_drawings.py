@@ -138,6 +138,7 @@ WIDE, HIGH = 1440, 820
 A4 = 190 / 25.4 * 96       # the width of a printed A4 page less 10 mm on each side, in px
 PAGE = 277 / 25.4 * 96     # and its height less 10 mm above and below
 EVENTS, REPEATS, HYP = "rearrangement_events", "duplication_rows", "cn_hypotheses"
+ALONE = "one_allele"
 
 PASSES = 0
 FAILURES = []
@@ -338,7 +339,8 @@ def drive(report, out_json):
             hit = click_in(panel("genome", "copy_number", f'[data-go="chrom:{name}"]'))
             seen["clicked"][name] = {"hit": hit, "shown": page.get_attribute(panel("chromosome", "copy_number", "h3"), "data-chrom"), "svg": svg("chromosome"),
               "arms": page.eval_on_selector_all(panel("chromosome", "copy_number", "tr[data-arm]"), "els => els.map(e => [e.dataset.arm, Array.from(e.children).map(c => c.textContent)])"),
-              "genes": page.eval_on_selector_all(panel("chromosome", "copy_number", ".cr-genes [data-region]"), "els => els.map(e => [e.dataset.region, e.dataset.state])")}
+              "genes": page.eval_on_selector_all(panel("chromosome", "copy_number", ".cr-genes [data-region]"), "els => els.map(e => [e.dataset.region, e.dataset.state])"),
+              "alone": page.eval_on_selector_all(panel("chromosome", "copy_number", "svg.dr [data-one-allele]"), "els => els.map(e => e.dataset.oneAllele)")}
         at = page.locator(panel("chromosome", "copy_number", "svg.dr")).bounding_box()
         page.mouse.move(at["x"] + at["width"] * 0.6, at["y"] + at["height"] * 0.3)
         page.wait_for_timeout(100)
@@ -349,9 +351,9 @@ def drive(report, out_json):
             page.wait_for_timeout(400)
             steps.append(page.get_attribute(panel("chromosome", "copy_number", "h3"), "data-chrom"))
         seen["steps"] = steps
-        page.evaluate("(c) => REPORT_PAGE.panels.openChromosome(c, false)", plan["end"][0])
+        page.evaluate("(c) => REPORT_PAGE.panels.openChromosome(c, false)", plan["lone"][0])
         page.wait_for_timeout(500)
-        hit = click_in(panel("chromosome", "copy_number", f'[data-go="event:{plan["end"][1]}"]'))
+        hit = click_in(panel("chromosome", "copy_number", f'[data-go="event:{plan["lone"][1]}"]'))
         seen["end"] = [hit, page.eval_on_selector(".cr-tab:not([hidden])", "e => e.dataset.tab"), page.get_attribute(panel("event", "rearrangements"), "data-row")]
 
         # ---- 8, 9 ------------------------------------------------------------------
@@ -697,7 +699,7 @@ def main(argv=None):
             place = by_place[region]["t2t"]
             return (genes.get(place[0]) or {}).get(region) if place else None
         in_both = [r for r in by_place if held(r) and held(r).get("t2t") and by_place[r]["hg38"]]
-        inner = cells("gene_segments")
+        inner, alone = cells("gene_segments"), cells(ALONE)
         # the changes a reader sees first, by their rows and by the regions they lie in
         change_keys, change_cells = keys("cn_changes"), cells("cn_changes")
         first = list(table_view.evaluate(change_cells, {"filters": specs["cn_changes"]["default_filters"], "sort": []}, set(manifest["words"])))
@@ -736,6 +738,9 @@ def main(argv=None):
         part_of = {i[1]: p["id"] for t in manifest["tabs"] for p in t["parts"] for i in p["items"]}
         gene_one = chosen_genes[0][0]
         end_key = placed[0]
+        # an end to click on: of an event that is alone on its chromosome. Where ends of two events lie within a pixel, the pointer takes the upper one
+        sides = {k: {ev[c][event_keys.index(k)] for c in ("side_a_chrom", "side_b_chrom")} for k in placed}
+        lone = next([c, k] for k in placed for c in sorted(sides[k]) if not any(c in sides[o] for o in placed if o != k))
         chart = manifest["charts"]
         gene_row = next(change_keys[r] for r in first if change_cells["region"][r] == gene_one)
         switches = ["genome", "circle", "chromosome:" + changes[start][0]["chrom"], f"gene:{gene_one}|{gene_one}", f"event:{EVENTS}|{end_key}"] + \
@@ -743,8 +748,9 @@ def main(argv=None):
         captions = {"genome": "A made-up caption <b>of the genome</b>", f"event:{EVENTS}|{end_key}": "A made-up caption of the event"}
         plan = {"tabs": [[t["id"], [p["id"] for p in t["parts"]]] for t in manifest["tabs"]], "changes": changes[start],
                 "chroms": sorted({by_place[r]["hg38"][0] for r, _w in chosen_genes}) + [differs] + [c["name"] for c in base["references"]["hg38"]
-                          if not {arms["arms"][r] for r in of(arms, start, c["name"])} >= {"p", "q"}][:1],
-                "end": [ev["side_a_chrom"][event_keys.index(end_key)], end_key], "genes": [[r, by_place[r]["hg38"][0], w] for r, w in chosen_genes],
+                          if not {arms["arms"][r] for r in of(arms, start, c["name"])} >= {"p", "q"}][:1]
+                          + sorted(set(alone["chrom"]) - {by_place[r]["hg38"][0] for r, _w in chosen_genes} - {differs}),
+                "lone": lone, "end": [ev["side_a_chrom"][event_keys.index(end_key)], end_key], "genes": [[r, by_place[r]["hg38"][0], w] for r, w in chosen_genes],
                 "differs": differs, "other": other, "start": start, "events": some, "widest": counted.index(max(counted)),
                 "narrow": min((i for i in range(len(counted)) if i != starting), key=lambda i: (counted[i] == 0, counted[i])),
                 "event_part": part_of[EVENTS], "repeat_part": part_of[REPEATS], "repeats": list(index[REPEATS])[:2],
@@ -809,8 +815,11 @@ def main(argv=None):
 
         # ---- 7 -------------------------------------------------------------------------
         empty = 0
+        check("7 the case holds a chromosome with a stretch of one allele and one without", {True, False} == {bool(c["alone"]) for c in seen["clicked"].values()})
         for name, got in seen["clicked"].items():
             check(f"7 {name}: a click on the genome opens it", got["hit"] and got["shown"] == name and got["svg"]["chrom"] == name, (got["hit"], got["shown"]))
+            want = sorted("one parent" if int(alone["copies"][r]) == 2 else alone["copies"][r] for r in range(len(alone["chrom"])) if alone["chrom"][r] == name)
+            check(f"7 {name}: a bar for every stretch with one allele, and no other", sorted(got["alone"]) == want, (got["alone"], want))
             there = {arms["arms"][r]: r for r in of(arms, start, name) if arms["arms"][r] in ("p", "q")}
             check(f"7 {name}: one row for the short arm, one for the long", [a[0] for a in got["arms"]] == ["p", "q"], got["arms"])
             for arm, texts in got["arms"]:
@@ -828,7 +837,7 @@ def main(argv=None):
         order = [c["name"] for c in base["references"]["hg38"] if c["name"] in files["chrom"]]
         at = order.index(seen["steps"][0])
         check("7 Next and Previous", seen["steps"] == [order[at], order[(at + 1) % len(order)], order[at], order[at - 1]], seen["steps"])
-        check("7 an end of an event on the axis opens the event", seen["end"] == [True, "rearrangements", end_key], (seen["end"], end_key))
+        check("7 an end of an event on the axis opens the event", seen["end"] == [True, "rearrangements", lone[1]], (seen["end"], lone))
 
         # ---- 8, 9 ------------------------------------------------------------------------
         for region, _name, why in plan["genes"]:

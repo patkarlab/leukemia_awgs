@@ -259,6 +259,17 @@ def basecallingOfNormals() {
 }
 
 /*
+ * A table that lies outside the repository, checked in the same way, or a placeholder where the run names none.
+ */
+def checkedTable(path, declared, String what) {
+    if( !path ) return file("${projectDir}/assets/NO_FILE", checkIfExists: true)
+    def table = file(path, checkIfExists: true)
+    if( declared && md5Prefix(table) != declared.toString() )
+        error "${what} is not the one of this version: MD5 ${md5Prefix(table)}, declared ${declared}: ${path}"
+    return table
+}
+
+/*
  * A folder of files that lies outside the repository, checked file by file against its MD5SUMS.txt,
  * and that against the first characters of its own MD5, where the parameters give them.
  */

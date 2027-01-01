@@ -29,7 +29,7 @@
     var chrom = null, gene = null, exon = null, openedRow = {};
     var HYP = "cn_hypotheses", ARMS = "cn_arms", SEGMENTS = "cn_segments", BINS = "cn_bins", REGIONS = "gene_regions",
         REGION_COLUMNS = ["region", "call", "copies_expected", "copies_here", "copies_here_expected", "copies_here_said", "copies_measured_here", "against_own_chromosome", "copy_number_total_copies", "copy_number_minor_copies"],
-        INNER = "gene_segments", CHANGES = "cn_changes", EVENTS = "rearrangement_events", REPEATS = "duplication_rows", DRIVERS = "cn_drivers";
+        INNER = "gene_segments", CHANGES = "cn_changes", EVENTS = "rearrangement_events", REPEATS = "duplication_rows", DRIVERS = "cn_drivers", ALONE = "one_allele";
 
     function built(id) { return P.specs[id] && P.specs[id].status === "built"; }
     function num(text) { var n = P.E.toNumber(text); return isNaN(n) ? null : n; }
@@ -562,7 +562,20 @@
 
     function chromosomeData(name, done) {
       all([genomeData, function (d) { load([fileOf("chrom", name)], d); }, function (d) { columnsOf(REGIONS, REGION_COLUMNS, d); },
-           function (d) { columnsOf(CHANGES, changeColumns(), d); }, function (d) { columnsOf(ARMS, armCells().map(function (c) { return c.column; }).concat(P.specs[ARMS] && built(ARMS) ? P.specs[ARMS].final_columns : []), d); }], done);
+           function (d) { columnsOf(CHANGES, changeColumns(), d); }, function (d) { columnsOf(ALONE, ALONE_COLUMNS, d); }, function (d) { columnsOf(ARMS, armCells().map(function (c) { return c.column; }).concat(P.specs[ARMS] && built(ARMS) ? P.specs[ARMS].final_columns : []), d); }], done);
+    }
+    /* The stretches with one allele of a chromosome, for the bar under its tracks. */
+    var ALONE_COLUMNS = ["chrom", "start", "end", "stretch", "kind", "copies", "cells"];
+    function aloneOn(name) {
+      if (!holds(ALONE, ALONE_COLUMNS)) { return []; }
+      var out = [];
+      for (var r = 0; r < P.tables[ALONE].rows; r++) {
+        if (column(ALONE, "chrom").cell(r) !== name) { continue; }
+        var n = num(column(ALONE, "copies").cell(r));
+        out.push({ start: num(column(ALONE, "start").cell(r)), end: num(column(ALONE, "end").cell(r)), copies: { n: n, one_parent: n === 2 },
+          says: fill(rules.label.one_allele_says, { kind: column(ALONE, "kind").cell(r), place: column(ALONE, "stretch").cell(r), cells: column(ALONE, "cells").cell(r) }) });
+      }
+      return out;
     }
     function armCells() {
       return (rules.arm_columns || []);
@@ -606,7 +619,7 @@
       var there = {}, small = useSmall(name), of = highlighted(name);
       arms.forEach(function (a) { if (a.arm === "p" || a.arm === "q") { there[a.arm] = true; } });
       return D.chromosome({ chrom: c, rules: rules, width: w, key: key(), title: fill(words.drawing_chromosome, { name: name.replace(/^chr/, "") }) + ". " + chosenWords(),
-        depth: small ? fineBins(name) : depthBins(name), small: small, copiesAt: copiesAt, levelOf: levelOf, segments: segmentRows(name), sites: sitesOn(name), region: (gene || {}).region,
+        depth: small ? fineBins(name) : depthBins(name), small: small, copiesAt: copiesAt, levelOf: levelOf, segments: segmentRows(name), sites: sitesOn(name), region: (gene || {}).region, oneAllele: aloneOn(name),
         twoRead: ((P.drawn["chrom:" + name] || {}).two_read || []).map(function (b) { return { start: b[0], end: b[1], value: b[2], low: b[3], high: b[4] }; }),
         regions: regionsOn(name, "hg38").map(function (g) {
           var mine = [];

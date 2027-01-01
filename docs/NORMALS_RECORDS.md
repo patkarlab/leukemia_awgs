@@ -14,7 +14,8 @@ put into this repository or any other, and no list made from it either.
 2. `tools/normals.py add --number N --sex ... --reads FOLDER`: the basecalling is compared, the pipeline runs, depth, sex and person are checked, the record is made.
 3. Upload the BAM files to the archive and prove the copy (`docs/archive_of_reads/WORK.md`).
 4. Ask the head of the laboratory. Only then the BAM files, the alignments and the work folder of this one normal are deleted.
-5. Take the next one. `tools/normals.py version --add N` makes the next version from the records alone, whenever it is wanted.
+5. Take the next one. `tools/normals.py version --add N` makes the next version from the records alone, whenever it is wanted. It makes the
+   table of the stretches with one allele as well (`docs/ONE_ALLELE.md`), where `settings.tsv` names the sites.
 
 ## What a record cannot answer
 

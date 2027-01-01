@@ -145,6 +145,8 @@ label.share_short	B-allele	none
 label.two_read_short	Two-read	none
 label.two_read_rate	rate	none
 label.genes	Genes	none
+label.one_allele	One allele	The bar under the two-read track: a stretch with one allele, lost or replaced.
+label.one_allele_says	{kind}: {place}, share of the cells {cells}	none
 label.copies_0	0 copies	What the colours mean.
 label.copies_1	1	none
 label.copies_2	2	none

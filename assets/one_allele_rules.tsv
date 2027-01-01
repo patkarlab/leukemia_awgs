@@ -1,0 +1,54 @@
+# one_allele_rules.tsv
+#
+# Stretches with one allele only (bin/one_allele.py; docs/copy_number_normals/WORK_3.md on design/report-layout): how the sites are
+# counted, how a stretch is found and measured, and the words that stand beside it. How well stretches of 3 to 30 Mb are found at
+# 4, 6 and 7 reads of depth stands in docs/ONE_ALLELE.md.
+#
+# The limits were measured with three normals and are provisional until there are more.
+# Columns: as in copy_number_rules.tsv; basis says what the number is for and what it was measured on, note its unit.
+key	value	status	basis	source	note
+count_exclude_flags	3844	definition	reads left out: not aligned, second places, parts of a split read, duplicates, failed	docs/ONE_ALLELE.md	flag bits
+count_piece_bp	10000000	definition	the alignment is counted in pieces of this length side by side	docs/ONE_ALLELE.md	bp
+min_mapq	20	definition	the reads that are counted, as in the allele step of the copy number	docs/ONE_ALLELE.md	quality
+min_base_quality	10	definition	the bases that are counted; the records of the normals hold the bases from this quality on	docs/ONE_ALLELE.md	quality
+indel_flank_bp	2	provisional	a base this close to the start of an insertion or a deletion of its read is not counted	docs/ONE_ALLELE.md	bp
+x_chromosome	chrX	definition	read only in a sample with two X chromosomes	docs/ONE_ALLELE.md	name
+bin_bp	100000	definition	the bins a chromosome is read in	docs/ONE_ALLELE.md	bp
+site_min_reads	2	provisional	a site with fewer says nothing about two alleles	docs/ONE_ALLELE.md	reads
+site_depth_max	40	provisional	more reads at a site count as this many, in the same proportion: the regions of the panel do not outweigh the rest	docs/ONE_ALLELE.md	reads
+bin_min_sites	20	provisional	a bin with fewer says nothing	docs/ONE_ALLELE.md	sites
+bin_read_sites	100	provisional	a bin with this many counts for the length of a stretch. A centromere has none, and its length is not evidence	docs/ONE_ALLELE.md	sites
+minor_share_levels	0.45,0.4,0.35,0.3,0.25,0.2,0.15,0.1,0.06,0.03	provisional	the levels of the minor share beside one half	docs/ONE_ALLELE.md	share
+het_shares	0.01,0.1,0.2,0.35,0.5,0.7,0.9,1.1,1.4,1.9	provisional	how many of the sites of a bin are heterozygous, against the number expected from the frequencies of the public set	docs/ONE_ALLELE.md	share
+share_weights	0.1054,0.0445,0.0377,0.0458,0.0553,0.0814,0.0994,0.1981,0.219,0.1134	provisional	how often a bin of a healthy person has each of these. Measured in three normals; from any two of them alone no weight moves by more than 0.01	docs/ONE_ALLELE.md	share
+shares_of_no_second_allele	2	provisional	the state without a second allele is read with this many of the first of het_shares	docs/ONE_ALLELE.md	number
+error_rate	0.0028	provisional	a wrong base at a homozygous site. Measured in six samples: 0.002 to 0.0035	docs/ONE_ALLELE.md	share
+noisy_sites	0.0045	provisional	sites at which more is wrong than that	docs/ONE_ALLELE.md	share
+noisy_rate	0.2	provisional	the wrong bases at such a site	docs/ONE_ALLELE.md	share
+allele_spread	80	provisional	how far the two alleles of a heterozygous site scatter (beta-binomial, the sum of its two parameters)	docs/ONE_ALLELE.md	number
+bin_evidence_max	10	provisional	one bin says no more than this for or against a level	docs/ONE_ALLELE.md	log
+change_cost	15	provisional	what every change of level costs. At 12 the normals show short stretches at the centromeres, at 25 a third of the stretches of 3 Mb is missed	docs/ONE_ALLELE.md	log
+one_stretch_within	0.05	provisional	neighbours whose levels differ by no more than this are one stretch	docs/ONE_ALLELE.md	share
+min_length_mb	4.5	provisional	a stretch of 5 Mb is written. Its length is counted in whole bins with bin_read_sites sites, so that 5 Mb read as 4.5 to 4.9	docs/ONE_ALLELE.md	Mb
+min_length_marked_mb	2.7	provisional	the same for a stretch of 3 Mb that holds or touches a marked gene	docs/ONE_ALLELE.md	Mb
+min_length_normals_mb	2.5	provisional	the same for the table of the normals, so that a stretch of 3 Mb finds its like	docs/ONE_ALLELE.md	Mb
+usual_het_share	0.93	provisional	heterozygous sites of a sample against the number expected: 0.91 to 0.94 in six samples. The minor share of a stretch is measured with it	docs/ONE_ALLELE.md	share
+interval_draws	400	definition	how often the bins of a stretch are drawn again for the interval of its minor share	docs/ONE_ALLELE.md	number
+seen_min_reads	4	definition	both_seen_pct: of the sites with this many reads	docs/ONE_ALLELE.md	reads
+seen_min_each	2	definition	both_seen_pct: those at which each base has this many	docs/ONE_ALLELE.md	reads
+copies_counted_from	0.5	provisional	more than two copies are written only where the change is in this share of the cells or more	docs/ONE_ALLELE.md	share
+named_share	0.5	provisional	the chosen hypothesis names a stretch whose change covers this share of it	docs/ONE_ALLELE.md	share
+normals_share	0.5	provisional	a normal has the stretch when one of its own covers this share of it	docs/ONE_ALLELE.md	share
+rest_readable_from	0.01	provisional	a rest of the second allele smaller than this cannot be told from the errors of the reads	docs/ONE_ALLELE.md	share
+rest_missing_below	0.5	provisional	the rest is missing when the upper end of the interval lies below this part of what the normal cells would leave	docs/ONE_ALLELE.md	share
+rest_alike_within	0.015	provisional	the rest is as expected when the interval comes this close to it	docs/ONE_ALLELE.md	share
+variant_rows_left_out	on_panel=no|Consequence=synonymous_variant	definition	rows of the clinical table that do not count as a clinical variant: those the front page leaves out too	docs/ONE_ALLELE.md	column = value
+words_kind_loss	loss of one copy	definition	kind: one copy is left	docs/ONE_ALLELE.md	words
+words_kind_replaced	one allele, copies not lost	definition	kind: two copies or more, all of one parent	docs/ONE_ALLELE.md	words
+words_rest_as_expected	a rest of {seen} in 100 reads is seen, as the normal cells would leave it ({left} in 100)	definition	second_allele	docs/ONE_ALLELE.md	words
+words_rest_more	{seen} in 100 reads, more than the normal cells would leave ({left} in 100): the change is in a part of the tumour cells	definition	second_allele	docs/ONE_ALLELE.md	words
+words_rest_less	{seen} in 100 reads, less than the normal cells would leave ({left} in 100)	definition	second_allele	docs/ONE_ALLELE.md	words
+words_rest_missing	none is seen (below {high} in 100 reads); had the tumour acquired the stretch, its normal cells would leave about {left} in 100	definition	second_allele	docs/ONE_ALLELE.md	words
+words_rest_too_small	{seen} in 100 reads; the normal cells would leave {left}, which the errors of the reads hide	definition	second_allele	docs/ONE_ALLELE.md	words
+words_rest_no_tumour_share	{seen} in 100 reads; the share of tumour cells is not known, so nothing says what the normal cells would leave	definition	second_allele	docs/ONE_ALLELE.md	words
+words_cannot_tell	acquired or inherited cannot be told from this sample alone	definition	statement, where the second allele does not settle it	docs/ONE_ALLELE.md	words

@@ -23,6 +23,7 @@ include { COPY_NUMBER   } from '../subworkflows/local/copy_number.nf'
 include { COPY_STATE_TABLES } from '../subworkflows/local/copy_state.nf'
 include { PGX_DEPTH     } from '../subworkflows/local/pgx_depth_facts.nf'
 include { COPY_NUMBER_NORMALS } from '../subworkflows/local/copy_number_normals.nf'
+include { ONE_ALLELE          } from '../subworkflows/local/one_allele.nf'
 include { SPARSH_MULTIOME } from '../modules/local/sparsh_multiome.nf'
 include { SPARSH_PILEUP; SPARSH } from '../modules/local/sparsh.nf'
 include { OFF_TARGET_READS; OFF_TARGET_STATUS } from '../modules/local/off_target_reads.nf'
@@ -287,6 +288,15 @@ workflow AL_AWGS {
                     PREPARE_INPUT.out.stated_values,
                     PREPARE_INPUT.out.copy_number_choice,
                     HG38_TRACK.out.ichorcna_seg)
+    }
+
+    // Stretches of the genome with one allele only, lost or replaced. It reads the
+    // chosen hypothesis and the clinical table of the small variants to describe a
+    // stretch; no step but the report reads it.
+    one_allele_ran = params.one_allele && params.copy_number && !params.skip_hg38_track
+    if (one_allele_ran) {
+        ONE_ALLELE(HG38_TRACK.out.hg38_bam_bai, COPY_NUMBER.out.fine_bins, COPY_NUMBER.out.bins_record,
+                   COPY_NUMBER.out.selected, COPY_NUMBER.out.selected_karyotype, HG38_TRACK.out.small_variants_pass)
     }
 
     // The copy state of the selected hypothesis in the tables that are read
@@ -951,6 +961,7 @@ workflow AL_AWGS {
             cn_two_read_bins        : cn_ran ? COPY_NUMBER.out.two_read_bins      : Channel.empty(),
             cn_bins                 : cn_ran ? COPY_NUMBER.out.bins               : Channel.empty(),
             cn_fine_bins            : cn_ran ? COPY_NUMBER.out.fine_bins          : Channel.empty(),
+            cn_one_allele           : one_allele_ran ? ONE_ALLELE.out.table       : Channel.empty(),
             cn_calibration          : cn_ran ? COPY_NUMBER.out.calibration        : Channel.empty(),
             cn_crosscheck_summary   : cn_ran ? COPY_NUMBER.out.crosscheck_summary : Channel.empty(),
             cn_crosscheck           : cn_ran ? COPY_NUMBER.out.crosscheck         : Channel.empty(),

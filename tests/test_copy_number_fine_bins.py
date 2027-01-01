@@ -121,7 +121,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
 # ---- 4
 text = "\n".join(re.sub(r"//.*", "", p.read_text()) for p in [REPO / "workflows" / "al_awgs.nf", *sorted((REPO / "subworkflows" / "local").glob("*.nf"))])
-check("4 the result goes to the report and to nothing else", len(re.findall(r"COPY_NUMBER_FINE_BINS\.out\.", text)) == 1 and len(re.findall(r"\bout\.fine_bins\b", text)) == 1
+check("4 the result goes to the report and to the stretches with one allele, which read its depth, and to nothing else",
+      len(re.findall(r"COPY_NUMBER_FINE_BINS\.out\.", text)) == 1 and len(re.findall(r"\bout\.fine_bins\b", text)) == 2 and len(re.findall(r"ONE_ALLELE\([^)]*COPY_NUMBER\.out\.fine_bins", text)) == 1
       and re.search(r"cn_fine_bins\s*: cn_ran \? COPY_NUMBER\.out\.fine_bins", text) is not None)
 
 # ---- 5
