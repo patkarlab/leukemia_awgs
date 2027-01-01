@@ -2,6 +2,13 @@
 
 ## After 0.2.0
 
+**A highlighted gene is named without a junction too.** The line of the highlighted genes on the front page named a gene whose change has a junction and
+counted the rest. Which gene is named without one is now a rule of its own table, `assets/report_named_genes.tsv`: where the verdict against the normals
+was made, every whole gene in tier 1 or 2, with the words "by depth and allele copies, no junction seen", or "by depth" where depth alone voted; where it
+was not, only a gene with a loss of both copies ("no reads: both copies lost?") outside the receptor loci, HLA and the repeat arrays. All others stay a
+count, tier 3 among them. The list of the changed genes says by which rule a gene is named (new columns `named_genes`, `named_by`). No tier, filter or
+starting view changes.
+
 **Basecalled as the normals were, or not.** A comparison with healthy people holds for reads of one basecalling model: another model makes other errors,
 and with them other false changes. `bin/basecalling.py` reads the model, the model for the modified bases, the software and its version, and the kit,
 the type of the flow cell, the reference and the target file where they are named, from the heads of the sequencer's files. `tools/normals.py add`

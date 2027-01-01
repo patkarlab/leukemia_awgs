@@ -71,7 +71,7 @@
     /* ---------------------------------------------- what is under the choice */
 
     function key() { return built(HYP) ? P.chosenKey(HYP) : null; }
-    var CHANGE_COLUMNS = ["region", "chrom", "change", "state", "copies", "copies_expected", "junction", "hypothesis", "place", "gene", "reading", "gene_exons", "start", "end"];
+    var CHANGE_COLUMNS = ["region", "chrom", "change", "state", "copies", "copies_expected", "junction", "hypothesis", "place", "gene", "reading", "gene_exons", "named_genes", "named_by", "start", "end"];
     function changeColumns() {
       if (!built(CHANGES)) { return CHANGE_COLUMNS; }
       return apartViews().reduce(function (names, a) { return names.concat(P.E.columnsNeeded({ filters: a.filters, sort: [], shown: [] })); }, CHANGE_COLUMNS.concat(P.remarksOf(P.specs[CHANGES].form, "change")));
@@ -190,19 +190,22 @@
      * oncogene with more: the genes of the altered segments (cn_drivers), and the
      * changes inside a gene that carry the same reading (cn_changes), those with a
      * junction at both edges and an exon of the gene first. One without is quiet:
-     * it is not highlighted, and stands in the lines only when the reader opens them. */
+     * it is not highlighted, and stands in the lines only when the reader opens them.
+     * report_named_genes.tsv names further genes (named_genes, named_by), marked or
+     * not, and the changes of such a kind that are only counted. */
     function drivers(only) {
       var out = [], late = [], r, k = key();
       if (built(CHANGES)) {
         for (r = 0; r < P.tables[CHANGES].rows; r++) {
           var reading = column(CHANGES, "reading").cell(r);
-          if (P.isWord(reading) || reading === "none") { continue; }
+          var by = column(CHANGES, "named_by").cell(r), marked = !(P.isWord(reading) || reading === "none"), only_counted = by.indexOf(COUNTED) === 0;
+          if (!marked && by === "none") { continue; }
           var region = column(CHANGES, "region").cell(r), exons = column(CHANGES, "gene_exons").cell(r), copies = column(CHANGES, "copies").cell(r), both = column(CHANGES, "junction").cell(r) === rules.junction_both;
-          var loud = both && (rules.highlight_exon_needed !== "yes" || !(P.isWord(exons) || exons === "none"));
-          (loud ? out : late).push({ table: CHANGES, row: r, place: num(column(CHANGES, "place").cell(r)), gene: column(CHANGES, "gene").cell(r), region: region, state: column(CHANGES, "state").cell(r), reading: reading,
+          var joined = both && marked && (rules.highlight_exon_needed !== "yes" || !(P.isWord(exons) || exons === "none")), loud = joined || (by !== "none" && !only_counted), state = column(CHANGES, "state").cell(r);
+          (loud && !joined ? column(CHANGES, "named_genes").cell(r).split(",") : [column(CHANGES, "gene").cell(r)]).forEach(function (gene) { (loud ? out : late).push({ table: CHANGES, row: r, place: num(column(CHANGES, "place").cell(r)), gene: gene, region: region, state: state, reading: marked ? reading : words["other_" + state], marked: marked,
             chrom: regionChrom(region), copies: copiesInside(copies, num(column(CHANGES, "copies_expected").cell(r))), 
-            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + (num(copies) === null ? words.copies_not_settled : copies + " " + words.copies), more: both ? words.with_junction : "", quiet: !loud,
-            remark: P.remarkNode(P.specs[CHANGES].form, "change", function (n) { return column(CHANGES, n).cell(r); }) });
+            said: (/^[0-9, -]+$/.test(exons) ? (/^[0-9]+$/.test(exons) ? words.exon_one : words.exons) + " " + exons + ", " : "") + (num(copies) === null ? words.copies_not_settled : copies + " " + words.copies) + (joined || by === "none" ? "" : ", " + by), more: both ? words.with_junction : "", quiet: !loud,
+            remark: P.remarkNode(P.specs[CHANGES].form, "change", function (n) { return column(CHANGES, n).cell(r); }) }); });
         }
         [out, late].forEach(function (list) { list.sort(function (a, b) { return a.place - b.place; }); });
       }
@@ -224,7 +227,7 @@
     function highlighted(only) { return drivers(only).filter(function (d) { return !d.quiet; }); }
     function regionChrom(region) { var g = placeOf(region); return g ? (g.hg38 || g.t2t)[0] : null; }
     var ARROW = { loss: "\u25bc", gain: "\u25b2" };
-    var allDrivers = {};
+    var allDrivers = {}, COUNTED = "counted only: ";
     /* The buttons of the drivers: one row for each kind, the most telling first.
      * What is left out, by their number or as quiet, is counted on the last button. */
     function driverRows(only, again) {
@@ -241,7 +244,7 @@
             return el("button", { type: "button", class: "cr-chip", "data-driver": d.gene, "data-quiet": d.quiet ? "yes" : null, "data-copies": D.copyKey(d.copies), title: d.reading + ": " + d.gene + ", " + d.said + (d.change || d.more ? ", " + (d.change || d.more) : ""),
               style: "border-color:" + D.copyColour(rules, d.copies) + ";color:" + D.copyColour(rules, d.copies, "ink") + ";background:" + D.copyColour(rules, d.copies, "tint"), onclick: function () { openGene(d.region, d.gene, true); } },
               [el("em", { text: d.gene }), " " + d.said]);
-          }), mine.length > first.length ? [el("button", { type: "button", class: "cr-link", "data-act": "all-drivers", "aria-expanded": open_ ? "true" : "false", text: open_ ? words.show_fewer : fill(quiet ? words.all_n_quiet : words.all_n, { n: mine.length, m: quiet }),
+          }), mine.length > first.length ? [el("button", { type: "button", class: "cr-link", "data-act": "all-drivers", "aria-expanded": open_ ? "true" : "false", text: open_ ? words.show_fewer : fill(quiet ? (mine[0].marked === false ? words.all_n_counted : words.all_n_quiet) : words.all_n, { n: mine.length, m: quiet }),
             onclick: function () { allDrivers[name] = !open_; again(); } })] : []).concat((open_ ? mine : first).filter(function (d) { return d.remark; }).map(function (d) {
               return el("div", { class: "cr-remarks" }, [el("div", { class: "rt-remark", text: d.gene + ": " + d.remark.textContent })]); })));
       });

@@ -51,6 +51,7 @@ import sys
 import zipfile
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin" / "report_builder"))
@@ -172,6 +173,36 @@ def against_the_normals(files, segments, made):
     check("3 the rows stand in one order", sorted(map(int, got["place"][len(genome):])) == [1000 + n for n in range(1, len(against) - len(genome) + 1)], got["place"])
 
 
+def named_genes():
+    """What the front page names without a junction at both edges, by the rows of the repository."""
+    rules = change_table.read_names(SimpleNamespace(assets=REPO / "assets", files={}))
+    loci = [ln.split("\t")[0] for ln in (REPO / "assets" / "aWGS_AL_v2_receptor_loci.tsv").read_text().splitlines() if ln and not ln.startswith("#")][1:]
+    check("3 every receptor locus is counted and not named", loci and set(loci) <= set(rules["counted"]), (loci, rules["counted"]))
+
+    def of_normals(tier, votes, exons, genes="A"):
+        return change_table.named(rules, change_table.WITH_NORMALS, dict(tier=tier, votes=votes), "R1", genes.split(";"), dict(zip(genes.split(";"), exons.split(";"))))
+    for name, got, want in (
+            ("a whole gene, tier 1", of_normals("1", "depth+copies", "all"), ("A", "by depth and allele copies, no junction seen")),
+            ("a whole gene, tier 2 by depth", of_normals("2", "depth", "all"), ("A", "by depth")),
+            ("a whole gene, tier 3: not named", of_normals("3", "depth", "all"), ("none", "none")),
+            ("exons of a gene: not named", of_normals("2", "depth", "2-3"), ("none", "none")),
+            ("of two genes the whole one", of_normals("2", "depth", "1-8;all", "A;B"), ("B", "by depth"))):
+        check(f"3 against the normals, {name}", got == want, got)
+
+    def of_mates(no_reads, region="R1", exons="1-4"):
+        return change_table.named(rules, change_table.WITH_RUN_MATES, dict(no_reads=no_reads, call="LOSS"), region, ["A"], {"A": exons})
+    both = "no reads: both copies lost?"
+    for name, got, want in (
+            ("both copies lost", of_mates(both), ("A", both)),
+            ("one copy lost: not named", of_mates("none"), ("none", "none")),
+            ("in a receptor locus: counted", of_mates(both, f"{loci[0]},A"), ("A", "counted only: in a receptor locus")),
+            ("in HLA: counted", of_mates(both, "HLA_REGION"), ("A", "counted only: in the HLA region")),
+            ("without an exon: counted", of_mates(both, exons="none"), ("A", "counted only: without an exon"))):
+        check(f"3 against the run-mates, {name}", got == want, got)
+    check("3 a table of an earlier version has no column no_reads: nothing is named",
+          change_table.named(rules, change_table.WITH_RUN_MATES, dict(call="LOSS"), "R1", ["A"], {"A": "1"}) == ("none", "none"))
+
+
 def changes(folder):
     def change(label, **more):
         return dict({"label": label, "kind": "loss", "start": 1_000_000, "end": 3_500_000, "chrom": "ctgA", "total_copies": 1, "copies_against": 2, "minor_copies": 0,
@@ -199,6 +230,7 @@ def changes(folder):
           [change_table.exons_of(*x) for x in (("A", "A", "2-4"), ("B", "A;B", "2-4;none"), ("A", "A;B", "2-4;none"), ("B", "A;B", "none;7"), ("C", "A;B", "1;2"), ("A", "none", "none"))]
           == ["2-4", "none", "2-4", "7", "none", "none"] and "gene_exons" in names and rows[0]["gene_exons"] == "not applicable")
     against_the_normals(files, segments, made=(names, cells))
+    named_genes()
     check("3 without the table of segments: the genome alone", len(change_table.make(files, None)[1]["change_id"]) == 3)
     files[0].write_text(json.dumps({"hypothesis": 1, "abnormalities": [{"label": "x"}]}))
     said = refused(lambda: change_table.make(files, None), change_table.ChangeError)

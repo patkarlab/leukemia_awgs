@@ -519,7 +519,7 @@ def changes_table(cfg, form, inputs, held, groups, wording, key=None, rule_files
     try:
         return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]), groups, here,
                                  region_words(wording) if here is not None else None, places_of(rule_files),
-                                 held.get(rule["verdicts"]) if rule["verdicts"] else None)
+                                 held.get(rule["verdicts"]) if rule["verdicts"] else None, change_table.read_names(cfg))
     except change_table.ChangeError as exc:
         raise BuildError(str(exc)) from exc
 

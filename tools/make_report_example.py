@@ -2337,6 +2337,7 @@ NORMALS_ROWS = {
     "GENE14": ((0.05, 0.25), "2", "gain", "2", "junction", (1.9, None, 57, 1.2, 11), ""),
     "GENE18": ((0.3, 0.5), "4-6", "loss", "2", "depth", (-7.1, 22.4, 52, 0.6, None), "both copies"),
     "GENE19": ((0.2, 0.3), "7", "gain", "3", "depth", (3.9, None, None, None, None), ""),
+    "GENE8": ((0.0, 1.0), "all", "loss", "1", "depth+copies", (-12.4, None, 81, 4.9, None), ""),
     "GENE22": ((0.0, 0.4), "1-2", "loss", "review", "depth", (-4.0, None, 51, 0.3, None), "against"),
 }
 NORMALS_UNREAD = ("GENE15", "GENE16")

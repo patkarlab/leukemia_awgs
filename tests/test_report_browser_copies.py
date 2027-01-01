@@ -197,7 +197,8 @@ def main():
             inside, quiet = held_in.setdefault(key, ({}, {}))
             if r["region"] != "not applicable" and r["state"] in (marks.get(r["gene"]) or {"highlight": []})["highlight"]:
                 n = float(r["copies"]) if re.fullmatch(r"[\d.]+", r["copies"]) else 0.5
-                (inside if r["junction"] == rules["junction_both"] and (r["gene_exons"] != "none" or rules["highlight_exon_needed"] == "no") else quiet).setdefault(r["gene"], []).append([r["state"], str(round(n)) if abs(n - round(n)) <= rules["copies_within"] else "not settled", r["region"], regions[r["region"]]["hg38"] and regions[r["region"]]["hg38"][0]])
+                by_rule = r["named_by"] != "none" and not r["named_by"].startswith("counted only")
+                (inside if by_rule or r["junction"] == rules["junction_both"] and (r["gene_exons"] != "none" or rules["highlight_exon_needed"] == "no") else quiet).setdefault(r["gene"], []).append([r["state"], str(round(n)) if abs(n - round(n)) <= rules["copies_within"] else "not settled", r["region"], regions[r["region"]]["hg38"] and regions[r["region"]]["hg38"][0]])
         expected = {k: highlighted(k) for k in plan["hypotheses"]}
         inside, quiet = held_in[start]
         check("4 (the copies of a change inside a gene follow the hypothesis)", held_in[start] != held_in[near_three])
@@ -239,6 +240,11 @@ def main():
                     total = len(want) + len(more)
                     check(f"{n} hypothesis {key}: {words[2:]}, the last button counts what is left out", shut[3] == (
                         f"All {total}, {len(more)} of them inside a gene without a junction at both edges or without an exon" if more else f"All {total}" if len(want) > rules["drivers_shown"] else None), shut)
+            # a gene the panel does not mark stands on a line of its own where a rule names it or counts it (report_named_genes.tsv)
+            other = [r for r in rows("cn_changes", start) if r["named_by"] != "none" and r["state"] == "loss" and "loss" not in (marks.get(r["gene"]) or {"highlight": []})["highlight"]]
+            told = [r["named_genes"] for r in other if not r["named_by"].startswith("counted only")]
+            shut = next((c for c in seen["of"][start]["closed"] if c[1] == "▼ Other gene, loss"), [None, None, [], None])
+            check("4 a gene without a junction that a rule names, on a line of its own", told and [c[0] for c in shut[2]] == told, (shut, other))
             inside, quiet = held_in[start]
             check("4 (the example holds a change inside a gene with a junction at both edges, and one without)", inside and quiet, (inside, quiet))
             check("4 (and one with a junction at both edges that covers no exon: left out)",

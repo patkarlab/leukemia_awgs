@@ -1,0 +1,47 @@
+# The genes the front page names although no junction was seen at both edges of the change.
+#
+# A change inside a gene is named on the front page where a junction stands at both edges and it covers an exon. The rows below name
+# further genes, whether the panel marks them or not. They change no tier, no filter and no starting view: every change stands in its
+# tables as before. (Laboratory, 1 January 2027.)
+#
+# kind       name: a change that meets `where` is named with `words`. The first row that is met counts.
+#            count: an entry of the panel that is never named by a row that asks for it (`counted`): its change is counted, with the
+#            reason in `words`.
+# read_with  normals: the verdicts against the normals of the panel, for a sample that has them. run-mates: the segments of a sample
+#            that is read against the other samples of its run alone. For a row of the kind count: none.
+# where      name: conditions on the columns of that table, written as default_filter of report_tables.tsv. count: the entry.
+# extent     whole gene: only a gene that is changed with all its exons. an exon: an exon at least; without one the change is counted.
+# counted    yes: the entries of the kind count are counted and not named.
+# words      what stands beside the gene, or why it is counted only.
+#
+# Read by bin/report_builder/change_table.py.
+kind	read_with	where	extent	counted	words
+name	normals	tier = 1 | 2 ; votes = depth+copies	whole gene	no	by depth and allele copies, no junction seen
+name	normals	tier = 1 | 2 ; votes = depth	whole gene	no	by depth
+name	run-mates	no_reads = no reads: both copies lost?	an exon	yes	no reads: both copies lost?
+count	none	IGH_LOCUS	none	yes	in a receptor locus
+count	none	IGK_LOCUS	none	yes	in a receptor locus
+count	none	IGL_LOCUS	none	yes	in a receptor locus
+count	none	TRA_TRD_LOCUS	none	yes	in a receptor locus
+count	none	TRB_LOCUS	none	yes	in a receptor locus
+count	none	TRG_LOCUS	none	yes	in a receptor locus
+count	none	HLA_REGION	none	yes	in the HLA region
+count	none	DUX4L_3q12	none	yes	in a repeat array
+count	none	DUX4_D4Z4_4q35_array	none	yes	in a repeat array
+count	none	DUX4	none	yes	in a repeat array
+count	none	DUX4L_5p	none	yes	in a repeat array
+count	none	DUX4L_9p	none	yes	in a repeat array
+count	none	DUX4L_10q26_array_A	none	yes	in a repeat array
+count	none	DUX4L_10q26_array_B	none	yes	in a repeat array
+count	none	DUX4L_12p	none	yes	in a repeat array
+count	none	DUX4L_12q	none	yes	in a repeat array
+count	none	DUX4L_14q	none	yes	in a repeat array
+count	none	DUX4L_16p	none	yes	in a repeat array
+count	none	DUX4L_20p_A	none	yes	in a repeat array
+count	none	DUX4L_20p_B	none	yes	in a repeat array
+count	none	DUX4L_20p_C	none	yes	in a repeat array
+count	none	DUX4L_20p_D	none	yes	in a repeat array
+count	none	DUX4L_20p_E	none	yes	in a repeat array
+count	none	DUX4L_22q	none	yes	in a repeat array
+count	none	DUX4L_Yq_A	none	yes	in a repeat array
+count	none	DUX4L_Yq_B	none	yes	in a repeat array

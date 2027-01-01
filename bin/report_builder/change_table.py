@@ -30,6 +30,9 @@ gene of its region and how far away it is, and carries no reading.
               half or more (their column normals_view) say in read_against that only the
               run-mates show them. A case without it has none of this and not the two
               columns NORMALS_COLUMNS
+
+The front page names the genes of changes with a junction at both edges. Which genes it names besides, and with which words, are rows of
+report_named_genes.tsv: named_genes and named_by of a row say so, and named_by begins with COUNTED where such a change is only counted.
 """
 
 from __future__ import annotations
@@ -38,16 +41,24 @@ import json
 
 import gene_groups
 import region_copies
+import report_config
+import table_view
 
 EVERY = "every hypothesis"
 NOT_ASSESSED, NONE = "not assessed", "none"
 COLUMNS = ["change_id", "hypothesis", "change", "state", "size", "size_bp", "copies", "copies_expected", "major_minor",
            "cells", "cells_interval", "allele_share", "allele_sites", "junction", "junction_reads", "junction_molecules",
-           "chrom", "start", "end", "found_in", "region", "gene", "genes", "reading", "exons", "gene_exons", "known_place", "reads_low", "iscn_karyotype", "iscn_sequence_based", "place"]
+           "chrom", "start", "end", "found_in", "region", "gene", "genes", "reading", "exons", "gene_exons", "known_place", "reads_low", "iscn_karyotype", "iscn_sequence_based", "place",
+           "named_genes", "named_by"]
 NORMALS_COLUMNS = ["read_against", "normals_tier"]
 IN_GENOME, IN_GENE = "bins of 1 Mb, GRCh38", "bins of 1 kb, T2T-CHM13"
 IN_NORMALS = "fixed bins against the normals, T2T-CHM13"
 AGAINST_NORMALS, RUN_MATES_ONLY, NOT_APPLICABLE = "the normals", "the run-mates only", "not applicable"
+NAMES_FILE = "report_named_genes.tsv"
+NAME_COLUMNS = ["kind", "read_with", "where", "extent", "counted", "words"]
+WITH_NORMALS, WITH_RUN_MATES = "normals", "run-mates"
+WHOLE, AN_EXON = "whole gene", "an exon"
+COUNTED = "counted only: "
 # How the junctions at the edges of a segment rank in the order of the rows.
 JUNCTIONS = {"a junction at both edges": 1, "a junction at one edge": 2}
 STATES = {"GAIN": "gain", "LOSS": "loss", "HOMOZYGOUS_LOSS": "loss"}
@@ -55,6 +66,42 @@ STATES = {"GAIN": "gain", "LOSS": "loss", "HOMOZYGOUS_LOSS": "loss"}
 
 class ChangeError(Exception):
     pass
+
+
+def read_names(cfg):
+    """{names: [...], counted: {entry: why}} of report_named_genes.tsv, or None where the folder of assets has no such table."""
+    path = cfg.assets / NAMES_FILE
+    if not path.is_file():
+        return None
+    cfg.files["named_genes"] = path
+    names, counted = [], {}
+    for n, row in enumerate(report_config.read_asset(path, NAME_COLUMNS), 1):
+        where = f"{NAMES_FILE}, row {n}"
+        if row["kind"] == "count" and row["where"] not in counted:
+            counted[row["where"]] = row["words"]
+        elif row["kind"] == "name" and row["read_with"] in (WITH_NORMALS, WITH_RUN_MATES) and row["extent"] in (WHOLE, AN_EXON):
+            names.append(dict(row, where=report_config.parse_filter(row["where"], where), counted=report_config.yes_no(row["counted"], where)))
+        else:
+            raise ChangeError(f"{where}: a row is name or count, an entry is listed once, read_with is {WITH_NORMALS} or {WITH_RUN_MATES} and extent is {WHOLE} or {AN_EXON}")
+    return {"names": names, "counted": counted}
+
+
+def named(rules, read_with, cells, region, genes, exons_by_gene):
+    """(the genes the front page names for a change, by what): `cells` are those of the change in its table."""
+    for rule in (rules or {"names": []})["names"]:
+        if rule["read_with"] != read_with or not genes or not all(c in cells and table_view.passes(f, cells[c]) for c, f in rule["where"].items()):
+            continue
+        if rule["extent"] == WHOLE:
+            held = [g for g in genes if exons_by_gene.get(g) == "all"]
+            if not held:
+                continue
+        else:
+            held = [g for g in genes if exons_by_gene.get(g, NONE) != NONE]
+        why = next((rules["counted"][e] for e in gene_groups.entries_of([region]) if e in rules["counted"]), None) if rule["counted"] else None
+        if why or not held:
+            return ",".join(held or genes), COUNTED + (why or "without an exon")
+        return ",".join(held), rule["words"]
+    return NONE, NONE
 
 
 def size_text(bases) -> str:
@@ -87,7 +134,8 @@ def genome_rows(paths) -> list:
                 chrom=a["chrom"], start=a["start"], end=a["end"], found_in=IN_GENOME, region="not applicable",
                 gene="not applicable", genes="not applicable", reading="not applicable",
                 exons="not applicable", gene_exons="not applicable", known_place="not applicable", reads_low="not applicable", iscn_karyotype=said(term.get("karyotype_style"), "not stated"),
-                iscn_sequence_based=said(term.get("sequence_based"), "not stated"), place=n))
+                iscn_sequence_based=said(term.get("sequence_based"), "not stated"), place=n,
+                named_genes=NONE, named_by=NONE))
     return rows
 
 
@@ -144,7 +192,7 @@ def named_by_place(region, state, genes, beside, transcripts, exons) -> str:
     return f"{','.join(genes)} {state}{said}"
 
 
-def verdict_rows(held, groups=None, segments=None) -> list:
+def verdict_rows(held, groups=None, segments=None, names=None) -> list:
     """The changes inside genes that the normals of the panel show: a row for each verdict of the starting view."""
     cells = {n: held["column"](n) for n in ("region", "genes", "exons", "chrom", "start", "end", "direction", "tier", "view", "weak",
                                             "votes", "copies_read", "copies_expected", "no_reads", "junction_molecules", "junction_vote")}
@@ -169,6 +217,7 @@ def verdict_rows(held, groups=None, segments=None) -> list:
         which = ", the whole gene" if exons == "all" else f", exon{'s' if '-' in exons else ''} {exons}"
         gene, reading = gene_groups.reading_of(groups, genes, state)
         joined = x["junction_vote"] == "yes"
+        whom, by = named(names, WITH_NORMALS, x, x["region"], genes, dict(zip(genes, exons.split(";"))))
         rows.append(dict(
             change_id=f"{x['region']}:{x['start']}-{x['end']}:normals", hypothesis=EVERY,
             change=f"{','.join(genes)} {state}{which if len(genes) == 1 else ''}{', weak' if x['weak'] == 'yes' else ''}",
@@ -180,14 +229,14 @@ def verdict_rows(held, groups=None, segments=None) -> list:
             reading=reading, exons=exons_said(x["genes"], exons), gene_exons=exons_of(gene, x["genes"], exons),
             known_place=known(x["region"], state, int(x["start"]), int(x["end"])),
             reads_low=low.get(x["region"], NONE), iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0,
-            read_against=AGAINST_NORMALS,
+            named_genes=whom, named_by=by, read_against=AGAINST_NORMALS,
             normals_tier=f"{'weak, ' if x['weak'] == 'yes' else ''}tier {x['tier']}: {x['votes'].replace('+', ', ')}"
                          + ("" if x["no_reads"] == NONE else f"; {x['no_reads']}")))
     rows.sort(key=lambda x: (x["normals_tier"].startswith("weak"), x["junction"] == NONE))
     return rows
 
 
-def gene_rows(held, groups=None, here=None, words=None, places=None, apart=False) -> list:
+def gene_rows(held, groups=None, here=None, words=None, places=None, apart=False, names=None) -> list:
     """The segments of the default view; `apart`: those the normals do not show."""
     if held is None:
         return []
@@ -198,6 +247,7 @@ def gene_rows(held, groups=None, here=None, words=None, places=None, apart=False
     # and of its region in the normals
     known, low = (held["column"](n) if n in held["names"] else [NONE] * held["rows"] for n in ("known_place", "reads_low"))
     shown = held["column"]("normals_view") if apart else None
+    empty = held["column"]("no_reads") if "no_reads" in held["names"] else None      # a table of an earlier version has no such column
     rows = []
     for r in range(held["rows"]):
         if cells["default_view"][r] != "yes" or apart and shown[r] == "yes":
@@ -213,6 +263,8 @@ def gene_rows(held, groups=None, here=None, words=None, places=None, apart=False
         region, transcripts = cells["region"][r], cells["transcript_gene"][r]
         genes, beside = genes_at(region, cells["chrom"][r], int(cells["start"][r]), int(cells["end"][r]), transcripts, exons, places)
         gene, reading = gene_groups.reading_of(groups, sorted(genes or [], key=lambda g: exons_of(g, transcripts, exons) == NONE), state)
+        source = dict({n: c[r] for n, c in cells.items()}, **({} if empty is None else {"no_reads": empty[r]}))
+        whom, by = named(names, WITH_RUN_MATES, source, region, genes, dict(zip(transcripts.split(";"), exons.split(";"))))
         rows.append((JUNCTIONS.get(junction, 3), r, dict(
             change_id=f"{cells['region'][r]}:{cells['start'][r]}-{cells['end'][r]}", hypothesis=EVERY,
             change=named_by_place(region, state, genes, beside, transcripts, exons),
@@ -223,31 +275,32 @@ def gene_rows(held, groups=None, here=None, words=None, places=None, apart=False
             junction_reads=cells["junction_reads"][r], junction_molecules=cells["junction_molecules"][r],
             chrom=cells["chrom"][r], start=cells["start"][r], end=cells["end"][r], found_in=IN_GENE,
             region=region, gene=NOT_ASSESSED if genes is None else gene, genes=NOT_ASSESSED if genes is None else ",".join(genes) or NONE,
-            reading=reading, exons=exons_said(transcripts, exons), gene_exons=exons_of(gene, transcripts, exons), known_place=known[r], reads_low=low[r], iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0)))
+            reading=reading, exons=exons_said(transcripts, exons), gene_exons=exons_of(gene, transcripts, exons), known_place=known[r], reads_low=low[r], iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0,
+            named_genes=whom, named_by=by)))
     rows.sort(key=lambda x: x[:2])
     for n, (_rank, _row, row) in enumerate(rows, 1):
         row["place"] = 1000 + n
     return [row for _rank, _row, row in rows]
 
 
-def make(karyotypes, segments, groups=None, here=None, words=None, places=None, verdicts=None):
+def make(karyotypes, segments, groups=None, here=None, words=None, places=None, verdicts=None, named_rules=None):
     """(names, {name: [cells]}): the changes in the genome by hypothesis, then the
     segments inside genes, those with a junction at their edges first. `here` gives
     {region: (copies, copies expected)} under one hypothesis (region_copies.py); the
     copies of a segment are then those of its region times its level. `places` gives the
     place of each gene on the reference of the segments. `verdicts` is the table of the
-    verdicts against the normals, where the case has one."""
+    verdicts against the normals, where the case has one, and `named_rules` what read_names gives."""
     names = list(COLUMNS)
     try:
         if verdicts is None:
-            rows = genome_rows(karyotypes) + gene_rows(segments, groups, here, words, places)
+            rows = genome_rows(karyotypes) + gene_rows(segments, groups, here, words, places, names=named_rules)
         else:
             names += NORMALS_COLUMNS
             genome, alone = genome_rows(karyotypes), gene_rows(segments, groups, here, words, places, "normals_view" in (segments or {"names": ()})["names"])
             for of, against in ((genome, NOT_APPLICABLE), (alone, RUN_MATES_ONLY)):
                 for row in of:
                     row.update(read_against=against, normals_tier=NOT_APPLICABLE if of is genome else NONE)
-            first = verdict_rows(verdicts, groups, segments)
+            first = verdict_rows(verdicts, groups, segments, named_rules)
             for n, row in enumerate(first + alone, 1):
                 row["place"] = 1000 + n
             rows = genome + first + alone

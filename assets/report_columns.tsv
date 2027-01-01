@@ -1386,6 +1386,8 @@ cn_changes	change_id	24	Key	no	no	result	none	The key of the row.
 cn_changes	place	25	Order	no	no	result	none	The place of the row in the starting order.
 cn_changes	gene_exons	28	Exons of the gene	no	no	result	none	The exons the segment covers of the gene in the column Gene, whole or in part, in the transcript the report draws; none where it covers no exon of it.
 cn_changes	reads_low	31	Reads low in every normal	no	yes	wording	none	Of a segment inside a gene: whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
+cn_changes	named_by	34	Named on the front page	no	no	result	none	Why the front page names the gene of this change although no junction was seen at both edges, or why such a change is only counted there. The rules are rows of report_named_genes.tsv. none: no such rule is met.
+cn_changes	named_genes	35	Genes named	no	no	result	none	The genes of the change that rule is met for.
 cn_changes	normals_tier	32	Normals	yes	yes	result	none	Of a change inside a gene that the normals of the panel show: the tier of the verdict and the readings that vote for it. none: only the run-mates show it.
 cn_changes	read_against	33	Read against	no	yes	result	none	What a change inside a gene is read against: the normals of the panel, or the other samples of the run alone.
 cn_drivers	gene	1	Gene	yes	yes	result	none	The entry of the panel.

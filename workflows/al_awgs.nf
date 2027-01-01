@@ -514,7 +514,7 @@ workflow AL_AWGS {
                                'final_sections', 'final_cells', 'karyotype_words', 'abbreviations', 'final_arcs',
                                'tool_pictures', 'tool_rows', 'tool_marrow', 'tool_lineages',
                                'tool_maps',
-                               'signature_words', 'signature_regions', 'disease_groups'].collect { name ->
+                               'signature_words', 'signature_regions', 'disease_groups', 'named_genes'].collect { name ->
         file("${projectDir}/assets/report_${name}.tsv", checkIfExists: true) } +
         [file("${projectDir}/assets/panel_virtual_panels.tsv", checkIfExists: true)]
 
