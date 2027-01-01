@@ -2,6 +2,12 @@
 
 ## After 0.2.0
 
+**Small losses made in the reads.** The measurement of the copy number took for granted that a junction is found where molecules cross it.
+`tools/measure_cnv_junctions.py` cuts a piece out of the reads of one copy of a chromosome, as the sequencer would have given them; they
+are aligned again and called by the callers of the pipeline. With three normals, ten genes, and one or three exons in 100, 50 or 30 % of the
+cells, each of the 122 junctions that three molecules or more cross was found at both edges, by at least four of the five callers, and 15 of
+the 22 that one or two cross. At the same places the reads as they are show none.
+
 **The verdict against the normals makes the starting view of the pan-heme panel.** Where the readings against the normals were made, the tables
 of the changes, of the regions and of the segments start with what the normals show: tiers 1 and 2 for every gene, and tier 3, with
 the word "weak", for losses of the genes the panel lists as deletion targets and for the directions it marks for a gene (`cnv_view_marked_tiers` in
