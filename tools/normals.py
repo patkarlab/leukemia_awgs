@@ -253,6 +253,12 @@ def make_record(s, number, sex, out, t2t, hg38, results, name, counts, depth, si
     return out
 
 
+def record_folder(normals, row):
+    """The record of a normal by its row: the one the row names, or the one that was made since."""
+    at = Path(row["alignment"]).parent if normal_record.is_record(row["alignment"]) else Path(normals) / "records" / f"normal_{row['normal']}"
+    return at if (at / normal_record.SUMS).is_file() else None
+
+
 def rows_of_record(number, sex, out):
     """{table: its rows}: what the tables of the normals say of a record."""
     size = {k: (out / k).stat().st_size for k in (normal_record.HG38, normal_record.T2T)}
@@ -358,7 +364,11 @@ class Newcomer:
         rows, against = depth_rows(table(qc / f"{self.name}.region_coverage.tsv"), self.rules)
         more, reasons = sex_rows(table(qc / f"{self.name}.sample_sex.tsv")[0], self.a.sex)
         rows, against = rows + more, against + reasons
-        others = {r["normal"]: r["alignment"] for r in table(self.normals / "normals_hg38.tsv") if r["normal"] not in self.a.without}
+        others = {}
+        for r in table(self.normals / "normals_hg38.tsv"):
+            if r["normal"] not in self.a.without:
+                at = record_folder(self.normals, r)
+                others[r["normal"]] = str(at / normal_record.HG38) if at else r["alignment"]
         for path in sorted(self.folder.parent.glob("normal_*/normals_hg38.tsv")):          # the other newcomers as well
             others.update({r["normal"]: r["alignment"] for r in table(path) if r["normal"] != self.number})
         r = self.rules
@@ -473,8 +483,8 @@ def next_version(a, s):
     else:
         results, depths = {}, {}
         for row in list(held["normals_hg38.tsv"]):
-            number, at = row["normal"], Path(row["alignment"]).parent if normal_record.is_record(row["alignment"]) else normals / "records" / f"normal_{row['normal']}"
-            if not (at / normal_record.SUMS).is_file():
+            number, at = row["normal"], record_folder(normals, row)
+            if at is None:
                 raise NormalError(f"normal {number} has no record: normals.py record --number {number} first")
             of_it = rows_of_record(number, "", at)
             for name in ("normals_hg38.tsv", "normals_t2t.tsv"):
