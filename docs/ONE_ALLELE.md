@@ -30,35 +30,42 @@ more, so a centromere adds nothing to it; 5 Mb then read as 4.5 to 4.9, and the 
 ## How short a stretch can be read
 
 `tools/measure_one_allele.py` takes one copy away from the reads of a normal, over a stretch of known length and in a known share of the cells, puts reads of the other copy in
-its place, and lets the step look. Places were drawn over the whole genome, the same for every depth. Found (half of it or more), of those made,
-in the three normals together:
+its place, and lets the step look. Places were drawn over the whole genome, anew for every depth. In each
+field first the part of 100 that was found (half of it or more), then the part that is long enough to be written: from 5 Mb on at any place, for 3 and 4 Mb
+at a marked gene. N1 and N3 have 6 reads at a site, N2 has 7; fewer were drawn from the same reads.
 
-| length | share of the cells | 4 reads at a site, three normals | 6 reads, three normals | 7 reads, one normal |
+| length | share of the cells | 4 reads at a site, 3 x 66 made | 6 reads, 3 x 66 made | 7 reads, 66 made |
 |---|---|---|---|---|
-| 1 Mb | 100 % | 7 of 198 | 5 of 198 | 3 of 66 |
-| 1 Mb | 50 % | 120 of 198 | 184 of 198 | 62 of 66 |
-| 1 Mb | 30 % | 16 of 198 | 35 of 198 | 16 of 66 |
-| 2 Mb | 100 % | 193 of 198 | 197 of 198 | 66 of 66 |
-| 2 Mb | 50 % | 193 of 198 | 198 of 198 | 66 of 66 |
-| 2 Mb | 30 % | 41 of 198 | 121 of 198 | 50 of 66 |
-| 3 Mb | 100 % | 198 of 198 | 198 of 198 | 66 of 66 |
-| 3 Mb | 50 % | 198 of 198 | 198 of 198 | 66 of 66 |
-| 3 Mb | 30 % | 76 of 198 | 172 of 198 | 61 of 66 |
-| 5 Mb | 100 % | 198 of 198 | 198 of 198 | 66 of 66 |
-| 5 Mb | 50 % | 198 of 198 | 198 of 198 | 66 of 66 |
-| 5 Mb | 30 % | 143 of 198 | 197 of 198 | 66 of 66 |
-| 10 Mb | 100 % | 189 of 189 | 189 of 189 | 63 of 63 |
-| 10 Mb | 50 % | 189 of 189 | 189 of 189 | 63 of 63 |
-| 10 Mb | 30 % | 186 of 189 | 189 of 189 | 63 of 63 |
-| 30 Mb | 100 % | 135 of 135 | 135 of 135 | 45 of 45 |
-| 30 Mb | 50 % | 135 of 135 | 135 of 135 | 45 of 45 |
-| 30 Mb | 30 % | 135 of 135 | 135 of 135 | 45 of 45 |
+| 1 Mb | 100 % | 4 / - | 2 / - | 5 / - |
+| 1 Mb | 50 % | 57 / - | 93 / - | 94 / - |
+| 1 Mb | 30 % | 10 / - | 19 / - | 24 / - |
+| 2 Mb | 100 % | 98 / - | 99 / - | 100 / - |
+| 2 Mb | 50 % | 96 / - | 100 / - | 100 / - |
+| 2 Mb | 30 % | 23 / - | 63 / - | 76 / - |
+| 3 Mb | 100 % | 100 / 93 | 100 / 97 | 100 / 98 |
+| 3 Mb | 50 % | 99 / 85 | 100 / 93 | 100 / 89 |
+| 3 Mb | 30 % | 40 / 23 | 86 / 60 | 92 / 73 |
+| 4 Mb | 100 % | 100 / 100 | 100 / 100 | 100 / 100 |
+| 4 Mb | 50 % | 100 / 99 | 100 / 99 | 100 / 100 |
+| 4 Mb | 30 % | 61 / 56 | 98 / 95 | 100 / 98 |
+| 5 Mb | 100 % | 100 / 96 | 100 / 97 | 100 / 100 |
+| 5 Mb | 50 % | 100 / 86 | 100 / 94 | 100 / 95 |
+| 5 Mb | 30 % | 75 / 44 | 100 / 82 | 100 / 73 |
+| 6 Mb | 100 % | 100 / 100 | 100 / 100 | 100 / 100 |
+| 6 Mb | 50 % | 100 / 98 | 100 / 100 | 100 / 98 |
+| 6 Mb | 30 % | 80 / 68 | 100 / 95 | 100 / 97 |
+| 10 Mb | 100 % | 100 / 100 | 100 / 100 | 100 / 100 |
+| 10 Mb | 50 % | 100 / 100 | 100 / 100 | 100 / 100 |
+| 10 Mb | 30 % | 99 / 99 | 100 / 99 | 100 / 100 |
+| 30 Mb | 100 % | 100 / 100 | 100 / 100 | 100 / 100 |
+| 30 Mb | 50 % | 100 / 100 | 100 / 100 | 100 / 100 |
+| 30 Mb | 30 % | 100 / 100 | 100 / 100 | 100 / 100 |
 
-- From 5 Mb on a stretch in half of the cells or more is found at 4 reads already; in 30 per cent of the cells it needs 6.
-- 3 Mb is found at 4 reads in half of the cells or more. In 30 per cent of the cells some are missed at 6 and 7 reads, and more than half at 4.
-- 2 Mb can be found, but is not written: healthy people have such stretches themselves (below).
+- In half of the cells or more a stretch of 3 Mb is found at 4 reads already. It is written for 6 Mb or more at 97 per cent or better, for 5 Mb at 86 to 100, for 3 Mb at a marked gene at 85 to 98.
+- In 30 per cent of the cells 6 reads are needed: 6 Mb are then written in 95 of 100, 5 Mb in 73 to 82, 3 Mb at a marked gene in 60 to 73. At 4 reads only stretches of 10 Mb are safe.
+- 2 Mb can be found, but are not written: healthy people have such stretches themselves (below).
 - 1 Mb in all cells looks like the short stretches every healthy person has, and is not told from them.
-- The edges are off by 0.1 Mb (median), in 30 per cent of the cells by 0.1 to 1.
+- The edges are off by 0.1 Mb (median), in 30 per cent of the cells by 0.1 to 0.9.
 - None of the normals has 8 reads at a site in the middle of the genome; 7 is the most that could be measured.
 
 ## What healthy people show
