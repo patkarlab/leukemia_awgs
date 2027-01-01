@@ -21,6 +21,8 @@
    printed: not in a chat, a tool output, a log, a memory file or the repository. No password, token or key goes there.
 7a. **Until Nikhil has read the key at gandalf's own screen, written it down in two safe places, and typed it once as a test, the archive is no backup.** If gandalf fell out before that, nobody could open it.
     So until then nothing is deleted, whatever the checksums say. Prepare one command for him that shows the key on that screen and one that tests what he typed.
+7b. **gandalf has no screen of its own** (Nikhil, 1 January 2027, 10:21). Where points 6 and 7a say "at gandalf's own screen", read: in his own SSH window as `hemat`, from his Windows computer, after a warning that he answers
+    with YES. He accepts that the key appears there once. It goes on a page that disappears, and nothing of it stays in the scrollback, the shell history or a log. The login goes through port 53682, forwarded to gandalf.
 8. At most 700 GB in a day. Normal priority of the disk for the pipeline: the upload gives way to a run.
 9. A table on gandalf, not in the repository: file, size, checksum before the upload, checksum of the copy, date.
 
