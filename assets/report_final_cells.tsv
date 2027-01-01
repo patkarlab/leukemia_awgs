@@ -68,7 +68,7 @@ cn_changes	row	1	Change	*{change}	The name of the change, segment or gene.
 cn_changes	row	2	Size	{size}	Its size.
 cn_changes	row	3	Copies	{copies:copy:copies}|~ {major_minor}	The copies read there, and those of the two parents.
 cn_changes	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
-cn_changes	row	5	Reading	{state}|-{reads_low}|-{known_place}|-{partly_covered}|-share of the cells {cells}	What was read of it.
+cn_changes	row	5	Reading	{state}|-{normals_tier}|-{reads_low}|-{known_place}|-{partly_covered}|-share of the cells {cells}	What was read of it.
 cn_segments|cn_arms	row	1	Change	*{state_against_expected}	The name of the change, segment or gene.
 cn_segments|cn_arms	row	2	Size	{bins:Mb:Mb}	Its size.
 cn_segments|cn_arms	row	3	Copies	{total_copies:copy:copies}|~ {major_to_minor}	The copies read there, and those of the two parents.
@@ -90,7 +90,13 @@ gene_segments	row	2	Size	{span_bp:length}|-exons {exons}	Its size.
 gene_segments	row	3	Copies	level {copy_number}|, where the rest of the gene reads {copies_expected}	The copies read there, and those of the two parents.
 gene_segments	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
 gene_segments	row	5	Reading	{call}|-{no_reads}|-{reads_low}|-{known_place}|-{partly_covered}|-{own_depth_reading}|-{junction_match}	What was read of it.
+normals_cnv	row	1	Change	*{genes} {direction}	The name of the change, segment or gene.
+normals_cnv	row	2	Size	exons {exons}	Its size.
+normals_cnv	row	3	Copies	{copies_read}|, where {copies_expected} are expected	The copies read there, and those of the two parents.
+normals_cnv	row	4	Position	{chrom}:{start}| – {end}	Where it lies.
+normals_cnv	row	5	Reading	against the normals, tier {tier}: {votes}|-{no_reads}	What was read of it.
 gene_segments	summary	1	none	*{region}| {call}|-{no_reads}|, exons {exons}|-{known_place}	The region, the call of the segment and its exons.
+normals_cnv	summary	1	none	*{genes} {direction}|, exons {exons}|, tier {tier}|-{no_reads}	The gene, the change and its exons.
 cn_changes	summary	1	none	*{change}|~ {copies:copy:copies}|-{known_place}	The change and its copies.
 cn_segments|cn_arms	summary	1	none	*{state_against_expected}| {chrom}:{start}| – {end}|~ {total_copies:copy:copies}	The segment and its copies.
 cn_stretches	summary	1	none	*{chrom}{arm}|~ {statement}	The stretch and what was read of it.

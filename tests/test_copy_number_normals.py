@@ -229,7 +229,7 @@ BINS = [("chrQ", s, s + 2000, "R1", "between", "", 0.5, 0, 0) for s in range(100
 EXONS = [("GENEP", i, "chrQ", 110000 + 10000 * i, 110400 + 10000 * i, "R1") for i in range(1, 7)]
 
 
-def a_sample(rules, changes=(), molecules=(), junctions=(), exome=(), fit=None, copies_read=True, noise=0.02, chrom="chrQ", without=False, one_copy=()):
+def a_sample(rules, changes=(), molecules=(), junctions=(), exome=(), fit=None, copies_read=True, noise=0.02, chrom="chrQ", without=False, one_copy=(), marked=None):
     """A sample over one region: changes [(start, end, log2)], molecules [(start, end, copy, n)]."""
     pick = random.Random(3)
     cnr = []
@@ -240,7 +240,7 @@ def a_sample(rules, changes=(), molecules=(), junctions=(), exome=(), fit=None, 
     pieces = {"R1": [(a, b, f"{copy}{a}{i}", "7", copy) for a, b, copy, n in molecules for i in range(n)]} if copies_read else None
     segments = [(chrom, a, b, v) for a, b, v in changes]
     return cnv_verdict.Sample([(chrom, *b[1:]) for b in BINS], [(g, n, chrom, s, e, r) for g, n, _c, s, e, r in EXONS], [] if without else cnr, segments, list(exome),
-                              fit or {"phi": "0.0005"}, pieces, [(i, chrom, a, b, k, m) for i, a, b, k, m in junctions], rules, LIMITS, one_copy)
+                              fit or {"phi": "0.0005"}, pieces, [(i, chrom, a, b, k, m) for i, a, b, k, m in junctions], rules, LIMITS, one_copy, marked)
 
 
 def verdict(rules):
@@ -268,12 +268,26 @@ def verdict(rules):
     check("8 the copies alone name no change", (x["tier"], x["view"]) == ("copies only", "no"), x)
     x = whole(changes=lost, molecules=one_copy, noise=1.0)
     check("8 a sample whose bins scatter: the depth abstains", x["depth_vote"] == "abstains", x)
-    x = whole(exome=[("R1", 118000, 172000, "loss", 30.0, 0.5)], fit={"phi": "0.5"})
-    check("8 ExomeDepth abstains where the exons scatter", (x["exome_depth_vote"], x["votes"]) == ("abstains", "none"), x)
-    x = whole(exome=[("R1", 118000, 172000, "loss", 30.0, 0.5)], changes=[(118000, 172000, -0.2)])
-    check("8 CNVkit and ExomeDepth are one vote", x["votes"] == "depth" and x["exome_depth_vote"] == "yes" and x["tier"] == "3", x)
-    x = whole(without=True, copies_read=False)
+    call = [("R1", 118000, 172000, "loss", 30.0, 0.5)]
+    check("8 ExomeDepth is off: no vote and no piece of its own", str(rules["exome_depth_votes"]) == "no" and (lambda x: (x["exome_depth_vote"], x["votes"], x["proposed_by"]))(whole(exome=call)) == ("off", "none", "gene"))
+    on = dict(rules, exome_depth_votes="yes")
+
+    def with_exome(**more):
+        return next(r for r in a_sample(on, **more).rows() if "gene" in r["proposed_by"])
+    x = with_exome(exome=call, fit={"phi": "0.5"})
+    check("8 switched on, ExomeDepth abstains where the exons scatter", (x["exome_depth_vote"], x["votes"]) == ("abstains", "none"), x)
+    x = with_exome(exome=call, changes=[(118000, 172000, -0.2)])
+    check("8 switched on, CNVkit and ExomeDepth are one vote", x["votes"] == "depth" and x["exome_depth_vote"] == "yes" and x["tier"] == "3", x)
+    x = with_exome(without=True, copies_read=False)
     check("8 a place without depth is not assessed and not unchanged", (x["tier"], x["depth_vote"], x["exome_depth_vote"], x["view"]) == ("not assessed", "not read", "not read", "no"), x)
+    for marks, view, is_weak in (({"GENEP": {"loss"}}, "yes", "yes"), ({"GENEP": {"gain"}}, "no", "no"), ({"OTHER": {"loss"}}, "no", "no")):
+        x = whole(changes=weak, copies_read=False, marked=marks)
+        check(f"8 a weak loss of a gene marked {marks}: in the view {view}", (x["tier"], x["view"], x["weak"]) == ("3", view, is_weak), x)
+    x = whole(changes=lost, copies_read=False, marked={"GENEP": {"loss"}})
+    check("8 a clear loss of a marked gene is not called weak", (x["tier"], x["view"], x["weak"], x["marked"]) == ("2", "yes", "no", "loss"), x)
+    gone = [(118000, 172000, -6.0)]
+    check("8 a loss without reads says so, and where one copy is expected the only copy",
+          [whole(changes=c, copies_read=False, one_copy=o)["no_reads"] for c, o in ((lost, ()), (gone, ()), (gone, ("chrQ",)))] == ["none", rules["said_no_reads"], rules["said_no_reads_one_copy"]])
     x, two = whole(changes=weak, molecules=one_copy, one_copy=("chrQ",)), whole(changes=weak, molecules=one_copy)
     check("8 where the sample has one copy the copies abstain, one copy is expected, and the depth has the wider spread",
           x["copies_vote"] == "abstains" and abs(2 * float(x["copies_read"]) - float(two["copies_read"])) < 0.02 and abs(float(two["z"]) / float(x["z"]) - 2 ** 0.5) < 0.05, (x, two))
@@ -291,14 +305,33 @@ def verdict(rules):
 
 def beside_the_region(rules):
     def row(region, tier, view, exons="all", direction="loss", votes="depth+copies", stands_in="."):
-        return {"region": region, "tier": tier, "view": view, "exons": exons, "direction": direction, "votes": votes, "genes": "GENEP", "stands_in": stands_in}
+        return {"region": region, "tier": tier, "view": view, "weak": "yes" if view == "yes" and tier == "3" else "no", "exons": exons, "direction": direction, "votes": votes, "genes": "GENEP", "stands_in": stands_in}
     rows = [row("R1", "none", "no"), row("R1", "1", "yes", "2-3"), row("R2", "3", "no", "4"), row("R3", "none", "no"), row("R4", "not assessed", "no"),
-            row("R5", "3", "no", stands_in="another row"), row("R6", "none", "no"), row("R6", "not assessed", "no")]
-    got = dict(cnv_verdict.said_of_regions(rows, ["R1", "R2", "R3", "R4", "R5", "R6", "R7"], rules))
+            row("R5", "3", "no", stands_in="another row"), row("R6", "none", "no"), row("R6", "not assessed", "no"), row("R8", "3", "yes", "5", votes="depth")]
+    said = cnv_verdict.said_of_regions(rows, ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"], rules)
+    got = {name: words for name, words, _view in said}
+    check("8 a weak row of the view says that it is weak", got["R8"] == rules["said_change"].format(what=f"loss of GENEP, exon 5 ({rules['said_weak_row']}depth)"), got)
+    check("8 and which regions are in the view", [v for _n, _w, v in said] == ["yes"] + ["no"] * 6 + ["yes"], said)
     check("8 beside the region stands what is in the view", got["R1"] == rules["said_change"].format(what="loss of GENEP, exons 2-3 (depth, copies)"), got)
     check("8 a doubtful piece is named as doubtful", got["R2"] == rules["said_weak"].format(what="loss of GENEP, exon 4 (depth, copies)"), got)
     check("8 no change, and a row another one stands for is not said twice", got["R3"] == got["R5"] == got["R6"] == rules["said_none"], got)
     check("8 what was not read is not called unchanged", got["R4"] == got["R7"] == rules["said_unread"], got)
+
+
+def beside_the_segments(tmp):
+    def row(start, end, direction="loss", view="yes"):
+        return {"region": "R1", "start": start, "end": end, "direction": direction, "view": view}
+    rows = [row(100, 200), row(150, 260), row(400, 500, "gain"), row(600, 700, view="no")]
+    for start, end, call, want, what in ((100, 400, "LOSS", "yes", "two rows that overlap count once: 160 of 300"), (100, 430, "LOSS", "no", "160 of 330"), (120, 180, "HOMOZYGOUS_LOSS", "yes", "a loss of both copies"),
+                                         (400, 500, "LOSS", "no", "the other direction"), (400, 500, "GAIN", "yes", "a gain"), (600, 700, "LOSS", "no", "a row outside the view"), (100, 200, "NEUTRAL", "no", "no change")):
+        got = cnv_verdict.seen_of_segments(rows, [("R1", start, end, call)])
+        check(f"8 a segment beside the view, {what}", got == [("R1", start, end, want)], got)
+    (tmp / "targets.tsv").write_text("# made up\ngene\tmode\nA\tdeletion\nB\tduplication\n")
+    (tmp / "groups.tsv").write_text("gene\thighlight\nA\tloss|gain\nC\tgain\nD\tloss\n")
+    got = cnv_verdict.read_marks(tmp / "targets.tsv", tmp / "groups.tsv")
+    check("8 marked: the deletion targets for a loss, the genes highlighted for a gain", got == {"A": {"loss", "gain"}, "C": {"gain"}}, got)
+    check("8 without the tables of a panel nothing is marked", cnv_verdict.read_marks(None, None) == {})
+    check("8 a table without the column stops", "mode" in stops(cnv_verdict.read_marks, tmp / "groups.tsv", None))
 
 
 def arms(rules):
@@ -384,6 +417,7 @@ def main() -> int:
         bins_of_a_region(rules)
         counts(tmp, rules)
         the_normals(tmp, rules)
+        beside_the_segments(tmp)
     copies(rules)
     verdict(rules)
     beside_the_region(rules)

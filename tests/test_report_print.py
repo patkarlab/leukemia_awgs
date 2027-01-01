@@ -168,7 +168,7 @@ def a_selection(report, manifest):
     import test_report_sheet as sheet_test
     built = {t["id"]: t for t in manifest["tables"] if t["status"] == "built" and t["rows"]}
     made, choice = sheet_test.selections(report, manifest)
-    tables = {i: sheet_test.entries(report, t, range(12 if (t["form"] or {}).get("findings") else 1)) for i, t in built.items() if i != choice["id"]}
+    tables = {i: sheet_test.entries(report, t, range(10 if (t["form"] or {}).get("findings") else 1)) for i, t in built.items() if i != choice["id"]}
     chosen = next(s for n, s in made.items() if n.startswith("hypothesis"))
     tables[choice["id"]] = chosen["tables"][choice["id"]]
     files = manifest["drawings"]["files"]

@@ -99,6 +99,10 @@
 #             A row those files do not name reads "not counted".
 #             With "; only with the file" at the end a case without such a file does not
 #             get the columns: the step does not run for its panel.
+# starts_on   KIND; BUTTON or KIND; BUTTON; COLUMN|COLUMN: a case with a file of that kind
+#             starts on that show button of the table (report_form_controls.tsv) in place of
+#             its usual one. A case without the file has neither the columns named last nor a
+#             button that reads them, or a column that facts_from leaves out.
 # added_line  COLUMN: COLUMN = VALUE unless COLUMN = VALUE => WORDS: the table gets the
 #             first column. It holds the words in every row where the first condition
 #             holds and the second does not, else none.
@@ -276,7 +280,8 @@ cn_crosscheck	stat:rows	rows cn_crosscheck	The regions where a method reads a ch
 gene_regions	shape	grid	A plain table with a row of controls.
 gene_regions	partly_covered	region	The words of the panel for a gene it cannot read as a whole.
 gene_regions	facts_from	normals_regions; region; normals_low|reads_low	In how many normals the region reads low, and the words where it is every one.
-gene_regions	facts_from:verdict	normals_cnv_regions; region; normals_verdict; only with the file	The verdict against the normals of the panel beside the call against the run-mates.
+gene_regions	facts_from:verdict	normals_cnv_regions; region; normals_verdict|normals_view; only with the file	The verdict against the normals of the panel beside the call against the run-mates.
+gene_regions	starts_on	normals_cnv_regions; Against normals	A sample that is read against the normals of its panel starts on what they show.
 gene_regions	remarks	region = reads_low|partly_covered	What is known of the gene is read with it.
 gene_regions	copy_state	cn_hypotheses; parts state,mean_copies; label region in hg38; measured log2_vs_panel copies_expected	The columns of the copy state follow the chosen hypothesis. The options are those of the step COPY_STATE_GENE_CNV.
 gene_regions	pictures	gene_plots by region or gene_regions_not_read	The depth across each region as the pipeline drew it, shown when a row is opened.
@@ -284,6 +289,8 @@ gene_segments	shape	grid	A plain table with a row of controls.
 gene_segments	partly_covered	region	The words of the panel for a gene it cannot read as a whole.
 gene_segments	facts_from	normals_regions; region; normals_low|reads_low	The same for the region the segment lies in.
 gene_segments	facts_from:verdict	normals_cnv_regions; region; normals_verdict; only with the file	The verdict against the normals of the panel beside the call against the run-mates.
+gene_segments	facts_from:view	normals_cnv_segments; region|start|end; normals_view; only with the file	Whether the verdict against the normals has such a change over half of the segment or more.
+gene_segments	starts_on	normals_cnv_segments; Against normals	A sample that is read against the normals of its panel starts on what they show.
 gene_segments	remarks	region = reads_low|known_place|partly_covered	What is known of its place is read with it.
 junction_depth_support	shape	grid	A plain table with a row of controls.
 chromosome_depth	shape	grid	A plain table.
@@ -291,8 +298,8 @@ chromosome_depth	folded	yes	Folded away until the reader opens it.
 chromosome_depth	stat:rows	rows chromosome_depth	The number of chromosomes.
 chromosome_depth	stat:changed	count call != NEUTRAL	The chromosomes whose level is not read as no change.
 normals_cnv	shape	grid	A plain table with a row of controls.
-normals_cnv	detail:1	The change; region|genes|exons|part|chrom|start|end|direction|tier|view|votes|against|proposed_by|stands_in	What the verdict is and where.
-normals_cnv	detail:2	Depth, CNVkit; copies_read|log2|log2_around|z|depth_vote	The first reading.
+normals_cnv	detail:1	The change; region|genes|exons|part|chrom|start|end|direction|tier|marked|view|weak|votes|against|no_reads|proposed_by|stands_in	What the verdict is and where.
+normals_cnv	detail:2	Depth, CNVkit; copies_read|copies_expected|log2|log2_around|z|depth_vote	The first reading.
 normals_cnv	detail:3	Depth, ExomeDepth; exome_depth*	The second reading of the same molecules.
 normals_cnv	detail:4	The two copies; larger_copy_pct|copies_z|copies_share_pct|molecules|copies_vote	The third reading.
 normals_cnv	detail:5	Junction; junction_*	What the long reads give besides.
@@ -468,7 +475,7 @@ sparsh_class	report_columns	reported_call|reported_level|prediction|confidence|t
 methylation_signatures	report_columns	label|status|value|reference_used|percentile|category_word|level|diluted_status|diluted_category_word	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 methylation_expression	report_columns	gene_id|predicted_log2_tpm1|predicted_tpm|rnaseq_class|lineage_mean|lineage_z|lineage_correlation	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 junction_depth_support	report_columns	sv_type|region|chrom|start|end|span_bp|support_reads|callers|depth_inside_over_beside|run_mate_depth_inside_over_beside	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
-normals_cnv	report_columns	region|genes|exons|chrom|start|end|direction|tier|votes|copies_read|junction_molecules	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
+normals_cnv	report_columns	region|genes|exons|chrom|start|end|direction|tier|votes|copies_read|no_reads|junction_molecules	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 normals_arms	report_columns	arm|reading|cells_pct|log2|difference_pct	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.
 junctions	findings	yes	A row is included, excluded with a reason, or left.
 junctions	excluded_columns	known_pair|gene_a|gene_b|sv_type|chrom_a|start_a|chrom_b|start_b|support_reads	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
@@ -528,7 +535,8 @@ qc_quality_histogram	stat:rows	rows qc_quality_histogram	The rows.
 cn_changes	shape	grid	A plain table with a row of controls.
 cn_changes	partly_covered	genes|gene	The words of the panel for a gene it cannot read as a whole.
 cn_changes	remarks	change = reads_low|known_place|partly_covered	What is known of its place is read with it.
-cn_changes	changes_of	cn_hypothesis_karyotype|gene_segments	The changes in the genome by the karyotype record of each hypothesis; the segments inside genes from the table of segments.
+cn_changes	changes_of	cn_hypothesis_karyotype|gene_segments|normals_cnv	The changes in the genome by the karyotype record of each hypothesis; the segments inside genes from the table of segments; and where the sample is read against the normals of its panel the verdicts of that.
+cn_changes	starts_on	normals_cnv; Against normals; read_against|normals_tier	A sample that is read against the normals of its panel starts on what they show. The step does not run for every panel.
 cn_changes	follows	cn_hypotheses by hypothesis or every hypothesis	The changes of the chosen hypothesis; a segment inside a gene belongs to every hypothesis.
 cn_changes	findings	yes	A row is included, excluded with a reason, or left.
 cn_changes	excluded_columns	change|size|copies|state|chrom|start|end	What the list of excluded rows (tab Files) says of an excluded row, before the reason.

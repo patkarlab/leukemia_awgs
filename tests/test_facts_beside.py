@@ -18,6 +18,8 @@ Facts that a step of their own reads from the alignments, beside the findings th
   5  the event at such a place: "not an event" where every read runs through in one piece on
      GRCh38; where none does, some do or the fact was not made, the tier of the dictionary stays
      and a line says that the reads do not confirm it, on the card as well
+  6  the rule starts_on: with its file a table starts on the button the rule names, without it
+     the button and its columns are not there; the number in the label of a button
 
   python3 tests/test_facts_beside.py        3 needs REPORT_TEST_ENV (docs/REPORT_TESTS.md)
 """
@@ -41,7 +43,7 @@ import report_config  # noqa: E402
 PASSES, FAILURES = 0, []
 NOT_COUNTED = facts_beside.NOT_COUNTED
 KINDS = ("junctions_on_hg38", "allele_molecules", "pgx_entry_deletions", "variant_strands", "normals_junctions", "normals_variants", "normals_segments",
-         "normals_regions", "normals_cnv_regions")
+         "normals_regions", "normals_cnv_regions", "normals_cnv_segments", "normals_cnv")
 EVENTS, JUNCTIONS, VARIANTS, ENTRIES = "rearrangement_events", "junctions", "variants_pass", "pgx_entries"
 ROWS = {EVENTS: 200, VARIANTS: 200, ENTRIES: 200}
 LOOK = r"""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), words = n => n.innerText.replace(/\s+/g, ' ').trim();
@@ -90,7 +92,7 @@ def units(tmp):
 def assets():
     cfg = report_config.ReportConfig(REPO / "assets")
     of = [(tid, rule) for tid, form in cfg.forms.items() for rule in form["facts_from"]]
-    check("2 nine kinds are used", {rule["kind"] for _tid, rule in of} == set(KINDS), of)
+    check("2 ten kinds are used", {rule["kind"] for _tid, rule in of} == set(KINDS) - {"normals_cnv"}, of)
     check("2 a table may have facts from two kinds of file", len([tid for tid, _rule in of]) > len({tid for tid, _rule in of}), of)
     for tid, rule in of:
         text = (REPO / "assets" / "report_columns.tsv").read_text().splitlines()
@@ -194,6 +196,33 @@ def events_at_the_place(case, manifest, run):
     path.write_text(text)
 
 
+def starting(tmp):
+    """The rule starts_on of the repository's own tables, for a case with and without the verdicts against the normals."""
+    usual = {t["id"]: t["default_filters"] for t in report_config.ReportConfig(REPO / "assets").tables}
+    held = {"cn_changes": "normals_cnv", "gene_regions": "normals_cnv_regions", "gene_segments": "normals_cnv_segments"}
+    for given in (True, False):
+        cfg = report_config.ReportConfig(REPO / "assets")
+        inputs = {kind: [tmp / "x"] for kind in held.values()} if given else {}
+        facts_beside.without_file(cfg, inputs)
+        facts_beside.start_on(cfg, inputs)
+        specs = {t["id"]: t for t in cfg.tables}
+        for tid in held:
+            buttons = next(c for c in cfg.forms[tid]["controls"] if c["kind"] == "show")["buttons"]
+            start, labels, columns = [b for b in buttons if b["start"]], [b["label"] for b in buttons], {c["column"] for c in cfg.columns[tid]}
+            reads = {n for b in buttons for n in b["filters"]}
+            check(f"6 {tid}, {given}: one button is the start, and it is the starting view", len(start) == 1 and start[0]["filters"] == specs[tid]["default_filters"], start)
+            check(f"6 {tid}, {given}: its buttons", ("Against normals" in labels, "Present method only: {n}" in labels) == (given, given), labels)
+            if given:
+                check(f"6 {tid}: it starts against the normals", start[0]["label"] == "Against normals" and reads & {"normals_view", "read_against"} <= columns, start)
+            else:
+                check(f"6 {tid}: without the file the starting view is the usual one, and no column of it is left", specs[tid]["default_filters"] == usual[tid]
+                      and not columns & {"normals_view", "normals_verdict", "read_against", "normals_tier"}, (specs[tid]["default_filters"], columns))
+    controls = [{"kind": "show", "buttons": [{"label": "These: {n}", "filters": report_config.parse_filter("a = x ; b != z")}, {"label": "All", "filters": {}}]}, {"kind": "box"}]
+    cells = {"a": ["x", "x", "y", "x"], "b": ["z", "w", "w", "v"]}
+    got = facts_beside.counted(controls, cells.__getitem__, 4)
+    check("6 the number in the label is that of the rows the button shows", [b["label"] for b in got[0]["buttons"]] == ["These: 2", "All"] and controls[0]["buttons"][0]["label"] == "These: {n}", got)
+
+
 def without(tmp):
     with zipfile.ZipFile(final_driver.ZIP) as zf:
         zf.extractall(tmp)
@@ -202,7 +231,7 @@ def without(tmp):
     handed = [p for name, of in sorted(manifest["rule_files"].items()) for p in ("--rule-file", f"{name}=rules/{of['file']}")]
     listed = (case / "inputs.tsv").read_text().splitlines(keepends=True)
     lines = [ln for ln in listed if not set(ln.rstrip("\n").split("\t")) & set(KINDS)]
-    check("4 the example is handed the nine files", len(listed) - len(lines) == 9, len(listed) - len(lines))
+    check("4 the example is handed the eleven files", len(listed) - len(lines) == 11, len(listed) - len(lines))
     (case / "less.tsv").write_text("".join(lines))
 
     def run(script, *more):
@@ -214,12 +243,14 @@ def without(tmp):
         return
     built, facts = final_report.read_manifest(case / "built"), {"hg38_one_piece", "hg38_all_in_one_piece", "alt_molecules", "alt_molecules_found", "whole_entry_deletion",
                                                                         "strand_reads", "normals_reads", "normals_word", "strand_line",
-                                                                        "normals_list", "normals_class", "normals_keeps", "normals_left_out", "normals_low", "reads_low", "normals_verdict"}
+                                                                        "normals_list", "normals_class", "normals_keeps", "normals_left_out", "normals_low", "reads_low", "normals_verdict", "normals_view"}
+    # the table of the verdicts is not there, and the table of the changes holds the segments against the run-mates alone
+    against = {"normals_cnv", "cn_changes"}
     # the tier rests on one of the facts (events_at_the_place): these columns differ in the one event that lies at such a place
     rests = {"tier", "tier_rank", "known_place_doubt"}
     other = {t["id"]: t for t in built["tables"]}
     for t in manifest["tables"]:
-        if t["status"] != "built":
+        if t["status"] != "built" or t["id"] in against:
             continue
         full, _n = cells_of(case / "report", manifest, t["id"])
         bare, _n = cells_of(case / "built", built, t["id"])
@@ -227,6 +258,14 @@ def without(tmp):
               [n for n in full if n not in facts | rests and full[n] != bare.get(n)])
         for name in facts & set(bare):
             check(f"4 {t['id']}: {name} reads not counted", set(bare[name]) <= {NOT_COUNTED, "none", "not stated", "not applicable"} and NOT_COUNTED in bare[name], set(bare[name]))
+    check("4 without the verdicts their table did not run", other["normals_cnv"]["status"] == "not run" and "read_against" not in other["cn_changes"]["columns"], other["normals_cnv"])
+    here, there = cells_of(case / "report", manifest, "cn_changes")[0], cells_of(case / "built", built, "cn_changes")[0]
+    segments = cells_of(case / "report", manifest, "gene_segments")[0]
+    stands = {f"{r}:{a}-{b}" for r, a, b, seen, first in zip(*(segments[n] for n in ("region", "start", "end", "normals_view", "default_view"))) if (seen, first) == ("yes", "yes")}
+    alone = {i for i, a in zip(here["change_id"], here["read_against"]) if a == "the run-mates only"}
+    check("4 with them the table of the changes leaves out the segments that a verdict stands for, and nothing else",
+          alone < set(there["change_id"]) and {i for i, a in zip(here["change_id"], here["read_against"]) if a != "the normals"} <= set(there["change_id"])
+          and stands and set(there["change_id"]) - set(here["change_id"]) == stands, sorted(set(there["change_id"]) - set(here["change_id"])))
     events_at_the_place(case, manifest, run)
     path = next(case.glob("**/*.allele_molecules.tsv"))
     check("4 the check of the report as it was built", run("check_report.py", "--report", "report", "--inputs", "inputs.tsv").returncode == 0)
@@ -239,6 +278,7 @@ def without(tmp):
 def main():
     with tempfile.TemporaryDirectory(prefix="facts_beside_") as folder:
         units(Path(folder))
+        starting(Path(folder))
         without(Path(folder))
     assets()
     page()

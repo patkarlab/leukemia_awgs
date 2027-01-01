@@ -664,6 +664,8 @@
         held = [["table", { "class": "fr-table" }, [
           ["thead", {}, [["tr", {}, columns.map(function (c) { return text("head:" + part.id + ":" + c.heading, "th", { scope: "col", title: c.about }, [c.heading]); })]]],
           ["tbody", { "data-rows": part.id }, grouped(part, columns.length, rows, metGroup)]]]].concat(follows(listed.map(tableOf), inCells(["row", "under"])));
+        // what must be read with the rows of one of its tables
+        listed.map(tableOf).filter(function (t, n, all) { return all.indexOf(t) === n; }).forEach(function (t) { held = held.concat(beside(t)); });
       }
       blocks.push([part.id, ["section", { "class": "fr-part", "data-part": part.id, "data-block": part.id }, [heading("block:" + part.id, part.title, (final.under || {})[part.id])]
         .concat(held.length ? held : [text("block:" + part.id + ":none", "p", { "class": "fr-small" }, [word("final_none_included")])])]]);

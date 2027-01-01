@@ -5,16 +5,18 @@
  *
  *   CNV_NORMALS_READS         counts the alignment over the fixed bins, and gives each molecule to a copy of its chromosome
  *   CNV_NORMALS_CNVKIT        CNVkit against the pooled normals
- *   CNV_NORMALS_EXOME_DEPTH   ExomeDepth, the caller inside DECoN, on the same counts
+ *   CNV_NORMALS_EXOME_DEPTH   ExomeDepth, the caller inside DECoN, on the same counts (switched by params.cnv_normals_exome_depth; off)
  *   CNV_NORMALS_VERDICT       one verdict for each gene and piece of a gene, and the two copies of each chromosome arm
  *
  *   t2t/copy_number_normals/<id>/<id>.normals_cnv.tsv        the verdicts with every reading
  *   t2t/copy_number_normals/<id>/<id>.normals_cnv_regions.tsv   the same in one line for each region
+ *   t2t/copy_number_normals/<id>/<id>.normals_cnv_segments.tsv  of each segment of the gene-level step whether the starting view has such a change there
  *   t2t/copy_number_normals/<id>/<id>.normals_arms.tsv       the chromosome arms
  *   t2t/copy_number_normals/<id>/<id>.normals_cnv_pool.tsv   how many normals, and whether X and Y were read
  *   t2t/copy_number_normals/<id>/<id>.normals_counts.tsv.gz  the counts, the one file a normal needs to join the pool
  *
- * It stands beside the gene-level step, which is not changed, and no other step reads it.
+ * It stands beside the gene-level step, which is not changed, and no other step reads it. In the report of such a sample it
+ * makes the starting view, and what only the gene-level step sees stands under a button of its own.
  */
 process CNV_NORMALS_READS {
     tag   "${meta.id} [${meta.panel}]"
@@ -170,7 +172,8 @@ process CNV_NORMALS_VERDICT {
     conda params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(copies), path(cnr), path(cns), path(pool), path(calls), path(fit), path(junctions, stageAs: 'junctions/*')
+    tuple val(meta), path(copies), path(cnr), path(cns), path(pool), path(calls), path(fit), path(junctions, stageAs: 'junctions/*'),
+          path(segments, stageAs: 'segments/*'), path(lesion_targets, stageAs: 'targets/*'), path(gene_groups, stageAs: 'groups/*')
     path normals
     path rules
     path bands
@@ -178,12 +181,16 @@ process CNV_NORMALS_VERDICT {
     output:
     tuple val(meta), path("${meta.id}.normals_cnv.tsv"),       emit: verdicts
     tuple val(meta), path("${meta.id}.normals_cnv_regions.tsv"), emit: regions
+    tuple val(meta), path("${meta.id}.normals_cnv_segments.tsv"), emit: segments, optional: true
     tuple val(meta), path("${meta.id}.normals_arms.tsv"),      emit: arms
     tuple val(meta), path("${meta.id}.normals_cnv_pool.tsv"),  emit: pool
     path "versions.yml",                                       emit: versions, topic: versions
 
     script:
-    def seen = junctions ? "--junctions ${junctions}" : ''
+    def seen  = junctions ? "--junctions ${junctions}" : ''
+    def exome = calls ? "--exome-depth ${meta.id}" : ''
+    def marks = (lesion_targets ? "--lesion-targets ${lesion_targets} " : '') + (gene_groups ? "--gene-groups ${gene_groups}" : '')
+    def apart = segments ? "--segments ${segments} --out-segments ${meta.id}.normals_cnv_segments.tsv" : ''
     """
     set -euo pipefail
 
@@ -191,9 +198,8 @@ process CNV_NORMALS_VERDICT {
     cnv_verdict.py \\
         --bins        ${normals}/cnv_bins.tsv.gz \\
         --exons       ${normals}/cnv_exons.tsv.gz \\
-        --cnvkit      ${meta.id} \\
-        --exome-depth ${meta.id} \\
-        --copies      ${copies} ${seen} \\
+        --cnvkit      ${meta.id} ${exome} \\
+        --copies      ${copies} ${seen} ${marks} ${apart} \\
         --limits      ${normals}/cnv_limits.tsv \\
         --rules       ${rules} \\
         --out         ${meta.id}.normals_cnv.tsv \\
@@ -222,7 +228,7 @@ process CNV_NORMALS_VERDICT {
 
     stub:
     """
-    touch ${meta.id}.normals_cnv.tsv ${meta.id}.normals_cnv_regions.tsv ${meta.id}.normals_arms.tsv ${meta.id}.normals_cnv_pool.tsv
+    touch ${meta.id}.normals_cnv.tsv ${meta.id}.normals_cnv_regions.tsv ${meta.id}.normals_cnv_segments.tsv ${meta.id}.normals_arms.tsv ${meta.id}.normals_cnv_pool.tsv
     echo '"${task.process}": stub' > versions.yml
     """
 }

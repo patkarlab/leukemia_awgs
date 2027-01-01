@@ -502,6 +502,7 @@ gene_regions	copies_here_expected	46	Copies expected here	no	no	result	none	The 
 gene_regions	normals_low	217	Low in the normals	no	yes	result	none	In how many normals of the lists the region reads low against its own chromosome, of those it was read in; none where it reads low in none.
 gene_regions	reads_low	218	Reads low in every normal	no	yes	wording	none	Whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
 gene_regions	normals_verdict	7	Against the normals	yes	yes	result	none	What the table of genes and exons against the normals says of the region, in one line. The call of this row is made against the run-mates and does not change with it.
+gene_regions	normals_view	219	In the view against the normals	no	no	result	none	Whether the region has a row in the starting view of the table of genes and exons against the normals.
 gene_segments	region	1	Region	yes	yes	result	none	The region of the panel the segment lies in.
 gene_segments	chrom	202	Chr	no	yes	result	none	The chromosome.
 gene_segments	start	203	Start	no	yes	result	none	The fitted first position of the segment.
@@ -553,6 +554,7 @@ gene_segments	normals_low	217	Low in the normals	no	yes	result	none	In how many 
 gene_segments	reads_low	218	Reads low in every normal	no	yes	wording	none	Whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
 gene_segments	no_reads	14	No reads	yes	yes	result	none	Whether the loss has no reads, or almost none, over bins that a run-mate can read: both copies may be lost. Such a row is in the default view; a place that no run-mate can read either is not named here.
 gene_segments	normals_verdict	3	Against the normals	yes	yes	result	none	What the table of genes and exons against the normals says of the region, in one line. The call of this row is made against the run-mates and does not change with it.
+gene_segments	normals_view	219	In the view against the normals	no	no	result	none	Whether the starting view of the table of genes and exons against the normals has a change of the same kind over half of the segment or more.
 junction_depth_support	sv_id	201	Junction	no	yes	result	none	The junction, by the id of its record in the table of junctions.
 junction_depth_support	sv_type	2	Type	yes	yes	result	none	The type the callers give the junction.
 junction_depth_support	region	1	Region	yes	yes	result	none	The region of the panel the junction lies in.
@@ -598,7 +600,7 @@ normals_cnv	start	206	Start	no	yes	result	none	The first position of the interva
 normals_cnv	end	207	End	no	yes	result	none	The last position of the interval.
 normals_cnv	direction	4	Change	yes	yes	result	none	Loss or gain; none where nothing votes for a change.
 normals_cnv	tier	5	Tier	yes	yes	result	none	1: two votes that do not rest on each other. 2: one that is strong by itself. 3: one that is weak. review: weak depth, and the two copies alike. copies only: the copies differ and depth does not say how. not assessed: the place was not read.
-normals_cnv	view	210	Starting view	no	no	result	none	Whether the row is in the starting view: tier 1 or 2 (a row of cnv_normal_rules.tsv).
+normals_cnv	view	210	Starting view	no	no	result	none	Whether the row is in the starting view: tier 1 or 2, or tier 3 of a gene the panel marks for such a change (rows of cnv_normal_rules.tsv).
 normals_cnv	votes	6	Votes	yes	yes	result	none	The readings that vote for the change.
 normals_cnv	against	212	Against	no	yes	result	none	The reading that speaks against it.
 normals_cnv	copies_read	7	Copies by depth	yes	yes	result	none	The mean copies over all cells that the depth against the normals gives.
@@ -609,7 +611,7 @@ normals_cnv	z	8	Depth (z)	yes	no	result	none	The depth against that around it, o
 normals_cnv	depth_vote	218	Vote of CNVkit	no	no	result	none	yes: beyond the limit from the normals. abstains: the bins of the sample scatter too much. not read: too little of the interval has bins, or X and Y without enough normals of the sex.
 normals_cnv	exome_depth_bf	219	Bayes factor	no	no	result	none	Of the call of ExomeDepth that covers half of the exons or more; none without a call.
 normals_cnv	exome_depth_ratio	220	Molecules over expected	no	no	result	none	The molecules at the exons over those ExomeDepth expects from the normals.
-normals_cnv	exome_depth_vote	221	Vote of ExomeDepth	no	no	result	none	yes: beyond the limit from the normals. abstains: the exons of the sample scatter more than chance.
+normals_cnv	exome_depth_vote	221	Vote of ExomeDepth	no	no	result	none	yes: beyond the limit from the normals. abstains: the exons of the sample scatter more than chance. off: the method has no vote (a row of cnv_normal_rules.tsv).
 normals_cnv	larger_copy_pct	9	Larger copy (%)	yes	no	result	none	The share of the copy with more molecules, among the molecules given to a copy. 50: alike.
 normals_cnv	copies_z	223	Copies (z)	no	no	result	none	The difference of the two copies over the spread that chance gives.
 normals_cnv	copies_share_pct	224	Molecules given to a copy (%)	no	no	result	none	The share of the bases on molecules that a phased variant gives to one copy.
@@ -619,6 +621,10 @@ normals_cnv	junction_id	227	Junction	no	yes	result	none	The deletion or duplicat
 normals_cnv	junction_molecules	10	Junction molecules	yes	yes	result	none	Its molecules.
 normals_cnv	junction_vote	229	Vote of the junction	no	no	result	none	yes: it has the molecules the rule asks for.
 normals_cnv	stands_in	230	Shown as	no	no	wording	none	For a whole gene outside the starting view: the piece that stands for it.
+normals_cnv	no_reads	11	No reads	yes	yes	result	none	Whether the loss has no reads, or almost none, where the normals have theirs: both copies may be lost.
+normals_cnv	marked	232	Marked for	no	no	result	none	The change the panel marks a gene of the row for: loss for a deletion target, gain for a gene highlighted for gain.
+normals_cnv	weak	233	Weak	no	yes	result	none	yes: the row is in the starting view with one weak vote only, because the panel marks the gene for such a change.
+normals_cnv	copies_expected	234	Copies expected	no	yes	result	none	The copies the normals of the sex of the sample have there.
 normals_arms	arm	1	Arm	yes	yes	result	none	The chromosome arm.
 normals_arms	background_bins	202	Background bins	no	no	result	none	The bins outside the panel on the arm that its depth is read from.
 normals_arms	log2	3	Depth (log2)	yes	yes	result	none	The median depth of the arm against the normals.
@@ -1369,6 +1375,8 @@ cn_changes	change_id	24	Key	no	no	result	none	The key of the row.
 cn_changes	place	25	Order	no	no	result	none	The place of the row in the starting order.
 cn_changes	gene_exons	28	Exons of the gene	no	no	result	none	The exons the segment covers of the gene in the column Gene, whole or in part, in the transcript the report draws; none where it covers no exon of it.
 cn_changes	reads_low	31	Reads low in every normal	no	yes	wording	none	Of a segment inside a gene: whether the region reads low in every normal of the lists, so that a loss cannot be told from depth there. The words are a row of normal_list_rules.tsv. It filters nothing.
+cn_changes	normals_tier	32	Normals	yes	yes	result	none	Of a change inside a gene that the normals of the panel show: the tier of the verdict and the readings that vote for it. none: only the run-mates show it.
+cn_changes	read_against	33	Read against	no	yes	result	none	What a change inside a gene is read against: the normals of the panel, or the other samples of the run alone.
 cn_drivers	gene	1	Gene	yes	yes	result	none	The entry of the panel.
 cn_drivers	reading	2	Reading	yes	yes	result	none	Tumour suppressor gene loss: the gene is marked as a tumour suppressor and has fewer copies than expected. Oncogene gain: it is marked as an oncogene and has more.
 cn_drivers	copies	3	Copies	yes	yes	result	none	The copies the chosen hypothesis gives the gene, as the table of the regions says them: those of the segment the gene lies in, 0 where nothing of the gene is left.

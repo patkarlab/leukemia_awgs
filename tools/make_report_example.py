@@ -2329,16 +2329,18 @@ def make_region_marks(work):
 
 
 # region: the piece of it (first and last share of its length), exons, change, tier, votes, reading of each: z, Bayes factor, larger copy
-# and its z, molecules of the junction; what stands against it
+# and its z, molecules of the junction; what stands against it. ExomeDepth is off, as in the pipeline: its factor is not shown
 NORMALS_ROWS = {
+    "GENE4": ((0.67, 1.0), "4", "loss", "2", "depth", (-8.2, None, 51, 0.4, None), ""),
     "GENE12": ((0.4, 0.6), "3-5", "loss", "1", "depth+copies+junction", (-9.4, 41.2, 83, 5.1, 17), ""),
-    "GENE13": ((0.0, 1.0), "all", "loss", "1", "depth+copies", (-14.8, 63.0, 88, 9.7, None), ""),
+    "GENE13": ((0.485, 0.895), "15-28", "loss", "1", "depth+copies+junction", (-14.8, 63.0, 88, 9.7, 14), ""),
     "GENE14": ((0.05, 0.25), "2", "gain", "2", "junction", (1.9, None, 57, 1.2, 11), ""),
     "GENE18": ((0.3, 0.5), "4-6", "loss", "2", "depth", (-7.1, 22.4, 52, 0.6, None), "both copies"),
     "GENE19": ((0.2, 0.3), "7", "gain", "3", "depth", (3.9, None, None, None, None), ""),
     "GENE22": ((0.0, 0.4), "1-2", "loss", "review", "depth", (-4.0, None, 51, 0.3, None), "against"),
 }
 NORMALS_UNREAD = ("GENE15", "GENE16")
+NORMALS_MARKED = {"GENE19": "gain"}           # the panel marks the gene for the change: one weak vote puts it into the starting view
 NORMALS_ARMS = {"5q": (-0.31, 41.0, 60.2, "loss of one copy", 58), "8q": (0.27, 20.1, 31.8, "gain of one copy", 50), "9p": (0.004, 36.5, 48.3, "two of one copy, none of the other", 37),
                 "2p": (0.011, 1.4, 0.9, "the copies alike", None), "7q": (-0.006, 0.0, -0.4, "the copies alike", None), "18p": (0.004, None, None, "not read", None)}
 
@@ -2352,22 +2354,22 @@ def make_normals_copies(work):
         name, start, end = r["region"], int(r["start"]), int(r["end"])
         regions.append(name)
         plain = dict.fromkeys(cnv_verdict.COLUMNS, ".") | dict(region=name, genes=name, exons="all", part="whole gene", chrom=r["chrom"], start=start, end=end, tier="none", view="no", votes="none", against="none",
-                                                               proposed_by="gene", depth_vote="no", exome_depth_vote="no", copies_vote="no", junction_vote="no")
+                                                               proposed_by="gene", depth_vote="no", exome_depth_vote="off", copies_vote="no", junction_vote="no",
+                                                               marked=NORMALS_MARKED.get(name, "none"), weak="no", no_reads="none", copies_expected=2)
         if name in NORMALS_UNREAD:
-            rows.append(plain | dict(tier="not assessed", depth_vote="not read", exome_depth_vote="not read", copies_vote="abstains"))
+            rows.append(plain | dict(tier="not assessed", depth_vote="not read", copies_vote="abstains"))
             continue
         plain |= dict(copies_read="2.00", log2="0.01", log2_around="0.01", z="0.1", larger_copy_pct=52, copies_z=0.5, copies_share_pct=74, molecules=212)
         if name not in NORMALS_ROWS:
             rows.append(plain)
             continue
-        (a, b), exons, change, tier, votes, (z, factor, larger, copies_z, molecules), beside = NORMALS_ROWS[name]
+        (a, b), exons, change, tier, votes, (z, _factor, larger, copies_z, molecules), beside = NORMALS_ROWS[name]
         level = {"loss": -0.7, "gain": 0.45}[change]
         length, said = end - start, votes.split("+")
-        row = plain | dict(exons=exons, start=start + int(a * length), end=start + int(b * length), direction=change, tier=tier, view="yes" if tier in "12" else "no", votes=votes, z=z, log2=f"{level:.2f}",
+        weak = tier == "3" and NORMALS_MARKED.get(name) == change
+        row = plain | dict(exons=exons, start=start + int(a * length), end=start + int(b * length), direction=change, tier=tier, view="yes" if weak or tier in "12" else "no", weak="yes" if weak else "no", votes=votes, z=z, log2=f"{level:.2f}",
                            copies_read=f"{2 * 2 ** level:.2f}", part="whole gene" if exons == "all" else "1 exon" if exons.isdigit() else "2 to 3 exons", proposed_by="gene" if exons == "all" else "junction" if molecules else "CNVkit",
                            against="copies" if beside == "against" else "none", depth_vote="yes" if "depth" in said else "no")
-        if factor:
-            row |= dict(exome_depth_bf=factor, exome_depth_ratio=f"{2 ** level:.2f}", exome_depth_vote="yes")
         row |= dict(larger_copy_pct=larger or ".", copies_z=copies_z or ".", copies_vote=beside or ("yes" if "copies" in said else "no" if larger else "abstains"))
         if molecules:
             row |= dict(junction_id="made_up_junction", junction_molecules=molecules, junction_vote="yes")
@@ -2376,7 +2378,9 @@ def make_normals_copies(work):
     out.mkdir(parents=True)
     note = ["made up; no patient"]
     write_table(out / f"{CASE}.normals_cnv.tsv", cnv_verdict.COLUMNS, rows, notes=note)
-    write_table(out / f"{CASE}.normals_cnv_regions.tsv", ["region", "normals_verdict"], [dict(region=n, normals_verdict=w) for n, w in cnv_verdict.said_of_regions(rows, regions, rules)], notes=note)
+    write_table(out / f"{CASE}.normals_cnv_regions.tsv", cnv_verdict.REGION_COLUMNS, [dict(zip(cnv_verdict.REGION_COLUMNS, x)) for x in cnv_verdict.said_of_regions(rows, regions, rules)], notes=note)
+    segments = cnv_verdict.read_segments(work / "published" / "t2t" / "gene_cnv" / f"{CASE}.gene_cnv_segments.tsv")
+    write_table(out / f"{CASE}.normals_cnv_segments.tsv", cnv_verdict.SEGMENT_COLUMNS, [dict(zip(cnv_verdict.SEGMENT_COLUMNS, x)) for x in cnv_verdict.seen_of_segments(rows, segments)], notes=note)
     arms = []
     for arm, (log2, difference, z, reading, cells) in NORMALS_ARMS.items():
         arms.append(dict(arm=arm, background_bins=400, log2=log2, regions=2 if z is None else 14, phase_sets=5 if z is None else 48, molecules=2100 if z is None else 41000, left_out="." if z is None else "GENE11",

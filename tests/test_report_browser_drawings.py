@@ -698,7 +698,11 @@ def main(argv=None):
             return (genes.get(place[0]) or {}).get(region) if place else None
         in_both = [r for r in by_place if held(r) and held(r).get("t2t") and by_place[r]["hg38"]]
         inner = cells("gene_segments")
-        inside = [inner["region"][r] for r in range(len(inner["region"])) if inner["default_view"][r] == "yes" and inner["region"][r] in in_both]
+        # the changes a reader sees first, by their rows and by the regions they lie in
+        change_keys, change_cells = keys("cn_changes"), cells("cn_changes")
+        first = list(table_view.evaluate(change_cells, {"filters": specs["cn_changes"]["default_filters"], "sort": []}, set(manifest["words"])))
+        seen_first = {change_cells["region"][r] for r in first}
+        inside = [inner["region"][r] for r in range(len(inner["region"])) if inner["region"][r] in seen_first and inner["region"][r] in in_both]
         repeat = cells(REPEATS)
         exons_of = {r: held(r)["t2t"]["starts"] for r in in_both}
         chosen_genes = [
@@ -733,8 +737,7 @@ def main(argv=None):
         gene_one = chosen_genes[0][0]
         end_key = placed[0]
         chart = manifest["charts"]
-        change_keys, change_cells = keys("cn_changes"), cells("cn_changes")
-        gene_row = next(k for k, r in zip(change_keys, change_cells["region"]) if r == gene_one)
+        gene_row = next(change_keys[r] for r in first if change_cells["region"][r] == gene_one)
         switches = ["genome", "circle", "chromosome:" + changes[start][0]["chrom"], f"gene:{gene_one}|{gene_one}", f"event:{EVENTS}|{end_key}"] + \
             ["chart:" + c["id"] for c in chart if c["status"] == "built"]
         captions = {"genome": "A made-up caption <b>of the genome</b>", f"event:{EVENTS}|{end_key}": "A made-up caption of the event"}
@@ -748,7 +751,7 @@ def main(argv=None):
                 "repeats_widest": of_repeats.index(max(of_repeats)), "switches": switches, "captions": captions,
                 "chart_part": [chart[0]["tab"], part_of[chart[0]["id"]]], "ticks": [["cn_changes", gene_row], [EVENTS, end_key]]}
         regions_ = cells("gene_regions")
-        inner_row = next(r for r in range(len(change_keys)) if change_cells["region"][r] in in_both
+        inner_row = next(r for r in first if change_cells["region"][r] in in_both
                          and rules["call"][regions_["call"][keys("gene_regions").index(change_cells["region"][r])]] == "unchanged")
         plan.update(inner_neutral=[change_cells["region"][inner_row], by_place[change_cells["region"][inner_row]]["hg38"][0]], inner_key=change_keys[inner_row],
                     no_data=next(c["name"] for c in base["references"]["hg38"] if not of(arms, start, c["name"])))

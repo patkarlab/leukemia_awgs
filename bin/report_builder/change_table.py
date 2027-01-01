@@ -24,6 +24,12 @@ gene of its region and how far away it is, and carries no reading.
   rule of report_forms.tsv
   changes_of  KARYOTYPES|SEGMENTS: the kind of the karyotype records and the
               table of the report that holds the segments
+              KARYOTYPES|SEGMENTS|VERDICTS: and the table of the verdicts against the normals
+              of the panel (bin/cnv_verdict.py). A case that has it gets a row for every
+              verdict of its starting view, and the segments that no such verdict covers by
+              half or more (their column normals_view) say in read_against that only the
+              run-mates show them. A case without it has none of this and not the two
+              columns NORMALS_COLUMNS
 """
 
 from __future__ import annotations
@@ -38,7 +44,10 @@ NOT_ASSESSED, NONE = "not assessed", "none"
 COLUMNS = ["change_id", "hypothesis", "change", "state", "size", "size_bp", "copies", "copies_expected", "major_minor",
            "cells", "cells_interval", "allele_share", "allele_sites", "junction", "junction_reads", "junction_molecules",
            "chrom", "start", "end", "found_in", "region", "gene", "genes", "reading", "exons", "gene_exons", "known_place", "reads_low", "iscn_karyotype", "iscn_sequence_based", "place"]
+NORMALS_COLUMNS = ["read_against", "normals_tier"]
 IN_GENOME, IN_GENE = "bins of 1 Mb, GRCh38", "bins of 1 kb, T2T-CHM13"
+IN_NORMALS = "fixed bins against the normals, T2T-CHM13"
+AGAINST_NORMALS, RUN_MATES_ONLY, NOT_APPLICABLE = "the normals", "the run-mates only", "not applicable"
 # How the junctions at the edges of a segment rank in the order of the rows.
 JUNCTIONS = {"a junction at both edges": 1, "a junction at one edge": 2}
 STATES = {"GAIN": "gain", "LOSS": "loss", "HOMOZYGOUS_LOSS": "loss"}
@@ -135,7 +144,51 @@ def named_by_place(region, state, genes, beside, transcripts, exons) -> str:
     return f"{','.join(genes)} {state}{said}"
 
 
-def gene_rows(held, groups=None, here=None, words=None, places=None) -> list:
+def verdict_rows(held, groups=None, segments=None) -> list:
+    """The changes inside genes that the normals of the panel show: a row for each verdict of the starting view."""
+    cells = {n: held["column"](n) for n in ("region", "genes", "exons", "chrom", "start", "end", "direction", "tier", "view", "weak",
+                                            "votes", "copies_read", "copies_expected", "no_reads", "junction_molecules", "junction_vote")}
+    # what is known of the region in the normals, and of a place where a segment of the same kind lies over the change
+    low, places = {}, []
+    if segments is not None and "reads_low" in segments["names"]:
+        low = dict(zip(segments["column"]("region"), segments["column"]("reads_low")))
+    if segments is not None and "known_place" in segments["names"]:
+        places = [(region, STATES.get(call), int(start), int(end), said) for region, call, start, end, said
+                  in zip(*(segments["column"](n) for n in ("region", "call", "start", "end", "known_place"))) if said != NONE]
+
+    def known(region, state, start, end):
+        return next((said for of, kind, a, b, said in places if (of, kind) == (region, state)
+                     and 2 * (min(b, end) - max(a, start)) >= min(b - a, end - start)), NONE)
+    rows = []
+    for r in range(held["rows"]):
+        x = {n: c[r] for n, c in cells.items()}
+        if x["view"] != "yes":
+            continue
+        size, state, genes = int(x["end"]) - int(x["start"]), x["direction"], x["genes"].split(";")
+        exons = x["exons"]
+        which = ", the whole gene" if exons == "all" else f", exon{'s' if '-' in exons else ''} {exons}"
+        gene, reading = gene_groups.reading_of(groups, genes, state)
+        joined = x["junction_vote"] == "yes"
+        rows.append(dict(
+            change_id=f"{x['region']}:{x['start']}-{x['end']}:normals", hypothesis=EVERY,
+            change=f"{','.join(genes)} {state}{which if len(genes) == 1 else ''}{', weak' if x['weak'] == 'yes' else ''}",
+            state=state, size=size_text(size), size_bp=size, copies=NOT_ASSESSED if x["copies_read"] == "." else x["copies_read"],
+            copies_expected=x["copies_expected"], major_minor=NOT_ASSESSED, cells=NOT_ASSESSED, cells_interval=NOT_ASSESSED,
+            allele_share=NOT_ASSESSED, allele_sites=NOT_ASSESSED, junction="at both edges" if joined else NONE,
+            junction_reads=NOT_APPLICABLE, junction_molecules=x["junction_molecules"] if joined else NONE,
+            chrom=x["chrom"], start=x["start"], end=x["end"], found_in=IN_NORMALS, region=x["region"], gene=gene, genes=",".join(genes),
+            reading=reading, exons=exons_said(x["genes"], exons), gene_exons=exons_of(gene, x["genes"], exons),
+            known_place=known(x["region"], state, int(x["start"]), int(x["end"])),
+            reads_low=low.get(x["region"], NONE), iscn_karyotype="not stated", iscn_sequence_based="not stated", place=0,
+            read_against=AGAINST_NORMALS,
+            normals_tier=f"{'weak, ' if x['weak'] == 'yes' else ''}tier {x['tier']}: {x['votes'].replace('+', ', ')}"
+                         + ("" if x["no_reads"] == NONE else f"; {x['no_reads']}")))
+    rows.sort(key=lambda x: (x["normals_tier"].startswith("weak"), x["junction"] == NONE))
+    return rows
+
+
+def gene_rows(held, groups=None, here=None, words=None, places=None, apart=False) -> list:
+    """The segments of the default view; `apart`: those the normals do not show."""
     if held is None:
         return []
     cells = {n: held["column"](n) for n in (
@@ -144,9 +197,10 @@ def gene_rows(held, groups=None, here=None, words=None, places=None) -> list:
     # what is known of the junction at both edges of a segment; a panel without that table has no such column
     # and of its region in the normals
     known, low = (held["column"](n) if n in held["names"] else [NONE] * held["rows"] for n in ("known_place", "reads_low"))
+    shown = held["column"]("normals_view") if apart else None
     rows = []
     for r in range(held["rows"]):
-        if cells["default_view"][r] != "yes":
+        if cells["default_view"][r] != "yes" or apart and shown[r] == "yes":
             continue
         size = int(cells["end"][r]) - int(cells["start"][r])
         exons = cells["exons"][r]
@@ -176,18 +230,31 @@ def gene_rows(held, groups=None, here=None, words=None, places=None) -> list:
     return [row for _rank, _row, row in rows]
 
 
-def make(karyotypes, segments, groups=None, here=None, words=None, places=None):
+def make(karyotypes, segments, groups=None, here=None, words=None, places=None, verdicts=None):
     """(names, {name: [cells]}): the changes in the genome by hypothesis, then the
     segments inside genes, those with a junction at their edges first. `here` gives
     {region: (copies, copies expected)} under one hypothesis (region_copies.py); the
     copies of a segment are then those of its region times its level. `places` gives the
-    place of each gene on the reference of the segments."""
+    place of each gene on the reference of the segments. `verdicts` is the table of the
+    verdicts against the normals, where the case has one."""
+    names = list(COLUMNS)
     try:
-        rows = genome_rows(karyotypes) + gene_rows(segments, groups, here, words, places)
+        if verdicts is None:
+            rows = genome_rows(karyotypes) + gene_rows(segments, groups, here, words, places)
+        else:
+            names += NORMALS_COLUMNS
+            genome, alone = genome_rows(karyotypes), gene_rows(segments, groups, here, words, places, "normals_view" in (segments or {"names": ()})["names"])
+            for of, against in ((genome, NOT_APPLICABLE), (alone, RUN_MATES_ONLY)):
+                for row in of:
+                    row.update(read_against=against, normals_tier=NOT_APPLICABLE if of is genome else NONE)
+            first = verdict_rows(verdicts, groups, segments)
+            for n, row in enumerate(first + alone, 1):
+                row["place"] = 1000 + n
+            rows = genome + first + alone
     except (KeyError, TypeError, ValueError) as exc:
         raise ChangeError(f"a change cannot be read: {exc!r}") from exc
     twice = [r["change_id"] for r in rows if sum(1 for o in rows if o["change_id"] == r["change_id"]) > 1]
     for n, row in enumerate(rows):
         if row["change_id"] in twice:
             row["change_id"] += f":{row['chrom']}:{row['start']}"
-    return list(COLUMNS), {name: [str(row[name]) for row in rows] for name in COLUMNS}
+    return names, {name: [str(row[name]) for row in rows] for name in names}

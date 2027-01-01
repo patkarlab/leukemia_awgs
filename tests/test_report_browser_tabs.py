@@ -913,15 +913,17 @@ def main(argv=None):
                                 "other": next(v for v in c["values"] if v != c["start"])}
                                for c in controls if c["kind"] == "steps"],
                      "boxes": [], "both": None}
+            first = rows_of(table, show["buttons"][start_show]["filters"], [])
             for box in boxes:
                 # What is typed: a value of the column that is not a quick
                 # button, the middle one, so that it leaves rows out; a box
-                # takes whole numbers, the other kinds any number. A lowest
+                # takes whole numbers, the other kinds any number. The values are those
+                # of the rows the button of the start shows. A lowest
                 # value leaves rows out only when it lies above the
                 # smallest value of the column.
                 whole = box["kind"] not in rc.ANY_NUMBER_KINDS
                 numbers = sorted({int(number(c)) if whole else number(c)
-                                  for c in store[table["id"]][box["column"]]
+                                  for c in (store[table["id"]][box["column"]][r] for r in first)
                                   if table_view.to_number(c) is not None})
                 free = [n for n in numbers if n not in box["values"] and n > 0
                         and (box["kind"] == "highest" or n > numbers[0])]

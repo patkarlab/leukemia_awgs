@@ -61,7 +61,11 @@ report_forms.tsv):
                 panel its rows name in the first columns, or, for a name
                 that is no entry, of the region in the last
                 (gene_findings.py)
-  changes_of    KIND|TABLE: the rows are the changes of copy number, from the
+  starts_on     KIND; BUTTON or KIND; BUTTON; COLUMN|COLUMN: a case with a file of that
+                kind starts on that show button of the table; a case without it has
+                not the columns named last, nor a button that reads them
+                (facts_beside.py)
+  changes_of    KIND|TABLE or KIND|TABLE|VERDICTS: the rows are the changes of copy number, from the
                 karyotype records of that kind and the segments of that table
                 (change_table.py)
   panel_of      KIND: the rows are the lines of the marrow panel of the
@@ -259,7 +263,7 @@ BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "panel_of", "drivers_of",
-              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered", "risk_words", "facts_from", "added_line")
+              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered", "risk_words", "facts_from", "added_line", "starts_on")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -1062,7 +1066,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None,
+                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None, "starts_on": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1129,7 +1133,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None,
+            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None, "starts_on": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1212,11 +1216,14 @@ class ReportConfig:
             form["blocks"] = {"kind": kind}
         if "changes_of" in of:
             kind, _bar, source = of["changes_of"].partition("|")
+            source, _bar, verdicts = source.partition("|")
+            if verdicts and (verdicts not in by_id or verdicts in (source, table)):
+                raise ConfigError(f"{where}: changes_of: no table {verdicts}")
             if made or kind not in self.inputs or source not in by_id or source == table \
                     or by_id[table]["kinds"] != [kind] + by_id[source]["kinds"]:
                 raise ConfigError(f"{where}: changes_of is KIND|TABLE, and the kinds of the table are "
                                   f"that kind and those of {source}")
-            form["changes_of"] = {"kind": kind, "table": source}
+            form["changes_of"] = {"kind": kind, "table": source, "verdicts": verdicts or None}
         if "panel_of" in of:
             kind = of["panel_of"]
             if made or kind not in self.inputs or by_id[table]["kinds"] != [kind]:
@@ -1271,6 +1278,15 @@ class ReportConfig:
                                   f"a table read from files; a fourth part can only read \"{facts_beside.ONLY_WITH}\"")
             form["facts_from"].append({"kind": said[0], "key": column_names(said[1], f"{where}, facts_from"),
                                        "columns": column_names(said[2], f"{where}, facts_from"), "only_with": only})
+        if "starts_on" in of:
+            said = [p.strip() for p in of["starts_on"].split(";")]
+            show = next((c for c in form["controls"] if c["kind"] == "show"), None)
+            if len(said) not in (2, 3) or said[0] not in self.inputs or not show or said[1] not in [b["label"] for b in show["buttons"]]:
+                raise ConfigError(f"{where}: starts_on is KIND; BUTTON or KIND; BUTTON; COLUMN|COLUMN, with a kind of report_inputs.tsv and one "
+                                  f"of the show buttons of the table")
+            form["starts_on"] = {"kind": said[0], "button": said[1],
+                                 "columns": column_names(said[2], f"{where}, starts_on") if len(said) == 3 else [],
+                                 "facts": {c for r in form["facts_from"] if r["only_with"] for c in r["columns"]}}
         if "added_line" in of:
             form["added_line"] = facts_beside.parse_line(of["added_line"])
             if made or not form["added_line"]:

@@ -145,6 +145,33 @@ def cards(folder):
         check(f"2 {name} is refused", said is True, str(said))
 
 
+def against_the_normals(files, segments, made):
+    """The same table for a case that is read against the normals of its panel."""
+    names, cells = made
+    size = len(cells["change_id"])
+    genome = [r for r in range(size) if cells["region"][r] == "not applicable"]
+    of = {n: segments["column"](n) for n in segments["names"]}
+    spot = next(r for r in range(segments["rows"]) if of["default_view"][r] == "yes")
+    seen = ["yes" if r == spot else "no" for r in range(segments["rows"])]
+    marked = {"rows": segments["rows"], "names": [*segments["names"], "normals_view"], "column": lambda n: seen if n == "normals_view" else of[n]}
+    rows = [dict(region=of["region"][spot], genes="A", exons="2-3", chrom="chrQ", start="100", end="2100", direction="loss", tier="3", view="yes", weak="yes", votes="depth",
+                 copies_read="1.40", copies_expected="2", no_reads="none", junction_molecules=".", junction_vote="no"),
+            dict(region="R9", genes="B;C", exons="all;4", chrom="chrQ", start="5000", end="9000", direction="gain", tier="1", view="yes", weak="no", votes="depth+junction",
+                 copies_read="3.02", copies_expected="2", no_reads="none", junction_molecules="9", junction_vote="yes"),
+            dict(region="R9", genes="B", exons="all", chrom="chrQ", start="5000", end="9000", direction="gain", tier="3", view="no", weak="no", votes="depth",
+                 copies_read="2.60", copies_expected="2", no_reads="none", junction_molecules=".", junction_vote="no")]
+    verdicts = {"rows": len(rows), "names": list(rows[0]), "column": lambda n: [r[n] for r in rows]}
+    more, got = change_table.make(files, marked, verdicts=verdicts)
+    against = got["read_against"]
+    check("3 against the normals: two columns more, and only then", more == names + change_table.NORMALS_COLUMNS and not set(change_table.NORMALS_COLUMNS) & set(names))
+    check("3 a row for each verdict of the starting view, the clear ones first",
+          [(got["change"][r], got["normals_tier"][r], got["junction"][r]) for r in range(len(against)) if against[r] == change_table.AGAINST_NORMALS]
+          == [("B,C gain", "tier 1: depth, junction", "at both edges"), ("A loss, exons 2-3, weak", "weak, tier 3: depth", "none")], got["change"])
+    check("3 a segment the normals show has the row of the verdict in its place, and every other one says that only the run-mates show it",
+          against.count(change_table.RUN_MATES_ONLY) == size - len(genome) - 1 and against.count(change_table.NOT_APPLICABLE) == len(genome), against)
+    check("3 the rows stand in one order", sorted(map(int, got["place"][len(genome):])) == [1000 + n for n in range(1, len(against) - len(genome) + 1)], got["place"])
+
+
 def changes(folder):
     def change(label, **more):
         return dict({"label": label, "kind": "loss", "start": 1_000_000, "end": 3_500_000, "chrom": "ctgA", "total_copies": 1, "copies_against": 2, "minor_copies": 0,
@@ -171,6 +198,7 @@ def changes(folder):
     check("3 the exons of the gene a change is read for, not those of another gene of the region",
           [change_table.exons_of(*x) for x in (("A", "A", "2-4"), ("B", "A;B", "2-4;none"), ("A", "A;B", "2-4;none"), ("B", "A;B", "none;7"), ("C", "A;B", "1;2"), ("A", "none", "none"))]
           == ["2-4", "none", "2-4", "7", "none", "none"] and "gene_exons" in names and rows[0]["gene_exons"] == "not applicable")
+    against_the_normals(files, segments, made=(names, cells))
     check("3 without the table of segments: the genome alone", len(change_table.make(files, None)[1]["change_id"]) == 3)
     files[0].write_text(json.dumps({"hypothesis": 1, "abnormalities": [{"label": "x"}]}))
     said = refused(lambda: change_table.make(files, None), change_table.ChangeError)

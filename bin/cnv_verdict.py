@@ -14,7 +14,7 @@ Every reading then reads the same interval, whoever proposed it.
 
 The votes
 ---------
-  depth     one vote for all readings of depth against the same normals:
+  depth     one vote for all readings of depth against the same normals (ExomeDepth only where exome_depth_votes is yes):
               CNVkit      the mean of the bins of the interval, against the level around it, over the spread that an interval of this length
                           has in the normals (z). The spread falls with the length as spread_base / root(1 + length / spread_length_bp):
                           bins closer than a read share their molecules, and a CNVkit weight does not know it
@@ -35,6 +35,13 @@ The tier
   review  a vote, and one against it
   none    no vote
   not assessed   the depth was not read (X and Y without enough normals of the sex, a place without bins) and nothing else voted
+
+The starting view (column view) holds tier 1 and 2 of every gene (cnv_view_tiers), and tier 3 of a gene the panel's own tables mark for such a
+change (cnv_view_marked_tiers; column marked): a loss of a deletion target, a gain of a gene marked for gain. Such a row is called weak.
+A loss with almost no depth left says so in no_reads.
+
+With the segments of the step that reads the sample against the other samples of its run (bin/gene_cnv_describe.py) it writes of each whether the
+starting view has a change of the same direction over half of it or more: the report then shows the segments that only that step sees apart.
 
 Every gene stands in the table whole. Of the pieces about one interval the best stands for all; where that is a piece of a gene, the
 row of the whole gene names it under "stands_in" and is not in the starting view a second time.
@@ -59,16 +66,19 @@ import cnv_normals
 import cnv_parents
 import cnv_pool
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 RULES = ("depth_min_log2", "copies_min_share_pct", "copies_min_molecules", "copies_z", "copies_against_z", "junction_edge_bp", "junction_min_molecules",
          "junction_strong_molecules", "strong_factor", "around_bp", "around_min_bins", "same_interval_pct", "spread_max_factor", "overdispersion_max", "cnv_view_tiers",
-         "candidate_min_log2", "junction_max_regions_bp", "said_change", "said_weak", "said_none", "said_unread")
+         "candidate_min_log2", "junction_max_regions_bp", "cnv_view_marked_tiers", "exome_depth_votes", "no_reads_max_depth_share", "said_change", "said_weak", "said_none", "said_unread",
+         "said_weak_row", "said_no_reads", "said_no_reads_one_copy")
 PLAIN = ("none", "copies only", "not assessed")          # tiers without a vote that proposes a change
 CLASSES = ("1 exon", "2 to 3 exons", "4 exons or more", "whole gene")
-COLUMNS = ["region", "genes", "exons", "part", "chrom", "start", "end", "direction", "tier", "view", "votes", "against", "copies_read", "proposed_by",
+COLUMNS = ["region", "genes", "exons", "part", "chrom", "start", "end", "direction", "tier", "marked", "view", "weak", "votes", "against", "copies_read", "copies_expected", "no_reads", "proposed_by",
            "log2", "log2_around", "z", "depth_vote", "exome_depth_bf", "exome_depth_ratio", "exome_depth_vote",
            "larger_copy_pct", "copies_z", "copies_share_pct", "molecules", "copies_vote", "junction_id", "junction_molecules", "junction_vote", "stands_in"]
 NONE = "."
+WORDS = {"GAIN": "gain", "LOSS": "loss", "HOMOZYGOUS_LOSS": "loss"}         # the calls of bin/gene_cnv_describe.py
+REGION_COLUMNS, SEGMENT_COLUMNS = ["region", "normals_verdict", "normals_view"], ["region", "start", "end", "normals_view"]
 
 
 def size_class(exons, whole):
@@ -96,10 +106,12 @@ def regions_of(bins):
 class Sample:
     """The readings of one sample over the bins of a panel."""
 
-    def __init__(self, bins, exons, cnr, segments, exome, exome_fit, pieces, junctions, rules, limits, one_copy=()):
+    def __init__(self, bins, exons, cnr, segments, exome, exome_fit, pieces, junctions, rules, limits, one_copy=(), marked=None):
         import numpy as np
         self.np, self.rules, self.limits = np, rules, limits
         self.one_copy = set(one_copy)                    # the chromosomes this sample has one copy of, or none
+        self.marked = marked or {}                       # {gene: the directions the panel marks it for}
+        self.exome_votes = str(rules["exome_depth_votes"]) == "yes"
         self.region = regions_of(bins)
         self.exons = {}
         for gene, number, chrom, start, end, name in exons:
@@ -115,7 +127,7 @@ class Sample:
             place.append((r[1], r[2], r[4]))
         self.target = {k: np.array(v, dtype=float) for k, v in self.target.items()}
         self.around = {k: np.array(v, dtype=float) for k, v in self.around.items()}
-        self.segments, self.exome, self.pieces, self.junctions = segments, exome, pieces, junctions
+        self.segments, self.exome, self.pieces, self.junctions = segments, exome or [], pieces, junctions
         # the quality check of each reading
         gaps = [np.diff(v[:, 2]) for v in self.target.values() if len(v) > 5]
         self.own_spread = float(np.median(np.abs(np.concatenate(gaps)))) if gaps else float("inf")
@@ -195,7 +207,8 @@ class Sample:
             for name, (rchrom, lo, hi) in self.region.items():
                 if rchrom == chrom and overlap(start, end, lo, hi) and not (start <= lo and end >= hi) and abs(level) >= self.rules["candidate_min_log2"]:
                     out.append((name, max(lo, start), min(hi, end), "CNVkit"))
-        out += [(name, s, e, "ExomeDepth") for name, s, e, _k, _b, _r in self.exome]
+        if self.exome_votes:
+            out += [(name, s, e, "ExomeDepth") for name, s, e, _k, _b, _r in self.exome]
         for _jid, chrom, a, b, _kind, molecules in self.junctions or []:
             if molecules >= self.rules["junction_min_molecules"] and b - a <= self.rules["junction_max_regions_bp"]:
                 for name, (rchrom, lo, hi) in self.region.items():
@@ -225,7 +238,7 @@ class Sample:
             depth_vote = ("yes" if hit else "no") if self.fit["depth"] else "abstains"
             strong = strong or depth_vote == "yes" and abs(z) >= r["strong_factor"] * limit
         call = calls[direction]
-        exome_vote = "abstains" if not self.fit["exome"] else "not read" if not d else "yes" if call and call[0] >= lim["bayes_factor"] else "no"
+        exome_vote = "off" if not self.exome_votes else "abstains" if not self.fit["exome"] else "not read" if not d else "yes" if call and call[0] >= lim["bayes_factor"] else "no"
         if "yes" in (depth_vote, exome_vote):
             votes.append("depth")
         # the two copies
@@ -264,10 +277,15 @@ class Sample:
         # one copy with more molecules says nothing of a loss or a gain by itself: neutral loss of heterozygosity looks the same
         alone = votes == ["copies"]
         tier = ("not assessed" if not votes and not d else "none" if not votes else "review" if against else "1" if len(votes) > 1 else "copies only" if alone else "2" if strong else "3")
+        marks = {m for g in genes.split(";") for m in self.marked.get(g, ())}
+        weak = direction in marks and tier in str(r["cnv_view_marked_tiers"]).split("|")
+        single = self.region[name][0] in self.one_copy
+        bare = direction == "loss" and votes and d and 2.0 ** net < r["no_reads_max_depth_share"]
         fmt = lambda v, n=2: NONE if v is None else f"{v:.{n}f}"                                            # noqa: E731
-        return dict(zip(COLUMNS, [name, genes, words, part, self.region[name][0], start, end, direction, tier,
-                                  "yes" if tier in str(r["cnv_view_tiers"]).split("|") else "no", "+".join(votes) or "none", "+".join(against) or "none",
-                                  fmt((1 if self.region[name][0] in self.one_copy else 2) * 2.0 ** (net + d[1])) if d else NONE, source,
+        return dict(zip(COLUMNS, [name, genes, words, part, self.region[name][0], start, end, direction, tier, "+".join(sorted(marks)) or "none",
+                                  "yes" if weak or tier in str(r["cnv_view_tiers"]).split("|") else "no", "yes" if weak else "no", "+".join(votes) or "none", "+".join(against) or "none",
+                                  fmt((1 if single else 2) * 2.0 ** (net + d[1])) if d else NONE, 1 if single else 2,
+                                  (r["said_no_reads_one_copy"] if single else r["said_no_reads"]) if bare else "none", source,
                                   fmt(d[0]) if d else NONE, fmt(d[1]) if d else NONE, fmt(z, 1), depth_vote,
                                   fmt(call[0], 1) if call else NONE, fmt(call[1]) if call else NONE, exome_vote,
                                   larger, cz, share, molecules, copies_vote, j[0] if j else NONE, j[1] if j else NONE, junction_vote, NONE]))
@@ -310,14 +328,15 @@ class Sample:
 
 
 def said_of_regions(rows, regions, rules):
-    """[(region, what is said beside it)]: the verdict in one line for each region of the panel."""
+    """[(region, what is said beside it, whether the starting view has a row of it)]: the verdict in one line for each region of the panel."""
     own = {}
     for x in rows:
         own.setdefault(x["region"], []).append(x)
 
     def what(x):
         exons = "the whole gene" if x["exons"].split(";")[0] == "all" else f"exon{'s' if '-' in x['exons'] else ''} {x['exons']}"
-        return f"{x['direction']} of {x['genes'].replace(';', ', ')}, {exons.replace(';', ', ')} ({x['votes'].replace('+', ', ')})"
+        weak = rules["said_weak_row"] if x["weak"] == "yes" else ""
+        return f"{x['direction']} of {x['genes'].replace(';', ', ')}, {exons.replace(';', ', ')} ({weak}{x['votes'].replace('+', ', ')})"
     out = []
     for name in regions:
         mine = own.get(name, [])
@@ -325,11 +344,48 @@ def said_of_regions(rows, regions, rules):
         weak = [x for x in mine if x["tier"] not in PLAIN and x["stands_in"] == NONE]
         read = any(x["tier"] != "not assessed" for x in mine)
         out.append((name, rules["said_change"].format(what="; ".join(map(what, first))) if first else rules["said_weak"].format(what="; ".join(map(what, weak))) if weak
-                    else rules["said_none"] if read else rules["said_unread"]))
+                    else rules["said_none"] if read else rules["said_unread"], "yes" if first else "no"))
+    return out
+
+
+def seen_of_segments(rows, segments):
+    """[(region, start, end, yes or no)]: whether the starting view has a change of the direction of a segment over half of it or more."""
+    own = {}
+    for x in rows:
+        if x["view"] == "yes":
+            own.setdefault((x["region"], x["direction"]), []).append((x["start"], x["end"]))
+    out = []
+    for region, start, end, call in segments:
+        covered, at = 0, start
+        for a, b in sorted(own.get((region, WORDS.get(call)), [])):
+            covered += max(0, min(b, end) - max(a, at))
+            at = max(at, min(b, end))
+        out.append((region, start, end, "yes" if covered * 2 >= end - start and covered else "no"))
     return out
 
 
 # ------------------------------------------------------------------- the files
+
+def read_marks(targets, groups):
+    """{gene: {loss, gain}}: the deletion targets of the panel, and the genes its report marks for a gain."""
+    out = {}
+    for path, column, value, direction in ((targets, "mode", "deletion", "loss"), (groups, "highlight", "gain", "gain")):
+        if path is None:
+            continue
+        with open(path, encoding="utf-8") as fh:
+            rows = csv.DictReader((x for x in fh if not x.startswith("#")), delimiter="\t")
+            if not {"gene", column} <= set(rows.fieldnames or []):
+                raise cnv_normals.CnvError(f"{Path(path).name}: no column gene and {column}")
+            for r in rows:
+                if value in r[column].split("|"):
+                    out.setdefault(r["gene"], set()).add(direction)
+    return out
+
+
+def read_segments(path):
+    with open(path, encoding="utf-8") as fh:
+        return [(r["region"], int(r["start"]), int(r["end"]), r["call"]) for r in csv.DictReader((x for x in fh if not x.startswith("#")), delimiter="\t")]
+
 
 def read_limits(path):
     """The limits from the normals; without a file nothing can be judged."""
@@ -378,30 +434,39 @@ def main(argv=None) -> int:
     ap.add_argument("--bins", required=True, type=Path)
     ap.add_argument("--exons", required=True, type=Path)
     ap.add_argument("--cnvkit", required=True, type=Path, help="prefix of the files of bin/cnv_pool.py")
-    ap.add_argument("--exome-depth", required=True, type=Path, help="prefix of the files of bin/cnv_exome_depth.py")
+    ap.add_argument("--exome-depth", type=Path, help="prefix of the files of bin/cnv_exome_depth.py; without them it is not read")
     ap.add_argument("--copies", type=Path, help="the table of bin/cnv_parents.py; without it this reading abstains")
     ap.add_argument("--junctions", type=Path, help="the structural table of the sample; without it this reading abstains")
+    ap.add_argument("--lesion-targets", type=Path, help="the deletion targets of the panel (columns gene, mode): a weak loss of one is in the starting view")
+    ap.add_argument("--gene-groups", type=Path, help="the genes of the panel with the change the report marks (columns gene, highlight): the same for a weak gain")
+    ap.add_argument("--segments", type=Path, help="the segments of the sample against the other samples of its run")
     ap.add_argument("--limits", required=True, type=Path)
     ap.add_argument("--rules", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--out-regions", type=Path, help="one line for each region of the panel")
+    ap.add_argument("--out-segments", type=Path, help="of each segment whether the starting view has such a change there (with --segments)")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     a = ap.parse_args(argv)
+    if bool(a.segments) != bool(a.out_segments):
+        ap.error("--segments and --out-segments go together")
     rules = cnv_normals.read_rules(a.rules, RULES)
     key = {cnv_normals.KEY: cnv_normals.content_sha256(a.bins)}
     heads = {"the bins": key}
-    for name, path in (("the exons", a.exons), ("CNVkit", f"{a.cnvkit}.pool.tsv"), ("ExomeDepth", f"{a.exome_depth}.exome_depth.tsv"), ("the limits", a.limits)):
+    for name, path in (("the exons", a.exons), ("CNVkit", f"{a.cnvkit}.pool.tsv"), ("the limits", a.limits), *([("ExomeDepth", f"{a.exome_depth}.exome_depth.tsv")] if a.exome_depth else [])):
         heads[name] = cnv_normals.read_table(path)[0]
     cnv_normals.same_bins(heads)
     one_copy = cnv_pool.one_copy_of(f"{a.cnvkit}.pool.tsv")
-    exome, fit = read_exome(a.exome_depth)
+    exome, fit = read_exome(a.exome_depth) if a.exome_depth else ([], None)
     segments = [(c, s, e, v) for c, s, e, _g, v in read_cnr(f"{a.cnvkit}.cns")]
     sample = Sample(cnv_normals.read_table(a.bins)[2], cnv_normals.read_table(a.exons)[2], read_cnr(f"{a.cnvkit}.cnr"), segments, exome, fit,
-                    read_pieces(a.copies) if a.copies else None, read_junctions(a.junctions) if a.junctions else None, rules, read_limits(a.limits), one_copy)
+                    read_pieces(a.copies) if a.copies else None, read_junctions(a.junctions) if a.junctions else None, rules, read_limits(a.limits), one_copy,
+                    read_marks(a.lesion_targets, a.gene_groups))
     rows = sample.rows()
-    cnv_normals.write_table(a.out, {**key, **{f"reading_{k}": "read" if v else "abstains" for k, v in sample.fit.items()}}, COLUMNS, [[x[c] for c in COLUMNS] for x in rows])
+    cnv_normals.write_table(a.out, {**key, **{f"reading_{k}": "off" if k == "exome" and not sample.exome_votes else "read" if v else "abstains" for k, v in sample.fit.items()}}, COLUMNS, [[x[c] for c in COLUMNS] for x in rows])
     if a.out_regions:
-        cnv_normals.write_table(a.out_regions, key, ["region", "normals_verdict"], said_of_regions(rows, sample.region, rules))
+        cnv_normals.write_table(a.out_regions, key, REGION_COLUMNS, said_of_regions(rows, sample.region, rules))
+    if a.out_segments:
+        cnv_normals.write_table(a.out_segments, key, SEGMENT_COLUMNS, seen_of_segments(rows, read_segments(a.segments)))
     tiers = {}
     for x in rows:
         tiers[x["tier"]] = tiers.get(x["tier"], 0) + 1

@@ -46,6 +46,12 @@ said_change	{what}	words	beside a region of the panel: what of the starting view
 said_weak	no change; weak or doubtful: {what}	words	where the region has a row outside the starting view only
 said_none	no change	words	where it has no row with a vote
 said_unread	not assessed	words	where no gene of the region could be read
-cnv_view_tiers	1|2	tiers	the rows a reader sees first
+cnv_view_tiers	1|2	tiers	the rows a reader sees first, for every gene
+cnv_view_marked_tiers	3	tiers	and these as well, as weak, for a loss of a deletion target (lesion_targets of the panel, mode deletion) and a gain of a gene marked for gain (report_gene_groups of the panel): without a junction a small change in part of the cells has one weak vote only
+exome_depth_votes	no	yes or no	ExomeDepth added no finding with three normals: in none of 1,440 made changes did it vote where CNVkit did not. It is measured again with more normals. The step that runs it is switched by params.cnv_normals_exome_depth
+no_reads_max_depth_share	0.25	share	a loss whose depth is below this share of that of the normals reads as one without reads
+said_no_reads	no reads: both copies lost?	words	beside such a loss
+said_no_reads_one_copy	no reads: the only copy lost?	words	the same where one copy is expected
+said_weak_row	weak: 	words	before the votes of a row that is in the starting view as weak
 depth_false_per_normal	1	pieces	the limits of depth are set so that this many pieces of each class of size and each direction stand beyond them in a normal by chance
 z_floor	3	z	and never lower than this

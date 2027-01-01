@@ -9,11 +9,12 @@ bin/cnv_exome_depth.py). bin/cnv_verdict.py reads the table this writes. It is m
                                   intervals laid over the regions at random
   bin_step_spread                 the usual step from one bin to the next: the quality check of a sample
   target_shift                    the level of the target bins against the background, which CNVkit centres apart
-  z_DIRECTION|CLASS               depth votes from this z on. The pieces that CNVkit and ExomeDepth propose in the normals, and every whole
+  z_DIRECTION|CLASS               depth votes from this z on. The pieces that CNVkit (and ExomeDepth where it votes) proposes in the normals, and every whole
                                   gene, are read as in a sample; the limit is set so that depth_false_per_normal of them stand beyond it in
                                   one normal, for each class of size and each direction. A piece with a junction at both edges is left out:
                                   a person can have a real deletion there
-  bayes_factor                    ExomeDepth votes from here on, set in the same way over all its calls
+  bayes_factor                    ExomeDepth votes from here on, set in the same way over all its calls (0 where it was not read: the limit then says nothing,
+                                  and the rule exome_depth_votes has to stay no)
 
 A limit from three normals rests on the third highest of a few hundred values: it is provisional.
 
@@ -101,7 +102,7 @@ def main(argv=None) -> int:
     ap.add_argument("--bins", required=True, type=Path)
     ap.add_argument("--exons", required=True, type=Path)
     ap.add_argument("--normal", required=True, action="append", nargs=3, metavar=("CNVKIT", "EXOME_DEPTH", "JUNCTIONS"),
-                    help="of one normal read against the others: the prefix of its files of cnv_pool.py and of cnv_exome_depth.py, and its structural table")
+                    help="of one normal read against the others: the prefix of its files of cnv_pool.py and of cnv_exome_depth.py (none: not read), and its structural table")
     ap.add_argument("--rules", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -110,8 +111,9 @@ def main(argv=None) -> int:
     bins, exons = cnv_normals.read_table(a.bins)[2], cnv_normals.read_table(a.exons)[2]
     key, blank, samples = cnv_normals.content_sha256(a.bins), {"spread_base": 1.0, "spread_length_bp": 1.0, "bin_step_spread": 1.0, "target_shift": 0.0}, []
     for kit, exome, junctions in a.normal:
-        cnv_normals.same_bins({"the bins": {cnv_normals.KEY: key}, kit: cnv_normals.read_table(f"{kit}.pool.tsv")[0], exome: cnv_normals.read_table(f"{exome}.exome_depth.tsv")[0]})
-        calls, fit = cnv_verdict.read_exome(exome)
+        cnv_normals.same_bins({"the bins": {cnv_normals.KEY: key}, kit: cnv_normals.read_table(f"{kit}.pool.tsv")[0],
+                               **({} if exome == "none" else {exome: cnv_normals.read_table(f"{exome}.exome_depth.tsv")[0]})})
+        calls, fit = ([], None) if exome == "none" else cnv_verdict.read_exome(exome)
         samples.append(cnv_verdict.Sample(bins, exons, cnv_verdict.read_cnr(f"{kit}.cnr"), [(c, s, e, v) for c, s, e, _g, v in cnv_verdict.read_cnr(f"{kit}.cns")],
                                           calls, fit, None, cnv_verdict.read_junctions(junctions), rules, blank, cnv_pool.one_copy_of(f"{kit}.pool.tsv")))
     limits, counts, seen = limits_of(samples, rules)

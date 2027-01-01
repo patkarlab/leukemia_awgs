@@ -79,16 +79,20 @@ cn_stretches	min_sites	2	line	box	Min sites	on_target_sites	any|40|200	any	The l
 gene_regions	show	1	line	show	Changed	not applicable	call = GAIN | LOSS | HOMOZYGOUS_LOSS	yes	The regions whose call over the whole region is a change.
 gene_regions	show	2	line	show	Segment inside	not applicable	default_view_segments >= 1	no	The regions that hold a segment of the default view of the table below, whatever their own call.
 gene_regions	show	3	line	show	All	not applicable	none	no	Every region of the panel.
+gene_regions	show	4	line	show	Against normals	not applicable	normals_view = yes	no	The regions with a row in the starting view of the table of genes and exons against the normals.
+gene_regions	show	5	line	show	Present method only: {n}	not applicable	call = GAIN | LOSS | HOMOZYGOUS_LOSS ; normals_view = no	no	What only the reading against the run-mates shows. With a few samples in a run most of these are differences between healthy people or the run-mates' own changes. Nothing is taken away: they stand here.
 gene_regions	min_bins	2	line	box	Min bins	n_bins	any|5|20	any	The lowest number of bins of the region. Type any whole number; the buttons only fill the box.
 gene_segments	show	1	line	show	Default view	not applicable	default_view = yes	yes	The segments the pipeline marks for the default view; the column beside it gives the reason for every other row.
-gene_segments	show	2	line	show	With a junction	not applicable	junction_match = a junction at one edge | a junction at both edges	no	The segments with a junction of the structural callers at an edge, whatever else is read of them.
-gene_segments	show	3	line	show	Shown by own depth	not applicable	own_depth_reading = shown by the sample's own depth	no	The segments that the sample's own depth shows, the reference not used.
+gene_segments	show	2	line	show	Junction	not applicable	junction_match = a junction at one edge | a junction at both edges	no	The segments with a junction of the structural callers at an edge, whatever else is read of them.
+gene_segments	show	3	line	show	Own depth	not applicable	own_depth_reading = shown by the sample's own depth	no	The segments that the sample's own depth shows, the reference not used.
 gene_segments	show	4	line	show	All	not applicable	none	no	Every segment of the sample.
-gene_segments	min_bins	2	line	box	Min bins	n_bins	any|3|5|10	any	The lowest number of bins of the segment. Type any whole number; the buttons only fill the box.
+gene_segments	show	5	line	show	Against normals	not applicable	normals_view = yes	no	The segments that the starting view of the table of genes and exons against the normals has a change of the same kind over, by half or more.
+gene_segments	show	6	line	show	Present method only: {n}	not applicable	default_view = yes ; normals_view = no	no	What only the reading against the run-mates shows. With a few samples in a run most of these are differences between healthy people or the run-mates' own changes. Nothing is taken away: they stand here.
+gene_segments	min_bins	2	more	box	Min bins	n_bins	any|3|5|10	any	The lowest number of bins of the segment. Type any whole number; the buttons only fill the box.
 junction_depth_support	show	1	line	show	All	not applicable	none	yes	Every deletion and duplication of the callers that could be read.
 junction_depth_support	show	2	line	show	Segments at both edges	not applicable	segment_calls != none	no	The junctions that have an end at each edge of a segment of the table above.
 junction_depth_support	min_reads	2	line	box	Min reads	support_reads	any|3|5|10	any	The lowest number of supporting reads. Type any whole number; the buttons only fill the box.
-normals_cnv	show	1	line	show	Tier 1 and 2	not applicable	view = yes	yes	The rows with two votes, or with one that is strong by itself.
+normals_cnv	show	1	line	show	Starting view	not applicable	view = yes	yes	The rows with two votes, or with one that is strong by itself; and, as weak, those with one weak vote for a loss of a deletion target of the panel or a gain of a gene it marks for gain.
 normals_cnv	show	2	line	show	Any vote	not applicable	tier = 1 | 2 | 3 | review	no	Every row that a reading votes for, the weak and the doubtful with them.
 normals_cnv	show	3	line	show	Not assessed	not applicable	tier = not assessed	no	The genes the method could not read.
 normals_cnv	show	4	line	show	All	not applicable	none	no	Every gene of the panel, and every piece with a vote.
@@ -181,6 +185,8 @@ cn_changes	show	3	line	show	Inside genes	not applicable	region != not applicable
 cn_changes	show	4	line	show	With a junction	not applicable	junction ~ edge	no	The segments with a junction of the structural callers at an edge.
 cn_changes	show	5	line	show	Beside a gene	not applicable	junction = at both edges ; genes = none ; known_place = none	no	The segments with a junction at both edges that meet no gene and lie at no known place.
 cn_changes	show	6	line	show	At a known place	not applicable	junction = at both edges ; known_place != none | not applicable	no	The segments with a junction at both edges at a place the panel's table of known places names, inside a gene or beside one.
+cn_changes	show	7	line	show	Against normals	not applicable	read_against = the normals | not applicable	no	The changes of the chosen hypothesis, and the changes inside genes that the normals of the panel show.
+cn_changes	show	8	line	show	Present method only: {n}	not applicable	read_against = the run-mates only	no	What only the reading against the run-mates shows. With a few samples in a run most of these are differences between healthy people or the run-mates' own changes. Nothing is taken away: they stand here.
 cn_drivers	show	1	line	show	All	not applicable	none	yes	Every marked gene.
 cn_drivers	show	2	line	show	Tumour suppressor gene loss	not applicable	state = loss	no	The tumour suppressors with fewer copies than expected.
 cn_drivers	show	3	line	show	Oncogene gain	not applicable	state = gain	no	The oncogenes with more copies than expected.

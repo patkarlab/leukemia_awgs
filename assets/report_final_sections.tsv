@@ -33,7 +33,7 @@
 section	order	kind	title	tables	empty	below	none_met	drawings	about
 summary_rearrangements	1	summary	Rearrangement	rearrangement_events; duplication_rows; junctions; junctions_excluded; duplications	yes	none	none	none	The events, duplications and junctions the reader included.
 summary_variants	2	summary	Small variants	variants_pass; variants_all; hotspot_reads	yes	none	none	none	The small variants the reader included.
-summary_copies	3	summary	Copy number	cn_hypotheses; cn_changes; cn_segments; cn_arms; cn_stretches; gene_regions; gene_segments	yes	none	none	none	How many chromosomes and changes the chosen hypothesis reads, where it is included, and the changes the reader included.
+summary_copies	3	summary	Copy number	cn_hypotheses; cn_changes; cn_segments; cn_arms; cn_stretches; gene_regions; gene_segments; normals_cnv	yes	none	none	none	How many chromosomes and changes the chosen hypothesis reads, where it is included, and the changes the reader included.
 summary_germline	4	summary	Germline candidates	germline_candidates; germline_gene_sv	yes	none	none	none	The candidates the reader included.
 summary_sparsh	5	summary	Methylation (SPARSH)	methylation_classifiers where addon = sparsh; sparsh_class	yes	none	none	none	The class of SPARSH, where the reader included it.
 summary_multiome	6	summary	Methylation (multiome)	methylation_classifiers where addon = sparsh_multiome; methylation_class	yes	none	none	none	The class of SPARSH multiome, where the reader included it.
@@ -42,7 +42,7 @@ summary_drugs	8	summary	Drug response	pgx_entries where state = finding	yes	drug
 risk	1	risk	Risk group	none	no	none	none	none	The card of the risk group, with the lesions found and those not read.
 karyotype	1	karyotype	Karyotype	cn_hypotheses	yes	none	none	chromosome:; gene:	The chosen hypothesis: its changes in words and its lines of the karyotype.
 drivers	1	drivers	Genes a loss or a gain is highlighted for	cn_drivers	no	none	none	none	The included genes, by what the change means for them.
-changes	1	table	Changes of copy number	cn_changes; cn_segments; cn_arms; cn_stretches; gene_regions; gene_segments	no	none	none	chromosome:; gene:	The changes, segments and arms the reader included beside the karyotype.
+changes	1	table	Changes of copy number	cn_changes; cn_segments; cn_arms; cn_stretches; gene_regions; gene_segments; normals_cnv	no	none	none	chromosome:; gene:	The changes, segments and arms the reader included beside the karyotype.
 rearrangements	2	table	Rearrangements	rearrangement_events; duplication_rows; junctions; junctions_excluded; duplications	yes	none	none	event:; circle	The events, duplications and junctions the reader included.
 variants	3	table	Small variants	variants_pass; variants_all	yes	none	none	none	The small variants the reader included.
 hotspots	4	table	Hotspots, by their reads	hotspot_reads	no	none	none	none	The hotspots the reader included, with the reads there.

@@ -2,10 +2,19 @@
 
 ## After 0.2.0
 
+**The verdict against the normals makes the starting view of the pan-heme panel.** Where the readings against the normals were made, the tables
+of the changes, of the regions and of the segments start with what the normals show: tiers 1 and 2 for every gene, and tier 3, with
+the word "weak", for losses of the genes the panel lists as deletion targets and for the directions it marks for a gene (`cnv_view_marked_tiers` in
+`assets/cnv_normal_rules.tsv`). The rows of the method against the run-mates stay, under a button of their own that says how many they are
+("Present method only: 97"). A gene without reads that every normal reads says "no reads: both copies lost?". ExomeDepth does not vote any more
+and is not run (`cnv_normals_exome_depth`, `exome_depth_votes`); its step stays for the next measurement with more normals. A new rule of the
+report's tables, `starts_on`, names the button a table starts on when a file is there; without the file the button and its columns
+are not there. Nothing changes for a panel without normals.
+
 **A gene lost in both copies is seen first.** A segment with a bin without cover was held back from the starting view, because nobody knew
 whether the bin can be read at all. The gene-level step asks now: where a run-mate has its usual depth at the bin and the sample has no reads, or
 almost none, it is a finding. Such a loss enters the starting view as "no reads: both copies lost?" (new column `no_reads`; where one copy is
-expected, "the only copy"). A place that no run-mate can read either holds a segment back as before, and so does a single empty bin in a longer segment. The
+expected, "the only copy"). A place that no run-mate has its usual depth at either holds a segment back as before. The
 limits are rows of `assets/gene_cnv_rules.tsv` and provisional. No row leaves the starting view.
 
 **Copy number against the normals, in the pipeline and in the report.** `COPY_NUMBER_NORMALS` runs the readings and the verdict for the samples of

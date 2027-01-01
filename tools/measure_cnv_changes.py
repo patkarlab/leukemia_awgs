@@ -221,6 +221,8 @@ def main(argv=None) -> int:
     r.add_argument("--sex", required=True)
     r.add_argument("--pool", required=True, type=Path, help="prefix of bin/cnv_pool.py of the same normal against the others")
     r.add_argument("--limits", required=True, type=Path)
+    r.add_argument("--lesion-targets", type=Path, help="as in bin/cnv_verdict.py")
+    r.add_argument("--gene-groups", type=Path)
     r.add_argument("--rscript", default="Rscript", help="the R with ExomeDepth")
     r.add_argument("--jobs", type=int, default=4)
     r.add_argument("--threads", type=int, default=8)
@@ -258,7 +260,8 @@ def main(argv=None) -> int:
         print(f"{len(got)} genes; G and C {min(g[4] for g in got)} to {max(g[4] for g in got)}; depth {min(float(g[5]) for g in got)} to {max(float(g[5]) for g in got)}")
         return 0
     rules = cnv_normals.read_rules(a.rules, (*cnv_verdict.RULES, *cnv_pool.RULES, *cnv_exome_depth.RULES))
-    limits = cnv_verdict.read_limits(a.limits)
+    limits, marks = cnv_verdict.read_limits(a.limits), cnv_verdict.read_marks(a.lesion_targets, a.gene_groups)
+    with_exome = str(rules["exome_depth_votes"]) == "yes"
     pieces = cnv_verdict.read_pieces(a.copies)
     own_junctions = cnv_verdict.read_junctions(a.junctions)
     normals = [(s, cnv_normals.read_table(p)[2]) for _n, s, p in cnv_pool.normals_of(a.normals, a.counts, rules, a.sex)]
@@ -291,14 +294,16 @@ def main(argv=None) -> int:
         log = folder / "log"
         log.write_text("")
         cnv_pool.read_sample("made", a.bins, table, f"{a.pool}.pool.cnn", facts, rules, a.threads, folder / "s", log, folder)
-        given, _unread = cnv_exome_depth.rows_for(bins, rows, normals, a.sex, rules)
-        calls, fit = cnv_exome_depth.call(given, rules, folder / "s", folder, a.rscript)
+        calls, fit = [], None
+        if with_exome:
+            given, _unread = cnv_exome_depth.rows_for(bins, rows, normals, a.sex, rules)
+            calls, fit = cnv_exome_depth.call(given, rules, folder / "s", folder, a.rscript)
         exome = [(c[3], int(c[1]), int(c[2]), c[5], float(c[6]), float(c[9])) for c in calls]
         cnr = cnv_verdict.read_cnr(folder / "s.cnr")
         segments = [(c, s, e, v) for c, s, e, _g, v in cnv_verdict.read_cnr(folder / "s.cns")]
         out = []
         for seen, use in (("with the junction", junctions), ("without the junction", own_junctions)):
-            sample = cnv_verdict.Sample(bins, exons, cnr, segments, exome, fit, new_pieces, use, rules, limits, cnv_pool.one_copy_of(f"{a.pool}.pool.tsv"))
+            sample = cnv_verdict.Sample(bins, exons, cnr, segments, exome, fit, new_pieces, use, rules, limits, cnv_pool.one_copy_of(f"{a.pool}.pool.tsv"), marks)
             table_rows = sample.rows()
             for gene, region, marked, start, end, crossing in made:
                 exact = sample.row(region, start, end, "made")

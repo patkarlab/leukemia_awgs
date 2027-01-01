@@ -330,12 +330,14 @@ workflow AL_AWGS {
     // Copy number of the genes and their exons read against the normals of the
     // panel, and the two copies of each chromosome arm, for the samples of the one
     // panel whose normals are counted. It stands beside the gene-level step, which
-    // reads a sample against its run-mates and stays as it is; no step reads it.
+    // reads a sample against its run-mates and stays as it is; no step reads it. The
+    // report of such a sample starts on it.
     normals_cnv_ran = params.cnv_normals && !params.skip_t2t_track && !params.skip_hg38_track &&
                       !params.skip_clair3_phased
     if (normals_cnv_ran) {
         COPY_NUMBER_NORMALS(T2T_TRACK.out.t2t_bam_bai, HG38_TRACK.out.hg38_bam_bai, HG38_TRACK.out.clair3_phased,
-                            T2T_TRACK.out.sample_sex, T2T_TRACK.out.published_junctions)
+                            T2T_TRACK.out.sample_sex, T2T_TRACK.out.published_junctions,
+                            T2T_TRACK.out.gene_cnv_segments)
     }
 
     // The readings of a sample's sex that the steps make, side by side, for
@@ -949,6 +951,7 @@ workflow AL_AWGS {
             gene_segments           : T2T_TRACK.out.gene_cnv_segments,
             normals_cnv             : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.verdicts : Channel.empty(),
             normals_cnv_regions     : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.regions  : Channel.empty(),
+            normals_cnv_segments    : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.segments : Channel.empty(),
             normals_arms            : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.arms     : Channel.empty(),
             normals_cnv_pool        : normals_cnv_ran ? COPY_NUMBER_NORMALS.out.pool     : Channel.empty(),
             gene_bins               : T2T_TRACK.out.gene_cnv_bins,

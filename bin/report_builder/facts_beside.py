@@ -26,6 +26,17 @@ gives the table one column more: the words, in every row where the first conditi
 second does not, else NONE. It is how a table says that what is known of a place is not
 borne out by the reads. A column the table does not have (a panel without the
 table it comes from) holds in no row.
+
+The rule `starts_on` of a table
+
+  KIND; BUTTON            or   KIND; BUTTON; COLUMN|COLUMN
+
+gives a case with a file of that kind another starting view: the page starts on that one of the
+table's show buttons, in place of the one report_form_controls.tsv starts with. A case
+without the file keeps its starting view, and has neither the columns named last nor a button that
+reads one of them, or a column that facts_from leaves out.
+
+The label of a show button can hold {n}: the number of rows the button shows.
 """
 
 from __future__ import annotations
@@ -33,6 +44,7 @@ from __future__ import annotations
 import re
 
 import column_store
+import table_view
 
 NOT_COUNTED = "not counted"
 NONE = "none"
@@ -72,6 +84,33 @@ def without_file(cfg, inputs):
         if gone:
             cfg.leave_out(tid, [c for r in gone for c in r["columns"]])
             form["facts_from"] = [r for r in form["facts_from"] if r not in gone]
+
+
+def start_on(cfg, inputs):
+    """The starting view of every table with the rule starts_on, for this case; called after without_file."""
+    for table in cfg.tables:
+        form = cfg.forms.get(table["id"])
+        rule = form and form["starts_on"]
+        if not rule:
+            continue
+        control = next(c for c in form["controls"] if c["kind"] == "show")
+        if inputs.get(rule["kind"]):
+            control["buttons"] = [dict(b, start=b["label"] == rule["button"]) for b in control["buttons"]]
+            table["default_filters"] = next(b["filters"] for b in control["buttons"] if b["start"])
+            continue
+        cfg.leave_out(table["id"], rule["columns"])
+        gone = set(rule["columns"]) | rule["facts"]
+        control["buttons"] = [b for b in control["buttons"] if not gone & set(b["filters"])]
+
+
+def counted(controls, column, rows):
+    """The controls with {n} in the label of a show button filled in."""
+    def label(button):
+        if "{n}" not in button["label"]:
+            return button
+        cells = [(f, column(name)) for name, f in button["filters"].items()]
+        return dict(button, label=button["label"].replace("{n}", str(sum(all(table_view.passes(f, c[r]) for f, c in cells) for r in range(rows)))))
+    return [dict(c, buttons=[label(b) for b in c["buttons"]]) if c["kind"] == "show" else c for c in controls]
 
 
 def parse_line(text):

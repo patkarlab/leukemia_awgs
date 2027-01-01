@@ -1096,6 +1096,8 @@ def whole(manifest, model, said) -> dict:
             body = [["table", {"class": "fr-table"}, [
                 ["thead", {}, [["tr", {}, [text(f"head:{part['id']}:{c['heading']}", "th", {"scope": "col", "title": c["about"]}, [c["heading"]]) for c in columns]]]],
                 ["tbody", {"data-rows": part["id"]}, grouped(part, len(columns), lines, met_group)]]]] + follows([table for table, _row, _get in listed], in_cells("row", "under"))
+            # what must be read with the rows of one of its tables
+            body += [said_ for table in dict.fromkeys(table for table, _row, _get in listed) for said_ in beside(table)]
         blocks.append((part["id"], ["section", {"class": "fr-part", "data-part": part["id"], "data-block": part["id"]},
                                     [heading(f"block:{part['id']}", part["title"], under)] + (body or [text(f"block:{part['id']}:none", "p", {"class": "fr-small"}, [word("final_none_included")])])]))
 

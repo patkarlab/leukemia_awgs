@@ -518,7 +518,8 @@ def changes_table(cfg, form, inputs, held, groups, wording, key=None, rule_files
     here = copies_here_of(cfg, held[name], name, key) if name and name in held else None
     try:
         return change_table.make(inputs.get(rule["kind"], []), held.get(rule["table"]), groups, here,
-                                 region_words(wording) if here is not None else None, places_of(rule_files))
+                                 region_words(wording) if here is not None else None, places_of(rule_files),
+                                 held.get(rule["verdicts"]) if rule["verdicts"] else None)
     except change_table.ChangeError as exc:
         raise BuildError(str(exc)) from exc
 
@@ -578,6 +579,7 @@ def fit_columns(cfg, inputs):
     step that does not run for its panel, out of the tables of `cfg`: what is listed, printed and
     asked for is then what is there."""
     facts_beside.without_file(cfg, inputs)
+    facts_beside.start_on(cfg, inputs)
     tables, figures = tool_figures(cfg, inputs)
     for tid in (tables or {"columns": {}})["columns"]:
         if tid in cfg.columns:
@@ -938,6 +940,7 @@ def form_entry(tid, cfg, held, stated, words, general):
                             f"{where}, stat:{name}")
                for name, expression in form["stats"].items()}
     texts = form["texts"]
+    controls = facts_beside.counted(form["controls"], lambda name: held[tid]["column"](name), held[tid]["rows"])
 
     def part(name):
         return [(n, w) for _order, n, w in texts.get(name, [])]
@@ -967,7 +970,7 @@ def form_entry(tid, cfg, held, stated, words, general):
                                     + (list(service_tablets.ADDED[:2]) if told else []),
                                     entries=gene_findings.ENTRIES_COLUMN if gene_findings.ENTRIES_COLUMN in of_table else None,
                                     tablets={"column": service_tablets.ADDED[0], "sort": service_tablets.ADDED[1]} if told else None)
-        entry.update(controls=form["controls"], labels=labels,
+        entry.update(controls=controls, labels=labels,
                      detail=form["detail"],
                      cells=form["cells"] if browser
                      else {name: [] for name in ("row", "record")},
@@ -991,7 +994,7 @@ def form_entry(tid, cfg, held, stated, words, general):
         read=[[name, w] for name, w in part("read")],
         titles=dict(part("title")), labels=dict(part("label")),
         units=dict(part("unit")), before=dict(part("before")),
-        cells=form["cells"], controls=form["controls"],
+        cells=form["cells"], controls=controls,
         column_key=[[c["heading"], c["about"]] for c in form["cells"]["row"]],
         detail_key=[[c["label"], c["column"], c["meaning"]]
                     for c in cfg.columns[source]],
