@@ -59,6 +59,7 @@ import derive_normal_lists as making  # noqa: E402
 import evidence_rules  # noqa: E402
 import hotspot_reads  # noqa: E402
 import normal_lists as lists  # noqa: E402
+import normal_record  # noqa: E402
 import normal_reads as shared  # noqa: E402
 
 __version__ = "0.2.0"
@@ -153,13 +154,13 @@ def spots_of(args, reference, limits):
     return sorted({(s.chrom, *s.read_over) for s in hotspot_reads.spots(rows, known, shared.rows_of(args.regions), reference, limits)[0]})
 
 
-def own_number(table, bam):
+def own_number(table, bam, reference):
     """The number of the normal whose alignment this is, or None."""
-    import pysam
     if table is None:
         return None
+    normal_record.use(reference)
     every = [row["normal"].strip() for row in shared.rows_of(table, shared.NORMAL_COLUMNS)]
-    others = {n for n, _b in shared.normals_of(table, bam, pysam.AlignmentFile)}
+    others = {n for n, _b in shared.normals_of(table, bam, normal_record.opened)}
     return next((n for n in every if n not in others), None)
 
 
@@ -186,7 +187,7 @@ def main(argv=None) -> int:
     import pysam
     try:
         rules, words = lists.load_rules(args.rules)
-        marks = Marks(args.lists, rules, words, evidence_rules.load(args.evidence_rules)["junction_tolerance_bp"], own_number(args.normals, args.bam))
+        marks = Marks(args.lists, rules, words, evidence_rules.load(args.evidence_rules)["junction_tolerance_bp"], own_number(args.normals, args.bam, args.reference))
         reference = pysam.FastaFile(str(args.reference))
         spots = spots_of(args, reference, alignment_facts.load(args.fact_rules))
         junctions, variants, segments, regions = {}, {}, {}, {}

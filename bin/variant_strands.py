@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import alignment_facts  # noqa: E402
 import allele_molecules  # noqa: E402
+import normal_record  # noqa: E402
 import normal_reads as shared  # noqa: E402
 
 __version__ = "0.1.0"
@@ -104,7 +105,8 @@ def main(argv=None) -> int:
     try:
         limits, (rules, words) = alignment_facts.load(args.fact_rules), shared.load_rules(args.read_rules)
         variants = allele_molecules.read_variants([args.table])
-        normals = shared.normals_of(args.normals, args.bam, pysam.AlignmentFile)
+        normal_record.use(args.reference)
+        normals = shared.normals_of(args.normals, args.bam, normal_record.opened)
     except (alignment_facts.FactError, shared.ReadError, OSError, ValueError) as exc:
         sys.stderr.write(f"variant_strands: {exc}\n")
         return 1

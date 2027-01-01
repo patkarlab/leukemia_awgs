@@ -15,7 +15,8 @@ how the rows of a sample are marked (bin/mark_normal_lists.py), on made-up genes
      that always stay: a name of the dictionary, a hotspot, a pathogenic variant of a germline gene
   6  from the results of three made-up normals to the lists: a junction of two of them, one that is
      whole on GRCh38, rearrangements of a receptor locus with and without the same base, small variants, a
-     repeat, a segment, the regions that read low, the hotspots with the depth at which a change stands out, the short read list
+     repeat, a segment, the regions that read low, the hotspots with the depth at which a change stands out, the short read list;
+     from the small records of the normals the same rows
   7  the marks of a sample, those of a region with other edges and of one that reads low in every normal, and of a normal that is read against the others; lists that were changed by hand or
      not written together stop
   8  the step: the scripts it names, its tables, who reads them, the path and the checksum
@@ -32,7 +33,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "bin"))
 sys.path.insert(0, str(REPO / "tests"))
+import cnv_normals  # noqa: E402
 import normal_lists as lists  # noqa: E402
+import normal_reads  # noqa: E402
+import normal_record  # noqa: E402
 import test_normal_reads as made  # noqa: E402
 
 ASSETS = REPO / "assets"
@@ -299,6 +303,14 @@ def whole_way(tmp):
     check("6 no list names a person", PERSON not in every)
     sums = dict(reversed(ln.split("  ")) for ln in (folder / "MD5SUMS.txt").read_text().splitlines())
     check("6 a checksum of every list", set(sums) == {p.name for p in folder.glob("*.tsv")} and all(lists.checksum((folder / n).read_text()) == s for n, s in sums.items()), sums)
+    records = [recorded(tmp, k, p, fasta) for k, p in enumerate(normals, start=1)]
+    of_t2t, of_records = (made.table(tmp / f"{f}.tsv", [["normal", "alignment", "bytes"]] + [[n, p / f, (p / f).stat().st_size] for n, p in enumerate(records, start=1)]) for f in (normal_record.T2T, normal_record.HG38))
+    from_records = list(making)
+    for option, value in (("--normals-t2t", of_t2t), ("--normals-hg38", of_records), ("--output-dir", tmp / "lists_of_records")):
+        from_records[from_records.index(option) + 1] = value
+    done = run("derive_normal_lists.py", *from_records)
+    if check_done("6 the lists are written from the small records as well", done):
+        check("6 and every row is the same", {p.name: p.read_text() for p in folder.iterdir()} == {p.name: p.read_text() for p in (tmp / "lists_of_records").iterdir()})
     done = run("derive_normal_lists.py", *making)
     check("6 written again, the version stays", all(lists.read_head(p)["version"] == "1" for p in folder.glob("*.tsv")), done.stderr)
 
@@ -342,6 +354,9 @@ def whole_way(tmp):
     said = {r["junction_id"]: r["normals_list"] for r in got["junctions"]}
     check("7 a normal is read against the others", said["J1"].startswith("in 1 of 2 normals") and got["variants"][0]["normals_list"] == "in no list of the normals", (said, got["variants"][0]))
 
+    done, again = marking("r1", normals[0], "--normals", of_records)
+    check("7 the same where the table names the small records, the normal's own among them", again == got, done.stderr)
+
     # a limit, and as many normals as it needs: the technical rows go, the named one stays
     limited, twenty = tmp / "limited.tsv", tmp / "twenty"
     limited.write_text(RULES.read_text().replace("limit_technical\tnone", "limit_technical\t2").replace("limit_from_normals\t21", "limit_from_normals\t3"))
@@ -357,6 +372,19 @@ def whole_way(tmp):
     check("7 lists that were not written together stop", "written together" in marking("x", sample)[0].stderr)
     other.write_text(keep.replace("in 3 of 3", "in 1 of 3"))
     check("7 a list changed by hand stops", "not those its head" in marking("x", sample)[0].stderr)
+
+
+def recorded(tmp, number, alignment, fasta):
+    """The record of a made-up normal: one contig is both references, so both of its files lie in one alignment."""
+    import pysam
+    rules = cnv_normals.read_rules(ASSETS / "normal_record_rules.tsv", normal_record.RULES)
+    folder = tmp / f"record_{number}"
+    folder.mkdir()
+    normal_record.make_reads(alignment, alignment, fasta, [normal_record.base_sums(fasta)] * 2, folder, rules, 10, 2)
+    with pysam.AlignmentFile(str(alignment)) as bam:
+        known = " ".join(normal_reads.known_by(alignment, bam))
+    cnv_normals.write_table(folder / normal_record.HEAD, {}, ("key", "value"), [("normal", number), ("record_version", 1), ("base_min_quality", 10), ("known_by", known)])
+    return folder
 
 
 def check_done(name, done):

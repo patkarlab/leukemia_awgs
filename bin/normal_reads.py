@@ -12,7 +12,7 @@ A run may name a table of normals (params.normals_hg38), which lies beside
 the files of the panel and not in the repository:
 
   normal     a number, 1 2 3 ...; no name of a person or a sample
-  alignment  its alignment to GRCh38, with the index beside it
+  alignment  its alignment to GRCh38, or the file of its record that stands for it, with the index beside it
   bytes      the size of that file: another size is another file, and stops
 
 The normals went through the same steps as a sample. An alignment that is the
@@ -38,6 +38,7 @@ Nothing is filtered by any of this, and no call, label or view changes.
 from __future__ import annotations
 
 import csv
+import hashlib
 import os
 import re
 from math import comb
@@ -49,6 +50,7 @@ WORDS = ("above", "as_in", "too_few", "normals", "normals_unread", "normals_none
 ABOVE, AS_IN, TOO_FEW = "above", "as_in", "too_few"
 SKIPPED = 0xF04                 # unmapped, secondary, failed, duplicate, supplementary
 NORMAL_COLUMNS = ["normal", "alignment", "bytes"]
+RECORD_HEAD = "record.tsv"      # lies beside an alignment that is part of the record of a normal (bin/normal_record.py)
 COMPLEMENT = str.maketrans("ACGTN", "TGCAN")
 
 
@@ -94,6 +96,11 @@ def first_read(bam):
     return None if read is None else (read.query_name, read.reference_name, read.reference_start, read.flag)
 
 
+def known_by(path, bam):
+    """What an alignment is known again by: its size and a checksum of its first read."""
+    return str(os.path.getsize(path)), hashlib.sha256(repr(first_read(bam)).encode()).hexdigest()
+
+
 def normals_of(table, sample_path, open_alignment):
     """[(number, open alignment)] of the normals of a table, without the sample itself; None
     for a panel without a table."""
@@ -110,8 +117,11 @@ def normals_of(table, sample_path, open_alignment):
             raise ReadError(f"{Path(table).name}: the alignment of normal {row['normal']} is not the file the table was written for")
         bam = open_alignment(path)
         if ours is None:
-            ours = (os.path.getsize(sample_path), first_read(open_alignment(str(sample_path))))
-        if (os.path.getsize(path), first_read(bam)) != ours:
+            ours = known_by(sample_path, open_alignment(str(sample_path)))
+        # the head of a record names the alignment it was made from
+        head = Path(path).parent / RECORD_HEAD
+        theirs = next(tuple(r["value"].split()) for r in rows_of(head) if r["key"] == "known_by") if path.endswith(".cram") and head.is_file() else known_by(path, bam)
+        if theirs != ours:
             out.append((row["normal"].strip(), bam))
     return out
 

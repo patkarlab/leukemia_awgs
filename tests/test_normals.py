@@ -97,7 +97,7 @@ def model(tmp):
     held = basecalling.read
     for changed, taken in ((dict(basecall_model="y"), False), (dict(modified_model="y"), False), (dict(software="y"), True), (dict(basecall_model=basecalling.NOT_NAMED), False)):
         basecalling.read, one = read_as(**changed), a_newcomer(tmp, reads=tmp, number=5)
-        one.start = one.check = one.count = one.cut = one.row = lambda: None
+        one.start = one.check = one.count = one.record = one.row = lambda: None
         said = stopped(one.all)
         check(f"7 {changed}", (said == "") is taken and (one.folder / "basecalling.tsv").is_file() is taken, said)
         (one.folder / "basecalling.tsv").unlink(missing_ok=True)
@@ -143,8 +143,8 @@ class Serial:
     def __exit__(self, *_x):
         pass
 
-    def map(self, act, jobs):
-        return [act(j) for j in jobs]
+    def map(self, act, *jobs):
+        return [act(*j) for j in zip(*jobs)]
 
 
 def versions(tmp):

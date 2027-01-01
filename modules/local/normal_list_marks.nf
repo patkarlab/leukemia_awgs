@@ -46,9 +46,9 @@ process NORMAL_LIST_MARKS {
 
     # Scripts that the command below imports, named so that a change in one
     # of them runs this step again on resume:
-    #   normal_lists.py derive_normal_lists.py normal_reads.py hotspot_reads.py
+    #   normal_lists.py derive_normal_lists.py normal_reads.py normal_record.py hotspot_reads.py
     #   allele_molecules.py alignment_facts.py count_junction_molecules.py
-    #   type_breakends_by_orientation.py evidence_rules.py strand_pairs.py
+    #   type_breakends_by_orientation.py evidence_rules.py strand_pairs.py cnv_normals.py
     mark_normal_lists.py \\
         --lists          ${lists} \\
         --rules          ${list_rules} \\

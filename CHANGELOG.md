@@ -2,6 +2,16 @@
 
 ## After 0.2.0
 
+**A small record stands for a normal.** The lists of what the normals carry, the strand line and the reads at the hotspots read the alignments of
+every normal, some 90 GB for each. `bin/normal_record.py` makes one small folder of them once: every read on GRCh38 with its bases and, of their
+quality, whether it is below the limit of the rules; every alignment to T2T-CHM13 with its parts, without bases; the alignments to GRCh38 of the reads that
+T2T splits, clips or breaks, with pore and time; the tables of the run, the counts, the genotypes of the comparison of persons, and the basecalling. The
+names of the reads are numbers. All steps read a record as they read an alignment, and count the same. `tools/normals.py add` makes it in
+place of the cut alignment, `tools/normals.py record` for a normal that is there, and `tools/normals.py version` reads the records alone. The head of a record
+names the panel, the bins, the references, the aligner, the pipeline and the limits; a record made by other values is refused. `bin/normal_record.py
+--same` says whether two records of one normal, made on two servers for example, are equal. What a record holds are rows of
+`assets/normal_record_rules.tsv`.
+
 **A highlighted gene is named without a junction too.** The line of the highlighted genes on the front page named a gene whose change has a junction and
 counted the rest. Which gene is named without one is now a rule of its own table, `assets/report_named_genes.tsv`: where the verdict against the normals
 was made, every whole gene in tier 1 or 2, with the words "by depth and allele copies, no junction seen", or "by depth" where depth alone voted; where it

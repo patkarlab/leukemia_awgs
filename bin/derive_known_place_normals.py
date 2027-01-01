@@ -46,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import count_junction_molecules as counting  # noqa: E402
 import evidence_rules  # noqa: E402
 import known_places  # noqa: E402
+import normal_record  # noqa: E402
 
 __version__ = "0.3.0"
 
@@ -121,7 +122,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--places", required=True, type=Path)
     ap.add_argument("--rules", required=True, type=Path)
-    ap.add_argument("--normals", required=True, type=Path, nargs="+", help="Alignments of normals to T2T, with their index.")
+    ap.add_argument("--normals", required=True, type=Path, nargs="+", help="Alignments of normals to T2T, or the t2t.cram of their records, with their index.")
     ap.add_argument("--seen-in", type=Path, nargs=3, action="append", default=[], metavar=("JUNCTIONS", "SEGMENTS", "ALIGNMENT"),
                     help="The two tables of a sample and its alignment to T2T, to look for places the table does not have yet; given for two samples or more.")
     ap.add_argument("--words", help="What a new row says; {normals} stands for the count.")
@@ -132,11 +133,10 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.seen_in and (len(args.seen_in) < 2 or not args.words or not args.basis):
         ap.error("--seen-in needs the tables of two samples or more, --words and --basis")
-    import pysam
 
     rules = evidence_rules.load(args.rules)
     notes, rows = known_places.read_rows(args.places)
-    bams = [pysam.AlignmentFile(str(path)) for path in args.normals]
+    bams = [normal_record.opened(path) for path in args.normals]
     tolerance, every = rules["junction_tolerance_bp"], dict(args.words_in_every)
 
     def listed(held):
@@ -148,7 +148,7 @@ def main(argv=None) -> int:
         held = carried(bams, rules, one, other, None if row["sv_type"] == "any" else row["sv_type"])
         row["normals"], row["normals_any"] = in_words(held, rules)
         print(f"row {number}: {row['normals']}, with one read {row['normals_any']}; reads " + listed(held))
-    for kind, one, other in new_places(args.seen_in, known_places.load(args.places, tolerance), rules, pysam.AlignmentFile) if args.seen_in else ():
+    for kind, one, other in new_places(args.seen_in, known_places.load(args.places, tolerance), rules, normal_record.opened) if args.seen_in else ():
         held = carried(bams, rules, one, other, kind)
         said, with_one = in_words(held, rules)
         print(f"{kind} {one[0]}:{one[1]} to {other[0]}:{other[1]}: {said}; reads {listed(held)}" + ("" if not said.startswith("0 ") else "; no row"))

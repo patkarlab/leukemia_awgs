@@ -18,7 +18,8 @@ through the same steps as a patient, with the same versions.
       --evidence-rules al_evidence_rules.tsv --threads 32 --output-dir FOLDER
 
 --normal gives the number of a normal, the folder of its results and the name it has in them. The two
-tables of the alignments (columns normal, alignment, bytes) hold the same numbers. --region-table names the table of
+tables of the alignments (columns normal, alignment, bytes) hold the same numbers; an alignment may be that of a
+record (bin/normal_record.py). --region-table names the table of
 the regions of a normal (its gene_cnv.tsv) where it does not lie among its results: a normal sequenced alone has none, and
 is read with the others as run-mates.
 
@@ -61,6 +62,7 @@ import count_junction_molecules as counting  # noqa: E402
 import evidence_rules  # noqa: E402
 import hotspot_reads  # noqa: E402
 import normal_lists as lists  # noqa: E402
+import normal_record  # noqa: E402
 import normal_reads as shared  # noqa: E402
 
 __version__ = "0.2.0"
@@ -78,8 +80,7 @@ OPEN = {}
 
 def bam_of(path):
     if path not in OPEN:
-        import pysam
-        OPEN[path] = pysam.AlignmentFile(path)
+        OPEN[path] = normal_record.opened(path)
     return OPEN[path]
 
 
@@ -87,7 +88,7 @@ def spread(jobs, work, threads):
     """The results of work(job) in the order of the jobs, over the processes."""
     if threads < 2:
         return [work(j) for j in jobs]
-    with ProcessPoolExecutor(threads) as pool:
+    with ProcessPoolExecutor(threads, initializer=normal_record.REFERENCE.update, initargs=(dict(normal_record.REFERENCE),)) as pool:
         return list(pool.map(work, jobs, chunksize=max(1, min(32, len(jobs) // (threads * 8) or 1))))
 
 
@@ -446,6 +447,9 @@ def main(argv=None) -> int:
                 raise lists.ListError(f"normal {n}: {len(lacking)} of its results are not there: " + ", ".join(w for w, p in results.items() if not p.is_file()))
         on_t2t, on_hg38 = alignments(args.normals_t2t, numbers), alignments(args.normals_hg38, numbers)
         reference = pysam.FastaFile(str(args.reference_hg38))
+        normal_record.use(args.reference_hg38)
+        for _n, path in (*on_t2t, *on_hg38):
+            normal_record.opened(path, base_min_quality=read_rules["base_min_quality"]).close()
         bed = [(f[0], int(f[1]), int(f[2]), f[3]) for f in (ln.rstrip("\n").split("\t") for ln in open(args.genes_t2t, encoding="utf-8") if ln.strip() and not ln.startswith("#"))]
         entries = {r["entry"] for r in lists.table(args.receptor_loci)}
         loci = [(c, a, b) for c, a, b, name in bed if name in entries]

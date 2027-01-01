@@ -74,6 +74,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import alignment_facts  # noqa: E402
 import allele_molecules  # noqa: E402
 import evidence_rules  # noqa: E402
+import normal_record  # noqa: E402
 import normal_reads as shared  # noqa: E402
 import strand_pairs  # noqa: E402
 
@@ -571,7 +572,8 @@ def main(argv=None) -> int:
         pairing = tuple(evidence_rules.needed(evidence, name, args.rules) for name in ("strand_pair_max_gap_s", "strand_pair_min_cover_pct"))
         rows = shared.rows_of(args.hotspots, ["Gene", "Hotspot", "Match_Type", "Disease_Context"])
         regions = shared.rows_of(args.regions, ["gene", "hotspot", "first_residue", "last_residue", "basis"])
-        normals = shared.normals_of(args.normals, args.bam, pysam.AlignmentFile)
+        normal_record.use(args.reference)
+        normals = shared.normals_of(args.normals, args.bam, lambda path: normal_record.opened(path, base_min_quality=rules["base_min_quality"]))
         table = Table(args.variants) if args.variants else None
         with pysam.AlignmentFile(str(args.bam)) as bam, pysam.FastaFile(str(args.reference)) as reference:
             placed, left = spots(rows, transcripts(args.transcripts, {r["Gene"].strip() for r in rows}), regions, reference, limits)

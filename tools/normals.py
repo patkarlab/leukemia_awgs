@@ -12,15 +12,20 @@ The normals of a panel, for the maintainer of the panel. No step of the pipeline
         run        the pipeline runs on the sample, with the number for its name; the run is stopped where the disk gets too full
         check      the depth, the sex against the one given, and the person against every normal there is: no two may be the same
         count      the bins of the copy number, and the bins of the gene-level step
-        cut        its alignment to GRCh38, cut to the regions of the panel: the strands and the hotspots are read from it
+        record     its small record (bin/normal_record.py), which every later step reads in place of its alignments
         row        its rows for the tables of the normals
       Everything is written into normal_<number> in the folder of the newcomers. What is there is not made again, so the
       command can be given once more after a stop. --results FOLDER NAME takes the results of a run that is there;
       --reads is needed then as well, for the heads of the files.
 
+  normals.py record --settings settings.tsv --number 1
+      makes the small record of a normal that is among the normals already, from the alignments its rows name, into records/normal_1.
+
   normals.py version --settings settings.tsv --add 4 --add 5
-      makes the next version of the counts, the limits and the lists from the normals there are and the newcomers, beside the
-      versions there are, and says what changed. It ends with the lines nextflow.config needs. It changes no file of the repository.
+      makes the next version of the counts, the limits and the lists from the records of the normals there are and of the newcomers, beside
+      the versions there are, and says what changed. It ends with the lines nextflow.config needs. It changes no file of the
+      repository. A record made by other values (panel, bins, references, aligner, limits) stops it. --from-alignments reads the alignments the
+      rows name instead, and --beside FOLDER writes the version into another folder: both for a comparison.
 
 Nothing is deleted. add says at its end which large files no later step reads.
 
@@ -60,6 +65,8 @@ sys.path.insert(0, str(REPO / "bin"))
 
 import basecalling        # noqa: E402
 import cnv_normals        # noqa: E402
+import normal_reads       # noqa: E402
+import normal_record      # noqa: E402
 import panel_depth        # noqa: E402
 
 RULES = ("keep_free_gb", "disk_factor", "min_depth", "min_regions_read_pct", "identity_sites", "identity_min_reads", "identity_min_sites",
@@ -68,9 +75,14 @@ SETTINGS = ("normals_folder", "newcomers", "runs", "panel", "enrichment_md5", "f
             "tools", "hotspots")
 SHEET = ("sample_id", "minknow_bam", "panel", "timepoint", "notes", "enrichment_bed_md5", "enrichment_bed", "sex")
 ROWS = {"normals_hg38.tsv": ("normal", "alignment", "bytes"), "normals_t2t.tsv": ("normal", "alignment", "bytes"), "normals_cnv.tsv": ("number", "sex", "counts", "sha256"),
-        "basecalling.tsv": basecalling.NORMALS}
+        "basecalling.tsv": basecalling.NORMALS, "results.tsv": ("normal", "results", "name")}
 VERSIONED = ("normals_hg38.tsv", "normals_t2t.tsv", "basecalling.tsv")          # of each version one table: <name>_v<n>.tsv
 CHECKS = ("check", "value", "limit", "said")
+SITES = ("chrom", "pos", "ref", "alt", "genotype")
+# the files of a run a record keeps, in the folders of the run
+RESULTS = ("t2t/fusions/{0}.leukemia_annotated.tsv", "t2t/fusions/{0}.junctions_on_hg38.tsv", "hg38/calls/small_variants/{0}/{0}.small_variants.all.tsv.gz",
+           "hg38/calls/copy_number/{0}/{0}.cn_selected.segments.tsv", "t2t/qc/{0}/{0}.region_coverage.tsv", "t2t/qc/{0}/{0}.sample_sex.tsv", "t2t/qc/{0}/{0}.xy_window_qc.tsv",
+           "pipeline_info/software_versions.tsv")
 GB = 1e9
 # the alignments are published as hard links: the work folder and the results lie on one file system
 RUN_CONFIG = """process {
@@ -149,6 +161,16 @@ def genotypes(job):
     return out
 
 
+def genotypes_of(path, sites, job):
+    """The genotypes of a normal: from its record, where its row names one, else from its alignment."""
+    if not normal_record.is_record(path):
+        return genotypes((path, sites, *job))
+    held = {(x["chrom"], int(x["pos"]) - 1, x["ref"], x["alt"]): x["genotype"] for x in table(Path(path).parent / "identity.tsv.gz")}
+    if any(s not in held for s in sites):
+        raise NormalError("a record of a normal holds other sites for the comparison of persons: it has to be made again")
+    return [None if held[s] == "none" else int(held[s]) for s in sites]
+
+
 def alike(one, two):
     """(sites read in both, per cent of them that are the same)"""
     both = [(a, b) for a, b in zip(one, two) if a is not None and b is not None]
@@ -181,6 +203,86 @@ def sex_rows(row, given):
     """The sex read from the depth has to be the one the laboratory gives: else the sample may be another one."""
     read = row["sex_from_depth"]
     return [("sex", f"{read} (X {row['x_to_autosome']}, Y {row['y_to_autosome']})", given, "as given" if read == given else "not as given")], [] if read == given else ["the sex is not the one given"]
+
+
+# ------------------------------------------------------------- the record
+
+def head_now(s):
+    """The values every record of this panel has to have, as they are now; the slow ones only once in a run."""
+    rules = cnv_normals.read_rules(REPO / "assets/normal_record_rules.tsv", normal_record.RULES)
+    _n, version = newest(s["normals_folder"], "copy_number")
+    return dict(panel=s["panel"], panel_t2t=md5_of(f"{s['files']}_t2t_chr.bed"), panel_hg38=md5_of(f"{s['files']}_hg38_chr.bed"), cnv_bins=cnv_normals.content_sha256(version / "cnv_bins.tsv.gz"),
+                base_min_quality=normal_reads.load_rules(REPO / "assets/normal_read_rules.tsv")[0]["base_min_quality"],
+                **{k: rules[k] for k in ("record_version", "insertion_bp", "clip_bp", "gap_bp")})
+
+
+def make_record(s, number, sex, out, t2t, hg38, results, name, counts, depth, sites, genotype, basecalled, threads, say=print):
+    """The record of one normal: whole, or not there."""
+    out, began = Path(out), time.time()
+    if (out / normal_record.SUMS).is_file():
+        return out
+    part = Path(f"{out}.part")
+    if part.exists():
+        raise NormalError(f"{part.name} is there from a run that was stopped: look at it and put it away first")
+    missing = [x for x in (f.format(name) for f in RESULTS) if not (Path(results) / x).is_file()]
+    if missing:
+        raise NormalError(f"normal {number}: {len(missing)} of the results a record keeps are not there, the first one {Path(missing[0]).name.replace(name, '<id>')}")
+    rules = cnv_normals.read_rules(REPO / "assets/normal_record_rules.tsv", normal_record.RULES)
+    versions = {r["tool"]: r["version"] for r in table(Path(results) / "pipeline_info/software_versions.tsv") if r["step"] == "pipeline"}
+    sums = {k: normal_record.base_sums(s[f"reference_{k}"], threads) for k in ("t2t", "hg38")}
+    import pysam
+    with pysam.AlignmentFile(str(hg38)) as bam:
+        known = normal_reads.known_by(hg38, bam)
+    head = dict(head_now(s), normal=number, sex=sex, reference_t2t=normal_record.sum_of(sums["t2t"]), reference_hg38=normal_record.sum_of(sums["hg38"]), aligner_t2t=normal_record.aligner_of(t2t),
+                aligner_hg38=normal_record.aligner_of(hg38), pipeline=next((v for k, v in versions.items() if k not in ("Nextflow",) and "commit" not in k), "none"),
+                commit=versions.get("pipeline commit", "none"), known_by=" ".join(known), name=name, made=datetime.date.today().isoformat())
+    part.mkdir(parents=True)
+    normal_record.make_reads(t2t, hg38, s["reference_hg38"], (sums["t2t"], sums["hg38"]), part, rules, head["base_min_quality"], threads)
+    for one in RESULTS:
+        to = part / "results" / one.format(name)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(results) / one.format(name), to)
+    shutil.copyfile(counts, part / "counts.tsv.gz")
+    shutil.copyfile(depth, part / "depth.tsv.gz")
+    cnv_normals.write_table(part / "identity.tsv.gz", {"normal": number}, SITES, [(c, at + 1, a, b, "none" if g is None else g) for (c, at, a, b), g in zip(sites, genotype)])
+    cnv_normals.write_table(part / "basecalling.tsv", {}, basecalling.NORMALS, [[basecalled[c] for c in basecalling.NORMALS]])
+    cnv_normals.write_table(part / normal_record.HEAD, {}, ("key", "value"), sorted(head.items()))
+    normal_record.write_sums(part)
+    os.replace(part, out)
+    say(f"record: {sum(f.stat().st_size for f in out.rglob('*') if f.is_file()) / GB:.2f} GB in place of {(Path(t2t).stat().st_size + Path(hg38).stat().st_size) / GB:.0f} GB, {(time.time() - began) / 60:.0f} minutes")
+    return out
+
+
+def rows_of_record(number, sex, out):
+    """{table: its rows}: what the tables of the normals say of a record."""
+    size = {k: (out / k).stat().st_size for k in (normal_record.HG38, normal_record.T2T)}
+    return {"normals_hg38.tsv": [(number, out / normal_record.HG38, size[normal_record.HG38])], "normals_t2t.tsv": [(number, out / normal_record.T2T, size[normal_record.T2T])],
+            "normals_cnv.tsv": [(number, sex, f"normal_{number}.counts.tsv.gz", cnv_normals.content_sha256(out / "counts.tsv.gz"))], "results.tsv": [(number, out / "results", normal_record.head_of(out)["name"])]}
+
+
+def record_of_a_normal(a, s):
+    """The record of a normal that has its rows already."""
+    normals, number = Path(s["normals_folder"]), str(a.number)
+    of = {name: {r["normal"]: r for r in table(normals / f"{name}.tsv")} for name in ("normals_t2t", "normals_hg38", "results", "basecalling")}
+    if any(number not in rows for rows in of.values()):
+        raise NormalError(f"there is no normal {number}")
+    _n, version = newest(normals, "copy_number")
+    sex = next(r["sex"] for r in table(version / "normals_cnv.tsv") if r["number"] == number)
+    rules = cnv_normals.read_rules(REPO / "assets/normal_admission_rules.tsv", RULES)
+    sites, job = identity_sites(s, rules), identity_job(rules)
+    hg38 = of["normals_hg38"][number]["alignment"]
+    if normal_record.is_record(hg38):
+        raise NormalError(f"the rows of normal {number} name a record already")
+    make_record(s, number, sex, normals / "records" / f"normal_{number}", of["normals_t2t"][number]["alignment"], hg38, of["results"][number]["results"], of["results"][number]["name"],
+                version / f"normal_{number}.counts.tsv.gz", normals / "gene_level" / f"normal_{number}.t2t.depth.tsv.gz", sites, genotypes((hg38, sites, *job)), of["basecalling"][number], a.threads)
+
+
+def identity_sites(s, rules):
+    return sites_in(s["sites_hg38"], panel_depth.panel_regions(Path(f"{s['files']}_hg38_chr.bed")), rules["identity_sites"])
+
+
+def identity_job(rules):
+    return rules["identity_min_reads"], rules["identity_homozygous_pct"], rules["identity_heterozygous_pct"]
 
 
 # ------------------------------------------------------------- add
@@ -260,10 +362,9 @@ class Newcomer:
         for path in sorted(self.folder.parent.glob("normal_*/normals_hg38.tsv")):          # the other newcomers as well
             others.update({r["normal"]: r["alignment"] for r in table(path) if r["normal"] != self.number})
         r = self.rules
-        sites = sites_in(self.s["sites_hg38"], panel_depth.panel_regions(self.bed["hg38"]), r["identity_sites"])
-        jobs = [(str(p), sites, r["identity_min_reads"], r["identity_homozygous_pct"], r["identity_heterozygous_pct"]) for p in (self.bam["hg38"], *others.values())]
-        with ProcessPoolExecutor(min(len(jobs), self.a.threads)) as pool:
-            own, *theirs = pool.map(genotypes, jobs)
+        sites, every = identity_sites(self.s, r), (str(self.bam["hg38"]), *others.values())
+        with ProcessPoolExecutor(min(len(every), self.a.threads)) as pool:
+            own, *theirs = pool.map(genotypes_of, every, [sites] * len(every), [identity_job(r)] * len(every))
         more, reasons = person_rows(own, dict(zip(others, theirs)), r)
         rows, against = rows + more, against + reasons
         for row in rows:
@@ -284,26 +385,19 @@ class Newcomer:
             make_depth(self.bam["t2t"], self.bed["t2t"], depth, self.a.threads)
             self.say("count: the bins of the gene-level step")
 
-    def cut(self):
-        small = self.folder / f"normal_{self.number}.hg38.bam"
-        if small.is_file():
+    def record(self):
+        if (self.folder / "record" / normal_record.SUMS).is_file():
             return
-        # every read that touches a region, as a whole; the index finds them
-        run(["samtools", "view", "-@", self.a.threads, "-b", "-M", "-L", self.bed["hg38"], "-o", f"{small}.part", self.bam["hg38"]])
-        os.replace(f"{small}.part", small)
-        run(["samtools", "index", "-@", self.a.threads, small])
-        run(["samtools", "quickcheck", small])
-        self.say(f"cut: {small.stat().st_size / GB:.1f} GB in place of {self.bam['hg38'].stat().st_size / GB:.1f} GB")
+        sites = identity_sites(self.s, self.rules)
+        own = genotypes((str(self.bam["hg38"]), sites, *identity_job(self.rules)))
+        make_record(self.s, self.number, self.a.sex, self.folder / "record", self.bam["t2t"], self.bam["hg38"], self.out, self.name, self.folder / f"normal_{self.number}.counts.tsv.gz",
+                    self.folder / f"normal_{self.number}.t2t.depth.tsv.gz", sites, own, table(self.folder / "basecalling.tsv")[0], self.a.threads, self.say)
 
     def row(self):
-        small, counts = self.folder / f"normal_{self.number}.hg38.bam", self.folder / f"normal_{self.number}.counts.tsv.gz"
-        cnv_normals.write_table(self.folder / "normals_hg38.tsv", {}, ROWS["normals_hg38.tsv"], [(self.number, small, small.stat().st_size)])
-        cnv_normals.write_table(self.folder / "normals_t2t.tsv", {}, ROWS["normals_t2t.tsv"], [(self.number, self.bam["t2t"], self.bam["t2t"].stat().st_size)])
-        cnv_normals.write_table(self.folder / "normals_cnv.tsv", {}, ROWS["normals_cnv.tsv"], [(self.number, self.a.sex, counts.name, cnv_normals.content_sha256(counts))])
-        cnv_normals.write_table(self.folder / "results.tsv", {}, ("normal", "results", "name"), [(self.number, self.out, self.name)])
+        for name, rows in rows_of_record(self.number, self.a.sex, self.folder / "record").items():
+            cnv_normals.write_table(self.folder / name, {}, ROWS[name], rows)
         self.say(f"row: normal {self.number} is ready for the next version (normals.py version --add {self.number})")
-        whole = self.bam["hg38"]
-        self.say(f"no later step reads the whole alignment to GRCh38 ({whole.stat().st_size / GB:.0f} GB) nor the work folder of the run. Nothing was deleted")
+        self.say(f"no later step reads its alignments ({sum(p.stat().st_size for p in self.bam.values()) / GB:.0f} GB) nor the work folder of the run. Nothing was deleted")
 
     def all(self):
         if any(r["normal"] == self.number and self.number not in self.a.without for r in table(self.normals / "normals_hg38.tsv")):
@@ -312,7 +406,7 @@ class Newcomer:
         self.basecalled()
         if not self.a.results:
             self.start()
-        for step in (self.check, self.count, self.cut, self.row):
+        for step in (self.check, self.count, self.record, self.row):
             step()
 
 
@@ -351,30 +445,54 @@ def changes(old, new):
     return len(a), len(b), len(set(b) - set(a)), len(set(a) - set(b)), sum(a[k] != b[k] for k in set(a) & set(b))
 
 
+def same_records(folders, now):
+    """Stops where a record was made by other values than those of now, or than the other records."""
+    heads = [normal_record.head_of(f) for f in folders]
+    for head in heads:
+        against = normal_record.differences(head, dict(heads[0], **{k: str(v) for k, v in now.items()}))
+        if against:
+            raise NormalError(f"the record of normal {head.get('normal')} cannot be used beside the others: {'; '.join(against)}. It has to be made again")
+
+
 def next_version(a, s):
     normals, rules = Path(s["normals_folder"]), REPO / "assets"
     (was, old), (lists_was, old_lists) = newest(normals, "copy_number"), newest(normals, "lists")
-    new, new_lists = normals / f"copy_number_v{was + 1}", normals / f"lists_v{lists_was + 1}"
+    beside = a.beside or normals
+    new, new_lists = beside / f"copy_number_v{was + 1}", beside / f"lists_v{lists_was + 1}"
     for f in (new, new_lists):
         if f.exists():
             raise NormalError(f"{f.name} is there already")
     tables = {name: normals / (name if was == 1 else f"{Path(name).stem}_v{was}.tsv") for name in VERSIONED}
     held = {name: table(p) for name, p in tables.items()}
     held["normals_cnv.tsv"] = table(old / "normals_cnv.tsv")
-    results = {r["normal"]: (r["results"], r["name"]) for r in table(normals / "results.tsv")}
-    depths = {n: normals / "gene_level" / f"normal_{n}.t2t.depth.tsv.gz" for n in results}
+    there = [r["normal"] for r in held["normals_hg38.tsv"]]
     given = {}
+    if a.from_alignments:
+        results = {r["normal"]: (r["results"], r["name"]) for r in table(normals / "results.tsv")}
+        depths = {n: normals / "gene_level" / f"normal_{n}.t2t.depth.tsv.gz" for n in there}
+    else:
+        results, depths = {}, {}
+        for row in list(held["normals_hg38.tsv"]):
+            number, at = row["normal"], Path(row["alignment"]).parent if normal_record.is_record(row["alignment"]) else normals / "records" / f"normal_{row['normal']}"
+            if not (at / normal_record.SUMS).is_file():
+                raise NormalError(f"normal {number} has no record: normals.py record --number {number} first")
+            of_it = rows_of_record(number, "", at)
+            for name in ("normals_hg38.tsv", "normals_t2t.tsv"):
+                held[name] = [dict(zip(ROWS[name], of_it[name][0])) if r["normal"] == number else r for r in held[name]]
+            results[number], depths[number] = of_it["results.tsv"][0][1:], at / "depth.tsv.gz"
     for number in a.add:
         at = Path(s["newcomers"]) / f"normal_{number}"
         if not (at / "checks.tsv").is_file() or not (at / "results.tsv").is_file():
             raise NormalError(f"normal {number} has not passed: normals.py add first")
-        if number in results:
+        if number in there:
             raise NormalError(f"there is a normal {number} already")
         for name in held:
             held[name] += table(at / name)
         results[number] = tuple(table(at / "results.tsv")[0][k] for k in ("results", "name"))
-        depths[number] = at / f"normal_{number}.t2t.depth.tsv.gz"
-        given[number] = at
+        depths[number] = at / "record/depth.tsv.gz"
+        given[number] = at / "record/counts.tsv.gz"
+    if not a.from_alignments:
+        same_records([Path(r["alignment"]).parent for r in held["normals_hg38.tsv"]], head_now(s))
     numbers = [r["number"] for r in held["normals_cnv.tsv"]]
     part, threads = Path(f"{new}.part"), a.threads
     work = part / "work"
@@ -383,12 +501,12 @@ def next_version(a, s):
     for name in ("cnv_bins.tsv.gz", "cnv_exons.tsv.gz"):
         shutil.copyfile(old / name, part / name)
     for r in held["normals_cnv.tsv"]:
-        shutil.copyfile(given.get(r["number"], old) / r["counts"], part / r["counts"])
+        shutil.copyfile(given.get(r["number"], old / r["counts"]), part / r["counts"])
     key = cnv_normals.content_sha256(part / "cnv_bins.tsv.gz")
     cnv_normals.write_table(part / "normals_cnv.tsv", {cnv_normals.KEY: key}, ROWS["normals_cnv.tsv"], [[r[c] for c in ROWS["normals_cnv.tsv"]] for r in held["normals_cnv.tsv"]])
     paths = {}
     for name in VERSIONED:
-        paths[name] = normals / f"{Path(name).stem}_v{was + 1}.tsv"
+        paths[name] = beside / f"{Path(name).stem}_v{was + 1}.tsv"
         cnv_normals.write_table(paths[name], {}, ROWS[name], [[r[c] for c in ROWS[name]] for r in held[name]])
     # ---- each normal against the others, and the limits
     at_once = max(1, min(len(numbers), threads // 8))
@@ -447,14 +565,18 @@ def main(argv=None) -> int:
     n.add_argument("--without", action="append", default=[], metavar="NUMBER", help="for a trial: as if this normal were not there")
     v = sub.add_parser("version")
     v.add_argument("--add", action="append", default=[], metavar="NUMBER")
-    for p in (n, v):
+    v.add_argument("--from-alignments", action="store_true", help="for a comparison: read the alignments the rows name, and no record")
+    v.add_argument("--beside", type=Path, metavar="FOLDER", help="for a comparison: write the version into this folder")
+    o = sub.add_parser("record")
+    o.add_argument("--number", required=True, type=int)
+    for p in (n, v, o):
         p.add_argument("--settings", required=True, type=Path)
         p.add_argument("--threads", type=int, default=48)
     a = ap.parse_args(argv)
     settings = read_settings(a.settings)
     os.environ["PATH"] = os.pathsep.join([settings["tools"], str(REPO / "bin"), os.environ.get("PATH", "")])
-    if a.what == "version":
-        next_version(a, settings)
+    if a.what != "add":
+        (next_version if a.what == "version" else record_of_a_normal)(a, settings)
         return 0
     Newcomer(a, settings, cnv_normals.read_rules(REPO / "assets/normal_admission_rules.tsv", RULES)).all()
     return 0
@@ -463,5 +585,5 @@ def main(argv=None) -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (NormalError, cnv_normals.CnvError, OSError) as exc:
+    except (NormalError, normal_reads.ReadError, cnv_normals.CnvError, OSError) as exc:
         sys.exit(f"ERROR: {exc}")

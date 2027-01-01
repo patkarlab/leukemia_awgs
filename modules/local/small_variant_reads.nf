@@ -17,8 +17,9 @@
  *
  * No filter, label or table of variants reads any of it, and no call is made.
  *
- * The table of the normals (params.normals_hg38) names their alignments with
- * their sizes: the table is the input, the alignments are read where they lie.
+ * The table of the normals (params.normals_hg38) names their alignments, or the
+ * small records that stand for them (bin/normal_record.py), with their sizes: the
+ * table is the input, the files are read where they lie.
  */
 process SMALL_VARIANT_READS {
     tag   "${meta.id} [${meta.panel}]"
@@ -48,7 +49,7 @@ process SMALL_VARIANT_READS {
 
     # Scripts that the commands below import, named so that a change in one
     # of them runs this step again on resume:
-    #   normal_reads.py allele_molecules.py alignment_facts.py
+    #   normal_reads.py normal_record.py cnv_normals.py allele_molecules.py alignment_facts.py
     #   evidence_rules.py strand_pairs.py
     variant_strands.py \\
         --table      ${table} \\

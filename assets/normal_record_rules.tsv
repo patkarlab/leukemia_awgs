@@ -1,0 +1,12 @@
+# normal_record_rules.tsv
+#
+# What the small record of a normal holds (bin/normal_record.py). A record made by other values is refused, so a changed value
+# here means that the records of all normals have to be made again, each from its alignments. The limit of the base quality is
+# base_min_quality of normal_read_rules.tsv and stands in the head of a record as well.
+rule	value	unit	meaning
+record_version	1	number	the form of the record; it goes up when what a record holds changes
+insertion_bp	30	bp	on T2T-CHM13 an insertion shorter than this is left out of an alignment; deletions are all kept
+clip_bp	100	bp	a read with this many clipped bases at one end or more, or split, or with a gap of gap_bp, keeps one number in all its parts on both references, and its parts on GRCh38, its pore and its time are kept
+gap_bp	50	bp	see clip_bp; not above one_piece_gap_bp of alignment_fact_rules.tsv
+stretch_bp	20000000	bp	the alignments are read in stretches of this length side by side; the number of a read holds that of its stretch
+slice_reads	1000	reads	how many reads of a file are packed together: fewer make the file larger and a place in it quicker to read
