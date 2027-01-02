@@ -12,6 +12,7 @@ bin/software_record.py on a made-up environment, and the table and the lists as 
 import contextlib
 import io
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -80,6 +81,12 @@ def main():
     known = s.parameters(REPO / "nextflow.config")
     check("5 every parameter is one of the configuration", not [r["name"] for r in table if r["kind"] != "tool" and r["parameter"] not in known])
     asked = {n for n in known if n.startswith("conda_") or n.endswith("_image")}
+    # a step that runs for one panel alone says its tool in no run of the other: the steps are read, not a run
+    blocks = [b for f in sorted((REPO / "modules/local").glob("*.nf")) for b in re.findall(r"<<-?\s*'?END_VERSIONS'?.*?\n(.*?)END_VERSIONS", f.read_text(encoding="utf-8"), re.S)]
+    say = {m[1] for b in blocks for m in re.finditer(r"^\s+([A-Za-z][\w .-]*?): ", b, re.M) if not m[1].endswith(".py")} - set(s.NOT_RUN)
+    say -= {"build_report_bundle", "embed_report_assets", "igv.js", "jinja2", "make_report_zip", "pandas", "zip"}          # they make the report, which the run of a normal leaves out
+    say -= {"junction_evidence"}          # a note of a panel without rules of evidence, and no tool
+    check("5 every tool a step says has its row", "cnvkit" in say and say <= {r["name"] for r in table if r["kind"] == "tool"}, sorted(say - {r["name"] for r in table if r["kind"] == "tool"}))
     check("5 every environment and image of the configuration has its row", asked <= {r["parameter"] for r in table}, sorted(asked - {r["parameter"] for r in table}))
     print("failed" if FAILURES else "passed")
     return 1 if FAILURES else 0

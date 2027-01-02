@@ -39,10 +39,12 @@ tool	clair3	v2.0.2	-	-
 tool	clair3_image	hkubal/clair3@sha256:14796ed1c93367d352d7f421e9689fb3bec4b6b7d12979c5387ed65ffe3b641e	-	-
 tool	clairs-to	0.4.4	-	-
 tool	clairs-to_image	hkubal/clairs-to@sha256:4587ee6307575f68eec686f8cce23919a59b20b8f97c6d84d0084b1ef46a8c01	-	-
+tool	cnvkit	0.9.12	-	-
 tool	cuteSV	2.1.3	-	-
 tool	deepsomatic	1.10.0	-	-
 tool	deepsomatic_image	google/deepsomatic@sha256:6cd98c41781cdc1a2916d8029bedef70a57b87d41f933bd4cf259c80f291e27b	-	-
 tool	engine_source_commit	785c7d7e869034434199af582bc117e977107a2f	-	-
+tool	ExomeDepth	1.1.16	-	-
 tool	ichorCNA	0.3.4	-	-
 tool	igv_reports	unknown	-	-
 tool	igv_snapshots	v1.1	-	-
