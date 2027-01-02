@@ -43,6 +43,8 @@ def main():
     check("1 the configuration names the digests of the table", named and all(n in rows and rows[n]["digest"] == d for n, d in named), named)
     check("1 and no other image", len(re.findall(r"container = ", config)) == len(named), len(named))
     check("1 nothing is fetched", "--pull=never" in config and "podman.registry" not in config)
+    clair3 = re.search(r"withName: '([A-Z0-9_|]+)'\s*\{[^}]*clair3@[^}]*\}", config)          # docs/IMAGES.md, point 10
+    check("1 Clair3 may not write beside its own code, as without the images", clair3 and "containerOptions = '--read-only'" in clair3[0] and {"CLAIR3_PHASED", "CLAIR3_REFERENCE_CALLS"} <= set(clair3[1].split("|")))
     used = {n for n, _d in named}
     check("1 no image without a use", {n for n in rows if n not in used and not any(r["from"] == n for r in rows.values())} == set())
 

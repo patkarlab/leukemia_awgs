@@ -9,6 +9,9 @@ the shell of whoever started the run now name their environment (CODE_SYMBOLS, C
 places stand under nine roots in `nextflow.config`, with the same values as before. `assets/reference_files.tsv` lists every reference file with its checksum, and
 `bin/check_places.py` compares a computer with it; the files of the locked panel and the normals stand in a table beside the panel. `assets/licences.tsv`
 says what may be given on. `assets/software.tsv`: modkit of SPARSH multiome is 0.6.4 and was written down as 0.6.1. `docs/IMAGES.md`.
+The three leukaemia samples were run whole from the images and agree with the final run. One difference was found and removed: Clair3 rounds the quality of sites
+without a variant otherwise where it may write beside its own code, so its two steps run `--read-only` in the images, as they do without them. Finished containers are
+cleared away (`--rm`), and `tools/images.py moved` writes the digests of a computer the images were carried to.
 
 **Many stretches with one allele are said to be one thing.** Some people inherit many of them. Where stretches whose copies are not lost lie on three chromosomes or
 more (rule `several_chromosomes`, provisional) and no rest of the second allele is seen in them, the table and the card name the chromosomes and say once that they are
