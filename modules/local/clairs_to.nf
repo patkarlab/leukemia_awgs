@@ -66,7 +66,8 @@ process CLAIRS_TO {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        clairs-to: ${params.clairs_to_image}
+        clairs-to: \$(docker run --rm ${params.clairs_to_image} /opt/bin/run_clairs_to --version | awk '{print \$NF}')
+        clairs-to_image: ${params.clairs_to_image}
     END_VERSIONS
     """
 

@@ -86,7 +86,9 @@ def a_newcomer(tmp, **more):
     cnv_normals.write_table(tmp / "normals" / "basecalling.tsv", {}, basecalling.NORMALS, [("1", *["x"] * len(basecalling.ITEMS), 9)])
     settings = dict.fromkeys(normals.SETTINGS, "x") | dict(normals_folder=str(tmp / "normals"), newcomers=str(tmp / "new"), runs=str(tmp / "runs"), files=str(tmp / "p"))
     a = dict(number=4, sex="male", reads=None, results=None, t2t_alignment=None, without=[], threads=2) | more
-    return normals.Newcomer(SimpleNamespace(**a), settings, RULES)
+    one = normals.Newcomer(SimpleNamespace(**a), settings, RULES)
+    one.software = lambda after=False: None          # what lies on the computer of the test is not asked; its own part is software()
+    return one
 
 
 def read_as(**changed):
@@ -103,6 +105,32 @@ def model(tmp):
         check(f"7 {changed}", (said == "") is taken and (one.folder / "basecalling.tsv").is_file() is taken, said)
         (one.folder / "basecalling.tsv").unlink(missing_ok=True)
     basecalling.read = held
+
+
+def software(tmp):
+    """Another image before the run, another tool after it: not taken, in words that name it. A row of the rules can make it a remark."""
+    record, held = normals.software_record, normals.software_record.compare_now
+    one = a_newcomer(tmp, number=6)
+    ask = lambda after=False: stopped(lambda: normals.Newcomer.software(one, after))          # noqa: E731
+    record.compare_now = lambda *_a: [("image", "the image x is another")]
+    check("8 another image: not taken, and named", "read with other software: the image x is another" in ask(), ask())
+    one.rules = RULES | {"other_image": "said"}
+    check("8 as a remark it stops nothing", ask() == "")
+    one.rules, record.compare_now = RULES, lambda *_a: []
+    check("8 the same software", ask() == "")
+    record.compare_now = held
+    (tmp / "out/pipeline_info").mkdir()
+    one.out = tmp / "out"
+    rows = [r for r in record.read_table(normals.REPO / "assets/software.tsv") if r["kind"] == "tool"]
+
+    def versions_of(changed):
+        said = "".join(f"S\tS\t{r['name']}\t{changed.get(r['name'], v)}\n" for r in rows if changed.get(r["name"], "") is not None for v in r["version"].split("|"))
+        (one.out / "pipeline_info/software_versions.tsv").write_text("step\tstep_path\ttool\tversion\n" + said)
+        return ask(True)
+    check("8 after the run: the same versions", versions_of({}) == "")
+    check("8 after the run: a tool that did not run is no difference", versions_of({rows[0]["name"]: None}) == "")
+    said = versions_of({"samtools": "9.9"})
+    check("8 after the run: another version, not taken", "samtools 9.9 in place of" in said, said)
 
 
 def room_and_results(tmp):
@@ -190,7 +218,7 @@ def one_allele(tmp):
 
 
 def main():
-    for part in (persons, model, room_and_results, versions, settings, one_allele):
+    for part in (persons, model, software, room_and_results, versions, settings, one_allele):
         with tempfile.TemporaryDirectory(prefix="normals_") as folder:
             part(Path(folder))
     depth_and_sex()

@@ -1,0 +1,80 @@
+# software.tsv
+#
+# With what the three leukaemia samples and the normals N1 to N3 were read (runs of 30 and 31 December 2026): every image by its digest, every
+# environment by the checksum of its package list (assets/software/), every program outside them by its checksum, every clone by its commit,
+# and every tool with the version the steps said. Made and compared by bin/software_record.py. A new normal is compared with it
+# (tools/normals.py add): what decides are the rows other_image to other_tool of assets/normal_admission_rules.tsv.
+# A change here is a change of the software: the normals have to be read again, or it has to be shown that nothing changes.
+kind	name	version	parameter	identity
+image	clairs-to	0.4.4	clairs_to_image	sha256:4587ee6307575f68eec686f8cce23919a59b20b8f97c6d84d0084b1ef46a8c01
+image	deepsomatic	1.10.0	deepsomatic_image	sha256:6cd98c41781cdc1a2916d8029bedef70a57b87d41f933bd4cf259c80f291e27b
+image	clair3	v2.0.2	clair3_image	sha256:14796ed1c93367d352d7f421e9689fb3bec4b6b7d12979c5387ed65ffe3b641e
+image	vep	113.0	vep_image	sha256:c6631c029cf87919b1d60391a3895efa977b55281197b0811b6b1f43e7d27b36
+image	pharmcat	3.4.0	pharmcat_image	sha256:bc498d55c33094002bd7e14221a6b3fcd7243a587675369bc1a5ecf6ac0e5319
+image	cava	2.0.15	cava_image	sha256:1a143a66f9ba1a0271ccb72c61ac15078dd2fc4ffadd5e1d7fe6f9392f2a7a42
+environment	awgs_sv	270 packages	conda_awgs_sv	f0aedd64011aeabaf37f51d3e0533ad428529518a661c01448bcf0b016c5d0fa
+environment	nanomonsv	114 packages	conda_nanomonsv	d746ad192f7c34e6c34e61856f5039145bbd596222d2aa7b019ddadccc1b23f9
+environment	targeted-seq	312 packages	conda_cnvkit	264695919dbb2382ffb253f83281988928bb188d3bc408dc0eee68219339a765
+environment	decon	179 packages	conda_exome_depth	49fad37124b12606ebeef444e38802655df8f32313a0a89ca6d5aeaecfcbae2f
+environment	savana	116 packages	conda_savana	db50891ef923d445eb62b47bdd732c57db12970fa5f333cc46e59f2184c2b991
+environment	oncovi	42 packages	conda_oncovi	484adf2bbc73cef787d3aff91e4ff097622951d2158e630f32deca63022d90db
+environment	sparsh	157 packages	conda_sparsh	a7c49e84c33e7baad7a9b660f970f41272961fc8a8ddd89c3af6a8883d04f95f
+environment	sparsh_multiome	85 packages	conda_sparsh_multiome	ec0b31dfd6ba963797a9a989aa15f2b10d0e4a2548a2d906524926b6278ff54c
+environment	sparsh_multiome_modkit	107 packages	sparsh_multiome_modkit	28356e63961e1d0c9e58fe0c635d18cb59357917625767c293a360c888d41f01
+environment	sparsh_multiome_r	439 packages	sparsh_multiome_rscript	ada8fc718f2210a95d369b668678433798c090ed39fdfe9b25576410c5edde59
+environment	ichorcna	158 packages	ichorcna_env_prefix	ee3169ec2451d1934179c7c6bc78d78e15e7c174d4924f8a31c8a2353238057e
+program	modkit	0.6.1	sparsh_multiome_modkit	ea32817c4bd7e9c28ad8066bbdec427e91b28c2c6bc17078e585aecb5967008e
+program	runIchorCNA.R	0.4.0	ichorcna_run_script	26e2a6f25fa11fc27d6d4e2a3878e6cc47f4e3f23afa20d8aff7dd2dfb384425
+clone	oncovi	4 June 2025	oncovi_dir	4363bdb062d9cbbed98b3ace508d36a5a98206a3
+clone	sparsh	v1.1.0	sparsh_dir	ef4b8c069dd32141e2a1d63cfdd068c261961dd6
+clone	sparsh_multiome	v0.7.1	sparsh_multiome_dir	a34157085de3150e9fe0df444768e59c75ac53dd
+tool	annovar	2022-08-02	-	-
+tool	annovar_files	13 file(s), 28941972076 bytes, checksums verified against annovar_files.tsv	-	-
+tool	annovar_protocol	refGene:g,cosmic103:f,gnomad211_exome:f,clinvar_20220320:f,avsnp150:f	-	-
+tool	bcftools	1.23.1	-	-
+tool	cava	2.0.15	-	-
+tool	cava_catalogue	CAVA_MANE_1.5_GRCh38_REFSEQ.gz	-	-
+tool	cava_image	local/cava:v2.0.15 (sha256:1a143a66f9ba1a0271ccb72c61ac15078dd2fc4ffadd5e1d7fe6f9392f2a7a42)	-	-
+tool	clair3	v2.0.2	-	-
+tool	clair3_image	hkubal/clair3@sha256:14796ed1c93367d352d7f421e9689fb3bec4b6b7d12979c5387ed65ffe3b641e	-	-
+tool	clairs-to	0.4.4	-	-
+tool	clairs-to_image	hkubal/clairs-to@sha256:4587ee6307575f68eec686f8cce23919a59b20b8f97c6d84d0084b1ef46a8c01	-	-
+tool	cuteSV	2.1.3	-	-
+tool	deepsomatic	1.10.0	-	-
+tool	deepsomatic_image	google/deepsomatic@sha256:6cd98c41781cdc1a2916d8029bedef70a57b87d41f933bd4cf259c80f291e27b	-	-
+tool	engine_source_commit	785c7d7e869034434199af582bc117e977107a2f	-	-
+tool	ichorCNA	0.3.4	-	-
+tool	igv_reports	unknown	-	-
+tool	igv_snapshots	v1.1	-	-
+tool	matplotlib	3.10.9	-	-
+tool	minimap2	2.31-r1302	-	-
+tool	model	ONT_TUMOR_ONLY|r1041_e82_400bps_hac_v520	-	-
+tool	modkit	0.6.1	-	-
+tool	mosdepth	0.3.14	-	-
+tool	nanomonsv	0.9.0	-	-
+tool	Nextflow	25.10.0	-	-
+tool	oncovi	4363bdb 2025-06-04	-	-
+tool	pharmcat	3.4.0	-	-
+tool	pharmcat_image	pgkb/pharmcat@sha256:bc498d55c33094002bd7e14221a6b3fcd7243a587675369bc1a5ecf6ac0e5319	-	-
+tool	pysam	0.24.0	-	-
+tool	python	3.10.20|3.13.18	-	-
+tool	samtools	1.23.1|1.25	-	-
+tool	savana	1.3.8	-	-
+tool	severus	1.7	-	-
+tool	sniffles	2.4	-	-
+tool	sparsh	ef4b8c0 2026-10-16	-	-
+tool	sparsh alignment kept for the multiome add-on	yes	-	-
+tool	sparsh own copy number step	not run	-	-
+tool	sparsh_multiome	a341570 2026-12-30	-	-
+tool	sparsh_multiome methylation extraction	its own, of the reads aligned to the classifier's reference	-	-
+tool	sparsh_multiome outside classifiers	run by --run_r_classifiers	-	-
+tool	sparsh_multiome own ploidy fit and allele scan	skipped by --no_ichorcna	-	-
+tool	sparsh_multiome own search for rearrangements	skipped by --no_sv_screen	-	-
+tool	sparsh_multiome predictions of the classifier	handed over by --sparsh_predictions	-	-
+tool	sparsh_multiome second alignment	all reads, for JUNG84 alone	-	-
+tool	SURVIVOR	1.0.7	-	-
+tool	tabix	1.23.1	-	-
+tool	torch	2.15.0	-	-
+tool	vep	113.0	-	-
+tool	vep_image	ensemblorg/ensembl-vep@sha256:c6631c029cf87919b1d60391a3895efa977b55281197b0811b6b1f43e7d27b36	-	-
+tool	vep_transcript_filter	stable_id match ^ENST	-	-

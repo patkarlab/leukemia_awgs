@@ -66,7 +66,8 @@ process CLAIR3_REFERENCE_CALLS {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        clair3: ${params.clair3_image}
+        clair3: \$(docker run --rm ${params.clair3_image} /opt/bin/run_clair3.sh --version | awk '{print \$NF}')
+        clair3_image: ${params.clair3_image}
         model: ${params.clair3_model_name}
     END_VERSIONS
     """

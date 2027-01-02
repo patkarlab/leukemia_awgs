@@ -8,6 +8,8 @@ The normals of a panel, for the maintainer of the panel. No step of the pipeline
       takes a healthy person's sample from the files of the sequencer to its place among the normals:
         basecalled the model, the software, the kit and the flow cell in the heads of the files, against the normals there are:
                    with another model the sample is not taken, and nothing else is done
+        software   the images, environments and programs on this computer against assets/software.tsv, with which the normals were read, and
+                   after the run the versions its steps said: with another one the sample is not taken, and it is said what differs
         room       the disk has to hold the run and keep keep_free_gb free
         run        the pipeline runs on the sample, with the number for its name; the run is stopped where the disk gets too full
         check      the depth, the sex against the one given, and the person against every normal there is: no two may be the same
@@ -70,9 +72,11 @@ import cnv_normals        # noqa: E402
 import normal_reads       # noqa: E402
 import normal_record      # noqa: E402
 import panel_depth        # noqa: E402
+import software_record    # noqa: E402
 
 RULES = ("keep_free_gb", "disk_factor", "min_depth", "min_regions_read_pct", "identity_sites", "identity_min_reads", "identity_min_sites",
-         "identity_homozygous_pct", "identity_heterozygous_pct", "same_person_pct", "related_pct", *basecalling.RULES)
+         "identity_homozygous_pct", "identity_heterozygous_pct", "same_person_pct", "related_pct", *basecalling.RULES,
+         *(f"other_{kind}" for kind in software_record.KINDS))
 SETTINGS = ("normals_folder", "newcomers", "runs", "panel", "enrichment_md5", "files", "run_arguments", "reference_t2t", "reference_hg38", "gff_t2t", "sites_hg38", "receptor_loci",
             "tools", "hotspots")
 SHEET = ("sample_id", "minknow_bam", "panel", "timepoint", "notes", "enrichment_bed_md5", "enrichment_bed", "sex")
@@ -320,6 +324,19 @@ class Newcomer:
             raise NormalError("this sample is not taken: " + ("; ".join(decide) or "its basecalling cannot be compared with that of the normals"))
         cnv_normals.write_table(self.folder / "basecalling.tsv", {}, basecalling.NORMALS, [(self.number, *(own[i] for i in basecalling.ITEMS), files)])
 
+    def software(self, after=False):
+        """Before the run what lies on this computer, after it what its steps said: other software would bring its own errors into the limits."""
+        rows, missing = software_record.read_table(REPO / "assets/software.tsv"), []
+        if after:
+            found, missing = software_record.compare_versions(rows, table(self.out / "pipeline_info/software_versions.tsv"))
+        else:
+            found = software_record.compare_now(rows, software_record.parameters(REPO / "nextflow.config"), REPO / "assets/software")
+        decide = [said for kind, said in found if self.rules[f"other_{kind}"] == "not taken"]
+        self.say(f"software, {'as the run said' if after else 'on this computer'}: " + ("; ".join(said for _k, said in found) or "the same as of the normals")
+                 + (f". Not in this run: {', '.join(missing)}" if missing else ""))
+        if decide:
+            raise NormalError("this sample is not taken, for the normals were read with other software: " + "; ".join(decide))
+
     def room(self):
         size = sum(f.stat().st_size for f in Path(self.a.reads).glob("*.bam")) / GB
         if not size:
@@ -417,7 +434,9 @@ class Newcomer:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.basecalled()
         if not self.a.results:
+            self.software()
             self.start()
+        self.software(after=True)
         for step in (self.check, self.count, self.record, self.row):
             step()
 

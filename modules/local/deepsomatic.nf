@@ -62,7 +62,8 @@ process DEEPSOMATIC {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        deepsomatic: ${params.deepsomatic_image}
+        deepsomatic: \$(docker run --rm ${params.deepsomatic_image} run_deepsomatic --version 2>&1 | awk 'END {print \$NF}')
+        deepsomatic_image: ${params.deepsomatic_image}
         model: ${params.deepsomatic_model}
     END_VERSIONS
     """

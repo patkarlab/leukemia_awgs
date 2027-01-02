@@ -97,7 +97,8 @@ process VEP_SMALL_VARIANTS {
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         join_variant_sources.py: \$(join_variant_sources.py --version | awk '{print \$NF}')
-        vep: ${params.vep_image}
+        vep: \$(docker run --rm ${params.vep_image} vep --help 2>/dev/null | awk '\$1 == "ensembl-vep" {print \$3}')
+        vep_image: ${params.vep_image}
         vep_transcript_filter: "${params.vep_transcript_filter}"
     END_VERSIONS
     """

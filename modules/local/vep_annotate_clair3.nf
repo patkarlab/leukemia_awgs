@@ -136,7 +136,8 @@ process VEP_ANNOTATE_CLAIR3 {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        vep: ${params.vep_image}
+        vep: \$(docker run --rm ${params.vep_image} vep --help 2>/dev/null | awk '\$1 == "ensembl-vep" {print \$3}')
+        vep_image: ${params.vep_image}
         bcftools: \$(bcftools --version | head -1 | awk '{print \$NF}')
     END_VERSIONS
     """

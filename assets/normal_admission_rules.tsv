@@ -21,3 +21,8 @@ other_kit	said	word	another kit, where the files name it
 other_flow_cell_type	said	word	another type of flow cell, where the files name it. Another pore needs another model, which decides
 other_reference	said	word	another reference at the sequencer. The reads are aligned again here
 other_target_file	said	word	another target file, where the files name it. The target file of a patient's sample is compared by its depth (ENRICHMENT_GATE)
+other_image	not taken	word	an image of another digest than that of assets/software.tsv, with which the normals were read. not taken: no run is started. said: named, and nothing follows
+other_environment	not taken	word	an environment with another package list
+other_program	not taken	word	a program outside the environments with another checksum
+other_clone	not taken	word	a checked-out repository at another commit
+other_tool	not taken	word	a step of the run that says another version, or a tool the table does not have. A tool the run did not use is only said

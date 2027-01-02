@@ -2,6 +2,12 @@
 
 ## After 0.2.0
 
+**The software is fixed and written down.** ClairS-TO was named `latest`, DeepSomatic and VEP by a name that can move. They are fixed by the digest of
+the image that lies on the server and read all samples so far; nothing was fetched and no version changes. The steps write the version and the digest
+of each image. `assets/software.tsv` lists every image, environment, program and tool with its identity, `assets/software/` the packages of each environment,
+and `bin/software_record.py` compares a computer or a run with them. `tools/normals.py add` does so for a new normal and refuses one that was read with other
+software. A test fails on an image that is not fixed. `docs/SOFTWARE.md`.
+
 **Stretches with one allele only.** A cell can lose the copy of one parent and keep two of the other: the depth does not change, and no junction shows it.
 `bin/one_allele.py` asks the reads of the sample at 5,978,131 common single-base sites whether both bases are there; nothing is filled in from other
 people. A stretch is written from 5 Mb on, from 3 Mb on where it holds or touches a gene the panel marks; depth and alleles together say whether
