@@ -21,7 +21,8 @@ def printHelp() {
 
     USAGE
         nextflow run main.nf \\
-            -profile conda,docker,gandalf \\
+            -profile gandalf,images \\
+            --image_processors 0-47 \\
             --sample_sheet samples.csv \\
             --panel        AL_v2 \\
             --outdir       results/
@@ -119,7 +120,12 @@ def printHelp() {
                                   is still required.
 
     PROFILES
-        -profile conda,docker,gandalf   recommended on the project server
+        -profile gandalf,images         the usual way on the project server:
+                                        each step in its image (docs/IMAGES.md);
+                                        --image_processors says which
+                                        processors the steps may use
+        -profile conda,docker,gandalf   the former way, conda environments
+                                        and docker; the same results
         -profile test                   small synthetic inputs
         -profile stub                   stub-only mode (CI smoke test)
 

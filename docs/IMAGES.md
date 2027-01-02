@@ -3,9 +3,11 @@
 Result of docs/containers/WORK.md (branch `design/report-layout`), parts C and D. January 2027. What the samples are read with stands in
 `docs/SOFTWARE.md`; this note says how the same software runs from images, and what has to be taken along to another computer.
 
-**No tool got another version, no setting changed.** The usual way stays the default. The images are used with
+**No tool got another version, no setting changed. Since 2 January 2027 the images are the usual way**, for patients and for normals:
 
-    nextflow run main.nf -profile gandalf,images ...        (instead of -profile conda,docker,gandalf)
+    nextflow run main.nf -profile gandalf,images --image_processors 0-47 ...
+
+The former way, `-profile conda,docker,gandalf`, stays and can be asked for. Below, "the former way" is that one. It gave the same results (see The proof).
 
 ## The images
 
@@ -44,7 +46,8 @@ fixed place, and the image it runs in. `tests/test_images.py` fails when a step 
 3. **ichorCNA**: the script that starts it is that of 0.4.0, the package in the environment is 0.3.4. It was so for all samples.
 4. `hg38_mmi` names an index that is not there. The step sees that and makes the index from the genome each time.
 5. nanomonsv can see one package (plotly) in the user's own folder, outside its environment. It does not use it. In the image it is not there.
-6. podman gives a step all processors of the computer, whatever `taskset` the run was started with. `--image_processors 0-47` sets them.
+6. podman gives a step all processors of the computer, whatever `taskset` the run was started with. `--image_processors 0-47` sets them, and
+   `tools/normals.py add` gives it by itself from its `--threads`.
 7. Nextflow looks for its containers in podman's usual storage and not in this one. So it left each finished container behind (0.6 GB in all), which `--rm` now
    prevents. And where a run is broken off, a step can go on in its container: `podman --root FOLDER/storage ps` shows it.
 8. The environment `targeted-seq` holds 32 GB of annotation of AnnotSV, which no step reads. It is left out of the image cnvkit.
@@ -54,10 +57,10 @@ fixed place, and the image it runs in. `tests/test_images.py` fails when a step 
    Who makes the environments again on another system needs them there too.
 10. **Clair3 gives two slightly different answers for sites without a variant, and does not say which.** With `--gvcf` it makes a small helper in C while it
     runs, for which it must be allowed to write beside its own code. Where it may not, it takes its formula in Python, which rounds otherwise. In the
-    usual way the step runs as an ordinary user, who may not. In the image it ran as root of the container, who may. The proof found it; see there. With
+    former way the step runs as an ordinary user, who may not. In the image it ran as root of the container, who may. The proof found it; see there. With
     `--read-only` for the two steps of Clair3 the image gives the usual result. Whoever runs the pipeline in another way has to see to the same.
-11. Not changed, for it is no matter of the images: a sample whose sequencer files have no index (`.bai`) stops at QC_FIGURES, where two inputs then have
-    the same file name. All samples so far have the index.
+11. No matter of the images, and repaired on 2 January 2027: a sample whose sequencer files have no index (`.bai`) stopped at QC_FIGURES, where two inputs then
+    had the same file name. All samples so far have the index.
 
 Programs outside the environments or put in by hand: modkit 0.6.4 (one file of an older environment), `runIchorCNA.R` 0.4.0, the scripts of ANNOVAR, and
 the checked-out repositories OncoVI, SPARSH and SPARSH multiome. The first two are in the images. ANNOVAR, OncoVI, SPARSH and SPARSH multiome are not: they
@@ -71,33 +74,33 @@ checksums. On a computer with another `root_mount` the image's own are used.
 ## The proof
 
 **The three leukaemia samples, whole, from the images** (2 January 2027, commit ccdc342, in a folder of its own, 277 steps, all completed), against the final run in
-the usual way. Regression only: it shows that the results are the same, not which calls are true.
+the former way. Regression only: it shows that the results are the same, not which calls are true.
 
 - The six alignments are equal byte for byte. The calls of small variants, the copy number, the classifiers' results, the star alleles and their
   phenotypes are equal. **The 16 known results hold.**
 - **One real difference, found and removed** (point 10 above): in the gVCF of CLAIR3_REFERENCE_CALLS the quality of sites without a variant, and with it how sites are put together
   into blocks. It reached `pgx_positions.tsv` (depth by up to 8 reads, quality) and no verdict, star allele or phenotype. Shown by experiment: three runs of this step in
-  the usual way give one result and three in the image the other, whatever the processors; with `--read-only` the image gives the usual result for all three
+  the former way give one result and three in the image the other, whatever the processors; with `--read-only` the image gives the usual result for all three
   samples, and the tables made from it are equal too. The whole run was not repeated for it.
 - Everything else that differs has a cause that is no matter of the images:
 
 | what | cause |
 |---|---|
-| names of SAVANA's events (`ID_...`) and the pages named after them; order of read names (Sniffles) and of filter words (nanomonsv) | given anew in each run; two runs in the usual way differ in the same way. Without number and order every table is equal |
+| names of SAVANA's events (`ID_...`) and the pages named after them; order of read names (Sniffles) and of filter words (nanomonsv) | given anew in each run; two runs in the former way differ in the same way. Without number and order every table is equal |
 | ichorCNA: depth and segments by less than 1 in 5 million, one printed precision 30 and 31 | sums in another order; four runs give 30.524 to 30.529, and the new one lies within |
-| the picture of one classifier (ALLCatchR2) | drawn anew in each run, also in the usual way |
+| the picture of one classifier (ALLCatchR2) | drawn anew in each run, also in the former way |
 | OncoKB not asked | the run was started without the keys of the services; the other services gave the same answers, with new dates |
 | column `several` of the stretches with one allele, versions with digests, dates, logs | commits between the two runs |
 
 **Time.** 5 h 4 min, for this run was held to 48 processors and the final run (1 h 58 min) used up to 160. The times of the steps can be compared: the same 250 steps took 10.1 hours
-together in the images and 10.8 in the usual way. The images cost no time. At least 300 GB stayed free.
+together in the images and 10.8 in the former way. The images cost no time. At least 300 GB stayed free.
 
 **One normal, N3, whole, from the images with `--read-only`** (1 h 48 min), taken by `tools/normals.py add` as if it were not there, its record compared with the one in use (`bin/normal_record.py --same`):
 
 - **Read for read the record is equal**: both alignments, the split reads, the bins of the copy number and of the gene-level step, the genotypes. Depth, sex and person pass.
 - Of the tables beside it the segments, the coverage, the junctions on GRCh38 and all 383,150 small variants are equal. What differs: words and marks that later commits brought, the sex that was
   given on the sheet this time, versions with digests, and nanomonsv's count of reads at two of 920 junctions (211 and 214, 36 and 37).
-- That count changes in every run: the step was repeated on the same alignment in both ways, and the same two junctions differ between two runs in the image as between two in the usual way.
+- That count changes in every run: the step was repeated on the same alignment in both ways, and the same two junctions differ between two runs in the image as between two in the former way.
 - The run found a gap in `assets/software.tsv` (no row for CNVkit), for which every new normal would have been refused. Repaired.
 
 ## The places

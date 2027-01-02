@@ -13,6 +13,7 @@ The commands for the normals of a panel (tools/normals.py), on made-up data.
   6. the settings   a setting that is missing stops
   7. the model      reads of another basecalling model are not taken, before anything is run; another software alone is taken, and said
   8. one allele     the stretches with one allele of every normal; a normal is counted once
+  9. the processors a run in images is told which it may use
 
 Usage: python3 tests/test_normals.py
 """
@@ -94,6 +95,15 @@ def a_newcomer(tmp, **more):
 def read_as(**changed):
     """In place of the heads of the sequencer's files: what they would name."""
     return lambda _reads: (dict.fromkeys(basecalling.ITEMS, "x") | changed, 9)
+
+
+def processors():
+    """podman does not keep to the processors the run was started on: in images the run is told them, in the former way nothing is added."""
+    given = lambda said, n=48: normals.run_arguments(said, n)          # noqa: E731
+    check("9 with images the processors are named", given("-profile gandalf,images --x 'a b'") == ["-profile", "gandalf,images", "--x", "a b", "--image_processors", "0-47"])
+    check("9 as many as the run may have", given("-profile images", 8)[-1] == "0-7")
+    check("9 what the settings say stays", given("-profile gandalf,images --image_processors 4-9") == ["-profile", "gandalf,images", "--image_processors", "4-9"])
+    check("9 nothing is added in the former way", given("-profile conda,docker,gandalf") == ["-profile", "conda,docker,gandalf"])
 
 
 def model(tmp):
@@ -222,6 +232,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="normals_") as folder:
             part(Path(folder))
     depth_and_sex()
+    processors()
     print(f"{PASSES} passed, {len(FAILURES)} failed")
     return 1 if FAILURES else 0
 

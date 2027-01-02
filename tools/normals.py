@@ -37,7 +37,8 @@ settings.tsv (columns key and value) lies with the normals, outside the reposito
   panel           the name of the panel in conf/panels.config
   enrichment_md5  the target file loaded at the sequencer, as in the sample sheet
   files           the beginning of the names of the files of the panel: <files>_t2t_chr.bed and so on
-  run_arguments   arguments of the pipeline run beside those this tool gives
+  run_arguments   arguments of the pipeline run beside those this tool gives; the usual way is -profile gandalf,images (docs/IMAGES.md), and the
+                  former one -profile conda,docker,gandalf. In images the run is told its processors (--image_processors) from --threads
   reference_t2t, reference_hg38, gff_t2t, receptor_loci, sites_hg38: the references, and the table of common variants
   tools           folders for the search path, with ':' between them (CNVkit, samtools, nextflow)
   hotspots        NAME=TABLE of each list of hotspots, with '|' between them
@@ -113,6 +114,13 @@ def read_settings(path):
     if gone:
         raise NormalError(f"{Path(path).name}: no {', '.join(gone)}")
     return out
+
+
+def run_arguments(said, threads):
+    """The arguments of the settings, and with images the processors: podman gives a step all of the computer, whatever the run was started with."""
+    given = shlex.split(said)
+    profiles = [p for flag, names in zip(given, given[1:]) if flag == "-profile" for p in names.split(",")]
+    return given + (["--image_processors", f"0-{threads - 1}"] if "images" in profiles and "--image_processors" not in given else [])
 
 
 def table(path):
@@ -361,7 +369,7 @@ class Newcomer:
             w.writerows([SHEET, [self.name, Path(self.a.reads).resolve(), self.s["panel"], "", "", self.s["enrichment_md5"], "", self.a.sex]])
         (at / "run.config").write_text(RUN_CONFIG % self.a.threads, encoding="utf-8")
         command = ["nextflow", "-log", at / "nextflow.log", "run", REPO / "main.nf", "-c", at / "run.config", "--sample_sheet", sheet, "--outdir", self.out, "-w", at / "work",
-                   "-ansi-log", "false", "--skip_report", *shlex.split(self.s["run_arguments"]), *(["-resume"] if (at / "work").is_dir() else [])]
+                   "-ansi-log", "false", "--skip_report", *run_arguments(self.s["run_arguments"], self.a.threads), *(["-resume"] if (at / "work").is_dir() else [])]
         if hasattr(os, "sched_setaffinity"):
             command = ["taskset", "-c", f"0-{self.a.threads - 1}", *command]
         self.say("run: the pipeline starts; its words go to run.out beside its results")

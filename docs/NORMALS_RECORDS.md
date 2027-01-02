@@ -12,6 +12,8 @@ put into this repository or any other, and no list made from it either.
 
 1. Bring in the BAM files of the sequencer.
 2. `tools/normals.py add --number N --sex ... --reads FOLDER`: the basecalling is compared, the pipeline runs, depth, sex and person are checked, the record is made.
+   The pipeline runs in the images, the usual way since 2 January 2027: `settings.tsv` says `-profile gandalf,images` in its row `run_arguments`, and the tool names the
+   processors itself. N1 to N3 were read in the former way (`-profile conda,docker,gandalf`), which stays; N3 was read in both, and they agree (`docs/IMAGES.md`).
 3. Upload the BAM files to the archive and prove the copy (`docs/archive_of_reads/WORK.md`).
 4. Ask the head of the laboratory. Only then the BAM files, the alignments and the work folder of this one normal are deleted.
 5. Take the next one. `tools/normals.py version --add N` makes the next version from the records alone, whenever it is wanted. It makes the

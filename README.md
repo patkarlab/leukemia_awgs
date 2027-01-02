@@ -78,8 +78,8 @@ new block in `conf/panels.config` and its files in `assets/`, or in a folder the
 
 ## How to run it
 
-Needed: Nextflow 25.04 or later (developed with 25.10), conda, docker, and the references and tools of
-[Settings](#settings).
+Needed: Nextflow 25.04 or later (developed with 25.10), podman with the 16 images of [`docs/IMAGES.md`](docs/IMAGES.md), and the
+references of [Settings](#settings).
 
 ```bash
 git clone https://github.com/patkarlab/leukemia_awgs
@@ -90,10 +90,14 @@ nextflow run main.nf -profile stub -stub-run
 
 # A real run
 cp assets/sample_sheet_template.csv my_samples.csv      # one row per sample; then fill it in
-nextflow run main.nf -profile conda,docker,gandalf \
+nextflow run main.nf -profile gandalf,images --image_processors 0-47 \
     --sample_sheet my_samples.csv --outdir results/ \
     --sparsh --sparsh_multiome
 ```
+
+- **Every step runs in an image** that holds its environment (`-profile gandalf,images`, the usual way for patients and normals since
+  2 January 2027). `--image_processors` names the processors the steps may use; without it podman gives them all of the computer.
+  The former way, conda environments and docker, can still be asked for with `-profile conda,docker,gandalf` and gives the same results.
 
 - **The sample sheet** needs `sample_id`, `minknow_bam` (the folder of the sequencer's BAM files) and, for
   `AL_v2` and `HEME_v1_2`, `enrichment_bed_md5`: the first eight characters of the MD5 of the target file that was loaded in

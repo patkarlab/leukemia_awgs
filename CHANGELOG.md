@@ -2,6 +2,10 @@
 
 ## After 0.2.0
 
+**The images are the usual way.** New runs, of patients and of normals, use `-profile gandalf,images --image_processors 0-47`. The former way,
+`-profile conda,docker,gandalf`, stays and gives the same results. `tools/normals.py add` names the processors by itself, for podman gives a step all of the computer. A
+sample whose sequencer files have no index no longer stops at QC_FIGURES, and the stub run now reaches that step.
+
 **Every step can run from an image, and the places of the server stand in one block.** `-profile gandalf,images` runs each of the 101 steps in an image that holds
 its environment, copied as it is and compared file by file, or in the image of its tool. The usual way stays the default. The images lie on the server and
 in no registry. Nine steps that started an image from inside their script get it from Nextflow with that profile. Five steps that took Python or bcftools from
