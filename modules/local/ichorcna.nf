@@ -51,7 +51,9 @@ process ICHORCNA {
         exit 1
     fi
 
-    # Stage 2: ichorCNA HMM CN calling
+    # Stage 2: ichorCNA HMM CN calling. Without this file the script goes another way, which fails in this environment.
+    export ICHORCNA_SEQINFO_RDS=${params.ichorcna_seqinfo}
+    [ -s "\$ICHORCNA_SEQINFO_RDS" ] || { echo "ERROR: not there: \$ICHORCNA_SEQINFO_RDS (ichorcna_seqinfo)" >&2; exit 1; }
     "\$RSCRIPT" ${params.ichorcna_run_script} \\
         --id ${meta.id} \\
         --WIG ${meta.id}.wig \\

@@ -1,0 +1,63 @@
+# compare_known.tsv
+#
+# What differs between two runs of the same samples with the same pipeline, and why (tools/compare_runs.py reads it; docs/IMAGES.md has the
+# findings). No step of the pipeline reads this table.
+#
+# files     a pattern of the path under the output folder; SAMPLE stands for the name of a sample
+# columns   a pattern of the column; an entry of a VCF's INFO is INFO:NAME; * for every column
+# how       words: the words of a cell in the order of the alphabet; events: numbers in the names of events left out; number:X: the same when
+#           they differ by no more than the part X; left_out: not compared
+# cause     why it differs
+files	columns	how	cause
+t2t/calls/sniffles/*	INFO:RNAMES	words	Sniffles gathers the names of reads by several processes
+t2t/calls/savana/*	ID	events	SAVANA numbers its events in the order its processes end
+t2t/calls/savana/*	INFO:MATEID	events	SAVANA numbers its events in the order its processes end
+t2t/calls/nanomonsv/*	Is_Filter	words	nanomonsv: a set without an order, and at single junctions a count that changes between two runs on the same alignment
+t2t/calls/nanomonsv/*	FILTER	words	nanomonsv: a set without an order, and at single junctions a count that changes between two runs on the same alignment
+t2t/calls/merged/*	ID	events	SAVANA numbers its events in the order its processes end
+t2t/calls/merged/*	*.t2t_*	events	SAVANA numbers its events in the order its processes end
+t2t/*.tsv	sv_id	events	SAVANA numbers its events in the order its processes end
+t2t/*.tsv	merged_sv_ids	events	SAVANA numbers its events in the order its processes end
+t2t/*.tsv	igv_page_*	events	SAVANA numbers its events in the order its processes end
+t2t/*.tsv	filter_nanomonsv	words	nanomonsv: a set without an order, and at single junctions a count that changes between two runs on the same alignment
+report/SAMPLE/data/*	sv_id	events	SAVANA numbers its events in the order its processes end
+report/SAMPLE/data/*	merged_sv_ids	events	SAVANA numbers its events in the order its processes end
+report/SAMPLE/data/*	igv_page_*	events	SAVANA numbers its events in the order its processes end
+report/SAMPLE/data/*	filter_nanomonsv	words	nanomonsv: a set without an order, and at single junctions a count that changes between two runs on the same alignment
+report/SAMPLE/data/igv_index/*	page	events	SAVANA numbers its events in the order its processes end
+report/SAMPLE/data/igv_index/*	file	events	SAVANA numbers its events in the order its processes end
+igv/*	*	events	SAVANA numbers its events in the order its processes end
+report/SAMPLE/igv/*	*	events	SAVANA numbers its events in the order its processes end
+hg38/calls/ichorcna/*.pdf	*	left_out	sums made by several threads in another order
+hg38/calls/ichorcna/*.RData	*	left_out	sums made by several threads in another order
+hg38/calls/ichorcna/*	*	number:1e-3	sums made by several threads in another order
+*umap.png	*	left_out	the picture of the sample among others is drawn anew with chance in it
+annotation_cache/*	*	left_out	what the outside services answered, and what came from the kept answers
+report/SAMPLE/data/variants_pass*	service_*	left_out	what the outside services answered, and what came from the kept answers
+report/SAMPLE/data/germline_candidates/*	service_*	left_out	what the outside services answered, and what came from the kept answers
+report/SAMPLE/data/variants_pass_blocks/*	GeneBe	left_out	what the outside services answered, and what came from the kept answers
+report/SAMPLE/data/variants_pass_blocks/*	CancerVar	left_out	what the outside services answered, and what came from the kept answers
+report/SAMPLE/data/variants_pass_blocks/*	OncoKB	left_out	what the outside services answered, and what came from the kept answers
+report/SAMPLE/data/variants_pass_blocks/*	MobiDetails	left_out	what the outside services answered, and what came from the kept answers
+*.log	*	left_out	the times, places and numbers of processes of the run
+*/clair3_out/log/*	*	left_out	the times, places and numbers of processes of the run
+*/clair3_out/tmp/*	*	left_out	the times, places and numbers of processes of the run
+pipeline_info/dag.svg	*	left_out	the times, places and numbers of processes of the run
+pipeline_info/report.html	*	left_out	the times, places and numbers of processes of the run
+pipeline_info/timeline.html	*	left_out	the times, places and numbers of processes of the run
+pipeline_info/trace*	*	left_out	the times, places and numbers of processes of the run
+pipeline_info/checks/*	*	left_out	what was published, its size and the time of the run
+report/SAMPLE/data/published_files/*	*	left_out	what was published, its size and the time of the run
+report/SAMPLE/data/pipeline_checks/*	files	left_out	what was published, its size and the time of the run
+report/SAMPLE/data/pipeline_checks/*	detail	left_out	what was published, its size and the time of the run
+report/SAMPLE/data/manifest.js	*	left_out	what was published, its size and the time of the run
+addons/sparsh_multiome/*.json	*_sec	left_out	the times, places and numbers of processes of the run
+addons/sparsh_multiome/*.json	*size_bytes	left_out	the times, places and numbers of processes of the run
+addons/sparsh_multiome/*.json	*sha256	left_out	the times, places and numbers of processes of the run
+addons/sparsh_multiome/*.json	*fingerprint	left_out	the times, places and numbers of processes of the run
+addons/sparsh/*.json	*created	left_out	the times, places and numbers of processes of the run
+addons/*.html	*	left_out	holds dates, times and pictures drawn anew; its figures are compared in the tables beside it
+report/*addons/*.html	*	left_out	holds dates, times and pictures drawn anew; its figures are compared in the tables beside it
+report/index.html	*	left_out	holds dates, times and pictures drawn anew; its figures are compared in the tables beside it
+report/SAMPLE/index.html	*	left_out	holds dates, times and pictures drawn anew; its figures are compared in the tables beside it
+report/SAMPLE.report_check.txt	*	left_out	holds dates, times and pictures drawn anew; its figures are compared in the tables beside it

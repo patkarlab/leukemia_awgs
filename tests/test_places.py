@@ -6,7 +6,7 @@ The fixed places of the server and the reference files (nextflow.config, assets/
   1  a place of the server stands in the roots of nextflow.config and nowhere else in the configuration, the workflow or the steps
   2  every parameter with a place under a root is a row of the table of files, or software of assets/software.tsv, or named below with its reason
   3  the table: a root and a path, all columns filled, nothing of the locked panel and no normal
-  4  the program: the same, a changed file, a missing one, a root elsewhere, and the checksum of several files
+  4  the program: the same, a changed file, a missing one, a root elsewhere, the checksum of several files, and the copy for another computer
 """
 import contextlib
 import io
@@ -83,6 +83,13 @@ def main():
     check("3 nothing of the locked panel", not private, private)
     check("3 each with its checksum", all(re.match(r"^[0-9a-f]{64}$", r["sha256"]) and int(r["files"]) and int(r["bytes"]) for r in table))
 
+    sources = [r for r in table if r["path"].startswith(("gnomad/", "clinvar/"))]
+    check("3 a source of frequencies or of ClinVar comes with its VERSION.tsv, and gnomAD with its regions: bin/join_variant_sources.py reads them beside the file",
+          len(sources) >= 2 and all("VERSION.tsv" in r["path"] and ("regions" in r["path"] or r["path"].startswith("clinvar/")) for r in sources), [r["path"] for r in sources])
+    step = (REPO / "modules" / "local" / "ichorcna.nf").read_text(encoding="utf-8")
+    check("3 the script of ichorCNA gets its table of chromosomes from the step, which stops without it",
+          re.search(r"export ICHORCNA_SEQINFO_RDS=\$\{params\.ichorcna_seqinfo\}\s+\[ -s .*\|\| \{ .*exit 1; \}", step) and step.index("ICHORCNA_SEQINFO_RDS") < step.index("params.ichorcna_run_script"))
+
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         for name, content in (("a/one.txt", "1\n"), ("a/b/two.txt", "2\n"), ("c.txt", "3\n"), ("d.x.vcf", "4\n"), ("d.y.vcf", "5\n")):
@@ -97,6 +104,14 @@ def main():
         check("4 how many", [r["files"] for r in rows] == ["2", "1", "2", "2"] and (t / "t.tsv").read_text().startswith(head), rows)
         check("4 one file has its own checksum", rows[1]["sha256"] == software_record.sha256(t / "here/c.txt"))
         check("4 the same", run("check", *base, "--sums")[0] == 0)
+        (t / "here/a/.git").mkdir()
+        (t / "here/a/.git/HEAD").write_text("a commit\n")
+        (t / "here/.git").write_text("of the folder above\n")
+        code_, said = run("copy", *base, "--root", f"root_x={t}/copy")
+        got = sorted(p.relative_to(t / "copy").as_posix() for p in (t / "copy").rglob("*") if p.is_file())
+        check("4 the copy: the files of the table and the record of a clone, nothing else", code_ == 0 and got == ["a/.git/HEAD", "a/b/two.txt", "a/one.txt", "c.txt", "d.x.vcf", "d.y.vcf"], got)
+        check("4 the copy is the same", run("check", *base, "--sums", "--root", f"root_x={t}/copy")[0] == 0)
+        check("4 no copy without a folder", run("copy", *base)[0] not in (0, 1))
         (t / "here/c.txt").write_text("9\n")
         check("4 a change of the same size is seen with the checksums alone", run("check", *base)[0] == 0 and run("check", *base, "--sums")[0] == 1)
         (t / "here").rename(t / "there")

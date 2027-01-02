@@ -48,6 +48,9 @@ def main():
     used = {n for n, _d in named}
     check("1 no image without a use", {n for n in rows if n not in used and not any(r["from"] == n for r in rows.values())} == set())
 
+    elsewhere = images.with_digests(config, [dict(r, digest="sha256:" + "0" * 64) for r in rows.values()])
+    check("1 on another computer its own digests, and nothing else of the configuration",
+          elsewhere.count("sha256:" + "0" * 64) == len(named) and re.sub(r"sha256:[0-9a-f]+", "", elsewhere) == re.sub(r"sha256:[0-9a-f]+", "", config))
     steps = images.steps()
     check("2 the table of the steps is up to date: tools/images.py steps", [list(s) for s in steps] == [list(r.values()) for r in software_record.read_tsv(images.STEPS)])
     for step, environment, image, places, container in steps:

@@ -348,9 +348,29 @@ def step():
     check("8 the normals are a path and a checksum, or null", found and (found.group(1) == "null") == (found.group(2) == "null"), found and found.groups())
 
 
+def carried(tmp):
+    """9  the folder of the normals on another computer: a place that is not there is looked for beside the table."""
+    here = tmp / "carried" / "normals"
+    (here / "records" / "normal_1").mkdir(parents=True)
+    record = here / "records" / "normal_1" / "x.cram"
+    record.write_text("reads")
+    table = here / "table.tsv"
+    check("9 a place below the folder", normal_reads.place_of(table, "records/normal_1/x.cram") == str(record.resolve()))
+    check("9 a place of another computer", normal_reads.place_of(table, "/not/here/normals/records/normal_1/x.cram") == str(record.resolve()))
+    other = tmp / "carried" / "x.cram"
+    other.write_text("other reads")
+    check("9 a place that is there is taken as it is written", normal_reads.place_of(table, str(other)) == str(other))
+    try:
+        said = normal_reads.place_of(table, "/not/here/records/normal_2/x.cram")
+    except normal_reads.ReadError as exc:
+        said = str(exc)
+    check("9 neither here nor there", "neither where its row says nor beside the table" in said, said)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="normal_reads_") as folder:
         tmp = Path(folder)
+        carried(tmp)
         rules, words = limits(tmp)
         word(rules, words)
         text, transcripts = genome()

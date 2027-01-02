@@ -101,6 +101,21 @@ def known_by(path, bam):
     return str(os.path.getsize(path)), hashlib.sha256(repr(first_read(bam)).encode()).hexdigest()
 
 
+def place_of(table, path):
+    """Where an alignment of the table lies: where the row says, or, where the folder was carried to another computer, at the
+    same place beside the table. The caller compares the size."""
+    folder = Path(table).resolve().parent
+    if not os.path.isabs(path):
+        return str(folder / path)
+    if not os.path.exists(path):
+        parts = Path(path).parts[1:]
+        for i in range(len(parts) - 1):
+            if (folder / Path(*parts[i:])).is_file():
+                return str(folder / Path(*parts[i:]))
+        raise ReadError(f"{Path(table).name}: an alignment is neither where its row says nor beside the table")
+    return path
+
+
 def normals_of(table, sample_path, open_alignment):
     """[(number, open alignment)] of the normals of a table, without the sample itself; None
     for a panel without a table."""
@@ -108,11 +123,9 @@ def normals_of(table, sample_path, open_alignment):
         return None
     out, ours = [], None
     for row in rows_of(table, NORMAL_COLUMNS):
-        path = row["alignment"].strip()
+        path = place_of(table, row["alignment"].strip())
         if not row["normal"].strip().isdigit() or [n for n, _b in out if n == row["normal"]]:
             raise ReadError(f"{Path(table).name}: normal is a number, listed once: it names no sample")
-        if not os.path.isabs(path):
-            path = str(Path(table).resolve().parent / path)
         if str(os.path.getsize(path)) != row["bytes"].strip():
             raise ReadError(f"{Path(table).name}: the alignment of normal {row['normal']} is not the file the table was written for")
         bam = open_alignment(path)

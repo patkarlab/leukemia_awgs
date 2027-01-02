@@ -7,6 +7,10 @@ Every reference file the pipeline reads: is it on this computer, and is it the s
   check_places.py check --table assets/reference_files.tsv [--sums] [--root NAME=FOLDER ...]
       looks at the number of files and their size; with --sums at the checksum of every file as well (some 90 GB are read). Ends with 1 where
       something is missing or differs. --root looks for a root of nextflow.config (root_references and the others) elsewhere, in a copy for example.
+  check_places.py copy  --table assets/reference_files.tsv --root NAME=FOLDER [--root NAME=FOLDER ...]
+      copies the files of the table, and nothing else, to where --root says: the folders another computer gets. A program that is a clone of its
+      repository is copied with the record of git (.git), by which the steps prove its version; it is not counted in the table. A row without a
+      root of its own stops the copy. What is there already with the same size is left.
   check_places.py make  --table assets/reference_files.tsv
       fills in the files, the bytes and the checksum from this computer. The other columns are written by hand.
 
@@ -18,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -25,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import software_record  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 COLUMNS = ("parameter", "path", "what", "version", "files", "bytes", "sha256", "from", "licence")
 
 
@@ -54,10 +59,26 @@ def measured(found, sums, pool):
     return len(found), size, each[0] if len(each) == 1 else hashlib.sha256("".join(f"{s}  {n}\n" for s, (n, _f) in zip(each, found)).encode()).hexdigest()
 
 
+def copied(found, clones, old, new):
+    """Copies the files of a row, those of git as well; the number of files written."""
+    files = [f for _n, f in found]
+    for clone in clones:
+        files += [f for f in (clone / ".git").rglob("*") if f.is_file()]
+    n = 0
+    for f in files:
+        to = Path(new + str(f)[len(old):])
+        if to.exists() and to.stat().st_size == f.stat().st_size:
+            continue
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, to)
+        n += 1
+    return n
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    ap.add_argument("what", choices=("check", "make"))
+    ap.add_argument("what", choices=("check", "copy", "make"))
     ap.add_argument("--table", required=True, type=Path)
     ap.add_argument("--sums", action="store_true")
     ap.add_argument("--root", action="append", default=[], metavar="NAME=FOLDER")
@@ -78,6 +99,16 @@ def main(argv=None) -> int:
                 return new + given[name][len(old):]
         return given[name]
     rows, wrong, out = software_record.read_tsv(a.table), 0, []
+    if a.what == "copy":
+        if any(place(r["parameter"]) == given[r["parameter"]] for r in rows):
+            sys.exit("ERROR: copy needs a --root for every root of the table: " + ", ".join(sorted({r["parameter"] for r in rows if place(r["parameter"]) == given[r["parameter"]]})))
+        for r in rows:
+            base = given[r["parameter"]]
+            found = files_of(base, r["path"])
+            if not found:
+                sys.exit(f"ERROR: {r['parameter']}, {r['path']}: nothing is there")
+            print(f"{copied(found, [Path(base) / p for p in r['path'].split(' + ')], base, place(r['parameter']))} files copied\t{r['parameter']}\t{r['what']}", flush=True)
+        return 0
     with ThreadPoolExecutor(a.threads) as pool:
         for r in rows:
             n, size, total = measured(files_of(place(r["parameter"]), r["path"]), a.sums or a.what == "make", pool)

@@ -12,9 +12,10 @@ The environments of the pipeline as images (assets/images.tsv), for the maintain
   images.py verify --store FOLDER [--only NAME ...]
       compares the checksum of every file of every environment outside and inside, and the target of every link, and names the libraries of the
       system an environment finds outside and not inside.
-  images.py moved  --store FOLDER [--only NAME ...]
+  images.py moved  --store FOLDER [--only NAME ...] [--config FILE]
       on another computer, after the images were loaded there (podman save and load): an image keeps its id and gets another digest. Each
-      id is compared with the table, and the digests of that computer are written into the table and the configuration.
+      id is compared with the table, and the digests of that computer are written into the table and the configuration. With --config they go
+      into FILE alone, which is given to a run with -c: the repository stays as its commit has it, and the run can name the commit.
   images.py recipes
       writes for each environment the list with which conda makes it again from the same package files: images/<environment>.conda.txt, and
       what came by pip as images/<environment>.pip.txt, and R packages put in by hand as images/<environment>.r.txt.
@@ -215,14 +216,18 @@ def build(rows, store):
         print(f"{name}: {row['id'][:19]}", flush=True)
 
 
+def with_digests(text, every):
+    """A configuration with the digests of the table."""
+    for r in every:
+        text = re.sub(rf"({re.escape(PREFIX + r['name'])})@(?:-|sha256:[0-9a-f]+)", lambda m, r=r: f"{m[1]}@{r['digest']}", text)
+    return text
+
+
 def write_back(every):
     head = "".join(ln for ln in open(TABLE, encoding="utf-8") if ln.startswith("#"))
     software_record.write_tsv(TABLE, list(every[0]), [list(r.values()) for r in every], head)
-    text = CONFIG.read_text(encoding="utf-8") if CONFIG.is_file() else ""
-    for r in every:
-        text = re.sub(rf"({re.escape(PREFIX + r['name'])})@(?:-|sha256:[0-9a-f]+)", lambda m, r=r: f"{m[1]}@{r['digest']}", text)
-    if text:
-        CONFIG.write_text(text, encoding="utf-8")
+    if CONFIG.is_file():
+        CONFIG.write_text(with_digests(CONFIG.read_text(encoding="utf-8"), every), encoding="utf-8")
 
 
 SUMS = r"""cd "$1" && shift && { find . -type f -print0 | xargs -0 -r -P 12 -n 200 sha256sum; find . -type l -printf 'link %l  %p\n'; }"""
@@ -327,6 +332,7 @@ def main(argv=None) -> int:
     ap.add_argument("what", choices=("build", "verify", "moved", "recipes", "steps"))
     ap.add_argument("--store", type=Path, help="the folder of podman's storage and of the files for the build")
     ap.add_argument("--only", nargs="+", default=[], metavar="NAME")
+    ap.add_argument("--config", type=Path, help="with moved: the file the digests of this computer go into")
     a = ap.parse_args(argv)
     if a.what == "recipes":
         recipes()
@@ -346,7 +352,10 @@ def main(argv=None) -> int:
             if found != row["id"]:
                 raise ImageError(f"{row['name']} has the id {found[:19]} here and {row['id'][:19]} in the table: it is another image")
             row["digest"] = digest
-        write_back(every)
+        if a.config:
+            a.config.write_text(with_digests(CONFIG.read_text(encoding="utf-8"), every), encoding="utf-8")
+        else:
+            write_back(every)
         print(f"{len(rows)} images are those of the table; their digests here are written down")
         return 0
     for row in rows:
